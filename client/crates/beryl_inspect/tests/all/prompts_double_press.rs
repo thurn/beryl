@@ -15,6 +15,7 @@ use app_client::command::{Reply, SessionCommand};
 use app_client::driver::{Duration, Moment, Page, Recording};
 use beryl_inspect::pages::page;
 use beryl_inspect::recordings;
+use beryl_inspect::runner;
 use beryl_protocol::Seat;
 use beryl_protocol::prompt::{ClickReply, Purpose, ShapeBody};
 use beryl_protocol::protocol::{Side, Status};
@@ -60,6 +61,7 @@ struct Shown {
     seat: Seat,
     prompt: usize,
     view: usize,
+    prompt_view: beryl_protocol::prompt::PromptView,
 }
 
 /// The lightest recording for each purpose, a fixture of `data/client/fixtures.json` before a
@@ -71,38 +73,50 @@ fn shown() -> &'static BTreeMap<&'static str, Shown> {
             &beryl_test_files::read("data/client/fixtures.json").expect("fixture list"),
         )
         .expect("fixture JSON");
-        let listed: Vec<&str> = fixtures["fixtures"]
+        let listed: Vec<String> = fixtures["fixtures"]
             .as_array()
             .expect("fixtures")
             .iter()
-            .filter_map(|fixture| fixture["name"].as_str())
+            .filter_map(|fixture| fixture["name"].as_str().map(str::to_owned))
             .collect();
-        let mut best: BTreeMap<&'static str, ((bool, usize), Shown)> = BTreeMap::new();
-        for (name, seat) in recordings::names().expect("recordings") {
-            let Ok(messages) = recordings::find(&name, seat) else {
-                continue;
+        let names = recordings::names().expect("recordings");
+        let per_recording = runner::each(&names, |(name, seat)| {
+            let Ok(messages) = recordings::find(name, *seat) else {
+                return Vec::new();
             };
             let Ok(views) = Recording(messages.to_vec()).views() else {
-                continue;
+                return Vec::new();
             };
             let cost = (
-                !listed.contains(&name.as_str()),
-                recordings::weight(&name, seat),
+                !listed.iter().any(|entry| entry == name),
+                recordings::weight(name, *seat),
             );
             let mut prompts = 0;
+            let mut found = Vec::new();
             for (view, update) in views.iter().enumerate() {
                 let Status::Deciding { decision } = &update.view.status else {
                     continue;
                 };
                 prompts += 1;
                 let purpose = decision.prompt.purpose.name();
-                if best.get(purpose).is_none_or(|(held, _)| cost < *held) {
-                    let at = Shown {
+                found.push((
+                    purpose,
+                    cost,
+                    Shown {
                         recording: name.clone(),
-                        seat,
+                        seat: *seat,
                         prompt: prompts,
                         view,
-                    };
+                        prompt_view: (*decision.prompt).clone(),
+                    },
+                ));
+            }
+            found
+        });
+        let mut best: BTreeMap<&'static str, ((bool, usize), Shown)> = BTreeMap::new();
+        for found in per_recording {
+            for (purpose, cost, at) in found {
+                if best.get(purpose).is_none_or(|(held, _)| cost < *held) {
                     best.insert(purpose, (cost, at));
                 }
             }
@@ -181,16 +195,11 @@ fn open(name: &str, class: SizeClass, size: Size, at: &Shown) -> Open {
     let moment = Moment::from_str(&format!("prompt:{}", at.prompt)).expect("a prompt moment");
     page.seek(&moment).unwrap_or_else(|why| panic!("{why}"));
     page.step(Duration::from_millis(300));
-    let views = recordings::find(name, at.seat).expect("recording");
-    let views = Recording(views.to_vec()).views().expect("views");
-    let Status::Deciding { decision } = &views[at.view].view.status else {
-        unreachable!("the view holds a decision");
-    };
     let clock = page.now();
     Open {
         page,
         clock,
-        prompt: (*decision.prompt).clone(),
+        prompt: at.prompt_view.clone(),
     }
 }
 
@@ -282,75 +291,84 @@ impl Open {
 
 #[test]
 fn a_press_delivered_twice_or_ten_times_sends_one_command_on_every_prompt() {
-    let mut played = 0;
-    let mut submitting = 0;
-    for (purpose, at) in shown() {
-        for (class, size) in [
-            (SizeClass::Regular, WIDE_WINDOW),
-            (SizeClass::Compact, NARROW_WINDOW),
-        ] {
-            let name = &at.recording;
-            let mut first = open(name, class, size, at);
-            // A prompt that takes several picks is meant to be pressed again: each reply opens
-            // it at a new revision, and every press after one is a new submit.
-            let repeats = matches!(&first.prompt.body, ShapeBody::Pick { most, .. } if *most > 1);
-            for (target, point) in first.targets() {
-                let context = format!("{purpose} in {name} at {size:?}: {target}");
-                let mut single = open(name, class, size, at);
-                single.tap(point);
-                let expected = single.submitted();
-                // Every trial runs the same number of ticks, so that a looping animation is at
-                // the same phase when the frames are compared.
-                (0..PRESSES).for_each(|_| _ = single.tick());
-                let after_single = single.settled();
+    let cases: Vec<_> = shown()
+        .iter()
+        .flat_map(|(&purpose, at)| {
+            [
+                (SizeClass::Regular, WIDE_WINDOW),
+                (SizeClass::Compact, NARROW_WINDOW),
+            ]
+            .into_iter()
+            .map(move |(class, size)| (purpose, at, class, size))
+        })
+        .collect();
+    let counts = runner::each(&cases, |&(purpose, at, class, size)| {
+        let mut played = 0;
+        let mut submitting = 0;
+        let name = &at.recording;
+        let mut first = open(name, class, size, at);
+        // A prompt that takes several picks is meant to be pressed again: each reply opens
+        // it at a new revision, and every press after one is a new submit.
+        let repeats = matches!(&first.prompt.body, ShapeBody::Pick { most, .. } if *most > 1);
+        for (target, point) in first.targets() {
+            let context = format!("{purpose} in {name} at {size:?}: {target}");
+            let mut single = open(name, class, size, at);
+            single.tap(point);
+            let expected = single.submitted();
+            // Every trial runs the same number of ticks, so that a looping animation is at
+            // the same phase when the frames are compared.
+            (0..PRESSES).for_each(|_| _ = single.tick());
+            let after_single = single.settled();
 
-                let mut twice = open(name, class, size, at);
-                twice.tap(point);
-                twice.tap(point);
-                assert_eq!(twice.submitted(), expected, "twice in one tick, {context}");
-                (0..PRESSES).for_each(|_| _ = twice.tick());
-                // A press that submits nothing is a local toggle, such as the button that
-                // swaps the tray for the table: two presses undo each other, by design.
-                let submits = expected > 0;
-                submitting += usize::from(submits);
-                let seen = twice.settled();
+            let mut twice = open(name, class, size, at);
+            twice.tap(point);
+            twice.tap(point);
+            assert_eq!(twice.submitted(), expected, "twice in one tick, {context}");
+            (0..PRESSES).for_each(|_| _ = twice.tick());
+            // A press that submits nothing is a local toggle, such as the button that
+            // swaps the tray for the table: two presses undo each other, by design.
+            let submits = expected > 0;
+            submitting += usize::from(submits);
+            let seen = twice.settled();
+            if submits {
+                assert_eq!(
+                    differences(&seen, &after_single),
+                    None,
+                    "after twice, {context}"
+                );
+            }
+
+            let mut ten = open(name, class, size, at);
+            let is_card = target.starts_with("Card");
+            let mut sent = 0;
+            for _ in 0..PRESSES {
+                ten.tap(point);
+                let now = ten.submitted();
+                sent += now;
+                if repeats && is_card && now > 0 {
+                    ten.reopen();
+                }
+                ten.tick();
+            }
+            if repeats && is_card {
+                assert_eq!(sent, expected * PRESSES, "{PRESSES} picks, {context}");
+            } else {
+                assert_eq!(sent, expected, "{PRESSES} ticks, {context}");
+                let seen = ten.settled();
                 if submits {
                     assert_eq!(
                         differences(&seen, &after_single),
                         None,
-                        "after twice, {context}"
+                        "after ten, {context}"
                     );
                 }
-
-                let mut ten = open(name, class, size, at);
-                let is_card = target.starts_with("Card");
-                let mut sent = 0;
-                for _ in 0..PRESSES {
-                    ten.tap(point);
-                    let now = ten.submitted();
-                    sent += now;
-                    if repeats && is_card && now > 0 {
-                        ten.reopen();
-                    }
-                    ten.tick();
-                }
-                if repeats && is_card {
-                    assert_eq!(sent, expected * PRESSES, "{PRESSES} picks, {context}");
-                } else {
-                    assert_eq!(sent, expected, "{PRESSES} ticks, {context}");
-                    let seen = ten.settled();
-                    if submits {
-                        assert_eq!(
-                            differences(&seen, &after_single),
-                            None,
-                            "after ten, {context}"
-                        );
-                    }
-                }
-                played += 1;
             }
+            played += 1;
         }
-    }
+        (played, submitting)
+    });
+    let played: usize = counts.iter().map(|&(p, _)| p).sum();
+    let submitting: usize = counts.iter().map(|&(_, s)| s).sum();
     assert!(played > 0, "no prompt had anything to press");
     assert!(
         submitting > 0,
