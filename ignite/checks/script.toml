@@ -136,6 +136,19 @@ kind = "regression"
 adapter = "jsonl"
 platforms = ["macos", "windows"]
 defer_platforms = ["windows"]
+# Only desktop host, update, and library handoff work needs a worker that can run the swap.
+# Shared client and engine changes still invalidate the check through its inputs below.
+dispatch_paths = [
+  "client/crates/beryl_desktop/**",
+  "client/crates/beryl_update/**",
+  "client/crates/beryl_client/include/**",
+  "client/crates/beryl_client/src/app/swap.rs",
+  "client/crates/beryl_client/src/ffi/exports.rs",
+  "client/crates/beryl_client/src/ffi/mod.rs",
+  "client/crates/beryl_client/src/ffi/new.rs",
+  "client/crates/beryl_client/src/ffi/types.rs",
+  "tools/src/beryl_tools/client/swap_check.py",
+]
 needs = ["python-env"]
 list = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app list native-swap"
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app run native-swap {checks}"

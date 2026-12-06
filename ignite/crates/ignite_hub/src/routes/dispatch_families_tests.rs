@@ -229,6 +229,55 @@ inputs = ["engine/crates/**", "client/**"]
 }
 
 #[test]
+fn a_linux_worker_can_take_shared_client_work_that_invalidates_the_desktop_swap_check() {
+    let manifest = Manifest::from_files(&[(
+        PathBuf::from("desktop.toml"),
+        r#"
+[family.native-swap]
+kind = "regression"
+adapter = "jsonl"
+platforms = ["macos", "windows"]
+list = "list"
+run = "run"
+inputs = ["client/**", "engine/**"]
+dispatch_paths = ["client/desktop/**"]
+"#
+        .to_owned(),
+    )])
+    .unwrap();
+    for (path, linux_can_take) in [
+        ("client/scene/src/prompt.rs", true),
+        ("client/desktop/src/swap.rs", false),
+    ] {
+        let mut conn = open();
+        publish(&conn, &manifest).unwrap();
+        register(&mut conn, "m-linux", "linux", &["portable"]);
+        register(&mut conn, "m-mac", "macos", &["portable", "native-swap"]);
+        let ticket = file(&mut conn, &[("change the client", &[], &[])]).remove(0);
+        conn.execute(
+            "UPDATE tickets SET acceptance = ?1 WHERE id = ?2",
+            (format!("Exercise `{path}`."), ticket.as_str()),
+        )
+        .unwrap();
+        let mut linux = free("m-linux", &[]);
+        linux["os"] = json!("linux");
+        linux["room"] = json!({"start": 1, "providers": [{"name": "claude", "tiers": []}]});
+        linux["explain"] = json!(true);
+        let reply = ask(&mut conn, &linux, at(1.0));
+        if linux_can_take {
+            assert_eq!(reply["ticket"], ticket.as_str(), "{reply}");
+        } else {
+            assert_eq!(
+                reply["nothing"],
+                format!("{ticket} needs check families this machine cannot run: native-swap")
+            );
+            let mac = ask(&mut conn, &free("m-mac", &["local_a"]), at(2.0));
+            assert_eq!(mac["ticket"], ticket.as_str(), "{mac}");
+        }
+    }
+}
+
+#[test]
 fn a_warm_machine_without_the_family_cannot_defer_a_suitable_asker() {
     let mut conn = open();
     declare(&conn, "\"any\"");
