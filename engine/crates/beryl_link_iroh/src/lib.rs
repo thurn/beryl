@@ -84,6 +84,10 @@ pub enum RelayChoice {
     #[default]
     Default,
     Url(String),
+    /// The custom relay at this URL, with the endpoint bound only on IPv4 loopback and port
+    /// mapping and network reports off, as for `Disabled`. A test points it at a relay on
+    /// loopback, so that the endpoint sends nothing beyond the machine.
+    LoopbackUrl(String),
     /// Bind only on IPv4 loopback and disable all Internet discovery.
     Disabled,
 }
@@ -225,22 +229,32 @@ async fn bind(
     let builder = Endpoint::builder(presets::Minimal)
         .secret_key(identity.0)
         .alpns(vec![ALPN.to_vec()]);
+    let custom = |url: &str| {
+        relay_url(url)
+            .map(|url| RelayMode::custom([url]))
+            .ok_or_else(|| LinkError::Refused("The Beryl relay URL is invalid.".into()))
+    };
     let builder = match relay {
         RelayChoice::Default => builder.relay_mode(RelayMode::Default),
-        RelayChoice::Url(url) => {
-            let url = relay_url(&url)
-                .ok_or_else(|| LinkError::Refused("The Beryl relay URL is invalid.".into()))?;
-            builder.relay_mode(RelayMode::custom([url]))
-        }
-        RelayChoice::Disabled => builder
-            .relay_mode(RelayMode::Disabled)
-            .portmapper_config(PortmapperConfig::Disabled)
-            .net_report_config(NetReportConfig::minimal())
-            .clear_ip_transports()
-            .bind_addr((Ipv4Addr::LOCALHOST, local_port))
-            .map_err(io_error)?,
+        RelayChoice::Url(url) => builder.relay_mode(custom(&url)?),
+        RelayChoice::LoopbackUrl(url) => local_only(builder.relay_mode(custom(&url)?), local_port)?,
+        RelayChoice::Disabled => local_only(builder.relay_mode(RelayMode::Disabled), local_port)?,
     };
     builder.bind().await.map_err(io_error)
+}
+
+/// `builder` bound only on IPv4 loopback at `local_port`, with no port mapping and the smallest
+/// network report, so that the endpoint opens no socket a remote host could reach.
+fn local_only(
+    builder: iroh::endpoint::Builder,
+    local_port: u16,
+) -> Result<iroh::endpoint::Builder, LinkError> {
+    builder
+        .portmapper_config(PortmapperConfig::Disabled)
+        .net_report_config(NetReportConfig::minimal())
+        .clear_ip_transports()
+        .bind_addr((Ipv4Addr::LOCALHOST, local_port))
+        .map_err(io_error)
 }
 
 fn wait<T: Send>(

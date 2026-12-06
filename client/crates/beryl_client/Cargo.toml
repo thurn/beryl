@@ -160,6 +160,11 @@ beryl_test_files = { path = "../../../engine/crates/beryl_test_files" }
 beryl_client = { path = ".", features = ["tools"] }
 # Give live table tests separate, temporary host and guest profiles.
 tempfile = "3"
+# The list of network clients and their limits, and the table relay's endpoint, which
+# `tests/all/offline_services.rs` drives against closed loopback ports. They replace nothing:
+# the client already links both through beryl_art and beryl_table_session.
+beryl_net = { path = "../../../engine/crates/beryl_net" }
+beryl_link_iroh = { path = "../../../engine/crates/beryl_link_iroh" }
 
 # A `CAMetalLayer` with no window, which `tests/all/surface_window.rs` attaches through
 # `beryl_client_surface_window` as a macOS host would. The release beryl_host already links.

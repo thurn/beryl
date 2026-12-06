@@ -26,6 +26,7 @@ mod mobile_settings;
 #[cfg(target_os = "macos")]
 mod native_crash;
 mod nav_game;
+mod offline_services;
 mod playground;
 mod session;
 mod settings;

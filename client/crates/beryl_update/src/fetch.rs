@@ -36,7 +36,8 @@ pub trait Http: Send {
     ///
     /// # Errors
     ///
-    /// When no answer arrives: the connection fails or times out.
+    /// When no answer arrives: the connection fails or times out. A failed connection's own I/O
+    /// error, such as a refused connection, comes back as it is.
     fn get(&self, request: &Request<'_>) -> io::Result<Response>;
 }
 
@@ -113,7 +114,7 @@ impl Http for Ureq {
         if request.from > 0 {
             call = call.header("Range", format!("bytes={}-", request.from));
         }
-        let response = call.call().map_err(io::Error::other)?;
+        let response = call.call().map_err(ureq::Error::into_io)?;
         let status = response.status().as_u16();
         let etag = response
             .headers()

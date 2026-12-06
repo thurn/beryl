@@ -40,7 +40,13 @@ impl Senders {
     /// The senders a build uses.
     #[must_use]
     pub fn standard() -> Self {
-        let http = agent();
+        Self::standard_within(REQUEST_LIMITS)
+    }
+
+    /// The senders a build uses, bounded by `limits`, which a test makes short.
+    #[must_use]
+    pub fn standard_within(limits: beryl_net::Limits) -> Self {
+        let http = agent_within(limits);
         Self([
             Box::new(Analytics(http.clone())),
             Box::new(Envelope(http.clone())),
