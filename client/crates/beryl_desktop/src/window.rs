@@ -330,6 +330,13 @@ impl Running {
 }
 
 /// Gives `client` the window at its current size and scale.
+#[cfg_attr(
+    not(target_os = "macos"),
+    expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "on macOS Layer owns a Retained<CAMetalLayer>"
+    )
+)]
 fn attach(
     client: &mut Client,
     window: &Window,
