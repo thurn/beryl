@@ -3,6 +3,7 @@
 import os
 import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -167,3 +168,27 @@ def test_native_profiles_relink_changed_path_dependencies_without_incremental_re
     assert "beryl_card_store" not in {
         path.name.rsplit("-", 1)[0] for path in incremental.iterdir()
     }
+
+
+def test_client_test_profile_keeps_hot_crates_optimized_and_upper_crates_unoptimized() -> (
+    None
+):
+    profiles = tomllib.loads((paths.WORKSPACE.parent / "Cargo.toml").read_text())[
+        "profile"
+    ]
+    assert profiles["test"]["opt-level"] == 1
+    assert profiles["test"]["lto"] is False
+    for hot in ("app_client", "beryl_inspect"):
+        assert profiles["dev"]["package"][hot]["opt-level"] == 2, hot
+    upper = profiles["test"]["package"]
+    for name in (
+        "beryl_assets",
+        "beryl_client",
+        "beryl_desktop",
+        "beryl_record",
+        "beryl_telemetry",
+        "beryl_update",
+    ):
+        assert upper[name]["opt-level"] == 0, name
+    for kept_optimized in ("beryl_host", "beryl_pictures", "beryl_render"):
+        assert kept_optimized not in upper, kept_optimized

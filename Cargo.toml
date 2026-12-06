@@ -269,6 +269,25 @@ lto = "thin"
 opt-level = 1
 lto = false
 
+# Upper-layer application, asset, telemetry, updater, desktop, and recorder crates are not linked
+# by the `client` inspector binary (`client-interface`), and their tests are I/O- or harness-bound
+# (texture encoding stays at opt-level 3 in `ctt*` and `fast_image_resize`). Compiling them and
+# their test binaries at opt-level 0 avoids LLVM optimization and local ThinLTO on `client-tests`
+# and `client` builds without regressing `client-interface`, `beryl_host`, `beryl_render`, or
+# `beryl_pictures` execution.
+[profile.test.package.beryl_assets]
+opt-level = 0
+[profile.test.package.beryl_client]
+opt-level = 0
+[profile.test.package.beryl_desktop]
+opt-level = 0
+[profile.test.package.beryl_record]
+opt-level = 0
+[profile.test.package.beryl_telemetry]
+opt-level = 0
+[profile.test.package.beryl_update]
+opt-level = 0
+
 [patch.crates-io]
 # Match the main workspace's netwatch patch for routing constants that iOS libc lacks.
 netwatch = { git = "https://github.com/n0-computer/net-tools", rev = "c8d6e3efdb65e038451738cea63e327d9b4cbeaf" }

@@ -1655,5 +1655,10 @@
     "label": "Cut `client-test` execution CPU by 37.2% (1,469.64 to 922.85 CPU-seconds across 1,987 tests) without dropping assertions: `cli::listing::list` (`recordings::list_limit`) only plays the first 95 sorted entries when `--full` and `--json` are off and `cli::list_cuts_its_output_unless_full` verifies `--full` on a >100-entry prefix (223.59 to 9.34 CPU-s); `app_client::driver::Page` skips redundant `render()` calls when already rendered at `self.now`, shares `play_through()` between `moments()` and `steps()`, and evaluates `AtCheckTimes` and `EveryTick` in one pass via `check_over_time_both` (differential 148.17 to 75.84 CPU-s); `beryl_pictures::pictures::light::first_lights` scans each recording in a single pass using non-looking frames until a new light appears (244.34 to 116.05 CPU-s across 8 shards); `specs::every_card_spec_moment_opens_and_plays_to_its_end` uses a 64ms step size (129.82 to 57.69 CPU-s); and `prompts_double_press` inspects raw `GAME_UPDATE` JSON for `Purpose` and caches `prompt_time` across trials (74.49 to 45.95 CPU-s).",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Root `Cargo.toml` now compiles six upper-layer client crates (`beryl_assets`, `beryl_client`, `beryl_desktop`, `beryl_record`, `beryl_telemetry`, `beryl_update`) at `opt-level = 0` under `[profile.test]`, while keeping `kit_*`, `game_*`, `app_screens`, `beryl_host`, `beryl_render`, `beryl_pictures` at `opt-level = 1` and `app_client`, `beryl_inspect` at `opt-level = 2` so `client-interface` and compute-heavy tests do not regress. Also updated `client/crates/client_workspace_hack/Cargo.toml`'s Linux tables (`syn`, `cc`, `data-encoding`, `proc-macro2`, `quote`) so 26 of 27 client packages on Linux stop falling back to whole-workspace `client-tests` builds. A non-incremental rebuild of the six upper-layer packages dropped from 386.7 to 129.0 CPU-seconds (-66.6%), while `client-interface` (`pay-default`) stayed at 2.14 vs 2.13 CPU-seconds.",
+    "metric": "bead.core-minutes",
+    "expect": "down"
   }
 ]
