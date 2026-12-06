@@ -1577,6 +1577,18 @@
         "value": 460,
         "note": "The most room the desktop's action dock takes across: `.dock`'s `max-width` in `ui/src/screens/styles/controls.css`."
       },
+      "DOCK_SHORT_WINDOW_HEIGHT": {
+        "value": 820,
+        "note": "Desktop window height below which the action dock drops toward `DOCK_SHORT_BOTTOM` so multi-row prompt bars clear lower-right permanents and hand cards."
+      },
+      "DOCK_MIN_WINDOW_HEIGHT": {
+        "value": 640,
+        "note": "Minimum desktop window height at which the action dock reaches `DOCK_SHORT_BOTTOM`."
+      },
+      "DOCK_SHORT_BOTTOM": {
+        "value": 36,
+        "note": "Bottom inset of the action dock at `DOCK_MIN_WINDOW_HEIGHT`, leaving room for the turn-action caption under the primary button."
+      },
       "LONG_QUESTION_EXTENSION": {
         "value": 110,
         "note": "How far a long question extends to the left of the action dock."

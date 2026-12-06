@@ -11,7 +11,8 @@ use kit_base::data::{
     hud::StepTrack,
     profiles::{Piece, SlotName},
 };
-use kit_base::tokens::space;
+use kit_base::geometry::Rect;
+use kit_base::tokens::{size, space};
 use kit_scene::{Context, Feature, StateUpdate};
 use kit_ui::element::{Element, row};
 use kit_ui::layout::Layer;
@@ -24,6 +25,28 @@ use game_table::words::Words;
 mod view;
 pub use view::table_tracks;
 use view::{StopTips, game_steps};
+
+/// Where `side`'s desktop step-stop grid lies in logical points, when the profile draws it on
+/// the table.
+#[must_use]
+pub fn bounds(side: Side, profile: game_table::profiles::Profile) -> Option<Rect> {
+    profile
+        .data()
+        .hud
+        .table
+        .contains(&Piece::StepStops)
+        .then(|| {
+            let centre = super::players::face_centre(side, profile);
+            let width = size::STEPS_WIDTH;
+            let height = 2.0 * size::STEP + size::STEP_ROW_GAP;
+            Rect {
+                x: centre.x - width / 2.0,
+                y: centre.y - height / 2.0,
+                width,
+                height,
+            }
+        })
+}
 
 /// A stop toggle or a press that opens or closes the phone's phase drawer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

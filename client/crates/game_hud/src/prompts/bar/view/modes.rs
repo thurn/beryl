@@ -1,10 +1,11 @@
 //! Adapts the spell's modes and the profile's chooser space to the card chooser.
 
 use beryl_protocol::prompt::{ButtonId, PromptView};
+use beryl_protocol::protocol::Side;
 use kit_base::data::profiles::SlotName;
 use kit_base::geometry::Rect;
 use kit_base::pose::Curve;
-use kit_base::tokens::{ratio, size, type_style};
+use kit_base::tokens::{ratio, size, space, type_style};
 use kit_ui::element::{Align, Element, Justify, Shown, Timing, column, row};
 use kit_ui::input::FaceSize;
 use kit_ui::widgets::{
@@ -130,6 +131,9 @@ fn panel(slots: Option<&PromptSlots<'_>>, input: &HudIn<'_>) -> Panel {
         let tray = input.profile.tray();
         let (mut area, scale) = tray.on_window(window);
         area.height += size::BUTTON_HEIGHT;
+        if let Some(steps) = crate::hud::steps::bounds(Side::You, input.profile) {
+            area.height = area.height.min((steps.y - space::S - area.y).max(0.0));
+        }
         return Panel {
             area,
             landscape,

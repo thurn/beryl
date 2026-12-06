@@ -15,6 +15,17 @@ use crate::prompts::has_browser;
 pub(super) fn toggle(prompt: &PromptView, input: &HudIn<'_>) -> Option<Element> {
     let slot = input.profile.slot(SlotName::PromptBrowser)?.rect;
     has_browser(prompt).then(|| {
+        let height = slot.height.max(input.profile.data().checks.target_points);
+        // On the shortest desktop windows the scaled card tray reaches into the slot's fixed
+        // upper-right inset. Lift the toggle above the tray so it clears the tray cards without
+        // moving larger windows where the slot already sits to the tray's right.
+        let mut y = slot.y;
+        if input.profile.data().hud.floating_prompt.is_none() {
+            let (tray, _) = input.profile.tray().on_window(input.window.size);
+            if slot.x < tray.x + tray.width + space::S && y + height > tray.y {
+                y = (tray.y - height - space::S).max(input.window.safe_area.top + space::S);
+            }
+        }
         // The chooser's upper-right button changes its label when pressed (3SEgIYXJgdQ 8:40.9,
         // 9-iWvWANENU 34:27.7, 6aai5sMxV1o 4:33.4).
         let mut toggle = if input.browser_hidden {
@@ -24,10 +35,10 @@ pub(super) fn toggle(prompt: &PromptView, input: &HudIn<'_>) -> Option<Element> 
         }
         .width(slot.width)
         .min_width(0.0)
-        .height(slot.height.max(input.profile.data().checks.target_points))
+        .height(height)
         .on_press(Message::ToggleBrowser);
         toggle.style.padding = [0.0, space::S * 2.0, 0.0, space::S * 2.0];
-        toggle.anchor = Some(Anchor::Point(Vec2::new(slot.x, slot.y), Vec2::ZERO));
+        toggle.anchor = Some(Anchor::Point(Vec2::new(slot.x, y), Vec2::ZERO));
         toggle.layer_depth = LayerDepth::AboveCards;
         toggle
     })

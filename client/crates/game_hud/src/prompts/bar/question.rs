@@ -40,7 +40,19 @@ pub(super) fn bar_column(profile: Profile) -> Element {
         let root_right = window.size.width - window.safe_area.right - DOCK_RIGHT;
         let root_bottom = window.size.height - window.safe_area.bottom - DOCK_BOTTOM;
         let left = bounds.x + bounds.width - root_right;
-        let top = bounds.y + bounds.height - root_bottom;
+        // On desktop windows shorter than `DOCK_SHORT_WINDOW_HEIGHT`, the fixed bottom inset
+        // lifts a multi-row prompt bar over the lower-right battlefield and the opening hand.
+        // Drop the dock toward `DOCK_SHORT_BOTTOM` (leaving room for the turn-action caption
+        // under the primary button) on short windows without moving taller ones.
+        let short_drop = if window.size.height < size::DOCK_SHORT_WINDOW_HEIGHT {
+            let span = size::DOCK_SHORT_WINDOW_HEIGHT - size::DOCK_MIN_WINDOW_HEIGHT;
+            let fraction =
+                ((size::DOCK_SHORT_WINDOW_HEIGHT - window.size.height) / span).clamp(0.0, 1.0);
+            fraction * (DOCK_BOTTOM - size::DOCK_SHORT_BOTTOM)
+        } else {
+            0.0
+        };
+        let top = bounds.y + bounds.height - root_bottom + short_drop;
         // Keep the column in the root's flex layout so its title wraps with the buttons.
         // The desktop's phase stops stay beside the life total even when a smaller window
         // brings them close to the action dock. Wrap the dock before it reaches those stops.

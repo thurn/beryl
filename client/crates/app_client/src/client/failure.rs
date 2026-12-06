@@ -4,6 +4,11 @@
 use super::{Client, SessionCommand};
 pub use app_screens::failure::Failure;
 use app_screens::failure::{self, Press};
+use app_screens::screens::Screen;
+use beryl_protocol::protocol::Side;
+use game_table::profiles::Profile;
+use kit_base::data::profiles::SlotName;
+use kit_base::tokens::space;
 use kit_scene::SizeClass;
 use kit_ui::element::floats;
 
@@ -33,10 +38,25 @@ impl Client {
         }
     }
 
-    /// Puts the notice at the middle of the screen's top edge, inside the safe area.
+    /// Puts the notice at the middle of the screen's top edge, inside the safe area. On short
+    /// desktop game screens where the notice would cover the opponent's step stops, places it
+    /// centred below the opponent's life orb instead.
     pub(super) fn place_failure(&mut self) {
         let (band, width) = (self.failure_band(), self.window.size.width);
-        let look = failure::look(width, self.layout_window().safe_area.top, band);
+        let window = self.layout_window();
+        let mut look = failure::look(width, window.safe_area.top, band);
+        if band == 0.0
+            && self.features.screen == Screen::Game
+            && let Some(notice) = self.layer.float_size(floats::FAILURE)
+        {
+            let profile = Profile::for_window(&self.data().profiles, window);
+            if let Some(steps) = game_hud::hud::steps::bounds(Side::Opponent, profile)
+                && look.point.y + notice.y > steps.y
+                && let Some(orb) = profile.slot(SlotName::PlayerOpponent)
+            {
+                look.point.y = orb.rect.y + orb.rect.height + space::S;
+            }
+        }
         self.layer.set_float_look(floats::FAILURE, look);
     }
 
