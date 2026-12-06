@@ -70,6 +70,7 @@ mod nav_input;
 mod nav_routing;
 mod notices;
 mod object_states;
+mod opening_hand;
 mod orb;
 mod order_touch;
 mod own;

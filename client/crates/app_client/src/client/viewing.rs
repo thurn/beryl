@@ -102,6 +102,18 @@ impl Opening {
         self.spin_due().is_some_and(|until| now < until)
     }
 
+    /// Whether `show` has just finished a script whose view changes the opening screen, so
+    /// `viewing_frame` must rebuild the screen and place the opening's boxes on the next frame
+    /// before opening prompts become pressable.
+    pub(super) fn view_pending(&self, show: &game_play::play::Show) -> bool {
+        if show.views_shown() == self.views_shown {
+            return false;
+        }
+        let was_opening = self.shown || show.table().hand_away();
+        let played = show.shown().map(|update| &update.view);
+        was_opening || played.is_some_and(opening::in_opening)
+    }
+
     /// When the opening's coin stops spinning, while it spins.
     pub(super) fn spin_due(&self) -> Option<u64> {
         match self.reveal {

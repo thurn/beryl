@@ -80,8 +80,11 @@ impl Client {
         builder.layout_work(layout_nodes, text_runs);
         builder.placement_work(self.show.table().take_placed(), self.show.take_compiled());
         builder.focus_work(self.features.navigation.take_probes());
-        // The bug report is drawn whether or not the table has settled (`bug`).
-        let settled = self.show.settled();
+        // The bug report is drawn whether or not the table has settled (`bug`). Hold back prompts
+        // that wait for the table until `viewing_frame` has rebuilt the opening screen for any
+        // script that just finished in `show.frame`, so Keep cannot be pressed before the opening
+        // places the hand's cards in its boxes.
+        let settled = self.show.settled() && !self.features.opening.view_pending(&self.show);
         self.features.layer_open = reporting || settled || seen_cards;
         own::focus_catalog_prompt(&mut self.features, &mut self.layer, settled);
         let faces = self.show.faces();
@@ -147,10 +150,12 @@ impl Client {
         // next frame, and a prompt whose view has just played out draws its marks in it.
         let own_due = self.features.prompts.due() && self.show.settled();
         let inspecting = self.features.inspector().needs_frame(self.hovered_slot());
+        let opening_pending = self.features.opening.view_pending(&self.show);
         self.wake = if transitioning
             || hover_pose_changed
             || self.seen_cards_need_layout(table_now)
             || own_due
+            || opening_pending
             || inspecting
             || self
                 .features

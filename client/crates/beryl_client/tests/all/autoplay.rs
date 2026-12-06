@@ -114,24 +114,17 @@ impl Verdict for StopAt {
     }
 }
 
-/// After the opening hand is kept, the table still shows the last opening view while the
-/// scripts after it wait to play. Seed 26 presses a hand card in that window, and while the
-/// click awaited the session's reply, the opening and the desktop hand held below the window
-/// under it came back for a frame, so the hand was drawn below the window and slid back up
-/// (`game_hud::screens::opening::shown`). A fixture can't hold this state, because it needs a
-/// click to await its reply while scripts still wait, so the run is played here. It keeps only
-/// the on-screen rule, which caught the fault at tick 118, so that a fault of another rule
-/// later in the run does not end it first.
-#[test]
-fn the_kept_hand_stays_in_the_window_while_a_click_awaits_its_reply() {
-    let run = run(26, Seat::P0, REGULAR_WINDOW);
-    let failure = Autoplay::new(run.clone())
+/// Plays `seed` from `seat` on the regular desktop window until tick `stop`, keeping only the
+/// on-screen rule so a fault of another rule later in the run does not end it first.
+fn assert_on_screen_until(seed: u64, seat: Seat, stop: u32) {
+    let run = run(seed, seat, REGULAR_WINDOW);
+    let failure = Autoplay::new(run)
         .checking(Box::new(|frame, context| {
             let mut faults = game_probe::agent::check(frame, context);
             faults.retain(|fault| fault.rule == Rule::OnScreen);
             faults
         }))
-        .judged_by(Box::new(StopAt(130)))
+        .judged_by(Box::new(StopAt(stop)))
         .play()
         .expect_err("the test stops the run");
     assert!(
@@ -158,6 +151,36 @@ fn the_game_log_stays_reachable_when_hovering_a_card() {
         matches!(&failure.why, Why::Verdict(why) if why == STOPPED),
         "{failure}"
     );
+}
+
+/// After the opening hand is kept, the table still shows the last opening view while the
+/// scripts after it wait to play. Seed 26 presses a hand card in that window, and while the
+/// click awaited the session's reply, the opening and the desktop hand held below the window
+/// under it came back for a frame, so the hand was drawn below the window and slid back up
+/// (`game_hud::screens::opening::shown`). A fixture can't hold this state, because it needs a
+/// click to await its reply while scripts still wait, so the run is played here.
+#[test]
+fn the_kept_hand_stays_in_the_window_while_a_click_awaits_its_reply() {
+    assert_on_screen_until(26, Seat::P0, 130);
+}
+
+/// Pressing Undo after keeping returns the newest view to the turn-0 mulligan while turn-1
+/// scripts are still playing, and pressing Keep 7 as soon as the table catches up used to end
+/// the opening before the opening screen had shown the hand in its boxes. A fixture can't hold
+/// a live Undo and Keep 7 across settling scripts, so these runs are played here.
+#[test]
+fn the_kept_hand_stays_in_the_window_after_undo() {
+    for (seed, stop) in [(28, 200), (14, 215), (20, 875), (53, 335)] {
+        assert_on_screen_until(seed, Seat::P0, stop);
+    }
+}
+
+/// Pressing Keep 7 on the frame a mulligan's deal script finishes used to end the opening before
+/// the opening screen had moved the new hand from its hand-away position into the opening's
+/// boxes. A fixture can't hold a live Keep 7 on the settling frame, so seed 33 is played here.
+#[test]
+fn the_kept_hand_stays_in_the_window_on_an_early_keep() {
+    assert_on_screen_until(33, Seat::P1, 595);
 }
 
 /// A session that plays the real game but never offers the viewer a decision: each view in

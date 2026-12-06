@@ -190,10 +190,11 @@ impl Table {
     }
 
     /// Notes that the card in `slot` moves from `from`, as `(length, curve)` says, starting at
-    /// the next frame.
+    /// the next frame. A zero-length move completes at once, so no pending move is queued that
+    /// would report `from` before the next frame runs `advance_shown`.
     fn start_move(&mut self, slot: usize, from: Pose, (length, curve): (u64, Curve)) {
         self.shown.moves.retain(|&(card, _)| card != slot);
-        if self.reduce_motion {
+        if self.reduce_motion || length == 0 {
             return;
         }
         let moving = Move {
