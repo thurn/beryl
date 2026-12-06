@@ -68,9 +68,11 @@ impl Host {
         // The run must also be of the same command: a verb run again in a new process reuses
         // the request IDs of the process that died (see `runs_command`).
         let commit = head::commit_at(&call.spec.cwd).map(|at| at.to_string());
-        if let Some(run) = self.starter.find(&call.request_id).filter(|run| {
-            runs_command(run, &call.spec.args, &call.spec.cwd, commit.as_deref())
-        }) {
+        if let Some(run) = self
+            .starter
+            .find(&call.request_id)
+            .filter(|run| runs_command(run, &call.spec.args, &call.spec.cwd, commit.as_deref()))
+        {
             return Err(RunReply::Started { run });
         }
         let Some(activity) = self.remote(ctx, &call.handle) else {
