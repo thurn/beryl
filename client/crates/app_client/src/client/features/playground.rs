@@ -7,9 +7,11 @@ use app_screens::screens::gallery;
 use app_screens::screens::start::{self, StartScreen};
 use app_screens::screens::testing::dock::{self, PlaygroundDock};
 use app_screens::screens::testing::{self, TestingScreen};
+use beryl_protocol::protocol::Side;
+use game_hud::hud::players::face_centre;
 use glam::Vec2;
-use kit_base::data::profiles::SlotName;
-use kit_base::tokens::size;
+use kit_base::data::profiles::{Piece, SlotName};
+use kit_base::tokens::{size, space};
 use kit_scene::Pressed;
 use kit_scene::input::KeyResponse;
 use kit_ui::element::{Action, Element};
@@ -108,10 +110,25 @@ impl Mounted for PlaygroundDock {
                 Vec2::new(corner.x + size::ICON_BUTTON + size::CORNER_GAP, corner.y)
             },
         );
+        let (header_max_width, list_max_width) =
+            if inputs.profile.data().hud.table.contains(&Piece::StepStops) {
+                let face = face_centre(Side::Opponent, inputs.profile);
+                let stops_top = face.y - size::STEP - size::STEP_ROW_GAP / 2.0;
+                let stops_left = face.x - size::STEPS_WIDTH / 2.0;
+                let clear = (stops_left - space::S - at.x).max(size::BUTTON_MIN_WIDTH);
+                (
+                    (at.y + size::BUTTON_HEIGHT > stops_top).then_some(clear),
+                    Some(clear),
+                )
+            } else {
+                (None, None)
+            };
         Some(slot.view(dock::Inputs {
             window: inputs.window,
             words: inputs.hud.words.clone(),
             at,
+            header_max_width,
+            list_max_width,
         }))
     }
 

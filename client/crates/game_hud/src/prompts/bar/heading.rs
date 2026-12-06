@@ -235,10 +235,28 @@ fn line(
 /// The desktop reveal browser puts its heading above the fan and its actions below it
 /// (`krskVfn2v5Q` 23:46.5, `FGsR_FGChOU` 37:08.0).
 pub(super) fn reveal_bar(prompt: &PromptView, asks: &str, input: &HudIn) -> Element {
+    let mut title = type_style::TITLE;
+    let mut body = type_style::BODY;
+    let heading_height = title.size * title.line_height
+        + if prompt.subtitle.is_empty() {
+            0.0
+        } else {
+            body.size * body.line_height
+        };
+    let mut top = input.window.safe_area.top + space::L;
+    let stops_top =
+        face_centre(Side::Opponent, input.profile).y - size::STEP - size::STEP_ROW_GAP / 2.0;
+    if top + heading_height > stops_top {
+        let min_top = input.window.safe_area.top + space::S;
+        top = (stops_top - space::S - heading_height).max(min_top);
+        let scale = ((stops_top - space::S - top) / heading_height).clamp(f32::EPSILON, 1.0);
+        title.size *= scale;
+        body.size *= scale;
+    }
     let heading = column()
         .align_items(Align::Center)
-        .child(text(asks).style(type_style::TITLE).passes(true))
-        .children(subtitle(prompt, input.words, type_style::BODY.size));
+        .child(text(asks).style(title).passes(true))
+        .children(subtitle(prompt, input.words, body.size));
     let actions = row()
         .gap(space::M)
         .children(bar_buttons(prompt).map(|b| action_button(b, input.words, false)));
@@ -246,10 +264,7 @@ pub(super) fn reveal_bar(prompt: &PromptView, asks: &str, input: &HudIn) -> Elem
         face_centre(Side::You, input.profile).y + size::STEP + size::STEP_ROW_GAP / 2.0;
     let sections = centered_sections(
         input.window.size,
-        (
-            input.window.safe_area.top + space::L,
-            stops_bottom + space::S,
-        ),
+        (top, stops_bottom + space::S),
         heading,
         actions,
     );

@@ -27,9 +27,6 @@
     "client:agathas-soul-cauldron/two-cauldrons-lend-only-from-their-own-exiled-cards-pass/you/1024x640": {
       "reachable": 1
     },
-    "client:atraxa-grand-unifier/atraxa-reveals-cards-with-overlapping-types-0/you/1024x640": {
-      "text-overlap": 5
-    },
     "client:blood-artist/ignores-a-creature-that-is-exiled/you/1024x640": {
       "reachable": 1
     },
@@ -38,9 +35,6 @@
     },
     "client:cast-exile-choice/you/1024x640": {
       "overlap": 1
-    },
-    "client:choice-look/you/1024x640": {
-      "text-overlap": 6
     },
     "client:choice-many-search/you/1024x640": {
       "overlap": 2
@@ -148,9 +142,6 @@
     "client:lurrus-of-the-dream-den/the-companion-action-waits-for-its-players-main-phase/you/5120x1440": {
       "overlap": 1
     },
-    "client:malevolent-rumble/takes-a-permanent-0/you/1024x640": {
-      "text-overlap": 6
-    },
     "client:murktide-regent/delves-the-cards-its-caster-picks-0/you/1024x640": {
       "overlap": 1
     },
@@ -159,12 +150,6 @@
     },
     "client:mystic-confluence/return-two-creatures-and-draw-0/you/1024x640": {
       "overlap": 5
-    },
-    "client:narset-parter-of-veils/narsets-minus-two-takes-a-noncreature-nonland-card-0/you/1024x640": {
-      "text-overlap": 6
-    },
-    "client:narset-parter-of-veils/narsets-minus-two-takes-a-noncreature-nonland-card-bounced-0/you/1024x640": {
-      "text-overlap": 6
     },
     "client:oko-thief-of-crowns/1s-elk-under-a-later-humility-is-11/you/1024x640": {
       "reachable": 1
@@ -175,17 +160,11 @@
     "client:omniscience/with-thalia-a-free-noncreature-spell-costs-one/you/1024x640": {
       "reachable": 1
     },
-    "client:opponent-turn/you/1024x640": {
-      "text-overlap": 6
-    },
     "client:phone-attack/you/1024x640": {
       "reachable": 4
     },
     "client:polluted-delta/ability-0/you/1024x640": {
       "overlap": 1
-    },
-    "client:reveal-by-type/you/1024x640": {
-      "text-overlap": 5
     },
     "client:revealed-hand/you/1024x640": {
       "overlap": 1
@@ -213,8 +192,7 @@
       "text-overlap": 1
     },
     "client:shape-zone/you/1024x640": {
-      "overlap": 1,
-      "text-overlap": 6
+      "overlap": 1
     },
     "client:sheoldreds-edict/opponent-chooses-a-nontoken-creature-to-sacrifice-0/you/1024x640": {
       "overlap": 2
@@ -235,11 +213,6 @@
     "client:story/app_client/failure-save-failed/you/1024x640": {
       "overlap": 5
     },
-    "client:story/app_screens/playground-dock/you/1024x640": {
-      "overlap": 4,
-      "reachable": 2,
-      "text-overlap": 1
-    },
     "client:story/game_hud/choose-one-mode/you/1024x640": {
       "overlap": 2
     },
@@ -254,9 +227,6 @@
     },
     "client:story/game_hud/long-name-notice-phone/you/430x932": {
       "text-fits": 1
-    },
-    "client:story/game_hud/transformed-desktop/you/1024x640": {
-      "reachable": 1
     },
     "client:story/game_manual/draw-cards/you/1024x640": {
       "on-screen": 1
@@ -278,12 +248,6 @@
     },
     "client:stress-hand/you/1024x640": {
       "on-screen": 2
-    },
-    "client:thundertrap-trainer/an-unaffordable-offspring-cost-is-not-offered/you/1024x640": {
-      "text-overlap": 6
-    },
-    "client:thundertrap-trainer/takes-a-spell-0/you/1024x640": {
-      "text-overlap": 6
     },
     "client:time-vault/enters-tapped-and-skips-a-turn-to-untap-0/you/1024x640": {
       "overlap": 1,

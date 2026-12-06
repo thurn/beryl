@@ -86,6 +86,12 @@ pub struct Inputs {
     /// right of the game log's button, so that its open list falls clear of the opponent's
     /// life total at the edge's middle.
     pub at: Vec2,
+    /// Maximum width of the dock's header button when the button reaches down into the
+    /// opponent's step stops, keeping it to their left.
+    pub header_max_width: Option<f32>,
+    /// Maximum width of the open example list (and error note) so it stays left of the
+    /// opponent's step stops on compact desktop windows.
+    pub list_max_width: Option<f32>,
 }
 
 impl State {
@@ -170,16 +176,30 @@ impl Feature for PlaygroundDock {
         let mut header = button(&card.caption(*index, &inputs.words))
             .selected(state.open)
             .on_press(Message::Toggle);
+        if let Some(width) = inputs.header_max_width {
+            header = header.max_width(width);
+        }
+        let fit_rows = inputs.list_max_width.is_some();
+        let make_row = |message, label: &str, selected| {
+            let mut row = list_row(message, label, None).selected(selected);
+            if fit_rows && let Some(child) = row.children.first_mut() {
+                child.style.fit = true;
+            }
+            row
+        };
         let rows = (0u16..)
             .zip(&card.examples)
             .map(|(at, example)| {
-                list_row(Message::Choose(at), &example.text(&inputs.words), None)
-                    .selected(usize::from(at) == *index)
+                make_row(
+                    Message::Choose(at),
+                    &example.text(&inputs.words),
+                    usize::from(at) == *index,
+                )
             })
-            .chain(std::iter::once(list_row(
+            .chain(std::iter::once(make_row(
                 Message::Back,
                 &inputs.words.format(&Msg::screen_back()),
-                None,
+                false,
             )));
         // The button and the open list each stand at their own point of the window, and the
         // holder has no size, so that only the two take presses: a column as wide as the
@@ -190,6 +210,9 @@ impl Feature for PlaygroundDock {
                 .padding(space::S)
                 .background(color::SURFACE)
                 .max_height(inputs.window.size.height / 2.0);
+            if let Some(width) = inputs.list_max_width {
+                entries = entries.max_width(width);
+            }
             entries.anchor = Some(Anchor::Point(
                 inputs.at + Vec2::new(0.0, LIST_DROP),
                 Vec2::ZERO,
@@ -198,6 +221,9 @@ impl Feature for PlaygroundDock {
         });
         let error = (state.error.as_deref()).map(|error| {
             let mut note = text(error).style(type_style::BODY).color(color::EMBER);
+            if let Some(width) = inputs.list_max_width {
+                note = note.max_width(width);
+            }
             note.anchor = Some(Anchor::Point(
                 inputs.at + Vec2::new(0.0, LIST_DROP),
                 Vec2::ZERO,
