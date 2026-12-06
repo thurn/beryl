@@ -1,5 +1,5 @@
-//! The faults the interface tests are allowed to have today: `data/client/test-faults.json`,
-//! `{"tests": {"<test name>": {"<rule word>": <count>}}}`.
+//! The faults the interface tests are allowed to have today: `data/client/test-faults/<variant>.json`,
+//! one file per window/locale/scale variant, each `{"tests": {"<test name>": {"<rule word>": <count>}}}`.
 //!
 //! The client's interface is built in milestones, and some interface checks fail on a recording
 //! until the milestone that builds the verb, mark or placement it shows. The list lets
@@ -8,7 +8,7 @@
 //! command that lowers it, so the allowance can be removed after the fault is fixed.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use kit_probe::agent::Fault;
 
@@ -61,30 +61,80 @@ pub fn counts(faults: &[Fault]) -> Counts {
     counts
 }
 
-/// The environment variable that names another list than `data/client/test-faults.json`, for
-/// the tests of `test` itself.
+/// The environment variable that names another list (a directory of `<variant>.json` files or
+/// a single `.json` file) than `data/client/test-faults`, for the tests of `test` itself.
 pub const PATH_VARIABLE: &str = "BERYL_TEST_FAULTS";
 
-/// The path of `data/client/test-faults.json`, or of the list [`PATH_VARIABLE`] names.
+/// The path of `data/client/test-faults`, or of the list [`PATH_VARIABLE`] names.
 #[must_use]
 pub fn path() -> PathBuf {
     if let Some(path) = std::env::var_os(PATH_VARIABLE) {
         return PathBuf::from(path);
     }
-    recordings::root().join("data/client/test-faults.json")
+    recordings::root().join("data/client/test-faults")
+}
+
+/// The per-variant bucket filename stem for a test name such as
+/// `client:<recording>/<seat>/<window>[/<locale>]`. Keeping each window, locale and scale
+/// variant in its own file prevents unrelated branches from conflicting in one sorted JSON file.
+#[must_use]
+pub fn bucket(name: &str) -> String {
+    let after_seat = ["/you/", "/opponent/"]
+        .into_iter()
+        .filter_map(|marker| name.rfind(marker).map(|i| i + marker.len()))
+        .max();
+    match after_seat.map(|start| &name[start..]) {
+        Some(variant) if !variant.is_empty() => variant.replace('/', "-"),
+        _ => "other".to_owned(),
+    }
 }
 
 impl Listed {
-    /// The list as the file holds it.
+    /// The list as the directory (or single file) holds it.
     ///
     /// # Errors
     ///
-    /// When the file cannot be read or is not the list.
+    /// When the path cannot be read or is not a valid fault list.
     pub fn read() -> Result<Self, String> {
-        let path = path();
-        let text =
-            std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        Self::parse(&text).map_err(|e| format!("{}: {e}", path.display()))
+        Self::read_from(&path())
+    }
+
+    /// Reads the list from `path`, which may be a directory of `<variant>.json` files or a single
+    /// JSON file.
+    ///
+    /// # Errors
+    ///
+    /// When any file cannot be read or parsed, or a test appears in more than one file.
+    pub fn read_from(path: &Path) -> Result<Self, String> {
+        if !path.is_dir() {
+            let text =
+                std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            return Self::parse(&text).map_err(|e| format!("{}: {e}", path.display()));
+        }
+        let mut files: Vec<PathBuf> = std::fs::read_dir(path)
+            .map_err(|e| format!("{}: {e}", path.display()))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| format!("{}: {e}", path.display()))?
+            .into_iter()
+            .map(|entry| entry.path())
+            .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("json"))
+            .collect();
+        files.sort();
+        let mut tests = BTreeMap::new();
+        for file in files {
+            let text =
+                std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+            let part = Self::parse(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+            for (name, entry) in part.tests {
+                if tests.insert(name.clone(), entry).is_some() {
+                    return Err(format!(
+                        "{}: duplicate test `{name}` across fault files",
+                        file.display()
+                    ));
+                }
+            }
+        }
+        Ok(Self { tests })
     }
 
     /// The list in `text`.
@@ -108,14 +158,58 @@ impl Listed {
         text
     }
 
-    /// Writes the list to the file.
+    /// Writes the list to `data/client/test-faults/` (or the path [`PATH_VARIABLE`] names).
     ///
     /// # Errors
     ///
-    /// When the file cannot be written.
+    /// When a file cannot be written or an empty bucket file cannot be removed.
     pub fn write(&self) -> Result<(), String> {
-        let path = path();
-        std::fs::write(&path, self.text()).map_err(|e| format!("{}: {e}", path.display()))
+        self.write_to(&path())
+    }
+
+    /// Writes the list to `path`: a single JSON file when `path` ends in `.json` or is an
+    /// existing regular file, otherwise one `<variant>.json` file per variant bucket in `path`,
+    /// removing bucket files whose entries all dropped to zero.
+    ///
+    /// # Errors
+    ///
+    /// When the directory or any file cannot be written or removed.
+    pub fn write_to(&self, path: &Path) -> Result<(), String> {
+        if path.extension().and_then(|e| e.to_str()) == Some("json") || path.is_file() {
+            return std::fs::write(path, self.text())
+                .map_err(|e| format!("{}: {e}", path.display()));
+        }
+        std::fs::create_dir_all(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let mut grouped: BTreeMap<String, BTreeMap<String, Counts>> = BTreeMap::new();
+        for (name, entry) in &self.tests {
+            grouped
+                .entry(bucket(name))
+                .or_default()
+                .insert(name.clone(), entry.clone());
+        }
+        for (name, tests) in &grouped {
+            let file = path.join(format!("{name}.json"));
+            let content = Self {
+                tests: tests.clone(),
+            }
+            .text();
+            if std::fs::read_to_string(&file).ok().as_deref() != Some(content.as_str()) {
+                std::fs::write(&file, content).map_err(|e| format!("{}: {e}", file.display()))?;
+            }
+        }
+        for entry in std::fs::read_dir(path).map_err(|e| format!("{}: {e}", path.display()))? {
+            let file = entry
+                .map_err(|e| format!("{}: {e}", path.display()))?
+                .path();
+            if file.extension().and_then(|e| e.to_str()) != Some("json") {
+                continue;
+            }
+            let stem = file.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+            if !grouped.contains_key(stem) {
+                std::fs::remove_file(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+            }
+        }
+        Ok(())
     }
 
     /// How the faults of `outcomes` compare with the list. A test that could not run is left
@@ -140,7 +234,7 @@ impl Listed {
                         name.clone(),
                         format!(
                             "{name} has {n} `{rule}` faults, over the {listed} listed in \
-                             data/client/test-faults.json"
+                             data/client/test-faults/"
                         ),
                     )),
                     Some(_) => {}

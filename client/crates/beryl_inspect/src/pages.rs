@@ -475,7 +475,7 @@ pub struct Checked {
 /// Plays the recording `name` from each seat it is recorded for, in each of
 /// the regular test windows, from its start to its end on its own clock, and runs every interface
 /// check on the frame of every tick, and "lines hold" on each pair of consecutive frames. A
-/// fault of a rule that `data/client/test-faults.json` lists for that seat and window is
+/// fault of a rule that `data/client/test-faults/` lists for that seat and window is
 /// allowed; `just client test` holds those to their counts.
 ///
 /// # Panics

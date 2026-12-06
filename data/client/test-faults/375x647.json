@@ -1,0 +1,10 @@
+{
+  "tests": {
+    "client:story/game_hud/long-name-notice-phone/you/375x647": {
+      "text-fits": 1
+    },
+    "client:story/game_table/big-numbers-phone/you/375x647": {
+      "text-overlap": 1
+    }
+  }
+}

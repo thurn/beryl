@@ -360,7 +360,7 @@ INTERFACE_TESTS = (
 def interface_checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     data = tmp_path / "data/client"
     (data / "profiles").mkdir(parents=True)
-    (data / "test-faults.json").write_text('{"tests": {}}')
+    (data / "test-faults").mkdir(parents=True)
     monkeypatch.setattr(adapter.paths, "REPO", tmp_path)
     monkeypatch.setattr(adapter, "cards_by_recording", lambda: {})
     examples = [
@@ -391,13 +391,13 @@ def interface_digests() -> dict[str, str]:
 def test_interface_fault_digests_follow_only_each_scenes_allowance(
     interface_checkout: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    faults: Path = interface_checkout / "test-faults.json"
+    faults_dir: Path = interface_checkout / "test-faults"
     monkeypatch.setattr(
         adapter, "test_names", lambda: [f"{name}/you/1440x900" for name in "abc"]
     )
 
     def listing(entries: dict[str, object]) -> dict[str, str]:
-        faults.write_text(json.dumps({"tests": entries}))
+        (faults_dir / "1440x900.json").write_text(json.dumps({"tests": entries}))
         return interface_digests()
 
     first = listing(
@@ -500,14 +500,14 @@ def test_interface_digest_inputs_are_required_in_the_gate() -> None:
     family = manifest()["family"]["client-interface"]
     assert family["digest_changes_run_in_gate"] is True
     assert family["digest_inputs"] == [
-        "data/client/test-faults.json",
+        "data/client/test-faults/*.json",
         "data/client/profiles/*.json",
     ]
 
 
 def test_interface_shared_inputs_exclude_faults_and_cover_other_client_json() -> None:
     families = manifest()["family"]
-    faults = "data/client/test-faults.json"
+    faults = "data/client/test-faults/1024x640.json"
     for name in ("client-interface", adapter.FRAME_LIMITS_FAMILY):
         inputs = cast(list[str], families[name]["inputs"])
         assert not any(fnmatch.fnmatchcase(faults, pattern) for pattern in inputs), name
@@ -515,8 +515,7 @@ def test_interface_shared_inputs_exclude_faults_and_cover_other_client_json() ->
     inputs = cast(list[str], families["client-interface"]["inputs"])
     for file in (paths.REPO / "data/client").glob("*.json"):
         path = file.relative_to(paths.REPO).as_posix()
-        if path != faults:
-            assert any(fnmatch.fnmatchcase(path, pattern) for pattern in inputs), path
+        assert any(fnmatch.fnmatchcase(path, pattern) for pattern in inputs), path
 
 
 def test_frame_limits_have_a_separate_native_family_with_all_card_inputs(

@@ -45,8 +45,10 @@ profiles.
 - `gates.json` holds material shader limits and the interface audit's frame
   limits. The limits count full frame checks and fault diagnostics.
   Visibility-only samples follow each judged step's sampling window and the
-  replay clock. `test-faults.json` holds the allowed fault counts by test and
-  rule. A lower count is reported so `just client test --update` can record it.
+  replay clock. `test-faults/` holds the allowed fault counts by test and rule,
+  split into one `<variant>.json` file per window, locale or scale variant (such
+  as `1024x640.json` or `375x647-japanese.json`). A lower count is reported so
+  `just client test --update` can record it.
 - `verbs.json`, `catch-up.json` and `slide.json` tune verb motion, queued
   scripts and table regrouping. `pointer.json` and `audit.json` tune input and
   interface checks.

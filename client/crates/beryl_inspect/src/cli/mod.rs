@@ -334,7 +334,7 @@ const COMMANDS: &[Command] = &[
             ),
             (
                 "--update",
-                "lower data/client/test-faults.json to the faults found, and remove entries at zero",
+                "lower data/client/test-faults/ to the faults found, and remove entries at zero",
             ),
             (
                 "--raise",

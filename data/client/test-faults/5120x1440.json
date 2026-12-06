@@ -1,0 +1,53 @@
+{
+  "tests": {
+    "client:companion-into-hand-other/opponent/5120x1440": {
+      "overlap": 1
+    },
+    "client:companion-into-hand-other/you/5120x1440": {
+      "overlap": 1
+    },
+    "client:companion-into-hand/opponent/5120x1440": {
+      "overlap": 1
+    },
+    "client:companion-into-hand/you/5120x1440": {
+      "overlap": 1
+    },
+    "client:companion-monarch/opponent/5120x1440": {
+      "overlap": 1
+    },
+    "client:companion-pay/opponent/5120x1440": {
+      "overlap": 1
+    },
+    "client:companion-pay/you/5120x1440": {
+      "overlap": 1
+    },
+    "client:companion-table-other/opponent/5120x1440": {
+      "overlap": 1
+    },
+    "client:companion-table-other/you/5120x1440": {
+      "overlap": 1
+    },
+    "client:companion-table/opponent/5120x1440": {
+      "overlap": 1
+    },
+    "client:companion-table/you/5120x1440": {
+      "overlap": 1
+    },
+    "client:lurrus-of-the-dream-den/instants-and-sorceries-of-any-mana-value-let-the-deck-reveal-it/you/5120x1440": {
+      "overlap": 1
+    },
+    "client:lurrus-of-the-dream-den/pay-3-to-put-the-companion-into-hand-then-cast-it/you/5120x1440": {
+      "overlap": 1
+    },
+    "client:lurrus-of-the-dream-den/the-companion-action-waits-for-an-empty-stack/you/5120x1440": {
+      "overlap": 1
+    },
+    "client:lurrus-of-the-dream-den/the-companion-action-waits-for-its-players-main-phase/you/5120x1440": {
+      "overlap": 1
+    },
+    "client:screen/table-left/you/5120x1440": {
+      "reachable": 6,
+      "text-overlap": 1
+    }
+  }
+}

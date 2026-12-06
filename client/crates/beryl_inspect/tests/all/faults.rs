@@ -1,6 +1,6 @@
-//! The list of faults the interface tests may have (`data/client/test-faults.json`).
+//! The list of faults the interface tests may have (`data/client/test-faults/`).
 
-use beryl_inspect::faults::Listed;
+use beryl_inspect::faults::{Listed, bucket};
 use beryl_inspect::runner::{Outcome, Test};
 use beryl_protocol::protocol::Side;
 use kit_probe::agent::{Fault, Rule};
@@ -96,4 +96,40 @@ fn update_lowers_and_removes_and_raises_only_when_asked() {
     )];
     assert!(!list.update(&same, true, false).any());
     assert_eq!(listed(&list.text()), listed(&text));
+}
+
+#[test]
+fn directory_round_trips_per_variant_and_removes_empty_buckets() {
+    assert_eq!(bucket("client:a/you/1024x640"), "1024x640");
+    assert_eq!(
+        bucket("client:a/opponent/375x647/japanese"),
+        "375x647-japanese"
+    );
+    assert_eq!(bucket("client:a/you/1440x900/@150"), "1440x900-@150");
+
+    let dir = std::env::temp_dir().join(format!("beryl-faults-dir-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let mut list = Listed::default();
+    list.tests
+        .entry("client:a/you/1024x640".to_owned())
+        .or_default()
+        .insert("overlap".to_owned(), 1);
+    list.tests
+        .entry("client:a/opponent/375x647/japanese".to_owned())
+        .or_default()
+        .insert("text-fits".to_owned(), 2);
+
+    list.write_to(&dir).expect("write directory");
+    assert!(dir.join("1024x640.json").is_file());
+    assert!(dir.join("375x647-japanese.json").is_file());
+    assert_eq!(Listed::read_from(&dir).expect("read directory"), list);
+
+    list.tests.remove("client:a/opponent/375x647/japanese");
+    list.write_to(&dir).expect("rewrite directory");
+    assert!(dir.join("1024x640.json").is_file());
+    assert!(!dir.join("375x647-japanese.json").exists());
+    assert_eq!(Listed::read_from(&dir).expect("read after removal"), list);
+
+    let _ = std::fs::remove_dir_all(&dir);
 }

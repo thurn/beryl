@@ -405,15 +405,9 @@ fn logged_verdict(name: &str, rule: &str, allowed: Option<usize>, label: &str) -
     let dir = std::env::temp_dir().join(format!("beryl-results-{}-{label}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a directory");
     let list = dir.join("test-faults.json");
-    let listed: Value = serde_json::from_str(
-        &beryl_test_files::read_to_string("data/client/test-faults.json")
-            .expect("the list of allowed faults"),
-    )
-    .expect("JSON");
-    let mut entry = listed["tests"][name].clone();
-    if !entry.is_object() {
-        entry = serde_json::json!({});
-    }
+    let listed = beryl_inspect::faults::Listed::read().expect("the list of allowed faults");
+    let mut entry =
+        serde_json::to_value(listed.tests.get(name).cloned().unwrap_or_default()).expect("JSON");
     if let Some(n) = allowed {
         entry[rule] = n.into();
     }

@@ -45,53 +45,14 @@
     "client:combat-blockers/you/1024x640": {
       "reachable": 1
     },
-    "client:companion-into-hand-other/opponent/5120x1440": {
-      "overlap": 1
-    },
-    "client:companion-into-hand-other/you/5120x1440": {
-      "overlap": 1
-    },
-    "client:companion-into-hand/opponent/5120x1440": {
-      "overlap": 1
-    },
-    "client:companion-into-hand/you/5120x1440": {
-      "overlap": 1
-    },
-    "client:companion-monarch/opponent/5120x1440": {
-      "overlap": 1
-    },
-    "client:companion-pay/opponent/5120x1440": {
-      "overlap": 1
-    },
-    "client:companion-pay/you/5120x1440": {
-      "overlap": 1
-    },
-    "client:companion-table-other/opponent/5120x1440": {
-      "overlap": 1
-    },
-    "client:companion-table-other/you/5120x1440": {
-      "overlap": 1
-    },
-    "client:companion-table/opponent/5120x1440": {
-      "overlap": 1
-    },
-    "client:companion-table/you/5120x1440": {
-      "overlap": 1
-    },
     "client:crew/you/1024x640": {
       "reachable": 1
     },
     "client:cryptolith-rite/a-creature-tapped-for-mana-cannot-attack/you/1024x640": {
       "reachable": 1
     },
-    "client:curate/surveil-puts-both-copies-into-the-graveyard-before-drawing-0/you/375x647/japanese": {
-      "text-overlap": 1
-    },
     "client:currency-converter/chooses-among-its-exiled-cards-pass/you/1024x640": {
       "reachable": 1
-    },
-    "client:dragons-rage-channeler/rest-in-peace-exiles-the-card-surveilled-by-channeler-ask-1/you/375x647/japanese": {
-      "text-overlap": 1
     },
     "client:entomb/finds-a-card-to-escape-with-underworld-breach-0/you/1024x640": {
       "overlap": 1
@@ -103,17 +64,11 @@
     "client:greedy-turn-9/you/1024x640": {
       "reachable": 2
     },
-    "client:hedge-maze/generated-1-play-from-hand-0/you/375x647/japanese": {
-      "text-overlap": 1
-    },
     "client:helm-of-awakening/and-trinisphere-the-reduction-comes-before-the-minimum/you/1024x640": {
       "reachable": 1
     },
     "client:humility/an-anthems-bonus-applies-on-top-of-the-base-11/you/1024x640": {
       "reachable": 1
-    },
-    "client:kaito-bane-of-nightmares/ability-3/you/375x647/japanese": {
-      "text-overlap": 1
     },
     "client:kozileks-command/for-x2-makes-two-spawn-scries-two-and-draws-0/you/1024x640": {
       "overlap": 5
@@ -129,18 +84,6 @@
     },
     "client:life-and-limb/dryad-arbor-under-blood-moon-is-no-forest-for-it/you/1024x640": {
       "reachable": 1
-    },
-    "client:lurrus-of-the-dream-den/instants-and-sorceries-of-any-mana-value-let-the-deck-reveal-it/you/5120x1440": {
-      "overlap": 1
-    },
-    "client:lurrus-of-the-dream-den/pay-3-to-put-the-companion-into-hand-then-cast-it/you/5120x1440": {
-      "overlap": 1
-    },
-    "client:lurrus-of-the-dream-den/the-companion-action-waits-for-an-empty-stack/you/5120x1440": {
-      "overlap": 1
-    },
-    "client:lurrus-of-the-dream-den/the-companion-action-waits-for-its-players-main-phase/you/5120x1440": {
-      "overlap": 1
     },
     "client:murktide-regent/delves-the-cards-its-caster-picks-0/you/1024x640": {
       "overlap": 1
@@ -172,10 +115,6 @@
     "client:screen/table-assists/you/1024x640": {
       "reachable": 1
     },
-    "client:screen/table-left/you/5120x1440": {
-      "reachable": 6,
-      "text-overlap": 1
-    },
     "client:shape-divide/you/1024x640": {
       "reachable": 3
     },
@@ -187,9 +126,6 @@
     },
     "client:shape-split/you/1024x640": {
       "overlap": 1
-    },
-    "client:shape-surveil/you/375x647/japanese": {
-      "text-overlap": 1
     },
     "client:shape-zone/you/1024x640": {
       "overlap": 1
@@ -219,15 +155,6 @@
     "client:story/game_hud/choose-repeated-modes/you/1024x640": {
       "overlap": 5
     },
-    "client:story/game_hud/long-name-notice-phone/you/375x647": {
-      "text-fits": 1
-    },
-    "client:story/game_hud/long-name-notice-phone/you/393x759": {
-      "text-fits": 1
-    },
-    "client:story/game_hud/long-name-notice-phone/you/430x932": {
-      "text-fits": 1
-    },
     "client:story/game_manual/draw-cards/you/1024x640": {
       "on-screen": 1
     },
@@ -236,15 +163,6 @@
     },
     "client:story/game_play/put-back-hover-notch/you/1024x640": {
       "overlap": 1
-    },
-    "client:story/game_table/big-numbers-phone/you/375x647": {
-      "text-overlap": 1
-    },
-    "client:story/game_table/big-numbers-phone/you/393x759": {
-      "text-overlap": 1
-    },
-    "client:story/game_table/big-numbers-phone/you/430x932": {
-      "text-overlap": 1
     },
     "client:stress-hand/you/1024x640": {
       "on-screen": 2
@@ -274,9 +192,6 @@
     },
     "client:undercity-room/you/1024x640": {
       "overlap": 1
-    },
-    "client:undercity-sewers/surveil-puts-the-top-card-into-the-graveyard-0/you/375x647/japanese": {
-      "text-overlap": 1
     },
     "client:uro-titan-of-natures-wrath/uro-escapes-by-exiling-five-of-six-cards-0/you/1024x640": {
       "overlap": 1

@@ -27,7 +27,7 @@ const SLOWEST: usize = 3;
 /// The switch that checks every tick instead of the check times.
 pub(super) const EVERY_TICK: &str = "--every-tick";
 
-/// The switch that lowers the entries of `data/client/test-faults.json` to what was found.
+/// The switch that lowers the entries of `data/client/test-faults/` to what was found.
 pub(super) const UPDATE: &str = "--update";
 
 /// The switch that, beside [`UPDATE`], also raises and adds entries.
@@ -461,7 +461,7 @@ struct Report<'a> {
     found: Vec<Found>,
     /// What is over the frame limits, one sentence each.
     over: Vec<String>,
-    /// How the faults compare with `data/client/test-faults.json`; empty when it is not held.
+    /// How the faults compare with `data/client/test-faults/`; empty when it is not held.
     comparison: Comparison,
     /// How many tests have a listed fault and the rules with the most, when the list is held.
     summary: Option<(usize, Vec<(String, usize)>)>,
@@ -582,12 +582,12 @@ impl Report<'_> {
             if c.any() {
                 let _ = writeln!(
                     out,
-                    "updated data/client/test-faults.json: {} lowered, {} removed, {} raised, \
+                    "updated data/client/test-faults/: {} lowered, {} removed, {} raised, \
                      {} added",
                     c.lowered, c.removed, c.raised, c.added
                 );
             } else {
-                let _ = writeln!(out, "data/client/test-faults.json is unchanged");
+                let _ = writeln!(out, "data/client/test-faults/ is unchanged");
             }
         }
         if self.outcomes.len() > SLOWEST {

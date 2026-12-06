@@ -342,14 +342,25 @@ def recording_of(test: str) -> str:
     return split_locale(test)[0].rsplit("/", 2)[0]
 
 
+def load_test_faults(root: Path | None = None) -> dict[str, object]:
+    """Every listed interface-test fault allowance across `data/client/test-faults/*.json`."""
+    faults_dir = (paths.REPO if root is None else root) / "data/client/test-faults"
+    merged: dict[str, object] = {}
+    if not faults_dir.is_dir():
+        return merged
+    for file in sorted(faults_dir.glob("*.json")):
+        part = json.loads(file.read_text())["tests"]
+        if isinstance(part, dict):
+            merged.update(part)
+    return merged
+
+
 def interface_list() -> list[Listed]:
     """List each scene with its card inputs and a digest of its allowance and layout."""
     from .client_profile_digests import ProfileDigests
 
     cards = cards_by_recording()
-    faults = json.loads((paths.REPO / "data/client/test-faults.json").read_text())[
-        "tests"
-    ]
+    faults = load_test_faults()
     profiles = ProfileDigests(paths.REPO / "data/client/profiles")
     return [
         Listed(

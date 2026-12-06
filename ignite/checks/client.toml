@@ -383,6 +383,7 @@ beryl_client = [
 ]
 beryl_inspect = [
   "crate:beryl_record",
+  "data/client/test-faults/**",
   "docs/sample-decks/**",
   "tools/src/beryl_tools/ignite/client.py",
   "tools/src/beryl_tools/ignite/client_validation.py",
@@ -398,7 +399,7 @@ beryl_pictures = [
 # window, `client-interface:<recording>/<seat>/<window>`, plus the doubled and Japanese locale
 # variants on the narrow desktop (1440x900) and phone (375x647) windows. Localized checks append
 # `/doubled` or `/japanese` to the name. All variants run at the check times
-# (docs/beryl-3d.md, "Test speed"), held to data/client/test-faults.json. Each check reads the
+# (docs/beryl-3d.md, "Test speed"), held to data/client/test-faults/*.json. Each check reads the
 # card files its recording plays.
 #
 # This is the only CI family for individual interface replays and retains their failure
@@ -412,7 +413,7 @@ defer_platforms = ["windows", "linux"]
 needs = ["python-env", "client"]
 # New windows and changed allowances or layouts need coverage outside the scored gate.
 digest_changes_run_in_gate = true
-digest_inputs = ["data/client/test-faults.json", "data/client/profiles/*.json"]
+digest_inputs = ["data/client/test-faults/*.json", "data/client/profiles/*.json"]
 grows = true
 # `ignite test` refuses names that select more than this many checks unless given `--all`. The
 # family has about 112,000 checks at 0.1 to 0.3 CPU-seconds each, so `ignite test client-interface:`
@@ -905,6 +906,7 @@ inputs = [
   "data/client/corpus.txt",
   "data/client/effects/**",
   "data/client/profiles/**",
+  "data/client/test-faults/**",
   "data/design-tokens.json",
   "data/card-store.tsv",
   "data/catalogs.json",
