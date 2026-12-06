@@ -1,0 +1,9 @@
+# The client workspace's root manifest is the repository's `Cargo.toml`, one level up (it says
+# why). Cargo reads this file when it runs inside `client/`, as every caller that builds the
+# client does, and keeps the workspace's lock file and output here instead of at the repository
+# root. Relative paths in this file are relative to `client/`.
+[build]
+target-dir = "target"
+
+[resolver]
+lockfile-path = "Cargo.lock"

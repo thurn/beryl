@@ -77,6 +77,8 @@ run = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app ru
 inputs = [
   ".cargo/config.toml",
   "client/**",
+  # The client workspace's root manifest.
+  "Cargo.toml",
   "engine/crates/**",
   "engine/cards/**",
   "engine/Cargo.toml",
@@ -140,6 +142,8 @@ run = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app ru
 inputs = [
   ".cargo/config.toml",
   "client/**",
+  # The client workspace's root manifest.
+  "Cargo.toml",
   "engine/crates/**",
   "engine/cards/**",
   "engine/Cargo.toml",
@@ -200,6 +204,8 @@ run = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app ru
 inputs = [
   ".cargo/config.toml",
   "client/**",
+  # The client workspace's root manifest.
+  "Cargo.toml",
   "engine/crates/**",
   "engine/cards/**",
   "engine/Cargo.toml",
@@ -263,6 +269,8 @@ run = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app ru
 inputs = [
   ".cargo/config.toml",
   "client/**",
+  # The client workspace's root manifest.
+  "Cargo.toml",
   "engine/crates/**",
   "engine/cards/**",
   "engine/Cargo.toml",

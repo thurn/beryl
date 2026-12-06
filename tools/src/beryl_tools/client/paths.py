@@ -7,7 +7,8 @@ from pathlib import Path
 
 from .. import paths
 
-# The client's Cargo workspace, with its own manifest, lock file and build directory.
+# Where Cargo runs for the client's Cargo workspace, with its lock file, Cargo configuration and
+# build directory. Its root manifest is the checkout's `Cargo.toml`, one level up.
 WORKSPACE: Path = paths.REPO / "client"
 DATA: Path = paths.REPO / "data" / "client"
 FIXTURE_DEFINITIONS = "data/client/fixtures.json"

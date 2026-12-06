@@ -160,19 +160,29 @@ def parse_feature_tree(tree: str) -> Features:
 
 
 def members(workspace_dir: Path = paths.ENGINE) -> list[str]:
-    """The names of the workspace's packages, read from their manifests. The reads
-    are recorded in data/pytest-reads.json so an edit to any manifest reruns the
-    feature checks."""
-    workspace = tomllib.loads((workspace_dir / "Cargo.toml").read_text())["workspace"]
+    """The names of the packages of the workspace that Cargo uses in `workspace_dir`, read from
+    their manifests. Its root manifest is the nearest `Cargo.toml` with a `[workspace]` table
+    there or above: the client's is the checkout's, above `client/`. The reads are recorded in
+    data/pytest-reads.json so an edit to any manifest reruns the feature checks."""
+    root = next(
+        directory
+        for directory in (workspace_dir, *workspace_dir.parents)
+        if "workspace" in tomllib.loads(_read_or_empty(directory / "Cargo.toml"))
+    )
+    workspace = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]
     names: list[str] = []
     for pattern in workspace["members"]:
-        for directory in sorted(workspace_dir.glob(pattern)):
+        for directory in sorted(root.glob(pattern)):
             manifest_path = directory / "Cargo.toml"
             if manifest_path.is_file():
                 names.append(
                     tomllib.loads(manifest_path.read_text())["package"]["name"]
                 )
     return sorted(names)
+
+
+def _read_or_empty(manifest: Path) -> str:
+    return manifest.read_text() if manifest.is_file() else ""
 
 
 # Each shared package's features in a build and in the whole workspace, by side.

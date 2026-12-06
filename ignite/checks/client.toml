@@ -46,6 +46,8 @@ grows = true
 inputs = [
   ".cargo/config.toml",
   "client/**",
+  # The client workspace's root manifest.
+  "Cargo.toml",
   "engine/crates/**",
   "engine/cards/**",
   "engine/Cargo.toml",
@@ -81,6 +83,7 @@ dir = "client"
 build = "cargo nextest run --no-run --locked --cargo-quiet {packages}"
 inputs = [
   ".cargo/config.toml",
+  "client/.cargo/config.toml",
   "crate-closure",
   "data/client/*.json",
   "data/client/conventions/**",
@@ -112,7 +115,7 @@ list = "uv run --quiet --project tools python -m beryl_tools.ignite.client clien
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-format run {checks}"
 inputs = [
   "rustfmt.toml",
-  "client/Cargo.toml",
+  "Cargo.toml",
   "client/crates/*/Cargo.toml",
   "tools/src/beryl_tools/ignite/__init__.py",
   "tools/src/beryl_tools/ignite/rust.py",
@@ -175,6 +178,8 @@ builds = true
 single_batch = true
 always_when = [
   "client/**",
+  # The client workspace's root manifest.
+  "Cargo.toml",
   ".cargo/config.toml",
   "rust-toolchain.toml",
   "ignite/checks/client.toml",
@@ -186,10 +191,11 @@ list = "uv run --quiet --project tools python -m beryl_tools.ignite.client clien
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-clippy run {checks}"
 inputs = [
   ".cargo/config.toml",
+  "client/.cargo/config.toml",
   "engine/crates/**",
   "engine/cards/**",
   "engine/Cargo.toml",
-  "client/Cargo.toml",
+  "Cargo.toml",
   "client/crates/*/Cargo.toml",
   "data/client/*.json",
   "data/client/conventions/**",
@@ -347,8 +353,9 @@ listing_ignores_comments = true
 run = "cargo nextest run --locked --cargo-quiet {packages} --profile ignite --no-fail-fast --status-level=fail --final-status-level=fail --message-format libtest-json-plus"
 inputs = [
   ".cargo/config.toml",
+  "client/.cargo/config.toml",
   "crate-closure",
-  "client/.config/nextest.toml",
+  ".config/nextest.toml",
   "data/client/*.json",
   "data/client/conventions/**",
   "data/client/corpus.txt",

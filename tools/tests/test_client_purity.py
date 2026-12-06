@@ -101,9 +101,9 @@ def test_client_state_keeps_transient_settings_in_the_registry(
 
 def test_the_lint_tables_must_match(tmp_path: Path) -> None:
     write(tmp_path, "engine/Cargo.toml", LINTS)
-    write(tmp_path, "client/Cargo.toml", LINTS)
+    write(tmp_path, "Cargo.toml", LINTS)
     assert purity.lints_match(tmp_path) == []
-    write(tmp_path, "client/Cargo.toml", LINTS.replace("deny", "warn"))
+    write(tmp_path, "Cargo.toml", LINTS.replace("deny", "warn"))
     assert len(purity.lints_match(tmp_path)) == 1
 
 

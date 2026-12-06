@@ -28,8 +28,13 @@ draws the same frames, and an animation-only frame allocates nothing.
 
 ## Building and testing
 
-This directory has its own Cargo workspace. Its lints match the main
-workspace's. Use `just client cargo check -p <crate>` to type-check, and
+This directory has its own Cargo workspace, separate from the engine's. Its root
+manifest is the repository's `Cargo.toml`, so that the engine crates it depends
+on are under the workspace root and its compiled units are the same in every
+worktree. Run Cargo for it from inside `client/`, where
+`client/.cargo/config.toml` keeps its lock file (`client/Cargo.lock`) and its
+build directory (`client/target`). Its lints match the main workspace's. Use
+`just client cargo check -p <crate>` to type-check, and
 `just client cargo-test -p <crate>` to build and run a crate's tests. Tests, the
 recorder and the gate share a build in Cargo's test profile. Use these commands
 to reuse it. Avoid `just client cargo build` and `cargo run`, which compile a

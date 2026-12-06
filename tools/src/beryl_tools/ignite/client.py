@@ -673,7 +673,8 @@ SOURCE_INPUTS: dict[str, list[str]] = {
     **purity.SOURCE_INPUTS,
     "lockfile": [
         "client/Cargo.lock",
-        "client/Cargo.toml",
+        "Cargo.toml",
+        "client/.cargo/config.toml",
         "client/crates/*/Cargo.toml",
         "engine/Cargo.toml",
         "engine/crates/*/Cargo.toml",

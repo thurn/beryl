@@ -1,37 +1,50 @@
-# The client's Cargo workspace: the native 3D client (docs/beryl-3d.md). It is separate from the
-# main workspace in ../engine/Cargo.toml so that no check of the main workspace builds it and a change
-# here selects no main lane. Its crates depend on the main crates by path. `lints-match`
-# (`just client lane`) keeps the lint tables below equal to the main workspace's.
+# The native client's Cargo workspace (docs/beryl-3d.md). Its crates are in `client/crates/`, and
+# the engine's crates in `engine/` stay a workspace of their own (`engine/Cargo.toml`), which Cargo
+# finds first when it runs inside `engine/`. No check of the engine workspace builds the client,
+# and a change here selects no engine lane. The client's crates depend on the engine's by path.
+# `lints-match` (`just client lane`) keeps the lint tables below equal to the engine workspace's.
+#
+# The root is here, above both `client/` and `engine/`, so that every crate a client build compiles
+# is under the workspace root. Cargo hashes a path package's location relative to the workspace
+# root only when the package is under that root, and hashes its absolute path otherwise. With the
+# root in `client/`, each engine crate and every client crate above it had a different hash in
+# every worktree, so a `client/target` copied from another tree compiled 95 crates again (810
+# CPU-seconds); with the root here, it compiles none.
+#
+# Run Cargo for the client from inside `client/`: `client/.cargo/config.toml` keeps the lock file
+# at `client/Cargo.lock` and the output in `client/target`, and Cargo reads it only from there.
 [workspace]
 resolver = "3"
+# The engine's own workspace, and every crate under it that a client crate depends on by path.
+exclude = ["engine"]
 members = [
-    "crates/beryl_client",
-    "crates/beryl_desktop",
-    "crates/beryl_assets",
-    "crates/beryl_host",
-    "crates/beryl_inspect",
-    "crates/beryl_pictures",
-    "crates/beryl_record",
-    "crates/beryl_render",
-    "crates/beryl_telemetry",
-    "crates/beryl_update",
-    "crates/kit_base",
-    "crates/kit_text",
-    "crates/kit_frame",
-    "crates/kit_ui",
-    "crates/kit_space",
-    "crates/kit_fx",
-    "crates/kit_scene",
-    "crates/kit_probe",
-    "crates/game_art",
-    "crates/game_table",
-    "crates/game_play",
-    "crates/game_hud",
-    "crates/game_manual",
-    "crates/game_probe",
-    "crates/app_screens",
-    "crates/app_client",
-    "crates/client_workspace_hack",
+    "client/crates/beryl_client",
+    "client/crates/beryl_desktop",
+    "client/crates/beryl_assets",
+    "client/crates/beryl_host",
+    "client/crates/beryl_inspect",
+    "client/crates/beryl_pictures",
+    "client/crates/beryl_record",
+    "client/crates/beryl_render",
+    "client/crates/beryl_telemetry",
+    "client/crates/beryl_update",
+    "client/crates/kit_base",
+    "client/crates/kit_text",
+    "client/crates/kit_frame",
+    "client/crates/kit_ui",
+    "client/crates/kit_space",
+    "client/crates/kit_fx",
+    "client/crates/kit_scene",
+    "client/crates/kit_probe",
+    "client/crates/game_art",
+    "client/crates/game_table",
+    "client/crates/game_play",
+    "client/crates/game_hud",
+    "client/crates/game_manual",
+    "client/crates/game_probe",
+    "client/crates/app_screens",
+    "client/crates/app_client",
+    "client/crates/client_workspace_hack",
 ]
 
 [workspace.package]
@@ -40,12 +53,12 @@ license = "Apache-2.0"
 
 [workspace.dependencies]
 # The protocol types game and app crates adapt to the toolkit.
-beryl_protocol = { path = "../engine/crates/beryl_protocol" }
+beryl_protocol = { path = "engine/crates/beryl_protocol" }
 # The message value that views carry in place of finished English.
-beryl_messages = { path = "../engine/crates/beryl_messages", features = ["serde"] }
+beryl_messages = { path = "engine/crates/beryl_messages", features = ["serde"] }
 # The formatter that turns those messages into the player's text, in place of the client's own
 # English strings.
-beryl_words = { path = "../engine/crates/beryl_words" }
+beryl_words = { path = "engine/crates/beryl_words" }
 # Stores a bounded track without initializing or cloning its unused segment slots.
 arrayvec = "0.7.8"
 # Lets the renderer upload draw records as bytes without hand-written unsafe casts.
@@ -66,39 +79,39 @@ serde_path_to_error = "0.1.20"
 serde_json = "1.0.154"
 
 # Ids, vectors, `Pose`, curves, design tokens, the data store.
-kit_base = { path = "crates/kit_base" }
+kit_base = { path = "client/crates/kit_base" }
 # Shaping, line breaking, glyph requests.
-kit_text = { path = "crates/kit_text" }
+kit_text = { path = "client/crates/kit_text" }
 # `Frame`, `Draw` and `Material`: everything a renderer reads.
-kit_frame = { path = "crates/kit_frame" }
+kit_frame = { path = "client/crates/kit_frame" }
 # Elements, styles, flexbox and grid layout, widgets, focus, text entry, transitions, scrolling.
-kit_ui = { path = "crates/kit_ui" }
+kit_ui = { path = "client/crates/kit_ui" }
 # Objects in table space, the camera, tracks, containers and the arrangement solver.
-kit_space = { path = "crates/kit_space" }
+kit_space = { path = "client/crates/kit_space" }
 # Effect primitives, the effect player, lines and outlines between nodes.
-kit_fx = { path = "crates/kit_fx" }
+kit_fx = { path = "client/crates/kit_fx" }
 # The one tree: nodes, relations, the solve order, paint order, hit testing, input routing, the `Feature` trait.
-kit_scene = { path = "crates/kit_scene" }
+kit_scene = { path = "client/crates/kit_scene" }
 # The tree printout, locators, actions, the interface checks, toolkit stories.
-kit_probe = { path = "crates/kit_probe" }
+kit_probe = { path = "client/crates/kit_probe" }
 # Game-level card faces and HUD coverage artwork shared by table, playback and HUD crates.
-game_art = { path = "crates/game_art" }
+game_art = { path = "client/crates/game_art" }
 # Each zone as a container, for each profile: rows, hands, the stack, piles, trays, badges.
-game_table = { path = "crates/game_table" }
+game_table = { path = "client/crates/game_table" }
 # Scripts compiled to tracks; verbs, beats, notices, sound cues, arrows and marks.
-game_play = { path = "crates/game_play" }
+game_play = { path = "client/crates/game_play" }
 # The game screen's features: prompts, life totals, the log, the inspector, the pile viewer, the opening hand, the result.
-game_hud = { path = "crates/game_hud" }
+game_hud = { path = "client/crates/game_hud" }
 # The manual table and its lobby.
-game_manual = { path = "crates/game_manual" }
+game_manual = { path = "client/crates/game_manual" }
 # Replaying recordings, table and feature stories, the checks that read scripts.
-game_probe = { path = "crates/game_probe" }
+game_probe = { path = "client/crates/game_probe" }
 # The screens with no game: start, settings, bug report, the story browser, testing.
-app_screens = { path = "crates/app_screens" }
+app_screens = { path = "client/crates/app_screens" }
 # Unifies shared dependency features across subset builds so Ignite builds only changed packages.
-client_workspace_hack = { path = "crates/client_workspace_hack" }
+client_workspace_hack = { path = "client/crates/client_workspace_hack" }
 # `Client`: the feature registry, routing, session commands, settings.
-app_client = { path = "crates/app_client" }
+app_client = { path = "client/crates/app_client" }
 # Fitting rows and piles to the web interface's positions; deleted at the switch.
 
 # Stores small erased action messages inline, in place of allocating each control's message.

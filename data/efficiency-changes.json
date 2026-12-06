@@ -1615,5 +1615,10 @@
     "label": "`ignite test` refuses names that select more than a family's `test_limit` (2,000 for `client-interface`) unless given `--all`. Agents ran every one of the roughly 112,000 interface checks with `ignite test client-interface:` or `'client-interface:*'`, at 2,500 to 34,000 CPU-seconds a run; on jarvis in the week to 2026-12-06 those runs cost about 61 of the 110 CPU-hours agents spent on the family.",
     "metric": "bead.core-minutes",
     "expect": "down"
+  },
+  {
+    "label": "The client workspace's root manifest moved from `client/Cargo.toml` to the repository root, above `engine/`, with `client/.cargo/config.toml` keeping `client/Cargo.lock` and `client/target`. Cargo now hashes the engine crates a client build compiles by their path relative to the workspace root instead of their absolute path, so their units, and the client crates above them, are the same in every tree, and seeding copies a donor's `client/target` like `engine/target`. In a two-tree experiment the first client build after a copy compiled 0 crates in 0.6 CPU-seconds, against 95 crates in 810 CPU-seconds before.",
+    "metric": "bead.core-minutes",
+    "expect": "down"
   }
 ]

@@ -261,7 +261,7 @@ freeze-saves *args:
 [group('test')]
 [no-cd]
 freeze-install *args:
-    cargo run --quiet --profile test --manifest-path {{ quote(justfile_directory() / "client" / "Cargo.toml") }} -p beryl_client --features tools --bin beryl -- --freeze-install {{ quote(justfile_directory() / "client" / "crates" / "beryl_client" / "tests" / "folders") }} "$@"
+    cd {{ quote(justfile_directory() / "client") }} && cargo run --quiet --profile test -p beryl_client --features tools --bin beryl -- --freeze-install {{ quote(justfile_directory() / "client" / "crates" / "beryl_client" / "tests" / "folders") }} "$@"
 
 # A seeded WU Control mirror game between two agents at low priority, as a transcript (--seed N, --out FILE)
 [group('agents')]

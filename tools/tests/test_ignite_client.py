@@ -143,7 +143,7 @@ def test_client_level_rules_have_their_own_listed_inputs() -> None:
     manifests = "client/crates/*/Cargo.toml"
     assert listed["client-source:crate-dependencies"] == [
         levels,
-        "client/Cargo.toml",
+        "Cargo.toml",
         manifests,
     ]
     assert listed["client-source:toolkit-vocabulary"] == [levels, "client/crates/**"]
@@ -160,7 +160,8 @@ def test_locked_client_resolution_catches_transitive_path_changes(
     inputs = {entry.check: entry.inputs for entry in adapter.LISTS["client-source"]()}
     assert inputs["client-source:lockfile"] == [
         "client/Cargo.lock",
-        "client/Cargo.toml",
+        "Cargo.toml",
+        "client/.cargo/config.toml",
         "client/crates/*/Cargo.toml",
         "engine/Cargo.toml",
         "engine/crates/*/Cargo.toml",

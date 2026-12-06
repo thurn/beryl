@@ -241,7 +241,7 @@
     ],
     "tools/src/beryl_tools/workspace_hack.py": [
       "client/Cargo.lock",
-      "client/Cargo.toml",
+      "Cargo.toml",
       "client/crates",
       "engine/Cargo.lock",
       "engine/Cargo.toml",
@@ -307,7 +307,7 @@
       "engine/crates/beryl_protocol/src/script/verb.rs"
     ],
     "tools/tests/test_client_profiles.py": [
-      "client/Cargo.toml"
+      "Cargo.toml"
     ],
     "tools/tests/test_cloud_pack.py": [
       "engine/crates/beryl_bench/count-gate.toml",

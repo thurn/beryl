@@ -69,7 +69,7 @@ def test_native_profiles_relink_changed_path_dependencies_without_incremental_re
 ) -> None:
     # Use the real profiles, not a second declaration of their intended settings. This
     # catches Cargo's inheritance and named-package overrides as well as the wildcard.
-    manifest = (paths.WORKSPACE / "Cargo.toml").read_text()
+    manifest = (paths.WORKSPACE.parent / "Cargo.toml").read_text()
     profiles = manifest[manifest.index("[profile.dev]") :]
     main = tmp_path / "main"
     main.mkdir()

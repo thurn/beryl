@@ -60,7 +60,7 @@ def test_system_font_path_is_not_a_game_zone(root: Path) -> None:
 def test_upward_manifest_dependency_fails_even_under_an_alias(root: Path) -> None:
     write(
         root,
-        "client/Cargo.toml",
+        "Cargo.toml",
         '[workspace.dependencies]\nboard = { package = "game_table", path = "crates/game_table" }\n',
     )
     write(
@@ -83,7 +83,7 @@ def test_upward_manifest_dependency_fails_even_under_an_alias(root: Path) -> Non
 def test_toolkit_manifest_cannot_depend_on_protocol(root: Path, manifest: str) -> None:
     write(
         root,
-        "client/Cargo.toml",
+        "Cargo.toml",
         '[workspace.dependencies]\nprotocol = { package = "beryl_protocol", path = "x" }\n',
     )
     write(root, f"{KIT}/Cargo.toml", manifest)

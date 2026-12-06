@@ -14,8 +14,11 @@ from beryl_tools.client import counts, gpu, source
 
 def test_sources_lists_the_files_the_builds_read() -> None:
     files = source.sources()
-    assert "client/Cargo.toml" in files
-    assert all(f.split("/")[0] in ("engine", "client", "data", "docs") for f in files)
+    assert "Cargo.toml" in files and "client/Cargo.lock" in files
+    assert all(
+        f == "Cargo.toml" or f.split("/")[0] in ("engine", "client", "data", "docs")
+        for f in files
+    )
     assert not any("/target/" in f or f.endswith(".DS_Store") for f in files)
 
 

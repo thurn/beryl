@@ -61,7 +61,7 @@ codegen-units = 1
 # took 3.6 s with it and 3.5 s without, and the tests ran in 1.7 s with it and 1.6 s without. A
 # non-incremental rebuild (`CARGO_INCREMENTAL=0`) took 147 CPU-seconds with it and 123 without, 40 s
 # on the clock either way. The saving is CPU on builds that do not reuse incremental state.
-# Line tables still give file and line in backtraces (matching client/Cargo.toml and
+# Line tables still give file and line in backtraces (matching the client workspace's root `Cargo.toml` and
 # .cargo/config.toml), while keeping engine/target/debug under half the size of full DWARF so
 # trees that build both engine and client stay under their build ceiling. On Linux, Cargo's
 # default `split-debuginfo` is `off`, which copied per-crate DWARF into every test binary; with

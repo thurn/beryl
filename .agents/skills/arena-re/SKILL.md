@@ -457,4 +457,4 @@ Check these failure modes that static asset reading and unit tests miss:
   colors and check the actual video frame before picking Beryl's palette.
 - **Dual Rust workspaces formatting**: `just fmt` formats `engine/` and `client/`, JS, Python,
   and Markdown, while `client/` is a separate Cargo workspace that also
-  needs `cargo fmt --manifest-path client/Cargo.toml --all`.
+  needs `cargo fmt --all` from `client/`.

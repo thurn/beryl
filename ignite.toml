@@ -531,7 +531,8 @@ skips.native-android = "its Linux results are deferred, and a container has no A
 # the ticket with `--needs macos`. Every family these paths feed is in `skips` above, and these are
 # the paths whose changes those families exist to check, so a cloud landing of them would reach
 # `staging` with no client test run on it. Remove them once a container runs the client families.
-refuse_paths = ["client/**", "data/client/**"]
+# `Cargo.toml` is the client workspace's root manifest.
+refuse_paths = ["client/**", "Cargo.toml", "data/client/**"]
 # `arena` through the `video` delegate below: a fleet machine with the recordings runs `just video`
 # for the session. Every fleet machine has them (jarvis, multivac and cygnus), so none lists
 # `arena` in `lacks`.

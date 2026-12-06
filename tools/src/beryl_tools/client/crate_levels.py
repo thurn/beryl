@@ -128,7 +128,8 @@ def crate_levels(
 
     inherited = {}
     if dependencies:
-        workspace = base.parent / "Cargo.toml"
+        # The client workspace's root manifest, at the checkout's root.
+        workspace = root / "Cargo.toml"
         if workspace.is_file():
             inherited = (
                 tomllib.loads(workspace.read_text())

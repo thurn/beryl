@@ -289,11 +289,11 @@ def lint_tables(manifest: Path) -> object:
 def lints_match(root: Path) -> list[str]:
     """A line when the two workspaces' `[workspace.lints]` tables differ."""
     main = lint_tables(root / "engine" / "Cargo.toml")
-    own = lint_tables(root / "client" / "Cargo.toml")
+    own = lint_tables(root / "Cargo.toml")
     if main == own:
         return []
     return [
-        "client/Cargo.toml: [workspace.lints] differs from engine/Cargo.toml's; "
+        "Cargo.toml: [workspace.lints] differs from engine/Cargo.toml's; "
         "copy the main workspace's table"
     ]
 
@@ -635,10 +635,10 @@ SOURCE_INPUTS: dict[str, list[str]] = {
         "client/crates/app_client/src/client/**",
         "tools/src/beryl_tools/client/client_state.py",
     ],
-    "crate-dependencies": [LEVELS_FILE, "client/Cargo.toml", CRATE_MANIFESTS],
+    "crate-dependencies": [LEVELS_FILE, "Cargo.toml", CRATE_MANIFESTS],
     # Hash the directory so adding the first toolkit story is covered too.
     "toolkit-vocabulary": [LEVELS_FILE, "client/crates/**"],
-    "lints-match": ["client/Cargo.toml", "engine/Cargo.toml"],
+    "lints-match": ["Cargo.toml", "engine/Cargo.toml"],
     "data-names": [
         "data/ui-conventions.json",
         "data/client/verbs.json",

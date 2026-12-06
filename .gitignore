@@ -1,6 +1,10 @@
 # Rust and Python build output.
 /engine/target/
 /client/target/
+# What Cargo writes when it builds the client workspace from the repository root, outside
+# `client/`, where `client/.cargo/config.toml` does not apply.
+/target/
+/Cargo.lock
 # Build output left by the old Rust workspace layout.
 /rust/target/
 /rust/beryl3d/target/
