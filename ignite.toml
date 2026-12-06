@@ -688,11 +688,13 @@ families = [
   "oracle", "oracle-generated",
   "client-clippy", "client-validation", "client-test", "client-interface", "client-autoplay", "client-autoplay-explore", "client-corpus",
   "client-gate", "client-interface-frame-limits", "client-frame-trend", "client-frame-counts",
+  "client-startup-counts",
 ]
 tip_families = [
   "counts", "ignite-platform", "ignite-clippy", "native-app", "native-android", "pyre",
   "client-clippy", "client-validation", "client-test", "client-interface", "client-autoplay", "client-autoplay-explore", "client-corpus",
   "client-gate", "client-interface-frame-limits", "client-frame-trend", "client-frame-counts",
+  "client-startup-counts",
 ]
 
 [machine.cygnus.resources]
