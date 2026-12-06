@@ -11,6 +11,7 @@ pub mod common;
 pub mod components;
 pub mod data;
 pub mod edit;
+pub mod efficiency;
 pub mod explore;
 pub mod history;
 pub mod home;

@@ -4,6 +4,7 @@
 //! The readers use rows retained for [`KEEP_DAYS`] days:
 //!
 //! - the hub's efficiency rule reads `findings` rows of the last 14 days, by `source` and `at`;
+//! - the dashboard's Efficiency page reads the latest [`FLEET_SOURCE`] row, by `source` and `at`;
 //! - the hub's backlog ratios read `window_dollars` rows of the last week, by `kind` and `at`;
 //! - the improvement follow-up (`ignite_hub::rules::filing`) compares the week before a
 //!   landing with the week after it, measured seven days after the landing, so it reads rows up
@@ -24,6 +25,9 @@ use rusqlite::{Connection, Transaction, params};
 use ignite_core::time::Timestamp;
 
 use crate::Result;
+
+/// The source of the efficiency dashboard's fleet report, which the hub's machine posts.
+pub const FLEET_SOURCE: &str = "fleet";
 
 /// How long a row is kept after it arrived: as long as the longest reader looks back. At 30
 /// days the table and its indexes were 4.6 GB of the hub's 15 GB database on 2026-12-03.

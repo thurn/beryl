@@ -115,9 +115,14 @@ pub fn post_new_rows(ctx: &Context, state: &Path) -> Result<u32> {
         })
         .collect();
     run(ctx, export)?;
-    let count = post_export(ctx, &out, started, CHUNK_BYTES)?;
+    let (count, on_hub_machine) = post_export(ctx, &out, started, CHUNK_BYTES)?;
     if !metrics.findings.is_empty() {
-        post_findings(ctx, metrics.findings.clone())?;
+        post_report(ctx, metrics.findings.clone(), "findings")?;
+    }
+    // Only the hub's machine imports every machine's rows, so only its report covers the fleet.
+    if on_hub_machine && !metrics.fleet.is_empty() {
+        let source = ignite_store::hub::metrics::FLEET_SOURCE;
+        post_report(ctx, metrics.fleet.clone(), source)?;
     }
     if !metrics.spend.is_empty() {
         let spend_out = state.with_extension("spend.jsonl");
@@ -151,20 +156,21 @@ pub fn post_new_rows(ctx: &Context, state: &Path) -> Result<u32> {
     Ok(count)
 }
 
-/// Runs the findings command and posts its JSON report as one row from the source `findings`,
-/// the source the hub's efficiency rules read. The report is whatever the command printed
-/// last that parses as a JSON object, so a warning printed before it does not matter.
-fn post_findings(ctx: &Context, args: Vec<String>) -> Result<()> {
+/// Runs a report command and posts its JSON report as one row from `source`: `findings`, which
+/// the hub's efficiency rules read, or `fleet`, which its Efficiency page draws. The report is
+/// whatever the command printed last that parses as a JSON object, so a warning printed before
+/// it does not matter.
+fn post_report(ctx: &Context, args: Vec<String>, source: &str) -> Result<()> {
     let output = run(ctx, args)?;
     let text = fs::read_to_string(&output)
         .map_err(|error| Error::Io(format!("reading {}: {error}", output.display())))?;
     let report = text
         .match_indices('{')
         .find_map(|(start, _)| serde_json::from_str::<serde_json::Value>(&text[start..]).ok())
-        .ok_or_else(|| Error::Invalid(format!("{} holds no findings report", output.display())))?;
+        .ok_or_else(|| Error::Invalid(format!("{} holds no {source} report", output.display())))?;
     ctx.hub.metrics(&MetricsImport {
         machine: ctx.machine.clone(),
-        source: "findings".to_owned(),
+        source: source.to_owned(),
         rows: vec![report],
     })?;
     Ok(())
@@ -230,7 +236,8 @@ fn run(ctx: &Context, args: Vec<String>) -> Result<PathBuf> {
 }
 
 /// Posts the export at `path` in parts whose rows take about `chunk_bytes` of its lines each,
-/// and returns how many rows it held. An export with no header is refused, and one with no rows
+/// and returns how many rows it held and whether it is the hub machine's own export (its header
+/// names the hub's host). An export with no header is refused, and one with no rows
 /// posts nothing. The file is read a line at a time, so only one part is held in memory.
 ///
 /// Each part starts with the export's header, so that the hub's machine can import any part
@@ -238,7 +245,12 @@ fn run(ctx: &Context, args: Vec<String>) -> Result<PathBuf> {
 /// `part`: when `started` and its number in this export. Without the mark, every part after
 /// the first, and every export on the same day as the last, would arrive with no header of its
 /// own, and the dashboard would skip its rows if it read them apart from the first.
-fn post_export(ctx: &Context, path: &Path, started: Timestamp, chunk_bytes: usize) -> Result<u32> {
+fn post_export(
+    ctx: &Context,
+    path: &Path,
+    started: Timestamp,
+    chunk_bytes: usize,
+) -> Result<(u32, bool)> {
     let reading = |error: std::io::Error| Error::Io(format!("reading {}: {error}", path.display()));
     let invalid = |error: serde_json::Error| Error::Invalid(format!("{}: {error}", path.display()));
     let mut lines = BufReader::new(File::open(path).map_err(reading)?)
@@ -286,7 +298,7 @@ fn post_export(ctx: &Context, path: &Path, started: Timestamp, chunk_bytes: usiz
     if !rows.is_empty() {
         part.post(rows)?;
     }
-    Ok(count)
+    Ok((count, on_hub_machine))
 }
 
 /// The parts of one export as [`post_export`] posts them.
@@ -382,6 +394,10 @@ fn save(state: &Path, sent: &Sent) -> Result<()> {
 }
 
 #[cfg(test)]
+#[path = "metrics_fleet_tests.rs"]
+mod fleet_tests;
+
+#[cfg(test)]
 mod tests {
     use std::fmt::Write as _;
     use std::sync::Arc;
@@ -395,10 +411,10 @@ mod tests {
     use super::*;
 
     /// A temporary directory for one test, removed when dropped.
-    struct Scratch(PathBuf);
+    pub(super) struct Scratch(pub(super) PathBuf);
 
     impl Scratch {
-        fn new(name: &str) -> Self {
+        pub(super) fn new(name: &str) -> Self {
             let dir = ignite_core::test_files::temp_dir()
                 .join(format!("ignite-metrics-{name}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
@@ -413,18 +429,18 @@ mod tests {
         }
     }
 
-    struct Setup {
-        ctx: Context,
-        hub: Arc<FakeHub>,
-        launcher: Arc<FakeLauncher>,
-        state: PathBuf,
+    pub(super) struct Setup {
+        pub(super) ctx: Context,
+        pub(super) hub: Arc<FakeHub>,
+        pub(super) launcher: Arc<FakeLauncher>,
+        pub(super) state: PathBuf,
     }
 
     fn setup(scratch: &Scratch, metrics: bool) -> Setup {
         setup_with(scratch, metrics, "")
     }
 
-    fn setup_with(scratch: &Scratch, metrics: bool, extra: &str) -> Setup {
+    pub(super) fn setup_with(scratch: &Scratch, metrics: bool, extra: &str) -> Setup {
         let mut text = r#"
             [repository]
             remote = "origin"
@@ -477,7 +493,7 @@ mod tests {
     }
 
     /// Writes the export the fake launcher's `export` command would have written.
-    fn write_export(setup: &Setup, rows: usize) {
+    pub(super) fn write_export(setup: &Setup, rows: usize) {
         let mut text = String::from(r#"{"export": 1, "host": "multivac", "schema": 20}"#);
         text.push('\n');
         for n in 0..rows {
@@ -491,11 +507,11 @@ mod tests {
         fs::write(out, text).unwrap();
     }
 
-    fn grow_transcripts(scratch: &Scratch, name: &str) {
+    pub(super) fn grow_transcripts(scratch: &Scratch, name: &str) {
         fs::write(scratch.0.join("transcripts").join(name), "{}\n").unwrap();
     }
 
-    fn args(spec: &CommandSpec) -> Vec<&str> {
+    pub(super) fn args(spec: &CommandSpec) -> Vec<&str> {
         spec.args.iter().map(String::as_str).collect()
     }
 
@@ -542,7 +558,7 @@ mod tests {
             .unwrap()
             .len();
         // Each part takes rows until they reach three rows' worth of bytes.
-        let count = post_export(&s.ctx, &out, s.ctx.clock.now(), 3 * row_bytes).unwrap();
+        let (count, _) = post_export(&s.ctx, &out, s.ctx.clock.now(), 3 * row_bytes).unwrap();
         assert_eq!(count, 10);
 
         let imports = s.hub.metrics_imports();

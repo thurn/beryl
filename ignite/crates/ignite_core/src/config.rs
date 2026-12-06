@@ -245,6 +245,12 @@ pub struct Metrics {
     /// for the ticket pages' efficiency section. Empty runs nothing.
     #[serde(default)]
     pub spend: Vec<String>,
+    /// The dashboard's fleet efficiency metrics as one JSON report on standard output. Only the
+    /// hub's machine runs it, after each export is sent, because only its dashboard imports
+    /// every machine's rows. The report is posted to the hub as one row from the source `fleet`,
+    /// which the dashboard's Efficiency page draws. Empty runs nothing.
+    #[serde(default)]
+    pub fleet: Vec<String>,
 }
 
 /// The repository Ignite delivers to.

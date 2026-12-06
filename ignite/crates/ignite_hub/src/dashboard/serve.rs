@@ -21,8 +21,8 @@ use super::components::{self as c, PageOptions, esc};
 use super::data::ReadError;
 use super::references::{dashboard_root, percent_encode, ticket_url};
 use super::{
-    assets, available, explore, home, landings, machines, pool, session, status, ticket, tips,
-    vizier,
+    assets, available, efficiency, explore, home, landings, machines, pool, session, status,
+    ticket, tips, vizier,
 };
 use crate::routes::{Request, Response};
 
@@ -35,6 +35,8 @@ enum Route {
     Fleet(&'static str),
     /// The old address of the Fleet page.
     MachinesRedirect,
+    /// `/efficiency/<metric>`: one metric of the Efficiency page.
+    EfficiencyMetric(String),
     /// `/pool/session/<id>`: the first address of a CLI worker's transcript, which redirects to
     /// the transcript under the session's ticket.
     PoolSession(String),
@@ -65,6 +67,15 @@ fn route(path: &str) -> Option<Route> {
     }
     if let Some(page) = fleet_page(path) {
         return Some(Route::Fleet(page));
+    }
+    if let Some(name) = path
+        .strip_prefix('/')
+        .and_then(|path| path.strip_prefix(efficiency::PATH))
+        .and_then(|rest| rest.strip_prefix('/'))
+    {
+        let name = name.strip_suffix('/').unwrap_or(name);
+        return (!name.is_empty() && !name.contains('/'))
+            .then(|| Route::EfficiencyMetric(name.to_owned()));
     }
     if let Some(id) = path.strip_prefix("/pool/session/") {
         let id = id.strip_suffix('/').unwrap_or(id);
@@ -394,6 +405,16 @@ fn serve_pages(
                 Ok(options) => page_reply(&options, if_none_match, head),
             }
         }
+        Route::EfficiencyMetric(name) => {
+            match efficiency::options(conn, &root, &seq, now, Some(&name)) {
+                Err(error) => failed(&error),
+                Ok(None) => not_found(&root, wordmark, head),
+                Ok(Some(options)) if fragment_kind == Some("all") => {
+                    fragment(&seq, regions(&brand(options)), head)
+                }
+                Ok(Some(options)) => page_reply(&brand(options), if_none_match, head),
+            }
+        }
         Route::PoolSession(_) | Route::Session(..) => {
             if !private {
                 return Some(not_found(&root, wordmark, head));
@@ -455,6 +476,9 @@ fn fleet_options(
         "landings" => landings::options(conn, root, seq, now),
         "tips" => tips::options(conn, root, seq, site.private, now),
         vizier::PATH => vizier::options(conn, root, site.project, seq, now),
+        efficiency::PATH => {
+            efficiency::options(conn, root, seq, now, None).map(Option::unwrap_or_default)
+        }
         _ => explore::options(conn, root, seq, now),
     }
 }
