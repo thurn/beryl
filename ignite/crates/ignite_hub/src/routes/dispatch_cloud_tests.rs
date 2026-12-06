@@ -477,17 +477,25 @@ fn a_manual_launch_reaches_the_launcher_while_the_cloud_is_off() {
         (&engine, at(16.0))
     );
 
-    // Neither the off switch nor a full cap refuses a manual launch, which is open on its own.
+    // When the cloud is at its cap, a manual launch waits behind the cap, names the session
+    // holding the cap and its queue position, and starts once the open session ends.
     set_cloud(&mut conn, true, 1);
     let (status, reply) = manual_launch(&mut conn, "ignite", &other, at(40.0));
     assert_eq!(status, 200, "{reply}");
-    let reservation = ask(&mut conn, "m-1", true, at(41.0));
-    assert_eq!(reservation["ticket"], other.as_str(), "{reservation}");
+    assert_eq!(reply["waiting"]["position"], 1);
+    assert_eq!(reply["waiting"]["holding"][0]["ticket"], engine.as_str());
+    let held = ask(&mut conn, "m-1", true, at(41.0));
+    assert_eq!(
+        refusal(&held),
+        "the cloud is at its cap: 1 of 1 sessions open"
+    );
     let status = super::cloud_status(&conn, at(42.0)).unwrap().unwrap();
-    assert_eq!(status.sessions.len(), 2);
+    assert_eq!(status.sessions.len(), 1);
+    assert_eq!(status.waiting.len(), 1);
+    assert_eq!(status.waiting[0].ticket, other);
 
     // Unclaimed, each lapses after 30 minutes, and the change log says so. The launched one
-    // lapses 30 minutes after its launch, when its code expires.
+    // lapses 30 minutes after its launch, when its code expires, freeing the cap for `other`.
     hub::fleet::lapse(&conn, at(1815.0)).unwrap();
     assert_eq!(
         super::cloud_status(&conn, at(1815.0))
@@ -495,7 +503,7 @@ fn a_manual_launch_reaches_the_launcher_while_the_cloud_is_off() {
             .unwrap()
             .sessions
             .len(),
-        2
+        1
     );
     hub::fleet::lapse(&conn, at(1816.0)).unwrap();
     assert_eq!(

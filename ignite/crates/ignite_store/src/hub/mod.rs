@@ -453,6 +453,11 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: "ALTER TABLE records ADD COLUMN bytes_freed INTEGER;",
         code: None,
     },
+    Migration {
+        version: 77,
+        sql: "ALTER TABLE reservations ADD COLUMN waited_for_cap INTEGER NOT NULL DEFAULT 0;",
+        code: None,
+    },
 ];
 
 /// The size, in bytes, the hub's write-ahead log is cut back to after a checkpoint. Without a

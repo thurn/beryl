@@ -470,14 +470,38 @@ pub struct CloudManualLaunch {
     pub provider: CloudProvider,
 }
 
-/// The reply to [`MANUAL_LAUNCH_ROUTE`]: the ticket reserved for the cloud, and when the
-/// reservation lapses if no session has claimed it.
+/// The reply to [`MANUAL_LAUNCH_ROUTE`]: the ticket reserved for the cloud, when the
+/// reservation lapses if no session has claimed it, and why it is waiting behind the session cap
+/// if the cap is full.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CloudManualLaunched {
     pub ticket: TicketId,
     pub expires_at: Timestamp,
     #[serde(default, skip_serializing_if = "CloudProvider::is_claude")]
     pub provider: CloudProvider,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waiting: Option<CloudLaunchWait>,
+}
+
+/// Why a manual cloud launch is waiting behind the session cap instead of starting now.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudLaunchWait {
+    /// 1-based place in the manual launch queue.
+    pub position: u32,
+    /// The open sessions holding the cap, oldest first.
+    pub holding: Vec<OpenCloudSession>,
+}
+
+/// Formats the sessions holding the cloud cap for display in replies and ticket comments.
+pub fn format_holding_sessions(holding: &[OpenCloudSession]) -> String {
+    holding
+        .iter()
+        .map(|session| match &session.session {
+            Some(id) => format!("{} ({id})", session.ticket),
+            None => format!("{} (starting)", session.ticket),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// `GET` or `PUT /cloud/routines/<tier>` on the private listener: the [`CloudRoutine`] stored in
@@ -528,10 +552,23 @@ pub fn session_url(session: &str) -> String {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct CloudStatus {
     pub sessions: Vec<OpenCloudSession>,
+    /// Manual cloud launches waiting behind the session cap or for the launcher's next round.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waiting: Vec<WaitingCloudLaunch>,
     /// The latest answer to a cloud ask that started no session, and when it was given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refusal: Option<(Timestamp, String)>,
     pub misroutes: Misroutes,
+}
+
+/// A manual cloud launch waiting for a session slot or the launcher's next round.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WaitingCloudLaunch {
+    pub ticket: TicketId,
+    #[serde(default, skip_serializing_if = "CloudProvider::is_claude")]
+    pub provider: CloudProvider,
+    pub since: Timestamp,
+    pub expires_at: Timestamp,
 }
 
 /// A cloud session counted against the cap: reserved for the cloud and not yet launched, or

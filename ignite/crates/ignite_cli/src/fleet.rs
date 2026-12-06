@@ -15,7 +15,7 @@ use ignite_core::machine_speed::Speed;
 use ignite_core::protocol::client::{Exit, Reply};
 use ignite_core::protocol::cloud::{
     CloudManualLaunched, CloudProvider, CloudStatus, MANUAL_LAUNCH_ROUTE, MISROUTE_DAYS,
-    session_url,
+    format_holding_sessions, session_url,
 };
 use ignite_core::shares::DEFAULT_GENERAL_ALLOCATION;
 use ignite_core::time::Timestamp;
@@ -339,10 +339,19 @@ fn launch(hub: &Hub, ticket: &str, provider: CloudProvider) -> Result<Reply> {
         CloudProvider::Claude => String::new(),
         CloudProvider::Codex => " on codex".to_owned(),
     };
-    let text = format!(
-        "{} is reserved for the cloud{on} until {}; the launcher's next round starts its session",
-        launched.ticket, launched.expires_at
-    );
+    let text = match &launched.waiting {
+        Some(wait) => format!(
+            "{} is reserved for the cloud{on} until {}, waiting behind the session cap (position {} in queue; held by {})",
+            launched.ticket,
+            launched.expires_at,
+            wait.position,
+            format_holding_sessions(&wait.holding)
+        ),
+        None => format!(
+            "{} is reserved for the cloud{on} until {}; the launcher's next round starts its session",
+            launched.ticket, launched.expires_at
+        ),
+    };
     Ok(reply(text, json!(launched)))
 }
 
@@ -568,6 +577,26 @@ fn cloud_lines(text: &mut String, policy: CloudPolicy, status: &CloudStatus) {
             let _ = write!(text, ", last post {at}");
         }
         text.push('\n');
+    }
+    for (index, launch) in status.waiting.iter().enumerate() {
+        let _ = writeln!(
+            text,
+            "    waiting #{}: {} ({}) since {}",
+            index + 1,
+            launch.ticket,
+            launch.provider.as_str(),
+            launch.since
+        );
+    }
+    for (index, launch) in status.waiting.iter().enumerate() {
+        let _ = writeln!(
+            text,
+            "    waiting #{}: {} ({}) since {}",
+            index + 1,
+            launch.ticket,
+            launch.provider.as_str(),
+            launch.since
+        );
     }
     if let Some((at, reason)) = &status.refusal {
         let _ = writeln!(text, "    Latest refusal: {reason} ({at})");

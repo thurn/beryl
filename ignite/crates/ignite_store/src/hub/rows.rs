@@ -167,6 +167,7 @@ crate::tables! {
         master_blocker: bool,
         manual: bool,
         launched_at: Option<String>,
+        waited_for_cap: bool,
     }
 
     /// A machine's latest `POST /next`: the `MachineFree` it sent as JSON, and the answer.

@@ -29,10 +29,14 @@ fn seed_cloud(conn: &Connection) {
             'cli-cloud', '2026-11-17T11:30:00.000Z', '2026-11-16T00:00:00.000Z',
             '2026-11-16T00:00:00.000Z', 'x', 1),
            ('c3', NULL, 'Needed the hub', 'task', 'open', '[\"needs:fleet\"]', '', NULL, NULL, NULL,
+            '2026-11-16T00:00:00.000Z', '2026-11-16T00:00:00.000Z', 'x', 1),
+           ('c4', NULL, 'Queued for the cloud', 'task', 'open', '[]', '', NULL, NULL, NULL,
             '2026-11-16T00:00:00.000Z', '2026-11-16T00:00:00.000Z', 'x', 1);
          UPDATE tickets SET tree = 'checkout' WHERE id = 'c2';
          INSERT INTO reservations (ticket, machine, session, expires_at, code)
            VALUES ('c1', 'cloud', 'reservation-1', '2026-11-17T12:05:00.000Z', 'abcd1234');
+         INSERT INTO reservations (ticket, machine, session, expires_at, code, manual, waited_for_cap)
+           VALUES ('c4', 'cloud', 'reservation-2', '2026-11-17T12:25:00.000Z', 'efgh5678', 1, 1);
          INSERT INTO transcript_lines (machine, session, ticket, turn, line_index, kind, text, stored_at)
            VALUES ('cloud-{SESSION}', 'cli-cloud', 'c2', 1, 0, 'text', 'Reading', '2026-11-17T11:50:00.000Z');
          INSERT INTO history (ticket, seq, actor, at, change) VALUES
@@ -141,6 +145,10 @@ fn the_cloud_section_shows_the_policy_sessions_refusal_and_misroutes_and_edits_t
         "last post 10 min ago",
         "the cloud is at its cap: 2 of 2 sessions open (asked 2 min ago)",
         "50 per 100 claims (1 of 2 released with --needs)",
+        "Waiting launches",
+        "#1 · ",
+        "c4",
+        "waiting 5 min",
     ] {
         assert!(cloud.contains(expected), "{expected} in {cloud}");
     }

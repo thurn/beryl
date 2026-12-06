@@ -27,8 +27,9 @@ use ignite_core::protocol::cloud::{
     CloudSessionReleased, DEFAULT_TIER, LAUNCHES_ROUTE, RELEASE_ROUTE, ROUTINES_ROUTE,
 };
 use ignite_core::protocol::hub::{Release, ReleaseCause};
+use ignite_core::protocol::tickets::{BatchRequest, Operation};
 use ignite_core::time::Timestamp;
-use ignite_store::hub::{cloud_launches, cloud_tokens, fleet, pins};
+use ignite_store::hub::{batch, cloud_launches, cloud_tokens, fleet, pins};
 
 use super::families::routing::{CLOUD_MACHINE, Routing};
 use super::machines::cloud::CLOUD_MACHINE_PREFIX;
@@ -128,18 +129,37 @@ fn launch(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
         ));
     }
     let session = launched_session(&cloud, &body)?;
+    let mut tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(sql_failure)?;
     // A manual launch's reservation is given to the launcher until its code is minted.
-    cloud_launches::mark_launched(conn, &ticket, now).map_err(|e| store_failure(&e))?;
-    let tier = pins::model_labels(conn, ticket.as_str())
+    let waited = cloud_launches::mark_launched(&tx, &ticket, now).map_err(|e| store_failure(&e))?;
+    let tier = pins::model_labels(&tx, ticket.as_str())
         .map_err(|e| store_failure(&e))?
         .tier
         .unwrap_or_else(|| DEFAULT_TIER.to_owned());
-    let minted = cloud_tokens::mint_code(conn, &ticket, now).map_err(|e| store_failure(&e))?;
+    let minted = cloud_tokens::mint_code(&tx, &ticket, now).map_err(|e| store_failure(&e))?;
     if let Some(session) = session {
-        cloud_tokens::register_session(conn, &ticket, session, now)
+        cloud_tokens::register_session(&tx, &ticket, session, now)
             .map_err(|e| store_failure(&e))?;
     }
-    cloud_launches::hold_until(conn, &ticket, minted.expires_at).map_err(|e| store_failure(&e))?;
+    cloud_launches::hold_until(&tx, &ticket, minted.expires_at).map_err(|e| store_failure(&e))?;
+    if waited {
+        let comment = match session {
+            Some(id) => format!("Cloud launch started (session {id})."),
+            None => "Cloud launch started.".to_owned(),
+        };
+        let batch = BatchRequest {
+            preconditions: Vec::new(),
+            ops: vec![Operation::Comment {
+                id: ticket.to_string(),
+                text: comment,
+            }],
+        };
+        batch::apply_in(&mut tx, &batch, &cloud.launcher, CLOUD_MACHINE, now)
+            .map_err(|e| store_failure(&e))?;
+    }
+    tx.commit().map_err(sql_failure)?;
     Ok(Response::json(
         200,
         &json!(CloudLaunch {

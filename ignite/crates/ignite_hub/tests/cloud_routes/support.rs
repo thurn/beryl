@@ -138,6 +138,11 @@ impl Hubs {
     /// A private and a cloud listener over one database, the cloud one pushing bundles from a
     /// clone of a bare remote in `remote.git`.
     pub fn start(name: &str) -> Hubs {
+        Self::start_with_config(name, CONFIG)
+    }
+
+    /// Like [`Hubs::start`], with a custom `ignite.toml` configuration.
+    pub fn start_with_config(name: &str, config_toml: &str) -> Hubs {
         let dir = ignite_core::test_files::temp_dir()
             .join(format!("hub-cloud-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -156,7 +161,7 @@ impl Hubs {
         let conn = hub::open(&dir.join("hub.sqlite")).unwrap();
         let machine_token = hub::tokens::issue(&conn, &"m-1".parse().unwrap()).unwrap();
         let server = HubServer {
-            config: Config::parse("ignite.toml", CONFIG).unwrap(),
+            config: Config::parse("ignite.toml", config_toml).unwrap(),
             listen: "127.0.0.1:0".to_owned(),
             database: dir.join("hub.sqlite"),
             wordmark: None,

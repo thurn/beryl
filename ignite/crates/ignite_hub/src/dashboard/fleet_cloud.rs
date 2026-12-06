@@ -17,9 +17,10 @@ pub(super) fn section(root: &str, view: &FleetView, editable: bool, now: Timesta
     };
     let policy = view.settings.cloud();
     let body = format!(
-        r#"<div class="c-fleet-cloud" data-fleet-cloud>{}</div>{}{}"#,
+        r#"<div class="c-fleet-cloud" data-fleet-cloud>{}</div>{}{}{}"#,
         controls(policy, status, editable),
         sessions(root, status, now),
+        waiting_launches(root, status, now),
         c::meta(&[
             ("Latest refusal".to_owned(), refusal(status, now)),
             (
@@ -89,6 +90,30 @@ fn sessions(root: &str, status: &CloudStatus, now: Timestamp) -> String {
         }))
     };
     c::subsection("Open sessions", &body, Some(status.sessions.len()), 3)
+}
+
+fn waiting_launches(root: &str, status: &CloudStatus, now: Timestamp) -> String {
+    if status.waiting.is_empty() {
+        return String::new();
+    }
+    let body = c::rows(status.waiting.iter().enumerate().map(|(index, launch)| {
+        let ticket = launch.ticket.as_str();
+        let label = c::link(
+            &ticket_url(root, ticket),
+            &esc(&display_id(ticket)),
+            None,
+            "",
+        );
+        let since = launch.since.to_string();
+        c::row(
+            &(c::muted(&format!("#{} · ", index + 1))
+                + &label
+                + &c::muted(&format!(" · {}", esc(launch.provider.as_str())))),
+            &esc(&format!("waiting {}", age(now, Some(&since)))),
+            None,
+        )
+    }));
+    c::subsection("Waiting launches", &body, Some(status.waiting.len()), 3)
 }
 
 fn refusal(status: &CloudStatus, now: Timestamp) -> String {

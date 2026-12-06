@@ -25,12 +25,13 @@ use ignite_core::config::{CloudPool, Os};
 use ignite_core::dispatch::{CloudFitRefusal, TicketKind};
 use ignite_core::ids::{MachineId, TicketId};
 use ignite_core::protocol::cloud::{
-    CloudManualLaunch, CloudManualLaunched, CloudProvider, MANUAL_LAUNCH_ROUTE,
+    CloudLaunchWait, CloudManualLaunch, CloudManualLaunched, CloudProvider, MANUAL_LAUNCH_ROUTE,
+    format_holding_sessions,
 };
 use ignite_core::protocol::emergency::has_emergency_label;
-use ignite_core::protocol::tickets::{GRAPH_REPAIR_LABEL, Status};
+use ignite_core::protocol::tickets::{BatchRequest, GRAPH_REPAIR_LABEL, Operation, Status};
 use ignite_core::time::Timestamp;
-use ignite_store::hub::{cloud_launches, fleet, tickets};
+use ignite_store::hub::{batch, cloud_launches, fleet, fleet_settings, tickets};
 use ignite_store::{Result, StoreError};
 
 use super::families::routing::{CLOUD_MACHINE, Routing};
@@ -53,7 +54,7 @@ fn launch(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
     };
     let body: CloudManualLaunch = super::body(request)?;
     let ticket = super::canonical(conn, &body.ticket)?;
-    let tx = conn
+    let mut tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(sql_failure)?;
     fleet::lapse(&tx, now).map_err(|e| store_failure(&e))?;
@@ -83,10 +84,49 @@ fn launch(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
     {
         return Err(failure(409, &refusal));
     }
+    let policy = fleet_settings::settings(&tx)
+        .map_err(|e| store_failure(&e))?
+        .cloud();
+    if policy.max_sessions == 0 {
+        return Err(failure(409, "the cloud's cap is 0 sessions, so none start"));
+    }
     let machine = MachineId::new(CLOUD_MACHINE).map_err(|e| failure(500, &e.to_string()))?;
     let reservation =
         cloud_launches::reserve(&tx, &ticket, &machine, body.provider, &writer.actor, now)
             .map_err(|e| store_failure(&e))?;
+    let open = super::machines::cloud::open_sessions(&tx, now).map_err(|e| store_failure(&e))?;
+    let waiting = if u32::try_from(open.len()).unwrap_or(u32::MAX) >= policy.max_sessions {
+        cloud_launches::mark_waited(&tx, &ticket).map_err(|e| store_failure(&e))?;
+        let queue = cloud_launches::waiting_queue(&tx, CLOUD_MACHINE, now)
+            .map_err(|e| store_failure(&e))?;
+        let position = queue
+            .iter()
+            .position(|item| item.ticket == ticket)
+            .map_or(1, |index| u32::try_from(index + 1).unwrap_or(u32::MAX));
+        let on = match body.provider {
+            CloudProvider::Claude => "",
+            CloudProvider::Codex => " on codex",
+        };
+        let comment = format!(
+            "Cloud launch{on} is waiting behind the session cap (position {position} in queue; held by {}).",
+            format_holding_sessions(&open)
+        );
+        let batch = BatchRequest {
+            preconditions: Vec::new(),
+            ops: vec![Operation::Comment {
+                id: ticket.to_string(),
+                text: comment,
+            }],
+        };
+        batch::apply_in(&mut tx, &batch, &writer.actor, CLOUD_MACHINE, now)
+            .map_err(|e| store_failure(&e))?;
+        Some(CloudLaunchWait {
+            position,
+            holding: open,
+        })
+    } else {
+        None
+    };
     tx.commit().map_err(sql_failure)?;
     Ok(Response::json(
         200,
@@ -94,6 +134,7 @@ fn launch(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
             ticket,
             expires_at: reservation.expires_at,
             provider: body.provider,
+            waiting,
         }),
     ))
 }

@@ -15,7 +15,7 @@
 use rusqlite::{Connection, OptionalExtension, params};
 
 use ignite_core::ids::{MachineId, SessionId, TicketId};
-use ignite_core::protocol::cloud::CloudProvider;
+use ignite_core::protocol::cloud::{CloudProvider, WaitingCloudLaunch};
 use ignite_core::protocol::hub::Reservation;
 use ignite_core::time::Timestamp;
 
@@ -73,7 +73,7 @@ pub fn waiting(
     let mut statement = conn.prepare_cached(
         "SELECT ticket, session, expires_at, code, provider FROM reservations
          WHERE machine = ?1 AND manual = 1 AND launched_at IS NULL
-         ORDER BY expires_at",
+         ORDER BY expires_at, ticket",
     )?;
     let rows = statement
         .query_map([machine], |row| {
@@ -127,13 +127,64 @@ pub fn provider_of(
     Ok(provider.map(|name| CloudProvider::named(name.as_deref())))
 }
 
-/// Marks the reservation of `ticket` launched, so that dispatch does not give it out again.
-pub fn mark_launched(conn: &Connection, ticket: &TicketId, now: Timestamp) -> Result<()> {
+/// Marks the manual launch of `ticket` as waiting behind the session cap, so that
+/// [`mark_launched`] reports it when its session starts.
+pub fn mark_waited(conn: &Connection, ticket: &TicketId) -> Result<()> {
     conn.execute(
-        "UPDATE reservations SET launched_at = ?2 WHERE ticket = ?1",
-        params![ticket.as_str(), now.to_string()],
+        "UPDATE reservations SET waited_for_cap = 1 WHERE ticket = ?1",
+        [ticket.as_str()],
     )?;
     Ok(())
+}
+
+/// Live manual launches for `machine` that have not been launched yet, oldest first.
+pub fn waiting_queue(
+    conn: &Connection,
+    machine: &str,
+    now: Timestamp,
+) -> Result<Vec<WaitingCloudLaunch>> {
+    let mut statement = conn.prepare_cached(
+        "SELECT ticket, expires_at, provider FROM reservations
+         WHERE machine = ?1 AND manual = 1 AND launched_at IS NULL AND expires_at > ?2
+         ORDER BY expires_at, ticket",
+    )?;
+    let rows = statement
+        .query_map(params![machine, now.to_string()], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, Option<String>>(2)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    rows.into_iter()
+        .map(|(ticket, expires_at, provider)| {
+            let expires_at: Timestamp = expires_at
+                .parse()
+                .map_err(|e| StoreError::Invalid(format!("waiting launch expiry: {e}")))?;
+            Ok(WaitingCloudLaunch {
+                ticket: ticket
+                    .parse()
+                    .map_err(|e| StoreError::Invalid(format!("waiting launch ticket: {e}")))?,
+                provider: CloudProvider::named(provider.as_deref()).unwrap_or_default(),
+                since: expires_at.plus_seconds(-MANUAL_RESERVATION_SECONDS),
+                expires_at,
+            })
+        })
+        .collect()
+}
+
+/// Marks the reservation of `ticket` launched, so that dispatch does not give it out again.
+/// Returns whether the launch had waited behind the session cap.
+pub fn mark_launched(conn: &Connection, ticket: &TicketId, now: Timestamp) -> Result<bool> {
+    let waited: Option<bool> = conn
+        .query_row(
+            "UPDATE reservations SET launched_at = ?2 WHERE ticket = ?1 RETURNING waited_for_cap",
+            params![ticket.as_str(), now.to_string()],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(waited.unwrap_or(false))
 }
 
 /// Keeps the reservation of `ticket` live until `until`, the expiry of the code just minted for

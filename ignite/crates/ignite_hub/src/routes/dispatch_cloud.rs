@@ -67,12 +67,14 @@ pub(in crate::routes::dispatch) fn ask(
             cloud.launcher
         )));
     }
-    let providers = launcher_providers(free);
-    if let Some(reservation) = cloud_launches::waiting(conn, CLOUD_MACHINE, &providers)? {
-        return Ok(Ok(Ask::Manual(Box::new(reservation))));
-    }
     let policy = fleet_settings::settings(conn)?.cloud();
     let open = u32::try_from(open_sessions(conn, now)?.len()).unwrap_or(u32::MAX);
+    if policy.max_sessions > 0 && open < policy.max_sessions {
+        let providers = launcher_providers(free);
+        if let Some(reservation) = cloud_launches::waiting(conn, CLOUD_MACHINE, &providers)? {
+            return Ok(Ok(Ask::Manual(Box::new(reservation))));
+        }
+    }
     let refusal = if !policy.enabled {
         Some("the cloud is off".to_owned())
     } else if cloud.listener.is_none() {
@@ -164,7 +166,7 @@ fn since(expires: &str, lifetime: f64, launched: Option<&str>) -> Result<Timesta
 pub fn open_sessions(conn: &Connection, now: Timestamp) -> Result<Vec<OpenCloudSession>> {
     let mut reserved = conn.prepare_cached(
         "SELECT ticket, expires_at, manual, launched_at FROM reservations
-         WHERE machine = ?1 AND expires_at > ?2",
+         WHERE machine = ?1 AND expires_at > ?2 AND (manual = 0 OR launched_at IS NOT NULL)",
     )?;
     let reserved = reserved
         .query_map(params![CLOUD_MACHINE, now.to_string()], |row| {
@@ -233,6 +235,7 @@ pub fn status(conn: &Connection, now: Timestamp) -> Result<Option<CloudStatus>> 
         machine_asks::latest(conn, CLOUD_MACHINE)?.and_then(|ask| Some((ask.at, ask.nothing?)));
     Ok(Some(CloudStatus {
         sessions: open_sessions(conn, now)?,
+        waiting: cloud_launches::waiting_queue(conn, CLOUD_MACHINE, now)?,
         refusal,
         misroutes: misroutes(conn, now)?,
     }))
