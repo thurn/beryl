@@ -444,15 +444,15 @@ impl Table {
         };
         let at = (point - low) / (high - low).max(Vec2::splat(f32::EPSILON));
         let id = ElementId(PILE_IDS + u32::try_from(index).ok()?);
-        Some((count, Anchor::new(id, at, align, offset)))
+        let anchor = Anchor::new(id, at, align, offset).clamped(self.camera().window.safe_rect());
+        Some((count, anchor))
     }
 
     /// Which cards each pile shows at this moment of `motion`, or at rest without one. A card is
     /// off its pile while a prompt's tray or a box holds it, or the tray or a box moves it at `now`,
-    /// while it rests beside the pile, as
-    /// the cards a look lifts do, while its track carries it, and once its track has begun when
-    /// the script leaves it in another zone or beside the pile. Allocates nothing: the table
-    /// works this out on every frame.
+    /// while it rests beside the pile, as the cards a look lifts do, while its track carries it,
+    /// and once its track has begun when the script leaves it in another zone or beside the pile.
+    /// Allocates nothing: the table works this out on every frame.
     pub(super) fn piles_now(&self, motion: Option<Motion<'_>>, now: u64) -> PilesNow {
         let mut piles_now = PilesNow::default();
         let tolerance = self.layout().pile.top_tolerance;

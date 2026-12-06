@@ -168,3 +168,20 @@ fn the_step_banner_reads_blockers_declared_and_is_gone_two_and_a_half_seconds_la
         page.now()
     );
 }
+
+/// Hovering a pile on the left edge of the compact layout keeps its count label inside the safe area.
+#[test]
+fn compact_pile_count_stays_inside_safe_area() {
+    let size = Size {
+        width: 393.0,
+        height: 759.0,
+    };
+    let mut page = pages::page("phone-main", Side::You, SizeClass::Compact, size)
+        .unwrap_or_else(|why| panic!("{why}"))
+        .with_safe_area(pages::safe_area(SizeClass::Compact));
+    page.seek(&"view:1".parse::<Moment>().unwrap()).unwrap();
+    page.hover("pile \"Opponent's library\"");
+    page.find("text \"Opponent's library 8\"");
+    let faults = page.faults();
+    assert!(faults.is_empty(), "{faults:#?}");
+}

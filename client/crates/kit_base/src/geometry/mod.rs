@@ -108,6 +108,19 @@ pub struct Window {
     pub size_class: Option<SizeClass>,
 }
 
+impl Window {
+    /// The window's safe area rectangle in logical points.
+    #[must_use]
+    pub const fn safe_rect(self) -> Rect {
+        Rect {
+            x: self.safe_area.left,
+            y: self.safe_area.top,
+            width: (self.size.width - self.safe_area.left - self.safe_area.right).max(0.0),
+            height: (self.size.height - self.safe_area.top - self.safe_area.bottom).max(0.0),
+        }
+    }
+}
+
 impl Default for Window {
     fn default() -> Self {
         Self {
