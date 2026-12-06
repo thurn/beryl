@@ -319,7 +319,11 @@ fn named_tests(path: &str) -> Result<Vec<Test>, Usage> {
     }
     .map_err(|error| Usage(format!("cannot read {TESTS_FILE} {path}: {error}")))?;
     let mut names: Vec<String> = Vec::new();
-    for line in content.lines().map(str::trim).filter(|line| !line.is_empty()) {
+    for line in content
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+    {
         let name = runner::full_name(line);
         if !names.contains(&name) {
             names.push(name);
