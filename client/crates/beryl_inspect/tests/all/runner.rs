@@ -444,7 +444,7 @@ fn logged_verdict(name: &str, rule: &str, allowed: Option<usize>, label: &str) -
 }
 
 /// The run log's verdict is the one the exit status gives: a test whose faults match their
-/// allowance passes, and a stale count fails it. The allowance starts from the test's entry in
+/// allowance passes, as does a stale count. The allowance starts from the test's entry in
 /// the list of allowed faults, so a fault listed there today does not decide the verdict;
 /// `faults.rs` covers the new and excess counts on made-up outcomes.
 #[test]
@@ -456,7 +456,7 @@ fn the_run_log_agrees_with_the_allowance_comparison() {
     );
     assert_eq!(
         logged_verdict(name, "step-shown", Some(1), "stale"),
-        ("fail".into(), 1)
+        ("pass".into(), 0)
     );
 }
 

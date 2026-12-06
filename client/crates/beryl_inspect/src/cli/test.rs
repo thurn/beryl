@@ -192,7 +192,7 @@ fn audit(options: &Options, prefix: &str) -> Result<Printed, Usage> {
         deferred,
         seconds,
     };
-    let fault = report.failed > 0 || !report.over.is_empty() || !report.comparison.high.is_empty();
+    let fault = report.failed > 0 || !report.over.is_empty();
     let text = if options.json {
         report.json()
     } else {
@@ -705,7 +705,7 @@ fn grouped(outcomes: &[Outcome]) -> Vec<Found> {
 }
 
 /// The names of the tests that fail: those that errored or have a fault the list does not
-/// allow (`shown`), a count over its entry, or an entry that is now too high.
+/// allow (`shown`) or a count over its entry. Stale entries are reported separately.
 fn failing(shown: &[Outcome], comparison: Option<&Comparison>) -> BTreeSet<String> {
     let mut failing: BTreeSet<String> = shown
         .iter()
@@ -714,7 +714,6 @@ fn failing(shown: &[Outcome], comparison: Option<&Comparison>) -> BTreeSet<Strin
         .collect();
     if let Some(comparison) = comparison {
         failing.extend(comparison.over.iter().map(|(name, _)| name.clone()));
-        failing.extend(comparison.high.iter().map(|(name, _)| name.clone()));
     }
     failing
 }

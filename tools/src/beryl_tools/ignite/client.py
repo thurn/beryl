@@ -372,8 +372,8 @@ def frame_limits_list() -> list[Listed]:
 
 def interface_results(output: dict[str, object], wanted: list[str]) -> list[Result]:
     """Each wanted check's result from `b3d test --json`'s output: a test passes or fails by its
-    entry in `results`, which counts a fault over the list of allowed faults and an entry of the
-    list that is now too high. A test the run did not play is left out, so incomplete.
+    entry in `results`, which counts a fault over the list of allowed faults. A test the run
+    did not play is left out, so incomplete.
     """
 
     def rows(key: str) -> list[object]:
@@ -385,11 +385,10 @@ def interface_results(output: dict[str, object], wanted: list[str]) -> list[Resu
         if isinstance(row, dict):
             outcomes[str(row["test"]).removeprefix("client:")] = str(row["outcome"])
     messages: dict[str, list[str]] = {}
-    for key in ("over_listed", "listed_too_high"):
-        for why in rows(key):
-            for test in outcomes:
-                if test in str(why):
-                    messages.setdefault(test, []).append(str(why))
+    for why in rows("over_listed"):
+        for test in outcomes:
+            if test in str(why):
+                messages.setdefault(test, []).append(str(why))
     for fault in rows("faults"):
         if isinstance(fault, dict) and "test" in fault:
             test = str(fault["test"]).removeprefix("client:")

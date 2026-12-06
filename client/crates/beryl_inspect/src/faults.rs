@@ -4,9 +4,8 @@
 //! The client's interface is built in milestones, and some interface checks fail on a recording
 //! until the milestone that builds the verb, mark or placement it shows. The list lets
 //! `just client test` pass today while still failing for any fault that is not on it, and for a
-//! count that is over its entry. An entry whose count is now too high also fails, with the
-//! command that lowers it, so that a fix is recorded in the commit that makes it and no room is
-//! left for the fault to come back unseen.
+//! count that is over its entry. An entry whose count is now too high is reported with the
+//! command that lowers it, so the allowance can be removed after the fault is fixed.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
