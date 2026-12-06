@@ -390,7 +390,7 @@ def interface_digests() -> dict[str, str]:
 def test_interface_fault_digests_follow_only_each_scenes_allowance(
     interface_checkout: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    faults = interface_checkout / "test-faults.json"
+    faults: Path = interface_checkout / "test-faults.json"
     monkeypatch.setattr(
         adapter, "test_names", lambda: [f"{name}/you/1440x900" for name in "abc"]
     )
