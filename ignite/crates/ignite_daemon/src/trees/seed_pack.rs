@@ -13,7 +13,9 @@
 //!
 //! [`Trees::unpack_cloud_pack`] takes the pack of the leased commit or of its nearest
 //! first-parent ancestor (at most [`ANCESTORS`] back), downloads its parts in parallel with
-//! `curl`, and unpacks it beside the checkout. Then, as a seed from another tree does
+//! `curl` and unpacks them beside the checkout as they arrive (`seed_stream.rs`). The manifest
+//! is the pack's first member, so it is read and checked before anything is written, and when
+//! the disk is short the largest target directories are left out (`seed_fit.rs`). Then, as a seed from another tree does
 //! (`seed.rs`), it makes the build look to Cargo as it looked on the machine that made it:
 //!
 //! - Each file whose content at the leased commit is its content at the pack's commit takes the
@@ -43,9 +45,8 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::io::Read as _;
 use std::path::{Component, Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use ignite_core::ids::{Commit, TreeId};
@@ -54,6 +55,9 @@ use serde::Deserialize;
 
 use super::Trees;
 use super::seed::{Seeding, path_pair, rewrite_target, set_modified};
+use fit::{Fit, fit};
+pub use fit::Shortfall;
+use stream::Stream;
 
 /// How many first-parent ancestors of the leased commit are tried for a pack after the commit
 /// itself: the fleet machine packs a green commit about every 10 minutes, so a pack this many
@@ -80,6 +84,11 @@ struct Manifest {
     /// The folders that go outside the checkout. A pack from before they existed has none.
     #[serde(default)]
     outside: Vec<Outside>,
+    /// The unpacked bytes of each folder at the pack's root: its target directories and its
+    /// `outside` folders. A pack from before they were recorded has none, and is unpacked
+    /// whole.
+    #[serde(default)]
+    sizes: Vec<(String, u64)>,
 }
 
 /// A folder of the pack that goes under the home directory rather than into the checkout.
@@ -111,6 +120,8 @@ pub enum Outcome {
         touched: usize,
         /// The folders placed outside the checkout, as absolute paths.
         outside: Vec<PathBuf>,
+        /// The target directories left out for lack of disk space, if any were.
+        shortfall: Option<Shortfall>,
     },
     /// Nothing was changed, for the reason given.
     Skipped(String),
@@ -132,14 +143,31 @@ pub struct Pack<'a> {
     pub home: &'a Path,
     /// The commit the checkout's build was recorded at, if any.
     pub built: Option<&'a Commit>,
+    /// Path patterns whose workspace's target directory is never left out for lack of space
+    /// (`seed_fit.rs`): `[pool.cloud] repack_paths`.
+    pub required: &'a [String],
+    /// The free bytes of the volume holding a path, `None` when unknown: [`free_bytes`] in the
+    /// daemon, a fixed number in a test.
+    pub free: &'a dyn Fn(&Path) -> Option<u64>,
+}
+
+/// The free bytes of the volume holding `path`.
+pub fn free_bytes(path: &Path) -> Option<u64> {
+    ignite_os::system::disk_free_bytes(path).ok()
 }
 
 impl Trees {
     /// Replaces `tree`'s Cargo target directories with the mirror's pack nearest its checked-out
     /// commit, while every build in the tree waits ([`super::wait_until_seeded`]), and records
-    /// the pack's commit as the tree's build. `Err` says why nothing was unpacked, and the tree
-    /// then builds as it would have.
-    pub fn unpack_cloud_pack(&self, tree: &TreeId, url: &str) -> Result<Outcome, String> {
+    /// the pack's commit as the tree's build. `required` are `[pool.cloud] repack_paths`
+    /// ([`Pack::required`]). `Err` says why nothing was unpacked, and the tree then builds as it
+    /// would have.
+    pub fn unpack_cloud_pack(
+        &self,
+        tree: &TreeId,
+        url: &str,
+        required: &[String],
+    ) -> Result<Outcome, String> {
         let checkout = self
             .path(tree)
             .ok_or_else(|| format!("tree {tree} has no path"))?;
@@ -159,6 +187,8 @@ impl Trees {
             cargo_home: &cargo_home()?,
             home: &home()?,
             built: built.as_ref(),
+            required,
+            free: &free_bytes,
         })?;
         self.took(tree, &checkout, &outcome)?;
         Ok(outcome)
@@ -308,36 +338,30 @@ pub fn unpack(pack: &Pack) -> Result<Outcome, String> {
 /// [`unpack`] once a pack is found, using `staging` beside the checkout.
 pub(super) fn unpack_in(pack: &Pack, found: &Found, staging: &Path) -> Result<Outcome, String> {
     let checkout = pack.checkout;
-    let file = staging.join("pack.tar.zst");
-    let bytes = download(pack.url, &found.parts, &file)?;
+    let mut stream = Stream::start(pack.url, &found.parts, staging)?;
+    let manifest = match read_manifest(&stream.first_member(MANIFEST)?, found, pack.rustc)? {
+        Ok(manifest) => manifest,
+        Err(reason) => return Ok(Outcome::Skipped(reason)),
+    };
+    let targets = outermost(pack.dirs);
+    let shortfall = match fit(
+        &manifest.sizes,
+        &targets,
+        pack.required,
+        (pack.free)(staging),
+    ) {
+        Fit::All => None,
+        Fit::Without(shortfall) => Some(shortfall),
+        Fit::Nothing(reason) => return Ok(Outcome::Skipped(reason)),
+    };
+    let left_out: Vec<String> = shortfall
+        .iter()
+        .flat_map(|s| s.left_out.iter().map(|(dir, _)| dir.clone()))
+        .collect();
     let new = staging.join("new");
     fs::create_dir_all(&new).map_err(|e| format!("{}: {e}", new.display()))?;
-    extract(&file, &new)?;
-    let _ = fs::remove_file(&file);
-    let text = fs::read_to_string(new.join(MANIFEST))
-        .map_err(|e| format!("the pack has no readable {MANIFEST}: {e}"))?;
-    let manifest: Manifest =
-        serde_json::from_str(&text).map_err(|e| format!("the pack's {MANIFEST}: {e}"))?;
-    if manifest.version != VERSION {
-        return Ok(Outcome::Skipped(format!(
-            "the pack is version {}, and this reads version {VERSION}",
-            manifest.version
-        )));
-    }
-    if manifest.commit != found.commit.as_str() {
-        return Err(format!(
-            "the pack named for {} says it was built at {}",
-            found.commit, manifest.commit
-        ));
-    }
-    if manifest.rustc.trim() != pack.rustc.trim() {
-        return Ok(Outcome::Skipped(format!(
-            "the pack was built by {}, and this checkout has {}",
-            manifest.rustc.trim(),
-            pack.rustc.trim()
-        )));
-    }
-    let dirs: Vec<String> = outermost(pack.dirs)
+    let bytes = stream.extract_rest(&new, &left_out)?;
+    let dirs: Vec<String> = targets
         .into_iter()
         .filter(|dir| new.join(dir).is_dir())
         .collect();
@@ -398,7 +422,38 @@ pub(super) fn unpack_in(pack: &Pack, found: &Found, staging: &Path) -> Result<Ou
         dirs,
         touched,
         outside,
+        shortfall,
     })
+}
+
+/// The pack's manifest from its text, or `Ok(Err)` with the reason this checkout cannot use it.
+fn read_manifest(
+    text: &[u8],
+    found: &Found,
+    rustc: &str,
+) -> Result<Result<Manifest, String>, String> {
+    let manifest: Manifest =
+        serde_json::from_slice(text).map_err(|e| format!("the pack's {MANIFEST}: {e}"))?;
+    if manifest.version != VERSION {
+        return Ok(Err(format!(
+            "the pack is version {}, and this reads version {VERSION}",
+            manifest.version
+        )));
+    }
+    if manifest.commit != found.commit.as_str() {
+        return Err(format!(
+            "the pack named for {} says it was built at {}",
+            found.commit, manifest.commit
+        ));
+    }
+    if manifest.rustc.trim() != rustc.trim() {
+        return Ok(Err(format!(
+            "the pack was built by {}, and this checkout has {}",
+            manifest.rustc.trim(),
+            rustc.trim()
+        )));
+    }
+    Ok(Ok(manifest))
 }
 
 /// Rewrites each of the manifest's `outside` folders that the pack unpacked into `new`, and
@@ -558,94 +613,6 @@ fn parse_index(name: &str, index: &str) -> Result<Vec<(String, u64)>, String> {
     Ok(parts)
 }
 
-/// Downloads `parts` from `url` in parallel and joins them, in order, into `file`. Returns its
-/// size.
-fn download(url: &str, parts: &[(String, u64)], file: &Path) -> Result<u64, String> {
-    let dir = file.parent().unwrap_or(Path::new("."));
-    let spawned: Vec<(PathBuf, u64, std::io::Result<Child>)> = parts
-        .iter()
-        .map(|(part, bytes)| {
-            let to = dir.join(part);
-            let child = Command::new("curl")
-                .args(["-fsS", "--retry", "2", "-o"])
-                .arg(&to)
-                .arg(format!("{url}/{part}"))
-                .stdout(Stdio::null())
-                .stderr(Stdio::piped())
-                .spawn();
-            (to, *bytes, child)
-        })
-        .collect();
-    let mut failures = Vec::new();
-    let mut downloaded = Vec::new();
-    for (to, bytes, child) in spawned {
-        let named = to
-            .file_name()
-            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        match child.and_then(Child::wait_with_output) {
-            Ok(out) if out.status.success() => {
-                let got = fs::metadata(&to).map_or(0, |m| m.len());
-                if got == bytes {
-                    downloaded.push(to);
-                } else {
-                    failures.push(format!("{named} is {got} bytes, not {bytes}"));
-                }
-            }
-            Ok(out) => failures.push(format!(
-                "{named}: curl {}: {}",
-                out.status,
-                String::from_utf8_lossy(&out.stderr).trim()
-            )),
-            Err(error) => failures.push(format!("{named}: curl: {error}")),
-        }
-    }
-    if !failures.is_empty() {
-        return Err(format!("downloading the pack: {}", failures.join("; ")));
-    }
-    let mut out = fs::File::create(file).map_err(|e| format!("{}: {e}", file.display()))?;
-    let mut total = 0;
-    for part in downloaded {
-        let mut input = fs::File::open(&part).map_err(|e| format!("{}: {e}", part.display()))?;
-        total += std::io::copy(&mut input, &mut out).map_err(|e| format!("joining parts: {e}"))?;
-        let _ = fs::remove_file(&part);
-    }
-    Ok(total)
-}
-
-/// Unpacks the `zstd` tar `file` into `into`, as `zstd -d | tar -x`.
-fn extract(file: &Path, into: &Path) -> Result<(), String> {
-    let mut zstd = Command::new("zstd")
-        .args(["-d", "-c", "-q"])
-        .arg(file)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| format!("zstd: {e}"))?;
-    let stdout = zstd.stdout.take().ok_or("zstd gave no output")?;
-    let tar = Command::new("tar")
-        .args(["-x", "-f", "-", "-C"])
-        .arg(into)
-        .stdin(stdout)
-        .output()
-        .map_err(|e| format!("tar: {e}"))?;
-    let mut zstd_err = String::new();
-    if let Some(mut stderr) = zstd.stderr.take() {
-        let _ = stderr.read_to_string(&mut zstd_err);
-    }
-    let zstd_status = zstd.wait().map_err(|e| format!("zstd: {e}"))?;
-    if !zstd_status.success() {
-        return Err(format!("zstd {zstd_status}: {}", zstd_err.trim()));
-    }
-    if !tar.status.success() {
-        return Err(format!(
-            "tar {}: {}",
-            tar.status,
-            String::from_utf8_lossy(&tar.stderr).trim()
-        ));
-    }
-    Ok(())
-}
-
 /// The time each path of the checkout gets, relative to the checkout: the pack's recorded time,
 /// or `None` for the present time. See the module documentation for which is which.
 fn times(
@@ -790,6 +757,12 @@ pub(super) fn home() -> Result<PathBuf, String> {
 
 #[path = "seed_repack.rs"]
 mod repack;
+
+#[path = "seed_stream.rs"]
+mod stream;
+
+#[path = "seed_fit.rs"]
+mod fit;
 
 #[cfg(test)]
 #[path = "seed_pack_tests.rs"]

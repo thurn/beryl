@@ -43,6 +43,9 @@ pub struct CloudTreeDesk {
     /// The address of the mirror that holds packed builds (`[hub.mirror] url`); none unpacks
     /// nothing.
     pub packs: Option<String>,
+    /// `[pool.cloud] repack_paths`, whose workspace's target directory an unpack short of disk
+    /// never leaves out.
+    pub required: Vec<String>,
 }
 
 impl TreeDesk for CloudTreeDesk {
@@ -130,7 +133,7 @@ impl CloudTreeDesk {
         let started = std::time::Instant::now();
         report(
             tree,
-            &self.trees.unpack_cloud_pack(tree, url),
+            &self.trees.unpack_cloud_pack(tree, url, &self.required),
             started,
             "starts from",
         );
@@ -153,17 +156,24 @@ fn report(
             dirs,
             touched,
             outside,
-        }) => eprintln!(
-            "ignite: {tree} {took} the cloud build pack of {commit} ({behind} commits behind, \
-             {:.0} MB): replaced {}, and {touched} files differ from the pack's, in {:.1} s",
-            *bytes as f64 / 1e6,
-            dirs.iter()
-                .cloned()
-                .chain(outside.iter().map(|p| p.display().to_string()))
-                .collect::<Vec<_>>()
-                .join(", "),
-            started.elapsed().as_secs_f64(),
-        ),
+            shortfall,
+        }) => {
+            eprintln!(
+                "ignite: {tree} {took} the cloud build pack of {commit} ({behind} commits \
+                 behind, {:.0} MB): replaced {}, and {touched} files differ from the pack's, in \
+                 {:.1} s",
+                *bytes as f64 / 1e6,
+                dirs.iter()
+                    .cloned()
+                    .chain(outside.iter().map(|p| p.display().to_string()))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                started.elapsed().as_secs_f64(),
+            );
+            if let Some(shortfall) = shortfall {
+                eprintln!("ignite: pack {}: {shortfall}", commit.as_str().get(..7).unwrap_or(commit.as_str()));
+            }
+        }
         Ok(trees::PackOutcome::Skipped(reason)) => {
             eprintln!("ignite: {tree} did not unpack a cloud build pack: {reason}");
         }

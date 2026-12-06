@@ -119,6 +119,7 @@ impl Daemon {
                 staging,
                 scratch,
                 packs: base.config.hub.mirror.as_ref().map(|m| m.url.clone()),
+                required: repack_paths(&base.config),
             }),
             base.open()?,
         )?;
@@ -223,20 +224,25 @@ fn machinery(base: &Base) -> Result<Machinery> {
     supervised.attach_trees(&trees);
     trees.adopt_checkout()?;
     if let Some(mirror) = &base.config.hub.mirror {
-        let paths = base
-            .config
-            .pool
-            .cloud
-            .as_ref()
-            .map(|cloud| cloud.repack_paths.clone());
         Repack::attach(
             &builds,
             &trees,
             mirror.url.clone(),
-            paths.unwrap_or_default(),
+            repack_paths(&base.config),
         );
     }
     Ok((scheduler, launcher, builds, trees))
+}
+
+/// `[pool.cloud] repack_paths`: the paths whose change makes a newer build pack worth taking,
+/// and whose workspace's target directory an unpack short of disk never leaves out.
+fn repack_paths(config: &ignite_core::config::Config) -> Vec<String> {
+    config
+        .pool
+        .cloud
+        .as_ref()
+        .map(|cloud| cloud.repack_paths.clone())
+        .unwrap_or_default()
 }
 
 /// What the cloud session's daemon is: the configuration, the session's machine (Linux, with

@@ -8,6 +8,19 @@ use super::*;
 const RUSTC: &str = "rustc 1.99.0 (abcdef012 2026-11-01)";
 const DIRS: [&str; 2] = ["engine/target", "ignite/target"];
 
+/// `[pool.cloud] repack_paths` as the fixture configures it: `engine/target` is never left out.
+const REQUIRED: [&str; 1] = ["engine/crates/**"];
+
+const GB: u64 = 1_000_000_000;
+
+/// The unpacked sizes the fixture's manifest records, larger than its folders really are so a
+/// test can fake a disk too small for them.
+const SIZES: [(&str, u64); 3] = [
+    ("engine/target", 10 * GB),
+    ("ignite/target", 20 * GB),
+    ("gate", GB),
+];
+
 /// Nanoseconds since the epoch of a recorded time, well before any file here was written.
 const RECORDED: u64 = 1_600_000_000_123_456_789;
 
@@ -116,8 +129,18 @@ impl Fixture {
     }
 
     fn unpack(&self, built: Option<&Commit>) -> Result<Outcome, String> {
+        self.unpack_with_free(built, &|_| None)
+    }
+
+    /// [`Fixture::unpack`] on a volume whose free space `free` gives.
+    fn unpack_with_free(
+        &self,
+        built: Option<&Commit>,
+        free: &dyn Fn(&Path) -> Option<u64>,
+    ) -> Result<Outcome, String> {
         let url = format!("file://{}", self.mirror.display());
         let dirs: Vec<String> = DIRS.iter().map(|d| (*d).to_owned()).collect();
+        let required: Vec<String> = REQUIRED.iter().map(|d| (*d).to_owned()).collect();
         unpack(&Pack {
             url: &url,
             checkout: &self.clone,
@@ -126,6 +149,8 @@ impl Fixture {
             cargo_home: &self.cargo_home,
             home: &self.home,
             built,
+            required: &required,
+            free,
         })
     }
 
@@ -139,7 +164,7 @@ impl Fixture {
 
 /// Packs the donor's target directories, which hold a dependency file naming the donor's
 /// checkout and its `CARGO_HOME`, with every path git lists and every directory at
-/// [`RECORDED`], and serves the pack from `mirror` in two parts. The pack also holds `gate/`,
+/// [`RECORDED`], and serves the pack from `mirror` in three parts, with the manifest first. The pack also holds `gate/`,
 /// a target directory built at `donor-gate` beside the donor and placed at `targets/gate` under
 /// the home directory, with a build script's output naming that path and an owner stamp naming
 /// the donor.
@@ -186,13 +211,14 @@ fn make_pack(donor: &Path, dir: &Path, mirror: &Path, packed: &Commit, rustc: &s
             "built_at": built_at.display().to_string(),
             "stamps": [".owner"],
         }],
+        "sizes": SIZES,
     });
     fs::write(donor.join(MANIFEST), manifest.to_string()).unwrap();
     let out = Command::new("sh")
         .current_dir(donor)
         .args([
             "-c",
-            "tar -c -f - engine/target ignite/target gate cloud-pack.json | zstd -3 -q -c",
+            "tar -c -f - cloud-pack.json engine/target ignite/target gate | zstd -3 -q -c",
         ])
         .output()
         .unwrap();
@@ -200,12 +226,9 @@ fn make_pack(donor: &Path, dir: &Path, mirror: &Path, packed: &Commit, rustc: &s
     fs::remove_file(donor.join(MANIFEST)).unwrap();
     fs::remove_dir_all(&gate).unwrap();
     let name = name(packed);
-    let half = out.stdout.len() / 2;
+    let third = out.stdout.len() / 3;
     let mut index = String::new();
-    for (n, part) in [&out.stdout[..half], &out.stdout[half..]]
-        .iter()
-        .enumerate()
-    {
+    for (n, part) in out.stdout.chunks(third.max(1)).enumerate() {
         let part_name = format!("{name}.part-0{n}");
         fs::write(mirror.join(&part_name), part).unwrap();
         writeln!(index, "{part_name} {}", part.len()).unwrap();
@@ -385,4 +408,80 @@ impl Fixture {
         git(&self.clone, &["config", "user.email", "test@example.com"]);
         self.clone.clone()
     }
+}
+
+#[test]
+fn parts_stream_into_the_extraction_without_a_joined_file() {
+    let f = Fixture::new("stream", true, RUSTC);
+    let staged = std::cell::RefCell::new(Vec::new());
+    // Free space is asked for once the manifest is read and the parts are still being fed.
+    let outcome = f
+        .unpack_with_free(None, &|staging| {
+            for entry in fs::read_dir(staging).unwrap() {
+                staged
+                    .borrow_mut()
+                    .push(entry.unwrap().file_name().to_string_lossy().into_owned());
+            }
+            None
+        })
+        .unwrap();
+    let Outcome::Unpacked {
+        dirs, shortfall, ..
+    } = outcome
+    else {
+        panic!("not unpacked: {outcome:?}");
+    };
+    assert_eq!(dirs, DIRS.map(str::to_owned).to_vec());
+    assert_eq!(shortfall, None);
+    let staged = staged.into_inner();
+    assert!(
+        staged.iter().all(|name| name.contains(".part-")),
+        "the staging folder held more than parts: {staged:?}"
+    );
+    assert!(f.clone.join("ignite/target/debug/ignite").is_file());
+    assert!(f.clone.join("engine/target/debug/libkept.rlib").is_file());
+    assert!(f.home.join("targets/gate/.owner").is_file());
+    assert!(!staging(&f.clone).exists());
+}
+
+#[test]
+fn a_short_disk_leaves_out_the_largest_target_but_swaps_in_the_required_one() {
+    let f = Fixture::new("short", true, RUSTC);
+    f.own_build();
+    // The whole pack needs 31 GB plus the 4 GB margin; without `ignite/target`, 15 GB.
+    let outcome = f.unpack_with_free(None, &|_| Some(20 * GB)).unwrap();
+    let Outcome::Unpacked {
+        dirs, shortfall, ..
+    } = outcome
+    else {
+        panic!("not unpacked: {outcome:?}");
+    };
+    assert_eq!(dirs, vec!["engine/target".to_owned()]);
+    let shortfall = shortfall.expect("a shortfall");
+    assert_eq!(
+        shortfall.to_string(),
+        "left out ignite/target (20.0 GB) for lack of space: 20.0 GB free, 35.0 GB needed"
+    );
+    assert!(f.clone.join("engine/target/debug/libkept.rlib").is_file());
+    assert!(!f.clone.join("engine/target/debug/own.txt").exists());
+    assert!(!f.clone.join("ignite/target").exists());
+    assert!(!staging(&f.clone).exists());
+}
+
+#[test]
+fn a_disk_too_short_for_the_required_target_is_skipped_with_the_numbers() {
+    let f = Fixture::new("too-short", true, RUSTC);
+    let own = f.own_build();
+    let outcome = f.unpack_with_free(None, &|_| Some(12 * GB)).unwrap();
+    let Outcome::Skipped(reason) = outcome else {
+        panic!("not skipped: {outcome:?}");
+    };
+    assert_eq!(
+        reason,
+        "even without ignite/target, the pack needs 15.0 GB, and the disk has 12.0 GB free \
+         (35.0 GB for the whole pack, with a margin of 4.0 GB)"
+    );
+    assert_eq!(fs::read_to_string(own).unwrap(), "own");
+    assert!(!f.clone.join("ignite/target").exists());
+    assert!(!staging(&f.clone).exists());
 }

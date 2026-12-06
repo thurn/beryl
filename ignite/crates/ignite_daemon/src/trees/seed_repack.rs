@@ -116,6 +116,8 @@ impl Trees {
                 cargo_home: &cargo_home()?,
                 home: &home()?,
                 built: None,
+                required: paths,
+                free: &super::free_bytes,
             },
             &found,
             &staging,

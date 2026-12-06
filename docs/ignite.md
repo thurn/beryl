@@ -4989,8 +4989,15 @@ and the modification time of every file git lists and every directory of the
 checkout. The hub copies the pack to `[hub.mirror] url` in parts, listed by
 `<name>.parts`. The lease tries the pack of the leased commit and then of each
 first-parent ancestor, up to 30 commits back, and takes the first the mirror
-holds. It downloads the parts in parallel with `curl` and unpacks them with
-`zstd -d | tar -x` in a directory beside the checkout. It then sets times so
+holds. It downloads the parts in parallel with `curl` and feeds each, in order
+and once complete, through `zstd -d | tar -x` into a directory beside the
+checkout, deleting it once fed, so no joined copy of the pack is written. The
+manifest is the pack's first member and gives each folder's unpacked size
+(`sizes`): when they and a 4 GB margin exceed the free space, as on a 32 GiB
+Codex Cloud disk, the largest target directories are left out of the extraction
+and keep the checkout's own build, but never the one whose workspace
+`[pool.cloud] repack_paths` names, and the pack is skipped when even that does
+not fit. It then sets times so
 that Cargo sees what it saw on the machine that made the pack. A file whose
 content at the leased commit is its content at the pack's commit takes the
 recorded time, and every other file is touched now. A directory takes the
