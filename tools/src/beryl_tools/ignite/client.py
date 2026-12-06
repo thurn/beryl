@@ -69,11 +69,12 @@ BUDGET_SUITES: dict[str, str] = {
 
 
 def run_out(
-    command: list[str], cwd: Path = WORKSPACE
+    command: list[str], cwd: Path = WORKSPACE, input: str | None = None
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         command,
         cwd=cwd,
+        input=input,
         capture_output=True,
         encoding="utf-8",
         errors="replace",
@@ -369,17 +370,6 @@ def frame_limits_list() -> list[Listed]:
     return [Listed(FRAME_LIMITS, every)]
 
 
-def common_prefix(names: list[str]) -> str:
-    """The longest prefix of all `names`, which `b3d test` takes to play fewer tests."""
-    if not names:
-        return ""
-    first, last = min(names), max(names)
-    size = 0
-    while size < min(len(first), len(last)) and first[size] == last[size]:
-        size += 1
-    return first[:size]
-
-
 def interface_results(output: dict[str, object], wanted: list[str]) -> list[Result]:
     """Each wanted check's result from `b3d test --json`'s output: a test passes or fails by its
     entry in `results`, which counts a fault over the list of allowed faults and an entry of the
@@ -415,33 +405,20 @@ def interface_results(output: dict[str, object], wanted: list[str]) -> list[Resu
     return results
 
 
-def prefix_groups(tests: list[str]) -> list[str]:
-    """The prefixes to run `b3d test` with so that it plays the named `tests` and little else.
-    `b3d test` takes one prefix, and the common prefix of tests from several recordings is empty
-    or short, which plays every test (a batch did, 21 of the tip's 184, at about 3,775 billion
-    instructions each). So there is one prefix per recording: the longest prefix its named tests
-    share, which always includes the recording's name and a `/`."""
-    by_recording: dict[str, list[str]] = {}
-    for test in tests:
-        by_recording.setdefault(recording_of(test), []).append(test)
-    return [common_prefix(group) for _, group in sorted(by_recording.items())]
-
-
 def interface_run(checks: list[str]) -> list[Result]:
     wanted = asked(INTERFACE_FAMILY, checks)
-    results: list[Result] = []
-    for locale in ("", *INTERFACE_LOCALES):
-        names = [name for name in wanted if split_locale(name)[1] == locale]
-        flags = ["--locale", locale] if locale else []
-        for prefix in prefix_groups(names):
-            output = replay_output([prefix, *flags])
-            if output is not None:
-                results += interface_results(output, names)
-    return results
+    if not wanted:
+        return []
+    # One process plays the whole batch, whatever its recordings and locales.
+    output = replay_output(["--tests-file", "-"], "\n".join(wanted))
+    return interface_results(output, wanted) if output is not None else []
 
 
-def replay_output(arguments: list[str]) -> dict[str, object] | None:
-    done = run_out([str(exe(DEBUG / "client")), "test", *arguments, "--json"])
+def replay_output(
+    arguments: list[str], input: str | None = None
+) -> dict[str, object] | None:
+    command = [str(exe(DEBUG / "client")), "test", *arguments, "--json"]
+    done = run_out(command) if input is None else run_out(command, input=input)
     try:
         output = json.loads(done.stdout)
     except json.JSONDecodeError:

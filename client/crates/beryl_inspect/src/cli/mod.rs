@@ -303,7 +303,7 @@ const COMMANDS: &[Command] = &[
         ],
         spec: Spec {
             recording: false,
-            values: &[test::STOP_AFTER, options::PROFILE],
+            values: &[test::STOP_AFTER, options::PROFILE, test::TESTS_FILE],
             switches: &[
                 test::EVERY_TICK,
                 test::UPDATE,
@@ -319,6 +319,10 @@ const COMMANDS: &[Command] = &[
             (
                 "--profile <name>",
                 "play the fixtures in an explicit test profile",
+            ),
+            (
+                "--tests-file <path>",
+                "play exactly the tests named in a file, one a line, or on standard input for `-`",
             ),
             (
                 "--every-tick",

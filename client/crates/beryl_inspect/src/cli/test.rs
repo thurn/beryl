@@ -55,6 +55,12 @@ pub(super) const ALL: &str = "--all";
 /// Runs the frame schedule for the default native matrix and evaluates its limits.
 pub(super) const FRAME_LIMITS: &str = "--frame-limits";
 
+/// The option that plays exactly the tests named in a file, one name a line, or on standard
+/// input when the path is `-`. A name may begin with `client:` and end with a locale
+/// (`/doubled`, `/japanese`). One run plays them all, so a batch of tests from several
+/// recordings and locales pays for the process start and the card store once.
+pub(super) const TESTS_FILE: &str = "--tests-file";
+
 /// How many rules the closing summary names as having the most listed faults.
 const MOST_RULES: usize = 3;
 
@@ -81,6 +87,12 @@ pub(super) fn test(options: &Options) -> Result<Printed, Usage> {
             )));
         }
     };
+    if options.value(TESTS_FILE).is_some() {
+        if !prefix.is_empty() {
+            return Err(Usage(format!("{TESTS_FILE} does not go with a prefix")));
+        }
+        reject_with_tests_file(options)?;
+    }
     if options.switch(FRAME_LIMITS) {
         frame_limits(options, prefix)
     } else {
@@ -97,11 +109,17 @@ fn audit(options: &Options, prefix: &str) -> Result<Printed, Usage> {
     let default_matrix = windows == Windows::All;
     let stop = stop(options)?;
     let all = options.switch(ALL);
-    let tests = selected_tests(prefix, windows, all, locale)?;
+    let named = options.value(TESTS_FILE);
+    let tests = match named {
+        Some(path) => named_tests(path)?,
+        None => selected_tests(prefix, windows, all, locale)?,
+    };
     if options.switch(LIST) {
         return Ok(list_tests(&tests));
     }
-    let limits = if locale == Locale::English
+    // The limits are medians over the whole default matrix, which a chosen list is not.
+    let limits = if named.is_none()
+        && locale == Locale::English
         && mode == Mode::AtCheckTimes
         && !matches!(windows, Windows::Profile(_))
     {
@@ -122,7 +140,7 @@ fn audit(options: &Options, prefix: &str) -> Result<Printed, Usage> {
     let deferred = tests.len() - outcomes.len();
     // Check the median for a complete window matrix. Only the full pack may drop
     // allowlist entries for recordings that were not played.
-    let complete = prefix.is_empty() && deferred == 0 && default_matrix;
+    let complete = prefix.is_empty() && named.is_none() && deferred == 0 && default_matrix;
     let every_test = all && complete;
     let over = limits.map_or_else(Vec::new, |limits| limits.over(&outcomes, complete));
     let mut changes = None;
@@ -260,6 +278,84 @@ fn frame_limits(options: &Options, prefix: &str) -> Result<Printed, Usage> {
         )
     };
     Ok(Printed { text, fault })
+}
+
+/// Flags that choose tests by another route, which `--tests-file` replaces.
+fn reject_with_tests_file(options: &Options) -> Result<(), Usage> {
+    for flag in [ALL, COMPACT_ONLY, FRAME_LIMITS, UPDATE] {
+        if options.switch(flag) {
+            return Err(Usage(format!("{TESTS_FILE} does not go with {flag}")));
+        }
+    }
+    if options.value(options::PROFILE).is_some() {
+        return Err(Usage(format!(
+            "{TESTS_FILE} does not go with {}",
+            options::PROFILE
+        )));
+    }
+    if options.locale != Locale::English {
+        return Err(Usage(format!(
+            "{TESTS_FILE} does not go with --locale; end a name with /doubled or /japanese"
+        )));
+    }
+    Ok(())
+}
+
+/// The tests a `--tests-file` names, in the order named, each once.
+///
+/// # Errors
+///
+/// When the file cannot be read, names no test, or names a test that does not exist.
+fn named_tests(path: &str) -> Result<Vec<Test>, Usage> {
+    let text = if path == "-" {
+        std::io::read_to_string(std::io::stdin())
+    } else {
+        std::fs::read_to_string(path)
+    }
+    .map_err(|error| Usage(format!("cannot read {TESTS_FILE} {path}: {error}")))?;
+    let mut names: Vec<String> = Vec::new();
+    for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        let name = runner::full_name(line);
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    if names.is_empty() {
+        return Err(Usage(format!("{TESTS_FILE} {path} names no test")));
+    }
+    // Each locale's whole list is built once, however many names it serves.
+    let mut by_name = std::collections::HashMap::new();
+    let mut seen: Vec<Locale> = Vec::new();
+    for name in &names {
+        let locale = Locale::from_test_name(name).1;
+        if seen.contains(&locale) {
+            continue;
+        }
+        seen.push(locale);
+        for test in runner::tests_in_locale("", Windows::All, locale).map_err(Usage)? {
+            by_name.insert(test.name(), test);
+        }
+    }
+    let mut unknown = Vec::new();
+    let mut tests = Vec::new();
+    for name in names {
+        match by_name.remove(&name) {
+            Some(test) => tests.push(test),
+            None => unknown.push(name),
+        }
+    }
+    if !unknown.is_empty() {
+        return Err(Usage(format!(
+            "{TESTS_FILE} names tests that do not exist; `just client test --list` prints \
+             the names:\n{}",
+            unknown
+                .iter()
+                .map(|name| format!("  {name}"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        )));
+    }
+    Ok(tests)
 }
 
 /// The interface tests requested by the prefix, full-pack flag or default corpus.

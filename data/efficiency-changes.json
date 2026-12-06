@@ -1585,5 +1585,10 @@
     "label": "Client interface checks force only new windows and windows with changed profile digests into the landing gate after a profile edit.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "`client test --tests-file -` plays a whole batch of interface checks from many recordings and locales in one process, so the client-interface step starts one `client` process per batch instead of one per recording per locale (100 to 450 for a 1,800-check batch), loading the card store once and keeping the granted cores busy.",
+    "metric": "ignite.gate-seconds",
+    "expect": "down"
   }
 ]

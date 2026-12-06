@@ -658,9 +658,21 @@ def test_frame_limits_publish_only_a_complete_native_verdict(
         assert verdicts == []
 
 
-def test_a_run_of_some_tests_plays_only_their_common_prefix() -> None:
-    assert adapter.common_prefix(["a/b/you/1", "a/b/opponent/1"]) == "a/b/"
-    assert adapter.common_prefix(["a/you/1", "b/you/1"]) == ""
+def test_a_batch_runs_in_one_client_process_with_its_names_on_stdin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[tuple[list[str], str | None]] = []
+
+    def fake(
+        command: list[str], cwd: Path = adapter.WORKSPACE, input: str | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        calls.append((command[1:], input))
+        return subprocess.CompletedProcess(command, 0, json.dumps({"results": []}), "")
+
+    monkeypatch.setattr(adapter, "run_out", fake)
+    names = ["a/you/1440x900", "b/opponent/375x647/doubled"]
+    assert adapter.interface_run([f"client-interface:{n}" for n in names]) == []
+    assert calls == [(["test", "--tests-file", "-", "--json"], "\n".join(names))]
 
 
 def test_a_batch_across_recordings_runs_only_its_recordings(
@@ -673,10 +685,10 @@ def test_a_batch_across_recordings_runs_only_its_recordings(
     played: list[str] = []
 
     def fake(
-        command: list[str], cwd: Path = adapter.WORKSPACE
+        command: list[str], cwd: Path = adapter.WORKSPACE, input: str | None = None
     ) -> subprocess.CompletedProcess[str]:
-        prefix = command[2] if command[2] != "--json" else ""
-        names = [t for t in universe if t.startswith(prefix)]
+        assert command[1:4] == ["test", "--tests-file", "-"]
+        names = [t for t in universe if t in (input or "").split("\n")]
         played.extend(names)
         rows = [{"test": f"client:{t}", "outcome": "pass"} for t in names]
         return subprocess.CompletedProcess(
@@ -694,7 +706,7 @@ def test_a_batch_across_recordings_runs_only_its_recordings(
     ]
 
 
-def test_pseudo_locale_checks_route_with_locale_flag(
+def test_pseudo_locale_checks_share_the_batch_process(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
@@ -703,14 +715,13 @@ def test_pseudo_locale_checks_route_with_locale_flag(
     assert (
         adapter.recording_of("card/moment/opponent/375x647/japanese") == "card/moment"
     )
-    seen: list[list[str]] = []
+    seen: list[tuple[list[str], str | None]] = []
 
     def fake(
-        command: list[str], cwd: Path = adapter.WORKSPACE
+        command: list[str], cwd: Path = adapter.WORKSPACE, input: str | None = None
     ) -> subprocess.CompletedProcess[str]:
-        seen.append(command[1:])
-        prefix = command[2]
-        rows = [{"test": f"client:{prefix}", "outcome": "pass"}]
+        seen.append((command[1:], input))
+        rows = [{"test": f"client:{t}", "outcome": "pass"} for t in (input or "").split("\n")]
         return subprocess.CompletedProcess(
             command, 0, json.dumps({"results": rows}), ""
         )
@@ -725,9 +736,10 @@ def test_pseudo_locale_checks_route_with_locale_flag(
     ]
     assert adapter.main(["client-interface", "run", *checks]) == 0
     assert seen == [
-        ["test", "a/you/1440x900", "--json"],
-        ["test", "a/you/1440x900/doubled", "--locale", "doubled", "--json"],
-        ["test", "a/you/1440x900/japanese", "--locale", "japanese", "--json"],
+        (
+            ["test", "--tests-file", "-", "--json"],
+            "a/you/1440x900\na/you/1440x900/doubled\na/you/1440x900/japanese",
+        )
     ]
     assert [json.loads(line) for line in output.read_text().splitlines()] == [
         {"check": check, "outcome": "pass"} for check in checks

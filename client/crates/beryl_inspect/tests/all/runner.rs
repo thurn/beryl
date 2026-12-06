@@ -546,3 +546,66 @@ fn replay_audit_rejects_missing_characters_even_when_the_stub_supplies_an_atlas_
         checked.faults
     );
 }
+
+/// A batch of tests from several recordings and locales plays in one run, and a name no test has
+/// is a usage error that names it.
+#[test]
+fn a_tests_file_plays_the_named_tests_across_recordings_and_locales() {
+    let names = [
+        "client:verbs-zones/you/1440x900",
+        "pay-default/you/1440x900",
+        "verbs-zones/you/1440x900/doubled",
+        "verbs-zones/opponent/375x647/japanese",
+    ];
+    let dir = std::env::temp_dir().join(format!("tests-file-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("directory");
+    let file = dir.join("names.txt");
+    std::fs::write(&file, format!("\n  {}  \n\n", names.join("\n"))).expect("file");
+    let path = file.to_str().expect("path");
+
+    let listed = run(&["test", "--tests-file", path, "--list"]);
+    assert_eq!(listed.code, 0, "{}", listed.stderr);
+    assert_eq!(
+        listed.stdout.lines().collect::<Vec<_>>(),
+        [
+            "client:verbs-zones/you/1440x900",
+            "client:pay-default/you/1440x900",
+            "client:verbs-zones/you/1440x900/doubled",
+            "client:verbs-zones/opponent/375x647/japanese",
+        ]
+    );
+
+    let ran = run(&["test", "--tests-file", path, "--json"]);
+    let value: Value = serde_json::from_str(&ran.stdout).expect("JSON");
+    assert_eq!(value["tests"], 4, "{}{}", ran.stdout, ran.stderr);
+
+    std::fs::write(&file, "verbs-zones/you/1440x900\nverbs-zonez/you/1440x900\n").expect("file");
+    let unknown = run(&["test", "--tests-file", path]);
+    assert_eq!(unknown.code, 2, "{}", unknown.stdout);
+    assert!(
+        unknown.stderr.contains("client:verbs-zonez/you/1440x900")
+            && !unknown.stderr.contains("  client:verbs-zones/you/1440x900"),
+        "{}",
+        unknown.stderr
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn a_tests_file_does_not_go_with_the_other_ways_to_choose_tests() {
+    for extra in [
+        &["verbs-zones/"][..],
+        &["--all"],
+        &["--phone-only"],
+        &["--profile", "phone"],
+        &["--frame-limits"],
+        &["--update"],
+        &["--locale", "doubled"],
+    ] {
+        let mut line = vec!["test", "--tests-file", "-"];
+        line.extend_from_slice(extra);
+        let ran = run(&line);
+        assert_eq!(ran.code, 2, "{extra:?}: {}{}", ran.stdout, ran.stderr);
+        assert!(ran.stderr.contains("--tests-file"), "{}", ran.stderr);
+    }
+}
