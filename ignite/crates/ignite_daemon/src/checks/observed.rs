@@ -351,6 +351,7 @@ mod tests {
             name: name.to_owned(),
             dir: dir.to_owned(),
             dep_dirs: Vec::new(),
+            runtime_dep_dirs: Vec::new(),
             workspace: "rust".to_owned(),
         };
         CrateGraph {

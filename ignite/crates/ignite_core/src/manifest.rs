@@ -72,7 +72,11 @@ pub enum InputPattern {
     Path(String),
     /// `crate:<package>`: the package with every workspace package it depends on.
     Crate(String),
-    /// `crate-closure`: the same, computed per test from the package that holds it.
+    /// `crate-lib:<package>`: the package with every non-dev workspace package it depends on,
+    /// excluding `tests/`, `benches/` and `examples/`.
+    CrateLib(String),
+    /// `crate-closure`: the same as `crate:<package>`, computed per test from the package that
+    /// holds it.
     CrateClosure,
 }
 
@@ -82,6 +86,8 @@ impl From<String> for InputPattern {
             InputPattern::CrateClosure
         } else if let Some(package) = text.strip_prefix("crate:") {
             InputPattern::Crate(package.to_owned())
+        } else if let Some(package) = text.strip_prefix("crate-lib:") {
+            InputPattern::CrateLib(package.to_owned())
         } else {
             InputPattern::Path(text)
         }
@@ -93,6 +99,7 @@ impl From<InputPattern> for String {
         match pattern {
             InputPattern::Path(path) => path,
             InputPattern::Crate(package) => format!("crate:{package}"),
+            InputPattern::CrateLib(package) => format!("crate-lib:{package}"),
             InputPattern::CrateClosure => "crate-closure".to_owned(),
         }
     }
@@ -256,7 +263,9 @@ impl Family {
                 InputPattern::Path(glob) => changed
                     .iter()
                     .any(|path| crate::inputs::path_matches(glob, path)),
-                InputPattern::Crate(_) | InputPattern::CrateClosure => false,
+                InputPattern::Crate(_) | InputPattern::CrateLib(_) | InputPattern::CrateClosure => {
+                    false
+                }
             })
     }
 
@@ -304,7 +313,12 @@ impl Product {
         !self.outputs.is_empty()
             && (self.compiles
                 || self.inputs.iter().any(|input| {
-                    matches!(input, InputPattern::Crate(_) | InputPattern::CrateClosure)
+                    matches!(
+                        input,
+                        InputPattern::Crate(_)
+                            | InputPattern::CrateLib(_)
+                            | InputPattern::CrateClosure
+                    )
                 }))
     }
 }

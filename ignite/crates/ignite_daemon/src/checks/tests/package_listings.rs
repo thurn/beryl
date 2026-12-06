@@ -113,6 +113,7 @@ fn workspace_trees(world: &World, extra: &[&str]) -> FakeTrees {
         name: name.to_owned(),
         dir: format!("game/{name}"),
         dep_dirs: deps.iter().map(|d| format!("game/{d}")).collect(),
+        runtime_dep_dirs: deps.iter().map(|d| format!("game/{d}")).collect(),
         workspace: "game".to_owned(),
     };
     let mut trees = FakeTrees::new(&world.dir, &[]);

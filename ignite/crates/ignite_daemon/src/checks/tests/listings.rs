@@ -263,6 +263,7 @@ fn a_named_test_lists_and_runs_only_its_packages() {
         name: name.to_owned(),
         dir: format!("game/{name}"),
         dep_dirs: Vec::new(),
+        runtime_dep_dirs: Vec::new(),
         workspace: "game".to_owned(),
     };
     let trees = FakeTrees {
@@ -343,6 +344,7 @@ fn a_name_a_cheap_family_matches_skips_families_whose_listing_needs_a_build() {
                 name: "core".to_owned(),
                 dir: "game/core".to_owned(),
                 dep_dirs: Vec::new(),
+                runtime_dep_dirs: Vec::new(),
                 workspace: "game".to_owned(),
             }],
         },
@@ -435,6 +437,7 @@ fn a_new_test_a_cheap_family_lists_skips_families_whose_listing_needs_a_build() 
                 name: "core".to_owned(),
                 dir: "game/core".to_owned(),
                 dep_dirs: Vec::new(),
+                runtime_dep_dirs: Vec::new(),
                 workspace: "game".to_owned(),
             }],
         },

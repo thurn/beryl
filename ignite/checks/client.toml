@@ -413,8 +413,8 @@ list = "uv run --quiet --project tools python -m beryl_tools.ignite.client clien
 listing_ignores_comments = true
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-interface run {checks}"
 inputs = [
-  "crate:beryl_inspect",
-  "crate:beryl_record",
+  "crate-lib:beryl_inspect",
+  "crate-lib:beryl_record",
   "engine/crates/beryl_card/**",
   "engine/crates/beryl_card_build/**",
   "engine/crates/beryl_card_names/**",
@@ -537,8 +537,8 @@ grows = true
 list = "uv run --quiet --project tools python -m beryl_tools.ignite.autoplay client-autoplay list"
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.autoplay client-autoplay run {checks}"
 inputs = [
-  "crate:beryl_inspect",
-  "crate:beryl_record",
+  "crate-lib:beryl_inspect",
+  "crate-lib:beryl_record",
   "engine/crates/beryl_card/**",
   "engine/crates/beryl_card_build/**",
   "engine/crates/beryl_card_names/**",
@@ -629,8 +629,8 @@ list = "uv run --quiet --project tools python -m beryl_tools.ignite.autoplay cli
 next = "uv run --quiet --project tools python -m beryl_tools.ignite.autoplay client-autoplay-explore next"
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.autoplay client-autoplay-explore run {checks}"
 inputs = [
-  "crate:beryl_inspect",
-  "crate:beryl_record",
+  "crate-lib:beryl_inspect",
+  "crate-lib:beryl_record",
   "engine/crates/beryl_card/**",
   "engine/crates/beryl_card_build/**",
   "engine/crates/beryl_card_names/**",
@@ -727,8 +727,8 @@ next = "uv run --quiet --project tools python -m beryl_tools.ignite.client clien
 listing_ignores_comments = true
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-interface-frame-limits run {checks}"
 inputs = [
-  "crate:beryl_inspect",
-  "crate:beryl_record",
+  "crate-lib:beryl_inspect",
+  "crate-lib:beryl_record",
   "engine/crates/beryl_card/**",
   "engine/crates/beryl_card_build/**",
   "engine/crates/beryl_card_names/**",
@@ -856,8 +856,8 @@ run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client
 # The sweep uses the same native code and data as the interface checks, plus its own adapter.
 # The `client` product covers card definitions and `next` hashes them by crate.
 inputs = [
-  "crate:beryl_inspect",
-  "crate:beryl_record",
+  "crate-lib:beryl_inspect",
+  "crate-lib:beryl_record",
   "engine/crates/beryl_card/**",
   "engine/crates/beryl_card_build/**",
   "engine/crates/beryl_card_names/**",
@@ -955,8 +955,8 @@ next = "uv run --quiet --project tools python -m beryl_tools.ignite.client clien
 listing_ignores_comments = true
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-gate run {checks}"
 inputs = [
-  "crate:beryl_inspect",
-  "crate:beryl_record",
+  "crate-lib:beryl_inspect",
+  "crate-lib:beryl_record",
   "engine/crates/beryl_card/**",
   "engine/crates/beryl_card_build/**",
   "engine/crates/beryl_card_names/**",
@@ -1073,8 +1073,8 @@ list = "uv run --quiet --project tools python -m beryl_tools.ignite.client clien
 listing_ignores_comments = true
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-frame-counts run {checks}"
 inputs = [
-  "crate:beryl_inspect",
-  "crate:beryl_record",
+  "crate-lib:beryl_inspect",
+  "crate-lib:beryl_record",
   "engine/crates/beryl_bench/src/callgrind.rs",
   "engine/crates/beryl_card/**",
   "engine/crates/beryl_card_build/**",
@@ -1283,8 +1283,8 @@ run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client
 # The gate binaries and recordings share these inputs with the frame gates. The trend and
 # counting modules also read the board budgets and produce the optional instruction counts.
 inputs = [
-  "crate:beryl_inspect",
-  "crate:beryl_record",
+  "crate-lib:beryl_inspect",
+  "crate-lib:beryl_record",
   "engine/crates/beryl_card/**",
   "engine/crates/beryl_card_build/**",
   "engine/crates/beryl_card_names/**",

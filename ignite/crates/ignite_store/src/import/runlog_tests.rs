@@ -120,6 +120,7 @@ fn graph() -> CrateGraph {
             name: "core".to_owned(),
             dir: "ws/crates/core".to_owned(),
             dep_dirs: Vec::new(),
+            runtime_dep_dirs: Vec::new(),
             workspace: "ws".to_owned(),
         }],
     }

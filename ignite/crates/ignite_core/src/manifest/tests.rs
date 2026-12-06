@@ -206,10 +206,14 @@ fn digest_inputs_are_read_and_refuse_crate_closure() {
 
 #[test]
 fn input_patterns_round_trip() {
-    for text in ["crate-closure", "crate:core", "ui/src/**"] {
+    for text in ["crate-closure", "crate:core", "crate-lib:core", "ui/src/**"] {
         let pattern = InputPattern::from(text.to_owned());
         assert_eq!(String::from(pattern), text);
     }
+    assert_eq!(
+        InputPattern::from("crate-lib:core".to_owned()),
+        InputPattern::CrateLib("core".to_owned())
+    );
 }
 
 /// `RUST` with one more family, `rust-slow`, that may name a covering family.

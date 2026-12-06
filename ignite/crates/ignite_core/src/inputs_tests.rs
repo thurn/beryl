@@ -402,3 +402,110 @@ fn uncovered_splits_a_directory_around_covered_files() {
         "the checkout's root is split as well"
     );
 }
+
+#[test]
+fn closure_lib_excludes_dev_dependencies_and_keeps_build_dependencies() {
+    let mut graph = graph();
+    let with_build = r#"{
+      "packages": [
+        {"name": "builder", "manifest_path": "/repo/ws/crates/builder/Cargo.toml", "dependencies": []},
+        {"name": "cli", "manifest_path": "/repo/ws/crates/cli/Cargo.toml", "dependencies": [
+          {"name": "app", "kind": null, "path": "/repo/ws/crates/app"},
+          {"name": "builder", "kind": "build", "path": "/repo/ws/crates/builder"},
+          {"name": "lonely", "kind": "dev", "path": "/repo/ws/crates/lonely"}
+        ]}
+      ],
+      "workspace_root": "/repo/ws",
+      "workspace_members": []
+    }"#;
+    graph.add_workspace(with_build, "/repo").unwrap();
+    assert_eq!(
+        closure_lib("app", &graph).unwrap(),
+        ["app", "base", "core"]
+    );
+    assert_eq!(
+        closure_lib("cli", &graph).unwrap(),
+        ["app", "base", "builder", "cli", "core"]
+    );
+    let err = closure_lib("missing", &graph).unwrap_err();
+    assert_eq!(err.pattern, "crate-lib:missing");
+}
+
+#[test]
+fn crate_lib_resolve_and_touched_exclude_non_lib_dirs_and_dev_deps() {
+    let mut files = tracked();
+    files.extend(
+        [
+            "ws/crates/app/Cargo.toml",
+            "ws/crates/app/src/tests/unit.rs",
+            "ws/crates/app/tests/integration.rs",
+            "ws/crates/app/benches/perf.rs",
+            "ws/crates/app/examples/demo.rs",
+            "ws/crates/core/Cargo.toml",
+            "ws/crates/core/tests/core_test.rs",
+        ]
+        .iter()
+        .map(|s| (*s).to_owned()),
+    );
+    let resolved = resolve(&patterns(&["crate-lib:app"]), None, &graph(), &files).unwrap();
+    assert_eq!(
+        resolved,
+        [
+            "rust-toolchain.toml",
+            "ws/Cargo.lock",
+            "ws/Cargo.toml",
+            "ws/crates/app/Cargo.toml",
+            "ws/crates/app/src",
+            "ws/crates/base",
+            "ws/crates/core/Cargo.toml",
+            "ws/crates/core/src",
+        ]
+    );
+
+    let changed: Vec<String> = [
+        "ws/crates/app/tests/integration.rs",
+        "ws/crates/app/benches/perf.rs",
+        "ws/crates/app/examples/demo.rs",
+        "ws/crates/core/tests/core_test.rs",
+        "ws/crates/testkit/src/lib.rs",
+        "ws/crates/app/src/lib.rs",
+        "ws/crates/app/src/tests/unit.rs",
+        "ws/crates/core/src/lib.rs",
+        "ws/Cargo.lock",
+        "rust-toolchain.toml",
+    ]
+    .iter()
+    .map(|s| (*s).to_owned())
+    .collect();
+    assert_eq!(
+        touched(&patterns(&["crate-lib:app"]), &graph(), &changed).unwrap(),
+        [
+            "ws/crates/app/src/lib.rs",
+            "ws/crates/app/src/tests/unit.rs",
+            "ws/crates/core/src/lib.rs",
+            "ws/Cargo.lock",
+            "rust-toolchain.toml",
+        ]
+    );
+    assert!(touched(&patterns(&["crate-lib:ghost"]), &graph(), &changed).is_err());
+
+    let manifest_text = r#"
+[family.f]
+kind = "regression"
+adapter = "jsonl"
+platforms = "any"
+list = "list"
+run = "run {checks}"
+inputs = ["crate-lib:app", "crate-lib:ghost"]
+"#;
+    let manifest =
+        Manifest::from_files(&[(PathBuf::from("f.toml"), manifest_text.to_owned())]).unwrap();
+    let findings: Vec<String> = lint(&manifest, &graph(), &files)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        findings,
+        ["family.f.inputs[1]: crate-lib:ghost: names no workspace package"]
+    );
+}

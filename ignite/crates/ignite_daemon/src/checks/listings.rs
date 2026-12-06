@@ -135,7 +135,7 @@ impl Checks {
         for pattern in patterns {
             match pattern {
                 InputPattern::CrateClosure => {}
-                InputPattern::Crate(package) => {
+                InputPattern::Crate(package) | InputPattern::CrateLib(package) => {
                     if let Some(found) = graph.packages.iter().find(|p| p.name == *package) {
                         workspaces.insert(found.workspace.as_str());
                     }

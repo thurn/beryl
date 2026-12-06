@@ -43,7 +43,12 @@ impl TreeConfig {
             .iter()
             .filter(|(_, product)| {
                 product.inputs.iter().any(|input| {
-                    matches!(input, InputPattern::Crate(_) | InputPattern::CrateClosure)
+                    matches!(
+                        input,
+                        InputPattern::Crate(_)
+                            | InputPattern::CrateLib(_)
+                            | InputPattern::CrateClosure
+                    )
                 })
             })
             .map(|(name, product)| {

@@ -56,7 +56,7 @@ fn product_needs_work(product: &Product, changed: &[String]) -> bool {
             InputPattern::Path(pattern) => changed
                 .iter()
                 .any(|file| inputs::path_matches(pattern, file)),
-            InputPattern::Crate(_) | InputPattern::CrateClosure => true,
+            InputPattern::Crate(_) | InputPattern::CrateLib(_) | InputPattern::CrateClosure => true,
         })
 }
 

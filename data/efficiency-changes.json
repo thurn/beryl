@@ -1590,5 +1590,10 @@
     "label": "`client test --tests-file -` plays a whole batch of interface checks from many recordings and locales in one process, so the client-interface step starts one `client` process per batch instead of one per recording per locale (100 to 450 for a 1,800-check batch), loading the card store once and keeping the granted cores busy.",
     "metric": "ignite.gate-seconds",
     "expect": "down"
+  },
+  {
+    "label": "Ignite supports `crate-lib:<package>` inputs that exclude dev-dependencies and `tests/`, `benches/` and `examples/` directories, and binary-only client families use it for `beryl_inspect` and `beryl_record` so test-only edits do not invalidate their cached checks.",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]

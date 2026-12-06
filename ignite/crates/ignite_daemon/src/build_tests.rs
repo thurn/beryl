@@ -259,6 +259,7 @@ fn manager_in(dir: PathBuf, git: Arc<FakeGit>, gated: bool) -> Fixture {
         name: name.to_owned(),
         dir: name.to_owned(),
         dep_dirs: names(deps),
+        runtime_dep_dirs: names(deps),
         workspace: String::new(),
     };
     let trees = Arc::new(OneTree {

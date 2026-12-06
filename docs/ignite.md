@@ -1858,10 +1858,11 @@ The fields:
   usual share, for a family whose work runs elsewhere, such as in a virtual
   machine, while its own process only waits.
 - `inputs` lists what the checks read: path patterns, `crate:<package>` for a
-  package with every dependency in the configured Cargo workspaces, and
-  `crate-closure` for the same computed per test from the package that holds it.
-  The lock file, the toolchain version and the family's own commands are always
-  included.
+  package with every dependency in the configured Cargo workspaces,
+  `crate-lib:<package>` for the same without dev-dependencies or each package's
+  `tests/`, `benches/` and `examples/` directories, and `crate-closure` for
+  `crate:<package>` computed per test from the package that holds it. The lock
+  file, the toolchain version and the family's own commands are always included.
 - `dispatch_paths` can specify the paths that make this family a requirement for
   ordinary tickets. It defaults to the path patterns in `inputs`,
   `package_inputs`, and `digest_inputs`. The family's checks still hash their
