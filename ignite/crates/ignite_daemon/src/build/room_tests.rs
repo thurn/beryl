@@ -1,6 +1,8 @@
-//! A build waits while the disk has less than [`START_BYTES`] free and another build that could
-//! free space is running, instead of starting and failing with `ENOSPC` partway through. A build
-//! alone on its machine starts at once, because nothing would ever free space for it.
+//! A build waits while the disk has less free space than its estimate (the fallback, half the
+//! tree ceiling, below [`START_BYTES`], for a product with no measurements) and another build that
+//! could free space is running, instead of starting and failing with `ENOSPC` partway through. A
+//! build alone on its machine starts at once, because nothing would ever free space for it,
+//! unless its measured growth alone is more than the disk has.
 
 use std::collections::VecDeque;
 
@@ -8,7 +10,8 @@ use super::*;
 use crate::build::DiskRoom;
 use crate::build::room::RECHECK;
 
-const START_BYTES: u64 = 30 * ignite_core::capacity::BYTES_PER_GB;
+const GB: u64 = ignite_core::capacity::BYTES_PER_GB;
+const START_BYTES: u64 = 30 * GB;
 
 /// A disk whose free space reads from a script, the last reading repeating once it runs out,
 /// and whose pauses return at once.
@@ -77,8 +80,9 @@ fn a_build_waits_while_the_disk_is_short_and_starts_once_it_has_room() {
     f.manager.hold_other_build();
     let result = f.manager.ensure(&tree(), "tests", &[]);
     assert!(matches!(result, BuildResult::Built { .. }), "{result:?}");
-    // Two readings were short, each followed by a wait, and the third had room.
-    assert_eq!(room.reads(), 3);
+    // Two readings were short, each followed by a wait, and the third had room. A fourth, after
+    // the build, measured its growth.
+    assert_eq!(room.reads(), 4);
     assert_eq!(room.pauses(), 2 * pauses_per_reading());
     assert_eq!(f.launcher.builds().len(), 1);
 }
@@ -241,4 +245,149 @@ fn independent_compiled_builds_run_together_and_hold_off_cleanup() {
     assert!(cleanup.try_lock().is_ok());
     assert!(matches!(built_first, BuildResult::Built { .. }));
     assert!(matches!(built_second, BuildResult::Built { .. }));
+}
+
+/// Gives `product` its own output directory, so that it can build beside `tests`.
+fn own_outputs(f: &Fixture, product: &str) {
+    let mut manifest = (*f.manager.settings.manifest.get()).clone();
+    manifest.products.get_mut(product).unwrap().outputs = names(&[&format!("{product}-target")]);
+    f.manager.settings.manifest.set(manifest);
+}
+
+fn spawn_ensure(f: &Fixture, product: &'static str) -> thread::JoinHandle<BuildResult> {
+    let manager = Arc::clone(&f.manager);
+    thread::spawn(move || manager.ensure(&tree(), product, &[]))
+}
+
+/// A product whose recent builds added little starts on a disk far under the fallback, while
+/// another build runs.
+#[test]
+fn a_build_starts_when_its_measured_growth_fits() {
+    let room = FakeRoom::new(&[Some(6 * GB)]);
+    let f = with_room("room-measured", false, &room);
+    f.manager.seed_growth("tests", &[4 * GB, 3 * GB]);
+    f.manager.hold_other_build();
+    let result = f.manager.ensure(&tree(), "tests", &[]);
+    assert!(matches!(result, BuildResult::Built { .. }), "{result:?}");
+    assert_eq!(room.pauses(), 0);
+}
+
+/// Another product's measurements say nothing about a new product, which waits for the fallback.
+#[test]
+fn a_product_without_measurements_waits_for_the_fallback() {
+    let room = FakeRoom::new(&[Some(6 * GB), Some(START_BYTES)]);
+    let f = with_room("room-fallback", false, &room);
+    f.manager.seed_growth("lint", &[4 * GB, 3 * GB]);
+    f.manager.seed_growth("tests", &[GB]);
+    f.manager.hold_other_build();
+    let result = f.manager.ensure(&tree(), "tests", &[]);
+    assert!(matches!(result, BuildResult::Built { .. }), "{result:?}");
+    assert_eq!(room.pauses(), pauses_per_reading());
+}
+
+/// A running build holds its estimate in reserve, so a second build that would fit only on the
+/// disk's raw free space waits, and a failed build gives its reservation back.
+#[test]
+fn a_failed_build_gives_back_the_room_it_reserved() {
+    let room = FakeRoom::new(&[Some(12 * GB)]);
+    let f = with_room("room-reserved", true, &room);
+    own_outputs(&f, "lint");
+    // Estimates: 5 GB for `tests` and 7.5 GB for `lint`, together more than the 12 GB free.
+    f.manager.seed_growth("tests", &[4 * GB, 4 * GB]);
+    f.manager.seed_growth("lint", &[6 * GB, 6 * GB]);
+    f.launcher
+        .with(|state| state.failing = Some((Some(1), false)));
+    let tests = spawn_ensure(&f, "tests");
+    f.launcher.wait_for(|state| state.active == 1);
+    assert_eq!(f.manager.reserved_bytes(), 5 * GB);
+    let lint = spawn_ensure(&f, "lint");
+    while f.manager.waiting_for_room() == 0 {
+        thread::yield_now();
+    }
+    assert_eq!(f.launcher.builds().len(), 1);
+
+    f.launcher.release_one();
+    let failed = tests.join().unwrap();
+    assert!(matches!(failed, BuildResult::Failed { .. }), "{failed:?}");
+    f.launcher
+        .wait_for(|state| state.builds == 2 && state.active == 1);
+    assert_eq!(f.manager.reserved_bytes(), 15 * GB / 2);
+    f.launcher.release_one();
+    assert!(matches!(lint.join().unwrap(), BuildResult::Failed { .. }));
+    assert_eq!(f.manager.reserved_bytes(), 0);
+    // A failed build is not measured.
+    assert_eq!(f.manager.growth_of("tests"), [4 * GB, 4 * GB]);
+}
+
+/// Builds that wait for room cannot free any, so they never wait for each other: once the build
+/// that could free space ends, one starts and the other waits only for that one.
+#[test]
+fn builds_waiting_for_room_do_not_wait_for_each_other() {
+    let room = FakeRoom::new(&[Some(GB)]);
+    let f = with_room("room-no-deadlock", false, &room);
+    own_outputs(&f, "lint");
+    f.manager.hold_other_build();
+    let tests = spawn_ensure(&f, "tests");
+    let lint = spawn_ensure(&f, "lint");
+    while f.manager.waiting_for_room() < 2 {
+        thread::yield_now();
+    }
+    f.manager.end_other_build();
+    for result in [tests.join().unwrap(), lint.join().unwrap()] {
+        assert!(matches!(result, BuildResult::Built { .. }), "{result:?}");
+    }
+    assert_eq!(f.launcher.builds().len(), 2);
+    assert_eq!(f.manager.reserved_bytes(), 0);
+}
+
+/// With nothing to free space, a build whose measured growth alone is more than the disk has
+/// fails at once with the shortage instead of failing partway with `ENOSPC`, and is not
+/// remembered as the change's failure.
+#[test]
+fn a_build_alone_whose_measured_growth_cannot_fit_reports_the_shortage() {
+    let room = FakeRoom::new(&[Some(5 * GB)]);
+    let f = with_room("room-short", false, &room);
+    f.manager.seed_growth("tests", &[10 * GB, 8 * GB]);
+    let result = f.manager.ensure(&tree(), "tests", &[]);
+    let BuildResult::Failed { output, .. } = result else {
+        panic!("{result:?}");
+    };
+    let text = fs::read_to_string(output).unwrap();
+    assert!(text.starts_with(NOT_STARTED), "{text}");
+    assert!(text.contains("needs 10.0 GB free"), "{text}");
+    assert!(text.contains("free 5.0 GB more"), "{text}");
+    assert!(f.launcher.builds().is_empty());
+    assert_eq!(room.pauses(), 0);
+    room.set(&[Some(20 * GB)]);
+    let next = f.manager.ensure(&tree(), "tests", &[]);
+    assert!(matches!(next, BuildResult::Built { .. }), "{next:?}");
+}
+
+/// A build alone records the free space it used, and a restarted manager reads it back. A build
+/// beside another is not measured, because the other's writes would count as its own.
+#[test]
+fn a_build_alone_records_its_growth_and_one_beside_another_does_not() {
+    let room = FakeRoom::new(&[Some(20 * GB), Some(14 * GB)]);
+    let f = with_room("room-growth", false, &room);
+    let db = f.dir.join("daemon.db");
+    let manager = Arc::into_inner(f.manager).unwrap();
+    let f = Fixture {
+        manager: Arc::new(manager.with_store(ignite_store::local::open(&db).unwrap())),
+        ..f
+    };
+    let built = f.manager.ensure(&tree(), "tests", &[]);
+    assert!(matches!(built, BuildResult::Built { .. }), "{built:?}");
+    assert_eq!(f.manager.growth_of("tests"), [6 * GB]);
+
+    f.manager.seed_growth("lint", &[GB, GB]);
+    f.manager.hold_other_build();
+    room.set(&[Some(20 * GB), Some(10 * GB)]);
+    let beside = f.manager.ensure(&tree(), "lint", &[]);
+    assert!(matches!(beside, BuildResult::Built { .. }), "{beside:?}");
+    assert_eq!(f.manager.growth_of("lint"), [GB, GB]);
+
+    let restarted = manager_in(f.dir.clone(), Arc::clone(&f.git), false);
+    let manager = Arc::into_inner(restarted.manager).unwrap();
+    let manager = manager.with_store(ignite_store::local::open(&db).unwrap());
+    assert_eq!(manager.growth_of("tests"), [6 * GB]);
 }

@@ -266,11 +266,12 @@ impl<'a> FlightGuard<'a> {
         )
     }
 
-    /// Frees the output directories and removes the flight, in `state`.
-    fn release(&self, state: &mut State) {
-        state
-            .flights
-            .remove(&(self.request.clone(), self.hash.clone()));
+    /// Frees the output directories, removes the flight and ends its claim on the tree volume,
+    /// in `state`. Returns the build's growth to remember when `built`.
+    fn release(&self, state: &mut State, built: bool) -> Option<super::growth::Sample> {
+        let key = (self.request.clone(), self.hash.clone());
+        state.flights.remove(&key);
+        state.release_room(&key, built)
     }
 
     /// Ends the build with `result`. `remember` says whether a failure is one the same inputs
@@ -279,7 +280,11 @@ impl<'a> FlightGuard<'a> {
     pub(super) fn finish(mut self, result: &BuildResult, remember: bool) {
         self.finished = true;
         let mut state = lock(&self.manager.state);
-        self.release(&mut state);
+        let built = matches!(result, BuildResult::Built { .. });
+        if let Some(sample) = self.release(&mut state, built) {
+            self.manager
+                .remember_growth(&mut state, &self.request, sample);
+        }
         let request = &self.request;
         let change = match result {
             BuildResult::Built { .. } => {
@@ -315,7 +320,7 @@ impl Drop for FlightGuard<'_> {
         if self.finished {
             return;
         }
-        self.release(&mut lock(&self.manager.state));
+        self.release(&mut lock(&self.manager.state), false);
         let failed = self
             .manager
             .failure(&self.request.product, "the build stopped without a result");

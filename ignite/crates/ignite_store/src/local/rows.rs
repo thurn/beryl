@@ -168,6 +168,18 @@ crate::tables! {
         built_commit: Option<String>,
     }
 
+    /// The bytes the build volume lost across one build of a product on this machine.
+    BuildGrowth = "build_growth" {
+        id: i64,
+        product: String,
+        bytes: i64,
+        /// Whether the build started with none of the product's output directories filled.
+        cold: bool,
+        /// The commit the tree was checked out at; `None` when it could not be read.
+        built_commit: Option<String>,
+        measured_at: String,
+    }
+
     /// The tip verifier's memory between rounds: one row, `id` always 1.
     TipMemory = "tip_state" {
         id: i64,

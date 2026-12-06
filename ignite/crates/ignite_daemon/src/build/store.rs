@@ -14,7 +14,7 @@ use std::path::PathBuf;
 
 use ignite_core::ids::{InputHash, TreeId};
 use ignite_core::traits::Clock as _;
-use ignite_store::local::{builds, rows};
+use ignite_store::local::{build_growth, builds, rows};
 use rusqlite::Connection;
 
 use super::{BuildManager, Request, State, lock};
@@ -45,6 +45,19 @@ impl BuildManager {
                 }
             }
             Err(error) => eprintln!("ignite: cannot read the recorded builds: {error}"),
+        }
+        match build_growth::all(&conn) {
+            Ok(found) => {
+                let mut state = lock(&self.state);
+                for row in found {
+                    let sample = super::growth::Sample {
+                        bytes: u64::try_from(row.bytes).unwrap_or(0),
+                        cold: row.cold,
+                    };
+                    state.growth.entry(row.product).or_default().push(sample);
+                }
+            }
+            Err(error) => eprintln!("ignite: cannot read the measured build growth: {error}"),
         }
         *lock(&self.store) = Some(conn);
         self
@@ -124,6 +137,33 @@ impl BuildManager {
         if let Err(error) = written {
             eprintln!(
                 "ignite: cannot record the build of {} in {}: {error}",
+                request.product, request.tree
+            );
+        }
+    }
+
+    /// Records how many bytes a build of `request`'s product added to the tree volume, with
+    /// the commit its tree was at.
+    pub(super) fn store_growth(&self, request: &Request, sample: super::growth::Sample) {
+        let store = lock(&self.store);
+        let Some(conn) = store.as_ref() else {
+            return;
+        };
+        let row = rows::BuildGrowth {
+            id: 0,
+            product: request.product.clone(),
+            bytes: i64::try_from(sample.bytes).unwrap_or(i64::MAX),
+            cold: sample.cold,
+            built_commit: self
+                .trees
+                .path(&request.tree)
+                .and_then(|path| crate::trees::head::commit_at(&path))
+                .map(|commit| commit.to_string()),
+            measured_at: ignite_core::time::SystemClock.now().to_string(),
+        };
+        if let Err(error) = build_growth::add(conn, &row) {
+            eprintln!(
+                "ignite: cannot record the growth of {} in {}: {error}",
                 request.product, request.tree
             );
         }

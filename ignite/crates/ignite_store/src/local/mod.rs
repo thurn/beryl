@@ -2,6 +2,7 @@
 //! nothing.
 
 pub mod activity;
+pub mod build_growth;
 pub mod builds;
 pub mod cli_slots;
 pub mod cli_verb_results;
@@ -175,6 +176,11 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 29,
         sql: include_str!("schema_29.sql"),
+        code: None,
+    },
+    Migration {
+        version: 30,
+        sql: include_str!("schema_30.sql"),
         code: None,
     },
 ];

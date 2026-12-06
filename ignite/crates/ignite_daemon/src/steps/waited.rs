@@ -298,7 +298,7 @@ mod tests {
             ("checkout or disk cleanup in tree-04 to end", "tree-cleanup"),
             ("a build slot for tree-04", "build-slot"),
             (
-                "disk space: 20 GB free, under half the tree ceiling (30 GB)",
+                "disk space: 20.0 GB free, under the 30.0 GB tests may need (half the tree ceiling) plus 0.0 GB that running builds may still write",
                 "disk-space",
             ),
             (

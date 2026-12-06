@@ -164,6 +164,7 @@ impl BuildManager {
             activity.as_ref(),
         ));
         state.flights.insert(flight_key, Arc::clone(&flight));
+        state.started += 1;
         drop(state);
 
         // The guard frees the directories and wakes the joiners even if `run` panics.
@@ -187,7 +188,8 @@ impl BuildManager {
         let (result, remember) = if cancelled() {
             (self.stopped_waiting(plan, None), false)
         } else {
-            self.run(plan, &guard, &mut prepared, cancelled)
+            let key = (plan.request.clone(), plan.hash.clone());
+            self.measuring(&key, || self.run(plan, &guard, &mut prepared, cancelled))
         };
         // Publish what the tree holds before releasing its lock, so cleanup cannot
         // erase the outputs and then have this build record them as current.

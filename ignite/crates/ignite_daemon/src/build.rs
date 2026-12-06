@@ -60,6 +60,7 @@ mod before;
 mod cargo;
 mod execute;
 mod flight;
+mod growth;
 mod rejoin;
 pub mod repair;
 mod room;
@@ -234,6 +235,14 @@ struct State {
     joined: usize,
     /// Requests waiting for an output directory to be free.
     queued: usize,
+    /// How many builds have been put in flight, so a measurement can tell another build started.
+    started: u64,
+    /// The admitted builds' claims on the tree volume (see `growth`).
+    reservations: BTreeMap<growth::FlightKey, growth::Reservation>,
+    /// Builds in flight that wait for room, which cannot free any for another build.
+    waiting_for_room: BTreeSet<growth::FlightKey>,
+    /// Recent measured growth of each product on this machine, oldest first.
+    growth: HashMap<String, Vec<growth::Sample>>,
 }
 
 /// Everything a build of one request needs, worked out before any lock is taken.

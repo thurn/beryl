@@ -1325,14 +1325,28 @@ Rules for trees:
   the ceiling. Each record names the machine and tree and has the event's
   timestamp so a report can match it to the builds that followed it.
 - Before starting a build, the daemon checks free space on the volume holding
-  the configured tree root. A build waits while the volume has less than half a
-  tree ceiling available, checking again every ten seconds until there is room
-  or the work is stopped. It waits only while another build is running, since
-  space comes back only when a build ends or cleans its tree. A build alone on
-  its machine starts at once. On 2026-12-03 a cloud container's `ignite check`
-  waited for hours with 27 GB free against the 30 GB that half the default 60 GB
-  ceiling asks for: its one tree's outputs were under the ceiling, so nothing
-  was cleaned, and nothing else was building.
+  the configured tree root against the bytes the build is expected to add. The
+  estimate is the largest growth among the product's five most recent measured
+  builds on that machine, plus a quarter, and at least 2 GB. Growth is the free
+  space when the build started less the lowest free space read while it ran, so
+  scratch space counts. Only builds that ran with no other build beside them are
+  measured, and a build that starts with its output directories empty is
+  estimated only from other such cold builds. A product with fewer than two
+  measurements uses half a tree ceiling. The local database's `build_growth`
+  table keeps eight measurements per product, with the commit measured.
+- An admitted build reserves its estimate until it ends, succeeds or fails or is
+  stopped, and a build needs its own estimate free beyond what the other
+  admitted builds may still write. A build that lacks room waits, checking again
+  every ten seconds until there is room or the work is stopped. It waits only
+  while another build that is not itself waiting for room is running, since
+  space comes back only when a build ends or cleans its tree, so two waiting
+  builds never wait for each other. With nothing that could free space, a build
+  starts at once, unless its measured growth alone is more than the free space:
+  then it fails before starting and says how many gigabytes to free. On
+  2026-12-03 a cloud container's `ignite check` waited for hours with 27 GB free
+  against the 30 GB that half the default 60 GB ceiling asks for: its one tree's
+  outputs were under the ceiling, so nothing was cleaned, and nothing else was
+  building.
 - The tree maintenance loop retires ticket trees after they have been free for
   24 hours, keeping the two most recently used free trees as warm donors. It
   removes the worktree, its build directories and its local database row. A
