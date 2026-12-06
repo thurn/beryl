@@ -4,12 +4,35 @@
 use kit_base::geometry::Rect;
 use kit_ui::element::Element;
 
-use super::PromptSlots;
+use super::{Group, PromptSlots};
+
+/// Fits a button stack to the space left of the cards crossing the middle band.
+pub(super) fn left_middle(slots: &PromptSlots, width: f32, height: f32, up: bool) -> Option<Rect> {
+    let start = slots.middle_start();
+    let top = slots.middle_shifted(start, width, height, up)?.y;
+    let overlap = slots.metrics.overlap;
+    let occupied = slots
+        .scene
+        .into_iter()
+        .flat_map(|scene| {
+            [Group::YourRows, Group::TheirRows, Group::Stack]
+                .into_iter()
+                .flat_map(|group| scene.group(group))
+        })
+        .filter(|card| card.y < top + height - overlap && card.y + card.height > top + overlap)
+        .map(|card| card.x)
+        .fold(slots.middle_end(), f32::min);
+    let room = occupied - start - slots.metrics.gap;
+    (slots.metrics.button_min_width..width)
+        .contains(&room)
+        .then(|| slots.middle_shifted(start, room, height, up))
+        .flatten()
+}
 
 /// The box the stacked controls `more` take in place `slot` of the candidates that
 /// `stacked_middles` lists after the strip, `placed`: narrowed where they would cover the life
 /// orb (`clear_of_orb`), and with their words wrapped wherever they were narrowed, here or in
-/// the last two places, which fit the room right of the cards.
+/// the last four places, which fit the room beside the cards.
 pub(super) fn fit(
     slots: &PromptSlots,
     slot: usize,

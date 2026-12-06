@@ -421,9 +421,6 @@
     "client:shape-pay/you/1024x640": {
       "reachable": 2
     },
-    "client:shape-pay/you/375x647/doubled": {
-      "reachable": 1
-    },
     "client:shape-pay/you/375x647/japanese": {
       "on-screen": 3,
       "text-fits": 3

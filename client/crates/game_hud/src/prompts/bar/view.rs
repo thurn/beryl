@@ -288,7 +288,7 @@ fn floating_bar(
         );
         match slot {
             1 | 3 | 4 | 7 | 8 => beside_right = right - placed.x,
-            2 | 5 | 6 => beside_left = placed.x + placed.width - left,
+            2 | 5 | 6 | 9 | 10 => beside_left = placed.x + placed.width - left,
             _ => {}
         }
         placed = narrow::fit(slots, slot, placed, &mut more, controls_size.is_none());
@@ -541,14 +541,15 @@ impl<'a> PromptSlots<'a> {
     /// creatures' row wherever the cards there leave a gap.
     /// Last, for controls that are only buttons (`buttons_only`) and too wide for every place
     /// before, the same two heights at the right end, narrowed to the room right of the cards
-    /// there. Buttons wrap their words; number steps and other controls keep their size.
+    /// there, then at the left end in the room left of the cards. Buttons wrap their words;
+    /// number steps and other controls keep their size.
     fn stacked_middles(
         &self,
         right_at: f32,
         width: f32,
         height: f32,
         buttons_only: bool,
-    ) -> [Option<Rect>; 8] {
+    ) -> [Option<Rect>; 10] {
         let start = self.middle_start();
         let narrowed = |up| {
             buttons_only
@@ -564,6 +565,12 @@ impl<'a> PromptSlots<'a> {
             self.middle_shifted(start, width, height, false),
             narrowed(true),
             narrowed(false),
+            buttons_only
+                .then(|| narrow::left_middle(self, width, height, true))
+                .flatten(),
+            buttons_only
+                .then(|| narrow::left_middle(self, width, height, false))
+                .flatten(),
         ]
     }
 
