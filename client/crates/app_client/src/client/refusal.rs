@@ -73,6 +73,7 @@ impl Client {
             layer: &mut self.layer,
             anchor,
             now,
+            words: &self.words,
         })
     }
 

@@ -53,12 +53,20 @@ pub(crate) const ENGLISH: &[(&str, &str)] = &[
         include_str!("../../../../data/words/en-US/hud-notices.ftl"),
     ),
     (
+        "hud-opening.ftl",
+        include_str!("../../../../data/words/en-US/hud-opening.ftl"),
+    ),
+    (
         "hud-piles.ftl",
         include_str!("../../../../data/words/en-US/hud-piles.ftl"),
     ),
     (
         "hud-progress.ftl",
         include_str!("../../../../data/words/en-US/hud-progress.ftl"),
+    ),
+    (
+        "hud-remaining.ftl",
+        include_str!("../../../../data/words/en-US/hud-remaining.ftl"),
     ),
     (
         "hud-steps.ftl",
@@ -109,6 +117,10 @@ pub(crate) const ENGLISH: &[(&str, &str)] = &[
         include_str!("../../../../data/words/en-US/screens-lobby.ftl"),
     ),
     (
+        "screens-remaining.ftl",
+        include_str!("../../../../data/words/en-US/screens-remaining.ftl"),
+    ),
+    (
         "screens.ftl",
         include_str!("../../../../data/words/en-US/screens.ftl"),
     ),
@@ -131,6 +143,10 @@ pub(crate) const ENGLISH: &[(&str, &str)] = &[
     (
         "table-menus.ftl",
         include_str!("../../../../data/words/en-US/table-menus.ftl"),
+    ),
+    (
+        "table-remaining.ftl",
+        include_str!("../../../../data/words/en-US/table-remaining.ftl"),
     ),
     (
         "table-screens.ftl",
