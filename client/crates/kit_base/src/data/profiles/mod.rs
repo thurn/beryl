@@ -315,6 +315,10 @@ pub enum Region {
     /// opponent's portrait sits near the top edge and the box centred on it is only twice the
     /// portrait's distance from that edge.
     BelowPlayerOpponent,
+    /// The safe area's full width from the safe area's top down to the top edge of the viewer's
+    /// outer pile on an anchored table, so a bottom-aligned slot stays above that pile at every
+    /// window height and aspect ratio.
+    AboveYourPiles,
     OpponentStrip,
     YourStrip,
     Middle,
@@ -604,6 +608,9 @@ impl ProfileData {
             | SlotName::Viewer => true,
         };
         for (name, slot) in &self.slots {
+            if slot.region == Region::AboveYourPiles && self.table.anchored.is_none() {
+                return Err(format!("slots.{name} requires table.anchored"));
+            }
             if !matches!(
                 slot.region,
                 Region::SafeArea
@@ -611,6 +618,7 @@ impl ProfileData {
                     | Region::PlayerYou
                     | Region::PlayerOpponent
                     | Region::BelowPlayerOpponent
+                    | Region::AboveYourPiles
             ) && self.table.bands.is_none()
             {
                 return Err(format!("slots.{name} requires table.bands"));

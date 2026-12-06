@@ -238,7 +238,7 @@
   },
   "slots": {
     "companion.opponent": { "inset": [36, 0, 0, 70], "max_width": 230, "max_height": 26 },
-    "companion.you": { "inset": [0, 0, 146, 18], "max_width": 230, "max_height": 26, "align_y": "end" },
+    "companion.you": { "region": "above_your_piles", "inset": [0, 0, 44, 18], "max_width": 230, "max_height": 26, "align_y": "end" },
     "designation.opponent": { "region": "below_player_opponent", "inset": [93, 0, 0, 20], "max_width": 108, "max_height": 67 },
     "designation.you": { "region": "player_you", "inset": [36, 0, 0, 20], "max_width": 108, "max_height": 67 },
     "prompt.wheel": {"region": "safe_area", "inset": [0, 45, 46, 0], "max_width": 208, "max_height": 236, "align_x": "end", "align_y": "end"},

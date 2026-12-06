@@ -7,9 +7,10 @@ use kit_base::data::profiles::{ProfileData, Profiles, Region, Row, SlotName};
 use kit_base::geometry::{Rect, Window};
 use kit_base::tokens::size;
 use kit_scene::{SizeClass, Slot};
+use kit_space::arrange::Pile;
 use kit_ui::widgets::screen::ScreenColumn;
 
-use crate::table::{Layout, RegionFit, RowArea, ScreenProjection, TraySpace};
+use crate::table::{Camera, Layout, RegionFit, RowArea, ScreenProjection, TraySpace};
 
 mod desktop;
 pub mod landscape;
@@ -358,6 +359,7 @@ impl<'a> Profile<'a> {
                     ..bounds
                 }
             }
+            Region::AboveYourPiles => self.above_your_piles(bounds),
             Region::YourStrip | Region::OpponentStrip => {
                 let sizes = self.data.table.bands.expect("validated slot region");
                 let side = if spec.region == Region::YourStrip {
@@ -410,6 +412,28 @@ impl<'a> Profile<'a> {
             }
         };
         Some(Slot::fit(spec, region, bounds))
+    }
+
+    fn above_your_piles(self, bounds: Rect) -> Rect {
+        let anchored = self
+            .data
+            .table
+            .anchored
+            .as_ref()
+            .expect("validated slot region");
+        let camera = Camera::fit(self.data.table.camera, self.window);
+        let base = camera.on_table(anchored.piles.you.outer);
+        let pose = Pile::bottom(camera.data.card, base, anchored.piles.you.scale, 0.0);
+        let top = camera
+            .card_corners(pose.transform())
+            .into_iter()
+            .map(|corner| corner.y)
+            .fold(bounds.y + bounds.height, f32::min);
+        let bottom = top.clamp(bounds.y, bounds.y + bounds.height);
+        Rect {
+            height: bottom - bounds.y,
+            ..bounds
+        }
     }
 }
 
