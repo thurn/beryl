@@ -161,17 +161,7 @@ pub fn execute(hub: &Hub, command: &TicketCommand) -> Result<Reply> {
             "claimed",
             build::single(json!({"op": "claim", "id": id})),
         ),
-        TicketCommand::Close { id, reason } => {
-            // Read before the close: the hub lists only the checks of tickets still open.
-            let unfixed = regression::unfixed(hub);
-            let mut closed = write(
-                hub,
-                "closed",
-                build::single(json!({"op": "close", "id": id, "reason": reason})),
-            )?;
-            regression::note_on_close(&mut closed, &unfixed);
-            Ok(closed)
-        }
+        TicketCommand::Close { id, reason } => close_ticket(hub, id, reason),
         TicketCommand::Reopen { id } => write(
             hub,
             "reopened",
@@ -181,6 +171,11 @@ pub fn execute(hub: &Hub, command: &TicketCommand) -> Result<Reply> {
             hub,
             "deferred",
             build::single(json!({"op": "defer", "id": id, "until": until})),
+        ),
+        TicketCommand::Undefer { id } => write(
+            hub,
+            "undeferred",
+            build::single(json!({"op": "update", "id": id, "set": {"defer_until": null}})),
         ),
         TicketCommand::Dep { command } => dependency(hub, command),
         TicketCommand::Regression {
@@ -201,6 +196,19 @@ pub fn execute(hub: &Hub, command: &TicketCommand) -> Result<Reply> {
     }
 }
 
+/// Closes a ticket and notes any unfixed regression checks it still holds.
+fn close_ticket(hub: &Hub, id: &str, reason: &str) -> Result<Reply> {
+    // Read before the close: the hub lists only the checks of tickets still open.
+    let unfixed = regression::unfixed(hub);
+    let mut closed = write(
+        hub,
+        "closed",
+        build::single(json!({"op": "close", "id": id, "reason": reason})),
+    )?;
+    regression::note_on_close(&mut closed, &unfixed);
+    Ok(closed)
+}
+
 /// The verbs that only read, or `None` for the ones that write.
 fn lookup(hub: &Hub, command: &TicketCommand) -> Result<Option<Reply>> {
     Ok(Some(match command {
@@ -209,6 +217,9 @@ fn lookup(hub: &Hub, command: &TicketCommand) -> Result<Option<Reply>> {
             comments,
             history,
         } => related::show(hub, ids, *comments, *history)?,
+        TicketCommand::Comments { id } => {
+            related::show(hub, std::slice::from_ref(id), true, false)?
+        }
         TicketCommand::Dep {
             command: DepCommand::List { id },
         } => related::dependencies(hub, id)?,

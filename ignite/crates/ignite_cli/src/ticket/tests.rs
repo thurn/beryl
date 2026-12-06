@@ -582,3 +582,39 @@ fn show_lists_each_need_with_its_source() {
         "{text}"
     );
 }
+
+#[test]
+fn comments_matches_show_comments() {
+    let hub = Fixture::new("comments");
+    let id = hub.json("create Commented")["results"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    hub.json(&format!("comment {id} first_note"));
+
+    let via_show = hub.run(&format!("show {id} --comments"));
+    let via_comments = hub.run(&format!("comments {id}"));
+    assert_eq!(via_comments.exit, Exit::Success);
+    assert_eq!(via_comments.text, via_show.text);
+    assert_eq!(via_comments.json, via_show.json);
+    assert!(via_comments.text.contains("first_note"), "{}", via_comments.text);
+}
+
+#[test]
+fn undefer_clears_defer_until() {
+    let hub = Fixture::new("undefer");
+    let id = hub.json("create Deferred")["results"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    hub.json(&format!("defer {id} --until 2099-01-01T00:00:00Z"));
+    assert_eq!(
+        hub.json(&format!("show {id}"))["defer_until"],
+        "2099-01-01T00:00:00.000Z"
+    );
+
+    let undeferred = hub.run(&format!("undefer {id}"));
+    assert_eq!(undeferred.exit, Exit::Success, "{}", undeferred.text);
+    assert_eq!(undeferred.text, format!("undeferred {id}"));
+    assert_eq!(hub.json(&format!("show {id}"))["defer_until"], Value::Null);
+}

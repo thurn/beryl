@@ -633,8 +633,12 @@ pub enum TicketCommand {
         #[arg(long)]
         until: String,
     },
+    /// Clear a ticket's deferral.
+    Undefer { id: String },
     /// Comment on a ticket.
     Comment { id: String, text: String },
+    /// Show a ticket's comments.
+    Comments { id: String },
     /// Add, remove or list dependencies.
     Dep {
         #[command(subcommand)]
