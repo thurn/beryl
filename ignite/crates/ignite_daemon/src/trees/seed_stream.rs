@@ -89,7 +89,10 @@ impl Stream {
     /// Reads the tar stream's first member, which must be the file `name` at its root, and
     /// returns its content.
     pub(super) fn first_member(&mut self, name: &str) -> Result<Vec<u8>, String> {
-        let out = self.out.as_mut().ok_or("the pack's stream was already read")?;
+        let out = self
+            .out
+            .as_mut()
+            .ok_or("the pack's stream was already read")?;
         let failed = |e: io::Error| format!("reading the pack's first member: {e}");
         let mut header = [0; BLOCK];
         out.read_exact(&mut header).map_err(failed)?;
@@ -118,7 +121,10 @@ impl Stream {
     /// Unpacks the rest of the tar stream into `into`, leaving out each folder of `exclude`
     /// and everything in it. Returns the pack's compressed size.
     pub(super) fn extract_rest(mut self, into: &Path, exclude: &[String]) -> Result<u64, String> {
-        let mut out = self.out.take().ok_or("the pack's stream was already read")?;
+        let mut out = self
+            .out
+            .take()
+            .ok_or("the pack's stream was already read")?;
         let mut tar = Command::new("tar");
         tar.args(["-x", "-f", "-", "-C"]).arg(into);
         for dir in exclude {

@@ -171,7 +171,10 @@ fn report(
                 started.elapsed().as_secs_f64(),
             );
             if let Some(shortfall) = shortfall {
-                eprintln!("ignite: pack {}: {shortfall}", commit.as_str().get(..7).unwrap_or(commit.as_str()));
+                eprintln!(
+                    "ignite: pack {}: {shortfall}",
+                    commit.as_str().get(..7).unwrap_or(commit.as_str())
+                );
             }
         }
         Ok(trees::PackOutcome::Skipped(reason)) => {
