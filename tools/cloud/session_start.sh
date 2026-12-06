@@ -21,16 +21,45 @@ set -u -o pipefail
 [ "${CLAUDE_CODE_REMOTE:-}" = "true" ] || exit 0
 cargo_alias=/tmp/ignite-cloud-cargo-home
 cargo_home=${CARGO_HOME:-$HOME/.cargo}
-mkdir -p "$cargo_home"
-cargo_home=$(cd "$cargo_home" && pwd -P)
+mkdir -p "$cargo_home" || {
+  echo "session_start: cannot create CARGO_HOME ($cargo_home)" >&2
+  exit 1
+}
+cargo_home=$(cd "$cargo_home" && pwd -P) || {
+  echo "session_start: cannot resolve CARGO_HOME ($cargo_home)" >&2
+  exit 1
+}
 if [ "$cargo_home" != "$cargo_alias" ]; then
-  if [ ! -e "$cargo_alias" ] || [ -L "$cargo_alias" ]; then
-    temp=$(mktemp -d /tmp/ignite-cloud-cargo-home.XXXXXX)
-    ln -s "$cargo_home" "$temp/link" && mv -Tf "$temp/link" "$cargo_alias"
+  if [ -e "$cargo_alias" ] && [ ! -L "$cargo_alias" ]; then
+    echo "session_start: $cargo_alias already exists and is not a symlink; cannot link it to $cargo_home" >&2
+    exit 1
+  fi
+  if [ "$(cd "$cargo_alias" 2>/dev/null && pwd -P)" != "$cargo_home" ]; then
+    temp=$(mktemp -d "$(dirname "$cargo_alias")/ignite-cloud-cargo-home.XXXXXX") || {
+      echo "session_start: cannot create temporary directory in $(dirname "$cargo_alias") for $cargo_alias" >&2
+      exit 1
+    }
+    if ! err=$(ln -s "$cargo_home" "$temp/link" 2>&1 && mv -Tf "$temp/link" "$cargo_alias" 2>&1); then
+      rmdir "$temp" 2>/dev/null || true
+      echo "session_start: cannot link $cargo_alias to $cargo_home: $err" >&2
+      exit 1
+    fi
     rmdir "$temp"
   fi
 fi
-if [ "$(cd "$cargo_alias" 2>/dev/null && pwd -P)" = "$cargo_home" ] && [ -n "${CLAUDE_ENV_FILE:-}" ]; then
+resolved=$(cd "$cargo_alias" 2>&1 && pwd -P) || {
+  echo "session_start: $cargo_alias does not resolve to $cargo_home: $resolved" >&2
+  exit 1
+}
+if [ "$resolved" != "$cargo_home" ]; then
+  echo "session_start: $cargo_alias resolves to $resolved instead of $cargo_home" >&2
+  exit 1
+fi
+if [ ! -w "$cargo_alias" ]; then
+  echo "session_start: $cargo_alias is not writable" >&2
+  exit 1
+fi
+if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
   grep -qxF "export CARGO_HOME=$cargo_alias" "$CLAUDE_ENV_FILE" 2>/dev/null || \
     echo "export CARGO_HOME=$cargo_alias" >> "$CLAUDE_ENV_FILE"
 fi

@@ -617,25 +617,47 @@ def test_unwritable_directory_is_named(fixture: Fixture) -> None:
 
 
 @pytest.mark.skipif(RUNS_AS_ROOT, reason="root can write any folder")
-def test_unavailable_alias_falls_back_to_writable_cargo_home(fixture: Fixture) -> None:
+def test_unavailable_alias_fails_loudly(fixture: Fixture) -> None:
     locked = fixture.root / "locked-alias"
     locked.mkdir()
     locked.chmod(0o500)
     alias = locked / "cargo-alias"
     try:
         result = fixture.run(BERYL_CLOUD_CARGO_ALIAS=str(alias))
-        assert result.returncode == 0, result.stderr + result.stdout
-        assert "cannot be linked" in result.stdout
+        assert result.returncode != 0
+        assert f"cannot link {alias}" in result.stderr
+    finally:
+        locked.chmod(0o700)
+
+
+def test_non_symlink_alias_fails_loudly(fixture: Fixture) -> None:
+    alias = fixture.root / "cargo-alias"
+    alias.mkdir()
+    result = fixture.run(BERYL_CLOUD_CARGO_ALIAS=str(alias))
+    assert result.returncode != 0
+    assert f"{alias} already exists and is not a symlink" in result.stderr
+
+
+@pytest.mark.skipif(RUNS_AS_ROOT, reason="root can write any folder")
+def test_env_fails_loudly_when_alias_cannot_be_linked(fixture: Fixture) -> None:
+    parent = fixture.root / "alias-parent"
+    parent.mkdir()
+    alias = parent / "cargo-alias"
+    result = fixture.run(BERYL_CLOUD_CARGO_ALIAS=str(alias))
+    assert result.returncode == 0, result.stderr + result.stdout
+    alias.unlink()
+    parent.chmod(0o500)
+    try:
         probe = subprocess.run(
-            ["bash", "-c", f'. "{fixture.state}/env.sh"; printf "%s\\n" "$CARGO_HOME"'],
+            ["bash", "-c", f'. "{fixture.state}/env.sh"'],
             env=fixture.env(BERYL_CLOUD_CARGO_ALIAS=str(alias)),
             capture_output=True,
             text=True,
-            check=True,
-        ).stdout.strip()
-        assert probe == str(fixture.state / "cargo")
+        )
+        assert probe.returncode != 0
+        assert f"cannot link {alias}" in probe.stderr
     finally:
-        locked.chmod(0o700)
+        parent.chmod(0o700)
 
 
 def test_mirror_serves_oracles_and_ignite_and_skips_incompatible_binary(

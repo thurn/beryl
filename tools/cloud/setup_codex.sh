@@ -84,8 +84,8 @@ checksum() {
 }
 
 # Registry alias matching `tools/src/beryl_tools/cloud_pack.py` (`PACK_CARGO_HOME`) and
-# `tools/cloud/session_start.sh`. When `/tmp` is writable, pointing this alias at `$CARGO_HOME`
-# lets Cargo reuse the prebuilt pack's registry fingerprints without rewriting paths.
+# `tools/cloud/session_start.sh`. Pointing this alias at `$CARGO_HOME` lets Cargo reuse the
+# prebuilt pack's registry fingerprints without rewriting paths; setup fails if it cannot.
 CARGO_ALIAS=${BERYL_CLOUD_CARGO_ALIAS:-/tmp/ignite-cloud-cargo-home}
 
 # Prerequisites first, so that a container lacking one fails before it downloads anything.
@@ -349,17 +349,25 @@ configure_cargo() {
 }
 
 setup_cargo_alias() {
-  local real_cargo_home
-  real_cargo_home=$(cd "$CARGO_HOME" && pwd -P) || return 0
+  local real_cargo_home err resolved
+  real_cargo_home=$(cd "$CARGO_HOME" && pwd -P) || die "cannot resolve CARGO_HOME ($CARGO_HOME)"
   if [ "$real_cargo_home" != "$CARGO_ALIAS" ]; then
-    if [ ! -e "$CARGO_ALIAS" ] || [ -L "$CARGO_ALIAS" ]; then
-      if [ "$(readlink "$CARGO_ALIAS" 2> /dev/null)" != "$real_cargo_home" ]; then
-        ln -sfn "$real_cargo_home" "$CARGO_ALIAS" 2> /dev/null || true
+    if [ -e "$CARGO_ALIAS" ] && [ ! -L "$CARGO_ALIAS" ]; then
+      die "$CARGO_ALIAS already exists and is not a symlink; cannot link it to $real_cargo_home"
+    fi
+    if [ "$(readlink "$CARGO_ALIAS" 2> /dev/null || true)" != "$real_cargo_home" ]; then
+      if ! err=$(ln -sfn "$real_cargo_home" "$CARGO_ALIAS" 2>&1); then
+        die "cannot link $CARGO_ALIAS to $real_cargo_home: $err"
       fi
     fi
   fi
-  if [ "$(cd "$CARGO_ALIAS" 2> /dev/null && pwd -P)" != "$real_cargo_home" ] || [ ! -w "$CARGO_ALIAS" ]; then
-    log "warning: $CARGO_ALIAS cannot be linked to $real_cargo_home; using $CARGO_HOME"
+  resolved=$(cd "$CARGO_ALIAS" 2>&1 && pwd -P) \
+    || die "$CARGO_ALIAS does not resolve to $real_cargo_home: $resolved"
+  if [ "$resolved" != "$real_cargo_home" ]; then
+    die "$CARGO_ALIAS resolves to $resolved instead of $real_cargo_home"
+  fi
+  if [ ! -w "$CARGO_ALIAS" ]; then
+    die "$CARGO_ALIAS is not writable"
   fi
 }
 
@@ -644,24 +652,47 @@ EOF
     echo "_beryl_cargo_home='$CARGO_HOME'"
     echo "_beryl_cargo_alias='${CARGO_ALIAS}'"
     cat <<'EOF'
-if [ -d "$_beryl_cargo_home" ]; then
-  _beryl_cargo_real=$(cd "$_beryl_cargo_home" && pwd -P)
-  if [ "$_beryl_cargo_real" != "$_beryl_cargo_alias" ]; then
-    if [ ! -e "$_beryl_cargo_alias" ] || [ -L "$_beryl_cargo_alias" ]; then
-      if [ "$(cd "$_beryl_cargo_alias" 2> /dev/null && pwd -P)" != "$_beryl_cargo_real" ]; then
-        ln -sfn "$_beryl_cargo_real" "$_beryl_cargo_alias" 2> /dev/null || true
-      fi
-    fi
-  fi
-  if [ "$(cd "$_beryl_cargo_alias" 2> /dev/null && pwd -P)" = "$_beryl_cargo_real" ] && [ -w "$_beryl_cargo_alias" ]; then
-    export CARGO_HOME="$_beryl_cargo_alias"
-  else
-    export CARGO_HOME="$_beryl_cargo_home"
-  fi
-else
-  export CARGO_HOME="$_beryl_cargo_home"
+if [ ! -d "$_beryl_cargo_home" ]; then
+  echo "env.sh: CARGO_HOME directory does not exist: $_beryl_cargo_home" >&2
+  unset _beryl_cargo_home _beryl_cargo_alias
+  return 1
 fi
-unset _beryl_cargo_home _beryl_cargo_alias _beryl_cargo_real
+_beryl_cargo_real=$(cd "$_beryl_cargo_home" && pwd -P) || {
+  unset _beryl_cargo_home _beryl_cargo_alias
+  return 1
+}
+if [ "$_beryl_cargo_real" != "$_beryl_cargo_alias" ]; then
+  if [ -e "$_beryl_cargo_alias" ] && [ ! -L "$_beryl_cargo_alias" ]; then
+    echo "env.sh: $_beryl_cargo_alias already exists and is not a symlink; cannot link it to $_beryl_cargo_real" >&2
+    unset _beryl_cargo_home _beryl_cargo_alias _beryl_cargo_real
+    return 1
+  fi
+  if [ "$(cd "$_beryl_cargo_alias" 2> /dev/null && pwd -P)" != "$_beryl_cargo_real" ]; then
+    if ! _beryl_cargo_err=$(ln -sfn "$_beryl_cargo_real" "$_beryl_cargo_alias" 2>&1); then
+      echo "env.sh: cannot link $_beryl_cargo_alias to $_beryl_cargo_real: $_beryl_cargo_err" >&2
+      unset _beryl_cargo_home _beryl_cargo_alias _beryl_cargo_real _beryl_cargo_err
+      return 1
+    fi
+    unset _beryl_cargo_err
+  fi
+fi
+_beryl_cargo_resolved=$(cd "$_beryl_cargo_alias" 2>&1 && pwd -P) || {
+  echo "env.sh: $_beryl_cargo_alias does not resolve to $_beryl_cargo_real: $_beryl_cargo_resolved" >&2
+  unset _beryl_cargo_home _beryl_cargo_alias _beryl_cargo_real _beryl_cargo_resolved
+  return 1
+}
+if [ "$_beryl_cargo_resolved" != "$_beryl_cargo_real" ]; then
+  echo "env.sh: $_beryl_cargo_alias resolves to $_beryl_cargo_resolved instead of $_beryl_cargo_real" >&2
+  unset _beryl_cargo_home _beryl_cargo_alias _beryl_cargo_real _beryl_cargo_resolved
+  return 1
+fi
+if [ ! -w "$_beryl_cargo_alias" ]; then
+  echo "env.sh: $_beryl_cargo_alias is not writable" >&2
+  unset _beryl_cargo_home _beryl_cargo_alias _beryl_cargo_real _beryl_cargo_resolved
+  return 1
+fi
+export CARGO_HOME="$_beryl_cargo_alias"
+unset _beryl_cargo_home _beryl_cargo_alias _beryl_cargo_real _beryl_cargo_resolved
 EOF
     if [ -n "${JAVA_HOME:-}" ]; then
       echo "export JAVA_HOME='$JAVA_HOME'"

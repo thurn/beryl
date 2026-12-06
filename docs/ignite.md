@@ -5383,8 +5383,8 @@ publishable setup command
 during its setup phase. The launcher names that script in
 `[pool.cloud.codex] worker_env` and tells the worker to source it before using
 its code or running any Ignite command. The script gives the worker the same
-`PATH`, `CARGO_HOME` (using `/tmp/ignite-cloud-cargo-home` when it resolves to
-the writable `$CARGO_HOME`, or falling back to `$BERYL_CODEX_HOME/cargo`),
+`PATH`, `CARGO_HOME` (using `/tmp/ignite-cloud-cargo-home` linked to the
+writable `$CARGO_HOME`, and failing if the alias cannot be linked),
 `RUSTUP_HOME`, `IGNITE_HOME`, `IGNITE_CLOUD_DIR`, `BERYL_CACHE`, `UV_CACHE_DIR`,
 `UV_TOOL_DIR`, `JAVA_HOME` and `PKG_CONFIG_PATH`. It gives Ignite a private
 writable session directory and makes dev and test profiles keep line tables. At
