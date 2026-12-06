@@ -129,6 +129,7 @@ pub(super) fn settings(state: &State, input: &Inputs) -> Element {
         .child(foot(state, input));
     let mut sheet = column()
         .name("settings")
+        .modal()
         .holds_focus()
         .position(Position::Absolute)
         .inset([Some(0.0); 4])

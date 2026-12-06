@@ -78,3 +78,77 @@ fn a_sheet_that_holds_the_focus_keeps_tab_inside_it() {
     layer.show(Some(screen(None)));
     assert_eq!(tab(&mut layer, true, 3), ["one", "two", "three"]);
 }
+
+#[test]
+fn a_modal_screen_root_restricts_input_and_holds_focus_scope() {
+    use glam::{Affine3A, Vec2};
+    use kit_base::geometry::{Window, plane::ScreenPlane};
+    use kit_frame::frame::{
+        ElementId, Frame, FrameBuilder, NameRef, Place, Resolved, Role, StateBits,
+    };
+    use kit_ui::input::Tier;
+
+    let mut layer = Layer::new();
+    let window = Window::default();
+    layer.resize(window);
+    let modal = column()
+        .name("settings")
+        .modal()
+        .holds_focus()
+        .child(pressable("close"));
+    layer.show(Some(modal));
+    assert!(layer.pointer_modal(true));
+    assert!(layer.focus_scope_root(true).is_some());
+
+    let mut frame = Frame::with_capacity(64, 256, 4096);
+    let mut builder = FrameBuilder::new(&mut frame, Tier::Baseline, crate::card());
+    // A table card written before the flat layer starts out interactive.
+    builder.resolved(
+        "Island",
+        Resolved {
+            id: ElementId(1),
+            parent: u32::MAX,
+            role: Role::Card,
+            place: Place::named("hand.yours"),
+            name: NameRef::default(),
+            pose: None,
+            corners: [
+                Vec2::new(10.0, 10.0),
+                Vec2::new(110.0, 10.0),
+                Vec2::new(110.0, 150.0),
+                Vec2::new(10.0, 150.0),
+            ],
+            depth: 0.0,
+            clip: None,
+            opacity: 1.0,
+            interactive: true,
+            state: StateBits(0),
+            face: None,
+            count: 0,
+            annotations: [NameRef::default(); 2],
+        },
+    );
+    let plane = ScreenPlane::new(Affine3A::IDENTITY, window, 1.0, 1.0);
+    layer.write(&mut builder, &plane, true);
+    builder.finish();
+
+    assert!(
+        !frame.resolved[0].interactive,
+        "cards written before a modal root screen stop being interactive"
+    );
+    let close = (frame.resolved.iter())
+        .find(|element| frame.name(element.name) == "close")
+        .expect("the modal screen's button is written");
+    assert!(
+        close.interactive,
+        "controls inside the modal stay interactive"
+    );
+    // Pointer hit testing reaches controls inside the unanchored modal root screen.
+    let center = (close.corners[0] + close.corners[2]) * 0.5;
+    assert_eq!(
+        layer
+            .pointer_target(center, true, None)
+            .map(|target| target.id),
+        Some(close.id)
+    );
+}

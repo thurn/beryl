@@ -121,6 +121,9 @@ impl Layer {
         }
         let mut modal = None;
         if let Some((node, index)) = screen {
+            if node.element.modal && node.accepts_input(open) {
+                modal = Some(index);
+            }
             for (child, departing) in children(node, false)
                 .filter(|(child, _)| above_floats(child) && (open || !child.element.waits))
             {

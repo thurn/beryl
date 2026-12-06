@@ -56,14 +56,16 @@ impl Layer {
         self.hit(point, open, |node, _| node.element.focus.then_some(node.id))
     }
 
-    /// The topmost visible overlay that owns input.
+    /// The topmost visible overlay that owns input: a modal child of the screen, or the screen
+    /// itself when it is modal.
     pub(super) fn input_modal(&self, open: bool) -> Option<&Node> {
-        self.screen
-            .as_ref()?
+        let screen = self.screen.as_ref()?;
+        screen
             .children
             .iter()
             .rev()
             .find(|node| node.element.modal && node.accepts_input(open))
+            .or_else(|| (screen.element.modal && screen.accepts_input(open)).then_some(screen))
     }
 
     /// The part of the screen that takes keyboard input.
@@ -78,7 +80,8 @@ impl Layer {
     pub fn focus_scope_root(&self, open: bool) -> Option<ElementId> {
         let screen = self.screen.as_ref()?;
         let scope = focus_scope(self.keyboard_root(open)?, open);
-        (!std::ptr::eq(scope, screen)).then_some(scope.id)
+        (!std::ptr::eq(scope, screen) || scope.element.holds_focus || scope.element.modal)
+            .then_some(scope.id)
     }
 
     pub(super) fn focused_node(&self, open: bool) -> Option<&Node> {

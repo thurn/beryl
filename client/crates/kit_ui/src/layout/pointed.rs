@@ -217,7 +217,11 @@ impl Layer {
                 };
                 let branch = Branch::default();
                 if let Some(modal) = self.input_modal(open) {
-                    return pick.node(modal, (modal.corner()?, Zoom::IDENTITY), None, branch);
+                    let point = match modal.element.anchor {
+                        Some(_) => modal.corner()?,
+                        None => Vec2::ZERO,
+                    };
+                    return pick.node(modal, (point, Zoom::IDENTITY), None, branch);
                 }
                 let floats = |under: bool| {
                     (self.floats.iter().rev())
