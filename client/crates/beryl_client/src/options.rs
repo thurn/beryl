@@ -120,7 +120,8 @@ pub struct Options {
     #[cfg(feature = "tools")]
     pub crash_test: Option<crate::crash_test::Fault>,
     /// Where card images the cache lacks download from (`--images`, or else `BERYL_IMAGES`):
-    /// Scryfall unless a tools build names a stub server or nowhere.
+    /// Scryfall, unless a tools build names a stub server or nowhere, or runs with `--window
+    /// none` (which defaults to nowhere).
     pub images: ImageOrigin,
     /// Play a game by seeded random input with every interface check on each frame, print the
     /// result and exit, with this seed (`--autoplay`, `crate::autoplay`). It plays `deck`.
@@ -253,7 +254,7 @@ impl Options {
             }
         }
         if tools {
-            options.images = crate::images::chosen(images, crate::images::from_environment())?;
+            options.set_images(images)?;
         }
         options.validate()?;
         Ok(options)
@@ -271,6 +272,17 @@ impl Options {
                  <width>x<height> with --autoplay"
             )
         })?);
+        Ok(())
+    }
+
+    /// Chooses `--images`, `BERYL_IMAGES`, or the default for the parsed window.
+    fn set_images(&mut self, images: Option<String>) -> Result<(), String> {
+        let default = if self.window == Some(Window::None) {
+            ImageOrigin::Nowhere
+        } else {
+            ImageOrigin::Live
+        };
+        self.images = crate::images::chosen(images, crate::images::from_environment(), default)?;
         Ok(())
     }
 
@@ -390,10 +402,10 @@ pub fn usage(tools: bool) -> String {
             "  --probe pass|fail                                the startup measurement's verdict",
         );
         lines.push(
-            "  --images live|nowhere|<url>                      where card images download from (live)",
+            "  --images live|nowhere|<url>                      where card images download from",
         );
         lines.push(
-            "                                                   (or BERYL_IMAGES; nowhere draws no scans)",
+            "                                                   (nowhere with --window none, else live; or BERYL_IMAGES)",
         );
         lines.push(
             "  --autoplay <seed>                                play --deck by random input, check, exit",

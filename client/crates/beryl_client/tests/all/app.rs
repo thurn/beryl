@@ -158,8 +158,6 @@ fn exit_at_first_frame_ends_the_run_after_one_shown_frame() {
             "none",
             "--tier",
             "baseline",
-            "--images",
-            "nowhere",
             "--exit-at-first-frame",
             "--for",
             "120s",
@@ -471,4 +469,30 @@ fn the_window_is_the_saved_mode_unless_the_option_is_given() {
     );
     // The option does not touch the settings it overrides.
     assert_eq!(windowed.window_mode, WindowMode::Windowed);
+}
+
+#[test]
+fn windowless_tools_run_defaults_to_images_nowhere() {
+    use beryl_host::ImageOrigin;
+    let parse = |words: &[&str], tools: bool| {
+        let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
+        Options::parse(&words, tools).expect("the options parse")
+    };
+    assert_eq!(
+        parse(&["--window", "none"], true).images,
+        ImageOrigin::Nowhere
+    );
+    assert_eq!(
+        parse(&["--window", "foreground"], true).images,
+        ImageOrigin::Live
+    );
+    assert_eq!(parse(&[], true).images, ImageOrigin::Live);
+    assert_eq!(
+        parse(&["--window", "none", "--images", "live"], true).images,
+        ImageOrigin::Live
+    );
+    assert_eq!(
+        parse(&["--window", "none"], false).images,
+        ImageOrigin::Live
+    );
 }

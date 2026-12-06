@@ -12,16 +12,20 @@ pub fn from_environment() -> Option<String> {
     std::env::var(VARIABLE).ok()
 }
 
-/// The origin `--images` gives, or else the environment's, or else Scryfall.
+/// The origin `--images` gives, or else the environment's, or else `default`.
 ///
 /// # Errors
 ///
 /// When the value it reads names no origin.
-pub fn chosen(option: Option<String>, environment: Option<String>) -> Result<ImageOrigin, String> {
+pub fn chosen(
+    option: Option<String>,
+    environment: Option<String>,
+    default: ImageOrigin,
+) -> Result<ImageOrigin, String> {
     match (option, environment) {
         (Some(text), _) => ImageOrigin::parse(&text).map_err(|why| format!("--images: {why}")),
         (None, Some(text)) => ImageOrigin::parse(&text).map_err(|why| format!("{VARIABLE}: {why}")),
-        (None, None) => Ok(ImageOrigin::Live),
+        (None, None) => Ok(default),
     }
 }
 
@@ -30,16 +34,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_option_wins_over_the_environment() {
+    fn the_option_wins_over_the_environment_and_the_default() {
         let given = |text: &str| Some(text.to_owned());
-        assert_eq!(chosen(None, None), Ok(ImageOrigin::Live));
-        assert_eq!(chosen(None, given("nowhere")), Ok(ImageOrigin::Nowhere));
+        assert_eq!(chosen(None, None, ImageOrigin::Live), Ok(ImageOrigin::Live));
         assert_eq!(
-            chosen(given("live"), given("nowhere")),
+            chosen(None, None, ImageOrigin::Nowhere),
+            Ok(ImageOrigin::Nowhere)
+        );
+        assert_eq!(
+            chosen(None, given("nowhere"), ImageOrigin::Live),
+            Ok(ImageOrigin::Nowhere)
+        );
+        assert_eq!(
+            chosen(None, given("live"), ImageOrigin::Nowhere),
+            Ok(ImageOrigin::Live)
+        );
+        assert_eq!(
+            chosen(given("live"), given("nowhere"), ImageOrigin::Nowhere),
             Ok(ImageOrigin::Live)
         );
         assert!(
-            chosen(None, given("elsewhere"))
+            chosen(None, given("elsewhere"), ImageOrigin::Nowhere)
                 .unwrap_err()
                 .starts_with(VARIABLE)
         );
