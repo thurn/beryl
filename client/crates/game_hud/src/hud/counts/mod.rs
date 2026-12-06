@@ -5,6 +5,7 @@ use beryl_protocol::protocol::{ManaPool, NamedCounter, Side};
 use beryl_protocol::script::Subject;
 use glam::Vec2;
 
+use game_table::profiles::Profile;
 use game_table::table::{HALF_LIFE, HudAnchor, Table};
 use game_table::words::Words;
 use kit_base::data::effect::NumberOrigin;
@@ -16,6 +17,7 @@ use kit_ui::element::{Element, FloatId, floats};
 use kit_ui::input::Tier;
 use kit_ui::layout::{FloatLook, Layer};
 use std::convert::Infallible;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
 pub use game_play::hud::counts::{Count, CountChange, Counts, PlayerCounts, index};
@@ -29,12 +31,45 @@ mod view;
 pub use view::life_side;
 use view::{change_text, life_change, life_total, pool_text};
 
+/// How a life total is sized to stay inside its orb core.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LifeLook {
+    pub style: LifeText,
+    /// Maximum width of the life text in logical points, stored as `f32::to_bits`.
+    max_width: u32,
+    /// Minimum type size when shrinking to fit in logical points, stored as `f32::to_bits`.
+    fit_least: u32,
+}
+
+impl LifeLook {
+    /// Derives the life total's text style and orb-fitting bounds from `profile`.
+    #[must_use]
+    pub fn from_profile(profile: Profile<'_>) -> Self {
+        let data = profile.data();
+        let max_width = (size::ORB_WIDTH - 2.0 * size::ORB_BEZEL) * data.play.life.orb_scale;
+        let fit_least = data.checks.text_points.unwrap_or(0.0);
+        Self {
+            style: data.play.life.text,
+            max_width: max_width.to_bits(),
+            fit_least: fit_least.to_bits(),
+        }
+    }
+
+    pub(super) fn max_width(self) -> f32 {
+        f32::from_bits(self.max_width)
+    }
+
+    pub(super) fn fit_least(self) -> f32 {
+        f32::from_bits(self.fit_least)
+    }
+}
+
 /// What one player's floats show now, so that a float is shown again only when it changes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Shown {
-    /// The total, whether a press on it picks the player, and whether it lets the pointer
-    /// through (`CountFloats::passes`).
-    life: Option<(i32, bool, bool)>,
+    /// The total, whether a press on it picks the player, whether it lets the pointer
+    /// through (`CountFloats::passes`), and how it fits inside its orb.
+    life: Option<(i32, bool, bool, LifeLook)>,
     pool: Option<ManaPool>,
     counters: Option<u64>,
     change: Option<i32>,
@@ -78,7 +113,7 @@ pub enum Message {
 /// What one life total, life change or mana pool shows.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    Total(Side, i32, bool, bool, LifeText),
+    Total(Side, i32, bool, bool, LifeLook),
     Change(Side, i32),
     Pool(ManaPool),
 }
@@ -138,7 +173,7 @@ pub struct Prepare<'a, Coming> {
     pub counts: &'a Counts,
     pub coming: Coming,
     pub targets: [bool; 2],
-    pub style: LifeText,
+    pub look: LifeLook,
     pub passes: bool,
     pub pools: bool,
     pub words: &'a Words,
@@ -157,7 +192,7 @@ where
             self.layer,
             self.counts,
             self.coming,
-            (self.targets, self.style),
+            (self.targets, self.look),
             self.words,
         );
         (false, ())
@@ -201,8 +236,8 @@ impl CountFloats {
     /// The element that shows `kind`.
     fn build(kind: Kind, words: &Words) -> Element {
         match kind {
-            Kind::Total(side, life, target, passes, style) => {
-                life_total(side, life, (target, passes, style))
+            Kind::Total(side, life, target, passes, look) => {
+                life_total(side, life, (target, passes, look))
             }
             Kind::Change(side, by) => life_change(side, by, words),
             Kind::Pool(pool) => pool_text(pool),
@@ -261,7 +296,7 @@ impl CountFloats {
         layer: &mut Layer,
         counts: &Counts,
         coming: impl Iterator<Item = (&'a [CountChange], &'a Counts)>,
-        (targets, style): ([bool; 2], LifeText),
+        (targets, look): ([bool; 2], LifeLook),
         words: &Words,
     ) {
         let upcoming = &mut self.upcoming;
@@ -303,7 +338,7 @@ impl CountFloats {
             layer.forget_prepared(id, |key| {
                 (lives.iter()).any(|&life| {
                     [false, true]
-                        .map(|t| total_key(life, t, self.passes, style))
+                        .map(|t| total_key(life, t, self.passes, look))
                         .contains(&key)
                 })
             });
@@ -313,8 +348,8 @@ impl CountFloats {
                         continue;
                     }
                     let passes = self.passes;
-                    layer.prepare(id, total_key(life, target, passes, style), || {
-                        Self::build(Kind::Total(side, life, target, passes, style), words)
+                    layer.prepare(id, total_key(life, target, passes, look), || {
+                        Self::build(Kind::Total(side, life, target, passes, look), words)
                     });
                 }
             }
@@ -361,7 +396,7 @@ impl CountFloats {
         let passes = self.passes;
         let data = table.data();
         let life_style = table.layout().play.life;
-        let style = life_style.text;
+        let look = LifeLook::from_profile(table.profile());
         for side in [Side::You, Side::Opponent] {
             let at = index(side);
             let target = targets[at];
@@ -378,7 +413,7 @@ impl CountFloats {
                 .filter(|_| self.pools)
                 .and_then(|counts| counts.counters.as_deref());
             let mut want = Shown {
-                life: counts.map(|counts| (counts.life, target, passes)),
+                life: counts.map(|counts| (counts.life, target, passes, look)),
                 pool: counts
                     .filter(|_| self.pools)
                     .map(|counts| counts.pool)
@@ -392,10 +427,11 @@ impl CountFloats {
                 show(
                     layer,
                     id,
-                    want.life.map(|(life, t, p)| total_key(life, t, p, style)),
+                    want.life
+                        .map(|(life, t, p, look)| total_key(life, t, p, look)),
                     || {
-                        want.life.map(|(life, target, passes)| {
-                            Self::build(Kind::Total(side, life, target, passes, style), words)
+                        want.life.map(|(life, target, passes, look)| {
+                            Self::build(Kind::Total(side, life, target, passes, look), words)
                         })
                     },
                 );
@@ -518,12 +554,16 @@ fn show(
     }
 }
 
-/// The key for a life total, including its interaction and text style.
-fn total_key(life: i32, target: bool, passes: bool, style: LifeText) -> u64 {
-    life_key(life)
-        | u64::from(target) << 32
-        | u64::from(passes) << 33
-        | u64::from(style == LifeText::Title) << 34
+/// The key for a life total, including its interaction, text style and orb fit bounds.
+fn total_key(life: i32, target: bool, passes: bool, look: LifeLook) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    life.hash(&mut hasher);
+    target.hash(&mut hasher);
+    passes.hash(&mut hasher);
+    (look.style == LifeText::Title).hash(&mut hasher);
+    look.max_width.hash(&mut hasher);
+    look.fit_least.hash(&mut hasher);
+    hasher.finish()
 }
 
 /// The key a life total or a change of one is prepared under.

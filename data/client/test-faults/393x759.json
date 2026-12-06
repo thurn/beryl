@@ -2,9 +2,6 @@
   "tests": {
     "client:story/game_hud/long-name-notice-phone/you/393x759": {
       "text-fits": 1
-    },
-    "client:story/game_table/big-numbers-phone/you/393x759": {
-      "text-overlap": 1
     }
   }
 }

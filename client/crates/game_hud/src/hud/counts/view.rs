@@ -1,10 +1,9 @@
 use std::fmt::Write as _;
 
-use super::Message;
+use super::{LifeLook, Message};
 use beryl_messages::Msg;
 use beryl_protocol::protocol::{ManaPool, Side};
 use game_table::words::Words;
-use kit_base::data::profiles::LifeText;
 use kit_base::tokens::{color, size, type_style};
 use kit_frame::frame::Role;
 use kit_ui::element::{Align, Element, Justify, Span, TextAlign, holder, text};
@@ -20,14 +19,20 @@ use kit_ui::element::{Align, Element, Justify, Span, TextAlign, holder, text};
 pub(super) fn life_total(
     side: Side,
     life: i32,
-    (target, passes, style): (bool, bool, LifeText),
+    (target, passes, look): (bool, bool, LifeLook),
 ) -> Element {
     let mut element = Element::new(Role::Player)
         .name(&format!("{} {life}", whose(side)))
-        .style(style.style())
+        .style(look.style.style())
+        .text_align(TextAlign::Center)
+        .max_width(look.max_width())
         .color(color::LIFE)
         .background([0; 4])
         .border(([0; 4], 0.0));
+    // Large life totals shrink to stay inside the orb's dark core so they do not run over the
+    // bezel or adjacent player counter badges.
+    element.style.fit = true;
+    element.style.fit_least = look.fit_least();
     // A total the prompt can pick is a touch target as large as an icon button, the phone's
     // least, centred on the orb as the total is, so the orb around it still takes no press.
     // Any other total on the game screen lets the pointer through, as the orb does, to a card
@@ -36,8 +41,7 @@ pub(super) fn life_total(
         element = element
             .on_press(Message::Target(side))
             .min_width(size::ICON_BUTTON)
-            .min_height(size::ICON_BUTTON)
-            .text_align(TextAlign::Center);
+            .min_height(size::ICON_BUTTON);
     } else {
         element = element.passes(passes);
     }
