@@ -9,7 +9,9 @@
 //! not touched in between, so the last frame the old library presented stays on screen.
 //!
 //! The new version stays on trial until it has drawn for [`TRIAL_NS`] without failing. Then
-//! it becomes `current`, the old one `previous`, and `pending` is cleared. If it fails to load,
+//! it becomes `current`, the old one `previous`, and `pending` is cleared. Its serial becomes
+//! the higher of its folder's manifest serial and the serial the updater accepted for its
+//! commit (`Current::accepted`). If it fails to load,
 //! to start or to draw, its commit is added to `bad`, `pending` is cleared and the version that
 //! ran before is started again the same way. A `RELOAD` request (the GPU device was lost)
 //! starts the running version again with the same sequence and changes nothing on disk.
@@ -232,10 +234,14 @@ impl Swapper {
             let serial = serial(&self.running);
             let previous = trial.previous.commit;
             self.write(|current| {
+                // A rollback is a manifest with a higher serial naming an older commit, whose
+                // folder may still hold the older manifest. The updater recorded the serial it
+                // accepted for the commit, and that one is the version's serial now.
+                let accepted = current.accepted_serial(&commit);
                 let old = std::mem::replace(&mut current.current, commit.clone());
                 current.previous = previous.or(Some(old)).filter(|old| !old.is_empty());
                 current.pending = None;
-                if let Some(serial) = serial {
+                if let Some(serial) = serial.max(accepted) {
                     current.serial = serial;
                 }
             });

@@ -87,6 +87,7 @@ fn grouped_manifest(sha: &str, serial: u64, files: &[(&str, &[u8], &str)]) -> Ve
 
 mod integrity;
 mod optional;
+mod serial;
 
 /// One answer of the stub.
 struct Answer {

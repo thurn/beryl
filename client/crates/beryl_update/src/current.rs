@@ -12,6 +12,18 @@ use crate::atomic::write_atomic;
 /// cannot ignore; a new field alone does not raise it, since readers keep fields they do not know.
 pub const FORMAT: u32 = 1;
 
+/// The identity of a signed manifest the updater accepted ([`Current::accepted`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Accepted {
+    /// The manifest's serial.
+    pub serial: u64,
+    /// The commit the manifest names.
+    pub sha: String,
+    /// The SHA-256 of the manifest's bytes, in lowercase hex, which tells this manifest from
+    /// another one with the same serial.
+    pub manifest: String,
+}
+
 /// The contents of `current.json`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Current {
@@ -30,6 +42,13 @@ pub struct Current {
     pub serial: u64,
     /// The release channel the version came from, such as `public`.
     pub channel: String,
+    /// The newest signed manifest the updater has verified and accepted, which may name a
+    /// version that is still downloading or waiting for a swap. The updater refuses any
+    /// manifest whose serial is not higher, except this same manifest, so that a download can
+    /// resume. It is kept across restarts and across a crash fallback, so an older release can
+    /// never replace a newer one that was accepted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accepted: Option<Accepted>,
     /// Fields a newer build wrote that this one does not know, written back unchanged.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -47,8 +66,27 @@ impl Current {
             bad: Vec::new(),
             serial,
             channel,
+            accepted: None,
             extra: Map::new(),
         }
+    }
+
+    /// The highest serial this install has run or accepted: no manifest at or below it is
+    /// newer.
+    pub fn floor(&self) -> u64 {
+        self.accepted
+            .as_ref()
+            .map_or(self.serial, |accepted| accepted.serial.max(self.serial))
+    }
+
+    /// The serial `commit` was accepted at, when it is the commit of [`Current::accepted`].
+    /// A rollback is a manifest with a higher serial naming an older commit, so this can be
+    /// higher than the serial in that commit's folder.
+    pub fn accepted_serial(&self, commit: &str) -> Option<u64> {
+        self.accepted
+            .as_ref()
+            .filter(|accepted| accepted.sha == commit)
+            .map(|accepted| accepted.serial)
     }
 
     /// Whether `sha` is in the `bad` list, so that it is never run or downloaded again.
@@ -114,6 +152,11 @@ mod tests {
             bad: vec!["ccc".into()],
             serial: 41,
             channel: "public".into(),
+            accepted: Some(Accepted {
+                serial: 42,
+                sha: "ddd".into(),
+                manifest: "eee".into(),
+            }),
             extra: Map::new(),
         }
     }

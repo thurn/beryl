@@ -18,7 +18,8 @@ pub struct Cleanup {
     pub failed: Vec<(PathBuf, String)>,
 }
 
-/// Deletes every version folder other than `current`'s `current`, `previous` and `pending`, and
+/// Deletes every version folder other than `current`'s `current`, `previous`, `pending` and
+/// the accepted version, which may be ready and waiting for a swap, and
 /// every stored file that no kept version lists. `listed` gives the SHA-256 hashes of the stored
 /// files a kept version lists, read from its manifest; when it returns `None` for one, every
 /// stored file is kept. Nothing is deleted that is in or under one of `loaded`, the paths this
@@ -38,6 +39,10 @@ pub fn cleanup(
         Some(current.current.as_str()),
         current.previous.as_deref(),
         current.pending.as_deref(),
+        current
+            .accepted
+            .as_ref()
+            .map(|accepted| accepted.sha.as_str()),
     ]
     .into_iter()
     .flatten()
@@ -169,6 +174,7 @@ mod tests {
             bad: vec!["old1".into()],
             serial: 41,
             channel: "public".into(),
+            accepted: None,
             extra: Map::new(),
         }
     }
@@ -214,6 +220,21 @@ mod tests {
             5,
             "old1, old2 and their stored files, and stray"
         );
+    }
+
+    #[test]
+    fn keeps_the_accepted_version_waiting_for_a_swap() {
+        let (_dir, layout) = folder();
+        let mut current = current();
+        current.accepted = Some(crate::current::Accepted {
+            serial: 42,
+            sha: "old2".into(),
+            manifest: String::new(),
+        });
+        let done = cleanup(&layout, Some(&current), &[], same_name);
+        assert!(done.failed.is_empty(), "{done:?}");
+        assert_eq!(names(&layout.versions()), ["cur", "old2", "pend", "prev"]);
+        assert_eq!(names(&layout.store()), ["cur", "old2", "pend", "prev"]);
     }
 
     #[test]

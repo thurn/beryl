@@ -84,14 +84,25 @@ fn a_launch_runs_current_and_is_logged_until_it_has_run() {
 fn a_pending_version_at_launch_is_marked_bad_and_current_runs() {
     let mut disk = installed();
     disk.versions.insert("ddd".into(), Version::Ready);
+    let accepted = beryl_update::Accepted {
+        serial: 42,
+        sha: "ddd".into(),
+        manifest: "00".repeat(32),
+    };
     if let Some(current) = &mut disk.current {
         current.pending = Some("ddd".into());
+        current.accepted = Some(accepted.clone());
     }
     assert_eq!(launch(&mut disk, 1_000), version("ccc"));
     let current = disk.current.as_ref().unwrap();
     assert_eq!(current.pending, None);
     assert_eq!(current.bad, ["ddd"]);
     assert_eq!(current.current, "ccc");
+    assert_eq!(
+        current.accepted.as_ref(),
+        Some(&accepted),
+        "the crash fallback keeps the serial the updater accepted"
+    );
 }
 
 #[test]

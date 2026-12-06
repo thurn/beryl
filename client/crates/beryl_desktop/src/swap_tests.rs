@@ -250,6 +250,50 @@ fn the_new_version_becomes_current_after_drawing_for_ten_seconds() {
     );
 }
 
+/// Writes `current.json` as [`setup`] does, with the updater's record that it accepted a
+/// manifest at serial 50 naming `NEW`, whose folder still holds its manifest at serial 41: a
+/// rollback to a commit already on disk.
+fn accept_rollback(layout: &Layout) -> beryl_update::Accepted {
+    let accepted = beryl_update::Accepted {
+        serial: 50,
+        sha: NEW.into(),
+        manifest: "00".repeat(32),
+    };
+    let mut written = current(OLD, None, &[], 40);
+    written.accepted = Some(accepted.clone());
+    written.write(&layout.current_file()).unwrap();
+    accepted
+}
+
+#[test]
+fn a_rollback_to_a_commit_on_disk_records_the_serial_the_updater_accepted() {
+    let scratch = Scratch::new("rollback");
+    let (layout, mut swapper, mut fake, mut client) = setup(&scratch);
+    let accepted = accept_rollback(&layout);
+    swap(&mut swapper, &mut fake, &mut client).unwrap();
+    swapper
+        .after_frame(&mut fake, &mut client, 6 * SECOND)
+        .unwrap();
+    swapper
+        .after_frame(&mut fake, &mut client, 6 * SECOND + TRIAL_NS)
+        .unwrap();
+    let mut expected = current(NEW, Some(OLD), &[], 50);
+    expected.accepted = Some(accepted);
+    assert_eq!(read(&layout), expected);
+}
+
+#[test]
+fn a_failed_swap_keeps_the_accepted_manifest() {
+    let scratch = Scratch::new("keeps-accepted");
+    let (layout, mut swapper, mut fake, mut client) = setup(&scratch);
+    let accepted = accept_rollback(&layout);
+    fake.fail = Some("load new".into());
+    swap(&mut swapper, &mut fake, &mut client).unwrap();
+    let mut expected = current(OLD, None, &[NEW], 40);
+    expected.accepted = Some(accepted);
+    assert_eq!(read(&layout), expected);
+}
+
 /// Swaps with `fail` failing, and returns the calls after the new library's load.
 fn failing(fail: &str) -> (Vec<String>, Current, u32) {
     let scratch = Scratch::new(&fail.replace(' ', "-"));

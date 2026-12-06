@@ -94,6 +94,7 @@ mod tests {
             bad: Vec::new(),
             serial,
             channel: "public".into(),
+            accepted: None,
             extra: Map::new(),
         }
     }

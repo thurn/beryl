@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 
 use beryl_threads::{Handle, spawn_named};
 
-use crate::current::Current;
+use crate::current::{Accepted, Current};
 use crate::download::{self, Got};
 use crate::fetch::{Http, Request};
 use crate::key::Keys;
@@ -414,6 +414,10 @@ pub(crate) struct Poller {
     pub(crate) shared: Arc<Shared>,
     /// The `ETag` of the last manifest this poller finished with.
     etag: Option<String>,
+    /// The manifest this poller last accepted, which it also writes to `current.json`. It is
+    /// kept here too so that a host's write of `current.json` racing the updater's cannot let
+    /// an older manifest in before the next poll writes it again.
+    accepted: Option<Accepted>,
 }
 
 impl Poller {
@@ -429,17 +433,16 @@ impl Poller {
             clock,
             shared,
             etag: None,
+            accepted: None,
         }
     }
 
     /// Polls once: fetches the manifest, and downloads and builds its version when it is
     /// newer, signed and fits this install.
     pub(crate) fn poll(&mut self) -> Outcome {
-        let current = Current::read(&self.config.layout.current_file())
-            .ok()
-            .flatten();
-        let channel = match &current {
-            Some(current) if current.channel == "canary" => "canary",
+        let read = Current::read(&self.config.layout.current_file());
+        let channel = match &read {
+            Ok(Some(current)) if current.channel == "canary" => "canary",
             _ => "public",
         };
         let url = format!(
@@ -456,8 +459,7 @@ impl Poller {
             Ok(None) => return Outcome::Failed(format!("{url}.sig: 304 without a condition")),
             Err(why) => return Outcome::Failed(why),
         };
-        let serial = current.map_or(0, |current| current.serial);
-        let outcome = self.accept(&manifest, &signature, serial.max(self.config.serial));
+        let outcome = self.accept(&manifest, &signature, read, channel);
         // The same bytes would end the same way, so the next poll asks only whether they
         // changed. After a failure or a bad download it fetches them again.
         if !matches!(
@@ -493,12 +495,19 @@ impl Poller {
         Ok(Some((body, response.etag)))
     }
 
-    /// Checks the manifest in `bytes` against `signature` and this install, whose version has
-    /// manifest serial `serial`, then downloads its files and builds its folder.
-    fn accept(&self, bytes: &[u8], signature: &[u8], serial: u64) -> Outcome {
-        let manifest = match self.check(bytes, signature, serial) {
+    /// Checks the manifest in `bytes` against `signature` and this install, whose
+    /// `current.json` read as `read`, records it as accepted, then downloads its files and
+    /// builds its folder.
+    fn accept(
+        &mut self,
+        bytes: &[u8],
+        signature: &[u8],
+        read: Result<Option<Current>, String>,
+        channel: &str,
+    ) -> Outcome {
+        let manifest = match self.admitted(bytes, signature, read, channel) {
             Ok(manifest) => manifest,
-            Err(refusal) => return Outcome::Refused(refusal),
+            Err(outcome) => return outcome,
         };
         let layout = &self.config.layout;
         if manifest.sha == self.config.sha {
@@ -595,11 +604,99 @@ impl Poller {
         }
     }
 
-    /// The manifest in `bytes`, once its signature and every check pass.
-    fn check(&self, bytes: &[u8], signature: &[u8], serial: u64) -> Result<Manifest, Refusal> {
-        let manifest = self.verified_manifest(bytes, signature)?;
-        manifest::check_serial(&manifest, serial)?;
+    /// The manifest in `bytes`, once its signature and every check pass and it is recorded as
+    /// accepted in `current.json`, which read as `read`; otherwise how the poll ends.
+    fn admitted(
+        &mut self,
+        bytes: &[u8],
+        signature: &[u8],
+        read: Result<Option<Current>, String>,
+        channel: &str,
+    ) -> Result<Manifest, Outcome> {
+        let manifest = self
+            .verified_manifest(bytes, signature)
+            .map_err(Outcome::Refused)?;
+        let identity = Accepted {
+            serial: manifest.serial,
+            sha: manifest.sha.clone(),
+            manifest: crate::verify::hash_bytes(bytes),
+        };
+        self.admit(
+            &manifest,
+            &identity,
+            read.as_ref().ok().and_then(Option::as_ref),
+        )
+        .map_err(Outcome::Refused)?;
+        self.remember(read, identity, channel).map_err(|error| {
+            Outcome::Failed(format!(
+                "recording manifest {} as accepted: {error}",
+                manifest.serial
+            ))
+        })?;
         Ok(manifest)
+    }
+
+    /// Whether the verified `manifest`, whose identity is `identity`, may replace what this
+    /// install runs and has accepted. Its serial must be higher than the running version's and
+    /// the accepted manifest's, so that an older release never replaces a newer one that is
+    /// ready. The accepted manifest itself is admitted again, so that its download resumes
+    /// after an interruption or a restart, unless the running version has since become newer.
+    fn admit(
+        &self,
+        manifest: &Manifest,
+        identity: &Accepted,
+        current: Option<&Current>,
+    ) -> Result<(), Refusal> {
+        if let Some(current) = current {
+            manifest::check_not_bad(manifest, &current.bad)?;
+        }
+        let running = current.map_or(0, |current| current.serial);
+        let running = running.max(self.config.serial);
+        let accepted = [
+            current.and_then(|current| current.accepted.as_ref()),
+            self.accepted.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .max_by_key(|accepted| accepted.serial);
+        if accepted == Some(identity) && identity.serial >= running {
+            return Ok(());
+        }
+        let floor = accepted.map_or(running, |accepted| accepted.serial.max(running));
+        manifest::check_serial(manifest, floor)
+    }
+
+    /// Records `accepted` in `current.json`, which read as `read`, before anything of its
+    /// version is downloaded, and raises the serial `current.json` gives the running version
+    /// when the manifest names it (a rollback to the running commit). A missing file is
+    /// created naming the running version; an unreadable one is left for the host to replace,
+    /// and the record is kept in memory only.
+    fn remember(
+        &mut self,
+        read: Result<Option<Current>, String>,
+        accepted: Accepted,
+        channel: &str,
+    ) -> io::Result<()> {
+        self.accepted = Some(accepted.clone());
+        let Ok(read) = read else {
+            return Ok(());
+        };
+        let mut current = read.unwrap_or_else(|| {
+            Current::new(
+                self.config.sha.clone(),
+                self.config.serial,
+                channel.to_owned(),
+            )
+        });
+        let before = current.clone();
+        if current.current == accepted.sha && current.serial < accepted.serial {
+            current.serial = accepted.serial;
+        }
+        current.accepted = Some(accepted);
+        if current == before {
+            return Ok(());
+        }
+        current.write(&self.config.layout.current_file())
     }
 
     fn verified_manifest(&self, bytes: &[u8], signature: &[u8]) -> Result<Manifest, Refusal> {
