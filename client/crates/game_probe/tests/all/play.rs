@@ -11,6 +11,7 @@ use beryl_protocol::protocol::{
 use beryl_protocol::script::{Act, Fact, Subject};
 use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, step, timing};
 use game_play::play::Show;
+use game_probe::agent::steps::no_jumps;
 use kit_frame::frame::Wake;
 
 /// Every object of `update`'s view stands where placement puts it in the show's window.
@@ -306,6 +307,7 @@ fn a_resize_in_mid_flight_keeps_the_pose_and_arrives_at_the_new_place() {
     let (start, cards) = before();
     let (drawn, timings) = draw(&start, cards);
     let mut show = show();
+    show.record();
     show.push(Box::new(start), Vec::new());
     show.push(Box::new(drawn.clone()), timings);
     let mut scratch = empty_frame();
@@ -336,6 +338,11 @@ fn a_resize_in_mid_flight_keeps_the_pose_and_arrives_at_the_new_place() {
     let shown = show.shown().expect("the draw is shown").clone();
     assert_eq!(shown.view.script, drawn.view.script, "the draw is shown");
     at_rest(&show, &shown, 400 * MS);
+    let script = show.history().last().expect("the draw was recorded");
+    assert!(
+        no_jumps(script).is_empty(),
+        "the recorded path is continuous"
+    );
 }
 
 #[test]

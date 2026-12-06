@@ -751,7 +751,7 @@ impl Show {
         let number = playing.number;
         playing.compiled = compiled;
         if let Some(playing) = self.playing.take() {
-            self.write_record(number, &playing.compiled);
+            self.write_resized_record(number, &playing.compiled, t);
             self.playing = Some(playing);
         }
     }

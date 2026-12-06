@@ -85,8 +85,9 @@ impl Show {
         }
         let pending = self.waiting.iter().any(|waiting| waiting.pending);
         for (number, again, from) in compiled {
-            self.write_record(number, &again);
-            if let Some(waiting) = self.waiting.iter_mut().find(|w| w.number == number) {
+            if let Some(index) = self.waiting.iter().position(|w| w.number == number) {
+                self.write_record(number, &again);
+                let waiting = &mut self.waiting[index];
                 if waiting.pending {
                     waiting.pending = false;
                     waiting.from = from;

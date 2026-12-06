@@ -137,6 +137,37 @@ pub struct SegmentRecord {
     pub segment: Segment,
 }
 
+impl SegmentRecord {
+    /// The segments for `slot`, in track order, including their causes.
+    #[must_use]
+    pub fn track(records: &[Self], slot: usize) -> Vec<Self> {
+        let mut track: Vec<Self> = records
+            .iter()
+            .filter(|record| record.slot == slot)
+            .copied()
+            .collect();
+        track.sort_by_key(|record| record.segment.start);
+        track
+    }
+
+    /// Every slot with a segment, in order, each once.
+    #[must_use]
+    pub fn slots(records: &[Self]) -> Vec<usize> {
+        let mut slots: Vec<usize> = records.iter().map(|record| record.slot).collect();
+        slots.sort_unstable();
+        slots.dedup();
+        slots
+    }
+}
+
+/// The tracks in use before the table was laid out again during a script.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MotionRevision {
+    /// The script-clock time when the replacement tracks took over.
+    pub until: u64,
+    pub segments: Vec<SegmentRecord>,
+}
+
 /// One script as it was laid out and played.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScriptRecord {
@@ -151,6 +182,8 @@ pub struct ScriptRecord {
     pub steps: Vec<StepRecord>,
     /// Every segment, in the order they were added to their tracks.
     pub segments: Vec<SegmentRecord>,
+    /// The previous tracks, in playback order, when input or a resize laid out the table again.
+    pub previous_motion: Vec<MotionRevision>,
     /// Where each object rests in the view the script leads to, by slot; `None` for an object
     /// the view does not show.
     pub finals: Vec<Option<Pose>>,
@@ -197,23 +230,13 @@ impl ScriptRecord {
     /// order they were added, as its track holds them.
     #[must_use]
     pub fn track(&self, slot: usize) -> Vec<SegmentRecord> {
-        let mut track: Vec<SegmentRecord> = self
-            .segments
-            .iter()
-            .filter(|record| record.slot == slot)
-            .copied()
-            .collect();
-        track.sort_by_key(|record| record.segment.start);
-        track
+        SegmentRecord::track(&self.segments, slot)
     }
 
     /// Every slot that has a segment, in order, each once.
     #[must_use]
     pub fn slots(&self) -> Vec<usize> {
-        let mut slots: Vec<usize> = self.segments.iter().map(|record| record.slot).collect();
-        slots.sort_unstable();
-        slots.dedup();
-        slots
+        SegmentRecord::slots(&self.segments)
     }
 }
 

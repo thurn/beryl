@@ -77,8 +77,32 @@ fn travels(verb: Verb) -> bool {
 #[must_use]
 pub fn no_jumps(script: &ScriptRecord) -> Vec<Found> {
     let mut found = Vec::new();
-    for slot in script.slots() {
-        let track = script.track(slot);
+    let mut resumed_at = None;
+    for (until, records) in script
+        .previous_motion
+        .iter()
+        .map(|revision| (revision.until, revision.segments.as_slice()))
+        .chain(std::iter::once((u64::MAX, script.segments.as_slice())))
+    {
+        track_jumps(script, records, resumed_at, until, &mut found);
+        resumed_at = Some(until);
+    }
+    found
+}
+
+/// Check the starts that played with these tracks. After a re-layout, a flight already under
+/// way is anchored at the pose it reached when the layout changed. Its replacement start pose
+/// describes that anchor, so comparing it with an earlier segment of the new layout would
+/// report a jump at a time when these tracks were not yet in use.
+fn track_jumps(
+    script: &ScriptRecord,
+    records: &[SegmentRecord],
+    resumed_at: Option<u64>,
+    until: u64,
+    found: &mut Vec<Found>,
+) {
+    for slot in SegmentRecord::slots(records) {
+        let track = SegmentRecord::track(records, slot);
         let segments: Vec<Segment> = track.iter().map(|record| record.segment).collect();
         let allows_instant = |index: usize| match track[index].cause {
             Cause::Hold | Cause::Change(_) => true,
@@ -87,6 +111,13 @@ pub fn no_jumps(script: &ScriptRecord) -> Vec<Found> {
         };
         for (index, jump) in motion::jumps(&segments, allows_instant) {
             let record = track[index];
+            let start = record.segment.start;
+            if start < resumed_at.unwrap_or(0)
+                || start >= until
+                || (resumed_at == Some(start) && matches!(jump, Jump::Start(_)))
+            {
+                continue;
+            }
             let what = cause_text(script, &record);
             let message = match jump {
                 Jump::Start(distance) => format!("jumped {distance} mm as {what} began"),
@@ -102,7 +133,6 @@ pub fn no_jumps(script: &ScriptRecord) -> Vec<Found> {
             });
         }
     }
-    found
 }
 
 /// Rest equals placement: when the script ends, every object it moved is where the view it leads

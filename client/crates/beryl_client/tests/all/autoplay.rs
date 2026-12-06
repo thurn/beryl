@@ -264,3 +264,22 @@ fn a_failed_run_leaves_a_recording_the_client_tools_open() {
     assert!(recording.card_records().expect("card records").is_some());
     assert!(!recording.views().expect("views").is_empty());
 }
+
+/// Phone input can lay out the table while an opponent's spell is flying. The continuity
+/// check must use the track that played when the spell left the hand. The game views alone
+/// cannot reproduce the input, so run the client through the drag that exposed the fault.
+#[test]
+fn a_cast_flight_starts_without_a_jump_after_input() {
+    let run = run(108, Seat::P0, COMPACT_WINDOW);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let failure = Autoplay::new(run)
+        .recording_to(dir.path().to_owned())
+        .checking(Box::new(|_, _| Vec::new()))
+        .judged_by(Box::new(StopAt(230)))
+        .play()
+        .expect_err("the test stops the run");
+    assert!(
+        matches!(&failure.why, Why::Verdict(why) if why == STOPPED),
+        "{failure}"
+    );
+}

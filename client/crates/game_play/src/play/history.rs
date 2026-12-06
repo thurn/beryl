@@ -7,7 +7,7 @@ use game_table::table::{Placement, ability_track};
 
 use super::Show;
 use super::compile::Compiled;
-use super::record::{Plant, ScriptRecord, StepRecord};
+use super::record::{MotionRevision, Plant, ScriptRecord, StepRecord};
 
 impl Show {
     /// Whether a script that starts with many updates waiting plays faster (`rate_for`); on
@@ -98,6 +98,20 @@ impl Show {
 
     /// Writes `compiled`, the `number`th script, into the history, if the show keeps one.
     pub(super) fn write_record(&mut self, number: usize, compiled: &Compiled) {
+        self.write_motion_record(number, compiled, None);
+    }
+
+    /// Records replacement tracks from `at` on, keeping the tracks the player saw before it.
+    pub(super) fn write_resized_record(&mut self, number: usize, compiled: &Compiled, at: u64) {
+        self.write_motion_record(number, compiled, Some(at));
+    }
+
+    fn write_motion_record(
+        &mut self,
+        number: usize,
+        compiled: &Compiled,
+        replaced_at: Option<u64>,
+    ) {
         let Some(history) = &mut self.history else {
             return;
         };
@@ -119,15 +133,28 @@ impl Show {
                 })
                 .collect(),
             segments: compiled.segments.clone(),
+            previous_motion: Vec::new(),
             finals: compiled.finals.card_poses().collect(),
             effects: compiled.effects.clone(),
         };
         match history.get_mut(index) {
-            // Compiled again for a window of a new shape: it keeps when it started.
+            // A script that has already started keeps its clock and the layouts played on it.
             Some(kept) => {
                 record.start = kept.start;
                 record.rate = kept.rate;
                 std::mem::swap(&mut record.pauses, &mut kept.pauses);
+                record.previous_motion = std::mem::take(&mut kept.previous_motion);
+                if let Some(until) = replaced_at
+                    && record
+                        .previous_motion
+                        .last()
+                        .is_none_or(|last| last.until < until)
+                {
+                    record.previous_motion.push(MotionRevision {
+                        until,
+                        segments: std::mem::take(&mut kept.segments),
+                    });
+                }
                 *kept = record;
             }
             None => history.push(record),
@@ -153,6 +180,7 @@ impl Show {
                 pauses: Vec::new(),
                 steps: Vec::new(),
                 segments: Vec::new(),
+                previous_motion: Vec::new(),
                 finals: Vec::new(),
                 effects: Vec::new(),
             });

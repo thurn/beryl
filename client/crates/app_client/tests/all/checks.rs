@@ -8,7 +8,9 @@ use beryl_card_records::{TokenMakers, fixture_message};
 use beryl_protocol::ipc::FixtureMessage;
 use beryl_protocol::protocol::{Side, Why, ZoneName};
 use beryl_protocol::script::Verb;
-use game_play::play::record::{Cause, MoveKey, Planted, ScriptRecord, SegmentRecord, StepRecord};
+use game_play::play::record::{
+    Cause, MotionRevision, MoveKey, Planted, ScriptRecord, SegmentRecord, StepRecord,
+};
 use game_play::verbs::Interval;
 use game_probe::agent::steps::{crowded, no_jumps, rests_in_place};
 use game_table::table::Table;
@@ -256,6 +258,7 @@ fn script(steps: Vec<StepRecord>, segments: Vec<SegmentRecord>) -> ScriptRecord 
         end: 1000 * MS,
         steps,
         segments,
+        previous_motion: Vec::new(),
         finals: Vec::new(),
         effects: Vec::new(),
     }
@@ -343,6 +346,24 @@ fn two_segments_that_do_not_meet_fail_no_jumps() {
             .contains("jumped 10 mm as step:1.0.0 (fly) began"),
         "{found:?}"
     );
+
+    let mut after_jump = meeting.clone();
+    after_jump.previous_motion.push(MotionRevision {
+        until: 250 * MS,
+        segments: apart.segments.clone(),
+    });
+    assert_eq!(
+        no_jumps(&after_jump),
+        found,
+        "the earlier jump still counts"
+    );
+
+    let mut before_jump = apart;
+    before_jump.previous_motion.push(MotionRevision {
+        until: 150 * MS,
+        segments: meeting.segments,
+    });
+    assert_eq!(no_jumps(&before_jump), found, "the later jump still counts");
 }
 
 #[test]
