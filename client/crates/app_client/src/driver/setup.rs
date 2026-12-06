@@ -223,6 +223,9 @@ impl Page {
         for failure in self.recording.failures() {
             self.give(Input::Failure(failure));
         }
+        for input in self.recording.version_checks() {
+            self.give(input);
+        }
         self.render();
         Ok(())
     }

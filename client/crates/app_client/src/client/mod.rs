@@ -19,7 +19,9 @@ mod drawing;
 mod features;
 mod handoff;
 mod hold;
+mod retry;
 pub use features::{FeatureInfo, composed_features, registered_features};
+pub use retry::UpdateCheck;
 
 use kit_ui::input::Input as DeviceInput;
 use std::collections::VecDeque;
@@ -227,6 +229,8 @@ impl Client {
                 self.take_entry_reply(reply);
             }
             Input::TableError(reason) => self.table_error(&reason),
+            Input::VersionMismatch(reason) => self.version_mismatch(reason),
+            Input::UpdateCheck(check) => self.update_check(check),
             Input::Reply(Reply::DeckList(saved)) => self.take_saved_decks(saved),
             Input::Reply(Reply::DeckImport(imported)) => self.take_imported_deck(imported),
             Input::Reply(Reply::PlaygroundFound(text, card)) => {

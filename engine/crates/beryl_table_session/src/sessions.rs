@@ -42,6 +42,11 @@ pub(super) type EmitEvent = Arc<dyn Fn(TableEvent) + Send + Sync>;
 pub enum TableEvent {
     Link(LinkState),
     Error(Msg),
+    /// The handshake refused the other player because their build speaks another version of
+    /// the table protocol (`Hello.wire` differs from `WIRE_HASH`). The reason is
+    /// `beryl_link::wire::VERSION_MISMATCH`. The app shows it as an error, and an app that can
+    /// update itself first checks whether a newer version would let the two players join.
+    VersionMismatch(String),
     Lobby(LobbyUpdate),
 }
 
@@ -54,6 +59,7 @@ impl TableEvent {
                 TABLE_LINK,
                 serde_json::json!({ "kind": "error", "reason": reason }),
             ),
+            Self::VersionMismatch(reason) => Self::Error(Msg::literal(reason)).into_message(),
             Self::Lobby(lobby) => (TABLE_LOBBY, serde_json::json!(lobby)),
         }
     }
@@ -338,7 +344,7 @@ impl TableSessions {
         let first = match events.recv() {
             Ok(event @ (Event::Joined { .. } | Event::Resumed { .. })) => event,
             Ok(Event::Mismatch(reason)) => {
-                (self.emit_event)(TableEvent::Error(Msg::literal(reason.clone())));
+                (self.emit_event)(TableEvent::VersionMismatch(reason.clone()));
                 return Err(LinkError::Refused(reason));
             }
             Ok(Event::Failed(error)) if error != LinkError::Closed => return Err(error),

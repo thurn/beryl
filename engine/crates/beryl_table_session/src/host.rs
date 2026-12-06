@@ -10,7 +10,6 @@ use std::time::Duration;
 use beryl_link::host::{self, Host, Hosted, Sender, TableQueue};
 use beryl_link::wire::RefusalReason;
 use beryl_link::{Link, LinkError, PING_INTERVAL, PeerInfo, Route};
-use beryl_messages::Msg;
 use beryl_protocol::ipc::{LobbyUpdate, TableRequest};
 use beryl_protocol::protocol::{LinkState, TableAction};
 use beryl_protocol::{GameUpdate, SessionId, WIRE_HASH};
@@ -372,7 +371,7 @@ impl Hosted for HostedTable {
 
     fn version_mismatch(&mut self, reason: &str) {
         if !self.stopped {
-            (self.emit_event)(TableEvent::Error(Msg::literal(reason)));
+            (self.emit_event)(TableEvent::VersionMismatch(reason.to_owned()));
         }
     }
 

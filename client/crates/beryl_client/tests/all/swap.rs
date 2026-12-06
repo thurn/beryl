@@ -21,7 +21,7 @@ use kit_ui::input::{
 };
 
 /// One second in nanoseconds, the unit of the host clock.
-const SEC: u64 = 1_000_000_000;
+pub(super) const SEC: u64 = 1_000_000_000;
 
 /// A fake updater whose ready version a test controls and whose `playing` flag it inspects.
 #[derive(Clone, Default)]
@@ -53,7 +53,7 @@ impl UpdateSource for FakeUpdater {
     }
 }
 
-fn client_on_start() -> Client {
+pub(super) fn client_on_start() -> Client {
     let mut client = Client::new(
         crate::test_data::data(),
         Config {
@@ -75,7 +75,7 @@ fn client_on_start() -> Client {
     client
 }
 
-fn give(client: &mut Client, watch: &mut SwapWatch, input: Input) {
+pub(super) fn give(client: &mut Client, watch: &mut SwapWatch, input: Input) {
     watch.input(&input);
     client.handle(input);
 }
@@ -97,7 +97,7 @@ fn game_update(status: Status) -> Input {
     }))
 }
 
-fn connected_table_update() -> Input {
+pub(super) fn connected_table_update() -> Input {
     let mut builder = ViewBuilder::sample();
     builder.script(ScriptBuilder::reset().build());
     let mut view = builder.build();
