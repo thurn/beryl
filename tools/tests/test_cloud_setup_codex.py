@@ -340,6 +340,7 @@ def test_fresh_setup_then_repeat(fixture: Fixture) -> None:
     stored = state / "ignite/bin" / fixture.commit / "ignite"
     assert stored.is_file() and os.access(stored, os.X_OK)
     assert (state / "bin/ignite").resolve() == stored.resolve()
+    assert not (state / "ignite-target").exists()
 
     # The session environment holds the writable tool and cache paths and `ignite` on PATH.
     probe = subprocess.run(

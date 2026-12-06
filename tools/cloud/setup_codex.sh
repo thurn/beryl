@@ -432,7 +432,7 @@ install_ignite() {
     mkdir -p "$store" || die "cannot create $store"
     cp "$STATE/ignite-target/release/ignite" "$store/ignite.new" \
       && mv "$store/ignite.new" "$store/ignite" || die "cannot store ignite in $store"
-    rm -rf "$source"
+    rm -rf "$source" "$STATE/ignite-target"
   fi
   [ "$(readlink "$BIN/ignite" 2> /dev/null)" = "$store/ignite" ] || ln -sfn "$store/ignite" "$BIN/ignite"
 }
