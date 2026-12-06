@@ -215,10 +215,12 @@ fn make_pack(donor: &Path, dir: &Path, mirror: &Path, packed: &Commit, rustc: &s
     });
     fs::write(donor.join(MANIFEST), manifest.to_string()).unwrap();
     let out = Command::new("sh")
+        // The pack reader expects the manifest before any AppleDouble or PAX headers.
+        .env("COPYFILE_DISABLE", "1")
         .current_dir(donor)
         .args([
             "-c",
-            "tar -c -f - cloud-pack.json engine/target ignite/target gate | zstd -3 -q -c",
+            "tar --format ustar -c -f - cloud-pack.json engine/target ignite/target gate | zstd -3 -q -c",
         ])
         .output()
         .unwrap();
