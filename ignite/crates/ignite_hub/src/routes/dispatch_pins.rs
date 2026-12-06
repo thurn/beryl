@@ -65,8 +65,7 @@ pub(super) fn effective(
     let mut pins = pins::of(conn, ticket.id.as_str())?;
     if ticket.fallback
         && pins.machine.as_ref().is_some_and(|name| {
-            !name.eq_ignore_ascii_case(CLOUD_MACHINE)
-                && !heard.contains(&name.to_ascii_lowercase())
+            !name.eq_ignore_ascii_case(CLOUD_MACHINE) && !heard.contains(&name.to_ascii_lowercase())
         })
     {
         pins.machine = None;
