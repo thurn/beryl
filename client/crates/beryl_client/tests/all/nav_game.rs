@@ -6,24 +6,18 @@
 use beryl_client::autoplay::{Autoplay, REGULAR_WINDOW, Run};
 use beryl_session::Seat;
 
-/// The frame checks, less two known faults, each of which a ticket under the navigation epic
-/// fixes and then removes from here:
-/// - the enlarged card shown for the focused hand card is drawn over the "Show log" button at
-///   the top left, which the random autoplayer also finds;
-/// - the buttons that choose which mana a land taps for (`Tap <land> for {W}`) are drawn over
-///   table cards that stay interactive beneath them.
+/// The frame checks, less one known fault, which a ticket under the navigation epic fixes and
+/// then removes from here: the enlarged card shown for the focused hand card is drawn over the
+/// "Show log" button at the top left, which the random autoplayer also finds.
 fn checks(
     frame: &kit_frame::frame::Frame,
     context: &kit_probe::agent::Context,
 ) -> Vec<kit_probe::agent::Fault> {
     let mut faults = game_probe::agent::check(frame, context);
     faults.retain(|fault| {
-        let log_under_card = fault.message.contains("Show log")
+        !(fault.message.contains("Show log")
             && fault.message.contains(", inspected")
-            && fault.message.contains("a press goes through");
-        let card_under_mana_choice = fault.message.contains("has no uncovered area")
-            && fault.message.contains("under button \"Tap ");
-        !(log_under_card || card_under_mana_choice)
+            && fault.message.contains("a press goes through"))
     });
     faults
 }
