@@ -20,6 +20,7 @@ use crate::art::spinner;
 use beryl_protocol::protocol::{Combat, Kind, PlayerView, Side, Status, Step};
 use glam::Vec2;
 
+use crate::hud::counts::index;
 use beryl_messages::Msg;
 use game_table::table::{HudAnchor, Table};
 use game_table::words::Words;
@@ -277,9 +278,22 @@ impl Banner {
             width: size::BANNER_WIDTH,
             height: size::BANNER_HEIGHT,
         };
+        // The opponent's life-change popup drifts down beside the banner's column. In a language
+        // whose title is wide it would be drawn through the title, so the banner waits.
+        let popup = layer.float_rect(floats::LIFE_CHANGE[index(Side::Opponent)]);
         let show = self
             .wanted
             .filter(|_| visible && up && !layer.screen_text_meets(place))
+            .filter(|&(detail, _)| {
+                !popup.is_some_and(|popup| {
+                    layer.prepared_text_meets(
+                        floats::STEP_BANNER,
+                        detail as u64,
+                        Vec2::new(place.x, place.y),
+                        popup,
+                    )
+                })
+            })
             .map(|(detail, _)| detail);
         if show != self.shown {
             layer.show_prepared(floats::STEP_BANNER, show.map(|detail| detail as u64));

@@ -196,27 +196,41 @@ impl Layer {
     /// Lays out nothing and allocates nothing.
     #[must_use]
     pub fn screen_text_meets(&self, rect: Rect) -> bool {
-        // An anchored node and what it holds are laid out as a tree of their own, from the
-        // window's corner, and drawn moved to the anchored node's corner.
-        fn meets(node: &Node, rect: Rect, shift: Vec2) -> bool {
-            let shift = match node.element.anchor {
-                Some(_) => match node.corner() {
-                    Some(corner) => corner - Vec2::new(node.rect.x, node.rect.y),
-                    None => return false,
-                },
-                None => shift,
-            };
-            let (x, y) = (node.content.x + shift.x, node.content.y + shift.y);
-            let text = node.block.is_some()
-                && node.content.width > 0.0
-                && node.content.height > 0.0
-                && x < rect.x + rect.width
-                && rect.x < x + node.content.width
-                && y < rect.y + rect.height
-                && rect.y < y + node.content.height;
-            text || node.children.iter().any(|child| meets(child, rect, shift))
-        }
-        (self.screen.as_ref()).is_some_and(|node| meets(node, rect, Vec2::ZERO))
+        (self.screen.as_ref()).is_some_and(|node| text_meets(node, rect, Vec2::ZERO))
+    }
+
+    /// Whether a line of text of the element prepared for the float `id` under `key`, shown or not, would
+    /// meet `rect`, in logical points, if the float's top left corner stood at `corner`. A float
+    /// asks this before it shows, so that it can stand down rather than cover another float.
+    /// Lays out nothing and allocates nothing.
+    #[must_use]
+    pub fn prepared_text_meets(&self, id: FloatId, key: u64, corner: Vec2, rect: Rect) -> bool {
+        let held = (self.prepared.iter())
+            .find(|p| p.id == id && p.key == key)
+            .map(|p| &p.node)
+            .or_else(|| {
+                (self.floats.iter())
+                    .find(|float| float.id == id && float.key == Some(key))
+                    .map(|float| &float.node)
+            });
+        held.is_some_and(|node| text_meets(node, rect, corner))
+    }
+
+    /// The box of the float `id`, in logical points, when it is shown and placed.
+    #[must_use]
+    pub fn float_rect(&self, id: FloatId) -> Option<Rect> {
+        let index = self
+            .floats
+            .binary_search_by_key(&id, |float| float.id)
+            .ok()?;
+        let float = &self.floats[index];
+        let (corner, size) = (float.corner()?, float.size());
+        Some(Rect {
+            x: corner.x,
+            y: corner.y,
+            width: size.x,
+            height: size.y,
+        })
     }
 
     /// Updates the prepared floats from the scene's anchor pass. A float
@@ -329,4 +343,27 @@ impl Layer {
             None => self.remove_layout(&node),
         }
     }
+}
+
+/// Whether a line of text in `node`, drawn moved by `shift`, meets `rect`: the box its text is
+/// laid out in overlaps it.
+fn text_meets(node: &Node, rect: Rect, shift: Vec2) -> bool {
+    // An anchored node and what it holds are laid out as a tree of their own, from the
+    // window's corner, and drawn moved to the anchored node's corner.
+    let shift = match node.element.anchor {
+        Some(_) => match node.corner() {
+            Some(corner) => corner - Vec2::new(node.rect.x, node.rect.y),
+            None => return false,
+        },
+        None => shift,
+    };
+    let (x, y) = (node.content.x + shift.x, node.content.y + shift.y);
+    let text = node.block.is_some()
+        && node.content.width > 0.0
+        && node.content.height > 0.0
+        && x < rect.x + rect.width
+        && rect.x < x + node.content.width
+        && y < rect.y + rect.height
+        && rect.y < y + node.content.height;
+    text || (node.children.iter()).any(|child| text_meets(child, rect, shift))
 }
