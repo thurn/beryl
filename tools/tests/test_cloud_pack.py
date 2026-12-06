@@ -147,6 +147,25 @@ def test_skipping_client_test_excludes_its_product() -> None:
     assert "app" not in [b.product for b in got]
 
 
+def test_run_builds_omits_client_target_when_no_client_build_is_declared(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "beryl"
+    (root / "engine/target").mkdir(parents=True)
+    checks = root / "ignite/checks"
+    checks.mkdir(parents=True)
+    (checks / "products.toml").write_text(CHECKS)
+    (root / "ignite.toml").write_text(
+        '[pool.cloud]\nskips.skipped = "too slow"\nskips.client-test = "deferred"\n'
+    )
+    monkeypatch.setattr(cloud_pack, "CLEAN_SIZE", tmp_path / "clean-bytes")
+    monkeypatch.setattr(cloud_pack, "GATE_TARGET", tmp_path / cloud_pack.GATE_PACKED)
+    monkeypatch.setattr(cloud_pack, "build_retrying_link", lambda *args: None)
+    monkeypatch.setattr(cloud_pack, "build_gate", lambda *args: None)
+
+    assert cloud_pack.run_builds(root, tmp_path / "cargo-home") == ("engine/target",)
+
+
 @pytest.mark.parametrize("failed_product", ["app", "rust-tests"])
 def test_a_failed_client_build_can_be_omitted_from_the_uploaded_pack(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failed_product: str

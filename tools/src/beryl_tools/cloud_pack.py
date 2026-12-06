@@ -527,10 +527,10 @@ def run_builds(root: Path, cargo_home: Path) -> tuple[str, ...]:
             shutil.rmtree(target, ignore_errors=True)
         if GATE_TARGET.exists():
             shutil.rmtree(GATE_TARGET)
-    folders = PACKED
+    folders: dict[str, bool] = {}
     for build in declared_builds(root):
         target = "client/target" if build.dir == "client" else "engine/target"
-        if target not in folders:
+        if folders.get(target) is False:
             continue
         started = time.monotonic()
         print(f"cloud-pack: {build.product}: {shlex.join(build.command)}", flush=True)
@@ -548,16 +548,15 @@ def run_builds(root: Path, cargo_home: Path) -> tuple[str, ...]:
             # Cloud checks can build the client locally. Keep the engine cache available
             # even when the producer has only a partial client build for this commit.
             print(f"cloud-pack: {failed.step}; omitting client/target", flush=True)
-            folders = ("engine/target",)
+            folders["client/target"] = False
             continue
-        print(
-            f"cloud-pack: {build.product} built in {time.monotonic() - started:.0f} s",
-            flush=True,
-        )
+        folders[target] = True
+        elapsed = time.monotonic() - started
+        print(f"cloud-pack: {build.product} built in {elapsed:.0f} s", flush=True)
     build_gate(root, cargo_home)
     if cold or clean is None:
         CLEAN_SIZE.write_text(str(packed_bytes(root)))
-    return folders
+    return tuple(f for f in PACKED if folders.get(f))
 
 
 def ignite_name(commit: str) -> str:

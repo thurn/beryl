@@ -528,6 +528,7 @@ skips.client-clippy = "its Linux results are deferred, and in a 4-core container
 skips.native-app = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's build takes 20 minutes and 14 GB beside the engine's 17 GB"
 skips.native-swap = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's build takes 20 minutes and 14 GB beside the engine's 17 GB"
 skips.native-android = "its Linux results are deferred, and a container has no Android SDK or NDK, whose `just mobile-setup` download is several GB"
+skips.client-windows-build = "its Linux results are deferred, and a container has no cargo-xwin or Windows SDK from `just windows-setup`"
 # The cloud is not offered a ticket that names a file under these paths, and a session's
 # `ignite check` and `ignite land` refuse a change that touches one, telling the worker to release
 # the ticket with `--needs macos`. Every family these paths feed is in `skips` above, and these are
