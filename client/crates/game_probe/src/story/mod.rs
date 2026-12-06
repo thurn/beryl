@@ -158,6 +158,18 @@ impl Story {
             _ => None,
         };
         let lines = &lines[usize::from(safe_area.is_some())..];
+        let colourblind = match lines.first() {
+            Some(&(index, line)) if line.starts_with("colourblind ") => {
+                let value = match line["colourblind ".len()..].trim() {
+                    "on" | "true" => true,
+                    "off" | "false" => false,
+                    _ => return Err(format!("line {index}: write colourblind <on|off>")),
+                };
+                Some(value)
+            }
+            _ => None,
+        };
+        let lines = &lines[usize::from(colourblind.is_some())..];
         let (feature, inputs) = match kind {
             "table" => (None, lines),
             "feature" => {
@@ -172,7 +184,7 @@ impl Story {
             }
             _ => return Err(format!("line 1: unknown story kind {kind:?}")),
         };
-        let body = if inputs
+        let mut body = if inputs
             .first()
             .is_some_and(|(_, line)| line.starts_with("capture "))
         {
@@ -197,6 +209,21 @@ impl Story {
                 Some(id) => return Err(format!("no authored inputs for feature {id:?}")),
             }
         };
+        if let Some(on) = colourblind {
+            let event = FixtureMessage::Event {
+                event: crate::driver::COLOURBLIND.to_owned(),
+                payload: serde_json::Value::Bool(on),
+            };
+            match &mut body {
+                #[cfg(feature = "stories")]
+                Body::Table(table) => table.extra.push(event),
+                Body::Capture { capture, .. } => capture.messages.push(event),
+                Body::Replay(messages) => messages.push(event),
+                Body::Settings(settings) => {
+                    settings.colourblind.get_or_insert(on);
+                }
+            }
+        }
         Ok(Self {
             header,
             profile,

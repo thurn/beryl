@@ -180,3 +180,18 @@ fn a_settings_story_round_trips_every_setting() {
         assert!(Story::parse(&bad).is_err(), "{line}");
     }
 }
+
+#[test]
+fn table_story_accepts_colourblind_header_key() {
+    let source = "story table 1440x900 desktop\ncolourblind on\ncard \"Serra Angel\" #8 battlefield.yours.creatures stats(4/4)\n";
+    let story = Story::parse(source).unwrap();
+    let Body::Table(table) = story.body else {
+        panic!("expected a table story");
+    };
+    assert!(table.extra.iter().any(|message| matches!(
+        message,
+        beryl_protocol::ipc::FixtureMessage::Event { event, payload }
+            if event == "beryl-client-colourblind" && payload == &serde_json::Value::Bool(true)
+    )));
+    assert!(Story::parse("story table 1440x900 desktop\ncolourblind maybe\n").is_err());
+}
