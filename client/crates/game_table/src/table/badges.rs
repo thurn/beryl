@@ -330,17 +330,24 @@ impl Badges {
         let Some((label, fill)) = plaque(object, face) else {
             return;
         };
-        let height = self.tuning().plaque.height * self.em();
-        let numerals = self.tuning().plaque.numerals * self.em();
-        let width = (self.width(&label, numerals) + 2.0 * self.tuning().plaque.padding * self.em())
-            .max(self.tuning().plaque.min_width * self.em());
-        let right = corner.x - self.tuning().plaque.right * self.em();
-        let bottom = -corner.y + self.tuning().plaque.bottom * self.em();
+        let em = self.em();
+        let plaque = self.tuning().plaque;
+        let height = plaque.height * em;
+        let max_width = 2.0 * (corner.x - plaque.right * em);
+        let (numerals, width) = self.fit_label(
+            &label,
+            plaque.numerals * em,
+            plaque.padding * em,
+            plaque.min_width * em,
+            max_width,
+        );
+        let right = corner.x - plaque.right * em;
+        let bottom = -corner.y + plaque.bottom * em;
         let plate = Plate {
             at: Vec2::new(right - width / 2.0, bottom + height / 2.0),
             size: Vec2::new(width, height),
-            radius: self.tuning().plaque.radius * self.em(),
-            border: self.tuning().plaque.border * self.em(),
+            radius: plaque.radius * em,
+            border: plaque.border * em,
             fill,
             edge: badge::PLAQUE_BORDER,
             numerals,
@@ -390,17 +397,24 @@ impl Badges {
         }
         if copies > 1 {
             let label = Label::copies(copies);
-            let numerals = self.tuning().count.numerals * self.em();
-            let width =
-                self.width(&label, numerals) + 2.0 * self.tuning().count.padding * self.em();
-            let height = self.tuning().count.height * self.em();
-            let right = corner.x - self.tuning().count.right * self.em();
-            let top = corner.y - self.tuning().count.top * self.em();
+            let em = self.em();
+            let count = self.tuning().count;
+            let max_width = 2.0 * (corner.x - count.right * em);
+            let (numerals, width) = self.fit_label(
+                &label,
+                count.numerals * em,
+                count.padding * em,
+                0.0,
+                max_width,
+            );
+            let height = count.height * em;
+            let right = corner.x - count.right * em;
+            let top = corner.y - count.top * em;
             let plate = Plate {
                 at: Vec2::new(right - width / 2.0, top - height / 2.0),
                 size: Vec2::new(width, height),
-                radius: self.tuning().count.radius * self.em(),
-                border: self.tuning().count.border * self.em(),
+                radius: count.radius * em,
+                border: count.border * em,
                 fill: badge::COUNT,
                 edge: badge::COUNT_BORDER,
                 numerals,
@@ -462,9 +476,16 @@ impl Badges {
         let counters =
             counters(object).map(|shown| (shown, badge::COUNTER_DISC, badge::COUNTER_DISC_RIM));
         let signed = builder.colourblind();
+        let max_width = 2.0 * corner.x;
         for (shown, fill, edge) in levels.chain(counters) {
             let label = Label::counter(shown, signed);
-            let width = self.width(&label, numerals) + 2.0 * disc.padding * em;
+            let (numerals, width) = self.fit_label(
+                &label,
+                numerals,
+                disc.padding * em,
+                disc.size * em,
+                max_width,
+            );
             let Some((at, size)) = column.next(width) else {
                 break;
             };
@@ -520,12 +541,13 @@ impl Badges {
             };
             let mut label = Label::default();
             label.number(counter.count, color::TYPE);
-            let width = name.width()
-                + self.width(&label, numerals)
-                + 2.0 * self.tuning().counter.padding * self.em();
-            if start + width > end {
+            let fixed = name.width() + 2.0 * self.tuning().counter.padding * self.em();
+            let max_text = end - start - fixed;
+            if max_text <= 0.0 {
                 break;
             }
+            let (badge_numerals, text_width) = self.fit_label(&label, numerals, 0.0, 0.0, max_text);
+            let width = fixed + text_width;
             if x + width > end {
                 x = start;
                 bottom += height + self.tuning().counter.gap * self.em();
@@ -537,7 +559,7 @@ impl Badges {
                 border: self.tuning().counter.border * self.em(),
                 fill: badge::COUNTER,
                 edge: color::METAL_BRIGHT,
-                numerals,
+                numerals: badge_numerals,
             };
             if !self.badge(&plate, (Some(&name), &label), (card, on), left, builder) {
                 break;
@@ -612,8 +634,33 @@ impl Badges {
         points * numerals / self.style().size
     }
 
-    /// Writes `plate` and, centred on it, `name` if any and then `label`, onto `card`, if
-    /// their records fit in `left`. Returns whether they did.
+    /// Fits `label` into a badge between `min_width` and `max_width`, shrinking its numeral
+    /// height proportionally only when the unscaled label plus `padding` on each side would
+    /// exceed `max_width`.
+    fn fit_label(
+        &self,
+        label: &Label,
+        numerals: f32,
+        padding: f32,
+        min_width: f32,
+        max_width: f32,
+    ) -> (f32, f32) {
+        let natural = self.width(label, numerals);
+        let max_text = (max_width - 2.0 * padding).max(0.0);
+        let scale = if natural > max_text && natural > 0.0 {
+            max_text / natural
+        } else {
+            1.0
+        };
+        let width = (natural * scale + 2.0 * padding)
+            .max(min_width)
+            .min(max_width);
+        (numerals * scale, width)
+    }
+
+    /// Writes `plate` and, centred on it, `name` if any and then `label`, onto `card`, taking
+    /// from the card's `left` budget first and any overflow from the frame's shared text pool.
+    /// Returns whether the records fit.
     fn badge(
         &self,
         plate: &Plate,
@@ -629,10 +676,12 @@ impl Badges {
                 .iter()
                 .map(|&(piece, _)| self.pieces[piece].glyphs.len())
                 .sum::<usize>();
-        if records > *left {
+        let from_card = records.min(*left);
+        let overflow = records - from_card;
+        if overflow > 0 && !builder.take_text_room(overflow) {
             return false;
         }
-        *left -= records;
+        *left -= from_card;
         panel(plate, (card, on, self.raise(&on.pose)), builder);
         let width = name.map_or(0.0, Name::width) + self.width(label, plate.numerals);
         let mut x = plate.at.x - width / 2.0;

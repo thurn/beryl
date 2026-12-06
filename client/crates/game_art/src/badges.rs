@@ -17,9 +17,9 @@ const SLASH: usize = 12;
 const TIMES: usize = 13;
 const ROMAN: usize = 14;
 
-/// A decimal field is limited to two digits. A Roman numeral through 255 uses at most nine.
-const MOST: u32 = 99;
-const LONGEST: usize = 9;
+/// A signed 32-bit power and toughness pair takes at most 23 pieces (`-2147483648/-2147483648`).
+/// A Roman numeral through 255 uses at most nine.
+const LONGEST: usize = 24;
 
 /// How a number reads against the one printed on the card.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,11 +118,20 @@ impl Label {
         if value < 0 {
             self.push(MINUS, ink);
         }
-        let magnitude = value.unsigned_abs().min(MOST);
-        if magnitude >= 10 {
-            self.push((magnitude / 10) as usize, ink);
+        let mut magnitude = value.unsigned_abs();
+        let mut digits = [0_usize; 10];
+        let mut count = 0;
+        loop {
+            digits[count] = (magnitude % 10) as usize;
+            count += 1;
+            magnitude /= 10;
+            if magnitude == 0 {
+                break;
+            }
         }
-        self.push((magnitude % 10) as usize, ink);
+        for &digit in digits[..count].iter().rev() {
+            self.push(digit, ink);
+        }
     }
 
     /// Glyph indices in display order, each with its ink.
@@ -159,7 +168,10 @@ pub fn plaque(object: &ObjectView, face: Option<&ListedFace>) -> Option<(Label, 
         };
         label.number(pt.power, power.ink());
         label.push(SLASH, badge::PLAQUE_INK);
-        label.number((pt.toughness - object.damage).max(0), toughness.ink());
+        label.number(
+            pt.toughness.saturating_sub(object.damage).max(0),
+            toughness.ink(),
+        );
         return Some((label, fill));
     }
     let loyalty = object

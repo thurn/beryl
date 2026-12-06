@@ -194,3 +194,114 @@ fn stacked_tokens_share_a_stat_badge_until_their_stats_differ() {
         assert_badges(&drawn, &show, &[(1, "4/5"), (2, "1/1"), (3, "2/3")]);
     }
 }
+
+fn replay_update(source: &str) -> GameUpdate {
+    let story = Story::parse(source).expect("a valid replay story");
+    let Body::Replay(messages) = story.body else {
+        panic!("expected a replay story");
+    };
+    messages
+        .into_iter()
+        .rev()
+        .find_map(|message| match message {
+            beryl_protocol::ipc::FixtureMessage::Event { event, payload }
+                if event == beryl_protocol::ipc::GAME_UPDATE =>
+            {
+                Some(serde_json::from_value(payload).expect("valid game update"))
+            }
+            _ => None,
+        })
+        .expect("a game update in the story")
+}
+
+/// Generic interface checks inspect `Frame::resolved` elements, which do not carry the protocol's
+/// power/toughness or counter counts, and card badges are drawn directly as `Material::Panel` and
+/// `Material::Glyph` records on the card's face. This focused test verifies the observable badge
+/// glyphs drawn for the large-number stories on desktop and phone and for a creature whose badges
+/// exceed the per-card draw record budget.
+#[test]
+fn large_values_render_full_badges_in_wide_and_narrow_windows() {
+    for (source, width, height) in [
+        (
+            include_str!("../../../game_table/stories/big-numbers.story"),
+            1728.0,
+            1117.0,
+        ),
+        (
+            include_str!("../../../game_table/stories/big-numbers-phone.story"),
+            393.0,
+            852.0,
+        ),
+    ] {
+        let update = replay_update(source);
+        let mut show = badged(
+            Show::new(Table::new(crate::test_data::data(), window(width, height))),
+            &update,
+        );
+        let mut scratch = empty_frame();
+        let drawn = frame(&mut show, &mut scratch, 1_000 * MS);
+        assert_badges(
+            &drawn,
+            &show,
+            &[(1, "123456/654321"), (2, "123456"), (3, "123456")],
+        );
+        // Each card's plaque must stay within the card's horizontal bounds rather than sticking
+        // past its left edge.
+        let camera = show.table().camera();
+        let card = AnchorBox::around(drawn.corners(ElementId(1)).expect("Serra Angel is drawn"));
+        let plaque = drawn.draws[..drawn.layer as usize]
+            .iter()
+            .filter(|draw| draw.material == Material::Panel as u8)
+            .map(|draw| {
+                AnchorBox::around(outline_corners(
+                    draw.model,
+                    [0.5, 0.5],
+                    drawn.view_projection,
+                    camera.window.size,
+                ))
+            })
+            .find(|panel| (panel.centre - card.centre).abs().cmple(card.half).all())
+            .expect("Serra Angel has a plaque");
+        assert!(
+            plaque.centre.x - plaque.half.x >= card.centre.x - card.half.x - 0.5,
+            "plaque extends past the card's left edge: plaque={plaque:?}, card={card:?}"
+        );
+        assert!(
+            plaque.centre.x + plaque.half.x <= card.centre.x + card.half.x + 0.5,
+            "plaque extends past the card's right edge: plaque={plaque:?}, card={card:?}"
+        );
+    }
+
+    // A creature with a large signed power/toughness and a large counter disc needs more than the
+    // per-card badge record budget and borrows the overflow from the frame's shared text pool.
+    let mut update = replay_update(include_str!(
+        "../../../game_table/stories/big-numbers.story"
+    ));
+    let angel = update
+        .view
+        .objects
+        .iter_mut()
+        .find(|o| o.slot == ObjectId(1))
+        .expect("Serra Angel");
+    angel.pt.as_mut().expect("creature pt").power = -123_456;
+    angel.counters.push(beryl_protocol::protocol::CounterView {
+        kind: beryl_protocol::protocol::Counter::PlusOne,
+        count: 123_456,
+    });
+    let mut show = badged(
+        Show::new(Table::new(crate::test_data::data(), window(1728.0, 1117.0))),
+        &update,
+    );
+    let mut scratch = empty_frame();
+    let drawn = frame(&mut show, &mut scratch, 1_000 * MS);
+    assert_badges(
+        &drawn,
+        &show,
+        &[
+            (1, "-123456/654321"),
+            (1, "123456"),
+            (2, "123456"),
+            (3, "123456"),
+        ],
+    );
+}

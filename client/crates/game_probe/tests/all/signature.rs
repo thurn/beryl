@@ -163,3 +163,29 @@ fn a_wider_or_lethal_incoming_damage_badge_changes_the_signature() {
     lethal.view.objects[0].pt.as_mut().unwrap().power = 19;
     assert_ne!(signature(&wider), signature(&lethal));
 }
+
+#[test]
+fn large_counter_and_stat_values_change_the_signature() {
+    let mut builder = ViewBuilder::new();
+    let card = builder.card(ZoneName::Battlefield, Side::You, "Colossus");
+    card.pt = Some(PowerToughness {
+        power: 99,
+        toughness: 99,
+    });
+    card.counters.push(beryl_protocol::protocol::CounterView {
+        kind: beryl_protocol::protocol::Counter::Charge,
+        count: 99,
+    });
+    let base = builder.update();
+
+    let mut big_counter = base.clone();
+    big_counter.view.objects[0].counters[0].count = 123_456;
+    assert_ne!(signature(&base), signature(&big_counter));
+
+    let mut big_pt = base.clone();
+    big_pt.view.objects[0].pt = Some(PowerToughness {
+        power: 123_456,
+        toughness: 654_321,
+    });
+    assert_ne!(signature(&base), signature(&big_pt));
+}

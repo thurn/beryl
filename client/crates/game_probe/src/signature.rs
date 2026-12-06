@@ -429,12 +429,7 @@ fn object_shape(object: &ObjectView, words: &mut Words) -> Value {
         .named_counters
         .iter()
         .filter(|counter| counter.count != 0)
-        .map(|counter| {
-            (
-                words.counter_label_shape(&counter.name),
-                counter.count.clamp(-99, 99),
-            )
-        })
+        .map(|counter| (words.counter_label_shape(&counter.name), counter.count))
         .collect();
     let flags = [
         object.name.is_some(),
@@ -467,10 +462,18 @@ fn object_shape(object: &ObjectView, words: &mut Words) -> Value {
         object.facing,
         object.face,
         combat,
+        object.pt.map(|pt| {
+            (
+                pt.power < 0,
+                pt.power.unsigned_abs().checked_ilog10(),
+                pt.toughness < 0,
+                pt.toughness.unsigned_abs().checked_ilog10(),
+            )
+        }),
         object
             .counters
             .iter()
-            .map(|counter| (&counter.kind, counter.count.clamp(-99, 99)))
+            .map(|counter| (&counter.kind, counter.count))
             .collect::<Vec<_>>(),
         named_badges,
         object.keywords.len(),
