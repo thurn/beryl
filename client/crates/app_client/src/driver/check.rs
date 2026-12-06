@@ -287,7 +287,7 @@ impl Page {
         let mut life_anchors = game_probe::agent::LifeAnchors::default();
         let mut named: Vec<Vec<Subject>> = vec![Vec::new(); found.len()];
         let mut nav_targets = Vec::new();
-        let mut nav_listing = kit_scene::targets::Listing::default();
+        let mut nav_listing = kit_scene::targets::Listing::with_cache();
         for &t in &all {
             page.advance_to(t);
             let mut context = page.context();

@@ -6,7 +6,9 @@
 
 use glam::Vec2;
 use kit_base::geometry::Rect;
-use kit_frame::frame::{ElementId, Frame, Place, Resolved, Role, StateBits};
+use kit_frame::frame::{
+    ElementId, Frame, Place, Resolved, Role, StateBits, picking::PickingSnapshot,
+};
 use kit_ui::layout::Layer;
 
 use crate::hit::{Scratch, bounds, covered_at_least, is_within, uncovered_point, visible_bounds};
@@ -100,9 +102,30 @@ pub struct Listing {
     scratch: Scratch,
     /// The shared press key of each target listed so far, by index.
     shared: Vec<Option<u64>>,
+    /// Optional cache of the last frame's focus listing, enabled by [`Self::with_cache`].
+    cache: Option<FocusCache>,
+}
+
+#[derive(Default)]
+struct FocusCache {
+    scope: Option<Scope>,
+    snapshot: PickingSnapshot,
+    table_targets: Vec<Option<TableTarget>>,
+    next_table_targets: Vec<Option<TableTarget>>,
+    targets: Vec<Target>,
 }
 
 impl Listing {
+    /// A listing that reuses the previous frame's targets whenever the scope, table mapping,
+    /// and every frame field that picking reads are unchanged.
+    #[must_use]
+    pub fn with_cache() -> Self {
+        Self {
+            cache: Some(FocusCache::default()),
+            ..Self::default()
+        }
+    }
+
     /// The points tested for a press while listing since the last call (`Scratch::take_probes`).
     pub fn take_probes(&mut self) -> u64 {
         self.scratch.take_probes()
@@ -136,6 +159,26 @@ pub fn focus_targets_into(
 ) {
     targets.clear();
     listing.shared.clear();
+    if let Some(cache) = &mut listing.cache {
+        cache.next_table_targets.clear();
+        if scope == Scope::Screen {
+            for element in &frame.resolved {
+                if matches!(
+                    element.role,
+                    Role::Card | Role::Custom(_) | Role::Pile | Role::Player
+                ) {
+                    cache.next_table_targets.push(table(element));
+                }
+            }
+        }
+        if cache.scope == Some(scope)
+            && cache.table_targets == cache.next_table_targets
+            && frame.matches_picking(&cache.snapshot)
+        {
+            targets.extend_from_slice(&cache.targets);
+            return;
+        }
+    }
     let root = match scope {
         Scope::Screen => None,
         Scope::Within(id) => {
@@ -147,6 +190,7 @@ pub fn focus_targets_into(
             Some(root as u32)
         }
     };
+    let original_frame = frame;
     let resting;
     let frame = if root.is_none() && !frame.lifted.is_empty() {
         let mut copy = frame.clone();
@@ -194,6 +238,13 @@ pub fn focus_targets_into(
             group,
         });
         listing.shared.push(None);
+    }
+    if let Some(cache) = &mut listing.cache {
+        cache.scope = Some(scope);
+        original_frame.capture_picking(&mut cache.snapshot);
+        std::mem::swap(&mut cache.table_targets, &mut cache.next_table_targets);
+        cache.targets.clear();
+        cache.targets.extend_from_slice(targets);
     }
 }
 

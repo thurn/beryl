@@ -106,3 +106,47 @@ fn each_card_in_a_crowded_fan_is_reached_all_over_its_uncovered_area() {
     // Every card shows a strip or more, so each is measured both ways.
     assert_eq!(measured, 2 * frame.resolved.len());
 }
+
+#[test]
+fn cached_focus_listing_matches_fresh_and_updates_when_scene_changes() {
+    use kit_scene::targets::{Listing, Scope, TableTarget, focus_targets, focus_targets_into};
+
+    let mut frame = fan();
+    let table = |element: &Resolved| {
+        (element.role == Role::Card).then_some(TableTarget {
+            group: 0,
+            shared: None,
+        })
+    };
+    let mut cached = Listing::with_cache();
+    let mut targets = Vec::new();
+
+    focus_targets_into(&frame, Scope::Screen, &table, &mut targets, &mut cached);
+    let fresh = focus_targets(&frame, Scope::Screen, &table);
+    assert_eq!(targets, fresh);
+
+    // Unchanged frame hits the cache and yields the exact same targets.
+    focus_targets_into(&frame, Scope::Screen, &table, &mut targets, &mut cached);
+    assert_eq!(targets, fresh);
+
+    // Moving a card invalidates the cache and updates the listing.
+    for corner in &mut frame.resolved[0].corners {
+        corner.x += 20.0;
+    }
+    focus_targets_into(&frame, Scope::Screen, &table, &mut targets, &mut cached);
+    let after_move = focus_targets(&frame, Scope::Screen, &table);
+    assert_eq!(targets, after_move);
+    assert_ne!(after_move, fresh);
+
+    // Changing the table mapping alone also invalidates the cache.
+    let regrouped = |element: &Resolved| {
+        (element.role == Role::Card).then_some(TableTarget {
+            group: 2,
+            shared: None,
+        })
+    };
+    focus_targets_into(&frame, Scope::Screen, &regrouped, &mut targets, &mut cached);
+    let after_regroup = focus_targets(&frame, Scope::Screen, &regrouped);
+    assert_eq!(targets, after_regroup);
+    assert_ne!(after_regroup, after_move);
+}

@@ -109,9 +109,9 @@ pub(super) struct Scratch {
     anchors: Vec<u32>,
     draws: Vec<Draw>,
     tier_only: Vec<bool>,
-    nodes: Vec<u64>,
+    pub(super) nodes: Vec<u64>,
     /// The render band of each registered card or ability's face, by node index.
-    card_bands: Vec<Option<Band>>,
+    pub(super) card_bands: Vec<Option<Band>>,
     batching: Batching,
     /// The call key of the first record pushed to each band, by `Band` value.
     first_calls: [Option<u16>; BANDS],
