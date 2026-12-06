@@ -80,7 +80,7 @@ pub enum Act {
     Strike {
         source: ObjectId,
         to: Subject,
-        amount: u8,
+        amount: u32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         object: Option<ObjectView>,
     },
@@ -93,7 +93,7 @@ pub enum Act {
         from: Option<Subject>,
         to: Subject,
         stream: Stream,
-        amount: u8,
+        amount: u32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         object: Option<ObjectView>,
     },

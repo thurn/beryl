@@ -214,6 +214,7 @@ fn combat_replays_wide_counter_replacements_after_promotion() {
         StopsSetting::default(),
     );
     let mut counter_totals = Vec::new();
+    let mut damage_amounts = Vec::new();
     let mut life_after_damage = Vec::new();
     let outcome = play(&mut game, |view, large| {
         let hydra = view
@@ -242,14 +243,22 @@ fn combat_replays_wide_counter_replacements_after_promotion() {
                         TargetRef::Player {
                             player: Side::Opponent,
                         },
+                    amount,
                     combat: true,
-                    ..
-                } if *source == hydra.slot => life_after_damage.push(view.players.opponent.life),
+                } if *source == hydra.slot => {
+                    damage_amounts.push(*amount);
+                    life_after_damage.push(view.players.opponent.life);
+                }
                 _ => {}
             }
         }
     });
     assert_eq!(counter_totals, [129, 387], "one counter event per attack");
+    assert_eq!(
+        damage_amounts,
+        [129, 387],
+        "damage events preserve large amounts"
+    );
     assert_eq!(life_after_damage, [387, 0], "the full power dealt damage");
     assert!(
         matches!(

@@ -70,7 +70,7 @@ pub struct StreakRun {
     pub flow: Flow,
     pub from: Option<Subject>,
     pub to: Subject,
-    pub amount: u8,
+    pub amount: u32,
     pub over: Interval,
     pub curve: Curve,
     pub step: usize,

@@ -32,7 +32,7 @@ pub enum GameEvent {
     Damage {
         source: ObjectId,
         to: TargetRef,
-        amount: u8,
+        amount: u32,
         combat: bool,
     },
     Draw {
@@ -101,7 +101,7 @@ pub enum GameEvent {
     },
     LifeGain {
         player: Side,
-        amount: u8,
+        amount: u32,
     },
     LifeLoss {
         player: Side,

@@ -348,7 +348,7 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
         } => GameEvent::Damage {
             source: ObjectId(source.slot.num()),
             to: recipient(obs, to),
-            amount: beryl_engine::UnsignedNumber::to_u8_saturating(amount),
+            amount: beryl_engine::UnsignedNumber::to_u32(amount),
             combat,
         },
         Event::Draw { .. }
@@ -386,7 +386,7 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
         },
         Event::LifeGain { player, amount } => GameEvent::LifeGain {
             player: side(player),
-            amount: u8::try_from(beryl_engine::Number::to_i64(amount)).unwrap_or(u8::MAX),
+            amount: u32::try_from(beryl_engine::SignedNumber::to_i32(amount)).unwrap_or(0),
         },
         Event::LifeLoss { player, amount } => GameEvent::LifeLoss {
             player: side(player),

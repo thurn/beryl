@@ -111,7 +111,7 @@ impl Builder<'_> {
                 from,
                 to,
                 stream,
-                amount,
+                amount: u32::from(amount),
                 object: None,
             },
             cause,

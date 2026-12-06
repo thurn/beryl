@@ -569,4 +569,40 @@ mod tests {
             .collect();
         assert_eq!(text, ["Opponent chose Island", "Opponent chose Plains"]);
     }
+
+    #[test]
+    fn large_damage_and_life_gain_are_logged() {
+        let mut builder = beryl_protocol::testing::ViewBuilder::new();
+        let source = builder
+            .card(ZoneName::Battlefield, Side::You, "Serra Angel")
+            .slot;
+        let mut view = builder.build();
+        view.events = vec![
+            GameEvent::Damage {
+                source,
+                to: TargetRef::Player {
+                    player: Side::Opponent,
+                },
+                amount: 123_456,
+                combat: false,
+            },
+            GameEvent::LifeGain {
+                player: Side::You,
+                amount: 123_456,
+            },
+        ];
+        let mut names = Names::new();
+        learn_names(&mut names, &view);
+        let text: Vec<String> = log_lines(&view, &names, &Words::english())
+            .into_iter()
+            .map(|line| line.text)
+            .collect();
+        assert_eq!(
+            text,
+            [
+                "Serra Angel dealt 123456 damage to Opponent",
+                "You gained 123456 life",
+            ]
+        );
+    }
 }

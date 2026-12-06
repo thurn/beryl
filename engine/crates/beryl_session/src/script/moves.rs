@@ -627,7 +627,12 @@ fn rewound(mut object: ObjectView, later: &[GameEvent]) -> ObjectView {
                 to: TargetRef::Object { slot: s },
                 amount,
                 ..
-            } if *s == slot => object.damage = (object.damage - i32::from(*amount)).max(0),
+            } if *s == slot => {
+                object.damage = object
+                    .damage
+                    .saturating_sub(i32::try_from(*amount).unwrap_or(i32::MAX))
+                    .max(0);
+            }
             GameEvent::GainControl { slot: s, .. } if *s == slot => {
                 object.controller = object.owner;
             }

@@ -724,7 +724,7 @@ fn carried_amount(act: &Act, played: Option<&Played>) -> Option<u32> {
             stream: Stream::Damage,
             amount,
             ..
-        } => Some(u32::from(*amount)),
+        } => Some(*amount),
         _ => None,
     }
 }

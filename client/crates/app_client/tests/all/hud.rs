@@ -729,3 +729,58 @@ fn the_thinking_spinner_draws_no_panel_rim() {
         );
     }
 }
+
+// Generic interface checks verify layout and text fitting, not the exact formatted numbers
+// rendered inside the game log entries for the large-number stories.
+#[test]
+fn large_number_stories_log_full_damage_and_life_gain() {
+    use app_client::driver::{Page, Recording};
+    use game_probe::story::{Body, Story};
+    use kit_ui::input::Size;
+
+    for (name, source, width, height, compact) in [
+        (
+            "big-numbers",
+            include_str!("../../../game_table/stories/big-numbers.story"),
+            1728.0,
+            1117.0,
+            false,
+        ),
+        (
+            "big-numbers-phone",
+            include_str!("../../../game_table/stories/big-numbers-phone.story"),
+            393.0,
+            852.0,
+            true,
+        ),
+    ] {
+        let Body::Replay(messages) = Story::parse(source).expect("story parses").body else {
+            panic!("{name} is a replay story");
+        };
+        let mut page = Page::new(
+            crate::test_data::data(),
+            Recording(messages).into(),
+            Side::You,
+            Size { width, height },
+        )
+        .expect("story page opens");
+        page.still();
+        if compact {
+            page.press("button \"Menu\"");
+            page.still();
+            page.press("button \"Log\"");
+        } else {
+            page.press("button \"Show log\"");
+        }
+        page.still();
+        let tree = page.tree();
+        assert!(
+            tree.contains("Serra Angel dealt 123456 damage to Opponent"),
+            "{name}: missing damage log line in:\n{tree}"
+        );
+        assert!(
+            tree.contains("You gained 123456 life"),
+            "{name}: missing life-gain log line in:\n{tree}"
+        );
+    }
+}

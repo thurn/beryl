@@ -203,7 +203,7 @@ impl Builder {
                     from: Some(from),
                     to,
                     stream: Stream::Mana { color },
-                    amount,
+                    amount: u32::from(amount),
                     object: None,
                 },
             );

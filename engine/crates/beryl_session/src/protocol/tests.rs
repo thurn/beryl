@@ -728,6 +728,66 @@ fn transformed_flag_marks_only_visible_transformed_battlefield_permanents() {
     }
 }
 
+#[test]
+fn large_damage_and_life_gain_events_are_preserved() {
+    use super::{GameEvent, Moment, ObjectId, Side, StopsSetting, TargetRef, player_view};
+    use beryl_card::definition::Shape;
+    use beryl_engine::card::{CardDef, Face, Types};
+    use beryl_engine::{
+        CardTable, Decklist, Format, GameTable, Large, Observation, Profile, Seat, SlotId, State,
+        Zone,
+    };
+
+    static CREATURE: CardDef = CardDef {
+        name: "Colossus",
+        shape: Shape::Single,
+        faces: &[Face {
+            types: Types::CREATURE,
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    static CARDS: CardTable = CardTable::new(&[&CREATURE]);
+    const DECK: &Decklist = &[(40, "Colossus")];
+
+    let table = GameTable::new(Format::CONSTRUCTED, &CARDS, [DECK, DECK]).unwrap();
+    let mut state = State::<Large>::deal(&table, 1, Profile::EXACT).unwrap();
+    let source = state.library(Seat::P0)[0];
+    state.board().place(source, Zone::Battlefield).unwrap();
+    beryl_engine::rederive(&mut state, &table).unwrap();
+
+    let source_ref = state.object_ref(source);
+    let damage = state
+        .damage_player(source_ref, Seat::P1, 123_456, false, true)
+        .unwrap();
+    let gain = state.gain_life(Seat::P0, 123_456).unwrap();
+
+    let view = player_view(
+        &table,
+        Observation::new(&state, Seat::P0),
+        Moment::Playing,
+        StopsSetting::default(),
+        &[damage, gain],
+    );
+    assert_eq!(
+        view.events,
+        vec![
+            GameEvent::Damage {
+                source: ObjectId(source.num()),
+                to: TargetRef::Player {
+                    player: Side::Opponent,
+                },
+                amount: 123_456,
+                combat: false,
+            },
+            GameEvent::LifeGain {
+                player: Side::You,
+                amount: 123_456,
+            },
+        ]
+    );
+}
+
 /// `message` in English.
 fn english(message: &beryl_messages::Msg) -> String {
     beryl_words::Words::english().format(message)

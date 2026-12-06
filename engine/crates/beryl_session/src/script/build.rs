@@ -394,9 +394,11 @@ impl<'a> Builder<'a> {
             } => {
                 self.player_counters(*player, name, *count, said);
             }
-            &GameEvent::LifeGain { player, amount } => self.life(player, i16::from(amount), cause),
+            &GameEvent::LifeGain { player, amount } => {
+                self.life(player, i32::try_from(amount).unwrap_or(i32::MAX), cause);
+            }
             &GameEvent::LifeLoss { player, amount } => {
-                self.life(player, -amount, cause);
+                self.life(player, -i32::from(amount), cause);
             }
             GameEvent::Damage {
                 source,
@@ -619,7 +621,7 @@ impl<'a> Builder<'a> {
                     from: Some(from),
                     to,
                     stream: Stream::Energy,
-                    amount: u8::try_from(previous.abs_diff(i64::from(count))).unwrap_or(u8::MAX),
+                    amount: u32::try_from(previous.abs_diff(i64::from(count))).unwrap_or(u32::MAX),
                     object: None,
                 },
                 cause,
@@ -629,9 +631,8 @@ impl<'a> Builder<'a> {
         self.emit(Act::Count { tally }, cause);
     }
 
-    fn life(&mut self, player: Side, by: i16, cause: Option<Subject>) {
-        let life = (self.table.player(player).life + i32::from(by))
-            .clamp(i32::from(i16::MIN), i32::from(i16::MAX));
+    fn life(&mut self, player: Side, by: i32, cause: Option<Subject>) {
+        let life = self.table.player(player).life.saturating_add(by);
         let tally = Tally::Life { player, life };
         self.emit(Act::Count { tally }, cause);
     }
@@ -640,13 +641,14 @@ impl<'a> Builder<'a> {
         &mut self,
         source: ObjectId,
         to: &TargetRef,
-        amount: u8,
+        amount: u32,
         combat: bool,
         cause: Option<Subject>,
     ) {
         // Damage is marked on a creature and takes loyalty off a planeswalker
         // ([CR 120.3](https://yawgatog.com/resources/magic-rules/#R1203)); neither has an
         // event of its own, nor has the life a player loses to it.
+        let delta = i32::try_from(amount).unwrap_or(i32::MAX);
         let (to, object) = match *to {
             TargetRef::Player { player } => (Subject::Player { player }, None),
             TargetRef::Ability { .. } => unreachable!("damage is dealt to no ability"),
@@ -654,11 +656,11 @@ impl<'a> Builder<'a> {
                 let mut object = self.table.objects.get(&slot).cloned();
                 if let Some(object) = &mut object {
                     if object.pt.is_some() {
-                        object.damage = (object.damage + i32::from(amount)).min(i32::from(u8::MAX));
+                        object.damage = object.damage.saturating_add(delta);
                     }
                     if object.types.contains(&CardType::Planeswalker) {
                         let loyalty = counted(&object.counters, Counter::Loyalty);
-                        let loyalty = (loyalty - i32::from(amount)).max(0);
+                        let loyalty = loyalty.saturating_sub(delta).max(0);
                         set_counters(&mut object.counters, Counter::Loyalty, loyalty);
                     }
                 }
@@ -684,7 +686,7 @@ impl<'a> Builder<'a> {
         };
         self.emit(act, cause);
         if let Subject::Player { player } = to {
-            self.life(player, -i16::from(amount), cause);
+            self.life(player, delta.saturating_neg(), cause);
         }
     }
 

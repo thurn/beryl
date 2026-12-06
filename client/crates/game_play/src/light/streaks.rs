@@ -468,7 +468,7 @@ impl Comet {
         from: Reach,
         to: Reach,
         through: f32,
-        amount: u8,
+        amount: u32,
         nth: usize,
         faces: f32,
         tuning: &Streak,
@@ -489,7 +489,7 @@ impl Comet {
         let across = if way.x == 0.0 { 1.0 } else { way.x.signum() };
         let side = way.perp().normalize_or(Vec2::X) * across * faces;
         let c = (a + b) * 0.5 + (side * rise).extend(0.0);
-        let units = f32::from(amount.max(1)).min(tuning.units);
+        let units = f32::from(u16::try_from(amount.max(1)).unwrap_or(u16::MAX)).min(tuning.units);
         let wide = (tuning.head * to.half.x).clamp(tuning.least, tuning.most)
             * (1.0 + tuning.more * (units - 1.0));
         // The tail is drawn in as the head comes to land.
