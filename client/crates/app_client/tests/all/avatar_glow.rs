@@ -192,3 +192,30 @@ fn the_losers_orb_goes_dark_and_a_draw_darkens_neither() {
         );
     }
 }
+
+// Draw records reveal shader motion, which the interface checks cannot observe.
+#[test]
+fn reduced_motion_freezes_both_avatar_glows() {
+    for reduced in [false, true] {
+        let mut client = enhanced();
+        client.handle(Input::Device(DeviceInput::ReduceMotion(reduced)));
+        client.handle(table(Side::You, Step::DeclareAttackers, None));
+        client.frame(100 * MS);
+        let first = client.frame(1500 * MS);
+        let turn = vfx(first, Vfx::TurnFrame);
+        let decision = vfx(first, Vfx::DecisionGlow);
+        assert_eq!(turn.len(), 1);
+        assert_eq!(decision.len(), 1);
+        let next = client.frame(2000 * MS);
+        for (kind, before) in [(Vfx::TurnFrame, turn), (Vfx::DecisionGlow, decision)] {
+            let after = vfx(next, kind);
+            assert_eq!(after.len(), 1);
+            if reduced {
+                assert_eq!(before[0].params.map(f32::to_bits), after[0].params.map(f32::to_bits));
+                assert_eq!(after[0].params[0].to_bits(), 0.0_f32.to_bits());
+            } else {
+                assert_ne!(before[0].params[0].to_bits(), after[0].params[0].to_bits());
+            }
+        }
+    }
+}

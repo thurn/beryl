@@ -220,7 +220,8 @@ impl Seat {
             };
             input.plane.layer_transform(rect)
         };
-        let time_s = loop_time_s(input.now);
+        let reduced = builder.reduced_motion();
+        let time_s = if reduced { 0.0 } else { loop_time_s(input.now) };
         let decision_centre = self.face - Vec2::Y * tuning.decision_rise * self.units;
         if builder.tier() != Tier::Enhanced {
             if self.decision_on {
@@ -239,16 +240,19 @@ impl Seat {
                 clippy::cast_precision_loss,
                 reason = "an age in nanoseconds; only its first second needs precision"
             )]
-            let intro = input.now.saturating_sub(self.decision_since) as f32 / 1e9;
-            builder.draw(
-                Band::Glows,
-                Draw::vfx(
-                    place(decision_centre, size),
-                    tuning.decision_tint,
-                    Vfx::DecisionGlow,
-                    [time_s, decision, intro, size.y / size.x],
-                ),
+            let intro = if reduced {
+                // The shader’s opening flare has completely faded at this age.
+                f32::MAX
+            } else {
+                input.now.saturating_sub(self.decision_since) as f32 / 1e9
+            };
+            let draw = Draw::vfx(
+                place(decision_centre, size),
+                tuning.decision_tint,
+                Vfx::DecisionGlow,
+                [time_s, decision, intro, size.y / size.x],
             );
+            draw_glow(builder, draw, reduced);
         }
         let frame = turn.max(combat);
         if frame > 0.0 {
@@ -257,16 +261,14 @@ impl Seat {
             // The style says whether the spikes show; how far they have grown rides in the
             // seed's place, which this loop has no other use for.
             let style = u8::from(combat > 0.0);
-            builder.draw(
-                Band::Glows,
-                Draw::vfx_styled(
-                    place(self.face, size),
-                    tint,
-                    Vfx::TurnFrame,
-                    style,
-                    [time_s, frame, combat, size.y / size.x],
-                ),
+            let draw = Draw::vfx_styled(
+                place(self.face, size),
+                tint,
+                Vfx::TurnFrame,
+                style,
+                [time_s, frame, combat, size.y / size.x],
             );
+            draw_glow(builder, draw, reduced);
         }
     }
 }
@@ -280,4 +282,13 @@ fn faded([red, green, blue, alpha]: [u8; 4], opacity: f32) -> [u8; 4] {
     )]
     let alpha = (f32::from(alpha) * opacity.clamp(0.0, 1.0)).round() as u8;
     [red, green, blue, alpha]
+}
+
+/// Draws a static glow without requesting ambient display ticks.
+fn draw_glow(builder: &mut FrameBuilder<'_>, draw: Draw, reduced: bool) {
+    if reduced {
+        builder.draw_frozen_vfx(Band::Glows, draw);
+    } else {
+        builder.draw(Band::Glows, draw);
+    }
 }
