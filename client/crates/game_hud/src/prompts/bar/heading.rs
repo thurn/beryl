@@ -34,20 +34,36 @@ pub(super) fn browser(prompt: &PromptView, asks: &str, input: &HudIn) -> Element
     let center = tray.x + tray.width / 2.0;
     let heading_fraction = 0.04; // scene-literals: 0.04 keeps the heading above the opposing orb and phase stops.
     let done_fraction = 0.85; // scene-literals: 0.85 button fraction at 2VW6ZzmS8U4 12:47.5.
-    let top = (window.size.height * heading_fraction).max(window.safe_area.top);
+    let mut title = type_style::TITLE;
+    let mut body = type_style::BODY;
+    let heading_height = title.size * title.line_height
+        + if prompt.subtitle.is_empty() {
+            0.0
+        } else {
+            body.size * body.line_height
+        };
+    let top = (window.size.height * heading_fraction - heading_height / 2.0)
+        .max(window.safe_area.top + space::S);
+    let stops_top =
+        face_centre(Side::Opponent, input.profile).y - size::STEP - size::STEP_ROW_GAP / 2.0;
+    let scale = ((stops_top - space::S - top) / heading_height).clamp(f32::EPSILON, 1.0);
+    title.size *= scale;
+    body.size *= scale;
+    // Match the tray's width and fit each line to it. A wrapped subtitle can cover the
+    // opponent's phase stops, even when the heading itself clears the top of the window.
+    let width = tray.width.max(size::BUTTON_WIDTH);
+    let fit_line = |line: Element| line.width(width).fit(true);
     let bottom =
         (window.size.height * done_fraction).min(window.size.height - window.safe_area.bottom);
     let mut words = column()
         .align_items(Align::Center)
-        .width(tray.width.max(size::BUTTON_WIDTH))
-        .child(
-            text(asks)
-                .style(type_style::TITLE)
-                .text_align(TextAlign::Center),
-        )
-        .children(subtitle(prompt, input.words, type_style::BODY.size))
+        .width(width)
+        .child(fit_line(
+            text(asks).style(title).text_align(TextAlign::Center),
+        ))
+        .children(subtitle(prompt, input.words, body.size).map(fit_line))
         .passes(true);
-    words.anchor = Some(Anchor::Point(Vec2::new(center, top), Vec2::splat(0.5)));
+    words.anchor = Some(Anchor::Point(Vec2::new(center, top), Vec2::new(0.5, 0.0)));
     let mut buttons: Vec<&PromptButton> = bar_buttons(prompt).collect();
     buttons.sort_by_key(|b| b.id != ButtonId::Confirm);
     let mut actions = match buttons.as_slice() {

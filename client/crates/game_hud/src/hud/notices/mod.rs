@@ -261,6 +261,7 @@ impl NoticeFloats {
                 1.0
             };
             let slide = Vec2::Y * slide(announced, now) * units;
+            let mut scale = scale(announced, now) * units;
             let anchor = match (place, layout.bands) {
                 // In a banded layout banners cross the middle, the coin sits above it,
                 // and a scry's pill sits at the end of its player's lands.
@@ -277,18 +278,25 @@ impl NoticeFloats {
                     let half =
                         Vec2::new(orb::ART[2], orb::ART[3]) * layout.play.life.orb_scale / 2.0;
                     let pill = layer.float_size(id).unwrap_or_default();
+                    let width = bands.right - bands.left;
+                    if pill.x * scale > width {
+                        scale = width / pill.x;
+                    }
+                    let drawn = pill * scale;
                     // Keep the pill at the end of the lands. If that edge lacks room beside
                     // the orb, move the pill just past the nearest edge of its artwork.
                     let delta = back.middle() - life.y;
-                    let clear = half.y + space::S + pill.y / 2.0;
+                    let clear = half.y + space::S + drawn.y / 2.0;
                     let overlap =
-                        bands.right - pill.x < life.x + half.x + space::S && delta.abs() < clear;
+                        bands.right - drawn.x < life.x + half.x + space::S && delta.abs() < clear;
                     let y = if overlap {
                         clear.copysign(delta) - delta
                     } else {
                         0.0
                     };
-                    HudAnchor::BackStrip(player).at(end, end, Vec2::Y * y)
+                    // Floats scale around their centres. Restore the right edge after fitting.
+                    let x = (pill.x - drawn.x) / 2.0;
+                    HudAnchor::BackStrip(player).at(end, end, Vec2::new(x, y))
                 }
                 (Place::Banner | Place::Coin, _) => {
                     HudAnchor::Middle.at(Vec2::splat(0.5), Vec2::splat(0.5), slide)
@@ -317,7 +325,7 @@ impl NoticeFloats {
                 anchor,
                 FloatLook {
                     opacity: opacity(announced, now),
-                    scale: scale(announced, now) * units,
+                    scale,
                     icon_progress: progress(announced, now),
                     ..FloatLook::default()
                 },

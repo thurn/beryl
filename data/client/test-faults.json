@@ -153,53 +153,8 @@
     "client:cryptolith-rite/a-creature-tapped-for-mana-cannot-attack/you/1024x640": {
       "reachable": 1
     },
-    "client:curate/generated-1-cast-from-hand/you/375x647/doubled": {
-      "text-fits": 1
-    },
-    "client:curate/generated-2-cast-from-hand/you/375x647/doubled": {
-      "text-fits": 1
-    },
-    "client:curate/generated-3-cast-from-hand/you/375x647/doubled": {
-      "text-fits": 1
-    },
-    "client:curate/generated-4-cast-from-hand/you/375x647/doubled": {
-      "text-fits": 1
-    },
-    "client:curate/generated-5-cast-from-hand/you/375x647/doubled": {
-      "text-fits": 1
-    },
-    "client:curate/surveil-keeps-two-identical-cards-without-a-scripted-ordering-pick/you/375x647/doubled": {
-      "text-fits": 1
-    },
-    "client:curate/surveil-puts-both-copies-into-the-graveyard-before-drawing-0/you/1024x640": {
-      "text-fits": 1
-    },
-    "client:curate/surveil-puts-both-copies-into-the-graveyard-before-drawing-0/you/1440x900/doubled": {
-      "text-fits": 1
-    },
-    "client:curate/surveil-puts-both-copies-into-the-graveyard-before-drawing-0/you/1440x900/japanese": {
-      "text-fits": 1
-    },
     "client:curate/surveil-puts-both-copies-into-the-graveyard-before-drawing-0/you/375x647/japanese": {
       "text-overlap": 1
-    },
-    "client:curate/surveil-puts-both-copies-into-the-graveyard-before-drawing/you/375x647/doubled": {
-      "text-fits": 1
-    },
-    "client:curate/surveil-puts-one-card-into-the-graveyard-and-draws-the-other/you/375x647/doubled": {
-      "text-fits": 1
-    },
-    "client:curate/surveil-reorders-both-kept-cards-before-drawing-ask-2/you/1024x640": {
-      "text-fits": 1
-    },
-    "client:curate/surveil-reorders-both-kept-cards-before-drawing-ask-2/you/1440x900/doubled": {
-      "text-fits": 1
-    },
-    "client:curate/surveil-reorders-both-kept-cards-before-drawing-ask-2/you/1440x900/japanese": {
-      "text-fits": 1
-    },
-    "client:curate/surveil-reorders-both-kept-cards-before-drawing/you/375x647/doubled": {
-      "text-fits": 1
     },
     "client:currency-converter/chooses-among-its-exiled-cards-pass/you/1024x640": {
       "reachable": 1
@@ -226,26 +181,8 @@
     "client:doubling-season/makes-two-monks-from-monastery-mentor/you/2560x1080": {
       "navigable": 2
     },
-    "client:dragons-rage-channeler/rest-in-peace-exiles-the-card-surveilled-by-channeler-ask-1/you/1024x640": {
-      "text-fits": 1
-    },
-    "client:dragons-rage-channeler/rest-in-peace-exiles-the-card-surveilled-by-channeler-ask-1/you/1440x900/doubled": {
-      "text-fits": 1
-    },
-    "client:dragons-rage-channeler/rest-in-peace-exiles-the-card-surveilled-by-channeler-ask-1/you/1440x900/japanese": {
-      "text-fits": 1
-    },
     "client:dragons-rage-channeler/rest-in-peace-exiles-the-card-surveilled-by-channeler-ask-1/you/375x647/japanese": {
       "text-overlap": 1
-    },
-    "client:dragons-rage-channeler/rest-in-peace-exiles-the-card-surveilled-by-channeler/you/375x647/doubled": {
-      "text-fits": 1
-    },
-    "client:dragons-rage-channeler/surveil-can-keep-the-top-card-with-delirium-already-on/you/375x647/doubled": {
-      "text-fits": 1
-    },
-    "client:dragons-rage-channeler/surveilling-a-fourth-card-type-turns-on-delirium/you/375x647/doubled": {
-      "text-fits": 1
     },
     "client:drudge-skeletons/a-shield-is-used-up-by-the-first-destruction/opponent/375x647/doubled": {
       "text-overlap": 1
@@ -312,23 +249,8 @@
     "client:greedy-turn-9/you/375x647/japanese": {
       "text-overlap": 1
     },
-    "client:hedge-maze/generated-1-play-from-hand-0/you/1024x640": {
-      "text-fits": 1
-    },
-    "client:hedge-maze/generated-1-play-from-hand-0/you/1440x900/doubled": {
-      "text-fits": 1
-    },
-    "client:hedge-maze/generated-1-play-from-hand-0/you/1440x900/japanese": {
-      "text-fits": 1
-    },
     "client:hedge-maze/generated-1-play-from-hand-0/you/375x647/japanese": {
       "text-overlap": 1
-    },
-    "client:hedge-maze/generated-1-play-from-hand/you/375x647/doubled": {
-      "text-fits": 1
-    },
-    "client:hedge-maze/generated-2-play-from-hand/you/375x647/doubled": {
-      "text-fits": 1
     },
     "client:helm-of-awakening/and-trinisphere-the-reduction-comes-before-the-minimum/you/1024x640": {
       "reachable": 1
@@ -347,27 +269,6 @@
     },
     "client:illusionary-mask/a-face-down-spell-cast-with-illusionary-mask-can-be-countered/opponent/375x647/japanese": {
       "text-overlap": 1
-    },
-    "client:kaito-bane-of-nightmares/0-draws-a-card-after-orcish-bowmasters-dealt-1-damage-to-the-opponent/you/375x647/doubled": {
-      "text-fits": 1
-    },
-    "client:kaito-bane-of-nightmares/0-draws-a-card-when-an-opponent-lost-life-this-turn-bounced-3/you/375x647/doubled": {
-      "text-fits": 1
-    },
-    "client:kaito-bane-of-nightmares/0-draws-a-card-when-an-opponent-lost-life-this-turn/you/375x647/doubled": {
-      "text-fits": 1
-    },
-    "client:kaito-bane-of-nightmares/0-draws-no-card-when-only-its-controller-lost-life/you/375x647/doubled": {
-      "text-fits": 1
-    },
-    "client:kaito-bane-of-nightmares/ability-3/you/1024x640": {
-      "text-fits": 1
-    },
-    "client:kaito-bane-of-nightmares/ability-3/you/1440x900/doubled": {
-      "text-fits": 1
-    },
-    "client:kaito-bane-of-nightmares/ability-3/you/1440x900/japanese": {
-      "text-fits": 1
     },
     "client:kaito-bane-of-nightmares/ability-3/you/375x647/japanese": {
       "text-overlap": 1
@@ -541,15 +442,6 @@
     },
     "client:shape-split/you/1024x640": {
       "overlap": 1
-    },
-    "client:shape-surveil/you/1024x640": {
-      "text-fits": 1
-    },
-    "client:shape-surveil/you/1440x900/doubled": {
-      "text-fits": 1
-    },
-    "client:shape-surveil/you/1440x900/japanese": {
-      "text-fits": 1
     },
     "client:shape-surveil/you/375x647/japanese": {
       "text-overlap": 1
@@ -941,23 +833,8 @@
     "client:undercity-room/you/1024x640": {
       "overlap": 1
     },
-    "client:undercity-sewers/surveil-keeps-the-top-card-on-the-library/you/375x647/doubled": {
-      "text-fits": 1
-    },
-    "client:undercity-sewers/surveil-puts-the-top-card-into-the-graveyard-0/you/1024x640": {
-      "text-fits": 1
-    },
-    "client:undercity-sewers/surveil-puts-the-top-card-into-the-graveyard-0/you/1440x900/doubled": {
-      "text-fits": 1
-    },
-    "client:undercity-sewers/surveil-puts-the-top-card-into-the-graveyard-0/you/1440x900/japanese": {
-      "text-fits": 1
-    },
     "client:undercity-sewers/surveil-puts-the-top-card-into-the-graveyard-0/you/375x647/japanese": {
       "text-overlap": 1
-    },
-    "client:undercity-sewers/surveil-puts-the-top-card-into-the-graveyard/you/375x647/doubled": {
-      "text-fits": 1
     },
     "client:uro-titan-of-natures-wrath/uro-escapes-by-exiling-five-of-six-cards-0/you/1024x640": {
       "overlap": 1,
