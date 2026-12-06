@@ -153,7 +153,10 @@ opt-level = 3
 # The client core and the inspector at opt-level 2. Unoptimized, every interface test
 # (`just client test`) took about 270 CPU-seconds; at opt-level 2 it takes about 110. The rebuild
 # after a one-line edit to `beryl_scene` stays about 2 s. Optimizing the session crates as well
-# saved nothing more.
+# saved nothing more. The test profile inherits these overrides. In two paired warm rebuild trials,
+# lowering both to opt-level 1 cut combined client and two-package Nextest build CPU from 26.4 to
+# 22.7 s, but six passing native checks rose from 85.2 to 94.7 CPU-seconds. Projected onto fleet
+# usage, the native-test increase alone costs about 71 CPU-hours per week versus 28 saved building.
 [profile.dev.package.app_client]
 opt-level = 2
 [profile.dev.package.beryl_inspect]
