@@ -767,11 +767,11 @@ just efficiency cpu
   with clock speed and contention (`docs/ignite.md`). Where a machine reports
   only `cpu_seconds` (cloud workers and Windows machines such as `cygnus`),
   `cpu_seconds` is converted at that machine's measured instructions-per-second
-  rate if it has any instruction records, otherwise at the fleet's measured
-  rate (`sum(instructions) / sum(cpu_seconds)` over all records that report
-  both; 8.33 billion instructions/s on the fleet as of 2026-12-06, with
-  `jarvis` at 8.89 B/s and `multivac` at 7.29 B/s). A store with no instruction
-  records at all falls back to 8.30 B/s.
+  rate if it has any instruction records, otherwise at the fleet's measured rate
+  (`sum(instructions) / sum(cpu_seconds)` over all records that report both;
+  8.33 billion instructions/s on the fleet as of 2026-12-06, with `jarvis` at
+  8.89 B/s and `multivac` at 7.29 B/s). A store with no instruction records at
+  all falls back to 8.30 B/s.
 - **Denominator (delivered work):** landed tickets in `ignite_tickets`,
   excluding non-deliverable overhead: regression repairs (`repair = 1` or label
   `regression`), fleet faults (`justiciar`, `fault`) and vizier rounds
@@ -793,20 +793,20 @@ just efficiency cpu
   median for 1–20 min, 17.6 T for 21–45 min, 24.3 T for 46–90 min, 29.4 T for
   91–180 min, 49.2 T for 181–360 min; Spearman rank correlation 0.321). By
   contrast, `tier` (`tier:high`/`opus`/`fable` vs `tier:light`/`sonnet`) barely
-  separates CPU (34.1 T vs 30.9 T mean, 1.10x ratio; Spearman 0.104 on
-  estimated tickets, OLS R² 0.002), because tier reflects model difficulty
-  rather than build and test CPU. Plain landing count ignores ticket size
-  altogether: between 2026-11-21..27 and 2026-11-28..12-04, average ticket size
-  grew and CPU per plain landing jumped +34.4% (47.4 to 63.7 T/landing), while
-  CPU per estimated work-hour moved +11.3% (41.7 to 46.5 T/est work h).
+  separates CPU (34.1 T vs 30.9 T mean, 1.10x ratio; Spearman 0.104 on estimated
+  tickets, OLS R² 0.002), because tier reflects model difficulty rather than
+  build and test CPU. Plain landing count ignores ticket size altogether:
+  between 2026-11-21..27 and 2026-11-28..12-04, average ticket size grew and CPU
+  per plain landing jumped +34.4% (47.4 to 63.7 T/landing), while CPU per
+  estimated work-hour moved +11.3% (41.7 to 46.5 T/est work h).
 - **Decomposition:** every `ignite_records` row falls into one of four buckets:
-  - `tip`: `class = 'tip'` (tip verification builds and checks; tip
-    verification runs per tip round rather than per landing, so its cost per
-    work-hour falls as more work lands per round).
-  - `gate`: `class = 'land'` (`ignite land` builds and checks), `class = 'agent'`
-    with `verb = 'check'`, and `agent/build` rows whose interval
-    `[at - wall_seconds - queued_seconds, at]` overlaps or ends within 15
-    seconds of an `agent/check` row in the same `(machine, session)`.
+  - `tip`: `class = 'tip'` (tip verification builds and checks; tip verification
+    runs per tip round rather than per landing, so its cost per work-hour falls
+    as more work lands per round).
+  - `gate`: `class = 'land'` (`ignite land` builds and checks),
+    `class = 'agent'` with `verb = 'check'`, and `agent/build` rows whose
+    interval `[at - wall_seconds - queued_seconds, at]` overlaps or ends within
+    15 seconds of an `agent/check` row in the same `(machine, session)`.
   - `dev`: `class = 'agent'` with `verb = 'test'`, plus `agent/build` rows
     outside a gate.
   - `rest`: `idle`, `batch`, `agent/why` and any other class or verb.
@@ -820,14 +820,14 @@ just efficiency cpu
     the two non-overlapping weeks differed by 11.3% (41.7 vs 46.5). Treat a
     week-to-week move below ~12% as noise and a sustained move above ~15% as a
     real change.
-  - Known change check: after `fc33db2c` on 2026-11-25 (making commands wait
-    for a tree's build seed before starting), cold compiler CPU in
+  - Known change check: after `fc33db2c` on 2026-11-25 (making commands wait for
+    a tree's build seed before starting), cold compiler CPU in
     `ignite_build_units` fell from 42.8 h (76% of build CPU) on 2026-11-24 to
-    23.7 h (19%) on 2026-11-26, and the daily metric dropped to its lowest
-    point in the history. Conversely, when cold builds climbed to 101–139 h/day
-    on 2026-12-03..05 alongside the `cygnus` test surge, both the daily metric
-    and the 7-day window rose immediately, with the decomposition pointing to
-    `dev` and `gate`.
+    23.7 h (19%) on 2026-11-26, and the daily metric dropped to its lowest point
+    in the history. Conversely, when cold builds climbed to 101–139 h/day on
+    2026-12-03..05 alongside the `cygnus` test surge, both the daily metric and
+    the 7-day window rose immediately, with the decomposition pointing to `dev`
+    and `gate`.
 
 ## CI accounting
 
