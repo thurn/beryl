@@ -2,8 +2,9 @@
 //! float of the flat layer (`floats::PILE_COUNT`; docs/beryl-3d.md, "Floats"). It
 //! shows only while the pointer is over the pile, at once, as a tooltip naming
 //! the zone and the count ("Graveyard · 5"). The tooltip is centred over the
-//! middle of the viewer's pile and under the foot of the opponent's. An empty
-//! pile shows none. The stack shows its count from four items onward.
+//! middle of the viewer's pile on desktop, above its top edge on phone, and
+//! under the foot of the opponent's. An empty pile shows none. The stack shows
+//! its count from four items onward.
 //!
 //! A pile's count changes as the table takes the view a script leads to. Every
 //! count the scripts to come will show is laid out ahead, as each update arrives

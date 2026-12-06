@@ -336,15 +336,6 @@
     "client:story/game_hud/long-name-notice-phone/you/430x932": {
       "text-fits": 1
     },
-    "client:story/game_hud/table-focus-pile-phone/you/375x647": {
-      "text-overlap": 1
-    },
-    "client:story/game_hud/table-focus-pile-phone/you/393x759": {
-      "text-overlap": 1
-    },
-    "client:story/game_hud/table-focus-pile-phone/you/430x932": {
-      "text-overlap": 1
-    },
     "client:story/game_hud/transformed-desktop/you/1024x640": {
       "reachable": 1
     },
