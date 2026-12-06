@@ -44,10 +44,6 @@
     },
     "client:lurrus-of-the-dream-den/the-companion-action-waits-for-its-players-main-phase/you/5120x1440": {
       "overlap": 1
-    },
-    "client:screen/table-left/you/5120x1440": {
-      "reachable": 6,
-      "text-overlap": 1
     }
   }
 }

@@ -130,7 +130,9 @@ pub(super) fn table(state: &State, input: Inputs<'_>) -> Element {
     let connection = view.and_then(|view| {
         let top = profile
             .slot(SlotName::ManualConnection)
-            .map_or_else(|| link::top(window.size, metrics.link), |slot| slot.rect.y);
+            .expect("validated manual connection slot")
+            .rect
+            .y;
         link::banner(
             view,
             window.size,

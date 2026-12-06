@@ -81,10 +81,3 @@ pub fn banner(
     ));
     Some(shown)
 }
-
-/// The desktop banner's offset, matching the web's `.table-link` padding. Compact
-/// profiles give the banner a slot below the opponent's life text.
-#[must_use]
-pub fn top(window: Size, metrics: LinkBanner) -> f32 {
-    metrics.top.min(metrics.top_share * window.height)
-}

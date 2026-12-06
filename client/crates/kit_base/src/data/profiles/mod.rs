@@ -558,7 +558,6 @@ impl ProfileData {
             SlotName::BugHint
             | SlotName::BugSheet
             | SlotName::BugTools
-            | SlotName::ManualConnection
             | SlotName::ManualLog
             | SlotName::ManualMenu
             | SlotName::ManualNext
@@ -591,6 +590,7 @@ impl ProfileData {
             | SlotName::PromptDock
             | SlotName::PromptStacked => floating_prompt,
             SlotName::Log
+            | SlotName::ManualConnection
             | SlotName::Opening
             | SlotName::PlayerOpponent
             | SlotName::PlayerYou

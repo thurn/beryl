@@ -108,10 +108,6 @@ pub struct DropTarget {
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct LinkBanner {
-    #[serde(deserialize_with = "nonnegative")]
-    pub top: f32,
-    #[serde(deserialize_with = "fraction")]
-    pub top_share: f32,
     #[serde(deserialize_with = "positive")]
     pub width: f32,
 }

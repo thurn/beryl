@@ -244,6 +244,7 @@
     "prompt.wheel": {"region": "safe_area", "inset": [0, 45, 46, 0], "max_width": 208, "max_height": 236, "align_x": "end", "align_y": "end"},
     "player.you": { "region": "player_you", "max_width": 272, "max_height": 116, "align_x": "center", "align_y": "center" },
     "player.opponent": { "region": "player_opponent", "max_width": 272, "max_height": 116, "align_x": "center", "align_y": "center" },
+    "manual.connection": { "region": "below_player_opponent", "inset": [64, 0, 0, 0] },
     "opening": {
       "region": "window",
       "inset": [92, 0, 0, 0]
