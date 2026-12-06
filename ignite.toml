@@ -522,6 +522,7 @@ skips.client-autoplay = "its Linux results are deferred, and in a 4-core contain
 # landing could not list them.
 skips.client-interface-frame-limits = "its Linux results are deferred, and building the client for it was OOM-killed in a 15 GB container"
 skips.client-frame-counts = "its Linux results are deferred, and building the client for it was OOM-killed in a 15 GB container"
+skips.client-startup-counts = "its Linux results are deferred, and a container has no calibrated beryl3d-bench guest or room to build the client"
 skips.client-frame-trend = "its Linux results are deferred, and building the client for it was OOM-killed in a 15 GB container"
 skips.client-clippy = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
 skips.native-app = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's build takes 20 minutes and 14 GB beside the engine's 17 GB"

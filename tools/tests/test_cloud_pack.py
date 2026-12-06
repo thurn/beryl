@@ -118,6 +118,28 @@ def test_declared_builds_cover_the_engine_but_not_the_skipped_client_families() 
         assert absent not in names
 
 
+def test_every_deferred_linux_client_regression_family_is_skipped_on_cloud() -> None:
+    config = tomllib.loads((REPO / "ignite.toml").read_text())
+    cloud = config["pool"]["cloud"]
+    skips = set(cloud["skips"])
+    assert "client/**" in cloud["refuse_paths"]
+    missing: list[str] = []
+    for path in sorted((REPO / "ignite/checks").glob("*.toml")):
+        families = tomllib.loads(path.read_text()).get("family", {})
+        for name, family in families.items():
+            if not name.startswith("client-"):
+                continue
+            if family.get("kind", "regression") != "regression":
+                continue
+            if "linux" not in family.get("defer_platforms", []):
+                continue
+            if name not in skips:
+                missing.append(name)
+    assert (
+        missing == []
+    ), f"deferred Linux client families missing from [pool.cloud] skips: {missing}"
+
+
 def test_skipping_client_test_excludes_its_product() -> None:
     declared = tomllib.loads(CHECKS)
     skips = {"client-test": "deferred", "skipped": "too slow in a container"}
