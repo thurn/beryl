@@ -218,3 +218,23 @@ fn queueing_lines_wakes_the_sender_and_a_tool_result_reaches_the_hub_with_its_ca
         .unwrap();
     assert_eq!((result.text.as_str(), result.call), ("hi", Some(1)));
 }
+
+/// A turn that `ignite tell --now` ended gets a last line saying Ignite ended it, after the
+/// lines its log already gave, so the dashboard does not show the CLI's own failure as the end.
+#[test]
+fn a_turn_cut_for_a_message_ends_its_digest_with_a_note() {
+    let mut rig = Rig::new();
+    rig.daemon = rig.daemon.with_machine(MachineId::new("m-1").unwrap());
+    let hub = FakeHub::default();
+    let session = SessionId::new("cli-claude-0a1b2c3d").unwrap();
+    rig.daemon
+        .send_digest("claude", &session, Some(&ticket()), 1, CLAUDE);
+    rig.daemon.send_cut_note(&session, Some(&ticket()), 1);
+    flush(&rig, &hub);
+    let held = hub.transcript_lines();
+    let last = held.last().unwrap();
+    assert_eq!(
+        (last.index, last.kind, last.text.as_str()),
+        (2, TranscriptKind::Result, crate::clid::transcript::CUT_FOR_MESSAGE)
+    );
+}

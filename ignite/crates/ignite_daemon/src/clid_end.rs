@@ -54,6 +54,12 @@ impl CliDaemon {
         {
             self.turns.record_worker_memory(&session, number);
         }
+        let ended = slot_of(row);
+        if let (Some(session), Ok(number)) = (&ended.session, u32::try_from(turn.turn))
+            && super::lock(&self.cut).remove(&(session.clone(), number))
+        {
+            self.send_cut_note(session, ended.ticket.as_ref(), number);
+        }
         let app = self.app(&row.app)?.app.clone();
         let end = forced.unwrap_or_else(|| app.classify(events, exit));
         let mut slot = slot_of(row);

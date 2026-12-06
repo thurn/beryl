@@ -27,7 +27,7 @@
 //! [`Effects`] takes usage samples, costs, holds and reports, and [`Host`] reports who
 //! holds each ticket and which verbs are running, and releases tickets.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -333,6 +333,9 @@ pub struct CliDaemon {
     /// How many lines of each turn's digest (by session and turn) are in the outbox, as far as
     /// this daemon knows. A restart forgets it, and the hub drops the repeats.
     sent: Mutex<BTreeMap<(SessionId, u32), usize>>,
+    /// The turns (by session and turn) that an urgent message ended, so their end is noted in
+    /// the digest as Ignite's doing (see `transcript::CUT_FOR_MESSAGE`). A restart forgets it.
+    cut: Mutex<BTreeSet<(SessionId, u32)>>,
     /// Held while a hand-off chooses a slot and claims it, so threads handing off tickets take
     /// slots one at a time (see `claim::open_slot`).
     opening: Mutex<()>,
@@ -425,6 +428,7 @@ impl CliDaemon {
             hidden: Mutex::new(BTreeMap::new()),
             machine: None,
             sent: Mutex::new(BTreeMap::new()),
+            cut: Mutex::new(BTreeSet::new()),
             opening: Mutex::new(()),
         }
     }

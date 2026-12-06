@@ -18,12 +18,18 @@
 use ignite_core::cli::digest as app_digest;
 use ignite_core::ids::{SessionId, TicketId};
 use ignite_core::protocol::cli::{
-    DIGEST_LINE_CHARS, TranscriptAppend, TranscriptLine, TranscriptSession,
+    DIGEST_LINE_CHARS, TranscriptAppend, TranscriptKind, TranscriptLine, TranscriptSession,
 };
 use ignite_core::traits::Result;
 use ignite_store::local::cli_slots as store;
 
 use super::{CliDaemon, lock, read};
+
+/// The digest line that follows a turn an urgent message ended. The CLI's own last line for
+/// such a turn reads like a failure (Antigravity prints `failed: interrupted`), though Ignite
+/// ended it on purpose and the next turn opens with the message.
+pub const CUT_FOR_MESSAGE: &str =
+    "ended by Ignite to deliver an urgent message; the next turn opens with it";
 
 /// `text` cut to [`DIGEST_LINE_CHARS`] characters, with an ellipsis where it was cut.
 fn cut(text: &str) -> String {
@@ -125,6 +131,40 @@ impl CliDaemon {
                 lock(&self.sent).insert(key, count);
             }
             Err(error) => eprintln!("ignite: could not queue the digest of {session}: {error}"),
+        }
+    }
+
+    /// Queues [`CUT_FOR_MESSAGE`] as the last line of the turn's digest, after every line
+    /// already queued. The turn has ended, so its log gains no line that would take its place.
+    pub(super) fn send_cut_note(&self, session: &SessionId, ticket: Option<&TicketId>, turn: u32) {
+        let Some(machine) = self.machine.clone() else {
+            return;
+        };
+        let key = (session.clone(), turn);
+        let index = lock(&self.sent).get(&key).copied().unwrap_or(0);
+        let now = self.now();
+        let append = TranscriptAppend {
+            machine,
+            lines: vec![TranscriptLine {
+                session: session.clone(),
+                ticket: ticket.cloned(),
+                turn,
+                index: u32::try_from(index).unwrap_or(u32::MAX),
+                kind: TranscriptKind::Result,
+                text: CUT_FOR_MESSAGE.to_owned(),
+                at: Some(now),
+                call: None,
+            }],
+            sessions: Vec::new(),
+        };
+        let queued = self
+            .database(|conn| Ok(crate::outbox::push_transcript(conn, &append, now)))
+            .and_then(|result| result);
+        match queued {
+            Ok(()) => {
+                lock(&self.sent).insert(key, index + 1);
+            }
+            Err(error) => eprintln!("ignite: could not queue the end of {session}'s turn: {error}"),
         }
     }
 

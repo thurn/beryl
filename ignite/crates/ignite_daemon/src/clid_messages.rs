@@ -86,6 +86,7 @@ impl CliDaemon {
             urgent && slot.state == SlotState::Running && self.host.ending_ticket(session);
         if urgent && slot.state == SlotState::Running && !landing {
             return Ok(if self.turns.end(session, slot.turn)? {
+                super::lock(&self.cut).insert((session.clone(), slot.turn));
                 Delivery::TurnEnded
             } else {
                 Delivery::NoProcess
