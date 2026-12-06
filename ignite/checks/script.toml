@@ -131,12 +131,13 @@ inputs = [
 # Build the desktop host with test-hooks and two game libraries with different commits, then
 # swap between them headlessly (offscreen, and with a standalone CAMetalLayer on macOS) and
 # exercise the startup-failure and abort recovery paths of the launch guard.
-# Windows is deferred because no fleet machine runs Windows.
+# Windows is deferred because no fleet machine runs Windows, and Linux like cygnus's other
+# Linux families.
 [family.native-swap]
 kind = "regression"
 adapter = "jsonl"
-platforms = ["macos", "windows"]
-defer_platforms = ["windows"]
+platforms = ["macos", "windows", "linux"]
+defer_platforms = ["windows", "linux"]
 # Only desktop host, update, and library handoff work needs a worker that can run the swap.
 # Shared client and engine changes still invalidate the check through its inputs below.
 dispatch_paths = [

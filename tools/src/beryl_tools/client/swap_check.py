@@ -84,11 +84,19 @@ class RunResult:
 
 
 def library_filename() -> str:
-    return "libberyl_game.dylib" if sys.platform == "darwin" else "beryl_game.dll"
+    if sys.platform == "darwin":
+        return "libberyl_game.dylib"
+    if sys.platform == "win32":
+        return "beryl_game.dll"
+    return "libberyl_game.so"
 
 
 def platform_name() -> str:
-    return "macos-arm64" if sys.platform == "darwin" else "windows-x64"
+    if sys.platform == "darwin":
+        return "macos-arm64"
+    if sys.platform == "win32":
+        return "windows-x64"
+    return "linux-x64"
 
 
 def stub_filename(name: str) -> str:
@@ -180,7 +188,9 @@ def data_dir_for_home(home: Path) -> Path:
     """Matches `beryl_update::installed_base()` for a temporary `HOME` or `APPDATA`."""
     if sys.platform == "win32":
         return home / BUNDLE_ID
-    return home / "Library" / "Application Support" / BUNDLE_ID
+    if sys.platform == "darwin":
+        return home / "Library" / "Application Support" / BUNDLE_ID
+    return home / ".local" / "share" / BUNDLE_ID
 
 
 def link_or_copy(src: Path, dst: Path) -> None:
@@ -309,6 +319,8 @@ def run_host(host: Path, home: Path, args: list[str]) -> RunResult:
         env["APPDATA"] = str(home)
     else:
         env["HOME"] = str(home)
+        if sys.platform.startswith("linux"):
+            env.pop("XDG_DATA_HOME", None)
     env["BERYL_NO_DIALOG"] = "1"
 
     process = subprocess.Popen(
