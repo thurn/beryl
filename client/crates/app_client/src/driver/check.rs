@@ -69,6 +69,27 @@ pub struct TimelineStep {
     pub own: bool,
 }
 
+/// The rules whose faults [`Page::check_over_time`] finds as [`Page::check_all`] does. The
+/// segment checks find `Jump`, `RestPlacement`, `StepTime` and `Crowded` from the record of the
+/// scripts, the life orb's anchor finds `Jump` and the face checks and "every step shown" find
+/// `StepShown`.
+pub const OVER_TIME: [Rule; 5] = [
+    Rule::Jump,
+    Rule::RestPlacement,
+    Rule::StepTime,
+    Rule::StepShown,
+    Rule::Crowded,
+];
+
+/// Which checks a pass over a recording runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Scope {
+    /// Every interface check.
+    Every,
+    /// Only the checks that find the rules of [`OVER_TIME`].
+    OverTime,
+}
+
 /// Which frames `check_all` evaluates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -215,21 +236,24 @@ impl Page {
         self.check_observing(mode, |_| {})
     }
 
-    /// [`Self::check_all`] without the keyboard-navigation check, for differential checks of
-    /// other rules.
-    pub fn check_all_without_navigation(&mut self, mode: Mode) -> Checked {
-        self.check_observing_with(mode, false, |_| {})
+    /// [`Self::check_all`] limited to the checks that judge how the recording plays over time,
+    /// whose faults are the rules of [`OVER_TIME`]: the segment checks, "every step shown", the
+    /// face checks and the life orb's anchor. The checks that judge each frame on its own
+    /// (layout, overlap, text, navigation) are left out. Those were about four fifths of the
+    /// differential test's CPU while it compared none of their faults.
+    pub fn check_over_time(&mut self, mode: Mode) -> Checked {
+        self.check_observing_with(mode, Scope::OverTime, |_| {})
     }
 
     /// Runs the same audit and lets an inspector observe each checked frame.
     pub fn check_observing(&mut self, mode: Mode, observe: impl FnMut(&Frame)) -> Checked {
-        self.check_observing_with(mode, true, observe)
+        self.check_observing_with(mode, Scope::Every, observe)
     }
 
     fn check_observing_with(
         &mut self,
         mode: Mode,
-        check_navigation: bool,
+        scope: Scope,
         mut observe: impl FnMut(&Frame),
     ) -> Checked {
         let (played, end) = self.played();
@@ -273,8 +297,10 @@ impl Page {
             let frame = page.client.last_frame();
             if checked.contains(&t) {
                 observe(frame);
-                faults.extend(game_probe::agent::check(frame, &context));
-                if check_navigation {
+                game_probe::agent::face_check::check_frame(&face_checks, frame, t, &mut faults);
+                life_anchors.check(frame, &context, &mut tally, &mut faults);
+                if scope == Scope::Every {
+                    faults.extend(game_probe::agent::check(frame, &context));
                     tally.add(
                         Rule::Navigable,
                         page.check_navigation_into(
@@ -284,17 +310,15 @@ impl Page {
                             &mut nav_listing,
                         ),
                     );
+                    tally.frame(frame, &context);
+                    game_probe::agent::count_frame(&mut tally, frame);
+                    tally.lines(&kept, frame);
+                    if arrows_held(&kept, frame) > 0 {
+                        line_pairs += 1;
+                        faults.extend(lines_hold(&kept, frame, &context));
+                    }
+                    keep_arrows(frame, &mut kept);
                 }
-                game_probe::agent::face_check::check_frame(&face_checks, frame, t, &mut faults);
-                tally.frame(frame, &context);
-                game_probe::agent::count_frame(&mut tally, frame);
-                life_anchors.check(frame, &context, &mut tally, &mut faults);
-                tally.lines(&kept, frame);
-                if arrows_held(&kept, frame) > 0 {
-                    line_pairs += 1;
-                    faults.extend(lines_hold(&kept, frame, &context));
-                }
-                keep_arrows(frame, &mut kept);
             }
             if sampled.contains(&t) {
                 for step in judged

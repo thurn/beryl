@@ -35,7 +35,7 @@ use beryl_protocol::protocol::Side;
 use beryl_protocol::script::Verb;
 use glam::Vec2;
 
-pub use check::{Mode, StepMoment, TimelineStep};
+pub use check::{Mode, OVER_TIME, StepMoment, TimelineStep};
 pub use game_probe::driver::{
     Action, Duration, Element, KeyChord, Moment, Name, OPEN, Offset, ParseError, RECORDINGS,
     REPLY_DELAY, TICK, key_code, plays_on, point,

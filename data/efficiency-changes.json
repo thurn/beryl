@@ -1620,5 +1620,10 @@
     "label": "The client workspace's root manifest moved from `client/Cargo.toml` to the repository root, above `engine/`, with `client/.cargo/config.toml` keeping `client/Cargo.lock` and `client/target`. Cargo now hashes the engine crates a client build compiles by their path relative to the workspace root instead of their absolute path, so their units, and the client crates above them, are the same in every tree, and seeding copies a donor's `client/target` like `engine/target`. In a two-tree experiment the first client build after a copy compiled 0 crates in 0.6 CPU-seconds, against 95 crates in 810 CPU-seconds before.",
     "metric": "bead.core-minutes",
     "expect": "down"
+  },
+  {
+    "label": "The client-test differential test (`differential::the_check_times_find_every_planted_fault`) runs only the checks that judge how a recording plays over time (`Page::check_over_time`): the segment checks, every step shown, the face checks and the life orb's anchor, which find every rule it plants. It no longer runs the layout, overlap and text checks on each of about 540,000 frames only to discard their faults, and it plays only as many of its drawn recordings as its sample needs. The test cost 888 CPU-seconds on jarvis, about a third of an uncached client-test run, and costs 271, with the same faults found.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

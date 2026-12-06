@@ -1,10 +1,12 @@
 //! The differential test of the interface test runner (docs/beryl-3d.md, "Test speed"): on a
 //! fixed sample of tests, each kind of fault is planted at a seeded random tick, and every fault
 //! of the planted rule that checking every tick finds must be found at the check times too.
-//! Other rules remain covered by the ordinary recording checks; a background text overlap
+//! Each pass runs only the checks that judge how a recording plays over time
+//! (`Page::check_over_time`), which find every planted rule. The checks that judge each frame
+//! on its own remain covered by the ordinary recording checks, and a background text overlap
 //! must not make a jump planting fail its comparison.
 
-use app_client::driver::{Checked, Mode, StepMoment, TICK};
+use app_client::driver::{Checked, Mode, OVER_TIME, StepMoment, TICK};
 use beryl_inspect::pages::Windows;
 use beryl_inspect::runner::{self, Test};
 use game_play::play::record::Planted;
@@ -93,48 +95,40 @@ fn plantings() -> Vec<Planting> {
     }
     // Each drawn test's steps that begin before its recording ends, from its first play, with
     // the time of that end; a test with none has nowhere to plant. A step may run past the end
-    // (an announcement that moves nothing), where no check looks.
-    let steps = runner::each(&drawn, |&at| {
-        runner::caught(|| {
-            tests[at].page().map(|mut page| {
-                let end = page.moments().last().map_or(0, |(_, at)| at.0);
-                let steps: Vec<StepMoment> = page
-                    .steps()
-                    .into_iter()
-                    .filter(|step| step.from <= end)
-                    .collect();
-                (steps, end)
-            })
-        })
-        .ok()
-        .and_then(Result::ok)
-        .unwrap_or_default()
-    });
+    // (an announcement that moves nothing), where no check looks. The drawn tests are played in
+    // batches of `SAMPLE`, in order, until the sample is full. Playing all of them took about a
+    // sixth of the test's time, and about three quarters of them were never planted.
     let mut plantings = Vec::new();
-    for (&at_test, (steps, end)) in drawn.iter().zip(steps) {
-        if steps.is_empty() {
-            continue;
-        }
+    for batch in drawn.chunks(SAMPLE) {
         if plantings.len() == SAMPLE * KINDS.len() {
             break;
         }
-        for (kind, rule) in KINDS {
-            let step = &steps[random.below(steps.len())];
-            // A tick of the clock inside the step and the recording, or the step's start if
-            // that span holds no tick.
-            let first = step.from.div_ceil(TICK.0);
-            let last = step.to.min(end) / TICK.0;
-            let at = if last < first {
-                step.from
-            } else {
-                (first + random.next() % (last - first + 1)) * TICK.0
-            };
-            plantings.push(Planting {
-                test: tests[at_test].clone(),
-                kind,
-                rule,
-                at,
-            });
+        let steps = runner::each(batch, |&at| steps_of(&tests[at]));
+        for (&at_test, (steps, end)) in batch.iter().zip(steps) {
+            if steps.is_empty() {
+                continue;
+            }
+            if plantings.len() == SAMPLE * KINDS.len() {
+                break;
+            }
+            for (kind, rule) in KINDS {
+                let step = &steps[random.below(steps.len())];
+                // A tick of the clock inside the step and the recording, or the step's start if
+                // that span holds no tick.
+                let first = step.from.div_ceil(TICK.0);
+                let last = step.to.min(end) / TICK.0;
+                let at = if last < first {
+                    step.from
+                } else {
+                    (first + random.next() % (last - first + 1)) * TICK.0
+                };
+                plantings.push(Planting {
+                    test: tests[at_test].clone(),
+                    kind,
+                    rule,
+                    at,
+                });
+            }
         }
     }
     assert_eq!(
@@ -145,14 +139,33 @@ fn plantings() -> Vec<Planting> {
     plantings
 }
 
+/// The steps of `test` that begin before its recording ends, with the time of that end, or none
+/// when it cannot be played.
+fn steps_of(test: &Test) -> (Vec<StepMoment>, u64) {
+    runner::caught(|| {
+        test.page().map(|mut page| {
+            let end = page.moments().last().map_or(0, |(_, at)| at.0);
+            let steps: Vec<StepMoment> = page
+                .steps()
+                .into_iter()
+                .filter(|step| step.from <= end)
+                .collect();
+            (steps, end)
+        })
+    })
+    .ok()
+    .and_then(Result::ok)
+    .unwrap_or_default()
+}
+
 /// Plants one fault, checks the test both ways and compares them.
 fn plant(planting: &Planting) -> Result<Compared, String> {
     let mut page = planting.test.page()?;
     page.plant(planting.kind, planting.at)
         .map_err(|e| e.to_string())?;
     runner::caught(|| {
-        let sparse = page.check_all_without_navigation(Mode::AtCheckTimes);
-        let every = page.check_all_without_navigation(Mode::EveryTick);
+        let sparse = page.check_over_time(Mode::AtCheckTimes);
+        let every = page.check_over_time(Mode::EveryTick);
         let found = keys(&sparse);
         let missed = every
             .faults
@@ -180,6 +193,12 @@ fn plant(planting: &Planting) -> Result<Compared, String> {
 
 #[test]
 fn the_check_times_find_every_planted_fault() {
+    for (_, rule) in KINDS {
+        assert!(
+            OVER_TIME.contains(&rule),
+            "{rule:?} is planted but the over-time checks do not find it"
+        );
+    }
     let plantings = plantings();
     let results = runner::each(&plantings, plant);
     let mut misses = Vec::new();
@@ -222,4 +241,48 @@ fn the_check_times_find_every_planted_fault() {
             "no planted {kind:?} was found anywhere: the planting does nothing on these tests"
         );
     }
+}
+
+/// `Page::check_over_time` finds the same faults of its rules as `Page::check_all`, with each
+/// kind planted on a recording, so the differential test above compares what every check would
+/// find.
+#[test]
+fn the_over_time_checks_find_what_every_check_finds_of_their_rules() {
+    let size = kit_ui::input::Size {
+        width: 1600.0,
+        height: 900.0,
+    };
+    let open = || {
+        beryl_inspect::pages::page(
+            "pay-default",
+            beryl_protocol::protocol::Side::You,
+            SizeClass::Regular,
+            size,
+        )
+        .unwrap_or_else(|why| panic!("{why}"))
+    };
+    let steps = open().steps();
+    let middle = steps[steps.len() / 2].middle;
+    let of_their_rules = |checked: Checked| -> Vec<(Rule, Vec<String>, u64)> {
+        checked
+            .faults
+            .iter()
+            .filter(|fault| OVER_TIME.contains(&fault.rule))
+            .map(|fault| (fault.rule, key(fault).1, fault.at))
+            .collect()
+    };
+    let mut planted_found = 0;
+    for (kind, rule) in KINDS {
+        let mut page = open();
+        page.plant(kind, middle)
+            .unwrap_or_else(|why| panic!("{why}"));
+        let over_time = of_their_rules(page.check_over_time(Mode::AtCheckTimes));
+        planted_found += over_time.iter().filter(|fault| fault.0 == rule).count();
+        assert_eq!(
+            over_time,
+            of_their_rules(page.check_all(Mode::AtCheckTimes)),
+            "with {kind:?} planted"
+        );
+    }
+    assert!(planted_found > 0, "no planted fault was found to compare");
 }
