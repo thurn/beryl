@@ -63,6 +63,7 @@ mod manual_controls;
 mod manual_drop;
 mod manual_start;
 mod manual_viewer;
+mod nav_edges;
 mod nav_gestures;
 mod nav_input;
 mod nav_routing;
