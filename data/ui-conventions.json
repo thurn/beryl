@@ -2663,11 +2663,6 @@
     },
     {
       "kind": "not-seen",
-      "name": "A second outline for a selection",
-      "rule": "With Colourblind indicators on, a selected card or life orb has two concentric outlines. A creature that can attack and a card that can be played each have one outline."
-    },
-    {
-      "kind": "not-seen",
       "name": "A spell that ends the turn",
       "rule": "When a resolving spell ends the turn, play goes on to the cleanup step with no banner of its own: the turn is cut short as any turn ends, and the spell goes to its owner's pile (a shared-deck game's shared exile pile) in the move it would make at any other time. Arena's recordings show no spell that ends the turn."
     },
@@ -2855,6 +2850,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "Colourblind indicators",
+      "rule": "Colourblind indicators are off by default so the default look matches Arena. When on, the table switches to a colourblind-safe palette that uses blue where the default uses green for a friendly target and orange where it uses red for an opposing target. A target arrow from you is a solid line and one from the opponent is dashed with a double-chevron head; a targeted card's outline matches its arrow, solid for your target and dashed for the opponent's. A selected card or life orb has two concentric outlines, while a creature that can attack and a card that can be played each have one outline."
+    },
+    {
+      "kind": "not-seen",
       "name": "Controller play",
       "rule": "Desktop hosts support game controllers using a snapping focus highlight rather than a stick-driven cursor. The d-pad and left stick move focus, the bottom face button confirms, the right face button cancels, the left face button inspects, the top face button triggers the primary action, the shoulders cycle groups, the right stick scrolls, the left trigger undoes, the right trigger holds full control while held, and Start opens Settings. Button prompts use Xbox positional names in the Input tab and are not drawn on the table.",
       "arena": {
@@ -2929,6 +2929,11 @@
       "kind": "not-seen",
       "name": "Focus highlight on table targets",
       "rule": "While keyboard or controller navigation is in use, the focused card, stack ability or pile wears the hover-colored outline ring, and a focused player wears the hover-colored highlight on their life orb. Moving the mouse or touching the screen hides the highlight."
+    },
+    {
+      "kind": "not-seen",
+      "name": "Font scale",
+      "rule": "Font scale offers 100%, 115%, 130% and 150% (100% by default). It scales interface text and lets rows, buttons and press targets grow with their text, while the text on cards that Beryl draws itself stays unscaled."
     },
     {
       "kind": "not-seen",
@@ -3076,6 +3081,11 @@
       "arena": {
         "does": "Arena has a few keyboard shortcuts and no controller support."
       }
+    },
+    {
+      "kind": "not-seen",
+      "name": "Reduced motion",
+      "rule": "Reduce motion offers System (the default), On and Off, where System follows the operating system's reduce-motion preference. When reduced motion is on, looping and ambient effects hold still, one-shot effects (bursts, flares and particles) are not played while their sounds still play, and moving objects travel at the faster reduced script clock rate. Sheets, menus and screens appear and go with no transition, hover and press easing completes at once, and camera moves cut to their end."
     },
     {
       "kind": "not-seen",

@@ -1200,9 +1200,6 @@ recordings do not show them.
   and the resolving spell or ability. The cue itself takes no time.
 - **A saved table that cannot be read.** Its row on the start screen shows why
   in dim text where the 'Resume table' button would be.
-- **A second outline for a selection.** With Colourblind indicators on, a
-  selected card or life orb has two concentric outlines. A creature that can
-  attack and a card that can be played each have one outline.
 - **A spell that ends the turn.** When a resolving spell ends the turn, play
   goes on to the cleanup step with no banner of its own: the turn is cut short
   as any turn ends, and the spell goes to its owner's pile (a shared-deck game's
@@ -1348,6 +1345,15 @@ recordings do not show them.
   attacking a player or planeswalker its controller chooses gets an explicit
   choice of what it attacks, and its line stays drawn throughout (by-l26,
   by-y3sp).
+- **Colourblind indicators.** Colourblind indicators are off by default so the
+  default look matches Arena. When on, the table switches to a colourblind-safe
+  palette that uses blue where the default uses green for a friendly target and
+  orange where it uses red for an opposing target. A target arrow from you is a
+  solid line and one from the opponent is dashed with a double-chevron head; a
+  targeted card's outline matches its arrow, solid for your target and dashed
+  for the opponent's. A selected card or life orb has two concentric outlines,
+  while a creature that can attack and a card that can be played each have one
+  outline.
 - **Controller play.** Desktop hosts support game controllers using a snapping
   focus highlight rather than a stick-driven cursor. The d-pad and left stick
   move focus, the bottom face button confirms, the right face button cancels,
@@ -1399,6 +1405,9 @@ recordings do not show them.
   is in use, the focused card, stack ability or pile wears the hover-colored
   outline ring, and a focused player wears the hover-colored highlight on their
   life orb. Moving the mouse or touching the screen hides the highlight.
+- **Font scale.** Font scale offers 100%, 115%, 130% and 150% (100% by default).
+  It scales interface text and lets rows, buttons and press targets grow with
+  their text, while the text on cards that Beryl draws itself stays unscaled.
 - **FPS monitor.** Settings can show a read-only panel at the top left of the
   native client. It reports current FPS, the lowest frame rate implied by a
   frame gap in the last minute, the app’s target, the display link’s rate when
@@ -1494,6 +1503,13 @@ recordings do not show them.
   When arranging cards inside one pile or row, Confirm picks a card up, Left and
   Right move it one place, and Confirm sets it down. Arena has a few keyboard
   shortcuts and no controller support.
+- **Reduced motion.** Reduce motion offers System (the default), On and Off,
+  where System follows the operating system's reduce-motion preference. When
+  reduced motion is on, looping and ambient effects hold still, one-shot effects
+  (bursts, flares and particles) are not played while their sounds still play,
+  and moving objects travel at the faster reduced script clock rate. Sheets,
+  menus and screens appear and go with no transition, hover and press easing
+  completes at once, and camera moves cut to their end.
 - **Restricted mana.** Mana that may be spent only on some things, such as
   Eldrazi Temple's second ability, shows nothing apart from other mana: the land
   bursts and streaks as any land does, and Auto Pay and the payment never offer
