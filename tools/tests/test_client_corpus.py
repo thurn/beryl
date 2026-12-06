@@ -152,3 +152,61 @@ def test_write_atomic_text_cleans_up_temp_file_on_replace_failure(
     with pytest.raises(PermissionError):
         system.write_atomic_text(target, "{}")
     assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_sweep_writes_progress_file_when_configured(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    baseline_pack = tmp_path / "baseline.bin"
+    baseline_pack.write_bytes(encode([("opening", 0, "[]")]))
+    card_pack = tmp_path / "part.bin"
+    card_pack.write_bytes(encode([("card/cast", 0, '[{"shape":"cast"}]')]))
+    parts = [
+        corpus.Part("cards_cached", "cached-digest"),
+        corpus.Part("cards_fresh", "fresh-digest"),
+    ]
+    (tmp_path / "corpus-cached-digest.json").write_text(
+        json.dumps({"missing": [], "faults": [], "tests": 1}), encoding="utf-8"
+    )
+
+    def inspect(
+        _binary: Path, _selected: Path, operation: str, baseline: str
+    ) -> subprocess.CompletedProcess[str]:
+        if operation == "--snapshot":
+            Path(baseline).write_text("snap")
+            return subprocess.CompletedProcess[str]([], 0, "", "")
+        return subprocess.CompletedProcess[str](
+            [], 0, json.dumps({"missing": [], "faults": [], "tests": 3}), ""
+        )
+
+    monkeypatch.setattr(corpus.client_paths, "cache", lambda: tmp_path)
+    monkeypatch.setattr(corpus.card_files, "implemented", lambda: {})
+    monkeypatch.setattr(corpus, "inspect", inspect)
+    monkeypatch.setattr(
+        pack,
+        "record",
+        lambda _binary, *selection: card_pack if selection else baseline_pack,
+    )
+
+    monkeypatch.delenv(corpus.PROGRESS_ENV, raising=False)
+    assert [
+        part.crate for part, _ in corpus.sweep(parts, Path("client"), Path("record"))
+    ] == [
+        "cards_cached",
+        "cards_fresh",
+    ]
+    (tmp_path / "corpus-fresh-digest.json").unlink()
+
+    progress = tmp_path / "progress.txt"
+    monkeypatch.setenv(corpus.PROGRESS_ENV, str(progress))
+    assert [
+        part.crate for part, _ in corpus.sweep(parts, Path("client"), Path("record"))
+    ] == [
+        "cards_cached",
+        "cards_fresh",
+    ]
+    lines = progress.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 3
+    assert "cards_cached" in lines[0]
+    assert "baseline" in lines[1]
+    assert "cards_fresh" in lines[2]

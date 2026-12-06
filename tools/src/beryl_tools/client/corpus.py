@@ -18,6 +18,7 @@ from . import pack
 from . import paths as client_paths
 
 CRATES: Path = paths.ENGINE / "cards"
+PROGRESS_ENV = "IGNITE_PROGRESS_FILE"
 UPDATE = "just client corpus --update"
 # These inputs affect every part, along with every card crate under `engine/cards`: each part is
 # checked against a baseline pack recorded from the whole catalog, so a card in one crate can
@@ -142,6 +143,14 @@ def output(done: subprocess.CompletedProcess[str], codes: tuple[int, ...]) -> st
     return done.stdout
 
 
+def _write_progress(line: str) -> None:
+    """Append a progress line when `IGNITE_PROGRESS_FILE` is set so Ignite's hang monitor sees activity."""
+    target = os.environ.get(PROGRESS_ENV)
+    if target:
+        with Path(target).open("a", encoding="utf-8") as out:
+            out.write(f"{line}\n")
+
+
 def sweep(
     pending: Iterable[Part], inspector: Path, recorder: Path
 ) -> Iterable[tuple[Part, Sweep]]:
@@ -152,6 +161,7 @@ def sweep(
         for part in pending:
             kept = client_paths.cache() / f"corpus-{part.digest}.json"
             if kept.is_file():
+                _write_progress(f"{part.crate} (cached)")
                 yield part, Sweep(**json.loads(kept.read_text(encoding="utf-8")))
                 continue
             if not baseline.is_file():
@@ -161,6 +171,7 @@ def sweep(
                 )
                 for name, path in card_files.implemented().items():
                     cards.setdefault(path.parent.parent.name, []).append(name)
+                _write_progress("baseline snapshot recorded")
             selected = pack.record(
                 recorder, "--cards", *sorted(cards.get(part.crate, []))
             )
@@ -172,6 +183,7 @@ def sweep(
             except PermissionError:
                 if not (system.WINDOWS and kept.is_file()):
                     raise
+            _write_progress(f"{part.crate}: {result.tests} tests")
             yield part, result
 
 
