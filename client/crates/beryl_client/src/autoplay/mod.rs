@@ -426,11 +426,9 @@ impl Autoplay {
                 context.at = now;
                 let waiting = client.waiting_for_reply();
                 draw(&mut client, now);
-                let nav_faults = if self.navigating {
-                    nav::reachable(&client, &context)
-                } else {
-                    Vec::new()
-                };
+                let nav_faults = (self.navigating)
+                    .then(|| nav::reachable(&client, &context))
+                    .unwrap_or_default();
                 let frame = client.last_frame();
                 let mut faults = (self.check)(frame, &context);
                 faults.extend(lines_hold(&kept, frame, &context));

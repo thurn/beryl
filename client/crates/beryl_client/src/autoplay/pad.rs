@@ -140,7 +140,7 @@ impl Pad {
                     button.name()
                 );
                 self.moves += 1;
-                let stick = if self.moves % 2 == 0 {
+                let stick = if self.moves.is_multiple_of(2) {
                     PadStick::LeftStick
                 } else {
                     PadStick::DPad

@@ -190,7 +190,7 @@ pub(super) fn deliver(client: &mut Client, action: &Action, touch: bool) {
             }
         }
         Action::Disconnect { .. } => {
-            client.handle(Input::Device(DeviceInput::Pad(PadEvent::Disconnected)))
+            client.handle(Input::Device(DeviceInput::Pad(PadEvent::Disconnected)));
         }
         Action::Pad(event) => client.handle(Input::Device(DeviceInput::Pad(*event))),
         Action::Key(code) => {
