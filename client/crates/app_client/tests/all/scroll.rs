@@ -8,8 +8,10 @@ use app_client::{Client, Config};
 use beryl_card_records::{TokenMakers, fixture_message};
 use beryl_protocol::GameUpdate;
 use beryl_protocol::ipc::FixtureMessage;
-use beryl_protocol::protocol::{CardType, ObjectId, PlayerView, RowName, Side, Why, ZoneName};
-use beryl_protocol::script::{Act, Script, Step, StepTiming};
+use beryl_protocol::protocol::{
+    CardType, ObjectId, PlayerView, RowName, Side, Status, Why, ZoneName,
+};
+use beryl_protocol::script::{Act, Notice, Script, Step, StepTiming};
 use beryl_protocol::testing::{self, ScriptBuilder, ViewBuilder, step, timing};
 use game_probe::agent::steps::rest_equals_placement;
 use game_table::table::Place;
@@ -525,6 +527,54 @@ fn a_script_played_while_a_row_scrolls_ends_where_placement_rests_each_card() {
         let found = rest_equals_placement(script);
         assert!(found.is_empty(), "{found:?}");
     }
+}
+
+/// Scrolling a row recompiles the queued scripts. The scroll must prepare the notices that
+/// compilation made, since frame preparation only sees notices added during that frame.
+#[test]
+fn scrolling_a_row_prepares_the_turn_banner_in_a_waiting_script() {
+    let mut view = lands(40).update();
+    view.view.status = Status::Playing;
+    let tap = tapping_the_last(&view.view);
+    let mut banner = tap.clone();
+    banner.view.turn.number += 1;
+    let notice = Act::Announce {
+        notice: Notice::Turn { active: Side::You },
+    };
+    let mut script = ScriptBuilder::default().beat([notice]).build();
+    script.timing = vec![timing(700.0)];
+    banner.view.script = Some(script);
+
+    // The fixture's wheel event falls while the tap plays and the banner's script still waits.
+    let messages = [view, tap, banner]
+        .iter()
+        .map(FixtureMessage::game_update)
+        .collect();
+    let mut page = Page::new(
+        crate::test_data::data(),
+        Recording(messages).into(),
+        Side::You,
+        WINDOW,
+    )
+    .expect("the page opens");
+    let point = on_card(&mut page, 2);
+    page.set_pointer_moves(vec![(ms(100).0, wheel_at(point, NOTCH_DOWN))]);
+
+    let mut saw_banner = false;
+    let checked = page.check_observing(Mode::EveryTick, |frame| {
+        saw_banner |= (frame.resolved.iter())
+            .any(|element| element.role == Role::Text && frame.name(element.name) == "Your Turn");
+    });
+    assert!(saw_banner, "the queued turn banner was drawn");
+    // The synthetic lands have no faces in the card store.
+    let faults: Vec<_> = checked
+        .faults
+        .into_iter()
+        .filter(|fault| fault.rule != Rule::BlankCard)
+        .collect();
+    assert!(faults.is_empty(), "{faults:?}");
+    page.still();
+    assert_eq!(first(&mut page), 1, "the wheel scrolled the row");
 }
 
 /// On the phone layout a crowded lands row shows two cards and ends in the middle of the

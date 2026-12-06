@@ -198,7 +198,9 @@ impl Client {
                     reason = "group offsets are exact and bounded by a u16 card count"
                 )]
                 let first = offset.x as isize;
-                if self.show.scroll_row(row, first) {}
+                if self.show.scroll_row(row, first) {
+                    self.prepare_resized();
+                }
             }
         }
     }
