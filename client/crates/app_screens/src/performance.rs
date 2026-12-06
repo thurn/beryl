@@ -2,7 +2,9 @@
 
 use std::convert::Infallible;
 
+use beryl_messages::Msg;
 use game_hud::hud::FloatFeature;
+use game_table::words::Words;
 use kit_base::atlas::Tier;
 use kit_base::tokens::{color, size, space, type_style};
 use kit_scene::{Context, Feature};
@@ -34,12 +36,18 @@ pub struct MonitorView {
     pub tier: Tier,
 }
 
+/// The monitor's state inputs, pairing [`MonitorView`] with the active [`Words`] formatter.
+pub struct MonitorInputs<'a> {
+    pub view: MonitorView,
+    pub words: &'a Words,
+}
+
 impl Feature for FpsMonitor {
     const SOURCE: &'static str = file!();
 
     type State = FrameRates;
     type Message = FrameRates;
-    type Inputs<'a> = MonitorView;
+    type Inputs<'a> = MonitorInputs<'a>;
     type ViewKey = MonitorView;
     type Command = Infallible;
     type Request = Infallible;
@@ -52,12 +60,12 @@ impl Feature for FpsMonitor {
         std::mem::replace(state, *message) != *message
     }
 
-    fn view_key(_: &FrameRates, view: &MonitorView) -> MonitorView {
-        *view
+    fn view_key(_: &FrameRates, input: &MonitorInputs<'_>) -> MonitorView {
+        input.view
     }
 
-    fn view(state: &FrameRates, view: MonitorView) -> Element {
-        monitor(*state, view)
+    fn view(state: &FrameRates, input: MonitorInputs<'_>) -> Element {
+        monitor(*state, input.view, input.words)
     }
 }
 
@@ -67,7 +75,7 @@ impl FloatFeature for FpsMonitor {
     }
 }
 
-fn monitor(rates: FrameRates, view: MonitorView) -> Element {
+fn monitor(rates: FrameRates, view: MonitorView, words: &Words) -> Element {
     let compact = view.compact;
     let accent = pace_color(rates);
     let current = row()
@@ -90,23 +98,35 @@ fn monitor(rates: FrameRates, view: MonitorView) -> Element {
                         .color(accent),
                 ),
         )
-        .child(label("FPS", color::TEXT));
+        .child(label(
+            &words.format(&Msg::screens_remaining_fps()),
+            color::TEXT,
+        ));
     let low = row()
         .align_items(Align::Center)
         .justify_content(Justify::SpaceBetween)
         .gap(space::S)
-        .child(label("1 min low", color::TEXT_DIM))
+        .child(label(
+            &words.format(&Msg::screens_remaining_one_min_low()),
+            color::TEXT_DIM,
+        ))
         .child(label(&number(rates.low), color::TEXT));
-    let target = label(&format!("{} target", number(rates.target)), color::TEXT_DIM);
-    let cadence = rates
-        .cadence
-        .map(|rate| label(&format!("{rate} Hz link"), color::TEXT_DIM));
+    let target = label(
+        &words.format(&Msg::screens_remaining_target(number(rates.target))),
+        color::TEXT_DIM,
+    );
+    let cadence = rates.cadence.map(|rate| {
+        label(
+            &words.format(&Msg::screens_remaining_hz_link(rate.to_string())),
+            color::TEXT_DIM,
+        )
+    });
     // The settings sheet's words for the graphics choices.
     let tier = label(
-        match view.tier {
-            Tier::Enhanced => "Enhanced",
-            Tier::Baseline => "Baseline",
-        },
+        &words.format(&match view.tier {
+            Tier::Enhanced => Msg::screen_quality_enhanced(),
+            Tier::Baseline => Msg::screen_quality_baseline(),
+        }),
         color::TEXT_DIM,
     );
     let panel = column()

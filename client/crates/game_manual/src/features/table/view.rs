@@ -152,11 +152,11 @@ pub(super) fn table(state: &State, input: Inputs<'_>) -> Element {
         .children(sort)
         .children(input.menu)
         .children(mana_sheet)
-        .children(
-            input
-                .overlay
-                .or_else(|| state.quitting.then(|| quit::question(window.size))),
-        )
+        .children(input.overlay.or_else(|| {
+            state
+                .quitting
+                .then(|| quit::question(window.size, hud.words))
+        }))
         .children(crate::screens::table_opening::table_opening(hud))
         .children(connection)
 }
