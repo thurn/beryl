@@ -6640,6 +6640,14 @@ to the hub as they are made:
   latest post of each window in `ticket_spend`, and a ticket's page draws them
   in its efficiency section, rolling an epic's subtree up into one band per
   ticket. A segment may name a command, which only the private listener shows.
+- On the hub's own machine, each round also runs the dashboard's fleet report
+  and posts it as one row under the source `fleet`. Only that machine runs it,
+  because only its efficiency store imports every machine's rows. The
+  dashboard's Efficiency page at `/efficiency` draws the latest report: a card
+  for each fleet metric (the CPU and token price indexes, CPU and dollars per
+  delivered landing, and repairs per 100 landings), and at
+  `/efficiency/<metric>` a chart of that metric's daily trend. A report more
+  than two days old is marked stale.
 
 The measures under [What Ignite must achieve](#what-ignite-must-achieve) are
 named series in that store, each by machine, provider and ticket label. Three

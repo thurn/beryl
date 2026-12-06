@@ -779,3 +779,5 @@ export = ["just", "efficiency", "export", "--no-ingest", "--since", "{since}", "
 findings = ["just", "efficiency", "findings", "--no-ingest", "--json"]
 # Each ticket window's time and dollar segments for the efficiency section of ticket pages.
 spend = ["just", "efficiency", "spend", "--no-ingest", "--since", "{since}", "--out", "{out}"]
+# The fleet efficiency metrics for the dashboard's Efficiency page. Only the hub's machine runs it.
+fleet = ["just", "efficiency", "fleet", "--no-ingest", "--json"]

@@ -1520,9 +1520,12 @@ in a long test run, or one whose context climbed to the limit and was compacted.
 ### The fleet view
 
 `/fleet` answers whether the fleet as a whole is getting more efficient. It is
-the same result as `just efficiency fleet`, and shows five tiles. Each tile has
-a metric's latest value, its change since 7 days earlier, and a small trend
-line. The change is in bold, with "beyond noise", when it is at least the
+the same result as `just efficiency fleet`, and shows five tiles. The same
+metrics are on Ignite's dashboard at `/efficiency`, which can be read from any
+device: the hub's machine runs `just efficiency fleet --json` after each export
+and posts the report to the hub (`[metrics]` `fleet` in `ignite.toml`). Each
+tile has a metric's latest value, its change since 7 days earlier, and a small
+trend line. The change is in bold, with "beyond noise", when it is at least the
 metric's weekly noise level from the backtests in
 [Fleet CPU efficiency](#fleet-cpu-efficiency) and
 [Fleet token efficiency](#fleet-token-efficiency).
