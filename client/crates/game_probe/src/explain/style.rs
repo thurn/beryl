@@ -124,7 +124,7 @@ pub fn styles(
         mask, scroll_fade, filter, hover_filter, border, radius, legend,
         box_shadow => &format!("flat.shadow.{variant}"), parent_highlight_shadow, drop_shadow,
         text => "flat.type_style.BUTTON", text_align,
-        color => &format!("flat.color.{variant}_INK"), fit, truncate, passes, backdrop,
+        color => &format!("flat.color.{variant}_INK"), fit, fit_least, truncate, passes, backdrop,
         backdrop_filter,
     );
     if let Some(border) = values

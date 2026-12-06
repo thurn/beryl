@@ -217,6 +217,10 @@ pub struct Style {
     /// web interface's `useTextFit` (`ui/src/components/fit.ts`) shrinks a button's long label,
     /// rather than breaking onto more lines (`layout::fit`).
     pub fit: bool,
+    /// For text that shrinks to fit (`fit`), the smallest type size it shrinks to, in points.
+    /// Below it the text keeps this size and is cut with an ellipsis instead. `0.0` lets it
+    /// shrink without limit.
+    pub fit_least: f32,
     /// How its text is cut when it does not fit its box: to at most a number of lines, the
     /// last ending with an ellipsis, as CSS's `text-overflow: ellipsis` and `line-clamp` cut
     /// it (`kit_text::text::Truncate`). `None` lets it take every line it needs. `fit` wins
@@ -295,6 +299,7 @@ impl Default for Style {
             text_align: TextAlign::Start,
             color: None,
             fit: false,
+            fit_least: 0.0,
             truncate: None,
             passes: false,
             backdrop: false,
@@ -343,6 +348,7 @@ setters! {
     background_boxes: Vec<BackgroundBox>,
     filter: Vec<Filter>,
     fit: bool,
+    fit_least: f32,
     passes: bool,
 }
 

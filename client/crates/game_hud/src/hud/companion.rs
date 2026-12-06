@@ -172,14 +172,14 @@ fn take(input: &HudIn<'_>, side: Side, companion: &CompanionView) -> Option<Elem
         .iter()
         .enumerate()
         .find(|(_, c)| c.option == Candidate::Companion)?;
-    Some(
-        button(&input.words.format(&candidate.label))
-            .min_height(size::ICON_BUTTON)
-            .on_press(Message::Take {
-                decision: decision.id,
-                index: u16::try_from(index).ok()?,
-            }),
-    )
+    let mut take = button(&input.words.format(&candidate.label));
+    // A label too long for the button stops shrinking at the profile's least text size and is
+    // cut with an ellipsis there.
+    take.style.fit_least = input.profile.data().checks.text_points.unwrap_or(0.0);
+    Some(take.min_height(size::ICON_BUTTON).on_press(Message::Take {
+        decision: decision.id,
+        index: u16::try_from(index).ok()?,
+    }))
 }
 
 fn inspection(

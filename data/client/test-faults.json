@@ -125,12 +125,6 @@
     "client:combat-declare/you/852x393@3": {
       "navigable": 1
     },
-    "client:companion-table/you/375x647/doubled": {
-      "phone-sizes": 1
-    },
-    "client:companion-table/you/375x647/japanese": {
-      "phone-sizes": 1
-    },
     "client:converter-choose/you/375x647/japanese": {
       "on-screen": 1,
       "text-fits": 1
@@ -888,18 +882,6 @@
     "client:waterbend-tap/you/375x647/japanese": {
       "on-screen": 1,
       "text-fits": 1
-    },
-    "client:ways-daze/you/375x647/doubled": {
-      "phone-sizes": 1
-    },
-    "client:ways-daze/you/375x647/japanese": {
-      "phone-sizes": 1
-    },
-    "client:ways-force-of-will/you/375x647/doubled": {
-      "phone-sizes": 1
-    },
-    "client:ways-force-of-will/you/375x647/japanese": {
-      "phone-sizes": 1
     },
     "client:wizard-class/removes-the-cleanup-hand-limit-pass/opponent/393x759": {
       "navigable": 1

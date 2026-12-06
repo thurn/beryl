@@ -29,6 +29,9 @@ pub struct Tile {
     pub scale: f32,
     /// Height reserved for captions above each face, in unscaled points.
     pub upper: f32,
+    /// The smallest type size, in points, that a caption shrinks to before it is cut with an
+    /// ellipsis. `0.0` lets it shrink without limit.
+    pub least: f32,
     pub hover: (f32, Timing),
 }
 
@@ -56,6 +59,7 @@ pub fn card_button<'a>(
         aspect,
         scale,
         upper,
+        least,
         hover,
     } = tile;
     let height = width * aspect;
@@ -105,6 +109,7 @@ pub fn card_button<'a>(
                     let mut label = caption_text(words, style, share, scale, enabled)
                         .height(line_height(style) * scale);
                     label.style.fit = true;
+                    label.style.fit_least = least;
                     label
                 };
                 column().align_items(Align::Center).children([
@@ -316,6 +321,7 @@ impl Panel {
             aspect: geometry.aspect,
             scale: 1.0,
             upper: 0.0,
+            least: 0.0,
             hover: (
                 geometry.hover.0.min(1.0 + gap / width.max(1.0)),
                 geometry.hover.1,

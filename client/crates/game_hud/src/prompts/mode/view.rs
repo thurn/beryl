@@ -119,6 +119,7 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
         aspect: space.card.height / space.card.width,
         scale: per_stage,
         upper,
+        least: input.profile.data().checks.text_points.unwrap_or(0.0),
         hover: (hover, hover_timing),
     };
     let drawn = ways

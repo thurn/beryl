@@ -167,6 +167,7 @@ impl Layer {
             || node.element.style.text_align != element.style.text_align
             || node.element.spans != element.spans
             || node.element.style.fit != element.style.fit
+            || node.element.style.fit_least.to_bits() != element.style.fit_least.to_bits()
             || node.element.style.truncate != element.style.truncate;
         if text_changed || node.pending_tip_text {
             if matches!(element.anchor, Some(Anchor::Tip(Some(_)))) {

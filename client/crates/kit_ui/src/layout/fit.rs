@@ -5,6 +5,7 @@
 //! screen out, never while a frame is written.
 
 use super::{Layer, Node};
+use kit_text::text::Truncate;
 
 /// How many times a text is shrunk at most, as `useTextFit` tries.
 const TRIES: usize = 12;
@@ -48,7 +49,21 @@ impl Layer {
                 span.style.size = given.style.size * scale;
             }
         }
-        node.block = Some(self.text.block(words, style, &spans, None).clone());
+        let least = element.style.fit_least;
+        node.block = Some(if style.size < least && element.style.text.size > 0.0 {
+            // The text may not shrink below `fit_least`: it keeps that size and is cut with an
+            // ellipsis where it is wider than the box, as `Style::truncate` cuts it.
+            let scale = least / element.style.text.size;
+            style.size = least;
+            for (span, given) in spans.iter_mut().zip(&element.spans) {
+                span.style.size = given.style.size * scale;
+            }
+            let limit = Some(width + 0.01);
+            self.text
+                .truncated(words, style, &spans, limit, Truncate::ELLIPSIS)
+        } else {
+            self.text.block(words, style, &spans, None).clone()
+        });
         node.fitted = Some(width);
     }
 }
