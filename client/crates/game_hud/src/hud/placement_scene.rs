@@ -18,6 +18,7 @@ const HAND: ElementId = ElementId(u32::MAX - 3);
 const PHASE: ElementId = ElementId(u32::MAX - 4);
 const VIEWER_CONTROLS: ElementId = ElementId(u32::MAX - 5);
 const PROMPT_PILL: ElementId = ElementId(u32::MAX - 6);
+const PROMPT_STACK: ElementId = ElementId(u32::MAX - 7);
 
 /// A group of table nodes whose occupied boxes can be queried by a control.
 #[derive(Clone, Copy)]
@@ -135,6 +136,26 @@ impl PlacementScene {
     #[must_use]
     pub(crate) fn prompt_pill(&self) -> Option<Rect> {
         self.bounds(PROMPT_PILL)
+    }
+
+    /// Registers the box of the phone's stacked prompt buttons, such as Submit, once placed,
+    /// so that the controls a prompt places after them, such as a division's steppers, do not
+    /// stand over them. It is passed on to the live scene like the pill's box.
+    pub(crate) fn register_prompt_stack(&self, bounds: Rect) {
+        self.tree
+            .borrow_mut()
+            .push(Node::screen(PROMPT_STACK, "prompt stack", bounds));
+    }
+
+    /// Where the stacked prompt buttons stand, once they are placed.
+    #[must_use]
+    pub(crate) fn prompt_stack(&self) -> Option<Rect> {
+        self.bounds(PROMPT_STACK)
+    }
+
+    #[must_use]
+    pub fn prompt_stack_query() -> NodeQuery {
+        NodeQuery::Node(NodeRef::Id(PROMPT_STACK))
     }
 
     #[must_use]

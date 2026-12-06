@@ -149,6 +149,8 @@ pub struct Mounted<F: for<'a> Feature<Inputs<'a> = Inputs<'a>>> {
     /// Where the view placed the phone's prompt pill, which it passes on to the live scene
     /// so that the prompt's other features place their controls clear of it.
     pill: Option<Rect>,
+    /// Where the view placed the stacked prompt buttons, passed on like `pill`.
+    stack: Option<Rect>,
 }
 
 impl<F: for<'a> Feature<Inputs<'a> = Inputs<'a>>> Default for Mounted<F> {
@@ -158,6 +160,7 @@ impl<F: for<'a> Feature<Inputs<'a> = Inputs<'a>>> Default for Mounted<F> {
             clearances: Vec::new(),
             attempts: Vec::new(),
             pill: None,
+            stack: None,
         }
     }
 }
@@ -192,6 +195,7 @@ impl<F: for<'a> Feature<Inputs<'a> = Inputs<'a>>> Mounted<F> {
                 .as_ref()
                 .map_or_else(Vec::new, PlacementScene::take_attempts);
             self.pill = placement.as_ref().and_then(PlacementScene::prompt_pill);
+            self.stack = placement.as_ref().and_then(PlacementScene::prompt_stack);
             self.clearances = placement.map_or_else(Vec::new, PlacementScene::take_clearances);
             element
         });
@@ -200,6 +204,9 @@ impl<F: for<'a> Feature<Inputs<'a> = Inputs<'a>>> Mounted<F> {
             scene.add_attempts(&self.attempts);
             if let Some(bounds) = self.pill {
                 scene.register_prompt_pill(bounds);
+            }
+            if let Some(bounds) = self.stack {
+                scene.register_prompt_stack(bounds);
             }
         }
         element.clone()

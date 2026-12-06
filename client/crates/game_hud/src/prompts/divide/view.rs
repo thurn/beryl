@@ -269,8 +269,8 @@ fn beside(
     Some(bounds)
 }
 
-/// What a division's steppers keep clear of: the cards, the phase icon, the viewer's life orb
-/// and, with `pill`, the prompt's pill. A stepper is tried clear of the pill first, and only
+/// What a division's steppers keep clear of: the cards, the phase icon, the viewer's life orb,
+/// the prompt's stacked buttons and, with `pill`, the prompt's pill. A stepper is tried clear of the pill first, and only
 /// where no place is, over it: a button drawn over the pill's words leaves them readable
 /// around it, where one over the viewer's life total would hide it.
 fn occupied(pill: bool) -> Vec<kit_scene::NodeQuery> {
@@ -280,6 +280,7 @@ fn occupied(pill: bool) -> Vec<kit_scene::NodeQuery> {
         Group::Stack.children(),
         PlacementScene::phase_query(),
         PlacementScene::viewer_controls_query(),
+        PlacementScene::prompt_stack_query(),
     ];
     if pill {
         queries.push(PlacementScene::prompt_pill_query());

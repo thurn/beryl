@@ -417,9 +417,6 @@
     "client:shape-divide/you/1024x640": {
       "reachable": 3
     },
-    "client:shape-divide/you/375x647/doubled": {
-      "overlap": 1
-    },
     "client:shape-order/you/375x647/japanese": {
       "on-screen": 1,
       "text-fits": 1
