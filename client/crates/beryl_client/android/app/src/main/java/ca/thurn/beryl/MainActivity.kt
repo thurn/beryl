@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.system.Os
 import android.util.Log
 import android.view.Choreographer
@@ -88,6 +89,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback, Choreographer.FrameCall
                 Native.language(Library.app, java.util.Locale.getDefault().toLanguageTag())
             }
         }
+        sendReduceMotion()
 
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)
@@ -242,7 +244,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback, Choreographer.FrameCall
         super.onResume()
         resumed = true
         if (app != 0L) Native.lifecycle(app, Native.RESUMED)
+        sendReduceMotion()
         updateSurface()
+    }
+
+    /** A zero animator duration scale is the player's "remove animations" setting. */
+    private fun sendReduceMotion() {
+        if (app == 0L) return
+        val scale = Settings.Global.getFloat(
+            contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f,
+        )
+        Native.reduceMotion(app, scale == 0f)
     }
 
     @Suppress("DEPRECATION") // These trim levels still reach the app on older Android versions.

@@ -12,8 +12,8 @@ use std::sync::Arc;
 use beryl_host::Wakeup;
 use beryl_render::Native;
 use jni_sys::{
-    JNI_OK, JNI_VERSION_1_6, JNIEnv, JavaVM, jfloat, jfloatArray, jint, jlong, jlongArray,
-    jmethodID, jobject, jsize, jstring,
+    JNI_OK, JNI_VERSION_1_6, JNIEnv, JavaVM, jboolean, jfloat, jfloatArray, jint, jlong,
+    jlongArray, jmethodID, jobject, jsize, jstring,
 };
 
 use super::{
@@ -479,6 +479,28 @@ pub unsafe extern "C" fn Java_ca_thurn_beryl_Native_language(
         let tag = utf16(env, tag);
         with_client(app as *mut BerylClient, (), |app| {
             app.surface_host.language(tag);
+        });
+    }
+}
+
+/// `beryl_client_reduce_motion`, with whether the player turned system animations off.
+///
+/// # Safety
+///
+/// Called by the JVM with its environment and an app from `create`.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn Java_ca_thurn_beryl_Native_reduceMotion(
+    _env: *mut JNIEnv,
+    _this: jobject,
+    app: jlong,
+    reduced: jboolean,
+) {
+    // SAFETY: the JVM's call, as documented.
+    unsafe {
+        with_client(app as *mut BerylClient, (), |app| {
+            app.surface_host
+                .send(beryl_host::reduce_motion_input(reduced != 0));
         });
     }
 }
