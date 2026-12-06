@@ -6,7 +6,7 @@
 //! out.
 
 use glam::Vec2;
-use kit_frame::frame::Anchor;
+use kit_frame::frame::{Anchor, ElementId};
 
 use super::{CONTENT, Layer, Node, compute, compute_anchored, want_node};
 use crate::element::{Element, FloatId};
@@ -197,6 +197,52 @@ impl Layer {
     #[must_use]
     pub fn screen_text_meets(&self, rect: Rect) -> bool {
         (self.screen.as_ref()).is_some_and(|node| text_meets(node, rect, Vec2::ZERO))
+    }
+
+    /// Gives `found` the box, in logical points, of each of the shown screen's controls
+    /// (elements that take a press) for which `wanted` is true, as the screen is laid out now. An
+    /// element shown with `Display::None` is left out, as is an anchored one that has no place on
+    /// the window. A box is where the layout puts the control at rest: it leaves out a
+    /// transition's motion and a list's scroll. A float placed from the last frame's boxes asks
+    /// this for the controls that frame did not draw, such as those of a screen that opens in
+    /// this frame, or those that wait for the table. Lays out nothing and allocates nothing.
+    pub fn screen_controls_where(
+        &self,
+        wanted: impl Fn(ElementId) -> bool,
+        mut found: impl FnMut(Rect),
+    ) {
+        fn visit(
+            node: &Node,
+            shift: Vec2,
+            wanted: &impl Fn(ElementId) -> bool,
+            found: &mut impl FnMut(Rect),
+        ) {
+            if node.element.style.display == crate::element::Display::None {
+                return;
+            }
+            // An anchored node and what it holds are laid out as a tree of their own, from the
+            // window's corner, and drawn moved to the anchored node's corner (`text_meets`).
+            let shift = match node.element.anchor {
+                Some(_) => match node.corner() {
+                    Some(corner) => corner - Vec2::new(node.rect.x, node.rect.y),
+                    None => return,
+                },
+                None => shift,
+            };
+            if node.element.press.is_some() && wanted(node.id) {
+                found(Rect {
+                    x: node.rect.x + shift.x,
+                    y: node.rect.y + shift.y,
+                    ..node.rect
+                });
+            }
+            for child in &node.children {
+                visit(child, shift, wanted, found);
+            }
+        }
+        if let Some(node) = &self.screen {
+            visit(node, Vec2::ZERO, &wanted, &mut found);
+        }
     }
 
     /// Whether a line of text of the element prepared for the float `id` under `key`, shown or not, would

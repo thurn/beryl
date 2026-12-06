@@ -98,9 +98,11 @@ pub struct Inspected {
     /// The boxes of the cards the open prompt marks, which the player may be about to pick and
     /// which the inspector keeps clear of where it can (the web's `keptClear`).
     pub targets: Vec<Rect>,
-    /// The boxes of the controls of the screen element that shows the card, such as a pile
-    /// viewer's close button, which the inspector also keeps clear of where it can.
-    pub controls: Vec<Rect>,
+    /// A hash of the boxes of the flat layer's controls that the inspector would be drawn over,
+    /// such as a pile viewer's close button or a step of the phase bar, which the inspector also
+    /// keeps clear of where it can. The boxes themselves are passed to `CardInputs::new`; the
+    /// hash says when they changed, so that the inspector is placed again.
+    pub controls: u64,
     /// Why the open decision refused the click on it, while the pointer has stayed on it
     /// since (`Client::refuse_click`).
     pub refusal: Option<RefusalView>,
@@ -162,7 +164,7 @@ pub struct CardKey {
 impl<'a> CardInputs<'a> {
     #[must_use]
     pub fn new(
-        inspected: &'a Inspected,
+        (inspected, controls): (&'a Inspected, &[Rect]),
         profile: Profile,
         view: &'a PlayerView,
         faces: &FaceList,
@@ -198,7 +200,7 @@ impl<'a> CardInputs<'a> {
         let data = profile.data().table.inspector?;
         let area = profile.slot(SlotName::Inspector)?.rect;
         let card = profile.card();
-        let mut clear = [inspected.targets.as_slice(), inspected.controls.as_slice()].concat();
+        let mut clear = [inspected.targets.as_slice(), controls].concat();
         // The log toggle can appear in the same frame as the inspector, before it has a box in
         // the previous frame. Reserve its profile position even on that first frame.
         if let Some(super::super::log::Layout::Column { toggle, .. }) =

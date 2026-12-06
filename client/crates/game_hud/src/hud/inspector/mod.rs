@@ -35,6 +35,10 @@ pub struct Inspector {
     refusal: Option<Refusal>,
     /// When the refusal's word under the permanent that forbade the click goes, while it shows.
     notice_until: Option<u64>,
+    /// The boxes of the controls the inspected card's inspector keeps clear of
+    /// (`Inspected::controls`), gathered again on every frame into the same buffer, so that a
+    /// still frame allocates nothing.
+    controls: Vec<Rect>,
 }
 
 /// Changes to which card the inspector reads.
@@ -134,9 +138,12 @@ impl StateUpdate<Inspector> for Draw<'_> {
 
     fn apply(self, state: &mut Inspector) -> (bool, Self::Output) {
         state.observe(self.hovered, self.until);
-        let inspected = self.view.and_then(|view| {
+        let mut inspected = self.view.and_then(|view| {
             state.inspected_now(self.frame, (view, self.faces), self.prompt, self.decision)
         });
+        if let Some(inspected) = &mut inspected {
+            inspected.controls = gather_controls(&mut state.controls, self.frame, self.layer);
+        }
         let player = self.protected_player.filter(|_| inspected.is_none());
         let player_changed = state.player != player || (player.is_some() && state.due);
         state.player = player;
@@ -147,7 +154,13 @@ impl StateUpdate<Inspector> for Draw<'_> {
             state.shown().zip(self.view).and_then(|(inspected, view)| {
                 Some((
                     inspected,
-                    CardInputs::new(inspected, self.profile, view, self.faces, self.words)?,
+                    CardInputs::new(
+                        (inspected, &state.controls),
+                        self.profile,
+                        view,
+                        self.faces,
+                        self.words,
+                    )?,
                 ))
             })
         {
@@ -338,44 +351,51 @@ impl Inspector {
             x,
             origin: glam::Vec2::new(bounds.x, bounds.y),
             targets: marked(prompt, frame),
-            controls: if element.state.has(StateBits::SHOWN) {
-                controls_around(frame, id)
-            } else {
-                Vec::new()
-            },
+            controls: 0,
             refusal,
         })
     }
 }
 
-/// The boxes of the controls of the screen that shows the card `id` in one of its own
-/// elements, such as a pile viewer's close button. An inspector that covered one would hide it
-/// while a press still went through to it, so the inspector keeps clear of them where it can.
-fn controls_around(frame: &Frame, id: ElementId) -> Vec<Rect> {
-    let Some(host) = (0..frame.resolved.len())
-        .filter_map(|index| u32::try_from(index).ok())
-        .find(|&index| frame.shown_by(index) == Some(id))
-    else {
-        return Vec::new();
-    };
-    let mut screen = host;
-    loop {
-        let parent = frame.resolved[screen as usize].parent;
-        if parent == u32::MAX {
-            break;
+/// Gathers into `boxes` the boxes of the flat layer's controls that the inspector would be
+/// drawn over, such as a pile viewer's close button, a card browser's "View Battlefield" toggle
+/// or a step of the phase bar, and returns a hash of them that says when they change. The
+/// inspector lets the pointer through, so one that covered a control would hide it while a press
+/// still went through to it; it keeps clear of them where it can. A control of the foreground
+/// overlay (the corner's buttons) is drawn in front of the inspector and needs no room.
+///
+/// They are the controls the last frame drew, and the controls of the layer's screen that frame
+/// did not draw: those of a screen that opens in this frame, such as a pile viewer or a card
+/// browser, and those that wait for the table while it plays. The layer knows where they stand.
+fn gather_controls(boxes: &mut Vec<Rect>, frame: &Frame, layer: &Layer) -> u64 {
+    boxes.clear();
+    boxes.extend(
+        (frame.resolved.iter())
+            .filter(|element| {
+                element.interactive
+                    && element.role != Role::Card
+                    && element.place == kit_frame::frame::Place::Layer
+                    && !element.state.has(StateBits::FOREGROUND)
+            })
+            .map(|element| {
+                kit_scene::hit::visible_bounds(element)
+                    .unwrap_or_else(|| kit_scene::hit::bounds(element))
+            }),
+    );
+    layer.screen_controls_where(|id| !drawn(frame, id), |rect| boxes.push(rect));
+    let mut hash = std::hash::DefaultHasher::new();
+    for rect in boxes.iter() {
+        for value in [rect.x, rect.y, rect.width, rect.height] {
+            std::hash::Hasher::write_u32(&mut hash, value.to_bits());
         }
-        screen = parent;
     }
-    (frame.resolved.iter().enumerate())
-        .filter(|(index, element)| {
-            element.interactive
-                && element.role != Role::Card
-                && element.place == kit_frame::frame::Place::Layer
-                && u32::try_from(*index)
-                    .is_ok_and(|index| kit_scene::hit::is_within(frame, index, screen))
-        })
-        .map(|(_, element)| kit_scene::hit::bounds(element))
-        .collect()
+    std::hash::Hasher::finish(&hash)
+}
+
+/// Whether `frame` drew the flat-layer element `id`.
+fn drawn(frame: &Frame, id: ElementId) -> bool {
+    (frame.resolved.iter())
+        .any(|element| element.id == id && element.place == kit_frame::frame::Place::Layer)
 }
 
 /// Priority marks actions the player can take. Those marks need no space
