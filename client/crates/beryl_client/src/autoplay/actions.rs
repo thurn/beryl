@@ -32,7 +32,9 @@ pub(super) enum Action {
     /// Any other controller event: connecting, disconnecting, the right stick.
     Pad(PadEvent),
     /// The controller disconnects while a card is picked up, or while none is.
-    Disconnect { held: bool },
+    Disconnect {
+        held: bool,
+    },
     /// A press on the settings button; Escape closes the sheet `SETTINGS_OPEN` ticks later.
     Settings(Target),
 }
@@ -187,7 +189,9 @@ pub(super) fn deliver(client: &mut Client, action: &Action, touch: bool) {
                 client.handle(Input::Device(DeviceInput::Pad(event)));
             }
         }
-        Action::Disconnect { .. } => client.handle(Input::Device(DeviceInput::Pad(PadEvent::Disconnected))),
+        Action::Disconnect { .. } => {
+            client.handle(Input::Device(DeviceInput::Pad(PadEvent::Disconnected)))
+        }
         Action::Pad(event) => client.handle(Input::Device(DeviceInput::Pad(*event))),
         Action::Key(code) => {
             for phase in [KeyPhase::Down, KeyPhase::Up] {
