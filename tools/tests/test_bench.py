@@ -737,3 +737,50 @@ def test_wall_clock_baselines_follow_the_machine_across_checkouts(
     assert {home for _, home in criterion_homes} == {str(root / "criterion")}
     monkeypatch.setattr(bench.platform, "node", lambda: "Other")
     assert bench.bench(bench_args("--abba-baseline", "before")) == 2
+
+
+def test_vm_ensure_serializes_concurrent_starts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+    import time
+
+    monkeypatch.setenv("BERYL_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setattr(bench.system, "WINDOWS", False)
+    monkeypatch.setattr(bench, "output", lambda *_cmd: "/usr/bin/limactl")
+    monkeypatch.setattr(bench.paths, "main_checkout", lambda: bench.paths.REPO)
+    monkeypatch.setattr(bench.vm_host, "join", lambda _vm: None)
+    monkeypatch.setattr(bench.vm_host, "prioritize", lambda _vm: None)
+    monkeypatch.setattr(bench.vm_host, "size", lambda _vm: (8, 12))
+    status_box: list[str] = ["Stopped"]
+    starts: list[int] = [0]
+    monkeypatch.setattr(bench.vm_host, "status", lambda _vm: status_box[0])
+    entered: threading.Event = threading.Event()
+
+    def start(
+        cmd: list[str], *, cwd: str, check: bool
+    ) -> subprocess.CompletedProcess[str]:
+        assert cwd == "/"
+        assert cmd[:2] == ["limactl", "start"]
+        starts[0] += 1
+        entered.set()
+        time.sleep(0.05)
+        status_box[0] = "Running"
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(subprocess, "run", start)
+    codes: list[int] = []
+
+    def worker(wait_for_first: bool) -> None:
+        if wait_for_first:
+            assert entered.wait(timeout=5)
+        codes.append(bench.vm_ensure("beryl3d-bench", 8, 12))
+
+    first = threading.Thread(target=worker, args=(False,))
+    second = threading.Thread(target=worker, args=(True,))
+    first.start()
+    second.start()
+    first.join(timeout=5)
+    second.join(timeout=5)
+    assert codes == [0, 0]
+    assert starts[0] == 1

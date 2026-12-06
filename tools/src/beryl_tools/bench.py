@@ -551,30 +551,33 @@ def vm_ensure(vm: str = VM, cpus: int = 4, memory_gib: int = 4) -> int:
     # This command uses the machine until it exits, so it is not stopped as idle meanwhile
     # (vm_host.py).
     vm_host.join(vm)
-    status = vm_host.status(vm)
     checkout = paths.main_checkout() or paths.REPO
     size = [f"--cpus={cpus}", f"--memory={memory_gib}"]
-    if status is None:
-        log(f"creating the {vm} VM (downloads Ubuntu once; a few minutes)")
-        cmd = ["limactl", "start", f"--name={vm}", "--tty=false", *size]
-        cmd += ["--containerd=none", f"--mount-only={checkout}"]
-        code = subprocess.run(
-            [*cmd, "template:ubuntu-lts"], cwd=vm_host.LIMA_HOST_CWD, check=False
-        ).returncode
-    elif status != "Running":
-        now = vm_host.size(vm)
-        if now is not None and (now[0] < cpus or now[1] < memory_gib):
-            log(f"growing the {vm} VM from {now[0]} CPUs and {now[1]} GiB")
-            edit = ["limactl", "edit", "--tty=false", *size, vm]
-            if subprocess.run(edit, check=False).returncode != 0:
-                return 2
-        code = subprocess.run(
-            ["limactl", "start", "--tty=false", vm],
-            cwd=vm_host.LIMA_HOST_CWD,
-            check=False,
-        ).returncode
-    else:
-        code = 0
+    # Two commands that share a VM without a resource lock (such as `list_without_resources`
+    # checks) can reach here together while the VM is stopped; serialize status + start.
+    with system.file_lock(vm_host.folder(vm) / "lock"):
+        status = vm_host.status(vm)
+        if status is None:
+            log(f"creating the {vm} VM (downloads Ubuntu once; a few minutes)")
+            cmd = ["limactl", "start", f"--name={vm}", "--tty=false", *size]
+            cmd += ["--containerd=none", f"--mount-only={checkout}"]
+            code = subprocess.run(
+                [*cmd, "template:ubuntu-lts"], cwd=vm_host.LIMA_HOST_CWD, check=False
+            ).returncode
+        elif status != "Running":
+            now = vm_host.size(vm)
+            if now is not None and (now[0] < cpus or now[1] < memory_gib):
+                log(f"growing the {vm} VM from {now[0]} CPUs and {now[1]} GiB")
+                edit = ["limactl", "edit", "--tty=false", *size, vm]
+                if subprocess.run(edit, check=False).returncode != 0:
+                    return 2
+            code = subprocess.run(
+                ["limactl", "start", "--tty=false", vm],
+                cwd=vm_host.LIMA_HOST_CWD,
+                check=False,
+            ).returncode
+        else:
+            code = 0
     if code == 0:
         vm_host.prioritize(vm)
     return code
