@@ -22,6 +22,9 @@
 //! - freezes landings across the fleet when `master` falls six hours behind, files a
 //!   postmortem ticket for the stall, and ends the freeze once `master` catches up
 //!   ([`freeze`]);
+//! - moves the holds that `ignite release --hold-until freeze` put on tickets along with the
+//!   emergency in force, and ends them once no emergency refuses the ticket's landing
+//!   ([`freeze_holds`]);
 //! - files one ticket for each kind of automatic ticket that workers closed three times in a
 //!   row with no result, and holds back new tickets of that kind ([`filing_loops`]);
 //! - files the copy of each meta-ticket whose schedule says one is due ([`schedules`]);
@@ -82,6 +85,7 @@ pub mod filing_limit;
 pub mod filing_loops;
 mod flaky;
 pub mod freeze;
+pub mod freeze_holds;
 mod invalid_checks;
 pub mod justiciar;
 pub mod machine_states;
@@ -385,17 +389,7 @@ impl Upkeep {
                     report.released_claims.extend(released);
                 }),
         );
-        steps.keep(
-            "freeze::pass",
-            freeze::pass(conn, &self.rules, now).map(|freeze| {
-                if freeze.lifted {
-                    report.landings_frozen = Some(false);
-                } else if freeze.frozen {
-                    report.landings_frozen = Some(true);
-                }
-                note(&mut report, freeze.filed);
-            }),
-        );
+        freeze_and_holds(conn, &self.rules, now, &mut steps, &mut report);
         steps.keep(
             "justiciar::master_lag",
             justiciar::master_lag(conn, now).map(|filed| note(&mut report, filed)),
@@ -547,6 +541,32 @@ impl Upkeep {
             std::thread::sleep(Duration::from_secs(PASS_SECONDS));
         }
     }
+}
+
+/// Freezes or lifts the landings freeze ([`freeze`]), then moves the holds of released tickets
+/// along with it ([`freeze_holds`]), so a freeze lifted on this pass ends its holds too.
+fn freeze_and_holds(
+    conn: &mut Connection,
+    rules: &Rules,
+    now: Timestamp,
+    steps: &mut Steps,
+    report: &mut UpkeepReport,
+) {
+    steps.keep(
+        "freeze::pass",
+        freeze::pass(conn, rules, now).map(|freeze| {
+            if freeze.lifted {
+                report.landings_frozen = Some(false);
+            } else if freeze.frozen {
+                report.landings_frozen = Some(true);
+            }
+            note(report, freeze.filed);
+        }),
+    );
+    steps.keep(
+        "freeze_holds::sync",
+        freeze_holds::sync(conn, now).map(drop),
+    );
 }
 
 /// The pass's first steps: reservations and machine states that lapsed, claims released, and

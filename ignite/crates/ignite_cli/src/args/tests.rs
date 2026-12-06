@@ -190,7 +190,7 @@ fn parses_the_documented_commands() {
     ));
     assert!(matches!(
         parse("ignite release -m blocked --needs person"),
-        Command::Release { note: Some(_), needs: Some(needs), await_tip: false } if needs == "person"
+        Command::Release { note: Some(_), needs: Some(needs), await_tip: false, hold_until: None } if needs == "person"
     ));
     assert!(
         matches!(parse("ignite close -m obsolete"), Command::Close { reason, allow_off_checks: false } if reason == "obsolete")
@@ -286,9 +286,37 @@ fn release_accepts_await_tip() {
         Command::Release {
             note: Some(_),
             needs: None,
-            await_tip: true
+            await_tip: true,
+            hold_until: None,
         }
     ));
+}
+
+#[test]
+fn release_accepts_a_hold_but_not_with_await_tip() {
+    let cli = Cli::try_parse_from([
+        "ignite",
+        "release",
+        "--hold-until",
+        "freeze",
+        "-m",
+        "paused",
+    ])
+    .unwrap();
+    assert!(matches!(
+        cli.command,
+        Command::Release { hold_until: Some(hold), .. } if hold == "freeze"
+    ));
+    let both = [
+        "ignite",
+        "release",
+        "--await-tip",
+        "--hold-until",
+        "freeze",
+        "-m",
+        "x",
+    ];
+    assert!(Cli::try_parse_from(both).is_err());
 }
 
 #[test]

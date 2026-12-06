@@ -19,7 +19,7 @@ use ignite_core::protocol::tickets::Status;
 use ignite_core::traits::{Error, Result};
 use ignite_store::local::{shown, trees as tree_rows};
 
-use super::parse::{failure, parse_close, parse_release};
+use super::parse::{ReleaseArgs, failure, parse_close, parse_release};
 use super::{Claims, Held, ReleaseRequest, Saved, brief, lock, off_checks};
 use crate::server::{Context, Verb};
 
@@ -63,7 +63,12 @@ pub(super) enum AtHub {
 
 impl Claims {
     pub(super) fn release(&self, ctx: &Context, req: &Request) -> Reply {
-        let (note, needs, cause) = match parse_release(req) {
+        let ReleaseArgs {
+            note,
+            needs,
+            cause,
+            hold,
+        } = match parse_release(req) {
             Ok(parsed) => parsed,
             Err(reply) => return reply,
         };
@@ -78,7 +83,10 @@ impl Claims {
         let title = brief::title_of(held.brief.as_ref(), &held.ticket);
         let given = self
             .prepare_release(ctx, &held, |_| note, needs, cause)
-            .and_then(|release| self.give_back(&held, release, req.pid));
+            .and_then(|release| {
+                let release = ReleaseRequest { hold, ..release };
+                self.give_back(&held, release, req.pid)
+            });
         match given {
             Ok(Given {
                 ended: Ended::AlreadyClosed,
@@ -124,6 +132,7 @@ impl Claims {
             saved: Saved::default(),
             cause,
             recovery: None,
+            hold: None,
         };
         let given = self.give_back(&held, release, None)?;
         if let Some(error) = given.reset {
@@ -154,6 +163,7 @@ impl Claims {
             saved,
             cause: self.release_cause(held, cause)?,
             recovery: None,
+            hold: None,
         })
     }
 
@@ -233,6 +243,7 @@ impl Claims {
                 tree: held.tree.clone(),
                 version: current.version,
             }),
+            hold: None,
         })?;
         if let Some(error) = self.free(&held, None) {
             eprintln!(

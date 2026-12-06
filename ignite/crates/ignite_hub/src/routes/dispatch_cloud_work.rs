@@ -133,6 +133,7 @@ pub fn release_for_cloud(
         files,
         cause: ReleaseCause::GaveUp,
         recovery: None,
+        hold: None,
     };
     super::releasing::release(conn, &release, now).unwrap_or_else(|response| response)
 }

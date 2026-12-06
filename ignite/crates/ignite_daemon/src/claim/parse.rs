@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use ignite_core::ids::{SessionId, TicketId};
 use ignite_core::protocol::client::{Exit, Reply, Request};
-use ignite_core::protocol::hub::ReleaseCause;
+use ignite_core::protocol::hub::{ReleaseCause, ReleaseHold};
 use ignite_core::traits::Error;
 
 use super::{NEEDS_PERSON, Target};
@@ -97,18 +97,37 @@ pub(super) fn parse_start(req: &Request) -> std::result::Result<(Target, Session
     }
 }
 
-pub(super) fn parse_release(
-    req: &Request,
-) -> std::result::Result<(String, Option<String>, ReleaseCause), Reply> {
+/// What `ignite release` asked for.
+pub(super) struct ReleaseArgs {
+    pub note: String,
+    pub needs: Option<String>,
+    pub cause: ReleaseCause,
+    pub hold: Option<ReleaseHold>,
+}
+
+pub(super) fn parse_release(req: &Request) -> std::result::Result<ReleaseArgs, Reply> {
     let (mut values, words) = options(
         &req.args,
-        &[("message", Some("-m")), ("needs", None)],
+        &[
+            ("message", Some("-m")),
+            ("needs", None),
+            ("hold-until", None),
+        ],
         &["await-tip"],
     )?;
     if !words.is_empty() {
         return Err(usage(
-            "ignite release -m \"<note>\" [--needs <what> | --await-tip]",
+            "ignite release -m \"<note>\" [--needs <what> | --await-tip] \
+             [--hold-until <time|freeze>]",
         ));
+    }
+    let hold = values
+        .remove("hold-until")
+        .map(|text| ReleaseHold::parse(&text))
+        .transpose()
+        .map_err(|error| usage(&error))?;
+    if hold.is_some() && values.contains_key("await-tip") {
+        return Err(usage("--hold-until cannot be used with --await-tip"));
     }
     let note = values.remove("message").unwrap_or_default();
     let needs = values.remove("needs");
@@ -127,7 +146,12 @@ pub(super) fn parse_release(
             "--needs person needs a note (-m) stating the exact need and what was tried",
         ));
     }
-    Ok((note, needs, cause))
+    Ok(ReleaseArgs {
+        note,
+        needs,
+        cause,
+        hold,
+    })
 }
 
 /// The reason of `ignite close`, and whether it passed `--allow-off-checks`

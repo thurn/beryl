@@ -95,6 +95,86 @@ fn a_ticket_lands_and_master_moves_once_the_tip_is_verified() {
     assert_eq!(world.remote_tip("master"), world.remote_tip("staging"));
 }
 
+/// `ignite release --hold-until` keeps the ticket out of `ignite ticket ready` (and so from
+/// every idle worker) until its time passes, or until the landings freeze ends.
+#[test]
+fn a_held_release_is_not_offered_until_the_hold_ends() {
+    use ignite_core::protocol::emergency::{Emergency, EmergencyScope};
+    use ignite_core::time::{SystemClock, Timestamp};
+    use ignite_core::traits::Clock;
+    use ignite_store::hub::{emergency, tickets};
+
+    let world = World::new("hold");
+    let daemon = world.daemon("alpha");
+    let home = daemon.options.home.root.clone();
+    let ignite = |cwd: &std::path::Path, args: &[&str]| {
+        let output = crate::bin::ignite_bin()
+            .args(args)
+            .current_dir(cwd)
+            .env("IGNITE_HOME", &home)
+            .env("CODEX_THREAD_ID", "0196857d-2f65-709b-b98e-bf84c11aa638")
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&output.stdout).into_owned();
+        assert_eq!(output.status.code(), Some(0), "{args:?}: {text}");
+        text
+    };
+    let start = |id: &str| {
+        let started = ignite(&daemon.options.repo, &["--json", "start", id]);
+        let started: serde_json::Value = serde_json::from_str(&started).unwrap();
+        std::path::PathBuf::from(started["path"].as_str().unwrap())
+    };
+    let database = world.root.join("hub.db");
+    let hub = ignite_store::hub::open(&database).unwrap();
+    let ready = |id: &ignite_core::ids::TicketId, at: Timestamp| {
+        tickets::ready(&hub, at).unwrap().contains(id)
+    };
+
+    // A hold until a time far ahead, so the test reads readiness at times of its own choosing.
+    let timed = ticket(&daemon, "Pause until a time");
+    let tree = start(timed.as_str());
+    let until = "2999-01-01T00:00:00Z";
+    ignite(&tree, &["release", "-m", "Paused.", "--hold-until", until]);
+    let until = Timestamp::parse(until).unwrap();
+    assert!(!ready(&timed, until.plus_seconds(-60.0)));
+    assert!(ready(&timed, until.plus_seconds(1.0)));
+
+    // A hold until a landings freeze ends. The hub reads emergencies at its own clock.
+    let now = SystemClock.now();
+    let freeze = Emergency {
+        ticket: "J9FRZ".parse().unwrap(),
+        session: "ignite-upkeep".parse().unwrap(),
+        machine: "hub".parse().unwrap(),
+        declared_at: now,
+        renewed_at: now,
+        scope: EmergencyScope::Landings,
+        allowed: Vec::new(),
+        until_master_holds: None,
+    };
+    emergency::impose(&hub, &freeze).unwrap();
+    let frozen = ticket(&daemon, "Pause until the freeze ends");
+    let tree = start(frozen.as_str());
+    ignite(
+        &tree,
+        &[
+            "release",
+            "-m",
+            "Waiting for the freeze.",
+            "--hold-until",
+            "freeze",
+        ],
+    );
+    let later = SystemClock.now();
+    assert!(!ready(&frozen, later));
+    emergency::clear(&hub).unwrap();
+    let mut writer = ignite_store::hub::open(&database).unwrap();
+    assert_eq!(
+        ignite_hub::upkeep::freeze_holds::sync(&mut writer, later).unwrap(),
+        1
+    );
+    assert!(ready(&frozen, later));
+}
+
 /// A second daemon, with a machine ID of its own, takes the first one's result for the same
 /// inputs from the hub's cache instead of running the check again.
 #[test]

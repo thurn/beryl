@@ -47,6 +47,10 @@ pub(super) fn change(conn: &mut Connection, request: &Request, now: Timestamp) -
         StoreError::Rejected(message) => failure(409, &message),
         other => store_failure(&other),
     })?;
+    // The emergency is already changed. A hold left in place ends at the next upkeep pass.
+    if let Err(error) = crate::upkeep::freeze_holds::sync(conn, now) {
+        eprintln!("ignite: the holds on released tickets were not updated: {error}");
+    }
     if let Some(replaced) = before
         && let Some(changed) = &changed
         && (replaced.ticket != changed.ticket || replaced.session != changed.session)

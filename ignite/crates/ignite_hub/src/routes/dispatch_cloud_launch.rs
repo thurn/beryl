@@ -270,6 +270,7 @@ fn release(
                     ReleaseCause::NotStarted
                 },
                 recovery: None,
+                hold: None,
             };
             super::releasing::release(conn, &release, now)?;
             return Ok(released(true));
@@ -319,6 +320,7 @@ fn release_unstarted(
         files: Vec::new(),
         cause: ReleaseCause::NotStarted,
         recovery: None,
+        hold: None,
     };
     super::releasing::release(conn, &release, now)?;
     conn.execute(

@@ -103,6 +103,7 @@ impl HeadlessDispatch {
                     files: Vec::new(),
                     cause: ReleaseCause::Stopped,
                     recovery: Some(claim.clone()),
+                    hold: None,
                 })?;
                 let mut lines = vec![format!(
                     "stopped  {session} on {ticket}: no matching tree lease, the claim was \

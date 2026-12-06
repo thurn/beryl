@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ids::{MachineId, Seq, SessionId, TicketId, TreeId};
 use crate::protocol::tickets::{Status, Ticket};
+use crate::time::Timestamp;
 
 /// `POST /release`: a session gives a ticket back without landing it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,6 +32,37 @@ pub struct Release {
     /// The lease a daemon observed before saving an absent worker's work.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recovery: Option<ClaimRecovery>,
+    /// `ignite release --hold-until`: keep the ticket from the pool until a time or until the
+    /// landings freeze ends, so a worker told to pause is not followed by another one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hold: Option<ReleaseHold>,
+}
+
+/// How long a released ticket is kept from the pool. Without a hold, the next idle worker may
+/// claim it at once. In December 2026 an operator told a worker to stop because its ticket could
+/// not land during a landings freeze; the worker released, and another worker claimed the
+/// ticket 51 seconds later and spent about five more machine-hours on checks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReleaseHold {
+    /// Defer the ticket until this time.
+    Until(Timestamp),
+    /// Defer the ticket while an emergency that refuses its landing is in force. The hub ends
+    /// the hold when that emergency ends or lapses.
+    Freeze,
+}
+
+impl ReleaseHold {
+    /// Reads `--hold-until`: `freeze`, or an RFC 3339 time such as 2026-12-06T09:00:00Z.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let text = text.trim();
+        if text == "freeze" {
+            return Ok(ReleaseHold::Freeze);
+        }
+        Timestamp::parse(text)
+            .map(ReleaseHold::Until)
+            .map_err(|error| format!("--hold-until takes `freeze` or an RFC 3339 time: {error}"))
+    }
 }
 
 /// A ticket version identifies the claim even if the same session claims it again.
@@ -138,6 +170,19 @@ impl ReleaseCause {
 #[cfg(test)]
 mod tests {
     use super::ReleaseCause;
+
+    #[test]
+    fn a_hold_reads_freeze_or_a_time_and_round_trips() {
+        use super::ReleaseHold;
+        assert_eq!(ReleaseHold::parse("freeze"), Ok(ReleaseHold::Freeze));
+        let until = ReleaseHold::parse("2026-12-06T09:00:00Z").unwrap();
+        assert!(matches!(until, ReleaseHold::Until(_)));
+        assert!(ReleaseHold::parse("tomorrow").is_err());
+        for hold in [ReleaseHold::Freeze, until] {
+            let text = serde_json::to_string(&hold).unwrap();
+            assert_eq!(serde_json::from_str::<ReleaseHold>(&text).unwrap(), hold);
+        }
+    }
 
     #[test]
     fn only_a_worker_giving_up_or_ignite_taking_the_ticket_back_counts() {

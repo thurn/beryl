@@ -110,6 +110,8 @@ pub struct ReleaseRequest {
     /// Why the ticket is given back, which decides whether the hub counts the release.
     pub cause: ReleaseCause,
     pub recovery: Option<ignite_core::protocol::hub::ClaimRecovery>,
+    /// `--hold-until`: how long the hub keeps the ticket from the pool.
+    pub hold: Option<ignite_core::protocol::hub::ReleaseHold>,
 }
 
 /// The hub's hand-off routes as this module needs them.

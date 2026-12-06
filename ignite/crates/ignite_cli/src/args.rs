@@ -90,6 +90,11 @@ pub enum Command {
         /// Return the landings freeze's recovery ticket to upkeep while its repaired tip verifies.
         #[arg(long, conflicts_with = "needs")]
         await_tip: bool,
+        /// Keep the ticket from the pool until a time (RFC 3339, such as
+        /// 2026-12-06T09:00:00Z), or `freeze` until the landings freeze ends. Use it when you
+        /// are told to pause, so no other worker claims the ticket meanwhile.
+        #[arg(long, value_name = "TIME|freeze", conflicts_with = "await_tip")]
+        hold_until: Option<String>,
     },
     /// Close the ticket without landing anything, and release the tree.
     Close {

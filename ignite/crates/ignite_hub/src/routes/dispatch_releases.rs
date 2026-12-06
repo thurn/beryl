@@ -14,7 +14,9 @@
 //! A release after a landings-only emergency refused the landing carries its own cause. The
 //! saved work waits for an allowance to land or for the freeze to end. A release after the
 //! hub moved the ticket's landing to a faster machine is not counted either, and its saved work
-//! is a landing retry too.
+//! is a landing retry too. A release with `--hold-until` is not counted: the worker was told to
+//! pause, and the hold keeps the ticket from the pool until it ends (see
+//! `crate::upkeep::freeze_holds`).
 
 use std::collections::BTreeMap;
 
@@ -39,6 +41,7 @@ use super::{
     Answer, Response, SAVED_BRANCH, SAVED_FILES, apply_in, done, failure, holds, load, set_columns,
     sql_failure, store_failure,
 };
+use crate::upkeep::freeze_holds::{self, Held};
 use crate::upkeep::{freeze, regressions};
 
 /// The ticket's saved work was released after the daemon refused its landing.
@@ -119,6 +122,11 @@ pub(super) fn release(conn: &mut Connection, release: &Release, now: Timestamp) 
             "--await-tip needs a note and cannot be used with --needs",
         ));
     }
+    if awaiting_tip && release.hold.is_some() {
+        return Err(failure(400, "--hold-until cannot be used with --await-tip"));
+    }
+    let held =
+        freeze_holds::begin(&tx, &ticket, release.hold, now).map_err(|e| failure(400, &e))?;
     freeze::release_recovery(&tx, &ticket.id, awaiting_tip, now).map_err(|error| match error {
         StoreError::Rejected(reason) => failure(409, &reason),
         other => store_failure(&other),
@@ -128,11 +136,15 @@ pub(super) fn release(conn: &mut Connection, release: &Release, now: Timestamp) 
     } else {
         "Released"
     };
+    let mut text = format!("{note}: {}", release.reason);
+    if let Some(hold) = Held::describe(held, release.hold) {
+        text = format!("{text}\n\n{hold}");
+    }
     let ops = vec![
-        release_update(&ticket, release)?,
+        release_update(&ticket, release, held)?,
         Operation::Comment {
             id: id.to_owned(),
-            text: format!("{note}: {}", release.reason),
+            text,
         },
     ];
     apply_in(&mut tx, ops, &release.session, &release.machine, now)?;
@@ -146,27 +158,32 @@ pub(super) fn release(conn: &mut Connection, release: &Release, now: Timestamp) 
         None,
         release.recovery.as_ref().map(|_| &release.ticket),
     )?;
-    let held =
+    let held_back =
         if let Some(passing) = regressions::passing(&tx, &ticket).map_err(|e| store_failure(&e))? {
             passing
                 .close(&mut tx, &ticket, now)
                 .map_err(|e| store_failure(&e))?;
             None
         } else {
-            count(&tx, &ticket, release, now).map_err(|e| store_failure(&e))?
+            count(&tx, &ticket, release, held.is_some(), now).map_err(|e| store_failure(&e))?
         };
     tx.commit().map_err(sql_failure)?;
-    if let Some(releases) = held {
+    if let Some(releases) = held_back {
         file_after(conn, &ticket, &releases, now);
     }
     Ok(done())
 }
 
-/// Returns the ticket to the queue with the saved work and any requested pin.
-fn release_update(ticket: &Ticket, release: &Release) -> Result<Operation, super::Response> {
+/// Returns the ticket to the queue with the saved work, any requested pin and any hold.
+fn release_update(
+    ticket: &Ticket,
+    release: &Release,
+    held: Option<Held>,
+) -> Result<Operation, super::Response> {
     let mut set = TicketFields {
         status: Some(Status::Open),
         assignee: Some(None),
+        defer_until: held.map(|held| Some(held.until)),
         ..TicketFields::default()
     };
     let mut add_labels = Vec::new();
@@ -204,7 +221,10 @@ fn release_update(ticket: &Ticket, release: &Release) -> Result<Operation, super
             }
         }
     }
-    let (set_meta, unset_meta) = saved_work_metadata(ticket, release);
+    let (mut set_meta, mut unset_meta) = saved_work_metadata(ticket, release);
+    let (mark, unmark) = freeze_holds::metadata(ticket, held);
+    set_meta.extend(mark);
+    unset_meta.extend(unmark);
     Ok(Operation::Update {
         id: ticket.id.to_string(),
         set: Some(set),
@@ -288,10 +308,11 @@ fn count(
     tx: &Connection,
     ticket: &Ticket,
     release: &Release,
+    holds: bool,
     now: Timestamp,
 ) -> Result<Option<Releases>, StoreError> {
     // A worker told to release because its landing moved to a faster machine met no obstacle.
-    if !release.cause.counts() || moved_from(ticket, &release.machine) {
+    if !release.cause.counts() || holds || moved_from(ticket, &release.machine) {
         return Ok(None);
     }
     let waiting = ticket.defer_until.is_some_and(|until| until > now);
@@ -338,3 +359,7 @@ fn file_after(conn: &mut Connection, ticket: &Ticket, releases: &Releases, now: 
         );
     }
 }
+
+#[cfg(test)]
+#[path = "dispatch_release_hold_tests.rs"]
+mod hold_tests;

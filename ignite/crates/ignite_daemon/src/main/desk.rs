@@ -115,6 +115,7 @@ impl TicketDesk for HubDesk {
             files: release.saved.files.clone(),
             cause: release.cause,
             recovery: release.recovery.clone(),
+            hold: release.hold,
         };
         if request.recovery.is_some() {
             // An older hub does not have this route, so it cannot ignore the lease guard.

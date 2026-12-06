@@ -28,12 +28,12 @@ Rules, and why:
 - Follow the next line after a failed ignite check or ignite land. For each
   failure it asks you to fix, pass ignite test on that check (plus clippy
   for any crate you edited) before retrying.
-- A turn may also end while an ignite verb of yours still runs. The daemon
-  resumes you when the verb ends, with its result.
+- A turn may end while a verb runs: the daemon resumes you with its result.
 - Leave fleet settings to the operator, incident commander or justiciar.
 - Never ask a person. Decide, act, and record the choice and why on the ticket.
-  There is no interactive takeover. A person steers you with ignite tell, and
-  the text arrives as the prompt of your next turn.
+  A person steers you with ignite tell, which arrives as your next prompt. Told
+  to stop or pause, run ignite release --hold-until freeze -m "<note>" (or
+  --hold-until <RFC 3339 time>), so no other worker claims the ticket meanwhile.
 - End your turn only after ignite land or ignite release (ignite close for a
   ticket with nothing to land), or to wait on an ignite verb. Any other turn end
   is blocked once, with the ways out. A second one releases your ticket with

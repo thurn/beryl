@@ -1393,6 +1393,19 @@ work lost at release has to be done again from nothing.
   [Machine and provider pins](#machine-and-provider-pins)). `--needs person`
   sets it aside for the person: no worker is handed it, the dashboard lists it,
   and the note must state the exact need and what was tried.
+- `ignite release --hold-until <time | freeze>` keeps the ticket from the pool:
+  until an RFC 3339 time, or until no emergency refuses the ticket's landing. A
+  worker told to stop or pause releases this way. A plain release returns the
+  ticket to `open` at once: in December 2026 the operator stopped a worker whose
+  ticket could not land during a landings freeze, and another worker claimed it
+  51 seconds after the release and ran about five more machine-hours of checks.
+  Both holds set the ticket's `defer_until`, so neither dispatch nor
+  `ignite ticket ready` offers it. A freeze hold follows the emergency as upkeep
+  renews it, and ends at the next upkeep pass or emergency change after the
+  emergency ends; it also ends by itself if the emergency lapses. With no
+  emergency in force, `--hold-until freeze` holds nothing and the release's
+  comment says so. A held release is not counted toward holding the ticket back
+  for a justiciar.
 - A ticket that waits on another ticket's work is released with a dependency on
   that ticket, never held while its session watches `staging`. It is handed out
   again when the other ticket closes.
