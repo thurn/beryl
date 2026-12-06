@@ -42,6 +42,7 @@ const FLOATS: [(FloatId, Place); 4] = [
 pub struct NoticeFloats {
     shown: [Option<u64>; FLOATS.len()],
     turn: Option<TurnMetrics>,
+    window_width: Option<f32>,
 }
 
 /// Information from the notice's view needed to name the source and the seats.
@@ -49,6 +50,8 @@ pub struct Inputs<'a> {
     pub notice: &'a Notice,
     pub view: &'a PlayerView,
     pub turn_width: f32,
+    /// Width of the window in logical points, used to keep notice banners inside it.
+    pub window_width: f32,
     /// Turns the messages a notice shows into text.
     pub words: &'a Words,
 }
@@ -59,7 +62,13 @@ impl Feature for NoticeFloats {
     type State = Self;
     type Message = Infallible;
     type Inputs<'a> = Inputs<'a>;
-    type ViewKey = (Notice, Option<String>, Option<(usize, Option<String>)>, u32);
+    type ViewKey = (
+        Notice,
+        Option<String>,
+        Option<(usize, Option<String>)>,
+        u32,
+        u32,
+    );
     type Command = Infallible;
     type Request = Infallible;
 
@@ -79,6 +88,7 @@ impl Feature for NoticeFloats {
                 .roll_seats()
                 .map(|(seat, peer)| (seat, peer.map(str::to_owned))),
             input.turn_width.to_bits(),
+            input.window_width.to_bits(),
         )
     }
 
@@ -130,7 +140,7 @@ pub struct Prepare<'a, Coming> {
     pub layer: &'a mut Layer,
     pub coming: Coming,
     pub held: &'a [Announced],
-    /// Width of the regular window in logical points.
+    /// Width of the window in logical points.
     pub window_width: f32,
     pub size_class: SizeClass,
     pub words: &'a Words,
@@ -144,7 +154,12 @@ where
 
     fn apply(self, state: &mut NoticeFloats) -> (bool, ()) {
         let turn = TurnMetrics::for_window(self.window_width, self.size_class);
-        state.prepare(self.layer, self.coming, self.held, (turn, self.words));
+        state.prepare(
+            self.layer,
+            self.coming,
+            self.held,
+            (turn, self.window_width, self.words),
+        );
         (false, ())
     }
 }
@@ -177,7 +192,7 @@ impl NoticeFloats {
         layer: &mut Layer,
         coming: impl Iterator<Item = (usize, &'a [NoticeRun], &'a PlayerView)>,
         held: &[Announced],
-        (turn, words): (TurnMetrics, &Words),
+        (turn, window_width, words): (TurnMetrics, f32, &Words),
     ) {
         if self.turn != Some(turn) {
             if self.shown[0].is_some_and(is_turn_key) {
@@ -187,6 +202,8 @@ impl NoticeFloats {
             layer.forget_prepared(floats::BANNER, |key| !is_turn_key(key));
             self.turn = Some(turn);
         }
+        let resized = self.window_width != Some(window_width);
+        self.window_width = Some(window_width);
         for active in held.iter().filter_map(|notice| notice.turn) {
             Self::prepare_turn(layer, active, turn.width, words);
         }
@@ -200,13 +217,24 @@ impl NoticeFloats {
                 let key = game_play::notice::key(script, run.step);
                 keys.push(key);
                 let place = Place::of(&run.notice);
-                layer.prepare(float_of(place), key, || {
+                let id = float_of(place);
+                if resized {
+                    if let Some(at) = FLOATS.iter().position(|(float, _)| *float == id)
+                        && self.shown[at] == Some(key)
+                    {
+                        layer.show_prepared(id, None);
+                        self.shown[at] = None;
+                    }
+                    layer.forget_prepared(id, |prepared| prepared != key);
+                }
+                layer.prepare(id, key, || {
                     Self::view(
                         self,
                         Inputs {
                             notice: &run.notice,
                             view,
                             turn_width: turn.width,
+                            window_width,
                             words,
                         },
                     )

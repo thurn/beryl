@@ -11,7 +11,8 @@ use crate::art::turn;
 /// What the notice shows, with names from the table it is shown over.
 pub(super) fn element(input: &Inputs<'_>) -> Element {
     let words = input.words;
-    let banner = |title: Msg| step_banner(&words.format(&title), None);
+    let max_width = banner_max_width(input.window_width);
+    let banner = |title: Msg| notice_banner(&words.format(&title), None, max_width);
     match input.notice {
         Notice::Turn { active } => turn_banner(*active, input.turn_width, words),
         Notice::Scry { top, bottom, .. } => {
@@ -38,9 +39,11 @@ pub(super) fn element(input: &Inputs<'_>) -> Element {
             } else {
                 Msg::hud_notices_coin_lost(who)
             };
-            step_banner(&title, Some(&words.format(&result)))
+            notice_banner(&title, Some(&words.format(&result)), max_width)
         }
-        Notice::Roll { sides, outcomes } => roll(*sides, outcomes, input.roll_seats(), words),
+        Notice::Roll { sides, outcomes } => {
+            roll(*sides, outcomes, input.roll_seats(), words, max_width)
+        }
         Notice::Shuffle => banner(Msg::hud_notices_shuffled()),
         Notice::Rewind { to } => banner(Msg::hud_notices_rewound(i64::from(*to))),
         Notice::Phase { phase } => banner(phase_name(*phase)),
@@ -119,6 +122,7 @@ fn roll(
     outcomes: &[u32],
     seats: Option<(usize, Option<&str>)>,
     words: &Words,
+    max_width: f32,
 ) -> Element {
     let results: Vec<String> = (outcomes.iter())
         .map(|&outcome| match (sides, outcome) {
@@ -141,14 +145,18 @@ fn roll(
             };
             detail.push_str(&words.format(&Msg::hud_notices_roll_seat(name, result.as_str())));
         }
-        return step_banner(&dice(Msg::hud_notices_rolled_dice(6)), Some(&detail));
+        return notice_banner(
+            &dice(Msg::hud_notices_rolled_dice(6)),
+            Some(&detail),
+            max_width,
+        );
     }
     if let [result] = results.as_slice() {
         return if sides == 2 {
-            step_banner(result, None)
+            notice_banner(result, None, max_width)
         } else {
             let title = Msg::hud_notices_rolled(result.as_str(), i64::from(sides));
-            step_banner(&dice(title), None)
+            notice_banner(&dice(title), None, max_width)
         };
     }
     let title = if sides == 2 {
@@ -156,7 +164,7 @@ fn roll(
     } else {
         Msg::hud_notices_rolled_dice(i64::from(sides))
     };
-    step_banner(&dice(title), Some(&results.join(", ")))
+    notice_banner(&dice(title), Some(&results.join(", ")), max_width)
 }
 
 /// The name of a manual table's phase, as the web's `PHASES` has it.
@@ -176,20 +184,42 @@ fn phase_name(phase: TablePhase) -> Msg {
     }
 }
 
+/// Maximum width of a notice banner inside a window of `window_width` points, leaving a
+/// margin on each side.
+fn banner_max_width(window_width: f32) -> f32 {
+    (window_width - 2.0 * space::M).max(0.0)
+}
+
+/// A notice banner constrained to `max_width`, clamping long titles and details to two lines
+/// with an ellipsis so they stay inside the window.
+fn notice_banner(title: &str, detail: Option<&str>, max_width: f32) -> Element {
+    let inner = (max_width - 2.0 * space::L).max(0.0);
+    let title = text(title)
+        .style(type_style::TITLE)
+        .max_width(inner)
+        .line_clamp(2);
+    let detail = detail.map(|words| text(words).max_width(inner).line_clamp(2));
+    banner(title, detail, Some(max_width))
+}
+
 /// A banner with `title` in the title style, and `detail` below it if any.
 pub fn step_banner(title: &str, detail: Option<&str>) -> Element {
-    banner(text(title).style(type_style::TITLE), detail)
+    banner(text(title).style(type_style::TITLE), detail.map(text), None)
 }
 
 /// A banner: `title` above `detail`, centred, on a panel.
-fn banner(title: Element, detail: Option<&str>) -> Element {
-    column()
+fn banner(title: Element, detail: Option<Element>, max_width: Option<f32>) -> Element {
+    let mut panel = column()
         .align_items(Align::Center)
         .padding(space::L)
         .gap(space::S)
         .radius(space::M)
         .child(title)
-        .children(detail.map(text))
+        .children(detail);
+    if let Some(width) = max_width {
+        panel = panel.max_width(width);
+    }
+    panel
 }
 
 /// What a player chose while a spell or ability resolved, such as a land type: a pill like the
