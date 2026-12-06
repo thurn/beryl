@@ -107,7 +107,7 @@ fn playing_a_card_sends_the_same_command_as_clicking_it() {
         Purpose::Priority,
         "Play a card.",
         vec![button(ButtonId::Decline, "Pass", true, true)],
-        ShapeBody::Candidates,
+        testing::one_pick(),
     );
     play.marks = vec![Marked {
         on: Subject::Object { slot },
@@ -365,6 +365,33 @@ fn dividing_damage_with_steppers_sends_the_same_command_as_clicking() {
     );
 }
 
+/// The session holds no state for a prompt whose body is `ShapeBody::Candidates` and refuses
+/// every click on one (`SessionError::PromptNotHeld`), so a press on a card the prompt marks
+/// sends nothing.
+#[test]
+fn a_card_press_sends_no_click_to_a_prompt_the_session_does_not_hold() {
+    let mut builder = ViewBuilder::sample();
+    builder.script(ScriptBuilder::reset().build());
+    let target = builder
+        .card(ZoneName::Battlefield, Side::Opponent, "Snapcaster Mage")
+        .slot;
+    let mut unheld = prompt(
+        Purpose::Target,
+        "Choose a target.",
+        Vec::new(),
+        ShapeBody::Candidates,
+    );
+    unheld.marks = vec![Marked {
+        on: Subject::Object { slot: target },
+        mark: Mark::Eligible,
+    }];
+    let update = deciding_view(&builder, unheld);
+
+    let mut pointer = page_from(&update);
+    pointer.press(&format!("card #{target}"));
+    assert_eq!(pointer.take_commands(), Vec::new());
+}
+
 #[test]
 fn choosing_a_target_sends_the_same_command_as_clicking_it() {
     let mut builder = ViewBuilder::sample();
@@ -376,7 +403,7 @@ fn choosing_a_target_sends_the_same_command_as_clicking_it() {
         Purpose::Target,
         "Choose a target.",
         vec![button(ButtonId::Cancel, "Cancel", false, true)],
-        ShapeBody::Candidates,
+        testing::one_pick(),
     );
     choose_target.marks = vec![Marked {
         on: Subject::Object { slot: target },

@@ -117,7 +117,7 @@ fn priority_button(label: &str, caption: &str, enabled: bool) -> Input {
     };
     let mut primary = button(ButtonId::Decline, label, true, enabled);
     primary.caption = Msg::literal(caption);
-    let prompt = prompt(Purpose::Priority, "", vec![primary], ShapeBody::Candidates);
+    let prompt = prompt(Purpose::Priority, "", vec![primary], testing::one_pick());
     let Input::Update(mut update) = deciding(&board, prompt, Vec::new()) else {
         unreachable!("deciding is a view update");
     };
@@ -210,7 +210,7 @@ fn priority_button_shortcuts_press_the_focused_control() {
                 button(ButtonId::Decline, "Next", true, true),
                 button(ButtonId::PassOn, "To End Turn", false, true),
             ],
-            ShapeBody::Candidates,
+            testing::one_pick(),
         );
         client.handle(deciding(&ViewBuilder::new(), input, Vec::new()));
         client.frame(0);
@@ -295,7 +295,7 @@ fn pass_on_is_submitted_once_while_waiting_for_its_reply() {
             button(ButtonId::Decline, "Next", true, true),
             button(ButtonId::PassOn, "To End Turn", false, true),
         ],
-        ShapeBody::Candidates,
+        testing::one_pick(),
     );
     let builder = ViewBuilder::new();
     client.handle(deciding(&builder, priority.clone(), Vec::new()));

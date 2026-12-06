@@ -194,6 +194,21 @@ pub fn prompt(
     }
 }
 
+/// The body of a pick of at most one with nothing picked yet, as the session holds a priority
+/// or target prompt. A body of `ShapeBody::Candidates` instead says the session holds no state
+/// for the prompt, and a UI sends no click on such a prompt.
+#[must_use]
+pub fn one_pick() -> ShapeBody {
+    ShapeBody::Pick {
+        tray: Vec::new(),
+        least: 0,
+        most: 1,
+        picked: Vec::new(),
+        warned: Vec::new(),
+        blocked: Vec::new(),
+    }
+}
+
 /// A script with these beats and timing, and no reset unless `reset` is given.
 #[must_use]
 pub fn script(reset: Option<Reset>, beats: Vec<Vec<Step>>, timing: Vec<StepTiming>) -> Script {

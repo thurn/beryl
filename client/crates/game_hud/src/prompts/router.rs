@@ -316,8 +316,14 @@ impl Router {
     /// Drop duplicates while the original is in flight. Pass On answers the whole
     /// decision, so it only needs the decision and button to match. The engine's
     /// `SessionError::StalePrompt` refusal remains the backstop.
+    ///
+    /// A prompt whose body is `ShapeBody::Candidates` is one the session holds no state for,
+    /// and it refuses every click on it (`SessionError::PromptNotHeld`), so none is sent.
     pub fn click(&mut self, click: Click, show: &mut Show) -> Option<ClickRequest> {
         let (decision, prompt) = self.prompt.as_ref()?;
+        if prompt.body == ShapeBody::Candidates {
+            return None;
+        }
         let request = ClickRequest {
             decision: *decision,
             revision: prompt.revision,
