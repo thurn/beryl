@@ -3430,14 +3430,14 @@ with `ran > 0` averaged 23.00 wall minutes, 13.91 building minutes, 16.01 checks
 minutes, and 10.65 waiting minutes. By machine, Jarvis (`62` rounds) averaged
 22.07 wall, 12.03 building, 16.63 checks, and 13.42 waiting minutes, and
 Multivac (`17` rounds) averaged 26.39 wall, 20.78 building, 13.73 checks, and
-0.55 waiting minutes. Cygnus ran 151 rounds with zero checks executed (`ran = 0`)
-and averaged 3.89 building minutes. Compared to the ~33-minute baseline (and
-37.8 build-request minutes in the December 3–5 sample), the 13.91 building
-minutes per round meets the 16.5-minute target. Grouping tip `build` records by
-`commit_sha, machine, family, tree` over the same 24-hour window still shows
-some multi-tree builds across separate rounds or retries on the same commit,
-principally `client-tests` (14 multi-tree groups, 36.30 extra wall minutes) and
-`client` (23 multi-tree groups, 29.73 extra wall minutes).
+0.55 waiting minutes. Cygnus ran 151 rounds with zero checks executed
+(`ran = 0`) and averaged 3.89 building minutes. Compared to the ~33-minute
+baseline (and 37.8 build-request minutes in the December 3–5 sample), the 13.91
+building minutes per round meets the 16.5-minute target. Grouping tip `build`
+records by `commit_sha, machine, family, tree` over the same 24-hour window
+still shows some multi-tree builds across separate rounds or retries on the same
+commit, principally `client-tests` (14 multi-tree groups, 36.30 extra wall
+minutes) and `client` (23 multi-tree groups, 29.73 extra wall minutes).
 
 ### Finding the culprit
 
