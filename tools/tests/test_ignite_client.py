@@ -5,6 +5,7 @@ Running the programs is left to the families' own runs, which need the `client` 
 
 from __future__ import annotations
 
+import fnmatch
 import hashlib
 import json
 import re
@@ -380,6 +381,20 @@ def test_interface_fault_digest_inputs_are_required_in_the_gate() -> None:
     family = manifest()["family"]["client-interface"]
     assert family["digest_changes_run_in_gate"] is True
     assert family["digest_inputs"] == ["data/client/test-faults.json"]
+
+
+def test_interface_shared_inputs_exclude_faults_and_cover_other_client_json() -> None:
+    families = manifest()["family"]
+    faults = "data/client/test-faults.json"
+    for name in ("client-interface", adapter.FRAME_LIMITS_FAMILY):
+        inputs = cast(list[str], families[name]["inputs"])
+        assert not any(fnmatch.fnmatchcase(faults, pattern) for pattern in inputs), name
+
+    inputs = cast(list[str], families["client-interface"]["inputs"])
+    for file in (paths.REPO / "data/client").glob("*.json"):
+        path = file.relative_to(paths.REPO).as_posix()
+        if path != faults:
+            assert any(fnmatch.fnmatchcase(path, pattern) for pattern in inputs), path
 
 
 def test_frame_limits_have_a_separate_native_family_with_all_card_inputs(

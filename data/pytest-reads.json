@@ -329,6 +329,7 @@
     ],
     "tools/tests/test_ignite_client.py": [
       "client/crates",
+      "data/client",
       "data/client/frame-calibration.json",
       "ignite.toml",
       "ignite/checks/client.toml"
