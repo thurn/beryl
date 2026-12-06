@@ -2,9 +2,9 @@
 //! adapter. Without one, a double-clicked app vanished, because its error went to standard
 //! error, which nobody sees when the app was not started from a terminal.
 //!
-//! `error` shows a modal alert with one OK button: `NSAlert` on macOS, and the Windows
-//! implementation in the `windows` module. Elsewhere, and whenever a dialog must not be shown,
-//! it prints the error to standard error instead.
+//! `error` shows a modal alert with one OK button: `NSAlert` on macOS, `zenity` or `kdialog`
+//! on Linux, and the Windows implementation in the `windows` module. Elsewhere, and whenever a
+//! dialog must not be shown, it prints the error to standard error instead.
 
 /// The environment variable that stops `error` from showing a dialog, so that a test or an
 /// agent's run never waits on a modal nobody can dismiss. Tests and `just smoke` set it.
@@ -66,14 +66,46 @@ fn show(title: &str, text: &str) -> bool {
     true
 }
 
+#[cfg(all(feature = "winit", target_os = "linux"))]
+fn show(title: &str, text: &str) -> bool {
+    linux::show(title, text)
+}
+
 #[cfg(windows)]
 fn show(title: &str, text: &str) -> bool {
     windows::show(title, text)
 }
 
-#[cfg(not(any(all(feature = "winit", target_os = "macos"), windows)))]
+#[cfg(not(any(
+    all(feature = "winit", any(target_os = "macos", target_os = "linux")),
+    windows
+)))]
 fn show(_title: &str, _text: &str) -> bool {
     false
+}
+
+/// The Linux dialog, tried via `zenity` and then `kdialog`.
+#[cfg(all(feature = "winit", target_os = "linux"))]
+mod linux {
+    use std::io::ErrorKind;
+    use std::process::Command;
+
+    /// Shows the alert via `zenity`, falling back to `kdialog` if `zenity` is unavailable.
+    pub(super) fn show(title: &str, text: &str) -> bool {
+        match Command::new("zenity")
+            .arg("--error")
+            .arg(format!("--title={title}"))
+            .arg(format!("--text={text}"))
+            .status()
+        {
+            Ok(status) => status.success(),
+            Err(err) if err.kind() == ErrorKind::NotFound => Command::new("kdialog")
+                .args(["--error", text, "--title", title])
+                .status()
+                .is_ok_and(|status| status.success()),
+            Err(_) => false,
+        }
+    }
 }
 
 /// The Windows dialog. Until it is written, it shows nothing, and `error` prints instead.
