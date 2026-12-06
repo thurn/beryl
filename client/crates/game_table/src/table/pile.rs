@@ -26,7 +26,7 @@ use beryl_protocol::protocol::{ObjectId, ObjectView, Side, ZoneName};
 use glam::{Affine3A, Mat3, Vec2, Vec3};
 
 use super::place::{Placement, Rest, turn};
-use super::scene::{Motion, SceneObject, Table};
+use super::scene::{Motion, Objects, SceneObject, Table};
 use super::tray_layout::TrayKind;
 use super::{Camera, Layout, Place};
 use kit_base::data::Card;
@@ -385,16 +385,27 @@ impl Table {
     /// top card's corners on screen, in logical points. None for an empty pile.
     #[must_use]
     pub fn pile(&self, side: Option<Side>, zone: ZoneName) -> Option<(usize, [Vec2; 4])> {
-        let pile = self.objects.piles[PileShown::index(side, zone)];
+        self.pile_in(self.objects(), side, zone)
+    }
+
+    /// Projects a pile from a prepared view, which may still be waiting for playback.
+    #[must_use]
+    pub fn pile_in(
+        &self,
+        objects: &Objects,
+        side: Option<Side>,
+        zone: ZoneName,
+    ) -> Option<(usize, [Vec2; 4])> {
+        let pile = objects.piles[PileShown::index(side, zone)];
         let top = usize::from(pile.top?.0);
-        // A prompt may hold the top card in a tray, or a step may already have moved it
-        // elsewhere while the pile still holds its previous view's count. Match the pile
-        // element's visibility rather than following that card with a second pile label.
-        if self.in_box(top) || self.in_tray(top) || !self.lies_in(top, side, zone) {
+        // Match the pile element's visibility when a tray, box or script step has moved
+        // its top card while the pile still holds its previous count.
+        let object = objects.cards.get(top)?.as_ref()?;
+        if self.in_box(top) || self.in_tray(top) || object.place != pile_place(side, zone) {
             return None;
         }
         let top = pile.shown_top(
-            self.rest(top)?,
+            object.pose,
             self.camera().data.card,
             self.layout().pile.top_tolerance,
         );

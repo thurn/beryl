@@ -7,7 +7,7 @@ use game_hud::art::orb;
 use game_hud::hud::phase::{middle_band, phase_box};
 use game_hud::hud::placement_scene::{Group, PlacementScene};
 use game_table::table::labels::ABILITY_ROLE;
-use game_table::table::{Camera, Objects};
+use game_table::table::{Camera, Objects, PILE_IDS, PILE_SLOTS, PileShown};
 use kit_base::data::profiles::{Piece, SlotName};
 use kit_base::geometry::Rect;
 use kit_frame::frame::{ElementId, Role, ability_element};
@@ -29,6 +29,23 @@ impl super::Client {
         };
         let table = self.show.table();
         let camera = table.camera();
+        // A prompt is laid out before its script plays. A card may land in a pile
+        // during playback while the same prompt stays open.
+        let latest = self.show.latest_objects();
+        for index in 0..PILE_SLOTS {
+            let (side, zone) = PileShown::of_index(index);
+            let id = PILE_IDS + u32::try_from(index).expect("nine pile slots");
+            let coming = table
+                .pile_in(latest, side, zone)
+                .map(|(_, corners)| corners);
+            let shown = table.pile(side, zone).map(|(_, corners)| corners);
+            if let Some(corners) = coming {
+                layout.register_pile(ElementId(id), corners);
+            }
+            if let Some(corners) = shown.filter(|corners| Some(*corners) != coming) {
+                layout.register_pile(ElementId(SHOWN_BOARD_IDS + id), corners);
+            }
+        }
         let life = table.life_centre(Side::You);
         let scale = table.layout().play.life.orb_scale;
         let half_width = orb::ART[2] * scale / 2.0;
@@ -46,13 +63,7 @@ impl super::Client {
             width: half_width + left,
             height: 2.0 * half_height,
         });
-        project(
-            &mut layout,
-            &update.view,
-            self.show.latest_objects(),
-            camera,
-            0,
-        );
+        project(&mut layout, &update.view, latest, camera, 0);
         if self.features.screen == Screen::Table
             && let Some(shown) = self
                 .show

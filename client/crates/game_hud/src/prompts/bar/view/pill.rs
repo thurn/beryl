@@ -287,11 +287,16 @@ fn pill_slot(scene: &PlacementScene, slots: &PromptSlots, preferred: Rect, neede
     let height = preferred.height;
     // A narrower pill can wrap. Reserve an extra line when finding its slot.
     let tall = 2.0 * height - slots.metrics.pill_padding;
-    let cards: Vec<_> = [Group::YourRows, Group::TheirRows, Group::Stack]
-        .into_iter()
-        .flat_map(|group| scene.group(group))
-        .chain(scene.viewer_controls_bounds())
-        .collect();
+    let cards: Vec<_> = [
+        Group::YourRows,
+        Group::TheirRows,
+        Group::Stack,
+        Group::Piles,
+    ]
+    .into_iter()
+    .flat_map(|group| scene.group(group))
+    .chain(scene.viewer_controls_bounds())
+    .collect();
     let band = slots.middle;
     // Just above and below the middle band, a pill clears whatever stands on the band's line.
     let mut tops = vec![preferred.y];
@@ -348,10 +353,13 @@ fn pill_slot(scene: &PlacementScene, slots: &PromptSlots, preferred: Rect, neede
                 clearance: clearance.clearance,
             }
         });
+    // A full-width pill can reach the opponent's piles when the rows push it up.
+    let mut obstacles = table_rows();
+    obstacles.push(Group::Piles.children());
     scene
         .place_named(
             "prompt pill",
-            table_rows(),
+            obstacles,
             full_width
                 .chain(beside)
                 .map(|candidate| ("prompt.bar", candidate)),

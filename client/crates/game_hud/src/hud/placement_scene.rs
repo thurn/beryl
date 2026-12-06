@@ -8,7 +8,7 @@ use game_table::table::HudAnchor;
 use glam::Vec2;
 use kit_base::{geometry::Rect, pose::Pose};
 use kit_frame::frame::{Clearance, ElementId, Role};
-use kit_scene::hit::intersection;
+use kit_scene::hit::{corner_bounds, intersection};
 use kit_scene::{Band, Candidate, KeepClear, Node, NodeQuery, NodeRef, SolvePhase, Space, Tree};
 
 const YOUR_ROWS: ElementId = ElementId(u32::MAX);
@@ -19,6 +19,7 @@ const PHASE: ElementId = ElementId(u32::MAX - 4);
 const VIEWER_CONTROLS: ElementId = ElementId(u32::MAX - 5);
 const PROMPT_PILL: ElementId = ElementId(u32::MAX - 6);
 const PROMPT_STACK: ElementId = ElementId(u32::MAX - 7);
+const PILES: ElementId = ElementId(u32::MAX - 8);
 
 /// A group of table nodes whose occupied boxes can be queried by a control.
 #[derive(Clone, Copy)]
@@ -27,6 +28,7 @@ pub enum Group {
     TheirRows,
     Stack,
     Hand,
+    Piles,
 }
 
 impl Group {
@@ -36,6 +38,7 @@ impl Group {
             Self::TheirRows => THEIR_ROWS,
             Self::Stack => STACK,
             Self::Hand => HAND,
+            Self::Piles => PILES,
         }
     }
 
@@ -79,6 +82,7 @@ impl Default for PlacementScene {
             (THEIR_ROWS, "opponent rows"),
             (STACK, "stack"),
             (HAND, "viewer hand"),
+            (PILES, "zone piles"),
         ] {
             tree.push(Node::screen(id, name, Rect::default()));
         }
@@ -100,16 +104,24 @@ impl PlacementScene {
         pose: Pose,
         corners: [Vec2; 4],
     ) {
-        let low = corners.into_iter().reduce(Vec2::min).unwrap_or_default();
-        let high = corners.into_iter().reduce(Vec2::max).unwrap_or_default();
         let tree = self.tree.get_mut();
         let mut node = Node::screen(id, "table object", Rect::default());
         node.parent = tree.resolve(&NodeRef::Id(group.id()));
         node.role = role;
         node.space = Space::Table {
             pose,
-            bounds: rect(low.x, low.y, high.x - low.x, high.y - low.y),
+            bounds: corner_bounds(corners),
         };
+        node.band = Band::Table;
+        tree.push(node);
+    }
+
+    /// Registers a visible zone pile at the same projected corners the table draws.
+    pub fn register_pile(&mut self, id: ElementId, corners: [Vec2; 4]) {
+        let tree = self.tree.get_mut();
+        let mut node = Node::screen(id, "zone pile", corner_bounds(corners));
+        node.parent = tree.resolve(&NodeRef::Id(PILES));
+        node.role = Role::Pile;
         node.band = Band::Table;
         tree.push(node);
     }
@@ -412,6 +424,7 @@ fn obstacles(tree: &Tree, index: u32, of: &[NodeQuery], candidate: Rect) -> Vec<
                     "opponent rows" => "opponent rows",
                     "viewer hand" => "viewer hand",
                     "stack" => "stack",
+                    "zone piles" => "zone piles",
                     "life orb" => "life orb",
                     _ => "phase",
                 },

@@ -36,18 +36,6 @@
       "on-screen": 1,
       "text-fits": 1
     },
-    "client:animate-dead/stifle-on-the-enters-trigger-leaves-the-creature-card/opponent/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:animate-dead/stifle-on-the-enters-trigger-leaves-the-creature-card/opponent/375x647/japanese": {
-      "text-overlap": 1
-    },
-    "client:animate-dead/stifle-on-the-sacrifice-trigger-leaves-the-creature/opponent/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:animate-dead/stifle-on-the-sacrifice-trigger-leaves-the-creature/opponent/375x647/japanese": {
-      "text-overlap": 1
-    },
     "client:atraxa-grand-unifier/atraxa-reveals-cards-with-overlapping-types-0/you/1024x640": {
       "text-overlap": 5
     },
@@ -60,12 +48,6 @@
     "client:brain-freeze/countered-under-its-storm-trigger-is-still-copied-ask-4/you/375x647/japanese": {
       "on-screen": 1,
       "text-fits": 1
-    },
-    "client:brain-freeze/countering-brain-freezes-storm-trigger-prevents-every-copy/opponent/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:brain-freeze/countering-brain-freezes-storm-trigger-prevents-every-copy/opponent/375x647/japanese": {
-      "text-overlap": 1
     },
     "client:brain-freeze/does-not-count-copies-ask-3/you/375x647/japanese": {
       "on-screen": 1,
@@ -92,13 +74,9 @@
     "client:choice-trigger-order/you/1024x640": {
       "overlap": 1
     },
-    "client:choice-trigger-order/you/375x647/doubled": {
-      "text-overlap": 1
-    },
     "client:choice-trigger-order/you/375x647/japanese": {
       "on-screen": 4,
-      "text-fits": 4,
-      "text-overlap": 1
+      "text-fits": 4
     },
     "client:choice-untap/opponent/2560x1080": {
       "navigable": 1
@@ -178,12 +156,6 @@
     "client:dragons-rage-channeler/rest-in-peace-exiles-the-card-surveilled-by-channeler-ask-1/you/375x647/japanese": {
       "text-overlap": 1
     },
-    "client:drudge-skeletons/a-shield-is-used-up-by-the-first-destruction/opponent/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:drudge-skeletons/a-shield-is-used-up-by-the-first-destruction/opponent/375x647/japanese": {
-      "text-overlap": 1
-    },
     "client:emrakul-the-aeons-torn/annihilator-6-against-eight-permanents-leaves-two/you/1440x900/japanese": {
       "text-overlap": 1
     },
@@ -237,12 +209,6 @@
     "client:greedy-turn-9/you/1024x640": {
       "reachable": 2
     },
-    "client:greedy-turn-9/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:greedy-turn-9/you/375x647/japanese": {
-      "text-overlap": 1
-    },
     "client:hedge-maze/generated-1-play-from-hand-0/you/375x647/japanese": {
       "text-overlap": 1
     },
@@ -257,12 +223,6 @@
     },
     "client:humility/an-anthems-bonus-applies-on-top-of-the-base-11/you/1024x640": {
       "reachable": 1
-    },
-    "client:illusionary-mask/a-face-down-spell-cast-with-illusionary-mask-can-be-countered/opponent/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:illusionary-mask/a-face-down-spell-cast-with-illusionary-mask-can-be-countered/opponent/375x647/japanese": {
-      "text-overlap": 1
     },
     "client:kaito-bane-of-nightmares/ability-3/you/375x647/japanese": {
       "text-overlap": 1
@@ -283,13 +243,9 @@
     "client:late-game/you/1024x640": {
       "reachable": 2
     },
-    "client:late-game/you/375x647/doubled": {
-      "text-overlap": 1
-    },
     "client:late-game/you/375x647/japanese": {
       "on-screen": 3,
-      "text-fits": 3,
-      "text-overlap": 1
+      "text-fits": 3
     },
     "client:leyline-of-the-void/a-leyline-of-the-void-in-the-opponents-opening-hand-begins-on-their-side/opponent/393x759": {
       "navigable": 1
@@ -365,12 +321,6 @@
     },
     "client:opponent-turn/you/1024x640": {
       "text-overlap": 6
-    },
-    "client:phantasmal-image/a-copy-of-an-image-inherits-its-illusion-type-and-sacrifice-trigger/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:phantasmal-image/a-copy-of-an-image-inherits-its-illusion-type-and-sacrifice-trigger/you/375x647/japanese": {
-      "text-overlap": 1
     },
     "client:phantasmal-image/a-returning-image-can-only-copy-the-creature-already-there/opponent/393x759": {
       "navigable": 1
@@ -475,18 +425,6 @@
     "client:stack-tall/you/375x647/japanese": {
       "on-screen": 2,
       "text-fits": 2
-    },
-    "client:stifle/counters-a-leaves-trigger/opponent/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:stifle/counters-a-leaves-trigger/opponent/375x647/japanese": {
-      "text-overlap": 1
-    },
-    "client:stifle/counters-a-storm-trigger/opponent/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:stifle/counters-a-storm-trigger/opponent/375x647/japanese": {
-      "text-overlap": 1
     },
     "client:stock-up/takes-two-of-five-and-orders-the-rest-on-the-bottom-0/you/1024x640": {
       "overlap": 1
@@ -639,12 +577,6 @@
     "client:tendrils-of-agony/countered-under-its-storm-trigger-is-still-copied-ask-4/you/375x647/japanese": {
       "on-screen": 1,
       "text-fits": 1
-    },
-    "client:tendrils-of-agony/countering-tendrils-of-agonys-storm-trigger-prevents-every-copy/opponent/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:tendrils-of-agony/countering-tendrils-of-agonys-storm-trigger-prevents-every-copy/opponent/375x647/japanese": {
-      "text-overlap": 1
     },
     "client:tendrils-of-agony/storm-asks-for-twenty-targets-and-puts-twenty-copies-on-the-stack/you/393x759": {
       "navigable": 7
