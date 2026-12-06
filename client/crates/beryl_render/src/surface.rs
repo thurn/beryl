@@ -94,6 +94,17 @@ pub enum Native {
         hwnd: NonNull<c_void>,
         hinstance: NonNull<c_void>,
     },
+    /// A desktop window on Linux under X11: the window's XID, and its `Display *`, or `None`
+    /// for the default display.
+    Xlib {
+        window: std::ffi::c_ulong,
+        display: Option<NonNull<c_void>>,
+    },
+    /// A desktop window on Linux under Wayland: its `wl_surface *` and `wl_display *`.
+    Wayland {
+        surface: NonNull<c_void>,
+        display: NonNull<c_void>,
+    },
 }
 
 impl Surface {
@@ -403,7 +414,9 @@ fn configure(
 fn native_backend(native: Native) -> wgpu::Backends {
     match native {
         Native::MetalLayer(_) => wgpu::Backends::METAL,
-        Native::Win32 { .. } => wgpu::InstanceDescriptor::new_without_display_handle().backends,
+        Native::Win32 { .. } | Native::Xlib { .. } | Native::Wayland { .. } => {
+            wgpu::InstanceDescriptor::new_without_display_handle().backends
+        }
         Native::AndroidWindow(_) => {
             let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
             descriptor.backends = wgpu::Backends::VULKAN;
@@ -429,7 +442,8 @@ unsafe fn create_native(
 ) -> Result<wgpu::Surface<'static>, String> {
     use wgpu::rwh::{
         AndroidDisplayHandle, AndroidNdkWindowHandle, RawDisplayHandle, RawWindowHandle,
-        Win32WindowHandle, WindowsDisplayHandle,
+        WaylandDisplayHandle, WaylandWindowHandle, Win32WindowHandle, WindowsDisplayHandle,
+        XlibDisplayHandle, XlibWindowHandle,
     };
     let target = match native {
         // wgpu draws into the layer itself: the iOS host's view is backed by it.
@@ -456,6 +470,18 @@ unsafe fn create_native(
                 raw_window_handle: RawWindowHandle::Win32(handle),
             }
         }
+        Native::Xlib { window, display } => wgpu::SurfaceTargetUnsafe::RawHandle {
+            // The C interface carries no screen number, so this is screen 0, the default screen
+            // of nearly every X server.
+            raw_display_handle: Some(RawDisplayHandle::Xlib(XlibDisplayHandle::new(display, 0))),
+            raw_window_handle: RawWindowHandle::Xlib(XlibWindowHandle::new(window)),
+        },
+        Native::Wayland { surface, display } => wgpu::SurfaceTargetUnsafe::RawHandle {
+            raw_display_handle: Some(RawDisplayHandle::Wayland(WaylandDisplayHandle::new(
+                display,
+            ))),
+            raw_window_handle: RawWindowHandle::Wayland(WaylandWindowHandle::new(surface)),
+        },
     };
     // SAFETY: wgpu's `create_surface_unsafe` needs the layer or window to stay valid until the
     // surface is dropped, which the caller promises.

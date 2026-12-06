@@ -301,6 +301,8 @@ fn packaged_seed_runs_inside_its_anchor_and_refuses_escape() {
             .join("Contents")
             .join("MacOS")
             .join("Beryl")
+    } else if cfg!(target_os = "linux") {
+        scratch.path().join("beryl").join("beryl")
     } else {
         scratch.path().join("Beryl").join("Beryl.exe")
     };

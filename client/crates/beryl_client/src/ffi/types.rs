@@ -27,7 +27,7 @@ pub const BERYL_STATUS_FAILED: u32 = 1;
 
 /// A phone's host: iOS or Android.
 pub const BERYL_MODE_MOBILE: u32 = 0;
-/// A desktop host that loads the library: macOS or Windows.
+/// A desktop host that loads the library: macOS, Windows or Linux.
 pub const BERYL_MODE_COMPUTER: u32 = 1;
 
 /// For `beryl_client_surface_window` on macOS: `handle` is the `CAMetalLayer` of the host's
@@ -36,6 +36,12 @@ pub const BERYL_WINDOW_APPKIT_VIEW: u32 = 0;
 /// For `beryl_client_surface_window` on Windows: `handle` is the `HWND` and `handle2` the
 /// `HINSTANCE`.
 pub const BERYL_WINDOW_WIN32: u32 = 1;
+/// For `beryl_client_surface_window` on Linux under X11: `handle` is the X11 `Window` XID cast
+/// to a pointer, and `handle2` the `Display *`, or NULL for the default display.
+pub const BERYL_WINDOW_XLIB: u32 = 2;
+/// For `beryl_client_surface_window` on Linux under Wayland: `handle` is the `wl_surface *`
+/// and `handle2` the `wl_display *`.
+pub const BERYL_WINDOW_WAYLAND: u32 = 3;
 
 /// For `beryl_client_pointer_wheel`: the wheel's movement is in points.
 pub const BERYL_WHEEL_PIXELS: u32 = 0;

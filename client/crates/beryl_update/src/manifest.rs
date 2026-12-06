@@ -32,7 +32,7 @@ pub struct Manifest {
     pub sha: String,
     /// When the version was built, in RFC 3339.
     pub built_at: String,
-    /// The platform the files are for: `macos-arm64` or `windows-x64`.
+    /// The platform the files are for: `macos-arm64`, `windows-x64` or `linux-x64`.
     pub platform: String,
     /// The library's C interface version, `[major, minor]`.
     pub interface: [u32; 2],

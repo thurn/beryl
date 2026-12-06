@@ -184,18 +184,25 @@ pub fn is_name(name: &str) -> bool {
     (1..=128).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
-/// The installed app's data folder on macOS and Windows, named for its bundle identifier:
+/// The installed app's data folder, named for its bundle identifier:
 /// `~/Library/Application Support/ca.thurn.beryl` on macOS, `%APPDATA%\ca.thurn.beryl` on
-/// Windows. None when the environment names no home folder. It is the folder
+/// Windows, and on Linux `$XDG_DATA_HOME/ca.thurn.beryl`, or `~/.local/share/ca.thurn.beryl`
+/// when `XDG_DATA_HOME` is unset, empty or relative (the XDG Base Directory Specification
+/// ignores a relative path). None when the environment names no home folder. It is the folder
 /// `beryl_shell` chooses for the installed app, written again here because the host must not
 /// depend on the session crates that `beryl_shell` does; a test checks that the two agree.
 pub fn installed_base() -> Option<PathBuf> {
+    let home = || std::env::var_os("HOME").map(PathBuf::from);
     if cfg!(windows) {
         std::env::var_os("APPDATA").map(|dir| PathBuf::from(dir).join(IDENTIFIER))
+    } else if cfg!(target_os = "linux") {
+        match std::env::var_os("XDG_DATA_HOME").map(PathBuf::from) {
+            Some(dir) if dir.is_absolute() => Some(dir.join(IDENTIFIER)),
+            _ => home().map(|home| home.join(".local").join("share").join(IDENTIFIER)),
+        }
     } else {
-        std::env::var_os("HOME").map(|home| {
-            PathBuf::from(home)
-                .join("Library")
+        home().map(|home| {
+            home.join("Library")
                 .join("Application Support")
                 .join(IDENTIFIER)
         })

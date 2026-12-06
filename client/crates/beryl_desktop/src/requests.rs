@@ -156,7 +156,19 @@ fn reveal(path: &Path) {
             argument
         }],
     );
-    #[cfg(not(any(target_os = "macos", windows)))]
+    // xdg-open has no way to select a file, so it opens the folder the file is in.
+    #[cfg(target_os = "linux")]
+    spawn(
+        "xdg-open",
+        vec![
+            path.parent()
+                .filter(|parent| !parent.as_os_str().is_empty())
+                .unwrap_or(path)
+                .as_os_str()
+                .to_owned(),
+        ],
+    );
+    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
     eprintln!("cannot show {}", path.display());
 }
 
@@ -166,11 +178,14 @@ fn open_url(url: &str) {
     spawn("open", vec![url.into()]);
     #[cfg(windows)]
     crate::windows::open_url(url);
-    #[cfg(not(any(target_os = "macos", windows)))]
+    // The URL is one argument of xdg-open, never read by a shell.
+    #[cfg(target_os = "linux")]
+    spawn("xdg-open", vec![url.into()]);
+    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
     eprintln!("cannot open {url}");
 }
 
-#[cfg(any(target_os = "macos", windows))]
+#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 fn spawn(program: &'static str, arguments: Vec<std::ffi::OsString>) {
     std::thread::spawn(move || {
         // Only a failure to start the program is reported: explorer exits with 1 even when it

@@ -247,6 +247,8 @@ enum {
 enum {
     BERYL_WINDOW_APPKIT_VIEW = 0,
     BERYL_WINDOW_WIN32 = 1,
+    BERYL_WINDOW_XLIB = 2,
+    BERYL_WINDOW_WAYLAND = 3,
 };
 
 enum {
@@ -310,7 +312,10 @@ uint32_t beryl_client_surface(BerylClient *app, void *native_surface, uint32_t w
 
 /* A desktop host's window to draw in: for BERYL_WINDOW_APPKIT_VIEW, handle is the
  * CAMetalLayer the host made for its layer-backed view; for BERYL_WINDOW_WIN32,
- * handle is the HWND and handle2 its HINSTANCE. Both are kept until
+ * handle is the HWND and handle2 its HINSTANCE; for BERYL_WINDOW_XLIB, handle is
+ * the X11 Window XID cast to void * and handle2 the Display *, or NULL for the
+ * default display; for BERYL_WINDOW_WAYLAND, handle is the struct wl_surface * and
+ * handle2 the struct wl_display *. Both are kept until
  * beryl_client_surface_lost or beryl_client_close. Call it again with the surface
  * attached for a new size, scale or insets, and after beryl_client_surface_lost to
  * attach the window again. Otherwise as beryl_client_surface. BERYL_STATUS_FAILED

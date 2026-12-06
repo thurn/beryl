@@ -74,10 +74,18 @@ impl Dirs {
 
 /// The Tauri app's data folder on a desktop, named for its bundle identifier:
 /// `~/Library/Application Support/ca.thurn.beryl` on macOS, `%APPDATA%\ca.thurn.beryl` on
-/// Windows.
+/// Windows, and on Linux `$XDG_DATA_HOME/ca.thurn.beryl`, or
+/// `~/.local/share/ca.thurn.beryl` when `XDG_DATA_HOME` is unset, empty or relative.
 pub fn desktop_base() -> Option<PathBuf> {
     if cfg!(windows) {
         std::env::var_os("APPDATA").map(|dir| PathBuf::from(dir).join(IDENTIFIER))
+    } else if cfg!(target_os = "linux") {
+        xdg_dir(
+            std::env::var_os("XDG_DATA_HOME"),
+            home(),
+            &[".local", "share"],
+        )
+        .map(|dir| dir.join(IDENTIFIER))
     } else {
         home().map(|home| {
             home.join("Library")
@@ -88,12 +96,35 @@ pub fn desktop_base() -> Option<PathBuf> {
 }
 
 /// The Tauri app's log folder on a desktop: `~/Library/Logs/ca.thurn.beryl` on macOS,
-/// `%LOCALAPPDATA%\ca.thurn.beryl\logs` on Windows.
+/// `%LOCALAPPDATA%\ca.thurn.beryl\logs` on Windows, and on Linux
+/// `$XDG_STATE_HOME/ca.thurn.beryl/logs`, or `~/.local/state/ca.thurn.beryl/logs` when
+/// `XDG_STATE_HOME` is unset, empty or relative.
 pub fn desktop_logs() -> Option<PathBuf> {
     if cfg!(windows) {
         std::env::var_os("LOCALAPPDATA").map(|dir| PathBuf::from(dir).join(IDENTIFIER).join("logs"))
+    } else if cfg!(target_os = "linux") {
+        xdg_dir(
+            std::env::var_os("XDG_STATE_HOME"),
+            home(),
+            &[".local", "state"],
+        )
+        .map(|dir| dir.join(IDENTIFIER).join("logs"))
     } else {
         home().map(|home| home.join("Library").join("Logs").join(IDENTIFIER))
+    }
+}
+
+/// An XDG base folder: `value`, the variable's value, when it is a non-empty absolute path,
+/// and otherwise `home` joined with `fallback`. The XDG Base Directory Specification says a
+/// relative path in one of its variables is invalid and is to be ignored.
+fn xdg_dir(
+    value: Option<std::ffi::OsString>,
+    home: Option<PathBuf>,
+    fallback: &[&str],
+) -> Option<PathBuf> {
+    match value.map(PathBuf::from) {
+        Some(dir) if dir.is_absolute() => Some(dir),
+        _ => home.map(|home| fallback.iter().fold(home, |dir, part| dir.join(part))),
     }
 }
 
@@ -189,5 +220,38 @@ mod tests {
             shared,
         );
         assert_eq!(chosen.bugs, PathBuf::from("set"), "$BERYL_BUGS wins");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn xdg_folders_come_from_absolute_variables_and_otherwise_from_home() {
+        let home = Some(PathBuf::from("/home/ann"));
+        let share = [".local", "share"];
+        let state = [".local", "state"];
+        assert_eq!(
+            xdg_dir(Some("/data".into()), home.clone(), &share),
+            Some(PathBuf::from("/data"))
+        );
+        assert_eq!(
+            xdg_dir(Some("/state".into()), home.clone(), &state),
+            Some(PathBuf::from("/state"))
+        );
+        for ignored in [None, Some(""), Some("relative/dir")] {
+            assert_eq!(
+                xdg_dir(ignored.map(Into::into), home.clone(), &share),
+                Some(PathBuf::from("/home/ann/.local/share")),
+                "{ignored:?}"
+            );
+            assert_eq!(
+                xdg_dir(ignored.map(Into::into), home.clone(), &state),
+                Some(PathBuf::from("/home/ann/.local/state")),
+                "{ignored:?}"
+            );
+        }
+        assert_eq!(xdg_dir(None, None, &share), None);
+        assert_eq!(
+            xdg_dir(Some("/data".into()), None, &share),
+            Some(PathBuf::from("/data"))
+        );
     }
 }

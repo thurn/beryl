@@ -87,6 +87,16 @@ pub const BERYL_WINDOW_APPKIT_VIEW: u32 = 0;
     expect(dead_code, reason = "Windows only")
 )]
 pub const BERYL_WINDOW_WIN32: u32 = 1;
+#[cfg_attr(
+    all(not(target_os = "linux"), not(test)),
+    expect(dead_code, reason = "Linux only")
+)]
+pub const BERYL_WINDOW_XLIB: u32 = 2;
+#[cfg_attr(
+    all(not(target_os = "linux"), not(test)),
+    expect(dead_code, reason = "Linux only")
+)]
+pub const BERYL_WINDOW_WAYLAND: u32 = 3;
 
 pub const BERYL_WHEEL_PIXELS: u32 = 0;
 pub const BERYL_WHEEL_LINES: u32 = 1;
@@ -434,6 +444,8 @@ mod tests {
             ("BERYL_KEY_UP", BERYL_KEY_UP),
             ("BERYL_REQUEST_RELOAD", BERYL_REQUEST_RELOAD),
             ("BERYL_WINDOW_WIN32", BERYL_WINDOW_WIN32),
+            ("BERYL_WINDOW_XLIB", BERYL_WINDOW_XLIB),
+            ("BERYL_WINDOW_WAYLAND", BERYL_WINDOW_WAYLAND),
             ("BERYL_WHEEL_LINES", BERYL_WHEEL_LINES),
         ];
         for (name, value) in ours {

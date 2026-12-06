@@ -153,6 +153,18 @@ int beryl_client_header_test(const char *data_dir, const char *short_dir) {
         BERYL_STATUS_FAILED) {
         return 16; /* the kind names nothing */
     }
+    if (beryl_client_surface_window(app, BERYL_WINDOW_XLIB, NULL, &insets, 800, 600, 1.0f,
+                                    insets) != BERYL_STATUS_FAILED) {
+        return 40; /* an X11 window ID of zero is no window */
+    }
+    if (beryl_client_surface_window(app, BERYL_WINDOW_WAYLAND, &insets, NULL, 800, 600, 1.0f,
+                                    insets) != BERYL_STATUS_FAILED) {
+        return 41; /* a Wayland surface needs its display */
+    }
+    if (beryl_client_surface_window(app, BERYL_WINDOW_WAYLAND, NULL, &insets, 800, 600, 1.0f,
+                                    insets) != BERYL_STATUS_FAILED) {
+        return 42; /* a NULL Wayland surface is no window */
+    }
     if (beryl_client_offscreen(app, 800, 600) != BERYL_STATUS_OK) {
         return 10;
     }

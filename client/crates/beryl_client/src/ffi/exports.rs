@@ -13,9 +13,9 @@ use super::{
     BERYL_INTERFACE_MAJOR, BERYL_INTERFACE_MINOR, BERYL_LOW_MEMORY, BERYL_RESUMED,
     BERYL_STATUS_FAILED, BERYL_STATUS_OK, BERYL_SUSPENDED, BERYL_WAKE_AT, BERYL_WAKE_NEVER,
     BERYL_WAKE_NOW, BERYL_WHEEL_LINES, BERYL_WHEEL_PIXELS, BERYL_WINDOW_APPKIT_VIEW,
-    BERYL_WINDOW_WIN32, BerylClient, BerylInsets, BerylKey, BerylPointer, BerylRequest, BerylWake,
-    key_from_c, optional, pointer_from_c, report, request_to_c, shielded, surface_from_c,
-    with_client,
+    BERYL_WINDOW_WAYLAND, BERYL_WINDOW_WIN32, BERYL_WINDOW_XLIB, BerylClient, BerylInsets,
+    BerylKey, BerylPointer, BerylRequest, BerylWake, key_from_c, optional, pointer_from_c, report,
+    request_to_c, shielded, surface_from_c, with_client,
 };
 
 /// What `beryl_client_frame` returns for a failed client: no frame is wanted.
@@ -187,8 +187,10 @@ pub unsafe extern "C" fn beryl_client_surface(
 
 /// A desktop host's window to draw in, `width` by `height` physical pixels at `scale` pixels
 /// per point: for `BERYL_WINDOW_APPKIT_VIEW` `handle` is the `CAMetalLayer` the host made for
-/// its layer-backed view, and for `BERYL_WINDOW_WIN32` `handle` is the `HWND` and `handle2` its
-/// `HINSTANCE`. The first call makes the renderer. A later call with the surface still attached
+/// its layer-backed view, for `BERYL_WINDOW_WIN32` `handle` is the `HWND` and `handle2` its
+/// `HINSTANCE`, for `BERYL_WINDOW_XLIB` `handle` is the X11 `Window` XID cast to a pointer and
+/// `handle2` the `Display *` or NULL, and for `BERYL_WINDOW_WAYLAND` `handle` is the
+/// `wl_surface *` and `handle2` the `wl_display *`. The first call makes the renderer. A later call with the surface still attached
 /// takes a new size, scale or insets, and one after `beryl_client_surface_lost` attaches the
 /// window again. `BERYL_STATUS_FAILED` when `kind` names nothing, a handle is NULL, or the
 /// window cannot be attached.
@@ -217,6 +219,14 @@ pub unsafe extern "C" fn beryl_client_surface_window(
                 (BERYL_WINDOW_APPKIT_VIEW, Some(layer), _) => Native::MetalLayer(layer),
                 (BERYL_WINDOW_WIN32, Some(hwnd), Some(hinstance)) => {
                     Native::Win32 { hwnd, hinstance }
+                }
+                (BERYL_WINDOW_XLIB, Some(window), display) => Native::Xlib {
+                    // The XID travels in the pointer's bits.
+                    window: window.as_ptr().addr() as std::ffi::c_ulong,
+                    display,
+                },
+                (BERYL_WINDOW_WAYLAND, Some(surface), Some(display)) => {
+                    Native::Wayland { surface, display }
                 }
                 _ => return BERYL_STATUS_FAILED,
             };

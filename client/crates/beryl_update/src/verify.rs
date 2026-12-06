@@ -20,12 +20,15 @@ pub(crate) const MAX_MANIFEST_BYTES: u64 = 1 << 20;
 /// Read buffer size when streaming a file into SHA-256.
 const HASH_BUFFER: usize = 64 << 10;
 
-/// The platform name of this build in a manifest, or `None` on a platform that has no updates.
+/// The platform name of this build in a manifest (`macos-arm64`, `windows-x64` or `linux-x64`),
+/// or `None` on a platform that has no updates.
 pub fn platform() -> Option<&'static str> {
     if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
         Some("macos-arm64")
     } else if cfg!(all(windows, target_arch = "x86_64")) {
         Some("windows-x64")
+    } else if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        Some("linux-x64")
     } else {
         None
     }

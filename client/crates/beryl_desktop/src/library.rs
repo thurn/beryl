@@ -26,13 +26,17 @@ use crate::guard::SeedFacts;
 /// The library's file name in every version.
 #[cfg(target_os = "macos")]
 pub const LIBRARY: &str = "libberyl_game.dylib";
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+pub const LIBRARY: &str = "libberyl_game.so";
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub const LIBRARY: &str = "beryl_game.dll";
 
 /// Fallback platform string used only by unit tests on hosts without desktop updates.
 #[cfg(any(test, feature = "test-hooks"))]
 const TEST_PLATFORM: &str = if cfg!(target_os = "macos") {
     "macos-arm64"
+} else if cfg!(target_os = "linux") {
+    "linux-x64"
 } else {
     "windows-x64"
 };
@@ -227,7 +231,7 @@ impl Validator {
 
 /// Where the installed app keeps its seed version, given the host executable at `exe`. On
 /// macOS the library is in `Beryl.app/Contents/Frameworks` and its files in
-/// `Contents/Resources/seed`; on Windows both are in `seed\` beside `Beryl.exe`.
+/// `Contents/Resources/seed`; on Windows and Linux both are in `seed/` beside the host.
 pub fn seed_anchor(exe: &Path) -> SeedAnchor {
     let beside = exe.parent().unwrap_or(Path::new("."));
     if cfg!(target_os = "macos") {

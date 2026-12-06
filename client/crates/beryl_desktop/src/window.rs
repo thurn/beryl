@@ -352,7 +352,10 @@ fn attach(
         crate::ffi::BERYL_WINDOW_WIN32,
         crate::windows::handles(window).ok_or("the window has no Win32 handle")?,
     );
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(target_os = "linux")]
+    let (kind, handles) =
+        crate::linux::handles(window).ok_or("the window has no X11 or Wayland handle")?;
+    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
     let (kind, handles): (u32, _) = (u32::MAX, (std::ptr::null_mut(), std::ptr::null_mut()));
     // SAFETY: the layer or window lives in `Running` beside the client, which closes first.
     #[expect(unsafe_code, reason = "handing the library the window")]

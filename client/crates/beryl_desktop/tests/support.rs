@@ -19,12 +19,16 @@ static NEXT_ID: AtomicU64 = AtomicU64::new(0);
 /// The library's file name inside a version folder.
 #[cfg(target_os = "macos")]
 pub const LIBRARY: &str = "libberyl_game.dylib";
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+pub const LIBRARY: &str = "libberyl_game.so";
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub const LIBRARY: &str = "beryl_game.dll";
 
 /// The platform string used in test manifests on this host.
 pub const PLATFORM: &str = if cfg!(target_os = "macos") {
     "macos-arm64"
+} else if cfg!(target_os = "linux") {
+    "linux-x64"
 } else {
     "windows-x64"
 };
