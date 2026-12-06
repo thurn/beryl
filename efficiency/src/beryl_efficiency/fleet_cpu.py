@@ -3,7 +3,9 @@
 (converting CPU-seconds-only machines at their measured or the fleet's instructions-per-second
 rate), divided by delivered work in estimated agent-hours (`estimate_minutes / 60`, excluding
 repairs, faults and vizier rounds), decomposed into tip verification, the landing gate, the
-development loop and the rest.
+development loop and the rest. `just efficiency cpu` leads with `cpu_index`, the measures
+that need no estimate, and reports this one below them because whoever files a ticket sets its
+estimate.
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ from collections import defaultdict
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 
-from . import ticket_ids
+from . import cpu_index, ticket_ids
 from .facts import Facts
 from .metrics import Points
 from .render import Result, describe, table
@@ -291,6 +293,12 @@ class RecordCpu:
     part: str
     t_instructions: float
     converted: bool
+    # What `cpu_index` needs to name the operation and to group a command's rows.
+    machine: str = ""
+    session: str = ""
+    verb: str = ""
+    family: str = ""
+    started: float = 0.0
 
 
 def load_records(
@@ -321,14 +329,15 @@ def load_records(
         session,
         cls,
         verb,
+        family,
         cpu_s,
         instr,
         at,
         wall_s,
         q_s,
     ) in db.execute(
-        f"""SELECT machine, ticket, session, class, verb, cpu_seconds, instructions, at,
-            wall_seconds, queued_seconds
+        f"""SELECT machine, ticket, session, class, verb, family, cpu_seconds, instructions,
+            at, wall_seconds, queued_seconds
         FROM ignite_records WHERE {clause} ORDER BY at""",
         params,
     ):
@@ -361,7 +370,19 @@ def load_records(
             float(q_s),
             checks,
         )
-        found.append(RecordCpu(str(at), part, t_instr, converted))
+        found.append(
+            RecordCpu(
+                str(at),
+                part,
+                t_instr,
+                converted,
+                str(machine),
+                str(session or ""),
+                str(verb),
+                str(family or ""),
+                parse_epoch(str(at)) - float(wall_s) - float(q_s),
+            )
+        )
     return found
 
 
@@ -431,15 +452,16 @@ class FleetCpu:
     t_instructions_per_landing: float | None
     parts: list[Part]
     weeks: list[Week]
+    index_weeks: list[cpu_index.IndexWeek]
 
 
 def ratio(numerator: float, denominator: float) -> float | None:
     return round(numerator / denominator, 1) if denominator > 0 else None
 
 
-def build_weeks(
+def week_buckets(
     records: list[RecordCpu], tickets: list[TicketWork], anchor: datetime
-) -> list[Week]:
+) -> list[tuple[datetime, datetime]]:
     """Non-overlapping 7-day buckets ending at `anchor`, oldest first, up to
     `MAX_TREND_WEEKS`."""
     all_moments = [r.at for r in records] + [t.landed_at for t in tickets]
@@ -453,8 +475,19 @@ def build_weeks(
         buckets.append((start, end))
         end = start
     buckets.reverse()
+    return buckets
+
+
+def week_label(start: datetime, stop: datetime) -> str:
+    return f"{start.strftime('%Y-%m-%d')}..{(stop - timedelta(seconds=1)).strftime('%Y-%m-%d')}"
+
+
+def build_weeks(
+    records: list[RecordCpu], tickets: list[TicketWork], anchor: datetime
+) -> list[Week]:
+    """The estimate-weighted figures for each of `week_buckets`."""
     weeks: list[Week] = []
-    for start, stop in buckets:
+    for start, stop in week_buckets(records, tickets, anchor):
         lo, hi = format_iso(start), format_iso(stop)
         part_cpu: dict[str, float] = {name: 0.0 for name, _ in PARTS}
         for rec in records:
@@ -469,11 +502,9 @@ def build_weeks(
                 landings += 1
         if total_cpu == 0 and landings == 0:
             continue
-        label_start = start.strftime("%Y-%m-%d")
-        label_end = (stop - timedelta(seconds=1)).strftime("%Y-%m-%d")
         weeks.append(
             Week(
-                f"{label_start}..{label_end}",
+                week_label(start, stop),
                 round(total_cpu, 1),
                 round(work_h, 1),
                 landings,
@@ -492,8 +523,9 @@ def fmt(value: float | None) -> str:
 
 
 def query(db: sqlite3.Connection, facts: Facts, scope: Scope) -> Result:
-    """`just efficiency cpu`: fleet CPU efficiency per estimated agent-hour of delivered work,
-    its 4-part decomposition, and its weekly trend."""
+    """`just efficiency cpu`: the fleet CPU price index and operations per landing
+    (`cpu_index`), then CPU per estimated agent-hour of delivered work with its 4-part
+    decomposition and weekly trend."""
     machine_rates, fleet_rate = instruction_rates(db)
     all_records = load_records(db, facts, scope, machine_rates, fleet_rate, since=None)
     all_tickets = load_tickets(db, facts, scope)
@@ -543,6 +575,15 @@ def query(db: sqlite3.Connection, facts: Facts, scope: Scope) -> Result:
             else datetime.now(timezone.utc)
         )
     weeks = build_weeks(all_records, all_tickets, anchor)
+    index_weeks = cpu_index.build(
+        db,
+        facts,
+        all_records,
+        all_tickets,
+        week_buckets(all_records, all_tickets, anchor),
+        week_label,
+        format_iso,
+    )
 
     data = FleetCpu(
         scope.range.since,
@@ -559,11 +600,15 @@ def query(db: sqlite3.Connection, facts: Facts, scope: Scope) -> Result:
         ratio(total_cpu, float(delivered_landings)),
         parts,
         weeks,
+        index_weeks,
     )
 
     lines = [
         f"cpu  since {data.since or 'the start'} ({data.range})"
         + (f"  {data.filters}" if data.filters else ""),
+        *cpu_index.lines(data.index_weeks),
+        "",
+        "estimate-weighted (secondary: the filer sets the estimate, see the doc)",
         f"fleet efficiency  {fmt(data.t_instructions_per_work_hour)} T instr / est work h"
         + f"   ({fmt(data.t_instructions_per_landing)} T instr / delivered landing)",
         f"numerator         {data.total_t_instructions:.1f} T instr"
@@ -629,5 +674,11 @@ def query(db: sqlite3.Connection, facts: Facts, scope: Scope) -> Result:
             "efficiency machine",
             "efficiency ci",
         ],
-        describe("since", "fleet_cpu", "fleet_cpu_parts", "fleet_cpu_weeks"),
+        describe(
+            "since",
+            "fleet_cpu",
+            "fleet_cpu_parts",
+            "fleet_cpu_weeks",
+            "fleet_cpu_index_weeks",
+        ),
     )

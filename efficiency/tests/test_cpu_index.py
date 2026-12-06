@@ -1,0 +1,136 @@
+"""The fleet CPU price index and operations per landing in `just efficiency cpu`, over small
+synthetic stores: a change in ticket size moves the volume and not the index, a change in unit
+cost moves the index, and the per-landing counts group a command's rows into one command.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from beryl_efficiency import paths, store
+from tests.test_cpu import _seed_record, _seed_ticket, query
+
+RUST_T = 1.0
+CLIENT_T = 3.0
+
+
+def seed_week(
+    conn: sqlite3.Connection,
+    first_id: int,
+    day: str,
+    commands: int,
+    client_t: float,
+) -> None:
+    """`commands` runs of `ignite check`, an hour apart, each writing a `rust` row (1 T) and
+    a `client` row (`client_t` T) that end together."""
+    for n in range(commands):
+        moment = f"{day}T{1 + n:02d}:00:00Z"
+        for offset, (family, t_instr) in enumerate(
+            (("rust", RUST_T), ("client", client_t))
+        ):
+            _seed_record(
+                conn,
+                first_id + 2 * n + offset,
+                session="worker-1",
+                klass="agent",
+                verb="check",
+                family=family,
+                wall_s=60.0,
+                instructions=t_instr * 1e12,
+                at_time=moment,
+            )
+
+
+def seed_start(conn: sqlite3.Connection) -> None:
+    # The first record falls in a week before the compared ones, which the index skips
+    # because the records cover it only in part.
+    _seed_record(
+        conn,
+        1,
+        klass="tip",
+        verb="tip",
+        instructions=1e12,
+        at_time="2026-11-18T00:00:00Z",
+    )
+
+
+def landings(conn: sqlite3.Connection, prefix: str, day: str, count: int) -> None:
+    for n in range(count):
+        _seed_ticket(conn, f"{prefix}{n}", landed_at=f"{day}T07:{n:02d}:00Z")
+
+
+def test_bigger_tickets_move_the_volume_and_not_the_price_index(
+    tmp_path: Path, cache: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conn = store.open_store(paths.store())
+    with conn:
+        seed_start(conn)
+        # Week one: 6 checks for 4 landings. Week two: twice the checks for half the
+        # landings, at the same unit costs.
+        seed_week(conn, 100, "2026-11-24", 6, CLIENT_T)
+        landings(conn, "A", "2026-11-24", 4)
+        seed_week(conn, 200, "2026-12-02", 12, CLIENT_T)
+        landings(conn, "B", "2026-12-02", 2)
+    conn.close()
+
+    weeks = query(capsys, "cpu")["index_weeks"]
+    assert isinstance(weeks, list) and len(weeks) == 2
+    one, two = weeks
+    assert (one["price_index"], two["price_index"]) == (100.0, 100.0)
+    assert two["gate"] == 100.0
+    assert two["matched_percent"] == 100.0
+    assert (one["t_instructions_per_landing"], two["t_instructions_per_landing"]) == (
+        6.0,
+        24.0,
+    )
+    assert two["volume_index"] == 400.0
+    # Each command wrote two rows that end together, so it counts once.
+    assert (one["checks_per_landing"], two["checks_per_landing"]) == (1.5, 6.0)
+
+
+def test_cheaper_operations_move_the_price_index(
+    tmp_path: Path, cache: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conn = store.open_store(paths.store())
+    with conn:
+        seed_start(conn)
+        seed_week(conn, 100, "2026-11-24", 6, CLIENT_T)
+        landings(conn, "A", "2026-11-24", 3)
+        # The same operations for the same landings, with the client check half the cost:
+        # the basket costs (6 x 1 + 6 x 1.5) / (6 x 1 + 6 x 3) = 62.5% of what it did.
+        seed_week(conn, 200, "2026-12-02", 6, CLIENT_T / 2)
+        landings(conn, "B", "2026-12-02", 3)
+        conn.execute(
+            """INSERT INTO ignite_tip_rounds (host, "commit", started_at, finished_at, state)
+            VALUES ('jarvis', 'abc', '2026-12-02T00:00:00Z', '2026-12-02T00:10:00Z',
+                'verified')"""
+        )
+        conn.execute(
+            "INSERT INTO commits (sha, time, paths) VALUES ('c1', '2026-12-02T20:00:00Z', ?)",
+            (
+                json.dumps(
+                    ["engine/crates/beryl_rules/src/a.rs", "docs/b.md", "engine/x"]
+                ),
+            ),
+        )
+        conn.execute(
+            "UPDATE beads SET enact = ? WHERE id = 'by-b0'",
+            (json.dumps({"enact_commits": "c1"}),),
+        )
+    conn.close()
+
+    found = query(capsys, "cpu")
+    weeks = found["index_weeks"]
+    assert isinstance(weeks, list)
+    two = weeks[-1]
+    assert two["price_index"] == 62.5
+    assert two["gate"] == 62.5
+    # No development-loop operation ran in either week, so that part has no index.
+    assert two["dev"] is None
+    assert two["volume_index"] == 100.0
+    assert two["tip_rounds"] == 1
+    assert two["areas"] == {"engine": 33.3, "other": 66.7}

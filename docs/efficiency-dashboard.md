@@ -751,83 +751,134 @@ capacity  cores per session 0.9 mean, 1.6 p90 over 83 beads; parallel capacity 1
 ### Fleet CPU efficiency
 
 Total fleet CPU rises and falls with how much work is running, so a drop in
-core-hours can mean less work rather than cheaper work. The fleet CPU efficiency
-metric measures **trillions of instructions retired per estimated agent-hour of
-delivered work** (`ignite.cpu-per-work`), reported with its decomposition and
-weekly trend by one command:
+core-hours can mean less work rather than cheaper work. Dividing by an amount of
+work does not settle this, because every measure of a ticket's size is set by
+someone who can move it: an estimate by whoever files the ticket, and the size
+of a diff or the minutes spent by the worker. So the headline measures need no
+measure of work at all. One command reports them, with the estimate-weighted
+figure below them:
 
 ```text
 just efficiency cpu
 ```
 
-- **Numerator (all fleet CPU):** every row of `ignite_records` across all
-  classes (`agent`, `land`, `tip`, `idle`, `batch`). Where a machine records
-  hardware instruction counts (`instructions > 0`), those are used directly
-  because instructions retired hold steady under load while CPU seconds drift
-  with clock speed and contention (`docs/ignite.md`). Where a machine reports
-  only `cpu_seconds` (cloud workers and Windows machines such as `cygnus`),
-  `cpu_seconds` is converted at that machine's measured instructions-per-second
-  rate if it has any instruction records, otherwise at the fleet's measured rate
-  (`sum(instructions) / sum(cpu_seconds)` over all records that report both;
-  8.33 billion instructions/s on the fleet as of 2026-12-06, with `jarvis` at
-  8.89 B/s and `multivac` at 7.29 B/s). A store with no instruction records at
-  all falls back to 8.30 B/s.
-- **Denominator (delivered work):** landed tickets in `ignite_tickets`,
-  excluding non-deliverable overhead: regression repairs (`repair = 1` or label
-  `regression`), fleet faults (`justiciar`, `fault`) and vizier rounds
-  (`vizier`, `role:vizier`). Their CPU remains in the numerator, so repairs and
-  faults worsen the metric instead of inflating delivered work.
-- **Weighting:** each delivered ticket contributes `estimate_minutes / 60`
-  estimated agent-hours. `estimate_minutes` is fixed before a worker claims the
-  ticket and cannot be inflated by the worker. Delivered tickets with no
-  `estimate_minutes` (mostly small `adhoc` tickets and tickets from before
-  2026-11-21) default to 30 minutes (`0.5` estimated agent-hours), which matches
-  their empirical CPU (15.7 T mean, 9.7 T median across 581 unestimated
-  non-repair tickets, beside 19.1 T mean / 11.9 T median for estimated tickets
-  of 20 minutes or less and 36.6 T mean / 25.2 T median for all 1,204 estimated
-  tickets).
-- **Why `estimate_minutes` over `tier` or plain landing count:** on 1,785
-  non-repair landed tickets with attributed CPU (using `ignite_records.ticket`
-  and session-window attribution for `agent` rows with no ticket),
-  `estimate_minutes` predicts CPU monotonically across size buckets (11.9 T
-  median for 1–20 min, 17.6 T for 21–45 min, 24.3 T for 46–90 min, 29.4 T for
-  91–180 min, 49.2 T for 181–360 min; Spearman rank correlation 0.321). By
-  contrast, `tier` (`tier:high`/`opus`/`fable` vs `tier:light`/`sonnet`) barely
-  separates CPU (34.1 T vs 30.9 T mean, 1.10x ratio; Spearman 0.104 on estimated
-  tickets, OLS R² 0.002), because tier reflects model difficulty rather than
-  build and test CPU. Plain landing count ignores ticket size altogether:
-  between 2026-11-21..27 and 2026-11-28..12-04, average ticket size grew and CPU
-  per plain landing jumped +34.4% (47.4 to 63.7 T/landing), while CPU per
-  estimated work-hour moved +11.3% (41.7 to 46.5 T/est work h).
-- **Decomposition:** every `ignite_records` row falls into one of four buckets:
-  - `tip`: `class = 'tip'` (tip verification builds and checks; tip verification
-    runs per tip round rather than per landing, so its cost per work-hour falls
-    as more work lands per round).
-  - `gate`: `class = 'land'` (`ignite land` builds and checks),
-    `class = 'agent'` with `verb = 'check'`, and `agent/build` rows whose
-    interval `[at - wall_seconds - queued_seconds, at]` overlaps or ends within
-    15 seconds of an `agent/check` row in the same `(machine, session)`.
-  - `dev`: `class = 'agent'` with `verb = 'test'`, plus `agent/build` rows
-    outside a gate.
-  - `rest`: `idle`, `batch`, `agent/why` and any other class or verb.
-- **Backtest and noise level:** backtested across the 15 full days of Ignite
-  history from 2026-11-21 to 2026-12-05:
-  - Single-day values are noisy (daily CV 41.4%) because landings and heavy
-    builds cluster unevenly across days; decisions should use 7-day windows.
-  - Across rolling 7-day windows on the stable two-week stretch (2026-11-21 to
-    2026-12-04, before the 2026-12-05 `cygnus` test surge), the metric stayed
-    between 41.7 and 48.4 T instructions per estimated work-hour (CV 4.9%), and
-    the two non-overlapping weeks differed by 11.3% (41.7 vs 46.5). Treat a
-    week-to-week move below ~12% as noise and a sustained move above ~15% as a
-    real change.
-  - Known change check: after `fc33db2c` on 2026-11-25 (making commands wait for
-    a tree's build seed before starting), cold compiler CPU in
-    `ignite_build_units` fell from 42.8 h (76% of build CPU) on 2026-11-24 to
-    23.7 h (19%) on 2026-11-26, and the daily metric dropped to its lowest point
-    in the history. Conversely, when cold builds climbed to 101–139 h/day on
-    2026-12-03..05 alongside the `cygnus` test surge, both the daily metric and
-    the 7-day window rose immediately, with the decomposition pointing to `dev`
-    and `gate`.
+All three measures count the same CPU: every row of `ignite_records` across all
+classes (`agent`, `land`, `tip`, `idle`, `batch`), in trillions of instructions
+retired. Where a machine records hardware instruction counts
+(`instructions > 0`), those are used directly, because instructions retired hold
+steady under load while CPU seconds drift with clock speed and contention
+(`docs/ignite.md`). Where a machine reports only `cpu_seconds` (cloud workers,
+and Linux or Windows machines such as `cygnus`), `cpu_seconds` is converted at
+that machine's measured instructions per second if it has any instruction
+records, otherwise at the fleet's measured rate
+(`sum(instructions) / sum(cpu_seconds)` over all records that report both; 8.37
+billion instructions per second on 2026-12-06). A store with no instruction
+records falls back to 8.30 billion per second.
+
+Every row also falls into one of four parts, so a week can show which part
+moved:
+
+- `tip`: `class = 'tip'`, tip verification. It runs once per tip round, not per
+  landing.
+- `gate`: `class = 'land'` (`ignite land`), `class = 'agent'` with
+  `verb = 'check'`, and `agent/build` rows whose span
+  `[at - wall_seconds - queued_seconds, at]` overlaps or ends within 15 seconds
+  of an `agent/check` row in the same `(machine, session)`.
+- `dev`: `class = 'agent'` with `verb = 'test'`, and `agent/build` rows outside
+  a gate.
+- `rest`: `idle`, `batch`, `agent/why` and any other class or verb.
+
+#### The price index: is each operation getting cheaper?
+
+An `ignite_records` row is one check family or one product build. The query
+names each row's **operation** by its part, verb and family, for example
+`gate/check/rust-tests`, and an operation's **unit cost** in a week is its mean
+CPU. The **price index** compares the unit costs of consecutive weeks over a
+fixed basket of operations, and chains the comparisons, starting at 100 in the
+first week shown:
+
+- Between two weeks, the basket is every operation that ran at least 3 times in
+  each, so that one unusual run does not set a unit cost.
+- The step is a Fisher index: the square root of the cost change with the first
+  week's counts held fixed, times the cost change with the second week's counts
+  held fixed. A week with more, fewer, larger or smaller tickets changes the
+  counts but not the index.
+- The `matched` column is the share of the week's CPU in operations that both
+  weeks ran. A low share means the basket left out much of the week, for example
+  a new check family.
+- Each part has its own index, shown only in weeks where an operation of that
+  part matched.
+- Cold and warm builds of the same product are the same operation on purpose.
+  When caching gets better, the operation gets cheaper and the index falls.
+- The index starts at the first week that begins after the first record: a week
+  that records cover only in part would set a base from too few operations.
+
+The unit cost still depends somewhat on the change being checked, since a check
+after a change to a widely used crate rebuilds more. That dependence averages
+out over a week of many changes, and the area mix below shows when it might not.
+
+#### Operations per landing: are agents running fewer of them?
+
+The price index cannot see an agent that runs `ignite test` six times where once
+would do, since each run costs the same. That shows in the operations per
+delivered landing:
+
+- `T / landing`: the week's CPU per delivered landing. Delivered landings are
+  landed tickets that are not regression repairs (`repair = 1` or label
+  `regression`), fleet faults (`justiciar`, `fault`) or vizier rounds (`vizier`,
+  `role:vizier`). Their CPU stays in the numerator.
+- `volume`: CPU per landing divided by the price index, 100 in the first week.
+  It is the amount of operations per landing at fixed unit costs, so CPU per
+  landing equals the price index times the volume.
+- `checks`, `tests` and `lands`: `ignite check`, `ignite test` and `ignite land`
+  commands per landing. One command writes about 30 rows, one per check family
+  or product build, so rows of the same machine, session and verb whose spans
+  overlap or are within 15 seconds of each other count as one command.
+- `tip rounds`: tip rounds finished in the week, from `ignite_tip_rounds`.
+- `areas`: the share of delivered landings by the area of the repository where
+  most of their commits' paths lie: `engine/cards/`, the rest of `engine/`,
+  `client/`, `ignite/` or other. Commits come from the ticket's `enact_commits`,
+  and a landing with none counts as other. A volume change while the areas hold
+  steady is a change in how agents work. A volume change while the areas shift
+  may just be a different mix of work.
+
+#### Noise
+
+The history is short: full records start on 2026-11-20. On 2026-11-23 to
+2026-12-03, the day-to-day step of the price index had a standard deviation of
+about 11%, against a daily variation of 41% for CPU per estimated hour of work.
+The rolling week-to-week steps on 2026-12-02 and 2026-12-03 were -9% and 0%.
+Until a few more weeks have passed, treat a weekly move under 10% as noise, and
+measure the variation again from `just efficiency cpu --since 60d` before
+relying on a smaller threshold.
+
+Known change check: from 2026-12-04 to 2026-12-06 the rolling week-to-week step
+rose from +13% to +40%, with the `gate` and `dev` parts rising most, during the
+surge of cold builds on 2026-12-03 to 2026-12-05 (cold compiler CPU in
+`ignite_build_units` of 101 to 139 hours a day). The area mix held steady over
+the same weeks, so the index read that as costlier operations, not as different
+work.
+
+#### CPU per estimated hour (secondary)
+
+The query also reports the earlier measure, `ignite.cpu-per-work`: CPU divided
+by `estimate_minutes / 60` summed over delivered landings, with 30 minutes for a
+ticket with no estimate, and the same four parts per estimated hour. It is kept
+as a series for comparison with past vizier rounds, but it should not be read
+alone:
+
+- The estimate ranks tickets by CPU only weakly (Spearman 0.32 across about
+  1,300 delivered tickets with an estimate), and explains about 6% of the
+  variation in a ticket's CPU (R² of log CPU against log estimate).
+- The estimate's scale is compressed. CPU per estimated hour falls from a median
+  of 46 T for tickets estimated at 20 minutes or less to 12.5 T for those over 3
+  hours, and tickets estimated at over 3 hours took a median of 75 minutes from
+  claim to landing.
+- Whoever files the tickets controls the denominator. In the week of 2026-11-23
+  the median estimate doubled from 60 to 120 minutes, while the median time from
+  claim to landing (53 then 44 minutes) and the median CPU per ticket (22.2 then
+  21.7 T) held steady. CPU per estimated hour fell about 40% that week with no
+  change in efficiency.
 
 ## CI accounting
 

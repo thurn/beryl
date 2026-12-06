@@ -121,6 +121,11 @@ FIELDS: dict[str, str] = {
     "and ignite check), the development loop (ignite test and builds outside a gate) and the rest",
     "fleet_cpu_weeks": "non-overlapping 7-day weeks ending at the range's end, each with its "
     "total and 4-part decomposition per estimated agent-hour",
+    "fleet_cpu_index_weeks": "the same weeks measured without estimates: the chained Fisher "
+    "price index of a fixed basket of operations (100 in the first week, overall and per part), "
+    "the share of CPU in operations both weeks ran, CPU per delivered landing, the volume index "
+    "(CPU per landing divided by the price index), tip rounds, ignite check, ignite test and "
+    "ignite land commands per landing, and the share of landings by area of the repository",
 }
 
 
