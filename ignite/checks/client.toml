@@ -265,9 +265,8 @@ adapter = "jsonl"
 platforms = ["linux"]
 defer_platforms = ["linux"]
 # A worker needs this family only when its ticket edits the cross-build itself. Tip verification
-# runs it on cygnus for every other change to its inputs. Without this list, every ticket that
-# named a file under `engine/` or `client/` required a Linux-only family, so dispatch offered it
-# only to cygnus and the Macs sat idle with no eligible ticket.
+# runs it on cygnus for every other change to its inputs. Dispatch requires a family deferred on
+# every platform it lists only through `dispatch_paths`, so without this list no ticket would.
 dispatch_paths = [
   "tools/src/beryl_tools/ignite/client_windows.py",
   "tools/src/beryl_tools/windows_cross.py",
