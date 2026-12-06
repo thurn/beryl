@@ -1,13 +1,15 @@
 """The literals check: player-visible text is a message id, not a string built in place.
 
-Counts, per file, the constructions of `Msg::Literal` and `Msg::literal(` and the `format!`
-calls whose result is passed straight to a label (`.name(`, `text(`, `.label(`), outside tests,
-in the crates that produce text for a player. `data/literals-allowlist.json` maps each file
-still allowed to construct some to its count and the reason: `{"comment": "...",
-"files": {"path": {"count": 2, "reason": "..."}}}`. The reason says why the text is data (a card name, a player's name), which is the only
-text that stays a literal. A count may only go down: the check fails when a file has more than
-its entry, or has none, and when it has fewer, which asks the author to lower the entry
-(`--shrink` does it).
+Counts, per file, the constructions of `Msg::Literal` and `Msg::literal(`, `format!` calls
+passed straight to `.name(`, `label(`, `tip_label(`, `button(`, `step_banner(`, or `text(`,
+and non-empty wording string literals passed to `label(`, `tip_label(`, `button(`,
+`step_banner(`, or `text(`, outside tests, build scripts, and comments, in the crates that
+produce text for a player. `data/literals-allowlist.json` maps each file still allowed to
+construct some to its count and the reason: `{"comment": "...", "files": {"path":
+{"count": 2, "reason": "..."}}}`. The reason says why the text is data (a card name, a
+player's name), which is the only text that stays a literal. A count may only go down: the
+check fails when a file has more than its entry, or has none, and when it has fewer, which
+asks the author to lower the entry (`--shrink` does it).
 """
 
 from __future__ import annotations
@@ -40,21 +42,97 @@ SKIPPED_DIRECTORIES = {"tests", "target"}
 LITERAL: re.Pattern[str] = re.compile(r"\bMsg::Literal\b|\bMsg::literal\s*\(")
 # A `format!` that is the argument of a call that puts text on screen.
 FORMATTED_LABEL: re.Pattern[str] = re.compile(
-    r"(?:\.name|\btext|\.label)\s*\(\s*&?\s*format!\s*\("
+    r"(?:\.name|\b(?:label|tip_label|button|step_banner|text))\s*\(\s*&?\s*format!\s*\("
 )
+# A call that puts a plain string literal on screen.
+PLAIN_LABEL: re.Pattern[str] = re.compile(
+    r"\b(?:label|tip_label|button|step_banner|text)\s*\("
+)
+_OPT_AMP_WS: re.Pattern[str] = re.compile(r"\s*(?:&\s*)?")
+RAW_STRING_START: re.Pattern[str] = re.compile(r'r(#*)"')
+_RUST_ESCAPE: re.Pattern[str] = re.compile(
+    r"\\(?:u\{([0-9a-fA-F]+)\}|x([0-9a-fA-F]{2})|\n[ \t]*|([nrt0\\'\"])|.)"
+)
+_SIMPLE_ESCAPES = {
+    "n": "\n",
+    "r": "\r",
+    "t": "\t",
+    "0": "\0",
+    "\\": "\\",
+    "'": "'",
+    '"': '"',
+}
 
 
 def exempt(rel: str) -> bool:
     parts = rel.split("/")
-    return parts[-1] == "tests.rs" or bool(SKIPPED_DIRECTORIES.intersection(parts[:-1]))
+    is_build_script = parts[-1] == "build.rs" and "src" not in parts
+    return (
+        parts[-1] == "tests.rs"
+        or is_build_script
+        or bool(SKIPPED_DIRECTORIES.intersection(parts[:-1]))
+    )
+
+
+def _unescape_rust_string(raw: str) -> str:
+    """Decode Rust escape sequences so glyph-only escapes like `\\u{e907}` are not read as letters."""
+
+    def replace(match: re.Match[str]) -> str:
+        if match.group(1) is not None:
+            return chr(int(match.group(1), 16))
+        if match.group(2) is not None:
+            return chr(int(match.group(2), 16))
+        if match.group(3) is not None:
+            return _SIMPLE_ESCAPES[match.group(3)]
+        return ""
+
+    return _RUST_ESCAPE.sub(replace, raw)
+
+
+def _extract_string_literal(source: str, pos: int) -> tuple[str, bool] | None:
+    """Return `(content, is_raw)` if `source[pos:]` starts with a Rust string literal."""
+    if source.startswith('"', pos):
+        i = pos + 1
+        n = len(source)
+        while i < n and source[i] != '"':
+            i += 2 if source[i] == "\\" else 1
+        return (source[pos + 1 : i], False) if i < n else None
+    if m := RAW_STRING_START.match(source, pos):
+        close = '"' + m.group(1)
+        end = source.find(close, m.end())
+        return (source[m.end() : end], True) if end >= 0 else None
+    return None
+
+
+def _count_plain_labels(live_code: str, live_skeleton: str) -> int:
+    """Count non-empty wording string literals passed directly to UI label helpers."""
+    total = 0
+    for match in PLAIN_LABEL.finditer(live_skeleton):
+        arg = _OPT_AMP_WS.match(live_code, match.end())
+        pos = arg.end() if arg else match.end()
+        extracted = _extract_string_literal(live_code, pos)
+        if extracted is None:
+            continue
+        raw_content, is_raw = extracted
+        decoded = raw_content if is_raw else _unescape_rust_string(raw_content)
+        # Ignore empty strings, icon/glyph-only literals (e.g. "\u{e907}"), and non-wording
+        # placeholders or numerals (e.g. "?", "1", "{3}").
+        if any(ch.isalpha() for ch in decoded):
+            total += 1
+    return total
 
 
 def count_in(text: str) -> int:
     """The literal constructions in the Rust source `text`, outside tests and comments."""
-    _, skeleton = card_names.lex_c_like(text, rust=True)
-    # Strings are blanked in the skeleton, so a name inside a string is not counted.
-    live = card_names.blank_test_items(skeleton, skeleton)
-    return len(LITERAL.findall(live)) + len(FORMATTED_LABEL.findall(live))
+    code, skeleton = card_names.lex_c_like(text, rust=True)
+    # Strings are blanked in `live_skeleton`, so matches inside strings are never counted.
+    live_code = card_names.blank_test_items(code, skeleton)
+    live_skeleton = card_names.blank_test_items(skeleton, skeleton)
+    return (
+        len(LITERAL.findall(live_skeleton))
+        + len(FORMATTED_LABEL.findall(live_skeleton))
+        + _count_plain_labels(live_code, live_skeleton)
+    )
 
 
 def counts(root: Path) -> dict[str, int]:
