@@ -289,3 +289,52 @@ fn a_tip_uses_the_candidates_build_families_and_reserves_their_cores() {
         ]
     );
 }
+
+/// A cloud session uses `[pool.cloud] skips` from `repository.green`, even when the tree's own
+/// `ignite.toml` (for example from an older saved commit) lacks that skip.
+#[test]
+fn a_cloud_tree_uses_greens_skips_instead_of_its_own_ignite_toml() {
+    let mut world = held_world();
+    world.ctx.config.repository.green = Some("refs/ignite/green".to_owned());
+    let green = Commit::new("1111111111111111111111111111111111111111").unwrap();
+    world.git.set_tip("refs/ignite/green", green.clone());
+    let green_toml = "[repository]\nremote = \"origin\"\nstaging = \"staging\"\nmaster = \"master\"\n\
+         green = \"refs/ignite/green\"\ntrees = \".trees\"\nchecks = \"checks\"\n\
+         [hub]\nurl = \"http://hub\"\nproject = \"test\"\n\
+         [gate]\nthreshold = 0.004\nseconds = 60\n\
+         [pool.cloud]\nlauncher = \"alpha\"\nenvironment = \"env_test\"\n\
+         repository = \"https://example.invalid/repo\"\nlaunch_tier = \"light\"\n\
+         skips = { unit = \"deferred on cloud\" }\n";
+    ignite_core::config::Config::parse("ignite.toml", green_toml).unwrap();
+    world.git.set_file(&green, "ignite.toml", green_toml);
+    // The tree's own `ignite.toml` does not skip `unit`.
+    let tree_toml = "[repository]\nremote = \"origin\"\nstaging = \"staging\"\nmaster = \"master\"\n\
+         green = \"refs/ignite/green\"\ntrees = \".trees\"\nchecks = \"checks\"\n\
+         [hub]\nurl = \"http://hub\"\nproject = \"test\"\n\
+         [gate]\nthreshold = 0.004\nseconds = 60\n\
+         [pool.cloud]\nlauncher = \"alpha\"\nenvironment = \"env_test\"\n\
+         repository = \"https://example.invalid/repo\"\nlaunch_tier = \"light\"\n\
+         skips = {}\n";
+    ignite_core::config::Config::parse("ignite.toml", tree_toml).unwrap();
+    fs::write(world.dir.join("ignite.toml"), tree_toml).unwrap();
+    let mut settings = world.checks.settings.clone();
+    settings.hostname = "cloud-cse_1".to_owned();
+    settings.os = Os::Linux;
+    settings.families = Some(vec!["unit".to_owned()]);
+    let checks = Checks::new(
+        settings,
+        ResultCache::new(
+            ignite_store::local::open_in_memory().unwrap(),
+            world.hub.clone(),
+            world.ctx.machine.clone(),
+            world.ctx.clock.clone(),
+        ),
+        Box::new(FakeTrees::new(&world.dir, &["src/a.py"])),
+        Box::new(FakeHistory::default()),
+    );
+
+    assert!(
+        runnable_here(&checks, &world).is_empty(),
+        "green skips `unit`, so the cloud tree must not run it"
+    );
+}

@@ -61,6 +61,10 @@ impl Git for GitCli {
         changed::in_commit(&self.repo, commit)
     }
 
+    fn read_file(&self, commit: &Commit, path: &str) -> Result<Option<String>> {
+        changed::blob(&self.repo, commit, path)
+    }
+
     fn rebase_onto(&self, tree: &Path, tip: &Commit) -> Result<Rebase> {
         rebase::onto(tree, tip)
     }

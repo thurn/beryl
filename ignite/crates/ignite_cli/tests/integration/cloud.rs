@@ -22,6 +22,8 @@ use ignite_hub::server::{HubServer, RunningHub};
 use ignite_store::hub::batch::{self, BatchOutcome};
 use ignite_store::hub::{self, cloud_tokens, tickets};
 
+mod skips;
+
 const SESSION: &str = "cse_0123456789abcdefghijKLMN";
 const OTHER_SESSION: &str = "cse_9876543210abcdefghijKLMN";
 // The test runner may already have its own IGNITE_CLOUD_DIR, so only mark the test container.

@@ -10,15 +10,17 @@
 //! reach staging with none of them run. The ticket may have named no such file, so dispatch's
 //! refusal alone does not cover it.
 
+use std::path::Path;
 use std::sync::Arc;
 
+use ignite_core::config::{CLOUD_MACHINE_PREFIX, Config};
 use ignite_core::ids::TreeId;
 use ignite_core::inputs;
 use ignite_core::manifest::Kind;
 use ignite_core::protocol::client::{Exit, Reply, Request};
 
 use super::verbs::worktree_changes;
-use super::{Checks, OpenTree};
+use super::{CheckSettings, Checks, OpenTree};
 use crate::server::{Context, Verb};
 
 impl Checks {
@@ -51,11 +53,65 @@ impl Checks {
 }
 
 impl Checks {
+    /// The `ignite.toml` current on `repository.green` (or `repository.staging`), cached for this
+    /// runner so a cloud command fetches it at most once.
+    pub(super) fn cloud_config(&self, ctx: &Context) -> Option<&Config> {
+        self.cloud_config
+            .get_or_init(|| {
+                crate::manifests::green_config(ctx.git.as_ref(), &ctx.config.repository, true)
+            })
+            .as_ref()
+    }
+
+    /// Sets `settings.families` and `settings.tip_families` for `tree`.
+    ///
+    /// A cloud session uses `[pool.cloud]` from `repository.green` (falling back to
+    /// `repository.staging` and then the daemon's own config) rather than the tree's
+    /// `ignite.toml`, so a tree resumed from an older saved commit still respects skips added
+    /// on `green`. Fleet machines read `[machine.<hostname>]` from the tree's `ignite.toml`,
+    /// keeping the daemon's own list when the file does not parse.
+    pub(super) fn apply_machine_table(
+        &self,
+        ctx: &Context,
+        path: &Path,
+        tree: &TreeId,
+        settings: &mut CheckSettings,
+    ) {
+        if settings.hostname.starts_with(CLOUD_MACHINE_PREFIX) {
+            let machine = self
+                .cloud_config(ctx)
+                .and_then(|config| config.cloud_machine(&settings.hostname, &settings.manifest))
+                .or_else(|| ctx.config.cloud_machine(&settings.hostname, &settings.manifest));
+            if let Some(machine) = machine {
+                settings.families = machine.families;
+                settings.tip_families = machine.tip_families;
+            }
+            return;
+        }
+        // An `ignite.toml` the tree has but that does not parse leaves the runner's own list,
+        // as it leaves the daemon's express commands (see `crate::land::express`).
+        match crate::manifests::machine_table(path, &settings.hostname, &settings.manifest) {
+            Ok(Some(machine)) => {
+                settings.families = machine.as_ref().and_then(|m| m.families.clone());
+                settings.tip_families = machine.and_then(|m| m.tip_families);
+            }
+            Ok(None) => {}
+            Err(error) => eprintln!(
+                "ignite: the ignite.toml of tree {tree} does not parse, so this machine runs \
+                 the families its daemon read at start: {error}"
+            ),
+        }
+    }
+
     /// The files the change in `tree` touches that a pattern of `[pool.cloud] refuse_paths`
     /// matches. Empty without a `[pool.cloud]`, and when git cannot compare the tree with
     /// staging: the gate then fails on its own, since it cannot scope the change either.
     pub fn refused_changes(&self, ctx: &Context, tree: &TreeId) -> Vec<String> {
-        let Some(cloud) = &ctx.config.pool.cloud else {
+        let cloud = self
+            .cloud_config(ctx)
+            .and_then(|config| config.pool.cloud.as_ref())
+            .or(ctx.config.pool.cloud.as_ref());
+        let Some(cloud) = cloud else {
             return Vec::new();
         };
         if cloud.refuse_paths.is_empty() {

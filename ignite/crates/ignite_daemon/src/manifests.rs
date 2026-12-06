@@ -27,6 +27,7 @@ use std::sync::{Arc, PoisonError, RwLock};
 use ignite_core::config::{Config, Machine, Repository};
 use ignite_core::ids::Commit;
 use ignite_core::manifest::Manifest;
+use ignite_core::traits::Git;
 
 use crate::trees::Trees;
 
@@ -156,6 +157,32 @@ pub fn machine_table(
             .cloned()
             .or_else(|| config.cloud_machine(hostname, manifest))
     }))
+}
+
+/// The `ignite.toml` at `repository.green` (or `repository.staging` when `green` is unset or
+/// missing), or `None` when the branch cannot be resolved or its `ignite.toml` is missing or does
+/// not parse.
+///
+/// With `fetch`, each candidate branch is fetched from the remote first and falls back to its
+/// last-fetched tracking ref when the remote cannot be reached; without `fetch`, only the
+/// last-fetched tracking ref is read.
+pub fn green_config(git: &dyn Git, repository: &Repository, fetch: bool) -> Option<Config> {
+    let tip = |branch: &str| {
+        if fetch {
+            git.tip(branch).or_else(|_| git.known_tip(branch)).ok()
+        } else {
+            git.known_tip(branch).ok()
+        }
+    };
+    let commit = repository
+        .green
+        .as_deref()
+        .and_then(tip)
+        .or_else(|| tip(&repository.staging))?;
+    let text = git.read_file(&commit, "ignite.toml").ok()??;
+    Config::parse_with_unknown("ignite.toml", &text)
+        .ok()
+        .map(|(config, _)| config)
 }
 
 /// The `ignite.toml` at `root`, or `None` when there is no such file.

@@ -409,6 +409,8 @@ pub struct Shared {
     next_file: AtomicU64,
     hits: OnceLock<Arc<dyn HitSink>>,
     before_family: OnceLock<BeforeFamily>,
+    /// The `ignite.toml` current on `green` (or `staging`), read once for a cloud machine.
+    cloud_config: OnceLock<Option<ignite_core::config::Config>>,
 }
 
 impl std::ops::Deref for Checks {
@@ -448,6 +450,7 @@ impl Checks {
                 next_file: AtomicU64::new(0),
                 hits: OnceLock::new(),
                 before_family: OnceLock::new(),
+                cloud_config: OnceLock::new(),
             }),
             fresh_reads: Mutex::default(),
         }
@@ -570,19 +573,7 @@ impl Checks {
         if let Some(own) = own {
             settings.manifest = own;
         }
-        // An `ignite.toml` the tree has but that does not parse leaves the runner's own list,
-        // as it leaves the daemon's express commands (see `crate::land::express`).
-        match crate::manifests::machine_table(&path, &settings.hostname, &settings.manifest) {
-            Ok(Some(machine)) => {
-                settings.families = machine.as_ref().and_then(|m| m.families.clone());
-                settings.tip_families = machine.and_then(|m| m.tip_families);
-            }
-            Ok(None) => {}
-            Err(error) => eprintln!(
-                "ignite: the ignite.toml of tree {tree} does not parse, so this machine runs \
-                 the families its daemon read at start: {error}"
-            ),
-        }
+        self.apply_machine_table(ctx, &path, tree, &mut settings);
         let tree = OpenTree {
             id: tree.clone(),
             path,

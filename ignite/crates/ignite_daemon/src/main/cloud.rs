@@ -258,7 +258,19 @@ fn repack_paths(config: &ignite_core::config::Config) -> Vec<String> {
 /// returned beside it too. Nothing is registered with the hub.
 fn read(mut options: DaemonOptions, session: &CloudSessionFile) -> Result<(Base, Arc<CloudHub>)> {
     let repo = options.repo.clone();
-    let config = super::read_config(&repo)?;
+    let mut config = super::read_config(&repo)?;
+    let git: Arc<dyn Git> = Arc::new(GitCli {
+        repo: repo.clone(),
+        remote: config.repository.remote.clone(),
+    });
+    // A container's one checkout may sit on an older saved commit whose `ignite.toml` predates
+    // newer `[pool.cloud]` skips, `refuse_paths` or ceilings on `green`, so overlay the cloud
+    // table from the last-fetched `green` (or `staging`) without making a network call here.
+    if let Some(green) = crate::manifests::green_config(git.as_ref(), &config.repository, false)
+        && green.pool.cloud.is_some()
+    {
+        config.pool.cloud = green.pool.cloud;
+    }
     let manifest = super::read_manifest(&repo, &config).map_err(Error::Invalid)?;
     let machine = MachineId::new(session.tokens.machine.as_str())
         .map_err(|error| Error::Invalid(error.to_string()))?;
@@ -289,10 +301,6 @@ fn read(mut options: DaemonOptions, session: &CloudSessionFile) -> Result<(Base,
     client.retries = 0;
     client.restart_window = std::time::Duration::ZERO;
     let hub: Arc<dyn Hub> = cloud.clone();
-    let git: Arc<dyn Git> = Arc::new(GitCli {
-        repo: repo.clone(),
-        remote: config.repository.remote.clone(),
-    });
     let derived = derive_for(&facts, &declared);
     let limits = Limits::for_machine(&config, &declared, &manifest, &facts, &derived);
     let base = Base {

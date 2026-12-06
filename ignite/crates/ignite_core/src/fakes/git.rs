@@ -47,6 +47,8 @@ pub struct FakeGit {
     /// The words the parent of each commit holds, for `words_before`; a commit not here has a
     /// parent that holds none of the words asked about.
     words_before: Mutex<HashMap<Commit, BTreeSet<String>>>,
+    /// File contents by `(commit, path)` for `read_file`.
+    files: Mutex<HashMap<(Commit, String), String>>,
 }
 
 impl FakeGit {
@@ -79,6 +81,10 @@ impl FakeGit {
 
     pub fn set_tip(&self, branch: &str, commit: Commit) {
         lock(&self.tips).insert(branch.to_owned(), commit);
+    }
+
+    pub fn set_file(&self, commit: &Commit, path: &str, text: &str) {
+        lock(&self.files).insert((commit.clone(), path.to_owned()), text.to_owned());
     }
 
     /// Makes `ancestor` not an ancestor of `descendant`. By default every commit is an
@@ -165,6 +171,12 @@ impl FakeGit {
 impl Git for FakeGit {
     fn local_ref(&self, name: &str) -> Result<Option<Commit>> {
         Ok(lock(&self.refs).get(name).cloned())
+    }
+
+    fn read_file(&self, commit: &Commit, path: &str) -> Result<Option<String>> {
+        Ok(lock(&self.files)
+            .get(&(commit.clone(), path.to_owned()))
+            .cloned())
     }
 
     fn set_local_ref(&self, _tree: &Path, name: &str, commit: &Commit) -> Result<()> {

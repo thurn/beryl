@@ -108,7 +108,7 @@ pub fn test_only_files(
 }
 
 /// The text of `path` at `commit`, or `None` when the file does not exist at that commit.
-fn blob(repo: &Path, commit: &Commit, path: &str) -> Result<Option<String>> {
+pub fn blob(repo: &Path, commit: &Commit, path: &str) -> Result<Option<String>> {
     let spec = format!("{commit}:{path}");
     let mut command = cmd::git(repo, ["show", &spec]);
     let out = cmd::output(&mut command)?;

@@ -318,6 +318,10 @@ pub trait Git: Send + Sync {
     fn commit_paths(&self, _commit: &Commit) -> Result<Vec<String>> {
         Err(git_not_supported("read the paths a commit changed"))
     }
+    /// The text of `path` at `commit`, or `None` when the file does not exist at that commit.
+    fn read_file(&self, _commit: &Commit, _path: &str) -> Result<Option<String>> {
+        Ok(None)
+    }
     fn rebase_onto(&self, tree: &Path, tip: &Commit) -> Result<Rebase>;
     fn push(&self, tree: &Path, commit: &Commit, branch: &str) -> Result<Push>;
     /// The remote branch's newest commit.
