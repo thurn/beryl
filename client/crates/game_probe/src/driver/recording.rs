@@ -22,12 +22,6 @@ pub const FAILURE: &str = "beryl-client-failure";
 /// payload is the handoff's JSON object.
 pub const HANDOFF: &str = "beryl-client-handoff";
 
-/// The event that a story holds to have a manual table refuse the other player's version
-/// (`Input::VersionMismatch`) and, optionally, the updater answer the check that starts
-/// (`Input::UpdateCheck`). Its payload is an object: `mismatch` is the message, and `check` is
-/// `"updating"` or `"current"`, or missing.
-pub const VERSION: &str = "beryl-client-version";
-
 /// A story's startup value for Colourblind indicators, as a JSON boolean.
 pub const COLOURBLIND: &str = "beryl-client-colourblind";
 

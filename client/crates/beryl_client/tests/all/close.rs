@@ -51,7 +51,6 @@ fn wait_for_joined_lobby(events: &Receiver<TableEvent>) {
                 }
             }
             TableEvent::Error(reason) => panic!("manual table failed: {reason:?}"),
-            TableEvent::VersionMismatch(reason) => panic!("manual table refused: {reason}"),
             TableEvent::Link(_) => {}
         }
     }

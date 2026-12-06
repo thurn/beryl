@@ -5,18 +5,11 @@
 //! progress, no manual table is connected, and `Request::Quit` is not pending. It is checked on
 //! the frame a finished match returns to the start screen, and once every [`IDLE_INTERVAL_NS`]
 //! while the start screen sits idle with no user input.
-//!
-//! A manual table refused for a version mismatch (`Input::VersionMismatch`) also starts a check:
-//! the watch asks the updater to poll now. If the updater downloads a newer version, the watch
-//! tells the client it is updating (`UpdateCheck::Updating`) and requests the swap as soon as no
-//! table is connected, on the start screen or in the table's lobby. If the poll finds nothing
-//! newer, or does not finish within [`MISMATCH_CHECK_NS`], it tells the client so
-//! (`UpdateCheck::Current`) and the version message stays.
 
 use std::path::PathBuf;
 
 use app_client::command::Request;
-use app_client::{Client, Input, Screen, UpdateCheck};
+use app_client::{Client, Input, Screen};
 use beryl_session::protocol::Status;
 use kit_frame::frame::Wake;
 use kit_ui::input::Input as DeviceInput;
@@ -24,15 +17,6 @@ use kit_ui::input::Input as DeviceInput;
 /// How long the start screen must sit with no user input before an idle swap check, and how often
 /// idle checks repeat: ten seconds, in nanoseconds (the host clock's unit).
 pub const IDLE_INTERVAL_NS: u64 = 10_000_000_000;
-
-/// How long after a version mismatch the watch waits for the updater's poll to finish when it
-/// is not downloading a newer version: a minute, in nanoseconds. An update host that does not
-/// answer leaves the version message showing after this.
-pub const MISMATCH_CHECK_NS: u64 = 60_000_000_000;
-
-/// How often the watch looks at the updater while a version mismatch's check runs: a second,
-/// in nanoseconds.
-const MISMATCH_POLL_NS: u64 = 1_000_000_000;
 
 /// Where [`SwapWatch`] asks which downloaded version is ready and reports whether a game is in
 /// progress.
@@ -42,19 +26,6 @@ pub trait UpdateSource: Send {
 
     /// Tells the updater whether a game is in progress so downloads throttle during play.
     fn set_playing(&self, _playing: bool) {}
-
-    /// Asks the updater to poll now rather than at its next interval.
-    fn check_now(&self) {}
-
-    /// How many polls have finished, whatever their outcome.
-    fn polls(&self) -> u64 {
-        0
-    }
-
-    /// Whether the updater is downloading a newer version now.
-    fn fetching(&self) -> bool {
-        false
-    }
 }
 
 impl UpdateSource for beryl_update::Signals {
@@ -65,28 +36,6 @@ impl UpdateSource for beryl_update::Signals {
     fn set_playing(&self, playing: bool) {
         beryl_update::Signals::set_playing(self, playing);
     }
-
-    fn check_now(&self) {
-        beryl_update::Signals::check_now(self);
-    }
-
-    fn polls(&self) -> u64 {
-        beryl_update::Signals::polls(self)
-    }
-
-    fn fetching(&self) -> bool {
-        beryl_update::Signals::fetching(self)
-    }
-}
-
-/// The check a version mismatch started.
-struct Mismatch {
-    /// The updater's poll count when the check was asked for.
-    polls: u64,
-    /// Host clock (ns) of the first frame after the mismatch.
-    since: Option<u64>,
-    /// Whether the client has been told that the app is updating.
-    announced: bool,
 }
 
 /// Decides when the library may ask the host to swap to a downloaded version.
@@ -114,10 +63,6 @@ pub struct SwapWatch {
     requested: Option<String>,
     /// Whether `Request::Quit` has been seen or is pending; once set, no swap is ever requested.
     quit: bool,
-    /// The updater check that a manual table's version mismatch started, until it ends.
-    mismatch: Option<Mismatch>,
-    /// What the client is to be told about that check, returned by [`Self::take_inputs`].
-    inputs: Vec<Input>,
 }
 
 impl SwapWatch {
@@ -142,8 +87,6 @@ impl SwapWatch {
             pending: None,
             requested: None,
             quit: false,
-            mismatch: None,
-            inputs: Vec::new(),
         }
     }
 
@@ -157,14 +100,6 @@ impl SwapWatch {
             && matches!(update.view.status, Status::Over { .. })
         {
             self.seen_game = true;
-        }
-        if matches!(input, Input::VersionMismatch(_)) && self.mismatch.is_none() && !self.quit {
-            self.mismatch = Some(Mismatch {
-                polls: self.source.polls(),
-                since: None,
-                announced: false,
-            });
-            self.source.check_now();
         }
     }
 
@@ -200,11 +135,6 @@ impl SwapWatch {
             *self.last_input.get_or_insert(clock)
         };
         self.last_input = Some(last_input);
-
-        if self.mismatch.is_some() {
-            self.follow_mismatch(client, clock);
-            return;
-        }
 
         let screen = client.screen();
         let match_ended =
@@ -247,49 +177,6 @@ impl SwapWatch {
         }
     }
 
-    /// What the client is to be told about a version mismatch's check, once.
-    pub fn take_inputs(&mut self) -> Vec<Input> {
-        std::mem::take(&mut self.inputs)
-    }
-
-    /// Follows the check a version mismatch started, on a frame at host clock `clock` (ns). A
-    /// newer version that is ready is requested once no table is connected, on the start screen
-    /// or in the table's lobby. Until then the watch looks at the updater every
-    /// [`MISMATCH_POLL_NS`].
-    fn follow_mismatch(&mut self, client: &Client, clock: u64) {
-        let ready = self.newer();
-        let updating = ready.is_some() || self.source.fetching();
-        let polls = self.source.polls();
-        let Some(mismatch) = &mut self.mismatch else {
-            return;
-        };
-        let since = *mismatch.since.get_or_insert(clock);
-        let finished = polls > mismatch.polls;
-        if updating && !mismatch.announced {
-            mismatch.announced = true;
-            self.inputs.push(Input::UpdateCheck(UpdateCheck::Updating));
-        }
-        let safe = matches!(client.screen(), Screen::Start | Screen::Lobby)
-            && !client.sheet_open()
-            && !client.game_in_progress()
-            && !client.table_connected();
-        if let Some(commit) = ready {
-            if safe {
-                self.mismatch = None;
-                self.requested = Some(commit.clone());
-                self.pending = Some(commit);
-                self.next_wake = Wake::Never;
-                return;
-            }
-        } else if !updating && (finished || clock >= since.saturating_add(MISMATCH_CHECK_NS)) {
-            self.mismatch = None;
-            self.inputs.push(Input::UpdateCheck(UpdateCheck::Current));
-            self.next_wake = Wake::Never;
-            return;
-        }
-        self.next_wake = Wake::At(clock.saturating_add(MISMATCH_POLL_NS));
-    }
-
     /// The `Request::SwapLibrary` queued for the host, once.
     pub fn take_request(&mut self) -> Option<Request> {
         if self.quit {
@@ -305,24 +192,21 @@ impl SwapWatch {
         self.next_wake
     }
 
-    /// Checks whether `source` reports a newer commit (`newer`), queueing it if so.
+    /// Checks whether `source` reports a ready commit that is not the running one, not already
+    /// requested and not marked `bad`, queueing it if so.
     fn check_ready(&mut self) -> bool {
-        let Some(commit) = self.newer() else {
+        let Some(commit) = self.source.ready() else {
             return false;
         };
+        if commit == self.running
+            || self.requested.as_deref() == Some(commit.as_str())
+            || self.is_bad(&commit)
+        {
+            return false;
+        }
         self.requested = Some(commit.clone());
         self.pending = Some(commit);
         true
-    }
-
-    /// The commit `source` reports ready, unless it is the running one, already requested or
-    /// marked `bad`.
-    fn newer(&self) -> Option<String> {
-        let commit = self.source.ready()?;
-        let stale = commit == self.running
-            || self.requested.as_deref() == Some(commit.as_str())
-            || self.is_bad(&commit);
-        (!stale).then_some(commit)
     }
 
     /// Whether `commit` is listed in `bad` in `current.json`.

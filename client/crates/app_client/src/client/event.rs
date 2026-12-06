@@ -35,12 +35,6 @@ pub enum Input {
     /// The linked table reported a failure (`TableEvent::Error`): the other player has a
     /// different version of Beryl, or the connection ended with a reason.
     TableError(Msg),
-    /// The linked table refused the other player because the two builds speak different
-    /// versions of the table protocol (`TableEvent::VersionMismatch`): the message to show.
-    VersionMismatch(String),
-    /// What the app's updater found after a version mismatch, which only a build that can
-    /// update itself sends.
-    UpdateCheck(super::retry::UpdateCheck),
     /// The player's saved settings, which the host hands over at startup.
     Settings(Settings),
     /// Search calibration chose a default effort for this processor and core count.

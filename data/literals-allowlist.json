@@ -106,6 +106,10 @@
       "reason": "text that is data: names or recorded views passed through as final text"
     },
     "engine/crates/beryl_table_session/src/guest.rs": {
+      "count": 2,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "engine/crates/beryl_table_session/src/host.rs": {
       "count": 1,
       "reason": "text that is data: names or recorded views passed through as final text"
     },

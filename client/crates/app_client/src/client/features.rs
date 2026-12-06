@@ -229,8 +229,6 @@ pub(super) struct Features {
     pub lobby_view: Option<beryl_protocol::ipc::LobbyView>,
     /// Whether the latest manual-table update had a connected link and the player has not left it.
     pub table_connected: bool,
-    /// The manual table to open again if the app updates itself after a version mismatch.
-    pub retry: super::retry::Retry,
     /// Narration derived from the ordered session views, including views no
     /// longer available from playback. It is an input to the game log.
     pub log_history: Logged,
@@ -277,7 +275,6 @@ impl Default for Features {
             sheet: None,
             lobby_view: None,
             table_connected: false,
-            retry: super::retry::Retry::default(),
             log_history: Logged::default(),
             frame_times: BTreeSet::new(),
             focus_after_show: None,

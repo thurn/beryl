@@ -25,9 +25,6 @@ pub enum EntryMessage {
     },
     /// Resume the saved table at this index of the start screen's list.
     Resume(u16),
-    /// Resume the saved table with this id or invite text, as a library does that took over
-    /// a hosted table's lobby when the app updated itself.
-    Reopen(String),
     /// The start screen mounted or unmounted.
     StartVisible(bool),
     SavedTables(Result<Vec<SavedTable>, String>),
@@ -72,7 +69,6 @@ pub(super) fn update(state: &mut State, message: &EntryMessage, effects: &mut Ef
             let id = saved.id.clone();
             open(state, effects, Command::Resume(id));
         }
-        EntryMessage::Reopen(id) => open(state, effects, Command::Resume(id.clone())),
         EntryMessage::Solo => open(state, effects, Command::Change(LobbyChange::Solo)),
         EntryMessage::Ai => open(state, effects, Command::Change(LobbyChange::Ai)),
         EntryMessage::StartVisible(visible) => {

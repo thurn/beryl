@@ -1004,11 +1004,7 @@ restore the old behavior.
   other player left offers Lobby. The start screen offers Resume table for saved
   hosted tables and for the last table the guest joined. Quitting keeps the
   guest’s join available, and leaving the table clears it. Join failures appear
-  on the join form, and a version mismatch appears for both players. After a
-  version mismatch, a player whose app finds a newer version sees Updating
-  Beryl… where the error would be, and the app restarts on the new version and
-  opens the same table again; if neither player's app finds one, the version
-  message stays.
+  on the join form, and a version mismatch appears for both players.
 - **Manual table library flows.** When Library flows is on, the player's library
   menu offers Scry and Surveil under Assists. These and Look at top cards ask
   for a count, then open the shared sorting tray. A known card's Assists menu

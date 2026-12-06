@@ -48,7 +48,6 @@ impl Client {
         // A connection that is up again ends the failure it reported, as the web's
         // `useTableLink` clears its error on a connected link.
         if self.features.table_connected {
-            self.features.retry.reopen = None;
             self.update_lobby(&lobby::Message::LinkError(None));
         }
         self.features

@@ -42,11 +42,7 @@ impl Client {
     }
 
     pub(super) fn table_error(&mut self, reason: &Msg) {
-        self.show_table_error(self.words.format(reason));
-    }
-
-    /// Shows `reason` on the join form while a table is opening, or else in the lobby.
-    pub(super) fn show_table_error(&mut self, reason: String) {
+        let reason = self.words.format(reason);
         let message = if self.features.screen == Screen::Start || self.opening_table() {
             Message::Entry(EntryMessage::EntryError(reason))
         } else {
