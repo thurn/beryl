@@ -1353,7 +1353,8 @@ recordings do not show them.
   targeted card's outline matches its arrow, solid for your target and dashed
   for the opponent's. A selected card or life orb has two concentric outlines,
   while a creature that can attack and a card that can be played each have one
-  outline.
+  outline. The number on a +1/+1 counter's disc has a plus sign and the number
+  on a -1/-1 counter's disc a minus sign.
 - **Controller play.** Desktop hosts support game controllers using a snapping
   focus highlight rather than a stick-driven cursor. The d-pad and left stick
   move focus, the bottom face button confirms, the right face button cancels,

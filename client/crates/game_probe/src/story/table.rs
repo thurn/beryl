@@ -11,7 +11,7 @@ use beryl_protocol::ipc::{CARD_RECORDS, FixtureMessage};
 use beryl_protocol::protocol::{
     CardType, Facing, ObjectId, PlayerState, RowName, SharedPiles, StackItem, Status,
 };
-use beryl_protocol::protocol::{PowerToughness, Side, ZoneName};
+use beryl_protocol::protocol::{Counter, CounterView, PowerToughness, Side, ZoneName};
 #[cfg(feature = "stories")]
 use beryl_protocol::script::{Reset, Script, Table, replay, time_script};
 #[cfg(feature = "stories")]
@@ -420,6 +420,9 @@ struct Card {
     /// The printing the card shows, from `printing(N)`, an index into the printing records.
     #[cfg(feature = "stories")]
     printing: Option<PrintingIx>,
+    /// Its +1/+1 and -1/-1 counters, from `counters(+2,-1)`.
+    #[cfg(feature = "stories")]
+    counters: Vec<CounterView>,
 }
 
 impl Card {
@@ -466,15 +469,8 @@ impl Card {
         } else {
             tail
         };
-        let (first, rest) = word(tail);
-        let (power_toughness, tail) = if let Some(value) = first
-            .strip_prefix("stats(")
-            .and_then(|s| s.strip_suffix(')'))
-        {
-            (Some(read_stats(value)?), rest)
-        } else {
-            (None, tail)
-        };
+        let (power_toughness, tail) = read_stats(tail)?;
+        let (counters, tail) = read_counters(tail)?;
         let (token, tail) = match word(tail) {
             ("token", rest) => (true, rest),
             _ => (false, tail),
@@ -482,7 +478,7 @@ impl Card {
         let (attached, tail) = read_attached(tail)?;
         let (printing, tail) = read_printing(tail)?;
         #[cfg(not(feature = "stories"))]
-        let _ = (side, power_toughness, token, attached, printing);
+        let _ = (side, power_toughness, counters, token, attached, printing);
         let (states, count) = repeat(tail)?;
         let mut card = Self {
             name,
@@ -504,6 +500,8 @@ impl Card {
             attached,
             #[cfg(feature = "stories")]
             printing,
+            #[cfg(feature = "stories")]
+            counters,
         };
         for state in parse_states(states, &GAME_LABELS)? {
             let bit = match state.as_str() {
@@ -546,6 +544,7 @@ impl Card {
             card.token = self.token;
             card.attached_to = self.attached.map(ObjectId);
             card.printing = self.printing;
+            card.counters.clone_from(&self.counters);
             if self.states.has(StateBits::FACE_DOWN) {
                 card.facing = Facing::Down;
             }
@@ -580,13 +579,42 @@ fn read_printing(tail: &str) -> Result<(Option<PrintingIx>, &str), String> {
     Ok((Some(PrintingIx(ix)), rest))
 }
 
-fn read_stats(text: &str) -> Result<PowerToughness, String> {
+/// A leading `counters(+2,-1)` word, each `+N` that many +1/+1 counters and each `-N` that many
+/// -1/-1 counters, and what follows.
+fn read_counters(tail: &str) -> Result<(Vec<CounterView>, &str), String> {
+    let (first, rest) = word(tail);
+    let Some(value) = (first.strip_prefix("counters(")).and_then(|s| s.strip_suffix(')')) else {
+        return Ok((Vec::new(), tail));
+    };
+    let why = || "write a card's counters as counters(+2,-1)".to_owned();
+    let counter = |part: &str| {
+        let (kind, count) = match part.split_at_checked(1) {
+            Some(("+", count)) => (Counter::PlusOne, count),
+            Some(("-", count)) => (Counter::MinusOne, count),
+            _ => return Err(why()),
+        };
+        let count = count.parse().map_err(|_| why())?;
+        Ok(CounterView { kind, count })
+    };
+    Ok((
+        value.split(',').map(counter).collect::<Result<_, _>>()?,
+        rest,
+    ))
+}
+
+/// A leading `stats(2/2)` word, the card's power and toughness, and what follows.
+fn read_stats(tail: &str) -> Result<(Option<PowerToughness>, &str), String> {
+    let (first, rest) = word(tail);
+    let Some(text) = (first.strip_prefix("stats(")).and_then(|s| s.strip_suffix(')')) else {
+        return Ok((None, tail));
+    };
     let why = || "write card stats as stats(2/2)".to_owned();
     let (power, toughness) = text.split_once('/').ok_or_else(why)?;
-    Ok(PowerToughness {
+    let stats = PowerToughness {
         power: power.parse().map_err(|_| why())?,
         toughness: toughness.parse().map_err(|_| why())?,
-    })
+    };
+    Ok((Some(stats), rest))
 }
 
 fn word(text: &str) -> (&str, &str) {

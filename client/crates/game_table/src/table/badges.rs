@@ -12,7 +12,7 @@ mod saga;
 mod tags;
 
 use beryl_protocol::protocol::{ExileCastKind, ObjectView, PlayerView, ZoneName};
-use game_art::badges::{GLYPHS, Label, counters, plaque};
+use game_art::badges::{Disc, GLYPHS, Label, counters, plaque};
 use glam::{Affine3A, Quat, Vec2};
 
 use crate::faces::ListedFace;
@@ -447,14 +447,23 @@ impl Badges {
         let levels = object.class_level().into_iter().flat_map(|current| {
             (1..=object.class_level_count().unwrap_or(current)).map(move |level| {
                 let (fill, edge, ink) = if level <= current { reached } else { later };
-                (i32::from(level), ink, fill, edge)
+                let count = i32::from(level);
+                (
+                    Disc {
+                        count,
+                        ink,
+                        sign: None,
+                    },
+                    fill,
+                    edge,
+                )
             })
         });
-        let counters = counters(object)
-            .map(|(count, ink)| (count, ink, badge::COUNTER_DISC, badge::COUNTER_DISC_RIM));
-        for (count, ink, fill, edge) in levels.chain(counters) {
-            let mut label = Label::default();
-            label.number(count, ink);
+        let counters =
+            counters(object).map(|shown| (shown, badge::COUNTER_DISC, badge::COUNTER_DISC_RIM));
+        let signed = builder.colourblind();
+        for (shown, fill, edge) in levels.chain(counters) {
+            let label = Label::counter(shown, signed);
             let width = self.width(&label, numerals) + 2.0 * disc.padding * em;
             let Some((at, size)) = column.next(width) else {
                 break;

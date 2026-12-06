@@ -11,6 +11,7 @@ use kit_base::tokens::{badge, color};
 pub const GLYPHS: [&str; 19] = [
     "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "+", "-", "/", "×", "I", "V", "X", "L", "C",
 ];
+const PLUS: usize = 10;
 const MINUS: usize = 11;
 const SLASH: usize = 12;
 const TIMES: usize = 13;
@@ -97,6 +98,21 @@ impl Label {
         }
     }
 
+    /// The count on a counter's disc, after its sign when `signed` and the counter has one: with
+    /// Colourblind indicators on, a +1/+1 counter's disc reads `+2` and a -1/-1 counter's `-2`,
+    /// because their green and red inks alone do not tell them apart.
+    #[must_use]
+    pub fn counter(disc: Disc, signed: bool) -> Self {
+        let mut label = Self::default();
+        match disc.sign {
+            Some(Sign::Plus) if signed => label.push(PLUS, disc.ink),
+            Some(Sign::Minus) if signed => label.push(MINUS, disc.ink),
+            _ => {}
+        }
+        label.number(disc.count, disc.ink);
+        label
+    }
+
     /// `value` as pieces, with a minus sign when it is below zero.
     pub fn number(&mut self, value: i32, ink: [u8; 4]) {
         if value < 0 {
@@ -154,6 +170,22 @@ pub fn plaque(object: &ObjectView, face: Option<&ListedFace>) -> Option<(Label, 
     Some((label, fill))
 }
 
+/// Which way a counter moves power and toughness.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sign {
+    Plus,
+    Minus,
+}
+
+/// One counter disc: its count, the ink of its number, and the sign a +1/+1 or -1/-1 counter
+/// carries.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Disc {
+    pub count: i32,
+    pub ink: [u8; 4],
+    pub sign: Option<Sign>,
+}
+
 /// The count of each kind of counter on `object` but the loyalty its plaque shows, and the
 /// color its number is drawn in: the bright stat colors for +1/+1 and -1/-1 counters, and the
 /// disc's pale ink for every other kind. The manual table's named counters have a row of their
@@ -163,7 +195,7 @@ pub fn plaque(object: &ObjectView, face: Option<&ListedFace>) -> Option<(Label, 
 /// turn, has power and toughness on its plaque, so its loyalty comes first among the discs: MTG
 /// Arena keeps his loyalty shield at the card's upper right edge, below the name bar, while
 /// his 3/4 stands at the lower right (`0VsYGs88NXA` 31:16).
-pub fn counters(object: &ObjectView) -> impl Iterator<Item = (i32, [u8; 4])> + '_ {
+pub fn counters(object: &ObjectView) -> impl Iterator<Item = Disc> + '_ {
     let loyalty_on_disc = object.pt.is_some();
     let shown =
         move |counter: &&CounterView| counter.count != 0 && counter.kind == Counter::Loyalty;
@@ -176,11 +208,15 @@ pub fn counters(object: &ObjectView) -> impl Iterator<Item = (i32, [u8; 4])> + '
         .iter()
         .filter(|counter| counter.kind != Counter::Loyalty && counter.count != 0);
     loyalty.chain(others).map(|counter| {
-        let mark = match counter.kind {
-            Counter::PlusOne => color::STAT_UP,
-            Counter::MinusOne => color::STAT_DOWN,
-            _ => badge::COUNTER_DISC_INK,
+        let (ink, sign) = match counter.kind {
+            Counter::PlusOne => (color::STAT_UP, Some(Sign::Plus)),
+            Counter::MinusOne => (color::STAT_DOWN, Some(Sign::Minus)),
+            _ => (badge::COUNTER_DISC_INK, None),
         };
-        (counter.count, mark)
+        Disc {
+            count: counter.count,
+            ink,
+            sign,
+        }
     })
 }
