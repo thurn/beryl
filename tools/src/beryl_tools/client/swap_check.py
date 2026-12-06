@@ -48,8 +48,10 @@ CLIENT_HEADER: Path = (
     / "include"
     / "beryl_client.h"
 )
-# Matches `DEFAULT_EFFORT` in `client/crates/app_screens/src/screens/start/mod.rs`.
-DEFAULT_EFFORT = 75
+# The effort level that `write_settings` saves as the player's own. The start screen
+# shows the player's saved level before the calibrated or built-in default, so the
+# handoff must carry this level whatever calibration measures on the machine.
+SAVED_EFFORT = 50
 AFTER_FRAMES = 30
 SWAP_RUN_MS = 5000
 RECOVERY_RUN_MS = 1000
@@ -287,7 +289,7 @@ def write_settings(data_dir: Path) -> bytes:
         json.dumps(
             {
                 "version": 2,
-                "effort": 50,
+                "effort": SAVED_EFFORT,
                 "calibrated_effort": 50,
                 "analytics_answered": True,
             },
@@ -374,7 +376,7 @@ def check_happy_swap(
     unchanged `settings.json`, and zero closed threads."""
     label = "layer" if layer else "offscreen"
     data_dir = data_dir_for_home(home)
-    settings_before = write_settings(data_dir)
+    settings_before = json.loads(write_settings(data_dir))
     install_version(
         data_dir,
         COMMIT_FIRST,
@@ -426,9 +428,9 @@ def check_happy_swap(
             f"{label} swap: expected handoff screen 'start', got {result.handoff!r}"
         )
     start_form = result.handoff.get("start")
-    if not isinstance(start_form, dict) or start_form.get("effort") != DEFAULT_EFFORT:
+    if not isinstance(start_form, dict) or start_form.get("effort") != SAVED_EFFORT:
         raise SwapCheckError(
-            f"{label} swap: expected handoff start.effort == {DEFAULT_EFFORT}, "
+            f"{label} swap: expected handoff start.effort == {SAVED_EFFORT}, "
             f"got {result.handoff!r}"
         )
     if not result.closed_threads or result.closed_threads[0] != 0:
@@ -436,9 +438,15 @@ def check_happy_swap(
             f"{label} swap: expected first library closed-threads == 0, "
             f"got {result.closed_threads!r}:\n{result.output}"
         )
-    settings_after = (data_dir / "settings.json").read_bytes()
-    if settings_after != settings_before:
-        raise SwapCheckError(f"{label} swap: settings.json changed during swap")
+    # Startup calibration may rewrite the file (it saves the measured level, processor and
+    # core count, and the build migrates the version), so compare what the player chose.
+    settings_after = json.loads((data_dir / "settings.json").read_text(encoding="utf-8"))
+    for key in ("effort", "analytics_answered"):
+        if settings_after.get(key) != settings_before.get(key):
+            raise SwapCheckError(
+                f"{label} swap: settings.json lost the player's {key}: "
+                f"{settings_before.get(key)!r} became {settings_after.get(key)!r}"
+            )
     return result.swap_ms
 
 
