@@ -292,33 +292,32 @@ fn long_name_stories_use_the_longest_card_in_the_store() {
 fn every_story_file_on_disk_is_in_the_catalog() {
     // `app_client`'s build script watches only existing `stories` directories, so a story in a
     // new one is missing from the catalog until the script reruns. This fails until it does.
-    fn walk(dir: &std::path::Path, found: &mut Vec<String>) {
-        for entry in std::fs::read_dir(dir).unwrap() {
-            let path = entry.unwrap().path();
-            if path.is_dir() {
-                if path.file_name().is_some_and(|name| name != "target") {
-                    walk(&path, found);
+    fn walk(relative: &str, package: &str, found: &mut Vec<String>) {
+        for entry in beryl_test_files::read_dir(relative).unwrap() {
+            let entry = entry.unwrap();
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let path = format!("{relative}/{name}");
+            if entry.file_type().unwrap().is_dir() {
+                if name != "target" {
+                    walk(&path, package, found);
                 }
-            } else if path.extension().is_some_and(|ext| ext == "story") {
-                let slug = path.file_stem().unwrap().to_string_lossy().into_owned();
-                let package = path
-                    .strip_prefix(env!("CARGO_MANIFEST_DIR").to_owned() + "/..")
-                    .unwrap()
-                    .components()
-                    .next()
-                    .unwrap()
-                    .as_os_str()
-                    .to_string_lossy()
-                    .into_owned();
+            } else if let Some(slug) = name.strip_suffix(".story") {
                 found.push(format!("story/{package}/{slug}"));
             }
         }
     }
     let mut found = Vec::new();
-    walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(".."), &mut found);
+    for entry in beryl_test_files::read_dir("client/crates").unwrap() {
+        let entry = entry.unwrap();
+        let package = entry.file_name().to_string_lossy().into_owned();
+        walk(&format!("client/crates/{package}"), &package, &mut found);
+    }
     assert!(!found.is_empty());
     let list = command(&["list", "story/", "--full"]);
     for story in found {
-        assert!(list.stdout.contains(&story), "{story} is not in the catalog");
+        assert!(
+            list.stdout.contains(&story),
+            "{story} is not in the catalog"
+        );
     }
 }
