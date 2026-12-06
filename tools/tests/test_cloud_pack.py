@@ -109,10 +109,11 @@ def test_builds_cover_packed_products_for_enabled_linux_regression_families() ->
     ]
 
 
-def test_declared_builds_cover_the_engine_and_client() -> None:
+def test_declared_builds_cover_the_engine_but_not_the_skipped_client_families() -> None:
     names = [b.product for b in cloud_pack.declared_builds(REPO)]
     assert "rust-tests" in names and "clippy" in names
-    assert "client" in names and "client-tests" in names
+    # Every family that needs the client's builds is in `[pool.cloud] skips`.
+    assert "client" not in names and "client-tests" not in names
     for absent in ["ignite-tests", "fuzz-tests", "exhaust-tests"]:
         assert absent not in names
 

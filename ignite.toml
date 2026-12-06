@@ -504,13 +504,34 @@ repository = "https://github.com/thurn/beryl"
 # container's 4 cores; a change to a card file or elsewhere rebuilds little, and the download
 # costs about a minute.
 repack_paths = ["engine/crates/**"]
-# The build pack supplies the client builds for the cloud landing gate. Tip verification
-# still runs these three families on the fleet.
-skips.client-clippy = "it has never failed on a change confined to the game's crates, and the client build already compiles the API the client calls"
-skips.native-app = "it failed in 4 of 279 runs and cost a median of about 1,975 billion instructions per run"
-skips.native-android = "a container lacks the Android SDK and NDK, and the download is several GB"
-# List paths here when a cloud landing would skip the check families that cover changes to them.
-refuse_paths = []
+# The client families whose Linux results tip verification does not wait for. On 2026-12-03 a
+# container's landing built the client for them: 20 minutes for the build, 14 GB that filled the
+# disk, and a silent listing of client-interface that ran past its 30-minute hang limit, so the
+# landing failed after every other check had passed. Cloud landings then ran them for a while, and on
+# 2026-12-06 the first such landing's gate took 57 minutes and its land waited at 8 to 12 GB free
+# against the 27.5 GB that a 55 GB ceiling needs, so they are skipped again. macOS tip
+# verification still runs them.
+skips.client-validation = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
+skips.client-test = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
+skips.client-interface = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
+skips.client-corpus = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
+skips.client-gate = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
+skips.client-autoplay = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
+# The three frame families also build the client. On 2026-12-05 two containers landing a
+# Python-only change were OOM-killed in that build (about 13 GB of a 15 GB container), so the
+# landing could not list them.
+skips.client-interface-frame-limits = "its Linux results are deferred, and building the client for it was OOM-killed in a 15 GB container"
+skips.client-frame-counts = "its Linux results are deferred, and building the client for it was OOM-killed in a 15 GB container"
+skips.client-frame-trend = "its Linux results are deferred, and building the client for it was OOM-killed in a 15 GB container"
+skips.client-clippy = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
+skips.native-app = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's build takes 20 minutes and 14 GB beside the engine's 17 GB"
+skips.native-android = "its Linux results are deferred, and a container has no Android SDK or NDK, whose `just mobile-setup` download is several GB"
+# The cloud is not offered a ticket that names a file under these paths, and a session's
+# `ignite check` and `ignite land` refuse a change that touches one, telling the worker to release
+# the ticket with `--needs macos`. Every family these paths feed is in `skips` above, and these are
+# the paths whose changes those families exist to check, so a cloud landing of them would reach
+# `staging` with no client test run on it. Remove them once a container runs the client families.
+refuse_paths = ["client/**", "data/client/**"]
 # `arena` through the `video` delegate below: a fleet machine with the recordings runs `just video`
 # for the session. Every fleet machine has them (jarvis, multivac and cygnus), so none lists
 # `arena` in `lacks`.
@@ -520,10 +541,11 @@ refuse_paths = []
 # cloud workers have the oracles again (engine/AGENTS.md).
 offers = ["arena", "oracle"]
 cores = 4
-# A container has about 70 GB of disk. The engine and client builds use about 17 GB and 14 GB,
-# respectively. A ceiling of 55 GB makes a build wait below 27.5 GB free and makes Ignite
-# clean the tree past 55 GB of outputs.
-tree_ceiling_gb = 55
+# A container has about 70 GB of disk and its one tree's outputs reach about 31 GB. With the fleet
+# default ceiling of 60 GB a build waits until 30 GB is free, so on 2026-12-03 a container's build
+# waited at 28 GB free and the worker deleted Cargo's incremental cache mid-build to get going.
+# At 40 GB a build waits below 20 GB free, and the tree is cleaned only past 40 GB of outputs.
+tree_ceiling_gb = 40
 launch_tier = "haiku"
 # The public address of the hub's cloud listener (`IGNITE_HUB_CLOUD_LISTEN`, 127.0.0.1:7347 on
 # jarvis), which each session's prompt names. Unset, the hub starts no cloud session. A
