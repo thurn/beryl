@@ -40,12 +40,6 @@ pub struct CloudTreeDesk {
     pub staging: String,
     /// The folder a bundle is written to while it is sent.
     pub scratch: std::path::PathBuf,
-    /// The address of the mirror that holds packed builds (`[hub.mirror] url`); none unpacks
-    /// nothing.
-    pub packs: Option<String>,
-    /// `[pool.cloud] repack_paths`, whose workspace's target directory an unpack short of disk
-    /// never leaves out.
-    pub required: Vec<String>,
 }
 
 impl TreeDesk for CloudTreeDesk {
@@ -58,13 +52,8 @@ impl TreeDesk for CloudTreeDesk {
         files: &[String],
         start: &Request,
     ) -> Result<Lease> {
-        let lease = self
-            .inner
-            .lease(ticket, session, tip, compiles, files, start)?;
-        if compiles && let (Lease::Leased(leased), Some(url)) = (&lease, &self.packs) {
-            self.unpack(&leased.tree, url);
-        }
-        Ok(lease)
+        self.inner
+            .lease(ticket, session, tip, compiles, files, start)
     }
 
     /// Commits whatever the checkout holds as [`ignite_git::save`] does, and sends the commits
@@ -126,23 +115,9 @@ impl TreeDesk for CloudTreeDesk {
     }
 }
 
-impl CloudTreeDesk {
-    /// Unpacks the mirror's build pack into `tree` and says what happened on the session's
-    /// output. A failure leaves the tree to build from what it holds.
-    fn unpack(&self, tree: &TreeId, url: &str) {
-        let started = std::time::Instant::now();
-        report(
-            tree,
-            &self.trees.unpack_cloud_pack(tree, url, &self.required),
-            started,
-            "starts from",
-        );
-    }
-}
-
 /// Says on the session's output what an unpack of a cloud build pack into `tree` did. `took`
 /// says what the tree did with a pack it unpacked.
-fn report(
+pub(crate) fn report(
     tree: &TreeId,
     result: &std::result::Result<trees::PackOutcome, String>,
     started: std::time::Instant,

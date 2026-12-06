@@ -25,7 +25,7 @@ mod activity;
 mod base;
 mod brief;
 mod finish;
-pub use finish::{CloseVerb, ReleaseVerb};
+pub use finish::{CloseVerb, HeldInfo, ReleaseVerb};
 pub(crate) mod off_checks;
 mod parse;
 mod watch;
@@ -382,7 +382,7 @@ impl Claims {
             found.cloned()
         }
         .ok_or_else(|| Error::NotFound(format!("{session} holds no tree for {ticket}")))?;
-        let note = |saved: &Saved| format!("{reason} Its work is saved as {}.", saved.branch);
+        let note = |saved: &Saved| finish::release_note(reason, saved);
         let given = self.prepare_release(ctx, &held, note, None, cause);
         if !should_release() {
             return Ok(false);

@@ -15,7 +15,7 @@ use ignite_core::ids::{SessionId, TicketId, TreeId};
 use ignite_core::protocol::client::{Reply, Request};
 use ignite_core::protocol::hub::{ClaimRecovery, ReleaseCause};
 use ignite_core::protocol::returning::awaits_return;
-use ignite_core::protocol::tickets::Status;
+use ignite_core::protocol::tickets::{Status, Ticket};
 use ignite_core::traits::{Error, Result};
 use ignite_store::local::{shown, trees as tree_rows};
 
@@ -61,7 +61,43 @@ pub(super) enum AtHub {
     Unknown,
 }
 
+/// Formats the hub release note for a session release, appending the saved branch only when
+/// work was actually saved.
+pub(super) fn release_note(reason: &str, saved: &Saved) -> String {
+    if saved.branch.is_empty() {
+        reason.to_owned()
+    } else {
+        format!("{reason} Its work is saved as {}.", saved.branch)
+    }
+}
+
+/// A snapshot of the ticket and tree a session currently holds, for preflight and hooks.
+#[derive(Clone, Debug)]
+pub struct HeldInfo {
+    pub ticket: TicketId,
+    pub session: SessionId,
+    pub tree: TreeId,
+    pub path: std::path::PathBuf,
+    pub detail: Option<Ticket>,
+}
+
 impl Claims {
+    /// Snapshot of the ticket and tree held by `session`, if any.
+    pub fn held_for_session(&self, session: &SessionId) -> Option<HeldInfo> {
+        let state = lock(&self.state);
+        state
+            .held
+            .values()
+            .find(|h| &h.session == session)
+            .map(|h| HeldInfo {
+                ticket: h.ticket.clone(),
+                session: h.session.clone(),
+                tree: h.tree.clone(),
+                path: h.path.clone(),
+                detail: h.brief.as_ref().map(|b| b.ticket.clone()),
+            })
+    }
+
     pub(super) fn release(&self, ctx: &Context, req: &Request) -> Reply {
         let ReleaseArgs {
             note,

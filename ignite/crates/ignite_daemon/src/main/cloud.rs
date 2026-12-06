@@ -31,8 +31,9 @@ use super::{Daemon, DaemonOptions, desk};
 use crate::build::{BuildManager, BuildSettings};
 use crate::checks::deferred::RefusedPathsVerb;
 use crate::checks::verbs::WhyVerb;
-use crate::claim::{BriefVerb, ClaimHook, Claims, CloseVerb, ReleaseVerb, StartVerb, TreeDesk};
+use crate::claim::{BriefVerb, ClaimHook, Claims, CloseVerb, ReleaseVerb, TreeDesk};
 use crate::cloud_hub::{CloudHub, CloudTellVerb};
+use crate::cloud_preflight::CloudStartVerb;
 use crate::cloud_save::{CloudSaver, SavingVerb};
 use crate::cloud_trees::{CloudLandTrees, CloudTreeDesk, Repack};
 use crate::doctor::{self, NativeHost};
@@ -121,13 +122,15 @@ impl Daemon {
                 hub: cloud,
                 staging,
                 scratch,
-                packs: base.config.hub.mirror.as_ref().map(|m| m.url.clone()),
-                required: repack_paths(&base.config),
             }),
             base.open()?,
         )?;
         let mut registry = Registry::default();
-        registry.register(Box::new(StartVerb(claims.clone())));
+        registry.register(Box::new(CloudStartVerb::for_trees(
+            claims.clone(),
+            base.live.clone(),
+            trees.clone(),
+        )));
         registry.register(Box::new(BriefVerb(claims.clone())));
         registry.register(Box::new(ReleaseVerb(claims.clone())));
         registry.register(Box::new(CloseVerb(claims.clone())));

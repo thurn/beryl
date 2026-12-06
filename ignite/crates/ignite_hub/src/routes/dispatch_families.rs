@@ -145,7 +145,7 @@ const FAMILY_FAULT_CATEGORIES: &[&str] = &[
 /// The check families explicitly named by a ticket's structured check-repair data: its
 /// `check:<family>` labels, its `ignite_checks` metadata (excluding cross-family `flaky-triage`
 /// batches), and its `ignite_fault` metadata for check-repair categories.
-fn explicit_check_families(ticket: &Ticket) -> BTreeSet<String> {
+pub fn explicit_check_families(ticket: &Ticket) -> BTreeSet<String> {
     let mut families = BTreeSet::new();
     let fault = ticket.metadata.get(FAULT_KEY);
     let category = fault

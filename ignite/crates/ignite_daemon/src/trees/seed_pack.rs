@@ -56,6 +56,7 @@ use serde::Deserialize;
 use super::Trees;
 use super::seed::{Seeding, path_pair, rewrite_target, set_modified};
 pub use fit::Shortfall;
+pub use outside::PackProbe;
 use stream::Stream;
 
 /// How many first-parent ancestors of the leased commit are tried for a pack after the commit

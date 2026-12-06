@@ -19,10 +19,11 @@ use super::super::Trees;
 use super::fit::{Fit, Shortfall, fit, is_required};
 use super::stream::Stream;
 use super::{
-    Fetch, MANIFEST, Manifest, Outcome, Outside, Pack, cargo_home, clear, find, free_bytes, home,
-    outermost, place_outside, read_manifest, rustc_version, staging,
+    ANCESTORS, Fetch, MANIFEST, Manifest, Outcome, Outside, Pack, cargo_home, clear, fetch, find,
+    free_bytes, home, outermost, place_outside, read_manifest, rustc_version, staging,
 };
 use crate::trees::seed::path_pair;
+use ignite_git::refs;
 
 /// Result of partitioning `outside` folders and checking disk fit for a pack unpack.
 pub(super) struct FitPlan<'a> {
@@ -310,4 +311,91 @@ impl Trees {
             fetch,
         )
     }
+
+    /// Checks whether a cloud build pack exists on `url` for `tree`'s commit (or its nearest
+    /// first-parent ancestors) and fits the free disk under `required` (`[pool.cloud]
+    /// repack_paths`), without extracting its files.
+    pub fn probe_cloud_pack(
+        &self,
+        tree: &TreeId,
+        url: &str,
+        required: &[String],
+    ) -> Result<PackProbe, String> {
+        let checkout = self
+            .path(tree)
+            .ok_or_else(|| format!("tree {tree} has no path"))?;
+        let built = self
+            .row(tree)
+            .ok()
+            .and_then(|row| row.built_commit)
+            .and_then(|commit| Commit::new(&commit).ok());
+        let rustc = rustc_version(&checkout)?;
+        probe(&Pack {
+            url: url.trim_end_matches('/'),
+            checkout: &checkout,
+            dirs: &self.inner.config.keep.get(),
+            rustc: &rustc,
+            cargo_home: &cargo_home()?,
+            home: &home()?,
+            built: built.as_ref(),
+            required,
+            free: &free_bytes,
+        })
+    }
+}
+
+/// What a preflight probe found for a tree's cloud build pack, without extracting it.
+#[derive(Debug, PartialEq, Eq)]
+pub enum PackProbe {
+    /// The checkout's recorded build is already as new as the nearest pack on the mirror.
+    UpToDate { built: Commit, pack: Commit },
+    /// A compatible pack exists and fits the free disk (possibly leaving out non-required
+    /// target directories when disk is short).
+    Fits {
+        commit: Commit,
+        behind: usize,
+        shortfall: Option<Shortfall>,
+    },
+    /// No usable pack exists or it does not fit the free disk, for the reason given.
+    Unusable(String),
+}
+
+/// Checks whether a compatible build pack exists for `pack.checkout`'s HEAD commit and fits the
+/// free disk, reading only the pack's manifest member without extracting any target directories.
+pub fn probe(pack: &Pack) -> Result<PackProbe, String> {
+    let checkout = pack.checkout;
+    let leased = refs::head(checkout).map_err(|e| e.to_string())?;
+    let Some(found) = find(pack.url, checkout, &leased, None, &fetch)? else {
+        return Ok(PackProbe::Unusable(format!(
+            "the mirror has no pack of {leased} or of its {ANCESTORS} first-parent ancestors"
+        )));
+    };
+    if let Some(built) = pack.built
+        && refs::is_ancestor(checkout, &found.commit, built).unwrap_or(false)
+    {
+        return Ok(PackProbe::UpToDate {
+            built: built.clone(),
+            pack: found.commit,
+        });
+    }
+    let stage = staging(checkout);
+    clear(&stage)?;
+    let result = (|| {
+        let mut stream = Stream::start(pack.url, &found.parts, &stage)?;
+        let manifest = match read_manifest(&stream.first_member(MANIFEST)?, &found, pack.rustc)? {
+            Ok(manifest) => manifest,
+            Err(reason) => return Ok(PackProbe::Unusable(reason)),
+        };
+        let targets = outermost(pack.dirs);
+        match plan_fit(&manifest, &targets, pack.required, (pack.free)(&stage)) {
+            Ok(planned) => Ok(PackProbe::Fits {
+                commit: found.commit.clone(),
+                behind: found.behind,
+                shortfall: planned.shortfall,
+            }),
+            Err(reason) => Ok(PackProbe::Unusable(reason)),
+        }
+    })();
+    let _ = fs::remove_dir_all(&stage);
+    result
 }

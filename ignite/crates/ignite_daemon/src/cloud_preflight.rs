@@ -1,0 +1,626 @@
+//! Cloud session preflight, run during `ignite start` before any build begins.
+//!
+//! A cloud container can fail to land for environment reasons that would otherwise appear only at
+//! the end of a long run: a missing build pack, a pack whose required target directories do not
+//! fit the free disk, a check family that the container cannot run (either skipped on cloud but
+//! required by the ticket, or missing a calibration digest after rebasing onto `staging`), or a
+//! measurement runtime that does not match the calibration profile.
+//!
+//! [`CloudStartVerb`] wraps [`crate::claim::StartVerb`] on a cloud machine. After the ticket is
+//! claimed and the checkout tree is leased at its base commit, it runs [`run`] to produce one
+//! [`Verdict`] covering three checks:
+//!
+//! 1. **Gate families** under the `[pool.cloud]` table from [`crate::manifests::cloud_tip_config`]
+//!    (preferring `staging`, falling back to `green`, then the checkout), plus any family the
+//!    ticket requires that is skipped or unsupported on Linux, or any refused path.
+//! 2. **Calibrated runtime** for every `machine_relative` JSONL regression family in that
+//!    post-rebase gate list, by running its `list` command without building and verifying that it
+//!    exits zero and reports a calibration digest on every listed check.
+//! 3. **Build pack existence and disk fit** against `[hub.mirror]` (`seed_fit::fit`): when the
+//!    fast checks pass, the pack is unpacked in the same pass; when a fast check already failed,
+//!    only the manifest and disk fit are probed so the verdict still reports pack status without
+//!    extracting.
+//!
+//! When the verdict fails, [`CloudStartVerb`] releases the ticket immediately with the failure
+//! reasons and prints the verdict.
+
+use std::fmt::Write as _;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Instant;
+
+use ignite_core::config::{CloudPool, Config, Os};
+use ignite_core::ids::{Commit, TreeId};
+use ignite_core::manifest::{Adapter, Kind, Manifest};
+use ignite_core::protocol::Class;
+use ignite_core::protocol::client::{Exit, Reply, Request};
+use ignite_core::protocol::hub::ReleaseCause;
+use ignite_core::protocol::tickets::Ticket;
+use ignite_core::traits::CommandSpec;
+use serde_json::{Value, json};
+
+use crate::checks::adapters;
+use crate::claim::{Claims, HeldInfo, StartVerb};
+use crate::cloud_trees;
+use crate::manifests::{LiveManifest, cloud_tip_config, in_tree};
+use crate::server::{Context, Verb};
+use crate::trees::{PackOutcome, PackProbe, Trees};
+
+/// Hang limit for a single preflight family listing (e.g. probing a calibrated runtime).
+const PROBE_HANG_LIMIT_S: u64 = 300;
+
+/// Metadata key where a release records the files changed on a ticket's saved branch.
+const SAVED_FILES_KEY: &str = "ignite_saved_files";
+
+/// Result of one preflight check (pack fit, post-rebase gate families, or calibrated runtime).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CheckVerdict {
+    pub ok: bool,
+    pub summary: String,
+    pub problems: Vec<String>,
+}
+
+impl CheckVerdict {
+    fn ok(summary: impl Into<String>) -> Self {
+        Self {
+            ok: true,
+            summary: summary.into(),
+            problems: Vec::new(),
+        }
+    }
+
+    fn fail(summary: impl Into<String>, problems: Vec<String>) -> Self {
+        Self {
+            ok: false,
+            summary: summary.into(),
+            problems,
+        }
+    }
+}
+
+/// The single preflight verdict printed by `ignite start` on a cloud machine.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Verdict {
+    pub pack: CheckVerdict,
+    pub gate: CheckVerdict,
+    pub runtime: CheckVerdict,
+}
+
+impl Verdict {
+    /// Whether every preflight check passed and the session can proceed to build and land.
+    pub fn passed(&self) -> bool {
+        self.pack.ok && self.gate.ok && self.runtime.ok
+    }
+
+    /// All concrete failure reasons across the three checks, in display order.
+    pub fn reasons(&self) -> Vec<String> {
+        self.pack
+            .problems
+            .iter()
+            .chain(&self.gate.problems)
+            .chain(&self.runtime.problems)
+            .cloned()
+            .collect()
+    }
+
+    /// Formats the verdict in Ignite's column-aligned style.
+    pub fn render(&self) -> String {
+        let state = if self.passed() { "pass" } else { "fail" };
+        let mut out = String::new();
+        let _ = writeln!(out, "preflight {state}");
+        let _ = writeln!(out, "  pack     {}", self.pack.summary);
+        let _ = writeln!(out, "  gate     {}", self.gate.summary);
+        let _ = write!(out, "  runtime  {}", self.runtime.summary);
+        out
+    }
+
+    /// JSON representation included in `ignite start --json`.
+    pub fn json(&self) -> Value {
+        json!({
+            "passed": self.passed(),
+            "pack": {
+                "ok": self.pack.ok,
+                "summary": self.pack.summary,
+                "problems": self.pack.problems,
+            },
+            "gate": {
+                "ok": self.gate.ok,
+                "summary": self.gate.summary,
+                "problems": self.gate.problems,
+            },
+            "runtime": {
+                "ok": self.runtime.ok,
+                "summary": self.runtime.summary,
+                "problems": self.runtime.problems,
+            },
+        })
+    }
+}
+
+/// How preflight inspects or unpacks the cloud build pack for a leased tree.
+///
+/// Production uses [`TreesPackBackend`]; tests inject a fake that exercises `seed_fit::fit` or
+/// scripts a [`PackProbe`]/[`PackOutcome`] without `curl` or `zstd`.
+pub trait PackBackend: Send + Sync {
+    /// Checks whether a compatible pack exists for `tree` and fits the free disk, without
+    /// extracting its files.
+    fn probe(&self, tree: &TreeId, url: &str, required: &[String]) -> Result<PackProbe, String>;
+
+    /// Unpacks the pack for `tree` when the other preflight checks passed.
+    fn unpack(&self, tree: &TreeId, url: &str, required: &[String]) -> Result<PackOutcome, String>;
+}
+
+/// Production [`PackBackend`] backed by [`Trees`].
+pub struct TreesPackBackend(pub Trees);
+
+impl PackBackend for TreesPackBackend {
+    fn probe(&self, tree: &TreeId, url: &str, required: &[String]) -> Result<PackProbe, String> {
+        self.0.probe_cloud_pack(tree, url, required)
+    }
+
+    fn unpack(&self, tree: &TreeId, url: &str, required: &[String]) -> Result<PackOutcome, String> {
+        let started = Instant::now();
+        let result = self.0.unpack_cloud_pack(tree, url, required);
+        cloud_trees::report(tree, &result, started, "starts from");
+        result
+    }
+}
+
+/// Runs the full cloud preflight for a claimed ticket and leased tree.
+pub fn run(
+    ctx: &Context,
+    held: &HeldInfo,
+    fallback_manifest: &LiveManifest,
+    packs: &dyn PackBackend,
+) -> Verdict {
+    let (gate, manifest, gate_families, required_paths) = check_gate(ctx, held, fallback_manifest);
+    let runtime = check_runtime(ctx, &held.tree, &held.path, &manifest, &gate_families);
+    let fast_ok = gate.ok && runtime.ok;
+    let pack = check_pack(ctx, &held.tree, &required_paths, fast_ok, packs);
+    Verdict {
+        pack,
+        gate,
+        runtime,
+    }
+}
+
+/// Resolves the post-rebase `[pool.cloud]` config and check manifest, computes the gate family
+/// list, and checks whether the ticket requires any skipped/unsupported family or refused path.
+fn check_gate(
+    ctx: &Context,
+    held: &HeldInfo,
+    fallback_manifest: &LiveManifest,
+) -> (CheckVerdict, Manifest, Vec<String>, Vec<String>) {
+    let (source, cloud) = resolve_cloud_config(ctx);
+    let manifest = post_rebase_manifest(ctx, &held.path, fallback_manifest);
+    let Some(cloud) = cloud else {
+        let msg = "ignite.toml has no [pool.cloud]".to_owned();
+        return (
+            CheckVerdict::fail(msg.clone(), vec![msg]),
+            manifest,
+            Vec::new(),
+            Vec::new(),
+        );
+    };
+
+    let mut gate_families: Vec<String> = Vec::new();
+    let mut skipped: Vec<String> = Vec::new();
+    for (name, declared) in &manifest.families {
+        if declared.family.kind != Kind::Regression
+            || !declared.family.platforms.supports(Os::Linux)
+        {
+            continue;
+        }
+        if cloud.skips.contains_key(name) {
+            skipped.push(name.clone());
+        } else {
+            gate_families.push(name.clone());
+        }
+    }
+    gate_families.sort();
+    skipped.sort();
+
+    let mut problems = Vec::new();
+    if let Some(ticket) = &held.detail {
+        check_ticket_fit(ticket, &cloud, &manifest, &mut problems);
+    }
+
+    let list = if gate_families.is_empty() {
+        "none".to_owned()
+    } else {
+        gate_families.join(", ")
+    };
+    let mut summary = format!("{source}: {list} ({} skipped)", skipped.len());
+    if !problems.is_empty() {
+        summary.push_str("; ");
+        summary.push_str(&problems.join("; "));
+    }
+    let verdict = if problems.is_empty() {
+        CheckVerdict::ok(summary)
+    } else {
+        CheckVerdict::fail(summary, problems)
+    };
+    (verdict, manifest, gate_families, cloud.repack_paths)
+}
+
+/// Picks `[pool.cloud]` from `cloud_tip_config` (staging, then green) or `ctx.config`, and
+/// labels which source it came from.
+fn resolve_cloud_config(ctx: &Context) -> (&'static str, Option<CloudPool>) {
+    let repo = &ctx.config.repository;
+    if let Some(tip) = cloud_tip_config(ctx.git.as_ref(), repo, true)
+        && let Some(cloud) = tip.pool.cloud
+    {
+        let from_staging = ctx
+            .git
+            .known_tip(&repo.staging)
+            .ok()
+            .and_then(|c| ctx.git.read_file(&c, "ignite.toml").ok().flatten())
+            .and_then(|text| Config::parse_with_unknown("ignite.toml", &text).ok())
+            .is_some_and(|(cfg, _)| cfg.pool.cloud.is_some());
+        let source = if from_staging { "staging" } else { "green" };
+        return (source, Some(cloud));
+    }
+    ("checkout", ctx.config.pool.cloud.clone())
+}
+
+/// Reads the check manifests as they stand on `staging` (post-rebase), falling back to the
+/// leased tree's manifests and then the daemon's live manifest.
+fn post_rebase_manifest(ctx: &Context, tree_path: &Path, fallback: &LiveManifest) -> Manifest {
+    let repo = &ctx.config.repository;
+    if let Ok(commit) = ctx.git.known_tip(&repo.staging)
+        && let Ok(files) =
+            ignite_git::committed::text_files(&ctx.repo, &commit, &repo.checks, "toml")
+        && !files.is_empty()
+        && let Ok((manifest, _)) = Manifest::from_files_with_unknown(&files)
+    {
+        return manifest;
+    }
+    if let Ok(Some(manifest)) = in_tree(tree_path, &repo.checks) {
+        return manifest;
+    }
+    (*fallback.get()).clone()
+}
+
+/// Checks whether `ticket` requires an OS, path, or check family that this cloud session cannot
+/// run under `cloud`.
+fn check_ticket_fit(
+    ticket: &Ticket,
+    cloud: &CloudPool,
+    manifest: &Manifest,
+    problems: &mut Vec<String>,
+) {
+    if let Some(os) = ticket.needs_os
+        && os != Os::Linux
+    {
+        problems.push(format!("ticket needs {os}, not linux"));
+    }
+
+    let explicit = ignite_hub::routes::dispatch::explicit_check_families(ticket);
+    for family in &explicit {
+        if let Some(reason) = cloud.skips.get(family) {
+            problems.push(format!(
+                "{family} is skipped on cloud ({reason}) but required"
+            ));
+        } else if let Some(declared) = manifest.families.get(family)
+            && !declared.family.platforms.supports(Os::Linux)
+        {
+            problems.push(format!("{family} does not run on linux but is required"));
+        }
+    }
+
+    // Explicit check repairs are governed by their required families above, matching dispatch.
+    if explicit.is_empty() {
+        let named = ignite_hub::routes::dispatch::named_files(&format!(
+            "{}\n{}",
+            ticket.body, ticket.acceptance
+        ));
+        for file in cloud.refused(&named) {
+            problems.push(format!("names {file}, matching [pool.cloud] refuse_paths"));
+        }
+        let saved: Vec<String> = ticket
+            .metadata
+            .get(SAVED_FILES_KEY)
+            .and_then(Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|v| v.as_str().map(str::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default();
+        for file in cloud.refused(&saved) {
+            problems.push(format!(
+                "saved branch changes {file}, matching [pool.cloud] refuse_paths"
+            ));
+        }
+    }
+}
+
+/// Probes every `machine_relative` JSONL family in `gate_families` by running its `list` command
+/// without building, verifying that the runtime matches its calibration profile and emits a
+/// calibration digest.
+fn check_runtime(
+    ctx: &Context,
+    tree: &TreeId,
+    tree_path: &Path,
+    manifest: &Manifest,
+    gate_families: &[String],
+) -> CheckVerdict {
+    let calibrated: Vec<(&str, &ignite_core::manifest::Family)> = gate_families
+        .iter()
+        .filter_map(|name| {
+            let declared = manifest.families.get(name)?;
+            (declared.family.machine_relative && declared.family.adapter == Adapter::Jsonl)
+                .then_some((name.as_str(), &declared.family))
+        })
+        .collect();
+    if calibrated.is_empty() {
+        return CheckVerdict::ok("no calibrated families");
+    }
+
+    let mut ok_parts = Vec::new();
+    let mut problems = Vec::new();
+    for (name, family) in calibrated {
+        let Some(list_cmd) = family.list.as_deref() else {
+            problems.push(format!("{name}: has no list command"));
+            continue;
+        };
+        let args = adapters::words(list_cmd);
+        if args.is_empty() {
+            problems.push(format!("{name}: has an empty list command"));
+            continue;
+        }
+        let spec = CommandSpec {
+            args,
+            cwd: tree_path.to_path_buf(),
+            env: vec![("IGNITE_MACHINE".to_owned(), ctx.machine.as_str().to_owned())],
+            class: Class::Agent,
+            cores: 1,
+            resources: Vec::new(),
+            grows: false,
+            tree: Some(tree.clone()),
+            ticket: None,
+            hang_limit_s: Some(PROBE_HANG_LIMIT_S),
+            reserve: None,
+        };
+        let result = ctx.launcher.run(&spec);
+        let text = if result.output.as_os_str().is_empty() {
+            String::new()
+        } else {
+            std::fs::read_to_string(&result.output).unwrap_or_default()
+        };
+        let diagnostic = non_json_diagnostic(&text);
+
+        if result.hung {
+            problems.push(format!("{name}: runtime probe hung"));
+            continue;
+        }
+        if result.exit != Some(0) {
+            let code = result
+                .exit
+                .map_or_else(|| "signal".to_owned(), |c| c.to_string());
+            problems.push(with_diagnostic(
+                format!("{name}: list exited {code}"),
+                diagnostic.as_deref(),
+            ));
+            continue;
+        }
+        let listed = adapters::jsonl_list(&text, name);
+        if listed.is_empty() {
+            problems.push(with_diagnostic(
+                format!("{name}: list returned no checks"),
+                diagnostic.as_deref(),
+            ));
+            continue;
+        }
+        if let Some(refused) = listed.iter().find_map(|c| c.refused.as_deref()) {
+            problems.push(with_diagnostic(
+                format!("{name}: {refused}"),
+                diagnostic.as_deref(),
+            ));
+            continue;
+        }
+        let missing = listed
+            .iter()
+            .any(|c| c.digest.as_deref().is_none_or(str::is_empty));
+        if missing {
+            problems.push(with_diagnostic(
+                format!("{name}: no calibration digest"),
+                diagnostic.as_deref(),
+            ));
+            continue;
+        }
+        let digest = listed[0].digest.as_deref().unwrap_or("");
+        let short_digest = &digest[..digest.len().min(12)];
+        ok_parts.push(format!("{name} calibrated ({short_digest})"));
+    }
+
+    if problems.is_empty() {
+        CheckVerdict::ok(ok_parts.join(", "))
+    } else {
+        let summary = if ok_parts.is_empty() {
+            problems.join("; ")
+        } else {
+            format!("{}; {}", ok_parts.join(", "), problems.join("; "))
+        };
+        CheckVerdict::fail(summary, problems)
+    }
+}
+
+/// Extracts non-JSON diagnostic lines (such as a calibration setup error written to stderr) from
+/// a family listing's combined output.
+fn non_json_diagnostic(text: &str) -> Option<String> {
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('{'))
+        .take(2)
+        .collect();
+    (!lines.is_empty()).then(|| lines.join(" | "))
+}
+
+fn with_diagnostic(base: String, diagnostic: Option<&str>) -> String {
+    match diagnostic {
+        Some(diag) => format!("{base} ({diag})"),
+        None => base,
+    }
+}
+
+/// Checks build pack existence and disk fit (and unpacks when `fast_ok` is true).
+fn check_pack(
+    ctx: &Context,
+    tree: &TreeId,
+    required: &[String],
+    fast_ok: bool,
+    packs: &dyn PackBackend,
+) -> CheckVerdict {
+    let Some(mirror) = &ctx.config.hub.mirror else {
+        return CheckVerdict::ok("no mirror configured");
+    };
+    if fast_ok {
+        match packs.unpack(tree, &mirror.url, required) {
+            Ok(PackOutcome::Unpacked {
+                commit,
+                behind,
+                shortfall,
+                ..
+            }) => {
+                let c = short(&commit);
+                let summary = match shortfall {
+                    Some(sf) => format!("{c} fits ({sf})"),
+                    None => format!("{c} fits ({behind} behind)"),
+                };
+                CheckVerdict::ok(summary)
+            }
+            Ok(PackOutcome::Skipped(reason)) => {
+                if reason.starts_with("the checkout's build, at ") {
+                    CheckVerdict::ok(reason)
+                } else {
+                    CheckVerdict::fail(reason.clone(), vec![reason])
+                }
+            }
+            Err(error) => CheckVerdict::fail(error.clone(), vec![error]),
+        }
+    } else {
+        match packs.probe(tree, &mirror.url, required) {
+            Ok(PackProbe::UpToDate { built, pack }) => CheckVerdict::ok(format!(
+                "already built at {} (pack {})",
+                short(&built),
+                short(&pack)
+            )),
+            Ok(PackProbe::Fits {
+                commit,
+                behind,
+                shortfall,
+            }) => {
+                let c = short(&commit);
+                let summary = match shortfall {
+                    Some(sf) => format!("{c} fits ({sf})"),
+                    None => format!("{c} fits ({behind} behind)"),
+                };
+                CheckVerdict::ok(summary)
+            }
+            Ok(PackProbe::Unusable(reason)) => CheckVerdict::fail(reason.clone(), vec![reason]),
+            Err(error) => CheckVerdict::fail(error.clone(), vec![error]),
+        }
+    }
+}
+
+fn short(commit: &Commit) -> &str {
+    let text = commit.as_str();
+    &text[..text.len().min(7)]
+}
+
+/// `ignite start` on a cloud machine: runs [`StartVerb`], then runs cloud preflight before any
+/// build, prints the verdict, and releases the ticket immediately when the session cannot land.
+pub struct CloudStartVerb {
+    pub inner: StartVerb,
+    pub claims: Arc<Claims>,
+    pub manifest: LiveManifest,
+    pub packs: Arc<dyn PackBackend>,
+}
+
+impl CloudStartVerb {
+    pub fn for_trees(claims: Arc<Claims>, manifest: LiveManifest, trees: Trees) -> Self {
+        Self {
+            inner: StartVerb(claims.clone()),
+            claims,
+            manifest,
+            packs: Arc::new(TreesPackBackend(trees)),
+        }
+    }
+}
+
+impl Verb for CloudStartVerb {
+    fn name(&self) -> &'static str {
+        "start"
+    }
+
+    fn needs_the_tree_lease(&self) -> bool {
+        false
+    }
+
+    fn run(&self, ctx: &Context, req: &Request) -> Reply {
+        let mut reply = self.inner.run(ctx, req);
+        if reply.exit != Exit::Success {
+            return reply;
+        }
+        let session = req
+            .session
+            .clone()
+            .or_else(|| self.claims.holder(&req.cwd).map(|(_, _, s)| s));
+        let Some(held) = session.and_then(|s| self.claims.held_for_session(&s)) else {
+            return reply;
+        };
+
+        let verdict = run(ctx, &held, &self.manifest, self.packs.as_ref());
+        if verdict.passed() {
+            if !reply.text.is_empty() && !reply.text.ends_with('\n') {
+                reply.text.push('\n');
+            }
+            reply.text.push_str(&verdict.render());
+            if let Some(Value::Object(ref mut map)) = reply.json {
+                map.insert("preflight".to_owned(), verdict.json());
+            }
+            return reply;
+        }
+
+        let reason = format!("cloud preflight failed: {}", verdict.reasons().join("; "));
+        let released = self.claims.release_session(
+            ctx,
+            &held.session,
+            &held.ticket,
+            &reason,
+            ReleaseCause::GaveUp,
+        );
+        let mut text = verdict.render();
+        text.push('\n');
+        match &released {
+            Ok(()) => {
+                let _ = write!(text, "released {}: {reason}", held.ticket);
+            }
+            Err(error) => {
+                let _ = write!(
+                    text,
+                    "release  failed for {}: {error} (reason: {reason})",
+                    held.ticket
+                );
+            }
+        }
+        Reply {
+            exit: Exit::CheckFailed,
+            text,
+            json: Some(json!({
+                "preflight": verdict.json(),
+                "released": released.is_ok(),
+                "ticket": held.ticket,
+                "reason": reason,
+            })),
+            handle: None,
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "cloud_preflight_tests.rs"]
+mod tests;
