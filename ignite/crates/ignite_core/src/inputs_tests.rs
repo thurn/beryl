@@ -419,10 +419,7 @@ fn closure_lib_excludes_dev_dependencies_and_keeps_build_dependencies() {
       "workspace_members": []
     }"#;
     graph.add_workspace(with_build, "/repo").unwrap();
-    assert_eq!(
-        closure_lib("app", &graph).unwrap(),
-        ["app", "base", "core"]
-    );
+    assert_eq!(closure_lib("app", &graph).unwrap(), ["app", "base", "core"]);
     assert_eq!(
         closure_lib("cli", &graph).unwrap(),
         ["app", "base", "builder", "cli", "core"]
