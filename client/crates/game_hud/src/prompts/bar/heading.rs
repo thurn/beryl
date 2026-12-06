@@ -117,16 +117,15 @@ pub(super) fn candidate_dock(
         .filter(|b| !b.primary)
         .rev()
         .map(|b| super::dock_sized(candidate_button(b, false)));
-    let dock = super::question::bar_column(input.profile)
-        .children(title)
-        .children(subtitle)
-        .children(others)
-        .children(controls.map(|controls| controls.element))
-        .children(
-            forward.map(|b| {
+    let dock =
+        super::question::bar_column(input.profile)
+            .children(title)
+            .children(subtitle)
+            .children(others)
+            .children(controls.map(|controls| controls.element))
+            .children(forward.map(|b| {
                 super::turn_action(super::dock_sized(candidate_button(b, true)), None, "")
-            }),
-        );
+            }));
     super::question::scale_short_dock(dock, input.profile)
 }
 
