@@ -9,7 +9,7 @@
 // - `POST /bug-reports`: a zipped bug report of at most 64 MiB. Stored at
 //   `bug-reports/<UTC date>/<id>.zip`, where the id is 128 random bits in hex. The
 //   headers `X-Beryl-Commit` (40 hex digits), `X-Beryl-Platform` (`macos-arm64`,
-//   `windows-x64`, `android`, `ios` or `other`) and `X-Beryl-Install` (32 hex digits,
+//   `windows-x64`, `linux-x64`, `android`, `ios` or `other`) and `X-Beryl-Install` (32 hex digits,
 //   optional) become the object's custom metadata `commit`, `platform` and `install`;
 //   a header that does not match is left out. Answers 201 with `{"id": "<id>"}`.
 //   These names match what the client's uploader (`beryl_telemetry`) sends.
@@ -42,7 +42,7 @@ export const REPORT_LIMIT = 20;
 const INSTALL = /^[0-9a-f]{32}$/;
 const GAME = /^[A-Za-z0-9._-]{1,128}$/;
 const COMMIT = /^[0-9a-fA-F]{40}$/;
-const PLATFORMS = new Set(["macos-arm64", "windows-x64", "android", "ios", "other"]);
+const PLATFORMS = new Set(["macos-arm64", "windows-x64", "linux-x64", "android", "ios", "other"]);
 
 function answer(status, body = null, headers = {}) {
   return new Response(body, { status, headers });

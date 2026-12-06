@@ -1,6 +1,6 @@
-//! Native crashes on macOS: the built app, started with `--crash-test`, starts its monitor,
-//! faults, and leaves one minidump in the spool with the build's commit, the platform and the
-//! install id; the uploader then posts it to the stub's minidump endpoint as a form.
+//! Native crashes on macOS and Linux: the built app, started with `--crash-test`, starts its
+//! monitor, faults, and leaves one minidump in the spool with the build's commit, the platform
+//! and the install id; the uploader then posts it to the stub's minidump endpoint as a form.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
@@ -68,9 +68,13 @@ fn stub() -> (String, mpsc::Receiver<Request>) {
 
 /// The data folder of an app whose home folder is `home`.
 fn data_of(home: &Path) -> PathBuf {
-    home.join("Library")
-        .join("Application Support")
-        .join("ca.thurn.beryl")
+    if cfg!(target_os = "linux") {
+        home.join(".local").join("share").join("ca.thurn.beryl")
+    } else {
+        home.join("Library")
+            .join("Application Support")
+            .join("ca.thurn.beryl")
+    }
 }
 
 /// Runs the app with `--crash-test fault` over a fresh home folder whose settings have crash
@@ -86,6 +90,7 @@ fn crash(home: &Path, fault: &str, dsn: &str) -> Item {
     let output = Command::new(env!("CARGO_BIN_EXE_beryl"))
         .args(["--crash-test", fault])
         .env("HOME", home)
+        .env_remove("XDG_DATA_HOME")
         .env("BERYL_SENTRY_DSN", dsn)
         .env_remove("BERYL_PROFILE")
         .env("BERYL_BUGS", home.join("bugs"))

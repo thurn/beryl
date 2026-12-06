@@ -285,9 +285,131 @@ fn read_os_version() -> Option<String> {
     Some(format!("10.0.{build}"))
 }
 
+#[cfg(target_os = "linux")]
+fn read_hardware() -> Hardware {
+    let cpu_brand = std::fs::read_to_string("/proc/cpuinfo")
+        .ok()
+        .and_then(|text| parse_cpuinfo_brand(&text));
+    let memory_bytes = std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|text| parse_meminfo_bytes(&text));
+    Hardware {
+        cpu_brand,
+        memory_bytes,
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn read_os_version() -> Option<String> {
+    let text = std::fs::read_to_string("/etc/os-release").ok()?;
+    parse_os_release(&text)
+}
+
+/// Parses an `/etc/os-release` file for a human-readable OS name and version: `PRETTY_NAME`, or
+/// `NAME` and `VERSION_ID` joined by a space when `PRETTY_NAME` is absent.
+#[cfg(any(target_os = "linux", test))]
+fn parse_os_release(text: &str) -> Option<String> {
+    let mut pretty = None;
+    let mut name = None;
+    let mut version_id = None;
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let Some((key, raw)) = line.split_once('=') else {
+            continue;
+        };
+        let value = unquote_os_release(raw);
+        if value.is_empty() {
+            continue;
+        }
+        match key.trim() {
+            "PRETTY_NAME" => pretty = Some(value),
+            "NAME" => name = Some(value),
+            "VERSION_ID" => version_id = Some(value),
+            _ => {}
+        }
+    }
+    if pretty.is_some() {
+        return pretty;
+    }
+    match (name, version_id) {
+        (Some(name), Some(version_id)) => Some(format!("{name} {version_id}")),
+        (Some(name), None) => Some(name),
+        (None, _) => None,
+    }
+}
+
+/// Strips optional matching single or double quotes from an `/etc/os-release` value, unescaping
+/// backslash-escaped characters inside double quotes.
+#[cfg(any(target_os = "linux", test))]
+fn unquote_os_release(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if let Some(inner) = trimmed.strip_prefix('"').and_then(|s| s.strip_suffix('"')) {
+        let mut out = String::with_capacity(inner.len());
+        let mut chars = inner.chars();
+        while let Some(c) = chars.next() {
+            if c == '\\' {
+                if let Some(escaped) = chars.next() {
+                    out.push(escaped);
+                }
+            } else {
+                out.push(c);
+            }
+        }
+        return out.trim().to_owned();
+    }
+    if let Some(inner) = trimmed
+        .strip_prefix('\'')
+        .and_then(|s| s.strip_suffix('\''))
+    {
+        return inner.trim().to_owned();
+    }
+    trimmed.to_owned()
+}
+
+/// Parses the first `model name` value from `/proc/cpuinfo`.
+#[cfg(any(target_os = "linux", test))]
+fn parse_cpuinfo_brand(text: &str) -> Option<String> {
+    for line in text.lines() {
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
+        if key.trim() == "model name" {
+            let brand = value.trim();
+            if !brand.is_empty() {
+                return Some(brand.to_owned());
+            }
+        }
+    }
+    None
+}
+
+/// Parses `MemTotal` from `/proc/meminfo` and returns total physical memory in bytes.
+#[cfg(any(target_os = "linux", test))]
+fn parse_meminfo_bytes(text: &str) -> Option<u64> {
+    for line in text.lines() {
+        let Some(rest) = line.strip_prefix("MemTotal:") else {
+            continue;
+        };
+        let mut parts = rest.split_whitespace();
+        let amount: u64 = parts.next()?.parse().ok()?;
+        let multiplier: u64 = match parts.next() {
+            None | Some("B" | "b") => 1,
+            Some("kB" | "KB" | "kb") => 1024,
+            Some("mB" | "MB" | "mb") => 1024 * 1024,
+            Some("gB" | "GB" | "gb") => 1024 * 1024 * 1024,
+            Some(_) => return None,
+        };
+        return amount.checked_mul(multiplier);
+    }
+    None
+}
+
 /// Android and iOS: the processor and memory are not read yet. The hosts could supply them
 /// later, and the properties omit them until then.
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
 fn read_hardware() -> Hardware {
     Hardware {
         cpu_brand: None,
@@ -295,7 +417,7 @@ fn read_hardware() -> Hardware {
     }
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
 fn read_os_version() -> Option<String> {
     None
 }
@@ -345,7 +467,68 @@ mod tests {
         assert_eq!(gigabytes(8_000_000_000), 7);
     }
 
-    #[cfg(any(target_os = "macos", windows))]
+    #[test]
+    fn linux_os_release_prefers_pretty_name_and_falls_back_to_name_and_version() {
+        let ubuntu = "\
+# comment
+PRETTY_NAME=\"Ubuntu 24.04.5 LTS\"
+NAME=\"Ubuntu\"
+VERSION_ID=\"24.04\"
+";
+        assert_eq!(
+            parse_os_release(ubuntu),
+            Some("Ubuntu 24.04.5 LTS".to_owned())
+        );
+
+        let fallback = "NAME='Arch Linux'\nVERSION_ID=2026.01\n";
+        assert_eq!(
+            parse_os_release(fallback),
+            Some("Arch Linux 2026.01".to_owned())
+        );
+
+        let name_only = "NAME=NixOS\n";
+        assert_eq!(parse_os_release(name_only), Some("NixOS".to_owned()));
+
+        let escaped = "PRETTY_NAME=\"Linux \\\"Custom\\\" 1.0\"\n";
+        assert_eq!(
+            parse_os_release(escaped),
+            Some("Linux \"Custom\" 1.0".to_owned())
+        );
+
+        assert_eq!(parse_os_release(""), None);
+    }
+
+    #[test]
+    fn linux_cpuinfo_reads_first_model_name() {
+        let sample = "\
+processor\t: 0
+vendor_id\t: GenuineIntel
+model name\t: 12th Gen Intel(R) Core(TM) i7-12700F
+stepping\t: 2
+
+processor\t: 1
+model name\t: Other CPU
+";
+        assert_eq!(
+            parse_cpuinfo_brand(sample),
+            Some("12th Gen Intel(R) Core(TM) i7-12700F".to_owned())
+        );
+        assert_eq!(parse_cpuinfo_brand("processor\t: 0\n"), None);
+    }
+
+    #[test]
+    fn linux_meminfo_reads_memtotal_in_bytes() {
+        let sample = "\
+MemTotal:       32690272 kB
+MemFree:         1242328 kB
+";
+        assert_eq!(parse_meminfo_bytes(sample), Some(32_690_272 * 1024));
+        assert_eq!(gigabytes(parse_meminfo_bytes(sample).unwrap()), 31);
+        assert_eq!(parse_meminfo_bytes("MemFree: 1024 kB\n"), None);
+        assert_eq!(parse_meminfo_bytes("MemTotal: notanumber kB\n"), None);
+    }
+
+    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
     #[test]
     fn machine_reads_the_processor_cores_and_memory() {
         let facts = Facts::machine();

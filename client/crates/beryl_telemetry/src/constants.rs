@@ -167,6 +167,8 @@ pub const fn platform() -> &'static str {
         "macos-arm64"
     } else if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
         "windows-x64"
+    } else if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        "linux-x64"
     } else {
         "other"
     }
@@ -175,6 +177,12 @@ pub const fn platform() -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    #[test]
+    fn platform_is_linux_x64_on_linux_x86_64() {
+        assert_eq!(platform(), "linux-x64");
+    }
 
     #[test]
     fn a_dsn_names_its_envelope_endpoint() {

@@ -1,4 +1,4 @@
-//! The two halves of native crash capture on macOS and Windows: the crash handler the app
+//! The two halves of native crash capture on desktop platforms: the crash handler the app
 //! attaches ([`Watch`]), and the monitor process that writes the dump ([`serve`]).
 
 use std::fs::File;
@@ -180,7 +180,7 @@ pub fn serve(socket: &Path) -> Result<(), String> {
     ran.map_err(|error| format!("the crash monitor failed: {error}"))
 }
 
-/// Stops the monitor when no app has sent its state within [`CONNECT_DEADLINE`], and on macOS
+/// Stops the monitor when no app has sent its state within [`CONNECT_DEADLINE`], and on Unix
 /// when the app that started it has gone, which the server's loop does not notice when the
 /// app's dump could not be written.
 fn watchdog(ready: &AtomicBool, stop: &AtomicBool) {

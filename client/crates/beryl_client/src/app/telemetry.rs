@@ -73,9 +73,9 @@ const CHANNEL: &str = match option_env!("BERYL_CHANNEL") {
 
 /// The crash handler and its monitor process, which exist only on the desktop: the phones report
 /// Rust panics only.
-#[cfg(any(target_os = "macos", windows))]
+#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 type Native = beryl_telemetry::minidump::Watch;
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
 type Native = ();
 
 /// When the process started, as near as the app can tell: the first call of
@@ -106,10 +106,13 @@ pub struct Hooks {
     _reporter: Option<Reporter>,
     /// The native crash handler, on a desktop run.
     #[cfg_attr(
-        all(not(any(target_os = "macos", windows)), not(feature = "tools")),
+        all(
+            not(any(target_os = "macos", windows, target_os = "linux")),
+            not(feature = "tools")
+        ),
         expect(
             dead_code,
-            reason = "only the macOS and Windows monitor and `--crash-test` read it"
+            reason = "only the desktop crash monitor and `--crash-test` read it"
         )
     )]
     native: Option<Native>,
@@ -249,7 +252,7 @@ impl Hooks {
     /// Starts the monitor of native crashes and attaches the crash handler, before the window
     /// is created. The executable is started again as the monitor, which only `main` handles,
     /// so only the desktop app's run calls this.
-    #[cfg(any(target_os = "macos", windows))]
+    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
     fn watch_native_crashes(&mut self) {
         let Some(telemetry) = &self.telemetry else {
             return;
@@ -264,20 +267,20 @@ impl Hooks {
         }
     }
 
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
     #[expect(clippy::unused_self, reason = "no monitor of native crashes runs here")]
     fn watch_native_crashes(&mut self) {}
 
     /// Tells the monitor of native crashes what changed: the consent, the install id or the
     /// common properties.
-    #[cfg(any(target_os = "macos", windows))]
+    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
     fn update_native(&self) {
         if let (Some(native), Some(telemetry)) = (&self.native, &self.telemetry) {
             native.update(telemetry);
         }
     }
 
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
     #[expect(clippy::unused_self, reason = "no monitor of native crashes runs here")]
     fn update_native(&self) {}
 

@@ -189,6 +189,12 @@ def test_a_forged_commit_prints_invalid() -> None:
     assert "rm -rf" not in text
 
 
+def test_linux_x64_platform_is_accepted() -> None:
+    where = body.Where(KEY, "cache")
+    text = body.ticket_body({}, {"platform": "linux-x64"}, "words", where, [])
+    assert "- Platform: linux-x64" in text
+
+
 def test_an_owner_report_is_filed_open_through_the_local_path(
     tmp_path: Path, hub: Hub
 ) -> None:

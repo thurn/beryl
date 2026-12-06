@@ -8,7 +8,7 @@ use beryl_client::options::{Options, TOOLS, usage};
 
 fn main() -> ExitCode {
     // First, so that the monitor never creates a window, an application or a Dock icon.
-    #[cfg(any(target_os = "macos", windows))]
+    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
     if let Some(status) = crash_monitor() {
         return status;
     }
@@ -114,7 +114,7 @@ fn autoplay(options: &Options, seed: u64) -> ExitCode {
 /// Runs the monitor of native crashes (`beryl_telemetry::minidump`) when the command line is
 /// `--crash-monitor <socket>`, which the app gives the copy of itself it starts at launch, and
 /// gives the status to exit with. `None` for any other command line.
-#[cfg(any(target_os = "macos", windows))]
+#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 fn crash_monitor() -> Option<ExitCode> {
     let mut arguments = std::env::args_os().skip(1);
     if arguments.next()? != beryl_telemetry::minidump::MONITOR_FLAG {

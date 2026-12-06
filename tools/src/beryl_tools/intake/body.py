@@ -21,6 +21,7 @@ PLATFORMS: frozenset[str] = frozenset(
     (
         "macos-arm64",
         "windows-x64",
+        "linux-x64",
         "android",
         "ios",
         "other",

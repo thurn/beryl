@@ -98,6 +98,17 @@ test("an accepted bug report lands under its key with its metadata", async () =>
   });
 });
 
+test("a bug report from linux-x64 keeps its platform metadata", async () => {
+  const response = await handle(postReport({ "X-Beryl-Platform": "linux-x64" }), env, NOON);
+  assert.equal(response.status, 201);
+  const { id } = await response.json();
+  const stored = await env.BUCKET.head(`bug-reports/2026-12-02/${id}.zip`);
+  assert.deepEqual(stored.customMetadata, {
+    commit: COMMIT,
+    platform: "linux-x64",
+  });
+});
+
 test("a bug report's malformed headers are dropped, not stored", async () => {
   const response = await handle(
     postReport({ "X-Beryl-Commit": "abc", "X-Beryl-Platform": "linux", "X-Beryl-Install": "zz" }),
