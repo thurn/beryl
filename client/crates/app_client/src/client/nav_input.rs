@@ -22,10 +22,11 @@
 //!   (`crate::client::item_pickup`).
 //! - Primary (Space) always presses the orange button, whatever is focused.
 //! - Cancel (Escape) closes what is open, in this order: an object picked up by a press goes
-//!   back, the text field being edited (which takes every other key) is left, the enlarged
-//!   card closes, the open sheet or menu closes, the manual table's pending
-//!   selection or command target clears, and then the focus highlight hides. When none of
-//!   those applies, Escape goes on to what it did before.
+//!   back, the text field being edited (which takes every other key) is left, the bug report
+//!   closes, the enlarged card closes, the open sheet or menu closes, the manual table's pending
+//!   selection or command target clears, the decline button of the prompt a card opened is
+//!   pressed, and then the focus highlight hides. When none of those applies, Escape goes on to
+//!   what it did before.
 //! - Next and previous group (Tab and Shift+Tab) and the numbered groups walk the groups of
 //!   targets on the game screen and the manual table when no sheet or menu is open. Inside a
 //!   sheet or menu, on every other screen, and where all the targets are in one group, Tab
@@ -46,6 +47,7 @@
 //! An action that applies to nothing here leaves its key to the steps after this one.
 
 use app_screens::screens::Screen;
+use beryl_protocol::prompt::{ButtonId, Click, Purpose};
 use game_hud::hud::inspector::Message as InspectorMessage;
 use game_manual::features::table;
 use game_manual::manual::bindings::Bindings;
@@ -274,7 +276,21 @@ impl Client {
                 }
                 let focus = self.focus().filter(|_| self.focus_shown())?;
                 if focus.place == Place::Layer {
-                    return self.pick_up_item(focus.id).then_some(KeyResponse::Handled);
+                    if self.pick_up_item(focus.id) {
+                        return Some(KeyResponse::Handled);
+                    }
+                    // A control that the layer's own focus does not hold, such as a life
+                    // total a prompt lets the player pick (a float over the table), has no
+                    // press for `nav_fallback` to find, so Confirm presses it where the
+                    // pointer would.
+                    let open = self.features.layer_open;
+                    let pressable = (self.last_frame().resolved.iter())
+                        .any(|element| element.id == focus.id && element.interactive);
+                    if self.layer.focused_press(open).is_some() || !pressable {
+                        return None;
+                    }
+                    self.confirm();
+                    return Some(KeyResponse::Handled);
                 }
                 if !self.pick_up(focus.press) {
                     self.confirm();
@@ -332,6 +348,11 @@ impl Client {
             self.layer.focus(None);
             return Some(KeyResponse::Handled);
         }
+        // The bug report is a sheet of its own, which Escape closes (`Client::bug_key`).
+        if self.bug_open() {
+            self.set_sheet(None);
+            return Some(KeyResponse::Handled);
+        }
         if self.features.inspector().pinned_slot().is_some()
             || self.routes.held_protection.is_some()
         {
@@ -349,11 +370,34 @@ impl Client {
         if self.table_escape() {
             return Some(KeyResponse::Handled);
         }
+        if let Some(button) = self.prompt_cancel_button() {
+            self.click(Click::Button { button });
+            return Some(KeyResponse::Handled);
+        }
         if self.focus_shown() {
             self.hide_focus();
             return Some(KeyResponse::Handled);
         }
         None
+    }
+
+    /// The button of the open prompt that the prompt words as its cancel, if it has one that
+    /// can be pressed: what a card opens when the player may play or activate it has one that
+    /// gives the choice up. A controller has no other way to leave such a prompt, since Escape
+    /// is a key only. It is not the cancel of a decision, which takes back an earlier answer.
+    fn prompt_cancel_button(&self) -> Option<ButtonId> {
+        let prompt = self.features.prompts.answerable_prompt()?;
+        // Other prompts word their decline as something else, such as the mulligan's.
+        if !prompt.is(Purpose::Act) {
+            return None;
+        }
+        (prompt.buttons.iter())
+            .find(|button| {
+                button.enabled
+                    && button.id == ButtonId::Decline
+                    && button.label == prompt.words.cancel
+            })
+            .map(|button| button.id)
     }
 }
 

@@ -7,21 +7,30 @@
 //! attacker is aimed at a player or a planeswalker, an ability of a permanent is used, and a
 //! card of a prompt's tray is picked up. Piles are left alone, since a confirm on one opens its
 //! viewer. While a card is picked up, the plan is one move, in a direction that turns with
-//! each card, and a confirm, which drops the card where the move took it. Every few cycles end with
-//! `Cancel`, so that a prompt that no confirm answers is closed. It reads the client's focus
+//! each card, and a confirm, which drops the card where the move took it, and a primary press
+//! that submits the prompt once the piles are right. Before each primary press, if the open
+//! prompt marks something eligible or lets a player be pressed, focus is moved to it, one step
+//! at a time toward where it is drawn, and it is confirmed, since a primary press alone would
+//! decline a creature waiting to be aimed. A confirm is left out when focus is not in the group
+//! the cycle went to, so that it never presses a control such as undo that the moves overshot
+//! into. Every few cycles end with `Cancel` twice (the first leaves a text field, the second
+//! closes a sheet or declines the prompt a card opened) and a primary press on what is left. It reads the client's focus
 //! targets (`Client::focus_targets`), the same list the navigation keys move among, and the
 //! role of each target's element in the latest frame, and nothing else.
 
 use std::collections::VecDeque;
 
 use app_client::Client;
-use kit_frame::frame::{Role, StateBits};
-use kit_probe::agent::{Context, Fault, navigable};
+use kit_frame::frame::{ElementId, Role, StateBits};
+use kit_probe::agent::{Context, Fault, navigable, pressable};
 use kit_scene::targets::Group;
 use kit_ui::input::Nav;
 
 /// How many cycles pass between two that end with `Nav::Cancel`.
 const CANCEL_EVERY: usize = 5;
+
+/// How many moves a cycle may spend getting focus to the answer of the prompt it goes to.
+const SEEK_MOVES: usize = 40;
 
 /// The table group of the viewer's hand.
 const HAND: u8 = 1;
@@ -33,6 +42,20 @@ pub(super) struct Navigator {
     queue: VecDeque<Nav>,
     /// How many times a picked-up card has been moved, to turn the direction of the next move.
     carried: usize,
+    /// How many times the cycles went to an answer of the prompt, to take each in turn.
+    aimed: usize,
+    /// Whether the cycle being played has already gone to an answer of the prompt.
+    sought: bool,
+    /// Whether the confirm that is next is the one that presses the answer of the prompt.
+    goal_confirm: bool,
+    /// The table group the cycle being played moved to.
+    group: u8,
+    /// The answer of the prompt that the cycle being played moves focus to, and how many moves
+    /// it may still make.
+    goal: Option<(ElementId, usize)>,
+    /// The element focus was on after the last move toward `goal`, and how many moves in a
+    /// row left it there, to try the other axis.
+    last: Option<(ElementId, usize)>,
 }
 
 impl Navigator {
@@ -41,22 +64,104 @@ impl Navigator {
         if held(client) && self.queue.front() != Some(&Nav::Confirm) {
             const MOVES: [Nav; 4] = [Nav::Right, Nav::Down, Nav::Left, Nav::Up];
             self.queue.clear();
-            self.queue.push_back(Nav::Confirm);
+            // The primary press after the drop submits a prompt whose piles now hold what it
+            // asks for, such as the two cards a look at the top of the library puts in hand.
+            self.queue.extend([Nav::Confirm, Nav::Primary]);
             self.carried += 1;
             return MOVES[(self.carried - 1) % MOVES.len()];
         }
+        if self.queue.front() == Some(&Nav::Primary) && !self.sought {
+            // Primary now would decline the creature that awaits its aim, or leave a target
+            // unchosen, so one of the prompt's answers is pressed first.
+            self.sought = true;
+            let answers = answers(client);
+            if !answers.is_empty() {
+                self.goal = Some((answers[self.aimed % answers.len()], SEEK_MOVES));
+                self.aimed += 1;
+                self.queue.push_front(Nav::Confirm);
+                self.goal_confirm = true;
+            }
+        }
+        if let Some(nav) = self.seek(client) {
+            return nav;
+        }
+        if self.queue.front() == Some(&Nav::Confirm)
+            && !self.goal_confirm
+            && !held(client)
+            && (client.focus().and_then(|focus| focus.group)) != Some(Group::Table(self.group))
+        {
+            // Moves that overshoot the group, or a jump to a group with no targets, leave
+            // focus on a control such as the undo button, which a confirm must not press.
+            self.queue.pop_front();
+        }
         if self.queue.is_empty() {
+            self.sought = false;
+            self.goal_confirm = false;
             let (group, moves) = self.aim(client);
+            self.group = group;
             self.queue.push_back(Nav::Group(group));
             self.queue.extend(std::iter::repeat_n(Nav::Right, moves));
             self.queue.push_back(Nav::Confirm);
             self.queue.push_back(Nav::Primary);
             if self.cycle % CANCEL_EVERY == CANCEL_EVERY - 1 {
-                self.queue.push_back(Nav::Cancel);
+                // The primary press that follows the cancel acts on the closed prompt, so a
+                // prompt that offers no primary button, such as the one a hand card opens,
+                // cannot keep every primary press from reaching the table.
+                // A sheet with a text field open needs two cancels: the first leaves the
+                // field, the second closes the sheet.
+                self.queue.extend([Nav::Cancel, Nav::Cancel, Nav::Primary]);
             }
             self.cycle += 1;
         }
         self.queue.pop_front().unwrap_or(Nav::Primary)
+    }
+
+    /// The move that takes focus a step toward the goal, or `None` when there is no goal, focus
+    /// is on it, or the moves for it are spent. Moves go along the axis the goal is farther on,
+    /// and along the other one when the last move left focus where it was.
+    fn seek(&mut self, client: &Client) -> Option<Nav> {
+        let (goal, moves) = self.goal?;
+        let targets = client.focus_targets();
+        let Some(to) = targets.iter().find(|target| target.id == goal) else {
+            self.give_up();
+            return None;
+        };
+        if moves == 0 {
+            self.give_up();
+            return None;
+        }
+        let Some(focus) = client.focus() else {
+            // Nothing is focused yet, and the first move focuses something.
+            self.goal = Some((goal, moves - 1));
+            return Some(Nav::Right);
+        };
+        if focus.id == goal {
+            self.goal = None;
+            return None;
+        }
+        let stuck = match self.last {
+            Some((id, count)) if id == focus.id => count + 1,
+            _ => 0,
+        };
+        self.last = Some((focus.id, stuck));
+        self.goal = Some((goal, moves - 1));
+        let (dx, dy) = (to.press.x - focus.press.x, to.press.y - focus.press.y);
+        let horizontal = (dx.abs() > dy.abs()) != (stuck % 2 == 1);
+        Some(match (horizontal, if horizontal { dx } else { dy } > 0.0) {
+            (true, true) => Nav::Right,
+            (true, false) => Nav::Left,
+            (false, true) => Nav::Down,
+            (false, false) => Nav::Up,
+        })
+    }
+
+    /// Drops the goal and the confirm that would have pressed it, so that a confirm never
+    /// presses whatever focus was left on, such as the undo button.
+    fn give_up(&mut self) {
+        self.goal = None;
+        if self.queue.front() == Some(&Nav::Confirm) {
+            self.queue.pop_front();
+        }
     }
 
     /// The table group this cycle goes to and how many targets it moves right in it: the hand
@@ -90,6 +195,21 @@ impl Navigator {
         let (group, count) = others[turn % others.len()];
         (group, (turn / others.len()) % count)
     }
+}
+
+/// The elements the open prompt takes as answers: what it marks eligible (`StateBits::ELIGIBLE`)
+/// and a player it lets be pressed, among the focus targets.
+fn answers(client: &Client) -> Vec<ElementId> {
+    let frame = client.last_frame();
+    let pressable: Vec<u32> = pressable(frame).collect();
+    (client.focus_targets().iter())
+        .filter(|target| {
+            let element = &frame.resolved[target.index as usize];
+            element.state.has(StateBits::ELIGIBLE)
+                || (element.role == Role::Player && pressable.contains(&target.index))
+        })
+        .map(|target| target.id)
+        .collect()
 }
 
 /// Whether a card is drawn as held in the client's latest frame: picked up by Confirm.

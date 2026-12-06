@@ -168,6 +168,100 @@ fn declare_update(
     (deciding_view(&builder, declare), mine)
 }
 
+/// A prompt that marks the opponent as a target lets the player press their life total. Its
+/// element is a float over the table, which the flat layer's own focus does not hold, so
+/// Confirm on it must press it where the pointer would.
+#[test]
+fn choosing_a_player_sends_the_same_command_as_clicking_the_life_total() {
+    let mut builder = ViewBuilder::sample();
+    builder.script(ScriptBuilder::reset().build());
+    let mut choose_target = prompt(
+        Purpose::Target,
+        "Choose a target.",
+        vec![button(ButtonId::Cancel, "Cancel", false, true)],
+        testing::one_pick(),
+    );
+    choose_target.marks = vec![Marked {
+        on: Subject::Player {
+            player: Side::Opponent,
+        },
+        mark: Mark::Eligible,
+    }];
+    let update = deciding_view(&builder, choose_target);
+
+    let mut pointer = page_from(&update);
+    let tree = pointer.tree();
+    let life = (tree.lines())
+        .find_map(|line| {
+            let start = line.find("player \"Opponent")?;
+            Some(
+                line[start..]
+                    .split_whitespace()
+                    .take(3)
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            )
+        })
+        .expect("the opponent's life total is in the tree");
+    pointer.press(&life);
+    let expected = pointer.take_commands();
+    assert_eq!(expected.len(), 1);
+
+    // The group of the players has the viewer's life total first, which the prompt does not
+    // let the player press, so Confirm sends nothing there; moving on finds the other.
+    let mut nav = page_from(&update);
+    nav.nav(Nav::Group(5));
+    let mut sent = Vec::new();
+    let mut seen = Vec::new();
+    for step in [
+        None,
+        Some(Nav::Up),
+        Some(Nav::Down),
+        Some(Nav::Down),
+        Some(Nav::Up),
+    ] {
+        if let Some(step) = step {
+            nav.nav(step);
+        }
+        let focus = nav.focus().0;
+        seen.push(format!("{:?}", focus.map(|f| (f.group, f.id))));
+        if focus.is_some_and(|f| format!("{:?}", f.group) == "Some(Table(5))") {
+            nav.nav(Nav::Confirm);
+            sent = nav.take_commands();
+            if !sent.is_empty() {
+                break;
+            }
+        }
+    }
+    assert!(!sent.is_empty(), "focus visited {seen:?}");
+    assert_eq!(sent, expected);
+}
+
+/// A card that opens a prompt of what can be done with it leaves that prompt by its decline,
+/// worded as the prompt's cancel. A controller has no Escape key, so Cancel presses it.
+#[test]
+fn cancelling_a_prompt_a_card_opened_presses_its_cancel_button() {
+    let mut builder = ViewBuilder::sample();
+    builder.script(ScriptBuilder::reset().build());
+    let mut act = prompt(
+        Purpose::Act,
+        "Choose an action.",
+        vec![button(ButtonId::Decline, "Cancel", false, true)],
+        testing::one_pick(),
+    );
+    act.words.cancel = Msg::literal("Cancel");
+    let update = deciding_view(&builder, act);
+
+    let mut pointer = page_from(&update);
+    pointer.press("button \"Cancel\"");
+    let expected = pointer.take_commands();
+    assert_eq!(expected.len(), 1);
+
+    let mut nav = page_from(&update);
+    nav.nav(Nav::Cancel);
+    assert_eq!(nav.take_commands(), expected);
+}
+
 #[test]
 fn declaring_attackers_and_blockers_sends_the_same_command_as_clicking() {
     let (update, attacker) = declare_update(
