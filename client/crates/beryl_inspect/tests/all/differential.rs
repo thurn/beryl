@@ -151,8 +151,8 @@ fn plant(planting: &Planting) -> Result<Compared, String> {
     page.plant(planting.kind, planting.at)
         .map_err(|e| e.to_string())?;
     runner::caught(|| {
-        let sparse = page.check_all(Mode::AtCheckTimes);
-        let every = page.check_all(Mode::EveryTick);
+        let sparse = page.check_all_without_navigation(Mode::AtCheckTimes);
+        let every = page.check_all_without_navigation(Mode::EveryTick);
         let found = keys(&sparse);
         let missed = every
             .faults

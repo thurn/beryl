@@ -144,11 +144,22 @@ impl Client {
     /// (`kit_scene::targets::focus_targets`), listed afresh.
     #[must_use]
     pub fn focus_targets(&self) -> Vec<Target> {
+        let mut targets = Vec::new();
+        self.focus_targets_into(&mut targets, &mut Listing::default());
+        targets
+    }
+
+    /// [`Self::focus_targets`], written into `targets` using `listing`'s reusable buffers.
+    pub fn focus_targets_into(&self, targets: &mut Vec<Target>, listing: &mut Listing) {
         let scope = Scope::of(&self.layer, self.features.layer_open);
         let scene = focus_scene(&self.show, &self.features, self.at_table());
-        kit_scene::targets::focus_targets(&self.frame, scope, &|element| {
-            scene.focus_target(element)
-        })
+        kit_scene::targets::focus_targets_into(
+            &self.frame,
+            scope,
+            &|element| scene.focus_target(element),
+            targets,
+            listing,
+        );
     }
 
     pub fn initial_focus_target(&self, targets: &[Target]) -> Option<usize> {

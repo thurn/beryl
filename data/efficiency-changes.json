@@ -1600,5 +1600,10 @@
     "label": "The 795 facade tests of beryl_rules run as the integration test binary tests/all instead of inside the library's test build, so an edit to a test file recompiles only that binary and not the 60,000-line library with them, and the library's test build holds only its small private-access unit tests.",
     "metric": "fast-check.cpu-seconds",
     "expect": "down"
+  },
+  {
+    "label": "Focus listing tests an element's visible centre before building an uncovered-cell grid and reuses a per-frame `Overlaps` index, and the differential check-times test skips `Rule::Navigable` which it does not compare.",
+    "metric": "ignite.gate-seconds",
+    "expect": "down"
   }
 ]

@@ -215,8 +215,23 @@ impl Page {
         self.check_observing(mode, |_| {})
     }
 
+    /// [`Self::check_all`] without the keyboard-navigation check, for differential checks of
+    /// other rules.
+    pub fn check_all_without_navigation(&mut self, mode: Mode) -> Checked {
+        self.check_observing_with(mode, false, |_| {})
+    }
+
     /// Runs the same audit and lets an inspector observe each checked frame.
-    pub fn check_observing(&mut self, mode: Mode, mut observe: impl FnMut(&Frame)) -> Checked {
+    pub fn check_observing(&mut self, mode: Mode, observe: impl FnMut(&Frame)) -> Checked {
+        self.check_observing_with(mode, true, observe)
+    }
+
+    fn check_observing_with(
+        &mut self,
+        mode: Mode,
+        check_navigation: bool,
+        mut observe: impl FnMut(&Frame),
+    ) -> Checked {
         let (played, end) = self.played();
         let schedule = self.check_schedule(&played, end, mode);
         let visibility_only_frames = match mode {
@@ -247,6 +262,8 @@ impl Page {
         let mut line_pairs = 0;
         let mut life_anchors = game_probe::agent::LifeAnchors::default();
         let mut named: Vec<Vec<Subject>> = vec![Vec::new(); found.len()];
+        let mut nav_targets = Vec::new();
+        let mut nav_listing = kit_scene::targets::Listing::default();
         for &t in &all {
             page.advance_to(t);
             let mut context = page.context();
@@ -257,10 +274,17 @@ impl Page {
             if checked.contains(&t) {
                 observe(frame);
                 faults.extend(game_probe::agent::check(frame, &context));
-                tally.add(
-                    Rule::Navigable,
-                    page.check_navigation(&context, &mut faults),
-                );
+                if check_navigation {
+                    tally.add(
+                        Rule::Navigable,
+                        page.check_navigation_into(
+                            &context,
+                            &mut faults,
+                            &mut nav_targets,
+                            &mut nav_listing,
+                        ),
+                    );
+                }
                 game_probe::agent::face_check::check_frame(&face_checks, frame, t, &mut faults);
                 tally.frame(frame, &context);
                 game_probe::agent::count_frame(&mut tally, frame);
@@ -320,6 +344,22 @@ impl Page {
                 "Laid-out text used glyph 0 (missing character) from font file {font}"
             ),
         })
+    }
+
+    /// Checks the last drawn frame using the layer's modal scope, reusing `targets` and
+    /// `listing`, and returns the number of interactive focus targets it judged.
+    fn check_navigation_into(
+        &self,
+        context: &Context,
+        faults: &mut Vec<Fault>,
+        targets: &mut Vec<kit_scene::targets::Target>,
+        listing: &mut kit_scene::targets::Listing,
+    ) -> usize {
+        let frame = self.client.last_frame();
+        self.client.focus_targets_into(targets, listing);
+        let initial = self.client.initial_focus_target(targets);
+        faults.extend(navigable::navigable(frame, targets, initial, context));
+        navigable::judged(frame, targets)
     }
 
     /// Checks the last drawn frame using the layer's modal scope and returns the number of

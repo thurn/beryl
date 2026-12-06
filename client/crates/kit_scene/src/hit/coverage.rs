@@ -3,7 +3,7 @@
 use glam::Vec2;
 use kit_frame::frame::{Frame, StateBits};
 
-use super::{Scratch, Shear, catches_anywhere, everything_into, is_within, redirect, within};
+use super::{Scratch, Shear, catches_anywhere, grid_area, is_within, redirect, within};
 
 /// Whether coverage reaches `threshold`, using the same cell centres as `covered`. Once the
 /// measured exposed area exceeds the allowance, the remaining cells cannot change the result.
@@ -13,20 +13,24 @@ pub(crate) fn covered_at_least(
     threshold: f32,
     scratch: &mut Scratch,
 ) -> bool {
-    let grid = &mut scratch.grid;
-    everything_into(frame, &mut scratch.near);
-    grid.build(
+    let area = grid_area(frame, index);
+    scratch.overlaps.near_into(area, &mut scratch.near);
+    scratch.grid.build_candidates(
         frame,
         index,
         &scratch.near,
+        area,
         Shear::NONE,
         &mut scratch.overlapping,
     );
-    let grid = &scratch.grid;
     let element = &frame.resolved[index as usize];
-    if grid.alone && catches_anywhere(element) {
+    if scratch.grid.alone && catches_anywhere(element) {
         return 0.0 >= threshold;
     }
+    scratch
+        .grid
+        .build_cells(frame, index, area, scratch.near.len(), Shear::NONE);
+    let grid = &scratch.grid;
     let cells = || {
         grid.ys.windows(2).flat_map(|ys| {
             grid.xs.windows(2).filter_map(move |xs| {

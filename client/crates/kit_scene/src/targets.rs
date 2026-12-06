@@ -156,6 +156,7 @@ pub fn focus_targets_into(
     } else {
         frame
     };
+    listing.scratch.overlaps.rebuild(frame);
     let group = if root.is_some() {
         Group::Sheet
     } else {
