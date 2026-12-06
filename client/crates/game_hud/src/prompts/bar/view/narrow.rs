@@ -1,0 +1,60 @@
+//! Narrowing the phone's stacked prompt buttons where their words would not fit beside what
+//! they stand next to.
+
+use kit_base::geometry::Rect;
+use kit_ui::element::Element;
+
+use super::PromptSlots;
+
+/// The box the stacked controls `more` take in place `slot` of the candidates that
+/// `stacked_middles` lists after the strip, `placed`: narrowed where they would cover the life
+/// orb (`clear_of_orb`), and with their words wrapped wherever they were narrowed, here or in
+/// the last two places, which fit the room right of the cards.
+pub(super) fn fit(
+    slots: &PromptSlots,
+    slot: usize,
+    placed: Rect,
+    more: &mut Element,
+    buttons_only: bool,
+) -> Rect {
+    let narrowed = (slot == 0)
+        .then(|| clear_of_orb(slots, placed, buttons_only))
+        .flatten();
+    if slot >= 7 || narrowed.is_some() {
+        let placed = narrowed.unwrap_or(placed);
+        wrap_buttons(more, placed.width, slots.metrics.button_text);
+    }
+    narrowed.unwrap_or(placed)
+}
+
+/// The box for stacked buttons that no place could keep clear of the table, so that they stand
+/// in the strip over the dock (slot 0, `placed`), narrowed to the room right of the viewer's
+/// life orb where they would cross it. A long label, as in a locale whose words run longer than
+/// English, would otherwise widen the buttons over the orb and cover the viewer's life total.
+/// `None` where they clear the orb, where the room is narrower than a button's least width, or
+/// where the stack holds controls other than buttons, which keep their size.
+fn clear_of_orb(slots: &PromptSlots, placed: Rect, buttons_only: bool) -> Option<Rect> {
+    let orb = slots.scene?.viewer_controls_bounds()?;
+    let orb_right = orb.x + orb.width;
+    let crosses = placed.y < orb.y + orb.height
+        && orb.y < placed.y + placed.height
+        && placed.x < orb_right
+        && orb.x < placed.x + placed.width;
+    let right = placed.x + placed.width;
+    let width = right - orb_right - slots.metrics.gap;
+    (buttons_only && crosses && width >= slots.metrics.button_min_width).then_some(Rect {
+        x: right - width,
+        width,
+        ..placed
+    })
+}
+
+/// Keeps labels readable in a narrowed stack `width` wide, with room for two lines: the words
+/// wrap and shrink to two thirds of `text_size`.
+fn wrap_buttons(more: &mut Element, width: f32, text_size: f32) {
+    more.style.width = Some(width);
+    for button in &mut more.children {
+        button.style.fit = false;
+        button.style.text.size = text_size * (2.0 / 3.0); // scene-literals: 3.0 gives two readable lines room in the button.
+    }
+}

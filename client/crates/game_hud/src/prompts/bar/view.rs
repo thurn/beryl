@@ -23,6 +23,7 @@ use kit_ui::element::{Align, Anchor, Element, LayerDepth, TextAlign, column, hol
 use kit_ui::widgets::{self, button, icon_button, icons};
 
 mod modes;
+mod narrow;
 mod pill;
 use pill::{PillPlace, pill};
 
@@ -279,7 +280,7 @@ fn floating_bar(
         } else {
             0.0
         };
-        let (slot, placed) = slots.place(
+        let (slot, mut placed) = slots.place(
             "stacked prompt controls",
             "prompt.stacked",
             rect(right - width, over - tall, width, tall),
@@ -290,7 +291,7 @@ fn floating_bar(
             2 | 5 | 6 => beside_left = placed.x + placed.width - left,
             _ => {}
         }
-        wrap_narrow_buttons(&mut more, slot, placed.width, slots.metrics.button_text);
+        placed = narrow::fit(slots, slot, placed, &mut more, controls_size.is_none());
         more.anchor = Some(Anchor::Point(
             Vec2::new(placed.x + placed.width, placed.y + placed.height),
             Vec2::ONE,
@@ -313,18 +314,6 @@ fn floating_bar(
         .children(more)
         .children(dock)
         .children(phase)
-}
-
-/// Keep labels readable in the narrow space beside cards, with room for two lines.
-fn wrap_narrow_buttons(more: &mut Element, slot: usize, width: f32, text_size: f32) {
-    if slot < 7 {
-        return;
-    }
-    more.style.width = Some(width);
-    for button in &mut more.children {
-        button.style.fit = false;
-        button.style.text.size = text_size * (2.0 / 3.0); // scene-literals: 3.0 gives two readable lines room in the button.
-    }
 }
 
 /// Whether the prompt bar for `input`'s prompt draws the phase icon in the middle band, in place

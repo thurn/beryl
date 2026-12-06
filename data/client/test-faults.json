@@ -510,9 +510,6 @@
     "client:phone-attack/you/1024x640": {
       "reachable": 4
     },
-    "client:phone-attack/you/375x647/doubled": {
-      "text-overlap": 1
-    },
     "client:phone-attack/you/375x647/japanese": {
       "text-overlap": 1
     },
