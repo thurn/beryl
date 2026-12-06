@@ -215,10 +215,20 @@ fn foot(state: &State, input: &Inputs) -> Element {
         actions.push(action(concede).on_press(Message::Concede));
     }
     let actions = (!actions.is_empty()).then(|| {
-        row()
-            .name("settings actions")
-            .gap(if compact { space::S } else { space::M })
-            .children(actions)
+        if compact && actions.len() == 3 {
+            // The confirmation label needs more room than a third of the phone sheet.
+            let concede = actions.pop().expect("three actions include concede");
+            column()
+                .name("settings actions")
+                .gap(space::S)
+                .child(row().gap(space::S).children(actions))
+                .child(concede)
+        } else {
+            row()
+                .name("settings actions")
+                .gap(if compact { space::S } else { space::M })
+                .children(actions)
+        }
     });
     column()
         .name("settings foot")
