@@ -14,6 +14,7 @@ from beryl_tools import (
     mana_symbols,
     oracles,
     oracle_exports,
+    oracle_pack,
     xmage,
     card_facts,
     xmage_export,
@@ -548,6 +549,8 @@ def test_oracle_needs_the_oracles_built(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("BERYL_CACHE", str(tmp_path))
+    # Prevent Linux runs from downloading the prebuilt archive from the hub into tmp_path.
+    monkeypatch.setattr(oracle_pack, "fetch_prebuilt", lambda *_args: False)
     # Not built at its pin is a run that could not happen, not a failure.
     assert oracles.oracle(argparse.Namespace(cards=[])) == deps.CANNOT_RUN
 
