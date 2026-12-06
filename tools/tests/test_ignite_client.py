@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import fnmatch
 import hashlib
+import importlib.util
 import json
 import re
 import subprocess
@@ -46,36 +47,39 @@ def test_the_adapter_imports_no_orchestration() -> None:
     assert not [m for m in loaded if m.removeprefix("beryl_tools.") in FORBIDDEN]
 
 
+def _python_module(command: object) -> str | None:
+    match = re.search(r"python -m ([A-Za-z0-9_.]+)", str(command))
+    return match.group(1) if match else None
+
+
 def test_each_jsonl_family_is_listed_and_run_by_its_own_name() -> None:
+    client_module = "beryl_tools.ignite.client"
     for name, family in manifest()["family"].items():
         if family["adapter"] != "jsonl":
             continue
-        if name.startswith("client-autoplay"):
-            # The autoplay families list and run through their own module.
-            module = "beryl_tools.ignite.autoplay"
-            assert family["list"] == (
-                f"uv run --quiet --project tools python -m {module} {name} list"
-            )
-            assert str(family["run"]).endswith(f"{module} {name} run {{checks}}")
-            continue
-        if name == "client-startup-counts":
-            # The startup counts list and run through their own module.
-            module = "beryl_tools.ignite.client_startup_counts"
-            assert (
-                family["list"]
-                == f"uv run --quiet --project tools python -m {module} list"
-            )
-            assert str(family["run"]).endswith(f"{module} run {{checks}}")
+        list_cmd = str(family["list"])
+        run_cmd = str(family["run"])
+        module = _python_module(list_cmd)
+        assert module is not None, name
+        assert importlib.util.find_spec(module) is not None, (name, module)
+        assert _python_module(run_cmd) == module, name
+        assert list_cmd.endswith(" list"), name
+        assert run_cmd.endswith(" run {checks}"), name
+        if family["kind"] == "exploration":
+            next_cmd = str(family["next"])
+            assert _python_module(next_cmd) == module, name
+            assert next_cmd.endswith(" next"), name
+        if module != client_module:
             continue
         if family["kind"] == "exploration":
             assert str(family["next"]).endswith(f"client {name} next")
         # The corpus streams results through its own command dispatch.
         if name != "client-corpus":
             assert name in adapter.LISTS and name in adapter.RUNS, name
-        assert family["list"] == (
-            f"uv run --quiet --project tools python -m beryl_tools.ignite.client {name} list"
+        assert list_cmd == (
+            f"uv run --quiet --project tools python -m {client_module} {name} list"
         )
-        assert str(family["run"]).endswith(f"client {name} run {{checks}}")
+        assert run_cmd.endswith(f"client {name} run {{checks}}")
 
 
 def test_the_programs_that_reread_their_grant_ask_for_one_that_grows() -> None:
