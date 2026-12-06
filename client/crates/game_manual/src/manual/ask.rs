@@ -597,12 +597,23 @@ pub fn dock(
     let state = fields.get(&ask.field);
     let text = &state.text;
     let value = ask.read(text);
+    // Shrink the step buttons to square when the five-control row would cross the left edge.
+    let controls_count = 5_u8;
+    let step_width = (f32::from(controls_count) * size::BUTTON_MIN_WIDTH
+        + f32::from(controls_count - 1) * space::M
+        + 2.0 * (space::L + size::BORDER)
+        > window.size.width - window.safe_area.left - 2.0 * inset)
+        .then_some(size::BUTTON_HEIGHT);
     let step = |by: i64, sign: &str, name: &str| {
         ask.step(text, by).map(|next| {
-            button(sign)
+            let mut control = button(sign)
                 .name(name)
                 .enabled(value.is_some() && next != *text)
-                .on_press(AskMessage::Step(by.is_positive()))
+                .on_press(AskMessage::Step(by.is_positive()));
+            if let Some(width) = step_width {
+                control = control.min_width(width);
+            }
+            control
         })
     };
     let input = field(&ask.field, &state);

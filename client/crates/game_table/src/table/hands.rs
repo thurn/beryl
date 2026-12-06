@@ -144,14 +144,21 @@ fn fan_rests(
     );
     let units = anchor.scale * camera.data.card.height;
     let window = camera.window.size;
+    // Keep the fan's region inside the window's horizontal safe area when `fit_between_edges`
+    // shifts the anchor away from the window's centre.
+    let width = if data.clear_right.is_some() {
+        let centre = window.width * f32::midpoint(data.across, 1.0);
+        let left = camera.window.safe_area.left;
+        let right = window.width - camera.window.safe_area.right;
+        let max_half = (centre - left).min(right - centre).max(0.0);
+        2.0 * (2.0 * max_half) / window.height
+    } else {
+        2.0 * window.width / window.height
+    };
     let region = Region {
         centre: anchor.position,
         rotation: anchor.rotation,
-        size: units
-            * Vec2::new(
-                2.0 * window.width / window.height,
-                data.ceiling.min(1.0) - data.edge,
-            ),
+        size: units * Vec2::new(width, data.ceiling.min(1.0) - data.edge),
     };
     let container = Container {
         region,

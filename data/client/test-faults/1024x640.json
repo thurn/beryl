@@ -90,15 +90,6 @@
     "client:stack-tall/you/1024x640": {
       "reachable": 1
     },
-    "client:story/game_manual/draw-cards/you/1024x640": {
-      "on-screen": 1
-    },
-    "client:story/game_manual/set-power-and-toughness/you/1024x640": {
-      "on-screen": 1
-    },
-    "client:stress-hand/you/1024x640": {
-      "on-screen": 2
-    },
     "client:tokens/you/1024x640": {
       "reachable": 2
     },
