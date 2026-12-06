@@ -53,7 +53,7 @@ def test_empty_lists_are_written_inline() -> None:
     [
         {"sha": "abc"},
         {"sha": "A" * 40},
-        {"platform": "linux-x64"},
+        {"platform": "freebsd-x64"},
         {"serial": 0},
         {"built_at": "yesterday"},
         {"interface": (1,)},

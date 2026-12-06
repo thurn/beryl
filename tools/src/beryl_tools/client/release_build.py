@@ -151,12 +151,14 @@ BUILDS: tuple[Build, ...] = (HOST_BUILD, LIBRARY_BUILD)
 
 
 def host_name(platform: str | None = None) -> str:
-    """The release host executable's file name (`beryl_desktop` or `beryl_desktop.exe`)."""
+    """The release host executable's file name (`beryl_desktop` on macOS and Linux, or
+    `beryl_desktop.exe` on Windows)."""
     return HOST_BUILD.output(platform)
 
 
 def library_name(platform: str | None = None) -> str:
-    """The release game library's file name (`libberyl_game.dylib` or `beryl_game.dll`)."""
+    """The release game library's file name (`libberyl_game.dylib`, `libberyl_game.so` or
+    `beryl_game.dll`)."""
     return LIBRARY_BUILD.output(platform)
 
 

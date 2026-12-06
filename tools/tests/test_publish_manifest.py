@@ -59,3 +59,19 @@ def test_rejects_case_aliases_and_cross_group_file_dir_conflicts() -> None:
         _build([("cards/ja.table", "cards-ja"), ("CARDS/JA.TABLE", "base")])
     with pytest.raises(manifest.ManifestError):
         _build([("data/cards", "base"), ("DATA/cards/ja.bin", "cards-ja")])
+
+
+def test_accepts_linux_x64_platform() -> None:
+    assert "linux-x64" in manifest.PLATFORMS
+    assert manifest.LIBRARY_NAMES["linux-x64"] == "libberyl_game.so"
+    built = manifest.build(
+        serial=1,
+        sha=SHA,
+        built_at="2026-12-02T10:00:00Z",
+        platform="linux-x64",
+        interface=(1, 0),
+        save_format=16,
+        files=[manifest.FileEntry("libberyl_game.so", HASH, 10, group="base")],
+        bad=[],
+    )
+    assert built.platform == "linux-x64"

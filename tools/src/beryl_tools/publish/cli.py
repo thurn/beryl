@@ -380,7 +380,7 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     verbs = p.add_subparsers(dest="verb", required=True)
     v = verbs.add_parser("size-check", help="check a release size report")
     v.add_argument("report")
-    v.add_argument("--platform", choices=("macos-arm64", "windows-x64"))
+    v.add_argument("--platform", choices=("macos-arm64", "linux-x64", "windows-x64"))
     v.set_defaults(func=size_check)
     v = verbs.add_parser("check-secrets", help="which secrets keys are present")
     v.set_defaults(func=check_secrets)

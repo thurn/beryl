@@ -464,3 +464,8 @@ def test_size_breaches_stop_before_upload(tmp_path: Path) -> None:
     assert "libberyl_game.dylib" in str(error.value)
     assert "beryl_desktop" in str(error.value)
     assert [key for key in store.writes if key != "channel/state.json"] == []
+
+
+def test_linux_platform_and_packer_registered() -> None:
+    assert nightly.this_platform("linux") == "linux-x64"
+    assert "linux-x64" in nightly.PACKERS

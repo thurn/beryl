@@ -35,6 +35,14 @@ def test_committed_limits_have_reasons(capsys: pytest.CaptureFixture[str]) -> No
     }
     assert all(item["why"] and item["raw_bytes"] > 0 for item in mac["limits"])
     assert mac["nightly_base_gzip_bytes"]["why"]
+    linux = policies["linux-x64"]
+    assert {item["name"] for item in linux["limits"]} == {
+        "beryl_desktop",
+        "libberyl_game.so",
+    }
+    assert all(item["why"] and item["raw_bytes"] > 0 for item in linux["limits"])
+    assert linux["nightly_base_gzip_bytes"]["why"]
+    assert linux["nightly_base_gzip_bytes"]["max"] > 0
     assert policies["windows-x64"]["unmeasured"]["why"]
     assert limits.check_sizes({}, policies["windows-x64"]) == []
     assert "unmeasured" in capsys.readouterr().out

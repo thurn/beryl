@@ -17,9 +17,10 @@ from .state import ChannelState
 from .store import Store
 
 FORMAT: int = 1
-PLATFORMS: tuple[str, ...] = ("macos-arm64", "windows-x64")
+PLATFORMS: tuple[str, ...] = ("macos-arm64", "linux-x64", "windows-x64")
 LIBRARY_NAMES: dict[str, str] = {
     "macos-arm64": "libberyl_game.dylib",
+    "linux-x64": "libberyl_game.so",
     "windows-x64": "beryl_game.dll",
 }
 # The manifest is fetched on every poll, so clients may cache it only briefly.

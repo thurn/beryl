@@ -45,7 +45,14 @@ from typing import Any
 
 from .. import fonts, paths, secrets, system
 from ..client import release_build
-from . import limits, manifest, minisign, pack_macos, symbols as symbols_module
+from . import (
+    limits,
+    manifest,
+    minisign,
+    pack_linux,
+    pack_macos,
+    symbols as symbols_module,
+)
 from .manifest import FileEntry
 from .promote import CANARY, format_time, system_clock
 from .state import ChannelState
@@ -69,6 +76,12 @@ Packer = Callable[[str, Path, bytes, bytes], Path]
 SymbolsUpload = Callable[[str, list[Path], secrets.Secrets], bool]
 
 
+def _default_linux_packer(
+    commit: str, built: Path, body: bytes, signature: bytes
+) -> Path:
+    return pack_linux.pack(commit, built, body, signature).installer
+
+
 def _default_macos_packer(
     commit: str, built: Path, body: bytes, signature: bytes
 ) -> Path:
@@ -78,6 +91,7 @@ def _default_macos_packer(
 # The installer packer of each platform. The packer of a platform is added here when it lands.
 PACKERS: dict[str, Packer] = {
     "macos-arm64": _default_macos_packer,
+    "linux-x64": _default_linux_packer,
 }
 
 
@@ -87,7 +101,11 @@ class Stop(Exception):
 
 def this_platform(os_name: str = sys.platform) -> str | None:
     """The release platform this machine builds, or None for one that ships no release."""
-    return {"darwin": "macos-arm64", "win32": "windows-x64"}.get(os_name)
+    return {
+        "darwin": "macos-arm64",
+        "linux": "linux-x64",
+        "win32": "windows-x64",
+    }.get(os_name)
 
 
 def run_command(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
