@@ -17,11 +17,11 @@ import tomllib
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-from .. import card_files, card_store, paths, set_groups, windows_cross
+from .. import card_files, card_store, paths, set_groups
 from ..client import gate, pack, purity
 from ..client import paths as client_paths
 from ..system import WINDOWS, exe, write_atomic_text
-from . import Listed, Result, client_validation, listed, report
+from . import Listed, Result, client_validation, client_windows, listed, report
 from .rust import CLIPPY_FLAGS, asked, parse_packages, unformatted
 from .rust import clippy_run as run_clippy
 
@@ -615,37 +615,6 @@ def clippy_run(checks: list[str]) -> list[Result]:
     )
 
 
-WINDOWS_BUILD = "client-windows-build"
-WINDOWS_BUILD_CHECK = f"{WINDOWS_BUILD}:beryl"
-
-
-def windows_build_run(checks: list[str]) -> list[Result]:
-    """Cross-compiles the debug `beryl` binary for Windows. A debug build still compiles the C++
-    of the texture encoders and links, so it finds errors that `cargo check` would not. It has a
-    target directory of its own, so it does not throw away the native build's cache."""
-    if not asked(WINDOWS_BUILD, checks):
-        return []
-    lacking = windows_cross.missing()
-    if lacking is not None:
-        return [Result(WINDOWS_BUILD_CHECK, "fail", lacking)]
-    command = windows_cross.build_command(
-        release=False, target_dir=WORKSPACE / "target" / "windows-build"
-    )
-    done = subprocess.run(
-        command,
-        cwd=WORKSPACE,
-        env=windows_cross.environment(),
-        stderr=subprocess.PIPE,
-        text=True,
-        errors="replace",
-        check=False,
-    )
-    if done.returncode == 0:
-        return [Result(WINDOWS_BUILD_CHECK, "pass")]
-    print(done.stderr, file=sys.stderr)
-    return [Result(WINDOWS_BUILD_CHECK, "fail", done.stderr.strip()[-4000:])]
-
-
 def source_run(checks: list[str]) -> list[Result]:
     results: list[Result] = []
     for name in asked("client-source", checks):
@@ -739,7 +708,7 @@ LISTS: dict[str, Callable[[], list[Listed]]] = {
     "client-clippy": lambda: [
         Listed(f"client-clippy:{n}", [f"crate:{n}"]) for n in packages()
     ],
-    WINDOWS_BUILD: lambda: [Listed(WINDOWS_BUILD_CHECK)],
+    client_windows.FAMILY: lambda: [Listed(client_windows.CHECK)],
     "client-source": lambda: [
         Listed(f"client-source:{name}", SOURCE_INPUTS[name]) for name in SOURCE_RULES
     ],
@@ -755,7 +724,7 @@ LISTS: dict[str, Callable[[], list[Listed]]] = {
 RUNS: dict[str, Callable[[list[str]], list[Result]]] = {
     "client-format": format_run,
     "client-clippy": clippy_run,
-    WINDOWS_BUILD: windows_build_run,
+    client_windows.FAMILY: lambda c: client_windows.run(WORKSPACE, c),
     "client-source": source_run,
     "client-validation": lambda c: client_validation.run(DEBUG, c),
     INTERFACE_FAMILY: interface_run,
