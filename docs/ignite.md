@@ -1897,8 +1897,10 @@ The fields:
   file, the toolchain version and the family's own commands are always included.
 - `dispatch_paths` can specify the paths that make this family a requirement for
   ordinary tickets. It defaults to the path patterns in `inputs`,
-  `package_inputs`, and `digest_inputs`. The family's checks still hash their
-  declared inputs.
+  `package_inputs`, and `digest_inputs`, except for a family deferred on every
+  platform it lists, which defaults to none: its results hold nothing back and
+  tip verification runs it after the landing. The family's checks still hash
+  their declared inputs.
 - A `nextest` family's checks also hash what their builds were observed to read,
   so `inputs` names only what its tests read at run time. See
   [Observed inputs](#observed-inputs).

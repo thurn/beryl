@@ -76,14 +76,25 @@ pub fn publish(conn: &Connection, manifest: &Manifest) -> Result<()> {
                         .chain(products.flat_map(|product| &product.inputs)),
                 )
             });
+            // Seen on 2026-12-06: a family declared `platforms = ["linux"]` and
+            // `defer_platforms = ["linux"]`, with inputs covering the engine and the client.
+            // Every ticket naming one of those files required it, so dispatch offered nearly
+            // every ticket to the one Linux machine while the Macs had no eligible ticket. A
+            // family deferred on every platform it lists holds nothing back, and tip
+            // verification runs it after the landing, so a worker running it first changes
+            // nothing. Such a family is required only through its explicit `dispatch_paths`.
+            let fully_deferred =
+                !family.platforms.is_any() && family.required_platforms().is_empty();
+            let paths = match &family.dispatch_paths {
+                Some(patterns) => patterns.iter().cloned().collect(),
+                None if fully_deferred => BTreeSet::new(),
+                None => paths(inputs),
+            };
             (
                 name,
                 Declaration {
                     platforms: family.platforms.clone(),
-                    paths: family.dispatch_paths.as_ref().map_or_else(
-                        || paths(inputs),
-                        |patterns| patterns.iter().cloned().collect(),
-                    ),
+                    paths,
                     build_paths,
                 },
             )

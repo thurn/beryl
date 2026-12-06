@@ -396,3 +396,55 @@ inputs = ["client/**"]
     let reserved = ask(&mut conn, &request, at(2.0));
     assert_eq!(reserved["ticket"], flaky.as_str(), "{reserved}");
 }
+
+/// Jarvis and multivac had no eligible ticket while cygnus held them all: a Linux-only family,
+/// deferred on Linux, listed the engine among its inputs, so every engine ticket required it.
+#[test]
+fn a_family_deferred_on_every_platform_is_required_only_by_its_dispatch_paths() {
+    let manifest = Manifest::from_files(&[(
+        PathBuf::from("cross.toml"),
+        r#"
+[family.cross]
+kind = "regression"
+adapter = "jsonl"
+platforms = ["linux"]
+defer_platforms = ["linux"]
+list = "list"
+run = "run"
+inputs = ["engine/crates/**", "tools/cross.py"]
+
+[family.tooled]
+kind = "regression"
+adapter = "jsonl"
+platforms = ["linux"]
+defer_platforms = ["linux"]
+list = "list"
+run = "run"
+inputs = ["engine/crates/**", "tools/tooled.py"]
+dispatch_paths = ["tools/tooled.py"]
+"#
+        .to_owned(),
+    )])
+    .unwrap();
+    for (path, mac_can_take) in [
+        ("engine/crates/kernel/src/lib.rs", true),
+        ("tools/cross.py", true),
+        ("tools/tooled.py", false),
+    ] {
+        let mut conn = open();
+        publish(&conn, &manifest).unwrap();
+        register(&mut conn, "m-mac", "macos", &[]);
+        let ticket = file(&mut conn, &[("change a file", &[], &[])]).remove(0);
+        conn.execute(
+            "UPDATE tickets SET acceptance = ?2 WHERE id = ?1",
+            [ticket.as_str(), &format!("Exercise `{path}`.")],
+        )
+        .unwrap();
+        let reply = ask(&mut conn, &free("m-mac", &["local_a"]), at(1.0));
+        if mac_can_take {
+            assert_eq!(reply["ticket"], ticket.as_str(), "{path}: {reply}");
+        } else {
+            assert_eq!(reply, Value::Null, "{path}");
+        }
+    }
+}
