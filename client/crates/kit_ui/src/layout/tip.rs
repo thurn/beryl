@@ -8,7 +8,7 @@
 
 use glam::Vec2;
 
-use super::{Layer, menu::fit, write::pressable};
+use super::{Layer, menu::fit, write::intersection, write::pressable};
 use crate::element::{Anchor, Display, TipSide};
 use crate::input::Rect;
 use kit_frame::frame::{Anchor as SceneAnchor, AnchorBox, ElementId, FrameBuilder, NodeRef, Role};
@@ -171,11 +171,12 @@ impl Layer {
     }
 
     /// The span from the top to the bottom of `target` (whose `x` is already where the tip
-    /// stands) and of every pressable sibling of it that a tip of `size` on the chosen side
-    /// would cover. A tip passes presses through to what it covers, so a control under it is
-    /// still pressed while the words hide it: the phase-stop icons stand in two rows, and a
-    /// tip under an opponent's top-row icon would cover the icons in the row below. The tip
-    /// therefore stands past all of them.
+    /// stands) and of every pressable sibling of it and visible text line already in the frame
+    /// that a tip of `size` on the chosen side would cover. A tip passes presses through to what
+    /// it covers, so a control under it is still pressed while the words hide it (such as the
+    /// other row of phase-stop icons), and text under it (such as combat damage or life-change
+    /// floats beside an orb) would overlap the tooltip's words. The tip therefore stands past all
+    /// of them.
     fn clear_of_controls(
         &self,
         target_id: ElementId,
@@ -185,16 +186,15 @@ impl Layer {
         above: bool,
         builder: &FrameBuilder<'_>,
     ) -> Rect {
-        let Some(parent) = self
+        let siblings = self
             .screen
             .as_ref()
             .and_then(|root| parent_of(root, target_id))
-        else {
-            return target;
-        };
+            .map_or(&[][..], |parent| &parent.children);
+        let max_passes = siblings.len() + builder.written_lines().count();
         let mut clear = target;
-        // Each pass either takes in another sibling or stops, so this many passes suffice.
-        for _ in 0..parent.children.len() {
+        // Each pass either takes in another obstacle or stops, so this many passes suffice.
+        for _ in 0..max_passes {
             let tip = Rect {
                 x: target.x,
                 y: if above {
@@ -205,15 +205,25 @@ impl Layer {
                 width: size.x,
                 height: size.y,
             };
-            let grown = parent
-                .children
+            let controls = siblings
                 .iter()
                 .filter(|child| child.id != target_id && pressable(child))
-                .filter_map(|child| painted(child.id, builder))
-                .filter(|control| overlaps(*control, tip))
-                .fold(clear, |clear, control| {
-                    let top = clear.y.min(control.y);
-                    let bottom = bottom(clear).max(bottom(control));
+                .filter_map(|child| painted(child.id, builder));
+            let text_lines = builder.written_lines().filter_map(|(line, element)| {
+                if element.id == target_id || element.opacity <= 0.0 {
+                    return None;
+                }
+                match element.clip {
+                    Some(clip) => intersection(line.rect, clip),
+                    None => Some(line.rect),
+                }
+            });
+            let grown = controls
+                .chain(text_lines)
+                .filter(|obstacle| overlaps(*obstacle, tip))
+                .fold(clear, |clear, obstacle| {
+                    let top = clear.y.min(obstacle.y);
+                    let bottom = bottom(clear).max(bottom(obstacle));
                     Rect {
                         y: top,
                         height: bottom - top,

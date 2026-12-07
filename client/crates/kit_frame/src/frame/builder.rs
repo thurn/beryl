@@ -326,6 +326,15 @@ impl<'a> FrameBuilder<'a> {
         self.frame.looking
     }
 
+    /// Each laid-out line of text already written into the frame, paired with the resolved element
+    /// it belongs to.
+    pub fn written_lines(&self) -> impl Iterator<Item = (&TextLine, &Resolved)> + '_ {
+        self.frame.lines.iter().filter_map(|line| {
+            let element = self.frame.resolved.get(line.element as usize)?;
+            Some((line, element))
+        })
+    }
+
     /// Records how a flat-layer element was drawn, with the shadows of its style, while the
     /// frame is `looking`.
     pub fn look(&mut self, look: ElementLook, box_shadow: &[Shadow], drop_shadow: &[Shadow]) {
