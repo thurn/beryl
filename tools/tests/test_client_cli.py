@@ -5,6 +5,7 @@ import os
 import plistlib
 import subprocess
 import sys
+from argparse import Namespace
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
@@ -264,7 +265,7 @@ def test_original_package_selectors_include_the_moved_tests(
 
     assert (
         cli.run_cargo_test(
-            SimpleNamespace(package=["app_client", "beryl_inspect"], filter=[])
+            Namespace(package=["app_client", "beryl_inspect"], filter=[])
         )
         == 0
     )

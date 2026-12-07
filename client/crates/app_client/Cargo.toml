@@ -40,6 +40,15 @@ game_manual.workspace = true
 game_probe.workspace = true
 app_screens.workspace = true
 
+[dev-dependencies]
+# Resolves the same library features for a standalone package build as the test workspace.
+app_client = { path = ".", features = ["stories"] }
+beryl_card_store = { path = "../../../engine/crates/beryl_card_store" }
+beryl_protocol = { workspace = true, features = ["testing"] }
+beryl_words = { workspace = true, features = ["pseudo"] }
+game_play = { workspace = true, features = ["driver"] }
+client_workspace_hack.workspace = true
+
 [build-dependencies]
 # Enables the embedded card store when the build script compiles authored table stories.
 beryl_card_store = { path = "../../../engine/crates/beryl_card_store" }
