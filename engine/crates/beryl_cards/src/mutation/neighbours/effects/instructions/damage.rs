@@ -1,6 +1,6 @@
 //! Neighbouring values of damage and prevention instructions.
 
-use beryl_card::{Amount, Effect, Filter, Prevention, Recipients};
+use beryl_card::{Amount, Effect, Filter, PreventSide, Prevention, Recipients};
 
 use super::{Kind, Neighbours, amounts, objects, players};
 
@@ -32,17 +32,28 @@ pub(super) fn preventing(
     to: Recipients,
     prevention: Prevention,
     from: Option<&'static Filter>,
+    side: PreventSide,
+    combat_only: bool,
     add: &mut impl FnMut(Kind, String, Effect),
 ) {
-    let prevent = |to, prevention, from| Effect::PreventDamage {
+    let prevent = |to, prevention, from, side, combat_only| Effect::PreventDamage {
         to,
         prevention,
         from,
+        side,
+        combat_only,
     };
     for (name, to) in recipients(to) {
-        add(Kind::DamageRecipients, name, prevent(to, prevention, from));
+        if side == PreventSide::To || matches!(to, Recipients::Permanents(_)) {
+            add(
+                Kind::DamageRecipients,
+                name,
+                prevent(to, prevention, from, side, combat_only),
+            );
+        }
     }
     let preventions = match prevention {
+        Prevention::All => vec![("the next time".to_owned(), Prevention::NextTime)],
         Prevention::NextTime => vec![("the next 1".to_owned(), Prevention::Next(1))],
         Prevention::Next(n) => {
             let mut near = vec![
@@ -56,13 +67,38 @@ pub(super) fn preventing(
         }
     };
     for (name, prevention) in preventions {
-        add(Kind::Prevention, name, prevent(to, prevention, from));
+        add(
+            Kind::Prevention,
+            name,
+            prevent(to, prevention, from, side, combat_only),
+        );
+    }
+    if prevention == Prevention::All {
+        if side == PreventSide::ToAndBy {
+            for (name, side) in [
+                ("damage dealt to".to_owned(), PreventSide::To),
+                ("damage dealt by".to_owned(), PreventSide::By),
+            ] {
+                add(
+                    Kind::Prevention,
+                    name,
+                    prevent(to, prevention, from, side, combat_only),
+                );
+            }
+        }
+        if combat_only {
+            add(
+                Kind::Prevention,
+                "combat and noncombat damage".to_owned(),
+                prevent(to, prevention, from, side, false),
+            );
+        }
     }
     if from.is_some() {
         add(
             Kind::PreventionSource,
             "from any source".to_owned(),
-            prevent(to, prevention, None),
+            prevent(to, prevention, None, side, combat_only),
         );
     }
 }

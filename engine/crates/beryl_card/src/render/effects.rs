@@ -360,7 +360,9 @@ impl Ctx {
                 to,
                 prevention,
                 from,
-            } => vec![self.prevention(to, prevention, from)],
+                side,
+                combat_only,
+            } => vec![self.prevention(to, prevention, from, side, combat_only)],
             // Copies.
             Effect::CreateCopies {
                 player,

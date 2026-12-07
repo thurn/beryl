@@ -12,7 +12,7 @@ use crate::prompt::Prompt;
 
 use crate::effect::{
     Amount, CastFace, CastTerms, Condition, ExileMatch, Found, LibraryPosition, LibraryRest,
-    Objects, Players, Prevention, PutOnto, Recipients, Regeneration, Stop, Taken,
+    Objects, Players, PreventSide, Prevention, PutOnto, Recipients, Regeneration, Stop, Taken,
 };
 
 /// One instruction, or several composed
@@ -404,20 +404,17 @@ pub enum Effect {
     /// battles, creatures, planeswalkers, and players." The source is the object the ability is on,
     /// or the spell ([CR 120.2b](https://yawgatog.com/resources/magic-rules/#R1202b)).
     DealDamage { to: Recipients, amount: Amount },
-    /// A prevention shield on each of the recipients for the rest of the turn ([CR
-    /// 615.1a](https://yawgatog.com/resources/magic-rules/#R6151a)): "Effects that use the word
-    /// 'prevent' are prevention effects. Prevention effects use 'prevent' to indicate what damage
-    /// will not be dealt." It prevents what `prevention` says of the next damage dealt to the
-    /// recipient this turn. With `from`, only damage from a source of the controller's choice that
-    /// the filter accepts as the instruction is carried out: "the next time a red source of your
-    /// choice would deal damage to you this turn". The source is chosen then and is not a target
-    /// ([CR 609.7a](https://yawgatog.com/resources/magic-rules/#R6097a)): "If an effect requires a
-    /// player to choose a source of damage, they may choose a permanent; a spell on the stack
-    /// (including a permanent spell); any object referred to by an object on the stack".
+    /// Prevents matching damage this turn ([CR 615.1a](https://yawgatog.com/resources/magic-rules/#R6151a)):
+    /// "Prevention effects use 'prevent' to indicate what damage will not be dealt."
+    /// `side` and `combat_only` select the damage that counts toward `prevention`. With `from`,
+    /// the controller chooses an eligible source ([CR 609.7a](https://yawgatog.com/resources/magic-rules/#R6097a)):
+    /// "The source is chosen when the effect is created."
     PreventDamage {
         to: Recipients,
         prevention: Prevention,
         from: Option<&'static Filter>,
+        side: PreventSide,
+        combat_only: bool,
     },
     /// "[Player] gains [amount] life"
     /// ([CR 119.3](https://yawgatog.com/resources/magic-rules/#R1193)): "If an effect causes

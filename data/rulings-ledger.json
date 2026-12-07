@@ -3316,6 +3316,36 @@
       ]
     }
   ],
+  "Maze of Ith": [
+    {
+      "published_at": "2022-12-08",
+      "hash": "767127df512d",
+      "scenario": [
+        "Untapping an attacker at end of combat leaves its damage dealt"
+      ]
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "d0d01dd57de4",
+      "scenario": [
+        "An attacking creature with vigilance still gets the prevention shield"
+      ]
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "ffaf3c8ad7b6",
+      "scenario": [
+        "Maze of Ith cannot pay for a spell"
+      ]
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "dc162cddcdf5",
+      "scenario": [
+        "An untapped attacker and its blocker both survive both damage steps"
+      ]
+    }
+  ],
   "Memory Lapse": [
     {
       "published_at": "2016-06-08",

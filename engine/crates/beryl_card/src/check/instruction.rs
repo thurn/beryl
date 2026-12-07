@@ -65,6 +65,12 @@ impl Scope<'_> {
                 to: Recipients::Divided { .. },
                 ..
             } => Err(Malformed::Target),
+            Effect::PreventDamage { to, side, .. }
+                if !matches!(side, crate::PreventSide::To)
+                    && !matches!(to, Recipients::Permanents(_)) =>
+            {
+                Err(Malformed::Target)
+            }
             Effect::CounterInto { zone, .. } => match zone {
                 Zone::Exile | Zone::Library => Ok(()),
                 Zone::Hand

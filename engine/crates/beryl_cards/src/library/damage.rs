@@ -3,7 +3,7 @@
 use beryl_engine::{DecisionKind, TurnStep, Zone};
 use beryl_scenario::{Action, Assertion, P0, P1, Permanent, Scenario};
 
-use beryl_scenario_types::{ME, Resolve, THEM};
+use beryl_scenario_types::{ME, Resolve, THEM, advance_to};
 
 use crate::{names, props};
 
@@ -133,3 +133,78 @@ const fn fire(name: &'static str) -> Scenario {
         .battlefield(P0, &[names::MOUNTAIN, names::ISLAND])
         .battlefield(P1, &[FLIER])
 }
+
+const MAZE: &str = names::MAZE_OF_ITH;
+const ACE: &str = names::FENCING_ACE;
+const BEAR: &str = names::GRIZZLY_BEARS;
+
+pub const COMBAT_PREVENTION: &[Scenario] = &[
+    Scenario::new("Maze of Ith cannot pay for a spell")
+        .battlefield(P0, &[MAZE])
+        .hand(P0, &[props::EQUIPMENT.card])
+        .actions(&[
+            advance_to(1, TurnStep::PrecombatMain),
+            ME.deciding(DecisionKind::Priority, 1),
+        ]),
+    Scenario::new("An untapped attacker and its blocker both survive both damage steps")
+        .interaction(&[ACE])
+        .battlefield(P0, &[MAZE, ACE])
+        .battlefield(P1, &[BEAR])
+        .actions(&[
+            advance_to(1, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.attacks_with(ACE),
+            advance_to(1, TurnStep::DeclareAttackers),
+            ME.activates(MAZE, 0),
+            Resolve,
+            ME.tapped(ACE, 0),
+            ME.attacking(ACE, 1),
+            ME.passes(),
+            THEM.chooses(DecisionKind::Blocker, BEAR),
+            advance_to(1, TurnStep::PostcombatMain),
+            ME.controls(ACE, 1),
+            THEM.controls(BEAR, 1),
+        ]),
+    Scenario::new("Untapping an attacker at end of combat leaves its damage dealt")
+        .battlefield(P0, &[MAZE, SAMBAR])
+        .actions(&[
+            advance_to(1, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.attacks_with(SAMBAR),
+            advance_to(1, TurnStep::EndOfCombat),
+            ME.activates(MAZE, 0),
+            Resolve,
+            ME.tapped(SAMBAR, 0),
+            THEM.life(18),
+        ]),
+    Scenario::new("A combat damage shield still allows a spell to damage the attacker")
+        .interaction(&[BOLT])
+        .battlefield(P0, &[MAZE, SAMBAR, names::MOUNTAIN])
+        .hand(P0, &[BOLT])
+        .actions(&[
+            advance_to(1, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.attacks_with(SAMBAR),
+            advance_to(1, TurnStep::DeclareAttackers),
+            ME.activates(MAZE, 0),
+            Resolve,
+            ME.casts(BOLT),
+            ME.targets(SAMBAR),
+            Resolve,
+            ME.has(Zone::Graveyard, SAMBAR, 1),
+        ]),
+    Scenario::new("An attacking creature with vigilance still gets the prevention shield")
+        .interaction(&[names::SERRA_ANGEL])
+        .battlefield(P0, &[MAZE, names::SERRA_ANGEL])
+        .actions(&[
+            advance_to(1, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.attacks_with(names::SERRA_ANGEL),
+            advance_to(1, TurnStep::DeclareAttackers),
+            ME.tapped(names::SERRA_ANGEL, 0),
+            ME.activates(MAZE, 0),
+            Resolve,
+            advance_to(1, TurnStep::EndOfCombat),
+            THEM.life(20),
+        ]),
+];

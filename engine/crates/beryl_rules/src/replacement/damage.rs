@@ -16,7 +16,9 @@ use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
 use crate::replacement::event::{Recipient, ReplacementKind};
 use crate::replacement::protection;
-use crate::state::{ChosenSource, ObjectRef, RuleKind, ShieldAt, State, Subject, Zone, ZoneKey};
+use crate::state::{
+    ChosenSource, ObjectRef, RuleKind, ShieldAt, ShieldLimit, State, Subject, Zone, ZoneKey,
+};
 use crate::table::{Capability, GameTable};
 
 use beryl_card::prompt::Purpose;
@@ -46,10 +48,9 @@ pub(crate) struct Damage<L: Layout> {
 
 /// Applies the replacement and prevention effects of damage to `proposal`: protection
 /// ([CR 702.16e]), "Any damage that would be dealt by sources that have the stated quality to
-/// a permanent or player with protection is prevented"; the prevention shields on the
-/// recipient; and static abilities that multiply damage. Prevented damage is never dealt
-/// ([CR 615.6]): "If damage that would be dealt is prevented, it never happens." A shield is
-/// used up as it applies.
+/// a permanent or player with protection is prevented"; shields matching the recipient or
+/// source; and static abilities that multiply damage. Prevented damage is never dealt
+/// ([CR 615.6]): "If damage that would be dealt is prevented, it never happens."
 ///
 /// Gated on the kind: while no effect gives protection, no permanent replaces damage and no
 /// shield is on anything, the proposal is returned as built after two ANDs.
@@ -124,12 +125,13 @@ enum Key<S> {
 /// What an effect that applies does to the damage.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Change {
-    /// Prevents all of it: protection, a static ability that prevents all damage to a player,
-    /// or a shield for the next time (see [CR 615.8]): "These effects prevent the next instance
-    /// of damage from that source, regardless of how much damage that is."
+    /// Prevents all of it without using up a shield.
+    PreventAll,
+    /// Uses up a shield that prevents the next instance of damage (see [CR 615.8]),
+    /// "regardless of how much damage that is."
     ///
     /// [CR 615.8]: https://yawgatog.com/resources/magic-rules/#R6158
-    PreventAll,
+    PreventNextTime,
     /// Prevents up to what is left of a shield of an amount (see [CR 615.7]).
     ///
     /// [CR 615.7]: https://yawgatog.com/resources/magic-rules/#R6157
@@ -144,7 +146,7 @@ enum Change {
 struct Candidate<S> {
     key: Key<S>,
     change: Change,
-    at: u8,
+    at: usize,
     shown: Option<S>,
 }
 
@@ -179,11 +181,8 @@ fn replaced<L: Layout>(game: &mut Game<'_, L>, mut p: Damage<L>) -> Result<Damag
         };
         applied.push(Some(c.key))?;
         p.amount = match c.change {
-            // Protection and a static ability are no shields, and nothing of them is used up.
-            Change::PreventAll if matches!(c.key, Key::Protection | Key::Ability(..)) => {
-                L::Count::default()
-            }
-            Change::PreventAll | Change::PreventSome => {
+            Change::PreventAll => L::Count::default(),
+            Change::PreventNextTime | Change::PreventSome => {
                 p.amount - game.state.prevent_with(c.at, p.amount)
             }
             Change::Multiply(n) => {
@@ -234,16 +233,22 @@ fn candidates<L: Layout>(
             prevented_to_player(s, t, player, &mut add)?;
         }
         if s.has_prevention_shields() {
-            for shield in s.shields_on(subject(p.to)) {
+            for shield in s.shields_for(subject(p.to), p.source, p.combat) {
                 if applies(s, t, p, shield) {
+                    let change = match shield.shield.limit {
+                        ShieldLimit::All => Change::PreventAll,
+                        ShieldLimit::NextTime => Change::PreventNextTime,
+                        ShieldLimit::Next(_) => Change::PreventSome,
+                    };
                     add(Candidate {
                         key: Key::Shield(shield.timestamp),
-                        change: match shield.shield.left {
-                            Some(_) => Change::PreventSome,
-                            None => Change::PreventAll,
-                        },
+                        change,
                         at: shield.at,
-                        shown: shown(s, t, shield)?,
+                        shown: if change == Change::PreventSome {
+                            shown(s, t, shield)?
+                        } else {
+                            None
+                        },
                     })?;
                 }
             }
@@ -316,8 +321,8 @@ fn unpreventable<L: Layout>(s: &State<L>, t: &GameTable) -> bool {
 
 /// The effect of `found` to apply next, or none when none applies.
 ///
-/// One that prevents all the damage is applied first, protection before a shield, without
-/// asking: every order then ends with no damage dealt, and this one uses up the fewest
+/// One that prevents all the damage is applied first, favoring effects that persist,
+/// without asking: every order then ends with no damage dealt, and this one uses up the fewest
 /// shields, which is what the affected player would choose. Shields of an amount are applied
 /// in the order they began, and multipliers in the order found, which give the same damage in
 /// any order. The one choice that changes how much damage is dealt is a multiplier against a
@@ -332,7 +337,10 @@ fn choose<L: Layout>(
     found: &[Option<Candidate<L::Slot>>],
 ) -> Result<Option<Candidate<L::Slot>>, Full> {
     let found = || found.iter().flatten().copied();
-    if let Some(all) = found().find(|c| c.change == Change::PreventAll) {
+    if let Some(all) = found()
+        .find(|c| c.change == Change::PreventAll)
+        .or_else(|| found().find(|c| c.change == Change::PreventNextTime))
+    {
         return Ok(Some(all));
     }
     let shield = found().find(|c| c.change == Change::PreventSome);

@@ -2,11 +2,10 @@
 //! that would happen and completely or partially prevent the damage that would be dealt. They
 //! act like “shields” around whatever they're affecting."
 //!
-//! Each shield is one entry on the player or the permanent it protects, with the payload
-//! [`Payload::Prevent`], lasting until end of turn. It says how much of the next damage it
-//! prevents ([`Shield::left`]) and, for a shield against a source of a player's choice, which
-//! source ([`Shield::from`]). It is used up as it applies: the rules lower what is left of it
-//! ([`State::prevent_with`]) and end it once nothing is.
+//! Each shield is one entry on a player or permanent, with the payload [`Payload::Prevent`],
+//! lasting until end of turn. Its scope says which damage it matches, and its limit says
+//! how much it prevents. A shield that can be used up ends once it reaches its limit
+//! ([`State::prevent_with`]).
 //!
 //! [CR 615.1]: https://yawgatog.com/resources/magic-rules/#R6151
 //!
@@ -17,25 +16,76 @@ use crate::object::ObjectRef;
 use crate::reference::Permanent;
 use crate::relayout::{Relayout, slot};
 use crate::state::State;
-use beryl_card::{ColorChanges, FaceAbility, FaceIx};
+use beryl_card::{ColorChanges, FaceAbility, FaceIx, PreventSide};
 
 use super::{ContinuousEffect, Kinds, Payload, Subject};
 
 /// A prevention shield ([`Payload::Prevent`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Shield<L: Layout = Small> {
-    /// How much damage it has left to prevent, or `None` for all the damage of the next event
-    /// ([CR 615.8]): "These effects prevent the next instance of damage from that source,
-    /// regardless of how much damage that is." A shield of an amount ([CR 615.7]) never has
-    /// 0 left: it ends as its last damage is prevented.
-    ///
-    /// [CR 615.7]: https://yawgatog.com/resources/magic-rules/#R6157
-    /// [CR 615.8]: https://yawgatog.com/resources/magic-rules/#R6158
-    pub left: Option<u8>,
+    pub limit: ShieldLimit,
+    pub scope: ShieldScope,
     /// The source it prevents damage from, if it was chosen for one; damage from any source
     /// otherwise.
     pub from: Option<ChosenSource<L>>,
 }
+
+/// When a prevention shield is used up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ShieldLimit {
+    /// Prevents all matching damage until its duration expires (see [CR 615.3]).
+    ///
+    /// [CR 615.3]: https://yawgatog.com/resources/magic-rules/#R6153
+    All,
+    /// Prevents the next instance of damage ([CR 615.8]), "regardless of how much damage that
+    /// is."
+    ///
+    /// [CR 615.8]: https://yawgatog.com/resources/magic-rules/#R6158
+    NextTime,
+    /// The remaining amount ([CR 615.7]): "Preventing 1 damage reduces the remaining shield
+    /// by 1."
+    ///
+    /// [CR 615.7]: https://yawgatog.com/resources/magic-rules/#R6157
+    Next(u8),
+}
+
+/// Which side of a damage event a shield matches and whether it requires combat damage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[repr(u8)]
+pub enum ShieldScope {
+    To,
+    By,
+    ToAndBy,
+    CombatTo,
+    CombatBy,
+    CombatToAndBy,
+}
+
+impl ShieldScope {
+    pub const fn new(side: PreventSide, combat_only: bool) -> Self {
+        match (side, combat_only) {
+            (PreventSide::To, false) => Self::To,
+            (PreventSide::By, false) => Self::By,
+            (PreventSide::ToAndBy, false) => Self::ToAndBy,
+            (PreventSide::To, true) => Self::CombatTo,
+            (PreventSide::By, true) => Self::CombatBy,
+            (PreventSide::ToAndBy, true) => Self::CombatToAndBy,
+        }
+    }
+
+    fn matches(self, to: bool, by: bool, combat: bool) -> bool {
+        match self {
+            Self::To => to,
+            Self::By => by,
+            Self::ToAndBy => to || by,
+            Self::CombatTo => combat && to,
+            Self::CombatBy => combat && by,
+            Self::CombatToAndBy => combat && (to || by),
+        }
+    }
+}
+
+const _: () = assert!(size_of::<Shield<Small>>() <= 14);
 
 /// The source of damage a player chose for a shield (see [CR 609.7a]): "If an effect requires a
 /// player to choose a source of damage, they may choose a permanent; a spell on the stack
@@ -79,8 +129,9 @@ impl<L: Layout> Relayout for Payload<L> {
             Payload::Control(controller) => Payload::Control(controller),
             Payload::ExtraTurn(trigger) => Payload::ExtraTurn(trigger.map(|of| of.relayout())),
             Payload::Mana(effect) => Payload::Mana(effect),
-            Payload::Prevent(Shield { left, from }) => Payload::Prevent(Shield {
-                left,
+            Payload::Prevent(Shield { limit, scope, from }) => Payload::Prevent(Shield {
+                limit,
+                scope,
                 from: from.map(|c| ChosenSource {
                     object: ObjectRef {
                         slot: slot(c.object.slot),
@@ -100,7 +151,7 @@ impl<L: Layout> Relayout for Payload<L> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ShieldAt<L: Layout = Small> {
     /// Its place among the store's entries, which [`State::prevent_with`] takes back.
-    pub at: u8,
+    pub at: usize,
     pub source: L::Card,
     /// When it began: what tells it from another shield as entries before it end.
     pub timestamp: u16,
@@ -155,18 +206,35 @@ impl<L: Layout> State<L> {
         !self.effects.of(Kinds::PREVENTION).is_empty()
     }
 
-    /// The prevention shields on `recipient`, in the order they began.
-    pub fn shields_on(&self, recipient: Subject<L>) -> impl Iterator<Item = ShieldAt<L>> + '_ {
-        let affected = recipient.stored();
-        (0u8..)
-            .zip(self.effects.of(Kinds::PREVENTION))
+    /// The shields that match this damage's recipient, source and combat status, in the
+    /// order they began. The rules recheck any chosen source's properties separately.
+    pub fn shields_for(
+        &self,
+        recipient: Subject<L>,
+        source: ObjectRef<L>,
+        combat: bool,
+    ) -> impl Iterator<Item = ShieldAt<L>> + '_ {
+        let recipient = recipient.stored();
+        let source = Subject::Object(source).stored();
+        self.effects
+            .of(Kinds::PREVENTION)
+            .iter()
+            .enumerate()
             .filter_map(move |(at, e)| match e.payload {
-                Payload::Prevent(shield) if e.affected == affected => Some(ShieldAt {
-                    at,
-                    source: e.source,
-                    timestamp: e.timestamp,
-                    shield,
-                }),
+                Payload::Prevent(shield)
+                    if shield.scope.matches(
+                        e.affected == recipient,
+                        e.affected == source,
+                        combat,
+                    ) =>
+                {
+                    Some(ShieldAt {
+                        at,
+                        source: e.source,
+                        timestamp: e.timestamp,
+                        shield,
+                    })
+                }
                 Payload::Layer(_)
                 | Payload::Move(_)
                 | Payload::Rule(_)
@@ -182,21 +250,21 @@ impl<L: Layout> State<L> {
             })
     }
 
-    /// Prevents up to `amount` damage with the shield at `at` ([`ShieldAt::at`]), and returns
+    /// Applies a consumable shield at `at` ([`ShieldAt::at`]) to `amount` damage and returns
     /// how much it prevented. A shield of an amount loses what it prevents ([CR 615.7]):
     /// "Preventing 1 damage reduces the remaining shield by 1." It ends once nothing is left
     /// of it, as a shield for the next event does after one ([CR 615.8]).
     ///
     /// [CR 615.7]: https://yawgatog.com/resources/magic-rules/#R6157
     /// [CR 615.8]: https://yawgatog.com/resources/magic-rules/#R6158
-    pub fn prevent_with(&mut self, at: u8, amount: L::Count) -> L::Count {
-        let at = usize::from(at);
+    pub fn prevent_with(&mut self, at: usize, amount: L::Count) -> L::Count {
         let e = &mut self.effects.entries.as_mut_slice()[at];
         let Payload::Prevent(shield) = &mut e.payload else {
             panic!("no prevention shield at {at}");
         };
-        let (prevented, left) = match shield.left {
-            Some(left) => {
+        let (prevented, left) = match shield.limit {
+            ShieldLimit::All => return amount,
+            ShieldLimit::Next(left) => {
                 let prevented = amount.min(L::Count::from(left));
                 // The shield bounds the prevented amount by its byte-sized remainder.
                 (
@@ -205,10 +273,10 @@ impl<L: Layout> State<L> {
                         .expect("bounded by the shield"),
                 )
             }
-            None => (amount, 0),
+            ShieldLimit::NextTime => (amount, 0),
         };
         if left > 0 {
-            shield.left = Some(left);
+            shield.limit = ShieldLimit::Next(left);
             return prevented;
         }
         // `end` visits the entries in order, so counting them finds this one.

@@ -25,7 +25,11 @@ enum Recipe {
     PayWithLinkedMana,
     Attack(Seat),
     AttackWithout(Filter),
-    TargetAttacker(Seat, CombatAction),
+    TargetAttacker {
+        attacker: Seat,
+        action: CombatAction,
+        through_damage: bool,
+    },
     ActivateWithGraveyardTarget(u8, Filter),
     WithGraveyardTypes(u8),
     Step(Seat, TurnStep),
@@ -529,6 +533,7 @@ fn graveyard_types_recipe(condition: &Condition) -> Option<Recipe> {
 }
 
 /// Try a spell or activated ability that targets an attacker during each player's combat.
+/// For a prevention shield, observe the game after combat damage has been dealt.
 fn attacker_target_recipes(
     place: Place,
     ability: &Ability,
@@ -543,6 +548,9 @@ fn attacker_target_recipes(
         }
         _ => None,
     };
+    let through_damage = matches!(ability.body(), Behavior::Data(effect) if effect.any(
+        &|instruction| matches!(instruction, Effect::PreventDamage { .. })
+    ));
     action
         .filter(|_| {
             ability.targets().iter().any(|target| {
@@ -554,7 +562,13 @@ fn attacker_target_recipes(
             })
         })
         .into_iter()
-        .flat_map(|action| Seat::BOTH.map(|seat| Recipe::TargetAttacker(seat, action)))
+        .flat_map(move |action| {
+            Seat::BOTH.map(|attacker| Recipe::TargetAttacker {
+                attacker,
+                action,
+                through_damage,
+            })
+        })
 }
 
 /// Permissions are created by playing the granting ability. An object set up in a zone

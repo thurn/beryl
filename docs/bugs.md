@@ -6,6 +6,13 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **Damage could panic while scanning shields in a game with 256 or more
+  effects.** The shield scan counted every effect with a byte-sized index, even
+  in `Large`, which can store more entries. The scan and the rules now keep the
+  store's native index type. The guard is
+  `a_shield_after_256_other_effects_still_prevents_damage`, which prevents
+  damage with a shield beyond the byte-sized range.
+
 - **Planning a creature spell could panic with Abundant Countryside untapped.**
   The mana planner counted the land's two mana abilities together when it built
   the supply, then subtracted one ability alone when it considered a token

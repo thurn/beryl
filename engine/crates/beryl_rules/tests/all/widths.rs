@@ -14,8 +14,8 @@ use crate::facade::interpret::Run;
 use crate::facade::replacement::event::{self, Event, Reason, Recipient};
 use crate::facade::resolution::Resolution;
 use crate::facade::state::{
-    AbilityRef, Continuous, CounterKind, Duration, LayerChange, PendingTrigger, Shield, Subject,
-    TurnStep, Zone,
+    AbilityRef, Continuous, CounterKind, Duration, LayerChange, PendingTrigger, Shield,
+    ShieldLimit, ShieldScope, Subject, TurnStep, Zone,
 };
 use crate::facade::{
     GameTable, Large, Layout, Outcome, Replay, Scratch, StallReason, State, Step,
@@ -70,7 +70,8 @@ fn damage_uses_more_than_sixteen_shields_in_large() {
     let source = put(&mut small, &t, player, "Test Bear");
     let card = card_of(&small, &t, source);
     let shield = Shield {
-        left: Some(1),
+        limit: ShieldLimit::Next(1),
+        scope: ShieldScope::To,
         from: None,
     };
     for _ in 0..17 {
@@ -109,6 +110,49 @@ fn damage_uses_more_than_sixteen_shields_in_large() {
         Ok(3)
     );
     assert!(!large.has_prevention_shields());
+}
+
+#[test]
+fn a_shield_after_256_other_effects_still_prevents_damage() {
+    let (t, mut s, player) = game();
+    let source = put(&mut s, &t, player, "Test Bear");
+    let mut large = s.widen();
+    let source = source.to().unwrap();
+    let card = card_of(&large, &t, source);
+    let reference = large.object_ref(source);
+    let shield = Shield {
+        limit: ShieldLimit::NextTime,
+        scope: ShieldScope::To,
+        from: None,
+    };
+    for _ in 0..256 {
+        large
+            .start_effect(
+                card,
+                Continuous::Prevent(Subject::Player(player), shield),
+                Duration::EndOfTurn,
+            )
+            .unwrap();
+    }
+    large
+        .start_effect(
+            card,
+            Continuous::Prevent(Subject::Object(reference), shield),
+            Duration::EndOfTurn,
+        )
+        .unwrap();
+    let mut scratch = Scratch::new();
+    assert_eq!(
+        damage::deal(
+            &mut Game::new(&mut large, &t, &mut scratch.events),
+            reference,
+            Recipient::Permanent(reference),
+            2,
+            false,
+        ),
+        Ok(0)
+    );
+    assert_eq!(large.effects().len(), 256);
 }
 
 #[test]

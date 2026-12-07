@@ -5,7 +5,7 @@
 use super::Ctx;
 use super::filters::Kind;
 use super::words::number;
-use crate::effect::{Objects, Players, Prevention, Recipients};
+use crate::effect::{Objects, Players, PreventSide, Prevention, Recipients};
 use crate::filter::Filter;
 
 impl Ctx {
@@ -31,25 +31,52 @@ impl Ctx {
         to: Recipients,
         prevention: Prevention,
         from: Option<&'static Filter>,
+        side: PreventSide,
+        combat_only: bool,
     ) -> String {
-        let to = self.recipients(to);
+        let subject = match (prevention, to) {
+            (Prevention::All, Recipients::Permanents(Objects::Target(n)))
+                if let Some(spec) = self.targets.get(n.index()).copied()
+                    && !spec.several() =>
+            {
+                self.target(n)
+                    .unwrap_or_else(|| self.noun(spec.filter, Kind::Permanent).that_permanent())
+            }
+            _ => self.recipients(to),
+        };
+        let damage = if combat_only {
+            "combat damage"
+        } else {
+            "damage"
+        };
+        let dealt = match side {
+            PreventSide::To => "dealt to",
+            PreventSide::By => "dealt by",
+            PreventSide::ToAndBy => "dealt to and dealt by",
+        };
         let source = from.map(|filter| {
             let noun = self.noun(*filter, Kind::Source).indefinite(Kind::Source);
             format!("{noun} of your choice")
         });
-        match (prevention, source) {
-            (Prevention::NextTime, source) => {
-                let source = source.unwrap_or_else(|| "a source".to_owned());
+        let event = match (side, source.as_deref()) {
+            (PreventSide::To, Some(source)) => {
+                format!("{source} would deal to {subject}")
+            }
+            (_, Some(source)) => format!("would be {dealt} {subject} from {source}"),
+            (_, None) => format!("would be {dealt} {subject}"),
+        };
+        match prevention {
+            Prevention::All => format!("prevent all {damage} that {event} this turn"),
+            Prevention::Next(n) => format!("prevent the next {n} {damage} that {event} this turn"),
+            Prevention::NextTime if side == PreventSide::To => {
+                let source = source.as_deref().unwrap_or("a source");
                 format!(
-                    "the next time {source} would deal damage to {to} this turn, prevent that \
+                    "the next time {source} would deal {damage} to {subject} this turn, prevent that \
                      damage"
                 )
             }
-            (Prevention::Next(n), None) => {
-                format!("prevent the next {n} damage that would be dealt to {to} this turn")
-            }
-            (Prevention::Next(n), Some(source)) => {
-                format!("prevent the next {n} damage that {source} would deal to {to} this turn")
+            Prevention::NextTime => {
+                format!("the next time {damage} {event} this turn, prevent that damage")
             }
         }
     }

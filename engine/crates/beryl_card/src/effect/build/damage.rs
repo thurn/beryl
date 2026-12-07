@@ -1,6 +1,6 @@
 //! Builders for dealing and preventing damage, and for gaining and losing life.
 
-use crate::effect::{Amount, Effect, Players, Prevention, Recipients};
+use crate::effect::{Amount, Effect, Objects, Players, PreventSide, Prevention, Recipients};
 use crate::filter::Filter;
 use crate::index::SpecIx;
 
@@ -45,6 +45,8 @@ pub const fn prevent_next_damage_to_any_target(n: u8) -> Effect {
         to: Recipients::target(SpecIx::new(0)),
         prevention: Prevention::Next(n),
         from: None,
+        side: PreventSide::To,
+        combat_only: false,
     }
 }
 
@@ -59,6 +61,20 @@ pub const fn prevent_next_damage_from_chosen_source(
         to: Recipients::Players(players),
         prevention: Prevention::NextTime,
         from: Some(filter),
+        side: PreventSide::To,
+        combat_only: false,
+    }
+}
+
+/// Prevents all combat damage that would be dealt to, by, or to and by the named permanents
+/// this turn.
+pub const fn prevent_all_combat_damage(permanents: Objects, side: PreventSide) -> Effect {
+    Effect::PreventDamage {
+        to: Recipients::Permanents(permanents),
+        prevention: Prevention::All,
+        from: None,
+        side,
+        combat_only: true,
     }
 }
 

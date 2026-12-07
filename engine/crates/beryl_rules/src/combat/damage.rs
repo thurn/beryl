@@ -4,7 +4,7 @@
 
 use beryl_card::prompt::Purpose;
 use beryl_card::{
-    Amount, Filter, Keywords, Objects, Players, Prevention, Prompt, Recipients, Words,
+    Amount, Filter, Keywords, Objects, Players, PreventSide, Prevention, Prompt, Recipients, Words,
 };
 
 use beryl_kernel::reference::Permanent;
@@ -24,8 +24,8 @@ use crate::interpret::{Outcome, Run};
 use crate::layout::{Layout, Queue};
 use crate::replacement::event::Recipient;
 use crate::state::{
-    ChosenSource, Continuous, DelayedTrigger, Duration, ObjectRef, Shield, StackEntry, Subject,
-    ZoneKey,
+    ChosenSource, Continuous, DelayedTrigger, Duration, ObjectRef, Shield, ShieldLimit,
+    ShieldScope, StackEntry, Subject, ZoneKey,
 };
 use crate::table::Capability;
 use crate::{continuous, continuous::rule_change, interpret::choices, replacement};
@@ -462,7 +462,7 @@ fn divided<L: Layout>(
 }
 
 /// [`Effect::PreventDamage`](beryl_card::Effect::PreventDamage): a prevention shield on each
-/// of the recipients until end of turn, players in turn order and then permanents in the
+/// named player or permanent until end of turn, players in turn order and then permanents in the
 /// order they entered the battlefield ([CR 615.3]): "Such effects last until they're used up
 /// or their duration has expired." For "a [filter] source of your choice" the controller
 /// chooses the source first, among the eligible objects the filter accepts ([CR 609.7a]):
@@ -476,6 +476,8 @@ pub(crate) fn prevent_instruction<L: Layout>(
     to: Recipients,
     prevention: Prevention,
     from: Option<&'static Filter>,
+    side: PreventSide,
+    combat_only: bool,
 ) -> Result<Outcome<L>, Stop> {
     let chosen = match from {
         None => None,
@@ -497,11 +499,16 @@ pub(crate) fn prevent_instruction<L: Layout>(
             })
         }
     };
-    let left = match prevention {
-        Prevention::NextTime => None,
-        Prevention::Next(n) => Some(n),
+    let limit = match prevention {
+        Prevention::All => ShieldLimit::All,
+        Prevention::NextTime => ShieldLimit::NextTime,
+        Prevention::Next(n) => ShieldLimit::Next(n),
     };
-    let shield = Shield { left, from: chosen };
+    let shield = Shield {
+        limit,
+        scope: ShieldScope::new(side, combat_only),
+        from: chosen,
+    };
     let (players, permanents) = parts(to);
     if let Some(players) = players {
         for player in run.in_turn_order(players) {

@@ -53,7 +53,7 @@ pub use change::{Characteristics, LayerChange, read_layer};
 pub use mana::ManaEffect;
 pub use on::EffectsOn;
 pub use permission::{Permission, Permitted};
-pub use prevention::{ChosenSource, Shield, ShieldAt};
+pub use prevention::{ChosenSource, Shield, ShieldAt, ShieldLimit, ShieldScope};
 use sets::Sets;
 pub use sets::{LockedIn, SETS};
 

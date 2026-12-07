@@ -12,7 +12,7 @@ use super::LAND;
 use super::cast::{BEAR, Game, cast};
 use crate::facade::card::{Ability, CardDef, Face, Types};
 use crate::facade::ids::Slot;
-use crate::facade::state::{Continuous, Duration, Shield, Subject, Zone};
+use crate::facade::state::{Continuous, Duration, Shield, ShieldLimit, ShieldScope, Subject, Zone};
 use crate::facade::{CardTable, DecisionKind, Decklist, Opt, Profile};
 
 /// "Test Bolt deals 3 damage to any target", for no mana.
@@ -104,7 +104,8 @@ fn damage_dealt_this_way_counts_none_that_was_prevented() {
     let drain = g.give(me, "Test Drain", Zone::Hand);
     let card = g.s.copiable(drain).record(&g.t).0;
     let shield = Shield {
-        left: Some(2),
+        limit: ShieldLimit::Next(2),
+        scope: ShieldScope::To,
         from: None,
     };
     let prevent = Continuous::Prevent(Subject::Player(them), shield);

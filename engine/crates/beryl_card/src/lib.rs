@@ -77,7 +77,7 @@ pub use definition::{
 pub use effect::{
     Amount, Attacking, CastFace, CastTerms, Comparison, Condition, CopyChange, CopyException,
     Drawers, Effect, ExileMatch, Found, LibraryOrder, LibraryPosition, LibraryRest, Objects,
-    Players, Prevention, PutOnto, Recipients, Regeneration, Stop, Taken,
+    Players, PreventSide, Prevention, PutOnto, Recipients, Regeneration, Stop, Taken,
 };
 pub use filter::Filter;
 pub use ids::{Seat, TurnPhase, TurnStep, Zone, ZoneSet};
@@ -112,9 +112,10 @@ pub mod prelude {
         Found, Governed, GrantIx, Keywords, Kinds, LayerSpec, Lends, Lent, LentFrom, LibraryOrder,
         LibraryPosition, LibraryRest, ManaChange, ManaColor, ManaCost, ManaRestriction, ManaSet,
         Modal, Mode, Modification, Named, Objects, OpeningHand, Place, PlayerDesignation,
-        PlayerRules, Players, Prevention, Prompt, Protection, Purpose, PutOnto, Recipients,
-        Replacement, Rewrite, Room, RuleChange, SourceClass, SpellCost, Stop, Subtype, Subtypes,
-        Supertypes, Taken, Tapped, TargetKind, TargetSpec, Term, TextWord, TextWords, Trigger,
-        TriggerEvent, TurnPhase, TurnStep, Types, When, Zone, ZoneSet, card, card_with_shape, mana,
+        PlayerRules, Players, PreventSide, Prevention, Prompt, Protection, Purpose, PutOnto,
+        Recipients, Replacement, Rewrite, Room, RuleChange, SourceClass, SpellCost, Stop, Subtype,
+        Subtypes, Supertypes, Taken, Tapped, TargetKind, TargetSpec, Term, TextWord, TextWords,
+        Trigger, TriggerEvent, TurnPhase, TurnStep, Types, When, Zone, ZoneSet, card,
+        card_with_shape, mana,
     };
 }

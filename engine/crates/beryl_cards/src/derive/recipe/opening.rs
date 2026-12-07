@@ -240,7 +240,11 @@ pub(super) fn open_recipe(def: &'static CardDef, place: Place, recipe: Recipe) -
             ]);
             out
         }
-        Recipe::TargetAttacker(attacker, action) => {
+        Recipe::TargetAttacker {
+            attacker,
+            action,
+            through_damage,
+        } => {
             let (turn, label) = if attacker == P0 {
                 (TURN, "target an attacker on your turn")
             } else {
@@ -261,6 +265,12 @@ pub(super) fn open_recipe(def: &'static CardDef, place: Place, recipe: Recipe) -
                 Stimulus::PassPriorityTo(P0),
                 Stimulus::Try(action),
             ]);
+            if through_damage {
+                out.stimuli.extend([
+                    Stimulus::PassUntil(turn, TurnStep::EndOfCombat),
+                    Stimulus::Keep,
+                ]);
+            }
             out
         }
         Recipe::Attack(_) | Recipe::AttackWithout(_) => {

@@ -85,6 +85,8 @@ static SHIELD: CardDef = beryl_card::definition::card(
             to: Recipients::Players(you()),
             prevention: Prevention::Next(2),
             from: None,
+            side: beryl_card::PreventSide::To,
+            combat_only: false,
         })],
         ..Face::EMPTY
     }],

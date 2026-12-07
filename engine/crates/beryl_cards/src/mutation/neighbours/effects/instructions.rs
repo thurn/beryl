@@ -389,7 +389,9 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
             to,
             prevention,
             from,
-        } => damage::preventing(to, prevention, from, &mut add),
+            side,
+            combat_only,
+        } => damage::preventing(to, prevention, from, side, combat_only, &mut add),
         Effect::GainLife { player, amount } => {
             player_count(
                 player,
