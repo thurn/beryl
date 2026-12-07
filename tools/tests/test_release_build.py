@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from beryl_tools import windows_cross
 from beryl_tools.client import paths, release_build
 
 COMMIT = "a" * 40
@@ -44,6 +45,8 @@ class FakeRunner:
             assert env is not None
             self.cargo.append((command, dict(env)))
             self.builds += 1
+            if command[:2] == ["cargo", "xwin"]:
+                return self.windows_artifact(command)
             release_dir = self.tree / "target" / "release"
             release_dir.mkdir(parents=True, exist_ok=True)
             if "beryl_desktop" in command:
@@ -59,6 +62,26 @@ class FakeRunner:
                 dsym.mkdir(exist_ok=True)
                 (dsym / "dwarf").write_bytes(b"lib-dwarf")
             out = ""
+        return subprocess.CompletedProcess(command, 0, out, "")
+
+    def windows_artifact(self, command: list[str]) -> subprocess.CompletedProcess[str]:
+        target = self.tree / "target" / windows_cross.TARGET / "release"
+        target.mkdir(parents=True, exist_ok=True)
+        out = ""
+        if "beryl_desktop" in command:
+            artifact = target / "beryl_desktop.exe"
+        else:
+            artifact = target / "deps" / "beryl_client-abc.dll"
+            artifact.parent.mkdir(exist_ok=True)
+            out = json.dumps(
+                {
+                    "reason": "compiler-artifact",
+                    "target": {"name": "beryl_client"},
+                    "filenames": [str(artifact.with_suffix(".dll.lib")), str(artifact)],
+                }
+            )
+        artifact.write_bytes(b"Windows binary")
+        artifact.with_suffix(".pdb").write_bytes(b"Windows debug info")
         return subprocess.CompletedProcess(command, 0, out, "")
 
 
@@ -158,6 +181,37 @@ def test_outputs_and_size_report(setup: Setup) -> None:
     assert report["data/store.tsv"]["raw"] == 5
     assert report["data/store.tsv"]["group"] == "base"
     assert json.loads((out / "size-report.json").read_text()) == report
+
+
+def test_cross_build_uses_xwin_and_collects_windows_artifacts(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        windows_cross, "environment", lambda env: {**env, "XWIN_ARCH": "x86_64"}
+    )
+    runner = FakeRunner(setup[0])
+    report = build(setup, runner, cross_windows=True)
+    assert {p for p in report if p.endswith((".dll", ".exe", ".pdb"))} == {
+        "beryl_desktop.exe",
+        "beryl_desktop.pdb",
+        "beryl_game.dll",
+        "beryl_client-abc.pdb",
+    }
+    for (command, env), subcommand in zip(
+        runner.cargo, ("build", "rustc"), strict=True
+    ):
+        assert command[:5] == [
+            "cargo",
+            "xwin",
+            subcommand,
+            "--target",
+            windows_cross.TARGET,
+        ]
+        assert "--locked" in command and "--release" in command
+        assert 'profile.release.strip="symbols"' in command
+        assert 'profile.release.split-debuginfo="packed"' not in command
+        assert env["XWIN_ARCH"] == "x86_64"
+        assert env["BERYL_COMMIT"] == COMMIT
 
 
 def test_image_off_the_allowlist_fails_the_build(setup: Setup) -> None:

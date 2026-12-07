@@ -20,7 +20,14 @@ from pathlib import Path
 
 from typing import Any
 
-from .. import audio, card_images, card_store, paths as repo_paths, system
+from .. import (
+    audio,
+    card_images,
+    card_store,
+    paths as repo_paths,
+    system,
+    windows_cross,
+)
 from . import paths
 
 # The developer-only variables `bugs.bundle_filing_env` adds to a local bundle's build. A release
@@ -180,12 +187,12 @@ def library_name(platform: str | None = None) -> str:
     return LIBRARY_BUILD.output(platform)
 
 
-def _artifact_from_messages(build: Build, stdout: str) -> Path | None:
+def _artifact_from_messages(build: Build, stdout: str, platform: str) -> Path | None:
     """When `cargo rustc` builds a crate type that Cargo.toml does not declare, Cargo writes it
     under `deps/` and names its exact path in `compiler-artifact` JSON lines."""
     if build.crate_type != "cdylib":
         return None
-    suffix = Path(cdylib_name(build.path)).suffix
+    suffix = Path(cdylib_name(build.path, platform)).suffix
     found: Path | None = None
     for line in stdout.splitlines():
         if not line.startswith("{"):
@@ -259,12 +266,12 @@ def check_clean(commit: str, run: Runner, root: Path, when: str) -> None:
         )
 
 
-def size_options() -> list[str]:
+def size_options(platform: str) -> list[str]:
     """The `--config` options that split the debug information out and strip the binaries. On
     macOS, `packed` makes a `.dSYM` that still matches the stripped binary (same UUID, with the
     line table); on Windows the linker already writes a `.pdb`."""
     options = ["--config", 'profile.release.strip="symbols"']
-    if sys.platform == "darwin":
+    if platform == "darwin":
         options += ["--config", 'profile.release.split-debuginfo="packed"']
     return options
 
@@ -349,6 +356,7 @@ def build_release_artifacts(
     root: Path | None = None,
     workspace: Path | None = None,
     target_dir: Path | None = None,
+    cross_windows: bool = False,
     data_files: list[tuple[Path, str]] | None = None,
     allowlist: Path = IMAGE_ALLOWLIST,
 ) -> dict[str, dict[str, Any]]:
@@ -356,7 +364,7 @@ def build_release_artifacts(
     `out_dir/size-report.json`. Raises `Refused` for a dirty tree, a `HEAD` other than `commit`
     (checked before and after the build), a failed build or an image off the allowlist.
     `root` is the checkout and `workspace` its client workspace, where cargo runs; both default
-    to this checkout's.
+    to this checkout's. `cross_windows` uses cargo-xwin to build MSVC artifacts.
     """
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise Refused(f"{commit!r} is not a full commit hash")
@@ -366,22 +374,32 @@ def build_release_artifacts(
     builds = BUILDS if builds is None else builds
     check_clean(commit, run, root, "before the build")
     env = release_environment(os.environ if environ is None else environ, commit)
+    platform = "win32" if cross_windows else sys.platform
+    artifact_dir = target_dir / windows_cross.TARGET if cross_windows else target_dir
+    if cross_windows:
+        env = windows_cross.environment(env)
     artifacts: list[tuple[Build, Path]] = []
     for build in builds:
-        command = ["cargo", *build.arguments(target_dir), *size_options()]
+        subcommand, *arguments = build.arguments(target_dir)
+        cargo = (
+            windows_cross.cargo_command(subcommand)
+            if cross_windows
+            else ["cargo", subcommand]
+        )
+        command = [*cargo, *arguments, *size_options(platform)]
         with system.file_lock(paths.build_lock()):
             result = run(command, env, workspace)
         if result.returncode != 0:
             raise Refused(f"{' '.join(command)} failed:\n{result.stderr.strip()}")
-        found = _artifact_from_messages(build, result.stdout) or build.artifact(
-            target_dir
-        )
+        found = _artifact_from_messages(
+            build, result.stdout, platform
+        ) or build.artifact(artifact_dir, platform)
         artifacts.append((build, found))
     check_clean(commit, run, root, "after the build")
     out_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
     for build, artifact in artifacts:
-        dest_name = build.output()
+        dest_name = build.output(platform)
         written += copy_into(artifact, out_dir / dest_name)
         for debug in debug_files(artifact):
             debug_name = (

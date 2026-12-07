@@ -104,11 +104,31 @@ impl BerylClient {
     }
 }
 
+const INTERFACE_VERSION: u32 = (BERYL_INTERFACE_MAJOR << 16) | BERYL_INTERFACE_MINOR;
+const SAVE_FORMAT: u8 = beryl_session::replay::FORMAT_VERSION;
+
+#[repr(C)]
+struct ReleaseFacts {
+    marker: [u8; 16],
+    interface: [u8; 4],
+    save_format: [u8; 4],
+}
+
+/// The marker and two little-endian u32s read by the release tool on a cross-build host.
+/// Exporting the record keeps it in the linked library when symbols are stripped.
+#[allow(unsafe_code)]
+#[unsafe(export_name = "beryl_release_facts")]
+static RELEASE_FACTS: ReleaseFacts = ReleaseFacts {
+    marker: *b"BERYL-FACTS-v1:\0",
+    interface: INTERFACE_VERSION.to_le_bytes(),
+    save_format: [SAVE_FORMAT, 0, 0, 0],
+};
+
 /// The interface's version, `BERYL_INTERFACE_MAJOR << 16 | BERYL_INTERFACE_MINOR`.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn beryl_interface_version() -> u32 {
-    shielded(0, || (BERYL_INTERFACE_MAJOR << 16) | BERYL_INTERFACE_MINOR)
+    shielded(0, || INTERFACE_VERSION)
 }
 
 /// Facts about this build, as a static NUL-terminated JSON object: the commit it was built
@@ -123,7 +143,7 @@ pub extern "C" fn beryl_build_info() -> *const c_char {
         INFO.get_or_init(|| {
             let info = serde_json::json!({
                 "commit": env!("BERYL_COMMIT"),
-                "save_format": beryl_session::replay::FORMAT_VERSION,
+                "save_format": SAVE_FORMAT,
                 "table_format": beryl_table::save::FORMAT,
                 "settings_version": crate::settings::VERSION,
             });

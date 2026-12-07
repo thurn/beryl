@@ -3,6 +3,7 @@ import dataclasses
 import json
 import os
 import stat
+import struct
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -113,6 +114,17 @@ def test_library_facts_refuse_bad_build_info() -> None:
     lib = fake_library(1 << 16, b'{"commit": "x"}')
     with pytest.raises(manifest.ManifestError):
         manifest.read_library_facts("lib", lambda path: lib)
+
+
+def test_reads_release_facts_without_loading_the_library(tmp_path: Path) -> None:
+    library = tmp_path / "beryl_game.dll"
+    record = b"BERYL-FACTS-v1:\0" + struct.pack("<II", (2 << 16) | 7, 16)
+    library.write_bytes(b"MZ" + record + b"other bytes")
+    assert manifest.read_embedded_library_facts(str(library)) == ((2, 7), 16)
+    for malformed in (b"MZ", record[:-1], record * 2):
+        library.write_bytes(malformed)
+        with pytest.raises(manifest.ManifestError, match="release facts"):
+            manifest.read_embedded_library_facts(str(library))
 
 
 def test_publish_to_channel_writes_both_files_then_history() -> None:

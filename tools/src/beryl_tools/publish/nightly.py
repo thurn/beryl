@@ -1,4 +1,4 @@
-"""`by publish nightly`: publishes the newest `master` to this machine's platform's canary channel.
+"""`by publish nightly`: publishes the newest `master` to the selected platform's canary channel.
 
 The steps, in the order the release contract requires:
 
@@ -40,6 +40,7 @@ import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +52,7 @@ from . import (
     minisign,
     pack_linux,
     pack_macos,
+    pack_windows,
     symbols as symbols_module,
     versions,
 )
@@ -89,10 +91,31 @@ def _default_macos_packer(
     return pack_macos.pack(commit, built, body, signature).installer
 
 
+def _default_windows_packer(
+    commit: str,
+    built: Path,
+    body: bytes,
+    signature: bytes,
+    *,
+    have: secrets.Secrets | None = None,
+    unsigned: bool = False,
+) -> Path:
+    return pack_windows.pack(
+        commit,
+        built,
+        body,
+        signature,
+        unsigned=unsigned,
+        library_signed=not unsigned,
+        have=have,
+    ).installer
+
+
 # The installer packer of each platform. The packer of a platform is added here when it lands.
 PACKERS: dict[str, Packer] = {
     "macos-arm64": _default_macos_packer,
     "linux-x64": _default_linux_packer,
+    pack_windows.PLATFORM: _default_windows_packer,
 }
 
 
@@ -109,6 +132,17 @@ def this_platform(os_name: str = sys.platform) -> str | None:
     }.get(os_name)
 
 
+def release_platform(requested: str | None, os_name: str) -> str:
+    native = this_platform(os_name)
+    if requested == pack_windows.PLATFORM and os_name == "linux":
+        return pack_windows.PLATFORM
+    if native is None:
+        raise Stop(f"{os_name} has no release platform")
+    if requested is not None and requested != native:
+        raise Stop(f"{os_name} cannot build {requested}")
+    return native
+
+
 def run_command(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     try:
         return subprocess.run(
@@ -118,7 +152,9 @@ def run_command(command: list[str], cwd: Path) -> subprocess.CompletedProcess[st
         return subprocess.CompletedProcess(command, 127, "", f"{command[0]}: not found")
 
 
-def default_build(commit: str, tree: Path, out_dir: Path) -> dict[str, dict[str, Any]]:
+def default_build(
+    commit: str, tree: Path, out_dir: Path, *, platform: str
+) -> dict[str, dict[str, Any]]:
     """The release build of the checkout `tree`, with its target folder beside the tree so that
     cleaning the tree keeps it."""
     return release_build.build_release_artifacts(
@@ -127,6 +163,7 @@ def default_build(commit: str, tree: Path, out_dir: Path) -> dict[str, dict[str,
         root=tree,
         workspace=tree / "client",
         target_dir=tree.parent / "target",
+        cross_windows=platform == pack_windows.PLATFORM and sys.platform != "win32",
         data_files=release_build.default_data_files(tree),
     )
 
@@ -142,8 +179,8 @@ class Nightly:
     platform: str
     cache: Path
     runner: Runner = run_command
-    build: Builder = default_build
-    facts: Facts = manifest.read_library_facts
+    build: Builder | None = None
+    facts: Facts | None = None
     packers: Mapping[str, Packer] = field(default_factory=lambda: PACKERS)
     upload_symbols: SymbolsUpload = default_symbols
     clock: Callable[[], datetime] = system_clock
@@ -258,16 +295,10 @@ def _debug(path: Path, built: Path) -> bool:
     return path.suffix == ".pdb" or any(p.endswith(".dSYM") for p in parts)
 
 
-def host_names() -> set[str]:
-    """The executables the release build makes. The host is installed once and is not part of a
-    version, so none of these is a version file."""
-    return {system.exe(Path(b.path)).name for b in release_build.BUILDS if b.binary}
-
-
 def version_files(built: Path) -> list[Path]:
     """Every file of the version in the release build's folder: not a debug file, not the size
     report and not the host executable."""
-    hosts = host_names()
+    hosts = {release_build.host_name(platform) for platform in ("linux", "win32")}
     return sorted(
         p
         for p in built.rglob("*")
@@ -370,6 +401,12 @@ def publish(
 ) -> int:
     """Runs the nightly against `store`. Returns the exit status; raises `Stop`."""
     platform = n.platform
+    packer = n.packers.get(platform)
+    windows_signing = None
+    if packer is _default_windows_packer:
+        if not dry_run:
+            windows_signing = pack_windows.Signing(have)
+        packer = partial(_default_windows_packer, have=have, unsigned=dry_run)
     state = ChannelState(store)
     sha = resolve_commit(n, commit)
     n.step(f"{platform}: commit {sha}")
@@ -390,7 +427,8 @@ def publish(
     built = n.root / "out" / sha[:12]
     if built.exists():
         shutil.rmtree(built)
-    report = n.build(sha, tree, built)
+    build = n.build or partial(default_build, platform=platform)
+    report = build(sha, tree, built)
     n.step(f"built {len(report)} files into {built}")
     breaches = limits.check_sizes(report, limits.load_limits()["platforms"][platform])
     if breaches:
@@ -398,7 +436,14 @@ def publish(
     library = built / manifest.LIBRARY_NAMES[platform]
     if not library.exists():
         raise Stop(f"the release build has no {library.name}")
-    interface, save_format = n.facts(str(library))
+    facts = n.facts or (
+        manifest.read_embedded_library_facts
+        if platform == pack_windows.PLATFORM
+        else manifest.read_library_facts
+    )
+    interface, save_format = facts(str(library))
+    if windows_signing is not None:
+        windows_signing.prepare_library(built)
     files = version_files(built)
     listed = entries(built, files)
     present_groups = {e.group for e in listed}
@@ -419,7 +464,6 @@ def publish(
     body = manifest.to_bytes(m)
     signature = signer.sign(body, f"{platform}.json", now)
     n.step(f"manifest written and signed: {len(listed)} files, serial {serial}")
-    packer = n.packers.get(platform)
     if packer is _default_macos_packer:
         if dry_run:
             packer = lambda c, b, m, s: pack_macos.pack(
@@ -483,10 +527,11 @@ def publish(
 def command(args: argparse.Namespace, n: Nightly | None = None) -> int:
     """`by publish nightly`. Not configured exits 0, a candidate that did not pass exits 2 and
     any other stop exits 1."""
-    platform = this_platform()
     if n is None:
-        if platform is None:
-            print(f"publish nightly: {sys.platform} has no release platform")
+        try:
+            platform = release_platform(args.platform, sys.platform)
+        except Stop as e:
+            print(f"publish nightly: {e}", file=sys.stderr)
             return 1
         n = Nightly(platform, paths.cache_root())
     signer: Signer
@@ -505,6 +550,8 @@ def command(args: argparse.Namespace, n: Nightly | None = None) -> int:
                 and n.packers.get(n.platform) is _default_macos_packer
             ):
                 have.require(*pack_macos.SECRETS_KEYS)
+            if n.packers.get(n.platform) is _default_windows_packer:
+                have.require(*pack_windows.SECRETS_KEYS)
             opened = open_store(have)
             if opened is None:
                 return 1
@@ -521,12 +568,16 @@ def command(args: argparse.Namespace, n: Nightly | None = None) -> int:
     try:
         with system.file_lock(n.root / "nightly.lock"):
             return publish(n, store, signer, have, args.commit, args.dry_run)
+    except secrets.NotConfigured as e:
+        n.step(str(e))
+        return 0
     except (
         Stop,
         release_build.Refused,
         manifest.ManifestError,
         manifest.Refused,
         pack_macos.PackError,
+        pack_windows.PackError,
         symbols_module.SymbolsError,
     ) as e:
         n.step(f"stopped: {e}")

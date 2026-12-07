@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import struct
 import subprocess
 import threading
 from datetime import datetime, timezone
@@ -18,12 +19,20 @@ import pytest
 
 from beryl_tools import secrets
 from beryl_tools.client import release_build
-from beryl_tools.publish import manifest, minisign, nightly, pack_macos
+from beryl_tools.publish import (
+    cli,
+    manifest,
+    minisign,
+    nightly,
+    pack_macos,
+    pack_windows,
+)
 from beryl_tools.publish.state import ChannelState
 from beryl_tools.publish.store import MemoryStore
 from beryl_tools.publish.versions import Signer
 
 MAC = "macos-arm64"
+WINDOWS = "windows-x64"
 SHA = "c" * 40
 SHA_2 = "d" * 40
 NOW = datetime(2026, 12, 3, 2, 0, tzinfo=timezone.utc)
@@ -62,19 +71,35 @@ class FakeRunner:
 
 
 class FakeBuild:
-    def __init__(self, optional: dict[str, bytes] | None = None) -> None:
+    def __init__(
+        self, optional: dict[str, bytes] | None = None, platform: str = MAC
+    ) -> None:
         self.calls: list[str] = []
         self.optional: dict[str, bytes] = optional or {}
+        self.platform = platform
 
     def __call__(self, commit: str, tree: Path, out: Path) -> dict[str, dict[str, Any]]:
         self.calls.append(commit)
+        binaries = (
+            {
+                "beryl_game.dll": b"MZBERYL-FACTS-v1:\0"
+                + struct.pack("<II", 0x30001, 16),
+                "beryl_desktop.exe": b"MZhost",
+                "beryl_client.pdb": b"debug info",
+                "beryl_desktop.pdb": b"host debug info",
+            }
+            if self.platform == WINDOWS
+            else {
+                "libberyl_game.dylib": b"library " + commit.encode(),
+                "beryl_desktop": b"host",
+                "libberyl_game.dylib.dSYM/Contents/dwarf": b"dwarf",
+            }
+        )
         files = {
-            "libberyl_game.dylib": b"library " + commit.encode(),
+            **binaries,
             "data/card-store.tsv": b"cards",
             "data/audio/a.m4a": b"audio a",
             "data/audio/b.m4a": b"audio b",
-            "beryl_desktop": b"host",
-            "libberyl_game.dylib.dSYM/Contents/dwarf": b"dwarf",
             **self.optional,
         }
         for name, data in files.items():
@@ -139,6 +164,129 @@ def make(
 
 def run(n: nightly.Nightly, store: MemoryStore, commit: str | None = None) -> int:
     return nightly.publish(n, store, Signer(KEY), secrets.fake({}), commit, False)
+
+
+def test_nightly_platform_option_selects_windows_on_linux(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    parser = argparse.ArgumentParser()
+    cli.register(parser.add_subparsers(required=True))
+    monkeypatch.setattr(nightly.sys, "platform", "linux")
+    monkeypatch.setattr(nightly.paths, "cache_root", lambda: tmp_path)
+    selected: list[str] = []
+
+    def publish(n: nightly.Nightly, *args: object) -> int:
+        selected.append(n.platform)
+        return 0
+
+    monkeypatch.setattr(nightly, "publish", publish)
+    for option in ([], ["--platform", "linux-x64"], ["--platform", WINDOWS]):
+        args = parser.parse_args(["publish", "nightly", "--dry-run", *option])
+        assert args.func(args) == 0
+    args = parser.parse_args(["publish", "nightly", "--dry-run", "--platform", MAC])
+    assert args.func(args) == 1
+    assert selected == ["linux-x64", "linux-x64", WINDOWS]
+
+
+def test_windows_nightly_stops_before_candidate_when_signing_is_unconfigured(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    runner = FakeRunner()
+    n = nightly.Nightly(WINDOWS, tmp_path, runner=runner, repo=tmp_path)
+    monkeypatch.setattr(
+        secrets, "load", lambda: secrets.fake({"manifest_key_path": "unused"})
+    )
+    assert nightly.command(argparse.Namespace(dry_run=False, commit=SHA), n) == 0
+    assert (
+        "not configured: azure_endpoint, azure_account, azure_profile"
+        in capsys.readouterr().out
+    )
+    assert runner.commands == []
+
+
+def test_windows_dry_run_cross_builds_and_packs_unsigned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def build(commit: str, built: Path, **options: Any) -> dict[str, dict[str, Any]]:
+        root = tmp_path / "publish" / WINDOWS
+        assert options["cross_windows"]
+        assert options["root"] == root / "tree"
+        assert options["target_dir"] == root / "target"
+        return FakeBuild(platform=WINDOWS)(commit, options["root"], built)
+
+    monkeypatch.setattr(nightly.sys, "platform", "linux")
+    monkeypatch.setattr(release_build, "build_release_artifacts", build)
+    output: list[str] = []
+    runner = FakeRunner()
+    n = nightly.Nightly(
+        WINDOWS, tmp_path, runner=runner, out=output.append, repo=tmp_path
+    )
+    assert nightly.command(argparse.Namespace(dry_run=True, commit=SHA), n) == 0
+    assert runner.ran("ignite", "candidate", "status", SHA)
+    manifest_body = output[output.index("manifest:") + 1]
+    published = manifest.parse(manifest_body.encode())
+    assert (published.platform, published.interface, published.save_format) == (
+        WINDOWS,
+        (3, 1),
+        16,
+    )
+    assert {entry.path for entry in published.files} == {
+        "beryl_game.dll",
+        "data/card-store.tsv",
+        "data/audio/a.m4a",
+        "data/audio/b.m4a",
+    }
+    assert "packed BerylSetup.exe" in output
+
+
+def test_windows_nightly_hashes_signed_library_and_sends_pdb_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Signing:
+        def __init__(self, have: secrets.Secrets, **options: object) -> None:
+            pass
+
+        def sign(self, path: Path) -> None:
+            assert path.name != "beryl_game.dll"
+            path.write_bytes(path.read_bytes() + b"-signed")
+
+        def verify(self, path: Path) -> None:
+            assert path.read_bytes().endswith(b"-signed")
+
+        def prepare_library(self, built: Path) -> None:
+            path = built / "beryl_game.dll"
+            path.write_bytes(path.read_bytes() + b"-signed")
+
+    monkeypatch.setattr(pack_windows, "Signing", Signing)
+    uploaded: list[Path] = []
+
+    def upload(commit: str, files: list[Path], have: secrets.Secrets) -> bool:
+        uploaded.extend(files)
+        return True
+
+    runner = FakeRunner()
+    n = nightly.Nightly(
+        WINDOWS,
+        tmp_path,
+        runner=runner,
+        build=FakeBuild(platform=WINDOWS),
+        upload_symbols=upload,
+        repo=tmp_path,
+    )
+    store = MemoryStore()
+    have = secrets.fake(dict.fromkeys(nightly.symbols_module.KEYS, "fake"))
+    assert nightly.publish(n, store, Signer(KEY), have, SHA, False) == 0
+    m = manifest.parse(store.objects[manifest.channel_key("canary", WINDOWS)][0])
+    library = next(file for file in m.files if file.path == "beryl_game.dll")
+    expected = b"MZBERYL-FACTS-v1:\0" + struct.pack("<II", 0x30001, 16) + b"-signed"
+    assert library.sha256 == hashlib.sha256(expected).hexdigest()
+    assert store.objects[f"files/{library.sha256}"][0] == expected
+    assert sorted(path.name for path in uploaded) == [
+        "beryl_client.pdb",
+        "beryl_desktop.pdb",
+    ]
+    assert runner.ran("ignite", "candidate", SHA)
+    assert runner.ran("ignite", "candidate", "size", SHA, "--platform", WINDOWS)
 
 
 def test_publish_uploads_files_then_writes_the_canary_manifest_last(

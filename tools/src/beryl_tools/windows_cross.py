@@ -363,6 +363,11 @@ def debug_build_command(workspace: Path) -> list[str]:
     )
 
 
+def cargo_command(subcommand: str) -> list[str]:
+    """Start a Cargo command targeting Windows, with the SDK and linker set by cargo-xwin."""
+    return ["cargo", "xwin", subcommand, "--target", TARGET]
+
+
 def build_command(
     release: bool,
     target_dir: Path | None = None,
@@ -372,7 +377,7 @@ def build_command(
     """`cargo xwin build` of the `beryl` binary. Cargo's `--config` and the linker setting of
     `.cargo/config.toml` (`rust-lld.exe`, a name only a Windows machine has) are overridden by
     the `CARGO_TARGET_*_LINKER` variable that `cargo-xwin` sets."""
-    command = ["cargo", "xwin", "build", "--locked", "--target", TARGET]
+    command = [*cargo_command("build"), "--locked"]
     if release:
         command.append("--release")
     if target_dir is not None:

@@ -10,8 +10,10 @@ from __future__ import annotations
 import ctypes
 import json
 import re
+import struct
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Callable
 
 from .state import ATTEMPTS, ChannelState, Refused as Refused
@@ -26,6 +28,9 @@ LIBRARY_NAMES: dict[str, str] = {
 }
 # The manifest is fetched on every poll, so clients may cache it only briefly.
 CACHE_CONTROL: str = "max-age=60"
+# The byte record exported by beryl_client::ffi::exports, including its format marker.
+_FACTS_MARKER: bytes = b"BERYL-FACTS-v1:\0"
+_FACTS_VALUES: struct.Struct = struct.Struct("<II")
 
 _HEX40: re.Pattern[str] = re.compile(r"[0-9a-f]{40}")
 _HEX64: re.Pattern[str] = re.compile(r"[0-9a-f]{64}")
@@ -275,6 +280,21 @@ def read_library_facts(
         ) from None
     if not _is_int(save_format):
         raise ManifestError("beryl_build_info's save_format is not a number")
+    return (version >> 16, version & 0xFFFF), save_format
+
+
+def read_embedded_library_facts(path: str) -> tuple[tuple[int, int], int]:
+    """Read the same release facts from the linked image without loading the library."""
+    image = Path(path).read_bytes()
+    marker = image.find(_FACTS_MARKER)
+    values = marker + len(_FACTS_MARKER)
+    if (
+        marker < 0
+        or len(image) < values + _FACTS_VALUES.size
+        or image.find(_FACTS_MARKER, values) >= 0
+    ):
+        raise ManifestError(f"{Path(path).name} has no unique, complete release facts")
+    version, save_format = _FACTS_VALUES.unpack_from(image, values)
     return (version >> 16, version & 0xFFFF), save_format
 
 

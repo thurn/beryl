@@ -14,6 +14,7 @@ from typing import Callable
 from .. import secrets
 from . import (
     limits,
+    manifest,
     minisign,
     nightly,
     pack_macos as pack_macos_module,
@@ -402,7 +403,6 @@ def not_implemented(args: argparse.Namespace) -> int:
 
 
 COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
-    "nightly": nightly.command,
     "page": page_command,
     "promote": promote_command,
     "hold": hold,
@@ -420,19 +420,16 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     verbs = p.add_subparsers(dest="verb", required=True)
     v = verbs.add_parser("size-check", help="check a release size report")
     v.add_argument("report")
-    v.add_argument("--platform", choices=("macos-arm64", "linux-x64", "windows-x64"))
+    v.add_argument("--platform", choices=manifest.PLATFORMS)
     v.set_defaults(func=size_check)
     v = verbs.add_parser("check-secrets", help="which secrets keys are present")
     v.set_defaults(func=check_secrets)
+    v = verbs.add_parser("nightly", help="publish the newest master to canary")
+    v.add_argument("--dry-run", action="store_true")
+    v.add_argument("--commit", metavar="SHA")
+    v.add_argument("--platform", choices=manifest.PLATFORMS)
+    v.set_defaults(func=nightly.command)
     stubs: list[tuple[str, str, list[tuple[str, dict[str, object]]]]] = [
-        (
-            "nightly",
-            "publish the newest master to canary",
-            [
-                ("--dry-run", {"action": "store_true"}),
-                ("--commit", {"metavar": "SHA"}),
-            ],
-        ),
         (
             "page",
             "upload the download page to the bucket root",
