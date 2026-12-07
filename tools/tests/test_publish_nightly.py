@@ -396,7 +396,10 @@ def test_publish_uploads_files_then_writes_the_canary_manifest_last(
     runner = FakeRunner()
     n, build, _ = make(tmp_path, runner)
     store = RecordingStore()
+    orphan = "files/" + "e" * 64
+    store.put(orphan, b"abandoned upload", "application/octet-stream", "")
     assert run(n, store) == 0
+    assert not store.exists(orphan)
     channel = manifest.channel_key("canary", MAC)
     others = [k for k in store.writes if not k.startswith("channel/")]
     assert store.writes.index(channel) > max(store.writes.index(k) for k in others)

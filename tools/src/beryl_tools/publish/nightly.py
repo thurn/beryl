@@ -17,6 +17,7 @@ The steps, in the order the release contract requires:
 6. Upload every version file to `files/<sha256>`, the debug files to Sentry and the installer to
    `installers/<platform>/<sha12>/<seed serial>/<name>`. Archive the signed version and write
    the canary manifest last. A retry uses the archived seed and finishes publishing it.
+   After a successful publish, sweep unreferenced release objects.
 7. Send the build's size report to Ignite's hub. A failure to send is only printed.
 
 `--dry-run` does steps 1 to 5 against an empty `MemoryStore` with a key generated for the run,
@@ -53,6 +54,7 @@ from . import (
     pack_linux,
     pack_macos,
     pack_windows,
+    retention,
     symbols as symbols_module,
     versions,
 )
@@ -452,7 +454,11 @@ def publish(
         staged = versions.staged_version(store, signer, platform, sha)
         if staged is not None:
             n.step(f"resuming archived version {sha[:12]}")
-            publish_seed(n, store, state, *staged)
+            with versions.protect(state, staged[0]):
+                if not store.exists(versions.version_key(platform, sha)):
+                    raise Stop(f"archived version {sha[:12]} was pruned; try again")
+                publish_seed(n, store, state, *staged)
+            retention.after_publish(store, state, n.step)
             report_path = n.root / "out" / sha[:12] / release_build.SIZE_REPORT
             if report_path.is_file():
                 post_size(
@@ -562,24 +568,26 @@ def publish(
         n.step("dry run: nothing uploaded")
         return 0
     assert installer is not None
-    by_path = {f.relative_to(built).as_posix(): f for f in files}
-    uploaded = sum(
-        put_absent(store, f"files/{e.sha256}", by_path[e.path].read_bytes())
-        for e in listed
-    )
-    n.step(f"uploaded {uploaded} of {len(listed)} files (the rest were there)")
-    if not have.missing(symbols_module.KEYS):
-        n.upload_symbols(sha, debug_paths(built), have)
-        n.step("symbols uploaded")
-    else:
-        n.step("symbols skipped: Sentry is not configured")
-    key = installer_prefix + installer.name
-    put_absent(store, key, installer.read_bytes())
-    n.step(f"installer at {key}")
-    # Keep the seed signature with the immutable installer before writing the archive body.
-    # If the archive signature write fails, the retry can still verify and reuse the seed.
-    put_absent(store, versions.seed_signature_key(m), signature)
-    publish_seed(n, store, state, m, body, signature)
+    with versions.protect(state, m):
+        by_path = {f.relative_to(built).as_posix(): f for f in files}
+        uploaded = sum(
+            put_absent(store, f"files/{e.sha256}", by_path[e.path].read_bytes())
+            for e in listed
+        )
+        n.step(f"uploaded {uploaded} of {len(listed)} files (the rest were there)")
+        if not have.missing(symbols_module.KEYS):
+            n.upload_symbols(sha, debug_paths(built), have)
+            n.step("symbols uploaded")
+        else:
+            n.step("symbols skipped: Sentry is not configured")
+        key = installer_prefix + installer.name
+        put_absent(store, key, installer.read_bytes())
+        n.step(f"installer at {key}")
+        # Keep the seed signature with the immutable installer before writing the archive body.
+        # If the archive signature write fails, the retry can still verify and reuse the seed.
+        put_absent(store, versions.seed_signature_key(m), signature)
+        publish_seed(n, store, state, m, body, signature)
+    retention.after_publish(store, state, n.step)
     post_size(n, sha, built, report)
     return 0
 

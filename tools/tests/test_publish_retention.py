@@ -1,9 +1,10 @@
 import json
+from dataclasses import replace
 from datetime import datetime, timezone
 
-from beryl_tools.publish import manifest, minisign, retention
+from beryl_tools.publish import manifest, minisign, promote, retention, rollback
 from beryl_tools.publish.manifest import FileEntry, Manifest
-from beryl_tools.publish.state import ChannelState
+from beryl_tools.publish.state import ChannelState, Refused
 from beryl_tools.publish.store import MemoryStore
 from beryl_tools.publish.versions import Signer, publish_body, write_version
 
@@ -71,7 +72,7 @@ def fifteen() -> tuple[MemoryStore, ChannelState]:
 
 def test_the_oldest_of_fifteen_versions_is_deleted() -> None:
     store, state = fifteen()
-    deleted = retention.run(store, state.read(), out=lambda _: None)
+    deleted = retention.run(store, state, out=lambda _: None)
     assert sorted(deleted) == sorted(
         [
             f"files/{own_file(1)}",
@@ -86,6 +87,60 @@ def test_the_oldest_of_fifteen_versions_is_deleted() -> None:
         assert store.exists(key)
 
 
+@pytest.mark.parametrize("operation", ["promote", "rollback"])
+def test_a_successful_publish_sweeps_old_versions(operation: str) -> None:
+    store, state = fifteen()
+    if operation == "promote":
+        assert promote.promote_now(store, state, SIGNER, sha(15), lambda: NOW) == [1]
+    else:
+        assert rollback.rollback(store, state, SIGNER, sha(13), NOW)[0].sha == sha(13)
+    assert not store.exists(f"versions/{MAC}/{sha(1)}.json")
+    assert not store.exists(f"files/{own_file(1)}")
+    assert store.exists(f"files/{SHARED}")
+
+
+def test_publish_sweeps_while_another_platform_is_uploading() -> None:
+    store, state = fifteen()
+    linux = "linux-x64"
+    staged_sha = sha(20)
+    staged_file = f"files/{own_file(20)}"
+    reused_file = f"files/{own_file(1)}"
+    installer = f"installers/{linux}/{staged_sha[:12]}/1/Beryl.sh"
+
+    with ChannelState(store).protect(linux, staged_sha, [own_file(20), own_file(1)]):
+        store.put(staged_file, b"staged bytes", "application/octet-stream", "")
+        store.put(installer, b"staged installer", "application/octet-stream", "")
+        assert not store.exists(f"versions/{linux}/{staged_sha}.json")
+
+        assert promote.promote_now(store, state, SIGNER, sha(15), lambda: NOW) == [1]
+
+        assert not store.exists(f"versions/{MAC}/{sha(1)}.json")
+        assert not store.exists(f"installers/{MAC}/{sha(1)[:12]}/Beryl.dmg")
+        assert store.exists(staged_file)
+        assert store.exists(reused_file)
+        assert store.exists(installer)
+    assert state.read()["staged"] == {}
+
+
+def test_new_upload_cannot_claim_a_file_after_retention_lists_it() -> None:
+    class InterleavedStore(MemoryStore):
+        def delete(self, key: str) -> None:
+            other_state = ChannelState(self)
+            with pytest.raises(Refused, match="retention is sweeping"):
+                with other_state.protect("linux-x64", sha(20), [own_file(1)]):
+                    pytest.fail("staging began before the sweep finished")
+            super().delete(key)
+
+    old, _ = fifteen()
+    store = InterleavedStore()
+    store.objects = dict(old.objects)
+    state = ChannelState(store)
+
+    assert f"files/{own_file(1)}" in retention.run(store, state)
+    with ChannelState(store).protect("linux-x64", sha(20), [own_file(1)]):
+        assert not store.exists(f"files/{own_file(1)}")
+
+
 def test_public_and_latest_json_keep_their_versions() -> None:
     store, state = fifteen()
     publish(store, state, "public", version(1))
@@ -96,7 +151,7 @@ def test_public_and_latest_json_keep_their_versions() -> None:
         "application/json",
         "",
     )
-    assert retention.run(store, state.read(), out=lambda _: None) == []
+    assert retention.run(store, state, out=lambda _: None) == []
 
 
 def test_a_publish_in_progress_is_kept() -> None:
@@ -107,11 +162,30 @@ def test_a_publish_in_progress_is_kept() -> None:
     assert f"files/{own_file(20)}" not in deleted
 
 
+def test_an_interrupted_nightly_keeps_its_seed_after_a_later_promotion() -> None:
+    store, state = fifteen()
+    serial = state.next_serial("canary", MAC)
+    staged = replace(version(20), serial=serial)
+    upload(store, staged)
+
+    assert promote.promote_now(store, state, SIGNER, sha(15), lambda: NOW) == [1]
+
+    assert store.exists(f"versions/{MAC}/{staged.sha}.json")
+    assert store.exists(f"files/{own_file(20)}")
+
+
+def test_an_unrecorded_live_manifest_keeps_its_files() -> None:
+    store, state = fifteen()
+    live = manifest.channel_key("public", MAC)
+    store.put(live, manifest.to_bytes(version(1)), "application/json", "")
+    assert retention.run(store, state, out=lambda _: None) == []
+
+
 def test_dry_run_deletes_nothing() -> None:
     store, state = fifteen()
     before = dict(store.objects)
     lines: list[str] = []
-    retention.run(store, state.read(), dry_run=True, out=lines.append)
+    retention.run(store, state, dry_run=True, out=lines.append)
     assert store.objects == before
     assert f"would delete files/{own_file(1)}" in lines
 
@@ -124,12 +198,12 @@ class FailingListing(MemoryStore):
 
 
 def test_a_failed_listing_deletes_nothing() -> None:
-    good, state = fifteen()
+    good, _ = fifteen()
     store = FailingListing()
     store.objects = dict(good.objects)
     before = dict(store.objects)
     with pytest.raises(retention.RetentionError, match="installers/"):
-        retention.run(store, ChannelState(store).read(), out=lambda _: None)
+        retention.run(store, ChannelState(store), out=lambda _: None)
     assert store.objects == before
 
 
@@ -138,5 +212,5 @@ def test_an_unreadable_body_deletes_nothing() -> None:
     store.put(f"versions/{MAC}/{sha(9)}.json", b"{", "application/json", "")
     before = dict(store.objects)
     with pytest.raises(retention.RetentionError, match="unreadable"):
-        retention.run(store, state.read(), out=lambda _: None)
+        retention.run(store, state, out=lambda _: None)
     assert store.objects == before

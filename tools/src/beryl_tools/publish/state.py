@@ -3,6 +3,9 @@
 `promoted` holds, per platform, the canary serial that public was last promoted from, and
 `crashed` the commits Sentry reported a crash for, which promotion never publishes.
 
+Staged publishes register the objects they need before using them. A retention sweep acquires
+its guard and takes a snapshot of those registrations in the same state write.
+
 Every write is a compare-and-swap on the store's etag, retried a few times, so two publishers
 cannot lose each other's update. A serial only rises.
 """
@@ -10,6 +13,7 @@ cannot lose each other's update. A serial only rises.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from typing import Any, Callable, Iterator
@@ -66,6 +70,8 @@ def empty() -> dict[str, Any]:
         "promoted": {},
         "crashed": [],
         "publishing": {},
+        "staged": {},
+        "retaining": None,
     }
 
 
@@ -133,6 +139,55 @@ class ChannelState:
         self.update(acquire)
         try:
             yield PublishLease(self, key, token)
+        finally:
+            self.update(release)
+
+    @contextmanager
+    def protect(self, platform: str, sha: str, hashes: Iterable[str]) -> Iterator[None]:
+        """Registers the objects a publisher will use, starting before its first upload."""
+        token: str = uuid4().hex
+        entry: dict[str, str | list[str]] = {
+            "platform": platform,
+            "sha": sha,
+            "hashes": sorted(set(hashes)),
+        }
+
+        def register(state: dict[str, Any]) -> None:
+            if state["retaining"] is not None:
+                raise Refused("retention is sweeping the releases bucket; try again")
+            state["staged"][token] = entry
+
+        def unregister(state: dict[str, Any]) -> None:
+            state["staged"].pop(token)
+
+        self.update(register)
+        try:
+            yield
+        finally:
+            self.update(unregister)
+
+    @contextmanager
+    def retaining(self) -> Iterator[dict[str, Any]]:
+        """Takes the sweep's snapshot and excludes new publishers until deletion ends.
+
+        Existing publishers can finish. Their objects stay protected by this snapshot even
+        if they unregister during the sweep. The guard cannot expire while a delete may
+        still be running.
+        """
+        token: str = uuid4().hex
+
+        def acquire(state: dict[str, Any]) -> None:
+            if state["retaining"] is not None:
+                raise Refused("another retention sweep is guarding the releases bucket")
+            state["retaining"] = token
+
+        def release(state: dict[str, Any]) -> None:
+            if state["retaining"] == token:
+                state["retaining"] = None
+
+        snapshot = self.update(acquire)
+        try:
+            yield snapshot
         finally:
             self.update(release)
 

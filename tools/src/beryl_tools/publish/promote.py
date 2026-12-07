@@ -15,7 +15,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
-from . import manifest
+from . import manifest, retention
 from .state import ChannelState
 from .store import Store
 
@@ -122,12 +122,12 @@ def _due_platform(
     now: datetime,
     crash_check: CrashCheck,
     out: Print,
-) -> None:
+) -> int | None:
     s = state.read()
     waiting = pending(s, platform)
     if not waiting:
         out(f"{platform}: skipped: no canary version is newer than public")
-        return
+        return None
     ready = [e for e in waiting if now - _first(s, platform, e) >= ELIGIBLE_AFTER]
     if not ready:
         newest = waiting[-1]
@@ -136,23 +136,23 @@ def _due_platform(
             f"{platform}: skipped: {newest['sha'][:12]} has been on canary under twelve hours"
             f" (eligible in {_hours(left)})"
         )
-        return
+        return None
     entry: dict[str, Any] = ready[-1]
     sha: str = entry["sha"]
     if sha in s["bad"]:
         out(f"{platform}: skipped: {sha[:12]} is in the bad list")
-        return
+        return None
     if sha in s["crashed"]:
         out(f"{platform}: skipped: Sentry reported a crash for {sha[:12]} earlier")
-        return
+        return None
     public = _history(s, PUBLIC, platform)
     if public and public[-1]["sha"] == sha:
         out(f"{platform}: skipped: public already holds {sha[:12]}")
-        return
+        return None
     crashed, why = crash_check(sha)
     if crashed is None:
         out(f"{platform}: skipped this time: {why}")
-        return
+        return None
     if crashed:
         # Recorded so that a later run never promotes it, even if the issue is deleted.
         def record(st: dict[str, Any]) -> None:
@@ -161,7 +161,7 @@ def _due_platform(
 
         state.update(record)
         out(f"{platform}: skipped: {why}")
-        return
+        return None
     body = stored_body(store, signer, platform, sha)
 
     def check(st: dict[str, Any]) -> None:
@@ -176,7 +176,7 @@ def _due_platform(
                 f"another run already promoted canary serial {entry['serial']}"
             )
 
-    publish_public(store, state, signer, platform, entry, body, now, check, out)
+    return publish_public(store, state, signer, platform, entry, body, now, check, out)
 
 
 def _first(s: dict[str, Any], platform: str, entry: dict[str, Any]) -> datetime:
@@ -202,11 +202,20 @@ def due(
         out(f"skipped: hold is set: {s['hold']['reason']}")
         return
     now = clock()
-    for platform in manifest.PLATFORMS:
-        try:
-            _due_platform(store, state, signer, platform, now, crash_check, out)
-        except Refused as e:
-            out(f"{platform}: skipped: {e}")
+    published = False
+    try:
+        for platform in manifest.PLATFORMS:
+            try:
+                serial = _due_platform(
+                    store, state, signer, platform, now, crash_check, out
+                )
+                if serial is not None:
+                    published = True
+            except Refused as e:
+                out(f"{platform}: skipped: {e}")
+    finally:
+        if published:
+            retention.after_publish(store, state, out)
 
 
 def resolve(s: dict[str, Any], platform: str, sha: str) -> dict[str, Any] | None:
@@ -252,10 +261,16 @@ def promote_now(
         if full in st["bad"]:
             raise Refused(f"{full[:12]} is in the bad list")
 
-    return [
-        publish_public(store, state, signer, p, e, bodies[p], now, check, out)
-        for p, e in found.items()
-    ]
+    published: list[int] = []
+    try:
+        for p, e in found.items():
+            published.append(
+                publish_public(store, state, signer, p, e, bodies[p], now, check, out)
+            )
+    finally:
+        if published:
+            retention.after_publish(store, state, out)
+    return published
 
 
 def status_lines(s: dict[str, Any], now: datetime) -> list[str]:

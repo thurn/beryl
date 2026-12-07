@@ -284,9 +284,9 @@ def retention(args: argparse.Namespace) -> int:
 
     def run(have: secrets.Secrets, store: Store) -> int:
         try:
-            retention_module.run(store, ChannelState(store).read(), args.dry_run)
+            retention_module.run(store, ChannelState(store), args.dry_run)
         except retention_module.RetentionError as e:
-            print(f"publish retention: stopped, nothing deleted: {e}", file=sys.stderr)
+            print(f"publish retention: stopped: {e}", file=sys.stderr)
             return 1
         return 0
 

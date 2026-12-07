@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Callable
 
-from . import manifest
+from . import manifest, retention
 from .manifest import PLATFORMS, Manifest, ManifestError
 from .promote import format_time
 from .state import ChannelState
@@ -108,17 +108,23 @@ def rollback(
 
         return change
 
-    return [
-        publish_body(
-            store,
-            state,
-            signer,
-            step.channel,
-            step.platform,
-            step.body,
-            now,
-            change_for(step),
-            published_at=format_time(now),
-        )
-        for step in steps
-    ]
+    published: list[Manifest] = []
+    try:
+        for step in steps:
+            published.append(
+                publish_body(
+                    store,
+                    state,
+                    signer,
+                    step.channel,
+                    step.platform,
+                    step.body,
+                    now,
+                    change_for(step),
+                    published_at=format_time(now),
+                )
+            )
+    finally:
+        if published:
+            retention.after_publish(store, state)
+    return published

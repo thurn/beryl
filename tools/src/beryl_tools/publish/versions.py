@@ -10,6 +10,7 @@ lease and records completion after writing the manifest, signature and public do
 from __future__ import annotations
 
 import json
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -51,6 +52,12 @@ class Signer:
     def verify(self, data: bytes, signature: bytes) -> None:
         """Raises `minisign.FormatError` unless this key signed `data`."""
         minisign.verify(self.secret.public(), data, signature)
+
+
+def protect(
+    state: ChannelState, m: Manifest
+) -> AbstractContextManager[None, bool | None]:
+    return state.protect(m.platform, m.sha, (f.sha256 for f in m.files))
 
 
 def version_key(platform: str, sha: str) -> str:
@@ -233,7 +240,11 @@ def publish_body(
     old = manifest.parse(body)
     if old.platform != platform:
         raise ManifestError(f"manifest is for {old.platform}, not {platform}")
-    with state.publishing(channel, platform, now) as lease:
+    with protect(state, old), state.publishing(channel, platform, now) as lease:
+        # The caller may have read the body before a sweep removed it. Check again after
+        # registering its references, before a channel can name the version.
+        if stored_body(store, signer, platform, old.sha) != body:
+            raise Refused(f"stored manifest for {old.sha[:12]} on {platform} changed")
         installer = installer_for(store, old) if channel == "public" else None
         lease.update(reserve)
         new = manifest.build(
