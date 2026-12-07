@@ -85,7 +85,7 @@ pub(crate) struct Sequence<M> {
     pub(super) plain: Vec<(u8, u8)>,
     pub(super) steps: Vec<Step<M>>,
     /// Concrete unrestricted mana spent from the pool on the final cost.
-    pub(super) final_spend: [u32; KINDS],
+    pub(super) final_spend: [M; KINDS],
     /// Concrete restricted mana from `steps` spent on the final cost.
     pub(super) restricted_spend: [u32; KINDS],
 }

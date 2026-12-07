@@ -203,9 +203,11 @@ pub(crate) fn mana_ability_multiplied<L: Layout>(
     activation: impl FnOnce() -> PendingTrigger<L>,
     ability: &'static Ability,
     color: ManaColor,
-    multiplier: u8,
+    multiplier: u64,
     words: Option<Words>,
 ) -> Result<(), Full> {
+    use beryl_kernel::{Number as _, UnsignedNumber as _};
+
     crate::coverage::hit(ability);
     if let Behavior::Data(&Effect::AddMana {
         player: Players::You,
@@ -213,10 +215,13 @@ pub(crate) fn mana_ability_multiplied<L: Layout>(
     }) = ability.body()
     {
         debug_assert!(mana.includes(color));
-        let amount = mana.amount.checked_mul(multiplier).ok_or(Full::here())?;
+        let amount = u64::from(mana.amount)
+            .checked_mul(multiplier)
+            .ok_or(Full::here())?;
+        let amount = L::Mana::try_from_u64(amount).ok_or(Full::here())?;
         let activation = activation();
         let (player, source) = (activation.of.controller.seat(), activation.of.source);
-        let added = s.add_mana(player, source, color, L::Mana::from(amount))?;
+        let added = s.add_mana(player, source, color, amount)?;
         sink.note_from(source, added);
         return layers::refresh(s, t, sink);
     }
@@ -229,9 +234,9 @@ pub(crate) fn mana_ability_multiplied<L: Layout>(
         let slot = source.filter(|&r| s.is_current(r)).map(|r| r.slot);
         for term in ability.product() {
             let amount = if let beryl_card::Amount::Fixed(n) = term.amount {
-                n
+                u64::from(n)
             } else if let Some(sl) = slot {
-                amount_through(s, t, sl, term.amount, words)?
+                counted_amount_through(s, t, sl, term.amount, words.unwrap_or_default())?.to_u64()
             } else {
                 0
             };
@@ -239,6 +244,7 @@ pub(crate) fn mana_ability_multiplied<L: Layout>(
                 continue;
             }
             let scaled = amount.checked_mul(multiplier).ok_or(Full::here())?;
+            let scaled = L::Mana::try_from_u64(scaled).ok_or(Full::here())?;
             let kind = match term.kinds {
                 beryl_card::Kinds::Fixed(bits) if bits.is_power_of_two() => {
                     ManaColor::ALL[bits.trailing_zeros() as usize]
@@ -247,21 +253,20 @@ pub(crate) fn mana_ability_multiplied<L: Layout>(
                 | beryl_card::Kinds::CouldProduce(_)
                 | beryl_card::Kinds::ColorsOfExiledWithThis => color,
             };
-            let added = s.add_mana(player, source, kind, L::Mana::from(scaled))?;
+            let added = s.add_mana(player, source, kind, scaled)?;
             sink.note_from(source, added);
         }
         return layers::refresh(s, t, sink);
     }
     let activation = activation();
     let (player, source) = (activation.of.controller.seat(), activation.of.source);
-    let extra = ability
-        .produces()
-        .amount
+    let extra = u64::from(ability.produces().amount)
         .checked_mul(multiplier - 1)
         .ok_or(Full::here())?;
+    let extra = L::Mana::try_from_u64(extra).ok_or(Full::here())?;
     mana_ability(s, t, sink, || activation, ability, color, words)?;
-    if extra > 0 {
-        let added = s.add_mana(player, source, color, L::Mana::from(extra))?;
+    if !extra.is_zero() {
+        let added = s.add_mana(player, source, color, extra)?;
         sink.note_from(source, added);
     }
     Ok(())
@@ -466,7 +471,9 @@ pub(crate) fn mana_product_amount<L: Layout>(
     player: Seat,
     amount: Amount,
     words: Words,
-) -> Result<u8, Full> {
+) -> Result<L::Mana, Full> {
+    use beryl_kernel::{Number as _, UnsignedNumber as _};
+
     let subject = PendingTrigger {
         of: AbilityRef {
             source: Some(source),
@@ -475,9 +482,8 @@ pub(crate) fn mana_product_amount<L: Layout>(
         },
         ..PendingTrigger::default()
     };
-    without_resolution(s, t, &subject, Some(words), |scene| {
-        scene.byte_amount(amount)
-    })
+    let count = without_resolution(s, t, &subject, Some(words), |scene| scene.amount(amount))?;
+    L::Mana::try_from_u64(count.to_u64()).ok_or(Full::here())
 }
 
 /// Like [`amount_through`], with the layout's width for counted amounts.

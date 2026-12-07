@@ -145,8 +145,8 @@ impl<N: Number> Groups<N> {
 
 /// Enough eligible units to cover these symbols. Stop as soon as their need is met.
 #[inline]
-fn covers<N: Number>(groups: impl Iterator<Item = (u8, N)>, mask: u8, need: u32) -> bool {
-    let mut missing = i64::from(need);
+fn covers<N: Number>(groups: impl Iterator<Item = (u8, N)>, mask: u8, need: u64) -> bool {
+    let mut missing = i64::try_from(need).expect("symbol counts fit in i64");
     for (kinds, n) in groups {
         if kinds & mask != 0 {
             missing -= n.to_i64();
@@ -171,7 +171,7 @@ fn covers<N: Number>(groups: impl Iterator<Item = (u8, N)>, mask: u8, need: u32)
 /// several mana of one kind it chooses counts as several independent units, which colorless
 /// rocks are.
 #[inline]
-fn pays(cost: ManaCost<impl UnsignedNumber>, total: u64, cover: impl Fn(u8, u32) -> bool) -> bool {
+fn pays(cost: ManaCost<impl UnsignedNumber>, total: u64, cover: impl Fn(u8, u64) -> bool) -> bool {
     debug_assert_eq!(cost.x, 0, "X is announced before payment");
     if !cost.hybrid.is_empty() {
         return pays_hybrid(cost, total, cover);
@@ -200,10 +200,10 @@ pub(super) fn symbol_kinds(cost: ManaCost<impl UnsignedNumber>) -> u8 {
 
 /// How many colored and colorless symbols of `cost` are of the kinds in `mask`.
 #[inline]
-fn symbols_in(cost: ManaCost<impl UnsignedNumber>, mask: u8) -> u32 {
+fn symbols_in(cost: ManaCost<impl UnsignedNumber>, mask: u8) -> u64 {
     (0..KINDS)
         .filter(|&k| mask & (1 << k) != 0)
-        .map(|k| u32::from(cost.symbols[k]))
+        .map(|k| u64::from(cost.symbols[k]))
         .sum()
 }
 
@@ -220,7 +220,7 @@ fn symbols_in(cost: ManaCost<impl UnsignedNumber>, mask: u8) -> u32 {
 fn pays_hybrid(
     cost: ManaCost<impl UnsignedNumber>,
     total: u64,
-    cover: impl Fn(u8, u32) -> bool,
+    cover: impl Fn(u8, u64) -> bool,
 ) -> bool {
     if total < cost.total(0) {
         return false;
@@ -231,8 +231,8 @@ fn pays_hybrid(
         let need = symbols_in(cost, mask)
             + (cost.hybrid.pairs())
                 .filter(|&(pair, _)| pair & !mask == 0)
-                .map(|(_, n)| u32::from(n))
-                .sum::<u32>();
+                .map(|(_, n)| u64::from(n))
+                .sum::<u64>();
         if !cover(mask, need) {
             return false;
         }
@@ -247,6 +247,31 @@ fn pays_hybrid(
 /// Saturating sum of a player's six mana buckets.
 pub(super) fn sum_mana<M: UnsignedNumber>(a: [M; KINDS]) -> u64 {
     a.into_iter().fold(0, |s, n| s.saturating_add(n.to_u64()))
+}
+
+/// The units `plan` spends that leave no choice: its floating mana, the mana that remembers it
+/// spends and each tapped source of one mana. With `MEMORY`, as in `solver::walk`.
+pub(super) fn fixed_units<L: Layout, const MEMORY: bool>(
+    sources: &Sources<L>,
+    plan: &Plan<L>,
+) -> Supply<L> {
+    let mut units = Supply::<L>::NONE;
+    for (k, &n) in plan.spend.iter().enumerate() {
+        units.add(1 << k, L::mana_supply(n));
+    }
+    if MEMORY {
+        for (i, &(_, kind, _)) in sources.remembered().iter().enumerate() {
+            if plan.remembered & (1 << i) != 0 {
+                units.add(1 << kind, 1_u8.into());
+            }
+        }
+    }
+    for (c, &taps) in sources.classes().iter().zip(plan.taps.iter()) {
+        if c.amount == 1 {
+            units.add(c.kinds, taps.into());
+        }
+    }
+    units
 }
 
 #[inline]

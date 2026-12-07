@@ -3,7 +3,7 @@
 //! Implements: CR 106.3
 
 use beryl_card::{Amount, ChosenKind, Players, Prompt};
-use beryl_kernel::{Number, chosen::ChosenValue};
+use beryl_kernel::{Number, UnsignedNumber as _, chosen::ChosenValue};
 
 use crate::bitboard::Bitboard;
 use crate::card::{ManaColor, ManaSet, Purpose, Stop};
@@ -24,11 +24,9 @@ pub fn add<L: Layout>(
     player: Seat,
     source: Option<ObjectRef<L>>,
     color: ManaColor,
-    amount: u8,
+    amount: L::Mana,
 ) -> Result<(), Full> {
-    let added = game
-        .state
-        .add_mana(player, source, color, L::Mana::from(amount))?;
+    let added = game.state.add_mana(player, source, color, amount)?;
     game.sink.note(added);
     Ok(())
 }
@@ -45,12 +43,14 @@ pub(crate) fn add_instruction<L: Layout>(
 ) -> Result<Outcome<L>, Full> {
     let (source, color) = (run.resolution().entry.object(), run.resolution().mana);
     debug_assert!(mana.includes(color));
-    let mut added = 0;
+    let mut added = L::Count::ZERO;
+    let amount = L::Mana::from(mana.amount);
+    let count = L::Count::from(mana.amount);
     for player in run.in_turn_order(players) {
-        add(run.game(), player, source, color, mana.amount)?;
-        added += u32::from(mana.amount);
+        add(run.game(), player, source, color, amount)?;
+        added = added.checked_add(count).ok_or(Full::here())?;
     }
-    Outcome::of(Bitboard::EMPTY, added)
+    Ok(Outcome::of_count(Bitboard::EMPTY, added))
 }
 
 /// [`Effect::AddProduct`](beryl_card::Effect::AddProduct): "[Player] adds [the mana ability's
@@ -65,7 +65,7 @@ pub(crate) fn add_product_instruction<L: Layout>(
     let resolution = run.resolution();
     let (source, chosen) = (resolution.entry.object(), resolution.mana);
     let terms = resolution.ability.product();
-    let mut added = 0;
+    let mut added = L::Count::ZERO;
     for term in terms {
         let kind = match term.kinds {
             beryl_card::Kinds::Fixed(bits) if bits.is_power_of_two() => {
@@ -99,13 +99,14 @@ pub(crate) fn add_product_instruction<L: Layout>(
                 chosen
             }
         };
-        let amount = run.scene().byte_amount(term.amount)?;
+        let count = run.scene().amount(term.amount)?;
+        let amount = L::Mana::try_from_u64(count.to_u64()).ok_or(Full::here())?;
         for player in run.in_turn_order(players) {
             add(run.game(), player, source, kind, amount)?;
-            added += u32::from(amount);
+            added = added.checked_add(count).ok_or(Full::here())?;
         }
     }
-    Outcome::of(Bitboard::EMPTY, added)
+    Ok(Outcome::of_count(Bitboard::EMPTY, added))
 }
 
 /// [`Effect::AddManaOfKind`](beryl_card::Effect::AddManaOfKind): "[Player] adds [amount]
@@ -117,16 +118,15 @@ pub(crate) fn add_of_kind_instruction<L: Layout>(
     kind: ManaColor,
     amount: Amount,
 ) -> Result<Outcome<L>, Full> {
-    let (source, amount) = (
-        run.resolution().entry.object(),
-        run.scene().byte_amount(amount)?,
-    );
-    let mut added = 0;
+    let source = run.resolution().entry.object();
+    let count = run.scene().amount(amount)?;
+    let amount = L::Mana::try_from_u64(count.to_u64()).ok_or(Full::here())?;
+    let mut added = L::Count::ZERO;
     for player in run.in_turn_order(players) {
         add(run.game(), player, source, kind, amount)?;
-        added += u32::from(amount);
+        added = added.checked_add(count).ok_or(Full::here())?;
     }
-    Outcome::of(Bitboard::EMPTY, added)
+    Ok(Outcome::of_count(Bitboard::EMPTY, added))
 }
 
 /// [`Effect::AddManaInAnyCombination`](beryl_card::Effect::AddManaInAnyCombination):
@@ -176,7 +176,13 @@ pub(crate) fn add_in_any_combination_instruction<L: Layout>(
         }
     }
     for &(player, kind) in picks.as_slice() {
-        add(run.game(), player, source, ManaColor::ALL[kind], 1)?;
+        add(
+            run.game(),
+            player,
+            source,
+            ManaColor::ALL[kind],
+            L::Mana::ONE,
+        )?;
     }
     Ok(outcome)
 }

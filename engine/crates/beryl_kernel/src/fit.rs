@@ -432,6 +432,21 @@ impl<L: Layout> State<L> {
                 }
                 Ok(())
             }
+            Pending::ManaType(choice) => {
+                fits_number::<M::Mana>("mana type remaining", choice.remaining.to_i64())?;
+                fits_number::<M::Mana>("mana type per choice", choice.per_choice.to_i64())?;
+                if let Some(p) = choice.production {
+                    fits_number::<M::Mana>("mana production multiplier", p.multiplier.to_i64())?;
+                    fits_number::<M::Mana>(
+                        "mana production type produced",
+                        p.type_produced.to_i64(),
+                    )?;
+                    for n in p.fixed {
+                        fits_number::<M::Mana>("mana production fixed", n.to_i64())?;
+                    }
+                }
+                Ok(())
+            }
             Pending::None
             | Pending::PlayOrDraw { .. }
             | Pending::Mulligans
@@ -446,7 +461,6 @@ impl<L: Layout> State<L> {
             | Pending::EnterPaying { .. }
             | Pending::ManaColor { .. }
             | Pending::Outlet { .. }
-            | Pending::ManaType(_)
             | Pending::ManaPrice { .. }
             | Pending::Companion { .. }
             | Pending::CompanionPayment { .. }

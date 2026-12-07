@@ -19,21 +19,26 @@ use beryl_card::{
     Ability, AbilityKind, Added, Amount, Behavior, Filter, Kinds, ManaChange, ManaColor, Tapped,
     Words,
 };
+use beryl_kernel::Number as _;
 use beryl_kernel::event::Replaces;
 
 use super::KINDS;
+
+/// Maximum mana amount or multiplier tracked in [`MatchingChanges`], matching `Large::ManaSupply`'s
+/// `i64::MAX` cap.
+const MAX_CHANGE_AMOUNT: u64 = i64::MAX as u64;
 
 /// Additional mana and multipliers contributed by all live mana-changing effects and permanent
 /// abilities when a permanent is tapped for mana.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct MatchingChanges {
     /// Fixed additional mana of each kind ([`Added::Of`]).
-    pub(super) fixed: [u8; KINDS],
+    pub(super) fixed: [u64; KINDS],
     /// Count of triggered mana abilities that add one mana of any type the tap produced
     /// ([`Added::TypeProduced`]).
-    pub(super) type_produced: u8,
+    pub(super) type_produced: u64,
     /// Product of all matching [`ManaChange::Multiplies`] replacement effects (1 when none).
-    pub(super) multiplier: u8,
+    pub(super) multiplier: u64,
 }
 
 impl Default for MatchingChanges {
@@ -48,11 +53,12 @@ impl Default for MatchingChanges {
 
 impl MatchingChanges {
     /// Total extra mana when the tapped ability produced only `color`.
-    pub(super) fn add_for_single_color(mut self, color: ManaColor) -> Result<[u8; KINDS], Full> {
+    pub(super) fn add_for_single_color(mut self, color: ManaColor) -> Result<[u64; KINDS], Full> {
         if self.type_produced > 0 {
             let k = color.index();
             self.fixed[k] = self.fixed[k]
                 .checked_add(self.type_produced)
+                .filter(|&n| n <= MAX_CHANGE_AMOUNT)
                 .ok_or(Full::here())?;
         }
         Ok(self.fixed)
@@ -241,7 +247,11 @@ fn apply<L: Layout>(
         match *change.change {
             ManaChange::Adds { added, .. } => record_added(&mut out, added)?,
             ManaChange::Multiplies { by, .. } => {
-                out.multiplier = out.multiplier.checked_mul(by).ok_or(Full::here())?;
+                out.multiplier = out
+                    .multiplier
+                    .checked_mul(u64::from(by))
+                    .filter(|&m| m <= MAX_CHANGE_AMOUNT)
+                    .ok_or(Full::here())?;
             }
         }
     }
@@ -252,10 +262,17 @@ fn record_added(out: &mut MatchingChanges, added: Added) -> Result<(), Full> {
     match added {
         Added::Of(mana) => {
             let k = mana.colors.trailing_zeros() as usize;
-            out.fixed[k] = out.fixed[k].checked_add(mana.amount).ok_or(Full::here())?;
+            out.fixed[k] = out.fixed[k]
+                .checked_add(u64::from(mana.amount))
+                .filter(|&n| n <= MAX_CHANGE_AMOUNT)
+                .ok_or(Full::here())?;
         }
         Added::TypeProduced => {
-            out.type_produced = out.type_produced.checked_add(1).ok_or(Full::here())?;
+            out.type_produced = out
+                .type_produced
+                .checked_add(1)
+                .filter(|&n| n <= MAX_CHANGE_AMOUNT)
+                .ok_or(Full::here())?;
         }
     }
     Ok(())
@@ -454,25 +471,26 @@ pub(super) fn append_extra_mana<M: beryl_kernel::UnsignedNumber>(
     terms: &mut [super::rich::EvaluatedTerm<M>; 8],
     fixed_start: usize,
     count: &mut usize,
-    extra: [u8; KINDS],
+    extra: [u64; KINDS],
 ) -> Result<(), Full> {
     for (k, &n) in extra.iter().enumerate() {
         if n == 0 {
             continue;
         }
+        let amount = M::try_from_u64(n).ok_or(Full::here())?;
         let mask = 1u8 << k;
         if let Some(existing) = terms[fixed_start..*count]
             .iter_mut()
             .find(|t| t.kinds == mask && !t.uniform)
         {
-            existing.amount = existing.amount.checked_add(n.into()).ok_or(Full::here())?;
+            existing.amount = existing.amount.checked_add(amount).ok_or(Full::here())?;
         } else {
             if *count >= terms.len() {
                 return Err(Full::here());
             }
             terms[*count] = super::rich::EvaluatedTerm {
                 kinds: mask,
-                amount: n.into(),
+                amount,
                 uniform: false,
             };
             *count += 1;
@@ -495,12 +513,13 @@ pub(super) fn add_extra<L: Layout>(
     sink: &mut Sink<L>,
     source: impl Into<ObjectRef<L>>,
     player: Seat,
-    extra: [u8; KINDS],
+    extra: [u64; KINDS],
 ) -> Result<(), Full> {
     let source = Some(source.into());
     for (k, &n) in extra.iter().enumerate() {
         if n > 0 {
-            let added = s.add_mana(player, source, ManaColor::ALL[k], L::Mana::from(n))?;
+            let amount = L::Mana::try_from_u64(n).ok_or(Full::here())?;
+            let added = s.add_mana(player, source, ManaColor::ALL[k], amount)?;
             sink.note_from(source, added);
         }
     }

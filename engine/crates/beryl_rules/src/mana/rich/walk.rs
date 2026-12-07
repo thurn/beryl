@@ -101,7 +101,7 @@ pub(super) struct WalkCost {
 }
 
 impl WalkCost {
-    pub(super) fn new(cost: ManaCost<u32>) -> Self {
+    pub(super) fn new(cost: ManaCost<u64>) -> Self {
         Self {
             exact_total: cost.total(0),
             minimum_symbols: cost.map_generic(|_| 0),
@@ -387,11 +387,11 @@ pub(super) fn restricted_units<L: Layout>(sources: &Sources<L>, ch: &Chosen<L>) 
 /// `cost` less what the mana `ch` chose (plus any `extra_restricted` from priced steps) that pays
 /// only the cost pays of it, together with how much restricted mana from steps was spent.
 pub(super) fn after_restricted<L: Layout>(
-    cost: ManaCost<u32>,
+    cost: ManaCost<u64>,
     sources: &Sources<L>,
     ch: &Chosen<L>,
     extra_restricted: [u32; KINDS],
-) -> (ManaCost<u32>, [u32; KINDS]) {
+) -> (ManaCost<u64>, [u32; KINDS]) {
     let mut cost = cost;
     for (ri, &(_, kind, _)) in sources.remembered().iter().enumerate() {
         if ch.rem_used & (1 << ri) != 0 {

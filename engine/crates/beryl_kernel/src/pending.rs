@@ -16,15 +16,15 @@ use crate::state::State;
 
 /// The mana still to add from an ability activated at priority.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct ManaProduction {
+pub struct ManaProduction<L: Layout = Small> {
     /// Text changes of the ability while its source was still in play.
     pub words: beryl_card::Words,
     /// The colors linked to the source before paying any sacrifice cost.
     pub exiled_colors: u8,
     pub terms: &'static [beryl_card::Term],
-    pub multiplier: u8,
-    pub fixed: [u8; 6],
-    pub type_produced: u8,
+    pub multiplier: L::Mana,
+    pub fixed: [L::Mana; 6],
+    pub type_produced: L::Mana,
     pub produced: u8,
 }
 
@@ -37,11 +37,11 @@ pub struct ManaType<L: Layout> {
     /// The offered kinds, a bit per mana color index.
     pub kinds: u8,
     /// The number of choices left for this term or for triggered additions.
-    pub remaining: u8,
+    pub remaining: L::Mana,
     /// The units of the chosen kind added by each answer.
-    pub per_choice: u8,
+    pub per_choice: L::Mana,
     /// The rest of the activated ability, when this choice contributes to its product.
-    pub production: Option<ManaProduction>,
+    pub production: Option<ManaProduction<L>>,
 }
 
 /// The step a spell's casting or an ability's activation has reached

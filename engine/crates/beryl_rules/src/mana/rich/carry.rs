@@ -40,7 +40,7 @@ pub(in crate::mana) fn pay<L: Layout>(
             if plan.remembered & (1 << i) != 0 {
                 remembered::spend(s, t, player, usize::from(at), paying)?;
                 spent[usize::from(kind)] = spent[usize::from(kind)]
-                    .checked_add(1)
+                    .checked_add(L::Mana::ONE)
                     .ok_or(Full::here())?;
             }
         }
@@ -111,16 +111,12 @@ pub(in crate::mana) fn pay<L: Layout>(
     let rem_spend = steps.restricted_spend;
     debug_assert_eq!(rem_spend, [0; KINDS]);
     for (k, &n) in seq.final_spend.iter().enumerate() {
-        if n > 0 {
-            s.spend_mana(
-                player,
-                ManaColor::ALL[k],
-                L::Mana::try_from_i64(n.into()).ok_or(Full::here())?,
-            );
+        if !n.is_zero() {
+            s.spend_mana(player, ManaColor::ALL[k], n);
         }
     }
     debug_assert_eq!(s.player(player).mana().amounts(), plan.left);
-    spent_amounts::<L>(spent)
+    Ok(spent)
 }
 
 /// The steps of a rich plan's sequence as they are carried out: the permanents each extra
@@ -131,7 +127,7 @@ struct Steps<'a, L: Layout> {
     slots: Vec<Vec<L::Slot>>,
     used: [usize; CLASSES],
     restricted_spend: [u32; KINDS],
-    spent: &'a mut [u32; KINDS],
+    spent: &'a mut [L::Mana; KINDS],
 }
 
 impl<L: Layout> Steps<'_, L> {
@@ -181,20 +177,14 @@ impl<L: Layout> Steps<'_, L> {
                 if self.restricted_spend[k] > 0 {
                     remembered::spend(s, t, player, at, paying)?;
                     self.restricted_spend[k] -= 1;
-                    self.spent[k] = self.spent[k].checked_add(1).ok_or(Full::here())?;
+                    self.spent[k] = self.spent[k]
+                        .checked_add(L::Mana::ONE)
+                        .ok_or(Full::here())?;
                 }
             }
         }
         Ok(())
     }
-}
-
-fn spent_amounts<L: Layout>(spent: [u32; KINDS]) -> Result<[L::Mana; KINDS], Full> {
-    let mut amounts = [L::Mana::ZERO; KINDS];
-    for (amount, used) in amounts.iter_mut().zip(spent) {
-        *amount = L::Mana::try_from_i64(used.into()).ok_or(Full::here())?;
-    }
-    Ok(amounts)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -282,7 +272,7 @@ pub(in crate::mana) fn activate_extra_step<L: Layout>(
                 } else {
                     // The fixed and type-produced additions can total more than one event holds.
                     super::super::changes::add_extra(s, sink, permanent, player, changes.fixed)?;
-                    let extra = L::Mana::from(changes.type_produced);
+                    let extra = L::Mana::try_from_u64(changes.type_produced).ok_or(Full::here())?;
                     let added = s.add_mana(player, Some(source), color, extra)?;
                     sink.note_from(Some(source), added);
                 }

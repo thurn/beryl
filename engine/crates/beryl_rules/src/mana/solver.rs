@@ -23,6 +23,7 @@ use super::colors;
 use super::lookahead::{Later, later_costs, looking_ahead, still_payable};
 use super::remembered::Paying;
 use super::sources::{Class, Sources};
+pub(super) use super::units::fixed_units;
 use super::{CLASSES, KINDS, Taps, units::Supply, units::sum_mana};
 pub(super) use choice::RankedPlans;
 use choice::Rating;
@@ -39,8 +40,19 @@ pub(super) fn each_plan<L: Layout>(
     sources: &Sources<L>,
     f: &mut dyn FnMut(&Plan<L>) -> bool,
 ) -> Result<(), Full> {
-    let total = cost.total(0);
-    let pool_sum = sum_mana(pool);
+    if super::big_pool::should_use::<L>(sum_mana(pool), cost.total(0)) {
+        return super::big_pool::each_plan(cost, pool, sources, f);
+    }
+    each_plan_plain(cost, pool, sources, f)
+}
+
+pub(super) fn each_plan_plain<L: Layout>(
+    cost: ManaCost<impl UnsignedNumber>,
+    pool: [L::Mana; KINDS],
+    sources: &Sources<L>,
+    f: &mut dyn FnMut(&Plan<L>) -> bool,
+) -> Result<(), Full> {
+    let (total, pool_sum) = (cost.total(0), sum_mana(pool));
     let mut rem = pool_sum;
     if sources.has_memory() {
         rem = rem.saturating_add(u64::try_from(sources.remembered().len()).unwrap_or(u64::MAX));
@@ -205,31 +217,6 @@ fn walk<L: Layout, const MEMORY: bool>(
     }
     plan.taps[i] = 0;
     Ok(true)
-}
-
-/// The units `plan` spends that leave no choice: its floating mana, the mana that remembers it
-/// spends and each tapped source of one mana. With `MEMORY`, as in [`walk`].
-pub(super) fn fixed_units<L: Layout, const MEMORY: bool>(
-    sources: &Sources<L>,
-    plan: &Plan<L>,
-) -> Supply<L> {
-    let mut units = Supply::<L>::NONE;
-    for (k, &n) in plan.spend.iter().enumerate() {
-        units.add(1 << k, L::mana_supply(n));
-    }
-    if MEMORY {
-        for (i, &(_, kind, _)) in sources.remembered().iter().enumerate() {
-            if plan.remembered & (1 << i) != 0 {
-                units.add(1 << kind, 1_u8.into());
-            }
-        }
-    }
-    for (c, &taps) in sources.classes().iter().zip(plan.taps.iter()) {
-        if c.amount == 1 {
-            units.add(c.kinds, taps.into());
-        }
-    }
-    units
 }
 
 /// How many units each tapped class spends under `plan`, and whether those units with `fixed`

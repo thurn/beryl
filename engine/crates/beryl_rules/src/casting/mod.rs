@@ -33,6 +33,7 @@ pub mod start;
 mod steps;
 mod targets;
 mod timing;
+mod x_options;
 
 pub(crate) use adventure::finish_adventure;
 pub use convoke::card_pays as pays_with_objects;

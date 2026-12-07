@@ -53,7 +53,7 @@ impl FreeCapacity {
             // kind itself (see CR 106.12a).
             for (k, mut amount) in available.into_iter().enumerate() {
                 if own & (1 << k) != 0 {
-                    amount += u64::from(act.type_produced);
+                    amount = amount.saturating_add(act.type_produced.to_u64());
                 }
                 by_kind[k] = by_kind[k].max(amount);
                 if makes_most {

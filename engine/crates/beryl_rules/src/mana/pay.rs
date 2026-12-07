@@ -20,8 +20,9 @@ use beryl_kernel::reference::Permanent;
 use super::KINDS;
 use super::colors;
 use super::remembered::{self, Paying};
-use super::solver::{Plan, PlanRef, fixed_units, lowest_kind, spent_by_class};
+use super::solver::{Plan, PlanRef, lowest_kind, spent_by_class};
 use super::sources::{Class, Sources, allowed};
+use super::units::fixed_units;
 
 /// Pays `cost` by `plan`: activates the mana abilities of its sources and spends their mana.
 ///

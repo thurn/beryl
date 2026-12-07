@@ -174,7 +174,7 @@ fn run_search<L: Layout>(
     let free = Free::of(sources)?;
     let mut ctx = PlanSearch {
         init_pool: s.player(player).mana().amounts(),
-        cost: cost.map_generic(beryl_kernel::UnsignedNumber::to_u32_saturating),
+        cost: cost.map_generic(beryl_kernel::UnsignedNumber::to_u64),
         sources,
         options,
         sequence: Sequence::default(),
@@ -203,7 +203,7 @@ struct PlanSearch<
     F: FnMut(Plan<L>, &mut Sequence<L::Mana>, &[u8; CLASSES], &mut bool, &mut bool),
 > {
     init_pool: [L::Mana; KINDS],
-    cost: ManaCost<u32>,
+    cost: ManaCost<u64>,
     sources: &'a Sources<L>,
     /// Every activation of every extra with a priced ability, for each thing it can make.
     options: Vec<Priced<L::Mana>>,
@@ -372,12 +372,12 @@ impl<L: Layout, F: FnMut(Plan<L>, &mut Sequence<L::Mana>, &[u8; CLASSES], &mut b
         } else {
             (self.cost, [0; KINDS])
         };
-        let Some(final_spend) = exact_concrete_spend(pool, rest) else {
+        let Some(final_spend) = exact_concrete_spend::<L::Mana>(pool, rest) else {
             return false;
         };
         let mut left = pool;
         for (l, &s) in left.iter_mut().zip(&final_spend) {
-            *l -= L::Mana::try_from_i64(s.into()).expect("bounded by the pool");
+            *l -= s;
         }
         let found = Plan {
             spend: [L::Mana::ZERO; KINDS],
@@ -520,14 +520,14 @@ fn removing_any_falls_short<L: Layout>(
     least.is_none_or(|least| total - least < cost)
 }
 
-fn exact_concrete_spend(
-    avail: [impl beryl_kernel::UnsignedNumber; KINDS],
+fn exact_concrete_spend<M: beryl_kernel::UnsignedNumber>(
+    avail: [M; KINDS],
     cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
-) -> Option<[u32; KINDS]> {
-    let mut spend = [0u32; KINDS];
-    let mut left = avail.map(beryl_kernel::UnsignedNumber::to_u32_saturating);
+) -> Option<[M; KINDS]> {
+    let mut spend = [0u64; KINDS];
+    let mut left = avail.map(beryl_kernel::UnsignedNumber::to_u64);
     for (k, &need) in cost.symbols.iter().enumerate() {
-        let need = u32::from(need);
+        let need = u64::from(need);
         if left[k] < need {
             return None;
         }
@@ -546,28 +546,35 @@ fn exact_concrete_spend(
             return None;
         }
     }
-    let mut generic = beryl_kernel::UnsignedNumber::to_u32_saturating(cost.generic);
+    let mut generic = cost.generic.to_u64();
     for k in 0..KINDS {
         let take = left[k].min(generic);
         left[k] -= take;
         spend[k] += take;
         generic -= take;
     }
-    (generic == 0).then_some(spend)
+    if generic != 0 {
+        return None;
+    }
+    let mut out = [M::ZERO; KINDS];
+    for (dst, s) in out.iter_mut().zip(spend) {
+        *dst = M::try_from_u64(s)?;
+    }
+    Some(out)
 }
 
 fn pay_hybrids(
     hybrids: &[(u8, u8)],
     ix: usize,
-    left: &mut [u32; KINDS],
-    spend: &mut [u32; KINDS],
+    left: &mut [u64; KINDS],
+    spend: &mut [u64; KINDS],
 ) -> bool {
     let Some(&(pair, count)) = hybrids.get(ix) else {
         return true;
     };
     let a = pair.trailing_zeros() as usize;
     let b = (pair & !(1 << a)).trailing_zeros() as usize;
-    let count = u32::from(count);
+    let count = u64::from(count);
     let max_a = left[a].min(count);
     for na in (0..=max_a).rev() {
         let nb = count - na;

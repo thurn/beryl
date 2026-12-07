@@ -14,6 +14,7 @@ use crate::table::{Capability, GameTable};
 use beryl_card::Kinds;
 use beryl_kernel::chosen::ChosenValue;
 use beryl_kernel::reference::Permanent;
+use beryl_kernel::{Number as _, UnsignedNumber as _};
 
 use super::changes::{self, MatchingChanges};
 use super::solver::lowest_kind;
@@ -63,6 +64,10 @@ pub(super) fn activate_product<L: Layout>(
         event::move_one(s, t, sink, slot, Zone::Graveyard, event::Reason::Sacrifice)?;
     }
     crate::coverage::hit(printed);
+    let mut fixed = [L::Mana::ZERO; 6];
+    for (dst, &n) in fixed.iter_mut().zip(&changes.fixed) {
+        *dst = L::Mana::try_from_u64(n).ok_or(Full::here())?;
+    }
     continue_product(
         s,
         t,
@@ -73,9 +78,9 @@ pub(super) fn activate_product<L: Layout>(
             words,
             exiled_colors: linked_colors,
             terms,
-            multiplier: changes.multiplier,
-            fixed: changes.fixed,
-            type_produced: changes.type_produced,
+            multiplier: L::Mana::try_from_u64(changes.multiplier).ok_or(Full::here())?,
+            fixed,
+            type_produced: L::Mana::try_from_u64(changes.type_produced).ok_or(Full::here())?,
             produced: 0,
         },
     )
@@ -87,17 +92,17 @@ fn continue_product<L: Layout>(
     sink: &mut Sink<L>,
     source: ObjectRef<L>,
     player: Seat,
-    mut production: ManaProduction,
+    mut production: ManaProduction<L>,
 ) -> Result<(), Full> {
     let words = production.words;
     while let Some((term, later)) = production.terms.split_first() {
         production.terms = later;
         let amount = if let Amount::Fixed(n) = term.amount {
-            n
+            L::Mana::from(n)
         } else {
             crate::interpret::mana_product_amount(s, t, source, player, term.amount, words)?
         };
-        if amount == 0 {
+        if amount.is_zero() {
             continue;
         }
         let kinds = match term.kinds {
@@ -109,11 +114,13 @@ fn continue_product<L: Layout>(
             continue;
         }
         let scaled = amount
-            .checked_mul(production.multiplier)
+            .to_u64()
+            .checked_mul(production.multiplier.to_u64())
             .ok_or(Full::here())?;
+        let scaled = L::Mana::try_from_u64(scaled).ok_or(Full::here())?;
         if !kinds.is_power_of_two() {
             let (remaining, per_choice) = if term.uniform {
-                (1, scaled)
+                (L::Mana::ONE, scaled)
             } else {
                 (amount, production.multiplier)
             };
@@ -143,9 +150,15 @@ fn continue_product<L: Layout>(
     if kinds == 0 {
         return crate::continuous::layers::refresh(s, t, sink);
     }
-    changes::add_extra(s, sink, source, player, production.fixed)?;
+    changes::add_extra(
+        s,
+        sink,
+        source,
+        player,
+        production.fixed.map(beryl_kernel::UnsignedNumber::to_u64),
+    )?;
     let remaining = production.type_produced;
-    if remaining > 0 {
+    if !remaining.is_zero() {
         if kinds.is_power_of_two() {
             add(
                 s,
@@ -161,7 +174,7 @@ fn continue_product<L: Layout>(
                 player,
                 kinds,
                 remaining,
-                per_choice: 1,
+                per_choice: L::Mana::ONE,
                 production: None,
             }));
         }
@@ -199,8 +212,8 @@ pub(crate) fn choose_mana_type<L: Layout>(
     if let Some(production) = &mut choice.production {
         production.produced |= 1 << color.index();
     }
-    choice.remaining -= 1;
-    if choice.remaining > 0 {
+    choice.remaining -= L::Mana::ONE;
+    if !choice.remaining.is_zero() {
         s.ask(Pending::ManaType(choice));
     } else if let Some(production) = choice.production {
         return continue_product(s, t, sink, choice.source, choice.player, production);
@@ -214,10 +227,10 @@ fn add<L: Layout>(
     source: ObjectRef<L>,
     player: Seat,
     color: ManaColor,
-    amount: u8,
+    amount: L::Mana,
 ) -> Result<(), Full> {
     let source = Some(source);
-    let added = s.add_mana(player, source, color, L::Mana::from(amount))?;
+    let added = s.add_mana(player, source, color, amount)?;
     sink.note_from(source, added);
     Ok(())
 }

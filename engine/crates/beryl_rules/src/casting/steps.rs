@@ -25,7 +25,7 @@ use crate::state::{
 };
 use crate::table::{Capability, GameTable};
 
-use super::costs::{Payability, spent_by_entry, total_cost, x_range_start};
+use super::costs::{spent_by_entry, total_cost, x_range_start};
 use super::divide;
 use super::graveyard;
 use super::mana_payment;
@@ -563,45 +563,6 @@ pub(super) fn ability_event<L: Layout>(entry: &StackEntry<L>) -> Event<L> {
     }
 }
 
-/// The X values the payment can still cover, from the least allowed, counting the creatures
-/// and artifacts convoke and improvise may tap.
-#[allow(
-    clippy::disallowed_methods,
-    reason = "reads the face being cast (see CR 709.3b)"
-)]
-fn x_options<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    c: &Casting<L>,
-) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
-    let entry = top(s);
-    let least = match entry.item {
-        StackItem::Spell {
-            card, face, costs, ..
-        } => x_range_start(t.def(card).face(face), costs, c.free()).unwrap_or(0),
-        StackItem::Activated { .. } | StackItem::Triggered { .. } => 0,
-    };
-    let payability = Payability::of(s, t, entry);
-    let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
-    // At most 64 candidate X values are offered per decision, capped at `u8::MAX`.
-    for x in least..(least.saturating_add(64)) {
-        if c.from_graveyard_permission
-            && let StackItem::Spell { card, face, .. } = entry.item
-            && graveyard::permitter(s, t, c.player, t.def(card).face(face), x).is_none()
-        {
-            break;
-        }
-        let mut probe = entry.clone();
-        probe.x = L::Count::from(x);
-        let cost = total_cost(s, t, &probe, c)?;
-        if !payability.covers(s, t, c, entry, cost)? {
-            break;
-        }
-        out.push(Opt::Number(L::Count::from(x)))?;
-    }
-    Ok(out)
-}
-
 /// The open question of the machine.
 pub(crate) fn decision<L: Layout>(
     s: &State<L>,
@@ -622,7 +583,7 @@ pub(crate) fn decision<L: Layout>(
     Ok(match c.step {
         CastStep::X => options(
             DecisionKind::X,
-            x_options(s, t, c)?,
+            super::x_options::x_options(s, t, c)?,
             Prompt::new(Purpose::X),
         ),
         CastStep::Phyrexian => phyrexian::decision(s, t, c)?,

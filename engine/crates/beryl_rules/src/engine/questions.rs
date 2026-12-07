@@ -126,7 +126,9 @@ pub fn decision<L: Layout>(
             ..
         }) => {
             let slot = source.slot;
-            let prompt = Prompt::new(Purpose::ManaColor).most(u16::from(remaining));
+            let most =
+                u16::try_from(beryl_kernel::UnsignedNumber::to_u64(remaining)).unwrap_or(u16::MAX);
+            let prompt = Prompt::new(Purpose::ManaColor).most(most);
             if kinds & (1 << crate::card::ManaColor::Colorless.index()) == 0 {
                 catalog::decision_among(
                     t,

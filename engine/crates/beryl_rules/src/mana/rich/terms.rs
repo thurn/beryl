@@ -40,7 +40,7 @@ pub(in crate::mana) struct RichActivation<M> {
     pub(super) own_term_count: u8,
     pub(super) term_count: u8,
     /// Count of [`beryl_card::Added::TypeProduced`] triggers matching this tap.
-    pub(super) type_produced: u8,
+    pub(super) type_produced: M,
     pub(in crate::mana) consumed: bool,
     /// Whether the ability's own mana is restricted (see CR 106.6): its `own_terms` pay only
     /// the cost, while `extra_terms` and `type_produced` from mana-changing triggers are
@@ -70,7 +70,7 @@ impl<M: UnsignedNumber> RichActivation<M> {
         self.terms()
             .iter()
             .fold(0u64, |acc, t| acc.saturating_add(t.amount.to_u64()))
-            .saturating_add(u64::from(self.type_produced))
+            .saturating_add(self.type_produced.to_u64())
     }
 
     /// Calls `f` with each concrete color assignment this activation can produce. A false
@@ -80,7 +80,7 @@ impl<M: UnsignedNumber> RichActivation<M> {
         f: &mut impl FnMut([M; KINDS]) -> Result<bool, Full>,
     ) -> Result<bool, Full> {
         let mut made = [M::ZERO; KINDS];
-        if self.type_produced == 0 {
+        if self.type_produced.is_zero() {
             return assign_terms(self.terms(), 0, &mut made, f);
         }
         assign_terms(self.own_terms(), 0, &mut made, &mut |own| {
@@ -123,13 +123,7 @@ impl<M: UnsignedNumber> RichActivation<M> {
         if produced == 0 {
             return f(made);
         }
-        assign_each_of(
-            produced,
-            0,
-            self.type_produced.into(),
-            &mut made,
-            &mut |m| f(*m),
-        )
+        assign_each_of(produced, 0, self.type_produced, &mut made, &mut |m| f(*m))
     }
 
     /// Calls `f` with each (unrestricted, restricted) pair of mana supplies. An unrestricted
@@ -140,7 +134,7 @@ impl<M: UnsignedNumber> RichActivation<M> {
         restricted: &RichSupply,
         f: &mut impl FnMut(RichSupply, RichSupply) -> Result<bool, Full>,
     ) -> Result<bool, Full> {
-        if !self.restricted && self.type_produced == 0 {
+        if !self.restricted && self.type_produced.is_zero() {
             // Assigning every term that can make a kind to that kind gives its maximum.
             let mut most = [M::ZERO; KINDS];
             for term in self.terms() {
@@ -250,7 +244,7 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
         let mut terms = [EvaluatedTerm::default(); 8];
         terms[0] = EvaluatedTerm {
             kinds: 1 << k,
-            amount: changes.multiplier.into(),
+            amount: L::Mana::try_from_u64(changes.multiplier).ok_or(Full::here())?,
             uniform: false,
         };
         let mut count = 1usize;
@@ -261,7 +255,7 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
             terms,
             own_term_count: 1,
             term_count: u8::try_from(count).expect("fits u8"),
-            type_produced: changes.type_produced,
+            type_produced: L::Mana::try_from_u64(changes.type_produced).ok_or(Full::here())?,
             consumed: false,
             restricted: false,
             rider: false,
@@ -353,7 +347,7 @@ fn eval_activation<L: Layout>(
     let mut terms = [EvaluatedTerm::default(); 8];
     let mut count = 0usize;
     let tapped = a.cost().does(CostAction::Tap);
-    let multiplier = u64::from(if tapped { changes.multiplier } else { 1 });
+    let multiplier = if tapped { changes.multiplier } else { 1 };
     // Read only for an amount or kinds that depend on the game: most mana abilities make fixed
     // mana.
     let words = || s.ability_words(slot, obj_ability);
@@ -414,9 +408,9 @@ fn eval_activation<L: Layout>(
             &mut count,
             changes.fixed,
         )?;
-        changes.type_produced
+        L::Mana::try_from_u64(changes.type_produced).ok_or(Full::here())?
     } else {
-        0
+        L::Mana::ZERO
     };
     let mut price = a.cost().mana;
     if crate::continuous::rule_change::spends_as_any_color(s, t, s.controller(slot), slot) {
