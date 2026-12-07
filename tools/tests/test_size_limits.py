@@ -14,6 +14,7 @@ def test_sizes_and_missing_artifacts() -> None:
         "game": {"raw": 10, "gzip": 8, "group": "base"},
         "optional": {"raw": 1000, "gzip": 1000, "group": "font-ja"},
         "game.dSYM/file": {"raw": 1000, "gzip": 1000, "group": "base"},
+        "game.pdb": {"raw": 1000, "gzip": 1000, "group": "base"},
     }
     assert limits.check_sizes(report, policy) == []
     report["game"]["raw"] = 11
