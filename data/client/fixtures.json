@@ -4,6 +4,7 @@
     "companion-table": "button \"Your companion\"",
     "companion-table-other": "button \"Your companion\"",
     "choice-library-search": "button \"View Battlefield\"",
+    "inspect-mystic-sanctuary": "card \"Mystic Sanctuary\"",
     "ways-class": "card \"Stormchaser's Talent\"",
     "ways-daze": "card \"Daze\"",
     "ways-force-of-will": "card \"Force of Will\""
@@ -1812,6 +1813,11 @@
       "until": "first priority decision for seat 0",
       "where": ["opponent's spell on the stack", "castable Daze"],
       "clicks": ["Daze"]
+    },
+    {
+      "name": "inspect-mystic-sanctuary",
+      "board": "inspect-mystic-sanctuary",
+      "until": "first priority decision for seat 1"
     },
     {
       "name": "ways-force-of-will",

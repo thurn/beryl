@@ -397,3 +397,35 @@ fn opening_the_game_log_hides_the_inspector_so_the_log_stays_reachable() {
     hover(&mut page, "card \"Serra Angel\" #8");
     assert!(inspector(&mut page).is_some());
 }
+
+#[test]
+fn a_card_with_long_rules_text_keeps_its_inspector_inside_the_window() {
+    let mut view = table();
+    view.card(ZoneName::Battlefield, Side::You, "Mystic Sanctuary")
+        .types = vec![CardType::Land];
+    let size = Size {
+        width: 1440.0,
+        height: 900.0,
+    };
+    let mut messages = vec![FixtureMessage::game_update(&view.update())];
+    messages.insert(0, fixture_message(&messages, TokenMakers::NONE));
+    let mut page = Page::new(
+        crate::test_data::data(),
+        Recording(messages).into(),
+        Side::You,
+        size,
+    )
+    .expect("the view can be read");
+    page.still();
+    hover(&mut page, "card \"Mystic Sanctuary\"");
+    let shown = inspector(&mut page).expect("Mystic Sanctuary is inspected");
+    assert!(
+        shown.y >= 0.0 && shown.y + shown.height <= size.height,
+        "inspector {shown:?} reaches outside 1440x900"
+    );
+    page.check();
+    let text_fits: Vec<_> = (page.faults().into_iter())
+        .filter(|fault| fault.rule == Rule::TextFits)
+        .collect();
+    assert!(text_fits.is_empty(), "{text_fits:?}");
+}

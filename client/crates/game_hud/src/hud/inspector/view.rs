@@ -260,6 +260,10 @@ impl<'a> CardInputs<'a> {
     pub(super) fn corner(&self) -> Vec2 {
         self.inspected.origin + self.place.offset
     }
+
+    pub(super) fn area(&self) -> Rect {
+        self.area
+    }
 }
 
 fn face_box(face: FaceId, name: &str, inner: f32, card: Card) -> Element {
