@@ -1,4 +1,5 @@
 use super::*;
+use crate::ability::Ability;
 use crate::characteristics::Types;
 use crate::effect::Comparison;
 use crate::ids::Zone;

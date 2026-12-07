@@ -1,0 +1,187 @@
+//! Walking expression nodes: [`Filter`], [`Objects`], [`Players`], [`Amount`] and [`Condition`].
+
+use crate::effect::{Amount, Condition, Objects, Players};
+use crate::filter::Filter;
+
+use super::{Node, Visit};
+
+impl Filter {
+    /// Calls `visit` with this filter and then with every part inside it.
+    pub fn walk(&self, visit: Visit) {
+        visit(Node::Filter(self));
+        match self {
+            Filter::Any
+            | Filter::HasChosenName
+            | Filter::Types(_)
+            | Filter::Supertypes(_)
+            | Filter::SubtypeWord(_)
+            | Filter::ColorWords(_)
+            | Filter::Colorless
+            | Filter::Colored
+            | Filter::Attacking
+            | Filter::Unblocked
+            | Filter::AttackedThisTurn
+            | Filter::WithCounter(_)
+            | Filter::Tapped
+            | Filter::Token
+            | Filter::Named(_)
+            | Filter::ManaValueAtMost(_)
+            | Filter::ManaCostIs(_)
+            | Filter::PowerAtMost(_)
+            | Filter::ManaValueAtMostX
+            | Filter::Keywords(_)
+            | Filter::ManaValueAtMostPower
+            | Filter::InZone(_) => {}
+            Filter::Whose(players) | Filter::Owned(players) => players.walk(visit),
+            Filter::ManaValueIs(amount) => amount.walk(visit),
+            Filter::SameNameAs(objects) => objects.walk(visit),
+            Filter::Not(filter) => filter.walk(visit),
+            Filter::All(filters) | Filter::AnyOf(filters) => {
+                for filter in *filters {
+                    filter.walk(visit);
+                }
+            }
+        }
+    }
+}
+
+impl Objects {
+    pub(super) fn walk(&self, visit: Visit) {
+        visit(Node::Objects(self));
+        match self {
+            Objects::This
+            | Objects::Target(_)
+            | Objects::AttachedTo
+            | Objects::Those
+            | Objects::Each
+            | Objects::LastOfThose
+            | Objects::Paid(_)
+            | Objects::TriggeredOn
+            | Objects::TriggeredOnIn(_)
+            | Objects::Carried
+            | Objects::CarriedYouControl
+            | Objects::ExiledWithThis
+            | Objects::PutOntoBattlefieldWithThis
+            | Objects::Convoked => {}
+            Objects::DrawnThisTurn(players) => players.walk(visit),
+            Objects::All { filter, .. } | Objects::Everywhere(filter) => filter.walk(visit),
+            Objects::InZoneOf {
+                players, filter, ..
+            } => {
+                players.walk(visit);
+                filter.walk(visit);
+            }
+            Objects::CardsIn { players, .. } | Objects::LibraryTop { players, .. } => {
+                players.walk(visit);
+            }
+            Objects::Other(objects) | Objects::ExceptThose(objects) => objects.walk(visit),
+            Objects::Matching(objects, filter) => {
+                objects.walk(visit);
+                filter.walk(visit);
+            }
+        }
+    }
+}
+
+impl Players {
+    pub(super) fn walk(&self, visit: Visit) {
+        visit(Node::Players(self));
+        match self {
+            Players::You
+            | Players::EachOpponent
+            | Players::EachPlayer
+            | Players::Target(_)
+            | Players::ThatPlayer
+            | Players::SubgameNonwinners
+            | Players::Enchanted
+            | Players::DefendingPlayer => {}
+            Players::ControllerOf(objects) | Players::OwnerOf(objects) => objects.walk(visit),
+            Players::EachOther(players) => players.walk(visit),
+        }
+    }
+}
+
+impl Amount {
+    /// Calls `visit` with this amount and then with every part inside it.
+    pub fn walk(&self, visit: Visit) {
+        visit(Node::Amount(self));
+        match self {
+            Amount::Fixed(_)
+            | Amount::X
+            | Amount::ThatMany
+            | Amount::Carried
+            | Amount::SpellsCastBefore
+            | Amount::ColorsSpent => {}
+            Amount::Count(objects) | Amount::CardTypesAmong(objects) => objects.walk(visit),
+            Amount::Times(_, amount)
+            | Amount::Plus(_, amount)
+            | Amount::Half { of: amount, .. } => amount.walk(visit),
+            Amount::Life(players)
+            | Amount::Devotion { players, .. }
+            | Amount::PlayerCounters(players, _)
+            | Amount::ThoseOf(players)
+            | Amount::SpellsCast(players)
+            | Amount::CardsDrawn(players) => players.walk(visit),
+            Amount::Most(players, amount) => {
+                players.walk(visit);
+                amount.walk(visit);
+            }
+            Amount::PlayersWho(players, condition) => {
+                players.walk(visit);
+                condition.walk(visit);
+            }
+            Amount::If {
+                condition,
+                then,
+                otherwise,
+            } => {
+                condition.walk(visit);
+                then.walk(visit);
+                otherwise.walk(visit);
+            }
+            Amount::Power(objects)
+            | Amount::Toughness(objects)
+            | Amount::ManaValue(objects)
+            | Amount::Counters(objects, _) => objects.walk(visit),
+        }
+    }
+}
+
+impl Condition {
+    /// Calls `visit` with this condition and then with every part inside it.
+    pub fn walk(&self, visit: Visit) {
+        visit(Node::Condition(self));
+        match self {
+            Condition::Did | Condition::WonFlip | Condition::Paid(_) => {}
+            Condition::DrewInDrawStep(players)
+            | Condition::TurnOf(players)
+            | Condition::StartingPlayer(players)
+            | Condition::Holds(players, _)
+            | Condition::CompletedDungeon(players)
+            | Condition::AttackedThisTurn(players)
+            | Condition::LostLifeThisTurn(players) => players.walk(visit),
+            Condition::Compare(left, _, right) => {
+                left.walk(visit);
+                right.walk(visit);
+            }
+            Condition::Is(objects, filter) => {
+                objects.walk(visit);
+                filter.walk(visit);
+            }
+            Condition::EnteredThisTurn(objects)
+            | Condition::Token(objects)
+            | Condition::OnBattlefield(objects)
+            | Condition::Cast(objects)
+            | Condition::HasChosenName(objects) => {
+                objects.walk(visit);
+            }
+            Condition::MeldPair(partner) => partner.walk(visit),
+            Condition::Not(condition) => condition.walk(visit),
+            Condition::All(conditions) | Condition::Any(conditions) => {
+                for condition in *conditions {
+                    condition.walk(visit);
+                }
+            }
+        }
+    }
+}
