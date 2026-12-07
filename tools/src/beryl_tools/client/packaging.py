@@ -86,11 +86,12 @@ CROSS_WINDOWS_BINARY: Path = (
 )
 
 
-def package_windows(folder: Path, binary: Path = RELEASE_BINARY) -> None:
+def package_windows(folder: Path, binary: Path | None = None) -> None:
     """Writes `folder` holding `binary` and `audio/`, and `folder` plus `.zip` beside it."""
+    source = RELEASE_BINARY if binary is None else binary
     with staging(folder) as staged:
         staged.mkdir()
-        shutil.copy(binary, staged)
+        shutil.copy(source, staged)
         shutil.copytree(audio.OUTPUT, staged / "audio")
     shutil.make_archive(str(folder), "zip", folder.parent, folder.name)
 
