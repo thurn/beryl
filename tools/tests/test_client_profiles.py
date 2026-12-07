@@ -182,9 +182,11 @@ def test_client_test_profile_keeps_hot_crates_optimized_and_upper_crates_unoptim
         assert profiles["dev"]["package"][hot]["opt-level"] == 2, hot
     upper = profiles["test"]["package"]
     for name in (
+        "app_client_tests",
         "beryl_assets",
         "beryl_client",
         "beryl_desktop",
+        "beryl_inspect_tests",
         "beryl_record",
         "beryl_telemetry",
         "beryl_update",

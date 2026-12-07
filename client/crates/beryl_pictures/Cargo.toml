@@ -15,6 +15,7 @@ workspace = true
 [[bin]]
 name = "client-render"
 path = "src/main.rs"
+test = false
 
 [dependencies]
 kit_base.workspace = true

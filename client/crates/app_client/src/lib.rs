@@ -13,3 +13,9 @@ pub use client::{
     registered_features,
 };
 pub use kit_text::text::FontError;
+
+#[doc(hidden)]
+pub mod internal_tests {
+    pub use crate::client::feature_tests;
+    pub use crate::driver::check_tests;
+}

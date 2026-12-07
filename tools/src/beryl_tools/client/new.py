@@ -124,7 +124,7 @@ impl Mounted for {feature} {{
         folder / "stories",
     )
     files.test(
-        "app_client",
+        "app_client_tests",
         f"feature_{module}",
         f"""use app_client::registered_features;
 use {mount};
@@ -307,7 +307,7 @@ pub const SOURCE: (&str, &str) = ("{name}", "profiles/{name}.json");
         "game_table", name, f"{lines[0]}profile {name}\n" + "".join(lines[1:])
     )
     files.test(
-        "beryl_inspect",
+        "beryl_inspect_tests",
         f"profile_{module}",
         f"""use beryl_inspect::cli::main;
 
@@ -333,7 +333,7 @@ def add_effect(files: Files, _: argparse.Namespace) -> None:
     files.add(DATA / f"effects/{name}.json", json.dumps(data, indent=2) + "\n")
     files.story_file("kit_fx", name, effect_story(name))
     files.test(
-        "beryl_inspect",
+        "beryl_inspect_tests",
         f"effect_{module}",
         f"""use beryl_inspect::cli::main;
 
@@ -432,7 +432,7 @@ pub fn play(_: &StepIn<'_>, out: &mut StepOut<'_>) {{
         + '","subject":{"kind":"object","slot":1}}}]]}\n',
     )
     files.test(
-        "beryl_inspect",
+        "beryl_inspect_tests",
         f"verb_{module}",
         f"""use beryl_inspect::cli::main;
 use beryl_protocol::script::Verb;
@@ -557,7 +557,7 @@ pub(super) fn view(_: &PromptView, _: &HudIn<'_>, bar: Element) -> Element {{
         game / module / "stories",
     )
     files.test(
-        "beryl_inspect",
+        "beryl_inspect_tests",
         f"prompt_{module}",
         f"""use beryl_inspect::cli::main;
 
@@ -646,7 +646,7 @@ RECIPES = (
         "A screen, overlay or HUD feature with its own state and view.",
         "Fill in State, Message and view.rs. Choose a live placement in the client registry.\n"
         "See it with just client tree story/app_screens/<name> or just client png story/app_screens/<name>.\n"
-        "Run just client cargo-test -p app_client and ignite test client-source.",
+        "Run just client cargo-test -p app_client_tests and ignite test client-source.",
         add_feature,
     ),
     Recipe(
@@ -687,7 +687,7 @@ RECIPES = (
         "A script verb with an instant presentation to fill in.",
         "Implement play and its timing. Add session and web support before emitting it live.\n"
         "See it with just client tree story/game_play/<name> or just client png story/game_play/<name>.\n"
-        "Run just client cargo-test -p beryl_inspect.",
+        "Run just client cargo-test -p beryl_inspect_tests.",
         add_verb,
     ),
     Recipe(
@@ -705,7 +705,7 @@ RECIPES = (
         "A prompt body with a mounted view and a first story.",
         "Fill in the body and view. Connect a purpose and its shape in the session to use it live.\n"
         "See it with just client tree story/game_hud/prompt-<name> --at end.\n"
-        "Run just client cargo-test -p beryl_inspect and just client test story/game_hud/prompt-<name>.",
+        "Run just client cargo-test -p beryl_inspect_tests and just client test story/game_hud/prompt-<name>.",
         add_prompt_shape,
     ),
 )

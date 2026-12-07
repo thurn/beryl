@@ -197,12 +197,11 @@ impl Fnv {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+#[doc(hidden)]
+pub mod internal_tests {
+    use super::path_dependencies;
 
-    #[test]
-    fn a_manifest_names_its_library_path_dependencies_but_not_its_dev_dependencies() {
+    pub fn a_manifest_names_its_library_path_dependencies_but_not_its_dev_dependencies() {
         let manifest = r#"
 [dependencies]
 beryl_engine = { path = "../beryl_engine" }

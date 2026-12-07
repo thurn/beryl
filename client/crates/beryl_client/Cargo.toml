@@ -17,6 +17,7 @@ workspace = true
 [[bin]]
 name = "beryl"
 path = "src/main.rs"
+test = false
 # The static app opens its own window. A library build (`--no-default-features`) leaves the
 # winit host out, and with it this binary.
 required-features = ["winit-host"]

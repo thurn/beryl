@@ -632,12 +632,11 @@ fn parse_prompt_purposes(json: &[u8]) -> Result<Vec<Purpose>, serde_json::Error>
     Ok(serde_json::from_slice::<MessageList>(json)?.0)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+#[doc(hidden)]
+pub mod internal_tests {
+    use super::{Arc, FixtureMessage, MAX_CACHED, ParsedCache};
 
-    #[test]
-    fn parsed_cache_evicts_least_recently_used_entry() {
+    pub fn parsed_cache_evicts_least_recently_used_entry() {
         let mut cache = ParsedCache::default();
         let empty: Arc<[FixtureMessage]> = Arc::from([]);
         for i in 0..MAX_CACHED {

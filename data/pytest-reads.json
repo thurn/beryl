@@ -281,10 +281,10 @@
     "tools/tests/test_client_new.py": [
       "client/crates/app_client/src/client/features.rs",
       "client/crates/app_client/src/client/features/prompt.rs",
-      "client/crates/app_client/tests/all/main.rs",
+      "client/crates/app_client_tests/tests/all/main.rs",
       "client/crates/app_screens/src/screens/mod.rs",
       "client/crates/beryl_inspect/src/pages.rs",
-      "client/crates/beryl_inspect/tests/all/main.rs",
+      "client/crates/beryl_inspect_tests/tests/all/main.rs",
       "client/crates/game_hud/src/prompts/mod.rs",
       "client/crates/game_play/src/sound.rs",
       "client/crates/game_play/src/verbs/mod.rs",

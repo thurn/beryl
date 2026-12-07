@@ -215,12 +215,11 @@ pub(super) fn export(options: &Options) -> Result<Printed, Usage> {
     )))
 }
 
-#[cfg(test)]
-mod tests {
+#[doc(hidden)]
+pub mod internal_tests {
     use super::run_file_name;
 
-    #[test]
-    fn two_runs_never_share_a_file() {
+    pub fn two_runs_never_share_a_file() {
         let first = run_file_name();
         std::thread::sleep(std::time::Duration::from_micros(10));
         assert_ne!(first, run_file_name());

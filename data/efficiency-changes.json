@@ -1735,5 +1735,10 @@
     "label": "The Windows cross-build uses Clang's shuffle enum when available and supplies it otherwise, so release builds compile etcpak without a manual header workaround.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Client test builds compile the main app and inspector harnesses at opt-level 0 in `app_client_tests` and `beryl_inspect_tests` and reuse the optimized libraries used by interface replays. Cargo still builds the real inspector executables for the CLI process tests. The build skips empty harnesses and reuses binaries after edits to the runtime-only corpus list and UI convention data. Linux package builds match the workspace bitflags features. On Cygnus, adding the same test to each main harness after a priming build reduced total `cargo test --workspace --no-run --timings` CPU from 15.33 to 6.60 seconds and elapsed time from 14.45 to 5.00 seconds. The app harness took 9.54 to 2.84 elapsed seconds and the inspector harness took 3.80 to 1.65. All 610 app tests ran in 5.6 wall seconds and 17.4 CPU-seconds.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

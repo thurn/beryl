@@ -88,8 +88,6 @@ inputs = [
   "client/.cargo/config.toml",
   "crate-closure",
   "data/client/*.json",
-  "data/client/conventions/**",
-  "data/client/corpus.txt",
   "data/client/effects/**",
   "data/client/profiles/**",
   "data/design-tokens.json",
@@ -639,7 +637,7 @@ beryl_client = [
   "tools/src/beryl_tools/ignite/client_windows.py",
   "tools/src/beryl_tools/windows_cross.py",
 ]
-beryl_inspect = [
+beryl_inspect_tests = [
   "crate:beryl_record",
   "data/client/test-faults/**",
   "docs/sample-decks/**",

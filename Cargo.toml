@@ -44,6 +44,8 @@ members = [
     "client/crates/game_probe",
     "client/crates/app_screens",
     "client/crates/app_client",
+    "client/crates/app_client_tests",
+    "client/crates/beryl_inspect_tests",
     "client/crates/client_workspace_hack",
 ]
 
@@ -311,6 +313,13 @@ opt-level = 0
 [profile.test.package.beryl_telemetry]
 opt-level = 0
 [profile.test.package.beryl_update]
+opt-level = 0
+# Integration test crates for `app_client` and `beryl_inspect` compile at opt-level 0 while the
+# libraries themselves stay at opt-level 2, avoiding LLVM optimization and local ThinLTO on
+# ~830 integration test functions without regressing test or `client-interface` execution speed.
+[profile.test.package.app_client_tests]
+opt-level = 0
+[profile.test.package.beryl_inspect_tests]
 opt-level = 0
 
 [patch.crates-io]

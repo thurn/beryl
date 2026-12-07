@@ -10,6 +10,8 @@
 //! This driver uses the same client, inputs and replies as the app.
 
 mod check;
+#[doc(hidden)]
+pub use check::internal_tests as check_tests;
 mod cues;
 mod explain;
 use explain::Capture;

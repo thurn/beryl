@@ -717,14 +717,13 @@ impl Mounted for Viewer {
     }
 }
 
-#[cfg(test)]
-mod tests {
+#[doc(hidden)]
+pub mod internal_tests {
     use beryl_protocol::prompt::Shape;
 
     use super::{Features, Placement, REGISTRY};
 
-    #[test]
-    fn an_earlier_frame_keeps_the_later_requests_pending() {
+    pub fn an_earlier_frame_keeps_the_later_requests_pending() {
         let mut features = Features::default();
         features.request_frame(20);
         features.request_frame(10);
@@ -738,8 +737,7 @@ mod tests {
         assert_eq!(features.next_frame(), None);
     }
 
-    #[test]
-    fn every_prompt_shape_has_a_unique_registry_entry() {
+    pub fn every_prompt_shape_has_a_unique_registry_entry() {
         let all = [
             Shape::Pick,
             Shape::Order,

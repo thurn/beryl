@@ -12,6 +12,7 @@ workspace = true
 [[bin]]
 name = "record"
 path = "src/main.rs"
+test = false
 
 [dependencies]
 # Enables the embedded card store for the standalone recorder binary.

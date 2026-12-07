@@ -745,12 +745,11 @@ fn unique(faults: impl IntoIterator<Item = Fault>) -> Vec<Fault> {
     kept
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+#[doc(hidden)]
+pub mod internal_tests {
+    use super::{BTreeSet, CheckSchedule, Judged};
 
-    #[test]
-    fn only_visibility_samples_on_the_clock_and_in_a_step_discount_audit_frames() {
+    pub fn only_visibility_samples_on_the_clock_and_in_a_step_discount_audit_frames() {
         let judged = |from, until| Judged {
             script: 0,
             step: 0,

@@ -187,24 +187,22 @@ pub(crate) fn update_for(
     Ok(updated.len())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+#[doc(hidden)]
+pub mod internal_tests {
+    use super::{BTreeSet, matches_prefix, merge_for};
 
     fn set(items: &[&str]) -> BTreeSet<String> {
         items.iter().map(|s| (*s).to_owned()).collect()
     }
 
-    #[test]
-    fn bare_prefix_matches_card_directory_without_sibling_prefix_collision() {
+    pub fn bare_prefix_matches_card_directory_without_sibling_prefix_collision() {
         assert!(matches_prefix("island/play", "island"));
         assert!(matches_prefix("island/play", "island/"));
         assert!(matches_prefix("verbs-zones", "verbs-zones"));
         assert!(!matches_prefix("island-sanctuary/upkeep", "island"));
     }
 
-    #[test]
-    fn scoped_merge_replaces_only_requested_prefixes() {
+    pub fn scoped_merge_replaces_only_requested_prefixes() {
         let existing = set(&[
             "island/old-name",
             "island-sanctuary/upkeep",

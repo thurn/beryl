@@ -10,7 +10,7 @@ from beryl_tools.client import cli, new
 ROOT: Path = Path(__file__).resolve().parents[2]
 CRATES = "client/crates/"
 PROTOCOL = "engine/crates/beryl_protocol/src/"
-INSPECT_TESTS: str = CRATES + "beryl_inspect/tests/all/main.rs"
+INSPECT_TESTS: str = CRATES + "beryl_inspect_tests/tests/all/main.rs"
 REGISTRY: str = CRATES + "app_client/src/client/features.rs"
 
 CASES: dict[str, tuple[list[str], list[str], str]] = {
@@ -18,12 +18,12 @@ CASES: dict[str, tuple[list[str], list[str], str]] = {
         [
             REGISTRY,
             CRATES + "app_screens/src/screens/mod.rs",
-            CRATES + "app_client/tests/all/main.rs",
+            CRATES + "app_client_tests/tests/all/main.rs",
         ],
         [
             CRATES + "app_screens/src/screens/test_scaffold/mod.rs",
             CRATES + "app_screens/src/screens/test_scaffold/view.rs",
-            CRATES + "app_client/tests/all/feature_test_scaffold.rs",
+            CRATES + "app_client_tests/tests/all/feature_test_scaffold.rs",
             CRATES + "app_client/src/client/features/test_scaffold.rs",
         ],
         "app_screens/test-scaffold",
@@ -65,7 +65,7 @@ CASES: dict[str, tuple[list[str], list[str], str]] = {
         [
             "data/client/profiles/test-scaffold.json",
             CRATES + "game_table/src/profiles/test_scaffold.rs",
-            CRATES + "beryl_inspect/tests/all/profile_test_scaffold.rs",
+            CRATES + "beryl_inspect_tests/tests/all/profile_test_scaffold.rs",
         ],
         "game_table/test-scaffold",
     ),
@@ -73,7 +73,7 @@ CASES: dict[str, tuple[list[str], list[str], str]] = {
         ["data/client/effects/glow.json", INSPECT_TESTS],
         [
             "data/client/effects/test-scaffold.json",
-            CRATES + "beryl_inspect/tests/all/effect_test_scaffold.rs",
+            CRATES + "beryl_inspect_tests/tests/all/effect_test_scaffold.rs",
         ],
         "kit_fx/test-scaffold",
     ),
@@ -90,7 +90,7 @@ CASES: dict[str, tuple[list[str], list[str], str]] = {
         ],
         [
             CRATES + "game_play/src/verbs/test_scaffold.rs",
-            CRATES + "beryl_inspect/tests/all/verb_test_scaffold.rs",
+            CRATES + "beryl_inspect_tests/tests/all/verb_test_scaffold.rs",
         ],
         "game_play/test-scaffold",
     ),
@@ -108,7 +108,7 @@ CASES: dict[str, tuple[list[str], list[str], str]] = {
         [
             CRATES + "game_hud/src/prompts/test_scaffold/mod.rs",
             CRATES + "game_hud/src/prompts/test_scaffold/view.rs",
-            CRATES + "beryl_inspect/tests/all/prompt_test_scaffold.rs",
+            CRATES + "beryl_inspect_tests/tests/all/prompt_test_scaffold.rs",
         ],
         "game_hud/prompt-test-scaffold",
     ),

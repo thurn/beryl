@@ -184,6 +184,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "app_client_tests"
+version = "0.1.0"
+dependencies = [
+ "app_client",
+ "app_screens",
+ "beryl_card_records",
+ "beryl_card_store",
+ "beryl_messages",
+ "beryl_protocol",
+ "beryl_test_files",
+ "beryl_words",
+ "client_workspace_hack",
+ "game_hud",
+ "game_manual",
+ "game_play",
+ "game_probe",
+ "game_table",
+ "glam",
+ "kit_base",
+ "kit_frame",
+ "kit_fx",
+ "kit_probe",
+ "kit_scene",
+ "kit_space",
+ "kit_text",
+ "kit_ui",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "app_screens"
 version = "0.1.0"
 dependencies = [
@@ -663,6 +694,37 @@ dependencies = [
  "serde",
  "serde_json",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "beryl_inspect_tests"
+version = "0.1.0"
+dependencies = [
+ "app_client",
+ "beryl_card_records",
+ "beryl_card_store",
+ "beryl_inspect",
+ "beryl_messages",
+ "beryl_protocol",
+ "beryl_test_files",
+ "beryl_words",
+ "client_workspace_hack",
+ "fluent-syntax",
+ "game_hud",
+ "game_play",
+ "game_probe",
+ "game_table",
+ "glam",
+ "kit_base",
+ "kit_frame",
+ "kit_probe",
+ "kit_scene",
+ "kit_space",
+ "kit_ui",
+ "miniz_oxide 0.8.9",
+ "postcard",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

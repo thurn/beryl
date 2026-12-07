@@ -8,6 +8,10 @@ publish = false
 [lints]
 workspace = true
 
+# All tests live in `tests/all/`; skip compiling an empty `lib` test harness.
+[lib]
+test = false
+
 [dependencies]
 glam.workspace = true
 kit_base.workspace = true

@@ -9,15 +9,28 @@ publish = false
 [lints]
 workspace = true
 
+# Unit and integration tests run from `beryl_inspect_tests` (`opt-level = 0`), so building tests
+# does not recompile `libberyl_inspect` or empty binary test harnesses at `opt-level = 2`.
+[lib]
+test = false
+
 # `just client list`, `info`, `tree`, `diff`, `check` and `test`.
 [[bin]]
 name = "client"
 path = "src/main.rs"
+test = false
+
+# Allocation gate binary run by `beryl_inspect_tests`.
+[[bin]]
+name = "gate"
+path = "src/bin/gate.rs"
+test = false
 
 # One gated board's playback, which `just client gate --counts` runs under Callgrind.
 [[bin]]
 name = "client-frame-counts"
 path = "src/bin/frame_counts.rs"
+test = false
 
 [dependencies]
 # The id of a shortcut's label, which the feature map prints in English.

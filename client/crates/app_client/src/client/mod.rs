@@ -17,6 +17,8 @@ pub use failure::Failure;
 mod card_input;
 mod drawing;
 mod features;
+#[doc(hidden)]
+pub use features::internal_tests as feature_tests;
 mod handoff;
 mod hold;
 mod retry;

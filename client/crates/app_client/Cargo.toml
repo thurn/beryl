@@ -8,6 +8,11 @@ publish = false
 [lints]
 workspace = true
 
+# Unit and integration tests run from `app_client_tests` (`opt-level = 0`), so building tests does
+# not recompile `libapp_client` a second time at `opt-level = 2`.
+[lib]
+test = false
+
 [features]
 # Exposes the recorded and authored story inputs to scene tools.
 stories = ["game_probe/stories"]

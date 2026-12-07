@@ -13,12 +13,16 @@ pub use kit_probe::agent::line;
 mod listing;
 mod map;
 mod moment;
+#[doc(hidden)]
+pub use moment::internal_tests as moment_tests;
 pub mod options;
 mod records;
 mod relabel;
 mod story;
 mod test;
 mod timeline;
+#[doc(hidden)]
+pub use timeline::internal_tests as timeline_tests;
 mod view;
 
 use std::fmt::Write;

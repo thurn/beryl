@@ -171,21 +171,19 @@ pub(super) fn moment(options: &Options) -> Result<Printed, Usage> {
     Ok(Printed::text(out))
 }
 
-#[cfg(test)]
-mod tests {
+#[doc(hidden)]
+pub mod internal_tests {
     use super::{MISSING, STATE, distance, lines};
 
     const SAVED: &str = "game\n  table\n    card \"Dandân\" #268 battlefield.yours.creatures \
                          1336,349 253x354 interactive\n    card #11 library.yours 34,795 82x91 \
                          face-down covered(100%)\n";
 
-    #[test]
-    fn the_same_tree_is_at_no_distance() {
+    pub fn the_same_tree_is_at_no_distance() {
         assert_eq!(distance(&lines(SAVED), &lines(SAVED)), 0);
     }
 
-    #[test]
-    fn a_moved_card_is_as_far_as_it_moved_and_a_lost_one_counts_whole() {
+    pub fn a_moved_card_is_as_far_as_it_moved_and_a_lost_one_counts_whole() {
         let moved = SAVED.replace("1336,349 253x354", "1300,349 253x350");
         assert_eq!(distance(&lines(SAVED), &lines(&moved)), 36 + 4);
         let lost = SAVED.replace("card #11", "card #12");

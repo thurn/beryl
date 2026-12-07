@@ -23,3 +23,13 @@ pub mod screens;
 mod stories;
 pub use stories::gallery_sources;
 pub mod stress;
+
+#[doc(hidden)]
+pub mod internal_tests {
+    pub use crate::cli::moment_tests;
+    pub use crate::cli::timeline_tests;
+    pub use crate::corpus::internal_tests as corpus_tests;
+    pub use crate::pack::sources::internal_tests as sources_tests;
+    pub use crate::recordings::internal_tests as recordings_tests;
+    pub use crate::runner::internal_tests as runner_tests;
+}

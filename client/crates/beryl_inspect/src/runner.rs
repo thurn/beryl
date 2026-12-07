@@ -686,8 +686,8 @@ pub fn results(outcomes: &[Outcome], failing: &BTreeSet<String>) -> String {
     lines
 }
 
-#[cfg(test)]
-mod tests {
+#[doc(hidden)]
+pub mod internal_tests {
     use std::collections::HashSet;
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -699,8 +699,7 @@ mod tests {
 
     /// Under Ignite a command reads its grant from the file `IGNITE_CORES_FILE` names, which
     /// wins over the token pool's file when both are set.
-    #[test]
-    fn the_grant_comes_from_ignites_file_first() {
+    pub fn the_grant_comes_from_ignites_file_first() {
         let dir = std::env::temp_dir().join(format!("client-grant-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let ignite = dir.join("ignite");
@@ -723,8 +722,7 @@ mod tests {
     /// The first job raises the grant from one thread to four and waits until four threads have
     /// taken jobs, which only happens if `spread_by` starts more threads while it runs. Without
     /// growth it would give up after 5 s with one thread.
-    #[test]
-    fn a_growing_grant_starts_more_threads_while_jobs_remain() {
+    pub fn a_growing_grant_starts_more_threads_while_jobs_remain() {
         let grant = AtomicUsize::new(1);
         let next = AtomicUsize::new(0);
         let threads = Mutex::new(HashSet::new());
@@ -756,8 +754,7 @@ mod tests {
 
     /// A stop that has passed starts no test, so the fast check's `--stop-after` names every
     /// test as deferred rather than letting the hard limit kill the run.
-    #[test]
-    fn no_test_starts_after_the_stop() {
+    pub fn no_test_starts_after_the_stop() {
         let tests: Vec<Test> = (0..3)
             .map(|n| Test {
                 recording: format!("no-such-recording-{n}"),
