@@ -452,8 +452,7 @@ def resolve_after_choice(before: JsonObject, after: JsonObject) -> JsonObject | 
     remaining = cast(list[JsonObject], after.get("stack", []))
     if len(pending) <= len(remaining) or pending[: len(remaining)] != remaining:
         return None
-    # Forge still holds the spell or ability. Leave the objects Beryl kept on its stack
-    # before checking assertions or taking the next scripted priority action.
+    # Forge still holds the spell or ability: resolve it before the next assertion.
     return {"op": "resolve", "stack": len(remaining) + 1}
 
 
@@ -570,7 +569,8 @@ def export(
                     and trace[i - 1].get("purpose") == "return-to-hand-cost"
                 ):
                     replay = resolve_after_choice(trace[i - 1], position)
-                    if replay is not None:
+                    # A scripted Resolve already resolves what Beryl resolved silently.
+                    if replay is not None and action["action"] != "Resolve":
                         # The last mode can leave forced targets for this cast.
                         at = len(steps) if previous == "Mode" else forced_start
                         steps.insert(at, replay)
