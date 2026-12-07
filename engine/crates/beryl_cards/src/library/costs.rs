@@ -487,36 +487,60 @@ pub const X_MANA_VALUE_DISCOUNT: &[Scenario] = &[
 
 const FLUTE: &str = names::DISRUPTOR_FLUTE;
 const FORCE: &str = names::FORCE_OF_WILL;
+const BAUBLE: &str = names::MISHRAS_BAUBLE;
 
 /// A tax on the named spell is added to its alternative cost (see [CR 601.2f]):
 /// "The total cost is the mana cost or alternative cost (as determined in rule 601.2b),
 /// plus all additional costs and cost increases, and minus all cost reductions."
 ///
 /// [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
-pub const NAMED_SPELL_COSTS: &[Scenario] =
-    &[
-        Scenario::new("Naming Force of Will adds three mana to its alternative cost")
-            .interaction(&[FORCE])
-            .at(2, P1, TurnStep::PrecombatMain)
-            .battlefield(P0, &[names::ISLAND; 5])
-            .battlefield(P1, &[names::PLAINS])
-            .hand(P0, &[FLUTE, FORCE, props::UNTARGETED_SPELL.card])
-            .hand(P1, &[props::ARTIFACT.card, names::PLAINS])
-            .actions(&[
-                THEM.passes(),
-                ME.casts(FLUTE),
-                Resolve,
-                ME.names(FORCE),
-                THEM.casts(props::ARTIFACT.card),
-                Action::Cast {
-                    player: P0,
-                    card: FORCE,
-                    face: FaceIx::FRONT,
-                    costs: Castings::only(0),
-                },
-                ME.tapped(names::ISLAND, 5),
-                ME.life(19),
-                ME.has(Zone::Exile, props::UNTARGETED_SPELL.card, 1),
-                THEM.has(Zone::Graveyard, props::ARTIFACT.card, 1),
-            ]),
-    ];
+pub const NAMED_SPELL_COSTS: &[Scenario] = &[
+    Scenario::new("Naming Force of Will adds three mana to its alternative cost")
+        .interaction(&[FORCE])
+        .at(2, P1, TurnStep::PrecombatMain)
+        .battlefield(P0, &[names::ISLAND; 5])
+        .battlefield(P1, &[names::PLAINS])
+        .hand(P0, &[FLUTE, FORCE, props::UNTARGETED_SPELL.card])
+        .hand(P1, &[props::ARTIFACT.card, names::PLAINS])
+        .actions(&[
+            THEM.passes(),
+            ME.casts(FLUTE),
+            Resolve,
+            ME.names(FORCE),
+            THEM.casts(props::ARTIFACT.card),
+            Action::Cast {
+                player: P0,
+                card: FORCE,
+                face: FaceIx::FRONT,
+                costs: Castings::only(0),
+            },
+            ME.tapped(names::ISLAND, 5),
+            ME.life(19),
+            ME.has(Zone::Exile, props::UNTARGETED_SPELL.card, 1),
+            THEM.has(Zone::Graveyard, props::ARTIFACT.card, 1),
+        ]),
+    Scenario::new(
+        "The chosen spell costs three more and its abilities are stopped for both players",
+    )
+    .interaction(&[BAUBLE])
+    .battlefield(P0, &[names::ISLAND, names::ISLAND, BAUBLE])
+    .battlefield(P1, &[names::ISLAND; 3])
+    .hand(P0, &[FLUTE, props::COLORLESS_CREATURE.card, names::ISLAND])
+    .hand(P1, &[BAUBLE])
+    .library(P1, &[names::ISLAND])
+    .actions(&[
+        ME.casts(FLUTE),
+        Resolve,
+        ME.names(BAUBLE),
+        // Pass, play the Island, or cast Ornithopter. Bauble cannot be activated.
+        ME.deciding(DecisionKind::Priority, 3),
+        ME.casts(props::COLORLESS_CREATURE.card),
+        Resolve,
+        advance_to(2, TurnStep::PrecombatMain),
+        THEM.casts(BAUBLE),
+        THEM.tapped(names::ISLAND, 3),
+        Resolve,
+        // Pass or play the Island drawn for turn.
+        THEM.deciding(DecisionKind::Priority, 2),
+    ]),
+];
