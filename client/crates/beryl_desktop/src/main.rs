@@ -31,6 +31,8 @@ mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
 mod requests;
+#[cfg(any(windows, test))]
+mod selfinstall;
 #[cfg(test)]
 #[path = "stub_tests.rs"]
 mod stub_tests;
@@ -158,6 +160,10 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<(), String> {
+    #[cfg(windows)]
+    if selfinstall::maybe_run()? == selfinstall::Outcome::Exit {
+        return Ok(());
+    }
     let options = options(std::env::args().skip(1))?;
     let data_dir = match options.data_dir.as_ref() {
         Some(dir) => dir.clone(),

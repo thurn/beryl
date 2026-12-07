@@ -27,6 +27,12 @@ beryl_update = { path = "../beryl_update", default-features = false }
 # Opens the game library at run time and resolves its functions, in place of hand-written
 # dlopen and LoadLibraryW calls. The release already in Cargo.lock.
 libloading = "0.8.9"
+# Reads the self-installer archive's JSON zip comment, in place of a hand-written JSON parser.
+# Already linked via beryl_update.
+serde_json.workspace = true
+# Computes SHA-256 digests when verifying self-installer archive entries, in place of a
+# hand-written hash. The release beryl_update already links.
+sha2 = "0.11.1"
 
 [target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
 # The window and its events, in place of hand-written platform windowing. The version the
@@ -45,19 +51,17 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std"
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSGeometry", "NSObject", "NSRunLoop"] }
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "CABase", "CADisplayLink", "CAFrameRateRange", "CALayer", "CAMetalLayer", "objc2-core-foundation"] }
 
-# `ShellExecuteW`, which opens a web link without a shell reading it, in place of a hand-written
-# declaration. The release already in Cargo.lock.
+# `ShellExecuteW` opens a web link without a shell reading it, and the self-installer uses
+# COM (`IShellLinkW`), the registry and process creation flags, in place of hand-written
+# declarations. The release already in Cargo.lock.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 [dev-dependencies]
 # Matches the workspace's updater features in standalone tests.
 beryl_update = { path = "../beryl_update" }
 # Signs test manifests in host verification tests, in place of hand-written Ed25519 signing.
 # The release beryl_update already links.
 ed25519-dalek = "3.0.0"
-# Computes SHA-256 digests for test manifests, in place of a hand-written hash. The release
-# beryl_update already links.
-sha2 = "0.11.1"
 # Unifies shared dependency features so building this package's tests alone reuses the
 # workspace's build (client_workspace_hack).
 client_workspace_hack.workspace = true
