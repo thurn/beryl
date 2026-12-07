@@ -440,7 +440,9 @@ def resolved_in_cast(trace: Sequence[JsonObject], index: int) -> int:
 
 
 def resolve_after_choice(before: JsonObject, after: JsonObject) -> JsonObject | None:
-    """Replay the spell or ability Beryl resolved after its last casting choice."""
+    """Replay what Beryl resolved after its last casting choice (paying counters is none)."""
+    if before.get("purpose") == "pay-any-counters":
+        return None
     if after.get("kind") != "Priority" or (before.get("turn"), before.get("step")) != (
         after.get("turn"),
         after.get("step"),
@@ -448,9 +450,7 @@ def resolve_after_choice(before: JsonObject, after: JsonObject) -> JsonObject | 
         return None
     pending = cast(list[JsonObject], before.get("stack", []))
     remaining = cast(list[JsonObject], after.get("stack", []))
-    if len(pending) <= len(remaining):
-        return None
-    if pending[: len(remaining)] != remaining:
+    if len(pending) <= len(remaining) or pending[: len(remaining)] != remaining:
         return None
     # Forge still holds the spell or ability. Leave the objects Beryl kept on its stack
     # before checking assertions or taking the next scripted priority action.
@@ -565,13 +565,6 @@ def export(
                     ):
                         steps.append(cast(JsonObject, step(answer, described, purpose)))
                 previous = actions[i - 1].get("kind") if 0 < i < len(trace) else None
-                # How many counters to pay is a number asked as a Mode while a spell
-                # resolves, not a casting choice the spell resolves after.
-                if (
-                    previous == "Mode"
-                    and trace[i - 1].get("purpose") == "pay-any-counters"
-                ):
-                    previous = None
                 if previous in ("Mode", "Target") or (
                     previous == "ChooseObject"
                     and trace[i - 1].get("purpose") == "return-to-hand-cost"
