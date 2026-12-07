@@ -404,18 +404,39 @@ pub const GRAVEYARD_GROUPS: &[Scenario] =
     ];
 
 /// A static ability protects a creature spell on the stack (see CR 701.6a).
-pub const COUNTER_PROTECTION: &[Scenario] =
-    &[
-        Scenario::new("Gaea's Herald lets a creature resolve through Counterspell")
-            .battlefield(P0, &[names::GAEAS_HERALD, names::ISLAND, names::ISLAND])
-            .hand(P0, &[props::VANILLA.card])
-            .battlefield(P1, &[names::ISLAND, names::ISLAND])
-            .hand(P1, &[names::COUNTERSPELL])
-            .actions(&[
-                ME.casts(props::VANILLA.card),
-                THEM.casts(names::COUNTERSPELL),
-                Resolve,
-                ME.controls(props::VANILLA.card, 1),
-                THEM.has(Zone::Graveyard, names::COUNTERSPELL, 1),
-            ]),
-    ];
+pub const COUNTER_PROTECTION: &[Scenario] = &[
+    Scenario::new("Gaea's Herald lets a creature resolve through Counterspell")
+        .battlefield(P0, &[names::GAEAS_HERALD, names::ISLAND, names::ISLAND])
+        .hand(P0, &[props::VANILLA.card])
+        .battlefield(P1, &[names::ISLAND, names::ISLAND])
+        .hand(P1, &[names::COUNTERSPELL])
+        .actions(&[
+            ME.casts(props::VANILLA.card),
+            THEM.casts(names::COUNTERSPELL),
+            Resolve,
+            ME.controls(props::VANILLA.card, 1),
+            THEM.has(Zone::Graveyard, names::COUNTERSPELL, 1),
+        ]),
+    Scenario::new("Gaea's Herald protects the other player's creature spells")
+        .battlefield(P0, &[names::GAEAS_HERALD, names::ISLAND, names::ISLAND])
+        .hand(P0, &[names::COUNTERSPELL])
+        .battlefield(P1, &[names::ISLAND, names::ISLAND])
+        .hand(P1, &[props::VANILLA.card])
+        .at(2, P1, TurnStep::PrecombatMain)
+        .actions(&[
+            THEM.casts(props::VANILLA.card),
+            ME.casts(names::COUNTERSPELL),
+            Resolve,
+            THEM.controls(props::VANILLA.card, 1),
+        ]),
+    Scenario::new("Gaea's Herald leaves noncreature spells counterable")
+        .battlefield(P0, &[names::GAEAS_HERALD, names::PLAINS])
+        .hand(P0, &[props::ARTIFACT.card])
+        .battlefield(P1, &[names::ISLAND, names::ISLAND])
+        .hand(P1, &[names::COUNTERSPELL])
+        .actions(&[
+            ME.casts(props::ARTIFACT.card),
+            THEM.casts(names::COUNTERSPELL),
+            ME.has(Zone::Graveyard, props::ARTIFACT.card, 1),
+        ]),
+];
