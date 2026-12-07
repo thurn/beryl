@@ -107,9 +107,19 @@ def run_cargo_test(args: argparse.Namespace) -> int:
     recorded = record()
     if recorded != 0:
         return recorded
-    command = test_command(args.package, args.filter, nextest)
-    if not nextest and args.package:
-        return cargo_tests.run(command, args.package, args.filter)
+    # Keep the package selectors for tests moved into separate harness crates.
+    test_crates = {
+        "app_client": "app_client_tests",
+        "beryl_inspect": "beryl_inspect_tests",
+    }
+    packages = list(args.package)
+    packages.extend(
+        test_crates[package] for package in args.package if package in test_crates
+    )
+    packages = list(dict.fromkeys(packages))
+    command = test_command(packages, args.filter, nextest)
+    if not nextest and packages:
+        return cargo_tests.run(command, packages, args.filter)
     return cargo.run(command)
 
 

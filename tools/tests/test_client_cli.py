@@ -249,6 +249,31 @@ def test_named_crates_under_nextest_build_what_the_shared_build_built() -> None:
     ]
 
 
+def test_original_package_selectors_include_the_moved_tests(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    commands: list[list[str]] = []
+
+    def run(arguments: list[str]) -> int:
+        commands.append(arguments)
+        return 0
+
+    monkeypatch.setattr(cli.shutil, "which", lambda _: "cargo-nextest")
+    monkeypatch.setattr(cli, "record", lambda: 0)
+    monkeypatch.setattr(cli.cargo, "run", run)
+
+    assert (
+        cli.run_cargo_test(
+            SimpleNamespace(package=["app_client", "beryl_inspect"], filter=[])
+        )
+        == 0
+    )
+    assert commands[0][-1] == (
+        "(package(=app_client) | package(=beryl_inspect) | "
+        "package(=app_client_tests) | package(=beryl_inspect_tests))"
+    )
+
+
 def test_text_commands_hand_every_argument_to_the_b3d_program(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
