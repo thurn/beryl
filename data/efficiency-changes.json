@@ -1660,5 +1660,10 @@
     "label": "Root `Cargo.toml` now compiles six upper-layer client crates (`beryl_assets`, `beryl_client`, `beryl_desktop`, `beryl_record`, `beryl_telemetry`, `beryl_update`) at `opt-level = 0` under `[profile.test]`, while keeping `kit_*`, `game_*`, `app_screens`, `beryl_host`, `beryl_render`, `beryl_pictures` at `opt-level = 1` and `app_client`, `beryl_inspect` at `opt-level = 2` so `client-interface` and compute-heavy tests do not regress. Also updated `client/crates/client_workspace_hack/Cargo.toml`'s Linux tables (`syn`, `cc`, `data-encoding`, `proc-macro2`, `quote`) so 26 of 27 client packages on Linux stop falling back to whole-workspace `client-tests` builds. A non-incremental rebuild of the six upper-layer packages dropped from 386.7 to 129.0 CPU-seconds (-66.6%), while `client-interface` (`pay-default`) stayed at 2.14 vs 2.13 CPU-seconds.",
     "metric": "bead.core-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Declared `[product.client-clippy]` (`compiles = true`, `outputs = [\"client/target/clippy\"]`, `list_needs = [\"python-env\"]`), removed the broad `engine/crates/**` and `engine/cards/**` family-level inputs from `[family.client-clippy]` so per-package `crate:<pkg>` closures only invalidate client crates that depend on changed engine code, and disabled debuginfo and dependency optimization (`profile.dev.debug=0`, `profile.dev.package.\"*\".opt-level=0`, and package-specific overrides) in `beryl_tools.ignite.client.CLIPPY` so Cargo does not optimize proc-macros, `app_client/build.rs`'s 14-crate `game_probe` build dependency tree, or `ctt-*`/`zstd-sys` C/C++ build scripts during clippy. Measured on cygnus: cold `client-clippy` dropped from 1,126.35 to 848.09 CPU-seconds (-24.7%), warm single-crate edit (`kit_scene/src/lib.rs`) dropped from 44.03 to 29.35 CPU-seconds (-33.3%), and warm no-op replay takes 0.92 CPU-seconds.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

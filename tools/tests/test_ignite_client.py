@@ -1031,3 +1031,37 @@ def test_shared_build_enables_dev_only_workspace_features() -> None:
     idx = adapter.SHARED_BUILD.index("--features")
     features = set(adapter.SHARED_BUILD[idx + 1].split(","))
     assert features == {"game_play/driver", "beryl_host/drive", "beryl_client/tools"}
+
+
+def test_client_clippy_uses_dedicated_product_and_unoptimized_profile(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    loaded = manifest()
+    product = loaded["product"]["client-clippy"]
+    assert product["compiles"] is True
+    assert product["dir"] == "client"
+    assert product["outputs"] == ["client/target/clippy"]
+    assert str(product["build"]).endswith("client client-clippy build")
+
+    family = loaded["family"]["client-clippy"]
+    assert family["needs"] == ["python-env", "client-clippy"]
+    assert family["list_needs"] == ["python-env"]
+    family_inputs = family["inputs"]
+    assert isinstance(family_inputs, list)
+    assert "engine/crates/**" not in family_inputs
+    assert "engine/cards/**" not in family_inputs
+
+    assert "profile.dev.debug=0" in adapter.CLIPPY
+    assert 'profile.dev.package."*".opt-level=0' in adapter.CLIPPY
+
+    seen: list[tuple[list[str], object]] = []
+
+    def fake_run(
+        command: list[str], **options: object
+    ) -> subprocess.CompletedProcess[str]:
+        seen.append((command, options.get("cwd")))
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    assert adapter.main(["client-clippy", "build"]) == 0
+    assert seen == [(adapter.CLIPPY, adapter.WORKSPACE)]

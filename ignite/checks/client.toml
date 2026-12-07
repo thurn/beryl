@@ -106,6 +106,46 @@ inputs = [
 ]
 outputs = ["client/target"]
 
+# Clippy's pass over the client workspace in its own target directory, `client/target/clippy`.
+# Cargo holds one lock on a target directory for the whole of a command, and clippy's check units
+# are not the ones `[product.client]` or `[product.client-tests]` make, so in `client/target` the
+# two would share no work and only wait on each other. Lints are capped at warnings so Cargo keeps
+# every unit's result and `[family.client-clippy]` replays them (`CLIPPY` in
+# `tools/src/beryl_tools/ignite/client.py`).
+[product.client-clippy]
+compiles = true
+dir = "client"
+build = "uv run --quiet --project ../tools python -m beryl_tools.ignite.client client-clippy build"
+inputs = [
+  ".cargo/config.toml",
+  "client/**",
+  # The client workspace's root manifest.
+  "Cargo.toml",
+  "engine/crates/**",
+  "engine/cards/**",
+  "engine/Cargo.toml",
+  "data/client/*.json",
+  "data/client/conventions/**",
+  "data/client/corpus.txt",
+  "data/client/effects/**",
+  "data/client/profiles/**",
+  "data/design-tokens.json",
+  "data/card-store.tsv",
+  "data/catalogs.json",
+  "data/audio/manifest.json",
+  "data/audio/loops.json",
+  "data/set-groups.json",
+  "data/table-commands.json",
+  "data/save-breaks.json",
+  "data/ui-conventions.json",
+  "data/words/**",
+  "docs/sample-decks/**",
+  "tools/src/beryl_tools/ignite/__init__.py",
+  "tools/src/beryl_tools/ignite/rust.py",
+  "tools/src/beryl_tools/ignite/client.py",
+]
+outputs = ["client/target/clippy"]
+
 # rustfmt over each package of the workspace, one check per package, hashed over its directory.
 [family.client-format]
 kind = "regression"
@@ -173,7 +213,9 @@ kind = "regression"
 adapter = "jsonl"
 platforms = ["macos", "windows", "linux"]
 defer_platforms = ["windows", "linux"]
-needs = ["python-env"]
+needs = ["python-env", "client-clippy"]
+# `list` reads `cargo metadata` alone, not clippy's output.
+list_needs = ["python-env"]
 always = true
 # A build check: a failure means the code does not type-check, so `green` does not move.
 builds = true
@@ -196,8 +238,7 @@ run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client
 inputs = [
   ".cargo/config.toml",
   "client/.cargo/config.toml",
-  "engine/crates/**",
-  "engine/cards/**",
+  "client/Cargo.lock",
   "engine/Cargo.toml",
   "Cargo.toml",
   "client/crates/*/Cargo.toml",

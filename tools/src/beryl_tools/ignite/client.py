@@ -22,7 +22,8 @@ from ..client import gate, pack, purity
 from ..client import paths as client_paths
 from ..system import WINDOWS, exe, write_atomic_text
 from . import Listed, Result, client_validation, client_windows, listed, report
-from .rust import CLIPPY_FLAGS, asked, parse_packages, unformatted
+from .rust import CLIENT_CLIPPY as CLIPPY
+from .rust import asked, parse_packages, unformatted
 from .rust import clippy_run as run_clippy
 
 WORKSPACE: Path = client_paths.WORKSPACE
@@ -49,16 +50,7 @@ BERYL_BUILD: list[str] = [
     *["-p", "beryl_client", "--features", "tools", "--bin", "beryl"],
 ]
 
-# Keep Clippy out of the shared build directory and cap lints so Cargo caches diagnostics.
-CLIPPY: list[str] = [
-    *["cargo", "clippy", "--locked", "--workspace", "--all-targets"],
-    *[
-        "--target-dir",
-        "target/clippy",
-        "--config",
-        f'{CLIPPY_FLAGS}=["--cap-lints=warn"]',
-    ],
-]
+# Keep Clippy out of the shared build directory (`CLIENT_CLIPPY` in `rust.py`).
 
 # The crates the recordings and the programs that read them are built from: `record`, and `client`
 # and `gate` in `beryl_inspect`.
@@ -622,6 +614,10 @@ def format_run(checks: list[str]) -> list[Result]:
     return format_results(done.returncode, done.stdout, dirs, chosen)
 
 
+def clippy_build() -> int:
+    return subprocess.run(CLIPPY, cwd=WORKSPACE, check=False).returncode
+
+
 def clippy_run(checks: list[str]) -> list[Result]:
     return run_clippy(
         checks, command=CLIPPY, workspace=WORKSPACE, family="client-clippy"
@@ -752,6 +748,8 @@ def main(args: list[str]) -> int:
     match args:
         case ["build"]:
             return build()
+        case ["client-clippy", "build"]:
+            return clippy_build()
         case ["client-frame-trend", "list" | "next"]:
             from . import client_frame_trend
 

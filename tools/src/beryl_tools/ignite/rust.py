@@ -69,6 +69,35 @@ CLIPPY: list[str] = [
     f'{CLIPPY_FLAGS}=["--cap-lints=warn"]',
 ]
 
+# Client clippy checks workspace targets without codegen, but Cargo still compiles proc-macros,
+# build scripts, and their dependencies (including `game_probe`'s 14-crate tree for
+# `app_client/build.rs`, plus `ctt-*`/`zstd-sys` C/C++ build scripts) under `[profile.dev]`.
+# Disabling debuginfo and optimization here keeps lint coverage identical while cutting CPU;
+# card-store build-script crates stay at opt-level 1 so the 50 `cards_*` scripts stay fast.
+_CLIENT_CLIPPY_OPT0: list[str] = str(
+    '"*" app_client beryl_inspect ctt ctt-astcenc ctt-bc7f ctt-etcpak '
+    "fast_image_resize fearless_simd half miniz_oxide"
+).split()
+_CLIENT_CLIPPY_CONFIG: list[str] = [
+    f'{CLIPPY_FLAGS}=["--cap-lints=warn"]',
+    "profile.dev.debug=0",
+    *(f"profile.dev.package.{p}.opt-level=0" for p in _CLIENT_CLIPPY_OPT0),
+    *(
+        f"profile.dev.package.{p}.opt-level=1"
+        for p in ("beryl_card_build", "beryl_card_store", "serde_json")
+    ),
+]
+CLIENT_CLIPPY: list[str] = [
+    "cargo",
+    "clippy",
+    "--locked",
+    "--workspace",
+    "--all-targets",
+    "--target-dir",
+    CLIPPY_TARGET,
+    *[arg for setting in _CLIENT_CLIPPY_CONFIG for arg in ("--config", setting)],
+]
+
 # Where the `engine-bins` product leaves `beryl_scenario`, relative to `rust/`: it builds in
 # the `test` profile (paths.CLI_BUILD), whose binaries land in target/debug.
 SCENARIO_BINARY: Path = Path("target") / "debug" / "beryl_scenario"
