@@ -17,8 +17,8 @@ use beryl_engine::filter::{Evaluate as _, Filter};
 use beryl_engine::state::StackEntry;
 use beryl_engine::{Choice, Decision, Layout, Number as _, Opt};
 
-use super::policy::Policy;
 use super::Pick;
+use super::policy::Policy;
 
 impl<L: Layout> Policy<'_, L> {
     /// The answer to a [`Purpose::PayAnyCounters`] choice: the least amount with the best

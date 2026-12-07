@@ -187,7 +187,11 @@ fn energy_renders_as_symbols() {
 /// "Destroy each artifact, creature, and enchantment with mana value less than or equal to
 /// the amount of {E} paid this way."
 const SWEEP: Effect = destroy(permanents(Filter::All(&[
-    Filter::Types(Types::ARTIFACT.union(Types::CREATURE).union(Types::ENCHANTMENT)),
+    Filter::Types(
+        Types::ARTIFACT
+            .union(Types::CREATURE)
+            .union(Types::ENCHANTMENT),
+    ),
     Filter::ManaValueAtMostOf(&Amount::ThatMany),
 ])));
 
@@ -205,8 +209,10 @@ static ENERGY_FIELD: CardDef = CardDef {
                 may_pay_any_counters(Players::You, ENERGY),
                 SWEEP,
             ])),
-            Ability::activated(Cost::NONE)
-                .effect(&sequence(&[may_pay_any_counters(Players::You, ENERGY), SWEEP])),
+            Ability::activated(Cost::NONE).effect(&sequence(&[
+                may_pay_any_counters(Players::You, ENERGY),
+                SWEEP,
+            ])),
         ],
         ..Face::EMPTY
     }],
@@ -249,7 +255,11 @@ static BEAR: CardDef = CardDef {
 static GOLEM: CardDef = CardDef {
     name: "Test Golem",
     shape: Shape::Single,
-    faces: &[victim(Types::ARTIFACT.union(Types::CREATURE), Some(3), true)],
+    faces: &[victim(
+        Types::ARTIFACT.union(Types::CREATURE),
+        Some(3),
+        true,
+    )],
     tokens: &[],
 };
 static SWEEP_CARDS: CardTable =
@@ -270,7 +280,10 @@ fn sweep_game() -> (Game, Slot, [[Slot; 5]; 2]) {
     let field = game.give(game.me, ENERGY_FIELD.name, Zone::Battlefield);
     let mut each = [[field; 5]; 2];
     for (i, player) in [game.me, game.them].into_iter().enumerate() {
-        for (j, card) in [&LAND, &MOX, &SHRINE, &BEAR, &GOLEM].into_iter().enumerate() {
+        for (j, card) in [&LAND, &MOX, &SHRINE, &BEAR, &GOLEM]
+            .into_iter()
+            .enumerate()
+        {
             each[i][j] = game.give(player, card.name, Zone::Battlefield);
         }
     }
@@ -285,11 +298,7 @@ fn left(game: &Game, each: &[[Slot; 5]; 2]) -> [[bool; 5]; 2] {
 
 /// What is left after paying `paid` of the energy the field's ability `ability` offers, once
 /// the player has `before` energy: the numbers offered, the energy left and the permanents.
-fn pay_any(
-    ability: u8,
-    before: u8,
-    paid: Option<u8>,
-) -> (Option<Vec<u8>>, u32, [[bool; 5]; 2]) {
+fn pay_any(ability: u8, before: u8, paid: Option<u8>) -> (Option<Vec<u8>>, u32, [[bool; 5]; 2]) {
     let (mut game, field, each) = sweep_game();
     for _ in 0..before {
         activate(&mut game, field, 0);

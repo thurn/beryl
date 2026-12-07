@@ -338,7 +338,10 @@ impl Ctx {
             Effect::MayPayAnyCounters { player, kind } => {
                 self.may = true;
                 let (paid, counted) = if kind == CounterKind::Energy {
-                    ("any amount of {E}".to_owned(), "the amount of {E}".to_owned())
+                    (
+                        "any amount of {E}".to_owned(),
+                        "the amount of {E}".to_owned(),
+                    )
                 } else {
                     let name = kind.name();
                     (

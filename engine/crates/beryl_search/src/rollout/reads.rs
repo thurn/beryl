@@ -8,7 +8,11 @@ use beryl_engine::{Decision, GameTable, Layout, Observation};
 /// with miracle asks.
 #[cold]
 #[inline(never)]
-pub(super) fn miracle_castable<L: Layout>(t: &GameTable, obs: Observation<'_, L>, d: &Decision<L>) -> bool {
+pub(super) fn miracle_castable<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    d: &Decision<L>,
+) -> bool {
     d.about
         .sole()
         .is_some_and(|slot| beryl_engine::miracle_payable(obs.shown(), t, d.player, slot))
@@ -18,7 +22,11 @@ pub(super) fn miracle_castable<L: Layout>(t: &GameTable, obs: Observation<'_, L>
 /// deciding player, who knows their own mana, can tell ([`beryl_engine::converge_x`]): `None`
 /// for any other spell, after one AND in a game without such a spell.
 #[inline]
-pub(super) fn converge_x<L: Layout>(t: &GameTable, obs: Observation<'_, L>, d: &Decision<L>) -> Option<u8> {
+pub(super) fn converge_x<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    d: &Decision<L>,
+) -> Option<u8> {
     if !t.can(beryl_engine::table::Capability::ColorsSpent) {
         return None;
     }

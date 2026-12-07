@@ -17,7 +17,11 @@ pub static CARD: CardDef = Printed::WrathOfTheSkies
         },
         may_pay_any_counters(Players::You, CounterKind::Energy),
         destroy(permanents(Filter::All(&[
-            Filter::Types(Types::ARTIFACT.union(Types::CREATURE).union(Types::ENCHANTMENT)),
+            Filter::Types(
+                Types::ARTIFACT
+                    .union(Types::CREATURE)
+                    .union(Types::ENCHANTMENT),
+            ),
             Filter::ManaValueAtMostOf(&Amount::ThatMany),
         ]))),
     ]))])
@@ -50,7 +54,11 @@ pub mod scenarios {
     }
 
     pub const SCENARIOS: &[Scenario] = &[
-        board("Paying all the energy from X = 2 sweeps up to mana value 2", FOUR).actions(&[
+        board(
+            "Paying all the energy from X = 2 sweeps up to mana value 2",
+            FOUR,
+        )
+        .actions(&[
             ME.casts(WRATH),
             ME.answers(DecisionKind::X, Pick::Number { n: 2 }),
             Resolve,
@@ -74,7 +82,11 @@ pub mod scenarios {
         ]),
         // Choosing to pay no energy destroys each permanent of mana value 0 all the same
         // (ruling of 2024-06-07).
-        board("Paying no energy still destroys mana value 0 permanents", FOUR).actions(&[
+        board(
+            "Paying no energy still destroys mana value 0 permanents",
+            FOUR,
+        )
+        .actions(&[
             ME.casts(WRATH),
             ME.answers(DecisionKind::X, Pick::Number { n: 2 }),
             Resolve,

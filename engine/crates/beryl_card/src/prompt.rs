@@ -640,10 +640,7 @@ impl Prompt {
 
     /// The kind of counter paid, for [`Purpose::PayCounters`] and [`Purpose::PayAnyCounters`].
     pub fn counter_kind(self) -> Option<CounterKind> {
-        if matches!(
-            self.purpose,
-            Purpose::PayCounters | Purpose::PayAnyCounters
-        ) {
+        if matches!(self.purpose, Purpose::PayCounters | Purpose::PayAnyCounters) {
             CounterKind::ALL.get(usize::from(self.most)).copied()
         } else {
             None

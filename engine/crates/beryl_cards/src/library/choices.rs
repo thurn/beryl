@@ -45,22 +45,25 @@ pub const SCENARIOS: &[Scenario] = &[Scenario::new("A player who may choose a ca
 /// instructs a player to choose “any number,” that player may choose any positive number or
 /// zero." What follows reads the amount paid: Wrath of the Skies with X = 3 and 2 of the 3
 /// energy paid destroys the mana value 0 and 2 permanents and keeps the mana value 3 one.
-pub const PAY_ANY_COUNTERS: &[Scenario] = &[Scenario::new(
-    "Wrath of the Skies pays part of its energy and sweeps up to that mana value",
-)
-.hand(P0, &[names::WRATH_OF_THE_SKIES])
-.permanents(P0, &[Permanent::new(names::PLAINS); 5])
-.battlefield(
-    P1,
-    &[names::ORNITHOPTER, names::GRIZZLY_BEARS, names::HIRED_BLADE],
-)
-.actions(&[
-    ME.casts(names::WRATH_OF_THE_SKIES),
-    ME.answers(DecisionKind::X, Pick::Number { n: 3 }),
-    Resolve,
-    ME.answers(DecisionKind::Mode, Pick::Number { n: 2 }),
-    ME.player_counters(CounterKind::Energy, 1),
-    THEM.controls(names::ORNITHOPTER, 0),
-    THEM.controls(names::GRIZZLY_BEARS, 0),
-    THEM.controls(names::HIRED_BLADE, 1),
-])];
+pub const PAY_ANY_COUNTERS: &[Scenario] =
+    &[
+        Scenario::new(
+            "Wrath of the Skies pays part of its energy and sweeps up to that mana value",
+        )
+        .hand(P0, &[names::WRATH_OF_THE_SKIES])
+        .permanents(P0, &[Permanent::new(names::PLAINS); 5])
+        .battlefield(
+            P1,
+            &[names::ORNITHOPTER, names::GRIZZLY_BEARS, names::HIRED_BLADE],
+        )
+        .actions(&[
+            ME.casts(names::WRATH_OF_THE_SKIES),
+            ME.answers(DecisionKind::X, Pick::Number { n: 3 }),
+            Resolve,
+            ME.answers(DecisionKind::Mode, Pick::Number { n: 2 }),
+            ME.player_counters(CounterKind::Energy, 1),
+            THEM.controls(names::ORNITHOPTER, 0),
+            THEM.controls(names::GRIZZLY_BEARS, 0),
+            THEM.controls(names::HIRED_BLADE, 1),
+        ]),
+    ];
