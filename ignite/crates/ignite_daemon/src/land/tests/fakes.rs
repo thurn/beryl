@@ -429,6 +429,10 @@ pub struct CacheGate {
     pub on_family: Mutex<Option<Hook>>,
     /// Checks that fail in a tree where a file holds the given text: check, path, text.
     pub broken_by: Mutex<Vec<(&'static str, &'static str, &'static str)>>,
+    /// Checks that return `Outcome::Incomplete` in a tree where a file holds the given text.
+    pub incomplete_by: Mutex<Vec<(&'static str, &'static str, &'static str)>>,
+    /// Families whose listing is incomplete in a tree where a file holds the given text.
+    pub incomplete_family_by: Mutex<Vec<(&'static str, &'static str, &'static str)>>,
     /// The checks each `run_checks` ran, not answered from the cache, with the tree it ran in.
     pub checks_runs: Mutex<Vec<(PathBuf, Vec<String>)>>,
     pub on_historical_check: Mutex<Option<Hook>>,
@@ -503,12 +507,18 @@ impl LandGate for CacheGate {
                 .filter(|regression| options.ticket.as_ref() != Some(&regression.ticket))
                 .map(|regression| (regression.check, regression.ticket)),
         );
+        let incomplete_families: HashSet<String> = judged
+            .iter()
+            .filter(|family| self.family_incomplete(ctx, &tree.path, family))
+            .cloned()
+            .collect();
         let keys: Vec<ResultKey> = self
             .checks
             .iter()
             .filter(|(name, _)| {
                 let family = CheckName::new(*name).unwrap().family().to_owned();
                 judged.contains(&family)
+                    && !incomplete_families.contains(&family)
                     && !known.contains_key(&CheckName::new(*name).unwrap())
                     && !self.left.contains(name)
                     && !self.cold.contains(&family.as_str())
@@ -517,16 +527,7 @@ impl LandGate for CacheGate {
             .collect();
         let hits = ctx.hub.lookup(&keys).unwrap();
         let mut run = CheckRun::default();
-        for (name, _) in &self.checks {
-            let check = CheckName::new(*name).unwrap();
-            let family = check.family().to_owned();
-            if judged.contains(&family) && !self.cold.contains(&family.as_str()) {
-                run.authoritative_listings
-                    .entry(family)
-                    .or_default()
-                    .insert(check);
-            }
-        }
+        self.record_listings(&judged, &incomplete_families, &mut run);
         let mut ran = Vec::new();
         for (key, hit) in keys.into_iter().zip(hits) {
             if hit.is_some_and(|h| h.outcome == Outcome::Pass) {
@@ -536,20 +537,7 @@ impl LandGate for CacheGate {
             }
             run.ran += 1;
             ran.push(key.check.to_string());
-            if self.fails(ctx, &tree.path, key.check.as_str()) {
-                run.failures.push(Failure {
-                    check: key.check.clone(),
-                    outcome: Outcome::Fail,
-                    at: Some(format!("{}/src/a.rs:3", tree.path.display())),
-                    message: Some("left: 1 right: 2".to_owned()),
-                    output: None,
-                    reason: None,
-                });
-                run.outcomes.push((key.check, Outcome::Fail));
-            } else {
-                store(ctx, &key, Outcome::Pass);
-                run.outcomes.push((key.check, Outcome::Pass));
-            }
+            self.record_check_outcome(ctx, &tree.path, &key, &mut run);
         }
         self.passes.lock().unwrap().push(ran);
         let mut gated = GateRun {
@@ -640,6 +628,68 @@ pub fn store(ctx: &Context, key: &ResultKey, outcome: Outcome) {
 }
 
 impl CacheGate {
+    /// Records incomplete family listings and authoritative listings for `judged` in `run`.
+    fn record_listings(
+        &self,
+        judged: &[String],
+        incomplete_families: &HashSet<String>,
+        run: &mut CheckRun,
+    ) {
+        for family in judged {
+            if incomplete_families.contains(family) {
+                run.incomplete_families
+                    .push((family.clone(), PathBuf::from("list.log")));
+            }
+        }
+        for (name, _) in &self.checks {
+            let check = CheckName::new(*name).unwrap();
+            let family = check.family().to_owned();
+            if judged.contains(&family)
+                && !incomplete_families.contains(&family)
+                && !self.cold.contains(&family.as_str())
+            {
+                run.authoritative_listings
+                    .entry(family)
+                    .or_default()
+                    .insert(check);
+            }
+        }
+    }
+
+    /// Evaluates one check in `path` and records its outcome (and failure, if any) in `run`.
+    fn record_check_outcome(
+        &self,
+        ctx: &Context,
+        path: &Path,
+        key: &ResultKey,
+        run: &mut CheckRun,
+    ) {
+        if self.incomplete(ctx, path, key.check.as_str()) {
+            run.failures.push(Failure {
+                check: key.check.clone(),
+                outcome: Outcome::Incomplete,
+                at: None,
+                message: Some(format!("{} has no calibration digest", key.check)),
+                output: None,
+                reason: None,
+            });
+            run.outcomes.push((key.check.clone(), Outcome::Incomplete));
+        } else if self.fails(ctx, path, key.check.as_str()) {
+            run.failures.push(Failure {
+                check: key.check.clone(),
+                outcome: Outcome::Fail,
+                at: Some(format!("{}/src/a.rs:3", path.display())),
+                message: Some("left: 1 right: 2".to_owned()),
+                output: None,
+                reason: None,
+            });
+            run.outcomes.push((key.check.clone(), Outcome::Fail));
+        } else {
+            store(ctx, key, Outcome::Pass);
+            run.outcomes.push((key.check.clone(), Outcome::Pass));
+        }
+    }
+
     /// Whether `name` fails in the gate's run in the tree at `path`: it is in `failing`, or
     /// [`CacheGate::broken`].
     fn fails(&self, ctx: &Context, path: &Path, name: &str) -> bool {
@@ -650,21 +700,34 @@ impl CacheGate {
     /// Only this decides `run_checks`, which the landing runs at the tip: a check in `failing`
     /// is one the change breaks, so it passes there.
     fn broken(&self, ctx: &Context, path: &Path, name: &str) -> bool {
-        self.broken_by
-            .lock()
-            .unwrap()
-            .iter()
-            .any(|(check, file, text)| {
-                *check == name
-                    && (ctx
-                        .git
-                        .object_ids(path, &[(*file).to_owned()])
-                        .unwrap()
-                        .iter()
-                        .any(|(_, oid)| oid.as_str() == hex(text))
-                        // A tree on disk, as a landing over real git has, holds the text itself.
-                        || std::fs::read_to_string(path.join(file)).is_ok_and(|held| held == *text))
-            })
+        Self::matches_file(&self.broken_by, ctx, path, name)
+    }
+
+    fn incomplete(&self, ctx: &Context, path: &Path, name: &str) -> bool {
+        Self::matches_file(&self.incomplete_by, ctx, path, name)
+    }
+
+    fn family_incomplete(&self, ctx: &Context, path: &Path, family: &str) -> bool {
+        Self::matches_file(&self.incomplete_family_by, ctx, path, family)
+    }
+
+    fn matches_file(
+        rules: &Mutex<Vec<(&'static str, &'static str, &'static str)>>,
+        ctx: &Context,
+        path: &Path,
+        target: &str,
+    ) -> bool {
+        rules.lock().unwrap().iter().any(|(name, file, text)| {
+            *name == target
+                && (ctx
+                    .git
+                    .object_ids(path, &[(*file).to_owned()])
+                    .unwrap()
+                    .iter()
+                    .any(|(_, oid)| oid.as_str() == hex(text))
+                    // A tree on disk, as a landing over real git has, holds the text itself.
+                    || std::fs::read_to_string(path.join(file)).is_ok_and(|held| held == *text))
+        })
     }
 
     /// Records the checks in `left` and the families in `cold` among `judged` as left to tip

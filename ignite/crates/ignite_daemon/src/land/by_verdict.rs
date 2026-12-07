@@ -290,7 +290,8 @@ impl Landing {
         };
 
         // Step 3: the verdict for the tree as it is now, or the gate run in it. When every
-        // failure fails at a base older than the tip as well, the ticket tree is rebased onto
+        // failure fails at a base older than the tip as well, or the gate hits incomplete
+        // checks or incomplete families at that older base, the ticket tree is rebased onto
         // the tip for real and the gate runs there once more (see
         // `GateRun::fails_at_older_base`).
         let mut gate_rebases = 0;

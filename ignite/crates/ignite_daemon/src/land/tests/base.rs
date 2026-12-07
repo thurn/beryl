@@ -343,3 +343,85 @@ fn with_no_free_landing_tree_the_landing_compares_in_its_own_and_moves_it_back()
     let checked_out = world.git.repo.lock().unwrap().checked_out[Path::new(LANDING_TREE)].clone();
     assert_eq!(checked_out, pushes[0].1);
 }
+
+#[test]
+fn an_incomplete_check_at_an_older_base_rebases_onto_staging_and_lands() {
+    let mut world = world_with_checks(vec![
+        ("unit:both", vec!["a.txt", "b.txt"]),
+        ("other:ok", vec!["d.txt"]),
+    ]);
+    world.ctx.config.land.mode = LandMode::Verdict;
+    world
+        .gate
+        .incomplete_by
+        .lock()
+        .unwrap()
+        .push(("unit:both", "b.txt", "no-calibration"));
+    world.git.land_other(&[("b.txt", "no-calibration")]);
+    world.hold(
+        "tree-01",
+        "t.1",
+        "local_a",
+        &[("a.txt", "mine"), ("d.txt", "mine")],
+    );
+    world.git.land_other(&[("b.txt", "fixed")]);
+
+    let reply = world.land_as("tree-01", "local_a");
+
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    assert!(world.hub.hub.regressions().is_empty());
+    assert_eq!(world.git.pushes().len(), 1);
+    assert!(
+        reply.text.contains("carried  1 family"),
+        "expected unaffected `other` family to be carried after rebasing:\n{}",
+        reply.text
+    );
+    assert_eq!(world.gate.passes.lock().unwrap().len(), 2);
+}
+
+#[test]
+fn an_incomplete_family_at_an_older_base_rebases_onto_staging_and_lands() {
+    let mut world = world_with_checks(vec![("unit:both", vec!["a.txt", "b.txt"])]);
+    world.ctx.config.land.mode = LandMode::Verdict;
+    world
+        .gate
+        .incomplete_family_by
+        .lock()
+        .unwrap()
+        .push(("unit", "b.txt", "bad-list"));
+    world.git.land_other(&[("b.txt", "bad-list")]);
+    world.hold("tree-01", "t.1", "local_a", &[("a.txt", "mine")]);
+    world.git.land_other(&[("b.txt", "fixed")]);
+
+    let reply = world.land_as("tree-01", "local_a");
+
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    assert!(world.hub.hub.regressions().is_empty());
+    assert_eq!(world.git.pushes().len(), 1);
+    assert_eq!(world.gate.passes.lock().unwrap().len(), 2);
+}
+
+#[test]
+fn an_incomplete_check_still_incomplete_at_staging_refuses_after_rebasing() {
+    let mut world = world_with_checks(vec![
+        ("unit:both", vec!["a.txt", "b.txt"]),
+        ("unit:c", vec!["c.txt"]),
+    ]);
+    world.ctx.config.land.mode = LandMode::Verdict;
+    world
+        .gate
+        .incomplete_by
+        .lock()
+        .unwrap()
+        .push(("unit:both", "b.txt", "no-calibration"));
+    world.git.land_other(&[("b.txt", "no-calibration")]);
+    world.hold("tree-01", "t.1", "local_a", &[("a.txt", "mine")]);
+    world.git.land_other(&[("c.txt", "unrelated")]);
+
+    let reply = world.land_as("tree-01", "local_a");
+
+    assert_eq!(reply.exit, Exit::CheckFailed, "{}", reply.text);
+    assert!(world.hub.hub.regressions().is_empty());
+    assert!(world.git.pushes().is_empty());
+    assert_eq!(world.gate.passes.lock().unwrap().len(), 2);
+}

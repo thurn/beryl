@@ -89,6 +89,9 @@ impl Landing {
                 .confirmed_failures()
                 .filter(|failed| !failed.iter().any(|c| excused.contains_key(c)))
             else {
+                if !pass.onto_tip && !steps::stop_requested() && gated.has_incomplete() {
+                    gated.fails_at_older_base = true;
+                }
                 return Ok(gated);
             };
             if steps::stop_requested() {
@@ -342,26 +345,79 @@ fn may_have_fixed(
     })
 }
 
-/// Drops every family that had a check in `failed` from `gated`, keeping all unaffected passing
-/// families so the next pass after a rebase can carry them over.
+/// Drops every family that had a check in `failed`, a non-passing check outcome, an incomplete
+/// listing, or an unlisted or build-blocked status from `gated`, keeping all unaffected passing
+/// families so the next pass after a rebase can carry them over. When checks were skipped or a
+/// build failed without naming specific families, drops all families so no half-run family is
+/// carried over.
 pub(super) fn without_failed_families(mut gated: GateRun, failed: &[CheckName]) -> GateRun {
-    let bad: BTreeSet<&str> = failed.iter().map(CheckName::family).collect();
-    gated.scoped.retain(|family| !bad.contains(family.as_str()));
-    gated
-        .run
-        .outcomes
-        .retain(|(check, _)| !bad.contains(check.family()));
-    gated
-        .known_failing
-        .retain(|(check, _)| !bad.contains(check.family()));
-    gated
-        .left_by_family
-        .retain(|family, _| !bad.contains(family.as_str()));
-    gated
-        .run
-        .cold_families
-        .retain(|family| !bad.contains(family.as_str()));
+    if gated.run.skipped > 0
+        || !gated.run.build_failures.is_empty()
+        || gated.run.foreign_platform_blocked
+    {
+        gated.scoped.clear();
+        gated.run.outcomes.clear();
+        gated.known_failing.clear();
+        gated.left_by_family.clear();
+        gated.run.cold_families.clear();
+    } else {
+        let mut bad: BTreeSet<String> = failed
+            .iter()
+            .map(|check| check.family().to_owned())
+            .collect();
+        bad.extend(
+            gated
+                .run
+                .failures
+                .iter()
+                .map(|failure| failure.check.family().to_owned()),
+        );
+        bad.extend(
+            gated
+                .run
+                .outcomes
+                .iter()
+                .filter(|(_, outcome)| !matches!(outcome, Outcome::Pass | Outcome::Flaky))
+                .map(|(check, _)| check.family().to_owned()),
+        );
+        bad.extend(
+            gated
+                .run
+                .incomplete_families
+                .iter()
+                .map(|(family, _)| family.clone()),
+        );
+        bad.extend(gated.run.unlisted.iter().cloned());
+        bad.extend(
+            gated
+                .run
+                .listing_build_failures
+                .iter()
+                .map(|(family, _)| family.clone()),
+        );
+        gated.scoped.retain(|family| !bad.contains(family));
+        gated
+            .run
+            .outcomes
+            .retain(|(check, _)| !bad.contains(check.family()));
+        gated
+            .known_failing
+            .retain(|(check, _)| !bad.contains(check.family()));
+        gated
+            .left_by_family
+            .retain(|family, _| !bad.contains(family));
+        gated
+            .run
+            .cold_families
+            .retain(|family| !bad.contains(family));
+    }
     gated.run.failures.clear();
+    gated.run.incomplete_families.clear();
+    gated.run.unlisted.clear();
+    gated.run.listing_build_failures.clear();
+    gated.run.build_failures.clear();
+    gated.run.skipped = 0;
+    gated.run.foreign_platform_blocked = false;
     gated
 }
 

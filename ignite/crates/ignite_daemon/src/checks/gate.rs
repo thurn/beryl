@@ -66,11 +66,12 @@ pub struct GateRun {
     /// Failing checks that passed at the base. A mixed verdict tells the worker to fix these
     /// before retrying the regression filings.
     pub passes_at_base: Vec<CheckName>,
-    /// Every failure fails at the landing's base as well, and that base is older than the tip.
-    /// A landing by verdict then rebases onto the tip and gates there, where a check failing at
-    /// the tip too is filed as a regression and left out. Telling the worker to sync instead
-    /// looped: `ignite sync` rebases onto green, which was the old base again, so the worker
-    /// released the ticket and the pool gave it to another worker, which redid the work.
+    /// Every failure fails at the landing's base as well, or the gate hit incomplete checks or
+    /// incomplete families, and that base is older than the tip. A landing by verdict then
+    /// rebases onto the tip and gates there, where a check fixed at the tip passes and a check
+    /// failing at the tip too is filed as a regression and left out. Telling the worker to sync
+    /// instead looped: `ignite sync` rebases onto green, which was the old base again, so the
+    /// worker released the ticket and the pool gave it to another worker, which redid the work.
     pub fails_at_older_base: bool,
     /// The seconds the gate took, from opening the tree to its last check, which the `took`
     /// line splits into the stages recorded in `run.stages`.
@@ -442,6 +443,21 @@ impl GateRun {
             && run.failures.iter().all(|f| f.outcome == Outcome::Fail);
         (!run.passed() && only_failures)
             .then(|| run.failures.iter().map(|f| f.check.clone()).collect())
+    }
+
+    /// Whether the gate did not pass and recorded incomplete checks or incomplete families.
+    pub(crate) fn has_incomplete(&self) -> bool {
+        let run = &self.run;
+        !run.passed()
+            && (!run.incomplete_families.is_empty()
+                || run
+                    .outcomes
+                    .iter()
+                    .any(|(_, outcome)| *outcome == Outcome::Incomplete)
+                || run
+                    .failures
+                    .iter()
+                    .any(|failure| failure.outcome == Outcome::Incomplete))
     }
 
     /// Counts the seconds since `opening`, when the gate began opening its tree, as the gate's
