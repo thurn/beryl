@@ -28,8 +28,10 @@ use crate::table::{Capability, GameTable};
 mod counter;
 mod locks;
 mod named;
+mod zone;
 
 pub(crate) use locks::{mana_locked, prohibitions, unprohibited};
+pub(crate) use zone::{prohibits_cast_from_zone, prohibits_enter_from_zone};
 
 /// Whether a rule change in force has `player` cast the spell `face` would be only when
 /// they could cast a sorcery, as a static ability "Each opponent can cast spells only any
@@ -232,6 +234,8 @@ fn spells_of(rule: &RuleChange) -> Filter {
     match rule.what {
         Governed::CastSpells(filter) => filter,
         Governed::CastNamed(_)
+        | Governed::CastFromZone { .. }
+        | Governed::EnterFromZone { .. }
         | Governed::ActivateLoyaltyAbilities(_)
         | Governed::Block(_)
         | Governed::UntapInUntapStep(_)

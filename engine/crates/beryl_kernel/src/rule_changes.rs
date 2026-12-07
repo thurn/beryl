@@ -235,6 +235,10 @@ pub enum RuleKind {
     PlayLandsFromGraveyard,
     /// Spells controlled by an affected player can't be countered (see CR 701.6a).
     SpellsCantBeCountered,
+    /// Some players can't cast matching spells from particular zones (see CR 601.3).
+    CantCastFromZone,
+    /// Matching cards can't enter the battlefield from particular zones (see CR 101.2).
+    CantEnterFromZone,
 }
 
 impl RuleKind {
@@ -242,7 +246,7 @@ impl RuleKind {
         self as usize
     }
 
-    const COUNT: usize = Self::SpellsCantBeCountered as usize + 1;
+    const COUNT: usize = Self::CantEnterFromZone as usize + 1;
 
     /// The kind of change `rule` is, or the part of it no code reads.
     #[allow(
@@ -269,6 +273,15 @@ impl RuleKind {
             }
         };
         match (rule.what, rule.when) {
+            (Governed::CastFromZone { zones, spells }, When::Never) if !zones.is_empty() => {
+                if !of_a_spells_characteristics(spells) {
+                    return Err(Unchecked::Filter);
+                }
+                for_players(RuleKind::CantCastFromZone)
+            }
+            (Governed::EnterFromZone { from, .. }, When::Never) if !from.is_empty() => {
+                for_players(RuleKind::CantEnterFromZone)
+            }
             (Governed::CastSpells(filter), when) => of_casting(filter, when, supported_players),
             (
                 Governed::SpellCosts { spells, .. } | Governed::AlternativeCost { spells, .. },
@@ -403,6 +416,8 @@ impl RuleKind {
                 | Governed::Attack { .. }
                 | Governed::ActivateAbilities { .. }
                 | Governed::CastNamed(_)
+                | Governed::CastFromZone { .. }
+                | Governed::EnterFromZone { .. }
                 | Governed::Counter(_)
                 | Governed::SpellCosts { .. }
                 | Governed::AlternativeCost { .. }
@@ -431,6 +446,8 @@ impl RuleKind {
                 | RuleKind::CantActivateMana
                 | RuleKind::CantCastNamed
                 | RuleKind::SpellsCantBeCountered
+                | RuleKind::CantCastFromZone
+                | RuleKind::CantEnterFromZone
                 | RuleKind::AlternativeCost
                 | RuleKind::Player
                 | RuleKind::CantPreventDamage

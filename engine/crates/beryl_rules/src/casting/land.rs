@@ -296,6 +296,13 @@ pub(crate) fn permitted_lands<L: Layout>(
             && s.is_current(p.card)
             && s.object(p.card.slot).zone() == Zone::Exile
             && land_face(s, t, p.card.slot).is_some()
+            && !crate::continuous::rule_change::prohibits_enter_from_zone(
+                s,
+                t,
+                p.card.slot,
+                Zone::Exile,
+                Some(player),
+            )
         {
             lands.insert(p.card.slot);
         }
@@ -323,6 +330,10 @@ pub(crate) fn graveyard_lands<L: Layout>(
     {
         return Bitboard::EMPTY;
     }
-    s.zone(ZoneKey::Of(player, Zone::Graveyard))
-        .filter(|slot| land_face(s, t, slot).is_some())
+    s.zone(ZoneKey::Of(player, Zone::Graveyard)).filter(|slot| {
+        land_face(s, t, slot).is_some()
+            && !crate::continuous::rule_change::prohibits_enter_from_zone(
+                s, t, slot, Zone::Graveyard, Some(player),
+            )
+    })
 }

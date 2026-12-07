@@ -137,6 +137,7 @@ mod upkeep_costs;
 mod warp;
 mod widths;
 mod xvalues;
+mod zone_prohibitions;
 
 mod facade {
     pub use beryl_kernel::{

@@ -238,6 +238,21 @@ impl Scope<'_> {
         if let Err(error) = trigger::check(self.ability) {
             return Err(error);
         }
+        if let Some(rule) = self.ability.rule() {
+            let zones = match rule.what {
+                crate::Governed::CastFromZone { zones, .. }
+                | crate::Governed::EnterFromZone { from: zones, .. } => Some(zones),
+                _ => None,
+            };
+            if let Some(zones) = zones {
+                if zones.is_empty()
+                    || !crate::ZoneSet::ALL.includes(zones)
+                    || !matches!(rule.when, crate::When::Never)
+                {
+                    return Err(Malformed::Rules);
+                }
+            }
+        }
         if let Some(modal) = self.ability.modes() {
             let mut checked = match modal.extra {
                 Some(extra) => Scope {

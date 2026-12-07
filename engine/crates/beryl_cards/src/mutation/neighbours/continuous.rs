@@ -449,6 +449,14 @@ fn governed(what: Governed) -> Neighbours<Governed> {
     use Governed as G;
     match what {
         G::TakeStep(step) => skipped_steps(step),
+        G::CastFromZone { zones, spells } => filters(spells)
+            .into_iter()
+            .map(|(name, spells)| (name, G::CastFromZone { zones, spells }))
+            .collect(),
+        G::EnterFromZone { objects, from } => filters(objects)
+            .into_iter()
+            .map(|(name, objects)| (name, G::EnterFromZone { objects, from }))
+            .collect(),
         G::CastSpells(filter) => filters(filter)
             .into_iter()
             .map(|(name, f)| (name, G::CastSpells(f)))
@@ -621,6 +629,8 @@ fn combat_neighbours(what: Governed) -> Neighbours<Governed> {
             })
             .collect(),
         G::CastSpells(_)
+        | G::CastFromZone { .. }
+        | G::EnterFromZone { .. }
         | G::CastNamed(_)
         | G::TakeStep(_)
         | G::ActivateLoyaltyAbilities(_)

@@ -299,6 +299,13 @@ pub enum Assertion {
         kind: DecisionKind,
         candidates: u8,
     },
+    /// Whether the player's priority decision offers a cast of this card from the given zone.
+    CastAvailable {
+        player: Seat,
+        zone: Zone,
+        card: &'static str,
+        available: bool,
+    },
     /// Whether and how the game has ended.
     Outcome {
         outcome: Ending,

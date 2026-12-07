@@ -163,6 +163,10 @@ impl Ability {
                     }
                 }
                 Governed::CastSpells(filter)
+                | Governed::CastFromZone { spells: filter, .. }
+                | Governed::EnterFromZone {
+                    objects: filter, ..
+                }
                 | Governed::SpendAsAnyColor(filter)
                 | Governed::AlternativeCost { spells: filter, .. } => {
                     filter.walk(visit);

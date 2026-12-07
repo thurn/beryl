@@ -822,6 +822,17 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
             return super.priority(game);
         }
 
+        boolean canCastFrom(Zone zone, String name, Game game) {
+            return getPlayable(game, true).stream()
+                    .filter(SpellAbility.class::isInstance)
+                    .anyMatch(ability -> {
+                        UUID source = ability.getSourceId();
+                        Card card = game.getCard(source);
+                        return card != null && game.getState().getZone(source) == zone
+                                && card.getName().equals(name);
+                    });
+        }
+
         private boolean tryUnlistedImproviseCast(CastCommand cast, Game game) {
             String command = cast.getAction();
             if (payment == null || !payment.script.method.equals("Improvise")
@@ -1033,6 +1044,11 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
     }
 
     /** How many cards `owner` owns on the battlefield: all of them, or those named `name`. */
+    protected void assertCastAvailable(Player player, Zone zone, String name, boolean expected) {
+        boolean offered = ((BerylTestPlayer) player).canCastFrom(zone, name, currentGame);
+        Assert.assertEquals(name + " cast available from " + zone, expected, offered);
+    }
+
     protected void assertOwnedOnBattlefield(Player owner, String name, int count) {
         long found = currentGame.getBattlefield().getAllActivePermanents().stream()
                 .filter(p -> p.isOwnedBy(owner.getId()) && (name == null || named(p, name)))

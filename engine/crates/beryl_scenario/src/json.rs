@@ -374,6 +374,14 @@ enum AssertionDef {
         kind: DecisionKind,
         candidates: u8,
     },
+    CastAvailable {
+        #[serde(serialize_with = "seat")]
+        player: Seat,
+        #[serde(serialize_with = "variant")]
+        zone: Zone,
+        card: &'static str,
+        available: bool,
+    },
     Outcome {
         #[serde(with = "EndingDef")]
         outcome: Ending,

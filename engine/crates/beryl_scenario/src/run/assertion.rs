@@ -278,6 +278,30 @@ impl<L: Layout> Runner<L> {
                     format!("player {player} {kind:?} among {candidates} candidates"),
                 )
             }
+            Assertion::CastAvailable {
+                player,
+                zone,
+                card,
+                available,
+            } => {
+                let Step::Decide(d) = position else {
+                    return Err("a cast availability assertion requires priority".to_owned());
+                };
+                if d.player != player || d.kind != beryl_engine::DecisionKind::Priority {
+                    return Err(format!(
+                        "a cast availability assertion requires player {player}'s priority"
+                    ));
+                }
+                let offered = (0..d.len()).any(|i| {
+                    matches!(d.candidates.option(beryl_engine::Choice(u16::try_from(i).unwrap())),
+                        Some(beryl_engine::Opt::Cast { slot, .. })
+                            if s.object(slot).zone() == zone && self.name(slot) == card)
+                });
+                (
+                    format!("{card} cast available: {offered}"),
+                    format!("{card} cast available: {available}"),
+                )
+            }
             Assertion::Outcome { outcome } => {
                 let actual = match position {
                     Step::Decide(_) => Ending::InProgress,

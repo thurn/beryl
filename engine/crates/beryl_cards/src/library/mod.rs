@@ -347,6 +347,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ("mana", names::GEMHIDE_SLIVER, mana::GRANTED_MANA),
     (
         "replacement",
+        names::GRAFDIGGERS_CAGE,
+        replacement::PROHIBITED_ENTRY,
+    ),
+    (
+        "replacement",
         names::CLEVER_IMPERSONATOR,
         replacement::COPIES_TRANSFORMED_PERMANENT,
     ),

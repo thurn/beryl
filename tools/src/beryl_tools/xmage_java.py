@@ -14,7 +14,14 @@ from typing import cast
 
 from . import xmage_classes
 from .cards import listed
-from .card_facts import FACE_DOWN, Cards, Json, Unsupported, setup_face
+from .card_facts import (
+    FACE_DOWN,
+    Cards,
+    Json,
+    Unsupported,
+    cast_assertion_card,
+    setup_face,
+)
 
 PACKAGE = "org.mage.test.beryl"
 BASE: Path = Path(__file__).parent / "BerylScenarioTest.java"
@@ -320,6 +327,10 @@ def assertion_code(a: Json, player: Callable[[object], str], cards: Cards) -> st
         if card is None:
             return f"{method}({who}, {count})"
         return f"{method}({who}, {name}, {count})"
+    if what == "CastAvailable":
+        zone = xmage_zone(cast(str, a["zone"]))
+        name = java_string(cast_assertion_card(a, cards))
+        return f"assertCastAvailable({who}, Zone.{zone}, {name}, {str(a['available']).lower()})"
     if what == "Tapped":
         return f"assertTappedControlled({who}, {name}, {count})"
     if what == "TappedMana":

@@ -59,6 +59,8 @@ pub(super) fn of_combat(rule: &RuleChange) -> Result<RuleKind, Unchecked> {
         | Governed::Alone { .. }
         | Governed::CombatLimit { .. }
         | Governed::CastSpells(_)
+        | Governed::CastFromZone { .. }
+        | Governed::EnterFromZone { .. }
         | Governed::CastNamed(_)
         | Governed::TakeStep(_)
         | Governed::ActivateLoyaltyAbilities(_)

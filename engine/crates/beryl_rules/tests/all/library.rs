@@ -173,8 +173,9 @@ fn casting_during_a_search_preserves_the_library_and_ends_at_the_first_find() {
         "Search Creature",
         &[Face::EMPTY.types(Types::CREATURE).power_toughness(1, 1)],
     );
-    static CATALOG: CardTable = CardTable::new(&[&CASTER, &CREATURE]);
-    let deck = [(2, CASTER.name), (1, CREATURE.name)];
+    use super::zone_prohibitions::LOCK;
+    static CATALOG: CardTable = CardTable::new(&[&CASTER, &CREATURE, &LOCK]);
+    let deck = [(2, CASTER.name), (1, CREATURE.name), (1, LOCK.name)];
     let t = GameTable::new(Format::CONSTRUCTED, &CATALOG, [&deck, &deck]).unwrap();
     let mut s = State::new(&t, 1, Profile::EXACT).unwrap();
     let mut x = Scratch::recording();
@@ -201,6 +202,18 @@ fn casting_during_a_search_preserves_the_library_and_ends_at_the_first_find() {
             )
         })
     };
+    let mut blocked = s.clone();
+    let lock = find(&blocked, &t, opponent, LOCK.name);
+    blocked.board().place(lock, Zone::Battlefield).unwrap();
+    crate::facade::continuous::layers::refresh(&mut blocked, &t, &mut Scratch::recording().events)
+        .unwrap();
+    let (_, prohibited) = search(&mut blocked, &[]);
+    let prohibited = prohibited.unwrap();
+    assert!(
+        matches!(&prohibited.candidates, Candidates::Options(options)
+        if options.iter().all(|option| matches!(option, Opt::Done | Opt::Object(_))))
+    );
+
     let original = s;
     let (_, first) = search(&mut s, &[]);
     let first = first.unwrap();
@@ -210,7 +223,10 @@ fn casting_during_a_search_preserves_the_library_and_ends_at_the_first_find() {
         face: FaceIx::FRONT,
         costs: Castings::NONE,
     };
-    let mut casters = before.iter().copied().filter(|&slot| slot != creature);
+    let mut casters = before
+        .iter()
+        .copied()
+        .filter(|&slot| s.definition_name(&t, slot) == CASTER.name);
     let cast = casters.next().unwrap();
     let kept = casters.next().unwrap();
     let cast_answer = pick(&first, cast_option(cast));

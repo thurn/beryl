@@ -512,6 +512,16 @@ pub fn castable_from_graveyard<L: Layout>(
             })
         });
     }
+    if !t.rules_of(RuleKind::CantCastFromZone).is_empty() {
+        cards = cards.filter(|slot| {
+            copies::castable_def(s, t, slot, From::Priority).is_some_and(|def| {
+                def.face_ixs().any(|index| {
+                    let face = def.face(index);
+                    face.playable() && !rule_change::prohibits_cast_from_zone(s, t, player, slot, face)
+                })
+            })
+        });
+    }
     if !t.rules_of(RuleKind::PlayLandsFromGraveyard).is_empty() {
         cards |= land::graveyard_lands(s, t, player);
     }

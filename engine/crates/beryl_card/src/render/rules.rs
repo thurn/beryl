@@ -29,6 +29,22 @@ impl Ctx {
                 let spells = self.noun(filter, Kind::Spell).plural(Kind::Spell);
                 format!("cast {spells}")
             }
+            Governed::CastFromZone { zones, spells } => {
+                let spells = self.noun(spells, Kind::Spell).plural(Kind::Spell);
+                let zones = zone_list(zones, "or");
+                if rule.players == Players::EachPlayer {
+                    return format!("players can't cast {spells} from {zones}");
+                }
+                format!("cast {spells} from {zones}")
+            }
+            Governed::EnterFromZone { objects, from } => {
+                let cards = Kind::Card(None);
+                let objects = self.noun(objects, cards).plural(cards);
+                return format!(
+                    "{objects} in {} can't enter the battlefield",
+                    zone_list(from, "and")
+                );
+            }
             Governed::ActivateLoyaltyAbilities(objects) => {
                 let whose = self.objects_possessive(objects);
                 format!("activate {whose} loyalty abilities")
@@ -264,6 +280,8 @@ impl Ctx {
             }
             Governed::CastSpells(_)
             | Governed::CastNamed(_)
+            | Governed::CastFromZone { .. }
+            | Governed::EnterFromZone { .. }
             | Governed::TakeStep(_)
             | Governed::ActivateLoyaltyAbilities(_)
             | Governed::Block(_)
@@ -605,4 +623,25 @@ fn combat_limit(attackers: Option<u8>, blockers: Option<u8>) -> String {
     } else {
         limits.join(" and ")
     }
+}
+
+fn zone_list(zones: crate::ZoneSet, conjunction: &str) -> String {
+    use crate::Zone;
+
+    let names: Vec<_> = [Zone::Graveyard, Zone::Library]
+        .into_iter()
+        .chain(
+            zones
+                .iter()
+                .filter(|zone| !matches!(zone, Zone::Graveyard | Zone::Library)),
+        )
+        .filter(|&zone| zones.contains(zone))
+        .map(|zone| match zone {
+            Zone::Graveyard => "graveyards".to_owned(),
+            Zone::Library => "libraries".to_owned(),
+            Zone::Hand => "hands".to_owned(),
+            _ => super::filters::zone_name(zone).to_owned(),
+        })
+        .collect();
+    super::words::list(&names, conjunction)
 }

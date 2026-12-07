@@ -197,7 +197,10 @@ fn refused<L: Layout, const TARGETS: bool>(
     let spell = s.copiable(slot).turned(t, face_index);
     let face = spell.face(t);
     // A rule change that prohibits the cast (CR 601.3 above) is told as a timing refusal.
-    if !in_time(s, t, now, face, from) || rule_change::prohibits_cast(s, t, player, spell, face) {
+    if !in_time(s, t, now, face, from)
+        || rule_change::prohibits_cast(s, t, player, spell, face)
+        || rule_change::prohibits_cast_from_zone(s, t, player, slot, face)
+    {
         return Some(Refusal::Timing { by: None });
     }
     let free = from.free();

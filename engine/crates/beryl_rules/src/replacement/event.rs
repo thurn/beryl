@@ -643,6 +643,17 @@ fn prepare_move<L: Layout>(
     {
         return Ok(None);
     }
+    if to == Zone::Battlefield
+        && crate::continuous::rule_change::prohibits_enter_from_zone(
+            s,
+            t,
+            slot,
+            from,
+            proposal.entry.controller,
+        )
+    {
+        return Ok(None);
+    }
     let mut m = replacement::moving(s, t, sink, proposal)?;
     if m.to == Zone::Battlefield && !m.entry.cost_paid && t.can(Capability::ChoosesAsEnters) {
         let Some(paid) = replacement::paying_to_enter(s, t, sink, m)? else {

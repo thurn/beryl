@@ -1,5 +1,6 @@
 //! Changes to the rules of the game rather than to objects' characteristics ([`RuleChange`]).
 
+use crate::ZoneSet;
 use crate::characteristics::Types;
 use crate::effect::{Amount, Objects, Players};
 use crate::filter::Filter;
@@ -252,6 +253,10 @@ pub enum Governed {
     ///
     /// [CR 116.2a]: https://yawgatog.com/resources/magic-rules/#R1162a
     PlayLandsFrom(Zone),
+    /// Matching spells can't be cast from these zones (see CR 601.3).
+    CastFromZone { zones: ZoneSet, spells: Filter },
+    /// Matching cards in these zones can't enter the battlefield (see CR 101.2).
+    EnterFromZone { objects: Filter, from: ZoneSet },
 }
 
 impl Governed {
@@ -281,6 +286,8 @@ impl Governed {
             } => Some(objects),
             Governed::CastSpells(_)
             | Governed::CastNamed(_)
+            | Governed::CastFromZone { .. }
+            | Governed::EnterFromZone { .. }
             | Governed::TakeStep(_)
             | Governed::ActivateAbilities { .. }
             | Governed::PreventDamage
@@ -530,6 +537,12 @@ impl RuleChange {
             (Governed::ActivateAbilities { .. }, When::OnlyAsSorcery | When::AsInstant) => {
                 "with abilities of named sources to activate at a changed time".to_owned()
             }
+            (Governed::CastFromZone { spells: filter, .. }, _) => {
+                format!("unable to cast {} from certain zones", spells(filter))
+            }
+            (Governed::EnterFromZone { .. }, _) => {
+                "with cards that can't enter the battlefield from certain zones".to_owned()
+            }
             (Governed::CastNamed(_), When::Never | When::OnlyAsSorcery | When::AsInstant) => {
                 "restricted in casting spells with a chosen name".to_owned()
             }
@@ -639,6 +652,8 @@ fn combat_words(what: Governed) -> String {
         }
         Governed::CastSpells(_)
         | Governed::CastNamed(_)
+        | Governed::CastFromZone { .. }
+        | Governed::EnterFromZone { .. }
         | Governed::TakeStep(_)
         | Governed::ActivateLoyaltyAbilities(_)
         | Governed::Block(_)

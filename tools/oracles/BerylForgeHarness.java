@@ -1406,6 +1406,23 @@ public final class BerylForgeHarness {
                         expected = a.get("life").getAsInt();
                         actual = player(a).getLife();
                     }
+                    case "CastAvailable" -> {
+                        expected = a.get("available").getAsBoolean();
+                        ZoneType zone = ZoneType.valueOf(a.get("zone").getAsString());
+                        String name = a.get("card").getAsString();
+                        Player caster = player(a);
+                        boolean offered = false;
+                        for (Card card : game.getCardsIn(zone)) {
+                            if (named(card, name) && card.getAllPossibleAbilities(caster, true).stream()
+                                    .anyMatch(sa -> sa.isSpell() && sa.canPlay()
+                                            && ComputerUtilCost.canPayCost(sa, caster, false)
+                                            && hasTargets(sa))) {
+                                offered = true;
+                                break;
+                            }
+                        }
+                        actual = offered;
+                    }
                     case "Count" -> {
                         expected = a.get("count").getAsInt();
                         ZoneType zone = ZoneType.valueOf(a.get("zone").getAsString());

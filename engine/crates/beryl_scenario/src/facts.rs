@@ -284,6 +284,9 @@ fn action_card(action: &Action) -> Option<&'static str> {
         | Action::Cast { card, .. }
         | Action::Activate { card, .. }
         | Action::TurnFaceUp { card, .. }
+        | Action::Assert {
+            assertion: crate::Assertion::CastAvailable { card, .. },
+        }
         | Action::Answer {
             pick: Pick::Cast { card, .. } | Pick::Trigger { card, .. },
             ..

@@ -1,6 +1,6 @@
 //! Replacement effects ([CR 614](https://yawgatog.com/resources/magic-rules/#R614)).
 
-use beryl_engine::{DecisionKind, TurnStep, Zone, state::CounterKind};
+use beryl_engine::{DecisionKind, Seat, TurnStep, Zone, state::CounterKind};
 use beryl_scenario::{Action, Assertion, P0, P1, Permanent, Pick, Scenario};
 use beryl_scenario_types::{ME, Player, Resolve, SnapshotRef, THEM};
 
@@ -215,3 +215,121 @@ pub const PLUS_ONE_COUNTER: &[Scenario] = &[
             ME.pt(SHIMMERER, 4, 4),
         ]),
 ];
+
+/// A prohibition takes precedence over an effect directing a move (see [CR 101.2]):
+/// "the 'can't' effect takes precedence." Reanimate still carries out its life loss.
+///
+/// [CR 101.2]: https://yawgatog.com/resources/magic-rules/#R1012
+pub const PROHIBITED_ENTRY: &[Scenario] = &[
+    Scenario::new("Grafdigger's Cage keeps Reanimate's target in its graveyard")
+        .interaction(&[names::REANIMATE])
+        .battlefield(P0, &[names::SWAMP])
+        .battlefield(P1, &[names::GRAFDIGGERS_CAGE])
+        .hand(P0, &[names::REANIMATE])
+        .graveyard(P1, &[VANILLA])
+        .actions(&[
+            ME.casts(names::REANIMATE),
+            Resolve,
+            THEM.has(Zone::Graveyard, VANILLA, 1),
+            ME.controls(VANILLA, 0),
+            ME.life(18),
+        ]),
+    Scenario::new("Grafdigger's Cage keeps Dryad Arbor in the library and Zenith still shuffles")
+        .interaction(&[names::GREEN_SUNS_ZENITH, names::DRYAD_ARBOR])
+        .battlefield(P0, &[names::FOREST])
+        .battlefield(P1, &[names::GRAFDIGGERS_CAGE])
+        .hand(P0, &[names::GREEN_SUNS_ZENITH])
+        .library(P0, &[names::DRYAD_ARBOR, names::FOREST])
+        .actions(&[
+            ME.casts(names::GREEN_SUNS_ZENITH),
+            Resolve,
+            ME.picks_up_to(names::DRYAD_ARBOR),
+            ME.controls(names::DRYAD_ARBOR, 0),
+            ME.has(Zone::Library, names::DRYAD_ARBOR, 1),
+            ME.has(Zone::Library, names::GREEN_SUNS_ZENITH, 1),
+        ]),
+    Scenario::new("Grafdigger's Cage also blocks its controller's Reanimate")
+        .interaction(&[names::REANIMATE])
+        .battlefield(P0, &[names::SWAMP, names::GRAFDIGGERS_CAGE])
+        .hand(P0, &[names::REANIMATE])
+        .graveyard(P0, &[VANILLA])
+        .actions(&[
+            ME.casts(names::REANIMATE),
+            Resolve,
+            ME.has(Zone::Graveyard, VANILLA, 1),
+            ME.controls(VANILLA, 0),
+        ]),
+    Scenario::new(
+        "Grafdigger's Cage allows Crop Rotation to put a basic land onto the battlefield",
+    )
+    .interaction(&[names::CROP_ROTATION])
+    .battlefield(P0, &[names::FOREST])
+    .battlefield(P1, &[names::GRAFDIGGERS_CAGE])
+    .hand(P0, &[names::CROP_ROTATION])
+    .library(P0, &[names::ISLAND])
+    .actions(&[
+        ME.casts(names::CROP_ROTATION),
+        Resolve,
+        ME.picks_up_to(names::ISLAND),
+        ME.controls(names::ISLAND, 1),
+    ]),
+    flashback_with_cage(
+        P1,
+        "Grafdigger's Cage overrides Snapcaster Mage's flashback grant",
+    ),
+    flashback_with_cage(
+        P0,
+        "Grafdigger's Cage also blocks its controller's flashback",
+    ),
+];
+
+const fn flashback_with_cage(owner: Seat, title: &'static str) -> Scenario {
+    let scenario = Scenario::new(title)
+        .interaction(&[names::SNAPCASTER_MAGE, names::NATURALIZE])
+        .hand(P0, &[names::SNAPCASTER_MAGE, names::NATURALIZE])
+        .graveyard(P0, &[crate::props::SORCERY.card])
+        .actions(&[
+            ME.casts(names::SNAPCASTER_MAGE),
+            Resolve,
+            Resolve,
+            Action::assert(Assertion::CastAvailable {
+                player: P0,
+                zone: Zone::Graveyard,
+                card: crate::props::SORCERY.card,
+                available: false,
+            }),
+            ME.casts(names::NATURALIZE),
+            Resolve,
+            Action::assert(Assertion::CastAvailable {
+                player: P0,
+                zone: Zone::Graveyard,
+                card: crate::props::SORCERY.card,
+                available: true,
+            }),
+        ]);
+    const LANDS: &[&str] = &[
+        names::ISLAND,
+        names::ISLAND,
+        names::FOREST,
+        names::FOREST,
+        names::PLAINS,
+        names::PLAINS,
+    ];
+    match owner {
+        P0 => scenario.battlefield(
+            P0,
+            &[
+                names::ISLAND,
+                names::ISLAND,
+                names::FOREST,
+                names::FOREST,
+                names::PLAINS,
+                names::PLAINS,
+                names::GRAFDIGGERS_CAGE,
+            ],
+        ),
+        P1 => scenario
+            .battlefield(P0, LANDS)
+            .battlefield(P1, &[names::GRAFDIGGERS_CAGE]),
+    }
+}
