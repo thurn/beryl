@@ -701,3 +701,136 @@ fn a_cli_holds_end_closes_its_unclaimed_ticket_at_once() {
     assert_eq!(ticket(&conn, &claimed).status, Status::InProgress);
     assert_eq!(comment_count(&conn, &claimed), 1);
 }
+
+#[test]
+fn a_reopened_cli_hold_auto_closes_when_cleared_before_anyone_touches_it() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let mut hold = report("cli-hold:agy-gemini", "2026-12-07T03:20:00.000Z".to_owned());
+    let id = justiciar::report(&mut conn, UPKEEP, &hold, clock.now())
+        .unwrap()
+        .ticket;
+
+    // A worker claims, comments on, and closes the first occurrence.
+    apply(
+        &mut conn,
+        vec![
+            Operation::Claim { id: id.clone() },
+            Operation::Comment {
+                id: id.clone(),
+                text: "Investigated first hold".to_owned(),
+            },
+            Operation::Close {
+                id: id.clone(),
+                reason: "Recovered".to_owned(),
+                include_ready: false,
+            },
+        ],
+        clock.now(),
+    );
+    assert_eq!(ticket(&conn, &id).status, Status::Closed);
+
+    // A new sighting reopens the ticket, then clears before anyone touches the reopened occurrence.
+    clock.advance(1_800.0);
+    hold.evidence = "2026-12-07T03:54:03.134Z".to_owned();
+    let reopened = justiciar::report(&mut conn, UPKEEP, &hold, clock.now()).unwrap();
+    assert_eq!(reopened.change, Change::Reopened);
+    assert_eq!(reopened.ticket, id);
+    assert_eq!(ticket(&conn, &id).status, Status::Open);
+
+    clock.advance(300.0);
+    let cleared = JusticiarCleared {
+        subject: hold.subject.clone(),
+        recovery: JusticiarRecovery::Sighting {
+            evidence: hold.evidence.clone(),
+        },
+    };
+    justiciar::cleared(&mut conn, &hold.machine, &cleared, clock.now()).unwrap();
+    let closed = ticket(&conn, &id);
+    assert_eq!(closed.status, Status::Closed);
+    assert!(
+        closed
+            .close_reason
+            .as_deref()
+            .is_some_and(|reason| reason.contains("probe turn")),
+        "{closed:?}"
+    );
+}
+
+#[test]
+fn a_reopened_automatic_ticket_touched_after_reopen_does_not_auto_close() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let mut commented_hold = report("cli-hold:agy-gemini", "2026-12-07T03:20:00.000Z".to_owned());
+    let commented_id = justiciar::report(&mut conn, UPKEEP, &commented_hold, clock.now())
+        .unwrap()
+        .ticket;
+    let mut edited_hold = report("cli-hold:codex", "2026-12-07T03:21:00.000Z".to_owned());
+    let edited_id = justiciar::report(&mut conn, UPKEEP, &edited_hold, clock.now())
+        .unwrap()
+        .ticket;
+
+    for id in [&commented_id, &edited_id] {
+        apply(
+            &mut conn,
+            vec![
+                Operation::Claim { id: id.clone() },
+                Operation::Close {
+                    id: id.clone(),
+                    reason: "Recovered".to_owned(),
+                    include_ready: false,
+                },
+            ],
+            clock.now(),
+        );
+    }
+
+    clock.advance(1_800.0);
+    commented_hold.evidence = "2026-12-07T03:54:03.134Z".to_owned();
+    edited_hold.evidence = "2026-12-07T03:55:00.000Z".to_owned();
+    assert_eq!(
+        justiciar::report(&mut conn, UPKEEP, &commented_hold, clock.now())
+            .unwrap()
+            .change,
+        Change::Reopened
+    );
+    assert_eq!(
+        justiciar::report(&mut conn, UPKEEP, &edited_hold, clock.now())
+            .unwrap()
+            .change,
+        Change::Reopened
+    );
+
+    clock.advance(60.0);
+    apply(
+        &mut conn,
+        vec![
+            Operation::Comment {
+                id: commented_id.clone(),
+                text: "Looking into the new hold".to_owned(),
+            },
+            Operation::Update {
+                id: edited_id.clone(),
+                set: None,
+                add_labels: vec!["investigating".to_owned()],
+                remove_labels: Vec::new(),
+                set_meta: std::collections::BTreeMap::new(),
+                unset_meta: Vec::new(),
+            },
+        ],
+        clock.now(),
+    );
+
+    clock.advance(60.0);
+    for hold in [&commented_hold, &edited_hold] {
+        let cleared = JusticiarCleared {
+            subject: hold.subject.clone(),
+            recovery: JusticiarRecovery::Sighting {
+                evidence: hold.evidence.clone(),
+            },
+        };
+        justiciar::cleared(&mut conn, &hold.machine, &cleared, clock.now()).unwrap();
+    }
+    assert_eq!(ticket(&conn, &commented_id).status, Status::Open);
+    assert_eq!(ticket(&conn, &edited_id).status, Status::Open);
+}

@@ -118,7 +118,8 @@ fn watched(conn: &Connection) -> Result<Vec<String>> {
 }
 
 /// Whether anyone but the ticket's filers and upkeep commented on, edited or claimed it. A
-/// release, which only moves it from `pending_approval` to `open`, does not count.
+/// release, which only moves it from `pending_approval` to `open`, does not count. For a ticket
+/// reopened by a filer or upkeep, only comments and history after the latest such reopen count.
 pub(crate) fn touched(conn: &Connection, ticket: &Ticket) -> Result<bool> {
     let mut automatic: BTreeSet<String> =
         strings(&ticket.metadata, FILERS_KEY).into_iter().collect();
@@ -126,15 +127,29 @@ pub(crate) fn touched(conn: &Connection, ticket: &Ticket) -> Result<bool> {
         automatic.insert(ticket.created_by.clone());
     }
     automatic.insert(UPKEEP.actor.to_owned());
+    let history = tickets::history(conn, ticket.id.as_str())?;
+    let reopened = history
+        .iter()
+        .rfind(|row| automatic.contains(&row.actor) && is_reopen(&row.change));
     let commented = tickets::comments(conn, ticket.id.as_str())?
         .iter()
+        .filter(|comment| reopened.is_none_or(|row| comment.at >= row.at))
         .any(|comment| !automatic.contains(&comment.author));
     if commented {
         return Ok(true);
     }
-    Ok(tickets::history(conn, ticket.id.as_str())?
+    Ok(history
         .iter()
+        .filter(|row| reopened.is_none_or(|reopen| row.seq > reopen.seq))
         .any(|row| !automatic.contains(&row.actor) && !is_release(&row.change)))
+}
+
+/// Whether a history row's change reopened a closed ticket.
+fn is_reopen(change: &Value) -> bool {
+    change
+        .as_object()
+        .and_then(|fields| fields.get("status"))
+        == Some(&json!([Status::Closed, Status::Open]))
 }
 
 /// Whether a history row's change only released the ticket.
