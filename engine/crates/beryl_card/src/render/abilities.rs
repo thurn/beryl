@@ -394,8 +394,15 @@ impl Ctx {
     /// power is equal to the number of creatures you control", "enchanted permanent has crew
     /// 5" ([CR 611.3](https://yawgatog.com/resources/magic-rules/#R6113)).
     fn layered(&mut self, layer: &LayerSpec) -> String {
-        let plural = self.is_plural(layer.affected);
-        let mut who = self.objects(layer.affected);
+        let (mut who, plural) = match layer.affected {
+            Objects::Other(&Objects::All {
+                zone: Zone::Battlefield,
+                filter,
+            }) if super::references::mentions_owner(filter) => {
+                (self.counted_objects(layer.affected), true)
+            }
+            affected => (self.objects(affected), self.is_plural(affected)),
+        };
         // A static ability over the permanents some players control names them with no
         // "all": "creatures you control get +1/+1", but "all creatures have flying".
         if let Objects::All {
