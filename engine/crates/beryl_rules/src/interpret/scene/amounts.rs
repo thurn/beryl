@@ -165,9 +165,8 @@ impl<L: Layout> Scene<'_, L> {
             Amount::PlayerCounters(players, kind) => self.player_counter_total(players, kind),
             // See CR 119.1: a player's life total, which may be below zero.
             Amount::Life(players) => {
-                let who = self.players(players);
-                let players = who.in_seat_order();
-                players.map(|p| self.s.player(p).life().to_i64()).sum()
+                let life = |p| self.s.player(p).life().to_i64();
+                self.players(players).in_seat_order().map(life).sum()
             }
             // Counted for each player this turn, in a game with a card that reads the count
             // (`beryl_kernel`'s `Capability::SpellsCast` and `Capability::CardsDrawn`).
