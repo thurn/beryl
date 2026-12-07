@@ -234,37 +234,6 @@ impl Clipboard {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    #[expect(unsafe_code, reason = "reads a test-owned C string")]
-    fn every_request_kind_in_the_header_has_a_desktop_handler() {
-        let header = include_str!("../../beryl_client/include/beryl_client.h");
-        let mut count = 0;
-        for line in header.lines().map(str::trim) {
-            let Some((name, value)) = line.split_once(" = ") else {
-                continue;
-            };
-            if !name.starts_with("BERYL_REQUEST_") {
-                continue;
-            }
-            count += 1;
-            let kind = value.trim_end_matches(',').parse().unwrap();
-            let raw = BerylRequest {
-                kind,
-                text: c"example".as_ptr(),
-                ..BerylRequest::default()
-            };
-            // SAFETY: the string literal is NUL-terminated and lives for the process.
-            assert!(
-                unsafe { Request::from_c(&raw) }.is_some(),
-                "{name} has no desktop handler"
-            );
-        }
-        assert!(
-            count >= 10,
-            "the header's request declarations must be read"
-        );
-    }
-
     use std::ffi::CString;
 
     use super::*;
@@ -273,23 +242,27 @@ mod tests {
 
     #[test]
     #[expect(unsafe_code, reason = "reading a request as the library gives it")]
-    fn every_request_kind_of_the_header_is_understood() {
-        let kinds: Vec<u32> = HEADER
+    fn every_request_kind_in_the_header_has_a_desktop_handler() {
+        let kinds: Vec<_> = HEADER
             .lines()
             .filter_map(|line| line.trim().strip_prefix("BERYL_REQUEST_"))
-            .filter_map(|line| line.split('=').nth(1))
-            .map(|value| value.trim().trim_end_matches(',').parse().unwrap())
+            .map(|line| line.split_once('=').unwrap())
             .collect();
-        assert_eq!(kinds.len(), 10, "the header's request kinds are found");
+        assert!(kinds.len() >= 10, "the header's request kinds are found");
         let text = CString::new("https://example.com").unwrap();
-        for kind in kinds {
+        for (name, value) in kinds {
             let raw = BerylRequest {
-                kind,
+                kind: value.trim().trim_end_matches(',').parse().unwrap(),
                 text: text.as_ptr(),
                 ..BerylRequest::default()
             };
-            // SAFETY: the text lives for the call.
-            assert!(unsafe { Request::from_c(&raw) }.is_some(), "kind {kind}");
+            // SAFETY: the text lives for the call. `carry_out` exhaustively matches the
+            // decoded request, so successful decoding guarantees a handler.
+            assert!(
+                unsafe { Request::from_c(&raw) }.is_some(),
+                "BERYL_REQUEST_{} has no desktop handler",
+                name.trim_end(),
+            );
         }
         let unknown = BerylRequest {
             kind: 99,

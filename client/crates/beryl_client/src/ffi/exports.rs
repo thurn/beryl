@@ -300,8 +300,8 @@ pub unsafe extern "C" fn beryl_client_reduce_motion(app: *mut BerylClient, reduc
     }
 }
 
-/// The app was suspended (`BERYL_SUSPENDED`), resumed (`BERYL_RESUMED`), or memory is low
-/// (`BERYL_LOW_MEMORY`). Any other value is ignored.
+/// Reports suspension (`BERYL_SUSPENDED`), resumption (`BERYL_RESUMED`), low memory
+/// (`BERYL_LOW_MEMORY`), or window focus (`BERYL_FOCUSED` and `BERYL_UNFOCUSED`).
 ///
 /// # Safety
 ///
