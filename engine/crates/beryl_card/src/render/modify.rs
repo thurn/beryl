@@ -6,7 +6,7 @@
 
 use super::Ctx;
 use super::abilities::{a_types, land_types, other_types, possessive};
-use super::filters::{Kind, zone_name};
+use super::filters::zone_name;
 use super::references::mentions_owner;
 use super::words::{
     colors, keywords, list, number, plural, protection, pt_change, types, with_article,
@@ -28,19 +28,21 @@ impl Ctx {
     /// you control", "+2/+2 for each Aura attached to it", "+X/+X", or "+X/+X, where X is
     /// [amount]".
     pub(super) fn pt_by(&mut self, power: Amount, toughness: Amount) -> String {
-        let scaled_count = |amount: Amount| match amount {
-            Amount::Times(
-                n,
-                Amount::DividedBy {
-                    of: Amount::Count(objects),
-                    by,
-                },
-            ) => Some((n, **objects, *by)),
-            Amount::DividedBy {
+        let scaled_count = |amount: Amount| {
+            let (n, amount) = if let Amount::Times(n, of) = amount {
+                (n, *of)
+            } else {
+                (1, amount)
+            };
+            if let Amount::DividedBy {
                 of: Amount::Count(objects),
                 by,
-            } => Some((1, **objects, by)),
-            _ => None,
+            } = amount
+            {
+                Some((n, **objects, by))
+            } else {
+                None
+            }
         };
         if let Some((n, objects, by)) = scaled_count(power)
             && let Some(toughness) = if power == toughness {
@@ -77,34 +79,27 @@ impl Ctx {
 
     /// A group of objects counted in one increment, such as "seven cards in your graveyard".
     fn counted_group(&mut self, objects: Objects, size: u8) -> Option<String> {
-        let (kind, filter, location) = match objects {
-            Objects::InZoneOf {
-                zone,
-                players,
-                filter,
-            } => (
-                Kind::Card(None),
-                filter,
-                format!(" in {} {}", self.possessive(*players), zone_name(zone)),
-            ),
-            Objects::All { zone, filter } => (
-                Kind::of_zone(zone),
-                filter,
-                if matches!(zone, Zone::Battlefield | Zone::Stack) || mentions_owner(filter) {
-                    String::new()
-                } else {
-                    format!(" in all {}", plural(zone_name(zone)))
-                },
-            ),
-            _ => return None,
-        };
-        let noun = self.noun(filter, kind);
-        let things = if size == 1 {
-            noun.singular(kind)
-        } else {
-            noun.plural(kind)
-        };
-        Some(format!("{} {things}{location}", number(size)))
+        if !matches!(objects, Objects::InZoneOf { .. } | Objects::All { .. }) {
+            return None;
+        }
+        if size != 1 {
+            return Some(format!(
+                "{} {}",
+                number(size),
+                self.counted_objects(objects)
+            ));
+        }
+        if let Objects::All { zone, filter } = objects
+            && matches!(zone, Zone::Library | Zone::Hand | Zone::Graveyard)
+            && !mentions_owner(filter)
+        {
+            return Some(format!(
+                "one {} in all {}",
+                self.one_of_counted(objects),
+                plural(zone_name(zone))
+            ));
+        }
+        Some(format!("one {}", self.one_of_counted(objects)))
     }
 
     /// What a resolving spell's continuous effect does, its parts in one sentence with its
