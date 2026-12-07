@@ -118,13 +118,22 @@ pub(super) fn pill(
         _ => centred,
     };
     let top = between.map_or(top, |gap| gap.y + (gap.height - height) / 2.0);
+    let min_width = {
+        let sub_word = below_text.as_deref().map_or(0.0, |sub| {
+            let scaled = below_size * slots.font_scale;
+            sub.split_whitespace()
+                .map(|word| slots.metrics.text_width(word, scaled))
+                .fold(0.0, f32::max)
+        });
+        slots.word_width(asks).max(sub_word) + 2.0 * padding
+    };
     let mut bounds = rect(x, top, width, height);
     if between.is_none()
         && let Some(scene) = slots.scene
     {
         let needed = slots.pill_width(asks);
         if matches!(place, PillPlace::Over(_)) {
-            bounds = over_slot(scene, slots, bounds, needed);
+            bounds = over_slot(scene, slots, bounds, needed, min_width);
         } else {
             bounds = pill_slot(scene, slots, bounds, needed, slots.word_width(asks));
         }
@@ -266,7 +275,13 @@ fn fit_between(
 
 /// Held cards shade the battlefield. The life total still shows, so a heading that
 /// would cross its artwork moves just above it.
-fn over_slot(scene: &PlacementScene, slots: &PromptSlots, preferred: Rect, needed: f32) -> Rect {
+fn over_slot(
+    scene: &PlacementScene,
+    slots: &PromptSlots,
+    preferred: Rect,
+    needed: f32,
+    min_width: f32,
+) -> Rect {
     let Some((orb_query, orb)) = scene.viewer_orb() else {
         scene.place_named(
             "prompt pill",
@@ -277,21 +292,33 @@ fn over_slot(scene: &PlacementScene, slots: &PromptSlots, preferred: Rect, neede
     };
     let gap = slots.metrics.asked_gap;
     // The pill stands beside the words the tray writes under an ordered pile: left of them,
-    // or else right of them where they begin at the band's left end, as on the landscape phone.
+    // or else right of them where they begin at the band's left end, as on the landscape phone,
+    // provided that space is wide enough for the pill's longest word.
     let (left, right) = slots.middle_room();
     let beside = slots.keep_clear.and_then(|words| {
         [(left, words.x - gap), (words.x + words.width + gap, right)]
             .into_iter()
-            .find(|(from, to)| to - from >= slots.metrics.button_min_width)
+            .find(|(from, to)| to - from >= slots.metrics.button_min_width.max(min_width))
     });
     let preferred = beside.map_or(preferred, |(from, to)| Rect {
         x: from,
         width: to - from,
         ..preferred
     });
-    let above = Rect {
-        y: orb.y - gap - preferred.height,
-        ..preferred
+    // When beside is too narrow for the scaled words, the pill moves above the life orb and can
+    // use the full strip width so the wrapped instruction stays clear of the pile-ends label.
+    let above = if beside.is_none() && slots.keep_clear.is_some() {
+        Rect {
+            x: slots.asked.x,
+            y: orb.y - gap - preferred.height,
+            width: slots.asked.width,
+            ..preferred
+        }
+    } else {
+        Rect {
+            y: orb.y - gap - preferred.height,
+            ..preferred
+        }
     };
     let candidate = |bounds: Rect| {
         let extra_line = if bounds.width < needed {

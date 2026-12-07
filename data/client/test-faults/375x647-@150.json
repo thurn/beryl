@@ -1,8 +1,5 @@
 {
   "tests": {
-    "client:curate/surveil-reorders-both-kept-cards-before-drawing-ask-2/you/375x647/@150": {
-      "text-fits": 2
-    },
     "client:kaito-bane-of-nightmares/ninjutsu-attacks-the-planeswalker-the-returned-creature-attacked/you/375x647/@150": {
       "text-overlap": 1
     },
