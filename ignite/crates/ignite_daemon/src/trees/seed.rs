@@ -69,7 +69,7 @@ use super::{Kind, LeaseRequest, Trees, store_error};
 pub(super) use copy::clone_dir;
 use copy::clone_target;
 pub use swap::wait_for_seed_on_disk;
-use swap::{clear, move_dir, staging, swap_in, tree_locks, tree_profiles};
+use swap::{clear, move_dir, remove, staging, swap_in, tree_locks, tree_profiles};
 
 /// The lock files Cargo holds in a profile directory while it builds there: Cargo 1.98 holds the
 /// build and artifact locks exclusively for the whole build, and older versions `.cargo-lock`.
@@ -641,13 +641,6 @@ fn cargo_locks(root: &Path, dirs: &[String]) -> Result<Option<Vec<File>>> {
         }
     }
     Ok(Some(held))
-}
-
-fn remove(path: &Path) -> io::Result<()> {
-    match fs::remove_dir_all(path) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-        _ => Ok(()),
-    }
 }
 
 /// Sets a file's modification time. Cargo leaves some outputs read-only, and `fs::copy` keeps

@@ -752,3 +752,29 @@ fn a_tree_with_a_path_bound_workspace_copies_only_missing_target_dirs() {
         "missing target directory is copied from the donor"
     );
 }
+
+/// Stale `.discarded.*` seed directories left behind when a background deletion failed are
+/// reclaimed by periodic tree upkeep without disturbing active `.seeding` markers or trees.
+#[test]
+fn periodic_sweep_removes_stale_discarded_seed_directories() {
+    let f = Fixture::new(1, 1);
+    let root = f.trees.root();
+    let stale = root.join(".discarded.tree-01.seeding-1796446119537232000");
+    write(&stale, "old/out/debug/deps/libfoo.rlib", "stale");
+    let active = root.join(".tree-01.seeding");
+    fs::create_dir_all(&active).unwrap();
+
+    let started = f.trees.sweep_discarded_with_handles();
+    let paths: Vec<_> = started.iter().map(|(path, _)| path.clone()).collect();
+    assert_eq!(paths, vec![stale.clone()]);
+    for (_, handle) in started {
+        handle.join().unwrap();
+    }
+
+    assert!(
+        !stale.exists(),
+        "stale discarded directory should be deleted"
+    );
+    assert!(active.exists(), "active seeding marker must not be swept");
+    assert!(f.trees.sweep_discarded_with_handles().is_empty());
+}

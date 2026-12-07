@@ -9,9 +9,12 @@
 //! loop had deleted. Its seed died with the old daemon, and the ticket's first `ignite test`
 //! compiled about 320 crates from nothing, for 1,377 s.
 
+use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use super::super::disk::profile_dirs;
@@ -117,7 +120,8 @@ pub(super) fn tree_locks(profiles: &[PathBuf]) -> io::Result<Option<Vec<File>>> 
 /// The name a seed's directory is renamed to when the seed ends, so that deleting what it
 /// holds (the tree's replaced build, which can be hundreds of thousands of files) neither
 /// holds up the tree's builds nor collides with the tree's next seed. Every name starting with
-/// [`discarded_prefix`] is deleted when the daemon starts.
+/// [`discarded_prefix`] is deleted when the daemon starts and swept periodically by tree
+/// maintenance.
 fn discarded(staging: &Path) -> PathBuf {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -144,13 +148,96 @@ pub(super) fn set_aside(staging: &Path) -> io::Result<Option<PathBuf>> {
     Ok(Some(to))
 }
 
-/// Deletes `dir` on a thread of its own.
+/// How many times [`remove`] tries `fs::remove_dir_all` when a transient error such as
+/// `DirectoryNotEmpty` interrupts deletion.
+const REMOVE_TRIES: u32 = 5;
+
+/// Initial backoff between [`remove`] retries; doubles on each attempt.
+const REMOVE_BACKOFF: Duration = Duration::from_millis(50);
+
+/// Directories currently being deleted on a background thread, so that periodic sweeps do not
+/// start a second deletion of a directory whose first deletion is still running.
+static DELETING: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+
+fn deleting() -> MutexGuard<'static, BTreeSet<PathBuf>> {
+    DELETING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Removes its path from [`DELETING`] when the background deletion thread finishes or panics.
+struct DeletingGuard(PathBuf);
+
+impl Drop for DeletingGuard {
+    fn drop(&mut self) {
+        deleting().remove(&self.0);
+    }
+}
+
+/// Whether a `remove_dir_all` error is transient and worth retrying. On macOS APFS, unlinking
+/// entries while `readdir` walks a large directory can skip an entry and fail `rmdir` with
+/// `DirectoryNotEmpty` (os error 66); a retry deletes what was left and succeeds.
+fn is_transient_remove_error(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::DirectoryNotEmpty | io::ErrorKind::ResourceBusy | io::ErrorKind::Interrupted
+    )
+}
+
+/// Removes `path` recursively, treating a missing path as already removed and retrying
+/// transient errors such as `DirectoryNotEmpty` with exponential backoff.
+pub(super) fn remove(path: &Path) -> io::Result<()> {
+    remove_with(
+        path,
+        REMOVE_TRIES,
+        REMOVE_BACKOFF,
+        |p| fs::remove_dir_all(p),
+        std::thread::sleep,
+    )
+}
+
+pub(super) fn remove_with<R, S>(
+    path: &Path,
+    tries: u32,
+    initial_backoff: Duration,
+    mut remove_dir_all: R,
+    mut sleep: S,
+) -> io::Result<()>
+where
+    R: FnMut(&Path) -> io::Result<()>,
+    S: FnMut(Duration),
+{
+    let mut attempt = 0;
+    let mut backoff = initial_backoff;
+    loop {
+        attempt += 1;
+        match remove_dir_all(path) {
+            Ok(()) => return Ok(()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(error) if attempt < tries && is_transient_remove_error(&error) => {
+                sleep(backoff);
+                backoff = backoff.saturating_mul(2);
+            }
+            Err(error) => return Err(error),
+        }
+    }
+}
+
+/// Deletes `dir` on a thread of its own if no deletion of `dir` is already running.
 pub(super) fn delete(dir: PathBuf) {
-    std::thread::spawn(move || {
-        if let Err(error) = super::remove(&dir) {
+    let _ = spawn_delete(dir);
+}
+
+/// Starts a background thread to delete `dir`, returning its handle, or `None` if another
+/// thread is already deleting `dir`.
+pub(super) fn spawn_delete(dir: PathBuf) -> Option<JoinHandle<()>> {
+    if !deleting().insert(dir.clone()) {
+        return None;
+    }
+    Some(std::thread::spawn(move || {
+        let _guard = DeletingGuard(dir.clone());
+        if let Err(error) = remove(&dir) {
             eprintln!("ignite: {} not deleted: {error}", dir.display());
         }
-    });
+    }))
 }
 
 /// Empties the seed directory `staging` before a copy is made in it: what an earlier seed of

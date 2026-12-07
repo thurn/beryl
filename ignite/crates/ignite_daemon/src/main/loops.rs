@@ -388,6 +388,10 @@ impl Parts {
                         let names: Vec<String> = retired.iter().map(ToString::to_string).collect();
                         eprintln!("ignite: retired surplus trees: {}", names.join(", "));
                     }
+                    let swept = trees.sweep_discarded_seeds().len();
+                    if swept > 0 {
+                        eprintln!("ignite: sweeping {swept} discarded seed directories");
+                    }
                     let pending = trees
                         .mark_missing_landings()
                         .map_err(|error| format!("landing trees not prepared: {error}"))?;

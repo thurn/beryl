@@ -271,3 +271,94 @@ fn a_target_directory_below_its_workspace_root_belongs_to_that_root() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// On macOS APFS, `fs::remove_dir_all` can fail with `DirectoryNotEmpty` (os error 66) while
+/// deleting large target directories. `remove` retries transient errors with doubling backoff,
+/// treats `NotFound` as success, stops immediately on permanent errors, and returns the last
+/// error once retries are exhausted.
+#[test]
+fn remove_retries_transient_directory_not_empty_with_backoff() {
+    let target = Path::new("/tmp/fake-discarded");
+
+    // Two transient DirectoryNotEmpty errors followed by success.
+    let mut attempts = 0;
+    let mut sleeps = Vec::new();
+    swap::remove_with(
+        target,
+        5,
+        Duration::from_millis(50),
+        |_| {
+            attempts += 1;
+            if attempts < 3 {
+                Err(io::Error::from(io::ErrorKind::DirectoryNotEmpty))
+            } else {
+                Ok(())
+            }
+        },
+        |d| sleeps.push(d),
+    )
+    .unwrap();
+    assert_eq!(attempts, 3);
+    assert_eq!(
+        sleeps,
+        vec![Duration::from_millis(50), Duration::from_millis(100)]
+    );
+
+    // Transient error followed by NotFound (already deleted concurrently) counts as success.
+    let mut attempts = 0;
+    swap::remove_with(
+        target,
+        5,
+        Duration::from_millis(10),
+        |_| {
+            attempts += 1;
+            if attempts == 1 {
+                Err(io::Error::from(io::ErrorKind::DirectoryNotEmpty))
+            } else {
+                Err(io::Error::from(io::ErrorKind::NotFound))
+            }
+        },
+        |_| {},
+    )
+    .unwrap();
+    assert_eq!(attempts, 2);
+
+    // Non-transient errors are not retried.
+    let mut attempts = 0;
+    let mut sleeps = Vec::new();
+    let error = swap::remove_with(
+        target,
+        5,
+        Duration::from_millis(50),
+        |_| {
+            attempts += 1;
+            Err(io::Error::from(io::ErrorKind::PermissionDenied))
+        },
+        |d| sleeps.push(d),
+    )
+    .unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+    assert_eq!(attempts, 1);
+    assert!(sleeps.is_empty());
+
+    // Exhausting retries returns the last transient error.
+    let mut attempts = 0;
+    let mut sleeps = Vec::new();
+    let error = swap::remove_with(
+        target,
+        3,
+        Duration::from_millis(50),
+        |_| {
+            attempts += 1;
+            Err(io::Error::from(io::ErrorKind::DirectoryNotEmpty))
+        },
+        |d| sleeps.push(d),
+    )
+    .unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::DirectoryNotEmpty);
+    assert_eq!(attempts, 3);
+    assert_eq!(
+        sleeps,
+        vec![Duration::from_millis(50), Duration::from_millis(100)]
+    );
+}
