@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 from beryl_tools.publish import cli as publish_cli
 from beryl_tools.publish.state import STATE_KEY, ChannelState, Conflict
 from beryl_tools.publish.store import MemoryStore, PreconditionFailed, MUST_NOT_EXIST
@@ -81,6 +83,25 @@ def test_hold_public_bad_and_history() -> None:
     state.set_hold(False)
     assert state.read()["hold"] == {"on": False, "reason": ""}
     assert store.exists(STATE_KEY)
+
+
+def test_expired_publisher_is_replaced_and_cannot_clear_the_new_lease() -> None:
+    store = MemoryStore()
+    state = ChannelState(store)
+    now = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    first = state.publishing("canary", "mac", now)
+    first.__enter__()
+    original = state.read()["publishing"]["canary/mac"]
+    expiry = now + timedelta(minutes=10)
+    assert datetime.fromisoformat(original["expires_at"]) == expiry
+
+    with ChannelState(store).publishing("canary", "mac", expiry):
+        replacement = state.read()["publishing"]["canary/mac"]
+        assert replacement["token"] != original["token"]
+        first.__exit__(None, None, None)
+        assert state.read()["publishing"]["canary/mac"] == replacement
+
+    assert state.read()["publishing"] == {}
 
 
 def test_store_basics() -> None:

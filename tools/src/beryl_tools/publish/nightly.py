@@ -472,7 +472,9 @@ def publish(
     else:
         n.step("symbols skipped: Sentry is not configured")
     write_version(store, signer, m, now)
-    manifest.publish_to_channel(store, state, CANARY, platform, body, signature)
+    manifest.publish_to_channel(
+        store, state, CANARY, platform, body, signature, now=n.clock()
+    )
     n.step(f"published {sha[:12]} to {CANARY} on {platform} as serial {serial}")
     post_size(n, sha, built, report)
     return 0
