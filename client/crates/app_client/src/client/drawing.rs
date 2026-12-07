@@ -239,7 +239,7 @@ fn update_hud_features(
         layer,
         table,
         hovered: hovered_pile,
-        visible: counted && !covers,
+        visible: counted && !covers && !features.game_log_open(),
         stack_count: show.counts().stack,
         words: show.words(),
     });

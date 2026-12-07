@@ -224,3 +224,61 @@ fn targeting_prompt_game_log_passes_overlap_and_reachability() {
     page.still();
     page.check();
 }
+
+#[test]
+fn shared_library_hover_while_log_open_hides_pile_count() {
+    let mut builder = ViewBuilder::new();
+    builder.script(ScriptBuilder::reset().build());
+    let library: Vec<_> = (0..10)
+        .map(|_| builder.card(ZoneName::Library, Side::You, "Island").slot)
+        .collect();
+    let chart = builder
+        .card(ZoneName::Graveyard, Side::You, "Chart a Course")
+        .slot;
+    builder
+        .card(ZoneName::Battlefield, Side::You, "Island")
+        .types = vec![CardType::Land];
+    let mut update = builder.update();
+    for object in &mut update.view.objects {
+        if object.zone == ZoneName::Library {
+            object.facing = Facing::Down;
+            object.name = None;
+            object.zone_side = None;
+        }
+    }
+    update.view.players.you.library.clear();
+    update.view.players.opponent.library.clear();
+    update.view.players.you.graveyard.clear();
+    update.view.shared = Some(SharedPiles {
+        library,
+        graveyard: vec![chart],
+    });
+    update.view.events = (0..10)
+        .map(|_| GameEvent::ZoneChange {
+            slot: chart,
+            from: ZoneName::Stack,
+            to: ZoneName::Graveyard,
+            reason: beryl_protocol::protocol::Why::Resolve,
+            library_top: None,
+        })
+        .collect();
+
+    let mut messages = vec![FixtureMessage::game_update(&update)];
+    messages.insert(0, fixture_message(&messages, TokenMakers::NONE));
+    let mut page = Page::new(
+        crate::test_data::data(),
+        Recording(messages).into(),
+        Side::You,
+        WINDOW,
+    )
+    .unwrap();
+    page.still();
+    page.press("button \"Show log\"");
+    page.still();
+    page.find("list \"Game log\"");
+    // Hover the shared library pile while the desktop log panel is open.
+    page.move_to(glam::Vec2::new(60.0, 430.0));
+    page.still();
+    assert!(page.try_find("text \"Library 10\"").is_err());
+    page.check();
+}
