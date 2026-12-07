@@ -1165,6 +1165,7 @@ immolating-glare/allows-its-target-to-regenerate
 immolating-glare/loses-a-target-that-regenerates-in-response
 immolating-glare/targets-declared-and-entering-attackers
 immolating-glare/targets-declared-and-entering-attackers-3
+inspect-haunted-fengraf
 inspect-mystic-sanctuary
 island/a-hand-with-fewer-than-two-nonland-cards-takes-a-free-mulligan
 island/a-hand-with-fewer-than-two-nonland-cards-takes-a-free-mulligan-ask-0

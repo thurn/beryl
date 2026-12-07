@@ -2,7 +2,7 @@
 
 use beryl_card_names::names::{
     ABHORRENT_OCULUS, BEZA_THE_BOUNDING_SPRING, CONTROL_MAGIC, COUNTERSPELL, CURRENCY_CONVERTER,
-    DAMN, ELITE_SPELLBINDER, FIEND_HUNTER, FRACTURED_IDENTITY, GET_LOST, ISLAND,
+    DAMN, ELITE_SPELLBINDER, FIEND_HUNTER, FRACTURED_IDENTITY, GET_LOST, HAUNTED_FENGRAF, ISLAND,
     JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, KAITO_BANE_OF_NIGHTMARES, LEONIN_SCIMITAR,
     LIGHTNING_GREAVES, LURRUS_OF_THE_DREAM_DEN, MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN,
     MYSTIC_SANCTUARY, NO_MORE_LIES, OUST, OVERLORD_OF_THE_MISTMOORS, PALACE_JAILER, PLAINS,
@@ -772,6 +772,13 @@ pub(super) const TABLE: &[Scenario] = &[
         .at(3, P1, TurnStep::PrecombatMain)
         .permanents(P0, &[ISLAND_, ISLAND_])
         .permanents(P1, &[Permanent::new(MYSTIC_SANCTUARY), ISLAND_])
+        .library(P0, LANDS)
+        .library(P1, LANDS),
+    // Inspecting a land with a long ability clears the Next button at the bottom right.
+    Scenario::new("inspect-haunted-fengraf")
+        .at(3, P1, TurnStep::PrecombatMain)
+        .permanents(P0, &[ISLAND_, ISLAND_])
+        .permanents(P1, &[Permanent::new(HAUNTED_FENGRAF), ISLAND_])
         .library(P0, LANDS)
         .library(P1, LANDS),
 ];

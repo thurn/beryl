@@ -171,7 +171,12 @@ impl StateUpdate<Inspector> for Draw<'_> {
                 floats::INSPECTOR,
                 Some(Inspector::view(state, Inputs::Card(Box::new(inputs)))),
             );
-            let corner = clamp_to_area(corner, self.layer.float_size(floats::INSPECTOR), area);
+            let corner = avoid_controls(
+                corner,
+                self.layer.float_size(floats::INSPECTOR),
+                area,
+                &state.controls,
+            );
             // A focused hand card rises after this frame. The inspector's chosen screen
             // position must not follow the card over the log toggle as the hand animates.
             self.layer.set_float_look(
@@ -200,6 +205,47 @@ fn clamp_to_area(corner: glam::Vec2, size: Option<glam::Vec2>, area: Rect) -> gl
     let max_x = (area.x + area.width - size.x).max(area.x);
     let max_y = (area.y + area.height - size.y).max(area.y);
     glam::Vec2::new(corner.x.clamp(area.x, max_x), corner.y.clamp(area.y, max_y))
+}
+
+/// Nudges a laid-out float's `corner` upward inside `area` when its full box (`size`) reaches
+/// down into a control in `controls`, such as the Next button at the bottom right.
+fn avoid_controls(
+    corner: glam::Vec2,
+    size: Option<glam::Vec2>,
+    area: Rect,
+    controls: &[Rect],
+) -> glam::Vec2 {
+    let corner = clamp_to_area(corner, size, area);
+    let Some(size) = size else {
+        return corner;
+    };
+    let overlaps = |c: &Rect, top: f32| {
+        c.x < corner.x + size.x
+            && c.x + c.width > corner.x
+            && c.y < top + size.y
+            && c.y + c.height > top
+    };
+    let margin = kit_base::tokens::space::S;
+    let mut y = corner.y;
+    loop {
+        let hit = controls
+            .iter()
+            .filter(|c| overlaps(c, y) && c.y > y)
+            .map(|c| c.y)
+            .reduce(f32::min);
+        let Some(top) = hit else {
+            return glam::Vec2::new(corner.x, y);
+        };
+        let next_y = top - margin - size.y;
+        if next_y < area.y
+            || controls
+                .iter()
+                .any(|c| overlaps(c, next_y) && c.y <= next_y)
+        {
+            return glam::Vec2::new(corner.x, y);
+        }
+        y = next_y;
+    }
 }
 
 /// Shows the temporary refusal notice at the permanent causing the timing restriction.
@@ -370,12 +416,10 @@ impl Inspector {
     }
 }
 
-/// Gathers into `boxes` the boxes of the flat layer's controls that the inspector would be
-/// drawn over, such as a pile viewer's close button, a card browser's "View Battlefield" toggle
-/// or a step of the phase bar, and returns a hash of them that says when they change. The
-/// inspector lets the pointer through, so one that covered a control would hide it while a press
-/// still went through to it; it keeps clear of them where it can. A control of the foreground
-/// overlay (the corner's buttons) is drawn in front of the inspector and needs no room.
+/// Gathers into `boxes` the boxes of the flat layer's controls that the inspector would
+/// cover or overlap, such as a pile viewer's close button, a card browser's "View Battlefield"
+/// toggle, a step of the phase bar, or a foreground prompt button like Next whose label would
+/// cross the inspector's rules text, and returns a hash of them that says when they change.
 ///
 /// They are the controls the last frame drew, and the controls of the layer's screen that frame
 /// did not draw: those of a screen that opens in this frame, such as a pile viewer or a card
@@ -388,7 +432,6 @@ fn gather_controls(boxes: &mut Vec<Rect>, frame: &Frame, layer: &Layer) -> u64 {
                 element.interactive
                     && element.role != Role::Card
                     && element.place == kit_frame::frame::Place::Layer
-                    && !element.state.has(StateBits::FOREGROUND)
             })
             .map(|element| {
                 kit_scene::hit::visible_bounds(element)

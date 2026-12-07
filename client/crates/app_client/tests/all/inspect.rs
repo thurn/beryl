@@ -429,3 +429,82 @@ fn a_card_with_long_rules_text_keeps_its_inspector_inside_the_window() {
         .collect();
     assert!(text_fits.is_empty(), "{text_fits:?}");
 }
+
+#[test]
+fn inspected_card_with_long_ability_text_clears_the_next_button() {
+    use beryl_messages::Msg;
+    use beryl_protocol::DecisionId;
+    use beryl_protocol::prompt::{ButtonId, ButtonKind, PromptButton, Purpose};
+    use beryl_protocol::protocol::{DecisionView, Kind, PassTo, Status, Step};
+    use beryl_protocol::testing;
+
+    let mut view = ViewBuilder::new();
+    let fengraf = view.card(ZoneName::Battlefield, Side::You, "Haunted Fengraf");
+    fengraf.types = vec![CardType::Land];
+    fengraf.text = Some(
+        "{3}, {T}, Sacrifice this land: Return a creature card at random from your graveyard to your hand."
+            .to_owned(),
+    );
+    view.card(ZoneName::Battlefield, Side::You, "Island").types = vec![CardType::Land];
+    view.script(ScriptBuilder::reset().build());
+
+    let mut update = view.update();
+    let mut prompt = testing::prompt(
+        Purpose::Priority,
+        "",
+        vec![PromptButton {
+            id: ButtonId::Decline,
+            label: Msg::literal("Next"),
+            caption: Msg::literal("To Main 2"),
+            enabled: true,
+            primary: true,
+            kind: ButtonKind::Other,
+        }],
+        testing::one_pick(),
+    );
+    prompt.words.decline = Msg::literal("Pass");
+    update.view.status = Status::Deciding {
+        decision: DecisionView {
+            id: DecisionId {
+                session: beryl_protocol::SessionId(1),
+                seq: 1,
+            },
+            kind: Kind::Priority,
+            candidates: Vec::new(),
+            resolving: None,
+            prompt: Box::new(prompt),
+            pass_to: Some(PassTo::Step {
+                step: Step::PostcombatMain,
+            }),
+            pass_on: None,
+            source: None,
+            halt: false,
+            cancellable: false,
+            undo: 0,
+            undo_depth: 0,
+            refused: Vec::new(),
+            acting_for: None,
+        },
+    };
+
+    let size = Size {
+        width: 1440.0,
+        height: 900.0,
+    };
+    let mut messages = vec![FixtureMessage::game_update(&update)];
+    messages.insert(0, fixture_message(&messages, TokenMakers::NONE));
+    let mut page = Page::new(
+        crate::test_data::data(),
+        Recording(messages).into(),
+        Side::You,
+        size,
+    )
+    .expect("the view can be read");
+    page.still();
+    hover(&mut page, "card \"Haunted Fengraf\"");
+    page.check();
+    let text_overlaps: Vec<_> = (page.faults().into_iter())
+        .filter(|fault| fault.rule == Rule::TextOverlap)
+        .collect();
+    assert!(text_overlaps.is_empty(), "{text_overlaps:?}");
+}
