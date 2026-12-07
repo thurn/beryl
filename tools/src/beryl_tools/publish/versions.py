@@ -12,10 +12,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Callable
 
+from .. import secrets
 from . import manifest, minisign
-from .manifest import Manifest, ManifestError
+from .manifest import Manifest, ManifestError, Refused
 from .state import ChannelState
 from .store import Store
 
@@ -24,12 +26,15 @@ from .store import Store
 CACHE_CONTROL: str = "max-age=300"
 
 
-class Refused(Exception):
-    """A publish that must not happen; nothing was written. The message says why."""
-
-
 class VersionError(Exception):
     """A stored version body is missing or unreadable."""
+
+
+def secret_key(path: Path) -> minisign.SecretKey:
+    """The manifest signing key in the file at `path`. Raises `secrets.SecretsError` when group
+    or others can read the file: the key is stored unencrypted, so its mode is all that keeps it
+    private."""
+    return minisign.parse_secret_key(secrets.read_private(path))
 
 
 @dataclass(frozen=True)

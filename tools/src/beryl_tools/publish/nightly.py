@@ -52,11 +52,12 @@ from . import (
     pack_linux,
     pack_macos,
     symbols as symbols_module,
+    versions,
 )
 from .manifest import FileEntry
 from .promote import CANARY, format_time, system_clock
 from .state import ChannelState
-from .store import MUST_NOT_EXIST, MemoryStore, Store
+from .store import MUST_NOT_EXIST, MemoryStore, PreconditionFailed, Store
 from .versions import Signer, version_key, write_version
 
 # What `files/` and an installer folder hold never changes, so a client may cache it for a year.
@@ -320,7 +321,14 @@ def put_absent(store: Store, key: str, data: bytes) -> bool:
     """Uploads `data` to a content-addressed key unless it is there. True when uploaded."""
     if store.exists(key):
         return False
-    store.put(key, data, "application/octet-stream", IMMUTABLE, if_match=MUST_NOT_EXIST)
+    # The condition makes the key immutable: a put never replaces what another run stored there
+    # after the check above, even with different bytes.
+    try:
+        store.put(
+            key, data, "application/octet-stream", IMMUTABLE, if_match=MUST_NOT_EXIST
+        )
+    except PreconditionFailed:
+        return False
     return True
 
 
@@ -500,7 +508,7 @@ def command(args: argparse.Namespace, n: Nightly | None = None) -> int:
                 return 1
             store = opened
             key = Path(have.get("manifest_key_path"))
-            signer = Signer(minisign.parse_secret_key(key.read_text()))
+            signer = Signer(versions.secret_key(key))
         except secrets.NotConfigured as e:
             print(e)
             return 0
@@ -515,6 +523,7 @@ def command(args: argparse.Namespace, n: Nightly | None = None) -> int:
         Stop,
         release_build.Refused,
         manifest.ManifestError,
+        manifest.Refused,
         pack_macos.PackError,
         symbols_module.SymbolsError,
     ) as e:

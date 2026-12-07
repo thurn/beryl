@@ -364,6 +364,49 @@ fn extract_archive_refuses_path_traversal_and_unsafe_names() {
     }
 }
 
+/// A seed path that the updater would refuse is refused before anything is written: on Windows,
+/// `NUL` opens a device and `a.dll` and `A.DLL` are one file.
+#[test]
+fn extract_archive_refuses_seed_paths_the_updater_refuses() {
+    let host_bytes = b"MZ-host".to_vec();
+    let body = b"bytes".to_vec();
+    let comment = format!(r#"{{"host_sha256":"{}"}}"#, sha256_hex(&host_bytes));
+    for paths in [&["NUL"][..], &["data."][..], &["a.dll", "A.DLL"][..]] {
+        let files: Vec<String> = paths
+            .iter()
+            .map(|path| {
+                format!(
+                    r#"{{"path":"{path}","sha256":"{}","size":{},"group":"base"}}"#,
+                    sha256_hex(&body),
+                    body.len()
+                )
+            })
+            .collect();
+        let manifest_json = format!(
+            r#"{{"format":1,"serial":1,"sha":"5cfc8c2573a1d0e4b6f2c9e8a7d6b5c4f3e2d1c0","built_at":"2026-12-02T10:00:00Z","platform":"windows-x64","interface":[1,0],"save_format":16,"files":[{}],"bad":[]}}"#,
+            files.join(",")
+        );
+        let names: Vec<String> = paths.iter().map(|path| format!("seed/{path}")).collect();
+        let mut entries: Vec<(&str, &[u8], u16)> = vec![
+            ("Beryl.exe", &host_bytes, 0),
+            ("seed/manifest.json", manifest_json.as_bytes(), 0),
+        ];
+        entries.extend(names.iter().map(|name| (name.as_str(), &body[..], 0)));
+        let zip = build_stored_zip(&entries, &comment);
+        let (image, trailer) = build_pe_image(Some(&zip), 0, 0, None);
+        let scratch = Scratch::new("selfinstall-refused-seed-path");
+        let target = scratch.path().join("Beryl");
+
+        let error =
+            extract_archive(&mut Cursor::new(image), trailer.unwrap(), &target).unwrap_err();
+        assert!(
+            error.contains("seed/manifest.json is invalid"),
+            "unexpected error for {paths:?}: {error}"
+        );
+        assert!(!target.exists(), "target was created for {paths:?}");
+    }
+}
+
 #[test]
 fn extract_archive_refuses_compressed_entries() {
     let host_bytes = b"MZ-host".to_vec();

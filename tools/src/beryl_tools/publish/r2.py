@@ -215,15 +215,6 @@ class R2Store:
             if_match,
         )
 
-    def put_if_absent(
-        self, key: str, path: Path, content_type: str, cache_control: str
-    ) -> bool:
-        """Uploads the file unless HEAD says `key` exists. Returns whether it uploaded."""
-        if self.exists(key):
-            return False
-        self.put_file(key, path, content_type, cache_control)
-        return True
-
     def exists(self, key: str) -> bool:
         return self._request("HEAD", key, ok=(404,))[0] == 200  # type: ignore[index]
 

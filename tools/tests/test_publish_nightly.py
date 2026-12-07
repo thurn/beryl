@@ -469,3 +469,17 @@ def test_size_breaches_stop_before_upload(tmp_path: Path) -> None:
 def test_linux_platform_and_packer_registered() -> None:
     assert nightly.this_platform("linux") == "linux-x64"
     assert "linux-x64" in nightly.PACKERS
+
+
+def test_a_stored_file_is_never_replaced() -> None:
+    """Another run may store a key between the existence check and the put; the put must leave
+    that object as it is, whatever bytes this run has."""
+
+    class Racing(MemoryStore):
+        def exists(self, key: str) -> bool:
+            return False
+
+    store = Racing()
+    assert nightly.put_absent(store, "files/abc", b"first")
+    assert not nightly.put_absent(store, "files/abc", b"different")
+    assert store.objects["files/abc"][0] == b"first"

@@ -219,20 +219,18 @@ def test_retries_connection_errors(delays: list[float]) -> None:
     assert len(delays) == 3
 
 
-def test_put_file_streams_and_put_if_absent_skips(
+def test_put_file_streams_in_one_put(
     store: r2.R2Store, server: Server, tmp_path: Path
 ) -> None:
     f = tmp_path / "blob"
     f.write_bytes(b"z" * 6_000_000)  # over 5 MiB, still one PUT
-    assert store.put_if_absent("files/abc", f, "application/octet-stream", CC)
+    store.put_file("files/abc", f, "application/octet-stream", CC)
     puts = [r for r in server.requests if r["method"] == "PUT"]
     assert len(puts) == 1
     assert (
         puts[0]["headers"]["x-amz-content-sha256"]
         == hashlib.sha256(f.read_bytes()).hexdigest()
     )
-    assert not store.put_if_absent("files/abc", f, "application/octet-stream", CC)
-    assert len([r for r in server.requests if r["method"] == "PUT"]) == 1
 
 
 def test_no_secret_or_signature_in_logs(

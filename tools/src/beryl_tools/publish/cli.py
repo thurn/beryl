@@ -23,6 +23,7 @@ from . import (
     retention as retention_module,
     sentry,
     symbols as symbols_module,
+    versions,
 )
 from .rollback import rollback as rollback_to
 from .state import ChannelState
@@ -101,7 +102,11 @@ def sign(args: argparse.Namespace, now: float | None = None) -> int:
         print(e)
         return 0
     target = Path(args.file)
-    secret = minisign.parse_secret_key(path.read_text())
+    try:
+        secret = versions.secret_key(path)
+    except secrets.SecretsError as e:
+        print(f"publish sign: {e}", file=sys.stderr)
+        return 1
     stamp = int(time.time() if now is None else now)
     comment = f"timestamp:{stamp}\tfile:{target.name}"
     out = target.with_name(target.name + ".sig")
@@ -120,7 +125,11 @@ def verify_key() -> int:
     except secrets.NotConfigured as e:
         print(e)
         return 0
-    secret = minisign.parse_secret_key(path.read_text())
+    try:
+        secret = versions.secret_key(path)
+    except secrets.SecretsError as e:
+        print(f"publish status: {e}", file=sys.stderr)
+        return 1
     stored = _public_path(path)
     public = (
         minisign.parse_public_key(stored.read_text())
@@ -174,10 +183,13 @@ def _with_store(run: Callable[[secrets.Secrets, Store], int]) -> int:
     except promote.Refused as e:
         print(f"publish: refused: {e}", file=sys.stderr)
         return 2
+    except secrets.SecretsError as e:
+        print(f"publish: {e}", file=sys.stderr)
+        return 1
 
 
 def _signer(have: secrets.Secrets) -> promote.Signer:
-    return promote.Signer(minisign.parse_secret_key(_key_path(have).read_text()))
+    return promote.Signer(versions.secret_key(_key_path(have)))
 
 
 def promote_command(args: argparse.Namespace) -> int:

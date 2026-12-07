@@ -125,6 +125,12 @@ def test_cargo_is_locked_release_and_without_developer_variables(setup: Setup) -
         "BERYL_BUNDLE_BUGS_REPO": "/repo",
         "BERYL_BUNDLE_BUGS_UV": "/uv",
         "BERYL_COMMIT": "unrelated",
+        "BERYL_CHANNEL": "canary",
+        "RUSTFLAGS": "-C debug-assertions",
+        "CARGO_ENCODED_RUSTFLAGS": "-Cpanic=abort",
+        "RUSTC_WRAPPER": "/tmp/wrapper",
+        "CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS": "true",
+        "CARGO_HOME": "/cargo",
     }
     build(setup, runner, environ=environ)
     assert len(runner.cargo) == 2
@@ -136,9 +142,7 @@ def test_cargo_is_locked_release_and_without_developer_variables(setup: Setup) -
     for command, env in (runner.cargo[0], runner.cargo[1]):
         assert "--locked" in command and "--release" in command
         assert 'profile.release.strip="symbols"' in command
-        assert not [name for name in env if name.startswith("BERYL_BUNDLE_BUGS_")]
-        assert env["BERYL_COMMIT"] == COMMIT
-        assert env["PATH"] == "/bin"
+        assert env == {"PATH": "/bin", "CARGO_HOME": "/cargo", "BERYL_COMMIT": COMMIT}
 
 
 def test_outputs_and_size_report(setup: Setup) -> None:

@@ -128,6 +128,36 @@ def test_publish_to_channel_writes_both_files_then_history() -> None:
         manifest.publish_to_channel(store, state, "canary", "windows-x64", data, sig)
 
 
+def test_publish_to_channel_refuses_an_older_serial_or_save_format() -> None:
+    store = MemoryStore()
+    state = ChannelState(store)
+    current = sample()
+    sig = b"sig"
+    manifest.publish_to_channel(
+        store, state, "canary", current.platform, manifest.to_bytes(current), sig
+    )
+    for older in (
+        dataclasses.replace(current, serial=current.serial),
+        dataclasses.replace(current, serial=current.serial - 1),
+        dataclasses.replace(
+            current, serial=current.serial + 1, save_format=current.save_format - 1
+        ),
+    ):
+        with pytest.raises(manifest.Refused):
+            manifest.publish_to_channel(
+                store, state, "canary", older.platform, manifest.to_bytes(older), sig
+            )
+    assert (
+        manifest.parse(store.objects["channel/canary/macos-arm64.json"][0]) == current
+    )
+    assert len(state.read()["history"]["canary"]["macos-arm64"]) == 1
+    newer = dataclasses.replace(current, serial=current.serial + 1)
+    manifest.publish_to_channel(
+        store, state, "canary", newer.platform, manifest.to_bytes(newer), sig
+    )
+    assert manifest.parse(store.objects["channel/canary/macos-arm64.json"][0]) == newer
+
+
 def configured(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     key = tmp_path / "keys" / "manifest.key"
     file = tmp_path / "secrets.toml"
@@ -157,6 +187,21 @@ def test_keygen_sign_and_verify_key(
     capsys.readouterr()
     assert cli.status(argparse.Namespace(verify_key=True)) == 0
     assert capsys.readouterr().out.strip() == "ok"
+
+
+def test_a_signing_key_others_can_read_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    key = configured(tmp_path, monkeypatch)
+    assert cli.keygen(argparse.Namespace()) == 0
+    os.chmod(key, 0o644)
+    target = tmp_path / "m.json"
+    target.write_bytes(b"{}")
+    capsys.readouterr()
+    assert cli.sign(argparse.Namespace(file=str(target)), now=5) == 1
+    assert cli.status(argparse.Namespace(verify_key=True)) == 1
+    assert "readable by group or others" in capsys.readouterr().err
+    assert not (tmp_path / "m.json.sig").exists()
 
 
 def test_unconfigured_key_prints_and_exits_zero(

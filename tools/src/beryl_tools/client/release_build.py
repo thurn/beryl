@@ -26,6 +26,24 @@ from . import paths
 # The developer-only variables `bugs.bundle_filing_env` adds to a local bundle's build. A release
 # build must not see them.
 DEVELOPER_PREFIX = "BERYL_BUNDLE_BUGS_"
+# A release is built only from its commit: every `BERYL_` variable other than `BERYL_COMMIT` (such
+# as the developer-only ones above, or `BERYL_CHANNEL`, which the game reads at compile time) is
+# dropped, and so are the variables that add compiler flags, change the release profile, or run
+# another program in rustc's place. Cargo's own settings (`CARGO_HOME`, `PATH`, a cross target's
+# linker, the SDK variables) are kept.
+PROJECT_PREFIX = "BERYL_"
+COMPILER_PREFIXES = ("CARGO_PROFILE_",)
+COMPILER_SUFFIXES = ("RUSTFLAGS", "RUSTDOCFLAGS")
+COMPILER_VARIABLES: frozenset[str] = frozenset(
+    {
+        "RUSTC",
+        "RUSTC_WRAPPER",
+        "RUSTC_WORKSPACE_WRAPPER",
+        "CARGO_BUILD_RUSTC",
+        "CARGO_BUILD_RUSTC_WRAPPER",
+        "CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER",
+    }
+)
 RELEASE_PROFILE = "release"
 SIZE_REPORT = "size-report.json"
 # File extensions that mark an image, besides the first bytes of PNG, JPEG and WebP.
@@ -210,8 +228,14 @@ def run_command(
 
 
 def release_environment(environ: Mapping[str, str], commit: str) -> dict[str, str]:
-    """The caller's environment without the developer-only variables, with `BERYL_COMMIT` set."""
-    env = {k: v for k, v in environ.items() if not k.startswith(DEVELOPER_PREFIX)}
+    """The caller's environment without project or compiler variables, with `BERYL_COMMIT` set."""
+    env = {
+        k: v
+        for k, v in environ.items()
+        if not k.startswith((PROJECT_PREFIX, *COMPILER_PREFIXES))
+        and not k.endswith(COMPILER_SUFFIXES)
+        and k not in COMPILER_VARIABLES
+    }
     env["BERYL_COMMIT"] = commit
     return env
 

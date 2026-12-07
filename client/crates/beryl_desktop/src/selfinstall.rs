@@ -317,6 +317,12 @@ pub fn extract_archive<R: Read + Seek>(
     let manifest_bytes = read_entry_bytes(reader, trailer, manifest_entry)?;
     let parsed_manifest = manifest::parse(&manifest_bytes)
         .map_err(|error| format!("seed/manifest.json is invalid: {error}"))?;
+    // `parse` checks only the layout. The updater's path rules (no device names such as `NUL`,
+    // no trailing dot or space, no two paths equal but for case) are what keep a seed file from
+    // opening a Windows device or overwriting another, and every `seed/` entry must be one of
+    // these paths.
+    manifest::check_paths(&parsed_manifest)
+        .map_err(|error| format!("seed/manifest.json is invalid: {error}"))?;
     let manifest_files = validate_seed_entries(&archive.entries, &parsed_manifest)?;
 
     fs::create_dir_all(target_dir).map_err(|error| {

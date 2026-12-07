@@ -126,6 +126,35 @@ def fake(values: Mapping[str, Any]) -> Secrets:
     return Secrets(values, source="fake")
 
 
+def read_private(path: Path, platform: str | None = None) -> str:
+    """The text of a file that only its owner may read, such as the secrets file or the manifest
+    signing key. Raises `FileNotFoundError` when it is absent and `SecretsError` when group or
+    others can read it or it is not a regular file.
+
+    The mode is checked on the open descriptor that is then read, so swapping the file or a
+    symlink in its place between the check and the read cannot slip a readable file past it. A
+    symlink is followed, and the file it names is what is checked.
+    """
+    platform = sys.platform if platform is None else platform
+    with open(path, "rb") as handle:
+        info = os.fstat(handle.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            raise SecretsError(f"{path} is not a regular file")
+        # On Windows the mode bits say nothing about who can read a file (they only reflect the
+        # read-only attribute), and a user's folder under %APPDATA% is private by its ACL, so the
+        # check is skipped there.
+        if platform != "win32" and info.st_mode & (stat.S_IRWXG | stat.S_IRWXO):
+            raise SecretsError(
+                f"{path} is readable by group or others "
+                f"(mode {stat.S_IMODE(info.st_mode):04o}): run chmod 600 on it"
+            )
+        data = handle.read()
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise SecretsError(f"{path} is not UTF-8 text") from None
+
+
 def load(path: Path | None = None, platform: str | None = None) -> Secrets:
     """Reads the file. A missing file gives no keys. Raises `SecretsError` for a file that group
     or others can read, or that is not TOML; its message holds the path and never a value.
@@ -133,19 +162,11 @@ def load(path: Path | None = None, platform: str | None = None) -> Secrets:
     platform = sys.platform if platform is None else platform
     path = default_path(platform=platform) if path is None else path
     try:
-        info = path.stat()
+        text = read_private(path, platform)
     except FileNotFoundError:
         return Secrets({}, source=str(path))
-    # On Windows the mode bits say nothing about who can read a file (they only reflect the
-    # read-only attribute), and a user's folder under %APPDATA% is private by its ACL, so the
-    # check is skipped there.
-    if platform != "win32" and info.st_mode & (stat.S_IRWXG | stat.S_IRWXO):
-        raise SecretsError(
-            f"{path} is readable by group or others "
-            f"(mode {stat.S_IMODE(info.st_mode):04o}): run chmod 600 on it"
-        )
     try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
         # The decode error's text can quote the offending line, which may hold a value.
         raise SecretsError(f"{path} is not valid TOML ({type(e).__name__})") from None
@@ -178,7 +199,10 @@ def add_to_list(path: Path, key: str, value: str) -> bool:
         raise SecretsError(f"{path}: could not add {key} as valid TOML") from None
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(path.name + ".part")
-    fd = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    # A leftover partial file keeps its own mode through `O_TRUNC`, so it is removed first, and
+    # `O_EXCL` creates the new one at mode 600 without following a symlink planted in its place.
+    partial.unlink(missing_ok=True)
+    fd = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as out:
         out.write(text)
     os.replace(partial, path)

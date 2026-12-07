@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from .state import ChannelState
-from .store import Store
+from .store import MUST_NOT_EXIST, PreconditionFailed, Store
 
 FORMAT: int = 1
 PLATFORMS: tuple[str, ...] = ("macos-arm64", "linux-x64", "windows-x64")
@@ -44,6 +44,10 @@ _FILE_KEYS: tuple[str, ...] = ("path", "sha256", "size", "group")
 
 class ManifestError(ValueError):
     """The manifest is not valid; the message says which field."""
+
+
+class Refused(Exception):
+    """A publish that must not happen; nothing was written. The message says why."""
 
 
 @dataclass(frozen=True)
@@ -295,12 +299,36 @@ def publish_to_channel(
     one place that writes a channel. The manifest is checked first and must be for `platform`.
     The history records `published_at`, or the manifest's `built_at` when it is not given; a
     promotion passes the time of publishing, because its manifest was built hours earlier.
+    Raises `Refused`, with nothing written, when the channel already holds an equal or higher
+    serial or a higher save format.
     """
     m = parse(manifest_bytes)
     if m.platform != platform:
         raise ManifestError(f"manifest is for {m.platform}, not {platform}")
     key = channel_key(channel, platform)
-    store.put(key, manifest_bytes, "application/json", CACHE_CONTROL)
+    # Clients refuse a manifest whose serial is not above the one they hold, and a version with a
+    # lower save format cannot read the saves of the one it replaces. The serial was reserved
+    # before a build that can take hours, so another publish may have written a higher one
+    # meanwhile; the conditional put below makes the comparison and the write one step.
+    found = store.get(key)
+    if found is None:
+        tag = MUST_NOT_EXIST
+    else:
+        current = parse(found[0])
+        tag = found[1]
+        if m.serial <= current.serial:
+            raise Refused(
+                f"{key} already holds serial {current.serial}; serial {m.serial} is not newer"
+            )
+        if m.save_format < current.save_format:
+            raise Refused(
+                f"{key} holds save format {current.save_format}; {m.sha[:12]} has "
+                f"{m.save_format} and could not read its saves"
+            )
+    try:
+        store.put(key, manifest_bytes, "application/json", CACHE_CONTROL, if_match=tag)
+    except PreconditionFailed:
+        raise Refused(f"{key} changed during this publish; run it again") from None
     store.put(key + ".sig", signature, "text/plain", CACHE_CONTROL)
     state.record_publish(
         channel, platform, m.serial, m.sha, published_at or m.built_at, m.save_format
