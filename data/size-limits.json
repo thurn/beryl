@@ -37,8 +37,21 @@
       }
     },
     "windows-x64": {
-      "unmeasured": {
-        "why": "Windows release artifacts have not been measured."
+      "limits": [
+        {
+          "name": "beryl_desktop.exe",
+          "raw_bytes": 1366324,
+          "why": "Measured 1242112 raw bytes on 2026-12-07; allows 10% headroom, rounded up."
+        },
+        {
+          "name": "beryl_game.dll",
+          "raw_bytes": 97862759,
+          "why": "Measured 88966144 raw bytes on 2026-12-07; allows 10% headroom, rounded up."
+        }
+      ],
+      "nightly_base_gzip_bytes": {
+        "max": 55278451,
+        "why": "Measured 50253137 gzip bytes on 2026-12-07, including the host and excluding debug and optional files; allows 10% headroom, rounded up."
       }
     }
   }

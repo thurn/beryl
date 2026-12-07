@@ -1,7 +1,5 @@
 """The publish size gate checks shipped base files and reports every breach."""
 
-import pytest
-
 from beryl_tools.publish import limits
 
 
@@ -27,7 +25,7 @@ def test_sizes_and_missing_artifacts() -> None:
     assert "game" in limits.check_sizes(report, policy)[0]
 
 
-def test_committed_limits_have_reasons(capsys: pytest.CaptureFixture[str]) -> None:
+def test_committed_limits_have_reasons() -> None:
     policies = limits.load_limits()["platforms"]
     mac = policies["macos-arm64"]
     assert {item["name"] for item in mac["limits"]} == {
@@ -44,6 +42,11 @@ def test_committed_limits_have_reasons(capsys: pytest.CaptureFixture[str]) -> No
     assert all(item["why"] and item["raw_bytes"] > 0 for item in linux["limits"])
     assert linux["nightly_base_gzip_bytes"]["why"]
     assert linux["nightly_base_gzip_bytes"]["max"] > 0
-    assert policies["windows-x64"]["unmeasured"]["why"]
-    assert limits.check_sizes({}, policies["windows-x64"]) == []
-    assert "unmeasured" in capsys.readouterr().out
+    windows = policies["windows-x64"]
+    assert {item["name"] for item in windows["limits"]} == {
+        "beryl_desktop.exe",
+        "beryl_game.dll",
+    }
+    assert all(item["why"] and item["raw_bytes"] > 0 for item in windows["limits"])
+    assert windows["nightly_base_gzip_bytes"]["why"]
+    assert windows["nightly_base_gzip_bytes"]["max"] > 0
