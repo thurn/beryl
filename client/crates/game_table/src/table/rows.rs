@@ -87,6 +87,14 @@ impl<'a> Groups<'a, '_> {
     pub fn piles(&self) -> impl Iterator<Item = &[&'a ObjectView]> {
         (0..self.len()).map(|index| self.get(index))
     }
+
+    /// Total number of permanents represented by the group at `index`, summing `ObjectView::count`
+    /// with saturating `u64` arithmetic so a lone stacked token still carries its full count.
+    pub(super) fn group_copies(&self, index: usize) -> u64 {
+        self.get(index)
+            .iter()
+            .fold(0_u64, |sum, card| sum.saturating_add(card.count))
+    }
 }
 
 /// A crowded row's cards gathered into one pile (`RowZoom::collapse`): the permanents of

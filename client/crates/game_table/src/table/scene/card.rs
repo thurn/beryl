@@ -176,7 +176,7 @@ impl Table {
     pub(in crate::table) fn write_look(
         &self,
         name: &str,
-        (id, role, copies): (ElementId, Role, u16),
+        (id, role, copies): (ElementId, Role, u64),
         place: Place,
         look: &Look,
         back: u16,

@@ -2757,6 +2757,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "Batched stack entries",
+      "rule": "When a stack entry represents more than one identical copy of a spell or triggered ability, its card on the stack wears the same `×N` badge as a battlefield pile, and the stack count badge above the stack sums the full count across every entry."
+    },
+    {
+      "kind": "not-seen",
       "name": "Cards a look returns",
       "rule": "Cards a look puts back into a library fly straight to it. The opponent's look at the top of their library that is not a scry lifts nothing: while they choose, their library lies as it was; each card it takes drops from the library into the table, deepest half way, and rises into their hand; the rest are never seen to move (Arena's Stock Up, 3sEoP_s4DQE 46:04.0, 0VsYGs88NXA 1:13:06.3, WCknTZNbraE 1:22:28.2). Your own look's cards put back are not filmed.",
       "reports": [
@@ -2852,6 +2857,11 @@
       "kind": "not-seen",
       "name": "Colourblind indicators",
       "rule": "Colourblind indicators are off by default so the default look matches Arena. When on, the table switches to a colourblind-safe palette that uses blue where the default uses green for a friendly target and orange where it uses red for an opposing target. A target arrow from you is a solid line and one from the opponent is dashed with a double-chevron head; a targeted card's outline matches its arrow, solid for your target and dashed for the opponent's. A selected card or life orb has two concentric outlines, while a creature that can attack and a card that can be played each have one outline. The number on a +1/+1 counter's disc has a plus sign and the number on a -1/-1 counter's disc a minus sign. On a creature's power/toughness plaque, a raised number has a bar above it and a lowered or damaged number has a bar below it."
+    },
+    {
+      "kind": "not-seen",
+      "name": "Compact formatting for large quantities",
+      "rule": "Quantities below 10,000 are shown as exact integers. Larger values on battlefield pile badges, batched stack badges, power/toughness plaques, counter discs, life totals, life-change callouts, floating mana pools, and the stack count badge use compact `K`, `M`, `B`, `T`, and `Q` suffixes (such as `10K`, `1.2M`, `3.4B`, `5.6T`, `9.2Q`) so 64-bit numbers stay legible without clipping."
     },
     {
       "kind": "not-seen",

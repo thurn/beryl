@@ -13,6 +13,7 @@
 
 use beryl_protocol::protocol::{ObjectId, ObjectView, PlayerView, Side, ZoneName};
 
+use game_play::hud::counts::{Count, CountChange, Counts};
 use game_table::table::{FIRST_STACK_COUNT, PILE_SLOTS, PileShown, Table, host_slot};
 use game_table::words::Words;
 use glam::Vec2;
@@ -26,19 +27,19 @@ use view::count_text;
 /// The floats that show each pile's count, and the count each shows now.
 #[derive(Debug, Default)]
 pub struct PileCounts {
-    shown: [Option<usize>; PILE_SLOTS + 1],
+    shown: [Option<u64>; PILE_SLOTS + 1],
     /// The pile under the pointer as of the last `write`, whether or not its count shows.
     hovered: Option<usize>,
     /// Each pile's index and a count the scripts to come give it, kept between updates so that
     /// `prepare` allocates nothing once it has grown.
-    coming: Vec<(usize, usize)>,
+    coming: Vec<(usize, u64)>,
 }
 
 /// The pile index and number its label shows.
 #[derive(Clone, Copy)]
 pub struct Inputs<'a> {
     pub index: usize,
-    pub count: usize,
+    pub count: u64,
     /// Names the pile in the label.
     pub words: &'a Words,
 }
@@ -47,7 +48,7 @@ pub struct Inputs<'a> {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Key {
     index: usize,
-    count: usize,
+    count: u64,
 }
 
 impl Feature for PileCounts {
@@ -90,14 +91,20 @@ impl super::FloatFeature for PileCounts {
 }
 
 /// Prepares the labels for the piles on the table and in the views to come.
-pub struct Prepare<'a, Views> {
+pub struct Prepare<'a, Views, Coming> {
     pub layer: &'a mut Layer,
     pub table: &'a Table,
+    pub counts: &'a Counts,
+    pub coming: Coming,
     pub views: Views,
     pub words: &'a Words,
 }
 
-impl<'a, Views: Iterator<Item = &'a PlayerView>> StateUpdate<PileCounts> for Prepare<'_, Views> {
+impl<'a, Views, Coming> StateUpdate<PileCounts> for Prepare<'a, Views, Coming>
+where
+    Views: Iterator<Item = &'a PlayerView>,
+    Coming: Iterator<Item = (&'a [CountChange], &'a Counts)>,
+{
     type Output = ();
 
     fn apply(self, state: &mut PileCounts) -> (bool, ()) {
@@ -112,7 +119,8 @@ pub struct Draw<'a> {
     pub table: &'a Table,
     pub hovered: Option<usize>,
     pub visible: bool,
-    pub stack_count: usize,
+    pub stack_count: u64,
+    pub stack_items: usize,
     pub words: &'a Words,
 }
 
@@ -141,34 +149,52 @@ impl PileCounts {
         Prepare {
             layer,
             table,
+            counts,
+            coming: count_steps,
             views,
             words,
-        }: Prepare<'_, impl Iterator<Item = &'a PlayerView>>,
+        }: Prepare<
+            'a,
+            impl Iterator<Item = &'a PlayerView>,
+            impl Iterator<Item = (&'a [CountChange], &'a Counts)>,
+        >,
     ) {
         let coming = &mut self.coming;
         coming.clear();
-        let mut depth = 0;
-        let mut stack_max = 0;
+        push_stack(coming, counts.stack);
+        for (changes, rest) in count_steps {
+            for change in changes {
+                if let Count::Stack(depth, _) = change.count {
+                    push_stack(coming, depth);
+                }
+            }
+            push_stack(coming, rest.stack);
+        }
         for index in 0..PILE_SLOTS {
-            let count = table.pile_count(index);
+            let count = table.pile_count(index) as u64;
             if count > 0 {
                 coming.push((index, count));
             }
         }
+        let mut depth = 0_u64;
         for view in views {
             if let Some(script) = &view.script {
-                stack_max = stack_max.max(depth + script.stack_arrivals());
+                let arrivals = script.stack_arrivals() as u64;
+                for step in 1..=arrivals {
+                    push_stack(coming, depth.saturating_add(step));
+                }
             }
-            depth = view.stack_with_resolving().count();
-            stack_max = stack_max.max(depth);
+            depth = view
+                .stack_with_resolving()
+                .fold(0_u64, |sum, item| sum.saturating_add(item.count()));
+            push_stack(coming, depth);
             for index in 0..PILE_SLOTS {
-                let count = count_in(view, index);
+                let count = count_in(view, index) as u64;
                 if count > 0 && !coming.contains(&(index, count)) {
                     coming.push((index, count));
                 }
             }
         }
-        coming.extend((FIRST_STACK_COUNT..=stack_max).map(|count| (PILE_SLOTS, count)));
         for index in 0..self.shown.len() {
             let id = float(index);
             layer.forget_prepared(id, |key| self.coming.contains(&(index, count_of(key))));
@@ -206,6 +232,7 @@ impl PileCounts {
             hovered,
             visible,
             stack_count,
+            stack_items,
             words,
         }: Draw<'_>,
     ) {
@@ -214,13 +241,18 @@ impl PileCounts {
             let pile = (visible && hovered == Some(index))
                 .then(|| table.pile_count_anchor(index, table.data().flat.tooltip.gap))
                 .flatten();
-            self.show_count(layer, index, pile.as_ref().map(|(count, _)| *count), words);
+            self.show_count(
+                layer,
+                index,
+                pile.as_ref().map(|(count, _)| *count as u64),
+                words,
+            );
             if let Some((_, anchor)) = pile {
                 layer.anchor_float(float(index), anchor, FloatLook::default());
             }
         }
         let stack = (visible && stack_count >= FIRST_STACK_COUNT)
-            .then(|| table.stack_bounds(stack_count))
+            .then(|| table.stack_bounds(stack_items))
             .flatten();
         self.show_count(layer, PILE_SLOTS, stack.map(|_| stack_count), words);
         if let Some((low, high)) = stack {
@@ -236,7 +268,7 @@ impl PileCounts {
     }
 
     /// Shows `want` as the count of the float at `index`, if it is not already shown.
-    fn show_count(&mut self, layer: &mut Layer, index: usize, want: Option<usize>, words: &Words) {
+    fn show_count(&mut self, layer: &mut Layer, index: usize, want: Option<u64>, words: &Words) {
         let id = float(index);
         if want != self.shown[index] {
             if !layer.show_prepared(id, want.map(key_of)) {
@@ -260,6 +292,13 @@ impl PileCounts {
     }
 }
 
+/// Records `count` as an upcoming stack badge count when it reaches `FIRST_STACK_COUNT`.
+fn push_stack(coming: &mut Vec<(usize, u64)>, count: u64) {
+    if count >= FIRST_STACK_COUNT && !coming.contains(&(PILE_SLOTS, count)) {
+        coming.push((PILE_SLOTS, count));
+    }
+}
+
 /// The float that shows the count of the pile at `index` (`PileShown::index`), or of the
 /// stack when `index` is `PILE_SLOTS`.
 fn float(index: usize) -> FloatId {
@@ -271,13 +310,13 @@ fn float(index: usize) -> FloatId {
 }
 
 /// The key a count is prepared under.
-fn key_of(count: usize) -> u64 {
-    count as u64
+fn key_of(count: u64) -> u64 {
+    count
 }
 
 /// The count a key was prepared under.
-fn count_of(key: u64) -> usize {
-    usize::try_from(key).unwrap_or(usize::MAX)
+fn count_of(key: u64) -> u64 {
+    key
 }
 
 /// How many cards `view` has in the pile at `index`.

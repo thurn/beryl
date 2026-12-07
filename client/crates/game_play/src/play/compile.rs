@@ -504,12 +504,21 @@ impl<'a> Compiling<'a> {
                 if index == 0 {
                     motion.begin_beat();
                 }
-                let before = motion.played.stack.len();
+                let before: u64 = motion
+                    .played
+                    .stack
+                    .iter()
+                    .fold(0_u64, |sum, entry| sum.saturating_add(entry.item.count()));
                 motion.step(table, number, (beat, steps, index), timing, &laid);
-                let after = motion.played.stack.len();
+                let after: u64 = motion
+                    .played
+                    .stack
+                    .iter()
+                    .fold(0_u64, |sum, entry| sum.saturating_add(entry.item.count()));
+                let after_items = motion.played.stack.len();
                 if after != before && after.max(before) >= FIRST_STACK_COUNT {
                     out.counts.push(CountChange {
-                        count: Count::Stack(after),
+                        count: Count::Stack(after, after_items),
                         at: nanoseconds(laid.from),
                         step: number,
                     });

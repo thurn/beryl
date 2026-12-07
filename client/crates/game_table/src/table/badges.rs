@@ -336,7 +336,7 @@ impl Badges {
     /// Returns the note it drew.
     pub(super) fn write(
         &self,
-        (object, face, copies): (&ObjectView, Option<&ListedFace>, u16),
+        (object, face, copies): (&ObjectView, Option<&ListedFace>, u64),
         on: &On,
         builder: &mut FrameBuilder,
     ) -> Option<&str> {
@@ -364,6 +364,9 @@ impl Badges {
                 // numbers it has now, not the `*` its face prints.
                 None => self.write_plaque((object, face), corner, (card, on), &mut left, builder),
             }
+            if object.zone == ZoneName::Stack && copies > 1 {
+                self.write_copies_badge(copies, corner, (card, on), &mut left, builder);
+            }
             return None;
         }
         // Copies beneath the top card peek out of the pile but share its plaque.
@@ -371,30 +374,7 @@ impl Badges {
             self.write_plaque((object, face), corner, (card, on), &mut left, builder);
         }
         if copies > 1 {
-            let label = Label::copies(copies);
-            let em = self.em();
-            let count = self.tuning().count;
-            let max_width = 2.0 * (corner.x - count.right * em);
-            let (numerals, width) = self.fit_label(
-                &label,
-                count.numerals * em,
-                count.padding * em,
-                0.0,
-                max_width,
-            );
-            let height = count.height * em;
-            let right = corner.x - count.right * em;
-            let top = corner.y - count.top * em;
-            let plate = Plate {
-                at: Vec2::new(right - width / 2.0, top - height / 2.0),
-                size: Vec2::new(width, height),
-                radius: count.radius * em,
-                border: count.border * em,
-                fill: badge::COUNT,
-                edge: badge::COUNT_BORDER,
-                numerals,
-            };
-            let _ = self.badge(&plate, (None, &label), (card, on), &mut left, builder);
+            self.write_copies_badge(copies, corner, (card, on), &mut left, builder);
         }
         if object.doesnt_untap {
             self.write_corner_icon(self.lock, corner, (card, on), &mut left, builder);
@@ -417,7 +397,7 @@ impl Badges {
     fn write_discs(
         &self,
         object: &ObjectView,
-        copies: u16,
+        copies: u64,
         corner: Vec2,
         (card, on): (Affine3A, &On),
         left: &mut usize,

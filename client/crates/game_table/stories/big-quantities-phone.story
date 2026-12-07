@@ -1,0 +1,8 @@
+story feature 393x852 phone
+// 64-bit quantities formatted compactly across piles, stack, P/T, counters, mana, and life.
+feature table
+replay
+placeholder-faces
+view {"session":1,"view":{"battlefield":[1,2],"events":[],"players":{"opponent":{"emblems":[],"graveyard":[],"landsPlayed":0,"library":[],"life":20,"mana":{"black":0,"blue":0,"colorless":0,"green":0,"red":0,"white":0},"mulligan":"kept","mulligans":0},"you":{"emblems":[],"graveyard":[],"landsPlayed":0,"library":[],"life":1000000,"mana":{"black":0,"blue":0,"colorless":0,"green":1000000,"red":0,"white":0},"mulligan":"kept","mulligans":0}},"script":{"beats":[],"reset":{"abilities":[1]},"timing":[]},"stack":[{"kind":"ability","source":1,"ability":0,"granted":false,"name":"Scute Swarm","triggered":true,"nth":0,"text":"Create a 1/1 green Insect creature token.","controller":"you","targets":[],"x":0,"count":1000000}],"status":{"kind":"free"},"stops":{"fullControl":false,"theirs":[],"yours":[]},"turn":{"active":"you","flipWinner":null,"number":1,"ownNumber":1,"priority":null,"starting":null,"step":"precombatMain"},"undone":false}}
+card "Scute Swarm" #1 battlefield.yours.creatures | {"controller":"you","owner":"you","token":true,"count":1000000,"damage":0,"counters":[],"keywords":[],"types":["creature"],"pt":{"power":1,"toughness":1},"facing":"up","summoningSick":false,"attachedTo":null,"combat":null,"exiledBy":null,"exiledWith":null}
+card "Serra Angel" #2 battlefield.yours.creatures | {"controller":"you","owner":"you","token":false,"damage":0,"counters":[{"kind":"plusOne","count":1000000}],"keywords":[],"types":["creature"],"pt":{"power":1000000,"toughness":1000000},"facing":"up","summoningSick":false,"attachedTo":null,"combat":null,"exiledBy":null,"exiledWith":null}

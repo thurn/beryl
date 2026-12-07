@@ -98,7 +98,7 @@ impl Table {
                     },
                     visible: true,
                     tapped: false,
-                    copies: 1,
+                    copies: item.count(),
                     overlapped: false,
                     view_index: 0,
                 };
@@ -172,7 +172,7 @@ impl Table {
         (dress.marks)(on, &mut look);
         let at = self.write_look(
             name,
-            (ability_element(id), ABILITY_ROLE, 1),
+            (ability_element(id), ABILITY_ROLE, object.copies),
             object.place,
             &look,
             back,
@@ -183,6 +183,10 @@ impl Table {
         if let Some(number) = chapter {
             let on = self.badges_on(&look, builder.node_band(at));
             dress.badges.write_chapter_trigger(*number, &on, builder);
+        }
+        if object.copies > 1 {
+            let on = self.badges_on(&look, builder.node_band(at));
+            dress.badges.write_copies(object.copies, &on, builder);
         }
         builder.clear_owner();
     }

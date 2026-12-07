@@ -241,6 +241,7 @@ fn update_hud_features(
         hovered: hovered_pile,
         visible: counted && !covers && !features.game_log_open(),
         stack_count: show.counts().stack,
+        stack_items: show.counts().stack_items,
         words: show.words(),
     });
     features.notices(notices::Draw {

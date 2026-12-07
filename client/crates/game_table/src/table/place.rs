@@ -51,7 +51,7 @@ pub struct Rest {
     /// as a count; 0 for each copy beneath a pile's top, which a press reaches through the top
     /// card as the web interface's does; 0 for tucks that share the host's touch target;
     /// and 1 for every other card.
-    pub copies: u16,
+    pub copies: u64,
     /// Whether its battlefield row lays it partly over or under another card on purpose
     /// (`solver::Placed::overlapped`). Every other card is false.
     pub overlapped: bool,

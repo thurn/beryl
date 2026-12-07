@@ -240,11 +240,7 @@ fn large_values_render_full_badges_in_wide_and_narrow_windows() {
         );
         let mut scratch = empty_frame();
         let drawn = frame(&mut show, &mut scratch, 1_000 * MS);
-        assert_badges(
-            &drawn,
-            &show,
-            &[(1, "123456/654321"), (2, "123456"), (3, "123456")],
-        );
+        assert_badges(&drawn, &show, &[(1, "123K/654K"), (2, "123K"), (3, "123K")]);
         // Each card's plaque must stay within the card's horizontal bounds rather than sticking
         // past its left edge.
         let camera = show.table().camera();
@@ -297,11 +293,44 @@ fn large_values_render_full_badges_in_wide_and_narrow_windows() {
     assert_badges(
         &drawn,
         &show,
-        &[
-            (1, "-123456/654321"),
-            (1, "123456"),
-            (2, "123456"),
-            (3, "123456"),
-        ],
+        &[(1, "-123K/654K"), (1, "123K"), (2, "123K"), (3, "123K")],
     );
+}
+
+#[test]
+fn compact_quantities_render_on_piles_stack_and_stats() {
+    for (source, width, height) in [
+        (
+            include_str!("../../../game_table/stories/big-quantities.story"),
+            1728.0,
+            1117.0,
+        ),
+        (
+            include_str!("../../../game_table/stories/big-quantities-phone.story"),
+            393.0,
+            852.0,
+        ),
+    ] {
+        let update = replay_update(source);
+        let mut show = badged(
+            Show::new(Table::new(crate::test_data::data(), window(width, height))),
+            &update,
+        );
+        let mut scratch = empty_frame();
+        let drawn = frame(&mut show, &mut scratch, 1_000 * MS);
+        assert_eq!(show.counts().stack, 1_000_000);
+        assert_eq!(show.counts().stack_items, 1);
+        let ability_id = kit_frame::frame::ABILITY_IDS + 1;
+        assert_badges(
+            &drawn,
+            &show,
+            &[
+                (1, "1/1"),
+                (1, "×1M"),
+                (2, "1M/1M"),
+                (2, "1M"),
+                (ability_id, "×1M"),
+            ],
+        );
+    }
 }

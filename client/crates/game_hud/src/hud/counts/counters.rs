@@ -4,6 +4,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
 use beryl_protocol::protocol::{NamedCounter, Side};
+use game_art::badges::compact_signed;
 use game_play::hud::counts::index;
 use game_table::table::{HudAnchor, Table, badges::counter_label};
 use glam::Vec2;
@@ -67,7 +68,7 @@ fn view(side: Side, counters: &[NamedCounter<i64>]) -> Element {
                 .align_items(Align::Center)
                 .gap(1.0)
                 .child(label)
-                .child(text(&counter.count.to_string()).style(type_style::POOL_COUNT))
+                .child(text(&compact_signed(counter.count)).style(type_style::POOL_COUNT))
         }))
 }
 

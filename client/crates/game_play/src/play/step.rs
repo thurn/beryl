@@ -680,7 +680,7 @@ impl<'a> Motion<'a> {
     }
 }
 
-fn copies(rest: Option<&Rest>) -> u16 {
+fn copies(rest: Option<&Rest>) -> u64 {
     rest.map_or(1, |rest| rest.copies)
 }
 

@@ -17,7 +17,7 @@ pub enum Count {
     Life(Side, i64),
     Pool(Side, ManaPool),
     Counters(Side, CounterRow),
-    Stack(usize),
+    Stack(u64, usize),
 }
 
 /// Counters prepared during script compilation or update handling. Sharing the row lets a
@@ -52,8 +52,11 @@ pub struct PlayerCounts {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Counts {
     players: Option<[PlayerCounts; 2]>,
-    /// Includes the ability or spell waiting for a decision during resolution.
-    pub stack: usize,
+    /// Total logical items on the stack, summing batched `StackItem::count()` values, including
+    /// the ability or spell waiting for a decision during resolution.
+    pub stack: u64,
+    /// Number of visual stack entries (cards and ability plates), for `Table::stack_bounds`.
+    pub stack_items: usize,
 }
 
 impl Counts {
@@ -66,8 +69,15 @@ impl Counts {
     /// Prepares the values a script leaves on the table.
     #[must_use]
     pub fn from_view(view: &PlayerView) -> Self {
+        let mut stack = 0_u64;
+        let mut stack_items = 0_usize;
+        for item in view.stack_with_resolving() {
+            stack = stack.saturating_add(item.count());
+            stack_items += 1;
+        }
         Self {
-            stack: view.stack_with_resolving().count(),
+            stack,
+            stack_items,
             players: Some(
                 [&view.players.you, &view.players.opponent].map(|player| PlayerCounts {
                     life: player.life,
@@ -102,7 +112,10 @@ impl Counts {
                 }
                 Count::Pool(side, mana) => players[index(*side)].pool = *mana,
                 Count::Counters(side, row) => players[index(*side)].counters.clone_from(row),
-                Count::Stack(depth) => self.stack = *depth,
+                Count::Stack(depth, items) => {
+                    self.stack = *depth;
+                    self.stack_items = *items;
+                }
             }
         }
     }

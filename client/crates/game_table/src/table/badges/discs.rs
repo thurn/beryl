@@ -4,8 +4,13 @@
 //! permanent. Each passes the card's right edge by the tuning's `overhang`, and none reaches
 //! the row the power and toughness plaque sits in.
 
-use glam::Vec2;
+use game_art::badges::Label;
+use glam::{Affine3A, Vec2};
 use kit_base::data::BadgeTuning;
+use kit_base::tokens::badge;
+use kit_frame::frame::FrameBuilder;
+
+use super::{BUDGET, Badges, On, Plate};
 
 /// The column of discs on one card, in millimetres from the middle of its face, as the discs are
 /// placed in turn.
@@ -26,7 +31,7 @@ impl Column {
     /// The column on a card whose face's top right corner is `corner`, with one millimetre of
     /// the badges' em being `em`, standing for `copies` permanents.
     #[must_use]
-    pub fn new(tuning: &BadgeTuning, em: f32, corner: Vec2, copies: u16) -> Self {
+    pub fn new(tuning: &BadgeTuning, em: f32, corner: Vec2, copies: u64) -> Self {
         let disc = tuning.disc;
         let top = if copies > 1 {
             corner.y - (tuning.count.top + tuning.count.height + disc.gap) * em
@@ -54,5 +59,53 @@ impl Column {
         let middle = Vec2::new(self.right - size.x / 2.0, self.top - size.y / 2.0);
         self.top -= self.size + self.gap;
         Some((middle, size))
+    }
+}
+
+impl Badges {
+    /// Draws the `×N` badge on a batched stack ability when `copies > 1`.
+    pub(in crate::table) fn write_copies(&self, copies: u64, on: &On, builder: &mut FrameBuilder) {
+        if self.pieces.is_empty() || copies <= 1 {
+            return;
+        }
+        let card = on.pose.upward();
+        let mut left = BUDGET;
+        let corner = self.sizes().card.half();
+        self.write_copies_badge(copies, corner, (card, on), &mut left, builder);
+    }
+
+    /// Draws the `×N` count badge at the top right of a piled permanent or batched stack card.
+    pub(super) fn write_copies_badge(
+        &self,
+        copies: u64,
+        corner: Vec2,
+        (card, on): (Affine3A, &On),
+        left: &mut usize,
+        builder: &mut FrameBuilder,
+    ) {
+        let label = Label::copies(copies);
+        let em = self.em();
+        let count = self.tuning().count;
+        let max_width = 2.0 * (corner.x - count.right * em);
+        let (numerals, width) = self.fit_label(
+            &label,
+            count.numerals * em,
+            count.padding * em,
+            0.0,
+            max_width,
+        );
+        let height = count.height * em;
+        let right = corner.x - count.right * em;
+        let top = corner.y - count.top * em;
+        let plate = Plate {
+            at: Vec2::new(right - width / 2.0, top - height / 2.0),
+            size: Vec2::new(width, height),
+            radius: count.radius * em,
+            border: count.border * em,
+            fill: badge::COUNT,
+            edge: badge::COUNT_BORDER,
+            numerals,
+        };
+        let _ = self.badge(&plate, (None, &label), (card, on), left, builder);
     }
 }

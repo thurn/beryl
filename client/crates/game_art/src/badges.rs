@@ -6,20 +6,97 @@ use beryl_protocol::protocol::{Counter, CounterView, ObjectView};
 use crate::faces::ListedFace;
 use kit_base::tokens::{badge, color};
 
-/// Glyphs the badge atlas shapes. Digits are indexed by their value, followed by signs
-/// and the letters used for Roman numerals.
-pub const GLYPHS: [&str; 19] = [
+/// Glyphs the badge atlas shapes. Digits are indexed by their value, followed by signs,
+/// the letters used for Roman numerals, and the compact quantity suffixes.
+pub const GLYPHS: [&str; 25] = [
     "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "+", "-", "/", "×", "I", "V", "X", "L", "C",
+    ".", "K", "M", "B", "T", "Q",
 ];
 const PLUS: usize = 10;
 const MINUS: usize = 11;
 const SLASH: usize = 12;
 const TIMES: usize = 13;
 const ROMAN: usize = 14;
+const DOT: usize = 19;
+const SUFFIX_K: usize = 20;
+const SUFFIX_M: usize = 21;
+const SUFFIX_B: usize = 22;
+const SUFFIX_T: usize = 23;
+const SUFFIX_Q: usize = 24;
 
-/// A signed 64-bit power and toughness pair takes at most 41 pieces (`-9223372036854775808/-9223372036854775808`).
+/// A compact signed 64-bit power and toughness pair takes at most 15 pieces (`-18446Q/-18446Q`).
 /// A Roman numeral through 255 uses at most nine.
-const LONGEST: usize = 42;
+const LONGEST: usize = 24;
+
+/// Values below this threshold are formatted as exact integers; values at or above it use
+/// compact `K`/`M`/`B`/`T`/`Q` suffixes.
+const COMPACT_THRESHOLD: u64 = 10_000;
+
+/// Compact representation of a non-negative 64-bit integer: an integer part, an optional single
+/// decimal digit (for values `1.0`–`9.9` of a unit with a non-zero tenth), and an optional suffix
+/// glyph index (`SUFFIX_K`..=`SUFFIX_Q`).
+struct CompactParts {
+    whole: u64,
+    tenths: Option<u8>,
+    suffix: Option<usize>,
+}
+
+fn compact_parts(value: u64) -> CompactParts {
+    const UNITS: [(u64, usize); 5] = [
+        (1_000_000_000_000_000, SUFFIX_Q),
+        (1_000_000_000_000, SUFFIX_T),
+        (1_000_000_000, SUFFIX_B),
+        (1_000_000, SUFFIX_M),
+        (1_000, SUFFIX_K),
+    ];
+    if value < COMPACT_THRESHOLD {
+        return CompactParts {
+            whole: value,
+            tenths: None,
+            suffix: None,
+        };
+    }
+    for (unit, suffix) in UNITS {
+        if value >= unit {
+            let whole = value / unit;
+            let tenths = if whole < 10 {
+                let digit = ((value % unit) / (unit / 10)) as u8;
+                (digit > 0).then_some(digit)
+            } else {
+                None
+            };
+            return CompactParts {
+                whole,
+                tenths,
+                suffix: Some(suffix),
+            };
+        }
+    }
+    unreachable!("value >= COMPACT_THRESHOLD is always >= 1_000")
+}
+
+/// Formats an unsigned 64-bit quantity compactly: exact integers below `10_000`, then `10K`,
+/// `1.2M`, `3.4B`, `5.6T`, `9.2Q`.
+#[must_use]
+pub fn compact_unsigned(value: u64) -> String {
+    let parts = compact_parts(value);
+    let mut out = parts.whole.to_string();
+    if let Some(tenths) = parts.tenths {
+        out.push('.');
+        out.push(char::from(b'0' + tenths));
+    }
+    if let Some(suffix) = parts.suffix {
+        out.push_str(GLYPHS[suffix]);
+    }
+    out
+}
+
+/// Formats a signed 64-bit quantity compactly, with a leading `-` when negative.
+#[must_use]
+pub fn compact_signed(value: i64) -> String {
+    let body = compact_unsigned(value.unsigned_abs());
+    if value < 0 { format!("-{body}") } else { body }
+}
 
 /// How a number reads against the one printed on the card.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -75,12 +152,13 @@ impl Default for Label {
 }
 
 impl Label {
-    /// The size of a pile of identical cards, preceded by a multiplication sign.
+    /// The size of a pile of identical cards or a batched stack entry, preceded by a
+    /// multiplication sign.
     #[must_use]
-    pub fn copies(value: u16) -> Self {
+    pub fn copies(value: u64) -> Self {
         let mut label = Self::default();
         label.push(TIMES, badge::COUNT_INK);
-        label.number(i64::from(value), badge::COUNT_INK);
+        label.unsigned_with_tone(value, badge::COUNT_INK, Tone::Printed);
         label
     }
 
@@ -145,7 +223,12 @@ impl Label {
         if value < 0 {
             self.push_toned(MINUS, ink, tone);
         }
-        let mut magnitude = value.unsigned_abs();
+        self.unsigned_with_tone(value.unsigned_abs(), ink, tone);
+    }
+
+    fn unsigned_with_tone(&mut self, value: u64, ink: [u8; 4], tone: Tone) {
+        let parts = compact_parts(value);
+        let mut magnitude = parts.whole;
         let mut digits = [0_usize; 20];
         let mut count = 0;
         loop {
@@ -158,6 +241,13 @@ impl Label {
         }
         for &digit in digits[..count].iter().rev() {
             self.push_toned(digit, ink, tone);
+        }
+        if let Some(tenths) = parts.tenths {
+            self.push_toned(DOT, ink, tone);
+            self.push_toned(usize::from(tenths), ink, tone);
+        }
+        if let Some(suffix) = parts.suffix {
+            self.push_toned(suffix, ink, tone);
         }
     }
 
@@ -273,4 +363,33 @@ pub fn counters(object: &ObjectView) -> impl Iterator<Item = Disc> + '_ {
             sign,
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{GLYPHS, Label, compact_signed, compact_unsigned};
+
+    #[test]
+    fn compact_formats_thresholds_and_suffixes() {
+        assert_eq!(compact_unsigned(0), "0");
+        assert_eq!(compact_unsigned(9_999), "9999");
+        assert_eq!(compact_unsigned(10_000), "10K");
+        assert_eq!(compact_unsigned(123_456), "123K");
+        assert_eq!(compact_unsigned(1_000_000), "1M");
+        assert_eq!(compact_unsigned(1_200_000), "1.2M");
+        assert_eq!(compact_unsigned(3_400_000_000), "3.4B");
+        assert_eq!(compact_unsigned(5_600_000_000_000), "5.6T");
+        assert_eq!(compact_unsigned(9_200_000_000_000_000), "9.2Q");
+        assert_eq!(compact_unsigned(u64::MAX), "18446Q");
+        assert_eq!(compact_signed(-10_000), "-10K");
+        assert_eq!(compact_signed(-9_999), "-9999");
+        assert_eq!(compact_signed(i64::MIN), "-9223Q");
+
+        let rendered: String = Label::copies(1_000_000)
+            .pieces()
+            .iter()
+            .map(|piece| GLYPHS[piece.glyph])
+            .collect();
+        assert_eq!(rendered, "×1M");
+    }
 }

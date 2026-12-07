@@ -82,7 +82,7 @@ pub struct PileCount {
     pub slot: usize,
     pub at: u64,
     pub step: usize,
-    pub copies: u16,
+    pub copies: u64,
 }
 
 impl PileCount {
@@ -169,7 +169,7 @@ impl<'a> Motion<'a> {
     }
 
     /// The last pile count this script applied to the card in `slot`.
-    pub(super) fn copies(&self, slot: usize) -> Option<u16> {
+    pub(super) fn copies(&self, slot: usize) -> Option<u64> {
         let end = self
             .pile_counts
             .partition_point(|change| (change.slot, change.at) <= (slot, self.t));

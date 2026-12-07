@@ -373,13 +373,14 @@ pub(super) fn battlefield_row(
     let restore = |placed: solver::Placed| {
         let (object, pose) = posed(&placed);
         let face = matches!(placed.member, solver::Member::Copy(0));
+        let group = face.then(|| groups.group_copies(placed.group));
         placement.set(
             object.slot,
             Rest {
                 pose,
                 place: place(object.zone),
                 visible: placed.visible,
-                copies: rest_copies(collapse, placed.copies),
+                copies: rest_copies(collapse, group.unwrap_or(placed.copies as u64)),
                 overlapped: placed.overlapped && (shrunk || !face),
             },
         );
@@ -418,9 +419,8 @@ fn window_of(window: &solver::Window) -> RowWindow {
 /// The `Rest::copies` of a card the solver placed as `copies` copies. A collapsed row's pile
 /// wears no count: its cards are not alike, and `client/AGENTS.md` ("Sizes on a phone") rules
 /// out a count of the cards a crowded row hides.
-fn rest_copies(collapse: bool, copies: usize) -> u16 {
-    let copies = if collapse { copies.min(1) } else { copies };
-    u16::try_from(copies).unwrap_or(u16::MAX)
+fn rest_copies(collapse: bool, copies: u64) -> u64 {
+    if collapse { copies.min(1) } else { copies }
 }
 
 /// The line of centres of a row whose line at full size is `y`, zoomed out by `zoom`. A

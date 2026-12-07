@@ -15,7 +15,7 @@ use kit_space::arrange::{AnchoredCascade, Cascade, CascadeLayout, Overflow};
 use kit_ui::input::Rect;
 
 /// Arena first displays the stack count at four items (`3SEgIYXJgdQ 44:53.5`).
-pub const FIRST_STACK_COUNT: usize = 4;
+pub const FIRST_STACK_COUNT: u64 = 4;
 
 /// The fitted stack's cascade region and the depth of its cards.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -50,10 +50,11 @@ pub(crate) struct CentredStack {
 /// An item of the stack as placement reads it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OnStack {
-    /// The spell whose card is in this slot.
-    Spell(ObjectId),
-    /// The ability with this number, on its controller's side.
-    Ability { id: u32, side: Side },
+    /// The spell whose card is in this slot, and how many batched copies it represents.
+    Spell { slot: ObjectId, copies: u64 },
+    /// The ability with this number, on its controller's side, and how many batched triggers it
+    /// represents.
+    Ability { id: u32, side: Side, copies: u64 },
     /// An ability nothing numbered, which is not placed but takes its place on the stack, so
     /// that the items above it stand where they would if it were numbered.
     Unnumbered,
@@ -71,19 +72,28 @@ pub fn on_stack<'a>(
     let mut numbers = numbers.iter().copied();
     let mut items: Vec<OnStack> = stack
         .map(|(item, id)| match item {
-            StackItem::Spell { slot, .. } => OnStack::Spell(*slot),
-            StackItem::Ability { controller, .. } => match id.or_else(|| numbers.next()) {
+            StackItem::Spell { slot, count, .. } => OnStack::Spell {
+                slot: *slot,
+                copies: *count,
+            },
+            StackItem::Ability {
+                controller, count, ..
+            } => match id.or_else(|| numbers.next()) {
                 Some(id) => OnStack::Ability {
                     id,
                     side: *controller,
+                    copies: *count,
                 },
                 None => OnStack::Unnumbered,
             },
         })
         .collect();
     for slot in stack_slots {
-        if !items.contains(&OnStack::Spell(slot)) {
-            items.push(OnStack::Spell(slot));
+        if !items
+            .iter()
+            .any(|item| matches!(*item, OnStack::Spell { slot: s, .. } if s == slot))
+        {
+            items.push(OnStack::Spell { slot, copies: 1 });
         }
     }
     items
@@ -94,7 +104,7 @@ pub(super) fn spells(stack: &[OnStack]) -> Vec<ObjectId> {
     stack
         .iter()
         .filter_map(|item| match item {
-            OnStack::Spell(slot) => Some(*slot),
+            OnStack::Spell { slot, .. } => Some(*slot),
             OnStack::Ability { .. } | OnStack::Unnumbered => None,
         })
         .collect()
@@ -162,14 +172,14 @@ pub(super) fn place_stack(
     // does not hold.
     let mut spells = spells.iter().peekable();
     for (index, item) in stack.iter().enumerate() {
-        let (turn, side) = match *item {
-            OnStack::Spell(slot) => {
+        let (turn, side, copies) = match *item {
+            OnStack::Spell { slot, copies } => {
                 let Some(object) = spells.next_if(|object| object.slot == slot) else {
                     continue;
                 };
-                (turn(object), object.controller)
+                (turn(object), object.controller, copies)
             }
-            OnStack::Ability { side, .. } => (0.0, side),
+            OnStack::Ability { side, copies, .. } => (0.0, side, copies),
             OnStack::Unnumbered => continue,
         };
         let (pose, visible) = screen_pose(index);
@@ -181,11 +191,11 @@ pub(super) fn place_stack(
                 row: None,
             },
             visible,
-            copies: 1,
+            copies,
             overlapped: false,
         };
         match *item {
-            OnStack::Spell(slot) => placement.set(slot, rest),
+            OnStack::Spell { slot, .. } => placement.set(slot, rest),
             OnStack::Ability { id, .. } => placement.abilities.push((id, rest)),
             OnStack::Unnumbered => {}
         }

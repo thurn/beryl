@@ -3,6 +3,7 @@ use std::fmt::Write as _;
 use super::{LifeLook, Message};
 use beryl_messages::Msg;
 use beryl_protocol::protocol::{ManaPool, Side};
+use game_art::badges::{compact_signed, compact_unsigned};
 use game_table::words::Words;
 use kit_base::tokens::{color, size, type_style};
 use kit_frame::frame::Role;
@@ -45,7 +46,7 @@ pub(super) fn life_total(
     } else {
         element = element.passes(passes);
     }
-    element.text = Some(life.to_string());
+    element.text = Some(compact_signed(life));
     element
 }
 
@@ -62,7 +63,7 @@ pub(super) fn pool_text(pool: ManaPool) -> Element {
         .align_items(Align::Center)
         .passes(true)
         .children(entries(pool).map(|(count, symbol)| {
-            let words = format!("{{{symbol}}}{count}");
+            let words = format!("{{{symbol}}}{}", compact_unsigned(count));
             let mut entry = text(&words)
                 .style(type_style::FLOATING_MANA)
                 .color(color::LIFE)
@@ -111,7 +112,16 @@ pub(super) fn life_change(side: Side, by: i64, words: &Words) -> Element {
 /// `by` with its sign, as the number that floats up from a life total reads. The text is
 /// formatted when the view is built, never per frame.
 pub(super) fn change_text(by: i64, words: &Words) -> String {
-    let how_much = i64::try_from(by.unsigned_abs()).unwrap_or(i64::MAX);
+    let magnitude = by.unsigned_abs();
+    if magnitude >= 10_000 {
+        let compact = compact_unsigned(magnitude);
+        return if by < 0 {
+            format!("-{compact}")
+        } else {
+            format!("+{compact}")
+        };
+    }
+    let how_much = i64::try_from(magnitude).unwrap_or(i64::MAX);
     words.format(&if by < 0 {
         Msg::hud_counts_loss(how_much)
     } else {
@@ -123,7 +133,7 @@ pub(super) fn change_text(by: i64, words: &Words) -> String {
 /// kept beside it so that a press on a total never depends on its words elsewhere.
 pub fn life_side(name: &str) -> Option<Side> {
     let (owner, life) = name.rsplit_once(' ')?;
-    life.parse::<i32>().ok()?;
+    life.parse::<i64>().ok()?;
     [Side::You, Side::Opponent]
         .into_iter()
         .find(|&side| whose(side) == owner)

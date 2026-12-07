@@ -77,7 +77,7 @@ impl Table {
                     place: rest.place,
                     visible: rest.visible,
                     tapped: false,
-                    copies: 1,
+                    copies: rest.copies,
                     overlapped: false,
                     view_index: u32::try_from(index).expect("a stack holds fewer than 2^32 items"),
                 },

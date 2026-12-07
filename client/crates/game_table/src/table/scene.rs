@@ -45,8 +45,8 @@ pub(super) struct SceneObject {
     pub(super) place: Place,
     pub(super) visible: bool,
     tapped: bool,
-    /// How many identical permanents it stands for (`Rest::copies`).
-    copies: u16,
+    /// How many identical permanents or batched stack entries it stands for (`Rest::copies`).
+    copies: u64,
     /// Whether its row overlaps it on purpose (`Rest::overlapped`).
     overlapped: bool,
     /// Its index in the view's `objects`, for its name; for an ability, in the view's `stack`.

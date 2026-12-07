@@ -388,6 +388,8 @@ impl Client {
         self.features.update_piles(piles::Prepare {
             layer: &mut self.layer,
             table,
+            counts: self.show.counts(),
+            coming: self.show.coming_counts(),
             views: shown.into_iter().chain(coming),
             words: &self.words,
         });

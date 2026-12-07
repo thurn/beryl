@@ -108,7 +108,7 @@ pub struct Resolved {
     /// it has no face of its own yet and is drawn blank. `None` for every other role.
     pub face: Option<u16>,
     /// The number represented by this element, when its owner supplies a count label.
-    pub count: u16,
+    pub count: u64,
     /// Optional strings reported under the scene owner's annotation labels.
     pub annotations: [NameRef; labels::ANNOTATIONS],
 }

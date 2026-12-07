@@ -578,7 +578,7 @@ impl Table {
                     interactive: false,
                     state: StateBits(u32::from(focused_pile == Some(index)) * StateBits::FOCUSED),
                     face: None,
-                    count: u16::try_from(present.count).unwrap_or(u16::MAX),
+                    count: present.count as u64,
                     annotations: Default::default(),
                 },
             );

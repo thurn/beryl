@@ -1268,6 +1268,10 @@ recordings do not show them.
   existing option buttons. Attacking bands carry no extra mark on the table.
   Assign Damage uses the number control to assign a share to each creature in
   turn.
+- **Batched stack entries.** When a stack entry represents more than one
+  identical copy of a spell or triggered ability, its card on the stack wears
+  the same `×N` badge as a battlefield pile, and the stack count badge above the
+  stack sums the full count across every entry.
 - **Cards a look returns.** Cards a look puts back into a library fly straight
   to it. The opponent's look at the top of their library that is not a scry
   lifts nothing: while they choose, their library lies as it was; each card it
@@ -1361,6 +1365,12 @@ recordings do not show them.
   on a -1/-1 counter's disc a minus sign. On a creature's power/toughness
   plaque, a raised number has a bar above it and a lowered or damaged number has
   a bar below it.
+- **Compact formatting for large quantities.** Quantities below 10,000 are shown
+  as exact integers. Larger values on battlefield pile badges, batched stack
+  badges, power/toughness plaques, counter discs, life totals, life-change
+  callouts, floating mana pools, and the stack count badge use compact `K`, `M`,
+  `B`, `T`, and `Q` suffixes (such as `10K`, `1.2M`, `3.4B`, `5.6T`, `9.2Q`) so
+  64-bit numbers stay legible without clipping.
 - **Controller play.** Desktop hosts support game controllers using a snapping
   focus highlight rather than a stick-driven cursor. The d-pad and left stick
   move focus, the bottom face button confirms, the right face button cancels,
