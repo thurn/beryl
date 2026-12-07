@@ -6,7 +6,7 @@
 use super::draw;
 use crate::card::{Subject, Trigger};
 use crate::layout::Layout;
-use crate::replacement::event::Event;
+use crate::replacement::event::MatchedEvent;
 use crate::state::{ObjectRef, State};
 use beryl_kernel::stacks::{TokenMultiplicity as _, TriggerBatch as _};
 
@@ -15,72 +15,41 @@ use beryl_kernel::stacks::{TokenMultiplicity as _, TriggerBatch as _};
 /// event occurs. However, it can trigger repeatedly if one event contains multiple occurrences."
 ///
 /// [CR 603.2c]: https://yawgatog.com/resources/magic-rules/#R6032c
-pub(super) fn times<L: Layout>(s: &State<L>, trigger: &Trigger, e: &Event<L>) -> u8 {
+pub(super) fn times<L: Layout>(s: &State<L>, trigger: &Trigger, e: &MatchedEvent<L>) -> u8 {
     match *e {
-        Event::Draw { player, cards } => draw::times(
+        MatchedEvent::Draw { player, cards } => draw::times(
             s,
             trigger,
             player,
             beryl_kernel::UnsignedNumber::to_u8_saturating(cards),
         ),
-        Event::ZoneChange { .. }
-        | Event::Damage { .. }
-        | Event::DrawCard { .. }
-        | Event::Scry { .. }
-        | Event::Surveil { .. }
-        | Event::TopOrBottom { .. }
-        | Event::ValueChosen { .. }
-        | Event::PermanentAffected { .. }
-        | Event::Attached { .. }
-        | Event::LibraryShuffled { .. }
-        | Event::LibraryCardPlacedOnTop { .. }
-        | Event::Reveal { .. }
-        | Event::LookedAt(_)
-        | Event::LifeGain { .. }
-        | Event::LifeLoss { .. }
-        | Event::CountersAdded { .. }
-        | Event::CountersRemoved { .. }
-        | Event::PlayerCounters { .. }
-        | Event::Tap { .. }
-        | Event::Untap { .. }
-        | Event::Mana { .. }
-        | Event::ResolutionPayment { .. }
-        | Event::AbilityFinished
-        | Event::GameRestarted
-        | Event::StackArrival { .. }
-        | Event::StackDeparture { .. }
-        | Event::TokensCreated { .. }
-        | Event::Cast { .. }
-        | Event::Ability { .. }
-        | Event::Attack { .. }
-        | Event::Block { .. }
-        | Event::StepBegins { .. }
-        | Event::TurnPlanChanged(_)
-        | Event::GainControl { .. }
-        | Event::CoinFlip { .. }
-        | Event::Lose { .. }
-        | Event::Targeted { .. }
-        | Event::Win { .. }
-        | Event::Mutated { .. }
-        | Event::TurnedFaceUp { .. }
-        | Event::ClassLevel { .. }
-        | Event::DesignationTaken { .. }
-        | Event::CombatDamageBatch { .. } => 1,
+        MatchedEvent::Enters { .. }
+        | MatchedEvent::Attack { .. }
+        | MatchedEvent::Block { .. }
+        | MatchedEvent::Damage { .. }
+        | MatchedEvent::Step { .. }
+        | MatchedEvent::Tokens { .. }
+        | MatchedEvent::Cast { .. }
+        | MatchedEvent::Discard { .. }
+        | MatchedEvent::PutIntoGraveyard { .. }
+        | MatchedEvent::LeavesGraveyard { .. }
+        | MatchedEvent::Targeted { .. }
+        | MatchedEvent::Mutated { .. }
+        | MatchedEvent::TurnedFaceUp { .. }
+        | MatchedEvent::ClassLevel { .. }
+        | MatchedEvent::DesignationTaken { .. }
+        | MatchedEvent::CombatDamageBatch { .. } => 1,
     }
 }
 
 /// Computes the trigger batch `(count, per_member)` for a trigger firing in a batch-capable
 /// layout (`State<Large>`), scaling by source multiplicity `Ms` and event multiplicity `Me`
 /// (see CR 603.2c). Returns `None` when the resulting count is zero.
-#[allow(
-    clippy::wildcard_enum_match_arm,
-    reason = "only events carrying a stacked object slot scale by event multiplicity"
-)]
 pub(super) fn batch<L: Layout>(
     s: &State<L>,
     trigger: &Trigger,
     source: Option<ObjectRef<L>>,
-    e: &Event<L>,
+    e: &MatchedEvent<L>,
 ) -> Option<L::Batch> {
     let base = u64::from(times(s, trigger, e));
     if base == 0 {
@@ -90,13 +59,26 @@ pub(super) fn batch<L: Layout>(
         .filter(|&r| s.is_current(r))
         .map_or(1, |r| s.multiplicity(r.slot));
     let total = match *e {
-        Event::ZoneChange {
+        MatchedEvent::Enters {
             object,
             multiplicity,
             ..
+        }
+        | MatchedEvent::Discard {
+            object,
+            multiplicity,
+        }
+        | MatchedEvent::PutIntoGraveyard {
+            object,
+            multiplicity,
+            ..
+        }
+        | MatchedEvent::LeavesGraveyard {
+            object,
+            multiplicity,
         } => pair_count(source, object, &trigger.subject, ms, multiplicity.get())
             .saturating_mul(base),
-        Event::Damage {
+        MatchedEvent::Damage {
             source: dmg_source, ..
         } => {
             let me = if s.is_current(dmg_source) {
@@ -106,7 +88,7 @@ pub(super) fn batch<L: Layout>(
             };
             pair_count(source, dmg_source, &trigger.subject, ms, me).saturating_mul(base)
         }
-        Event::Block { blocker, .. } => {
+        MatchedEvent::Block { blocker } => {
             let me = if s.is_current(blocker) {
                 s.multiplicity(blocker.slot)
             } else {
@@ -114,7 +96,17 @@ pub(super) fn batch<L: Layout>(
             };
             pair_count(source, blocker, &trigger.subject, ms, me).saturating_mul(base)
         }
-        _ => ms.saturating_mul(base),
+        MatchedEvent::Attack { .. }
+        | MatchedEvent::Step { .. }
+        | MatchedEvent::Tokens { .. }
+        | MatchedEvent::Cast { .. }
+        | MatchedEvent::Draw { .. }
+        | MatchedEvent::Targeted { .. }
+        | MatchedEvent::Mutated { .. }
+        | MatchedEvent::TurnedFaceUp { .. }
+        | MatchedEvent::ClassLevel { .. }
+        | MatchedEvent::DesignationTaken { .. }
+        | MatchedEvent::CombatDamageBatch { .. } => ms.saturating_mul(base),
     };
     L::Batch::of(total, ms > 1)
 }

@@ -215,7 +215,11 @@ pub(crate) fn fire_step<L: Layout>(
     s.fire_delayed(|d| match trigger::ability(t, &d.of).trigger() {
         Some(trigger) if trigger.delayed => {
             d.turn.is_none_or(|due| turn == due.get())
-                && trigger::begins(trigger.event, step, || false)
+                && matches!(
+                    beryl_kernel::listener::ClassifiedTrigger::classify(trigger.event),
+                    Ok(beryl_kernel::listener::ClassifiedTrigger::Step(kind))
+                        if trigger::begins(kind, step, || false)
+                )
                 && is_for(&trigger.whose, active, d.of.controller.seat())
         }
         _ => unreachable!("a delayed trigger's ability is a delayed one"),

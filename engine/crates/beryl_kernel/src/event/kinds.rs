@@ -4,8 +4,6 @@
 //!
 //! Implements: none. Indexes events by kind for trigger and replacement lookups.
 
-use beryl_card::Zone;
-
 use crate::layout::Layout;
 
 use super::Event;
@@ -306,64 +304,7 @@ impl<L: Layout> Event<L> {
     /// too ([`EventKind::PutIntoGraveyard`]), which `beryl_rules`' trigger matcher adds. A
     /// card leaving a graveyard is matched before it moves, not as this event.
     pub fn kind(&self) -> Option<EventKind> {
-        Some(match self {
-            Event::ZoneChange {
-                to: Zone::Battlefield,
-                ..
-            } => EventKind::Enters,
-            Event::ZoneChange {
-                reason: Reason::Discard | Reason::RandomDiscard,
-                ..
-            } => EventKind::Discard,
-            Event::ZoneChange {
-                to: Zone::Graveyard,
-                ..
-            } => EventKind::PutIntoGraveyard,
-            Event::Attack { .. } => EventKind::Attack,
-            Event::Block { .. } => EventKind::Block,
-            Event::Damage { .. } => EventKind::Damage,
-            Event::StepBegins { .. } => EventKind::Step,
-            Event::TokensCreated { .. } => EventKind::Tokens,
-            Event::Cast { .. } => EventKind::Cast,
-            Event::Draw { .. } => EventKind::Draw,
-            Event::Targeted { .. } => EventKind::Targeted,
-            Event::Mutated { .. } => EventKind::Mutated,
-            Event::TurnedFaceUp { .. } => EventKind::TurnedFaceUp,
-            Event::ClassLevel { .. } => EventKind::ClassLevel,
-            Event::DesignationTaken { .. } => EventKind::DesignationTaken,
-            Event::CombatDamageBatch { .. } => EventKind::CombatDamageBatch,
-            Event::ZoneChange { .. }
-            | Event::DrawCard { .. }
-            | Event::Scry { .. }
-            | Event::Surveil { .. }
-            | Event::TopOrBottom { .. }
-            | Event::ValueChosen { .. }
-            | Event::PermanentAffected { .. }
-            | Event::Attached { .. }
-            | Event::LibraryShuffled { .. }
-            | Event::LibraryCardPlacedOnTop { .. }
-            | Event::Reveal { .. }
-            | Event::LookedAt(_)
-            | Event::LifeGain { .. }
-            | Event::LifeLoss { .. }
-            | Event::CountersAdded { .. }
-            | Event::CountersRemoved { .. }
-            | Event::PlayerCounters { .. }
-            | Event::Tap { .. }
-            | Event::Untap { .. }
-            | Event::Mana { .. }
-            | Event::ResolutionPayment { .. }
-            | Event::AbilityFinished
-            | Event::GameRestarted
-            | Event::StackArrival { .. }
-            | Event::StackDeparture { .. }
-            | Event::Ability { .. }
-            | Event::TurnPlanChanged(_)
-            | Event::GainControl { .. }
-            | Event::CoinFlip { .. }
-            | Event::Lose { .. }
-            | Event::Win { .. } => return None,
-        })
+        self.matched().map(|matched| matched.kind())
     }
 }
 

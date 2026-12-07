@@ -18,6 +18,12 @@ use beryl_card::{
 use crate::event::{EventKind, Listens};
 use crate::filter::reads;
 
+mod classify;
+pub use classify::{
+    AttackTrigger, CastTrigger, ClassifiedTrigger, DamageTrigger, EntersTrigger, EventlessTrigger,
+    StepTrigger, TargetedTrigger,
+};
+
 /// One triggered ability of a card of the game, under the kind of event it listens to.
 #[derive(Clone, Copy, Debug)]
 pub struct Listener {
@@ -109,53 +115,48 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
     {
         return Err(Unmatched::CastNumber);
     }
-    let (kind, about, has_player) = match trigger.event {
-        TriggerEvent::Enters | TriggerEvent::EntersUntapped => {
-            (EventKind::Enters, About::Either, false)
-        }
-        // A land played enters the battlefield (see CR 305.1): the matcher reads why it moved.
-        TriggerEvent::PlaysLand => (EventKind::Enters, About::Filtered, true),
-        TriggerEvent::Dies => (EventKind::Dies, About::Either, false),
-        TriggerEvent::Leaves => (EventKind::Leaves, About::Either, false),
-        TriggerEvent::Attacks => (EventKind::Attack, About::This, false),
-        TriggerEvent::Blocks => (EventKind::Block, About::This, false),
-        TriggerEvent::PlayerAttacks => (EventKind::Attack, About::Filtered, true),
-        TriggerEvent::DealsDamage => (EventKind::Damage, About::This, false),
-        TriggerEvent::TurnedFaceUp => (EventKind::TurnedFaceUp, About::Either, false),
-        TriggerEvent::DealsCombatDamageToPlayer(_) => (EventKind::Damage, About::Either, true),
-        TriggerEvent::Step(_) | TriggerEvent::FirstStep(_) | TriggerEvent::MainPhase => {
-            (EventKind::Step, About::Nothing, true)
-        }
-        TriggerEvent::CreatesTokens => (EventKind::Tokens, About::Filtered, true),
-        TriggerEvent::Casts | TriggerEvent::CastsFrom(_) => {
-            (EventKind::Cast, About::Filtered, true)
-        }
-        TriggerEvent::Discards => (EventKind::Discard, About::Filtered, true),
-        TriggerEvent::PutIntoGraveyard { .. } => (EventKind::PutIntoGraveyard, About::Either, true),
-        TriggerEvent::LeavesGraveyard => (EventKind::LeavesGraveyard, About::Either, true),
-        TriggerEvent::Draws(_) => (EventKind::Draw, About::Nothing, true),
-        TriggerEvent::State(_) => (EventKind::State, About::Nothing, false),
-        TriggerEvent::BecomesTarget | TriggerEvent::BecomesTargetOfSpell => {
-            (EventKind::Targeted, About::Either, true)
-        }
-        TriggerEvent::ClassLevel(_) => (EventKind::ClassLevel, About::This, false),
-        TriggerEvent::Chapter { .. } if zones == ZoneSet::BATTLEFIELD => {
-            (EventKind::Chapter, About::This, false)
-        }
+    let classified = match ClassifiedTrigger::classify(trigger.event) {
+        Ok(classified) => classified,
         // Miracle's triggered ability waits for no event: the draw that reveals the card from
         // its owner's hand makes it trigger (see CR 702.94a), so no object listens for it.
-        TriggerEvent::Miracle if zones == ZoneSet::of(Zone::Hand) => return Ok(None),
-        TriggerEvent::Chapter { .. } | TriggerEvent::Miracle => return Err(Unmatched::Zone),
-        TriggerEvent::Mutates => (EventKind::Mutated, About::This, true),
-        TriggerEvent::Takes(_) => (EventKind::DesignationTaken, About::Nothing, true),
-        TriggerEvent::CombatDamageBatch => (EventKind::CombatDamageBatch, About::Filtered, true),
+        Err(EventlessTrigger::Miracle) if zones == ZoneSet::of(Zone::Hand) => return Ok(None),
+        Err(EventlessTrigger::Miracle) => return Err(Unmatched::Zone),
         // A reflexive ability waits for no event: the instruction that names it makes it
         // trigger (see CR 603.12), so no object listens for it.
-        TriggerEvent::Reflexive if trigger.delayed => return Ok(None),
+        Err(EventlessTrigger::Reflexive) if trigger.delayed => return Ok(None),
+        Err(EventlessTrigger::Reflexive) => return Err(Unmatched::Delayed),
         // A room ability waits for no event: venturing moves the venture marker into its room
         // and makes it trigger (see CR 309.4c), so no object listens for it.
-        TriggerEvent::Room(_) => return Ok(None),
-        TriggerEvent::Reflexive => return Err(Unmatched::Delayed),
+        Err(EventlessTrigger::Room) => return Ok(None),
+    };
+    let kind = classified.kind();
+    let (about, has_player) = match classified {
+        ClassifiedTrigger::Enters(EntersTrigger::Enters | EntersTrigger::EntersUntapped)
+        | ClassifiedTrigger::Dies
+        | ClassifiedTrigger::Leaves
+        | ClassifiedTrigger::TurnedFaceUp => (About::Either, false),
+        ClassifiedTrigger::Attack(AttackTrigger::Attacks)
+        | ClassifiedTrigger::Block
+        | ClassifiedTrigger::Damage(DamageTrigger::DealsDamage)
+        | ClassifiedTrigger::ClassLevel(_) => (About::This, false),
+        // A land played enters the battlefield (see CR 305.1): the matcher reads why it moved.
+        ClassifiedTrigger::Enters(EntersTrigger::PlaysLand)
+        | ClassifiedTrigger::Attack(AttackTrigger::PlayerAttacks)
+        | ClassifiedTrigger::Tokens
+        | ClassifiedTrigger::Cast(_)
+        | ClassifiedTrigger::Discard
+        | ClassifiedTrigger::CombatDamageBatch => (About::Filtered, true),
+        ClassifiedTrigger::Damage(DamageTrigger::DealsCombatDamageToPlayer(_))
+        | ClassifiedTrigger::PutIntoGraveyard { .. }
+        | ClassifiedTrigger::LeavesGraveyard
+        | ClassifiedTrigger::Targeted(_) => (About::Either, true),
+        ClassifiedTrigger::Step(_)
+        | ClassifiedTrigger::Draw(_)
+        | ClassifiedTrigger::DesignationTaken(_) => (About::Nothing, true),
+        ClassifiedTrigger::State(_) => (About::Nothing, false),
+        ClassifiedTrigger::Chapter { .. } if zones == ZoneSet::BATTLEFIELD => (About::This, false),
+        ClassifiedTrigger::Chapter { .. } => return Err(Unmatched::Zone),
+        ClassifiedTrigger::Mutated => (About::This, true),
     };
     if !AWAY.union(ZoneSet::BATTLEFIELD).includes(zones) {
         return Err(Unmatched::Zone);

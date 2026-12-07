@@ -4,6 +4,9 @@
 //! Implements: CR 107.3m, CR 603.2, CR 603.3, CR 603.4, CR 603.6a, CR 603.8, CR 603.10
 
 use beryl_card::{CombatDamageRecipient, PlayerDesignation};
+use beryl_kernel::listener::{
+    AttackTrigger, CastTrigger, ClassifiedTrigger, DamageTrigger, EntersTrigger, TargetedTrigger,
+};
 use beryl_kernel::stacks::{TokenMultiplicity as _, TriggerBatch as _};
 use beryl_kernel::{Number as _, UnsignedNumber as _};
 
@@ -11,7 +14,7 @@ use crate::PlayerSet;
 use crate::bitboard::Bitboard;
 use crate::card::{
     Ability, AbilityIx, CastingKind, CastingKinds, CastingOption, Castings, FaceIx, Subject,
-    Trigger, TriggerEvent, Types, Words,
+    Trigger, Types, Words,
 };
 use crate::continuous::layers;
 use crate::filter::is_for;
@@ -20,7 +23,7 @@ use crate::game::designations;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
 use crate::query::Copiable;
-use crate::replacement::event::{Event, EventKind, Listens, Reason, Recipient};
+use crate::replacement::event::{Event, EventKind, Listens, MatchedEvent, Reason, Recipient};
 use crate::state::TriggeredAbility;
 use crate::state::{
     AbilityController, AbilityRef, ObjectRef, PendingTrigger, State, TriggerInfo, Zone, ZoneKey,
@@ -151,12 +154,13 @@ pub(crate) fn away<L: Layout>(s: &State<L>, t: &GameTable) -> Bitboard<L::Slot> 
 /// [CR 114.4]: https://yawgatog.com/resources/magic-rules/#R1144
 /// [CR 603.6a]: https://yawgatog.com/resources/magic-rules/#R6036a
 pub fn match_event<L: Layout>(s: &mut State<L>, t: &GameTable, e: &Event<L>) -> Result<(), Full> {
-    let Some(k) = e.kind() else {
+    let Some(matched) = e.matched() else {
         return Ok(());
     };
+    let k = matched.kind();
     let heard = t.listens_anywhere();
     if heard.hears(k) {
-        match_kind(s, t, k, e)?;
+        match_kind(s, t, &matched)?;
     }
     // A card discarded into a graveyard is put into it too (see CR 701.9a): "To discard a
     // card, move it from its owner's hand to that player's graveyard."
@@ -167,7 +171,7 @@ pub fn match_event<L: Layout>(s: &mut State<L>, t: &GameTable, e: &Event<L>) -> 
     // costs one length test. None waits for a card put into a graveyard
     // (`beryl_kernel::listener::listens_to` refuses one).
     if !s.delayed().is_empty() && k != EventKind::PutIntoGraveyard {
-        match_delayed_event(s, t, e)?;
+        match_delayed_event(s, t, &matched)?;
     }
     Ok(())
 }
@@ -178,9 +182,9 @@ pub fn match_event<L: Layout>(s: &mut State<L>, t: &GameTable, e: &Event<L>) -> 
 fn match_delayed_event<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
-    e: &Event<L>,
+    e: &MatchedEvent<L>,
 ) -> Result<(), Full> {
-    if let Event::StepBegins { step, active, .. } = *e {
+    if let &MatchedEvent::Step { step, active } = e {
         super::delayed_triggers::fire_step(s, t, step, active)
     } else {
         delayed::match_delayed(s, t, e)
@@ -196,27 +200,21 @@ fn discarded_into_graveyard<L: Layout>(
     t: &GameTable,
     e: &Event<L>,
 ) -> Result<(), Full> {
-    if matches!(
-        e,
-        Event::ZoneChange {
-            to: Zone::Graveyard,
-            ..
-        }
-    ) {
-        match_kind(s, t, EventKind::PutIntoGraveyard, e)?;
+    if let Some(put_into) = e.as_put_into_graveyard() {
+        match_kind(s, t, &put_into)?;
     }
     Ok(())
 }
 
-/// Matches `e` as an event of kind `k`, which some ability of the game listens to, against
-/// the listeners on the battlefield, in other zones, on emblems and on designations.
+/// Matches `e` as an event of its [`MatchedEvent::kind`], which some ability of the game listens
+/// to, against the listeners on the battlefield, in other zones, on emblems and on designations.
 #[inline]
 pub(super) fn match_kind<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
-    k: EventKind,
-    e: &Event<L>,
+    e: &MatchedEvent<L>,
 ) -> Result<(), Full> {
+    let k = e.kind();
     let mask = Listens::event(k);
     // Only permanents can have changed what listens while the layer results are stale.
     let listening = s.listening().map_or(t.listens_any(), |listening| {
@@ -250,26 +248,26 @@ pub(super) fn match_kind<L: Layout>(
     // battlefield's definitions. The granted ones are not among what the layer results say
     // the battlefield listens to, which the layers would pay for in every game.
     if t.listens_away().intersects(mask) {
-        other_zones::match_away(s, t, k, e)?;
+        other_zones::match_away(s, t, e)?;
         if t.can(Capability::GivesTriggers) || t.can(Capability::Merges) {
-            other_zones::match_given(s, t, k, e)?;
+            other_zones::match_given(s, t, e)?;
         }
         if t.listens_granted().intersects(mask) && !s.grant_rows().is_empty() {
-            other_zones::match_granted(s, t, k, e)?;
+            other_zones::match_granted(s, t, e)?;
         }
     }
     // Triggers wait in the order found, which the queue of them keeps: by seat.
     for player in s.players().in_seat_order() {
         for index in 0..s.player(player).emblems().len() {
             let card = s.player(player).emblems()[index];
-            fire_sourceless(s, t, k, e, player, card)?;
+            fire_sourceless(s, t, e, player, card)?;
         }
     }
     // The abilities of each designation a player holds, which its holder controls (see
     // CR 726.2): "These triggered abilities have no source and are controlled by the player
     // who was the monarch at the time the abilities triggered."
     if t.can(Capability::PlayerMarks) {
-        match_designations(s, t, k, e)?;
+        match_designations(s, t, e)?;
     }
     Ok(())
 }
@@ -281,27 +279,26 @@ pub(super) fn match_kind<L: Layout>(
 fn match_designations<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
-    k: EventKind,
-    e: &Event<L>,
+    e: &MatchedEvent<L>,
 ) -> Result<(), Full> {
     for designation in PlayerDesignation::ALL {
         if let Some((holder, card)) = designations::held(s, t, designation) {
-            fire_sourceless(s, t, k, e, holder, card)?;
+            fire_sourceless(s, t, e, holder, card)?;
         }
     }
     Ok(())
 }
 
 /// Fires the triggered abilities of the card `card` that no object has, an emblem's or a
-/// designation's, on `e`, an event of kind `k`, with `controller` as their controller.
+/// designation's, on `e`, with `controller` as their controller.
 fn fire_sourceless<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
-    k: EventKind,
-    e: &Event<L>,
+    e: &MatchedEvent<L>,
     controller: Seat,
     card: L::Card,
 ) -> Result<(), Full> {
+    let k = e.kind();
     if !Copiable::<L>::of_card(card).may_listen(t).hears(k) {
         return Ok(());
     }
@@ -325,7 +322,7 @@ fn fire<L: Layout>(
     t: &GameTable,
     trigger: &Trigger,
     of: AbilityRef<L, TriggeredAbility>,
-    e: &Event<L>,
+    e: &MatchedEvent<L>,
 ) -> Result<(), Full> {
     fire_through(s, t, trigger, of, e, None)
 }
@@ -336,7 +333,7 @@ fn fire_through<L: Layout>(
     t: &GameTable,
     trigger: &Trigger,
     mut of: AbilityRef<L, TriggeredAbility>,
-    e: &Event<L>,
+    e: &MatchedEvent<L>,
     words: Option<Words>,
 ) -> Result<(), Full> {
     if let Some(info) = fires(s, t, trigger, &mut of, e, words)? {
@@ -347,7 +344,7 @@ fn fire_through<L: Layout>(
             batch: Default::default(),
         };
         if L::Multiplicity::SUPPORTED
-            && let &Event::Damage { source, amount, .. } = e
+            && let &MatchedEvent::Damage { source, amount, .. } = e
             && s.is_current(source)
         {
             let mult = s.multiplicity(source.slot);
@@ -401,9 +398,13 @@ fn fires<L: Layout>(
     t: &GameTable,
     trigger: &Trigger,
     of: &mut AbilityRef<L, TriggeredAbility>,
-    e: &Event<L>,
+    e: &MatchedEvent<L>,
     words: Option<Words>,
 ) -> Result<Option<TriggerInfo<L>>, Full> {
+    let Ok(classified) = ClassifiedTrigger::classify(trigger.event) else {
+        return Ok(None);
+    };
+    debug_assert_eq!(classified.kind(), e.kind());
     let this = of.source.map(|r| r.slot);
     let you = of.controller.seat();
     let info = |object: Option<ObjectRef<L>>, player: Seat, amount: L::Count| {
@@ -418,109 +419,136 @@ fn fires<L: Layout>(
         source: this,
         controller: you,
     };
-    Ok(match (trigger.event, e) {
-        (TriggerEvent::ClassLevel(wanted), &Event::ClassLevel { object, level })
-            if wanted == level && subject.matches(object, words) =>
-        {
-            Some(info(Some(object), you, level.into()))
-        }
-        // A land played (see CR 305.1), never one put onto the battlefield (see CR 305.4).
-        (TriggerEvent::PlaysLand, &Event::ZoneChange { object, reason, .. }) => {
-            let player = s.controller(object.slot);
-            (reason == Reason::Play && whose(player) && subject.matches(object, words))
-                .then(|| info(Some(object), player, L::Count::ZERO))
-        }
-        // The amount is the X its spell was cast with
-        // ([CR 107.3m](https://yawgatog.com/resources/magic-rules/#R1073m)): "If an object's
-        // enters-the-battlefield triggered ability ... refers to X, and the spell that became
-        // that object as it resolved had a value of X chosen for any of its costs, the value
-        // of X for that ability is the same as the value of X for that spell".
-        (
-            event,
-            &Event::ZoneChange {
-                object,
-                to: Zone::Battlefield,
-                ..
-            },
-        ) if entered(s, event, object) && subject.matches(object, words) => {
-            Some(info(Some(object), you, s.x_of(object.slot)))
-        }
-        (TriggerEvent::Attacks, Event::Attack { attackers, .. }) => {
-            let subject = if matches!(trigger.subject, Subject::AttachedTo) {
-                subject.attached_host()
-            } else {
-                this
+    Ok(match *e {
+        MatchedEvent::ClassLevel { object, level } => {
+            let ClassifiedTrigger::ClassLevel(wanted) = classified else {
+                return Ok(None);
             };
-            // The player the creature attacks, or the controller of the planeswalker it attacks,
-            // is recorded now for `beryl_card::Players::DefendingPlayer`: see CR 508.5, by which
-            // that player stays "the player that creature was attacking before it was removed
-            // from combat".
-            subject
-                .filter(|&slot| attackers.contains(slot))
-                .map(|slot| {
-                    let defending = s.defending_player(slot).unwrap_or(you);
-                    info(Some(s.object_ref(slot)), defending, L::Count::ZERO)
-                })
+            (wanted == level && subject.matches(object, words))
+                .then(|| info(Some(object), you, level.into()))
         }
-        (TriggerEvent::Blocks, &Event::Block { blocker, .. })
-            if subject.matches(blocker, words) =>
-        {
-            Some(info(Some(blocker), you, L::Count::ZERO))
-        }
-        (TriggerEvent::PlayerAttacks, &Event::Attack { player, attackers }) if whose(player) => {
-            let attacking = subject.count(attackers, &words());
-            if attacking > 0 {
-                let count = i64::try_from(attacking)
-                    .ok()
-                    .and_then(L::Count::try_from_i64)
-                    .ok_or(Full::here())?;
-                Some(info(None, player, count))
-            } else {
-                None
+        MatchedEvent::Enters { object, reason, .. } => {
+            let ClassifiedTrigger::Enters(kind) = classified else {
+                return Ok(None);
+            };
+            match kind {
+                // A land played (see CR 305.1), never one put onto the battlefield (see CR 305.4).
+                EntersTrigger::PlaysLand => {
+                    let player = s.controller(object.slot);
+                    (reason == Reason::Play && whose(player) && subject.matches(object, words))
+                        .then(|| info(Some(object), player, L::Count::ZERO))
+                }
+                // The amount is the X its spell was cast with
+                // ([CR 107.3m](https://yawgatog.com/resources/magic-rules/#R1073m)): "If an object's
+                // enters-the-battlefield triggered ability ... refers to X, and the spell that became
+                // that object as it resolved had a value of X chosen for any of its costs, the value
+                // of X for that ability is the same as the value of X for that spell".
+                EntersTrigger::Enters => subject
+                    .matches(object, words)
+                    .then(|| info(Some(object), you, s.x_of(object.slot))),
+                // Triggers are matched as the move finishes, before anything else can tap or untap
+                // the permanent, so whether it is tapped now is whether it entered tapped (CR 603.2).
+                EntersTrigger::EntersUntapped => (!s.object(object.slot).is_tapped()
+                    && subject.matches(object, words))
+                .then(|| info(Some(object), you, s.x_of(object.slot))),
             }
         }
-        (
-            TriggerEvent::DealsCombatDamageToPlayer(_),
-            &Event::Damage {
-                source,
-                to: Recipient::Player(player),
-                amount,
-                combat: true,
-            },
-        ) if whose(player) && subject.matches(source, words) => {
-            Some(info(Some(source), player, amount))
+        MatchedEvent::Attack { player, attackers } => {
+            let ClassifiedTrigger::Attack(kind) = classified else {
+                return Ok(None);
+            };
+            match kind {
+                AttackTrigger::Attacks => {
+                    let subject = if matches!(trigger.subject, Subject::AttachedTo) {
+                        subject.attached_host()
+                    } else {
+                        this
+                    };
+                    // The player the creature attacks, or the controller of the planeswalker it attacks,
+                    // is recorded now for `beryl_card::Players::DefendingPlayer`: see CR 508.5, by which
+                    // that player stays "the player that creature was attacking before it was removed
+                    // from combat".
+                    subject
+                        .filter(|&slot| attackers.contains(slot))
+                        .map(|slot| {
+                            let defending = s.defending_player(slot).unwrap_or(you);
+                            info(Some(s.object_ref(slot)), defending, L::Count::ZERO)
+                        })
+                }
+                AttackTrigger::PlayerAttacks if whose(player) => {
+                    let attacking = subject.count(attackers, &words());
+                    if attacking > 0 {
+                        let count = i64::try_from(attacking)
+                            .ok()
+                            .and_then(L::Count::try_from_i64)
+                            .ok_or(Full::here())?;
+                        Some(info(None, player, count))
+                    } else {
+                        None
+                    }
+                }
+                AttackTrigger::PlayerAttacks => None,
+            }
         }
-        (
-            TriggerEvent::DealsCombatDamageToPlayer(CombatDamageRecipient::PlayerOrPlaneswalker),
-            &Event::Damage {
-                source,
-                to: Recipient::Permanent(object),
-                amount,
-                combat: true,
-            },
-        ) => planeswalker_controller(s, object)
-            .filter(|&player| whose(player) && subject.matches(source, words))
-            .map(|player| info(Some(source), player, amount)),
-        (TriggerEvent::DealsDamage, &Event::Damage { source, amount, .. })
-            if subject.matches(source, words) =>
-        {
-            Some(info(Some(source), you, amount))
+        MatchedEvent::Block { blocker } => {
+            let ClassifiedTrigger::Block = classified else {
+                return Ok(None);
+            };
+            subject
+                .matches(blocker, words)
+                .then(|| info(Some(blocker), you, L::Count::ZERO))
         }
-        (
-            TriggerEvent::Takes(wanted),
-            &Event::DesignationTaken {
-                player,
-                designation,
-            },
-        ) if wanted == designation && whose(player) => Some(info(None, player, L::Count::ZERO)),
-        (
-            TriggerEvent::CombatDamageBatch,
-            &Event::CombatDamageBatch {
-                controller,
-                player,
-                sources,
-            },
-        ) if whose(player) => {
+        MatchedEvent::Damage {
+            source,
+            to,
+            amount,
+            combat,
+        } => {
+            let ClassifiedTrigger::Damage(kind) = classified else {
+                return Ok(None);
+            };
+            match kind {
+                DamageTrigger::DealsDamage => subject
+                    .matches(source, words)
+                    .then(|| info(Some(source), you, amount)),
+                DamageTrigger::DealsCombatDamageToPlayer(recipient) if combat => match to {
+                    Recipient::Player(player)
+                        if whose(player) && subject.matches(source, words) =>
+                    {
+                        Some(info(Some(source), player, amount))
+                    }
+                    Recipient::Permanent(object)
+                        if recipient == CombatDamageRecipient::PlayerOrPlaneswalker =>
+                    {
+                        planeswalker_controller(s, object)
+                            .filter(|&player| whose(player) && subject.matches(source, words))
+                            .map(|player| info(Some(source), player, amount))
+                    }
+                    Recipient::Player(_) | Recipient::Permanent(_) => None,
+                },
+                DamageTrigger::DealsCombatDamageToPlayer(_) => None,
+            }
+        }
+        MatchedEvent::DesignationTaken {
+            player,
+            designation,
+        } => {
+            let ClassifiedTrigger::DesignationTaken(wanted) = classified else {
+                return Ok(None);
+            };
+            (wanted == designation && whose(player)).then(|| info(None, player, L::Count::ZERO))
+        }
+        MatchedEvent::CombatDamageBatch {
+            controller,
+            player,
+            sources,
+        } => {
+            let ClassifiedTrigger::CombatDamageBatch = classified else {
+                return Ok(None);
+            };
+            if !whose(player) {
+                return Ok(None);
+            }
             let dealing = subject.count(sources, &words());
             if dealing > 0 {
                 let count = i64::try_from(dealing)
@@ -532,14 +560,21 @@ fn fires<L: Layout>(
                 None
             }
         }
-        (TriggerEvent::TurnedFaceUp, &Event::TurnedFaceUp { object })
-            if subject.matches(object, words) =>
-        {
-            Some(info(Some(object), you, L::Count::ZERO))
+        MatchedEvent::TurnedFaceUp { object } => {
+            let ClassifiedTrigger::TurnedFaceUp = classified else {
+                return Ok(None);
+            };
+            subject
+                .matches(object, words)
+                .then(|| info(Some(object), you, L::Count::ZERO))
         }
-        (event, &Event::StepBegins { step, active, .. })
-            if begins(event, step, || s.current_step_is_first()) =>
-        {
+        MatchedEvent::Step { step, active } => {
+            let ClassifiedTrigger::Step(kind) = classified else {
+                return Ok(None);
+            };
+            if !begins(kind, step, || s.current_step_is_first()) {
+                return Ok(None);
+            }
             // See CR 303.4b: "The object or player an Aura is attached to is called enchanted."
             let matches = if trigger.whose == beryl_card::Players::Enchanted {
                 this.and_then(|slot| s.object(slot).enchanted_player()) == Some(active)
@@ -548,9 +583,13 @@ fn fires<L: Layout>(
             };
             matches.then(|| info(None, active, L::Count::ZERO))
         }
-        (TriggerEvent::CreatesTokens, &Event::TokensCreated { controller, tokens })
-            if whose(controller) =>
-        {
+        MatchedEvent::Tokens { controller, tokens } => {
+            let ClassifiedTrigger::Tokens = classified else {
+                return Ok(None);
+            };
+            if !whose(controller) {
+                return Ok(None);
+            }
             let matching = subject.count(tokens, &words());
             if matching > 0 {
                 let count = i64::try_from(matching)
@@ -562,16 +601,22 @@ fn fires<L: Layout>(
                 None
             }
         }
-        (
-            event,
-            &Event::Cast {
-                spell,
-                controller,
-                costs,
-                from,
-                ..
-            },
-        ) if event.matches_cast_from(from) && whose(controller) => {
+        MatchedEvent::Cast {
+            spell,
+            controller,
+            costs,
+            from,
+        } => {
+            let ClassifiedTrigger::Cast(kind) = classified else {
+                return Ok(None);
+            };
+            let from_matches = match kind {
+                CastTrigger::Casts => true,
+                CastTrigger::CastsFrom(origin) => origin == from,
+            };
+            if !from_matches || !whose(controller) {
+                return Ok(None);
+            }
             let matches = if t.can(Capability::ManaValueAmount) {
                 subject.matches_cast(spell, words)?
             } else {
@@ -592,71 +637,77 @@ fn fires<L: Layout>(
                 None
             }
         }
-        (
-            TriggerEvent::Discards,
-            &Event::ZoneChange {
-                object,
-                reason: Reason::Discard | Reason::RandomDiscard,
-                ..
-            },
-        ) => {
+        MatchedEvent::Discard { object, .. } => {
+            let ClassifiedTrigger::Discard = classified else {
+                return Ok(None);
+            };
             let discarder = s.object(object.slot).owner();
             discarder
                 .filter(|&discarder| whose(discarder) && subject.matches(object, words))
                 .map(|discarder| info(Some(object), discarder, L::Count::ZERO))
         }
-        (
-            TriggerEvent::PutIntoGraveyard { from: wanted },
-            &Event::ZoneChange {
-                object,
-                from,
-                to: Zone::Graveyard,
-                ..
-            },
-        ) if wanted.is_none_or(|zone| zone == from) => graveyard::owner(s, object, you, false)
-            .filter(|&owner| {
-                whose(owner) && !s.object(object.slot).is_token() && subject.matches(object, words)
-            })
-            .map(|owner| info(Some(object), owner, L::Count::ZERO)),
-        (
-            TriggerEvent::LeavesGraveyard,
-            &Event::ZoneChange {
-                object,
-                from: Zone::Graveyard,
-                ..
-            },
-        ) => graveyard::owner(s, object, you, true)
-            .filter(|&owner| {
-                whose(owner) && !s.object(object.slot).is_token() && subject.matches(object, words)
-            })
-            .map(|owner| info(Some(object), owner, L::Count::ZERO)),
-        (TriggerEvent::Draws(_), &Event::Draw { player, .. }) if whose(player) => {
-            Some(info(None, player, L::Count::ZERO))
-        }
-        (
-            event @ (TriggerEvent::BecomesTarget | TriggerEvent::BecomesTargetOfSpell),
-            &Event::Targeted {
-                object,
-                controller,
-                spell,
-            },
-        ) if whose(controller) && subject.matches(object, words) => {
-            let subject = if matches!(event, TriggerEvent::BecomesTargetOfSpell) {
-                let Some(spell) = spell else {
-                    return Ok(None);
-                };
-                spell
-            } else {
-                object
+        MatchedEvent::PutIntoGraveyard { object, from, .. } => {
+            let ClassifiedTrigger::PutIntoGraveyard { from: wanted } = classified else {
+                return Ok(None);
             };
-            Some(info(Some(subject), controller, L::Count::ZERO))
+            if !wanted.is_none_or(|zone| zone == from) {
+                return Ok(None);
+            }
+            graveyard::owner(s, object, you, false)
+                .filter(|&owner| {
+                    whose(owner)
+                        && !s.object(object.slot).is_token()
+                        && subject.matches(object, words)
+                })
+                .map(|owner| info(Some(object), owner, L::Count::ZERO))
         }
-        (TriggerEvent::Mutates, &Event::Mutated { object, controller })
-            if whose(controller) && subject.matches(object, words) =>
-        {
-            Some(info(Some(object), controller, L::Count::ZERO))
+        MatchedEvent::LeavesGraveyard { object, .. } => {
+            let ClassifiedTrigger::LeavesGraveyard = classified else {
+                return Ok(None);
+            };
+            graveyard::owner(s, object, you, true)
+                .filter(|&owner| {
+                    whose(owner)
+                        && !s.object(object.slot).is_token()
+                        && subject.matches(object, words)
+                })
+                .map(|owner| info(Some(object), owner, L::Count::ZERO))
         }
-        _ => None,
+        MatchedEvent::Draw { player, .. } => {
+            let ClassifiedTrigger::Draw(_) = classified else {
+                return Ok(None);
+            };
+            whose(player).then(|| info(None, player, L::Count::ZERO))
+        }
+        MatchedEvent::Targeted {
+            object,
+            controller,
+            spell,
+        } => {
+            let ClassifiedTrigger::Targeted(kind) = classified else {
+                return Ok(None);
+            };
+            if !whose(controller) || !subject.matches(object, words) {
+                return Ok(None);
+            }
+            let target = match kind {
+                TargetedTrigger::BecomesTarget => object,
+                TargetedTrigger::BecomesTargetOfSpell => {
+                    let Some(spell) = spell else {
+                        return Ok(None);
+                    };
+                    spell
+                }
+            };
+            Some(info(Some(target), controller, L::Count::ZERO))
+        }
+        MatchedEvent::Mutated { object, controller } => {
+            let ClassifiedTrigger::Mutated = classified else {
+                return Ok(None);
+            };
+            (whose(controller) && subject.matches(object, words))
+                .then(|| info(Some(object), controller, L::Count::ZERO))
+        }
     })
 }
 
@@ -699,15 +750,6 @@ fn paid_kinds<L: Layout>(
 fn planeswalker_controller<L: Layout>(s: &State<L>, object: ObjectRef<L>) -> Option<Seat> {
     (s.permanent(object).is_some() && s.derived(object.slot).types.contains(Types::PLANESWALKER))
         .then(|| s.controller(object.slot))
-}
-
-/// Whether an entering event, the move of `object` onto the battlefield, is what `event`
-/// triggers on: "enters", or "enters untapped" if the permanent is untapped. Triggers are
-/// matched as the move finishes, before anything else can tap or untap the permanent, so
-/// whether it is tapped now is whether it entered tapped (CR 603.2).
-fn entered<L: Layout>(s: &State<L>, event: TriggerEvent, object: ObjectRef<L>) -> bool {
-    matches!(event, TriggerEvent::Enters)
-        || matches!(event, TriggerEvent::EntersUntapped) && !s.object(object.slot).is_tapped()
 }
 
 /// Records a triggered ability, if its intervening "if" holds now ([CR 603.4]): "When the trigger

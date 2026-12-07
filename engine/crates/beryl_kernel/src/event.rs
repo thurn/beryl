@@ -22,9 +22,11 @@ use crate::stack::{StackEntry, TARGETS, Target};
 
 mod kinds;
 mod loss;
+mod matched;
 pub use crate::knowledge::LookedAt;
 pub use kinds::{EventKind, Impact, Listens, Reason, ReplacementKind, Replaces};
 pub use loss::LossCause;
+pub use matched::MatchedEvent;
 
 /// The player or permanent dealt damage.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

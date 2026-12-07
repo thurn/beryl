@@ -229,11 +229,18 @@ fixed in the same session. Newest first.
   (`beryl_rules`' `stack/trigger/mod.rs`, `fires`) matched any zone change: the
   table's listeners are indexed by kind, so a permanent's ability never saw the
   wrong event, but a delayed one did. A creature card discarded while "until end
-  of turn, whenever a creature enters" waited triggered it. The arms now name
-  the destination (`to: Zone::Battlefield`) and the reason (`Reason::Discard`),
-  as the new graveyard arms do. The guard is the engine test
-  `a_delayed_enters_ability_ignores_a_creature_card_put_into_a_graveyard`; no
-  type ties an arm of `fires` to the kind of the listener it was found under.
+  of turn, whenever a creature enters" waited triggered it. `Event::matched`
+  (`beryl_kernel`'s `event/matched.rs`) now classifies each event once into a
+  typed `MatchedEvent` carrying only the fields valid for its `EventKind`, and
+  `ClassifiedTrigger::classify` (`beryl_kernel`'s `listener/classify.rs`) groups
+  each `TriggerEvent` under the single `EventKind` that `listener::listens_to`
+  indexes it under. `fires` matches `MatchedEvent` exhaustively and pairs each
+  arm only with the `ClassifiedTrigger` variant for that kind, and
+  `delayed::match_delayed` filters delayed triggers by `EventKind` before
+  matching them. The tests
+  `a_delayed_enters_ability_ignores_a_creature_card_put_into_a_graveyard` and
+  `zone_change_classification_separates_enters_discard_and_graveyard` verify
+  both the delayed-trigger behavior and zone-change classification.
 
 - **A spell cast free under a rule paid an escape cost instead.** `Castings`
   (`beryl_card`'s `cost/casting.rs`) keeps the face's options in its low bits

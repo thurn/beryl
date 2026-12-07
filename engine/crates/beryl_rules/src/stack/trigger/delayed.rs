@@ -3,15 +3,16 @@
 //!
 //! Implements: none. It matches events for the delayed triggers `stack::delayed_triggers` owns.
 
-use beryl_card::{Subject, TriggerEvent};
+use beryl_card::Subject;
 use beryl_kernel::Number as _;
+use beryl_kernel::listener::{AttackTrigger, ClassifiedTrigger};
 use beryl_kernel::stacks::{TokenMultiplicity as _, TriggerBatch as _};
 
 use super::subject::MatchSubject;
 use super::{ability, fires, times};
 use crate::fixed::Full;
 use crate::layout::Layout;
-use crate::replacement::event::Event;
+use crate::replacement::event::MatchedEvent;
 use crate::state::{PendingTrigger, State, TriggerInfo};
 use crate::table::GameTable;
 
@@ -40,7 +41,7 @@ use crate::table::GameTable;
 pub(super) fn match_delayed<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
-    e: &Event<L>,
+    e: &MatchedEvent<L>,
 ) -> Result<(), Full> {
     let turn = s.turn().number();
     let mut i = 0;
@@ -50,6 +51,14 @@ pub(super) fn match_delayed<L: Layout>(
             i += 1;
             continue;
         };
+        let Ok(classified) = ClassifiedTrigger::classify(trigger.event) else {
+            i += 1;
+            continue;
+        };
+        if classified.kind() != e.kind() {
+            i += 1;
+            continue;
+        }
         if d.turn.is_some_and(|due| due.get() != turn) {
             i += 1;
             continue;
@@ -58,7 +67,10 @@ pub(super) fn match_delayed<L: Layout>(
         let carried = d.info != TriggerInfo::default();
         let mut of = d.of;
         let mut fired = false;
-        if let (TriggerEvent::Attacks, &Event::Attack { attackers, .. }) = (trigger.event, e)
+        if let (
+            ClassifiedTrigger::Attack(AttackTrigger::Attacks),
+            &MatchedEvent::Attack { attackers, .. },
+        ) = (classified, e)
             && !matches!(trigger.subject, Subject::This | Subject::AttachedTo)
         {
             let you = of.controller.seat();

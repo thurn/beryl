@@ -2,10 +2,12 @@
 //!
 //! Implements: none. Matches state triggers under the rules declared by its parent module.
 
+use crate::card::TriggerEvent;
+
 use super::{
     AbilityController, AbilityIx, AbilityRef, Capability, EventKind, FaceIx, Full, GameTable,
-    Layout, PendingTrigger, Queue, State, Trigger, TriggerEvent, TriggerInfo, TriggeredAbility,
-    Words, away, away_controllers, enqueue, of_permanent, waiting_or_on_stack,
+    Layout, PendingTrigger, Queue, State, Trigger, TriggerInfo, TriggeredAbility, Words, away,
+    away_controllers, enqueue, of_permanent, waiting_or_on_stack,
 };
 
 /// Triggers each state-triggered ability whose condition holds now and that is neither waiting to

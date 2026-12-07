@@ -13,7 +13,7 @@ use super::{
 use crate::card::{FaceAbility, FaceIx};
 use crate::fixed::Full;
 use crate::layout::{Layout, Queue};
-use crate::replacement::event::{Event, EventKind};
+use crate::replacement::event::MatchedEvent;
 use crate::state::{AbilityMask, AbilityRef, Flag, State, TriggeredAbility, Zone};
 use crate::table::GameTable;
 use beryl_kernel::listener;
@@ -46,9 +46,9 @@ use beryl_kernel::listener;
 pub(super) fn match_given<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
-    k: EventKind,
-    e: &Event<L>,
+    e: &MatchedEvent<L>,
 ) -> Result<(), Full> {
+    let k = e.kind();
     for i in 0..s.battlefield().len() {
         let slot = s.battlefield()[i];
         if !s.object(slot).flags().has(Flag::Copy) {
@@ -102,9 +102,9 @@ pub(super) fn match_given<L: Layout>(
 pub(super) fn match_granted<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
-    k: EventKind,
-    e: &Event<L>,
+    e: &MatchedEvent<L>,
 ) -> Result<(), Full> {
+    let k = e.kind();
     let mut listening = 0;
     for (i, row) in s.grant_rows().iter().enumerate() {
         if !row.is_lent()
@@ -186,9 +186,9 @@ pub(super) fn look_back_merged<L: Layout>(
 pub(super) fn match_away<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
-    k: EventKind,
-    e: &Event<L>,
+    e: &MatchedEvent<L>,
 ) -> Result<(), Full> {
+    let k = e.kind();
     for &slot in s.in_game_order(t, away(s, t))?.iter() {
         let zone = s.object(slot).zone();
         let (card, face) = s.definition(slot).record(t);

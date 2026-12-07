@@ -15,7 +15,7 @@ use super::{ability, enqueue, of_permanent, other_zones};
 use crate::card::{Ability, Subject, Words};
 use crate::fixed::Full;
 use crate::layout::Layout;
-use crate::replacement::event::{Event, EventKind, Listens, Reason};
+use crate::replacement::event::{EventKind, Listens, Reason};
 use crate::state::{
     AbilityRef, ObjectRef, PendingTrigger, State, TriggerInfo, TriggeredAbility, Zone,
 };
@@ -298,16 +298,12 @@ fn match_leaving_graveyards<L: Layout>(
     t: &GameTable,
     leaving: impl Iterator<Item = (L::Slot, Zone, Reason)>,
 ) -> Result<(), Full> {
-    for (slot, to, reason) in leaving {
-        let e = Event::ZoneChange {
+    for (slot, _to, _reason) in leaving {
+        let e = crate::replacement::event::MatchedEvent::LeavesGraveyard {
             object: s.object_ref(slot),
-            from: Zone::Graveyard,
-            to,
-            reason,
-            library_top: None,
             multiplicity: Default::default(),
         };
-        super::match_kind(s, t, EventKind::LeavesGraveyard, &e)?;
+        super::match_kind(s, t, &e)?;
     }
     Ok(())
 }

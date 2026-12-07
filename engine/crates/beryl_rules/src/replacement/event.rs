@@ -10,8 +10,8 @@
 
 pub use beryl_kernel::cause::{Cause, StackIx, Tag};
 pub use beryl_kernel::event::{
-    Event, EventKind, Impact, Listens, LossCause, Reason, Recipient, ReplacementKind, Replaces,
-    Sink, Tagged, Work,
+    Event, EventKind, Impact, Listens, LossCause, MatchedEvent, Reason, Recipient, ReplacementKind,
+    Replaces, Sink, Tagged, Work,
 };
 
 pub use crate::zones::tokens::TokenEntry;
