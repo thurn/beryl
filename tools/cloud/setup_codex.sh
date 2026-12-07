@@ -707,6 +707,15 @@ write_env() {
     cat <<'EOF'
 # Keep Maven's settings path if the worker needs a writable HOME for build packs.
 export BERYL_CODEX_MAVEN_USER_SETTINGS="${BERYL_CODEX_MAVEN_USER_SETTINGS:-$HOME/.m2/settings.xml}"
+
+# Codex Cloud denies setarch -R, and Gungraun clears TMPDIR before running Callgrind.
+export GUNGRAUN_ALLOW_ASLR=yes
+case ${GUNGRAUN_ENVS:-} in
+  TMPDIR | "TMPDIR "*) ;;
+  *) GUNGRAUN_ENVS="TMPDIR${GUNGRAUN_ENVS:+ $GUNGRAUN_ENVS}" ;;
+esac
+export GUNGRAUN_ENVS
+
 # Ignite unpacks the count target under HOME. The setup phase can write directories that
 # are read-only when the worker sources this script, so test the target's parent here.
 _beryl_targets="$HOME/targets"
