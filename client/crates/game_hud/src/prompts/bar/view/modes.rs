@@ -139,17 +139,33 @@ fn panel(slots: Option<&PromptSlots<'_>>, input: &HudIn<'_>) -> Panel {
             landscape,
             gap: tray.gap * scale,
             title_size: type_style::TITLE.size,
+            subtitle_size: None,
+            font_scale: input.font_scale,
             button_height: size::BUTTON_HEIGHT,
         };
     };
     let gap = slots.metrics.gap;
     let area = slots.clearance;
-    // The phone's Phase button sits at the top edge of the play area.
-    let top = input
+    // The phone's Phase button sits at the top edge of the play area. At enlarged font scales,
+    // use the full vertical room below the opponent's strip/orb and keep the panel left of Phase.
+    let phase = input.profile.slot(SlotName::PhaseIcon);
+    let enlarged = input.font_scale > 1.0 && !landscape;
+    let opponent_bottom = input
         .profile
-        .slot(SlotName::PhaseIcon)
-        .map_or(area.y, |phase| area.y.max(phase.rect.y + phase.rect.height))
-        + gap;
+        .slot(SlotName::PlayerOpponent)
+        .map_or(area.y, |opponent| {
+            let strip = opponent.rect.y + opponent.rect.height;
+            let orb = crate::hud::players::face_centre(Side::Opponent, input.profile).y
+                + kit_ui::widgets::card_chooser::line_height(
+                    input.profile.data().play.life.text.style(),
+                ) / 2.0;
+            strip.max(orb)
+        });
+    let top = if enlarged {
+        area.y.max(opponent_bottom)
+    } else {
+        phase.map_or(area.y, |phase| area.y.max(phase.rect.y + phase.rect.height))
+    } + gap;
     let bottom = slots
         .scene
         .and_then(PlacementScene::viewer_controls_bounds)
@@ -161,12 +177,19 @@ fn panel(slots: Option<&PromptSlots<'_>>, input: &HudIn<'_>) -> Panel {
         (area.x, area.x + area.width)
     };
     let left = start.max(area.x + gap);
-    let right = end.min(area.x + area.width - gap);
+    let mut right = end.min(area.x + area.width - gap);
+    if enlarged && let Some(phase) = phase {
+        right = right.min(phase.rect.x - gap);
+    }
     let width = if landscape {
         right - left
     } else {
         (right - left).min(size::DOCK_MAX_WIDTH)
     };
+    let subtitle_size = enlarged.then(|| {
+        (type_style::BODY.size * slots.metrics.pill_text / type_style::TITLE.size)
+            .max(slots.text_points)
+    });
     Panel {
         area: Rect {
             x: f32::midpoint(left, right) - width / 2.0,
@@ -177,6 +200,8 @@ fn panel(slots: Option<&PromptSlots<'_>>, input: &HudIn<'_>) -> Panel {
         landscape,
         gap,
         title_size: slots.metrics.pill_text,
+        subtitle_size,
+        font_scale: input.font_scale,
         button_height: slots.dock.height,
     }
 }

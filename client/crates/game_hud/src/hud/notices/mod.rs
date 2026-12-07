@@ -317,11 +317,23 @@ impl NoticeFloats {
                     let clear = half.y + space::S + drawn.y / 2.0;
                     let overlap =
                         bands.right - drawn.x < life.x + half.x + space::S && delta.abs() < clear;
-                    let y = if overlap {
+                    let mut y = if overlap {
                         clear.copysign(delta) - delta
                     } else {
                         0.0
                     };
+                    // The viewer's dock sits at the right end of `your_strip`, overlapping the
+                    // lower half of `your_back`, so move the viewer's pill above it (and above
+                    // the orb if it reaches left into the orb's art).
+                    if player == Side::You {
+                        let dock_clear = -(drawn.y / 2.0 + space::S);
+                        if y > dock_clear {
+                            let pill_top = back.middle() + dock_clear - drawn.y / 2.0;
+                            let hits_orb = bands.right - drawn.x < life.x + half.x + space::S
+                                && pill_top < life.y + half.y + space::S;
+                            y = if hits_orb { -clear - delta } else { dock_clear };
+                        }
+                    }
                     // Floats scale around their centres. Restore the right edge after fitting.
                     let x = (pill.x - drawn.x) / 2.0;
                     HudAnchor::BackStrip(player).at(end, end, Vec2::new(x, y))

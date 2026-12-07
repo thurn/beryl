@@ -162,12 +162,17 @@ pub struct Panel {
     pub area: Rect,
     pub gap: f32,
     pub title_size: f32,
+    pub subtitle_size: Option<f32>,
+    pub font_scale: f32,
     pub button_height: f32,
     pub landscape: bool,
 }
 
 impl Panel {
     fn subtitle_size(self) -> f32 {
+        if let Some(size) = self.subtitle_size {
+            return size;
+        }
         if self.landscape {
             type_style::MENU.size
         } else {
@@ -302,8 +307,9 @@ impl Panel {
         } else {
             2.0
         };
-        let heading = self.title_size * type_style::TITLE.line_height
-            + subtitle_lines * self.subtitle_size() * type_style::BODY.line_height;
+        let heading = (self.title_size * type_style::TITLE.line_height
+            + subtitle_lines * self.subtitle_size() * type_style::BODY.line_height)
+            * self.font_scale;
         let footer_gaps = if picked.is_some() { 2.0 } else { 1.0 };
         let height_per_row = (self.area.height
             - heading

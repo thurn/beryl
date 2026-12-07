@@ -98,7 +98,13 @@ pub(super) fn pill(
             let subtitle = below_text
                 .as_deref()
                 .map(|text| (text, below_size, below_line));
-            fit_between(slots, asks, subtitle, (line, padding))
+            let gap = slots.split_gap?;
+            fit_between(slots, gap, asks, subtitle, (line, padding)).or_else(|| {
+                let full = rect(slots.bar.x, gap.y, slots.bar.width, gap.height);
+                (full.width > gap.width)
+                    .then(|| fit_between(slots, full, asks, subtitle, (line, padding)))
+                    .flatten()
+            })
         })
         .flatten();
     height = between.map_or(height, |(_, tall, _)| tall);
@@ -210,11 +216,11 @@ fn pill_span(asks: &str, place: PillPlace, slots: &PromptSlots<'_>) -> (f32, f32
 /// where they need to be, but never below the least text size the phone allows.
 fn fit_between(
     slots: &PromptSlots,
+    gap: Rect,
     asks: &str,
     subtitle: Option<(&str, f32, f32)>,
     (line, padding): (f32, f32),
 ) -> Option<(Rect, f32, bool)> {
-    let gap = slots.split_gap?;
     // The boxes' own edges stand clear of their cards and labels, so the words may take the
     // whole height between them.
     let room = gap.height;
@@ -223,20 +229,25 @@ fn fit_between(
         return None;
     }
     if let Some((sub_text, sub_size, sub_line)) = subtitle {
+        let sub_scaled = sub_size * slots.font_scale;
         let sub_word = sub_text
             .split_whitespace()
-            .map(|word| slots.metrics.text_width(word, sub_size))
+            .map(|word| slots.metrics.text_width(word, sub_scaled))
             .fold(0.0, f32::max);
         if inner < sub_word {
             return None;
         }
-        let title_lines = (slots.metrics.text_width(asks, slots.metrics.pill_text) / inner)
+        let title_lines = (slots
+            .metrics
+            .text_width(asks, slots.metrics.pill_text * slots.font_scale)
+            / inner)
             .ceil()
             .max(1.0);
-        let sub_lines = (slots.metrics.text_width(sub_text, sub_size) / inner)
+        let sub_lines = (slots.metrics.text_width(sub_text, sub_scaled) / inner)
             .ceil()
             .max(1.0);
-        let text_height = (line - padding) * title_lines + sub_line * sub_lines;
+        let scaled_line = (line - padding) * slots.font_scale;
+        let text_height = scaled_line * title_lines + sub_line * slots.font_scale * sub_lines;
         return (text_height <= room).then_some((gap, text_height + padding, false));
     }
     let lines = (slots.pill_width(asks) / gap.width).ceil().max(1.0);
