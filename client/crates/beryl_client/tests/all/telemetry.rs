@@ -511,3 +511,138 @@ fn a_client_given_no_channel_reports_development_as_the_environment() {
     assert_eq!(events.len(), 2);
     assert!(events.iter().all(|event| event["channel"] == "development"));
 }
+
+/// The `current.json` of an install that runs `current` and has marked `bad` versions bad.
+fn write_install(data: &std::path::Path, current: &str, bad: &[&str]) {
+    let layout = beryl_update::Layout::new(data);
+    let mut file = beryl_update::Current::new(current.to_owned(), 2, "public".to_owned());
+    file.bad = bad.iter().map(|sha| (*sha).to_owned()).collect();
+    std::fs::create_dir_all(layout.current_file().parent().unwrap()).unwrap();
+    std::fs::write(layout.current_file(), serde_json::to_vec(&file).unwrap()).unwrap();
+}
+
+#[test]
+fn a_start_after_a_swap_sends_update_applied_and_after_a_fallback_update_failed() {
+    let data = data_dir("update-outcomes");
+    let settings = logs_on();
+    let commit = env!("BERYL_COMMIT");
+    // The first start has nothing to compare with.
+    write_install(&data.0, commit, &[]);
+    let first = Hooks::start(data.0.clone(), Some(&settings), unreachable());
+    assert!(events_named(&first, "update_applied").is_empty());
+    drop(first);
+
+    // The host swapped to another version: the saved last-seen one differs from this build.
+    let seen = data.0.join("telemetry").join("update_seen");
+    std::fs::write(&seen, json!({ "running": "old", "bad": [] }).to_string()).unwrap();
+    let second = Hooks::start(data.0.clone(), Some(&settings), unreachable());
+    let applied = events_named(&second, "update_applied");
+    assert_eq!(applied.len(), 1);
+    assert_eq!(applied[0]["from"], "old");
+    assert_eq!(applied[0]["to"], commit);
+    drop(second);
+
+    // A version failed its trial: it is newly in the bad list and the app fell back.
+    write_install(&data.0, commit, &["newer"]);
+    let third = Hooks::start(data.0.clone(), Some(&settings), unreachable());
+    let failed = events_named(&third, "update_failed");
+    assert_eq!(failed.len(), 1);
+    assert_eq!(failed[0]["to"], "newer");
+    assert_eq!(failed[0]["from"], commit);
+    drop(third);
+
+    // Nothing changed, so nothing more is sent: the spool still holds just the earlier events.
+    let fourth = Hooks::start(data.0.clone(), Some(&settings), unreachable());
+    assert_eq!(events_named(&fourth, "update_failed").len(), 1);
+    assert_eq!(events_named(&fourth, "update_applied").len(), 1);
+}
+
+#[test]
+fn opening_with_the_renderers_adapter_label_sets_the_backend_property() {
+    let data = data_dir("backend");
+    let settings = logs_on();
+    let mut hooks = Hooks::start(data.0.clone(), Some(&settings), unreachable());
+    hooks.opened(
+        &beryl_host::Opened {
+            display_hz: 60.0,
+            adapter: "Apple M2 (Metal)".to_owned(),
+        },
+        None,
+        None,
+    );
+    hooks.command(&SessionCommand::Start(StartRequest {
+        agent: beryl_search::CHAMPION.to_owned(),
+        seed: Some(1),
+        fair: false,
+        deck: "forgetful-fish".to_owned(),
+        work: None,
+    }));
+    hooks.input(&Input::GameStarted {
+        session: SessionId(1),
+        game: None,
+        resumed: false,
+    });
+    let started = events_named(&hooks, "match_started");
+    assert_eq!(started[0]["adapter_name"], "Apple M2");
+    assert_eq!(started[0]["adapter_backend"], "metal");
+}
+
+/// Real match telemetry, from a fresh data folder: the install ID and spool appear only after
+/// the Analytics prompt is answered Yes, and the match's events carry the common properties
+/// through game over.
+#[test]
+fn a_played_game_sends_its_events_with_common_properties_only_after_yes() {
+    let data = data_dir("played");
+    let mut hooks = Hooks::start(data.0.clone(), Some(&Settings::default()), unreachable());
+    hooks.opened(
+        &beryl_host::Opened {
+            display_hz: 60.0,
+            adapter: "Test GPU (Vulkan)".to_owned(),
+        },
+        None,
+        None,
+    );
+    // Unanswered: nothing is written and there is no install ID.
+    assert!(hooks.telemetry().unwrap().install_id().is_none());
+    assert!(!identity::path(&data.0).exists());
+
+    hooks.request(&Request::SaveSettings(logs_on()));
+    assert!(identity::path(&data.0).exists());
+    hooks.command(&SessionCommand::Start(StartRequest {
+        agent: beryl_search::CHAMPION.to_owned(),
+        seed: Some(1),
+        fair: false,
+        deck: "forgetful-fish".to_owned(),
+        work: None,
+    }));
+    hooks.input(&Input::GameStarted {
+        session: SessionId(1),
+        game: Some("300.000000001-1".to_owned()),
+        resumed: false,
+    });
+    hooks.game_over(
+        SessionId(1),
+        &OutcomeView::Win {
+            winner: Side::You,
+            reason: LossReason::Life,
+            by: None,
+        },
+        7,
+        None,
+        0,
+    );
+    for name in ["consent_answered", "match_started", "game_finished"] {
+        let events = events_named(&hooks, name);
+        assert_eq!(events.len(), 1, "{name}");
+        assert_eq!(events[0]["adapter_backend"], "vulkan", "{name}");
+        assert_eq!(events[0]["adapter_name"], "Test GPU", "{name}");
+    }
+    assert!(
+        !hooks
+            .telemetry()
+            .unwrap()
+            .spool_folder()
+            .entries()
+            .is_empty()
+    );
+}

@@ -58,6 +58,7 @@ use crate::tier::Tiered;
 mod errors;
 mod matches;
 mod timing;
+mod update;
 pub use errors::{ErrorCounts, Kind, write_code, write_failed};
 use errors::{Errors, WRITES, Writes, report_stall, stall_code};
 use matches::{PendingMatch, StartedGame, game_finished_event};
@@ -206,6 +207,7 @@ impl Hooks {
             .unwrap_or(DEVELOPMENT_CHANNEL);
         let consent = settings.map(consent).unwrap_or_default();
         let last_run_clean = !marker(&data).exists();
+        let data_folder = data.clone();
         let scrubber = beryl_shell::Scrubber::for_machine(&data);
         let telemetry = Telemetry::start_with(
             data,
@@ -239,6 +241,7 @@ impl Hooks {
                 facts.set_locale(settings.locale.unwrap_or_default().word());
             }
         });
+        update::record_outcomes(&telemetry, &data_folder, commit, consent.gameplay_logs);
         let writes = Writes::default();
         *WRITES.lock().unwrap_or_else(PoisonError::into_inner) = Some(writes.clone());
         let hooks = Self {
@@ -520,7 +523,7 @@ impl Hooks {
         };
         telemetry.set_frame_log(frame_log.map(Path::to_path_buf));
         telemetry.update_facts(|facts| {
-            facts.adapter_name = Some(opened.adapter.clone());
+            facts.set_adapter_label(&opened.adapter);
             if let Some(display) = &mut facts.display {
                 display.hz = opened.display_hz;
             }

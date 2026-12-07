@@ -87,6 +87,18 @@ impl Facts {
         self.adapter_backend = Some(backend.to_owned());
     }
 
+    /// The adapter as the renderer labels it, `name (Backend)`, such as `Apple M2 (Metal)`: its
+    /// name, and its backend in lower case. A label with no backend sets only the name.
+    pub fn set_adapter_label(&mut self, label: &str) {
+        match label
+            .strip_suffix(')')
+            .and_then(|rest| rest.rsplit_once(" ("))
+        {
+            Some((name, backend)) => self.set_adapter(name, &backend.to_lowercase()),
+            None => self.adapter_name = Some(label.to_owned()),
+        }
+    }
+
     pub fn set_display(&mut self, width: u32, height: u32, scale: f32, hz: f32) {
         self.display = Some(Display {
             width,
