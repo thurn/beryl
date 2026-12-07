@@ -1700,5 +1700,10 @@
     "label": "Replaced `crate-closure` with `crate:beryl_link_iroh` in `[family.iroh].inputs` (`ignite/checks/rest.toml`) and guarded it in `tools/tests/test_ignite_inputs.py`. Previously `crate-closure` expanded in `Checks::closure_packages` to every crate in both `engine/` and the root (`client/`) workspace, invalidating `[family.iroh]`'s kept listing and triggering `[product.iroh-tests]` builds on unrelated engine and client commits (338 builds / 23.29 CPU-hours in 7 days, with 35 of 39 merged-commit triggers touching neither `beryl_link_iroh` nor its 4 workspace dependencies, `engine/Cargo.toml`, `engine/Cargo.lock`, or `ignite/checks/rest.toml`; cold builds now cost 133.8 CPU-s locally and 102–144 CPU-s across fleet hosts after `[profile.test.package.\"*\"]` moved to `opt-level = 0, debug = 0`, down from 248.1 CPU-s average).",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Engine Clippy omits debuginfo in its lint build (161.09 to 154.49 CPU-seconds in paired cold runs on macOS), reuses results after edits to sample decks and runtime translations, and tracks the deck printings embedded during compilation.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

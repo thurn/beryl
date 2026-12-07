@@ -57,6 +57,10 @@ CLIPPY_FLAGS: str = (
         else "build.rustflags"
     )
 )
+
+# Cargo still compiles proc macros, build scripts and their dependencies during Clippy.
+# Skip debuginfo in the lint build. The card build helpers still scan the store once per
+# set crate, so keep their dev-profile optimization.
 CLIPPY: list[str] = [
     "cargo",
     "clippy",
@@ -67,6 +71,8 @@ CLIPPY: list[str] = [
     CLIPPY_TARGET,
     "--config",
     f'{CLIPPY_FLAGS}=["--cap-lints=warn"]',
+    "--config",
+    "profile.dev.debug=0",
 ]
 
 # Client clippy checks workspace targets without codegen, but Cargo still compiles proc-macros,

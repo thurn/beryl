@@ -131,9 +131,9 @@ inputs = [
   "tools/src/beryl_tools/paths.py",
 ]
 
-# Clippy over the whole workspace, one check per package, hashed over the package and every
-# workspace package it depends on. It is also the type check, so it blocks every landing that
-# touches its inputs.
+# Clippy over the whole workspace, one check per package. It is also the type check, so it
+# blocks every landing that touches its inputs. The family inherits the compile inputs from
+# the product below, including the data that its test targets embed.
 [family.clippy]
 kind = "regression"
 adapter = "jsonl"
@@ -151,16 +151,6 @@ single_batch = true
 list = "uv run --quiet --project tools python -m beryl_tools.ignite.rust clippy list"
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.rust clippy run {checks}"
 inputs = [
-  "engine/Cargo.toml",
-  "engine/clippy.toml",
-  "data/card-store.tsv",
-  "data/catalogs.json",
-  "data/set-groups.json",
-  "data/table-commands.json",
-  "data/save-breaks.json",
-  "data/ui-conventions.json",
-  "data/words/**",
-  "docs/sample-decks/**",
   "tools/src/beryl_tools/ignite/__init__.py",
   "tools/src/beryl_tools/ignite/rust.py",
   "tools/src/beryl_tools/__init__.py",
@@ -272,6 +262,8 @@ outputs = ["engine/target"]
 compiles = true
 build = "uv run --quiet --project tools python -m beryl_tools.ignite.rust clippy build"
 inputs = [
+  ".cargo/config.toml",
+  "rust-toolchain.toml",
   "engine/crates/**",
   "engine/cards/**",
   "engine/Cargo.toml",
@@ -279,13 +271,18 @@ inputs = [
   "engine/clippy.toml",
   "data/card-store.tsv",
   "data/catalogs.json",
+  "data/deck-printings.csv",
+  # Clippy checks all targets. The table command test embeds its registry.
   "data/table-commands.json",
   "data/save-breaks.json",
   "data/ui-conventions.json",
-  "data/words/**",
-  "docs/sample-decks/**",
+  # The message generator reads the English Fluent files. Rust tests read sample decks at runtime.
+  "data/words/en-US/*.ftl",
   "data/set-groups.json",
+  "tools/src/beryl_tools/ignite/__init__.py",
   "tools/src/beryl_tools/ignite/rust.py",
+  "tools/src/beryl_tools/__init__.py",
+  "tools/src/beryl_tools/paths.py",
 ]
 outputs = ["engine/target/clippy"]
 

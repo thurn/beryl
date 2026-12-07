@@ -222,6 +222,35 @@ def test_engine_bins_uses_crate_lib_and_omits_non_compile_inputs() -> None:
     assert "data/deck-printings.csv" in inputs
 
 
+def test_engine_clippy_tracks_embedded_data_and_skips_runtime_decks() -> None:
+    """Clippy builds test targets that embed data. Both the product and family can
+    reuse their results when only runtime data changes."""
+    manifest = tomllib.loads((REPO / "ignite" / "checks" / "rust.toml").read_text())
+    product = manifest["product"]["clippy"]
+    family = manifest["family"]["clippy"]
+    assert "clippy" in family["needs"]
+    compile_inputs = [pattern(p) for p in product["inputs"]]
+    embedded = [
+        "data/card-store.tsv",
+        "data/catalogs.json",
+        "data/deck-printings.csv",
+        "data/save-breaks.json",
+        "data/set-groups.json",
+        "data/table-commands.json",
+        "data/ui-conventions.json",
+        "data/words/en-US/table-commands.ftl",
+    ]
+    assert [
+        path for path in embedded if not any(p.match(path) for p in compile_inputs)
+    ] == []
+    all_inputs = [*compile_inputs, *(pattern(p) for p in family["inputs"])]
+    runtime = [
+        "docs/sample-decks/2026-10-17-PrinceJools-wu-control.txt",
+        "data/words/ja-JP/table-commands.ftl",
+    ]
+    assert [path for path in runtime if any(p.match(path) for p in all_inputs)] == []
+
+
 def test_iroh_family_scopes_inputs_to_beryl_link_iroh() -> None:
     """`[family.iroh]` lists and runs only `beryl_link_iroh`, so its inputs must name
     `crate:beryl_link_iroh` rather than `crate-closure` (which expands across every crate in
