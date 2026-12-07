@@ -50,13 +50,20 @@ pub(in crate::continuous::layers) fn amount_reads<L: Layout>(
             Amount::Fixed(_) | Amount::ManaValue(Objects::Those) => Characteristics::NONE,
             Amount::Times(_, amount)
             | Amount::Plus(_, amount)
+            | Amount::DividedBy { of: amount, .. }
             | Amount::Half { of: amount, .. } => of(amount),
-            Amount::Count(&Objects::All { filter, .. }) => filter_reads(filter),
+            Amount::Count(objects) => match GraveyardScope::of(objects) {
+                Some(GraveyardScope::Controller) => Characteristics::CONTROLLER,
+                Some(GraveyardScope::All) => Characteristics::NONE,
+                None => match *objects {
+                    Objects::All { filter, .. } => filter_reads(filter),
+                    _ => Characteristics::FILTERED,
+                },
+            },
             Amount::X
             | Amount::ThatMany
             | Amount::Carried
             | Amount::ThoseOf(_)
-            | Amount::Count(_)
             | Amount::Power(_)
             | Amount::Toughness(_)
             | Amount::ManaValue(_)

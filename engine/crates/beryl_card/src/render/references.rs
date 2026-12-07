@@ -530,6 +530,7 @@ impl Ctx {
             Amount::Count(objects) => format!("the number of {}", self.counted_objects(*objects)),
             Amount::Times(n, amount) => format!("{n} times {}", self.amount(*amount)),
             Amount::Plus(n, amount) => format!("{} plus {n}", self.amount(*amount)),
+            Amount::DividedBy { of, by } => self.divided_amount(*of, by),
             Amount::Half { of, round_up } => self.half(*of, round_up),
             Amount::CardTypesAmong(objects) => format!(
                 "the number of card types among {}",
@@ -627,6 +628,7 @@ impl Ctx {
             ),
             other @ (Amount::Carried
             | Amount::Times(..)
+            | Amount::DividedBy { .. }
             | Amount::Half { .. }
             | Amount::Plus(..)
             | Amount::CardTypesAmong(_)
@@ -674,6 +676,7 @@ impl Ctx {
             } if unit == "life" => self.amount(amount),
             other @ (Amount::ThoseOf(_)
             | Amount::Times(..)
+            | Amount::DividedBy { .. }
             | Amount::Half { .. }
             | Amount::Plus(..)
             | Amount::CardTypesAmong(_)

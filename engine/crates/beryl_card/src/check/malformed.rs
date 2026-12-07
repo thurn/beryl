@@ -13,6 +13,8 @@ use crate::{
 /// What is wrong with a definition.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Malformed {
+    /// An [`Amount::DividedBy`] has a zero divisor.
+    ZeroDivisor,
     /// A single-faced card or meld component defines a different number of faces.
     ExpectedOneFace,
     /// A card with an alternate set of printed characteristics lacks exactly two faces.
@@ -155,6 +157,7 @@ impl Malformed {
     #[allow(clippy::too_many_lines)] // One exhaustive match, a message per variant.
     pub const fn says(self) -> &'static str {
         match self {
+            Malformed::ZeroDivisor => "`Amount::DividedBy` requires a positive divisor in `by`",
             Malformed::ExpectedOneFace => {
                 "this card's shape takes exactly one `Face`: remove the extra faces from `card(...)`, or pass the card's printed shape to `card_with_shape`"
             }

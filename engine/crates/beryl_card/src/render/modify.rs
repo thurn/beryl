@@ -6,11 +6,16 @@
 
 use super::Ctx;
 use super::abilities::{a_types, land_types, other_types, possessive};
-use super::words::{colors, keywords, list, protection, pt_change, types, with_article};
+use super::filters::{Kind, zone_name};
+use super::references::mentions_owner;
+use super::words::{
+    colors, keywords, list, number, plural, protection, pt_change, types, with_article,
+};
 use crate::characteristics::Types;
 use crate::continuous::Modification;
 use crate::effect::Amount;
 use crate::effect::{Objects, Players};
+use crate::ids::Zone;
 
 /// One part of the effect in words: a whole clause, or what the objects do, said after them.
 enum Said {
@@ -23,6 +28,34 @@ impl Ctx {
     /// you control", "+2/+2 for each Aura attached to it", "+X/+X", or "+X/+X, where X is
     /// [amount]".
     pub(super) fn pt_by(&mut self, power: Amount, toughness: Amount) -> String {
+        let scaled_count = |amount: Amount| match amount {
+            Amount::Times(
+                n,
+                Amount::DividedBy {
+                    of: Amount::Count(objects),
+                    by,
+                },
+            ) => Some((n, **objects, *by)),
+            Amount::DividedBy {
+                of: Amount::Count(objects),
+                by,
+            } => Some((1, **objects, by)),
+            _ => None,
+        };
+        if let Some((n, objects, by)) = scaled_count(power)
+            && let Some(toughness) = if power == toughness {
+                Some(n)
+            } else if let Amount::Fixed(0) = toughness {
+                Some(0)
+            } else {
+                scaled_count(toughness).and_then(|(m, other, divisor)| {
+                    (objects == other && by == divisor).then_some(m)
+                })
+            }
+            && let Some(group) = self.counted_group(objects, by)
+        {
+            return format!("+{n}/+{toughness} for every {group}");
+        }
         if power != toughness {
             return format!(
                 "+X/+Y, where X is {} and Y is {}",
@@ -40,6 +73,38 @@ impl Ctx {
             return "+X/+X".to_owned();
         }
         format!("+X/+X, where X is {}", self.amount(power))
+    }
+
+    /// A group of objects counted in one increment, such as "seven cards in your graveyard".
+    fn counted_group(&mut self, objects: Objects, size: u8) -> Option<String> {
+        let (kind, filter, location) = match objects {
+            Objects::InZoneOf {
+                zone,
+                players,
+                filter,
+            } => (
+                Kind::Card(None),
+                filter,
+                format!(" in {} {}", self.possessive(*players), zone_name(zone)),
+            ),
+            Objects::All { zone, filter } => (
+                Kind::of_zone(zone),
+                filter,
+                if matches!(zone, Zone::Battlefield | Zone::Stack) || mentions_owner(filter) {
+                    String::new()
+                } else {
+                    format!(" in all {}", plural(zone_name(zone)))
+                },
+            ),
+            _ => return None,
+        };
+        let noun = self.noun(filter, kind);
+        let things = if size == 1 {
+            noun.singular(kind)
+        } else {
+            noun.plural(kind)
+        };
+        Some(format!("{} {things}{location}", number(size)))
     }
 
     /// What a resolving spell's continuous effect does, its parts in one sentence with its

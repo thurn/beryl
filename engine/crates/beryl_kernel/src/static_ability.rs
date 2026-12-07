@@ -221,9 +221,10 @@ fn is_its_mana_value(amount: &Amount) -> bool {
 /// cards in graveyards, which no layer changes.
 fn read_as_the_layer_applies(amount: &Amount) -> Result<(), Unapplied> {
     match *amount {
-        Amount::Times(_, amount) | Amount::Plus(_, amount) | Amount::Half { of: amount, .. } => {
-            read_as_the_layer_applies(amount)
-        }
+        Amount::Times(_, amount)
+        | Amount::Plus(_, amount)
+        | Amount::DividedBy { of: amount, .. }
+        | Amount::Half { of: amount, .. } => read_as_the_layer_applies(amount),
         Amount::Count(&Objects::All {
             zone: Zone::Battlefield,
             filter,
@@ -232,7 +233,11 @@ fn read_as_the_layer_applies(amount: &Amount) -> Result<(), Unapplied> {
         // A move into or out of a graveyard marks the results stale while a permanent
         // reads them ([`Inputs::GRAVEYARDS`]).
         Amount::Fixed(_) => Ok(()),
-        Amount::CardTypesAmong(objects) if GraveyardScope::of(objects).is_some() => Ok(()),
+        Amount::Count(objects) | Amount::CardTypesAmong(objects)
+            if GraveyardScope::of(objects).is_some() =>
+        {
+            Ok(())
+        }
         Amount::X
         | Amount::ThatMany
         | Amount::Carried

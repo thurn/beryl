@@ -21,8 +21,9 @@ use beryl_card::{Amount, Filter, Modification, Objects, Players, Types, Words, Z
 use crate::filter::Evaluate;
 use crate::ids::Seat;
 use crate::layout::Layout;
+use crate::object::Flag;
 use crate::player_set::PlayerSet;
-use crate::state::State;
+use crate::state::{State, ZoneKey};
 use crate::static_ability::GraveyardScope;
 use crate::table::{Capability, GameTable};
 
@@ -114,6 +115,7 @@ impl<L: Layout> State<L> {
             // Card factors are `u8` and battlefield counts fit in `u16`, so `usize` cannot overflow.
             Amount::Times(n, amount) => usize::from(n) * self.defined(t, amount, you, words),
             Amount::Plus(n, amount) => self.defined(t, amount, you, words) + usize::from(n),
+            Amount::DividedBy { of, by } => self.defined(t, of, you, words) / usize::from(by),
             Amount::Half { of, round_up } => {
                 let whole = self.defined(t, of, you, words);
                 if round_up {
@@ -134,6 +136,10 @@ impl<L: Layout> State<L> {
                     .filter(|&&slot| filter.matches(self, t, slot, you, words))
                     .count()
             }
+            Amount::Count(objects) => self.cards_in_graveyard_scope(
+                GraveyardScope::of(objects).expect("card table checks graveyard amounts"),
+                you,
+            ),
             Amount::CardTypesAmong(objects) => self.card_types_in_graveyard_scope(
                 t,
                 GraveyardScope::of(objects).expect("card table checks graveyard amounts"),
@@ -143,7 +149,6 @@ impl<L: Layout> State<L> {
             | Amount::ThatMany
             | Amount::Carried
             | Amount::ThoseOf(_)
-            | Amount::Count(_)
             | Amount::Power(_)
             | Amount::Toughness(_)
             | Amount::ManaValue(_)
@@ -162,6 +167,40 @@ impl<L: Layout> State<L> {
                 "the card table refuses an amount a characteristic-defining ability cannot read"
             ),
         }
+    }
+
+    /// Counts cards in the named graveyards, counting a shared graveyard once.
+    /// The ordered piles give the count by length. Only objects in the shared slot pool
+    /// can be temporary noncards (see [CR 111.6]: "A token isn't a card").
+    ///
+    /// [CR 111.6]: https://yawgatog.com/resources/magic-rules/#R1116
+    #[cold]
+    #[inline(never)]
+    pub fn cards_in_graveyard_scope(&self, scope: GraveyardScope, you: Option<Seat>) -> usize {
+        let piles = match scope {
+            GraveyardScope::All => self.zone_owners(Zone::Graveyard),
+            GraveyardScope::Controller => you.map_or(PlayerSet::NOBODY, PlayerSet::only),
+        };
+        let len: usize = piles
+            .in_seat_order()
+            .map(|seat| self.graveyard(seat).len())
+            .sum();
+        if len == 0 {
+            return 0;
+        }
+        let noncards: usize = piles
+            .in_seat_order()
+            .map(|seat| {
+                let pool = self.zone(ZoneKey::Of(seat, Zone::Graveyard)) & L::TOKEN_POOL;
+                pool.iter()
+                    .filter(|&slot| {
+                        let object = self.object(slot);
+                        object.is_token() || object.flags().has(Flag::Copy)
+                    })
+                    .count()
+            })
+            .sum();
+        len - noncards
     }
 
     /// The number of distinct card types across all graveyards.
@@ -271,8 +310,9 @@ mod tests {
     use crate::format::Format;
     use crate::ids::Seat;
     use crate::layout::Small;
+    use crate::object::Flag;
     use crate::profile::Profile;
-    use crate::state::State;
+    use crate::state::{State, ZoneKey};
     use crate::table::{CardTable, GameTable};
 
     static HUGE_POWER: CardDef = CardDef {

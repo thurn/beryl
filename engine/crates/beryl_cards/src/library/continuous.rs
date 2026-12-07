@@ -383,3 +383,20 @@ const ANTHEM_BATTLEFIELD: [&str; 10] = {
     cards[0] = props::VANILLA.card;
     cards
 };
+
+/// Milling three cards takes the controller across the first seven-card threshold.
+pub const GRAVEYARD_GROUPS: &[Scenario] =
+    &[
+        Scenario::new("The enters trigger reaches seven cards in its controller's graveyard")
+            .battlefield(P0, &[names::SWAMP])
+            .graveyard(P0, &[names::SWAMP; 4])
+            .library(P0, &[names::ISLAND; 4])
+            .hand(P0, &[names::DARK_MATTER_MANIPULATOR])
+            .actions(&[
+                ME.casts(names::DARK_MATTER_MANIPULATOR),
+                Resolve,
+                ME.pt(names::DARK_MATTER_MANIPULATOR, 1, 2),
+                Resolve,
+                ME.pt(names::DARK_MATTER_MANIPULATOR, 3, 2),
+            ]),
+    ];

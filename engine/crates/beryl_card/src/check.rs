@@ -646,7 +646,9 @@ impl Scope<'_> {
                 _ => Err(Malformed::CastBefore),
             },
             Amount::Count(objects) | Amount::CardTypesAmong(objects) => self.objects(objects),
-            Amount::Times(_, amount)
+            Amount::DividedBy { by: 0, .. } => Err(Malformed::ZeroDivisor),
+            Amount::DividedBy { of: amount, .. }
+            | Amount::Times(_, amount)
             | Amount::Plus(_, amount)
             | Amount::Half { of: amount, .. } => self.amount(amount),
             Amount::Life(players)

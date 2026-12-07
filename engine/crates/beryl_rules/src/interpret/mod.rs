@@ -582,6 +582,7 @@ fn own_amount<L: Layout>(s: &State<L>, you: Seat, amount: Amount) -> Option<u8> 
         | Amount::ThoseOf(_)
         | Amount::Count(_)
         | Amount::Times(..)
+        | Amount::DividedBy { .. }
         | Amount::Half { .. }
         | Amount::Plus(..)
         | Amount::CardTypesAmong(_)

@@ -45,6 +45,7 @@ mod delayed;
 mod designations;
 mod devoid;
 mod discard;
+mod divided_amount;
 mod divided_damage;
 mod draw_limit;
 mod drawn;

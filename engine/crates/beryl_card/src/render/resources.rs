@@ -147,6 +147,7 @@ impl Ctx {
             | Amount::ThoseOf(_)
             | Amount::Count(_)
             | Amount::Times(..)
+            | Amount::DividedBy { .. }
             | Amount::Half { .. }
             | Amount::Plus(..)
             | Amount::CardTypesAmong(_)
@@ -185,6 +186,7 @@ impl Ctx {
             | Amount::ThoseOf(_)
             | Amount::Count(_)
             | Amount::Times(..)
+            | Amount::DividedBy { .. }
             | Amount::Half { .. }
             | Amount::Plus(..)
             | Amount::CardTypesAmong(_)
@@ -242,6 +244,7 @@ impl Ctx {
                         | Amount::Count(_)
                         | Amount::Times(..)
                         | Amount::Plus(..)
+                        | Amount::DividedBy { .. }
                         | Amount::Half { .. }
                         | Amount::CardTypesAmong(_)
                         | Amount::Power(_)
@@ -285,6 +288,15 @@ impl Ctx {
     pub(super) fn devotion(&mut self, players: Players, colors: crate::Colors) -> String {
         let colors = super::words::list(&super::words::colors(colors), "and");
         format!("{} devotion to {colors}", self.possessive(players))
+    }
+
+    /// An amount divided by a printed divisor, rounded down.
+    pub(super) fn divided_amount(&mut self, of: Amount, by: u8) -> String {
+        format!(
+            "{} divided by {}, rounded down",
+            self.amount(of),
+            number(by)
+        )
     }
 
     /// "Half [amount], rounded up" ([`Amount::Half`]).
@@ -408,6 +420,7 @@ impl Ctx {
                 | Amount::ThoseOf(_)
                 | Amount::Count(_)
                 | Amount::Times(..)
+                | Amount::DividedBy { .. }
                 | Amount::Half { .. }
                 | Amount::Plus(..)
                 | Amount::CardTypesAmong(_)
@@ -538,6 +551,7 @@ fn instead_condition(terms: &[Term]) -> Option<crate::Condition> {
             | Amount::Count(_)
             | Amount::Times(..)
             | Amount::Plus(..)
+            | Amount::DividedBy { .. }
             | Amount::Half { .. }
             | Amount::CardTypesAmong(_)
             | Amount::Power(_)

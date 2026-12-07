@@ -157,6 +157,8 @@ pub enum Amount {
     ///
     /// [CR 707.10]: https://yawgatog.com/resources/magic-rules/#R70710
     ManaSpent(Objects),
+    /// The nonnegative value of `of` divided by `by`, rounded down.
+    DividedBy { of: &'static Amount, by: u8 },
 }
 
 impl Amount {
@@ -176,6 +178,7 @@ impl Amount {
             }
             Amount::Times(_, amount)
             | Amount::Plus(_, amount)
+            | Amount::DividedBy { of: amount, .. }
             | Amount::Half { of: amount, .. } => amount.needs_a_resolution(),
             Amount::PlayerCounters(players, _)
             | Amount::Life(players)
@@ -219,6 +222,7 @@ impl Amount {
             Amount::Count(objects) | Amount::CardTypesAmong(objects) => objects.names_paid(),
             Amount::Times(_, amount)
             | Amount::Plus(_, amount)
+            | Amount::DividedBy { of: amount, .. }
             | Amount::Half { of: amount, .. } => amount.names_paid(),
             Amount::Life(players)
             | Amount::Devotion { players, .. }

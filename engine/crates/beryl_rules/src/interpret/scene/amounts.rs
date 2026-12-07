@@ -146,6 +146,10 @@ impl<L: Layout> Scene<'_, L> {
                 .value(*amount)?
                 .checked_add(n.into())
                 .ok_or(Full::here())?,
+            // [CR 107.1a](https://yawgatog.com/resources/magic-rules/#R1071a): "If a spell
+            // or ability could generate a fractional number, the spell or ability will tell
+            // you whether to round up or down."
+            Amount::DividedBy { of, by } => self.value(*of)?.max(0) / i64::from(by),
             Amount::Half { of, round_up } => round_half(self.value(*of)?, round_up),
             // See CR 300.1: each card type once, among the cards: a token is none (see CR 108.2).
             // A union of types, the same in any order the cards are read.

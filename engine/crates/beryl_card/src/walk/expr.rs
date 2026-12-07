@@ -116,6 +116,7 @@ impl Amount {
             Amount::Count(objects) | Amount::CardTypesAmong(objects) => objects.walk(visit),
             Amount::Times(_, amount)
             | Amount::Plus(_, amount)
+            | Amount::DividedBy { of: amount, .. }
             | Amount::Half { of: amount, .. } => amount.walk(visit),
             Amount::Life(players)
             | Amount::Devotion { players, .. }

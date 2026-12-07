@@ -309,6 +309,7 @@ fn counted(amount: &Amount) -> Option<Counted> {
         | Amount::ThoseOf(_)
         | Amount::Count(_)
         | Amount::Times(..)
+        | Amount::DividedBy { .. }
         | Amount::Half { .. }
         | Amount::Plus(..)
         | Amount::Power(_)

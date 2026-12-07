@@ -176,6 +176,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         names::BLOOD_MOON,
         continuous::SETTING_LAND_TYPES,
     ),
+    (
+        "continuous",
+        names::DARK_MATTER_MANIPULATOR,
+        continuous::GRAVEYARD_GROUPS,
+    ),
     ("continuous", names::DRYAD_ARBOR, continuous::LAND_CREATURE),
     ("continuous", names::GLORIOUS_ANTHEM, continuous::ANTHEM),
     (

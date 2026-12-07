@@ -11,7 +11,7 @@ mod reads;
 use beryl_kernel::derive::Rederive;
 use beryl_kernel::static_ability::{self, GraveyardScope};
 
-use beryl_card::{Amount, Modification, Words};
+use beryl_card::{Amount, Modification, Words, Zone};
 
 use crate::bitboard::Bitboard;
 use crate::card::Objects;
@@ -477,6 +477,9 @@ fn defined<L: Layout>(
         Amount::Plus(n, amount) => defined(s, t, amount, by, member)?
             .checked_add(usize::from(n))
             .ok_or(Full::here())?,
+        Amount::DividedBy { of, by: divisor } => {
+            defined(s, t, of, by, member)? / usize::from(divisor)
+        }
         Amount::Half { of, round_up } => {
             let whole = defined(s, t, of, by, member)?;
             if round_up {
@@ -485,7 +488,10 @@ fn defined<L: Layout>(
                 whole / 2
             }
         }
-        Amount::Count(&Objects::All { filter, .. }) => {
+        Amount::Count(&Objects::All {
+            zone: Zone::Battlefield,
+            filter,
+        }) => {
             if s.has_stacks() {
                 let battlefield = s.battlefield();
                 (0..battlefield.len())
@@ -501,6 +507,10 @@ fn defined<L: Layout>(
                     .count()
             }
         }
+        Amount::Count(objects) => s.cards_in_graveyard_scope(
+            GraveyardScope::of(objects).expect("card table checks graveyard amounts"),
+            Some(by.you),
+        ),
         Amount::CardTypesAmong(objects) => s.card_types_in_graveyard_scope(
             t,
             GraveyardScope::of(objects).expect("card table checks graveyard amounts"),
@@ -510,7 +520,6 @@ fn defined<L: Layout>(
         | Amount::ThatMany
         | Amount::Carried
         | Amount::ThoseOf(_)
-        | Amount::Count(_)
         | Amount::Power(_)
         | Amount::Toughness(_)
         | Amount::ManaValue(_)

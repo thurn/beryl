@@ -39,7 +39,7 @@ const fn enchantment(abilities: &'static [Ability]) -> Face {
 
 /// "All creatures lose all abilities and have base power and toughness 1/1": one effect, in
 /// layers 6 and 7b.
-static HUMBLE: CardDef = CardDef {
+pub(super) static HUMBLE: CardDef = CardDef {
     name: "Test Humble",
     shape: beryl_card::definition::Shape::Single,
     faces: &[enchantment(&[Ability::static_ability(&LayerSpec {

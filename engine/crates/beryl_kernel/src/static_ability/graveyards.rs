@@ -1,10 +1,10 @@
-//! Which graveyards a static ability's card-type count can read.
+//! Which graveyards a static ability's count can read.
 //!
 //! Implements: none. Classifies the object sets supported by the layer evaluator.
 
 use beryl_card::{Filter, Objects, Players, Zone};
 
-/// The graveyards a static ability can count card types in.
+/// The graveyards a static ability can count cards or card types in.
 #[derive(Clone, Copy)]
 pub enum GraveyardScope {
     All,

@@ -345,6 +345,7 @@ impl Ctx {
             | Amount::ThoseOf(_)
             | Amount::Count(_)
             | Amount::Times(..)
+            | Amount::DividedBy { .. }
             | Amount::Half { .. }
             | Amount::Plus(..)
             | Amount::CardTypesAmong(_)

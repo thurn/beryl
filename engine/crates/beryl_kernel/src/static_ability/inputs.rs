@@ -121,16 +121,18 @@ fn affected_mentions(affected: Objects, mentions: fn(beryl_card::Filter) -> bool
 /// Whether the layers' reading of `amount` counts cards in graveyards.
 fn reads_graveyards(amount: &Amount) -> bool {
     match amount {
-        Amount::CardTypesAmong(objects) => GraveyardScope::of(objects).is_some(),
-        Amount::Times(_, amount) | Amount::Plus(_, amount) | Amount::Half { of: amount, .. } => {
-            reads_graveyards(amount)
+        Amount::Count(objects) | Amount::CardTypesAmong(objects) => {
+            GraveyardScope::of(objects).is_some()
         }
+        Amount::Times(_, amount)
+        | Amount::Plus(_, amount)
+        | Amount::DividedBy { of: amount, .. }
+        | Amount::Half { of: amount, .. } => reads_graveyards(amount),
         Amount::Fixed(_)
         | Amount::X
         | Amount::ThatMany
         | Amount::Carried
         | Amount::ThoseOf(_)
-        | Amount::Count(_)
         | Amount::Power(_)
         | Amount::Toughness(_)
         | Amount::ManaValue(_)
