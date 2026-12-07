@@ -183,7 +183,13 @@ fn preclaim_codex_releases_back_off_exponentially_and_recover_after_cooldown() {
         "0199a1b2-c3d4-7e5f-8a9b-000000000004",
         "0199a1b2-c3d4-7e5f-8a9b-000000000005",
     ];
-    let expected_cooldowns = [5.0 * 60.0, 15.0 * 60.0, 30.0 * 60.0, 60.0 * 60.0, 60.0 * 60.0];
+    let expected_cooldowns = [
+        5.0 * 60.0,
+        15.0 * 60.0,
+        30.0 * 60.0,
+        60.0 * 60.0,
+        60.0 * 60.0,
+    ];
 
     let mut now = 10.0;
     for (index, (thread, cooldown)) in threads.into_iter().zip(expected_cooldowns).enumerate() {

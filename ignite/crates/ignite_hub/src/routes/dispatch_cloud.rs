@@ -203,7 +203,8 @@ fn count_provider(sessions: &[OpenCloudSession], provider: CloudProvider) -> u32
 /// Cooldowns after repeated pre-claim Codex Cloud releases on the same ticket within 24 hours:
 /// 5 min after the first, 15 min after the second, 30 min after the third, and 60 min after
 /// the fourth or more.
-const CODEX_PRECLAIM_BACKOFF_SECONDS: [f64; 4] = [5.0 * 60.0, 15.0 * 60.0, 30.0 * 60.0, 60.0 * 60.0];
+const CODEX_PRECLAIM_BACKOFF_SECONDS: [f64; 4] =
+    [5.0 * 60.0, 15.0 * 60.0, 30.0 * 60.0, 60.0 * 60.0];
 
 /// Recent pre-claim Codex Cloud releases for one ticket within the last 24 hours.
 struct CodexPreclaimReleases {
