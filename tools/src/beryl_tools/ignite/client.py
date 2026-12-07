@@ -720,6 +720,7 @@ LISTS: dict[str, Callable[[], list[Listed]]] = {
         Listed(f"client-clippy:{n}", [f"crate:{n}"]) for n in packages()
     ],
     "client-windows-build": lambda: [Listed(_windows().CHECK)],
+    "client-windows-test": lambda: _windows().test_checks(),
     "client-source": lambda: [
         Listed(f"client-source:{name}", SOURCE_INPUTS[name]) for name in SOURCE_RULES
     ],
@@ -736,6 +737,7 @@ RUNS: dict[str, Callable[[list[str]], list[Result]]] = {
     "client-format": format_run,
     "client-clippy": clippy_run,
     "client-windows-build": lambda c: _windows().run(WORKSPACE, c),
+    "client-windows-test": lambda c: _windows().run_tests(WORKSPACE, c),
     "client-source": source_run,
     "client-validation": lambda c: _validation().run(DEBUG, c),
     INTERFACE_FAMILY: interface_run,

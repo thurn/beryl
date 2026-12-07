@@ -63,7 +63,7 @@ client *args:
 mobile-setup *args:
     {{ by }} mobile-setup "$@"
 
-# Install what cross-building the client for Windows needs: Rust target, cargo-xwin, LLVM, the SDK
+# Install the Windows cross-build tools and, on Linux, Wine for the Windows tests
 [group('app')]
 windows-setup:
     {{ by }} windows-setup

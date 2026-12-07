@@ -1,6 +1,6 @@
-//! Compiles `tests/c/header.c`, the C program that tests `include/beryl_client.h`, and links it into
-//! the test targets only, so that neither the phone libraries nor the desktop binary contain
-//! it. A phone build compiles nothing: its tests do not run.
+//! Compiles `tests/c/header.c`, the C program that tests `include/beryl_client.h`, into a static
+//! library. The integration test that calls it links it. A phone build compiles nothing because
+//! its tests do not run.
 //!
 //! It also sets `BERYL_COMMIT`, the commit the binary is built from, which a bug report records:
 //! a bundled app runs from no checkout, so it cannot ask git when it runs. A release build gives
@@ -22,17 +22,18 @@ fn main() {
     if target == "ios" || target == "android" {
         return;
     }
-    let objects = cc::Build::new()
+    cc::Build::new()
         .file("tests/c/header.c")
         .include("include")
         .warnings(true)
         .extra_warnings(true)
         .warnings_into_errors(true)
         .cargo_metadata(false)
-        .compile_intermediates();
-    for object in objects {
-        println!("cargo:rustc-link-arg-tests={}", object.display());
-    }
+        .compile("beryl_client_header_test");
+    // Passing the C object to every test made the MSVC linker require the client's C exports
+    // even in test binaries that never link beryl_client.
+    let out_dir = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo output"));
+    println!("cargo:rustc-link-search=native={}", out_dir.display());
 }
 
 fn git(args: &[&str]) -> Option<String> {

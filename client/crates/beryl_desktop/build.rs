@@ -66,8 +66,8 @@ fn compile_shared(
             .arg("/WX")
             .arg(format!("/I{}", include.display()))
             .arg(src)
-            .arg(format!("/Fo:{}", obj.display()))
-            .arg(format!("/Fe:{}", out_path.display()));
+            .arg(format!("/Fo{}", obj.display()))
+            .arg(format!("/Fe{}", out_path.display()));
     } else {
         cmd.arg("-shared");
         if target != "windows" {

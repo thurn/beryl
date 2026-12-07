@@ -4,6 +4,7 @@
 
 use std::ffi::{CString, c_void};
 use std::path::Path;
+use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
@@ -207,9 +208,32 @@ fn run_client_cycle(dir: &Path, generation: u64) {
     );
 }
 
+/// The worker count is process-wide. Run each close test in a process where other tests cannot
+/// start a session between a client's close and the assertion that its workers stopped.
+fn isolated(test: &str) -> bool {
+    const CHILD: &str = "BERYL_CLOSE_TEST_CHILD";
+    if std::env::var_os(CHILD).is_some() {
+        return true;
+    }
+    let output = Command::new(std::env::current_exe().expect("the test binary"))
+        .args(["--exact", test])
+        .env(CHILD, "1")
+        .output()
+        .expect("the close test runs in a child process");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && stdout.contains("1 passed"),
+        "the isolated close test failed:\n{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    false
+}
+
 #[test]
 fn close_leaves_no_threads_and_a_second_client_starts_cleanly() {
-    let _hook = super::write_failures::hook_lock();
+    if !isolated("close::close_leaves_no_threads_and_a_second_client_starts_cleanly") {
+        return;
+    }
     let root = tempfile::tempdir().expect("temp dir for close test");
     run_client_cycle(&root.path().join("first"), 1);
     run_client_cycle(&root.path().join("second"), 2);
@@ -218,7 +242,9 @@ fn close_leaves_no_threads_and_a_second_client_starts_cleanly() {
 #[test]
 #[allow(unsafe_code)]
 fn closing_a_failed_client_stops_all_workers_and_wakes() {
-    let _hook = super::write_failures::hook_lock();
+    if !isolated("close::closing_a_failed_client_stops_all_workers_and_wakes") {
+        return;
+    }
     let root = tempfile::tempdir().expect("temp dir for failed close test");
     let app_dir = root.path().join("failed-app");
     std::fs::create_dir_all(&app_dir).expect("app data dir is created");

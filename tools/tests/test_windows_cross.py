@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import tomllib
 import zipfile
@@ -10,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from beryl_tools import windows_cross
-from beryl_tools.client import packaging
+from beryl_tools.client import pack, packaging
 from beryl_tools.ignite import client as client_adapter
 from beryl_tools.ignite import client_windows
 
@@ -122,4 +123,98 @@ def test_client_windows_build_uses_dedicated_product_and_narrow_inputs(
     assert client_adapter.main(["client-windows-build", "build"]) == 0
     assert seen == [
         (client_windows.command(client_adapter.WORKSPACE), client_adapter.WORKSPACE)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("version", "compatible"),
+    [
+        ("wine-10.0", False),
+        ("wine-11.15 (Staging)", False),
+        ("wine-11.16 (Staging)", True),
+        ("wine-11.23 (Staging)", True),
+    ],
+)
+def test_system_wine_must_support_windows_unix_sockets(
+    version: str, compatible: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    wine: str = "/usr/bin/wine"
+    monkeypatch.setattr(windows_cross.shutil, "which", lambda _: wine)
+
+    def fake_run(
+        command: list[str], **_options: object
+    ) -> subprocess.CompletedProcess[str]:
+        assert command == [wine, "--version"]
+        return subprocess.CompletedProcess(command, 0, version)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    assert windows_cross.system_wine() == (Path(wine) if compatible else None)
+
+
+def test_windows_test_runs_the_requested_crates_under_wine(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    prefix: Path = tmp_path / "prefix"
+    prefix.mkdir()
+    (prefix / "system.reg").touch()
+    wine: Path = tmp_path / "bin" / "wine"
+    monkeypatch.setattr(windows_cross, "missing", lambda: None)
+    monkeypatch.setattr(windows_cross, "environment", lambda: {"PATH": "tools"})
+    monkeypatch.setattr(windows_cross, "wine_executable", lambda: wine)
+    monkeypatch.setattr(windows_cross, "wine_prefix", lambda: prefix)
+    monkeypatch.delenv("IGNITE_RESULTS", raising=False)
+    assert client_adapter.main(["client-windows-test", "list"]) == 0
+    assert {
+        json.loads(line)["check"] for line in capsys.readouterr().out.splitlines()
+    } == {f"client-windows-test:{crate}" for crate in client_windows.TEST_CRATES}
+
+    workspace: Path = client_adapter.WORKSPACE
+    seen: list[tuple[str, object]] = []
+    recorded: Path = tmp_path / "recordings.bin"
+    windows_path: str = r"Z:\tmp\recordings.bin"
+
+    def fake_record(binary: Path) -> Path:
+        assert binary == workspace / "target" / "debug" / "record"
+        return recorded
+
+    monkeypatch.setattr(pack, "record", fake_record)
+
+    def fake_run(
+        command: list[str], *, env: dict[str, str], **options: object
+    ) -> subprocess.CompletedProcess[str]:
+        if command[0] == str(wine):
+            assert command == [str(wine), "winepath", "-w", str(recorded)]
+            return subprocess.CompletedProcess(command, 0, f"{windows_path}\n")
+        assert command[:3] == ["cargo", "xwin", "test"]
+        assert command[command.index("--target") + 1] == windows_cross.TARGET
+        assert command[command.index("--target-dir") + 1] == str(
+            workspace / "target" / "windows-build"
+        )
+        assert env[windows_cross.WINE_RUNNER] == str(wine)
+        assert env["WINEPREFIX"] == str(prefix)
+        assert env["WINEDEBUG"] == "-all"
+        crate = command[command.index("-p") + 1]
+        if crate == "beryl_client":
+            assert env[pack.PACK_ENV] == windows_path
+        seen.append((crate, options["cwd"]))
+        return subprocess.CompletedProcess[str](
+            command, 1 if crate == "beryl_net" else 0, "test output\n"
+        )
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    checks = [
+        "client-windows-test:beryl_net",
+        "client-windows-test:beryl_telemetry",
+        "client-windows-test:beryl_client",
+    ]
+    assert client_adapter.main(["client-windows-test", "run", *checks]) == 1
+    assert seen == [
+        ("beryl_net", workspace.parent / "engine"),
+        ("beryl_telemetry", workspace),
+        ("beryl_client", workspace),
+    ]
+    assert [json.loads(line) for line in capsys.readouterr().out.splitlines()] == [
+        {"check": checks[0], "outcome": "fail", "message": "test output"},
+        {"check": checks[1], "outcome": "pass"},
+        {"check": checks[2], "outcome": "pass"},
     ]

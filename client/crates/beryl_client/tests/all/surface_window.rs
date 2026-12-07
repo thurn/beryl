@@ -140,7 +140,7 @@ fn a_metal_layer_attaches_draws_and_attaches_again_after_it_is_lost() {
 /// A hidden window of a class this test registers, and the module that made it.
 #[cfg(windows)]
 #[allow(unsafe_code)]
-fn hidden_window() -> (*mut c_void, *mut c_void) {
+fn hidden_window() -> Option<(*mut c_void, *mut c_void)> {
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, RegisterClassW, WNDCLASSW, WS_OVERLAPPEDWINDOW,
@@ -171,8 +171,14 @@ fn hidden_window() -> (*mut c_void, *mut c_void) {
             instance,
             std::ptr::null(),
         );
+        if window.is_null() && beryl_net::under_wine() {
+            println!(
+                "skipping the presentation test: Wine could not create a Win32 window (CreateWindowExW)"
+            );
+            return None;
+        }
         assert!(!window.is_null(), "the window is made");
-        (window, instance)
+        Some((window, instance))
     }
 }
 
@@ -183,7 +189,9 @@ fn a_second_client_draws_in_a_window_after_the_first_closed() {
     use beryl_client::ffi::BERYL_WINDOW_WIN32;
     use windows_sys::Win32::UI::WindowsAndMessaging::DestroyWindow;
 
-    let (window, instance) = hidden_window();
+    let Some((window, instance)) = hidden_window() else {
+        return;
+    };
     let first = computer_client("surface-window-win32-first");
     // SAFETY: each client is used on this thread only, and the window outlives both.
     unsafe {

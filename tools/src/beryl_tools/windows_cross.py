@@ -1,10 +1,11 @@
-"""Cross-compiling the desktop client for Windows (`x86_64-pc-windows-msvc`) on Linux or macOS.
+"""Cross-compiling the desktop client for Windows and running its tests on Linux.
 
 `cargo-xwin` downloads Microsoft's C runtime and Windows SDK and sets Cargo up to link with
 `lld-link` and compile C and C++ with `clang-cl`. `just windows-setup` installs what it needs
 without sudo, `just bundle --target windows` builds and packages the release app, and the
 `client-windows-build` check builds the debug app, so a Windows-only compile or link error is
-found on a machine that does not run Windows.
+found on a machine that does not run Windows. On Linux, setup also installs Wine so the
+`client-windows-test` check can run the Windows tests.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import argparse
 import hashlib
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -52,6 +54,14 @@ LLVM_ARCHIVES: dict[str, tuple[str, str]] = {
     ),
 }
 
+# Wine Staging 11.16 added the WinSock AF_UNIX stream sockets used by the live socket and
+# minidump monitor. Stable Wine 10.0 lacks them. WoW64 avoids needing 32-bit system libraries.
+WINE_VERSION = "11.23"
+WINE_ARCHIVE = f"wine-{WINE_VERSION}-staging-amd64-wow64.tar.xz"
+WINE_RELEASE = "https://github.com/Kron4ek/Wine-Builds/releases/download"
+WINE_SHA256 = "fc14d129e6c8944b2f0bfe92740ca114ddfd4c6c4b513703fb7eff6b050fcfc8"
+WINE_RUNNER = "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER"
+
 
 def llvm_root() -> Path:
     """Where a downloaded LLVM is unpacked."""
@@ -61,6 +71,46 @@ def llvm_root() -> Path:
 def xwin_cache() -> Path:
     """Where `cargo-xwin` keeps Microsoft's runtime and SDK, shared by every checkout."""
     return paths.cache_root() / "xwin"
+
+
+def wine_prefix() -> Path:
+    """Wine's Windows installation, shared by the checks on this machine."""
+    return paths.cache_root() / "wine" / "prefix"
+
+
+def system_wine() -> Path | None:
+    """A system Wine with the Staging patch for WinSock AF_UNIX."""
+    wine = shutil.which("wine")
+    if wine is None:
+        return None
+    version = subprocess.run(
+        [wine, "--version"], capture_output=True, text=True, check=False
+    )
+    match = re.match(r"wine-(\d+)\.(\d+).*\(Staging\)", version.stdout, re.IGNORECASE)
+    if version.returncode == 0 and match and (int(match[1]), int(match[2])) >= (11, 16):
+        return Path(wine)
+    return None
+
+
+def wine_root() -> Path:
+    return wine_prefix().parent / WINE_VERSION
+
+
+def wine_executable() -> Path | None:
+    """Use the system's compatible Wine, or the portable build that setup installed."""
+    return system_wine() or (
+        wine_root() / "bin" / "wine"
+        if shutil.which("wine", path=str(wine_root() / "bin"))
+        else None
+    )
+
+
+def wine_environment(wine: Path, base: dict[str, str] | None = None) -> dict[str, str]:
+    """The shared prefix and quiet diagnostics for a Wine invocation."""
+    env = dict(os.environ if base is None else base)
+    env.update(WINEPREFIX=str(wine_prefix()), WINEDEBUG="-all")
+    env["PATH"] = f"{wine.parent}{os.pathsep}{env.get('PATH', '')}"
+    return env
 
 
 def homebrew_llvm() -> Path | None:
@@ -280,12 +330,19 @@ def download_llvm() -> int:
         )
         return 1
     name, expected = archive
-    root = llvm_root()
+    return download_archive(
+        f"{LLVM_RELEASE}{LLVM_VERSION}/{name}", llvm_root(), expected
+    )
+
+
+def download_archive(url: str, root: Path, expected: str) -> int:
+    """Verify and unpack a pinned tool archive before publishing its directory."""
+    name = url.rsplit("/", 1)[-1]
     root.parent.mkdir(parents=True, exist_ok=True)
     print(f"windows-setup: downloading {name} into {root}")
     with tempfile.TemporaryDirectory(dir=root.parent) as scratch:
         file = Path(scratch) / name
-        urllib.request.urlretrieve(f"{LLVM_RELEASE}{LLVM_VERSION}/{name}", file)
+        urllib.request.urlretrieve(url, file)
         digest = hashlib.sha256()
         with file.open("rb") as stream:
             while chunk := stream.read(1 << 20):
@@ -298,7 +355,7 @@ def download_llvm() -> int:
             return 1
         unpacked = Path(scratch) / "unpacked"
         with tarfile.open(file) as tar:
-            tar.extractall(unpacked, filter="tar")
+            tar.extractall(unpacked, filter="data")
         # The archive holds one folder, named for the release.
         (inner,) = unpacked.iterdir()
         shutil.rmtree(root, ignore_errors=True)
@@ -317,8 +374,45 @@ def setup_llvm() -> int:
     return download_llvm()
 
 
+def setup_wine() -> int:
+    if sys.platform != "linux":
+        print("windows-setup: Windows tests run on Linux only")
+        return 0
+
+    # A second setup must wait until the first has installed Wine and initialized its prefix.
+    import fcntl
+
+    prefix = wine_prefix()
+    prefix.parent.mkdir(parents=True, exist_ok=True)
+    with (prefix.parent / "setup.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        wine = wine_executable()
+        if wine is None:
+            if platform.machine().lower() not in {"x86_64", "amd64"}:
+                print(
+                    "windows-setup: install Wine Staging 11.16 or later on this Linux host",
+                    file=sys.stderr,
+                )
+                return 1
+            code = download_archive(
+                f"{WINE_RELEASE}/{WINE_VERSION}/{WINE_ARCHIVE}",
+                wine_root(),
+                WINE_SHA256,
+            )
+            if code != 0:
+                return code
+            wine = wine_root() / "bin" / "wine"
+        if (prefix / "system.reg").is_file():
+            return 0
+        print(f"windows-setup: initializing Wine in {prefix}")
+        env = wine_environment(wine)
+        # Wine would otherwise prompt for Mono and Gecko, which the tests do not use.
+        env["WINEDLLOVERRIDES"] = "mscoree,mshtml="
+        return subprocess.run(["wineboot", "--init"], env=env, check=False).returncode
+
+
 def setup(_args: argparse.Namespace) -> int:
-    """Installs what a cross-build needs, skipping what is there. Needs no sudo."""
+    """Set up the cross-build and, on Linux, Wine without sudo."""
     if system.WINDOWS:
         print("windows-setup: a Windows machine builds natively; nothing to do")
         return 0
@@ -351,12 +445,13 @@ def setup(_args: argparse.Namespace) -> int:
     ).returncode
     if code == 0:
         print("windows-setup: Windows cross-build ready")
+        return setup_wine()
     return code
 
 
 def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     p = sub.add_parser(
         "windows-setup",
-        help="install what cross-building the client for Windows needs (no sudo)",
+        help="install the Windows cross-build tools and Wine on Linux (no sudo)",
     )
     p.set_defaults(func=setup)

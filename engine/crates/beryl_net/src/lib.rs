@@ -18,6 +18,25 @@
 
 use std::time::Duration;
 
+/// Reports whether this Windows process is running under Wine.
+///
+/// A test may skip a Windows API call Wine does not implement. Print the missing Wine feature
+/// when skipping and keep testing Beryl's own logic.
+#[cfg(windows)]
+#[must_use]
+#[allow(unsafe_code)]
+pub fn under_wine() -> bool {
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+
+    let ntdll: Vec<u16> = "ntdll.dll\0".encode_utf16().collect();
+    // SAFETY: ntdll is loaded for the lifetime of the process. Both names are terminated and
+    // the function pointer is only checked for presence.
+    unsafe {
+        let module = GetModuleHandleW(ntdll.as_ptr());
+        !module.is_null() && GetProcAddress(module, c"wine_get_version".as_ptr().cast()).is_some()
+    }
+}
+
 /// How long a client may wait on the network.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
@@ -103,6 +122,37 @@ pub fn registered(name: &str) -> Option<Limits> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn detects_wine_when_launched_with_the_ignite_prefix() {
+        assert_eq!(under_wine(), std::env::var_os("WINEPREFIX").is_some());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn unix_stream_sockets_exchange_a_message() {
+        use std::io::{Read, Write};
+
+        use socket2::{Domain, SockAddr, Socket, Type};
+
+        let directory = tempfile::tempdir().expect("a temporary folder for the socket");
+        let address = SockAddr::unix(directory.path().join("sock")).expect("a Winsock path");
+        let listener = Socket::new(Domain::UNIX, Type::STREAM, None).expect("an AF_UNIX listener");
+        listener.bind(&address).expect("the AF_UNIX socket binds");
+        listener.listen(1).expect("the socket listens");
+
+        let mut client = Socket::new(Domain::UNIX, Type::STREAM, None).expect("an AF_UNIX client");
+        client.connect(&address).expect("the client connects");
+        let (mut server, _) = listener.accept().expect("the listener accepts");
+        server
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .expect("the server read timeout is set");
+        client.write_all(b"Beryl").expect("the client sends");
+        let mut received = [0; 5];
+        server.read_exact(&mut received).expect("the server reads");
+        assert_eq!(&received, b"Beryl");
+    }
 
     #[test]
     fn every_client_waits_a_bounded_time() {

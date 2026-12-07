@@ -531,6 +531,7 @@ skips.native-app = "its Linux results are deferred, and in a 4-core container wi
 skips.native-swap = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's build takes 20 minutes and 14 GB beside the engine's 17 GB"
 skips.native-android = "its Linux results are deferred, and a container has no Android SDK or NDK, whose `just mobile-setup` download is several GB"
 skips.client-windows-build = "its Linux results are deferred, and a container has no cargo-xwin or Windows SDK from `just windows-setup`"
+skips.client-windows-test = "its Linux results are deferred, and a container lacks the Windows cross-build tools and Wine prefix from `just windows-setup`"
 # The cloud is not offered a ticket that names a file under these paths, and a session's
 # `ignite check` and `ignite land` refuse a change that touches one, telling the worker to release
 # the ticket with `--needs macos`. Every family these paths feed is in `skips` above, and these are
@@ -684,10 +685,9 @@ oracle = 1
 
 # The PC (12 cores, 20 threads, 32 GB, an RTX 4070 Ti) runs Ubuntu 24.04. It ran Windows 11
 # until 2026-12, so the fleet has no Windows machine: every family that lists `windows` defers
-# it. What is verified for Windows is that the desktop client compiles and links: the
-# `client-windows-build` family cross-builds it with `cargo xwin` (`just windows-setup` installs
-# that). What is not verified is anything that runs on Windows: tests, `just smoke`, DirectX 12
-# and timings. README.md lists the apt packages.
+# it. `client-windows-build` cross-builds the desktop client with `cargo xwin`, and
+# `client-windows-test` runs the Windows test binaries under Wine. `just windows-setup` installs
+# both tools. README.md lists the apt packages.
 # Oracle checks use JDK 21 and Maven from apt, built by `just oracle-setup`.
 #
 # `families` lists the checks Cygnus can run, and the landing gate runs all of them for a
@@ -719,13 +719,13 @@ families = [
   "oracle", "oracle-generated",
   "client-clippy", "client-validation", "client-test", "client-interface", "client-autoplay", "client-autoplay-explore", "client-corpus",
   "client-gate", "client-interface-frame-limits", "client-frame-trend", "client-frame-counts",
-  "client-startup-counts", "client-windows-build",
+  "client-startup-counts", "client-windows-build", "client-windows-test",
 ]
 tip_families = [
   "counts", "ignite-platform", "ignite-clippy", "native-app", "native-swap", "native-android", "pyre",
   "client-clippy", "client-validation", "client-test", "client-interface", "client-autoplay", "client-autoplay-explore", "client-corpus",
   "client-gate", "client-interface-frame-limits", "client-frame-trend", "client-frame-counts",
-  "client-startup-counts", "client-windows-build",
+  "client-startup-counts", "client-windows-build", "client-windows-test",
 ]
 
 [machine.cygnus.resources]

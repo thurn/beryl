@@ -527,7 +527,10 @@ otherwise downloads a pinned LLVM release into `$BERYL_CACHE`. The result is
 `beryl.exe` and `audio/` in a folder and a `.zip` under
 `client/target/x86_64-pc-windows-msvc/`. The `client-windows-build` check
 cross-builds the debug app, so a compile or link error that only Windows code
-has is found on Linux. Nothing here runs the app: that needs a Windows machine.
+has is found on Linux. On Linux, setup also prepares Wine Staging and a prefix
+at `$BERYL_CACHE/wine/prefix`. `ignite test client-windows-test:` runs the
+Windows host, client and telemetry test binaries under Wine, including a test of
+the AF_UNIX sockets used by the live socket and the minidump monitor.
 
 ## Threads
 

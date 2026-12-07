@@ -67,8 +67,9 @@ headlessly, the Android build and the native frame gates:
 | just, cargo-nextest | Their prebuilt binaries, or `cargo install` as above                         |
 | Ignite              | As on macOS. `ignite install` writes systemd user units for the daemon and   |
 |                     | the monitor, and enables lingering so they start at boot                     |
-| Windows cross-build | `just windows-setup` (no sudo) installs `cargo-xwin`, LLVM and the SDK;      |
-|                     | then `just bundle --target windows`                                          |
+| Windows cross-build | `just windows-setup` installs the cross-build tools and Wine without sudo.   |
+|                     | Run `just bundle --target windows` to package the app and                    |
+|                     | `ignite test client-windows-test:` to run the Windows tests.                 |
 | Android SDK and NDK | `just mobile-setup`, which downloads Google's command-line tools into        |
 |                     | `~/Android/Sdk` (or `ANDROID_HOME`) and installs the pinned packages         |
 

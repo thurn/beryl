@@ -25,6 +25,7 @@ use beryl_client::frame_log::{self, InputLine};
 use kit_ui::input::KeyCode;
 
 #[allow(unsafe_code)]
+#[link(name = "beryl_client_header_test", kind = "static")]
 unsafe extern "C" {
     /// Defined in `tests/c/header.c`: 0 when every call returned what the header says.
     fn beryl_client_header_test(data_dir: *const c_char, short_dir: *const c_char) -> i32;

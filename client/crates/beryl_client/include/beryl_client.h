@@ -30,6 +30,12 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/* The test DLLs define this before including the header so their declarations
+ * and definitions both export the functions on Windows. */
+#ifndef BERYL_API
+#define BERYL_API
+#endif
+
 #define BERYL_INTERFACE_MAJOR 2
 #define BERYL_INTERFACE_MINOR 2
 
@@ -282,33 +288,33 @@ typedef struct {
 
 /* BERYL_INTERFACE_MAJOR << 16 | BERYL_INTERFACE_MINOR, as the library was built.
  * Takes no struct, so a host can call it before anything whose layout might differ. */
-uint32_t beryl_interface_version(void);
+BERYL_API uint32_t beryl_interface_version(void);
 
 /* A static JSON object, UTF-8: {"commit": "<the build's commit>", "save_format": <n>,
  * "table_format": <n>, "settings_version": <n>}. May be called before
  * beryl_client_new and after beryl_client_close. */
-const char *beryl_build_info(void);
+BERYL_API const char *beryl_build_info(void);
 
 /* The number of threads this library started that still run. Threads the system's
  * audio and graphics frameworks start are not counted. May be called after
  * beryl_client_close. */
-uint32_t beryl_threads_running(void);
+BERYL_API uint32_t beryl_threads_running(void);
 
 /* Starts the app replaying config->fixture, or playing a live game when it is
  * NULL. NULL, after writing why to the error log, when config is NULL, its mode
  * names nothing, the recording cannot be read, or starting fails. */
-BerylClient *beryl_client_new(const BerylConfig *config);
+BERYL_API BerylClient *beryl_client_new(const BerylConfig *config);
 
 /* BERYL_STATUS_FAILED once the client has failed, else BERYL_STATUS_OK. Call it
  * after beryl_client_frame, which returns no status. */
-uint32_t beryl_client_status(BerylClient *app);
+BERYL_API uint32_t beryl_client_status(BerylClient *app);
 
 /* The host has a surface: on iOS a CAMetalLayer, kept until beryl_client_surface_lost.
  * width and height are physical pixels; scale is pixels per point. A scale that is
  * not a positive number is taken as 1, and an inset that is negative or not a
  * number as 0. BERYL_STATUS_FAILED when native_surface is NULL or cannot be used. */
-uint32_t beryl_client_surface(BerylClient *app, void *native_surface, uint32_t width,
-                              uint32_t height, float scale, BerylInsets safe_area);
+BERYL_API uint32_t beryl_client_surface(BerylClient *app, void *native_surface, uint32_t width,
+                                        uint32_t height, float scale, BerylInsets safe_area);
 
 /* A desktop host's window to draw in: for BERYL_WINDOW_APPKIT_VIEW, handle is the
  * CAMetalLayer the host made for its layer-backed view; for BERYL_WINDOW_WIN32,
@@ -320,72 +326,72 @@ uint32_t beryl_client_surface(BerylClient *app, void *native_surface, uint32_t w
  * attached for a new size, scale or insets, and after beryl_client_surface_lost to
  * attach the window again. Otherwise as beryl_client_surface. BERYL_STATUS_FAILED
  * when kind names nothing, a handle it needs is NULL, or the window cannot be used. */
-uint32_t beryl_client_surface_window(BerylClient *app, uint32_t kind, void *handle,
-                                     void *handle2, uint32_t width, uint32_t height,
-                                     float scale, BerylInsets insets);
+BERYL_API uint32_t beryl_client_surface_window(BerylClient *app, uint32_t kind, void *handle,
+                                               void *handle2, uint32_t width, uint32_t height,
+                                               float scale, BerylInsets insets);
 
 /* Draws into an offscreen target of width by height pixels at one pixel per point,
  * in place of a surface, for a host or test with no view. BERYL_STATUS_FAILED when
  * there is no GPU. */
-uint32_t beryl_client_offscreen(BerylClient *app, uint32_t width, uint32_t height);
+BERYL_API uint32_t beryl_client_offscreen(BerylClient *app, uint32_t width, uint32_t height);
 
 /* The host lost its surface, or may no longer draw in it. */
-uint32_t beryl_client_surface_lost(BerylClient *app);
+BERYL_API uint32_t beryl_client_surface_lost(BerylClient *app);
 
 /* A pointer event. Dropped before the first surface, and when its position or
  * wheel is not a finite number. */
-void beryl_client_pointer(BerylClient *app, BerylPointer event);
+BERYL_API void beryl_client_pointer(BerylClient *app, BerylPointer event);
 
 /* A pointer event whose wheel_x and wheel_y are in unit: BERYL_WHEEL_PIXELS
  * (points) or BERYL_WHEEL_LINES, which the library turns into points.
  * BERYL_STATUS_FAILED for any other unit. */
-uint32_t beryl_client_pointer_wheel(BerylClient *app, BerylPointer event, uint32_t unit);
+BERYL_API uint32_t beryl_client_pointer_wheel(BerylClient *app, BerylPointer event, uint32_t unit);
 
 /* A key event. Dropped before the first surface. */
-void beryl_client_key(BerylClient *app, BerylKey event);
+BERYL_API void beryl_client_key(BerylClient *app, BerylKey event);
 
 /* The edited field's whole new contents, UTF-8. Dropped before the first surface. */
-uint32_t beryl_client_text(BerylClient *app, const char *utf8);
+BERYL_API uint32_t beryl_client_text(BerylClient *app, const char *utf8);
 
 /* Characters typed or committed by an input method, UTF-8, inserted at the caret
  * of the field the library edits in place. Dropped before the first surface. */
-uint32_t beryl_client_text_insert(BerylClient *app, const char *utf8);
+BERYL_API uint32_t beryl_client_text_insert(BerylClient *app, const char *utf8);
 
 /* The text an input method is composing, UTF-8, shown at the caret and not yet
  * part of the field. An empty string ends the composing. */
-uint32_t beryl_client_text_preedit(BerylClient *app, const char *utf8);
+BERYL_API uint32_t beryl_client_text_preedit(BerylClient *app, const char *utf8);
 
 /* The clipboard's text, UTF-8, the answer to BERYL_REQUEST_PASTE. */
-uint32_t beryl_client_paste(BerylClient *app, const char *utf8);
+BERYL_API uint32_t beryl_client_paste(BerylClient *app, const char *utf8);
 
 /* BERYL_SUSPENDED, BERYL_RESUMED or BERYL_LOW_MEMORY. */
-uint32_t beryl_client_lifecycle(BerylClient *app, uint32_t event);
+BERYL_API uint32_t beryl_client_lifecycle(BerylClient *app, uint32_t event);
 
 /* Draws one frame if one is wanted at now_nanoseconds, the monotonic clock's time.
  * Returns when the next is wanted: now, at a time, never. */
-BerylWake beryl_client_frame(BerylClient *app, uint64_t now_nanoseconds);
+BERYL_API BerylWake beryl_client_frame(BerylClient *app, uint64_t now_nanoseconds);
 
 /* Writes the next thing the app asks of the platform into *out and returns true,
  * or returns false when there is none. Call after each frame until false. */
-bool beryl_client_next_request(BerylClient *app, BerylRequest *out);
+BERYL_API bool beryl_client_next_request(BerylClient *app, BerylRequest *out);
 
 /* The bytes to pass as the next version's BerylConfig handoff: a UTF-8 JSON object
  * with no NUL at its end. Returns how many there are, and writes them into buffer
  * only when buffer is not NULL and capacity holds them all. */
-uint32_t beryl_client_handoff(BerylClient *app, char *buffer, uint32_t capacity);
+BERYL_API uint32_t beryl_client_handoff(BerylClient *app, char *buffer, uint32_t capacity);
 
 /* Ends the app; its frame log and the last settings it was asked to save are
  * written before this returns. A failed client is not freed. app is not used
  * again. */
-void beryl_client_close(BerylClient *app);
+BERYL_API void beryl_client_close(BerylClient *app);
 
 /* The system accessibility preference. May be sent before the first surface. */
-uint32_t beryl_client_reduce_motion(BerylClient *app, bool reduced);
+BERYL_API uint32_t beryl_client_reduce_motion(BerylClient *app, bool reduced);
 
 /* The operating system's preferred language as a BCP 47 language tag (such as
  * "fr-CA" or "ja"), UTF-8. May be called before or after the first surface; NULL
  * is ignored. When the player has no saved Locale, the client picks the matching
  * language if it is one of the six, else English. */
-uint32_t beryl_client_language(BerylClient *app, const char *tag);
+BERYL_API uint32_t beryl_client_language(BerylClient *app, const char *tag);
 
 #endif

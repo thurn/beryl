@@ -342,9 +342,9 @@ for %%f in (report.md window.png) do (
         exit /b 1
     )
 )
-> "filed-%report_id%" (
+(
     for %%a in (%*) do echo %%a
-)
+) > "filed-%report_id%"
 exit /b %errorlevel%
 "#;
     std::fs::write(checkout.join("uv.cmd"), script.replace('\n', "\r\n"))
