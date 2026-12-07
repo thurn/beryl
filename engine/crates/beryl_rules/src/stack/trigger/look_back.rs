@@ -8,6 +8,7 @@
 //! [CR 603.10a]: https://yawgatog.com/resources/magic-rules/#R60310a
 
 use beryl_kernel::Number as _;
+use beryl_kernel::stacks::TriggerBatch as _;
 
 use super::subject::MatchSubject;
 use super::{ability, enqueue, of_permanent, other_zones};
@@ -249,6 +250,14 @@ pub(super) fn look_back<L: Layout>(
     if !subject.matches(left, || *words) {
         return Ok(());
     }
+    let batch = if L::Batch::SUPPORTED {
+        let Some(batch) = super::times::look_back_batch(s, subject.subject, of.source, left) else {
+            return Ok(());
+        };
+        batch
+    } else {
+        Default::default()
+    };
     let info = TriggerInfo::new(Some(left), s.controller(left.slot), L::Count::ZERO);
     enqueue(
         s,
@@ -257,7 +266,7 @@ pub(super) fn look_back<L: Layout>(
             of,
             info,
             words: None,
-            batch: Default::default(),
+            batch,
         },
     )
 }

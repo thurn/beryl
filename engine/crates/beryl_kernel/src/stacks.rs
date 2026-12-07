@@ -19,6 +19,7 @@ use crate::layout::{Layout, Queue, Small, Table};
 use crate::memos::Remembered;
 use crate::object::Object;
 use crate::query::Copiable;
+use crate::stack::{AbilityTarget, DamageShares, PendingTrigger, StackEntry, Target};
 use crate::state::State;
 use crate::table::GameTable;
 
@@ -510,6 +511,199 @@ impl<L: Layout> State<L> {
             }
             self.flags.derived_dirty = false;
         }
+    }
+
+    /// Queues a waiting trigger in a batch-capable layout, coalescing it into an existing
+    /// identical `PendingTrigger` by saturating-adding their batch counts (capped at
+    /// [`MAX_MULTIPLICITY`]) so large trigger piles do not overflow `State::triggers`.
+    ///
+    /// When `merge_alike_tokens` is `true`, triggers of the same non-self-mutating ability from
+    /// distinct battlefield token slots with identical [`Copiable`] values also coalesce so
+    /// repeated token doubling (such as Scute Swarm across 20 landfalls) stays O(1) in triggers
+    /// per event.
+    pub fn queue_trigger_coalescing(
+        &mut self,
+        trigger: PendingTrigger<L>,
+        merge_alike_tokens: bool,
+    ) -> Result<(), Full> {
+        if !L::Batch::SUPPORTED {
+            return self.triggers.push(trigger);
+        }
+        let trigger_token_sig = if merge_alike_tokens && !self.flags.derived_dirty {
+            trigger.of.source.and_then(|src| {
+                (self.is_current(src)
+                    && self.object(src.slot).is_token()
+                    && self.object(src.slot).on_battlefield())
+                .then(|| (self.signature(src.slot), self.words_of(src.slot)))
+            })
+        } else {
+            None
+        };
+        let len = self.triggers.len();
+        for i in 0..len {
+            let existing = self.triggers.as_slice()[i];
+            let exact = existing.of == trigger.of
+                && existing.info == trigger.info
+                && existing.words == trigger.words
+                && existing.batch.per_member() == trigger.batch.per_member();
+            let alike_token = !exact
+                && trigger_token_sig.is_some()
+                && (
+                    existing.of.card,
+                    existing.of.face,
+                    existing.of.ability,
+                    existing.of.controller,
+                    existing.info,
+                    existing.words,
+                ) == (
+                    trigger.of.card,
+                    trigger.of.face,
+                    trigger.of.ability,
+                    trigger.of.controller,
+                    trigger.info,
+                    trigger.words,
+                )
+                && existing.of.source.is_some_and(|src| {
+                    self.is_current(src)
+                        && self.object(src.slot).is_token()
+                        && self.object(src.slot).on_battlefield()
+                        && Some((self.signature(src.slot), self.words_of(src.slot)))
+                            == trigger_token_sig
+                });
+            if exact || alike_token {
+                let sum = existing.batch.count().saturating_add(trigger.batch.count());
+                let per_member = existing.batch.per_member() || trigger.batch.per_member();
+                self.triggers.as_mut_slice()[i].batch = L::Batch::of(sum, per_member)
+                    .expect("coalesced trigger batch count is non-zero");
+                return Ok(());
+            }
+        }
+        self.triggers.push(trigger)
+    }
+
+    /// Default coalescing path called by [`State::queue_trigger`] in batch-capable layouts.
+    pub(crate) fn queue_trigger_batched(&mut self, trigger: PendingTrigger<L>) -> Result<(), Full> {
+        self.queue_trigger_coalescing(trigger, false)
+    }
+
+    /// Peels 1 copy off the waiting trigger at `index` when its batch count is greater than 1,
+    /// leaving `count - 1` waiting, or removes and returns the trigger when `count == 1`.
+    pub fn peel_trigger(&mut self, index: usize) -> PendingTrigger<L> {
+        if L::Batch::SUPPORTED {
+            let entry = &mut self.triggers.as_mut_slice()[index];
+            let count = entry.batch.count();
+            if count > 1 {
+                let per_member = entry.batch.per_member();
+                entry.batch =
+                    L::Batch::of(count - 1, per_member).expect("remaining trigger count >= 1");
+                return PendingTrigger {
+                    batch: L::Batch::of(1, per_member).expect("peeled trigger count == 1"),
+                    ..*entry
+                };
+            }
+        }
+        self.triggers.remove(index)
+    }
+
+    /// Peels 1 copy off a batched [`StackEntry`] at `place` (`batch.count() > 1`), inserting the
+    /// peeled single copy immediately above it at `place + 1` and repairing ability-target indices
+    /// on entries above it. Returns the stack position of the single copy (`place + 1` if peeled,
+    /// or `place` unchanged if `count == 1` or in `Small`).
+    pub fn peel_stack_entry(&mut self, place: usize) -> Result<usize, Full> {
+        if !L::Batch::SUPPORTED {
+            return Ok(place);
+        }
+        let Some(entry) = self.stack.as_slice().get(place).cloned() else {
+            return Ok(place);
+        };
+        let count = entry.batch.count();
+        if count <= 1 {
+            return Ok(place);
+        }
+        let per_member = entry.batch.per_member();
+        let insert_at = place + 1;
+        let peeled = StackEntry {
+            batch: L::Batch::of(1, per_member).expect("peeled stack entry count == 1"),
+            ..entry
+        };
+        self.stack.insert(insert_at, peeled)?;
+        self.stack.as_mut_slice()[place].batch =
+            L::Batch::of(count - 1, per_member).expect("remaining stack batch count >= 1");
+        let shift = |target: &mut Target<L>| {
+            if let Some(AbilityTarget::At(p)) = target.as_ability()
+                && p >= insert_at
+            {
+                *target = Target::ability(target.spec(), p + 1);
+            }
+        };
+        for above in &mut self.stack.as_mut_slice()[insert_at + 1..] {
+            for target in above.targets.as_mut_slice() {
+                shift(target);
+            }
+        }
+        for row in self.stack_damage.as_mut_slice() {
+            if row.position >= insert_at {
+                row.position += 1;
+            }
+        }
+        for row in self.departed_spells.as_mut_slice() {
+            for target in row.entry.targets.as_mut_slice() {
+                shift(target);
+            }
+        }
+        Ok(insert_at)
+    }
+
+    /// Decrements a batched ability's count at `place` by 1 without removing the entry, returning
+    /// `true` if `place` held a non-spell entry with `batch.count() > 1`.
+    pub fn decrement_stack_batch(&mut self, place: usize) -> bool {
+        if !L::Batch::SUPPORTED {
+            return false;
+        }
+        let Some(entry) = self.stack.as_mut_slice().get_mut(place) else {
+            return false;
+        };
+        let count = entry.batch.count();
+        if entry.spell().is_some() || count <= 1 {
+            return false;
+        }
+        let per_member = entry.batch.per_member();
+        entry.batch =
+            L::Batch::of(count - 1, per_member).expect("remaining stack batch count >= 1");
+        true
+    }
+
+    /// Updates the top stack entry's batch count (preserving `per_member`), used when a batched
+    /// resolution short-circuits after resolving a prefix of copies.
+    pub fn set_top_batch_count(&mut self, count: u64) {
+        if L::Batch::SUPPORTED
+            && let Some(top) = self.stack.as_mut_slice().last_mut()
+        {
+            let per_member = top.batch.per_member();
+            top.batch = L::Batch::of(count, per_member).expect("updated stack batch count >= 1");
+        }
+    }
+
+    /// Peels 1 copy off the top batched stack entry (`batch.count() > 1`) for per-copy fallback
+    /// resolution, leaving `count - 1` on top of the stack and preserving any announced damage
+    /// shares on the top entry.
+    pub fn peel_top_resolving_entry(&mut self) -> (StackEntry<L>, DamageShares<L>) {
+        let top_idx = self.stack.len() - 1;
+        let shares = self.stack_damage_shares(top_idx);
+        let top = self
+            .stack
+            .as_mut_slice()
+            .last_mut()
+            .expect("a batched stack entry to peel");
+        let count = top.batch.count();
+        debug_assert!(count > 1);
+        let per_member = top.batch.per_member();
+        top.batch = L::Batch::of(count - 1, per_member).expect("remaining stack batch count >= 1");
+        let peeled = StackEntry {
+            batch: L::Batch::of(1, per_member).expect("peeled stack entry count == 1"),
+            ..top.clone()
+        };
+        (peeled, shares)
     }
 }
 

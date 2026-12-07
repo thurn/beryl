@@ -11,6 +11,7 @@ use crate::layout::Layout;
 use crate::state::{AttackTarget, ObjectRef, State};
 use crate::table::GameTable;
 use beryl_kernel::Number as _;
+use beryl_kernel::stacks::TokenMultiplicity as _;
 
 /// The subject of a triggered ability, read from the state at the time it triggers.
 ///
@@ -45,7 +46,9 @@ impl<L: Layout> MatchSubject<'_, L> {
             Subject::A(Filter::Any) => return true,
             Subject::A(filter) => filter,
             Subject::Another(filter) => {
-                if self.source == Some(object.slot) {
+                if self.source == Some(object.slot)
+                    && (!L::Multiplicity::SUPPORTED || self.state.multiplicity(object.slot) <= 1)
+                {
                     return false;
                 }
                 filter

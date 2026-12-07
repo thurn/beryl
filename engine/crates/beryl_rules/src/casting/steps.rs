@@ -687,7 +687,10 @@ pub(crate) fn perform<L: Layout>(
         CastStep::Target { left } => {
             let target = match (option, object) {
                 (Some(Opt::Player(player)), _) => Target::player(c.spec, player),
-                (Some(Opt::Ability(place)), _) => Target::ability(c.spec, place.into()),
+                (Some(Opt::Ability(place)), _) => {
+                    let place = s.peel_stack_entry(place.into())?;
+                    Target::ability(c.spec, place)
+                }
                 (Some(Opt::Object(slot)), _) | (_, Some(slot)) => {
                     let slot = crate::zones::tokens::stack::split_one(s, slot)?;
                     Target::object(c.spec, s.object_ref(slot))

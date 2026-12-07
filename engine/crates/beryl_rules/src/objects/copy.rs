@@ -228,7 +228,10 @@ fn choose_new_targets<L: Layout>(
         let chosen = choices::retarget(game, resolution, controller, kept, others)?;
         copy.targets.as_mut_slice()[i] = match chosen {
             Opt::Player(player) => Target::player(spec, player),
-            Opt::Ability(place) => Target::ability(spec, place.into()),
+            Opt::Ability(place) => {
+                let place = game.state.peel_stack_entry(place.into())?;
+                Target::ability(spec, place)
+            }
             Opt::Object(slot) if chosen != kept => {
                 Target::object(spec, game.state.object_ref(slot))
             }

@@ -2485,3 +2485,17 @@ fixed in the same session. Newest first.
   the Batterskull scenario "Batterskull under Doubling Season attaches to one of
   two Germs", which Forge also plays. No lint can state this class, since the
   instruction's object lists come from card data.
+
+- **Ability- and player-targeting spells could not be cast while stacked tokens
+  were on the battlefield.** With any stacked token (`multiplicity > 1`) on the
+  battlefield, casting a spell like Stifle whose target requirement was already
+  satisfied by stack abilities or players (`need == 0`) was refused. In
+  `beryl_rules/src/casting/targets.rs::enough_candidates`, the `s.has_stacks()`
+  branch looped over `objects` (empty for ability/player targets) and returned
+  `false` instead of checking `need == 0` first. Fixed by returning `true`
+  immediately when `need == 0` (original bug introduced in 82e47a26a).
+  Prevention:
+  `batched_triggers::stifling_one_copy_of_batched_trigger_leaves_count_minus_one`
+  and
+  `batched_triggers::one_million_prowess_monks_get_plus_one_once_and_stifle_splits_one`
+  cast Stifle while stacked tokens are on the battlefield.

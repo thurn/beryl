@@ -9,6 +9,7 @@ use crate::ids::{CardId, Seat, SlotId, SlotPlace};
 use crate::layout::{Layout, Piles, Queue, Table};
 use crate::stacks::{StackedSet, TokenMultiplicity};
 use crate::state::{AbilityMask, AbilityTarget, Flag, Object, Pending, State, Zone, is_shared};
+use crate::store::Store as _;
 use crate::table::GameTable;
 use beryl_card::FaceIx;
 
@@ -262,7 +263,33 @@ impl<L: Layout> State<L> {
         if expected.is_empty() {
             return Ok(());
         }
-        let named = self.named();
+        let mut forbidden = self.memos.names();
+        for row in self.carried_objects.iter() {
+            forbidden.insert(row.object.slot);
+        }
+        for trigger in self.delayed.iter() {
+            for r in trigger.object_references() {
+                forbidden.insert(r.slot);
+            }
+        }
+        for entry in self.stack.iter() {
+            for target in entry.targets.iter() {
+                if let Some(r) = target.as_object() {
+                    forbidden.insert(r.slot);
+                }
+            }
+        }
+        for &slot in self.battlefield() {
+            let o = self.object(slot);
+            if let Some(host) = o.attached_to {
+                forbidden.insert(host);
+            }
+            if !matches!(o.combat, crate::object::CombatRole::None) {
+                for other in o.combat.names() {
+                    forbidden.insert(other);
+                }
+            }
+        }
         for slot in expected.iter() {
             let at = Some(At::Slot(slot.index()));
             let o = self.object(slot);
@@ -282,7 +309,7 @@ impl<L: Layout> State<L> {
                 at,
             )?;
             check(
-                !named.contains(slot),
+                !forbidden.contains(slot),
                 "a stacked token is named by another object or target",
                 at,
             )?;

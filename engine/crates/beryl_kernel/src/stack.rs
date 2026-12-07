@@ -752,6 +752,9 @@ impl<L: Layout> State<L> {
     /// Queues a triggered ability waiting for the stack (see [CR 603.3](https://yawgatog.com/resources/magic-rules/#R6033)).
     #[inline]
     pub fn queue_trigger(&mut self, trigger: PendingTrigger<L>) -> Result<(), Full> {
+        if L::Batch::SUPPORTED {
+            return self.queue_trigger_batched(trigger);
+        }
         self.triggers.push(trigger)
     }
 

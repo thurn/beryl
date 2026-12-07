@@ -28,13 +28,14 @@ use crate::observation::Observation;
 use crate::replacement::event::{self, Entry, Event, Reason, Sink, Tagged};
 use crate::resolution::Resolution;
 use crate::scratch::Scratch;
-use crate::stack::trigger;
+use crate::stack::{batch, trigger};
 use crate::state::{
     AbilityRef, CounterKind, DamageShares, Pending, PendingTrigger, StackEntry, StackItem, State,
     TargetPlaces, TriggeredAbility, Zone, hidden_pick_answer, placed,
 };
 use crate::table::{Capability, GameTable};
 use crate::{interpret, replacement};
+use beryl_kernel::stacks::TriggerBatch as _;
 
 /// Resolves the top of the stack, or continues a paused resolution with its record.
 ///
@@ -63,14 +64,25 @@ pub(crate) fn resolve<L: Layout>(
     // active player receives priority after it resolves
     // (see [CR 117.3b](https://yawgatog.com/resources/magic-rules/#R1173b)), and is asked again
     // unless the next entry is the same trigger again.
-    if s.any_yielded() {
-        let again = match s.stack() {
+    let yielded = s.any_yielded();
+    let stack_before = s.stack().len();
+    let top_batched = L::Batch::SUPPORTED
+        && s.stack()
+            .last()
+            .is_some_and(|entry| entry.batch.count() > 1);
+    let again_beneath = if yielded {
+        match s.stack() {
             [.., beneath, top] => trigger::same_trigger_again(s, t, top, beneath),
             _ => false,
-        };
-        s.note_resolving(again);
-    }
+        }
+    } else {
+        false
+    };
     resolve_top(s, t, x, a)?;
+    if yielded {
+        let same_top_remains = top_batched && s.stack().len() >= stack_before;
+        s.note_resolving(same_top_remains || again_beneath);
+    }
     if !matches!(s.pending(), Pending::Resolving(_) | Pending::Mulligans)
         && (!State::<L>::SUPPORTS_SUBGAMES || s.turn().number() != 0)
         && s.outcome().is_none()
@@ -125,6 +137,20 @@ fn resolve_top<L: Layout>(
     // effect, which a rollout's inline source never needs.
     let may_play_subgame =
         State::<L>::SUPPORTS_SUBGAMES && ability.is_some_and(Ability::starts_subgame);
+    if L::Batch::SUPPORTED
+        && entry.batch.is_batched()
+        && !may_ask
+        && !may_play_subgame
+        && !ability.is_some_and(Ability::asks)
+        && record.is_empty()
+    {
+        let payment = rewind(s, &mut x.events);
+        let outcome = batch::try_resolve(s, t, &mut x.events, ability);
+        unwind(s, &mut x.events, payment);
+        if matches!(outcome?, batch::BatchOutcome::Resolved) {
+            return Ok(());
+        }
+    }
     if !may_ask && !may_play_subgame && (a.inline() || !ability.is_some_and(Ability::asks)) {
         // An inline source runs the body once on the committed state. A resolution that
         // paused under another source, as search's tree nodes do before a rollout takes over,
@@ -422,7 +448,7 @@ fn modal_legal_targets<L: Layout>(
 /// (see [CR 603.4](https://yawgatog.com/resources/magic-rules/#R6034)): "If the ability triggers,
 /// it checks the stated condition again as it resolves. If the condition isn't true at that
 /// time, the ability is removed from the stack and does nothing."
-fn condition_fails<L: Layout>(
+pub(super) fn condition_fails<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     entry: &StackEntry<L>,
@@ -470,9 +496,9 @@ fn run<L: Layout>(
     if answered.open || !answered.record.is_empty() {
         return run_answered(s, t, sink, answers, answered, ability);
     }
-    let (entry, shares) = s.pop_resolving_entry(t);
-    sink.enter_resolution(|| s.stack().len());
-    body(s, t, sink, answers, entry, ability, shares)
+    let (entry, shares, popped) = batch::pop_or_peel(s, t, ability)?;
+    sink.enter_resolution(|| s.stack().len() - usize::from(!popped));
+    body(s, t, sink, answers, entry, ability, shares, popped)
 }
 
 /// [`run`] with a record to answer from or a question to stop at.
@@ -486,10 +512,10 @@ fn run_answered<L: Layout>(
     ability: Option<&'static Ability>,
 ) -> Result<Option<Decision<L>>, Full> {
     sink.asking.begin(answered.record, answered.open)?;
-    let (entry, shares) = s.pop_resolving_entry(t);
-    sink.enter_resolution(|| s.stack().len());
+    let (entry, shares, popped) = batch::pop_or_peel(s, t, ability)?;
+    sink.enter_resolution(|| s.stack().len() - usize::from(!popped));
     let scopes = sink.save_scopes();
-    let ran = body(s, t, sink, answers, entry, ability, shares);
+    let ran = body(s, t, sink, answers, entry, ability, shares, popped);
     let stopped = sink.asking.end();
     match ran {
         Err(full) => {
@@ -507,7 +533,8 @@ fn run_answered<L: Layout>(
 /// The body of [`run`], once the entry is off the stack.
 #[allow(
     clippy::disallowed_methods,
-    reason = "reads the face of the resolving spell"
+    clippy::too_many_arguments,
+    reason = "reads the face of the resolving spell; carries popped flag for batched fallback"
 )]
 fn body<L: Layout>(
     s: &mut State<L>,
@@ -517,6 +544,7 @@ fn body<L: Layout>(
     entry: StackEntry<L>,
     ability: Option<&'static Ability>,
     shares: DamageShares<L>,
+    popped: bool,
 ) -> Result<Option<Decision<L>>, Full> {
     let def = t.def(entry.card());
     // CR 702.102d: "the controller of the spell follows the instructions of the
@@ -592,8 +620,10 @@ fn body<L: Layout>(
     // ([CR 608.2m](https://yawgatog.com/resources/magic-rules/#R6082m): "If an instant spell,
     // sorcery spell, or ability that can legally resolve leaves the stack once it starts to
     // resolve, it will continue to resolve fully.").
-    sink.resolved();
-    s.settle_captured_words();
+    if popped {
+        sink.resolved();
+        s.settle_captured_words();
+    }
     // see CR 117.3b: "The active player receives priority after a spell or ability (other than a
     // mana ability) resolves."
     s.give_priority(s.turn().active());

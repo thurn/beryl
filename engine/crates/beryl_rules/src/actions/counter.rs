@@ -14,6 +14,7 @@ use crate::layout::Layout;
 use crate::replacement::event::Reason;
 use crate::state::{ObjectRef, StackEntry, State, Zone};
 use beryl_kernel::reference::Spell;
+use beryl_kernel::stacks::TriggerBatch as _;
 
 /// Counters a spell ([CR 701.6a](https://yawgatog.com/resources/magic-rules/#R7016a)):
 /// "To counter a spell or ability means to cancel it, removing it from the stack. It
@@ -43,6 +44,9 @@ pub fn counter<L: Layout>(game: &mut Game<'_, L>, spell: Spell<L>, to: Zone) -> 
 /// ability will trigger only once—the next time its trigger event occurs—unless it has a
 /// stated duration". Returns whether it was countered.
 pub(crate) fn counter_ability<L: Layout>(game: &mut Game<'_, L>, place: usize) -> bool {
+    if L::Batch::SUPPORTED && game.state.decrement_stack_batch(place) {
+        return true;
+    }
     game.state
         .take_ability_off_stack(game.sink, place)
         .is_some()

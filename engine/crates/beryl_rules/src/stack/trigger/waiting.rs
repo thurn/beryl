@@ -17,6 +17,12 @@ use crate::state::{
     TriggeredAbility,
 };
 use crate::table::{Capability, GameTable};
+use beryl_kernel::stacks::TriggerBatch as _;
+
+/// Threshold above which a batched targeted waiting trigger chooses targets once for the whole
+/// batch instead of peeling one copy at a time, preventing `decisions_per_turn` overflow on huge
+/// targeted trigger piles while preserving individual CR 603.3d targeting for ordinary counts.
+const TARGETED_BATCH_CAP: u64 = 64;
 
 /// Whether a triggered ability that `is` accepts is waiting to be put on the stack or is on it.
 pub(crate) fn waiting_or_on_stack<L: Layout>(
@@ -227,7 +233,21 @@ pub fn put_on_stack<L: Layout>(
     sink: &mut Sink<L>,
     index: L::Index,
 ) -> Result<(), Full> {
-    let tr = s.take_trigger(index.into());
+    let idx: usize = index.into();
+    let tr = if L::Batch::SUPPORTED {
+        let pending = &s.triggers()[idx];
+        let a = ability(t, &pending.of);
+        let targeted = !a.targets().is_empty() || a.modes().is_some();
+        let count = pending.batch.count();
+        if targeted && count > 1 && count <= TARGETED_BATCH_CAP {
+            // Peel one copy so each targeted trigger chooses its own targets (CR 603.3d).
+            s.peel_trigger(idx)
+        } else {
+            s.take_trigger(idx)
+        }
+    } else {
+        s.take_trigger(idx)
+    };
     // An enters ability's X is its spell's (see CR 107.3m), captured as it triggered.
     let entering = (ability(t, &tr.of).trigger()).is_some_and(|trigger| {
         trigger.is_this(TriggerEvent::Enters) || trigger.is_this(TriggerEvent::EntersUntapped)
@@ -240,6 +260,7 @@ pub fn put_on_stack<L: Layout>(
             } else {
                 <L::Count as beryl_kernel::Number>::ZERO
             },
+            batch: tr.batch,
             ..StackEntry::new(StackItem::Triggered {
                 of: tr.of,
                 info: tr.info,

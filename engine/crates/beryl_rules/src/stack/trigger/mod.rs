@@ -5,6 +5,7 @@
 
 use beryl_card::{CombatDamageRecipient, PlayerDesignation};
 use beryl_kernel::Number as _;
+use beryl_kernel::stacks::TriggerBatch as _;
 
 use crate::PlayerSet;
 use crate::bitboard::Bitboard;
@@ -347,14 +348,26 @@ fn fire_through<L: Layout>(
         };
         let a = ability(t, &of);
         if crate::interpret::condition_holds_through(s, t, &pending, a, words) {
-            let times = times(s, trigger, e);
-            if let Some(words) = words
-                && times != 0
-            {
-                pending.words = Some(s.capture_ability_words(words)?);
-            }
-            for _ in 0..times {
-                s.queue_trigger(pending)?;
+            if L::Batch::SUPPORTED {
+                let Some(batch) = times::batch(s, trigger, of.source, e) else {
+                    return Ok(());
+                };
+                pending.batch = batch;
+                if let Some(words) = words {
+                    pending.words = Some(s.capture_ability_words(words)?);
+                }
+                let merge_alike = !super::batch::ability_mutates_self(a);
+                s.queue_trigger_coalescing(pending, merge_alike)?;
+            } else {
+                let times = times(s, trigger, e);
+                if let Some(words) = words
+                    && times != 0
+                {
+                    pending.words = Some(s.capture_ability_words(words)?);
+                }
+                for _ in 0..times {
+                    s.queue_trigger(pending)?;
+                }
             }
         }
     }

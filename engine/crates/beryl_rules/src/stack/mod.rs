@@ -7,6 +7,7 @@
 //!
 //! [CR 405.4]: https://yawgatog.com/resources/magic-rules/#R4054
 
+pub(crate) mod batch;
 pub mod delayed_triggers;
 pub mod resolve;
 pub mod trigger;

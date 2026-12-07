@@ -352,6 +352,9 @@ pub(super) fn enough_candidates<L: Layout>(
     else {
         return true;
     };
+    if need == 0 {
+        return true;
+    }
     let words = words();
     let Some(x) = compared_with(s, t, spec, x, source) else {
         return false;

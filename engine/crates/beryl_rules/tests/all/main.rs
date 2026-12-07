@@ -22,6 +22,7 @@ mod alternative_cost_rule;
 mod amass;
 mod any_target;
 mod banned;
+mod batched_triggers;
 mod capabilities;
 mod cascade;
 mod cast;
