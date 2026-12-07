@@ -105,7 +105,7 @@ pub(crate) fn counter_amounts<L: Layout>(available: L::Count) -> impl Iterator<I
     let last = (!every).then_some(top);
     low.chain(powers)
         .chain(last)
-        .filter_map(|n| L::Count::try_from_u64(n))
+        .filter_map(L::Count::try_from_u64)
 }
 
 /// The most counters [`counter_amounts`] lists one by one.

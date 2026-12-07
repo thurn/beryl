@@ -112,6 +112,24 @@ impl Ctx {
             .is_some_and(|spec| spec.several())
     }
 
+    /// Every object in `zone` that passes `filter`: "all creatures", "all artifacts and
+    /// enchantments", "all creature cards in all graveyards". Oracle text says "each" of
+    /// permanents whose mana value is compared with an amount the effect works out: "each
+    /// artifact, creature, and enchantment with mana value less than or equal to the amount of
+    /// {E} paid this way".
+    fn all_objects(&mut self, zone: Zone, filter: Filter) -> String {
+        let kind = Kind::of_zone(zone);
+        let noun = self.noun(filter, kind);
+        if zone == Zone::Battlefield && filter.reads_amount().is_some() {
+            return format!("each {}", noun.every(kind, false));
+        }
+        let place = match (zone, mentions_owner(filter)) {
+            (Zone::Battlefield | Zone::Stack, _) | (_, true) => String::new(),
+            (zone, false) => format!(" in all {}", plural(zone_name(zone))),
+        };
+        format!("all {}{place}", noun.every(kind, true))
+    }
+
     /// Objects as the object of a verb: "target creature" the first time and "it" after,
     /// "this creature", "all creatures", "the cards exiled with this artifact".
     pub(super) fn objects(&mut self, objects: Objects) -> String {
@@ -167,25 +185,7 @@ impl Ctx {
                 None => "that card",
             }
             .to_owned(),
-            // "Each artifact, creature, and enchantment with mana value less than or equal to
-            // the amount of {E} paid this way": Oracle text says "each" of permanents whose mana
-            // value is compared with an amount the effect works out.
-            Objects::All {
-                zone: Zone::Battlefield,
-                filter,
-            } if filter.reads_amount().is_some() => {
-                let kind = Kind::of_zone(Zone::Battlefield);
-                format!("each {}", self.noun(filter, kind).every(kind, false))
-            }
-            Objects::All { zone, filter } => {
-                let kind = Kind::of_zone(zone);
-                let noun = self.noun(filter, kind);
-                let place = match (zone, mentions_owner(filter)) {
-                    (Zone::Battlefield | Zone::Stack, _) | (_, true) => String::new(),
-                    (zone, false) => format!(" in all {}", plural(zone_name(zone))),
-                };
-                format!("all {}{place}", noun.every(kind, true))
-            }
+            Objects::All { zone, filter } => self.all_objects(zone, filter),
             Objects::InZoneOf {
                 zone,
                 players,
