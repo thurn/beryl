@@ -1025,12 +1025,39 @@ def test_cygnus_counts_client_frames_natively_with_its_own_profile() -> None:
 
 
 def test_shared_build_enables_dev_only_workspace_features() -> None:
-    """`[product.client]` passes the three features that `[dev-dependencies]` activate in
-    `[product.client-tests]`, so both products share library artifacts in `client/target/debug`.
+    """`[product.client]` builds all four binaries in one workspace invocation with the features
+    that `[dev-dependencies]` activate in `[product.client-tests]`, so both products share
+    identical library units in `client/target/debug`.
     """
     idx = adapter.SHARED_BUILD.index("--features")
     features = set(adapter.SHARED_BUILD[idx + 1].split(","))
-    assert features == {"game_play/driver", "beryl_host/drive", "beryl_client/tools"}
+    assert features == {"game_play/driver", "beryl_host/drive", "tools"}
+    assert "beryl" in adapter.SHARED_BUILD
+    assert not hasattr(adapter, "BERYL_BUILD")
+
+
+def test_client_product_uses_crate_lib_inputs_without_broad_globs() -> None:
+    inputs = manifest()["product"]["client"]["inputs"]
+    assert isinstance(inputs, list)
+    for broad in (
+        "client/**",
+        "engine/crates/**",
+        "engine/cards/**",
+        "tools/src/beryl_tools/ignite/client_validation.py",
+        "tools/src/beryl_tools/ignite/client_windows.py",
+        "tools/src/beryl_tools/windows_cross.py",
+    ):
+        assert broad not in inputs, broad
+    for required in (
+        "crate-lib:beryl_client",
+        "crate-lib:beryl_inspect",
+        "crate-lib:beryl_record",
+        "crate-lib:beryl_desktop",
+        "crate-lib:beryl_pictures",
+        "crate-lib:client_workspace_hack",
+        "client/.cargo/config.toml",
+    ):
+        assert required in inputs, required
 
 
 def test_client_clippy_uses_dedicated_product_and_unoptimized_profile(

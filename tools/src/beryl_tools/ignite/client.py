@@ -21,7 +21,7 @@ from .. import card_files, card_store, paths, set_groups
 from ..client import gate, pack, purity
 from ..client import paths as client_paths
 from ..system import WINDOWS, exe, write_atomic_text
-from . import Listed, Result, client_validation, client_windows, listed, report
+from . import Listed, Result, listed, report
 from .rust import CLIENT_CLIPPY as CLIPPY
 from .rust import asked, parse_packages, unformatted
 from .rust import clippy_run as run_clippy
@@ -30,24 +30,15 @@ WORKSPACE: Path = client_paths.WORKSPACE
 # The `test` profile builds into target/debug, as `dev` does.
 DEBUG: Path = WORKSPACE / "target" / "debug"
 
-# The shared library and tool build that the replay, validation and test families share:
-# `--workspace --profile test --lib` compiles the workspace libraries once, plus the three
-# programs Ignite runs (`client`, `gate` and `record`), without compiling test binaries, examples
-# or the desktop app. `cargo build --lib --bin` does not activate `[dev-dependencies]`, whereas
-# `[product.client-tests]` (`cargo nextest run --no-run`) does; passing the three dev-only
-# workspace features here keeps both products on identical library units in `client/target/debug`
-# instead of compiling the top-level client crates twice.
+# The shared library and tool build for replay, validation, autoplay and test families: compiles
+# workspace libraries and the four Ignite binaries once without test binaries or examples. Passing
+# the workspace's dev-only features aligns library units with `[product.client-tests]`; bare
+# `tools` activates `beryl_client/tools` on both `beryl_client` and `--bin beryl` under
+# `--workspace` (whereas `beryl_client/tools` is ignored when no other member depends on it).
 SHARED_BUILD: list[str] = [
     *["cargo", "build", "--locked", "-q", "--workspace", "--profile", "test"],
-    *["--lib", "--bin", "client", "--bin", "gate", "--bin", "record"],
-    *["--features", "game_play/driver,beryl_host/drive,beryl_client/tools"],
-]
-
-# `beryl` is built separately with `-p beryl_client --features tools`, because `--workspace`
-# does not activate `beryl_client/tools` on the binary target.
-BERYL_BUILD: list[str] = [
-    *["cargo", "build", "--locked", "-q", "--profile", "test"],
-    *["-p", "beryl_client", "--features", "tools", "--bin", "beryl"],
+    *["--lib", "--bin", "client", "--bin", "gate", "--bin", "record", "--bin", "beryl"],
+    *["--features", "game_play/driver,beryl_host/drive,tools"],
 ]
 
 # Keep Clippy out of the shared build directory (`CLIENT_CLIPPY` in `rust.py`).
@@ -87,10 +78,9 @@ def build(to_stderr: bool = False) -> int:
     `to_stderr`, what they print goes to stderr, so that a listing on stdout stays clean.
     """
     out = sys.stderr if to_stderr else None
-    for command in (SHARED_BUILD, BERYL_BUILD):
-        built = subprocess.run(command, cwd=WORKSPACE, stdout=out, check=False)
-        if built.returncode != 0:
-            return built.returncode
+    built = subprocess.run(SHARED_BUILD, cwd=WORKSPACE, stdout=out, check=False)
+    if built.returncode != 0:
+        return built.returncode
     return subprocess.run(
         [str(exe(DEBUG / "record"))], cwd=WORKSPACE, stdout=out, check=False
     ).returncode
@@ -682,10 +672,22 @@ def budget_sample_run(family: str, check: str) -> Result:
     return Result(check, outcome, message)
 
 
+def _validation():  # type: ignore[no-untyped-def]
+    from . import client_validation
+
+    return client_validation
+
+
+def _windows():  # type: ignore[no-untyped-def]
+    from . import client_windows
+
+    return client_windows
+
+
 SOURCE_RULES: dict[str, Callable[[Path], list[str]]] = {
     **purity.SOURCE_RULES,
     "recording-inputs": recording_inputs,
-    "lockfile": client_validation.lockfile_problems,
+    "lockfile": lambda repo: _validation().lockfile_problems(repo),
 }
 
 SOURCE_INPUTS: dict[str, list[str]] = {
@@ -717,11 +719,11 @@ LISTS: dict[str, Callable[[], list[Listed]]] = {
     "client-clippy": lambda: [
         Listed(f"client-clippy:{n}", [f"crate:{n}"]) for n in packages()
     ],
-    client_windows.FAMILY: lambda: [Listed(client_windows.CHECK)],
+    "client-windows-build": lambda: [Listed(_windows().CHECK)],
     "client-source": lambda: [
         Listed(f"client-source:{name}", SOURCE_INPUTS[name]) for name in SOURCE_RULES
     ],
-    "client-validation": client_validation.checks,
+    "client-validation": lambda: _validation().checks(),
     INTERFACE_FAMILY: interface_list,
     FRAME_LIMITS_FAMILY: frame_limits_list,
     "client-gate": gate_list,
@@ -733,9 +735,9 @@ LISTS: dict[str, Callable[[], list[Listed]]] = {
 RUNS: dict[str, Callable[[list[str]], list[Result]]] = {
     "client-format": format_run,
     "client-clippy": clippy_run,
-    client_windows.FAMILY: lambda c: client_windows.run(WORKSPACE, c),
+    "client-windows-build": lambda c: _windows().run(WORKSPACE, c),
     "client-source": source_run,
-    "client-validation": lambda c: client_validation.run(DEBUG, c),
+    "client-validation": lambda c: _validation().run(DEBUG, c),
     INTERFACE_FAMILY: interface_run,
     FRAME_LIMITS_FAMILY: frame_limits_run,
     "client-gate": gate_run,
@@ -751,7 +753,7 @@ def main(args: list[str]) -> int:
         case ["client-clippy", "build"]:
             return clippy_build()
         case ["client-windows-build", "build"]:
-            return client_windows.build(WORKSPACE)
+            return _windows().build(WORKSPACE)
         case ["client-frame-trend", "list" | "next"]:
             from . import client_frame_trend
 

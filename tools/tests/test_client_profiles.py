@@ -192,3 +192,13 @@ def test_client_test_profile_keeps_hot_crates_optimized_and_upper_crates_unoptim
         assert upper[name]["opt-level"] == 0, name
     for kept_optimized in ("beryl_host", "beryl_pictures", "beryl_render"):
         assert kept_optimized not in upper, kept_optimized
+    assert profiles["dev"]["build-override"] == {"opt-level": 1, "debug": 0}
+    assert profiles["dev"]["package"]["*"]["debug"] == 0
+    for core_engine in (
+        "beryl_kernel",
+        "beryl_rules",
+        "beryl_protocol",
+        "beryl_session",
+        "beryl_search",
+    ):
+        assert profiles["dev"]["package"][core_engine]["debug"] == "line-tables-only"

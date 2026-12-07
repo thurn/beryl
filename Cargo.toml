@@ -174,13 +174,24 @@ opt-level = 3
 opt-level = 2
 [profile.dev.package.beryl_inspect]
 opt-level = 2
-# Every dependency at opt-level 1. None of them is rebuilt after an edit to this workspace's
-# crates, and optimized they make `client-render` 28 MB instead of 74, which links faster, passes
-# macOS's check of a new executable faster and draws its picture in 0.4 CPU-seconds instead of
-# 0.7. A cold build of its dependencies took 2 minutes 18 seconds at load 70, paid once per
-# change to a dependency (docs/beryl-3d.md, "Edit-to-output time").
+# Build scripts and proc-macro dependencies match `[profile.dev.package."*"]` (`opt-level = 1`,
+# `debug = 0`) so crates used as both normal and build dependencies are not compiled twice in
+# subset builds. `[profile.test]` inherits this override.
+[profile.dev.build-override]
+opt-level = 1
+debug = 0
+
+# Every dependency at opt-level 1 without debuginfo. None of them is rebuilt after an edit to this
+# workspace's crates, and optimized they make `client-render` 28 MB instead of 74, which links
+# faster, passes macOS's check of a new executable faster and draws its picture in 0.4 CPU-seconds
+# instead of 0.7. Disabling debuginfo on non-workspace dependencies cuts `.rlib`/`.o`/`.dwo` size
+# across ~500 third-party crates and 46 card crates while workspace crates and the core engine
+# crates below keep `debug = "line-tables-only"` for backtraces. A cold build of its dependencies
+# took 2 minutes 18 seconds at load 70, paid once per change to a dependency (docs/beryl-3d.md,
+# "Edit-to-output time").
 [profile.dev.package."*"]
 opt-level = 1
+debug = 0
 # After an engine revision, reused incremental codegen units in the main workspace's path
 # dependencies left missing `_anon.*.llvm.*` symbols at the native link. Compile each changed
 # dependency in full; Cargo still reuses unchanged crates. `test` inherits this override.
@@ -188,43 +199,57 @@ opt-level = 1
 # Registry crates already build without it, so the wildcard needs no maintained package list.
 incremental = false
 # The heavy engine crates between the rules/cards layer and the client binaries keep incremental
-# compilation all the same. Compiled in full, each engine edit rebuilt `beryl_scenario` (115 s),
-# `beryl_search_frozen` (53 s), `beryl_table_session` (53 s), `beryl_cards` (21 s),
-# `beryl_protocol` (17 s), `beryl_rules` (9 s) and `beryl_kernel` (8 s); incrementally
-# `beryl_table_session` dropped to 3.6 s, `beryl_protocol` to 4.8 s and `beryl_cards` to 11.5 s,
-# as they do in the main workspace, which compiles them incrementally at the same opt-level. The
-# small per-set `cards_*` crates stay non-incremental to avoid 46 extra incremental cache
-# directories in `client/target/debug/incremental`. If a link fails again with missing
-# `_anon.*.llvm.*` symbols, delete these crates' directories under `target/debug/incremental` and
-# record it in docs/bugs.md.
+# compilation and line-table debuginfo all the same. Compiled in full, each engine edit rebuilt
+# `beryl_scenario` (115 s), `beryl_search_frozen` (53 s), `beryl_table_session` (53 s),
+# `beryl_cards` (21 s), `beryl_protocol` (17 s), `beryl_rules` (9 s) and `beryl_kernel` (8 s);
+# incrementally `beryl_table_session` dropped to 3.6 s, `beryl_protocol` to 4.8 s and
+# `beryl_cards` to 11.5 s, as they do in the main workspace, which compiles them incrementally at
+# the same opt-level. The small per-set `cards_*` crates stay non-incremental without debuginfo to
+# avoid 46 extra incremental cache directories in `client/target/debug/incremental`. If a link
+# fails again with missing `_anon.*.llvm.*` symbols, delete these crates' directories under
+# `target/debug/incremental` and record it in docs/bugs.md.
 [profile.dev.package.beryl_kernel]
 incremental = true
+debug = "line-tables-only"
 [profile.dev.package.beryl_card]
 incremental = true
+debug = "line-tables-only"
 [profile.dev.package.beryl_card_records]
 incremental = true
+debug = "line-tables-only"
 [profile.dev.package.beryl_rules]
 incremental = true
+debug = "line-tables-only"
 [profile.dev.package.beryl_engine]
 incremental = true
+debug = "line-tables-only"
 [profile.dev.package.beryl_cards]
 incremental = true
+debug = "line-tables-only"
 [profile.dev.package.beryl_protocol]
 incremental = true
+debug = "line-tables-only"
 [profile.dev.package.beryl_table]
 incremental = true
+debug = "line-tables-only"
 [profile.dev.package.beryl_table_session]
 incremental = true
+debug = "line-tables-only"
 [profile.dev.package.beryl_scenario]
 incremental = true
+debug = "line-tables-only"
 [profile.dev.package.beryl_search_frozen]
 incremental = true
+debug = "line-tables-only"
 [profile.dev.package.beryl_search]
 incremental = true
+debug = "line-tables-only"
 [profile.dev.package.beryl_session]
 incremental = true
+debug = "line-tables-only"
 [profile.dev.package.beryl_cli]
 incremental = true
+debug = "line-tables-only"
 # The face encoders and the scaler they use, at opt-level 3. `just client png` compresses a
 # placeholder on every run for each face whose scan is missing, since placeholders are never
 # cached: unoptimized, 11 placeholders took 1.4 s of the program's 2.6 CPU-seconds.
