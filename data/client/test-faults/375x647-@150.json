@@ -105,14 +105,7 @@
     "client:screen/table/you/375x647/@150": {
       "text-fits": 1
     },
-    "client:shape-divide/you/375x647/@150": {
-      "text-fits": 3,
-      "text-overlap": 2
-    },
     "client:shape-split-theirs/you/375x647/@150": {
-      "text-overlap": 1
-    },
-    "client:shared-verbs-piles-theirs/opponent/375x647/@150": {
       "text-overlap": 1
     },
     "client:story/app_client/failure-game-stopped-phone/you/375x647/@150": {
