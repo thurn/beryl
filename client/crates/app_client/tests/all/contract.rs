@@ -269,6 +269,7 @@ mod milestone_three {
             placement_scene: None,
             log_panel: None,
             font_scale: settings.font_scale.factor(),
+            log_open: false,
             words: &WORDS,
         }
     }

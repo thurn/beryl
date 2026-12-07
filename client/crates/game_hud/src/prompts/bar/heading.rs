@@ -214,21 +214,39 @@ fn line(
     right: Option<f32>,
 ) -> Element {
     let window = input.profile.window();
-    let left = window.safe_area.left;
+    let safe_left = window.safe_area.left;
     let top = window.safe_area.top;
     let (width, height) = (
-        window.size.width - left - window.safe_area.right,
+        window.size.width - safe_left - window.safe_area.right,
         window.size.height - top - window.safe_area.bottom,
     );
+    let safe_right = safe_left + width;
     let style = TypeStyle {
         size: heading.text * height,
         ..type_style::TITLE
     };
+    let band_y = top + heading.line * height;
+    let log_right = input.log_open.then(|| {
+        let shared = input.view.is_some_and(|view| view.shared.is_some());
+        match crate::hud::log::Layout::for_table(input.profile, input.window, true, shared) {
+            Some(crate::hud::log::Layout::Column { panel, .. }) => {
+                let half =
+                    (heading.band * height / 2.0).max(style.size * style.line_height) + space::S;
+                (panel.y < band_y + half && panel.y + panel.height > band_y - half)
+                    .then_some(panel.x + panel.width + space::M)
+            }
+            _ => None,
+        }
+    });
+    let left = log_right
+        .flatten()
+        .map_or(safe_left, |edge| safe_left.max(edge))
+        .min(safe_right - size::BUTTON_WIDTH.min(width));
     let right = right
-        .unwrap_or(left + width)
-        .clamp(left + size::BUTTON_WIDTH.min(width), left + width);
+        .unwrap_or(safe_right)
+        .clamp(left + size::BUTTON_WIDTH.min(safe_right - left), safe_right);
     let band_width = (heading.width * width).min((right - left).max(0.0));
-    let centre = (left + width / 2.0).min(right - band_width / 2.0);
+    let centre = (safe_left + width / 2.0).clamp(left + band_width / 2.0, right - band_width / 2.0);
     let words = text(asks)
         .style(style)
         .color(color::QUESTION_TITLE)
@@ -250,10 +268,7 @@ fn line(
         .child(words)
         .children(below)
         .passes(true);
-    band.anchor = Some(Anchor::Point(
-        Vec2::new(centre, top + heading.line * height),
-        Vec2::splat(0.5),
-    ));
+    band.anchor = Some(Anchor::Point(Vec2::new(centre, band_y), Vec2::splat(0.5)));
     band
 }
 
