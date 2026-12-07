@@ -114,6 +114,7 @@ fi
 case "$2" in
   libasound2-dev={ALSA_VERSION}) cp "$FAKE_DEB_SOURCE" libasound2-dev_{ALSA_VERSION}_amd64.deb ;;
   zstd) cp "$FAKE_ZSTD_DEB_SOURCE" zstd_1.5.5_amd64.deb ;;
+  valgrind) cp "$FAKE_VALGRIND_DEB_SOURCE" valgrind_1:3.24.0-3_amd64.deb ;;
   *) echo "E: no such version $2" >&2; exit 100 ;;
 esac
 """
@@ -125,8 +126,12 @@ case "$*" in
 esac
 """
 
-# `dpkg-deb -x <deb> <dir>`: the fixture's ".deb" is a plain tar archive.
+# `dpkg-deb -x <deb> <dir>` and `dpkg-deb -f <deb> Version`: the fixture's ".deb" is a plain tar archive.
 FAKE_DPKG_DEB = """#!/bin/sh
+if [ "$1" = -f ]; then
+  printf '%s\\n' "${FAKE_VALGRIND_VERSION:-1:3.24.0-3}"
+  exit 0
+fi
 tar -xf "$2" -C "$3"
 """
 
@@ -227,6 +232,17 @@ class Fixture:
             info.mode = 0o755
             archive.addfile(info, io.BytesIO(data))
         self.zstd_deb: Path = zstd_deb
+        valgrind_deb = self.root / "valgrind.deb"
+        with tarfile.open(valgrind_deb, "w") as archive:
+            for name, data in {
+                "usr/bin/valgrind": b'#!/bin/sh\necho "valgrind-3.24.0:$VALGRIND_LIB"\n',
+                "usr/libexec/valgrind/callgrind-amd64-linux": b"",
+            }.items():
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                info.mode = 0o755
+                archive.addfile(info, io.BytesIO(data))
+        self.valgrind_deb: Path = valgrind_deb
         arch = "aarch64" if self.arm() else "x86_64"
         # Each file has the last part of the URL the script would download it from.
         rustup = executable(self.mirror / "rustup-init", FAKE_RUSTUP_INIT)
@@ -291,6 +307,7 @@ class Fixture:
             "CODEX_CHECKSUMS": str(self.checksums),
             "FAKE_DEB_SOURCE": str(self.deb),
             "FAKE_ZSTD_DEB_SOURCE": str(self.zstd_deb),
+            "FAKE_VALGRIND_DEB_SOURCE": str(self.valgrind_deb),
             "FAKE_SYSTEM_PKGCONFIG": str(self.system_pc),
             "BERYL_CLOUD_CARGO_ALIAS": str(self.root / "cargo-alias"),
         }
@@ -438,6 +455,21 @@ exit 125
     assert "incompatible calibration for debian 13" in result.stdout
     assert "count preflight incomplete" in result.stdout
     assert (fixture.state / "env.sh").is_file()
+
+
+def test_provisions_valgrind_from_apt_without_root(fixture: Fixture) -> None:
+    result = fixture.run()
+    assert result.returncode == 0, result.stderr + result.stdout
+    wrapper = fixture.state / "bin/valgrind"
+    assert wrapper.is_file()
+    assert (fixture.state / "valgrind/version").read_text().strip() == "1:3.24.0-3"
+    out = subprocess.run(
+        [str(wrapper), "--version"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    assert out == f"valgrind-3.24.0:{fixture.state / 'valgrind/usr/libexec/valgrind'}"
 
 
 def test_reuses_the_pinned_toolchain_from_a_saved_image(fixture: Fixture) -> None:

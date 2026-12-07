@@ -74,6 +74,12 @@ instructions = 367_990_098
 [profile.m-7502c9a2.sharers.cloud]
 valgrind = "1:3.22.0-0ubuntu3"
 
+# Codex Cloud boots Debian 13, whose `valgrind` package (3.24.0) was verified to produce
+# bit-for-bit identical counts to Cygnus on the static musl count benchmarks.
+[profile.m-7502c9a2.sharers."cloud:debian 13"]
+valgrind = "1:3.24.0-3"
+runtime = { guest = "debian 13", valgrind = "valgrind-3.24.0" }
+
 # Jarvis, counting in an aarch64 Lima guest. Two runs at this revision measured 335,708,972
 # instructions. The bar moved from 343,230,758 when the benchmark build changed from dynamically
 # linked glibc to static musl (`aarch64-unknown-linux-musl` with Rust's self-contained linking).

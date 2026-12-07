@@ -11,7 +11,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import bench, calibration, cloud_count_guest, count_gate, paths
+from . import bench, calibration, count_gate, paths
 from .deps import CANNOT_RUN
 
 PACKAGE_INSTALLER = "/usr/local/bin/cloud-agent-packages"
@@ -21,7 +21,13 @@ def installed_version(package: str) -> str:
     status, _, version = bench.output(
         "dpkg-query", "-W", "-f=${db:Status-Status}\t${Version}", package
     ).partition("\t")
-    return version.strip() if status == "installed" else ""
+    if status == "installed":
+        return version.strip()
+    if package == "valgrind" and (codex := os.environ.get("BERYL_CODEX_HOME")):
+        stamp = Path(codex) / "valgrind/version"
+        if stamp.is_file():
+            return stamp.read_text(encoding="utf-8").strip()
+    return ""
 
 
 def install_valgrind(packages: dict[str, str]) -> None:
@@ -52,7 +58,7 @@ def provision(root: Path, profile: calibration.Profile) -> None:
     release = platform.freedesktop_os_release()
     guest = f"{release['ID']} {release.get('VERSION_ID', '')}".strip()
     arch = platform.machine()
-    runtime = profile.runtime
+    runtime = {**profile.runtime, **(profile.sharer_runtime or {})}
     if runtime["backend"] != "native" or (guest, arch) != (
         runtime["guest"],
         runtime["arch"],
@@ -125,8 +131,7 @@ def main() -> int:
         root = paths.REPO
         gate = tomllib.loads((root / count_gate.GATE_FILE).read_text(encoding="utf-8"))
         profile = calibration.registered(gate["profile"], gate["fixture"])
-        if not cloud_count_guest.enabled():
-            provision(root, profile)
+        provision(root, profile)
         live = count_gate.observe_runtime(root)
         calibration.require_runtime(profile, live)
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:

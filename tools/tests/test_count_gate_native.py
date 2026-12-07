@@ -11,7 +11,6 @@ import pytest
 from beryl_tools import (
     bench,
     calibration,
-    cloud_count_guest,
     cloud_count_setup,
     count_gate,
     count_relative,
@@ -293,168 +292,15 @@ def test_the_checked_in_cloud_sharer_names_every_probed_package() -> None:
     ]
     assert len(shared) == 1
     assert set(shared[0]) == set(count_gate.PROBED_PACKAGES)
-
-
-def test_cloud_counts_probe_and_measure_in_the_same_guest(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    gate = tmp_path / count_gate.GATE_FILE
-    gate.parent.mkdir(parents=True)
-    gate.write_text(
-        SHARED_GATE.replace(
-            'rustc = "1" }',
-            'rustc = "1", arch = "x86_64", valgrind = "v", gungraun = "gungraun-runner 0.99.1" }',
-        )
-    )
-    (tmp_path / "rust-toolchain.toml").write_text('[toolchain]\nchannel = "1"\n')
-    (tmp_path / "engine/Cargo.lock").write_text(
-        '[[package]]\nname = "gungraun"\nversion = "0.99.1"\n'
-    )
-    monkeypatch.setenv("IGNITE_MACHINE", "cloud-test")
-    monkeypatch.setenv("BERYL_CODEX_HOME", str(tmp_path))
-    monkeypatch.setattr(count_gate.paths, "REPO", tmp_path)
-    monkeypatch.setattr(bench.vm_host, "NATIVE", True)
-    monkeypatch.setattr(bench.paths, "worktree_names", list)
-    monkeypatch.setattr(cloud_count_guest, "enabled", lambda: True)
-    calls: list[Path] = []
-    runtime: dict[str, str] = {
-        **CLOUD_RUNTIME,
-        "arch": "x86_64",
-        "valgrind": "v",
-        "gungraun": "gungraun-runner 0.99.1",
-    }
-
-    def run(
-        root: Path,
-        channel: str,
-        runner: str,
-        script: str,
-        *,
-        workdir: Path,
-        capture: bool = True,
-        seed_target: str | None = None,
-    ) -> subprocess.CompletedProcess[str]:
-        assert root == tmp_path
-        assert (channel, runner) == ("1", "0.99.1")
-        assert capture
-        calls.append(workdir)
-        if workdir == Path("/"):
-            out = "\n".join(f"{key}={value}" for key, value in runtime.items())
-        else:
-            assert workdir == tmp_path / "engine"
-            assert seed_target == "count-gate"
-            assert "cargo bench" in script
-            out = summary(f"{GATE.benchmark}::corpus", 100)
-        return subprocess.CompletedProcess([], 0, out)
-
-    monkeypatch.setattr(cloud_count_guest, "run", run)
-    listing = rest.list_counts(tmp_path)
-    assert listing[0]["check"] == "counts:rollouts"
-    assert listing[0]["digest"] == count_gate.load_gate(tmp_path).profile.digest
-    measurement = tmp_path / "measure.json"
-    assert count_gate.count_gate(gate_args("--measure", str(measurement))) == 0
-    assert json.loads(measurement.read_text())["ok"]
-    assert calls == [Path("/"), Path("/"), Path("/"), tmp_path / "engine"]
-
-    runtime["dpkg:valgrind"] += ".1"
-    assert "digest" not in rest.list_counts(tmp_path)[0]
-    assert (
-        count_gate.count_gate(gate_args("--measure", str(measurement)))
-        == count_gate.CANNOT_RUN
-    )
-    assert calls[-2:] == [Path("/"), Path("/")]
-
-
-def test_count_guest_seeds_a_local_target_and_uses_the_live_source(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    repo = tmp_path / "checkout"
-    repo.mkdir()
-    target = tmp_path / "targets/count-gate"
-    target.mkdir(parents=True)
-    toolchain: Path = tmp_path / "toolchain"
-    toolchain.mkdir()
-    monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("BERYL_CODEX_HOME", str(tmp_path / "setup"))
-    monkeypatch.setenv("DOCKER_HOST", "unrelated-daemon")
-    monkeypatch.setenv("DOCKER_CONFIG", "/workspace/docker-config")
-    monkeypatch.setattr(cloud_count_guest.platform, "machine", lambda: "x86_64")
-    monkeypatch.setattr(cloud_count_guest, "docker_endpoint", lambda env: ["docker"])
-    monkeypatch.setattr(cloud_count_guest, "image_for", lambda *_: "fixture-image")
-    calls: list[list[str]] = []
-
-    def command(
-        argv: list[str], *, env: dict[str, str] | None = None, **_: object
-    ) -> subprocess.CompletedProcess[str]:
-        calls.append(argv)
-        if argv[0] == "docker":
-            assert env is not None
-            assert "DOCKER_HOST" not in env
-            assert env["DOCKER_CONFIG"] == "/workspace/docker-config"
-            assert env["XDG_CACHE_HOME"] == str(tmp_path / "setup/docker-cache")
-            assert env["BUILDX_CONFIG"] == str(tmp_path / "setup/docker-buildx")
-            assert env["TMPDIR"] == str(tmp_path / "setup/tmp")
-        return subprocess.CompletedProcess(argv, 0, f"{toolchain}\n")
-
-    monkeypatch.setattr(subprocess, "run", command)
-    cloud_count_guest.run(
-        repo, "1", "2", "cargo bench", workdir=repo / "engine", seed_target="count-gate"
-    )
-    args = calls[-1]
-    assert f"type=bind,source={repo}/engine,target={repo}/engine,readonly" in args
-    assert (
-        f"type=bind,source={target},target={cloud_count_guest.PACKED_TARGET},readonly"
-        in args
-    )
-    assert (
-        cloud_count_guest.seed_script(cloud_count_guest.PACKED_TARGET, str(target))
-        in args[-1]
-    )
-    assert all(f"target={target}" not in arg for arg in args)
-    assert "GUNGRAUN_ALLOW_ASLR=yes" in args
-    assert args[-1].endswith("cargo bench")
-
-
-def test_count_guest_seed_script_copies_executables_and_symlinks_libraries(
-    tmp_path: Path,
-) -> None:
-    packed = tmp_path / "packed"
-    deps = packed / "release/deps"
-    deps.mkdir(parents=True)
-    (packed / "release/.fingerprint/pkg").mkdir(parents=True)
-    (packed / "release/build/pkg/out").mkdir(parents=True)
-    (packed / ".beryl-checkout.bench").write_text("/workspace/beryl\n")
-    (packed / "release/.fingerprint/pkg/stamp").write_text("ok")
-    (packed / "release/build/pkg/out/gen.rs").write_text("// generated\n")
-    (deps / "rollout_counts-abc").write_text("binary")
-    (deps / "rollout_counts-abc").chmod(0o755)
-    (deps / "rollout_counts-abc.d").write_text("deps")
-    (deps / "libberyl.rlib").write_text("rlib")
-    (deps / "libberyl.rmeta").write_text("rmeta")
-    (deps / "libberyl.so").write_text("so")
-
-    dest = tmp_path / "guest-target"
-    marker = tmp_path / "checked"
-    script = cloud_count_guest.seed_script(str(packed), str(dest))
-    inspect = f"""set -e
-{script}
-test -f {dest}/.beryl-checkout.bench
-test ! -L {dest}/.beryl-checkout.bench
-test -f {dest}/release/.fingerprint/pkg/stamp
-test -f {dest}/release/build/pkg/out/gen.rs
-test -x {dest}/release/deps/rollout_counts-abc
-test ! -L {dest}/release/deps/rollout_counts-abc
-test -f {dest}/release/deps/rollout_counts-abc.d
-test ! -L {dest}/release/deps/rollout_counts-abc.d
-test -L {dest}/release/deps/libberyl.rlib
-test -L {dest}/release/deps/libberyl.rmeta
-test -L {dest}/release/deps/libberyl.so
-test "$(readlink {dest}/release/deps/libberyl.rlib)" = "{deps / 'libberyl.rlib'}"
-touch {marker}
-"""
-    subprocess.run(["bash", "-c", inspect], check=True)
-    assert marker.exists()
-    assert not dest.exists()
+    debian = [
+        found["sharers"]["cloud:debian 13"]
+        for found in data["profile"].values()
+        if "cloud:debian 13" in found.get("sharers", {})
+    ]
+    assert len(debian) == 1
+    assert set(debian[0]) - {"runtime"} == set(count_gate.PROBED_PACKAGES)
+    assert debian[0]["runtime"]["guest"] == "debian 13"
+    assert debian[0]["runtime"]["valgrind"].startswith("valgrind-")
 
 
 @pytest.fixture
@@ -470,19 +316,88 @@ def cloud_profile(monkeypatch: pytest.MonkeyPatch) -> calibration.Profile:
     return calibration.registered(gate["profile"], gate["fixture"])
 
 
-def test_codex_refuses_a_debian_image_before_reading_packages(
+def test_codex_refuses_an_unsupported_image_before_reading_packages(
     tmp_path: Path, cloud_profile: calibration.Profile, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
         cloud_count_setup.platform,
         "freedesktop_os_release",
-        lambda: {"ID": "debian", "VERSION_ID": "13"},
+        lambda: {"ID": "alpine", "VERSION_ID": "3.20"},
     )
     packages: list[str] = []
     monkeypatch.setattr(cloud_count_setup, "installed_version", packages.append)
-    with pytest.raises(calibration.SetupError, match="debian 13.*ubuntu 24.04"):
+    with pytest.raises(calibration.SetupError, match="alpine 3.20.*ubuntu 24.04"):
         cloud_count_setup.provision(tmp_path, cloud_profile)
     assert packages == []
+
+
+def test_codex_accepts_debian_13_with_pinned_valgrind(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gate = tomllib.loads((bench.paths.REPO / count_gate.GATE_FILE).read_text())
+    monkeypatch.setenv("IGNITE_MACHINE", "cloud-test")
+    monkeypatch.setenv("BERYL_CODEX_HOME", str(tmp_path))
+    monkeypatch.setenv("CARGO_HOME", str(tmp_path))
+    monkeypatch.setattr(calibration.sys, "platform", "linux")
+    monkeypatch.setattr(
+        calibration.platform,
+        "freedesktop_os_release",
+        lambda: {"ID": "debian", "VERSION_ID": "13"},
+    )
+    monkeypatch.setattr(
+        cloud_count_setup.platform,
+        "freedesktop_os_release",
+        lambda: {"ID": "debian", "VERSION_ID": "13"},
+    )
+    monkeypatch.setattr(cloud_count_setup.platform, "machine", lambda: "x86_64")
+    profile = calibration.registered(gate["profile"], gate["fixture"])
+    assert profile.packages == {"valgrind": "1:3.24.0-3"}
+    assert profile.sharer_runtime == {
+        "guest": "debian 13",
+        "valgrind": "valgrind-3.24.0",
+    }
+
+    (tmp_path / "valgrind").mkdir()
+    (tmp_path / "valgrind/version").write_text("1:3.24.0-3\n")
+    (tmp_path / "engine").mkdir()
+    (tmp_path / "engine/Cargo.lock").write_text(
+        '[[package]]\nname = "gungraun"\nversion = "0.99.1"\n'
+        '[[package]]\nname = "gungraun-runner"\nversion = "0.99.1"\n'
+    )
+    (tmp_path / "rust-toolchain.toml").write_text('[toolchain]\nchannel = "1.99.1"\n')
+    monkeypatch.setattr(
+        bench,
+        "output",
+        lambda *args: (
+            ""
+            if args[0] == "dpkg-query"
+            else (
+                "x86_64-unknown-linux-musl\n"
+                if args[0] == "rustup"
+                else "gungraun-runner 0.99.1\n"
+            )
+        ),
+    )
+    monkeypatch.setattr(
+        cloud_count_setup.shutil,
+        "which",
+        lambda _: str(tmp_path / "bin/gungraun-runner"),
+    )
+    cloud_count_setup.provision(tmp_path, profile)
+
+    live = {
+        "backend": "native",
+        "guest": "debian 13",
+        "arch": "x86_64",
+        "valgrind": "valgrind-3.24.0",
+        "rustc": profile.runtime["rustc"],
+        "gungraun": profile.runtime["gungraun"],
+        "dpkg:valgrind": "1:3.24.0-3",
+    }
+    calibration.require_runtime(profile, live)
+
+    with pytest.raises(calibration.SetupError, match="dpkg:valgrind"):
+        calibration.require_runtime(profile, {**live, "dpkg:valgrind": "1:3.24.0-4"})
 
 
 def test_codex_installs_the_locked_tools_only_when_missing(

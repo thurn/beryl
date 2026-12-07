@@ -14,7 +14,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import platform
 import re
+import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -64,6 +66,7 @@ class Profile:
     # package versions it must have.
     sharer: str | None = None
     packages: dict[str, str] | None = None
+    sharer_runtime: dict[str, str] | None = None
 
     @property
     def digest(self) -> str:
@@ -86,18 +89,34 @@ def select(
     return profile
 
 
+def _linux_guest() -> str | None:
+    if not sys.platform.startswith("linux"):
+        return None
+    try:
+        release = platform.freedesktop_os_release()
+    except OSError:
+        return None
+    return f"{release['ID']} {release.get('VERSION_ID', '')}".strip()
+
+
 def registered(profiles: Mapping[str, object], fixture: str) -> Profile:
     """Get the expected profile for a listing that cannot start a measurement."""
     machine = verifier()
-    owner, entry, packages = machine, profiles.get(machine), None
+    owner, entry, packages, sharer_runtime = machine, profiles.get(machine), None, None
     if entry is None:
-        shared = [
-            (name, found, found["sharers"][machine])
-            for name, found in profiles.items()
-            if isinstance(found, dict)
-            and isinstance(found.get("sharers"), dict)
-            and machine in found["sharers"]
-        ]
+        guest = _linux_guest()
+        candidates = [f"{machine}:{guest}", machine] if guest else [machine]
+        shared = []
+        for candidate in candidates:
+            shared = [
+                (name, found, found["sharers"][candidate])
+                for name, found in profiles.items()
+                if isinstance(found, dict)
+                and isinstance(found.get("sharers"), dict)
+                and candidate in found["sharers"]
+            ]
+            if shared:
+                break
         if len(shared) > 1:
             names = ", ".join(name for name, _, _ in shared)
             raise SetupError(
@@ -108,13 +127,22 @@ def registered(profiles: Mapping[str, object], fixture: str) -> Profile:
                 f"no calibration for verifier {machine} and fixture {fixture}"
             )
         owner, entry, packages = shared[0]
-        if (
-            not isinstance(packages, dict)
-            or not packages
+        if not isinstance(packages, dict) or not packages:
+            raise SetupError(f"invalid packages for {machine} in {owner}'s calibration")
+        raw = dict(packages)
+        sharer_runtime = raw.pop("runtime", None)
+        if sharer_runtime is not None and (
+            not isinstance(sharer_runtime, dict)
+            or not sharer_runtime
             or not all(
                 isinstance(k, str) and isinstance(v, str) and v
-                for k, v in packages.items()
+                for k, v in sharer_runtime.items()
             )
+        ):
+            raise SetupError(f"invalid runtime for {machine} in {owner}'s calibration")
+        packages = raw
+        if not packages or not all(
+            isinstance(k, str) and isinstance(v, str) and v for k, v in packages.items()
         ):
             raise SetupError(f"invalid packages for {machine} in {owner}'s calibration")
     if not isinstance(entry, dict):
@@ -141,7 +169,9 @@ def registered(profiles: Mapping[str, object], fixture: str) -> Profile:
         )
     if packages is None:
         return Profile(owner, revision, fixture, runtime, limits)
-    return Profile(owner, revision, fixture, runtime, limits, machine, packages)
+    return Profile(
+        owner, revision, fixture, runtime, limits, machine, packages, sharer_runtime
+    )
 
 
 def require_runtime(profile: Profile, live: dict[str, str]) -> None:
@@ -151,6 +181,8 @@ def require_runtime(profile: Profile, live: dict[str, str]) -> None:
     the ones its entry names."""
     tools = {k: v for k, v in live.items() if not k.startswith(PACKAGE_PREFIX)}
     expected = dict(profile.runtime)
+    if profile.sharer_runtime:
+        expected.update(profile.sharer_runtime)
     if profile.packages is not None:
         tools.pop("backend", None)
         expected.pop("backend", None)

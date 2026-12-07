@@ -1377,7 +1377,6 @@ inputs = [
   "tools/src/beryl_tools/ignite/client_startup_counts.py",
   "rust-toolchain.toml",
   "tools/src/beryl_tools/calibration.py",
-  "tools/src/beryl_tools/cloud_count_guest.py",
   "tools/src/beryl_tools/count_gate.py",
   "tools/src/beryl_tools/deps.py",
   "tools/src/beryl_tools/ignite/__init__.py",

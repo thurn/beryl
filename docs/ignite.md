@@ -5364,20 +5364,10 @@ The count gate builds its benchmarks as static musl binaries
 (`x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`) with Rust's
 self-contained linking, so no host C library or C compiler takes part in the
 count. The runtime probe records `guest`, `arch`, `valgrind`, `rustc`, and
-`gungraun`, and a sharer profile pins only the `valgrind` package version. A
-Codex worker with a matching Ubuntu host measures on that host. The saved
-`beryl` environment has also booted Debian 13, where the native runtime does not
-match Cygnus's calibration. In that environment the setup preflight and the
-regular count check use Ubuntu 24.04 on x86-64 through Codex's managed Docker
-daemon. The image installs the pinned `valgrind` package from the existing cloud
-sharer profile and runs the same pinned compiler and Gungraun runner. The guest
-reads the current source at its existing paths and copies the packed count
-target into its own writable filesystem for Valgrind. The worker retains its Git
-credentials, Ignite session and checkout on the host. If the host home cannot
-hold the pack's count target, `env.sh` uses a private writable home in
-`BERYL_CODEX_HOME` and keeps the existing Git and Docker configuration. The gate
-still reports incomplete if the managed Docker runtime is unavailable or the
-observed packages do not match the profile.
+`gungraun`, and a sharer profile pins only the `valgrind` package version. Codex
+Cloud measures on its own host, using the `valgrind` package provisioned during
+setup, and reports an incomplete verdict if the observed runtime does not match
+a cloud sharer profile.
 
 The launcher can set `BERYL_CODEX_TOOLCHAIN_CACHE` to a saved image's Rust
 store. Setup reuses it when it has the pinned compiler, Rustfmt and Clippy.

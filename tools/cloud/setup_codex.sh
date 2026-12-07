@@ -47,6 +47,7 @@ export UV_TOOL_DIR=${UV_TOOL_DIR:-$STATE/uv-tools}
 export TMPDIR=$STATE/tmp
 BIN=$STATE/bin
 ALSA=$STATE/alsa
+VALGRIND=$STATE/valgrind
 PKGCONFIG=$STATE/pkgconfig
 WORK=$STATE/work
 
@@ -506,6 +507,35 @@ install_alsa() {
   rm -rf "$WORK/alsa-debs"
 }
 
+# Without root, `valgrind` cannot be installed system-wide, so download it from the image's signed
+# APT sources, extract it into `$VALGRIND`, record its package version for the count preflight,
+# and wrap it with `VALGRIND_LIB` so Callgrind finds its tools.
+install_valgrind() {
+  if command -v valgrind > /dev/null 2>&1; then
+    return 0
+  fi
+  need apt-get dpkg-deb
+  local deb callgrind libdir
+  rm -rf "$WORK/valgrind-debs" "$VALGRIND" && mkdir -p "$WORK/valgrind-debs" "$VALGRIND" "$BIN"
+  download_deb "$WORK/valgrind-debs" valgrind "$WORK/apt-valgrind.log" \
+    || die "apt-get download valgrind failed"
+  deb=$(ls "$WORK"/valgrind-debs/valgrind_*.deb 2> /dev/null | head -n 1)
+  [ -n "$deb" ] || die "apt-get download left no valgrind package"
+  dpkg-deb -x "$deb" "$VALGRIND" || die "cannot extract $deb into $VALGRIND"
+  dpkg-deb -f "$deb" Version > "$VALGRIND/version" || die "cannot read version from $deb"
+  callgrind=$(ls "$VALGRIND"/usr/*/valgrind/callgrind-* "$VALGRIND"/usr/lib/*/valgrind/callgrind-* 2> /dev/null | head -n 1) || true
+  [ -n "$callgrind" ] || die "valgrind package has no callgrind tool binary"
+  libdir=$(dirname "$callgrind")
+  cat > "$BIN/valgrind.new" <<EOF
+#!/bin/sh
+export VALGRIND_LIB='$libdir'
+exec '$VALGRIND/usr/bin/valgrind' "\$@"
+EOF
+  chmod +x "$BIN/valgrind.new"
+  mv "$BIN/valgrind.new" "$BIN/valgrind"
+  rm -rf "$WORK/valgrind-debs"
+}
+
 # The pack contains the reference engines and their Maven dependencies. The Java harnesses
 # still compile and run on the worker, so they need a JDK and Maven even when the pack is warm.
 install_oracle_tools() {
@@ -721,7 +751,10 @@ install_uv
 install_nextest
 export PATH="$BIN:$PATH"
 # Only Debian-family images have `apt-get`; the image's other packages are its own concern.
-if command -v apt-get > /dev/null 2>&1; then install_alsa; fi
+if command -v apt-get > /dev/null 2>&1; then
+  install_alsa
+  install_valgrind
+fi
 ensure_zstd
 if [ -f "$REPO/tools/src/beryl_tools/oracle_pack.py" ]; then
   need python3

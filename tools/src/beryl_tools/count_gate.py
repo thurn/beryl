@@ -19,7 +19,7 @@ import tomllib
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import bench, calibration, cloud_count_guest, paths, system, vm_host
+from . import bench, calibration, paths, system, vm_host
 from .deps import CANNOT_RUN
 
 # The instruction-count gate. Its bar, and when to move it, are in
@@ -270,14 +270,11 @@ def observe_runtime(root: Path) -> dict[str, str]:
         "channel"
     ]
     runner = bench.locked_version((root / "engine/Cargo.lock").read_text(), "gungraun")
-    guest = cloud_count_guest.enabled()
-    if guest and runner is None:
-        raise calibration.SetupError("no gungraun in engine/Cargo.lock")
     provision = ""
     if vm_host.NATIVE and runner is not None and not os.environ.get("BERYL_CODEX_HOME"):
         provision = f"{{\n{bench.provision_script(channel, runner)}\n}} >&2\n"
     packages = " ".join(PROBED_PACKAGES)
-    rustc = "rustc" if guest else f"rustc +{shlex.quote(channel)}"
+    rustc = f"rustc +{shlex.quote(channel)}"
     script = f"""set -e
 {provision}. /etc/os-release
 if [ -f "$HOME/.cargo/env" ]; then . "$HOME/.cargo/env"; fi
@@ -287,17 +284,19 @@ printf 'valgrind=%s\\n' "$(valgrind --version)"
 printf 'rustc=%s\\n' "$({rustc} --version)"
 printf 'gungraun=%s\\n' "$(gungraun-runner --version)"
 dpkg-query -W -f='{calibration.PACKAGE_PREFIX}${{Package}}=${{Version}}\\n' {packages} 2>/dev/null || true
+if ! dpkg-query -W -f='${{db:Status-Status}}\\n' valgrind 2>/dev/null | grep -qx installed \\
+   && [ -n "${{BERYL_CODEX_HOME:-}}" ] \\
+   && [ -f "$BERYL_CODEX_HOME/valgrind/version" ]; then
+  printf '{calibration.PACKAGE_PREFIX}valgrind=%s\\n' "$(cat "$BERYL_CODEX_HOME/valgrind/version")"
+fi
 """
-    if guest and runner is not None:
-        probe = cloud_count_guest.run(root, channel, runner, script, workdir=Path("/"))
-    else:
-        probe = subprocess.run(
-            bench.vm_command(script, workdir="/"),
-            cwd=vm_host.shell_host_cwd(),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+    probe = subprocess.run(
+        bench.vm_command(script, workdir="/"),
+        cwd=vm_host.shell_host_cwd(),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     keys = ("guest", "arch", "valgrind", "rustc", "gungraun")
     observed: dict[str, str] = {}
     for line in probe.stdout.splitlines():
@@ -305,10 +304,6 @@ dpkg-query -W -f='{calibration.PACKAGE_PREFIX}${{Package}}=${{Version}}\\n' {pac
         if separator:
             observed[key] = value
     if probe.returncode or not all(observed.get(key) for key in keys):
-        if guest:
-            raise calibration.SetupError(
-                "could not identify the tools in the managed Ubuntu count guest"
-            )
         raise calibration.SetupError(
             f"could not identify tools in {bench.VM}; run `just bench-count` once"
         )
@@ -318,7 +313,7 @@ dpkg-query -W -f='{calibration.PACKAGE_PREFIX}${{Package}}=${{Version}}\\n' {pac
         )
     backend = "native" if vm_host.NATIVE else "wsl" if system.WINDOWS else "lima"
     return {
-        "backend": "docker" if guest else backend,
+        "backend": backend,
         **{key: observed[key] for key in keys},
         **{
             key: value

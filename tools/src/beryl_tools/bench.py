@@ -634,7 +634,7 @@ def run_count(
 ) -> tuple[int, str]:
     """Counts with `cargo` in the checkout `root`, by default this one. Only a Linux host
     counts another checkout: a VM sees this one alone."""
-    from . import calibration, cloud_count_guest
+    from . import calibration
     from .deps import CANNOT_RUN
 
     root = paths.REPO if root is None else root
@@ -646,24 +646,6 @@ def run_count(
     if runner is None:
         log("no gungraun in engine/Cargo.lock")
         return 2, ""
-    if cloud_count_guest.enabled():
-        script = count_script(
-            "", cargo, name, str(root), paths.worktree_names(), then=then, body=body
-        )
-        try:
-            run = cloud_count_guest.run(
-                root,
-                toolchain(),
-                runner,
-                script,
-                workdir=engine,
-                capture=capture,
-                seed_target=GATE_NAME,
-            )
-        except calibration.SetupError as error:
-            log(str(error))
-            return CANNOT_RUN, ""
-        return run.returncode, run.stdout or ""
     mounted = vm_host.NATIVE or (
         not system.WINDOWS and vm_host.vm_sees(paths.ENGINE, VM)
     )
