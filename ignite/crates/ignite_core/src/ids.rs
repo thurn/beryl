@@ -177,6 +177,13 @@ impl SessionId {
     pub fn is_cli(&self) -> bool {
         self.as_str().starts_with("cli-")
     }
+
+    /// Whether this is a person's session: one the person drives, such as a desktop-app or
+    /// terminal session, rather than a CLI worker (`cli-`) or a cloud worker (`cloud-`) that
+    /// Ignite started.
+    pub fn is_person(&self) -> bool {
+        !self.is_cli() && !self.as_str().starts_with("cloud-")
+    }
 }
 
 string_id!(

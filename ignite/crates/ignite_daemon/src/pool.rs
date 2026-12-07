@@ -370,8 +370,8 @@ impl PoolVerb {
 
     /// `ignite pool stop <ticket | session> [--discard] [--park] -m <reason>`: ends one worker
     /// on whichever machine runs it, saves its work (or discards it) and reopens its ticket.
-    /// `--park` also sets the ticket's allocation to zero. Only the operator, an incident
-    /// commander or a justiciar may, as for `shed`.
+    /// `--park` also sets the ticket's allocation to zero. The operator, an incident commander,
+    /// a justiciar or a person's session may (see [`crate::stop::person_or_emergency`]).
     fn stop(&self, ctx: &Context, req: &Request, words: &[&str]) -> Result<Reply> {
         let usage = || {
             Error::Invalid(
@@ -396,12 +396,12 @@ impl PoolVerb {
         let (Some(target), Some(reason)) = (target, reason.filter(|r| !r.trim().is_empty())) else {
             return Err(usage());
         };
-        if let Err(why) = crate::stop::emergency_or_operator(ctx) {
+        if let Err(why) = crate::stop::person_or_emergency(ctx) {
             return Ok(Reply::text(
                 Exit::Conflict,
                 format!(
-                    "refused  `ignite pool stop` is for incident commanders, justiciars and the \
-                     operator: {why}"
+                    "refused  `ignite pool stop` is for the operator and a person's session, \
+                     incident commanders and justiciars, not a worker: {why}"
                 ),
             ));
         }

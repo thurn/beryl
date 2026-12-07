@@ -39,7 +39,8 @@ pub enum PoolCommand {
     },
     /// End one worker on whichever machine runs it, without its help: its turn and its commands
     /// stop, its work is saved and its ticket is open again, with the reason as the release
-    /// comment. For the operator, incident commanders and justiciars.
+    /// comment. For the operator, incident commanders and justiciars, and for a person's session
+    /// (desktop or terminal, never a worker) when the person asks for the stop.
     Stop {
         /// The ticket the worker holds, or its session.
         target: String,

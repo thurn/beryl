@@ -109,6 +109,19 @@ impl StopVerb {
     }
 }
 
+/// Whether the asker may stop another session's worker with `ignite pool stop`: anyone
+/// [`emergency_or_operator`] allows, or a person's session ([`SessionId::is_person`]), which
+/// gives the stop on the person's behalf. A worker that Ignite started is refused, so no worker
+/// takes another's ticket on its own judgment.
+///
+/// [`SessionId::is_person`]: ignite_core::ids::SessionId::is_person
+pub(crate) fn person_or_emergency(ctx: &Context) -> Result<(), String> {
+    match &ctx.session {
+        Some(session) if session.is_person() => Ok(()),
+        _ => emergency_or_operator(ctx),
+    }
+}
+
 /// Whether the asker may take work away from other sessions: the operator, whose request names
 /// no session, or a session that holds an in-progress incident or justiciar ticket.
 pub(crate) fn emergency_or_operator(ctx: &Context) -> Result<(), String> {

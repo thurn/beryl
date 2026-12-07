@@ -326,3 +326,33 @@ fn a_session_outside_the_allowed_roles_is_refused() {
     let no_reason = rig.pool(&["stop", "T.1"], None);
     assert_eq!(no_reason.exit, Exit::Usage, "a reason is required");
 }
+
+/// The operator can have a desktop or terminal session they are talking to stop a worker, such
+/// as one whose provider ran out of quota, without opening a terminal of their own. A cloud
+/// worker is refused like a CLI worker.
+#[test]
+fn a_persons_session_may_stop_a_worker_and_a_cloud_worker_may_not() {
+    let rig = rig(&[]);
+    let _pool = cli(&rig, 8);
+    rig.hold(WORKER, "T.1");
+    let stop_as = |asker: &str| {
+        let mut ctx = rig.ctx.clone();
+        ctx.session = Some(session(asker));
+        crate::pool::PoolVerb::new(rig.headless_dispatch.clone()).run(
+            &ctx,
+            &super::tests::request(
+                "pool",
+                &["stop", "T.1", "-m", "its provider is out of quota"],
+                Some(asker),
+            ),
+        )
+    };
+
+    let refused = stop_as("cloud-worker-1");
+    assert_eq!(refused.exit, Exit::Conflict, "{}", refused.text);
+    assert!(released(&rig).is_empty());
+
+    let stopped = stop_as("local_c8470108");
+    assert_eq!(stopped.exit, Exit::Success, "{}", stopped.text);
+    assert_eq!(released(&rig), [ticket_id("T.1")]);
+}
