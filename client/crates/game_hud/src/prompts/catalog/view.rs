@@ -243,7 +243,7 @@ fn searchable_entry(
     element.text = Some(words.to_owned());
     element.style.text = type_style::ENTRY;
     element.style.text_align = kit_ui::element::TextAlign::Center;
-    element.style.padding = [0.0, size::ENTRY_PADDING, 0.0, size::ENTRY_PADDING];
+    element.style.padding = [space::S, size::ENTRY_PADDING, space::S, size::ENTRY_PADDING];
     let (face, rim) = if chosen {
         (color::ENTRY_CHOSEN, color::GOLD)
     } else if highlighted {
@@ -252,7 +252,7 @@ fn searchable_entry(
         (color::ENTRY, color::ENTRY_RIM)
     };
     element
-        .height(height)
+        .min_height(height)
         .radius(height / 2.0)
         .background(face)
         .border((rim, size::TRAY_PILE_BORDER))

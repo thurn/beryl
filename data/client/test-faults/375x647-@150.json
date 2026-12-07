@@ -1,22 +1,10 @@
 {
   "tests": {
-    "client:agathas-soul-cauldron/ability-2/you/375x647/@150": {
-      "text-fits": 1
-    },
-    "client:cabal-therapy/discards-every-card-with-the-chosen-name-ask-2/you/375x647/@150": {
-      "text-fits": 1
-    },
-    "client:cavern-of-souls/mana-pays-for-a-changeling-of-the-chosen-type-0/you/375x647/@150": {
-      "text-fits": 1
-    },
     "client:caves-of-chaos-adventurer/attacking-before-completing-a-dungeon-exiles-a-card-that-must-be-paid-for/you/375x647/@150": {
       "text-overlap": 1
     },
     "client:caves-of-chaos-adventurer/lost-well-stash-and-catacombs/you/375x647/@150": {
       "text-overlap": 1
-    },
-    "client:choice-two-zone-wide/you/375x647/@150": {
-      "text-fits": 2
     },
     "client:companion-into-hand-other/opponent/375x647/@150": {
       "text-overlap": 1
@@ -57,19 +45,7 @@
     "client:curate/surveil-reorders-both-kept-cards-before-drawing-ask-2/you/375x647/@150": {
       "text-fits": 2
     },
-    "client:deathrite-shaman/choose-a-mana-color-after-exiling-an-opponents-land-card-0/you/375x647/@150": {
-      "text-fits": 1
-    },
-    "client:deathrite-shaman/exile-an-opponents-creature-card-to-gain-life-0/you/375x647/@150": {
-      "text-fits": 1
-    },
-    "client:deathrite-shaman/exile-an-opponents-instant-card-to-make-them-lose-life-0/you/375x647/@150": {
-      "text-fits": 1
-    },
     "client:dismember/paid-with-mana-0/you/375x647/@150": {
-      "text-fits": 2
-    },
-    "client:doomsday/keeps-five-cards-from-library-and-graveyard-and-exiles-the-rest-0/you/375x647/@150": {
       "text-fits": 2
     },
     "client:dragons-rage-channeler/rest-in-peace-exiles-the-card-surveilled-by-channeler-ask-1/you/375x647/@150": {
@@ -105,9 +81,6 @@
     "client:manamorphose/costs-three-under-trinisphere/opponent/375x647/@150": {
       "text-overlap": 1
     },
-    "client:meddling-mage/naming-lightning-bolt-stops-each-player-casting-it-0/you/375x647/@150": {
-      "text-fits": 2
-    },
     "client:mystic-confluence/counter-a-spell-return-a-creature-and-draw-2/opponent/375x647/@150": {
       "reachable": 1
     },
@@ -119,15 +92,6 @@
     },
     "client:pay-candidates/opponent/375x647/@150": {
       "text-overlap": 1
-    },
-    "client:pithing-needle/naming-mother-of-runes-stops-its-ability-for-each-player-0/you/375x647/@150": {
-      "text-fits": 3
-    },
-    "client:predict/naming-the-milled-card-draws-two-ask-2/you/375x647/@150": {
-      "text-fits": 1
-    },
-    "client:reanimate/targets-a-creature-in-your-graveyard-0/you/375x647/@150": {
-      "text-fits": 1
     },
     "client:screen/table-assists/you/375x647/@150": {
       "text-fits": 1

@@ -654,11 +654,11 @@ fn compute(
                     let Some(leaf) = leaf else {
                         return taffy::Size::ZERO;
                     };
-                    let limit = known.width.or(match available.width {
+                    let limit = match available.width {
                         AvailableSpace::Definite(width) => Some(width),
                         AvailableSpace::MinContent => Some(0.0),
                         AvailableSpace::MaxContent => None,
-                    });
+                    };
                     let limit = if leaf.fit { None } else { limit };
                     let (width, height) = match leaf.truncate.filter(|_| !leaf.fit) {
                         Some(truncate) => {

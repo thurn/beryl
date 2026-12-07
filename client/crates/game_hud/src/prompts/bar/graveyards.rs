@@ -44,11 +44,12 @@ pub(super) fn tabs(prompt: &PromptView, input: &HudIn<'_>) -> Option<Element> {
         .children(buttons.map(|(tab, selected)| {
             let widget = if selected { primary } else { button };
             let mut tab_button = widget(&input.words.format(&tab.label))
-                .height(height)
+                .min_height(height)
                 .width(width)
                 .min_width(0.0)
                 .enabled(tab.enabled)
                 .on_press(Message::Button(tab.id));
+            tab_button.style.height = None;
             tab_button.style.padding = [0.0, gap, 0.0, gap];
             if let Some(metrics) = floating {
                 // Keep both words readable when the stack leaves room for a narrow tab.

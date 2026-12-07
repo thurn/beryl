@@ -1,8 +1,5 @@
 {
   "tests": {
-    "client:cavern-of-souls/mana-pays-for-a-changeling-of-the-chosen-type-0/you/1440x900/@150": {
-      "text-fits": 1
-    },
     "client:dismember/paid-with-mana-0/you/1440x900/@150": {
       "text-fits": 2
     },
@@ -26,9 +23,6 @@
     },
     "client:story/game_manual/lobby-updating/you/1440x900/@150": {
       "text-fits": 3
-    },
-    "client:story/game_table/predict-catalog-scroll/you/1440x900/@150": {
-      "text-fits": 4
     },
     "client:surgical-extraction/exiles-the-cards-in-all-three-zones-0/you/1440x900/@150": {
       "text-fits": 1
