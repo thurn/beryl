@@ -263,7 +263,7 @@ impl State {
         }
         if shown.is_some() {
             let point = pile.map_or_else(
-                || revealed::pill_corner(profile, tuning, layer.float_rect(floats::FRAME_RATES)),
+                || revealed::pill_corner(profile, tuning),
                 |area| Vec2::new(area.x, area.y),
             );
             let look = FloatLook {

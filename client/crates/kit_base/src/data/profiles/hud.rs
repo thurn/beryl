@@ -351,30 +351,6 @@ impl Inspector {
                 width -= narrow_step;
             }
         }
-        if chosen.is_none() {
-            let margin = crate::tokens::space::S * per_point;
-            'nudged: for side in sides {
-                let height = self.panel_height(side.width, aspect, (dual, gap));
-                let mut tops: Vec<f32> = scaled
-                    .iter()
-                    .filter(|&&[tx, ty, tw, th]| {
-                        let right = side.left + side.width;
-                        right.min(tx + tw) > side.left.max(tx)
-                            && ty < side.top
-                            && ty + th > side.top
-                    })
-                    .map(|&[_, ty, _, th]| ty + th + margin)
-                    .filter(|&top| top + height <= self.stage_height - self.edge)
-                    .collect();
-                tops.sort_by(f32::total_cmp);
-                if let Some(top) = tops.into_iter().find(|&top| {
-                    self.covered(StageSide { top, ..side }, &scaled, aspect, (dual, gap)) <= 0.0
-                }) {
-                    chosen = Some((StageSide { top, ..side }, fits_with_edge && side == left));
-                    break 'nudged;
-                }
-            }
-        }
         let (place, on_left) = chosen.unwrap_or_else(|| {
             if self.covered(sides[1], &scaled, aspect, (dual, gap))
                 < self.covered(sides[0], &scaled, aspect, (dual, gap))
@@ -485,12 +461,6 @@ impl Inspector {
         (left, right, fits_with_edge, least_width, narrow_step)
     }
 
-    fn panel_height(self, width: f32, aspect: f32, (dual, gap): (bool, f32)) -> f32 {
-        let panel_width = if dual { (width - gap) / 2.0 } else { width };
-        let inner = panel_width - 2.0 * self.pad;
-        inner * aspect + 2.0 * self.pad + self.artist
-    }
-
     fn covered(
         self,
         place: StageSide,
@@ -498,8 +468,14 @@ impl Inspector {
         aspect: f32,
         (dual, gap): (bool, f32),
     ) -> f32 {
+        let panel_width = if dual {
+            (place.width - gap) / 2.0
+        } else {
+            place.width
+        };
+        let inner = panel_width - 2.0 * self.pad;
         let right = place.left + place.width;
-        let bottom = place.top + self.panel_height(place.width, aspect, (dual, gap));
+        let bottom = place.top + inner * aspect + 2.0 * self.pad + self.artist;
         targets
             .iter()
             .map(|&[tx, ty, tw, th]| {

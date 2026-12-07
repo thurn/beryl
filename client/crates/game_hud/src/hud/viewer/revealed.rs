@@ -75,9 +75,9 @@ pub fn pile_button(area: Rect) -> Element {
         .border(([0; 4], 0.0))
 }
 
-/// The pill sits above the first face and below the log toggle and FPS monitor.
+/// The pill sits above the first face and below the log toggle.
 #[must_use]
-pub fn pill_corner(profile: Profile, tuning: Revealed, monitor: Option<Rect>) -> Vec2 {
+pub fn pill_corner(profile: Profile, tuning: Revealed) -> Vec2 {
     let (window, card) = (profile.window().size, profile.card());
     // The first face's centre, from normalized device coordinates, and its half size.
     let centre = Vec2::new(
@@ -90,8 +90,7 @@ pub fn pill_corner(profile: Profile, tuning: Revealed, monitor: Option<Rect>) ->
     let log_bottom = profile
         .slot(SlotName::LogToggle)
         .map_or(0.0, |slot| slot.rect.y + size::ICON_BUTTON + space::S);
-    let monitor_bottom = monitor.map_or(0.0, |rect| rect.y + rect.height + space::S);
-    Vec2::new(corner.x, corner.y.max(log_bottom).max(monitor_bottom))
+    Vec2::new(corner.x, corner.y.max(log_bottom))
 }
 
 /// The side of the cross's glyph, in whole points: the size the icon atlas holds the cross at,
