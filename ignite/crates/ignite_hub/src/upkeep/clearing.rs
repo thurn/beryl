@@ -146,9 +146,7 @@ pub(crate) fn touched(conn: &Connection, ticket: &Ticket) -> Result<bool> {
 
 /// Whether a history row's change reopened a closed ticket.
 fn is_reopen(change: &Value) -> bool {
-    change
-        .as_object()
-        .and_then(|fields| fields.get("status"))
+    change.as_object().and_then(|fields| fields.get("status"))
         == Some(&json!([Status::Closed, Status::Open]))
 }
 
