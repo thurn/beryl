@@ -27,19 +27,26 @@ use super::markdown::render_with_images as render_markdown;
 use super::milestones::is_milestone;
 use super::pins;
 use super::references::{display_id, mentions, rewrite_ticket_paths, ticket_url};
+use super::serve::Site;
 
-/// A ticket's page for the project `project` at `root`, at feed position `seq`. An `editable`
+/// A ticket's page on `site` at `root`, at feed position `seq`. An `editable`
 /// page carries the controls that edit the ticket (see [`edit`]). Only a `private` page, from
 /// the private listener, shows the ticket's images (see [`super::attachments`]).
 #[allow(clippy::too_many_lines)]
 pub fn page(
     root: &str,
-    project: &str,
+    site: &Site,
     data: &TicketData,
     pin_properties: [(String, String); 5],
     seq: &str,
-    (editable, private): (bool, bool),
 ) -> PageOptions {
+    let Site {
+        project,
+        editable,
+        private,
+        github_repository,
+        ..
+    } = *site;
     let TicketData {
         ticket,
         children,
@@ -229,6 +236,23 @@ pub fn page(
         add(heading, &list_html(cards), Some(cards.len()));
     }
 
+    if !data.commits.is_empty() {
+        let rows = c::rows(data.commits.iter().map(|commit| {
+            let hash = commit.as_str();
+            github_repository.map_or_else(
+                || c::row(&c::mono(hash), "", None),
+                |repo| {
+                    let short = &hash[..hash.len().min(12)];
+                    c::row(
+                        &c::mono(short),
+                        "GitHub",
+                        Some(&format!("{repo}/commit/{hash}")),
+                    )
+                },
+            )
+        }));
+        add("Commits", &rows, Some(data.commits.len()));
+    }
     if !data.attachments.is_empty() {
         add(
             "Attachments",
@@ -627,27 +651,19 @@ fn valid_name(name: &str) -> bool {
 pub(crate) fn options(
     conn: &Connection,
     root: &str,
-    project: &str,
+    site: &Site,
     id: &str,
     seq: &str,
-    (editable, private): (bool, bool),
 ) -> Result<Option<PageOptions>, ReadError> {
     let Some(row): Option<TicketRow> = ticket_row(conn, id)? else {
         return Ok(None);
     };
-    let data = ticket_data(conn, project, row)?;
+    let data = ticket_data(conn, site.project, row)?;
     let [machine, provider, tier, effort] =
-        pins::properties(conn, id, &data.ticket.labels, editable)?;
+        pins::properties(conn, id, &data.ticket.labels, site.editable)?;
     let needs = pins::needs(conn, id)?;
     let pin_properties = [machine, provider, tier, effort, needs];
-    Ok(Some(page(
-        root,
-        project,
-        &data,
-        pin_properties,
-        seq,
-        (editable, private),
-    )))
+    Ok(Some(page(root, site, &data, pin_properties, seq)))
 }
 
 /// The assignee of a ticket. A CLI worker's or a cloud session's links to the ticket's session

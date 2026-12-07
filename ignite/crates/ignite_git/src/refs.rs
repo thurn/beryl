@@ -8,6 +8,46 @@ use ignite_core::traits::{Error, Result};
 
 use crate::cmd;
 
+/// The web URL of the GitHub repository this remote pushes to, if it has one.
+pub fn github_repository(repo: &Path, remote: &str) -> Option<String> {
+    let url = cmd::run(repo, ["remote", "get-url", "--push", "--", remote]).ok()?;
+    github_web_url(url.trim())
+}
+
+fn github_web_url(url: &str) -> Option<String> {
+    let path = if let Some((scheme, rest)) = url.split_once("://") {
+        if !matches!(scheme, "https" | "http" | "ssh" | "git") {
+            return None;
+        }
+        let (authority, path) = rest.split_once('/')?;
+        let host = authority.rsplit('@').next()?;
+        if !(host.eq_ignore_ascii_case("github.com")
+            || scheme == "ssh" && host.eq_ignore_ascii_case("ssh.github.com:443"))
+        {
+            return None;
+        }
+        path
+    } else {
+        let (host, path) = url.split_once(':')?;
+        if !host.eq_ignore_ascii_case("git@github.com") {
+            return None;
+        }
+        path
+    };
+    let path = path.trim_end_matches('/');
+    let path = path.strip_suffix(".git").unwrap_or(path);
+    let (owner, name) = path.split_once('/')?;
+    let valid = |part: &str| {
+        !part.is_empty()
+            && part != "."
+            && part != ".."
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+    };
+    (valid(owner) && valid(name)).then(|| format!("https://github.com/{path}"))
+}
+
 /// Fetches `branch` from `remote` and returns its newest commit. `branch` is a branch name or a
 /// full ref name such as `refs/ignite/staging` ([`refname`]).
 ///
@@ -266,6 +306,28 @@ mod tests {
             .unwrap();
         assert!(out.status.success(), "{args:?}: {out:?}");
         String::from_utf8(out.stdout).unwrap().trim().to_owned()
+    }
+
+    #[test]
+    fn github_repository_uses_the_push_url_without_credentials() {
+        let dir = ignite_core::test_files::temp_dir();
+        git(&dir, &["init"]);
+        git(
+            &dir,
+            &["remote", "add", "origin", "https://example.com/mirror"],
+        );
+        assert_eq!(github_repository(&dir, "origin"), None);
+        for url in [
+            "https://user:token@github.com/octocat/project.git",
+            "git@github.com:octocat/project.git",
+            "ssh://git@ssh.github.com:443/octocat/project.git",
+        ] {
+            git(&dir, &["remote", "set-url", "--push", "origin", url]);
+            assert_eq!(
+                github_repository(&dir, "origin").as_deref(),
+                Some("https://github.com/octocat/project"),
+            );
+        }
     }
 
     #[test]

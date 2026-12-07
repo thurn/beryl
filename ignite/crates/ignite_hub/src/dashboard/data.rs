@@ -9,6 +9,7 @@ use std::collections::{HashMap, HashSet};
 use rusqlite::{Connection, Row, params};
 use serde_json::Value;
 
+use ignite_core::ids::Commit;
 use ignite_core::protocol::tickets::{EdgeKind, Status};
 use ignite_core::schedule;
 use ignite_core::time::Timestamp;
@@ -129,6 +130,7 @@ pub struct TicketRow {
     /// A meta-ticket's interval in hours (see `ignite_core::schedule`).
     pub every_hours: Option<u32>,
     pub estimate_minutes: Option<u32>,
+    landed: Option<String>,
 }
 
 pub(crate) fn parse_status(text: &str) -> Status {
@@ -321,6 +323,8 @@ pub struct TicketData {
     pub ticket: TicketRow,
     pub comments: Vec<CommentRow>,
     pub history: Vec<HistoryRow>,
+    /// Commits from all recorded landings of this ticket, newest first.
+    pub commits: Vec<Commit>,
     pub children: Vec<Card>,
     /// The ancestors, nearest last, at most four.
     pub chain: Vec<String>,
@@ -387,7 +391,7 @@ fn next_copy(conn: &Connection, ticket: &TicketRow) -> Result<Option<NextCopy>, 
 pub fn ticket_row(conn: &Connection, id: &str) -> Result<Option<TicketRow>, ReadError> {
     let mut statement = conn.prepare(&format!(
         "SELECT {CARD_FIELDS}, body, acceptance, design, notes, labels, metadata, close_reason,
-                created_at, created_by, closed_at, version, max_workers, every_hours, estimate_minutes
+                created_at, created_by, closed_at, version, max_workers, every_hours, estimate_minutes, landed
          FROM tickets WHERE id = ?1"
     ))?;
     let mut rows = statement.query_map([id], |row| {
@@ -409,6 +413,7 @@ pub fn ticket_row(conn: &Connection, id: &str) -> Result<Option<TicketRow>, Read
             max_workers: row.get(20)?,
             every_hours: row.get(21)?,
             estimate_minutes: row.get(22)?,
+            landed: row.get(23)?,
         })
     })?;
     let Some(mut ticket) = rows.next().transpose()? else {
@@ -486,6 +491,7 @@ pub fn ticket_data(
     let id = ticket.card.id.clone();
     let comments = comments(conn, &id)?;
     let history = history_rows(conn, &id)?;
+    let commits = landed_commits(ticket.landed.as_deref(), &history);
     let mut children = cards_where(conn, "parent = ?1", &id)?;
     children.sort_by(by_attention);
     // Milestones come first, in plan order; the subtasks follow in attention order.
@@ -588,6 +594,7 @@ pub fn ticket_data(
     Ok(TicketData {
         comments,
         history,
+        commits,
         children,
         chain,
         links,
@@ -603,6 +610,35 @@ pub fn ticket_data(
         sessions: super::session::sessions_of(conn, &id)?,
         ticket,
     })
+}
+
+/// The ticket row holds its latest landing. The history records both sides of changes to
+/// that field, preserving earlier landings when a ticket is reopened or landed again.
+fn landed_commits(latest: Option<&str>, history: &[HistoryRow]) -> Vec<Commit> {
+    let mut commits = Vec::new();
+    let mut seen = HashSet::new();
+    let mut add = |work: &Value| {
+        if let Some(recorded) = work.get("commits").and_then(Value::as_array) {
+            for commit in recorded.iter().rev().filter_map(Value::as_str) {
+                if let Ok(commit) = commit.parse::<Commit>()
+                    && seen.insert(commit.clone())
+                {
+                    commits.push(commit);
+                }
+            }
+        }
+    };
+    if let Some(work) = latest.and_then(|work| serde_json::from_str(work).ok()) {
+        add(&work);
+    }
+    for row in history {
+        if let Ok(change) = serde_json::from_str::<Value>(&row.change)
+            && let Some(pair) = change.get("landed").and_then(Value::as_array)
+        {
+            pair.iter().rev().for_each(&mut add);
+        }
+    }
+    commits
 }
 
 /// The `(dependent, dependency)` pairs between children of `parent`, from the edges that

@@ -651,7 +651,7 @@ pub fn serve_hub_at(
     // funnel` publishes. It answers only `GET` and `HEAD` and never serves `/export`, so the
     // public internet can read the dashboard but cannot write.
     if let Some(public) = &addresses.public {
-        let running = retry_bind(bind_for, || server(public).start_read_only())?;
+        let running = retry_bind(bind_for, || server(public).start_read_only_with_repo(repo))?;
         crash::spawn_loop("ignite-hub-public-accept", move || running.wait());
     }
     // The cloud listener (`IGNITE_HUB_CLOUD_LISTEN`), published on a Funnel port of its own,

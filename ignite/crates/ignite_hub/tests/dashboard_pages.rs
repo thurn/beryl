@@ -231,6 +231,61 @@ fn a_ticket_page_shows_its_sections_links_and_changelog() {
 }
 
 #[test]
+fn ticket_pages_link_each_recorded_landing_commit_once() {
+    let hub = seeded();
+    let latest = "abc1234567890123456789012345678901234567";
+    let preceding = "def1234567890123456789012345678901234567";
+    let earlier = "fed1234567890123456789012345678901234567";
+    let previous_work = json!({"commits": [earlier], "files": [], "note": ""});
+    let work = json!({"commits": [preceding, latest], "files": [], "note": ""});
+    hub.conn
+        .execute(
+            "UPDATE tickets SET landed = ?1 WHERE id = 'TQ44S.7.24'",
+            [work.to_string()],
+        )
+        .unwrap();
+    hub.conn
+        .execute(
+            "INSERT INTO history (ticket, seq, actor, at, change)
+             VALUES ('TQ44S.7.24', 4994, 'Derek', ?1, ?2)",
+            [NOW, &json!({"landed": [previous_work, work]}).to_string()],
+        )
+        .unwrap();
+    let repo = "https://github.com/octocat/project";
+    let site = Site {
+        project: "proj",
+        github_repository: Some(repo),
+        ..Site::default()
+    };
+    let get = |target| {
+        let response = serve_with(
+            &hub.conn,
+            &request("GET", target, None),
+            &site,
+            Timestamp::parse(NOW).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(response.status, 200);
+        String::from_utf8(response.body).unwrap()
+    };
+    for target in ["/TQ44S.7.24", "/TQ44S.7.24?fragment=all"] {
+        let html = get(target);
+        assert!(html.contains("id=\"commits\""));
+        let positions = [latest, preceding, earlier].map(|commit| {
+            let href = format!("href=\"{repo}/commit/{commit}\"");
+            assert_eq!(count(&html, &href), 1, "{href}");
+            html.find(&href).unwrap()
+        });
+        assert!(positions.is_sorted());
+    }
+    assert!(!get("/TERRO").contains("id=\"commits\""));
+    assert!(
+        hub.text("/TQ44S.7.24")
+            .contains(&format!("<span class=\"c-mono\">{latest}</span>"))
+    );
+}
+
+#[test]
 fn emergency_ticket_ids_in_a_description_link_to_their_pages() {
     let hub = seeded();
     hub.conn

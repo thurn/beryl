@@ -25,7 +25,7 @@
 use std::io::{self, Read};
 use std::net::SocketAddr;
 use std::panic::{self, AssertUnwindSafe};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
@@ -158,13 +158,14 @@ impl HubServer {
     /// Like [`HubServer::start`], also checking `staging` in `repo` before releasing a lapsed
     /// cloud claim.
     pub fn start_with_repo(&self, repo: PathBuf) -> io::Result<RunningHub> {
+        let github_repository = self.github_repository(&repo);
         let staging = crate::staging_landings::StagingRepo {
             repo,
             remote: self.config.repository.remote.clone(),
             staging: self.config.repository.staging.clone(),
             test_paths: self.config.repository.test_paths.clone(),
         };
-        self.start_with(Listener::Private, None, Some(staging))
+        self.start_with(Listener::Private, None, Some(staging), github_repository)
     }
 
     /// Like [`HubServer::start`], but the server answers only `GET` and `HEAD` requests and
@@ -174,12 +175,21 @@ impl HubServer {
         self.start_as(Listener::Public)
     }
 
+    /// Like [`HubServer::start_read_only`], with dashboard commit links for `repo`.
+    pub fn start_read_only_with_repo(&self, repo: &Path) -> io::Result<RunningHub> {
+        self.start_with(Listener::Public, None, None, self.github_repository(repo))
+    }
+
+    fn github_repository(&self, repo: &Path) -> Option<String> {
+        ignite_git::refs::github_repository(repo, &self.config.repository.remote)
+    }
+
     /// Starts serving as `listener` in the background. Only the private listener seeds the
     /// fleet settings from `ignite.toml` and publishes the capability tables dispatch reads
     /// (`routes::dispatch::Routing`). A cloud listener started this way has no checkout to
     /// push a session's saved work from, and answers 503 to it; see [`HubServer::start_cloud`].
     pub fn start_as(&self, listener: Listener) -> io::Result<RunningHub> {
-        self.start_with(listener, None, None)
+        self.start_with(listener, None, None, None)
     }
 
     /// Starts the cloud listener, which pushes the bundles of saved work that cloud sessions
@@ -190,7 +200,7 @@ impl HubServer {
             remote: self.config.repository.remote.clone(),
             saved_prefix: self.config.repository.saved_prefix().to_owned(),
         };
-        self.start_with(Listener::Cloud, Some(target), None)
+        self.start_with(Listener::Cloud, Some(target), None, None)
     }
 
     fn start_with(
@@ -198,6 +208,7 @@ impl HubServer {
         listener: Listener,
         bundles: Option<routes::cloud::BundleTarget>,
         staging: Option<crate::staging_landings::StagingRepo>,
+        github_repository: Option<String>,
     ) -> io::Result<RunningHub> {
         let mut first = hub::open(&self.database).map_err(io::Error::other)?;
         if listener == Listener::Private {
@@ -224,6 +235,7 @@ impl HubServer {
             project: self.config.hub.project.clone(),
             aliases: self.config.hub.aliases.clone(),
             wordmark: self.wordmark.clone(),
+            github_repository,
             rules: self.config.rules.clone(),
             test_paths: self.config.repository.test_paths.clone(),
             worker_pool: self.config.pool.clone(),
@@ -334,6 +346,7 @@ struct Shared {
     aliases: Vec<String>,
     /// See [`HubServer::wordmark`].
     wordmark: Option<String>,
+    github_repository: Option<String>,
     /// The improvement rules' settings, evaluated when records or efficiency rows arrive.
     rules: Rules,
     test_paths: Vec<String>,
@@ -784,6 +797,7 @@ fn page(
         &dashboard::serve::Site {
             project: &shared.project,
             wordmark: shared.wordmark.as_deref(),
+            github_repository: shared.github_repository.as_deref(),
             editable,
             private: shared.listener.private(),
             pool: Some(&shared.worker_pool),

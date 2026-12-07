@@ -296,12 +296,7 @@ pub fn serve(
 ) -> Option<Response> {
     let site = Site {
         project,
-        wordmark: None,
-        editable: false,
-        private: false,
-        pool: None,
-        actions: None,
-        local_offset_minutes: 0,
+        ..Site::default()
     };
     serve_with(conn, request, &site, now)
 }
@@ -313,6 +308,8 @@ pub struct Site<'a> {
     /// HTML shown at the left of every page's header in place of the name "Ignite"; see
     /// `HubServer::wordmark`.
     pub wordmark: Option<&'a str>,
+    /// The GitHub repository that receives landings, resolved at startup.
+    pub github_repository: Option<&'a str>,
     /// Whether pages carry edit controls. Only requests from Tailscale users on the private
     /// listener can edit (see `crate::auth`).
     pub editable: bool,
@@ -437,9 +434,7 @@ fn serve_pages(
                         .map_or_else(|error| failed(&error), |body| fragment(&seq, body, head)),
                 );
             }
-            match ticket::options(conn, &root, project, id.as_str(), &seq, (editable, private))
-                .map(|o| o.map(brand))
-            {
+            match ticket::options(conn, &root, site, id.as_str(), &seq).map(|o| o.map(brand)) {
                 Err(error) => failed(&error),
                 Ok(None) => not_found(&root, wordmark, head),
                 Ok(Some(options)) if fragment_kind == Some("all") => {

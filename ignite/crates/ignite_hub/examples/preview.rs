@@ -92,7 +92,9 @@ fn run() -> Result<(), String> {
         database: database.clone(),
         wordmark,
     };
-    let running = server.start().map_err(|e| e.to_string())?;
+    let running = server
+        .start_with_repo(repo.clone())
+        .map_err(|e| e.to_string())?;
     let _cloud = if cloud {
         // The cloud listener's relay takes an address of its own.
         let listener = HubServer {
