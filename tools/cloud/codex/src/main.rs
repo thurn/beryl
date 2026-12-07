@@ -18,6 +18,7 @@ const ORIGIN: &str = "https://codex-cloud-backend.chatgpt.com";
 const PROTOCOL: u32 = 1;
 const CLIENT_VERSION: &str = "0.173.0";
 const MAX_REQUEST_BYTES: u64 = 1 << 20;
+const COMPLETED_SUMMARY_LIMIT: usize = 500;
 
 #[derive(Deserialize)]
 struct WireRequest {
@@ -137,7 +138,24 @@ async fn status(client: &Client, request: Status) -> Result<Value, Box<dyn Error
             },
         })
         .await?;
-    let turn = turn_status(page.data.first().map(|turn| &turn.summary))?;
+    let latest_turn = page.data.first().map(|turn| &turn.summary);
+    let mut turn = turn_status(latest_turn)?;
+    if let Some(summary) = latest_turn.filter(|s| s.status == TurnStatus::Completed)
+        && let Ok(items) = client
+            .list_items(&ListItemsRequest {
+                thread_id: request.thread.clone(),
+                turn_id: Some(summary.id.clone()),
+                page: HistoryQuery {
+                    limit: Some(30),
+                    ..HistoryQuery::default()
+                },
+            })
+            .await
+        && let Some(text) =
+            completed_summary(items.data.iter().filter_map(|item| item.summary.as_ref()))
+    {
+        turn["summary"] = json!(text);
+    }
     let admitted = match request.message {
         Some(message) => Some(was_admitted(client, &request.thread, &message).await?),
         None => None,
@@ -211,6 +229,37 @@ async fn progress(client: &Client, thread: String) -> Result<Value, Box<dyn Erro
             "last_completed_at_ms": page.data.iter().filter_map(|item| item.completed_at_ms).max(),
         }
     }))
+}
+
+/// Pick a bounded, scrubbed summary from a completed turn's items (ordered newest first).
+fn completed_summary<'a>(summaries: impl IntoIterator<Item = &'a ItemSummary>) -> Option<String> {
+    let mut command_fallback = None;
+    for summary in summaries {
+        match summary {
+            ItemSummary::AgentMessage { text, .. } => {
+                let trimmed = text.trim();
+                if !trimmed.is_empty() {
+                    return Some(excerpt(trimmed, COMPLETED_SUMMARY_LIMIT));
+                }
+            }
+            ItemSummary::CommandExecution(command) if command_fallback.is_none() => {
+                let output = command
+                    .aggregated_output
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|out| !out.is_empty());
+                let non_zero = command.exit_code.filter(|&code| code != 0);
+                command_fallback = match (output, non_zero) {
+                    (Some(out), Some(code)) => Some(format!("exit {code}: {out}")),
+                    (Some(out), None) => Some(out.to_owned()),
+                    (None, Some(code)) => Some(format!("exit {code}: {}", command.command.trim())),
+                    (None, None) => None,
+                };
+            }
+            _ => {}
+        }
+    }
+    command_fallback.map(|text| excerpt(&text, COMPLETED_SUMMARY_LIMIT))
 }
 
 /// Keep Ignite's launch code and work credentials out of operator output.
@@ -337,9 +386,34 @@ async fn main() -> std::process::ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use codex_cloud_client::TurnFailure;
+    use codex_cloud_client::{
+        CommandExecutionSource, CommandSummary, ItemStatus, ItemSummary, TurnFailure,
+    };
 
-    use super::{TurnStatus, TurnSummary, excerpt, turn_status};
+    use super::{TurnStatus, TurnSummary, completed_summary, excerpt, turn_status};
+
+    fn command_item(command: &str, output: Option<&str>, exit_code: Option<i64>) -> ItemSummary {
+        ItemSummary::CommandExecution(CommandSummary {
+            id: "cmd-1".to_owned(),
+            command: command.to_owned(),
+            cwd: "/workspace".to_owned(),
+            actions: Vec::new(),
+            source: CommandExecutionSource::Agent,
+            aggregated_output: output.map(str::to_owned),
+            duration_ms: Some(10),
+            exit_code,
+            status: ItemStatus::Completed,
+        })
+    }
+
+    fn agent_item(text: &str) -> ItemSummary {
+        ItemSummary::AgentMessage {
+            id: "msg-1".to_owned(),
+            text: text.to_owned(),
+            phase: None,
+            questions: None,
+        }
+    }
 
     #[test]
     fn codes_and_tokens_are_scrubbed_before_truncating() {
@@ -371,5 +445,45 @@ mod tests {
         assert_eq!(status["completed_at_s"], 125);
         assert_eq!(status["duration_ms"], 2_000);
         assert!(!status.to_string().contains("igcc_"));
+    }
+
+    #[test]
+    fn completed_summary_prefers_latest_non_empty_agent_message_and_scrubs_secrets() {
+        let items = [
+            agent_item("   \n  "),
+            command_item("cargo test", Some("test failed"), Some(1)),
+            agent_item(&format!(
+                "  finished with igcc_deadbeef and igcw_1234 {}",
+                "x".repeat(600)
+            )),
+            agent_item("older message"),
+        ];
+        let summary = completed_summary(&items).unwrap();
+        assert_eq!(summary.chars().count(), 500);
+        assert!(summary.starts_with("finished with igcc_[redacted] and igcw_[redacted] "));
+        assert!(!summary.contains("deadbeef"));
+        assert!(!summary.contains("1234"));
+    }
+
+    #[test]
+    fn completed_summary_falls_back_to_latest_command_output_or_nonzero_exit() {
+        let with_output = [
+            command_item("true", None, Some(0)),
+            command_item("ignite run", Some("  missing igcr_cafe01  "), Some(2)),
+            command_item("echo hi", Some("older output"), Some(0)),
+        ];
+        assert_eq!(
+            completed_summary(&with_output).as_deref(),
+            Some("exit 2: missing igcr_[redacted]")
+        );
+
+        let without_output = [command_item("ignite run igcc_abcd", None, Some(127))];
+        assert_eq!(
+            completed_summary(&without_output).as_deref(),
+            Some("exit 127: ignite run igcc_[redacted]")
+        );
+
+        let empty = [command_item("true", Some("   "), Some(0))];
+        assert_eq!(completed_summary(&empty), None);
     }
 }
