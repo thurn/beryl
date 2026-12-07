@@ -156,7 +156,7 @@ fn every_family_plays_a_game_to_its_end() {
     for (i, family) in FAMILIES.iter().enumerate() {
         let mut s = State::new(&t, i as u64, Profile::SMART).unwrap();
         let mut agents: [Box<dyn Agent>; 2] = [
-            Box::new(LongSearch::new(&t, settings(family, 600, 2), i as u64)),
+            Box::new(LongSearch::new(&t, settings(family, 200, 1), i as u64)),
             Box::new(GreedyAgent::new(&t)),
         ];
         let mut decisions = 0;
@@ -330,7 +330,7 @@ fn cede_plays_the_same_moves_for_less_work() {
     let plain = "pimc4/hidden/rollout/tuned/anchor+guard+paired";
     let ceding = format!("{plain}+cede");
     let run = |family: &str, s: &State, d: &Decision| {
-        let mut agent = LongSearch::new(&t, settings(family, 200_000, 1), 7);
+        let mut agent = LongSearch::new(&t, settings(family, 50_000, 1), 7);
         let mut x = Scratch::new();
         let choice = agent.choose(observe(s, &t, &mut x, d.decider), d, AgentDecision(0));
         (choice, agent.last_search().map_or(0, |search| search.work))

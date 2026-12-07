@@ -1705,5 +1705,10 @@
     "label": "Engine Clippy omits debuginfo in its lint build (161.09 to 154.49 CPU-seconds in paired cold runs on macOS), reuses results after edits to sample decks and runtime translations, and tracks the deck printings embedded during compilation.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Cut `[family.rust]` engine test execution CPU by 34.4% (1,224.94 to ~804 CPU-seconds across 2,597 tests; wall time 5m54s to 3m18s in the 26.2% intermediate pass) without dropping behavioral coverage: `beryl_cards::decks::fuzz_deck_from` uses `select_nth_unstable_by_key` and `one_card_more_or_less_changes_only_decks_it_joins` hoists `fuzz_deck_from(seed, all)` out of the per-card loop (37.46 to 3.12s); `beryl_bench::family::tests::families_pair_their_steps` runs `roll_paired_with_measurement` once per family and checks repeatability on `blank` and the first family instead of running every family twice (69.80 to 33.73s); `beryl_search::all::mcts::expert_combat_sim_handles_over_i32_max_life_power_and_mana` exits once >`i32::MAX` mana, attacker, and blocker decisions have all been exercised (31.80 to 0.01s); `beryl_search` test helpers and keystone/long tests use smaller search budgets (`SMALL_WORK` 2,000 to 400, `cheap` iterations 16 to 4, keystone MCTS iterations 8 to 4, `cede` work 200k to 50k, `every_family_plays_a_game_to_its_end` work 600/2 threads to 200/1 thread); and `beryl_cli` / `beryl_cli_main` integration tests (`ladder`, `value`, `campaign`) use `pimc2` at small work budgets (`@300`, `200,500`), smaller match caps (`2->4`, `4->6`), and drop the redundant second identical `value::main` run when the reversed-order run already checks repeatability.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

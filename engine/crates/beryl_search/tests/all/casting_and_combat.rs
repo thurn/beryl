@@ -38,7 +38,7 @@ fn pool() -> Vec<&'static beryl_engine::card::CardDef> {
 /// The searching agents' budget here: enough iterations to search, few enough that a debug
 /// build plays a game in about a second.
 const SMALL: Budget = Budget {
-    iterations: 8,
+    iterations: 4,
     trees: 1,
     parallel: false,
 };

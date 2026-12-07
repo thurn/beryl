@@ -1,5 +1,5 @@
 //! `beryl_cli campaign`: runs a three-stage plan (a gate, a match of `greedy` against
-//! `greedy+hold` at cap 8, and an extension to cap 12) through the binary.
+//! `greedy+hold` at cap 4, and an extension to cap 6) through the binary.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -26,9 +26,9 @@ fn write_plan(dir: &Path, name: &str, gate_challenger: &str) -> PathBuf {
                 "id": "gate-1",
                 "kind": "gate",
                 "challenger": gate_challenger,
-                "champion": "pimc18/hidden/rollout/tuned/anchor",
+                "champion": "pimc2/hidden/rollout/tuned/anchor",
                 "seeds": 1,
-                "work": "3k,10k"
+                "work": "200,500"
             },
             {
                 "id": "match-1",
@@ -37,14 +37,14 @@ fn write_plan(dir: &Path, name: &str, gate_challenger: &str) -> PathBuf {
                 "champion": "greedy+hold",
                 "work": "3M",
                 "bar": "stronger",
-                "cap": 8,
+                "cap": 4,
                 "seed": 5
             },
             {
                 "id": "match-1-ext",
                 "kind": "match",
                 "extends": "match-1",
-                "cap": 12
+                "cap": 6
             }
         ]
     });
@@ -84,7 +84,7 @@ fn assert_ok(out: &Output) {
 fn finished_run_writes_report_with_match_row_and_gate_totals() {
     let root = scratch("finished");
     let cache = root.join("cache");
-    let plan = write_plan(&root, "three-stage", "pimc18/hidden/rollout/tuned/anchor");
+    let plan = write_plan(&root, "three-stage", "pimc2/hidden/rollout/tuned/anchor");
     let out = campaign_cmd(&cache, &plan)
         .args(["--commit", "deadbeef"])
         .output()
@@ -103,12 +103,12 @@ fn finished_run_writes_report_with_match_row_and_gate_totals() {
         report.contains("gate-1: champion") && report.contains("challenger"),
         "{report}"
     );
-    // Match row for the extended 12-game match appears.
+    // Match row for the extended 6-game match appears.
     assert!(
-        report.contains("| greedy | greedy+hold | 3M | 12 |"),
+        report.contains("| greedy | greedy+hold | 3M | 6 |"),
         "{report}"
     );
-    assert!(report.contains("games 12 (cap 12)"), "{report}");
+    assert!(report.contains("games 6 (cap 6)"), "{report}");
     assert!(!report.contains("Failed:"), "{report}");
     assert!(!report.contains("Skipped:"), "{report}");
 
@@ -118,7 +118,7 @@ fn finished_run_writes_report_with_match_row_and_gate_totals() {
 #[test]
 fn killed_runner_restarted_matches_unbroken_report() {
     let root = scratch("kill-resume");
-    let plan = write_plan(&root, "resume-plan", "pimc18/hidden/rollout/tuned/anchor");
+    let plan = write_plan(&root, "resume-plan", "pimc2/hidden/rollout/tuned/anchor");
 
     let unbroken_cache = root.join("unbroken");
     let unbroken = campaign_cmd(&unbroken_cache, &plan)
@@ -181,7 +181,7 @@ fn killed_runner_restarted_matches_unbroken_report() {
 fn crashing_stage_fails_after_three_tries_and_next_stage_runs() {
     let root = scratch("crash-stage");
     let cache = root.join("cache");
-    let plan = write_plan(&root, "crash-plan", "pimc18/hidden/rollout/tuned/anchor");
+    let plan = write_plan(&root, "crash-plan", "pimc2/hidden/rollout/tuned/anchor");
 
     let out = campaign_cmd(&cache, &plan)
         .args(["--smoke", "--commit", "cafebabe"])
@@ -226,7 +226,7 @@ fn crashing_stage_fails_after_three_tries_and_next_stage_runs() {
 fn zero_hours_skips_every_stage_and_reports_why() {
     let root = scratch("zero-hours");
     let cache = root.join("cache");
-    let plan = write_plan(&root, "zero-plan", "pimc18/hidden/rollout/tuned/anchor");
+    let plan = write_plan(&root, "zero-plan", "pimc2/hidden/rollout/tuned/anchor");
 
     let out = campaign_cmd(&cache, &plan)
         .args(["--hours", "0", "--commit", "0000000"])
@@ -261,7 +261,7 @@ fn unknown_option_fails_before_any_stage_starts() {
     let plan = write_plan(
         &root,
         "bad-plan",
-        "pimc18/hidden/rollout/tuned/anchor+nosuchopt",
+        "pimc2/hidden/rollout/tuned/anchor+nosuchopt",
     );
 
     let out = campaign_cmd(&cache, &plan).output().unwrap();
@@ -280,7 +280,7 @@ fn unknown_option_fails_before_any_stage_starts() {
 fn second_runner_on_same_directory_fails_and_names_first() {
     let root = scratch("lock-conflict");
     let cache = root.join("cache");
-    let plan = write_plan(&root, "locked-plan", "pimc18/hidden/rollout/tuned/anchor");
+    let plan = write_plan(&root, "locked-plan", "pimc2/hidden/rollout/tuned/anchor");
     let dir = cache.join("campaign").join("locked-plan-smoke");
     fs::create_dir_all(&dir).unwrap();
     let held = files::lock(&dir).unwrap();

@@ -161,8 +161,10 @@ pub fn fuzz_deck_from(seed: u64, cards: &[&CardDef]) -> Vec<(u8, &'static str)> 
         .filter(|c| c.shape != Shape::Melded)
         .partition(|c| c.front().supertypes.contains(Supertypes::BASIC));
     basics.sort_unstable_by_key(|c| c.name);
-    nonbasics.sort_unstable_by_key(|c| (rank(seed, c.name), c.name));
-    nonbasics.truncate(FUZZ_NONBASICS);
+    if nonbasics.len() > FUZZ_NONBASICS {
+        nonbasics.select_nth_unstable_by_key(FUZZ_NONBASICS, |c| (rank(seed, c.name), c.name));
+        nonbasics.truncate(FUZZ_NONBASICS);
+    }
     // By name, so that the deck's order depends only on which cards it holds.
     nonbasics.sort_unstable_by_key(|c| c.name);
     let mut deck: Vec<(u8, &'static str)> = nonbasics.iter().map(|c| (1, c.name)).collect();
@@ -208,22 +210,24 @@ mod tests {
     #[test]
     fn one_card_more_or_less_changes_only_decks_it_joins() {
         let all = CARDS.cards();
+        let with_by_seed: Vec<_> = (0..100).map(|seed| fuzz_deck_from(seed, all)).collect();
+        let mut fewer = Vec::with_capacity(all.len().saturating_sub(1));
         for (ix, card) in all.iter().enumerate() {
             if card.front().supertypes.contains(Supertypes::BASIC) {
                 continue;
             }
-            let mut fewer = all.to_vec();
-            fewer.remove(ix);
-            for seed in 0..100 {
-                let with = fuzz_deck_from(seed, all);
-                let without = fuzz_deck_from(seed, &fewer);
+            fewer.clear();
+            fewer.extend_from_slice(&all[..ix]);
+            fewer.extend_from_slice(&all[ix + 1..]);
+            for (seed, with) in with_by_seed.iter().enumerate() {
+                let without = fuzz_deck_from(seed as u64, &fewer);
                 if with.contains(&(1, card.name)) {
                     let dropped: Vec<_> = without.iter().filter(|c| !with.contains(c)).collect();
                     let added: Vec<_> = with.iter().filter(|c| !without.contains(c)).collect();
                     assert_eq!(added, [&(1, card.name)], "seed {seed}, {}", card.name);
                     assert!(dropped.len() <= 1, "seed {seed}, {}", card.name);
                 } else {
-                    assert_eq!(with, without, "seed {seed}, {}", card.name);
+                    assert_eq!(*with, without, "seed {seed}, {}", card.name);
                 }
             }
         }

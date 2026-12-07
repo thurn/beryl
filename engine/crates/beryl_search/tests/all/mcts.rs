@@ -593,10 +593,11 @@ fn expert_combat_sim_handles_over_i32_max_life_power_and_mana() {
     let mut x = Scratch::<Large>::new();
     let mut agents = [ExpertAgent::new(&t, 7), ExpertAgent::new(&t, 8)];
     let mut steps = 0u32;
-    let mut saw_combat = false;
+    let mut saw_attacker = false;
+    let mut saw_blocker = false;
     let mut checked_mana = false;
 
-    while steps < 25 {
+    while steps < 25 && !(checked_mana && saw_attacker && saw_blocker) {
         match next(&mut s, &t, &mut x, &mut Replay) {
             Step::Over(_) => break,
             Step::Decide(d) => {
@@ -612,8 +613,10 @@ fn expert_combat_sim_handles_over_i32_max_life_power_and_mana() {
                     let _ = agents[0].choose(obs, &d, AgentDecision(999));
                     checked_mana = true;
                 }
-                if matches!(d.kind, DecisionKind::Attacker | DecisionKind::Blocker) {
-                    saw_combat = true;
+                match d.kind {
+                    DecisionKind::Attacker => saw_attacker = true,
+                    DecisionKind::Blocker => saw_blocker = true,
+                    _ => {}
                 }
                 let i = d.decider.index();
                 let obs = observe(&s, &t, &mut x, d.decider);
@@ -628,5 +631,8 @@ fn expert_combat_sim_handles_over_i32_max_life_power_and_mana() {
         checked_mana,
         "expected a P0 decision to check > i32::MAX mana"
     );
-    assert!(saw_combat, "expected at least one combat decision");
+    assert!(
+        saw_attacker || saw_blocker,
+        "expected at least one combat decision"
+    );
 }

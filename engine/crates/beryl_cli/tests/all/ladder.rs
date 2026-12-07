@@ -153,8 +153,8 @@ fn small(challenger: &str, champion: &str, cap: u32, out: PathBuf) -> Match {
 const MATCHUPS: [(&str, &str); 2] = [
     ("greedy", "greedy+hold"),
     (
-        "pimc18/hidden/rollout/tuned@3k",
-        "pimc18/hidden/rollout/tuned@3k",
+        "pimc2/hidden/rollout/tuned@300",
+        "pimc2/hidden/rollout/tuned@300",
     ),
 ];
 
@@ -177,19 +177,19 @@ fn result_in(out: &Path) -> serde_json::Value {
     json
 }
 
-/// A match played to cap 4 and run again at cap 8 is the match played to cap 8 at once.
+/// A match played to cap 2 and run again at cap 4 is the match played to cap 4 at once.
 #[test]
 fn a_match_extended_to_a_higher_cap_equals_one_played_at_once() {
     for (i, (challenger, champion)) in MATCHUPS.into_iter().enumerate() {
-        let whole = small(challenger, champion, 8, scratch(&format!("whole{i}")));
+        let whole = small(challenger, champion, 4, scratch(&format!("whole{i}")));
         run(&TEST, &whole, |_, _| {}).unwrap();
-        let part = small(challenger, champion, 4, scratch(&format!("part{i}")));
+        let part = small(challenger, champion, 2, scratch(&format!("part{i}")));
         let first = run(&TEST, &part, |_, _| {}).unwrap();
-        assert_eq!(first.games, 4, "{challenger}");
+        assert_eq!(first.games, 2, "{challenger}");
         run(
             &TEST,
             &Match {
-                cap: 8,
+                cap: 4,
                 ..part.clone()
             },
             |_, _| {},

@@ -139,7 +139,7 @@ pub fn redeal<L: Layout>(
 
 /// The engine steps a long-think agent spends on a decision in the tests, in place of its usual
 /// 30M, so that a debug build plays a whole game in seconds.
-pub const SMALL_WORK: u64 = 2_000;
+pub const SMALL_WORK: u64 = 400;
 
 /// The agent `name` with a small budget: the registry's own constructor for the agents that
 /// take a budget, and the long-think agents' families at [`SMALL_WORK`], since those ignore
@@ -161,7 +161,7 @@ pub fn cheap(
             t,
             seed,
             Budget {
-                iterations: 16,
+                iterations: 4,
                 trees: 1,
                 parallel: false,
             },

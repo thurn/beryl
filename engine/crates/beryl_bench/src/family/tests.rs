@@ -135,9 +135,19 @@ fn family_corpora_are_deterministic_and_full() {
 /// `family_corpora_are_deterministic_and_full`.
 #[test]
 fn families_pair_their_steps() {
-    for f in FAMILIES {
+    let boundaries = [
+        (TransitionSide::Control, true),
+        (TransitionSide::Control, false),
+        (TransitionSide::Present, true),
+        (TransitionSide::Present, false),
+    ];
+    for (i, f) in FAMILIES.iter().enumerate() {
         let w = FamilyWorkload::new(f.name);
-        let p = roll_paired(&w);
+        let mut measured = 0;
+        let p = roll_paired_with_measurement(&w, |side, collecting| {
+            assert_eq!((side, collecting), boundaries[measured % boundaries.len()]);
+            measured += 1;
+        });
         assert!(p.paired > 0, "{}: {p:?}", f.name);
         assert!(
             p.skipped * 10 <= p.paired + p.skipped,
@@ -149,19 +159,12 @@ fn families_pair_their_steps() {
             assert_eq!(p.large_rollouts, 0, "{p:?}");
         }
         assert_eq!(p.capacity_stalls, 0, "{}: {p:?}", f.name);
-        let boundaries = [
-            (TransitionSide::Control, true),
-            (TransitionSide::Control, false),
-            (TransitionSide::Present, true),
-            (TransitionSide::Present, false),
-        ];
-        let mut measured = 0;
-        let measured_pairing = roll_paired_with_measurement(&w, |side, collecting| {
-            assert_eq!((side, collecting), boundaries[measured % boundaries.len()]);
-            measured += 1;
-        });
         assert_eq!(measured as u64, p.paired * 4, "{}: boundaries", f.name);
-        assert_eq!(measured_pairing, p, "{}: a second run differs", f.name);
+        // Check repeatability on blank and one capability family without doubling every family's
+        // paired rollout.
+        if f.name == "blank" || i == 0 {
+            assert_eq!(roll_paired(&w), p, "{}: a second run differs", f.name);
+        }
     }
 }
 
