@@ -96,8 +96,10 @@ impl Client {
         let Some((_, command)) = commands::command(pools::command(at, add)) else {
             return;
         };
-        let mut values = commands::Values::new();
-        values.insert("text", name.into());
+        let values = commands::Values {
+            text: Some(name),
+            ..Default::default()
+        };
         let actions = commands::actions_with(command, Target::Life(side), view, &values);
         self.features
             .update_table(Change::Clicked(Some(ActionSource::Button(pressed))));

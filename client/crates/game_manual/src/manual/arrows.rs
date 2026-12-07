@@ -10,7 +10,6 @@ use beryl_protocol::protocol::table_action::{SeenObject, Target as ArrowTarget};
 use beryl_protocol::protocol::{ObjectId, Side, TableAction, TableObjectRef};
 use beryl_protocol::script::{Arrow, Subject};
 use glam::Vec2;
-use serde_json::Value;
 
 use super::Target;
 use super::commands::{self, COMMANDS, Values, seat};
@@ -70,14 +69,10 @@ pub fn actions(
         if command.id != "card.arrow" || !seated(view, side) {
             return Vec::new();
         }
-        let player = serde_json::json!(ArrowTarget::<TableObjectRef>::Player(seat(view, side)));
+        let player = ArrowTarget::Player(seat(view, side));
         return with_target(command, pick, view, selected, player);
     };
-    let target = if command.id == "card.arrow" {
-        serde_json::json!(ArrowTarget::Object(object))
-    } else {
-        serde_json::json!(object)
-    };
+    let target = ArrowTarget::Object(object);
     // A card never acts toward itself, as the web's `draw` leaves out the target.
     let selected: Vec<ObjectId> = (selected.iter().copied())
         .filter(|&slot| Target::Card(slot) != to)
@@ -91,10 +86,12 @@ fn with_target(
     pick: Pick,
     view: &PlayerView,
     selected: &[ObjectId],
-    target: Value,
+    target: ArrowTarget<TableObjectRef>,
 ) -> Vec<TableAction> {
-    let mut values = Values::new();
-    values.insert("target", target);
+    let values = Values {
+        target: Some(target),
+        ..Default::default()
+    };
     commands::actions_for(command, Target::Card(pick.from), selected, view, &values)
 }
 

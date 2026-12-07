@@ -324,11 +324,12 @@ impl TokenChoice {
     /// `face_down` (`commands::actions_with`).
     #[must_use]
     pub fn values(&self, face_down: bool) -> Values {
-        let mut values = Values::new();
-        values.insert("card", serde_json::json!(self.card));
-        values.insert("text", self.note.clone().into());
-        values.insert("face_down", face_down.into());
-        values
+        Values {
+            card: Some(self.card.clone()),
+            text: self.note.clone(),
+            face_down,
+            ..Default::default()
+        }
     }
 }
 

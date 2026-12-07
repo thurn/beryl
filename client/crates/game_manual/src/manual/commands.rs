@@ -4,12 +4,11 @@
 //! table actions a command makes for a target (`actions`, the web's `commandActions` in
 //! `ui/src/table/commandActions.ts`).
 
-use std::collections::BTreeMap;
-
 use beryl_messages::{MessageId, Msg};
 use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::table_action::{
-    Card as TableCard, Destination, Position, Seat, Selection, Zone,
+    Assist as TableAssist, Card as TableCard, Destination, Face as TableFace, Flow,
+    Phase as TablePhase, Position, Seat, Selection, SortBy, Target as ArrowTarget, Zone,
 };
 use beryl_protocol::protocol::{
     FaceName, ManualPiles, ObjectId, ObjectView, PlayerState, Side, TableAction, TableObjectAction,
@@ -17,8 +16,12 @@ use beryl_protocol::protocol::{
 };
 use beryl_protocol::script::Subject;
 use game_table::words::Words;
-use serde_json::Value;
 
+pub use super::template::{ActionTemplate, Values};
+use super::template::{
+    AdjustmentTemplate, CountTemplate, CounterNameTemplate, DestinationTemplate, FillContext,
+    PlayerCounterNameTemplate, PortionTemplate, PositionTemplate, RevealTemplate, SeatSlot,
+};
 use super::{Context, Target};
 
 /// What a command applies to: the kind of thing a menu is opened on or a key acts on
@@ -109,8 +112,8 @@ pub struct Command {
     pub assist: Option<Assist>,
     /// The condition of the table or target under which the command is offered, if any.
     pub when: Option<&'static str>,
-    /// The table action the command makes, as JSON whose `"$name"` strings are filled in.
-    pub action: Option<&'static str>,
+    /// The typed table action template the command fills in.
+    pub action: Option<ActionTemplate>,
     /// What the client does for a command that makes no table action, such as `leave_table`.
     pub client: Option<&'static str>,
 }
@@ -291,39 +294,37 @@ fn deck_token(id: &str, prefix: &str) -> Option<usize> {
 /// The action a token command makes: its template with the token filled in, which is the
 /// `card` in `values` (the token search's choice) or, for a numbered deck token's command, that
 /// token of the table's deck tokens. Empty when neither gives one. A token made with Shift
-/// held is made face down (`values["face_down"]`), as the web's `commandActions` makes it.
+/// held is made face down (`values.face_down`), as the web's `commandActions` makes it.
 fn token_actions(
     command: &Command,
-    template: &Value,
+    attached: bool,
     view: &PlayerView,
     values: &Values,
 ) -> Vec<TableAction> {
     let deck = deck_token(command.id, "token.deck_")
         .and_then(|index| view.table.as_ref()?.deck_tokens.get(index))
-        .map(|token| {
-            serde_json::json!(TableCard::Token {
-                name: token.name.clone(),
-                scryfall_id: token.scryfall_id.clone(),
-            })
+        .map(|token| TableCard::Token {
+            name: token.name.clone(),
+            scryfall_id: token.scryfall_id.clone(),
         });
-    let Some(card) = values.get("card").cloned().or(deck) else {
+    let Some(card) = values.card.clone().or(deck) else {
         return Vec::new();
     };
-    let mut args: BTreeMap<&str, Value> = BTreeMap::new();
-    args.insert("card", card);
-    args.insert("text", values.get("text").cloned().unwrap_or(Value::Null));
-    let Some(Value::Object(mut action)) = substitute(template, &args) else {
-        return Vec::new();
+    let attached_to = if attached {
+        let Some(ArrowTarget::Object(host)) = &values.target else {
+            return Vec::new();
+        };
+        Some(host.clone())
+    } else {
+        None
     };
-    if values.get("face_down") == Some(&Value::Bool(true))
-        && let Some(Value::Object(token)) = action.get_mut("token")
-    {
-        token.insert("face_down".to_owned(), Value::Bool(true));
-    }
-    serde_json::from_value(Value::Object(action))
-        .ok()
-        .into_iter()
-        .collect()
+    vec![TableAction::Token {
+        card,
+        count: 1,
+        attached_to,
+        note: values.text.clone(),
+        face_down: values.face_down,
+    }]
 }
 
 /// The seat of `side` at `view`'s table: the viewer's own seat for `Side::You`, and the other
@@ -415,13 +416,8 @@ const STAT_CHANGES: [&str; 8] = [
 /// or the token chosen), or one whose cards have no reference in this view.
 #[must_use]
 pub fn actions(command: &Command, target: Target, view: &PlayerView) -> Vec<TableAction> {
-    actions_with(command, target, view, &Values::new())
+    actions_with(command, target, view, &Values::default())
 }
-
-/// The values a command's template is filled with beyond those `actions_with` finds itself:
-/// what the player gave the ask prompt (`number`, `text`, `stats`, `count`) or the token
-/// search (`card`), each a JSON value named as the template names it.
-pub type Values = BTreeMap<&'static str, Value>;
 
 /// The table actions `command` makes for `target` at `view`, as `actions` makes them, with
 /// `values` filled in over its own (`commandActions` with its `values` argument). A number
@@ -461,11 +457,8 @@ pub fn actions_for(
     let Some(template) = command.action else {
         return Vec::new();
     };
-    let Ok(template) = serde_json::from_str::<Value>(template) else {
-        return Vec::new();
-    };
-    if template.get("token").is_some() {
-        return token_actions(command, &template, view, values);
+    if let ActionTemplate::Token { attached } = template {
+        return token_actions(command, attached, view, values);
     }
     if STAT_CHANGES.contains(&command.id) {
         return Vec::new();
@@ -474,7 +467,8 @@ pub fn actions_for(
         return Vec::new();
     };
     let side = target.side().unwrap_or(Side::You);
-    let seat = seat_of(view, side);
+    let target_seat = seat(view, side);
+    let other_seat = seat(view, Side::Opponent);
     let mut cards: Vec<Card> = match target {
         Target::Card(slot) if selected.contains(&slot) => selected
             .iter()
@@ -483,45 +477,34 @@ pub fn actions_for(
         Target::Card(slot) => card(view, slot).into_iter().collect(),
         _ => Vec::new(),
     };
-    let mut args: BTreeMap<&str, Value> = BTreeMap::new();
-    args.insert("seat", seat.into());
-    args.insert("other_seat", (1 - seat_of(view, Side::You).min(1)).into());
-    args.insert("owner", seat.into());
-    if let Some(entry) = table.last_draw {
-        args.insert("entry", entry.into());
-    }
-    args.insert("count", 1.into());
-    args.insert("text", Value::Null);
     let on = !checked(command, view, target, &cards).unwrap_or(false);
-    args.insert("on", on.into());
     let tapped = (cards.iter()).any(|card| card.object.is_some_and(|object| !object.tapped));
-    args.insert("tapped", tapped.into());
-    for (name, value) in values {
-        args.insert(name, value.clone());
-    }
     let hand = piles(table, side).hand.len();
-    match command.id {
-        "hand.mulligan_same_size" => {
-            args.insert("number", hand.into());
-        }
-        "hand.mulligan_one_fewer" => {
-            args.insert("number", hand.saturating_sub(1).into());
-        }
-        _ => {}
-    }
+    let number = match command.id {
+        "hand.mulligan_same_size" => i64::try_from(hand).ok(),
+        "hand.mulligan_one_fewer" => i64::try_from(hand.saturating_sub(1)).ok(),
+        _ => values.number,
+    };
+    let ctx = FillContext {
+        seat: target_seat,
+        other_seat,
+        entry: table.last_draw,
+        on,
+        tapped,
+        number,
+        values,
+    };
     let pile = match target {
         Target::Pile(_, zone) => Some(zone),
         Target::Hand(_) => Some(ZoneName::Hand),
         _ => None,
     };
-    if !uses(&template, "objects") {
-        if let Some(zone) = pile {
-            args.insert("in", serde_json::json!({ zone_word(zone): seat }));
-        }
-        return fill(&template, &args).into_iter().collect();
+    if !template.uses_objects() {
+        let pile = pile.map(|zone| pile_zone(zone, target_seat));
+        return template.fill_table(&ctx, pile).into_iter().collect();
     }
     if let Some(zone) = pile {
-        let count = (values.get("number").and_then(Value::as_u64))
+        let count = number
             .and_then(|count| usize::try_from(count).ok())
             .unwrap_or(1);
         let Some(found) = pile_cards(command, zone, side, count, view, table) else {
@@ -529,14 +512,11 @@ pub fn actions_for(
         };
         cards = found;
     }
-    if COUNTERS.iter().any(|name| uses(&template, name)) {
-        return counter_actions(&template, &args, &cards, table);
+    if let Some(slot) = template.counter_slot() {
+        return counter_actions(template, slot, &ctx, &cards, table);
     }
-    grouped_actions(command, &template, &args, &cards, view, seat)
+    grouped_actions(command, template, &ctx, &cards, view, target_seat)
 }
-
-/// The names a template gives the first three kinds of counter a card has.
-const COUNTERS: [&str; 3] = ["first_counter", "second_counter", "third_counter"];
 
 /// The cards a pile command takes from `side`'s pile `zone`: a library command `count` cards
 /// from the end it names, and every other pile command the whole pile, the top card first.
@@ -568,26 +548,26 @@ fn pile_cards<'a>(
 }
 
 /// One action for each card of a template that names a card's counters by their place, with
-/// that card's counter names filled in.
+/// that card's counter name filled in.
 fn counter_actions(
-    template: &Value,
-    args: &BTreeMap<&str, Value>,
+    template: ActionTemplate,
+    slot: usize,
+    ctx: &FillContext<'_>,
     cards: &[Card],
     table: &TableView,
 ) -> Vec<TableAction> {
     (cards.iter())
         .filter_map(|card| {
-            let names = card
+            let name = card
                 .object
                 .and_then(|object| table.card_commands.get(&object.slot))
-                .map(|commands| commands.counter_names.clone())?;
-            let mut args = args.clone();
-            args.insert("objects", serde_json::json!([card.action.reference]));
-            args.insert("in", serde_json::json!(card.action.zone));
-            for (name, counter) in COUNTERS.into_iter().zip(names) {
-                args.insert(name, counter.into());
-            }
-            fill(template, &args)
+                .and_then(|commands| commands.counter_names.get(slot))
+                .cloned()?;
+            let selection = Selection {
+                objects: vec![card.action.reference.clone()],
+                zone: card.action.zone,
+            };
+            template.fill_selection(ctx, selection, ctx.seat, TableFace::Front, Some(name))
         })
         .collect()
 }
@@ -596,36 +576,36 @@ fn counter_actions(
 /// face where the template names them, each group one action.
 fn grouped_actions(
     command: &Command,
-    template: &Value,
-    args: &BTreeMap<&str, Value>,
+    template: ActionTemplate,
+    ctx: &FillContext<'_>,
     cards: &[Card],
     view: &PlayerView,
-    seat: u8,
+    default_seat: Seat,
 ) -> Vec<TableAction> {
-    let mut groups: Vec<(Value, u8, &str, Vec<Value>)> = Vec::new();
+    let mut groups: Vec<(Zone, Seat, TableFace, Vec<TableObjectRef>)> = Vec::new();
     for card in cards {
-        let zone = serde_json::json!(card.action.zone);
+        let zone = card.action.zone;
         let owner = card
             .object
-            .map_or(seat, |object| seat_of(view, object.owner));
+            .map_or(default_seat, |object| seat(view, object.owner));
         let face = card.object.map_or(FaceName::Front, |object| object.face);
         let face = if command.id == "card.transform" {
             if face == FaceName::Back {
-                "front"
+                TableFace::Front
             } else {
-                "back"
+                TableFace::Back
             }
         } else if face == FaceName::Down {
-            "front"
+            TableFace::Front
         } else {
-            "down"
+            TableFace::Down
         };
-        let reference = serde_json::json!(card.action.reference);
+        let reference = card.action.reference.clone();
         match groups.last_mut() {
             Some((last_zone, last_owner, last_face, references))
                 if *last_zone == zone
-                    && (!uses(template, "owner") || *last_owner == owner)
-                    && (!uses(template, "face") || *last_face == face) =>
+                    && (!template.uses_owner() || *last_owner == owner)
+                    && (!template.uses_face() || *last_face == face) =>
             {
                 references.push(reference);
             }
@@ -639,13 +619,9 @@ fn grouped_actions(
     }
     groups
         .into_iter()
-        .filter_map(|(zone, owner, face, references)| {
-            let mut args = args.clone();
-            args.insert("objects", references.into());
-            args.insert("in", zone);
-            args.insert("owner", owner.into());
-            args.insert("face", face.into());
-            fill(template, &args)
+        .filter_map(|(zone, owner, face, objects)| {
+            let selection = Selection { objects, zone };
+            template.fill_selection(ctx, selection, owner, face, None)
         })
         .collect()
 }
@@ -714,49 +690,12 @@ fn piles(table: &TableView, side: Side) -> &ManualPiles {
     }
 }
 
-/// The word a table action names the zone `zone` by.
-fn zone_word(zone: ZoneName) -> &'static str {
+/// The table action zone for `seat`'s pile `zone`.
+fn pile_zone(zone: ZoneName, seat: Seat) -> Zone {
     match zone {
-        ZoneName::Library => "library",
-        ZoneName::Graveyard => "graveyard",
-        ZoneName::Exile => "exile",
-        _ => "hand",
+        ZoneName::Library => Zone::Library(seat),
+        ZoneName::Graveyard => Zone::Graveyard(seat),
+        ZoneName::Exile => Zone::Exile(seat),
+        _ => Zone::Hand(seat),
     }
-}
-
-/// Whether `template` names the value `name` anywhere (`uses` in `ui/src/table/fill.ts`).
-fn uses(template: &Value, name: &str) -> bool {
-    match template {
-        Value::String(text) => text.strip_prefix('$') == Some(name),
-        Value::Array(items) => items.iter().any(|item| uses(item, name)),
-        Value::Object(fields) => fields.values().any(|value| uses(value, name)),
-        _ => false,
-    }
-}
-
-/// `template` with each `"$name"` string replaced by the value of `name` in `values`, read as
-/// a table action; `None` when it names a value `values` lacks or is no table action
-/// (`fill` in fill.ts).
-fn fill(template: &Value, values: &BTreeMap<&str, Value>) -> Option<TableAction> {
-    serde_json::from_value(substitute(template, values)?).ok()
-}
-
-fn substitute(template: &Value, values: &BTreeMap<&str, Value>) -> Option<Value> {
-    Some(match template {
-        Value::String(text) => match text.strip_prefix('$') {
-            Some(name) => values.get(name)?.clone(),
-            None => template.clone(),
-        },
-        Value::Array(items) => Value::Array(
-            (items.iter())
-                .map(|item| substitute(item, values))
-                .collect::<Option<_>>()?,
-        ),
-        Value::Object(fields) => Value::Object(
-            (fields.iter())
-                .map(|(key, value)| Some((key.clone(), substitute(value, values)?)))
-                .collect::<Option<_>>()?,
-        ),
-        _ => template.clone(),
-    })
 }

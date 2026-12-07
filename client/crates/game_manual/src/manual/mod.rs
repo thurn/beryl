@@ -30,12 +30,13 @@ pub mod pools;
 mod profiles;
 pub mod quit;
 pub mod selection;
+mod template;
 pub mod tokens;
 pub mod turn;
 pub mod viewers;
 
 use beryl_protocol::PlayerView;
-use beryl_protocol::ipc::TableSoloRequest;
+use beryl_protocol::ipc::{Deck, TableSoloRequest};
 use beryl_protocol::protocol::{ObjectId, Side, ZoneName};
 use glam::Vec2;
 
@@ -220,11 +221,20 @@ pub fn target_from_hit(frame: &Frame, hit: Option<u32>) -> Target {
 
 /// The request that starts a solo table with the sample WU Control deck, which is also the
 /// deck the lobby's 'Change' loads.
-///
-/// # Panics
-///
-/// Never: the build script writes the request from the sample deck.
 #[must_use]
 pub fn solo_request() -> TableSoloRequest {
-    serde_json::from_str(commands::SOLO_REQUEST).expect("the sample deck is a solo request")
+    TableSoloRequest {
+        deck: Deck {
+            name: "Beryl sample deck".to_owned(),
+            main: commands::SOLO_MAIN
+                .iter()
+                .map(|&(name, count)| (name.to_owned(), count))
+                .collect(),
+            side: commands::SOLO_SIDE
+                .iter()
+                .map(|&(name, count)| (name.to_owned(), count))
+                .collect(),
+            skipped: Vec::new(),
+        },
+    }
 }

@@ -97,8 +97,10 @@ pub fn act(
         }
         Asks::None => {}
     }
-    let mut values = Values::new();
-    values.insert("face_down", shift.into());
+    let values = Values {
+        face_down: shift,
+        ..Default::default()
+    };
     let actions = commands::actions_for(command, target, context.selected, view, &values);
     if actions.is_empty() {
         Act::Nothing

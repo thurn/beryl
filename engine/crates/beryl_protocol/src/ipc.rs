@@ -1,7 +1,7 @@
 //! App commands, requests, replies and recorded fixture messages.
 
 use beryl_table::Refusal;
-use beryl_table::deck::Deck;
+pub use beryl_table::deck::Deck;
 use serde::{Deserialize, Serialize};
 
 use crate::GameUpdate;

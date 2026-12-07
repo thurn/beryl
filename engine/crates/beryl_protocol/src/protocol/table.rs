@@ -30,9 +30,10 @@ pub type TableAction = beryl_table::Action<TableObjectRef>;
 /// value rather than as JSON that it then parses.
 pub mod table_action {
     pub use beryl_table::action::{
-        Adjustment, Destination, Flow, Portion, Position, SeenObject, Selection, Target,
+        Adjustment, ComputedDestination, Destination, Flow, Portion, Position, SeenObject,
+        Selection, SortBy, Target,
     };
-    pub use beryl_table::state::{Card, Phase, Row, Seat, Zone};
+    pub use beryl_table::state::{Assist, Card, Face, Phase, Row, Seat, Zone};
 }
 
 /// An actionable card or stack marker in this view, with the zone required by commands.

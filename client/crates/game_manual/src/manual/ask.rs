@@ -14,7 +14,6 @@ use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::table_action::{Adjustment, Flow};
 use beryl_protocol::protocol::{Answer, Side, TableAction, TableObjectRef, ZoneName};
 use glam::Vec2;
-use serde_json::Value;
 
 use super::Target;
 use super::commands::{self, Asks, COMMANDS, Command, Values};
@@ -315,7 +314,7 @@ impl Ask {
             }));
         }
         let command = COMMANDS.get(usize::from(self.command))?;
-        let mut values = Values::new();
+        let mut values = Values::default();
         let next = |kind, field: &str, stage, verb: &str| {
             Confirmed::Next(Box::new(Self {
                 kind,
@@ -355,23 +354,23 @@ impl Ask {
                 return Some(next(kind, &field, Stage::Count { text }, ""));
             }
             (Stage::Dice { sides }, Entry::Number { value, .. }) => {
-                values.insert("number", (*sides).into());
-                values.insert("count", value.into());
+                values.number = Some(*sides);
+                values.count = u16::try_from(value).ok();
             }
             (Stage::Count { text }, Entry::Number { value, .. }) => {
-                values.insert("text", text.clone().into());
-                values.insert("number", value.into());
+                values.text = Some(text.clone());
+                values.number = Some(value);
             }
             (_, Entry::Number { value, change: by }) => {
-                values.insert("number", value.into());
+                values.number = Some(value);
                 change = by;
             }
             (_, Entry::Text(text)) => {
                 let empty_note = command.id == "permanent.note" && text.is_empty();
-                values.insert("text", if empty_note { Value::Null } else { text.into() });
+                values.text = if empty_note { None } else { Some(text) };
             }
             (_, Entry::Stats(power, toughness)) => {
-                values.insert("stats", serde_json::json!([power, toughness]));
+                values.stats = i32::try_from(power).ok().zip(i32::try_from(toughness).ok());
             }
         }
         if let Some(flow) = look_flow(command, self.target, view, &values) {
@@ -404,7 +403,7 @@ fn look_flow(
     {
         return None;
     }
-    let count = u16::try_from(values.get("number")?.as_u64()?).ok()?;
+    let count = u16::try_from(values.number?).ok()?;
     Some(TableAction::Flow {
         seat: commands::seat(view, Side::You),
         flow: Flow::LookAtTop,
