@@ -9,7 +9,8 @@ use beryl_messages::Msg;
 use beryl_protocol::ipc::FixtureMessage;
 use beryl_protocol::prompt::{ButtonId, ButtonKind, Marked, PromptButton, Purpose, ShapeBody};
 use beryl_protocol::protocol::{
-    CardType, DecisionView, Facing, GameEvent, Kind, SharedPiles, Side, Status, ZoneName,
+    CardType, DecisionView, Facing, GameEvent, Kind, SharedPiles, Side, StackItem, Status,
+    TargetRef, ZoneName,
 };
 use beryl_protocol::script::{Mark, Subject};
 use beryl_protocol::testing::{self, ScriptBuilder, ViewBuilder};
@@ -281,5 +282,119 @@ fn shared_library_hover_while_log_open_hides_pile_count() {
     page.move_to(glam::Vec2::new(60.0, 430.0));
     page.still();
     assert!(page.try_find("text \"Library 10\"").is_err());
+    page.check();
+}
+
+fn shared_metamorphose_yes_no_message(prompt_text: &str) -> FixtureMessage {
+    let mut builder = ViewBuilder::new();
+    builder.script(ScriptBuilder::reset().build());
+    let library: Vec<_> = (0..5)
+        .map(|_| builder.card(ZoneName::Library, Side::You, "Island").slot)
+        .collect();
+    let dandan = builder
+        .card(ZoneName::Battlefield, Side::You, "Dandân")
+        .slot;
+    let metamorphose = builder
+        .card(ZoneName::Stack, Side::Opponent, "Metamorphose")
+        .slot;
+    let mut update = builder.update();
+    for object in &mut update.view.objects {
+        if object.zone == ZoneName::Library {
+            object.facing = Facing::Down;
+            object.name = None;
+            object.zone_side = None;
+        }
+    }
+    update.view.players.you.library.clear();
+    update.view.players.opponent.library.clear();
+    update.view.shared = Some(SharedPiles {
+        library,
+        graveyard: Vec::new(),
+    });
+    let item = StackItem::Spell {
+        slot: metamorphose,
+        x: 0,
+        paid: Vec::new(),
+        targets: vec![TargetRef::Object { slot: dandan }],
+        count: 1,
+    };
+    update.view.stack = vec![item.clone()];
+    update.view.events = vec![GameEvent::Cast {
+        slot: metamorphose,
+        controller: Side::Opponent,
+        item,
+    }];
+    let buttons = vec![
+        PromptButton {
+            id: ButtonId::Option { index: 0 },
+            label: Msg::literal("Yes"),
+            caption: Msg::default(),
+            primary: true,
+            enabled: true,
+            kind: ButtonKind::Other,
+        },
+        PromptButton {
+            id: ButtonId::Option { index: 1 },
+            label: Msg::literal("No"),
+            caption: Msg::default(),
+            primary: false,
+            enabled: true,
+            kind: ButtonKind::Other,
+        },
+    ];
+    let prompt = testing::prompt(
+        Purpose::Move,
+        prompt_text,
+        buttons,
+        ShapeBody::YesNo {
+            about: Vec::new(),
+            places: None,
+        },
+    );
+    update.view.status = Status::Deciding {
+        decision: DecisionView {
+            id: decision(),
+            kind: Kind::YesNo,
+            candidates: Vec::new(),
+            resolving: None,
+            prompt: Box::new(prompt),
+            pass_to: None,
+            pass_on: None,
+            source: None,
+            halt: false,
+            cancellable: false,
+            undo: 0,
+            undo_depth: 0,
+            refused: Vec::new(),
+            acting_for: None,
+        },
+    };
+    FixtureMessage::game_update(&update)
+}
+
+#[test]
+fn prompt_heading_keeps_clear_of_open_game_log() {
+    let prompt_text = "Put an artifact, creature, enchantment, or land card onto the battlefield?";
+    let update = shared_metamorphose_yes_no_message(prompt_text);
+
+    let mut messages = vec![update];
+    messages.insert(0, fixture_message(&messages, TokenMakers::NONE));
+    let mut page = Page::new(
+        crate::test_data::data(),
+        Recording(messages).into(),
+        Side::You,
+        WINDOW,
+    )
+    .unwrap();
+    page.still();
+    page.press("button \"Show log\"");
+    page.still();
+    page.find("list \"Game log\"");
+    page.find("text \"Opponent cast Metamorphose targeting Dandân\"");
+    page.find(&format!("text \"{prompt_text}\""));
+    page.check();
+
+    page.press("button \"Hide log\"");
+    page.still();
     page.check();
 }

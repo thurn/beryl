@@ -65,6 +65,8 @@ pub(super) enum Details {
         cancellable: bool,
         /// Right edge of the viewer's step stops, which the dock keeps clear.
         stops_right: Option<f32>,
+        /// Whether the desktop game log column is open, which the table heading keeps clear of.
+        log_open: bool,
     },
     Ways(Vec<Option<FaceId>>),
     Order {
