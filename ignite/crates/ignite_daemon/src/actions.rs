@@ -1,8 +1,8 @@
 //! Runs the dashboard's action buttons on this machine (see `ignite_core::actions`).
 //!
-//! The hub hands this machine a run in a heartbeat's reply. The runner looks the action up in
-//! this machine's own `ignite.toml`, fetches the newest commit of the branch the action's `ref`
-//! names (the integration branch unless it says `master`), checks it out in a worktree the
+//! The hub hands this machine a run in a heartbeat's reply. The runner fetches the integration
+//! branch and looks up the action in its committed `ignite.toml`. It checks out that commit
+//! (or fetches and checks out the newest `master` when the action names it) in a worktree the
 //! daemon keeps for that action (`actions/<id>/tree` in its home folder) and runs the action's
 //! command there, unless that commit's own `ignite.toml` does not list the action with the same
 //! command, in which case the run is reported as skipped (see `ActionRunner::not_listed`).
@@ -41,8 +41,8 @@ use ignite_core::actions::{
 use ignite_core::config::Config;
 use ignite_core::ids::Commit;
 use ignite_core::protocol::Class;
-use ignite_core::traits::{CommandSpec, Error, Launcher, Result, RunResult};
-use ignite_git::{refs, worktree};
+use ignite_core::traits::{CommandSpec, Error, Git, Launcher, Result, RunResult};
+use ignite_git::{GitCli, worktree};
 use ignite_os::proc::Processes;
 
 /// Where the runner sends its reports: the hub, or a test's recorder.
@@ -73,9 +73,7 @@ const BRANCH_PREFIX: &str = "ignite-actions-";
 /// Runs actions for this machine.
 #[derive(Clone)]
 pub struct ActionRunner {
-    actions: Actions,
-    repo: PathBuf,
-    remote: String,
+    git: GitCli,
     /// The integration branch, which `ref = "staging"` names.
     staging: String,
     /// The branch of verified commits, which `ref = "master"` names.
@@ -121,9 +119,10 @@ impl ActionRunner {
         launcher: Arc<dyn Launcher>,
     ) -> ActionRunner {
         ActionRunner {
-            actions: config.actions.clone(),
-            repo: repo.to_owned(),
-            remote: config.repository.remote.clone(),
+            git: GitCli {
+                repo: repo.to_owned(),
+                remote: config.repository.remote.clone(),
+            },
             staging: config.repository.staging.clone(),
             master: config.repository.master.clone(),
             dir,
@@ -151,34 +150,25 @@ impl ActionRunner {
     pub fn heard(&self, orders: &[ActionOrder]) -> Vec<std::thread::JoinHandle<()>> {
         let mut started = Vec::new();
         for order in orders {
-            let Some(action) = self.actions.find(&order.action).cloned() else {
+            if !lock(&self.running).insert(order.action.clone()) {
                 self.send(&finished(
                     order.run,
                     RunState::Failed,
-                    format!("this machine's ignite.toml has no action {}", order.action),
-                    String::new(),
-                ));
-                continue;
-            };
-            if !lock(&self.running).insert(action.id.clone()) {
-                self.send(&finished(
-                    order.run,
-                    RunState::Failed,
-                    format!("this machine is already running {}", action.id),
+                    format!("this machine is already running {}", order.action),
                     String::new(),
                 ));
                 continue;
             }
             let claim = Claim {
                 running: self.running.clone(),
-                action: action.id.clone(),
+                action: order.action.clone(),
             };
             let runner = self.clone();
             let run = order.run;
             let spawned = std::thread::Builder::new()
                 .name(format!("ignite-action-{run}"))
                 .spawn(move || {
-                    let report = runner.run(run, &action);
+                    let report = runner.run_order(run, &claim.action);
                     drop(claim);
                     runner.send(&report);
                 });
@@ -198,8 +188,44 @@ impl ActionRunner {
         started
     }
 
+    /// Reads the integration branch for each order so a newly configured action can run
+    /// even when this daemon started before the action was added.
+    fn run_order(&self, run: i64, id: &str) -> ActionProgress {
+        let (staging, actions) = match self.load_actions() {
+            Ok(loaded) => loaded,
+            Err(error) => {
+                return finished(
+                    run,
+                    RunState::Failed,
+                    format!("could not load actions from {}: {error}", self.staging),
+                    String::new(),
+                );
+            }
+        };
+        match actions.find(id) {
+            Some(action) => self.run(run, action, &staging),
+            None => finished(
+                run,
+                RunState::Failed,
+                format!("{}'s ignite.toml has no action {id}", self.staging),
+                String::new(),
+            ),
+        }
+    }
+
+    fn load_actions(&self) -> Result<(Commit, Actions)> {
+        let commit = self.git.tip(&self.staging)?;
+        let text = self
+            .git
+            .read_file(&commit, "ignite.toml")?
+            .ok_or_else(|| Error::NotFound(format!("{commit} has no ignite.toml")))?;
+        let config = Config::parse("ignite.toml", &text)
+            .map_err(|error| Error::Invalid(error.to_string()))?;
+        Ok((commit, config.actions))
+    }
+
     /// Runs `action` as run `run`, and returns the final report.
-    fn run(&self, run: i64, action: &Action) -> ActionProgress {
+    fn run(&self, run: i64, action: &Action, staging: &Commit) -> ActionProgress {
         let first = action
             .steps
             .first()
@@ -207,7 +233,7 @@ impl ActionRunner {
             .unwrap_or_else(|| "Running".to_owned());
         self.send(&running(run, &first));
         let branch = self.branch(action.reference).to_owned();
-        let commit = match self.checkout(action, &branch) {
+        let commit = match self.checkout(action, staging) {
             Ok(commit) => commit,
             Err(error) => {
                 return finished(
@@ -261,14 +287,9 @@ impl ActionRunner {
 
     /// Why `action` is not run at `commit`, or `None` when it is.
     ///
-    /// This machine takes the action from the `ignite.toml` of its main checkout, which follows
-    /// the integration branch, but an action with `ref = "master"` runs at the newest `master`,
-    /// which can be hours behind. An action added or changed on the integration branch then
-    /// runs code that predates it: in the first nightly runs, `master` had no such command at
-    /// all, or only an earlier stub of it, and each run failed and filed a ticket that the
-    /// change already on the integration branch had fixed. So the command runs only when the
-    /// checked-out commit's own `ignite.toml` lists the action with the same command; otherwise
-    /// the run is reported as skipped, which files nothing, until that branch catches up.
+    /// An action with `ref = "master"` runs at the newest `master`, which can be hours behind
+    /// the integration branch. The runner skips the action until the checked-out commit lists
+    /// the same command, so it cannot run against code that predates the action.
     fn not_listed(&self, action: &Action, branch: &str, commit: &Commit) -> Option<String> {
         let text =
             fs::read_to_string(self.tree(&action.id).join("ignite.toml")).unwrap_or_default();
@@ -286,10 +307,14 @@ impl ActionRunner {
         })
     }
 
-    /// Fetches `branch` and checks out its newest commit in `action`'s worktree.
-    fn checkout(&self, action: &Action, branch: &str) -> Result<Commit> {
+    /// Checks out the integration commit that supplied the action, or fetches and checks out
+    /// the newest verified commit for an action that names `master`.
+    fn checkout(&self, action: &Action, staging: &Commit) -> Result<Commit> {
+        let tip = match action.reference {
+            ActionRef::Staging => staging.clone(),
+            ActionRef::Master => self.git.tip(&self.master)?,
+        };
         let _held = lock(&self.checkouts);
-        let tip = refs::remote_tip(&self.repo, &self.remote, branch)?;
         let tree = self.tree(&action.id);
         if tree.join(".git").exists() {
             worktree::checkout_detached(&tree, &tip)?;
@@ -297,7 +322,7 @@ impl ActionRunner {
             let parent = tree.parent().unwrap_or(&self.dir);
             fs::create_dir_all(parent).map_err(|e| Error::Io(e.to_string()))?;
             let local = format!("{BRANCH_PREFIX}{}", action.id);
-            worktree::add(&self.repo, &tree, &local, &tip)?;
+            worktree::add(&self.git.repo, &tree, &local, &tip)?;
         }
         Ok(tip)
     }

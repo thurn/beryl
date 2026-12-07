@@ -4241,15 +4241,16 @@ It never requests a run while that action's last run is still open.
   has a run in progress is refused with that run. The hub accepts runs of
   different actions on one machine together; the menu still disables a machine's
   buttons while it runs one.
-- The named machine's next heartbeat reply carries the run. The daemon looks the
-  action up in its own `ignite.toml`, so the hub can only ask for a command the
-  machine already lists. It fetches the branch that the action's `ref` names and
-  checks out its newest commit in a worktree it keeps for that action
-  (`actions/<id>/tree` in Ignite's home folder), whose build directories survive
-  between runs. It runs the command there with `IGNITE_ACTION` set to the
-  action's ID, `IGNITE_ACTION_COMMIT` to the full commit and `IGNITE_ACTION_REF`
-  to the branch's name. Runs of different actions go on at once, each in its own
-  worktree; the daemon refuses a second run of an action that is running.
+- The named machine's next heartbeat reply carries the run. The daemon fetches
+  the integration branch and looks up the action in that commit's `ignite.toml`.
+  It checks out that commit in the action's worktree. An action with
+  `ref = "master"` uses the newest `master` commit. The worktree lives at
+  `actions/<id>/tree` in Ignite's home folder and keeps its build directories
+  between runs. The daemon runs the command there with `IGNITE_ACTION` set to
+  the action's ID, `IGNITE_ACTION_COMMIT` to the full commit and
+  `IGNITE_ACTION_REF` to the branch's name. Runs of different actions go on at
+  once, each in its own worktree; the daemon refuses a second run of an action
+  that is running.
 - The daemon runs the command only when the checked-out commit's own
   `ignite.toml` lists the action with the same command. Otherwise the code at
   that commit predates the action, as when an action with `ref = "master"` was

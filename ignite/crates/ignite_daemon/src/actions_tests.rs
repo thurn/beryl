@@ -129,33 +129,9 @@ limit_minutes = {limit_minutes}
             &seed,
             &["remote", "add", "origin", remote.to_str().unwrap()],
         );
-        // The commits the runs check out list the same actions, as they do once the branch an
-        // action runs at has caught up with the change that added it.
-        fs::write(seed.join("ignite.toml"), actions).unwrap();
-        let config = Config::parse(
-            "ignite.toml",
-            &format!(
-                r#"
-[repository]
-remote = "origin"
-staging = "staging"
-master = "master"
-trees = "trees"
-checks = "checks"
-
-[hub]
-url = "http://127.0.0.1:0"
-project = "pj"
-
-[gate]
-threshold = 0.004
-
-[machine.m1]
-os = "macos"
-{actions}"#
-            ),
-        )
-        .unwrap();
+        let text = config_text(actions);
+        fs::write(seed.join("ignite.toml"), &text).unwrap();
+        let config = Config::parse("ignite.toml", &text).unwrap();
         let (asked_tx, asked) = mpsc::channel();
         let (grant, granted) = mpsc::channel();
         let launcher = Arc::new(GateLauncher {
@@ -227,6 +203,29 @@ os = "macos"
     fn reports(&self) -> Vec<ActionProgress> {
         self.reports.0.lock().unwrap().clone()
     }
+}
+
+fn config_text(actions: &str) -> String {
+    format!(
+        r#"
+[repository]
+remote = "origin"
+staging = "staging"
+master = "master"
+trees = "trees"
+checks = "checks"
+
+[hub]
+url = "http://127.0.0.1:0"
+project = "pj"
+
+[gate]
+threshold = 0.004
+
+[machine.m1]
+os = "macos"
+{actions}"#
+    )
 }
 
 #[test]
@@ -456,14 +455,24 @@ fn an_action_this_machine_does_not_list_fails_without_running() {
     assert!(!rig.runner.dir.join("app").exists());
 }
 
-/// An action declared with `ref = "master"` on the integration branch runs `master`'s code,
-/// which may predate the action. Its run is skipped, so that it files no failure ticket, until
-/// `master` lists the action with the same command.
 #[test]
-fn an_action_the_checked_out_commit_does_not_list_is_skipped_without_running() {
-    let rig = Rig::new("touch ran\n", 60.0);
-    fs::write(rig.seed.join("ignite.toml"), "").unwrap();
+fn a_new_action_is_found_without_restart_and_waits_for_its_command_on_master() {
+    let rig = Rig::with("");
+    rig.commit("master", "touch ran\n");
+    git(&rig.seed, &["push", "--quiet", "origin", "HEAD:staging"]);
+    rig.clone_remote();
+
+    let action = r#"
+[[actions.run]]
+id = "app"
+label = "App"
+machine = "m1"
+ref = "master"
+command = ["sh", "script.sh"]
+"#;
+    fs::write(rig.seed.join("ignite.toml"), config_text(action)).unwrap();
     rig.commit("staging", "touch ran\n");
+
     let reports = rig.run(1, "app");
     let last = reports.last().unwrap();
     assert_eq!(last.state, RunState::Skipped, "{reports:?}");
@@ -472,11 +481,17 @@ fn an_action_the_checked_out_commit_does_not_list_is_skipped_without_running() {
     assert!(message.contains("does not list this action"), "{message}");
     assert!(!rig.runner.tree("app").join("ran").exists());
 
-    let changed = "[[actions.run]]\nid = \"app\"\ncommand = [\"sh\", \"other.sh\"]\n";
-    fs::write(rig.seed.join("ignite.toml"), changed).unwrap();
-    rig.commit("staging", "touch ran\n");
+    let changed = action.replace("script.sh", "other.sh");
+    fs::write(rig.seed.join("ignite.toml"), config_text(&changed)).unwrap();
+    rig.commit("master", "touch ran\n");
     let reports = rig.run(2, "app");
     let last = reports.last().unwrap();
     assert_eq!(last.state, RunState::Skipped, "{reports:?}");
     assert!(!rig.runner.tree("app").join("ran").exists());
+
+    fs::write(rig.seed.join("ignite.toml"), config_text(action)).unwrap();
+    rig.commit("master", "touch ran\n");
+    let reports = rig.run(3, "app");
+    assert_eq!(reports.last().unwrap().state, RunState::Succeeded);
+    assert!(rig.runner.tree("app").join("ran").is_file());
 }
