@@ -7,12 +7,14 @@
 //!
 //! - parses `ignite.toml` and every check manifest in the main checkout, as `Daemon::start`
 //!   does, and finds this machine's table in `ignite.toml`;
-//! - copies `daemon.db` to a temporary folder and applies the new executable's migrations to
-//!   the copy, so a migration that fails on this machine's data, or a database that is newer
-//!   than the build, shows up here;
-//! - reads every row of the CLI tables (`cli_slots`, `cli_turns`, `cli_messages`, `cli_holds`)
-//!   in the migrated copy through the build's own row types, so a build that cannot decode what
-//!   an older build wrote is rejected before a restart strands every running worker;
+//! - copies `daemon.db`'s schema, metadata, CLI tables and a sample of the remaining state tables
+//!   into an in-memory database (omitting the multi-gigabyte cache and history tables so the
+//!   selftest uses no temporary disk space) and applies the new executable's migrations to the
+//!   copy, so a migration that fails on this machine's data, or a database that is newer than the
+//!   build, shows up here;
+//! - reads every row of the CLI tables (`cli_slots`, `cli_turns`, `cli_messages`, `cli_holds`,
+//!   `cli_landed`) in the migrated copy through the build's own row types, so a build that cannot
+//!   decode what an older build wrote is rejected before a restart strands every running worker;
 //! - prints the host protocol versions the build serves.
 //!
 //! It exits 0 when everything works, and otherwise 1 with the reason on standard error. The
@@ -115,54 +117,140 @@ fn check(repo: &Path, home: &Home) -> std::result::Result<(), String> {
     migrate_a_copy(&home.root.join("daemon.db"))
 }
 
-/// Applies this build's migrations to a copy of the database at `live`, which is not changed.
-/// `VACUUM INTO` makes a consistent copy while the daemon writes to the live file, including
-/// what is still in its write-ahead log. A machine with no database yet migrates a new one.
+/// Tables whose rows are copied in full into the in-memory selftest database: `meta` holds
+/// `schema_version` and `min_reader_version`, and the five CLI tables are decoded row by row by
+/// [`ignite_store::local::cli_slots::verify_decodable`].
+const FULL_COPY_TABLES: &[&str] = &[
+    "meta",
+    "cli_slots",
+    "cli_turns",
+    "cli_messages",
+    "cli_holds",
+    "cli_landed",
+];
+
+/// Large cache and history tables whose schema is copied into the in-memory selftest database
+/// without their rows. On long-lived machines these tables reach gigabytes, which caused
+/// `VACUUM INTO` in a temporary folder to fail with `database or disk is full`.
+const OMITTED_DATA_TABLES: &[&str] = &["results", "handles", "listings", "check_sightings"];
+
+/// Maximum number of rows copied from any table outside [`FULL_COPY_TABLES`] and
+/// [`OMITTED_DATA_TABLES`], so a new table that grows large cannot exhaust memory during selftest.
+const OTHER_TABLE_ROW_LIMIT: usize = 1_000;
+
+/// Applies this build's migrations to an in-memory copy of the database at `live`, which is not
+/// changed. Reading `live` inside a read-only transaction produces a consistent snapshot while
+/// the daemon writes to the live file, including what is still in its write-ahead log, without
+/// writing to temporary disk space. A machine with no database yet migrates a new in-memory one.
 fn migrate_a_copy(live: &Path) -> std::result::Result<(), String> {
-    let folder = ScratchFolder::new().map_err(|e| format!("no temporary folder: {e}"))?;
-    let copy = folder.path.join("daemon.db");
-    if live.is_file() {
-        let source = rusqlite::Connection::open_with_flags(
-            live,
-            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )
-        .map_err(|e| format!("{}: {e}", live.display()))?;
-        source
-            .busy_timeout(std::time::Duration::from_secs(30))
-            .map_err(|e| e.to_string())?;
-        source
-            .execute("VACUUM INTO ?1", [copy.to_string_lossy().as_ref()])
-            .map_err(|e| format!("cannot copy {}: {e}", live.display()))?;
-    }
-    let conn = ignite_store::local::open(&copy)
-        .map_err(|e| format!("the migrations fail on a copy of {}: {e}", live.display()))?;
+    let conn = if live.is_file() {
+        let mut copy =
+            copy_to_memory(live).map_err(|e| format!("cannot copy {}: {e}", live.display()))?;
+        ignite_store::migrate::apply(&mut copy, ignite_store::local::MIGRATIONS)
+            .map_err(|e| format!("the migrations fail on a copy of {}: {e}", live.display()))?;
+        copy
+    } else {
+        ignite_store::local::open_in_memory()
+            .map_err(|e| format!("the migrations fail on a copy of {}: {e}", live.display()))?
+    };
     ignite_store::local::cli_slots::verify_decodable(&conn)
         .map_err(|e| format!("the CLI tables of a copy of {}: {e}", live.display()))
 }
 
-/// A folder in the temporary directory that is removed when dropped.
-struct ScratchFolder {
-    path: PathBuf,
+/// Copies the schema and bounded rows of `live` into a fresh in-memory SQLite database.
+fn copy_to_memory(live: &Path) -> std::result::Result<rusqlite::Connection, rusqlite::Error> {
+    let mut source = rusqlite::Connection::open_with_flags(
+        live,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )?;
+    source.busy_timeout(std::time::Duration::from_secs(30))?;
+    let source_tx = source.transaction_with_behavior(rusqlite::TransactionBehavior::Deferred)?;
+
+    let mut ddl_stmt = source_tx.prepare(
+        "SELECT type, name, sql FROM sqlite_master \
+         WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' \
+         ORDER BY CASE type \
+             WHEN 'table' THEN 0 \
+             WHEN 'index' THEN 1 \
+             WHEN 'trigger' THEN 2 \
+             WHEN 'view' THEN 3 \
+             ELSE 4 \
+         END, name",
+    )?;
+    let mut tables = Vec::new();
+    let mut other_ddl = Vec::new();
+    let mut ddl_rows = ddl_stmt.query([])?;
+    while let Some(row) = ddl_rows.next()? {
+        let kind: String = row.get(0)?;
+        let name: String = row.get(1)?;
+        let sql: String = row.get(2)?;
+        if kind == "table" {
+            tables.push((name, sql));
+        } else {
+            other_ddl.push(sql);
+        }
+    }
+    drop(ddl_rows);
+    drop(ddl_stmt);
+
+    let mut copy = rusqlite::Connection::open_in_memory()?;
+    for (_, sql) in &tables {
+        copy.execute_batch(sql)?;
+    }
+
+    let copy_tx = copy.transaction()?;
+    for (name, _) in &tables {
+        if OMITTED_DATA_TABLES.contains(&name.as_str()) {
+            continue;
+        }
+        let limit = if FULL_COPY_TABLES.contains(&name.as_str()) {
+            None
+        } else {
+            Some(OTHER_TABLE_ROW_LIMIT)
+        };
+        copy_table_rows(&source_tx, &copy_tx, name, limit)?;
+    }
+    copy_tx.commit()?;
+
+    for sql in &other_ddl {
+        copy.execute_batch(sql)?;
+    }
+    drop(source_tx);
+    Ok(copy)
 }
 
-impl ScratchFolder {
-    fn new() -> std::io::Result<Self> {
-        static COUNTER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-        let path = ignite_core::test_files::temp_dir().join(format!(
-            "ignite-selftest-{}-{}",
-            std::process::id(),
-            COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-        ));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path)?;
-        Ok(Self { path })
+fn copy_table_rows(
+    source: &rusqlite::Connection,
+    dest: &rusqlite::Connection,
+    table: &str,
+    limit: Option<usize>,
+) -> std::result::Result<(), rusqlite::Error> {
+    let quoted = format!("\"{}\"", table.replace('"', "\"\""));
+    let select_sql = match limit {
+        Some(n) => format!("SELECT * FROM {quoted} LIMIT {n}"),
+        None => format!("SELECT * FROM {quoted}"),
+    };
+    let mut select = source.prepare(&select_sql)?;
+    let column_count = select.column_count();
+    if column_count == 0 {
+        return Ok(());
     }
-}
-
-impl Drop for ScratchFolder {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.path);
+    let placeholders = (1..=column_count)
+        .map(|i| format!("?{i}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let insert_sql = format!("INSERT INTO {quoted} VALUES ({placeholders})");
+    let mut insert = dest.prepare(&insert_sql)?;
+    let mut values = Vec::with_capacity(column_count);
+    let mut rows = select.query([])?;
+    while let Some(row) = rows.next()? {
+        values.clear();
+        for i in 0..column_count {
+            values.push(row.get::<_, rusqlite::types::Value>(i)?);
+        }
+        insert.execute(rusqlite::params_from_iter(values.iter()))?;
     }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -137,6 +137,74 @@ fn the_migrations_run_on_a_copy_and_leave_the_live_database_alone() {
     assert_eq!(ignite_store::migrate::version(&conn).unwrap(), 1);
 }
 
+#[test]
+fn the_in_memory_copy_omits_large_cache_tables_and_keeps_all_cli_rows() {
+    let home = home_with_database();
+    let live = home.root.join("daemon.db");
+    {
+        let conn = rusqlite::Connection::open(&live).unwrap();
+        // Populate omitted cache/history tables.
+        conn.execute(
+            "INSERT INTO results (check_name, hash, platform, outcome, at) \
+             VALUES ('c', 'h', 'macos', 'pass', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO handles (id, verb, state, started_at) \
+             VALUES ('H-1', 'run', 'done', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO listings (family, hash, listing, at) \
+             VALUES ('rust', 'h', '[]', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO check_sightings (session, check_name, verb, outcome, at) \
+             VALUES ('s-1', 'c', 'test', 'pass', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        // Populate more than OTHER_TABLE_ROW_LIMIT rows in a non-CLI table and in a CLI table.
+        let tx = conn.unchecked_transaction().unwrap();
+        for i in 0..=(OTHER_TABLE_ROW_LIMIT + 5) {
+            tx.execute(
+                "INSERT INTO passes (family, command, wall_s, at) \
+                 VALUES (?1, 'run', 1.0, '2026-01-01T00:00:00Z')",
+                [format!("fam-{i}")],
+            )
+            .unwrap();
+            tx.execute(
+                "INSERT INTO cli_messages (session, text, queued_at) \
+                 VALUES ('s-1', ?1, '2026-01-01T00:00:00Z')",
+                [format!("msg-{i}")],
+            )
+            .unwrap();
+        }
+        tx.commit().unwrap();
+    }
+
+    let copy = copy_to_memory(&live).unwrap();
+    let count = |table: &str| -> i64 {
+        copy.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+            row.get(0)
+        })
+        .unwrap()
+    };
+    for table in OMITTED_DATA_TABLES {
+        assert_eq!(count(table), 0, "{table} rows should be omitted");
+    }
+    assert_eq!(count("passes"), OTHER_TABLE_ROW_LIMIT as i64);
+    assert_eq!(count("cli_messages"), (OTHER_TABLE_ROW_LIMIT + 6) as i64);
+    assert!(count("meta") >= 2);
+
+    // And full selftest passes without creating any scratch files on disk.
+    migrate_a_copy(&live).unwrap();
+}
+
 fn finished(exit: Option<i32>, hung: bool, output: &str) -> RunResult {
     let dir = tempdir();
     let path = dir.join("output.log");
