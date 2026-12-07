@@ -34,21 +34,9 @@ pub(super) fn browser(prompt: &PromptView, asks: &str, input: &HudIn) -> Element
     let center = tray.x + tray.width / 2.0;
     let heading_fraction = 0.04; // scene-literals: 0.04 keeps the heading above the opposing orb and phase stops.
     let done_fraction = 0.85; // scene-literals: 0.85 button fraction at 2VW6ZzmS8U4 12:47.5.
-    let mut title = type_style::TITLE;
-    let mut body = type_style::BODY;
-    let heading_height = title.size * title.line_height
-        + if prompt.subtitle.is_empty() {
-            0.0
-        } else {
-            body.size * body.line_height
-        };
-    let top = (window.size.height * heading_fraction - heading_height / 2.0)
-        .max(window.safe_area.top + space::S);
-    let stops_top =
-        face_centre(Side::Opponent, input.profile).y - size::STEP - size::STEP_ROW_GAP / 2.0;
-    let scale = ((stops_top - space::S - top) / heading_height).clamp(f32::EPSILON, 1.0);
-    title.size *= scale;
-    body.size *= scale;
+    let (top, title, body) = fit_heading_above_opponent(prompt, input, |height| {
+        window.size.height * heading_fraction - height / 2.0
+    });
     // Match the tray's width and fit each line to it. A wrapped subtitle can cover the
     // opponent's phase stops, even when the heading itself clears the top of the window.
     let width = tray.width.max(size::BUTTON_WIDTH);
@@ -269,27 +257,49 @@ fn line(
     band
 }
 
-/// The desktop reveal browser puts its heading above the fan and its actions below it
-/// (`krskVfn2v5Q` 23:46.5, `FGsR_FGChOU` 37:08.0).
-pub(super) fn reveal_bar(prompt: &PromptView, asks: &str, input: &HudIn) -> Element {
+/// The highest point of the opponent's orb HUD (phase stops or life total), which a desktop
+/// browser or reveal heading must stay above.
+fn opponent_hud_top(input: &HudIn) -> f32 {
+    let face_y = face_centre(Side::Opponent, input.profile).y;
+    let stops_top = face_y - size::STEP - size::STEP_ROW_GAP / 2.0;
+    let life = input.profile.data().play.life.text.style();
+    let life_top = face_y - life.size * life.line_height * input.font_scale / 2.0;
+    stops_top.min(life_top)
+}
+
+/// Places a desktop browser or reveal heading above `opponent_hud_top`, scaling its title and
+/// subtitle together when `font_scale` makes them taller than the strip above the opponent HUD.
+fn fit_heading_above_opponent(
+    prompt: &PromptView,
+    input: &HudIn,
+    preferred_top: impl FnOnce(f32) -> f32,
+) -> (f32, TypeStyle, TypeStyle) {
     let mut title = type_style::TITLE;
     let mut body = type_style::BODY;
-    let heading_height = title.size * title.line_height
+    let heading_height = (title.size * title.line_height
         + if prompt.subtitle.is_empty() {
             0.0
         } else {
             body.size * body.line_height
-        };
-    let mut top = input.window.safe_area.top + space::L;
-    let stops_top =
-        face_centre(Side::Opponent, input.profile).y - size::STEP - size::STEP_ROW_GAP / 2.0;
-    if top + heading_height > stops_top {
-        let min_top = input.window.safe_area.top + space::S;
-        top = (stops_top - space::S - heading_height).max(min_top);
-        let scale = ((stops_top - space::S - top) / heading_height).clamp(f32::EPSILON, 1.0);
+        })
+        * input.font_scale;
+    let min_top = input.window.safe_area.top + space::S;
+    let ceiling = opponent_hud_top(input) - space::S;
+    let mut top = preferred_top(heading_height).max(min_top);
+    if top + heading_height > ceiling {
+        top = (ceiling - heading_height).max(min_top);
+        let scale = ((ceiling - top) / heading_height).clamp(f32::EPSILON, 1.0);
         title.size *= scale;
         body.size *= scale;
     }
+    (top, title, body)
+}
+
+/// The desktop reveal browser puts its heading above the fan and its actions below it
+/// (`krskVfn2v5Q` 23:46.5, `FGsR_FGChOU` 37:08.0).
+pub(super) fn reveal_bar(prompt: &PromptView, asks: &str, input: &HudIn) -> Element {
+    let (top, title, body) =
+        fit_heading_above_opponent(prompt, input, |_| input.window.safe_area.top + space::L);
     let heading = column()
         .align_items(Align::Center)
         .child(text(asks).style(title).passes(true))

@@ -1,67 +1,16 @@
 {
   "tests": {
-    "client:abhorrent-oculus/exiles-six-of-seven-graveyard-cards-as-its-cast-0/you/1440x900/@150": {
-      "text-overlap": 3
-    },
-    "client:atraxa-grand-unifier/atraxa-reveals-cards-with-overlapping-types-0/you/1440x900/@150": {
-      "text-overlap": 6
-    },
-    "client:cast-exile-choice/you/1440x900/@150": {
-      "text-overlap": 6
-    },
     "client:cavern-of-souls/mana-pays-for-a-changeling-of-the-chosen-type-0/you/1440x900/@150": {
       "text-fits": 1
-    },
-    "client:choice-look/you/1440x900/@150": {
-      "text-overlap": 6
-    },
-    "client:curate/surveil-puts-both-copies-into-the-graveyard-before-drawing-0/you/1440x900/@150": {
-      "text-overlap": 6
-    },
-    "client:curate/surveil-reorders-both-kept-cards-before-drawing-ask-2/you/1440x900/@150": {
-      "text-overlap": 6
     },
     "client:dismember/paid-with-mana-0/you/1440x900/@150": {
       "text-fits": 2
     },
-    "client:dragons-rage-channeler/rest-in-peace-exiles-the-card-surveilled-by-channeler-ask-1/you/1440x900/@150": {
-      "text-overlap": 6
-    },
-    "client:hedge-maze/generated-1-play-from-hand-0/you/1440x900/@150": {
-      "text-overlap": 6
-    },
-    "client:kaito-bane-of-nightmares/ability-3/you/1440x900/@150": {
-      "text-overlap": 6
-    },
-    "client:malevolent-rumble/takes-a-permanent-0/you/1440x900/@150": {
-      "text-overlap": 6
-    },
-    "client:narset-parter-of-veils/narsets-minus-two-takes-a-noncreature-nonland-card-0/you/1440x900/@150": {
-      "text-overlap": 6
-    },
-    "client:narset-parter-of-veils/narsets-minus-two-takes-a-noncreature-nonland-card-bounced-0/you/1440x900/@150": {
-      "text-overlap": 6
-    },
-    "client:nethergoyf/escapes-with-five-card-types-and-exiles-only-four-0/you/1440x900/@150": {
-      "text-overlap": 3
-    },
     "client:opponent-turn/you/1440x900/@150": {
-      "text-overlap": 6
-    },
-    "client:psychic-frog/exiles-three-cards-to-fly-0/you/1440x900/@150": {
-      "text-overlap": 3
-    },
-    "client:reveal-by-type/you/1440x900/@150": {
       "text-overlap": 6
     },
     "client:screen/lobby/you/1440x900/@150": {
       "text-fits": 3
-    },
-    "client:shape-surveil/you/1440x900/@150": {
-      "text-overlap": 6
-    },
-    "client:shape-zone/you/1440x900/@150": {
-      "text-overlap": 9
     },
     "client:story/game_hud/choose-impending/you/1440x900/@150": {
       "text-fits": 2,
@@ -95,18 +44,6 @@
     "client:terminus/drawn-first-and-not-revealed-stays-in-hand-yes-0/you/1440x900/@150": {
       "text-fits": 2,
       "text-overlap": 1
-    },
-    "client:thundertrap-trainer/an-unaffordable-offspring-cost-is-not-offered/you/1440x900/@150": {
-      "text-overlap": 6
-    },
-    "client:thundertrap-trainer/takes-a-spell-0/you/1440x900/@150": {
-      "text-overlap": 6
-    },
-    "client:undercity-sewers/surveil-puts-the-top-card-into-the-graveyard-0/you/1440x900/@150": {
-      "text-overlap": 6
-    },
-    "client:uro-titan-of-natures-wrath/uro-escapes-by-exiling-five-of-six-cards-0/you/1440x900/@150": {
-      "text-overlap": 5
     },
     "client:ways-daze/you/1440x900/@150": {
       "text-fits": 2,
