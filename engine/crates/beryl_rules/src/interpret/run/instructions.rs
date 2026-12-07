@@ -18,6 +18,7 @@ use crate::actions::{
 };
 use crate::card::Stop;
 use crate::casting::{payment, start};
+use crate::fixed::Full;
 use crate::game::{designations, ending, life, restart, subgame};
 use crate::interpret::run::Run;
 use crate::interpret::scene::Outcome;
@@ -287,6 +288,7 @@ impl<L: Layout> Run<'_, '_, L> {
             } => counters::remove_instruction(self, objects, kind, count)?,
             Effect::RemoveAllCounters(objects) => counters::remove_all_instruction(self, objects)?,
             Effect::DoubleCounters { objects, kind } => counters::double(self, objects, kind)?,
+            Effect::MarkAbilityUsed => self.mark_ability_used()?,
             Effect::AddMana { player, mana } => mana::add_instruction(self, player, mana)?,
             Effect::AddProduct { player } => mana::add_product_instruction(self, player)?,
             Effect::AddManaOfKind {
@@ -368,6 +370,26 @@ impl<L: Layout> Run<'_, '_, L> {
             }
         })
     }
+
+    /// A declined action and an instruction adding zero mana have an empty outcome.
+    #[cold]
+    #[inline(never)]
+    fn mark_ability_used(&mut self) -> Result<Outcome<L>, Full> {
+        let scene = self.scene();
+        let outcome = scene.registers.outcome;
+        if outcome.did
+            && let Some(source) = scene.source()
+            && let Some(ability) = self.resolution().entry.ability()
+            && !self
+                .state()
+                .ability_used_this_turn(source.slot, ability.number())
+        {
+            self.game()
+                .state
+                .mark_ability_used(source.slot, ability.number())?;
+        }
+        Ok(outcome)
+    }
 }
 
 /// Whether what `effect` does to every player and object it names is one event of the
@@ -419,6 +441,7 @@ pub(super) fn at_once(effect: &Effect) -> bool {
             | Effect::RemoveCounters { .. }
             | Effect::RemoveAllCounters(_)
             | Effect::DoubleCounters { .. }
+            | Effect::MarkAbilityUsed
             | Effect::AddMana { .. }
             | Effect::AddManaOfKind { .. }
             | Effect::AddManaInAnyCombination { .. }

@@ -182,6 +182,7 @@ pub struct Ability {
     /// Whether its effect data needs something to do anything ([`Ability::needs`]), settled
     /// as the effect is given: the engine asks of every activated ability at every priority.
     needy: bool,
+    once_each_turn: bool,
     body: Behavior,
     /// A static or replacement ability: its "as long as" or "while", read as often as the
     /// ability is. Triggered abilities: an intervening "if" clause, checked when the ability
@@ -214,7 +215,7 @@ pub struct Ability {
     designation: Designation,
 }
 
-const _: () = assert!(size_of::<Ability>().is_power_of_two());
+const _: () = assert!(size_of::<Ability>() == 128);
 
 /// The builders: one for each kind of ability.
 impl Ability {
@@ -226,6 +227,7 @@ impl Ability {
             timing: Timing::Instant,
             interface: Interface::Targets(&[]),
             needy: false,
+            once_each_turn: false,
             body: Behavior::Data(&Effect::NOTHING),
             condition: None,
             of_kind: OfKind::None,
@@ -255,6 +257,22 @@ impl Ability {
             cost,
             ..Ability::of(AbilityKind::Activated)
         }
+    }
+
+    /// “Activate only once each turn.” The restriction belongs to this ability of this
+    /// permanent, including if the permanent changes controllers.
+    #[must_use]
+    pub const fn once_each_turn(self) -> Ability {
+        assert!(matches!(self.kind, AbilityKind::Activated));
+        Ability {
+            once_each_turn: true,
+            ..self
+        }
+    }
+
+    /// Whether this activated ability can be activated only once each turn.
+    pub const fn is_once_each_turn(&self) -> bool {
+        self.once_each_turn
     }
 
     /// A loyalty ability, which adds or removes `n` loyalty counters as its cost

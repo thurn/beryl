@@ -185,6 +185,7 @@ impl Effect {
             | Effect::RemoveCounters { .. }
             | Effect::RemoveAllCounters(_)
             | Effect::DoubleCounters { .. }
+            | Effect::MarkAbilityUsed
             | Effect::AddMana { .. }
             | Effect::AddManaOfKind { .. }
             | Effect::AddManaInAnyCombination { .. }

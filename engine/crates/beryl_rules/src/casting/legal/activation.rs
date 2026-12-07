@@ -65,10 +65,11 @@ pub(super) fn activatable<L: Layout, const TARGETS: bool>(
         return false;
     };
     let a = source.face(t).ability(index);
-    a.kind() == AbilityKind::Activated && activatable_printed(s, t, now, slot, ability, a)
+    a.kind() == AbilityKind::Activated
+        && activatable_printed::<L, TARGETS, true>(s, t, now, slot, ability, a)
 }
 
-fn activatable_printed<L: Layout, const TARGETS: bool>(
+fn activatable_printed<L: Layout, const TARGETS: bool, const CHECK_LIMIT: bool>(
     s: &State<L>,
     t: &GameTable,
     now: &Situation<L, TARGETS>,
@@ -81,6 +82,15 @@ fn activatable_printed<L: Layout, const TARGETS: bool>(
     // See CR 113.6b: "An ability that states which zones it functions in functions only from
     // those zones."
     if !a.zones().contains(o.zone()) {
+        return false;
+    }
+    // CR 602.5b: "the restriction continues to apply to that object even if its
+    // controller changes."
+    if CHECK_LIMIT
+        && a.is_once_each_turn()
+        && t.can(Capability::AbilityUsedThisTurn)
+        && restricted_ability_used(s, t, slot, ability)
+    {
         return false;
     }
     if a.cost().does(CostAction::Tap) {
@@ -163,6 +173,18 @@ fn activatable_printed<L: Layout, const TARGETS: bool>(
             Some(slot),
             || s.ability_words(slot, ability),
         ))
+}
+
+#[cold]
+#[inline(never)]
+fn restricted_ability_used<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    ability: ObjectAbility,
+) -> bool {
+    let (_, index) = activated(s, t, slot, ability).expect("an activated ability");
+    s.ability_used_this_turn(slot, index.number())
 }
 
 /// Whether the activation can fund its mana and any part paid in place of generic mana.
@@ -331,16 +353,49 @@ fn has_no_effect<L: Layout>(
 
 /// Appends the abilities `player` can activate now. see CR 117.1b: "A player may activate an
 /// activated ability any time they have priority."
+#[expect(
+    clippy::inline_always,
+    reason = "keeps the common activation scan in the priority decision's hot path"
+)]
+#[inline(always)]
+pub(super) fn activation_options<L: Layout, const TARGETS: bool>(
+    s: &State<L>,
+    t: &GameTable,
+    now: &Situation<L, TARGETS>,
+    out: &mut L::Queue<Opt<L>, OPTIONS>,
+) -> Result<(), Full> {
+    if t.can_any([
+        Capability::Grants,
+        Capability::Merges,
+        Capability::AbilityUsedThisTurn,
+    ]) {
+        return special_activation_options(s, t, now, out);
+    }
+    activation_options_for::<L, TARGETS, false>(s, t, now, out)
+}
+
+/// Only games with acquired abilities or per-ability limits need the extended scan.
+#[cold]
+#[inline(never)]
+fn special_activation_options<L: Layout, const TARGETS: bool>(
+    s: &State<L>,
+    t: &GameTable,
+    now: &Situation<L, TARGETS>,
+    out: &mut L::Queue<Opt<L>, OPTIONS>,
+) -> Result<(), Full> {
+    activation_options_for::<L, TARGETS, true>(s, t, now, out)
+}
+
 #[allow(
     clippy::disallowed_methods,
     reason = "reads each own activated ability by its index from `FaceFacts::activated`"
 )]
 #[expect(
     clippy::inline_always,
-    reason = "keeps the activation scan in the priority decision's hot path"
+    reason = "keeps the common activation scan in the priority decision's hot path"
 )]
 #[inline(always)]
-pub(super) fn activation_options<L: Layout, const TARGETS: bool>(
+fn activation_options_for<L: Layout, const TARGETS: bool, const CHECK_EXTRAS: bool>(
     s: &State<L>,
     t: &GameTable,
     now: &Situation<L, TARGETS>,
@@ -365,7 +420,7 @@ pub(super) fn activation_options<L: Layout, const TARGETS: bool>(
     let facts = |slot: L::Slot| s.definition(slot).facts(t);
     // Abilities that are not those of the face up: granted ones, and those of the cards under
     // a merged permanent, in a game with a card that grants one or merges.
-    let others = t.can_either(Capability::Grants, Capability::Merges);
+    let others = CHECK_EXTRAS && t.can_either(Capability::Grants, Capability::Merges);
     let rows = if others {
         activation_rows(s, t)
     } else {
@@ -396,7 +451,7 @@ pub(super) fn activation_options<L: Layout, const TARGETS: bool>(
             let a = face.ability(FaceAbility::Own(i));
             debug_assert_eq!(a.kind(), AbilityKind::Activated);
             if (!lost || s.has(slot, ability))
-                && activatable_printed(s, t, now, slot, ability, a)
+                && activatable_printed::<L, TARGETS, CHECK_EXTRAS>(s, t, now, slot, ability, a)
                 && !(prunes && has_no_effect(s, t, slot, ability, a))
             {
                 out.push(Opt::Activate { slot, ability })?;
@@ -426,7 +481,7 @@ fn extra_activation_options<L: Layout, const TARGETS: bool>(
     let lost = !s.has_every_ability(slot);
     for (ability, printed) in granted(s, t, slot, true, rows) {
         let legal = if let Some(a) = printed {
-            activatable_printed(s, t, now, slot, ability, a)
+            activatable_printed::<L, TARGETS, true>(s, t, now, slot, ability, a)
         } else {
             (!lost || s.has(slot, ability)) && activatable(s, t, now, slot, ability)
         };

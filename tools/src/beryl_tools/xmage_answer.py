@@ -15,6 +15,7 @@ from .xmage_java import (
     creature_type,
     java_string,
     offered_cast_choices,
+    return_cost_choice,
 )
 from .xmage_trace import Position, TAPPED_FOR_A_SPELL
 
@@ -190,6 +191,8 @@ def queue_answer(
         elif not asks:
             skip = "CHOICE_SKIP" if command == "setChoice" else "TARGET_SKIP"
             exporter.emit(f"{command}({who}, TestPlayer.{skip});")
+    elif action.get("purpose", p.purpose) == "return-to-hand-cost" and card is not None:
+        exporter.emit(return_cost_choice(who, p.object_name(card)))
     elif kind == "Target" and p.kept is not None and "purpose" not in action:
         exporter.retargeted = who
         for line in p.new_target(who, pick, exporter.player):

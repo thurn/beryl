@@ -202,6 +202,9 @@ pub(crate) fn begin_activate<L: Layout>(
     let (source, index) = activated(s, t, slot, ability).expect("an ability offered");
     let a = source.face(t).ability(index);
     let (card, face) = source.record(t);
+    if a.is_once_each_turn() && t.can(Capability::AbilityUsedThisTurn) {
+        s.mark_ability_used(slot, index.number())?;
+    }
     if a.is_loyalty()
         && let Some(permanent) = s.permanent_at(slot)
     {

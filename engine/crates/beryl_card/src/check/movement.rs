@@ -92,6 +92,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::RemoveCounters { .. }
         | Effect::RemoveAllCounters(_)
         | Effect::DoubleCounters { .. }
+        | Effect::MarkAbilityUsed
         | Effect::AddMana { .. }
         | Effect::AddManaOfKind { .. }
         | Effect::AddManaInAnyCombination { .. }

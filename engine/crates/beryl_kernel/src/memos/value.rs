@@ -28,7 +28,7 @@ impl<L: Layout> Memo<L> {
             Memo::Solved => Kinds::SOLVED,
             Memo::CombatBand(_) => Kinds::COMBAT_BAND,
             Memo::Prepared(_) => Kinds::PREPARED,
-            Memo::CastFromGraveyard => Kinds::CAST_FROM_GRAVEYARD,
+            Memo::CastFromGraveyard | Memo::AbilityUsedThisTurn(_) => Kinds::USED_THIS_TURN,
             Memo::ControlledBy(_) => Kinds::CONTROLLED_BY,
             Memo::Convoked(_) => Kinds::CONVOKED,
             Memo::Modes(_) => Kinds::MODES,
@@ -53,6 +53,7 @@ impl<L: Layout> Memo<L> {
             | Memo::FaceDownUnder(_)
             | Memo::Morphed
             | Memo::TurnsUpWhenUsed
+            | Memo::AbilityUsedThisTurn(_)
             | Memo::CastFromGraveyard
             | Memo::Cast
             | Memo::ClassLevel(_)
@@ -105,6 +106,7 @@ impl<L: Layout> Memo<L> {
             | Memo::FaceDownUnder(_)
             | Memo::Morphed
             | Memo::TurnsUpWhenUsed
+            | Memo::AbilityUsedThisTurn(_)
             | Memo::CastFromGraveyard
             | Memo::Cast
             | Memo::ClassLevel(_)
@@ -151,6 +153,7 @@ impl<L: Layout> Memo<L> {
             | Memo::ControlledBy(_)
             | Memo::Morphed
             | Memo::TurnsUpWhenUsed
+            | Memo::AbilityUsedThisTurn(_)
             | Memo::CastFromGraveyard
             | Memo::Cast
             | Memo::Solved
@@ -196,6 +199,7 @@ impl<L: Layout> Memo<L> {
             Memo::CombatBand(band) => Memo::CombatBand(slot(band)),
             Memo::Prepared(copy) => Memo::Prepared(copy.map(slot)),
             Memo::CastFromGraveyard => Memo::CastFromGraveyard,
+            Memo::AbilityUsedThisTurn(ability) => Memo::AbilityUsedThisTurn(ability),
             Memo::Convoked(link) => Memo::Convoked(link.relayout()),
             Memo::Modes(picks) => Memo::Modes(picks),
             Memo::ColorsSpent(colors) => Memo::ColorsSpent(colors),
@@ -207,14 +211,14 @@ impl<L: Layout> Memo<L> {
         }
     }
 
-    /// Whether `other` duplicates this memo on the same object: every variant but
-    /// [`Memo::Convoked`] appears at most once per object, while a creature that untaps may
-    /// convoke more than one spell in a turn, never the same spell twice.
+    /// Whether `other` duplicates this memo on the same object. A permanent can use
+    /// several different abilities or convoke several different spells in a turn.
     #[inline]
     pub(super) fn same_variant(self, other: Memo<L>) -> bool {
         match (self, other) {
             (Memo::Convoked(a), Memo::Convoked(b)) => a == b,
             (Memo::ColorSpent(a, _), Memo::ColorSpent(b, _)) => a == b,
+            (Memo::AbilityUsedThisTurn(a), Memo::AbilityUsedThisTurn(b)) => a == b,
             // A card remembers one thing its cost's creature attacked, a player or a
             // planeswalker.
             (

@@ -182,6 +182,7 @@ impl<L: Layout> crate::state::State<L> {
             | Memo::FaceDownUnder(_)
             | Memo::Morphed
             | Memo::TurnsUpWhenUsed
+            | Memo::AbilityUsedThisTurn(_)
             | Memo::CastFromGraveyard
             | Memo::ClassLevel(_)
             | Memo::Modes(_)

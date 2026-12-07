@@ -15,6 +15,7 @@ const fn needs_source(effect: &Effect) -> bool {
     matches!(
         effect,
         Effect::DealDamage { .. }
+            | Effect::MarkAbilityUsed
             | Effect::FlipCoin(_)
             | Effect::ExileLinked(_)
             | Effect::ExileUntilThisLeaves(_)
@@ -361,6 +362,7 @@ impl Scope<'_> {
             | Effect::RemoveCounters { .. }
             | Effect::RemoveAllCounters(_)
             | Effect::DoubleCounters { .. }
+            | Effect::MarkAbilityUsed
             | Effect::AddMana { .. }
             | Effect::AddManaOfKind { .. }
             | Effect::AddManaInAnyCombination { .. }

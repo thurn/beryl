@@ -157,6 +157,9 @@ pub enum Condition {
     All(&'static [Condition]),
     /// At least one of them: "if ... or ...".
     Any(&'static [Condition]),
+    /// Whether this triggered ability's source has yet to perform the action this turn.
+    /// The action is recorded by [`crate::Effect::MarkAbilityUsed`].
+    AbilityNotUsedThisTurn,
 }
 
 impl Condition {
@@ -167,7 +170,9 @@ impl Condition {
     pub const fn needs_a_resolution(&self) -> bool {
         match self {
             Condition::Did | Condition::WonFlip | Condition::HasChosenName(_) => true,
-            Condition::Paid(_) | Condition::SpentMana(_) => false,
+            Condition::Paid(_) | Condition::SpentMana(_) | Condition::AbilityNotUsedThisTurn => {
+                false
+            }
             Condition::MeldPair(partner) => partner.needs_a_resolution(),
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
@@ -210,6 +215,7 @@ impl Condition {
             | Condition::WonFlip
             | Condition::Paid(_)
             | Condition::SpentMana(_)
+            | Condition::AbilityNotUsedThisTurn
             | Condition::MeldPair(_) => false,
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
@@ -253,6 +259,7 @@ impl Condition {
                 Condition::Did
                 | Condition::Paid(_)
                 | Condition::SpentMana(_)
+                | Condition::AbilityNotUsedThisTurn
                 | Condition::Compare(..)
                 | Condition::Is(..)
                 | Condition::EnteredThisTurn(_)

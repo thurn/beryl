@@ -34,6 +34,7 @@ pub fn watched(condition: &Condition) -> bool {
         Condition::All(conditions) | Condition::Any(conditions) => conditions.iter().all(watched),
         Condition::Paid(_)
         | Condition::SpentMana(_)
+        | Condition::AbilityNotUsedThisTurn
         | Condition::Did
         | Condition::WonFlip
         | Condition::Is(..)
@@ -69,6 +70,7 @@ fn condition_reads_filter(condition: &Condition, mentions: fn(Filter) -> bool) -
             .any(|condition| condition_reads_filter(condition, mentions)),
         Condition::Paid(_)
         | Condition::SpentMana(_)
+        | Condition::AbilityNotUsedThisTurn
         | Condition::Did
         | Condition::WonFlip
         | Condition::EnteredThisTurn(_)
@@ -98,7 +100,8 @@ fn compares(condition: &Condition, read: &dyn Fn(&Counted) -> bool) -> bool {
         Condition::All(conditions) | Condition::Any(conditions) => {
             conditions.iter().any(|condition| compares(condition, read))
         }
-        Condition::Did
+        Condition::AbilityNotUsedThisTurn
+        | Condition::Did
         | Condition::Paid(_)
         | Condition::SpentMana(_)
         | Condition::Is(..)
@@ -200,7 +203,8 @@ pub(super) fn supported(condition: &Condition) -> bool {
         Condition::Not(condition) => supported(condition),
         Condition::All(conditions) | Condition::Any(conditions) => conditions.iter().all(supported),
         Condition::TurnOf(players) => turn_of(*players).is_some(),
-        Condition::Did
+        Condition::AbilityNotUsedThisTurn
+        | Condition::Did
         | Condition::WonFlip
         | Condition::Is(..)
         | Condition::EnteredThisTurn(_)
@@ -250,6 +254,7 @@ pub fn reads_results(condition: &Condition) -> bool {
         }
         Condition::Paid(_)
         | Condition::SpentMana(_)
+        | Condition::AbilityNotUsedThisTurn
         | Condition::Did
         | Condition::WonFlip
         | Condition::EnteredThisTurn(_)
@@ -414,7 +419,8 @@ pub fn holds<L: Layout>(
             let yours = s.turn().active() == results.you();
             yours == matches!(turn_of(*players), Some(Players::You))
         }
-        Condition::Did
+        Condition::AbilityNotUsedThisTurn
+        | Condition::Did
         | Condition::WonFlip
         | Condition::Is(..)
         | Condition::EnteredThisTurn(_)

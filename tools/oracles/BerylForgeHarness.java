@@ -1030,10 +1030,14 @@ public final class BerylForgeHarness {
                 if (sa.isSpell() || sa.isLandAbility() || sa.isManaAbility()) {
                     continue;
                 }
+                sa.setActivatingPlayer(player);
+                // An ability with a turn limit can remain in the card's list after use.
+                if (step.has("once_each_turn") && !sa.canPlay()) {
+                    continue;
+                }
                 seen.add(sa.toString());
                 offered.add(sa);
                 if (sa.toString().contains(selector)) {
-                    sa.setActivatingPlayer(player);
                     prepare(player, sa);
                     return sa;
                 }
@@ -1044,7 +1048,6 @@ public final class BerylForgeHarness {
             // ability has only that one to activate.
             if (offered.size() == 1) {
                 SpellAbility sa = offered.get(0);
-                sa.setActivatingPlayer(player);
                 prepare(player, sa);
                 return sa;
             }

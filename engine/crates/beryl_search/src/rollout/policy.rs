@@ -7,10 +7,15 @@ use beryl_engine::card::{
     Players, TargetKind, TriggerEvent, Types,
 };
 use beryl_engine::filter::Filter;
+use beryl_engine::layout::Queue;
 use beryl_engine::state::AttackTarget;
-use beryl_engine::{GameTable, Layout, Observation, Opt, Seat, TurnStep, Zone, ZoneKey};
+use beryl_engine::table::Capability;
+use beryl_engine::{
+    Candidates, Choice, Decision, DecisionKind, GameTable, Layout, Observation, Opt, Seat,
+    TurnStep, Zone, ZoneKey,
+};
 
-use super::{LIBRARY_LOW, PolicyWeights, Rules};
+use super::{Candidate, LIBRARY_LOW, Pick, PolicyWeights, Rules};
 use crate::values::{CardInfo, CardValues};
 
 /// One decision's view, for the rules above.
@@ -135,6 +140,10 @@ impl<L: Layout> Policy<'_, L> {
 
     /// The score of a priority action or a cast offer; 0 is passing.
     pub(crate) fn action(&self, o: Opt<L>) -> i32 {
+        self.action_with::<false>(o)
+    }
+
+    fn action_with<const RESTRICTED: bool>(&self, o: Opt<L>) -> i32 {
         if self.rules.hold && self.held(o) {
             return 0;
         }
@@ -142,7 +151,7 @@ impl<L: Layout> Policy<'_, L> {
             Opt::PlayLand(slot) => 1000 - self.value(slot),
             Opt::Cast { slot, face, costs } => self.cast(slot, face, costs),
             Opt::Activate { slot, ability } => match ability {
-                ObjectAbility::Own(i) => self.activate(slot, i.get()),
+                ObjectAbility::Own(i) => self.activate::<RESTRICTED>(slot, i.get()),
                 ObjectAbility::Granted(_) | ObjectAbility::Merged(..) | ObjectAbility::Lent(..) => {
                     0
                 }
@@ -410,7 +419,7 @@ impl<L: Layout> Policy<'_, L> {
         clippy::disallowed_methods,
         reason = "reads an ability by its place on the face up of its permanent"
     )]
-    pub(crate) fn activate(&self, slot: L::Slot, i: u8) -> i32 {
+    fn activate<const RESTRICTED: bool>(&self, slot: L::Slot, i: u8) -> i32 {
         let Some(card) = self.obs.card(slot) else {
             return 0;
         };
@@ -430,6 +439,9 @@ impl<L: Layout> Policy<'_, L> {
             };
         }
         let a = &self.t.def(card).face(o.face()).abilities[usize::from(i)];
+        if RESTRICTED && super::targets::return_cost_untap(a) {
+            return self.untap_worth(slot, i, a);
+        }
         // An ability with {X} in its cost activated with no mana to spare for X is activated
         // for X = 0, which does the least the ability can, and could be activated so again and
         // again, as Illusionary Mask's would offer only cards that cost nothing each time.
@@ -717,4 +729,70 @@ pub(crate) fn index_of(face: &Face, a: &Ability) -> u8 {
         .iter()
         .position(|b| std::ptr::eq(a, b))
         .map_or(u8::MAX, |i| i as u8)
+}
+
+/// Specialized scoring is reached only in games whose cards need it. The common
+/// scoring loop has no ability-use test in its priority or target candidate scores.
+#[cold]
+#[inline(never)]
+pub(super) fn special_choice<L: Layout>(
+    policy: &Policy<'_, L>,
+    d: &Decision<L>,
+    pick: &mut Pick<'_, '_>,
+) -> Option<Choice> {
+    let restricts = policy.t.can(Capability::AbilityUsedThisTurn);
+    match d.kind {
+        DecisionKind::Priority | DecisionKind::CastOffer if restricts => {
+            Some(pick.choose(d, |c| priority_with_special_costs::<L, true>(policy, d, c)))
+        }
+        DecisionKind::Priority | DecisionKind::CastOffer => {
+            Some(pick.choose(d, |c| priority_with_special_costs::<L, false>(policy, d, c)))
+        }
+        DecisionKind::Target if restricts => {
+            let scores = policy.untap_target_scores()?;
+            Some(pick.choose(d, scores))
+        }
+        _ => None,
+    }
+}
+
+/// Scores a priority or cast-offer candidate in a game with an alternative-cost rule or
+/// Phyrexian mana: skips paid casts offered free, and skips priority casts or activations
+/// whose least Phyrexian life payment leaves life at five or less. Out of line.
+#[cold]
+#[inline(never)]
+fn priority_with_special_costs<L: Layout, const RESTRICTED: bool>(
+    p: &Policy<'_, L>,
+    d: &Decision<L>,
+    c: Candidate<L>,
+) -> Option<i32> {
+    let o = c.option()?;
+    if p.t.can(Capability::AlternativeCostRule)
+        && let Opt::Cast { slot, face, costs } = o
+        && !costs.is_free()
+        && let Candidates::Options(options) = &d.candidates
+    {
+        let free = Opt::Cast {
+            slot,
+            face,
+            costs: costs.with_free(),
+        };
+        if options.iter().any(|&other| other == free) {
+            return None;
+        }
+    }
+    if p.t.can(Capability::Phyrexian)
+        && d.kind == DecisionKind::Priority
+        && p.phyrexian_too_costly(o)
+    {
+        return None;
+    }
+    match (d.kind, o) {
+        (DecisionKind::CastOffer, Opt::Cast { slot, face, costs }) => {
+            Some(p.cast(slot, face, costs))
+        }
+        (DecisionKind::CastOffer, Opt::Pass) => Some(0),
+        (DecisionKind::CastOffer, _) => None,
+        _ => Some(p.action_with::<RESTRICTED>(o)),
+    }
 }

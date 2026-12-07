@@ -110,6 +110,7 @@ impl Effect {
                 | Effect::RemoveCounters { .. }
                 | Effect::RemoveAllCounters(_)
                 | Effect::DoubleCounters { .. }
+                | Effect::MarkAbilityUsed
                 | Effect::AddMana { .. }
                 | Effect::AddManaOfKind { .. }
                 | Effect::AddManaInAnyCombination { .. }
@@ -228,6 +229,7 @@ impl Effect {
             | Effect::BecomeCopy { .. }
             | Effect::Mutate(_)
             | Effect::Amass { .. }
+            | Effect::MarkAbilityUsed
             | Effect::AddMana { .. }
             | Effect::AddManaOfKind { .. }
             | Effect::AddManaInAnyCombination { .. }

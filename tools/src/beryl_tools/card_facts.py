@@ -706,10 +706,7 @@ def as_their_own(action: Json, decides_for: object) -> Json:
 
 
 def cost_text(ability: Json, cost: Json, parts: list[Json]) -> str | None:
-    """The start of an activated ability's text in XMage, from its cost: its keyword where the
-    cost is a keyword's (cycling, crew, waterbend), else the mana, `{T}` and the other parts in
-    that order, a payment of life as "Pay N life". A full cost ends with its colon; a part whose wording is XMage's own, as what a
-    sacrifice names, ends the text before it is written out."""
+    """XMage's activation cost prefix, including a colon for a complete cost."""
     keyword = keyword_cost(ability, cost, parts)
     discards_this = [p["action"] for p in parts] == ["Discard"] and parts[0].get(
         "of"
@@ -726,6 +723,8 @@ def cost_text(ability: Json, cost: Json, parts: list[Json]) -> str | None:
             # CR 119.4: paying life is a cost of its own, written "Pay N life".
             words.append(f"Pay {part['amount']} life")
             continue
+        if part["action"] == "ReturnToHand" and part.get("of") == "Chosen":
+            return ", ".join([*words, "Return "])
         if part.get("of") != "This":
             return None
         action = part["action"]

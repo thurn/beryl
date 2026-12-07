@@ -121,6 +121,7 @@ impl<L: Layout> State<L> {
                 | Memo::Solved
                 | Memo::CombatBand(_)
                 | Memo::Prepared(_)
+                | Memo::AbilityUsedThisTurn(_)
                 | Memo::CastFromGraveyard
                 | Memo::ManaSpent(_)
                 | Memo::ColorSpent(_, _)

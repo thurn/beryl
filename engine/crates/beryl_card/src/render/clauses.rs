@@ -730,7 +730,8 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::VentureIntoUndercity { player }
         | Effect::LoseGame(player)
         | Effect::ExtraTurn(player, _) => Some(player),
-        Effect::Subgame
+        Effect::MarkAbilityUsed
+        | Effect::Subgame
         | Effect::CumulativeUpkeep
         | Effect::EndTurn
         | Effect::AdditionalStep(_)

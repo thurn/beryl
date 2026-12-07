@@ -332,6 +332,8 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
         }
         if described is not None and described["kind"] == "Mana":
             out["mana"] = True
+        elif described is not None and described.get("once_each_turn"):
+            out["once_each_turn"] = True
         return out
     if kind == "TurnFaceUp":
         # Forge offers turning a manifested permanent face up as its "Unmanifest" ability.
@@ -447,7 +449,7 @@ def resolved_in_cast(trace: Sequence[JsonObject], index: int) -> int:
 
 
 def resolve_after_choice(before: JsonObject, after: JsonObject) -> JsonObject | None:
-    """Replay a spell Beryl resolved after its last casting choice."""
+    """Replay the spell or ability Beryl resolved after its last casting choice."""
     if after.get("kind") != "Priority" or (before.get("turn"), before.get("step")) != (
         after.get("turn"),
         after.get("step"),
@@ -455,11 +457,11 @@ def resolve_after_choice(before: JsonObject, after: JsonObject) -> JsonObject | 
         return None
     pending = cast(list[JsonObject], before.get("stack", []))
     remaining = cast(list[JsonObject], after.get("stack", []))
-    if len(pending) <= len(remaining) or not pending[-1].get("spell"):
+    if len(pending) <= len(remaining):
         return None
     if pending[: len(remaining)] != remaining:
         return None
-    # Forge still holds the spell. Leave the objects Beryl kept on its stack
+    # Forge still holds the spell or ability. Leave the objects Beryl kept on its stack
     # before checking assertions or taking the next scripted priority action.
     return {"op": "resolve", "stack": len(remaining) + 1}
 

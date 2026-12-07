@@ -21,6 +21,7 @@ impl Ctx {
     #[allow(clippy::too_many_lines)] // One exhaustive match, a line or two per instruction.
     pub(super) fn effect(&mut self, effect: &Effect) -> Vec<String> {
         match *effect {
+            Effect::MarkAbilityUsed => Vec::new(),
             // Instructions that hold others.
             Effect::Sequence(effects) => self.sequence(effects),
             Effect::If {

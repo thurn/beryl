@@ -772,6 +772,7 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
         | Effect::RemoveAllCounters(_)
         | Effect::DoubleCounters { .. }
         | Effect::FlipCoin(_)
+        | Effect::MarkAbilityUsed
         | Effect::AddMana { .. }
         | Effect::AddProduct { .. }
         | Effect::ChangeMana { .. }

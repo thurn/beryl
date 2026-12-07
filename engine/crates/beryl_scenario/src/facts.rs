@@ -68,6 +68,9 @@ pub struct AbilityFacts {
     /// A mana ability's "Spend this mana only ...": its mana remembers a restriction (CR 106.6).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub restricted: bool,
+    /// Whether the activated ability says “Activate only once each turn.”
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub once_each_turn: bool,
     /// A triggered ability's event.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trigger: Option<String>,
@@ -361,6 +364,7 @@ fn ability_facts(index: String, ability: &Ability) -> AbilityFacts {
         produces: (ability.kind() == AbilityKind::Mana).then(|| mana_facts(ability.produces())),
         conditional: ability.only_if_you_control().is_some(),
         restricted: ability.spend().is_some(),
+        once_each_turn: ability.is_once_each_turn(),
         trigger: ability.trigger().map(|trigger| variant(&trigger.event)),
         shares_paragraph: ability.shares_paragraph(),
         trigger_if_paid: match ability.condition() {

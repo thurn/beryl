@@ -96,6 +96,9 @@ impl Ctx {
                     Timing::YourTurn => text.push_str(" Activate only during your turn."),
                     Timing::Instant | Timing::AsInstant => {}
                 }
+                if ability.is_once_each_turn() {
+                    text.push_str(" Activate only once each turn.");
+                }
                 return text;
             }
             AbilityKind::Mana => {

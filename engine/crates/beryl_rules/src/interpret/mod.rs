@@ -539,6 +539,7 @@ pub(crate) fn without_a_scene<L: Layout>(
             Some(comparison.holds(i32::from(left), i32::from(right)))
         }
         Condition::Did
+        | Condition::AbilityNotUsedThisTurn
         | Condition::Paid(_)
         | Condition::SpentMana(_)
         | Condition::Is(..)

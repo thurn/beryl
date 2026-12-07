@@ -4655,6 +4655,23 @@
       ]
     }
   ],
+  "Quirion Ranger": [
+    {
+      "published_at": "2021-06-18",
+      "hash": "e8f00e250233",
+      "covered": "TargetSpec::creature"
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "7fadb97f48f5",
+      "covered": "CostPart::return_to_hand"
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "a3b26afb7e7b",
+      "covered": "CostPart::return_to_hand"
+    }
+  ],
   "Ragavan, Nimble Pilferer": [
     {
       "published_at": "2021-06-18",

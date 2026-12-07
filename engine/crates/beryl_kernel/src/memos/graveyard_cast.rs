@@ -1,4 +1,4 @@
-//! The permissions to cast from a graveyard once each turn that permanents used this turn.
+//! Ability uses and graveyard casting permissions that expire when the turn ends.
 //! Implements: none. Stores which permanents used such a permission for the rules to read.
 
 use super::{Kinds, Layout, Memo, State};
@@ -9,14 +9,36 @@ impl<L: Layout> State<L> {
     /// one AND.
     #[inline]
     pub fn cast_from_graveyard_this_turn(&self, slot: L::Slot) -> bool {
-        (self.memos).has(Kinds::CAST_FROM_GRAVEYARD, slot, Memo::CastFromGraveyard)
+        (self.memos).has(Kinds::USED_THIS_TURN, slot, Memo::CastFromGraveyard)
     }
 
-    /// Ends every [`Memo::CastFromGraveyard`] as a turn begins: each permission to cast from
-    /// a graveyard once each turn is unused again.
-    pub(crate) fn forget_graveyard_casts(&mut self) {
-        if self.memos.kinds.0 & Kinds::CAST_FROM_GRAVEYARD != 0 {
-            let done = self.memos.end(|e| e.memo != Memo::CastFromGraveyard);
+    /// Whether this ability of the permanent has been used this turn.
+    pub fn ability_used_this_turn(&self, slot: L::Slot, ability: u8) -> bool {
+        self.memos.has(
+            Kinds::USED_THIS_TURN,
+            slot,
+            Memo::AbilityUsedThisTurn(ability),
+        )
+    }
+
+    /// Records that the permanent used the ability this turn.
+    pub fn mark_ability_used(
+        &mut self,
+        slot: L::Slot,
+        ability: u8,
+    ) -> Result<(), crate::fixed::Full> {
+        self.remember(slot, Memo::AbilityUsedThisTurn(ability))
+    }
+
+    /// Clears every once-each-turn restriction as the next turn begins.
+    pub(crate) fn forget_used_this_turn(&mut self) {
+        if self.memos.kinds.0 & Kinds::USED_THIS_TURN != 0 {
+            let done = self.memos.end(|e| {
+                !matches!(
+                    e.memo,
+                    Memo::CastFromGraveyard | Memo::AbilityUsedThisTurn(_)
+                )
+            });
             self.settle_ended(done);
         }
     }

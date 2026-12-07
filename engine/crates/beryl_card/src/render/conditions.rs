@@ -21,6 +21,9 @@ impl Ctx {
     /// graveyard".
     pub(super) fn condition(&mut self, condition: Condition) -> String {
         match condition {
+            Condition::AbilityNotUsedThisTurn => {
+                "you haven't added mana with this ability this turn".to_owned()
+            }
             Condition::Did => "you do".to_owned(),
             Condition::Paid(kind) => self.paid_condition(kind, true),
             Condition::SpentMana(cost) => {
@@ -203,6 +206,9 @@ impl Ctx {
     /// "If it isn't a token", "if you lose the flip", "if you don't".
     fn negated(&mut self, condition: Condition) -> String {
         match condition {
+            Condition::AbilityNotUsedThisTurn => {
+                "you have added mana with this ability this turn".to_owned()
+            }
             Condition::Did => "you don't".to_owned(),
             Condition::Paid(kind) => self.paid_condition(kind, false),
             Condition::SpentMana(cost) => {

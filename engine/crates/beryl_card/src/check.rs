@@ -695,7 +695,11 @@ impl Scope<'_> {
 
     const fn condition(self, condition: &Condition) -> Checked {
         match condition {
-            Condition::Did | Condition::WonFlip | Condition::SpentMana(_) => Ok(()),
+            Condition::AbilityNotUsedThisTurn if !self.has_source => Err(Malformed::NeedsSource),
+            Condition::Did
+            | Condition::WonFlip
+            | Condition::SpentMana(_)
+            | Condition::AbilityNotUsedThisTurn => Ok(()),
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
             | Condition::StartingPlayer(players)

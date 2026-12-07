@@ -577,6 +577,11 @@ def spell_cast(cards: Cards, card: str, face: int, costs: int) -> SpellCast:
     return SpellCast(command, name, face, costs)
 
 
+def return_cost_choice(who: str, card: str) -> str:
+    """XMage's return cost chooses the permanent through its target queue."""
+    return f"addTarget({who}, {java_string(card)});"
+
+
 def activate_on_stack(at: str, who: str, text: str, spell: str | None) -> str:
     """Schedules an activation after the named spell is on the stack, if required."""
     args = f"{at}, {who}, {java_string(text)}"

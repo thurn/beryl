@@ -22,6 +22,12 @@ impl<L: Layout> Scene<'_, L> {
     /// Reads a resolving condition, where an unrepresentable quantity stalls the layout.
     pub(crate) fn try_holds(&self, condition: &Condition) -> Result<bool, Full> {
         Ok(match *condition {
+            Condition::AbilityNotUsedThisTurn => self
+                .source()
+                .zip(self.subject.of.ability.face_ability())
+                .is_none_or(|(source, ability)| {
+                    !self.s.ability_used_this_turn(source.slot, ability.number())
+                }),
             // A coin flip did something when its player won it (`coins::instruction`).
             Condition::Did | Condition::WonFlip => self.registers.outcome.did,
             Condition::Paid(kind) => self.paid(kind),

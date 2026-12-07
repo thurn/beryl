@@ -156,7 +156,11 @@ impl Condition {
     pub fn walk(&self, visit: Visit) {
         visit(Node::Condition(self));
         match self {
-            Condition::Did | Condition::WonFlip | Condition::Paid(_) | Condition::SpentMana(_) => {}
+            Condition::Did
+            | Condition::WonFlip
+            | Condition::AbilityNotUsedThisTurn
+            | Condition::Paid(_)
+            | Condition::SpentMana(_) => {}
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
             | Condition::StartingPlayer(players)

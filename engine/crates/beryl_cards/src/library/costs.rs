@@ -4,7 +4,7 @@
 use beryl_engine::state::CounterKind;
 use beryl_engine::{DecisionKind, TurnStep, Zone};
 use beryl_scenario::{Action, Assertion, P0, P1, Permanent, Pick, Scenario};
-use beryl_scenario_types::{ME, Resolve, THEM, stack};
+use beryl_scenario_types::{ME, Resolve, THEM, advance_to, stack};
 
 use crate::{names, props};
 
@@ -107,6 +107,41 @@ pub const CYCLING: &[Scenario] = &[Scenario::new("Cycling Spara's Headquarters")
         Resolve,
         ME.has(Zone::Hand, names::ISLAND, 1),
     ])];
+
+const RANGER: &str = names::QUIRION_RANGER;
+const CREATURE: &str = props::VANILLA.card;
+
+/// See [CR 602.5]: "A player can't begin to activate an ability that's prohibited from
+/// being activated." A restriction to one activation each turn allows another activation
+/// on the opponent's turn, even though the permanent never left the battlefield.
+///
+/// [CR 602.5]: https://yawgatog.com/resources/magic-rules/#R6025
+pub const ONCE_EACH_TURN: &[Scenario] =
+    &[Scenario::new("A new turn allows another untap activation")
+        .at(1, P0, TurnStep::PostcombatMain)
+        .permanents(
+            P0,
+            &[
+                Permanent::new(RANGER).tapped(),
+                Permanent::new(CREATURE).tapped(),
+                Permanent::new(names::FOREST),
+                Permanent::new(names::FOREST),
+            ],
+        )
+        .actions(&[
+            ME.activates(RANGER, 0),
+            ME.targets(CREATURE),
+            Resolve,
+            ME.has(Zone::Hand, names::FOREST, 1),
+            ME.tapped(CREATURE, 0),
+            ME.tapped(RANGER, 1),
+            advance_to(2, TurnStep::PrecombatMain),
+            THEM.passes(),
+            ME.activates(RANGER, 0),
+            ME.targets(RANGER),
+            ME.has(Zone::Hand, names::FOREST, 2),
+            ME.tapped(RANGER, 0),
+        ])];
 
 const CHORD: &str = names::CHORD_OF_CALLING;
 const BEARS: &str = props::GREEN_CREATURE.card;

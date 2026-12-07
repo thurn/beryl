@@ -201,7 +201,7 @@ pub enum Memo<L: Layout = Small> {
     Prepared(Option<L::Slot>),
     /// This permanent used its permission to cast from a graveyard once each turn
     /// ([`beryl_card::Ability::cast_from_graveyard_each_turn`]) this turn. Each turn begins
-    /// with none ([`State::forget_graveyard_casts`]); a permanent entering later is new.
+    /// with none ([`State::forget_used_this_turn`]); a permanent entering later is new.
     CastFromGraveyard,
     /// The controller the layer results last gave this permanent, where that is not its base
     /// controller: what the next results are compared with to find a permanent whose
@@ -246,6 +246,8 @@ pub enum Memo<L: Layout = Small> {
     /// planeswalker. It names the planeswalker by a [`Link`], so a planeswalker that has left
     /// the battlefield since is attacked by nothing (see CR 508.4a).
     CostAttackedPlaneswalker(Link<L>),
+    /// The permanent used the ability at this index in the current turn.
+    AbilityUsedThisTurn(u8),
 }
 
 /// The kinds of memo among a store's entries: its index by kind, so that a reader of a kind
@@ -273,7 +275,7 @@ impl Kinds {
     const CAST: u32 = 1 << 22;
     const EXILED_FROM_PILE: u32 = 1 << 23;
     const TURNS_UP: u32 = 1 << 24;
-    const CAST_FROM_GRAVEYARD: u32 = 1 << 25;
+    const USED_THIS_TURN: u32 = 1 << 25;
     const CONTROLLED_BY: u32 = 1 << 26;
     // Bits 27..=31 may be shared with the 9th through 13th casting kinds; readers inspect variants.
     const CONVOKED: u32 = 1 << 27;
@@ -586,11 +588,9 @@ impl<L: Layout> PartialEq for MemosOf<'_, L> {
 impl<L: Layout> Eq for MemosOf<'_, L> {}
 
 impl<L: Layout> State<L> {
-    /// Has the object in `slot` remember `memo`: a permanent, of the spell it was and what it
-    /// chose, as it enters; a card in exile, what exiled it. It remembers until it leaves its zone
-    /// (see [CR 400.7](https://yawgatog.com/resources/magic-rules/#R4007)), and one thing of
-    /// each variant of [`Memo`]. The layer results are stale from here if the layers read
-    /// the memo. No event: it is part of how the object came to be where it is.
+    /// Has the object in `slot` keep `memo` until it leaves its zone (see
+    /// [CR 400.7](https://yawgatog.com/resources/magic-rules/#R4007)). Each [`Memo`] defines
+    /// duplicates. The layer results are stale if the layers read the memo.
     #[inline]
     pub fn remember(&mut self, slot: L::Slot, memo: Memo<L>) -> Result<(), Full> {
         debug_assert!(memo.held_in(self.object(slot).zone));

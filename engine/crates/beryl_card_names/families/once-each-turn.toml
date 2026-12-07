@@ -1,0 +1,12 @@
+cards = ["Quirion Ranger"]
+
+# Sample positions where the Ranger's controller can pay for its activation.
+# The memo lookup stops at the kind bit until a permanent uses an ability.
+[present-cost]
+ratio = 1.25
+board-groups = [["Quirion Ranger"], ["Forest"]]
+swaps = [
+    [1, "Quirion Ranger", "Trinket Mage"],
+    [1, "Quirion Ranger", "Subtlety"],
+    [3, "Forest", "Plains"],
+]

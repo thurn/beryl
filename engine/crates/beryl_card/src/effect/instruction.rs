@@ -25,12 +25,10 @@ use crate::effect::{
 /// does nothing to that target (CR 608.2b), so [`Objects::Target`] then names nothing.
 #[derive(Clone, Copy, Debug)]
 pub enum Effect {
-    /// Each instruction in turn ([CR 608.2c](https://yawgatog.com/resources/magic-rules/#R6082c)):
-    /// "The controller of the spell or ability follows its instructions in the order written." None
-    /// is no instruction at all ([`Effect::NOTHING`]).
+    /// Each instruction in order ([CR 608.2c](https://yawgatog.com/resources/magic-rules/#R6082c)):
+    /// "The controller of the spell or ability follows its instructions in the order written."
     Sequence(&'static [Effect]),
-    /// "If [condition], [then]. Otherwise, [otherwise]." The condition is read as the
-    /// instruction is reached ([CR 608.2h](https://yawgatog.com/resources/magic-rules/#R6082h)):
+    /// "If [condition], [then]. Otherwise, [otherwise]." See [CR 608.2h](https://yawgatog.com/resources/magic-rules/#R6082h):
     /// "If an effect requires information from the game ..., the answer is determined only
     /// once, when the effect is applied."
     If {
@@ -794,4 +792,6 @@ pub enum Effect {
     /// "[Player] adds [amount] mana in any combination of colors". The player chooses
     /// the color of each mana as the effect resolves (CR 608.2d).
     AddManaInAnyCombination { player: Players, amount: Amount },
+    /// Records this ability's use for the turn if the preceding instruction did anything.
+    MarkAbilityUsed,
 }

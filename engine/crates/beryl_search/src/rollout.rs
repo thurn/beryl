@@ -316,14 +316,13 @@ impl RolloutPolicy {
             return self.worst(t, obs, d, expert);
         }
         let p = self.view(t, obs, d.player, expert);
-        // A spell offered both paid and free is cast free, and a priority cast or activation
-        // whose least Phyrexian life payment leaves life at five or less is not taken.
-        if t.can_either(
+        if t.can_any([
             beryl_engine::table::Capability::AlternativeCostRule,
             beryl_engine::table::Capability::Phyrexian,
-        ) && matches!(d.kind, DecisionKind::Priority | DecisionKind::CastOffer)
+            beryl_engine::table::Capability::AbilityUsedThisTurn,
+        ]) && let Some(choice) = policy::special_choice(&p, d, pick)
         {
-            return pick.choose(d, |c| priority_with_special_costs(&p, d, c));
+            return choice;
         }
         match d.kind {
             DecisionKind::Priority => pick.choose(d, |c| c.option().map(|o| p.action(o))),
@@ -399,7 +398,8 @@ impl RolloutPolicy {
                     match d.prompt.purpose {
                         // A crew's creatures, and the unblocked attacker a ninjutsu cost
                         // returns to its owner's hand: the least valuable.
-                        Purpose::Crew | Purpose::ReturnToHandCost => -p.value(slot),
+                        Purpose::Crew => -p.value(slot),
+                        Purpose::ReturnToHandCost => p.return_cost(slot),
                         Purpose::ExileCost | Purpose::ExileOtherCost => -p.in_hand(slot),
                         _ if o.zone() == Zone::Hand && o.owner() == Some(p.me) => -p.in_hand(slot),
                         _ => p.value(slot),
@@ -494,48 +494,6 @@ impl RolloutPolicy {
                 pick.fixed(d, Choice(0))
             }
         }
-    }
-}
-
-/// Scores a priority or cast-offer candidate in a game with an alternative-cost rule or
-/// Phyrexian mana: skips paid casts offered free, and skips priority casts or activations
-/// whose least Phyrexian life payment leaves life at five or less. Out of line.
-#[cold]
-#[inline(never)]
-fn priority_with_special_costs<L: Layout>(
-    p: &Policy<'_, L>,
-    d: &Decision<L>,
-    c: Candidate<L>,
-) -> Option<i32> {
-    let o = c.option()?;
-    if p.t
-        .can(beryl_engine::table::Capability::AlternativeCostRule)
-        && let Opt::Cast { slot, face, costs } = o
-        && !costs.is_free()
-        && let Candidates::Options(options) = &d.candidates
-    {
-        let free = Opt::Cast {
-            slot,
-            face,
-            costs: costs.with_free(),
-        };
-        if options.iter().any(|&other| other == free) {
-            return None;
-        }
-    }
-    if p.t.can(beryl_engine::table::Capability::Phyrexian)
-        && d.kind == DecisionKind::Priority
-        && p.phyrexian_too_costly(o)
-    {
-        return None;
-    }
-    match (d.kind, o) {
-        (DecisionKind::CastOffer, Opt::Cast { slot, face, costs }) => {
-            Some(p.cast(slot, face, costs))
-        }
-        (DecisionKind::CastOffer, Opt::Pass) => Some(0),
-        (DecisionKind::CastOffer, _) => None,
-        _ => Some(p.action(o)),
     }
 }
 

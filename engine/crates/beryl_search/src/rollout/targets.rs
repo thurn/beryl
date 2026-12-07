@@ -2,8 +2,10 @@
 //! it, and which candidate target it prefers.
 
 use beryl_engine::card::{
-    Ability, CardDef, Face, FaceAbility, Keywords, Players, TargetKind, TargetSpec, Types,
+    Ability, CardDef, CostAction, CostPart, Face, FaceAbility, Keywords, ObjectAbility, Players,
+    TargetKind, TargetSpec, Types,
 };
+use beryl_engine::layout::Queue;
 use beryl_engine::state::StackEntry;
 use beryl_engine::two_player::TwoPlayerSeat as _;
 use beryl_engine::{Layout, Opt, Seat, TurnStep};
@@ -11,7 +13,113 @@ use beryl_engine::{Layout, Opt, Seat, TurnStep};
 use super::Candidate;
 use super::policy::{Policy, index_of, whose};
 
+/// A return-to-hand cost can undo the untap if the permanent chosen for the cost is
+/// also the target. Recasting the returned permanent lets the same play repeat.
+pub(super) fn return_cost_untap(ability: &Ability) -> bool {
+    use beryl_engine::card::{Behavior, Effect, Objects};
+    ability.is_once_each_turn()
+        && ability.cost().does(CostAction::ReturnToHand)
+        && matches!(
+            ability.body(),
+            Behavior::Data(Effect::Untap(Objects::Target(_)))
+        )
+}
+
 impl<L: Layout> Policy<'_, L> {
+    /// An untap alone is worth returning a permanent only if a tapped permanent we
+    /// control can benefit.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn untap_worth(&self, source: L::Slot, index: u8, ability: &Ability) -> i32 {
+        let Some(spec) = ability.targets().first() else {
+            return 0;
+        };
+        let words = self.obs.ability_words(source, ObjectAbility::own(index));
+        let only_payment = self.only_return_payment(source, ability, &words);
+        let useful_target = self.obs.battlefield().iter().copied().any(|slot| {
+            self.obs.controller(slot) == self.me
+                && Some(slot) != only_payment
+                && self.obs.object(slot).is_tapped()
+                && self.obs.matches(self.t, &spec.filter, slot, &words)
+        });
+        if useful_target { 15 } else { 0 }
+    }
+
+    fn only_return_payment(
+        &self,
+        source: L::Slot,
+        ability: &Ability,
+        words: &beryl_engine::card::Words,
+    ) -> Option<L::Slot> {
+        ability.cost().parts().iter().find_map(|part| match part {
+            CostPart::Chosen(CostAction::ReturnToHand, chosen) => {
+                let mut eligible = self.obs.battlefield().iter().copied().filter(|&slot| {
+                    self.obs.controller(slot) == self.me
+                        && (!chosen.other || slot != source)
+                        && self.obs.matches(self.t, &chosen.filter, slot, words)
+                });
+                let first = eligible.next();
+                if eligible.next().is_none() {
+                    first
+                } else {
+                    None
+                }
+            }
+            CostPart::This(CostAction::ReturnToHand) => Some(source),
+            _ => None,
+        })
+    }
+
+    /// The activation on the stack, if it untaps a target and returns a permanent as its cost.
+    #[cold]
+    #[inline(never)]
+    fn return_untap_on_stack(&self) -> Option<(&StackEntry<L>, &'static Ability)> {
+        let entry = self.obs.stack().last()?;
+        let ability = entry.ability_in(self.t)?;
+        return_cost_untap(ability).then_some((entry, ability))
+    }
+
+    /// Preserve the target of the untap. Prefer keeping its source in play when another
+    /// permanent can pay, so the rollout does not keep casting and returning the same card.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn return_cost(&self, slot: L::Slot) -> i32 {
+        let mut score = -self.value(slot);
+        if self
+            .t
+            .can(beryl_engine::table::Capability::AbilityUsedThisTurn)
+            && let Some((entry, _)) = self.return_untap_on_stack()
+        {
+            if entry
+                .targets
+                .iter()
+                .filter_map(|target| target.as_object())
+                .any(|target| target.slot == slot)
+            {
+                score -= 1000;
+            }
+            if entry.source().is_some_and(|source| source.slot == slot) {
+                score -= 300;
+            }
+        }
+        score
+    }
+
+    pub(super) fn untap_target_scores(&self) -> Option<impl Fn(Candidate<L>) -> Option<i32> + '_> {
+        let (entry, ability) = self.return_untap_on_stack()?;
+        let source = entry.source()?;
+        let only_payment =
+            self.only_return_payment(source.slot, ability, &self.obs.entry_words(entry));
+        Some(move |candidate: Candidate<L>| {
+            let worthwhile = candidate.object().is_some_and(|slot| {
+                Some(slot) != only_payment
+                    && self.obs.controller(slot) == self.me
+                    && self.obs.object(slot).is_tapped()
+            });
+            Some(self.target(candidate, true) + if worthwhile { 1000 } else { 0 })
+        })
+    }
+
     /// `v`, or 0 when the ability's first target is not worth it: a harmful one needs an
     /// opponent's object worth the removal or counter threshold, unless it may target
     /// nothing and `require_target` is false. A helpful one needs one of ours.
