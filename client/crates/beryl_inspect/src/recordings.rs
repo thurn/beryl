@@ -56,6 +56,47 @@ pub fn messages(name: &str, seat: Seat) -> Arc<[FixtureMessage]> {
     find(name, seat).unwrap_or_else(|why| panic!("{why}"))
 }
 
+/// How many decoded recordings [`Opened`] keeps in memory at once. Interface tests play each
+/// `(recording, seat)` across its windows together, so a small LRU cache avoids decoding the
+/// same recording repeatedly while keeping corpus scans and multi-test processes bounded.
+const MAX_CACHED: usize = 64;
+
+#[derive(Default)]
+struct ParsedCache {
+    next_use: u64,
+    entries: BTreeMap<usize, (u64, Arc<[FixtureMessage]>)>,
+}
+
+impl ParsedCache {
+    fn get(&mut self, index: usize) -> Option<Arc<[FixtureMessage]>> {
+        let entry = self.entries.get_mut(&index)?;
+        self.next_use += 1;
+        entry.0 = self.next_use;
+        Some(Arc::clone(&entry.1))
+    }
+
+    fn insert(&mut self, index: usize, messages: Arc<[FixtureMessage]>) -> Arc<[FixtureMessage]> {
+        if let Some(existing) = self.get(index) {
+            return existing;
+        }
+        while self.entries.len() >= MAX_CACHED {
+            let Some(oldest) = self
+                .entries
+                .iter()
+                .min_by_key(|(_, (used, _))| *used)
+                .map(|(&key, _)| key)
+            else {
+                break;
+            };
+            self.entries.remove(&oldest);
+        }
+        self.next_use += 1;
+        self.entries
+            .insert(index, (self.next_use, Arc::clone(&messages)));
+        messages
+    }
+}
+
 /// [`messages`], or why it cannot be had.
 ///
 /// # Errors
@@ -71,13 +112,13 @@ pub fn find(name: &str, seat: Seat) -> Result<Arc<[FixtureMessage]>, String> {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     };
-    if let Some(messages) = parsed().get(&at) {
-        return Ok(Arc::clone(messages));
+    if let Some(messages) = parsed().get(at) {
+        return Ok(messages);
     }
     // Parsed with the lock released, so that the interface tests' threads parse different
     // recordings at once. Two threads may parse the same one; the first to finish keeps it.
     let messages: Arc<[FixtureMessage]> = pack::messages(&opened.entries[at])?.into();
-    Ok(Arc::clone(parsed().entry(at).or_insert(messages)))
+    Ok(parsed().insert(at, messages))
 }
 
 /// Reads a recording whose decoded messages can be dropped when its page closes.
@@ -286,8 +327,8 @@ fn length(entry: &Entry) -> Option<u64> {
 /// The pack for the present sources, built first if it is missing, as read on the first call.
 struct Opened {
     entries: Vec<Entry<'static>>,
-    /// Each recording's messages once parsed, by its index in `entries`.
-    parsed: Mutex<BTreeMap<usize, Arc<[FixtureMessage]>>>,
+    /// Recently decoded recordings, by their index in `entries`.
+    parsed: Mutex<ParsedCache>,
 }
 
 fn opened() -> Result<&'static Opened, String> {
@@ -361,7 +402,7 @@ fn open() -> Result<Opened, String> {
     let entries = pack::read(bytes).map_err(|why| format!("{}: {why}", path.display()))?;
     Ok(Opened {
         entries,
-        parsed: Mutex::new(BTreeMap::new()),
+        parsed: Mutex::new(ParsedCache::default()),
     })
 }
 
@@ -589,4 +630,26 @@ impl<'de> Deserialize<'de> for RawMessage {
 
 fn parse_prompt_purposes(json: &[u8]) -> Result<Vec<Purpose>, serde_json::Error> {
     Ok(serde_json::from_slice::<MessageList>(json)?.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parsed_cache_evicts_least_recently_used_entry() {
+        let mut cache = ParsedCache::default();
+        let empty: Arc<[FixtureMessage]> = Arc::from([]);
+        for i in 0..MAX_CACHED {
+            cache.insert(i, Arc::clone(&empty));
+        }
+        assert_eq!(cache.entries.len(), MAX_CACHED);
+        // Touch entry 0 so entry 1 becomes the least recently used.
+        assert!(cache.get(0).is_some());
+        cache.insert(MAX_CACHED, Arc::clone(&empty));
+        assert_eq!(cache.entries.len(), MAX_CACHED);
+        assert!(cache.entries.contains_key(&0));
+        assert!(!cache.entries.contains_key(&1));
+        assert!(cache.entries.contains_key(&MAX_CACHED));
+    }
 }

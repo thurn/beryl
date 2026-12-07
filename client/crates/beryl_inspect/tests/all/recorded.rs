@@ -8,7 +8,7 @@ use std::time::Instant;
 use app_client::Input;
 use app_client::driver::{Duration, Moment, Name, Page, TICK};
 use app_client::{Client, Config};
-use beryl_inspect::pages::{Recorded, check_recording, recording};
+use beryl_inspect::pages::{Recorded, check_recording, recording, uncached_recording};
 use beryl_inspect::{recordings, runner, stress};
 use beryl_protocol::Seat;
 use beryl_protocol::protocol::{Side, ZoneName};
@@ -125,7 +125,7 @@ fn unplaced((name, seat): &(String, Seat)) -> Option<String> {
     } else {
         Side::Opponent
     };
-    let views = recording(name, side)
+    let views = uncached_recording(name, side)
         .and_then(|recording| recording.views())
         .unwrap_or_else(|why| panic!("{why}"));
     let mut show = Show::new(Table::new(crate::test_data::data(), Window::default()));
