@@ -207,8 +207,16 @@ mod tests {
                 listings: 1,
             }
         );
-        assert!(results::get(&conn, "unit:a", "h-old", "").unwrap().is_none());
-        assert!(results::get(&conn, "unit:a", "h-fresh", "").unwrap().is_some());
+        assert!(
+            results::get(&conn, "unit:a", "h-old", "")
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            results::get(&conn, "unit:a", "h-fresh", "")
+                .unwrap()
+                .is_some()
+        );
         assert!(handles::get(&conn, "L-99").unwrap().is_none());
         assert!(handles::get(&conn, "L-10").unwrap().is_some());
         assert_eq!(handles::highest_number(&conn).unwrap(), 99);
