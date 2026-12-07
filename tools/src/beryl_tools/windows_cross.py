@@ -259,18 +259,24 @@ def missing() -> str | None:
     return f"cannot cross-build for Windows: missing {'; '.join(lacking)}. Run `{SETUP_COMMAND}`."
 
 
-SHIM = """#if defined(__cplusplus) && !defined(__AVX512F__)
+# Clang 18's MSVC headers expose the enum only with AVX-512 or modules enabled.
+# Clang 20 exposes it with AVX2 as well. The header guard tells us whether the
+# compiler supplied the enum. The forced include also reaches assembly files.
+SHIM = """#ifdef __cplusplus
+#include <immintrin.h>
+#ifndef __AVX512FINTRIN_H
 typedef int _MM_PERM_ENUM;
+#endif
 #endif
 """
 
 
 def write_shim() -> Path:
-    """The header `environment` makes every C and C++ file include first."""
-    shim = tools_dir().parent / "beryl_cross_shim.h"
-    shim.parent.mkdir(parents=True, exist_ok=True)
+    """The forced include, named by contents so parallel worktrees can use different versions."""
+    digest = hashlib.sha256(SHIM.encode()).hexdigest()[:16]
+    shim = tools_dir().parent / f"beryl_cross_shim_{digest}.h"
     if not shim.is_file() or shim.read_text() != SHIM:
-        shim.write_text(SHIM)
+        system.write_atomic_text(shim, SHIM)
     return shim
 
 
@@ -292,16 +298,12 @@ def environment(base: dict[str, str] | None = None) -> dict[str, str]:
     # flags go to every C and C++ file of the build, which also gives the encoder's SSE2 variant
     # SSE4.1 and POPCNT instructions. Windows 10 and 11 on x86-64 run only on CPUs that have them.
     #
-    #
     # Under `-std:c++20`, `clang-cl` 18 answers `__has_feature(modules)` with yes, so its own
     # `stddef.h` declares `namespace std { typedef decltype(nullptr) nullptr_t; }` again at every
     # include. `etcpak`'s wrappers include its sources inside `namespace etcpak_<variant>`, where
     # that opens `etcpak_<variant>::std` and hides the real `std::min`. `-fno-cxx-modules` stops it.
-    #
-    # The same query made `immintrin.h` include the AVX-512 header, which declares `_MM_PERM_ENUM`,
-    # that `etcpak`'s AVX2 variant uses. Without it, `SHIM` declares the type for C++ builds that
-    # do not enable AVX-512, which is where the header would not declare it. Assembly files
-    # (blake3's `.S`) include it too, so it must say nothing to them.
+    # With modules disabled, `SHIM` supplies `_MM_PERM_ENUM` when Clang omits it from the
+    # intrinsic headers. The AVX2 variant of `etcpak` uses that type for shuffle constants.
     flags = (
         "-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -msse4.1 -mpopcnt "
         f"-Xclang -fno-cxx-modules /FI{write_shim()}"

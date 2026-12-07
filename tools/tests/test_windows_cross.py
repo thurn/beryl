@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import tomllib
 import zipfile
@@ -46,6 +47,49 @@ def test_missing_tools_name_the_setup_command(
 
     assert message is not None and "just windows-setup" in message
     assert "cargo-xwin" in message
+
+
+@pytest.mark.parametrize(
+    "extra_flags",
+    [pytest.param([], id="msvc"), pytest.param(["-U_MSC_VER"], id="enum-with-avx2")],
+)
+def test_shim_compiles_avx2_shuffle(
+    extra_flags: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clang = shutil.which("clang")
+    if clang is None:
+        pytest.skip("Clang is needed to compile the Windows shim probe")
+
+    # Without _MSC_VER, Clang 18 exposes the enum even with AVX2, as Clang 20 does.
+    monkeypatch.setattr(windows_cross, "tools_dir", lambda: tmp_path / "bin")
+    shim = windows_cross.write_shim()
+    source = tmp_path / "shuffle.cpp"
+    source.write_text(
+        "#include <immintrin.h>\n"
+        "__m256i shuffle(__m256i value) {\n"
+        "    return _mm256_shuffle_epi32(value, (_MM_PERM_ENUM)_MM_SHUFFLE(3, 2, 0, 3));\n"
+        "}\n"
+    )
+    result = subprocess.run(
+        [
+            clang,
+            "--driver-mode=cl",
+            f"--target={windows_cross.TARGET}",
+            "/arch:AVX2",
+            "/std:c++20",
+            "/clang:-ffreestanding",
+            "-Xclang",
+            "-fno-cxx-modules",
+            f"/FI{shim}",
+            "/Zs",
+            *extra_flags,
+            str(source),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 def test_versioned_only_tools_are_linked_under_plain_names(

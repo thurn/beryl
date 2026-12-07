@@ -1730,5 +1730,10 @@
     "label": "A cloud session's attached `ignite check` or `land` reports progress every five minutes, and the cloud launcher counts it as activity, so a Codex Cloud worker no longer releases a usable change at the two-hour turn window and hands it to a fleet machine for another gate",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "The Windows cross-build uses Clang's shuffle enum when available and supplies it otherwise, so release builds compile etcpak without a manual header workaround.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]
