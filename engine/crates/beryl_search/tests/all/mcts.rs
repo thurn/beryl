@@ -9,7 +9,7 @@ use beryl_engine::{
     Candidates, Choice, Decision, DecisionKind, GameTable, Limits, Observation, Opt, Outcome,
     Profile, Replay, Scratch, Seat, Slot, StallReason, State, Step, apply, next, observe, view,
 };
-use beryl_search::{Agent, AgentDecision, Budget, GreedyAgent, Mcts, Sight};
+use beryl_search::{Agent, AgentDecision, Budget, ExpertAgent, GreedyAgent, Mcts, Sight};
 
 /// A small budget, root-parallel: three trees of two iterations.
 const PARALLEL: Budget = Budget {
@@ -473,4 +473,160 @@ fn mcts_handles_million_token_stack_without_overflow_or_stall() {
         "MCTS should attack with the 1,000,000-token stack; outcome={outcome:?}, log={log:?}"
     );
     assert_eq!(outcome, Outcome::Win(Seat::P0));
+}
+
+#[test]
+fn expert_combat_sim_attacks_million_token_stack_with_attack_all() {
+    use beryl_cards::{CARDS, names};
+    use beryl_engine::zone::Place;
+    use beryl_engine::{Large, LargeCardIx, LargeSlot, SlotId, TurnStep, Zone, query::Copiable};
+    use beryl_scenario::{P0, P1, Scenario, position};
+
+    const PLAINS_20: &[&str] = &[names::PLAINS; 20];
+    let scenario = Scenario::new("Expert million token stack")
+        .at(5, P0, TurnStep::PrecombatMain)
+        .hand(P0, &[names::WHITE_KNIGHT])
+        .library(P0, &[names::PLAINS])
+        .library(P1, PLAINS_20);
+
+    let (t, s_small) = position(&CARDS, &scenario).unwrap();
+    let mut s: State<Large> = s_small.widen();
+    s.set_profile(Profile::SMART);
+    let mut x = Scratch::<Large>::new();
+
+    let stack = LargeSlot::pool()
+        .find(|&slot| s.object(slot).zone() == Zone::Nowhere)
+        .expect("free pool slot");
+    let token_ix: LargeCardIx = t.index_named(names::WHITE_KNIGHT).unwrap();
+    s.make_token_stack(&t, stack, Seat::P0, Copiable::of_card(token_ix), 1_000_000)
+        .unwrap();
+    s.move_object(
+        &mut beryl_engine::event::Sink::off(),
+        stack,
+        Zone::Battlefield,
+        Place::Top,
+    )
+    .unwrap();
+    let perm = s.permanent_at(stack).unwrap();
+    s.set_summoning_sick(perm, false);
+    beryl_engine::rederive(&mut s, &t).unwrap();
+
+    let mut agents = [ExpertAgent::new(&t, 42), ExpertAgent::new(&t, 43)];
+    let mut decision_ix = 0u32;
+    let mut attacked_with_stack = false;
+
+    let outcome = loop {
+        match next(&mut s, &t, &mut x, &mut Replay) {
+            Step::Over(o) => break o,
+            Step::Decide(d) => {
+                let i = d.decider.index();
+                let obs = observe(&s, &t, &mut x, d.decider);
+                let choice = agents[i].choose(obs, &d, AgentDecision(decision_ix));
+                decision_ix += 1;
+                if d.player == Seat::P0
+                    && d.kind == DecisionKind::Attacker
+                    && matches!(d.candidates.option(choice), Some(Opt::AttackAll(sl)) if sl == stack)
+                {
+                    attacked_with_stack = true;
+                }
+                assert!(
+                    decision_ix < 50,
+                    "combat::Sim peeled tokens instead of using Opt::AttackAll"
+                );
+                apply(&mut s, &t, &mut x, &mut Replay, choice);
+            }
+        }
+    };
+
+    assert!(
+        attacked_with_stack,
+        "ExpertAgent should emit Opt::AttackAll"
+    );
+    assert_eq!(outcome, Outcome::Win(Seat::P0));
+}
+
+#[test]
+fn expert_combat_sim_handles_over_i32_max_life_power_and_mana() {
+    use beryl_cards::{CARDS, names};
+    use beryl_engine::card::ManaColor;
+    use beryl_engine::zone::Place;
+    use beryl_engine::{Large, LargeCardIx, LargeSlot, SlotId, TurnStep, Zone, query::Copiable};
+    use beryl_scenario::{P0, P1, Scenario, position};
+
+    const PLAINS_20: &[&str] = &[names::PLAINS; 20];
+    let scenario = Scenario::new("64-bit quantities")
+        .at(5, P0, TurnStep::PrecombatMain)
+        .hand(P0, &[names::WHITE_KNIGHT])
+        .library(P0, PLAINS_20)
+        .library(P1, PLAINS_20);
+
+    let (t, s_small) = position(&CARDS, &scenario).unwrap();
+    let mut s: State<Large> = s_small.widen();
+    s.set_profile(Profile::SMART);
+    s.gain_life(Seat::P0, 10_000_000_000i64).unwrap();
+    s.gain_life(Seat::P1, 10_000_000_000i64).unwrap();
+
+    let mut free = LargeSlot::pool().filter(|&slot| s.object(slot).zone() == Zone::Nowhere);
+    let p0_knights = free.next().unwrap();
+    let p1_knights = free.next().unwrap();
+
+    let knight_ix: LargeCardIx = t.index_named(names::WHITE_KNIGHT).unwrap();
+
+    for (slot, owner, card_ix, count) in [
+        (p0_knights, Seat::P0, knight_ix, 2_000_000_000u64),
+        (p1_knights, Seat::P1, knight_ix, 1_500_000_000u64),
+    ] {
+        s.make_token_stack(&t, slot, owner, Copiable::of_card(card_ix), count)
+            .unwrap();
+        s.move_object(
+            &mut beryl_engine::event::Sink::off(),
+            slot,
+            Zone::Battlefield,
+            Place::Top,
+        )
+        .unwrap();
+        let perm = s.permanent_at(slot).unwrap();
+        s.set_summoning_sick(perm, false);
+    }
+    beryl_engine::rederive(&mut s, &t).unwrap();
+
+    let mut x = Scratch::<Large>::new();
+    let mut agents = [ExpertAgent::new(&t, 7), ExpertAgent::new(&t, 8)];
+    let mut steps = 0u32;
+    let mut saw_combat = false;
+    let mut checked_mana = false;
+
+    while steps < 25 {
+        match next(&mut s, &t, &mut x, &mut Replay) {
+            Step::Over(_) => break,
+            Step::Decide(d) => {
+                if !checked_mana && d.decider == Seat::P0 {
+                    let mut with_mana = s.clone();
+                    with_mana
+                        .add_mana(Seat::P0, None, ManaColor::White, 2_200_000_000u64)
+                        .unwrap();
+                    with_mana
+                        .add_mana(Seat::P0, None, ManaColor::Blue, 2_200_000_000u64)
+                        .unwrap();
+                    let obs = observe(&with_mana, &t, &mut x, Seat::P0);
+                    let _ = agents[0].choose(obs, &d, AgentDecision(999));
+                    checked_mana = true;
+                }
+                if matches!(d.kind, DecisionKind::Attacker | DecisionKind::Blocker) {
+                    saw_combat = true;
+                }
+                let i = d.decider.index();
+                let obs = observe(&s, &t, &mut x, d.decider);
+                let choice = agents[i].choose(obs, &d, AgentDecision(steps));
+                apply(&mut s, &t, &mut x, &mut Replay, choice);
+                steps += 1;
+            }
+        }
+    }
+
+    assert!(
+        checked_mana,
+        "expected a P0 decision to check > i32::MAX mana"
+    );
+    assert!(saw_combat, "expected at least one combat decision");
 }

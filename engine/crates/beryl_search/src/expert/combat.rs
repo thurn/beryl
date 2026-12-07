@@ -16,7 +16,7 @@ impl<L: Layout> Judgments<L> for ExpertCombat {
         s.definition_name(t, slot) == names::JACE_VRYNS_PRODIGY
     }
 
-    fn life(t: &GameTable, s: &State<L>, player: Seat) -> i16 {
+    fn life(t: &GameTable, s: &State<L>, player: Seat) -> i64 {
         // Each Mana Crypt flip costs 3 life half the time.
         let crypts: u64 = s
             .battlefield()
@@ -24,9 +24,8 @@ impl<L: Layout> Judgments<L> for ExpertCombat {
             .filter(|&&c| s.controller(c) == player && s.definition_name(t, c) == names::MANA_CRYPT)
             .map(|&c| s.multiplicity(c))
             .fold(0u64, u64::saturating_add);
-        let penalty = i16::try_from(crypts.saturating_mul(2)).unwrap_or(i16::MAX);
-        beryl_engine::SignedNumber::to_i16_saturating(s.player(player).life())
-            .saturating_sub(penalty)
+        let penalty = i64::try_from(crypts.saturating_mul(2)).unwrap_or(i64::MAX);
+        beryl_engine::Number::to_i64(s.player(player).life()).saturating_sub(penalty)
     }
 
     /// After our attack, what the opponent's The Wandering Emperor takes on their turn: "−2:

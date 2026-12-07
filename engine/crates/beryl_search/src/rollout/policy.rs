@@ -596,10 +596,9 @@ impl<L: Layout> Policy<'_, L> {
     }
 
     /// The damage the attackers not yet blocked would deal us.
-    pub(crate) fn unblocked_damage(&self) -> i32 {
+    pub(crate) fn unblocked_damage(&self) -> i64 {
         use beryl_engine::Number as _;
-        let total: i64 = self
-            .obs
+        self.obs
             .battlefield()
             .iter()
             .filter(|&&a| self.attacking(a) && self.attacks_player(a) && !self.blocked(a))
@@ -608,14 +607,13 @@ impl<L: Layout> Policy<'_, L> {
                 let mult = i64::try_from(self.obs.shown().multiplicity(a)).unwrap_or(i64::MAX);
                 power.saturating_mul(mult)
             })
-            .fold(0i64, i64::saturating_add);
-        i32::try_from(total).unwrap_or(i32::MAX)
+            .fold(0i64, i64::saturating_add)
     }
 
     /// The score of `blocker` blocking `attacker`, if it is a block worth making: killing it
     /// and surviving, trading up, surviving, or chumping when the damage would be lethal.
     pub(crate) fn block(&self, blocker: L::Slot, attacker: L::Slot) -> Option<i32> {
-        use beryl_engine::SignedNumber as _;
+        use beryl_engine::{Number as _, SignedNumber as _};
         if !self.attacking(attacker) || self.blocked(attacker) || self.evades(attacker, blocker) {
             return None;
         }
@@ -626,7 +624,7 @@ impl<L: Layout> Policy<'_, L> {
             (true, false) => Some(300 + va),
             (true, true) if va >= vb => Some(200 + va - vb),
             (false, false) => Some(100 + power),
-            _ if self.unblocked_damage() >= self.obs.player(self.me).life().to_i32_saturating()
+            _ if self.unblocked_damage() >= self.obs.player(self.me).life().to_i64()
                 && self.attacks_player(attacker) =>
             {
                 // Above declining (0) at any blocker value, the cheapest blocker first.

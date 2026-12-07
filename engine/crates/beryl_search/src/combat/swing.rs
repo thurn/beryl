@@ -5,16 +5,18 @@ use beryl_engine::{Layout, Seat, State};
 
 /// What life is worth: each point 2, 10 more each of the last 10, and 15 more each of the
 /// last 5, where one trick or loot away from dead.
-pub(super) fn life(l: i16) -> i32 {
-    let l = i32::from(l.max(0));
-    2 * l + 10 * l.min(10) + 15 * l.min(5)
+pub(super) fn life(l: i64) -> i64 {
+    let l = l.max(0);
+    l.saturating_mul(2)
+        .saturating_add(l.min(10).saturating_mul(10))
+        .saturating_add(l.min(5).saturating_mul(15))
 }
 
 /// The damage the opponent's creatures could deal `me` attacking next turn, each of our
 /// creatures blocking one of them it could block, the strongest first: our untapped ones, or
 /// with `untap`, all of them. With `fragile`, the opponent removes one of our blockers first,
 /// as they will when one more blocker is all that keeps us alive.
-pub(super) fn swing_back<L: Layout>(s: &State<L>, me: Seat, untap: bool, fragile: bool) -> i32 {
+pub(super) fn swing_back<L: Layout>(s: &State<L>, me: Seat, untap: bool, fragile: bool) -> i64 {
     use beryl_engine::{Number as _, SignedNumber as _};
     let creature = |slot: L::Slot| s.derived(slot).types.intersects(Types::CREATURE);
     let flies = |slot: L::Slot, k: Keywords| s.derived(slot).keywords.intersects(k);
@@ -69,7 +71,7 @@ pub(super) fn swing_back<L: Layout>(s: &State<L>, me: Seat, untap: bool, fragile
             }
         }
     }
-    i32::try_from(damage).unwrap_or(i32::MAX)
+    damage
 }
 
 /// Total power of the opponent's creatures on the battlefield, weighted by stack multiplicity.

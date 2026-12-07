@@ -259,8 +259,7 @@ pub(crate) fn appraise<L: Layout>(p: &Policy<'_, L>, slot: L::Slot, base: i32) -
         );
     }
     if obs.derived(slot).types.intersects(Types::PLANESWALKER) {
-        let loyalty =
-            i32::try_from(beryl_engine::Number::to_i64(o.counters().loyalty)).unwrap_or(i32::MAX);
+        let loyalty = beryl_engine::Number::to_i64(o.counters().loyalty);
         // One within three of its ultimate is about to win the game.
         let ultimate = obs.card(slot).and_then(|c| {
             p.t.def(c)
@@ -270,8 +269,11 @@ pub(crate) fn appraise<L: Layout>(p: &Policy<'_, L>, slot: L::Slot, base: i32) -
                 .filter_map(|a| a.cost().loyalty_change())
                 .min()
         });
-        let near = ultimate.is_some_and(|u| u <= -6 && loyalty >= -i32::from(u) - 3);
-        return Some(base / 2 + 6 * loyalty + if near { 40 } else { 0 });
+        let near = ultimate.is_some_and(|u| u <= -6 && loyalty >= -i64::from(u) - 3);
+        let total = i64::from(base / 2)
+            .saturating_add(6i64.saturating_mul(loyalty))
+            .saturating_add(if near { 40 } else { 0 });
+        return Some(total.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32);
     }
     let neutralized = obs.battlefield().iter().any(|&a| {
         obs.object(a).attached_to() == Some(slot)
@@ -307,12 +309,13 @@ pub(crate) fn appraise<L: Layout>(p: &Policy<'_, L>, slot: L::Slot, base: i32) -
         return Some(base + 20);
     }
     if name(slot) == Some(names::MANA_CRYPT) {
-        let lands = obs
+        let lands: u64 = obs
             .battlefield()
             .iter()
             .filter(|&&s| obs.controller(s) == controller)
             .filter(|&&s| obs.derived(s).types.intersects(Types::LAND))
-            .count();
+            .map(|&s| obs.shown().multiplicity(s))
+            .fold(0u64, u64::saturating_add);
         if lands >= 5 {
             return Some(10);
         }
@@ -459,25 +462,28 @@ impl<L: Layout> Expert<'_, L> {
     /// The mana a player could still make: their pool, an untapped land's one, and an
     /// untapped Mana Crypt's two.
     fn mana(&self, who: Seat) -> i32 {
-        let pool: i32 = self
+        let pool: i64 = self
             .obs()
             .player(who)
             .mana()
             .amounts()
             .iter()
-            .map(|&m| i32::try_from(beryl_engine::Number::to_i64(m)).unwrap_or(i32::MAX))
-            .sum();
-        pool + self
+            .map(|&m| beryl_engine::Number::to_i64(m))
+            .fold(0i64, i64::saturating_add);
+        let sources: i64 = self
             .permanents(who)
             .filter(|&s| !self.tapped(s))
             .map(|s| {
-                if self.is(s, names::MANA_CRYPT) {
-                    2
+                let per = if self.is(s, names::MANA_CRYPT) {
+                    2i64
                 } else {
-                    i32::from(self.has_type(s, Types::LAND))
-                }
+                    i64::from(self.has_type(s, Types::LAND))
+                };
+                let mult = i64::try_from(self.obs().shown().multiplicity(s)).unwrap_or(i64::MAX);
+                per.saturating_mul(mult)
             })
-            .sum::<i32>()
+            .fold(0i64, i64::saturating_add);
+        i32::try_from(pool.saturating_add(sources)).unwrap_or(i32::MAX)
     }
 
     /// Whether the opponent could counter a spell now: the colors for Mana Drain or No More
@@ -526,16 +532,22 @@ impl<L: Layout> Expert<'_, L> {
     /// counts for both); floating mana counts too.
     fn colors_up(&self, who: Seat) -> (i32, i32) {
         let pool = self.obs().player(who).mana();
-        let (mut white, mut blue) = (
-            i32::try_from(beryl_engine::Number::to_i64(pool[ManaColor::White])).unwrap_or(i32::MAX),
-            i32::try_from(beryl_engine::Number::to_i64(pool[ManaColor::Blue])).unwrap_or(i32::MAX),
-        );
+        let mut white = beryl_engine::Number::to_i64(pool[ManaColor::White]);
+        let mut blue = beryl_engine::Number::to_i64(pool[ManaColor::Blue]);
         for s in self.permanents(who).filter(|&s| !self.tapped(s)) {
             let (w, u) = self.makes(s);
-            white += i32::from(w);
-            blue += i32::from(u);
+            let mult = i64::try_from(self.obs().shown().multiplicity(s)).unwrap_or(i64::MAX);
+            if w {
+                white = white.saturating_add(mult);
+            }
+            if u {
+                blue = blue.saturating_add(mult);
+            }
         }
-        (white, blue)
+        (
+            i32::try_from(white).unwrap_or(i32::MAX),
+            i32::try_from(blue).unwrap_or(i32::MAX),
+        )
     }
 
     /// Whether the land in `slot` makes white, and whether blue: Soporific Springs is Sink
@@ -563,8 +575,8 @@ impl<L: Layout> Expert<'_, L> {
             || (self.life() <= 10 && self.threat_past_fewer(None, 1) >= self.life())
     }
 
-    fn life(&self) -> i32 {
-        beryl_engine::SignedNumber::to_i32_saturating(self.obs().player(self.me()).life())
+    fn life(&self) -> i64 {
+        beryl_engine::Number::to_i64(self.obs().player(self.me()).life())
     }
 
     fn hand(&self, who: Seat) -> Bitboard<L::Slot> {
@@ -699,10 +711,15 @@ impl<L: Layout> Expert<'_, L> {
 
     /// What a player's permanents other than lands are worth.
     fn board(&self, who: Seat) -> i32 {
-        self.permanents(who)
+        let total: i64 = self
+            .permanents(who)
             .filter(|&s| !self.has_type(s, Types::LAND))
-            .map(|s| self.value(s))
-            .sum()
+            .map(|s| {
+                let mult = i64::try_from(self.obs().shown().multiplicity(s)).unwrap_or(i64::MAX);
+                i64::from(self.value(s)).saturating_mul(mult)
+            })
+            .fold(0i64, i64::saturating_add);
+        total.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
     }
 
     /// Whether a card named `name` is in our hand.
@@ -1033,12 +1050,12 @@ impl<L: Layout> Expert<'_, L> {
     /// makes an attack that gets enough damage past the opponent's untapped creatures to
     /// kill.
     fn crew_lethal(&self, vehicle: L::Slot, extra: i32) -> bool {
-        use beryl_engine::SignedNumber as _;
+        use beryl_engine::Number as _;
         // Crewed already, it is a creature until end of turn.
         if self.has_type(vehicle, Types::CREATURE) {
             return false;
         }
-        let power = |s: L::Slot| self.obs().derived(s).power.to_i32_saturating().max(0);
+        let power = |s: L::Slot| self.obs().derived(s).power.to_i64().max(0);
         let flies = |s: L::Slot| self.obs().derived(s).keywords.intersects(Keywords::FLYING);
         let sick = |s: L::Slot| self.obs().object(s).is_summoning_sick();
         let mut crew: Vec<L::Slot> = self
@@ -1047,15 +1064,16 @@ impl<L: Layout> Expert<'_, L> {
             .collect();
         // Summoning-sick creatures may crew; they could not attack anyway.
         crew.sort_by_key(|&s| (!sick(s), power(s)));
-        let mut crewed = extra;
-        let mut attackers: Vec<(i32, bool, u64)> = Vec::new();
+        let mut crewed = i64::from(extra);
+        let mut attackers: Vec<(i64, bool, u64)> = Vec::new();
         for s in crew {
             let mult = self.obs().shown().multiplicity(s);
             let p = power(s);
             let used = if crewed < 5 && p > 0 {
                 let need = u64::try_from((5 - crewed + p - 1) / p).unwrap_or(0);
                 let u = need.min(mult);
-                crewed += i32::try_from(u).unwrap_or(i32::MAX).saturating_mul(p);
+                crewed =
+                    crewed.saturating_add(i64::try_from(u).unwrap_or(i64::MAX).saturating_mul(p));
                 u
             } else {
                 0
@@ -1077,7 +1095,7 @@ impl<L: Layout> Expert<'_, L> {
             .filter(|&s| !self.tapped(s))
             .map(|s| (self.reaches(s), self.obs().shown().multiplicity(s)))
             .collect();
-        through(attackers, blockers) >= self.obs().player(self.opp()).life().to_i32_saturating()
+        through(attackers, blockers) >= self.obs().player(self.opp()).life().to_i64()
     }
 
     /// Our uncrewed Vehicle, if any: a creature of ours the opponent's Swift Reconfiguration
@@ -1670,23 +1688,22 @@ impl<L: Layout> Expert<'_, L> {
         let theirs = self.hand(self.opp()).count() as i32;
         let gain = theirs - ours;
         // Never refill the opponent's hand when the board is already winning.
-        let power: i32 = self
+        let power: i64 = self
             .creatures(self.me())
             .map(|s| {
-                beryl_engine::SignedNumber::to_i32_saturating(self.obs().derived(s).power).max(0)
+                let p = beryl_engine::Number::to_i64(self.obs().derived(s).power).max(0);
+                let mult = i64::try_from(self.obs().shown().multiplicity(s)).unwrap_or(i64::MAX);
+                p.saturating_mul(mult)
             })
-            .sum();
-        let winning = power
-            >= beryl_engine::SignedNumber::to_i32_saturating(self.obs().player(self.opp()).life());
+            .fold(0i64, i64::saturating_add);
+        let winning = power >= beryl_engine::Number::to_i64(self.obs().player(self.opp()).life());
         // Nor when far behind, facing a swing for half our life or low on it: a wheel refills
         // the hand that wins the game for them.
-        let behind = 2 * self.threat_past(None) >= self.life()
+        let behind = 2i64.saturating_mul(self.threat_past(None)) >= self.life()
             || self.life() <= 7
-            || (self.board(self.opp()) - self.board(self.me()) >= 100
+            || (i64::from(self.board(self.opp())) - i64::from(self.board(self.me())) >= 100
                 && self.life()
-                    < beryl_engine::SignedNumber::to_i32_saturating(
-                        self.obs().player(self.opp()).life(),
-                    ));
+                    < beryl_engine::Number::to_i64(self.obs().player(self.opp()).life()));
         // Out of cards, it refuels us at least as much as them.
         let refill = gain >= 2 || (gain >= 0 && ours <= 1);
         // A wheel shuffles our graveyard back in: the way out of drawing from an empty library.
@@ -1779,10 +1796,10 @@ impl<L: Layout> Expert<'_, L> {
         // Oust's 3 life can be the 3 that keeps a low opponent alive, or that our attack this
         // turn falls short by, with the removal we have; and the card it puts into their
         // library is one to draw from a library that would otherwise run out.
-        let life =
-            beryl_engine::SignedNumber::to_i32_saturating(self.obs().player(self.opp()).life());
+        let life = beryl_engine::Number::to_i64(self.obs().player(self.opp()).life());
         if name == names::OUST
-            && ((!self.dying() && (life <= 6 || self.attack_power(&[], None) + 3 >= life))
+            && ((!self.dying()
+                && (life <= 6 || self.attack_power(&[], None).saturating_add(3) >= life))
                 || self.lethal_blockers().is_some()
                 || self.obs().library(self.opp()).len() <= 1)
         {
@@ -1826,7 +1843,7 @@ impl<L: Layout> Expert<'_, L> {
         // A planeswalker our attack can kill this turn needs no removal.
         if walker
             && ours
-            && i64::from(self.attack_power(&[], None))
+            && self.attack_power(&[], None)
                 >= beryl_engine::Number::to_i64(self.obs().object(target).counters().loyalty)
         {
             return None;
@@ -1877,9 +1894,7 @@ impl<L: Layout> Expert<'_, L> {
     fn lethal_blockers(&self) -> Option<&[L::Slot]> {
         self.lethal
             .get_or_init(|| {
-                let life = beryl_engine::SignedNumber::to_i32_saturating(
-                    self.obs().player(self.opp()).life(),
-                );
+                let life = beryl_engine::Number::to_i64(self.obs().player(self.opp()).life());
                 if self.obs().turn().step() != TurnStep::PrecombatMain
                     || self.obs().turn().active() != self.me()
                 {
@@ -1980,18 +1995,17 @@ impl<L: Layout> Expert<'_, L> {
     /// The damage our creatures able to attack would deal past the opponent's untapped
     /// creatures but those `removed`, `pumped` with one more power, as before combat; blocked
     /// as [`through`] has it.
-    fn attack_power(&self, removed: &[L::Slot], pumped: Option<L::Slot>) -> i32 {
+    fn attack_power(&self, removed: &[L::Slot], pumped: Option<L::Slot>) -> i64 {
         if self.obs().turn().step() != TurnStep::PrecombatMain {
             return 0;
         }
         let flies = |s: L::Slot, k: Keywords| self.obs().derived(s).keywords.intersects(k);
-        let mut attackers: Vec<(i32, bool, u64)> = Vec::new();
+        let mut attackers: Vec<(i64, bool, u64)> = Vec::new();
         for s in self.creatures(self.me()).filter(|&s| {
             let o = self.obs().object(s);
             !o.is_tapped() && !o.is_summoning_sick()
         }) {
-            let power =
-                beryl_engine::SignedNumber::to_i32_saturating(self.obs().derived(s).power).max(0);
+            let power = beryl_engine::Number::to_i64(self.obs().derived(s).power).max(0);
             let flying = flies(s, Keywords::FLYING);
             let mult = self.obs().shown().multiplicity(s);
             if pumped == Some(s) {
@@ -2023,8 +2037,7 @@ impl<L: Layout> Expert<'_, L> {
     /// counter on up to one target creature. It gains first strike until end of turn.") makes
     /// our attack lethal when it is not without it: one that gets past the blockers.
     fn emperor_lethal(&self) -> Option<L::Slot> {
-        let life =
-            beryl_engine::SignedNumber::to_i32_saturating(self.obs().player(self.opp()).life());
+        let life = beryl_engine::Number::to_i64(self.obs().player(self.opp()).life());
         if self.attack_power(&[], None) >= life {
             return None;
         }
@@ -2104,8 +2117,7 @@ impl<L: Layout> Expert<'_, L> {
         let o = self.obs().object(slot);
         let card = self.obs().card(slot)?;
         let face = self.p.t.def(card).face(o.face());
-        let loyalty =
-            i32::try_from(beryl_engine::Number::to_i64(o.counters().loyalty)).unwrap_or(i32::MAX);
+        let loyalty = beryl_engine::Number::to_i64(o.counters().loyalty);
         // An ability that would leave no loyalty is no option, short of an ultimate or a bounce
         // that opens lethal; the walker then grows instead.
         let lethal = self.opens_lethal()
@@ -2117,7 +2129,7 @@ impl<L: Layout> Expert<'_, L> {
             face.abilities[usize::from(i)]
                 .cost()
                 .loyalty_change()
-                .is_some_and(|l| loyalty + i32::from(l) >= 1 || l <= -8 || lethal)
+                .is_some_and(|l| loyalty.saturating_add(i64::from(l)) >= 1 || l <= -8 || lethal)
         };
         // Nor one that draws by choice when that could deck us, as Teferi, Hero of
         // Dominaria's +1.
@@ -2147,8 +2159,7 @@ impl<L: Layout> Expert<'_, L> {
         let card = self.obs().card(slot)?;
         let def = self.p.t.def(card);
         let face = def.face(o.face());
-        let loyalty =
-            i32::try_from(beryl_engine::Number::to_i64(o.counters().loyalty)).unwrap_or(i32::MAX);
+        let loyalty = beryl_engine::Number::to_i64(o.counters().loyalty);
         let by_cost = |cost: i8| {
             face.abilities
                 .iter()
@@ -2241,7 +2252,7 @@ impl<L: Layout> Expert<'_, L> {
 
     /// The loyalty cost of the ability our Jace, the Mind Sculptor should activate, with
     /// `loyalty` and facing `threatened` damage from the opponent's swing back.
-    fn mind_sculptor(&self, loyalty: i32, threatened: i32) -> i8 {
+    fn mind_sculptor(&self, loyalty: i64, threatened: i64) -> i8 {
         if loyalty >= 12 {
             return -12;
         }
@@ -2285,19 +2296,17 @@ impl<L: Layout> Expert<'_, L> {
 
     /// The power the opponent's creatures, but `except`, could swing at us or a planeswalker
     /// of ours next turn past our creatures, each blocking one attacker it can.
-    fn threat_past(&self, except: Option<L::Slot>) -> i32 {
+    fn threat_past(&self, except: Option<L::Slot>) -> i64 {
         self.threat_past_fewer(except, 0)
     }
 
     /// [`Expert::threat_past`] with `fewer` of our blockers gone first, the best of them.
-    fn threat_past_fewer(&self, except: Option<L::Slot>, fewer: usize) -> i32 {
-        let attackers: Vec<(i32, bool, u64)> = self
+    fn threat_past_fewer(&self, except: Option<L::Slot>, fewer: usize) -> i64 {
+        let attackers: Vec<(i64, bool, u64)> = self
             .creatures(self.opp())
             .filter(|&s| Some(s) != except)
             .map(|s| {
-                let power =
-                    beryl_engine::SignedNumber::to_i32_saturating(self.obs().derived(s).power)
-                        .max(0);
+                let power = beryl_engine::Number::to_i64(self.obs().derived(s).power).max(0);
                 (
                     power,
                     self.obs().derived(s).keywords.intersects(Keywords::FLYING),
@@ -2367,34 +2376,35 @@ impl<L: Layout> Expert<'_, L> {
         if attackers.is_empty() {
             return 0;
         }
-        let damage: i32 = attackers
+        let damage: i64 = attackers
             .iter()
             .map(|&s| {
-                beryl_engine::SignedNumber::to_i32_saturating(self.obs().derived(s).power).max(0)
+                let p = beryl_engine::Number::to_i64(self.obs().derived(s).power).max(0);
+                let mult = i64::try_from(self.obs().shown().multiplicity(s)).unwrap_or(i64::MAX);
+                p.saturating_mul(mult)
             })
-            .sum();
+            .fold(0i64, i64::saturating_add);
         // An attack that kills us, or leaves us at 3 life or less, is worth a chump blocker.
-        let chump = damage
-            >= beryl_engine::SignedNumber::to_i32_saturating(self.obs().player(self.me()).life())
-                - 3;
+        let chump = damage >= self.life().saturating_sub(3);
         // An attack for half our life or more, or one that kills a planeswalker of ours, is
         // worth any removal on it.
         let kills_walker = self.permanents(self.me()).any(|w| {
             self.has_type(w, Types::PLANESWALKER) && {
-                let at: i32 = attackers
+                let at: i64 = attackers
                     .iter()
                     .filter(|&&a| self.obs().object(a).attacked_planeswalker() == Some(w))
                     .map(|&a| {
-                        beryl_engine::SignedNumber::to_i32_saturating(self.obs().derived(a).power)
-                            .max(0)
+                        let p = beryl_engine::Number::to_i64(self.obs().derived(a).power).max(0);
+                        let mult =
+                            i64::try_from(self.obs().shown().multiplicity(a)).unwrap_or(i64::MAX);
+                        p.saturating_mul(mult)
                     })
-                    .sum();
+                    .fold(0i64, i64::saturating_add);
                 at > 0
-                    && i64::from(at)
-                        >= beryl_engine::Number::to_i64(self.obs().object(w).counters().loyalty)
+                    && at >= beryl_engine::Number::to_i64(self.obs().object(w).counters().loyalty)
             }
         });
-        let pressing = 2 * damage >= self.life() || kills_walker;
+        let pressing = 2i64.saturating_mul(damage) >= self.life() || kills_walker;
         let best = attackers.iter().map(|&s| self.value(s)).max().unwrap_or(0);
         match o {
             Opt::Cast { slot, face, .. } => match self.name(slot) {
@@ -2850,21 +2860,26 @@ impl<L: Layout> Expert<'_, L> {
         if !self.attacking(slot) {
             return v;
         }
-        let power = |s: L::Slot| {
-            beryl_engine::SignedNumber::to_i32_saturating(self.obs().derived(s).power).max(0)
+        let power = |s: L::Slot| beryl_engine::Number::to_i64(self.obs().derived(s).power).max(0);
+        let stack_power = |s: L::Slot| {
+            let mult = i64::try_from(self.obs().shown().multiplicity(s)).unwrap_or(i64::MAX);
+            power(s).saturating_mul(mult)
         };
-        let damage: i32 = self
+        let damage: i64 = self
             .creatures(self.opp())
             .filter(|&s| {
                 self.attacking(s) && self.obs().object(s).attacked_planeswalker().is_none()
             })
-            .map(power)
-            .sum();
+            .map(stack_power)
+            .fold(0i64, i64::saturating_add);
         if damage >= self.life() {
-            return 100_000 + 1000 * power(slot) + v;
+            let bonus = i32::try_from(stack_power(slot).saturating_mul(1000)).unwrap_or(i32::MAX);
+            return 100_000i32.saturating_add(bonus).saturating_add(v);
         }
-        if 2 * damage >= self.life() && self.obs().object(slot).attacked_planeswalker().is_none() {
-            return 100_000 + v;
+        if 2i64.saturating_mul(damage) >= self.life()
+            && self.obs().object(slot).attacked_planeswalker().is_none()
+        {
+            return 100_000i32.saturating_add(v);
         }
         let walker = self
             .obs()
@@ -2872,10 +2887,10 @@ impl<L: Layout> Expert<'_, L> {
             .attacked_planeswalker()
             .filter(|&w| {
                 self.has_type(w, Types::PLANESWALKER)
-                    && i64::from(power(slot))
+                    && stack_power(slot)
                         >= beryl_engine::Number::to_i64(self.obs().object(w).counters().loyalty)
             });
-        v + walker.map_or(0, |w| self.value(w))
+        v.saturating_add(walker.map_or(0, |w| self.value(w)))
     }
 
     /// Before combat, when removing blockers opens lethal, a harmful effect's target is one of
@@ -2996,7 +3011,7 @@ impl<L: Layout> Expert<'_, L> {
 /// by fliers ([CR 702.9b](https://yawgatog.com/resources/magic-rules/#R7029b): "A creature
 /// with flying can't be blocked except by creatures with flying and/or reach"), a ground
 /// attacker by a blocker that could not block a flier when there is one.
-fn through(mut attackers: Vec<(i32, bool, u64)>, mut blockers: Vec<(bool, u64)>) -> i32 {
+fn through(mut attackers: Vec<(i64, bool, u64)>, mut blockers: Vec<(bool, u64)>) -> i64 {
     attackers.sort_unstable_by_key(|a| std::cmp::Reverse((a.0, a.1)));
     let mut through: i64 = 0;
     for (power, flying, mut atk_count) in attackers {
@@ -3018,10 +3033,10 @@ fn through(mut attackers: Vec<(i32, bool, u64)>, mut blockers: Vec<(bool, u64)>)
                 }
             } else {
                 let mult = i64::try_from(atk_count).unwrap_or(i64::MAX);
-                through = through.saturating_add(i64::from(power).saturating_mul(mult));
+                through = through.saturating_add(power.saturating_mul(mult));
                 break;
             }
         }
     }
-    i32::try_from(through).unwrap_or(i32::MAX)
+    through
 }

@@ -9,10 +9,9 @@
 //! weighs again. The engine offers interchangeable creatures as one option (§7.2), so a
 //! plan's creature stands for any of its kind.
 
-use beryl_engine::card::{Keywords, Types};
+use beryl_engine::card::Types;
 use beryl_engine::layout::Queue;
 use beryl_engine::rng::SplitMix64;
-use beryl_engine::state::CombatRole;
 use beryl_engine::two_player::TwoPlayerSeat as _;
 use beryl_engine::{
     AdvanceUntil, Candidates, Choice, Decision, DecisionKind, GameTable, Observation, Opt, Outcome,
@@ -23,9 +22,11 @@ use beryl_engine::{Large, LargeSlot, Layout, Relayout, Small};
 use std::marker::PhantomData;
 
 mod banding;
+mod declare;
 mod swing;
 mod walker;
 
+use declare::{attacking, can_block, declare, follow_up, offered, option};
 use swing::{clock_damage, life, swing_back};
 
 use crate::AgentDecision;
@@ -48,8 +49,8 @@ pub(super) trait Judgments<L: Layout> {
         false
     }
 
-    fn life(_t: &GameTable, s: &State<L>, player: Seat) -> i16 {
-        beryl_engine::SignedNumber::to_i16_saturating(s.player(player).life())
+    fn life(_t: &GameTable, s: &State<L>, player: Seat) -> i64 {
+        beryl_engine::Number::to_i64(s.player(player).life())
     }
 
     fn tapped_risk(_t: &GameTable, _s: &State<L>, _me: Seat, _policy: &Policy<'_, L>) -> i32 {
@@ -72,6 +73,8 @@ const DEAD_ON_BOARD: i32 = 2_000;
 enum Declare<L: Layout = Small> {
     /// Attack with a creature, the player (`None`) or a planeswalker.
     Attack(L::Slot, Option<L::Slot>),
+    /// Attack with an entire stacked or interchangeable group, the player or a planeswalker.
+    AttackAll(L::Slot, Option<L::Slot>),
     /// Start (`slot == first`) or join (`slot != first`) an attacking band.
     Band {
         slot: L::Slot,
@@ -128,6 +131,7 @@ impl Plan<Small> {
                 .iter()
                 .map(|&d| match d {
                     Declare::Attack(a, p) => Declare::Attack(slot(a), p.map(slot)),
+                    Declare::AttackAll(a, p) => Declare::AttackAll(slot(a), p.map(slot)),
                     Declare::Band {
                         slot: a,
                         first,
@@ -281,7 +285,15 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
     fn attack_plans(&self, start: &State<L>, d: &Decision<L>) -> Vec<Vec<Declare<L>>> {
         // A creature without power deals nothing.
         let attackers = offered(start, d, |o| match o {
-            Opt::Attack { slot, band: None }
+            Opt::Attack { slot, band: None } | Opt::AttackAll(slot)
+                if { start.derived(slot).power } > <L::Pt as beryl_engine::Number>::ZERO =>
+            {
+                Some(slot)
+            }
+            _ => None,
+        });
+        let attack_all = offered(start, d, |o| match o {
+            Opt::AttackAll(slot)
                 if { start.derived(slot).power } > <L::Pt as beryl_engine::Number>::ZERO =>
             {
                 Some(slot)
@@ -299,6 +311,9 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
         for target in self.defenders(start) {
             for (i, &a) in attackers.iter().enumerate() {
                 plans.push(vec![Declare::Attack(a, target)]);
+                if start.multiplicity(a) > 1 && attack_all.contains(&a) {
+                    plans.push(vec![Declare::AttackAll(a, target)]);
+                }
                 for &b in &attackers[i + 1..] {
                     plans.push(vec![Declare::Attack(a, target), Declare::Attack(b, target)]);
                 }
@@ -324,9 +339,12 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
                     attackers
                         .iter()
                         .filter(|&&a| {
-                            !kills
-                                .iter()
-                                .any(|k| matches!(k, Declare::Attack(b, _) if *b == a))
+                            !kills.iter().any(|k| {
+                                matches!(
+                                    k,
+                                    Declare::Attack(b, _) | Declare::AttackAll(b, _) if *b == a
+                                )
+                            })
                         })
                         .map(|&a| Declare::Attack(a, None)),
                 );
@@ -357,33 +375,47 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
     /// Just enough power at each of the opponent's planeswalkers to kill it, the most
     /// valuable first: the weakest attacker that kills it alone, or the strongest together.
     fn walker_kills(&self, s: &State<L>, attackers: &[L::Slot]) -> Vec<Declare<L>> {
-        use beryl_engine::{Number as _, SignedNumber as _};
+        use beryl_engine::Number as _;
         let p = self
             .policy
             .view(self.t, Observation::new(s, self.me), self.me, true);
         let mut walkers: Vec<L::Slot> = self.defenders(s).into_iter().flatten().collect();
         walkers.sort_by_key(|&w| -p.value(w));
-        let power = |a: L::Slot| s.derived(a).power.to_i32_saturating().max(0);
+        let power = |a: L::Slot| s.derived(a).power.to_i64().max(0);
+        let stack_power = |a: L::Slot| {
+            let mult = i64::try_from(s.multiplicity(a)).unwrap_or(i64::MAX);
+            power(a).saturating_mul(mult)
+        };
         let mut free = attackers.to_vec();
-        free.sort_by_key(|&a| power(a));
+        free.sort_by_key(|&a| stack_power(a));
         let mut plan = Vec::new();
         for w in walkers {
-            let loyalty =
-                i32::try_from(s.object(w).counters().loyalty.to_i64()).unwrap_or(i32::MAX);
+            let loyalty = s.object(w).counters().loyalty.to_i64();
             if let Some(i) = free.iter().position(|&a| power(a) >= loyalty) {
                 plan.push(Declare::Attack(free.remove(i), Some(w)));
                 continue;
             }
-            let total: i32 = free.iter().map(|&a| power(a)).sum();
+            if let Some(i) = free.iter().position(|&a| stack_power(a) >= loyalty) {
+                plan.push(Declare::AttackAll(free.remove(i), Some(w)));
+                continue;
+            }
+            let total: i64 = free
+                .iter()
+                .map(|&a| stack_power(a))
+                .fold(0i64, i64::saturating_add);
             if total < loyalty {
                 continue;
             }
-            let mut dealt = 0;
+            let mut dealt: i64 = 0;
             while dealt < loyalty
                 && let Some(a) = free.pop()
             {
-                dealt += power(a);
-                plan.push(Declare::Attack(a, Some(w)));
+                dealt = dealt.saturating_add(stack_power(a));
+                if s.multiplicity(a) > 1 {
+                    plan.push(Declare::AttackAll(a, Some(w)));
+                } else {
+                    plan.push(Declare::Attack(a, Some(w)));
+                }
             }
         }
         plan
@@ -421,25 +453,43 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
     /// Chump blocks, the cheapest blocker in front of the strongest attacker it can block,
     /// until what gets through no longer kills us.
     fn chumps(&self, s: &State<L>, blockers: &[L::Slot], attackers: &[L::Slot]) -> Vec<Declare<L>> {
-        use beryl_engine::SignedNumber as _;
+        use beryl_engine::Number as _;
+        const MAX_CHUMPS: usize = 32;
         let p = self
             .policy
             .view(self.t, Observation::new(s, self.me), self.me, true);
-        let power = |a: L::Slot| s.derived(a).power.to_i32_saturating().max(0);
+        let power = |a: L::Slot| s.derived(a).power.to_i64().max(0);
         let mut attackers = attackers.to_vec();
-        attackers.sort_by_key(|&a| -power(a));
-        let mut free = blockers.to_vec();
-        free.sort_by_key(|&b| p.value(b));
-        let mut through: i32 = attackers.iter().map(|&a| power(a)).sum();
-        let life = s.player(self.me).life().to_i32_saturating();
+        attackers.sort_by_key(|&a| std::cmp::Reverse(power(a)));
+        let mut free: Vec<(L::Slot, u64)> =
+            blockers.iter().map(|&b| (b, s.multiplicity(b))).collect();
+        free.sort_by_key(|&(b, _)| p.value(b));
+        let mut through: i64 = attackers
+            .iter()
+            .map(|&a| {
+                let mult = i64::try_from(s.multiplicity(a)).unwrap_or(i64::MAX);
+                power(a).saturating_mul(mult)
+            })
+            .fold(0i64, i64::saturating_add);
+        let life = s.player(self.me).life().to_i64();
         let mut plan = Vec::new();
         for a in attackers {
-            if through < life {
-                break;
+            let mut atk_count = s.multiplicity(a);
+            while through >= life && atk_count > 0 && plan.len() < MAX_CHUMPS {
+                let Some(i) = free.iter().position(|&(b, _)| can_block(s, b, a)) else {
+                    break;
+                };
+                let b = free[i].0;
+                plan.push(Declare::Block(b, a));
+                through = through.saturating_sub(power(a));
+                atk_count -= 1;
+                free[i].1 -= 1;
+                if free[i].1 == 0 {
+                    free.remove(i);
+                }
             }
-            if let Some(i) = free.iter().position(|&b| can_block(s, b, a)) {
-                plan.push(Declare::Block(free.remove(i), a));
-                through -= power(a);
+            if through < life || plan.len() >= MAX_CHUMPS {
+                break;
             }
         }
         plan
@@ -644,16 +694,14 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
         let mine = J::life(self.t, s, me);
         // Their creatures are a clock on us, the more so the lower our life.
         e = e.saturating_sub(clock_damage(s, me).saturating_mul(if mine <= 10 { 3 } else { 1 }));
-        e = e.saturating_add(i64::from(
-            life(mine) - life(J::life(self.t, s, me.opponent())),
-        ));
+        e = e.saturating_add(life(mine).saturating_sub(life(J::life(self.t, s, me.opponent()))));
         // After our attack, our attackers stay tapped through their turn; after our blocks,
         // all of ours untap before they attack again.
         let back = swing_back(s, me, !ours, mine <= 5);
-        let to_us = if back >= i32::from(mine) {
-            DEAD_ON_BOARD
+        let to_us = if back >= mine {
+            i64::from(DEAD_ON_BOARD)
         } else {
-            life(mine) - life(mine - back as i16)
+            life(mine).saturating_sub(life(mine.saturating_sub(back)))
         };
         // Or they swing at a planeswalker of ours instead.
         let to_walker = s
@@ -663,10 +711,10 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
                 s.controller(w) == me && s.derived(w).types.intersects(Types::PLANESWALKER)
             })
             .map(|&w| {
-                if i64::from(back) >= beryl_engine::Number::to_i64(s.object(w).counters().loyalty) {
-                    p.value(w)
+                if back >= beryl_engine::Number::to_i64(s.object(w).counters().loyalty) {
+                    i64::from(p.value(w))
                 } else {
-                    6i32.saturating_mul(back)
+                    6i64.saturating_mul(back)
                 }
             })
             .max()
@@ -676,124 +724,8 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
         } else {
             0
         };
-        e.saturating_sub(i64::from(to_us.max(to_walker)))
+        e.saturating_sub(to_us.max(to_walker))
             .saturating_sub(i64::from(risk))
             .clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
     }
-}
-
-/// The choice that makes declaration `want` at decision `d`: its creature, or one
-/// interchangeable with it; for [`Declare::Every`], any attacker with power. `None` when it
-/// is no longer legal.
-fn declare<L: Layout>(s: &State<L>, d: &Decision<L>, want: Declare<L>) -> Option<Choice> {
-    let Candidates::Options(options) = &d.candidates else {
-        return None;
-    };
-    options
-        .iter()
-        .position(|&o| match (want, o) {
-            (
-                Declare::Attack(a, _),
-                Opt::Attack {
-                    slot: b,
-                    band: None,
-                },
-            )
-            | (Declare::Block(a, _), Opt::Block(b)) => like(s, a, b),
-            (
-                Declare::Band {
-                    slot: a, first: f, ..
-                },
-                Opt::Attack {
-                    slot: b,
-                    band: Some(g),
-                },
-            ) => {
-                like(s, a, b)
-                    && ((a == f && b == g)
-                        || (a != f && (f == g || s.definition(f).key() == s.definition(g).key())))
-            }
-            (
-                Declare::Every(_),
-                Opt::Attack {
-                    slot: b,
-                    band: None,
-                },
-            ) => {
-                let power = s.derived(b).power;
-                power > <L::Pt as beryl_engine::Number>::ZERO
-            }
-            _ => false,
-        })
-        .map(|i| Choice(i as u16))
-}
-
-/// The answer to the question that follows declaring `d`: what it attacks or blocks.
-fn follow_up<L: Layout>(d: Declare<L>) -> Opt<L> {
-    match d {
-        Declare::Attack(_, target) | Declare::Band { target, .. } | Declare::Every(target) => {
-            Opt::Defender(target)
-        }
-        Declare::Block(_, a) => Opt::Object(a),
-    }
-}
-
-/// Every creature of ours a decision's options could declare: the ones it names, and those
-/// interchangeable with one, which the engine offers as the same option (§7.2).
-fn offered<L: Layout>(
-    s: &State<L>,
-    d: &Decision<L>,
-    pick: impl Fn(Opt<L>) -> Option<L::Slot>,
-) -> Vec<L::Slot> {
-    let Candidates::Options(options) = &d.candidates else {
-        return Vec::new();
-    };
-    let named: Vec<L::Slot> = options.iter().filter_map(|&o| pick(o)).collect();
-    s.battlefield()
-        .iter()
-        .copied()
-        .filter(|&c| named.iter().any(|&n| like(s, n, c)))
-        .filter(|&c| matches!(s.object(c).combat(), CombatRole::None))
-        .collect()
-}
-
-/// Whether two creatures are interchangeable: the same card, the same power and toughness.
-fn like<L: Layout>(s: &State<L>, a: L::Slot, b: L::Slot) -> bool {
-    a == b
-        || (s.controller(a) == s.controller(b)
-            && s.definition(a).key() == s.definition(b).key()
-            && { s.derived(a).power } == { s.derived(b).power }
-            && { s.derived(a).toughness } == { s.derived(b).toughness }
-            && s.object(a).is_tapped() == s.object(b).is_tapped())
-}
-
-/// Whether `blocker` could block `attacker`, by evasion
-/// ([CR 702.9b](https://yawgatog.com/resources/magic-rules/#R7029b)): "A creature with
-/// flying can't be blocked except by creatures with flying and/or reach."
-fn can_block<L: Layout>(s: &State<L>, blocker: L::Slot, attacker: L::Slot) -> bool {
-    let has = |slot: L::Slot, k: Keywords| s.derived(slot).keywords.intersects(k);
-    !has(attacker, Keywords::FLYING) || has(blocker, Keywords::FLYING.union(Keywords::REACH))
-}
-
-/// The opponent's creatures attacking `me`.
-fn attacking<L: Layout>(s: &State<L>, me: Seat) -> Vec<L::Slot> {
-    s.battlefield()
-        .iter()
-        .copied()
-        .filter(|&a| s.controller(a) != me && s.object(a).is_attacking())
-        .collect()
-}
-
-/// The choice naming `want` among a decision's candidates.
-fn option<L: Layout>(d: &Decision<L>, want: Opt<L>) -> Option<Choice> {
-    match &d.candidates {
-        Candidates::Options(_) | Candidates::Catalog(_) => {
-            d.candidates.options().position(|o| o == want)
-        }
-        Candidates::Objects(_) => match want {
-            Opt::Object(slot) => d.object_candidates().position(|s| s == slot),
-            _ => None,
-        },
-    }
-    .map(|i| Choice(i as u16))
 }

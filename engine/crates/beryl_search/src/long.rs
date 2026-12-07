@@ -1975,9 +1975,9 @@ fn keys<L: Layout>(
         let mut h = DefaultHasher::new();
         d.player.hash(&mut h);
         d.kind.hash(&mut h);
-        let named = |slot: L::Slot, shows: bool| -> (Option<L::Slot>, u8) {
+        let named = |slot: L::Slot, shows: bool| -> (Option<L::Slot>, usize) {
             if !known.contains(slot) && (shows || world.knows(viewer, slot)) {
-                (None, world.definition(slot).key().index() as u8)
+                (None, world.definition(slot).key().index())
             } else {
                 (Some(slot), 0)
             }
