@@ -750,6 +750,8 @@ def main(args: list[str]) -> int:
             return build()
         case ["client-clippy", "build"]:
             return clippy_build()
+        case ["client-windows-build", "build"]:
+            return client_windows.build(WORKSPACE)
         case ["client-frame-trend", "list" | "next"]:
             from . import client_frame_trend
 

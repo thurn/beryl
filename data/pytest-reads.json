@@ -388,6 +388,9 @@
     "tools/tests/test_release_build.py": [
       "tools/src/beryl_tools/client/release_images.json"
     ],
+    "tools/tests/test_windows_cross.py": [
+      "ignite/checks/client.toml"
+    ],
     "tools/tests/test_words_ops.py": [
       "client/crates",
       "data/words-ops-allowlist.json"

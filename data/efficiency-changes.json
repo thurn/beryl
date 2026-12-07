@@ -1675,5 +1675,10 @@
     "label": "Cut `[family.script]` CPU by 67.5% (381.0 to 123.7 CPU-s for `beryl_cli script-check`, 363.9 to 118.4 CPU-s for `specs-check`): added empty and field-only fast paths to `beryl_kernel::counters::CountersOf::iter` so objects without table-backed counters stop scanning every `CounterKind::ALL` variant; replaced `.counters(slot).iter().any(...)` in `beryl_session::protocol::build::{impending, stunned}` with direct `.get(...)` lookups and `slots_by_id` with `Bitboard::sorted`; restored `opt-level = 1` for `beryl_protocol` and `beryl_messages` in `engine/Cargo.toml`'s `[profile.test]` while keeping `beryl_session` and other upper-layer crates at `opt-level = 0`; and removed `data/client/fixtures.json` from `[family.script].inputs` in `ignite/checks/script.toml` so fixture-only edits invalidate only `script:fixtures/*` checks rather than all card moments.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Declared `[product.client-windows-build]` (`compiles = true`, `outputs = [\"client/target/windows-build\"]`, `list_needs = [\"python-env\"]`), replaced broad `engine/crates/**` and `engine/cards/**` inputs in `[family.client-windows-build]` with `crate-lib:beryl_client` so unrelated crates and `tests/`/`benches/`/`examples/` edits do not invalidate the Windows cross-build, and passed `--config` overrides (`windows_cross.CHECK_PROFILE_CONFIG`) in `beryl_tools.ignite.client_windows` to disable debuginfo (`profile.dev.debug=0`) and dependency optimization (`opt-level=0`, keeping card-store build-script crates at `opt-level=1`) without affecting release bundles or Windows compile/link error detection. Measured on cygnus: cold `client-windows-build` dropped from 2,835.94 to 1,096.20 CPU-seconds (-61.3%, 4,679.0 to 1,354.1 unit-seconds), warm single-crate edit (`kit_scene/src/lib.rs`) dropped from 28.57 to 25.25 CPU-seconds (-11.6%, 45.56 to 17.96 s wall), and warm no-op replay dropped from 1.60 to 1.00 CPU-seconds.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

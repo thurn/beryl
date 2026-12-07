@@ -216,8 +216,40 @@ def environment(base: dict[str, str] | None = None) -> dict[str, str]:
     return env
 
 
+# Cargo `--config` overrides for the `client-windows-build` check: the binary is compiled and
+# linked to catch Windows-only errors and is never executed, so debuginfo and dependency
+# optimization only waste CPU (including C++ `ctt-*` and C `zstd-sys` build scripts). The
+# card-store build-script crates stay at opt-level 1 so the per-set `cards_*` scripts stay fast.
+_CHECK_OPT0_PACKAGES: tuple[str, ...] = (
+    '"*"',
+    "app_client",
+    "beryl_inspect",
+    "ctt",
+    "ctt-astcenc",
+    "ctt-bc7f",
+    "ctt-etcpak",
+    "fast_image_resize",
+    "fearless_simd",
+    "half",
+    "miniz_oxide",
+)
+CHECK_PROFILE_CONFIG: tuple[str, ...] = tuple(
+    [
+        "profile.dev.debug=0",
+        *(f"profile.dev.package.{pkg}.opt-level=0" for pkg in _CHECK_OPT0_PACKAGES),
+        *(
+            f"profile.dev.package.{pkg}.opt-level=1"
+            for pkg in ("beryl_card_build", "beryl_card_store", "serde_json")
+        ),
+    ]
+)
+
+
 def build_command(
-    release: bool, target_dir: Path | None = None, features: tuple[str, ...] = ()
+    release: bool,
+    target_dir: Path | None = None,
+    features: tuple[str, ...] = (),
+    config: tuple[str, ...] = (),
 ) -> list[str]:
     """`cargo xwin build` of the `beryl` binary. Cargo's `--config` and the linker setting of
     `.cargo/config.toml` (`rust-lld.exe`, a name only a Windows machine has) are overridden by
@@ -227,6 +259,8 @@ def build_command(
         command.append("--release")
     if target_dir is not None:
         command += ["--target-dir", str(target_dir)]
+    for setting in config:
+        command += ["--config", setting]
     return [*command, "-p", "beryl_client", "--bin", "beryl", *features]
 
 
