@@ -315,12 +315,14 @@ impl Client {
             timing(OwnStep::TrayLifts { sorted: false })
         };
         let moves = Moves { into, back, relaid };
-        // A pile's viewer covers the table, and so, on a manual table, do the guided start's
-        // opening and the banner of a frozen table, whose cards take no press.
+        // A pile's viewer covers the table, and so do the guided start's opening, the banner of a
+        // frozen table and a sheet that replaces the table (such as Settings), whose cards take no
+        // press and over which no arrow is drawn.
         let covered = (self.features.viewer().open().is_some()
             && matches!(self.features.screen, Screen::Game | Screen::Table))
             || self.guided_start()
-            || self.table_frozen();
+            || self.table_frozen()
+            || !self.table_shown();
         self.show
             .place_shows(&self.features.screen_cards.placements, moves, covered);
     }
