@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import time
+from itertools import chain
 from pathlib import Path
 from typing import Callable
 
@@ -32,7 +33,7 @@ from .store import Store
 
 
 def check_secrets(args: argparse.Namespace) -> int:
-    """Prints which keys are present and which are missing, never a value. Exits 0 even when
+    """Reports release configuration and owner setup keys by name. Exits 0 even when
     nothing is configured, so a scheduled run files no failure."""
     try:
         have = secrets.load()
@@ -40,10 +41,11 @@ def check_secrets(args: argparse.Namespace) -> int:
         print(f"publish: {e}", file=sys.stderr)
         return 1
     print(f"secrets file: {have.source}")
-    for key in secrets.KNOWN_KEYS:
+    for key in chain(secrets.KNOWN_KEYS, secrets.SETUP_KEYS):
         print(f"{'present' if have.has(key) else 'missing'}: {key}")
-    if have.missing():
-        print("not configured: " + ", ".join(have.missing()))
+    missing = have.missing()
+    if missing:
+        print("not configured: " + ", ".join(missing))
     return 0
 
 

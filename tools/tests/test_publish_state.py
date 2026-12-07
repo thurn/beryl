@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta, timezone
 
+from beryl_tools import secrets
 from beryl_tools.publish import cli as publish_cli
+from beryl_tools.publish.pack_windows import SECRETS_KEYS as WINDOWS_SIGNING_KEYS
 from beryl_tools.publish.state import STATE_KEY, ChannelState, Conflict
 from beryl_tools.publish.store import MemoryStore, PreconditionFailed, MUST_NOT_EXIST
 
@@ -117,3 +119,24 @@ def test_check_secrets_runs_unconfigured(monkeypatch, tmp_path, capsys) -> None:
     monkeypatch.setenv("BERYL_SECRETS", str(tmp_path / "none.toml"))
     assert publish_cli.check_secrets(None) == 0  # type: ignore
     assert "not configured" in capsys.readouterr().out
+
+
+def test_check_secrets_reports_release_key_names(monkeypatch, capsys) -> None:  # type: ignore
+    monkeypatch.setattr(
+        secrets,
+        "load",
+        lambda: secrets.fake(
+            dict.fromkeys((*WINDOWS_SIGNING_KEYS, "manifest_public_key"), "fake-value")
+        ),
+    )
+    assert publish_cli.check_secrets(None) == 0  # type: ignore
+    lines = capsys.readouterr().out.splitlines()
+    missing = next(line for line in lines if line.startswith("not configured:"))
+    for key in (*WINDOWS_SIGNING_KEYS, "manifest_public_key"):
+        assert f"present: {key}" in lines
+    for key in ("sentry_dsn", "posthog_project_key", "public_host"):
+        assert f"missing: {key}" in lines
+        assert key not in missing
+    assert all(
+        "fake-value" not in line and "azure_metadata_path" not in line for line in lines
+    )

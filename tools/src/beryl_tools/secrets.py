@@ -19,8 +19,7 @@ import tomllib
 from pathlib import Path
 from typing import Any, Mapping
 
-# Every key any publishing tool reads, so that `check-secrets` is complete from the start. An
-# unknown key in the file is tolerated.
+# Keys the release tools can read from the file. Unknown keys are tolerated.
 KNOWN_KEYS: tuple[str, ...] = (
     "r2_account_id",
     "r2_bucket",
@@ -41,10 +40,16 @@ KNOWN_KEYS: tuple[str, ...] = (
     "sentry_org",
     "sentry_project",
     "sentry_token",
-    "posthog_host",
     "posthog_app_host",
     "posthog_project",
     "posthog_key",
+)
+
+# The owner supplies these for copying into the client's constants during release setup.
+SETUP_KEYS: tuple[str, ...] = (
+    "manifest_public_key",
+    "sentry_dsn",
+    "posthog_project_key",
     "public_host",
 )
 
