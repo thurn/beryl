@@ -81,18 +81,6 @@
     "client:screen/table/you/375x647/@150": {
       "text-fits": 1
     },
-    "client:story/app_client/failure-game-stopped-phone/you/375x647/@150": {
-      "on-screen": 2,
-      "text-fits": 1
-    },
-    "client:story/app_client/failure-save-failed-phone/you/375x647/@150": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
-    "client:story/app_client/failure-save-not-restored-phone/you/375x647/@150": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
     "client:story/game_hud/cycling-land-ways-drag-phone/you/375x647/@150": {
       "text-overlap": 6
     },

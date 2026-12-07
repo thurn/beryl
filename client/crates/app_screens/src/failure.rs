@@ -80,9 +80,10 @@ pub enum Press {
     Resume,
 }
 
-/// The notice's panel for `failure`. Only `GameStopped` carries the `Resume` button.
+/// The notice's panel for `failure`, at most `max_width` points wide so it stays inside the
+/// window's safe area. Only `GameStopped` carries the `Resume` button.
 #[must_use]
-pub fn notice(failure: Failure) -> Element {
+pub fn notice(failure: Failure, max_width: f32) -> Element {
     let mut notice = row()
         .name(NOTICE)
         .background(color::TIMING_REFUSAL)
@@ -91,6 +92,7 @@ pub fn notice(failure: Failure) -> Element {
         .gap(size::TIMING_REFUSAL_PADDING_X)
         .align_items(Align::Center)
         .min_height(size::ICON_BUTTON)
+        .max_width(max_width)
         .on_press(Press::Dismiss)
         .child(text(failure.text()).style(type_style::TIMING_REFUSAL));
     if failure == Failure::GameStopped {
@@ -99,7 +101,8 @@ pub fn notice(failure: Failure) -> Element {
         let mut resume = button(RESUME)
             .on_press(Press::Resume)
             .height(size::ICON_BUTTON)
-            .min_width(0.0);
+            .min_width(0.0)
+            .shrink(0.0);
         resume.style.padding = [0.0, size::BUTTON_PADDING, 0.0, size::BUTTON_PADDING];
         notice = notice.child(resume);
     }
@@ -119,14 +122,21 @@ pub fn band(height: f32) -> f32 {
     height + 2.0 * space::S
 }
 
-/// Where the notice goes on a screen `width` wide whose safe area starts `safe_top` down, when
-/// it takes a band `band` high (zero off a phone): at the middle of the top edge, in its band,
-/// or where the corner's gear stands from the top.
+/// Maximum width of a notice inside a safe area `safe_width` points wide, leaving a small
+/// margin on each side.
 #[must_use]
-pub fn look(width: f32, safe_top: f32, band: f32) -> FloatLook {
+pub fn max_width(safe_width: f32) -> f32 {
+    (safe_width - 2.0 * space::S).max(0.0)
+}
+
+/// Where the notice goes in a safe area spanning `safe_left..safe_left + safe_width` whose top
+/// starts `safe_top` down, when it takes a band `band` high (zero off a phone): at the middle of
+/// the top edge, in its band, or where the corner's gear stands from the top.
+#[must_use]
+pub fn look(safe_left: f32, safe_width: f32, safe_top: f32, band: f32) -> FloatLook {
     let gap = if band > 0.0 { space::S } else { GEAR_INSET };
     FloatLook {
-        point: Vec2::new(width * 0.5, safe_top - band + gap),
+        point: Vec2::new(safe_left + safe_width * 0.5, safe_top - band + gap),
         anchor: Vec2::new(0.5, 0.0),
         ..FloatLook::default()
     }

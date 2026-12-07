@@ -15,8 +15,13 @@ use kit_ui::element::floats;
 impl Client {
     /// Shows the notice for `failure` in place of any notice already shown.
     pub(super) fn show_failure(&mut self, failure: Failure) {
-        self.layer
-            .float(floats::FAILURE, Some(failure::notice(failure)));
+        let window = self.layout_window();
+        let safe_width =
+            (window.size.width - window.safe_area.left - window.safe_area.right).max(0.0);
+        self.layer.float(
+            floats::FAILURE,
+            Some(failure::notice(failure, failure::max_width(safe_width))),
+        );
         self.make_room_for_failure();
     }
 
@@ -42,9 +47,16 @@ impl Client {
     /// desktop game screens where the notice would cover the opponent's step stops, places it
     /// centred below the opponent's life orb instead.
     pub(super) fn place_failure(&mut self) {
-        let (band, width) = (self.failure_band(), self.window.size.width);
+        let band = self.failure_band();
         let window = self.layout_window();
-        let mut look = failure::look(width, window.safe_area.top, band);
+        let safe_width =
+            (window.size.width - window.safe_area.left - window.safe_area.right).max(0.0);
+        let mut look = failure::look(
+            window.safe_area.left,
+            safe_width,
+            window.safe_area.top,
+            band,
+        );
         if band == 0.0
             && self.features.screen == Screen::Game
             && let Some(notice) = self.layer.float_size(floats::FAILURE)
