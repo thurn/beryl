@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 ROOT: Path = Path(__file__).resolve().parents[2]
-TESTS: Path = ROOT / "tools" / "worker" / "intake" / "test"
+TEST_FILE: Path = ROOT / "tools" / "worker" / "intake" / "test" / "worker.test.mjs"
 
 
 def test_intake_worker_node_tests_pass() -> None:
@@ -19,7 +19,7 @@ def test_intake_worker_node_tests_pass() -> None:
     if not node:
         pytest.skip("node is not installed, so the intake Worker's tests cannot run")
     result = subprocess.run(
-        [node, "--test", str(TESTS)],
+        [node, "--test", str(TEST_FILE)],
         cwd=ROOT,
         capture_output=True,
         text=True,
