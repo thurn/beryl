@@ -247,7 +247,7 @@ fn an_amount_is_divided_among_recipients() {
         )
     );
     let share = |n: u8, on: ObjectId| Click::Number {
-        n,
+        n: u64::from(n),
         on: Some(card(on)),
     };
     assert!(

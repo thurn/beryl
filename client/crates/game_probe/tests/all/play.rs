@@ -473,6 +473,7 @@ fn a_step_about_an_ability_the_view_did_not_number_does_not_stop_the_show() {
         manual: None,
         targets: Vec::new(),
         x: 0,
+        count: 1,
     };
     start.view.stack.push(ability.clone());
     let mut after = start.clone();
@@ -519,6 +520,7 @@ fn a_later_script_finds_the_ability_an_earlier_script_numbered() {
         manual: None,
         targets: Vec::new(),
         x,
+        count: 1,
     };
     let mut emerged = start.clone();
     emerged.view.stack.push(ability(0));

@@ -33,7 +33,7 @@ use kit_ui::element::{
 use kit_ui::widgets::button;
 
 /// The mana symbols, in the order the web's `POOL_SYMBOLS` shows them, with each one's amount.
-fn mana(pool: ManaPool) -> [(&'static str, u32); 6] {
+fn mana(pool: ManaPool) -> [(&'static str, u64); 6] {
     [
         ("W", pool.white),
         ("U", pool.blue),
@@ -102,7 +102,7 @@ fn mana_button(
     target: f32,
     words: &Words,
 ) -> Option<Element> {
-    let total: u32 = mana(player.mana).iter().map(|&(_, count)| count).sum();
+    let total: u64 = mana(player.mana).iter().map(|&(_, count)| count).sum();
     let counters = player
         .named_counters
         .iter()
@@ -116,7 +116,7 @@ fn mana_button(
     let mut element = element
         .name(&words.format(&Msg::table_pools_mana_button(
             whose.as_str(),
-            i64::from(total),
+            i64::try_from(total).unwrap_or(i64::MAX),
         )))
         .width(metrics.pool_width)
         .min_height(size::ICON_BUTTON.max(target))
@@ -231,8 +231,11 @@ fn whose(side: Side, words: &Words) -> String {
 }
 
 /// The name of the button of the counter `name` holding `count`.
-fn counter_name_of(name: &str, count: u32, words: &Words) -> String {
-    words.format(&Msg::table_pools_counter(name, i64::from(count)))
+fn counter_name_of(name: &str, count: u64, words: &Words) -> String {
+    words.format(&Msg::table_pools_counter(
+        name,
+        i64::try_from(count).unwrap_or(i64::MAX),
+    ))
 }
 
 /// `side`'s state in `view`.
@@ -278,7 +281,7 @@ fn pool(player: &PlayerState, side: Side, position: Vec2, adjust: bool, words: &
 fn entries(
     player: &PlayerState,
     adjust: bool,
-) -> impl Iterator<Item = (String, u32, String, bool)> {
+) -> impl Iterator<Item = (String, u64, String, bool)> {
     let mana = (mana(player.mana).into_iter())
         .filter(move |&(_, count)| adjust || count > 0)
         .map(|(symbol, count)| {
@@ -295,7 +298,7 @@ fn entries(
             let words = format!("{} {}", counter.name, counter.count);
             (
                 counter.name.clone(),
-                u32::try_from(counter.count).unwrap_or(0),
+                u64::try_from(counter.count).unwrap_or(0),
                 words,
                 false,
             )

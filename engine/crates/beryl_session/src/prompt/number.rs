@@ -48,7 +48,7 @@ pub(crate) struct Number {
 /// A number the decision offers.
 #[derive(Clone, Debug)]
 struct Value {
-    n: u8,
+    n: u64,
     /// Its candidate.
     index: u16,
     /// What it means, where it means more than itself: the total cost an X makes.
@@ -98,11 +98,11 @@ impl Number {
     }
 
     /// Pays the first `n` Phyrexian symbols with life and the rest with mana.
-    fn pay_first_with_life(&mut self, n: u8) {
+    fn pay_first_with_life(&mut self, n: u64) {
         let mut left = n;
         for (symbol, life) in &mut self.symbols {
             *life = is_phyrexian(symbol) && left > 0;
-            left -= u8::from(*life);
+            left -= u64::from(*life);
         }
     }
 
@@ -174,7 +174,7 @@ impl Number {
             caption: match self.purpose {
                 Purpose::CombatDamage => Msg::literal(value.n.to_string()),
                 Purpose::PhyrexianCost => Msg::default(),
-                _ => Msg::prompt_x_value(i64::from(value.n)),
+                _ => Msg::prompt_x_value(i64::try_from(value.n).unwrap_or(i64::MAX)),
             },
             enabled: true,
             primary: true,

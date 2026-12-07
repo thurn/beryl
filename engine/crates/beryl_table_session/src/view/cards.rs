@@ -88,11 +88,12 @@ impl<'a> CardProjection<'a> {
             .and_then(|face| face.oracle_text.as_deref())
             .unwrap_or_default();
         Some(TableCardCommands {
-            base_stats: self
-                .card
-                .stats
-                .or_else(|| self.printed_stats())
-                .map(|(power, toughness)| PowerToughness { power, toughness }),
+            base_stats: self.card.stats.or_else(|| self.printed_stats()).map(
+                |(power, toughness)| PowerToughness {
+                    power: i64::from(power),
+                    toughness: i64::from(toughness),
+                },
+            ),
             counter_names: facts::quick_counter_names(type_line, oracle_text),
             auto_attach,
             flows,
@@ -156,7 +157,7 @@ impl<'a> CardProjection<'a> {
             Card::Named(_) | Card::Hidden => {}
         }
         object.tapped = card.tapped;
-        object.damage = card.damage;
+        object.damage = i64::from(card.damage);
         object.note.clone_from(&card.note);
         object.attached_to = card.attached_to.and_then(|id| slots.get(id));
         object.doesnt_untap = card.doesnt_untap;
@@ -164,12 +165,12 @@ impl<'a> CardProjection<'a> {
             if let Some(kind) = Counter::named(name) {
                 object.counters.push(CounterView {
                     kind,
-                    count: *count,
+                    count: i64::from(*count),
                 });
             } else {
                 object.named_counters.push(NamedCounter {
                     name: name.clone(),
-                    count: *count,
+                    count: i64::from(*count),
                 });
             }
         }
@@ -212,7 +213,10 @@ impl<'a> CardProjection<'a> {
             counter(card, "+1/+1"),
             counter(card, "-1/-1"),
         )
-        .map(|(power, toughness)| PowerToughness { power, toughness });
+        .map(|(power, toughness)| PowerToughness {
+            power: i64::from(power),
+            toughness: i64::from(toughness),
+        });
     }
 }
 

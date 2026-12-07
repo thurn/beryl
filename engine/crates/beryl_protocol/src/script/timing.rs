@@ -225,7 +225,7 @@ fn band_of(act: &Act, found: &Table, before: Option<&Act>) -> Option<u8> {
         .objects
         .get(source)
         .and_then(|object| object.pt)
-        .map_or(i32::try_from(*amount).unwrap_or(i32::MAX), |pt| pt.power);
+        .map_or(i64::try_from(*amount).unwrap_or(i64::MAX), |pt| pt.power);
     Some(Conventions::get().strike_band(power))
 }
 

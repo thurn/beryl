@@ -18,7 +18,7 @@ use kit_ui::element::{Align, Element, Justify, Span, TextAlign, holder, text};
 /// is drawn on a panel unless it says otherwise, and the total stands on its orb with none.
 pub(super) fn life_total(
     side: Side,
-    life: i32,
+    life: i64,
     (target, passes, look): (bool, bool, LifeLook),
 ) -> Element {
     let mut element = Element::new(Role::Player)
@@ -79,7 +79,7 @@ pub(super) fn pool_text(pool: ManaPool) -> Element {
 
 /// Each kind of mana in `pool`, with how much of it there is, in the order W, U, B, R, G and
 /// then colorless, leaving out the kinds there is none of.
-fn entries(pool: ManaPool) -> impl Iterator<Item = (u32, char)> {
+fn entries(pool: ManaPool) -> impl Iterator<Item = (u64, char)> {
     [
         (pool.white, 'W'),
         (pool.blue, 'U'),
@@ -95,7 +95,7 @@ fn entries(pool: ManaPool) -> impl Iterator<Item = (u32, char)> {
 /// By how much `side`'s life total changed, with its sign, as "-1". Its name in the tree also
 /// says whose total it is, as "Opponent -1", so that both players' changes, which stand side
 /// by side in the tree, are told apart when both lose the same amount at once.
-pub(super) fn life_change(side: Side, by: i32, words: &Words) -> Element {
+pub(super) fn life_change(side: Side, by: i64, words: &Words) -> Element {
     let mut element = text(&format!("{} {by:+}", whose(side)))
         .style(type_style::TITLE)
         // A float is a top-level element, which gets a panel unless its fill and border are
@@ -110,8 +110,8 @@ pub(super) fn life_change(side: Side, by: i32, words: &Words) -> Element {
 
 /// `by` with its sign, as the number that floats up from a life total reads. The text is
 /// formatted when the view is built, never per frame.
-pub(super) fn change_text(by: i32, words: &Words) -> String {
-    let how_much = i64::from(by.unsigned_abs());
+pub(super) fn change_text(by: i64, words: &Words) -> String {
+    let how_much = i64::try_from(by.unsigned_abs()).unwrap_or(i64::MAX);
     words.format(&if by < 0 {
         Msg::hud_counts_loss(how_much)
     } else {

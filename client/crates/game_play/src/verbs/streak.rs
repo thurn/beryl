@@ -27,7 +27,7 @@ pub fn play(step: &StepIn<'_>, out: &mut StepOut<'_>) {
             flow: Flow::Stream(*stream),
             from: *from,
             to: *to,
-            amount: *amount,
+            amount: u32::try_from(*amount).unwrap_or(u32::MAX),
             over: step.own,
             curve: step.curve,
             step: step.number,

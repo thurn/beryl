@@ -19,7 +19,7 @@ fn hidden(slot: u16, zone: ZoneName) -> ObjectView {
     ObjectView::hidden(ObjectId(slot), zone, Side::Opponent, Side::Opponent)
 }
 
-fn creature(slot: u16, name: &str, power: i32, toughness: i32) -> ObjectView {
+fn creature(slot: u16, name: &str, power: i64, toughness: i64) -> ObjectView {
     ObjectView {
         types: vec![CardType::Creature],
         pt: Some(PowerToughness { power, toughness }),
@@ -54,6 +54,7 @@ fn spell(slot: u16, targets: Vec<TargetRef>) -> StackItem {
         targets,
         x: 0,
         paid: Vec::new(),
+        count: 1,
     }
 }
 
@@ -74,6 +75,7 @@ fn trigger(source: Option<u16>, name: &str, targets: Vec<TargetRef>) -> StackIte
         manual: None,
         targets,
         x: 0,
+        count: 1,
     }
 }
 
@@ -212,6 +214,7 @@ fn cards_fly_to_where_their_records_put_them() {
         targets: Vec::new(),
         x: 3,
         paid: vec![PaidCost::Kicker],
+        count: 1,
     };
     assert_eq!(
         line(cast(kicked)),

@@ -193,6 +193,7 @@ fn exile_prompt() -> Page {
             manual: None,
             targets: Vec::new(),
             x: 0,
+            count: 1,
         });
     }
     let mut page = page(&[update]);

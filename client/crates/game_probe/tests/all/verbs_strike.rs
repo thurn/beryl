@@ -119,7 +119,7 @@ fn strikes_in(case: &str, at: Option<Subject>, back: bool, damage: i32, profile:
         .iter_mut()
         .find(|object| object.slot == blocker)
     {
-        wall.damage = damage;
+        wall.damage = i64::from(damage);
     }
     after.script = Some(ScriptBuilder::default().beat(acts).build());
     let mut show = show();

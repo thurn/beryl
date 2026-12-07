@@ -284,7 +284,7 @@ const TWO_REPLACEMENTS: Scenario = Scenario::new("Choose replacement effects")
     .library(P1, &[PLAINS; 8]);
 
 /// How many counters the object in `slot` has: here only +1/+1 counters.
-fn counters(play: &Play, slot: ObjectId) -> i32 {
+fn counters(play: &Play, slot: ObjectId) -> i64 {
     play.object(slot).counters.iter().map(|c| c.count).sum()
 }
 

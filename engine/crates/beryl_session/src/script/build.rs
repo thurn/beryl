@@ -368,6 +368,7 @@ impl<'a> Builder<'a> {
                 to,
                 reason,
                 library_top,
+                count: _,
             } => self.zone_change(i, slot, (from, to), reason, library_top, still, cause),
             GameEvent::Draw {
                 player,
@@ -381,12 +382,18 @@ impl<'a> Builder<'a> {
                 counter,
                 amount,
                 amass,
-            } => self.counters(slot, counter, i16::from(amount), amass, cause),
+            } => {
+                let by = i64::try_from(amount).unwrap_or(i64::MAX);
+                self.counters(slot, counter, by, amass, cause);
+            }
             &GameEvent::CountersRemoved {
                 slot,
                 counter,
                 amount,
-            } => self.counters(slot, counter, -i16::from(amount), false, cause),
+            } => {
+                let by = -i64::try_from(amount).unwrap_or(i64::MAX);
+                self.counters(slot, counter, by, false, cause);
+            }
             GameEvent::PlayerCounters {
                 player,
                 name,
@@ -395,10 +402,10 @@ impl<'a> Builder<'a> {
                 self.player_counters(*player, name, *count, said);
             }
             &GameEvent::LifeGain { player, amount } => {
-                self.life(player, i32::try_from(amount).unwrap_or(i32::MAX), cause);
+                self.life(player, i64::try_from(amount).unwrap_or(i64::MAX), cause);
             }
             &GameEvent::LifeLoss { player, amount } => {
-                self.life(player, -i32::from(amount), cause);
+                self.life(player, amount.saturating_neg(), cause);
             }
             GameEvent::Damage {
                 source,
@@ -470,7 +477,7 @@ impl<'a> Builder<'a> {
         &mut self,
         i: usize,
         player: Side,
-        cards: u8,
+        cards: u64,
         slots: Option<&[ObjectId]>,
         still: bool,
         cause: Option<Subject>,
@@ -486,7 +493,7 @@ impl<'a> Builder<'a> {
                 .library
                 .iter()
                 .rev()
-                .take(usize::from(cards))
+                .take(usize::try_from(cards).unwrap_or(usize::MAX))
                 .copied()
                 .collect::<Vec<_>>();
             &inferred
@@ -587,31 +594,32 @@ impl<'a> Builder<'a> {
             .cloned()
     }
 
-    fn player_counters(&mut self, player: Side, name: &str, count: u32, said: Cause) {
+    fn player_counters(&mut self, player: Side, name: &str, count: u64, said: Cause) {
         let mut counters = self.table.player(player).named_counters.clone();
         let index = counters.binary_search_by(|counter| counter.name.as_str().cmp(name));
         let previous = index.map_or(0, |i| counters[i].count);
+        let count_i64 = i64::try_from(count).unwrap_or(i64::MAX);
         match index {
             Ok(i) if count == 0 => {
                 counters.remove(i);
             }
-            Ok(i) => counters[i].count = i64::from(count),
+            Ok(i) => counters[i].count = count_i64,
             Err(i) if count > 0 => counters.insert(
                 i,
                 beryl_protocol::protocol::NamedCounter {
                     name: name.to_owned(),
-                    count: i64::from(count),
+                    count: count_i64,
                 },
             ),
             Err(_) => return,
         }
         let cause = said.subject();
         if name == "energy"
-            && previous != i64::from(count)
+            && previous != count_i64
             && let Some(source) = said.entry().filter(|source| self.stacked(*source))
         {
             let pool = Subject::Player { player };
-            let (from, to) = if previous < i64::from(count) {
+            let (from, to) = if previous < count_i64 {
                 (source, pool)
             } else {
                 (pool, source)
@@ -621,7 +629,7 @@ impl<'a> Builder<'a> {
                     from: Some(from),
                     to,
                     stream: Stream::Energy,
-                    amount: u32::try_from(previous.abs_diff(i64::from(count))).unwrap_or(u32::MAX),
+                    amount: previous.abs_diff(count_i64),
                     object: None,
                 },
                 cause,
@@ -631,7 +639,7 @@ impl<'a> Builder<'a> {
         self.emit(Act::Count { tally }, cause);
     }
 
-    fn life(&mut self, player: Side, by: i32, cause: Option<Subject>) {
+    fn life(&mut self, player: Side, by: i64, cause: Option<Subject>) {
         let life = self.table.player(player).life.saturating_add(by);
         let tally = Tally::Life { player, life };
         self.emit(Act::Count { tally }, cause);
@@ -641,14 +649,14 @@ impl<'a> Builder<'a> {
         &mut self,
         source: ObjectId,
         to: &TargetRef,
-        amount: u32,
+        amount: u64,
         combat: bool,
         cause: Option<Subject>,
     ) {
         // Damage is marked on a creature and takes loyalty off a planeswalker
         // ([CR 120.3](https://yawgatog.com/resources/magic-rules/#R1203)); neither has an
         // event of its own, nor has the life a player loses to it.
-        let delta = i32::try_from(amount).unwrap_or(i32::MAX);
+        let delta = i64::try_from(amount).unwrap_or(i64::MAX);
         let (to, object) = match *to {
             TargetRef::Player { player } => (Subject::Player { player }, None),
             TargetRef::Ability { .. } => unreachable!("damage is dealt to no ability"),

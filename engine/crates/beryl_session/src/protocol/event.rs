@@ -7,6 +7,7 @@ use super::{
 use crate::protocol::SeenCard;
 use crate::script::{AffectTone, Copied, Heard, Move, Said, Subject};
 use beryl_engine::event::{Event, Impact, Recipient};
+use beryl_engine::stacks::TokenMultiplicity as _;
 use beryl_engine::state::{self, StackEntry};
 use beryl_engine::{GameTable, Layout, Observation, SlotId, SlotPlace};
 
@@ -84,7 +85,7 @@ fn counters_event<L: Layout>(e: &Event<L>) -> GameEvent {
         } => GameEvent::CountersAdded {
             slot: ObjectId(object.slot.num()),
             counter: kind.into(),
-            amount: beryl_engine::UnsignedNumber::to_u8_saturating(amount),
+            amount: beryl_engine::UnsignedNumber::to_u64(amount),
             amass,
         },
         Event::CountersRemoved {
@@ -94,7 +95,7 @@ fn counters_event<L: Layout>(e: &Event<L>) -> GameEvent {
         } => GameEvent::CountersRemoved {
             slot: ObjectId(object.slot.num()),
             counter: kind.into(),
-            amount: beryl_engine::UnsignedNumber::to_u8_saturating(amount),
+            amount: beryl_engine::UnsignedNumber::to_u64(amount),
         },
         _ => unreachable!("a counters event"),
     }
@@ -118,7 +119,7 @@ fn mana_event<L: Layout>(obs: Observation<'_, L>, e: &Event<L>) -> GameEvent {
         player: side(obs, player),
         source: source.map(|o| ObjectId(o.slot.num())),
         color: color.into(),
-        amount: beryl_engine::UnsignedNumber::to_u8_saturating(amount),
+        amount: beryl_engine::UnsignedNumber::to_u64(amount),
     }
 }
 
@@ -143,7 +144,7 @@ fn library_event<L: Layout>(obs: Observation<'_, L>, e: &Event<L>) -> GameEvent 
     match *e {
         Event::Draw { player, cards } => GameEvent::Draw {
             player: side(player),
-            cards: beryl_engine::UnsignedNumber::to_u8_saturating(cards),
+            cards: beryl_engine::UnsignedNumber::to_u64(cards),
             slots: None,
         },
         Event::Scry {
@@ -334,13 +335,14 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
             to,
             reason,
             library_top,
-            multiplicity: _,
+            multiplicity,
         } => GameEvent::ZoneChange {
             slot: ObjectId(object.slot.num()),
             from: from.into(),
             to: to.into(),
             reason: reason.into(),
             library_top,
+            count: multiplicity.get(),
         },
         Event::Damage {
             source,
@@ -350,7 +352,7 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
         } => GameEvent::Damage {
             source: ObjectId(source.slot.num()),
             to: recipient(obs, to),
-            amount: beryl_engine::UnsignedNumber::to_u32_saturating(amount),
+            amount: beryl_engine::UnsignedNumber::to_u64(amount),
             combat,
         },
         Event::Draw { .. }
@@ -388,11 +390,11 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
         },
         Event::LifeGain { player, amount } => GameEvent::LifeGain {
             player: side(player),
-            amount: u32::try_from(beryl_engine::Number::to_i64(amount)).unwrap_or(0),
+            amount: u64::try_from(beryl_engine::Number::to_i64(amount)).unwrap_or(0),
         },
         Event::LifeLoss { player, amount } => GameEvent::LifeLoss {
             player: side(player),
-            amount: beryl_engine::SignedNumber::to_i16_saturating(amount),
+            amount: beryl_engine::Number::to_i64(amount),
         },
         Event::CountersAdded { .. } | Event::CountersRemoved { .. } => counters_event(e),
         Event::PlayerCounters {
@@ -402,7 +404,7 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
         } => GameEvent::PlayerCounters {
             player: side(player),
             name: kind.name().to_owned(),
-            count: beryl_engine::UnsignedNumber::to_u32_saturating(count),
+            count: beryl_engine::UnsignedNumber::to_u64(count),
         },
         Event::Tap { object } => GameEvent::Tap {
             slot: ObjectId(object.slot.num()),
@@ -438,6 +440,7 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
         Event::TokensCreated { controller, tokens } => GameEvent::TokensCreated {
             controller: side(controller),
             tokens: slots(crate::protocol::slots_by_id(tokens)),
+            count: obs.shown().count_objects(tokens),
         },
         Event::Cast {
             spell, controller, ..

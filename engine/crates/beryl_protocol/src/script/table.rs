@@ -45,7 +45,7 @@ pub struct Entry {
 /// One player's numbers and ordered piles.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Piles {
-    pub life: i32,
+    pub life: i64,
     pub mana: ManaPool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub named_counters: Vec<NamedCounter<i64>>,
@@ -88,7 +88,7 @@ impl Table {
     /// A table with nothing on it and each player at `life`, in the first main phase of
     /// your first turn: what the steps a client makes itself are timed against
     /// ([`super::own_timings`]), and what tests build on.
-    pub(crate) fn empty(life: i32) -> Table {
+    pub(crate) fn empty(life: i64) -> Table {
         let piles = || Piles {
             life,
             mana: ManaPool::default(),

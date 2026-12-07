@@ -6,23 +6,23 @@ use beryl_engine::card::{
 };
 use beryl_engine::event::{Event, LossCause};
 use beryl_engine::layout::Queue;
-use beryl_engine::state::{
-    AttackTarget, CombatRole, CounterKind, Duration, Memo, Object, ObjectRef, Pending, StackEntry,
-};
+use beryl_engine::state::{CounterKind, Duration, Memo, ObjectRef, Pending, StackEntry};
 use beryl_engine::two_player::TwoPlayerSeat as _;
 use beryl_engine::{
     Decision, GameTable, Layout, Observation, Outcome, Seat, SlotId, Small, State, Zone, ZoneKey,
 };
 
 use super::{
-    CardType, CastDuration, Combat, CounterView, DecisionId, DesignationView, Facing, Keyword,
-    LevelBar, ObjectId, ObjectView, PlayerView, Players, SHARED_PILE_SIDE, SharedPiles, Side,
-    StackItem, Status, StopsSetting, TurnView, decision_view, game_events, halt_view, outcome_view,
-    own_number, stack_item,
+    CardType, CastDuration, DecisionId, DesignationView, Facing, Keyword, LevelBar, ObjectId,
+    ObjectView, PlayerView, Players, SHARED_PILE_SIDE, SharedPiles, Side, StackItem, Status,
+    StopsSetting, TurnView, decision_view, game_events, halt_view, outcome_view, own_number,
+    stack_item,
 };
 
+mod objects;
 pub(super) mod players;
 
+use objects::{combat_view, cost_in_hand, counter_views};
 use players::{companion_payer, player_state};
 
 /// Where the game stands, as the session knows it: what [`player_view`] turns into a [`Status`].
@@ -450,43 +450,6 @@ fn stunned<L: Layout>(obs: Observation<'_, L>, slot: L::Slot) -> bool {
         .any(|(kind, _)| kind == CounterKind::Stun)
 }
 
-/// What casting the card in `slot` from its owner's hand would cost now, told only to its
-/// owner, when a reduction or increase makes it differ from the printed cost.
-fn cost_in_hand<L: Layout>(
-    t: &GameTable,
-    obs: Observation<'_, L>,
-    slot: L::Slot,
-) -> Option<String> {
-    if obs.object(slot).owner() != Some(obs.viewer()) {
-        return None;
-    }
-    let cost = beryl_engine::cost_in_hand(obs.shown(), t, slot)?;
-    Some(beryl_card::render::mana_text(
-        cost.map_generic(|n| u32::try_from(n).unwrap_or(u32::MAX)),
-    ))
-}
-
-/// How the permanent `o` takes part in combat, if it does: which planeswalker an attacker
-/// attacks, whether that target has left, and what a blocker blocks.
-fn combat_view<L: Layout>(o: &Object<L>) -> Option<Combat> {
-    match o.combat() {
-        CombatRole::Attacking {
-            target, blocked, ..
-        } => Some(Combat::Attacking {
-            planeswalker: match target {
-                AttackTarget::Planeswalker(walker) => Some(ObjectId(walker.num())),
-                AttackTarget::Player(_) | AttackTarget::Removed => None,
-            },
-            target_departed: (*target == AttackTarget::Removed).then_some(true),
-            blocked: *blocked,
-        }),
-        CombatRole::Blocking { attackers, .. } => Some(Combat::Blocking {
-            attacker: attackers.first().map(ObjectId::of),
-        }),
-        CombatRole::None => None,
-    }
-}
-
 fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot) -> ObjectView {
     let o = obs.object(slot);
     let on_battlefield = o.zone() == Zone::Battlefield;
@@ -515,9 +478,10 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
             Facing::Up
         },
         token: o.is_token(),
+        count: obs.shown().multiplicity(slot),
         tapped: o.is_tapped(),
         summoning_sick: creature && o.is_summoning_sick(),
-        damage: i32::try_from(beryl_engine::UnsignedNumber::to_u64(o.damage())).unwrap_or(i32::MAX),
+        damage: beryl_engine::Number::to_i64(o.damage()),
         counters: counter_views(obs, slot),
         saga_chapters: saga_chapters(t, obs, slot, on_battlefield && o.face() != FaceIx::DOWN),
         class_bars,
@@ -589,16 +553,6 @@ fn private<L: Layout>(obs: Observation<'_, L>, slot: L::Slot, owner: Side) -> bo
         && obs.object(slot).zone() == Zone::Library
         && obs.knows(slot)
         && !obs.shown().knows(obs.viewer().opponent(), slot)
-}
-
-fn counter_views<L: Layout>(obs: Observation<'_, L>, slot: L::Slot) -> Vec<CounterView> {
-    obs.counters(slot)
-        .iter()
-        .map(|(kind, count)| CounterView {
-            kind: kind.into(),
-            count: i32::try_from(beryl_engine::UnsignedNumber::to_u64(count)).unwrap_or(i32::MAX),
-        })
-        .collect()
 }
 
 /// Chapter counts are public only for face-up permanents.
@@ -722,8 +676,8 @@ fn has_mana_ability<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::
 #[derive(Clone, Copy)]
 struct Shown {
     types: Types,
-    power: i32,
-    toughness: i32,
+    power: i64,
+    toughness: i64,
     keywords: Keywords,
 }
 
@@ -746,8 +700,8 @@ fn characteristics<L: Layout>(
             let d = obs.derived(slot);
             return Some(Shown {
                 types: d.types,
-                power: beryl_engine::SignedNumber::to_i32_saturating(d.power),
-                toughness: beryl_engine::SignedNumber::to_i32_saturating(d.toughness),
+                power: beryl_engine::Number::to_i64(d.power),
+                toughness: beryl_engine::Number::to_i64(d.toughness),
                 keywords: d.keywords,
             });
         }
@@ -759,8 +713,8 @@ fn characteristics<L: Layout>(
     };
     Some(Shown {
         types: face.types,
-        power: i32::from(face.power.unwrap_or(0)),
-        toughness: i32::from(face.toughness.unwrap_or(0)),
+        power: i64::from(face.power.unwrap_or(0)),
+        toughness: i64::from(face.toughness.unwrap_or(0)),
         keywords: face.keywords,
     })
 }

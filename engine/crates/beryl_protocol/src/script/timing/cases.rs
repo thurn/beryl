@@ -43,7 +43,7 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
                 object,
                 amass,
             } => {
-                let count_of = |view: Option<&crate::protocol::ObjectView>| -> i32 {
+                let count_of = |view: Option<&crate::protocol::ObjectView>| -> i64 {
                     view.and_then(|v| v.counters.iter().find(|c| c.kind == *counter))
                         .map_or(0, |c| c.count)
                 };
@@ -81,7 +81,7 @@ pub fn case_of(act: &Act, found: &Table, beside: &[&Act]) -> Option<&'static str
                 })
             }
             Tally::NamedCounters { name, object } => {
-                let count_of = |view: Option<&crate::protocol::ObjectView>| -> i32 {
+                let count_of = |view: Option<&crate::protocol::ObjectView>| -> i64 {
                     view.and_then(|v| v.named_counters.iter().find(|c| c.name == *name))
                         .map_or(0, |c| c.count)
                 };

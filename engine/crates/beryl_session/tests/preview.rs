@@ -105,7 +105,7 @@ fn priority(hand: &'static [&'static str], battlefield: &'static [Permanent]) ->
 }
 
 /// A payment as (X, plan, the names of the permanents it taps).
-type Named = (Option<u8>, Option<u16>, Vec<&'static str>);
+type Named = (Option<u64>, Option<u16>, Vec<&'static str>);
 
 /// A cast as (the card, whether with no optional cost).
 type Cast = Option<(&'static str, bool)>;

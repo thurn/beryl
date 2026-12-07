@@ -14,7 +14,7 @@ use beryl_protocol::protocol::{ManaPool, NamedCounter, PlayerView, Side};
 /// A number a `count` step sets.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Count {
-    Life(Side, i32),
+    Life(Side, i64),
     Pool(Side, ManaPool),
     Counters(Side, CounterRow),
     Stack(usize),
@@ -41,11 +41,11 @@ pub struct CountChange {
 /// One player's numbers as the table shows them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PlayerCounts {
-    pub life: i32,
+    pub life: i64,
     pub pool: ManaPool,
     pub counters: CounterRow,
     /// How much the last change to `life` changed it by, which a `loss` or `gain` shows.
-    pub change: i32,
+    pub change: i64,
 }
 
 /// HUD counts at the current playback time.

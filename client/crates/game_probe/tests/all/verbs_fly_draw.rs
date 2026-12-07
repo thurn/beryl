@@ -83,6 +83,7 @@ fn moved(view: &mut beryl_protocol::protocol::PlayerView, slot: ObjectId, zone: 
         targets: Vec::new(),
         x: 0,
         paid: Vec::new(),
+        count: 1,
     });
     if let Some(item) = &item {
         view.stack.push(item.clone());

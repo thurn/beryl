@@ -39,7 +39,7 @@ impl Badges {
         {
             let (ink, fill, edge) = if Some(number) == current {
                 (badge::PLAQUE_INK, color::GOLD, badge::PLAQUE_BORDER)
-            } else if i32::from(number) < lore {
+            } else if i64::from(number) < lore {
                 (color::GOLD, badge::COUNTER, color::METAL_BRIGHT)
             } else {
                 (

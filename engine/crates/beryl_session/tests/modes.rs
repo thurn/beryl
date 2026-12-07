@@ -290,7 +290,10 @@ fn an_x_is_set_and_then_paid() {
          confirm[Pay | X = 2]*\n",
         cards(&islands),
     );
-    let set = |n: u8| Click::Number { n, on: None };
+    let set = |n: u8| Click::Number {
+        n: u64::from(n),
+        on: None,
+    };
     assert_eq!(play.click(set(2)).as_deref(), Some(two.as_str()));
     // A number the decision does not offer, and the one already set, change nothing.
     assert_eq!(play.click(set(3)).as_deref(), Some(two.as_str()));

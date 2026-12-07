@@ -9,8 +9,8 @@ use beryl_engine::card::{AbilityKind, CostAction, Purpose};
 use beryl_engine::layout::Queue;
 use beryl_engine::state::Pending;
 use beryl_engine::{
-    Candidates, Choice, Decision, DecisionKind, GameTable, Layout, Opt, Replay, Scratch, Seat,
-    SlotId, State, Step, Zone, apply, cost_being_cast, next,
+    Candidates, Choice, Decision, DecisionKind, GameTable, Layout, Number as _, Opt, Replay,
+    Scratch, Seat, SlotId, State, Step, Zone, apply, cost_being_cast, next,
 };
 
 use crate::Status;
@@ -166,7 +166,7 @@ fn payments<L: Layout>(s: &State<L>, t: &GameTable, d: &Decision<L>) -> Vec<Vec<
                     Payment::default()
                 }
                 (DecisionKind::X, Opt::Number(n)) => Payment {
-                    x: Some(beryl_engine::UnsignedNumber::to_u8_saturating(n)),
+                    x: Some(beryl_engine::UnsignedNumber::to_u64(n)),
                     ..Payment::default()
                 },
                 (DecisionKind::PaymentPlan, Opt::Plan(plan)) => Payment {
@@ -247,7 +247,7 @@ fn walk<L: Layout>(
         };
         let branch = |o: Opt<L>| match (d.kind, o) {
             (DecisionKind::X, Opt::Number(n)) => Some(Payment {
-                x: Some(beryl_engine::UnsignedNumber::to_u8_saturating(n)),
+                x: Some(beryl_engine::UnsignedNumber::to_u64(n)),
                 ..at.clone()
             }),
             (DecisionKind::PaymentPlan, Opt::Plan(plan)) if opts.len() > 1 => Some(Payment {
@@ -291,7 +291,9 @@ fn walk<L: Layout>(
 fn priced<L: Layout>(at: Payment, s: &State<L>, t: &GameTable) -> Payment {
     match at.x {
         Some(x) if at.cost.is_none() => Payment {
-            cost: cost_being_cast(s, t, L::Count::from(x)).map(beryl_card::render::mana_text),
+            cost: L::Count::try_from_u64(x)
+                .and_then(|x| cost_being_cast(s, t, x))
+                .map(beryl_card::render::mana_text),
             ..at
         },
         _ => at,

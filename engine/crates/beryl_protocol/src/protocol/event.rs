@@ -28,16 +28,19 @@ pub enum GameEvent {
         /// Whether a spell went to the top or the bottom of its owner's library.
         #[serde(rename = "libraryTop", skip_serializing_if = "Option::is_none")]
         library_top: Option<bool>,
+        /// Number of identical tokens in this batched zone change (1 for ordinary objects).
+        #[serde(default = "super::one_u64", skip_serializing_if = "super::is_one_u64")]
+        count: u64,
     },
     Damage {
         source: ObjectId,
         to: TargetRef,
-        amount: u32,
+        amount: u64,
         combat: bool,
     },
     Draw {
         player: Side,
-        cards: u8,
+        cards: u64,
         /// The public slots drawn, top first. Older recordings carry only the count.
         #[serde(skip_serializing_if = "Option::is_none")]
         slots: Option<Vec<ObjectId>>,
@@ -101,16 +104,16 @@ pub enum GameEvent {
     },
     LifeGain {
         player: Side,
-        amount: u32,
+        amount: u64,
     },
     LifeLoss {
         player: Side,
-        amount: i16,
+        amount: i64,
     },
     CountersAdded {
         slot: ObjectId,
         counter: Counter,
-        amount: u8,
+        amount: u64,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         amass: bool,
     },
@@ -123,12 +126,12 @@ pub enum GameEvent {
     PlayerCounters {
         player: Side,
         name: String,
-        count: u32,
+        count: u64,
     },
     CountersRemoved {
         slot: ObjectId,
         counter: Counter,
-        amount: u8,
+        amount: u64,
     },
     Tap {
         slot: ObjectId,
@@ -146,7 +149,7 @@ pub enum GameEvent {
         /// it had then: a source sacrificed for mana has left it by the time the view shows.
         source: Option<ObjectId>,
         color: Mana,
-        amount: u8,
+        amount: u64,
     },
     /// Mana paid into the named resolving spell or ability.
     ResolutionPayment {
@@ -163,6 +166,9 @@ pub enum GameEvent {
     TokensCreated {
         controller: Side,
         tokens: Vec<ObjectId>,
+        /// Total number of tokens created, summing stack multiplicities.
+        #[serde(default = "super::one_u64", skip_serializing_if = "super::is_one_u64")]
+        count: u64,
     },
     Cast {
         slot: ObjectId,

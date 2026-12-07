@@ -15,7 +15,7 @@ use kit_ui::input::AssetReady;
 use crate::common::{MS, counting};
 
 /// A step that sets `player`'s life total to `life`.
-fn life(player: Side, life: i32) -> Act {
+fn life(player: Side, life: i64) -> Act {
     Act::Count {
         tally: Tally::Life { player, life },
     }

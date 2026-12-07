@@ -309,7 +309,7 @@ impl Players {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayerState {
-    pub life: i32,
+    pub life: i64,
     /// Unspent mana.
     pub mana: ManaPool,
     pub lands_played: u8,
@@ -347,12 +347,12 @@ pub struct PlayerState {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ManaPool {
-    pub white: u32,
-    pub blue: u32,
-    pub black: u32,
-    pub red: u32,
-    pub green: u32,
-    pub colorless: u32,
+    pub white: u64,
+    pub blue: u64,
+    pub black: u64,
+    pub red: u64,
+    pub green: u64,
+    pub colorless: u64,
 }
 
 /// How far a permanent is from satisfying a counted condition.
@@ -415,10 +415,13 @@ pub struct ObjectView {
     /// one is a 2/2 creature with no name or text, whatever its card (CR 708.2a).
     pub facing: Facing,
     pub token: bool,
+    /// Number of identical tokens represented by this stack slot (1 for ordinary objects).
+    #[serde(default = "super::one_u64", skip_serializing_if = "super::is_one_u64")]
+    pub count: u64,
     pub tapped: bool,
     /// Can't attack or use its tap abilities yet (CR 302.6), if it is a creature.
     pub summoning_sick: bool,
-    pub damage: i32,
+    pub damage: i64,
     pub counters: Vec<CounterView>,
     /// On the battlefield, the Saga's final chapter number. Its current lore is in
     /// `counters`, and is zero while there is no lore counter.
@@ -522,7 +525,7 @@ pub struct ObjectView {
     #[serde(default, skip_serializing_if = "FaceName::is_front")]
     pub face: FaceName,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub named_counters: Vec<NamedCounter>,
+    pub named_counters: Vec<NamedCounter<i64>>,
     /// The permanent stays tapped the next time it would untap: on the manual table, as its
     /// player marked it; in a game, a tapped permanent with a stun counter (CR 122.1d).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -643,15 +646,15 @@ pub enum DesignationView {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PowerToughness {
-    pub power: i32,
-    pub toughness: i32,
+    pub power: i64,
+    pub toughness: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CounterView {
     pub kind: Counter,
-    pub count: i32,
+    pub count: i64,
 }
 
 /// A creature's part in combat.
@@ -680,11 +683,14 @@ pub enum StackItem {
         slot: ObjectId,
         targets: Vec<TargetRef>,
         /// The announced value of X.
-        x: u8,
+        x: u64,
         /// The alternative and additional costs it was cast with, in its card's order: what
         /// they change, as an overload cost turns each "target" into "each", its printed text
         /// does not say.
         paid: Vec<PaidCost>,
+        /// Number of identical Storm copies or batched spells represented by this entry.
+        #[serde(default = "super::one_u64", skip_serializing_if = "super::is_one_u64")]
+        count: u64,
     },
     /// The ability at index `ability` of the face named `name` (among the abilities it grants
     /// to other objects, when `granted`), from the object in `source`, which may have left its
@@ -725,8 +731,21 @@ pub enum StackItem {
         manual: Option<ManualAbility>,
         targets: Vec<TargetRef>,
         /// The announced value of X.
-        x: u8,
+        x: u64,
+        /// Number of identical batched triggers represented by this entry.
+        #[serde(default = "super::one_u64", skip_serializing_if = "super::is_one_u64")]
+        count: u64,
     },
+}
+
+impl StackItem {
+    /// How many identical spells or triggers this stack entry represents.
+    #[must_use]
+    pub const fn count(&self) -> u64 {
+        match *self {
+            Self::Spell { count, .. } | Self::Ability { count, .. } => count,
+        }
+    }
 }
 
 /// An alternative or additional cost a spell was cast with

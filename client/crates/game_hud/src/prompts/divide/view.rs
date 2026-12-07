@@ -307,7 +307,10 @@ fn steps(Share { on, amount }: Share, left: u8, side: f32, words: &Words) -> (El
             .radius(side / 2.0)
             .enabled(to.is_some());
         match to {
-            Some(n) => button.on_press(Divide::message(Click::Number { n, on: Some(on) })),
+            Some(n) => button.on_press(Divide::message(Click::Number {
+                n: u64::from(n),
+                on: Some(on),
+            })),
             None => button,
         }
     };

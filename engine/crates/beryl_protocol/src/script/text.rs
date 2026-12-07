@@ -253,7 +253,7 @@ impl Display for Pool {
     }
 }
 
-fn counters(object: &ObjectView, kind: Counter) -> i32 {
+fn counters(object: &ObjectView, kind: Counter) -> i64 {
     object
         .counters
         .iter()

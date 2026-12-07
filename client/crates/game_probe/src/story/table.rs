@@ -44,7 +44,7 @@ impl TableStory {
     pub(super) fn parse(lines: &[(usize, &str)], feature: Option<&str>) -> Result<Self, String> {
         let mut builder = ViewBuilder::new();
         let mut slots = Slots::default();
-        let mut life = [20; 2];
+        let mut life = [20_i64; 2];
         let mut stack = Stack::default();
         let mut decision = None;
         let mut handling = None;
@@ -320,7 +320,7 @@ impl Stack {
 }
 
 #[cfg(feature = "stories")]
-fn read_life(life: &mut [i32; 2], text: &str) -> Result<(), String> {
+fn read_life(life: &mut [i64; 2], text: &str) -> Result<(), String> {
     let Some((side, value)) = text.split_once(' ') else {
         return Err("write life yours 20 or life theirs 20".to_owned());
     };
@@ -567,7 +567,7 @@ impl Card {
             card.attached_to = self.attached.map(ObjectId);
             card.printing = self.printing;
             card.counters.clone_from(&self.counters);
-            card.damage = self.damage;
+            card.damage = i64::from(self.damage);
             if self.states.has(StateBits::FACE_DOWN) {
                 card.facing = Facing::Down;
             }

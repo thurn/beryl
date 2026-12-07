@@ -34,8 +34,8 @@ fn of<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot) -> Optio
         return None;
     }
     Some(PowerToughness {
-        power: beryl_engine::SignedNumber::to_i32_saturating(obs.shown().power(t, slot)),
-        toughness: beryl_engine::SignedNumber::to_i32_saturating(obs.shown().toughness(t, slot)),
+        power: beryl_engine::Number::to_i64(obs.shown().power(t, slot)),
+        toughness: beryl_engine::Number::to_i64(obs.shown().toughness(t, slot)),
     })
 }
 
@@ -45,7 +45,7 @@ pub(super) fn shown<L: Layout>(
     t: &GameTable,
     obs: Observation<'_, L>,
     slot: L::Slot,
-    permanent: Option<(i32, i32)>,
+    permanent: Option<(i64, i64)>,
 ) -> Option<PowerToughness> {
     match permanent {
         Some((power, toughness)) => Some(PowerToughness { power, toughness }),

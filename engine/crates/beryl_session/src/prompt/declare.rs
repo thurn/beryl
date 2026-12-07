@@ -42,6 +42,10 @@ pub(crate) struct Declare {
     /// The creatures that can be declared, each with what it can be aimed at: those the
     /// decision offers, in its order, then the ones that stand for one of those.
     able: Vec<(ObjectId, Vec<Subject>)>,
+    /// Stacked attacker slots for which the engine offered `Opt::AttackAll`.
+    attack_all_able: HashSet<ObjectId>,
+    /// Stacked attacker slots declared via "Attack with all" (`ButtonId::Auto`).
+    attack_all: HashSet<ObjectId>,
     /// Blockers the engine still offers after assigning their first block.
     repeatable: Vec<ObjectId>,
     /// The creatures declared and aimed, in the order they were.
@@ -78,6 +82,8 @@ impl Declare {
             arrow,
             lined,
             able: Vec::new(),
+            attack_all_able: HashSet::new(),
+            attack_all: HashSet::new(),
             repeatable: Vec::new(),
             pairs: Vec::new(),
             aiming: Vec::new(),
@@ -95,6 +101,10 @@ impl Declare {
         // What each creature offered can be aimed at is the engine's to say: its next
         // question, on a copy of the game in which every question is asked.
         for (i, candidate) in decision.candidates.iter().enumerate() {
+            if let Candidate::AttackAll { slot } = candidate.option {
+                declare.attack_all_able.insert(slot);
+                continue;
+            }
             let (Candidate::Attack { slot } | Candidate::Block { slot }) = candidate.option else {
                 continue;
             };
@@ -191,6 +201,7 @@ impl Declare {
                 // With a declaration in the making, the button takes it back.
                 self.pairs.clear();
                 self.aiming.clear();
+                self.attack_all.clear();
                 Clicked::Changed
             }
             Click::Button {
@@ -205,6 +216,9 @@ impl Declare {
                     return Clicked::Same;
                 }
                 for slot in rest {
+                    if self.attack_all_able.contains(&slot) {
+                        self.attack_all.insert(slot);
+                    }
                     self.declare(slot);
                 }
                 Clicked::Changed
@@ -244,6 +258,7 @@ impl Declare {
             }
             self.aiming.retain(|&aiming| aiming != slot);
             self.pairs.retain(|pair| pair.from != slot);
+            self.attack_all.remove(&slot);
             return Clicked::Changed;
         }
         if !self.able.iter().any(|&(able, _)| able == slot) {
@@ -256,7 +271,7 @@ impl Declare {
     /// The picks that declare `pairs`, and the end.
     fn run(&self, pairs: Vec<Pair>) -> Run {
         let steps = [
-            (!pairs.is_empty()).then(|| Step::Aimed(Aims::new(pairs))),
+            (!pairs.is_empty()).then(|| Step::Aimed(Aims::new(pairs, self.attack_all.clone()))),
             Some(Step::One(Part::Pick, Want::Done)),
         ];
         Run::new(self.purpose, steps.into_iter().flatten())
@@ -333,6 +348,8 @@ fn aims<L: Layout>(table: &Table<'_, L>, d: &Decision<L>) -> Vec<Subject> {
 pub(crate) struct Aims {
     /// The declarations still to make.
     left: Vec<Pair>,
+    /// Stacked attacker slots declared via "Attack with all" (`Opt::AttackAll`).
+    attack_all: HashSet<ObjectId>,
     /// The one whose creature was just picked: the engine asks its aim next, unless it has
     /// one answer.
     aiming: Option<Pair>,
@@ -345,9 +362,10 @@ pub(crate) struct Aims {
 }
 
 impl Aims {
-    fn new(pairs: Vec<Pair>) -> Aims {
+    fn new(pairs: Vec<Pair>, attack_all: HashSet<ObjectId>) -> Aims {
         Aims {
             left: pairs,
+            attack_all,
             aiming: None,
             taken: Vec::new(),
         }
@@ -390,7 +408,16 @@ impl Aims {
                 {
                     self.take(aimed, ObjectId(took.num()));
                 }
-                let itself = |pair: &Pair| named(d, options, card(pair.from));
+                let itself = |pair: &Pair| {
+                    if self.attack_all.contains(&pair.from)
+                        && let Some(i) = options
+                            .iter()
+                            .position(|o| matches!(*o, Opt::AttackAll(s) if s.num() == pair.from.0))
+                    {
+                        return Some(i);
+                    }
+                    named(d, options, card(pair.from))
+                };
                 let stands = |pair: &Pair| alike(s, options, card(pair.from));
                 let first = |found: &dyn Fn(&Pair) -> Option<usize>| {
                     (self.left.iter().enumerate())

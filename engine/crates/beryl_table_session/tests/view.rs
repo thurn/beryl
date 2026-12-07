@@ -298,14 +298,14 @@ fn manual_commands_follow_the_visible_face_and_keep_exact_base_stats() {
         assert_eq!(
             object(transformed).pt,
             Some(PowerToughness {
-                power: i32::MAX,
+                power: i64::from(i32::MAX),
                 toughness: 4
             })
         );
         assert_eq!(
             commands(transformed).base_stats,
             Some(PowerToughness {
-                power: i32::MAX,
+                power: i64::from(i32::MAX),
                 toughness: 3
             })
         );

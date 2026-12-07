@@ -499,7 +499,7 @@ fn player_counter_shape(counters: &[beryl_protocol::protocol::NamedCounter<i64>]
     json!(row)
 }
 
-fn player_shape(player: &PlayerState, damage: Option<i32>, words: &mut Words) -> Value {
+fn player_shape(player: &PlayerState, damage: Option<i64>, words: &mut Words) -> Value {
     let mana = player.mana;
     let floating = [
         mana.white,

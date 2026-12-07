@@ -46,6 +46,7 @@ fn cast_and_resolved(name: &str) -> Page {
         targets: Vec::new(),
         x: 0,
         paid: Vec::new(),
+        count: 1,
     };
     let on_stack = record(&mut view, ZoneName::Stack);
     let gone = record(&mut view, ZoneName::Graveyard);

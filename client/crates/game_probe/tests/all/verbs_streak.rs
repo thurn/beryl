@@ -295,6 +295,7 @@ fn a_streak_to_a_card_in_flight_lands_on_it_where_it_is() {
         targets: Vec::new(),
         x: 0,
         paid: Vec::new(),
+        count: 1,
     };
     let acts = vec![
         Act::Fly {

@@ -496,7 +496,7 @@ impl Condition {
                         .iter()
                         .find(|c| c.kind == *kind)
                         .map_or(0, |c| c.count)
-                        == i32::from(*n)
+                        == i64::from(*n)
             }),
             _ => unreachable!("not a spec's condition"),
         }

@@ -67,6 +67,7 @@ fn ability(triggered: bool) -> StackItem {
         manual: None,
         targets: Vec::new(),
         x: 0,
+        count: 1,
     }
 }
 
@@ -116,6 +117,7 @@ fn escape_case_requires_a_graveyard_cast_with_escape_paid() {
         targets: vec![],
         x: 0,
         paid: vec![PaidCost::Escape],
+        count: 1,
     });
     assert_eq!(case_of(&act, &table, &[&act]), Some("escape"));
     let Act::Fly { ref mut item, .. } = act else {
@@ -143,6 +145,7 @@ fn each_case_of_the_data_is_found_on_one_act() {
             targets: Vec::new(),
             x: 0,
             paid: Vec::new(),
+            count: 1,
         },
         id: None,
     });
@@ -165,6 +168,7 @@ fn each_case_of_the_data_is_found_on_one_act() {
             cycling: false,
             nth: 0,
             x: 0,
+            count: 1,
             controller: Side::You,
             manual: None,
         },
@@ -382,6 +386,7 @@ fn each_case_of_the_data_is_found_on_one_act() {
                     targets: vec![],
                     x: 0,
                     paid: vec![PaidCost::Escape],
+                    count: 1,
                 }),
                 origin: None,
             },
@@ -965,6 +970,7 @@ fn spell_copy_pulses_original_spell_from_stack_trigger() {
             targets: vec![],
             x: 0,
             paid: vec![],
+            count: 1,
         },
         id: None,
     });
@@ -985,6 +991,7 @@ fn spell_copy_pulses_original_spell_from_stack_trigger() {
             manual: None,
             targets: vec![],
             x: 0,
+            count: 1,
         },
         id: Some(1),
     });
@@ -1002,6 +1009,7 @@ fn spell_copy_pulses_original_spell_from_stack_trigger() {
             targets: vec![],
             x: 0,
             paid: vec![],
+            count: 1,
         }),
     };
 

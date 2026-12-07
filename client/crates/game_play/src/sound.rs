@@ -117,7 +117,7 @@ fn counted(object: Option<&ObjectView>, kind: beryl_protocol::protocol::Counter)
             .counters
             .iter()
             .find(|counter| counter.kind == kind)
-            .map_or(0, |counter| i64::from(counter.count))
+            .map_or(0, |counter| counter.count)
     })
 }
 
@@ -304,7 +304,7 @@ fn count(tally: &Tally, found: &Found<'_>) -> [Option<Cue>; 2] {
                     pool.colorless,
                 ]
                 .iter()
-                .map(|n| i64::from(*n))
+                .map(|n| i64::try_from(*n).unwrap_or(i64::MAX))
                 .sum::<i64>()
             };
             at(

@@ -333,8 +333,8 @@ pub enum ShapeBody {
     },
     /// A number among `values`, ascending.
     Number {
-        values: Vec<u8>,
-        value: u8,
+        values: Vec<u64>,
+        value: u64,
         /// What the value means, where it means more than itself: the total cost an X makes.
         detail: Option<Msg>,
         /// For a cost whose Phyrexian symbols are each paid with mana or with 2 life, where the
@@ -560,7 +560,7 @@ pub enum Click {
     Drop { on: Subject, pile: u8, at: u16 },
     /// A number: the value of a number prompt, or with `on` that recipient's share of a
     /// division.
-    Number { n: u8, on: Option<Subject> },
+    Number { n: u64, on: Option<Subject> },
     /// An entry of a catalog, or a symbol of a number prompt's cost ([`ShapeBody::Number`]'s
     /// `symbols`), by index.
     Entry { index: u16 },

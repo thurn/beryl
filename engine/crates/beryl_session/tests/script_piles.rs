@@ -547,6 +547,7 @@ fn an_intermediate_zone_move_keeps_the_cards_printing() {
             to: ZoneName::Battlefield,
             reason: Why::Effect,
             library_top: None,
+            count: 1,
         },
         GameEvent::ZoneChange {
             slot,
@@ -554,6 +555,7 @@ fn an_intermediate_zone_move_keeps_the_cards_printing() {
             to: ZoneName::Graveyard,
             reason: Why::Sacrifice,
             library_top: None,
+            count: 1,
         },
     ];
 

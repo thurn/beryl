@@ -227,10 +227,9 @@ pub fn summary(
         .child(label(
             &words.format(&Msg::table_selection_count(i64::from(count))),
         ))
-        .child(label(&words.format(&Msg::table_selection_stats(
-            i64::from(power),
-            i64::from(toughness),
-        ))));
+        .child(label(
+            &words.format(&Msg::table_selection_stats(power, toughness)),
+        ));
     panel.style.padding = [
         metrics.padding_y,
         metrics.padding_x,

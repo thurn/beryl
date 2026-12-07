@@ -139,7 +139,7 @@ pub struct CardInputs<'a> {
     area: Rect,
     card: Card,
     place: Placed,
-    costs: Option<(u8, &'a [PaidCost])>,
+    costs: Option<(u64, &'a [PaidCost])>,
     printed: Option<[i32; 2]>,
     refused_by: Option<&'a str>,
     /// The original front face shown beside a transformed permanent, headed "Transformed From".
@@ -156,7 +156,7 @@ pub struct CardKey {
     area: Rect,
     card: Card,
     place: Placed,
-    costs: Option<(u8, Vec<PaidCost>)>,
+    costs: Option<(u64, Vec<PaidCost>)>,
     printed: Option<[i32; 2]>,
     refused_by: Option<String>,
     transformed_from: Option<FaceId>,
@@ -483,20 +483,24 @@ fn state(input: &CardInputs<'_>) -> Vec<String> {
             lines.push(words.format(&Msg::hud_inspector_owner(owner)));
         }
         if let (Some(pt), Some([power, toughness])) = (&object.pt, input.printed)
-            && (pt.power, pt.toughness) != (power, toughness)
+            && (pt.power, pt.toughness) != (i64::from(power), i64::from(toughness))
         {
             lines.push(words.format(&Msg::hud_inspector_stats(
                 i64::from(power),
                 i64::from(toughness),
-                i64::from(pt.power),
-                i64::from(pt.toughness),
+                pt.power,
+                pt.toughness,
             )));
         }
         for counter in object.counters.iter().filter(|counter| counter.count != 0) {
-            lines.push(counter.kind.count_label(counter.count));
+            lines.push(
+                counter
+                    .kind
+                    .count_label(i32::try_from(counter.count).unwrap_or(i32::MAX)),
+            );
         }
         if object.damage > 0 {
-            lines.push(words.format(&Msg::hud_inspector_damage(i64::from(object.damage))));
+            lines.push(words.format(&Msg::hud_inspector_damage(object.damage)));
         }
         if object.summoning_sick {
             lines.push(words.format(&Msg::hud_inspector_summoning_sick()));
@@ -506,7 +510,7 @@ fn state(input: &CardInputs<'_>) -> Vec<String> {
         && let Some((x, paid)) = input.costs
     {
         if x > 0 {
-            lines.push(words.format(&Msg::hud_inspector_x(i64::from(x))));
+            lines.push(words.format(&Msg::hud_inspector_x(i64::try_from(x).unwrap_or(i64::MAX))));
         }
         let costs = paid
             .iter()

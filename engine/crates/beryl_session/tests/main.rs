@@ -51,6 +51,7 @@ mod game_structure;
 mod games_ledger;
 mod graveyard_tabs;
 mod hidden_picks;
+mod large_protocol;
 mod mana_prompts;
 mod modes;
 mod object_states;

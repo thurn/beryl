@@ -247,11 +247,11 @@ impl Conventions {
 
     /// The index among the strike verb's bands of the one for a creature of `power`: the
     /// first whose most power is at least `power`, or the last.
-    pub(crate) fn strike_band(&self, power: i32) -> u8 {
+    pub(crate) fn strike_band(&self, power: i64) -> u8 {
         let bands = self.bands();
         let index = bands
             .iter()
-            .position(|band| band.power.is_none_or(|most| power <= most))
+            .position(|band| band.power.is_none_or(|most| power <= i64::from(most)))
             .unwrap_or(bands.len() - 1);
         u8::try_from(index).expect("the strike verb has a few bands")
     }

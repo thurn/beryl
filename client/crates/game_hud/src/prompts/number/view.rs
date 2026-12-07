@@ -37,8 +37,8 @@ pub(in crate::prompts) fn stepper(prompt: &PromptView, input: &HudIn) -> Option<
         .zip(values.last())
         .map_or(0, |(first, last)| last.saturating_sub(*first));
     let large_steps = span >= 10;
-    let offset = |n: Option<u8>| n.filter(|n| values.contains(n));
-    let step = |element: Element, to: Option<u8>| {
+    let offset = |n: Option<u64>| n.filter(|n| values.contains(n));
+    let step = |element: Element, to: Option<u64>| {
         let element = element.enabled(to.is_some());
         match to {
             Some(n) => element.on_press(Number::message(Click::Number { n, on: None })),

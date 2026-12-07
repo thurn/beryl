@@ -746,7 +746,7 @@ fn offered_targets(decision: &DecisionView) -> (Vec<Subject>, Vec<u8>) {
         match candidate.option {
             Candidate::Object { slot } => offer(card(slot)),
             Candidate::Player { player } => offer(Subject::Player { player }),
-            Candidate::Number { n } => counts.push(n),
+            Candidate::Number { n } => counts.push(u8::try_from(n).unwrap_or(u8::MAX)),
             _ => {}
         }
         for target in &candidate.targets {

@@ -20,7 +20,7 @@ pub(super) const COUNTERS: [Counter; 6] = [
     Counter::Chorus,
 ];
 
-pub(super) fn counted(counters: &[CounterView], kind: Counter) -> i32 {
+pub(super) fn counted(counters: &[CounterView], kind: Counter) -> i64 {
     counters
         .iter()
         .find(|c| c.kind == kind)
@@ -29,7 +29,7 @@ pub(super) fn counted(counters: &[CounterView], kind: Counter) -> i32 {
 
 /// Sets how many `kind` counters `counters` lists, as a view lists them: in order, and none
 /// of a kind there are none of.
-pub(super) fn set_counters(counters: &mut Vec<CounterView>, kind: Counter, count: i32) {
+pub(super) fn set_counters(counters: &mut Vec<CounterView>, kind: Counter, count: i64) {
     counters.retain(|c| c.kind != kind);
     if count > 0 {
         let place = |k: Counter| COUNTERS.iter().position(|&c| c == k);
@@ -485,6 +485,7 @@ impl Builder<'_> {
             other_face: identity.and_then(|o| o.other_face.clone()),
             printing: identity.and_then(|o| o.printing),
             token: base.token,
+            count: base.count,
             ..ObjectView::hidden(slot, to, controller, owner)
         })
     }
@@ -584,6 +585,7 @@ impl Builder<'_> {
                 targets: Vec::new(),
                 x: 0,
                 paid: Vec::new(),
+                count: 1,
             })
     }
 }
@@ -603,9 +605,8 @@ fn public(zone: ZoneName) -> bool {
 /// `object`, a record from the view's end, as it was before the events of `later`.
 fn rewound(mut object: ObjectView, later: &[GameEvent]) -> ObjectView {
     let slot = object.slot;
-    let count = |object: &mut ObjectView, counter: Counter, by: i16| {
-        let count = counted(&object.counters, counter) + i32::from(by);
-        let count = count.clamp(0, i32::from(u8::MAX));
+    let count = |object: &mut ObjectView, counter: Counter, by: i64| {
+        let count = counted(&object.counters, counter).saturating_add(by).max(0);
         set_counters(&mut object.counters, counter, count);
     };
     for event in later.iter().rev() {
@@ -617,12 +618,20 @@ fn rewound(mut object: ObjectView, later: &[GameEvent]) -> ObjectView {
                 counter,
                 amount,
                 amass: _,
-            } if s == slot => count(&mut object, counter, -i16::from(amount)),
+            } if s == slot => count(
+                &mut object,
+                counter,
+                -i64::try_from(amount).unwrap_or(i64::MAX),
+            ),
             &GameEvent::CountersRemoved {
                 slot: s,
                 counter,
                 amount,
-            } if s == slot => count(&mut object, counter, i16::from(amount)),
+            } if s == slot => count(
+                &mut object,
+                counter,
+                i64::try_from(amount).unwrap_or(i64::MAX),
+            ),
             GameEvent::Damage {
                 to: TargetRef::Object { slot: s },
                 amount,
@@ -630,7 +639,7 @@ fn rewound(mut object: ObjectView, later: &[GameEvent]) -> ObjectView {
             } if *s == slot => {
                 object.damage = object
                     .damage
-                    .saturating_sub(i32::try_from(*amount).unwrap_or(i32::MAX))
+                    .saturating_sub(i64::try_from(*amount).unwrap_or(i64::MAX))
                     .max(0);
             }
             GameEvent::GainControl { slot: s, .. } if *s == slot => {

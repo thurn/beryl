@@ -69,10 +69,10 @@ impl LifeLook {
 struct Shown {
     /// The total, whether a press on it picks the player, whether it lets the pointer
     /// through (`CountFloats::passes`), and how it fits inside its orb.
-    life: Option<(i32, bool, bool, LifeLook)>,
+    life: Option<(i64, bool, bool, LifeLook)>,
     pool: Option<ManaPool>,
     counters: Option<u64>,
-    change: Option<i32>,
+    change: Option<i64>,
 }
 
 /// The floats that show `Counts`, and what each shows now.
@@ -89,7 +89,7 @@ pub struct CountFloats {
     pools: bool,
     /// How many characters each prepared life change has once formatted, so that a frame that
     /// places a change reads its width without formatting it again.
-    change_widths: Vec<(i32, usize)>,
+    change_widths: Vec<(i64, usize)>,
 
     /// The values collected when preparing each player's floats. Keep the buffers so that
     /// preparing the next group of script steps can reuse their capacity.
@@ -98,8 +98,8 @@ pub struct CountFloats {
 
 #[derive(Debug, Default)]
 struct Upcoming {
-    lives: Vec<i32>,
-    changes: Vec<i32>,
+    lives: Vec<i64>,
+    changes: Vec<i64>,
     pools: Vec<ManaPool>,
     rows: Vec<Rc<[NamedCounter<i64>]>>,
 }
@@ -113,8 +113,8 @@ pub enum Message {
 /// What one life total, life change or mana pool shows.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    Total(Side, i32, bool, bool, LifeLook),
-    Change(Side, i32),
+    Total(Side, i64, bool, bool, LifeLook),
+    Change(Side, i64),
     Pool(ManaPool),
 }
 
@@ -249,7 +249,7 @@ impl CountFloats {
         &self,
         layer: &mut Layer,
         side: Side,
-        (table, by): (&Table, i32),
+        (table, by): (&Table, i64),
         (number, tint, offset): (NumberLook, Option<[u8; 4]>, Vec2),
     ) {
         let at = index(side);
@@ -293,7 +293,7 @@ impl CountFloats {
 
     /// The characters of the prepared life change `by`, sign included, which `prepare`
     /// counted in its formatted text. A change that was not prepared counts as narrow.
-    fn change_width(&self, by: i32) -> usize {
+    fn change_width(&self, by: i64) -> usize {
         (self.change_widths.iter())
             .find_map(|&(known, width)| (known == by).then_some(width))
             .unwrap_or(0)
@@ -584,7 +584,7 @@ fn show(
 }
 
 /// The key for a life total, including its interaction, text style and orb fit bounds.
-fn total_key(life: i32, target: bool, passes: bool, look: LifeLook) -> u64 {
+fn total_key(life: i64, target: bool, passes: bool, look: LifeLook) -> u64 {
     let mut hasher = DefaultHasher::new();
     life.hash(&mut hasher);
     target.hash(&mut hasher);
@@ -596,8 +596,8 @@ fn total_key(life: i32, target: bool, passes: bool, look: LifeLook) -> u64 {
 }
 
 /// The key a life total or a change of one is prepared under.
-fn life_key(life: i32) -> u64 {
-    u64::from(life.cast_unsigned())
+fn life_key(life: i64) -> u64 {
+    life.cast_unsigned()
 }
 
 /// The key a pool is prepared under: ten bits for each kind of mana, which tells apart every
@@ -612,5 +612,5 @@ fn pool_key(pool: ManaPool) -> u64 {
         pool.colorless,
     ]
     .into_iter()
-    .fold(0, |key, count| key << 10 | u64::from(count.min(1023)))
+    .fold(0, |key, count| key << 10 | count.min(1023))
 }

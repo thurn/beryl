@@ -388,10 +388,10 @@ fn a_badged_table_allocates_nothing(tier: Tier) {
         let creature = builder.card(ZoneName::Battlefield, side, &format!("Creature {index}"));
         creature.types = vec![CardType::Creature];
         creature.pt = Some(PowerToughness {
-            power: index % 10,
+            power: i64::from(index % 10),
             toughness: 3,
         });
-        creature.damage = index % 2;
+        creature.damage = i64::from(index % 2);
         creature.summoning_sick = true;
         creature.counters = ["time", "ice"]
             .into_iter()

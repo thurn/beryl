@@ -186,6 +186,7 @@ fn an_ability_wears_the_picture_of_the_printing_its_source_object_shows() {
         manual: None,
         targets: Vec::new(),
         x: 0,
+        count: 1,
     };
     view.stack = vec![trigger(mine, Side::You), trigger(theirs, Side::Opponent)];
     assert_eq!(view.ability_printing(&view.stack[0]), Some(ix));

@@ -330,7 +330,7 @@ fn priority_mana_activation_promotes_and_funds_a_spell() {
                 source: Some(slot),
                 color: Mana::Black,
                 amount,
-            } if *slot == coffers => black_mana += u32::from(*amount),
+            } if *slot == coffers => black_mana += *amount,
             _ => {}
         }
     }

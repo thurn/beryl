@@ -24,7 +24,7 @@ fn relic(counters: &[(&str, i32)], locked: bool) -> (GameUpdate, ObjectId) {
     relic.named_counters = (counters.iter())
         .map(|&(name, count)| NamedCounter {
             name: name.to_owned(),
-            count,
+            count: i64::from(count),
         })
         .collect();
     relic.doesnt_untap = locked;

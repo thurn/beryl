@@ -4,6 +4,7 @@ use beryl_engine::card::{
     Amount, Behavior, CastingIx, CastingOption, Effect, FaceAbility, Measure,
 };
 use beryl_engine::layout::Queue;
+use beryl_engine::stacks::TriggerBatch as _;
 use beryl_engine::state::{AbilityTarget, StackEntry};
 use beryl_engine::{GameTable, Layout, Observation, SlotId, UnsignedNumber as _};
 
@@ -62,17 +63,9 @@ pub(super) fn stack_item<L: Layout>(
     stack_item_cast(t, obs, e, flashback)
 }
 
-/// [`stack_item`] for a spell known to have been cast for a flashback cost or not, as its
-/// cast said.
-pub(super) fn stack_item_cast<L: Layout>(
-    t: &GameTable,
-    obs: Observation<'_, L>,
-    e: &StackEntry<L>,
-    flashback: bool,
-) -> StackItem {
+fn stack_targets<L: Layout>(obs: Observation<'_, L>, e: &StackEntry<L>) -> Vec<TargetRef> {
     // An ability target whose ability has left the stack names nothing to show.
-    let targets = e
-        .targets
+    e.targets
         .iter()
         .filter_map(
             |target| match (target.as_player(), target.as_object(), target.as_ability()) {
@@ -89,14 +82,26 @@ pub(super) fn stack_item_cast<L: Layout>(
                 (None, None, None) => unreachable!("a target is a player, an object or an ability"),
             },
         )
-        .collect();
+        .collect()
+}
+
+/// [`stack_item`] for a spell known to have been cast for a flashback cost or not, as its
+/// cast said.
+pub(super) fn stack_item_cast<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    e: &StackEntry<L>,
+    flashback: bool,
+) -> StackItem {
+    let targets = stack_targets(obs, e);
     let source = e.object().map(|r| ObjectId(r.slot.num()));
     if e.spell().is_some() {
         return StackItem::Spell {
             slot: source.expect("a spell's card"),
             targets,
-            x: beryl_engine::UnsignedNumber::to_u8_saturating(e.x),
+            x: e.x.to_u64(),
             paid: paid_costs(t, e, flashback),
+            count: e.batch.count(),
         };
     }
     let def = t.def(e.card());
@@ -173,7 +178,8 @@ pub(super) fn stack_item_cast<L: Layout>(
         controller: side(obs, e.controller()),
         manual: None,
         targets,
-        x: beryl_engine::UnsignedNumber::to_u8_saturating(e.x),
+        x: e.x.to_u64(),
+        count: e.batch.count(),
     }
 }
 

@@ -104,11 +104,11 @@ pub fn counter_name(kind: Counter) -> String {
 }
 
 /// How a player lost, as the sentence of that loss.
-fn lost_game(reason: Option<LossReason>, side: Side, life: i32) -> Msg {
+fn lost_game(reason: Option<LossReason>, side: Side, life: i64) -> Msg {
     let who = who(side);
     match reason {
         None => Msg::log_lost_game(who),
-        Some(LossReason::Life) => Msg::log_lost_game_life(who, i64::from(life)),
+        Some(LossReason::Life) => Msg::log_lost_game_life(who, life),
         Some(LossReason::Library) => Msg::log_lost_game_library(who),
         Some(LossReason::Effect) => Msg::log_lost_game_effect(who),
         Some(LossReason::Concede) => Msg::log_lost_game_concede(who),
@@ -134,7 +134,7 @@ fn loyalty_paid(events: &[GameEvent]) -> Vec<usize> {
         if *loyalty == 0 {
             continue;
         }
-        let amount = loyalty.unsigned_abs();
+        let amount = u64::from(loyalty.unsigned_abs());
         let found = events[..i].iter().rposition(|change| match change {
             GameEvent::CountersAdded {
                 slot,
@@ -290,6 +290,7 @@ impl Lines<'_> {
                 to,
                 reason,
                 library_top,
+                count: _,
             } => self.zone_change(*slot, (*from, *to), *reason, *library_top),
             GameEvent::Scry {
                 player,
@@ -322,21 +323,19 @@ impl Lines<'_> {
                 if view.turn.step == Step::Draw && *player == view.turn.active {
                     return;
                 }
-                self.say(*player, &Msg::log_drew(who(*player), i64::from(*cards)));
+                self.say(*player, &Msg::log_drew(who(*player), sat_i64(*cards)));
             }
             GameEvent::Damage {
                 source, to, amount, ..
             } => {
-                let msg = Msg::log_damage(self.name(*source), i64::from(*amount), self.target(to));
+                let msg = Msg::log_damage(self.name(*source), sat_i64(*amount), self.target(to));
                 self.say(self.controller(*source), &msg);
             }
             GameEvent::LifeGain { player, amount } => {
-                let msg = Msg::log_life_gain(who(*player), i64::from(*amount));
-                self.say(*player, &msg);
+                self.say(*player, &Msg::log_life_gain(who(*player), sat_i64(*amount)));
             }
             GameEvent::LifeLoss { player, amount } => {
-                let msg = Msg::log_life_loss(who(*player), i64::from(*amount));
-                self.say(*player, &msg);
+                self.say(*player, &Msg::log_life_loss(who(*player), *amount));
             }
             GameEvent::CountersAdded {
                 slot,
@@ -344,18 +343,22 @@ impl Lines<'_> {
                 amount,
                 ..
             } => {
-                let counters = Msg::log_counters(i64::from(*amount), counter_name(*counter));
-                let msg = Msg::log_counters_got(self.name(*slot), counters);
-                self.say(self.controller(*slot), &msg);
+                let counters = Msg::log_counters(sat_i64(*amount), counter_name(*counter));
+                self.say(
+                    self.controller(*slot),
+                    &Msg::log_counters_got(self.name(*slot), counters),
+                );
             }
             GameEvent::CountersRemoved {
                 slot,
                 counter,
                 amount,
             } => {
-                let counters = Msg::log_counters(i64::from(*amount), counter_name(*counter));
-                let msg = Msg::log_counters_lost(self.name(*slot), counters);
-                self.say(self.controller(*slot), &msg);
+                let counters = Msg::log_counters(sat_i64(*amount), counter_name(*counter));
+                self.say(
+                    self.controller(*slot),
+                    &Msg::log_counters_lost(self.name(*slot), counters),
+                );
             }
             _ => self.later_line(event),
         }
@@ -366,7 +369,11 @@ impl Lines<'_> {
     fn later_line(&mut self, event: &GameEvent) {
         let view = self.view;
         match event {
-            GameEvent::TokensCreated { controller, tokens } => self.created(*controller, tokens),
+            GameEvent::TokensCreated {
+                controller,
+                tokens,
+                count: _,
+            } => self.created(*controller, tokens),
             GameEvent::Ability { item, loyalty } => self.activated(item, *loyalty),
             GameEvent::Attack { player, attackers } => {
                 let names: Vec<String> = attackers.iter().map(|&slot| self.name(slot)).collect();
@@ -546,7 +553,11 @@ impl Lines<'_> {
     }
 }
 
-fn player_life(view: &PlayerView, side: Side) -> i32 {
+fn sat_i64(n: u64) -> i64 {
+    i64::try_from(n).unwrap_or(i64::MAX)
+}
+
+fn player_life(view: &PlayerView, side: Side) -> i64 {
     player(view, side).life
 }
 

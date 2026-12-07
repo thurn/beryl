@@ -61,7 +61,7 @@ fn mana() -> Stream {
     }
 }
 
-fn opponent_life(life: i32) -> Act {
+fn opponent_life(life: i64) -> Act {
     Act::Count {
         tally: Tally::Life {
             player: Side::Opponent,
@@ -684,6 +684,7 @@ fn destroyed_by(cause: Option<Subject>, why: Why) -> StepTiming {
             targets: Vec::new(),
             x: 0,
             paid: Vec::new(),
+            count: 1,
         },
         id: None,
     });

@@ -436,7 +436,7 @@ impl Badges {
         let levels = object.class_level().into_iter().flat_map(|current| {
             (1..=object.class_level_count().unwrap_or(current)).map(move |level| {
                 let (fill, edge, ink) = if level <= current { reached } else { later };
-                let count = i32::from(level);
+                let count = i64::from(level);
                 (
                     Disc {
                         count,

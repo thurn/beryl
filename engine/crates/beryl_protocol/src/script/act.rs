@@ -80,7 +80,7 @@ pub enum Act {
     Strike {
         source: ObjectId,
         to: Subject,
-        amount: u32,
+        amount: u64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         object: Option<ObjectView>,
     },
@@ -93,7 +93,7 @@ pub enum Act {
         from: Option<Subject>,
         to: Subject,
         stream: Stream,
-        amount: u32,
+        amount: u64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         object: Option<ObjectView>,
     },
@@ -246,7 +246,7 @@ pub enum Stream {
 pub enum Tally {
     Life {
         player: Side,
-        life: i32,
+        life: i64,
     },
     /// A player's unspent mana.
     Pool {

@@ -17,9 +17,9 @@ const SLASH: usize = 12;
 const TIMES: usize = 13;
 const ROMAN: usize = 14;
 
-/// A signed 32-bit power and toughness pair takes at most 23 pieces (`-2147483648/-2147483648`).
+/// A signed 64-bit power and toughness pair takes at most 41 pieces (`-9223372036854775808/-9223372036854775808`).
 /// A Roman numeral through 255 uses at most nine.
-const LONGEST: usize = 24;
+const LONGEST: usize = 42;
 
 /// How a number reads against the one printed on the card.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -31,8 +31,8 @@ pub enum Tone {
 }
 
 impl Tone {
-    fn of(now: i32, printed: Option<i32>) -> Self {
-        match printed.map(|printed| now.cmp(&printed)) {
+    fn of(now: i64, printed: Option<i32>) -> Self {
+        match printed.map(|printed| now.cmp(&i64::from(printed))) {
             Some(std::cmp::Ordering::Greater) => Self::Up,
             Some(std::cmp::Ordering::Less) => Self::Down,
             _ => Self::Printed,
@@ -59,10 +59,19 @@ pub struct Piece {
 }
 
 /// A badge's text: up to `LONGEST` pieces, each with its ink and tone.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 pub struct Label {
     pieces: [Piece; LONGEST],
     len: usize,
+}
+
+impl Default for Label {
+    fn default() -> Self {
+        Self {
+            pieces: [Piece::default(); LONGEST],
+            len: 0,
+        }
+    }
 }
 
 impl Label {
@@ -71,7 +80,7 @@ impl Label {
     pub fn copies(value: u16) -> Self {
         let mut label = Self::default();
         label.push(TIMES, badge::COUNT_INK);
-        label.number(i32::from(value), badge::COUNT_INK);
+        label.number(i64::from(value), badge::COUNT_INK);
         label
     }
 
@@ -128,16 +137,16 @@ impl Label {
     }
 
     /// `value` as pieces, with a minus sign when it is below zero.
-    pub fn number(&mut self, value: i32, ink: [u8; 4]) {
+    pub fn number(&mut self, value: i64, ink: [u8; 4]) {
         self.number_with_tone(value, ink, Tone::Printed);
     }
 
-    fn number_with_tone(&mut self, value: i32, ink: [u8; 4], tone: Tone) {
+    fn number_with_tone(&mut self, value: i64, ink: [u8; 4], tone: Tone) {
         if value < 0 {
             self.push_toned(MINUS, ink, tone);
         }
         let mut magnitude = value.unsigned_abs();
-        let mut digits = [0_usize; 10];
+        let mut digits = [0_usize; 20];
         let mut count = 0;
         loop {
             digits[count] = (magnitude % 10) as usize;
@@ -226,7 +235,7 @@ pub enum Sign {
 /// carries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Disc {
-    pub count: i32,
+    pub count: i64,
     pub ink: [u8; 4],
     pub sign: Option<Sign>,
 }

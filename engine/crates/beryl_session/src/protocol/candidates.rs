@@ -202,7 +202,7 @@ pub(super) fn candidate<L: Layout>(
         Opt::Number(n) => (
             Msg::prompt_candidate_number(Arg::Number(beryl_engine::Number::to_i64(n))),
             Candidate::Number {
-                n: beryl_engine::UnsignedNumber::to_u8_saturating(n),
+                n: beryl_engine::UnsignedNumber::to_u64(n),
             },
         ),
         Opt::Plan(index) => payment_plan(obs, index.into()),

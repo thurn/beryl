@@ -22,7 +22,7 @@ const COLORS: [Mana; 6] = [
     Mana::Colorless,
 ];
 
-fn amount_of(pool: &mut ManaPool, color: Mana) -> &mut u32 {
+fn amount_of(pool: &mut ManaPool, color: Mana) -> &mut u64 {
     match color {
         Mana::White => &mut pool.white,
         Mana::Blue => &mut pool.blue,
@@ -47,7 +47,7 @@ impl Builder<'_> {
         said: Cause,
         (player, source): (Side, Option<ObjectId>),
         color: Mana,
-        amount: u8,
+        amount: u64,
     ) {
         let cause = said.subject();
         // A source sacrificed for its mana has no place left on the table: its streak leaves
@@ -73,7 +73,7 @@ impl Builder<'_> {
         let mut mana = self.table.player(player).mana;
         let now = amount_of(&mut mana, color);
         let left = amount_of(&mut end, color).saturating_sub(*now);
-        let pooled = u8::try_from(left.min(u32::from(amount))).expect("at most the amount made");
+        let pooled = left.min(amount);
         if let Some(to) = to
             && amount > pooled
         {
@@ -81,7 +81,7 @@ impl Builder<'_> {
         }
         if pooled > 0 {
             self.streak(from, Subject::Player { player }, color, pooled, cause);
-            *now += u32::from(pooled);
+            *now += pooled;
             let tally = Tally::Pool { player, mana };
             self.emit(Act::Count { tally }, cause);
         }
@@ -102,7 +102,7 @@ impl Builder<'_> {
         from: Option<Subject>,
         to: Subject,
         color: Mana,
-        amount: u8,
+        amount: u64,
         cause: Option<Subject>,
     ) {
         let stream = Stream::Mana { color };
@@ -111,7 +111,7 @@ impl Builder<'_> {
                 from,
                 to,
                 stream,
-                amount: u32::from(amount),
+                amount,
                 object: None,
             },
             cause,
@@ -130,13 +130,7 @@ impl Builder<'_> {
             if let Some(paid) = now.checked_sub(end).filter(|&paid| paid > 0) {
                 *now = end;
                 spent = true;
-                self.streak(
-                    from,
-                    to,
-                    color,
-                    u8::try_from(paid).unwrap_or(u8::MAX),
-                    cause,
-                );
+                self.streak(from, to, color, paid, cause);
             }
         }
         if spent {

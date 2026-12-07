@@ -48,7 +48,7 @@ impl PlayerView {
 
 impl PlayerState {
     /// A player's life total with empty zones and no engine state.
-    pub fn neutral(life: i32) -> Self {
+    pub fn neutral(life: i64) -> Self {
         Self {
             life,
             mana: ManaPool::default(),
@@ -102,6 +102,7 @@ impl ObjectView {
             transformed: false,
             facing: Facing::Up,
             token: false,
+            count: 1,
             tapped: false,
             summoning_sick: false,
             damage: 0,
@@ -180,6 +181,7 @@ impl StackItem {
             targets: Vec::new(),
             x: 0,
             paid: Vec::new(),
+            count: 1,
         }
     }
 
@@ -211,6 +213,7 @@ impl StackItem {
             manual: Some(ManualAbility { id, face }),
             targets: Vec::new(),
             x: 0,
+            count: 1,
         }
     }
 }

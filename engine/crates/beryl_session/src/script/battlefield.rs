@@ -33,7 +33,7 @@ impl Builder<'_> {
         &mut self,
         slot: ObjectId,
         counter: Counter,
-        by: i16,
+        by: i64,
         amass: bool,
         cause: Option<Subject>,
     ) {
@@ -41,21 +41,20 @@ impl Builder<'_> {
             return;
         };
         let had = counted(&object.counters, counter);
-        let count = (had + i32::from(by)).clamp(0, i32::from(u8::MAX));
+        let count = had.saturating_add(by).max(0);
         set_counters(&mut object.counters, counter, count);
         // The counter's own change to its creature shows with it
         // ([CR 122.1a](https://yawgatog.com/resources/magic-rules/#R1221a): "A +X/+Y counter
         // on a creature ... adds X to that object's power and Y to that object's toughness.
         // Similarly, -X/-Y counters subtract from power and toughness").
         let each = match counter {
-            Counter::PlusOne => count - had,
-            Counter::MinusOne => had - count,
+            Counter::PlusOne => count.saturating_sub(had),
+            Counter::MinusOne => had.saturating_sub(count),
             _ => 0,
         };
-        if let (Some(pt), Ok(each)) = (&mut object.pt, i8::try_from(each)) {
-            pt.power = (pt.power + i32::from(each)).clamp(i32::from(i8::MIN), i32::from(i8::MAX));
-            pt.toughness =
-                (pt.toughness + i32::from(each)).clamp(i32::from(i8::MIN), i32::from(i8::MAX));
+        if let Some(pt) = &mut object.pt {
+            pt.power = pt.power.saturating_add(each);
+            pt.toughness = pt.toughness.saturating_add(each);
         }
         let tally = Tally::Counters {
             counter,

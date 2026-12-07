@@ -145,7 +145,7 @@ pub(super) fn piles(table: &Table, seat: Seat, slots: &Slots) -> (PlayerState, M
     let Some(player) = table.players.get(index) else {
         return (PlayerState::neutral(0), ManualPiles::default());
     };
-    let mut state = PlayerState::neutral(player.life);
+    let mut state = PlayerState::neutral(i64::from(player.life));
     let zones = &table.zones[index];
     state.library = order(&zones.library, slots);
     state.library.reverse();
@@ -167,7 +167,7 @@ pub(super) fn piles(table: &Table, seat: Seat, slots: &Slots) -> (PlayerState, M
                 continue;
             }
         };
-        *mana = u32::try_from(*count).unwrap_or_default();
+        *mana = u64::try_from(*count).unwrap_or_default();
     }
     let mut piles = ManualPiles {
         hand: order(&zones.hand, slots),

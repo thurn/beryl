@@ -118,6 +118,7 @@ fn flown(
                 targets: Vec::new(),
                 x: 0,
                 paid: Vec::new(),
+                count: 1,
             };
             view.stack.push(item.clone());
             Some(item)

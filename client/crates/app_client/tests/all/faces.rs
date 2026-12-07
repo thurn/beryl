@@ -308,6 +308,7 @@ fn a_trigger_with_no_plate_face_is_drawn_from_its_source_s_full_size_face() {
         manual: None,
         targets: Vec::new(),
         x: 0,
+        count: 1,
     });
     // A view's stack names no ability, so its number comes from the script.
     update.view.script = Some(script(

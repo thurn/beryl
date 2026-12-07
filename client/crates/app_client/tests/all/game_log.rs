@@ -260,6 +260,7 @@ fn shared_library_hover_while_log_open_hides_pile_count() {
             to: ZoneName::Graveyard,
             reason: beryl_protocol::protocol::Why::Resolve,
             library_top: None,
+            count: 1,
         })
         .collect();
 

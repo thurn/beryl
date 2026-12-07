@@ -22,3 +22,15 @@ pub use player_facts::*;
 pub use stops::*;
 pub use table::*;
 pub use view::*;
+
+pub(super) const fn one_u64() -> u64 {
+    1
+}
+
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes the field by reference"
+)]
+pub(super) const fn is_one_u64(n: &u64) -> bool {
+    *n == 1
+}

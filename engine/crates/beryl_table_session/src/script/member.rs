@@ -203,7 +203,7 @@ impl Builder {
                     from: Some(from),
                     to,
                     stream: Stream::Mana { color },
-                    amount: u32::from(amount),
+                    amount: u64::from(amount),
                     object: None,
                 },
             );
@@ -483,7 +483,7 @@ impl Builder {
             Change::SetTable(TableEdit::SetLife { seat, edit }) => Act::Count {
                 tally: Tally::Life {
                     player: member.viewer.side(*seat),
-                    life: edit.after,
+                    life: i64::from(edit.after),
                 },
             },
             Change::SetTable(TableEdit::SetPlayerCounters { seat, .. }) => {

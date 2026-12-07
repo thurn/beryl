@@ -219,7 +219,7 @@ pub struct CandidateView {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Payment {
-    pub x: Option<u8>,
+    pub x: Option<u64>,
     /// The index of the payment plan among those the cast offers (they differ in what they
     /// consume or leave floating, architecture §10).
     pub plan: Option<u16>,
@@ -311,7 +311,7 @@ pub enum Candidate {
         color: Mana,
     },
     Number {
-        n: u8,
+        n: u64,
     },
     Plan {
         index: u16,

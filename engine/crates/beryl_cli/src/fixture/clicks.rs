@@ -130,7 +130,7 @@ impl Written {
                 at: *at,
             },
             Written::Number { n, card: name } => Click::Number {
-                n: *n,
+                n: u64::from(*n),
                 on: name.as_ref().map(card).transpose()?,
             },
             Written::Entry(index) => Click::Entry { index: *index },

@@ -337,7 +337,7 @@ fn rank(
         Candidate::Cast { face: DOWN, .. } => -1,
         Candidate::Cast { .. } => 40,
         Candidate::Activate { .. } | Candidate::TurnFaceUp { .. } if !activated => 42,
-        Candidate::Number { n } => i32::from(n),
+        Candidate::Number { n } => i32::try_from(n).unwrap_or(i32::MAX),
         Candidate::Player {
             player: Side::Opponent,
         } => 2,

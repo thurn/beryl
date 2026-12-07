@@ -203,8 +203,8 @@ const LETHAL_INK: [u8; 4] = [255, 255, 255, 255];
 /// distance right of the middle of the orb's art, whose size is `orb_size`. A phone puts it on
 /// the upper rim for both players, as `.phone-orb .life-incoming` does.
 fn incoming_text(
-    damage: i32,
-    life: i32,
+    damage: i64,
+    life: i64,
     side: Side,
     orb_size: Vec2,
     (metrics, style): (Incoming, IncomingStyle),
@@ -212,7 +212,7 @@ fn incoming_text(
 ) -> Element {
     let lethal = damage > 0 && damage >= life;
     let label = if damage > 0 {
-        words.format(&Msg::hud_counts_incoming(i64::from(damage)))
+        words.format(&Msg::hud_counts_incoming(damage))
     } else {
         "0".to_owned()
     };
@@ -280,7 +280,7 @@ fn incoming_text(
 ///
 /// [CR 510.1b]: https://yawgatog.com/resources/magic-rules/#R5101b
 #[must_use]
-pub fn incoming(view: &PlayerView, side: Side) -> Option<i32> {
+pub fn incoming(view: &PlayerView, side: Side) -> Option<i64> {
     if !matches!(
         view.turn.step,
         Step::DeclareAttackers | Step::DeclareBlockers

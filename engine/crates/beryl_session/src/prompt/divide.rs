@@ -55,7 +55,7 @@ impl Divide {
             Subject::Ability { .. } => false,
         };
         let offered = (decision.candidates.iter()).filter_map(|c| match c.option {
-            Candidate::Number { n } => Some(n),
+            Candidate::Number { n } => u8::try_from(n).ok(),
             _ => None,
         });
         let (least, most) = (offered.clone().min()?, offered.max()?);
@@ -98,6 +98,9 @@ impl Divide {
     pub(crate) fn click(&mut self, click: Click) -> Clicked {
         match click {
             Click::Number { n, on: Some(on) } => {
+                let Ok(n) = u8::try_from(n) else {
+                    return Clicked::Same;
+                };
                 let left = self.left();
                 let Some(share) = self.shares.iter_mut().find(|share| share.on == on) else {
                     return Clicked::Same;

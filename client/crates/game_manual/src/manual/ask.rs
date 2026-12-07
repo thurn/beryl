@@ -482,10 +482,11 @@ fn number(
 
 /// `side`'s life total at `view`.
 fn player_life(view: &PlayerView, side: Side) -> i32 {
-    match side {
+    let life = match side {
         Side::You => view.players.you.life,
         Side::Opponent => view.players.opponent.life,
-    }
+    };
+    i32::try_from(life).unwrap_or(if life < 0 { i32::MIN } else { i32::MAX })
 }
 
 /// The note a permanent's Note command starts from: the note it has, if any.
@@ -511,7 +512,7 @@ fn base_stats(target: Target, view: &PlayerView) -> (i64, i64) {
         .and_then(|commands| commands.base_stats);
     let shown = view.objects.iter().find(|object| object.slot == slot);
     base.or_else(|| shown.and_then(|object| object.pt))
-        .map_or((0, 0), |pt| (i64::from(pt.power), i64::from(pt.toughness)))
+        .map_or((0, 0), |pt| (pt.power, pt.toughness))
 }
 
 /// `action` with a value it sets changed into the same change made by `by`: a life total,
