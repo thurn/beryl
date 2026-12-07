@@ -38,8 +38,6 @@ KNOWN_KEYS: tuple[str, ...] = (
     "azure_endpoint",
     "azure_account",
     "azure_profile",
-    "azure_metadata_path",
-    "azure_dlib_path",
     "sentry_org",
     "sentry_project",
     "sentry_token",
