@@ -136,6 +136,27 @@ pub(super) fn pill(
             bounds = over_slot(scene, slots, bounds, needed, min_width);
         } else {
             bounds = pill_slot(scene, slots, bounds, needed, slots.word_width(asks));
+            // A wrapped or scaled pill grows downward from `bounds.y`, so keep its full
+            // estimated height clear of the viewer's life orb.
+            if let Some((_, orb)) = scene.viewer_orb() {
+                let gap = slots.metrics.asked_gap;
+                let actual_height = estimated_height(
+                    asks,
+                    below_text.as_deref(),
+                    bounds.width,
+                    style,
+                    below_size,
+                    padding,
+                    slots,
+                );
+                if bounds.x < orb.x + orb.width
+                    && orb.x < bounds.x + bounds.width
+                    && bounds.y < orb.y + orb.height
+                    && orb.y < bounds.y + actual_height + gap
+                {
+                    bounds.y = (orb.y - gap - actual_height).max(slots.clearance.y);
+                }
+            }
         }
     }
     let mut title = text(asks).style(style).text_align(TextAlign::Center);
@@ -450,4 +471,49 @@ fn pill_slot(
                 .map(|candidate| ("prompt.bar", candidate)),
         )
         .map_or(preferred, |(_, bounds)| bounds)
+}
+
+/// Estimates how many lines `text` wraps to inside `inner` width at font size `size`.
+fn wrapped_lines(
+    text: &str,
+    inner: f32,
+    size: f32,
+    metrics: &kit_base::data::profiles::FloatingPrompt,
+) -> usize {
+    let space = metrics.text_width(" ", size);
+    let mut lines = 1usize;
+    let mut line_width = 0.0f32;
+    for word in text.split_whitespace() {
+        let word_width = metrics.text_width(word, size);
+        if line_width > 0.0 && line_width + space + word_width > inner {
+            lines += 1;
+            line_width = word_width;
+        } else {
+            if line_width > 0.0 {
+                line_width += space;
+            }
+            line_width += word_width;
+        }
+    }
+    lines
+}
+
+/// Estimates the rendered height of the pill including wrapping and `font_scale`.
+fn estimated_height(
+    asks: &str,
+    below: Option<&str>,
+    width: f32,
+    style: TypeStyle,
+    below_size: f32,
+    padding: f32,
+    slots: &PromptSlots<'_>,
+) -> f32 {
+    let inner = (width - 2.0 * padding).max(1.0);
+    let title_lines = wrapped_lines(asks, inner, style.size * slots.font_scale, &slots.metrics);
+    let title_height = style.size * style.line_height * slots.font_scale * title_lines as f32;
+    let below_height = below.map_or(0.0, |text| {
+        let lines = wrapped_lines(text, inner, below_size * slots.font_scale, &slots.metrics);
+        below_size * type_style::BODY.line_height * slots.font_scale * lines as f32
+    });
+    title_height + below_height + padding
 }

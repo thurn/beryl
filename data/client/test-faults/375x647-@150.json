@@ -1,10 +1,3 @@
 {
-  "tests": {
-    "client:kaito-bane-of-nightmares/ninjutsu-attacks-the-planeswalker-the-returned-creature-attacked/you/375x647/@150": {
-      "text-overlap": 1
-    },
-    "client:ninjutsu-planeswalker/you/375x647/@150": {
-      "text-overlap": 1
-    }
-  }
+  "tests": {}
 }
