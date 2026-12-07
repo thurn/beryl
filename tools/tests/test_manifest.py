@@ -3,6 +3,7 @@ import dataclasses
 import json
 import os
 import stat
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -126,6 +127,105 @@ def test_publish_to_channel_writes_both_files_then_history() -> None:
     assert (entry["serial"], entry["save_format"]) == (42, 16)
     with pytest.raises(manifest.ManifestError):
         manifest.publish_to_channel(store, state, "canary", "windows-x64", data, sig)
+
+
+def test_overlapping_publish_leaves_a_verifiable_pair() -> None:
+    current = sample()
+    rival = dataclasses.replace(current, serial=current.serial + 1)
+    data = (FIXTURES / "manifest.json").read_bytes()
+    sig = (FIXTURES / "manifest.json.sig").read_bytes()
+    key = manifest.channel_key("canary", current.platform)
+    now = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    refusals: list[str] = []
+
+    class OverlappingStore(MemoryStore):
+        def put(
+            self,
+            key_to_write: str,
+            data: bytes,
+            content_type: str,
+            cache_control: str,
+            if_match: str | None = None,
+        ) -> str:
+            tag = super().put(key_to_write, data, content_type, cache_control, if_match)
+            if key_to_write == key:
+                before = dict(self.objects)
+                with pytest.raises(
+                    manifest.Refused, match="already has a publisher"
+                ) as error:
+                    manifest.publish_to_channel(
+                        self,
+                        ChannelState(self),
+                        "canary",
+                        rival.platform,
+                        manifest.to_bytes(rival),
+                        b"rival signature",
+                        now=now,
+                    )
+                refusals.append(str(error.value))
+                assert self.objects == before
+            return tag
+
+    store = OverlappingStore()
+    state = ChannelState(store)
+    manifest.publish_to_channel(
+        store, state, "canary", current.platform, data, sig, now=now
+    )
+
+    assert len(refusals) == 1
+    public = minisign.parse_public_key((FIXTURES / "public.key").read_text())
+    minisign.verify(public, store.objects[key][0], store.objects[key + ".sig"][0])
+    assert state.read()["publishing"] == {}
+
+
+def test_expired_publisher_cannot_overwrite_the_replacement_signature() -> None:
+    current = sample()
+    previous = dataclasses.replace(current, serial=current.serial - 1)
+    data = (FIXTURES / "manifest.json").read_bytes()
+    sig = (FIXTURES / "manifest.json.sig").read_bytes()
+    key = manifest.channel_key("canary", current.platform)
+    now = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    previous_signature = b"previous signature"
+
+    class TakeoverStore(MemoryStore):
+        def put(
+            self,
+            key_to_write: str,
+            body: bytes,
+            content_type: str,
+            cache_control: str,
+            if_match: str | None = None,
+        ) -> str:
+            if key_to_write == key + ".sig" and body == previous_signature:
+                manifest.publish_to_channel(
+                    self,
+                    ChannelState(self),
+                    "canary",
+                    current.platform,
+                    data,
+                    sig,
+                    now=now + timedelta(minutes=10),
+                )
+            return super().put(
+                key_to_write, body, content_type, cache_control, if_match
+            )
+
+    store = TakeoverStore()
+    state = ChannelState(store)
+    with pytest.raises(manifest.Refused, match="lease was replaced"):
+        manifest.publish_to_channel(
+            store,
+            state,
+            "canary",
+            previous.platform,
+            manifest.to_bytes(previous),
+            previous_signature,
+            now=now,
+        )
+
+    public = minisign.parse_public_key((FIXTURES / "public.key").read_text())
+    minisign.verify(public, store.objects[key][0], store.objects[key + ".sig"][0])
+    assert state.read()["publishing"] == {}
 
 
 def test_publish_to_channel_refuses_an_older_serial_or_save_format() -> None:

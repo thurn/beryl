@@ -11,9 +11,10 @@ import ctypes
 import json
 import re
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Any, Callable
 
-from .state import ChannelState
+from .state import ATTEMPTS, ChannelState, Refused as Refused
 from .store import MUST_NOT_EXIST, PreconditionFailed, Store
 
 FORMAT: int = 1
@@ -44,10 +45,6 @@ _FILE_KEYS: tuple[str, ...] = ("path", "sha256", "size", "group")
 
 class ManifestError(ValueError):
     """The manifest is not valid; the message says which field."""
-
-
-class Refused(Exception):
-    """A publish that must not happen; nothing was written. The message says why."""
 
 
 @dataclass(frozen=True)
@@ -293,6 +290,8 @@ def publish_to_channel(
     manifest_bytes: bytes,
     signature: bytes,
     published_at: str | None = None,
+    *,
+    now: datetime | None = None,
 ) -> None:
     """Writes `channel/<channel>/<platform>.json` and `.json.sig`, then appends the channel's
     history entry. Promotion, the nightly and rollback all publish through here, so this is the
@@ -300,7 +299,7 @@ def publish_to_channel(
     The history records `published_at`, or the manifest's `built_at` when it is not given; a
     promotion passes the time of publishing, because its manifest was built hours earlier.
     Raises `Refused`, with nothing written, when the channel already holds an equal or higher
-    serial or a higher save format.
+    serial or a higher save format, or when another publisher holds the lease.
     """
     m = parse(manifest_bytes)
     if m.platform != platform:
@@ -325,11 +324,42 @@ def publish_to_channel(
                 f"{key} holds save format {current.save_format}; {m.sha[:12]} has "
                 f"{m.save_format} and could not read its saves"
             )
-    try:
-        store.put(key, manifest_bytes, "application/json", CACHE_CONTROL, if_match=tag)
-    except PreconditionFailed:
-        raise Refused(f"{key} changed during this publish; run it again") from None
-    store.put(key + ".sig", signature, "text/plain", CACHE_CONTROL)
-    state.record_publish(
-        channel, platform, m.serial, m.sha, published_at or m.built_at, m.save_format
-    )
+    with state.publishing(
+        channel, platform, now or datetime.now(timezone.utc)
+    ) as check_owner:
+        try:
+            store.put(
+                key, manifest_bytes, "application/json", CACHE_CONTROL, if_match=tag
+            )
+        except PreconditionFailed:
+            raise Refused(f"{key} changed during this publish; run it again") from None
+        # Read the signature's etag before checking ownership. If a replacement publisher
+        # writes its signature after that check, this publisher's conditional write loses.
+        signature_key = key + ".sig"
+        for _ in range(ATTEMPTS):
+            found_signature = store.get(signature_key)
+            signature_tag = (
+                MUST_NOT_EXIST if found_signature is None else found_signature[1]
+            )
+            check_owner()
+            try:
+                store.put(
+                    signature_key,
+                    signature,
+                    "text/plain",
+                    CACHE_CONTROL,
+                    if_match=signature_tag,
+                )
+            except PreconditionFailed:
+                continue
+            break
+        else:
+            raise Refused(f"{signature_key} kept changing during this publish")
+        state.record_publish(
+            channel,
+            platform,
+            m.serial,
+            m.sha,
+            published_at or m.built_at,
+            m.save_format,
+        )

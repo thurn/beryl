@@ -147,6 +147,13 @@ def publish_body(
     data = manifest.to_bytes(new)
     signature = signer.sign(data, f"{platform}.json", now)
     manifest.publish_to_channel(
-        store, state, channel, platform, data, signature, published_at=published_at
+        store,
+        state,
+        channel,
+        platform,
+        data,
+        signature,
+        published_at=published_at,
+        now=now,
     )
     return new

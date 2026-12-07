@@ -10,7 +10,10 @@ cannot lose each other's update. A serial only rises.
 from __future__ import annotations
 
 import json
-from typing import Any, Callable
+from contextlib import contextmanager
+from datetime import datetime, timedelta
+from typing import Any, Callable, Iterator
+from uuid import uuid4
 
 from .store import MUST_NOT_EXIST, PreconditionFailed, Store
 
@@ -19,6 +22,10 @@ HISTORY_LIMIT = 30
 ATTEMPTS = 5
 # The state is read through a five-minute cache by clients, so its lifetime says so.
 CACHE_CONTROL = "max-age=300"
+
+
+class Refused(Exception):
+    """A publish that must not proceed. The message says why."""
 
 
 class Conflict(Exception):
@@ -34,6 +41,7 @@ def empty() -> dict[str, Any]:
         "history": {},
         "promoted": {},
         "crashed": [],
+        "publishing": {},
     }
 
 
@@ -72,6 +80,42 @@ class ChannelState:
                 continue
             return state
         raise Conflict(f"{STATE_KEY} changed under {ATTEMPTS} attempts in a row")
+
+    @contextmanager
+    def publishing(
+        self, channel: str, platform: str, now: datetime
+    ) -> Iterator[Callable[[], None]]:
+        """Holds a ten-minute lease while writing a channel's manifest and signature."""
+        key = f"{channel}/{platform}"
+        token = uuid4().hex
+        expires_at = (now + timedelta(minutes=10)).isoformat()
+
+        def acquire(state: dict[str, Any]) -> None:
+            active = state["publishing"].get(key)
+            if (
+                active is not None
+                and datetime.fromisoformat(active["expires_at"]) > now
+            ):
+                raise Refused(
+                    f"{key} already has a publisher until {active['expires_at']}"
+                )
+            state["publishing"][key] = {"token": token, "expires_at": expires_at}
+
+        def release(state: dict[str, Any]) -> None:
+            active = state["publishing"].get(key)
+            if active is not None and active["token"] == token:
+                del state["publishing"][key]
+
+        def check_owner() -> None:
+            active = self.read()["publishing"].get(key)
+            if active is None or active["token"] != token:
+                raise Refused(f"{key} publishing lease was replaced")
+
+        self.update(acquire)
+        try:
+            yield check_owner
+        finally:
+            self.update(release)
 
     def next_serial(self, channel: str, platform: str) -> int:
         """Reserves and returns the stored serial plus one, before anything is published."""
