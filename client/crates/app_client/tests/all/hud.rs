@@ -207,11 +207,24 @@ fn phase_stop_hover_fades_the_icon_and_places_the_label_on_each_side() {
         assert!(!frame.resolved[tip].interactive);
         let (left, top, right, bottom) = edges(frame, tip);
         assert!((f32::midpoint(left, right) - at.x).abs() < 0.01);
-        let gap = match side {
-            Side::You => icon_top - bottom,
-            Side::Opponent => top - icon_bottom,
+        // The label keeps the configured gap from the toggle. Under the opponent's toggles the
+        // life total is in the way, so the label stands at least that gap past the opponent's
+        // orb instead.
+        let obstacle = match side {
+            Side::You => icon_top,
+            Side::Opponent => {
+                let (_, _, _, orb_bottom) = edges(frame, find(frame, Role::Player, "Opponent 20"));
+                icon_bottom.max(orb_bottom)
+            }
         };
-        assert!((gap - 8.0).abs() < 0.01);
+        let gap = match side {
+            Side::You => obstacle - bottom,
+            Side::Opponent => top - obstacle,
+        };
+        match side {
+            Side::You => assert!((gap - 8.0).abs() < 0.01, "gap {gap}"),
+            Side::Opponent => assert!(gap >= 8.0 - 0.01, "gap {gap}"),
+        }
 
         let frame = client.frame((start + 121) * 1_000_000);
         assert!((frame.resolved[find(frame, Role::Icon, name)].opacity - 1.0).abs() < 0.01);

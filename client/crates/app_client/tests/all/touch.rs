@@ -606,7 +606,8 @@ fn a_double_tap_on_bare_felt_or_with_two_fingers_opens_the_bug_report() {
             |f| centre(f, find(f, Role::Button, "Cancel")),
             false,
             0,
-            vec![decline, decline],
+            // The second tap repeats a press whose reply has not come, so it sends nothing.
+            vec![decline],
         ),
         ("two fingers on felt", felt, true, 1, Vec::new()),
         (

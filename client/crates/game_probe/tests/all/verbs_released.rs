@@ -17,7 +17,7 @@ fn card(frame: &Frame, slot: u32) -> &Resolved {
 
 #[test]
 fn a_released_card_waiting_to_fly_covers_table_input() {
-    let fixture = include_str!("../fixtures/cycling-after-release.story");
+    let fixture = include_str!("../fixtures/cycling-after-release.txt");
     let Body::Table(story) = Story::parse(fixture).expect("a cycling fixture").body else {
         panic!("expected a table story");
     };
