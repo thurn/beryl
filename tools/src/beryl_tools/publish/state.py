@@ -86,8 +86,8 @@ class ChannelState:
         self, channel: str, platform: str, now: datetime
     ) -> Iterator[Callable[[], None]]:
         """Holds a ten-minute lease while writing a channel's manifest and signature."""
-        key = f"{channel}/{platform}"
-        token = uuid4().hex
+        key: str = f"{channel}/{platform}"
+        token: str = uuid4().hex
         expires_at: str = (now + timedelta(minutes=10)).isoformat()
 
         def acquire(state: dict[str, Any]) -> None:
