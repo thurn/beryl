@@ -275,11 +275,11 @@ kind = "regression"
 adapter = "nextest"
 platforms = "any"
 needs = ["ignite-tests"]
-list = "cargo nextest list --locked --workspace --message-format json"
+list = "cargo nextest list --locked --workspace --tests --message-format json"
 # Test names do not depend on comments, so a change that edits only comments keeps the
 # listing and builds nothing to list (docs/ignite.md, "Declaring a family").
 listing_ignores_comments = true
-run = "cargo nextest run --locked --cargo-quiet --workspace --profile ignite --no-fail-fast --status-level=fail --final-status-level=fail --message-format libtest-json-plus"
+run = "cargo nextest run --locked --cargo-quiet --workspace --tests --profile ignite --no-fail-fast --status-level=fail --final-status-level=fail --message-format libtest-json-plus"
 inputs = ["crate-closure", "ignite/.config/nextest.toml"]
 
 # What one package's tests read beyond their own crates and do not open through
@@ -434,14 +434,13 @@ dir = "engine"
 inputs = ["crate:beryl_cards", "engine/Cargo.toml", "data/card-store.tsv", "data/catalogs.json", "data/table-commands.json", "data/save-breaks.json", "data/ui-conventions.json", "data/words/**", "docs/sample-decks/**", "data/set-groups.json"]
 outputs = ["engine/target"]
 
-# The test binaries of Ignite's workspace, which has its own lock file and target directory. The
-# `ignite` family's nextest run reuses this build. Its inputs are the workspace's crates, which
-# `crate-closure` names one by one, so that a test's hash covers only its own crate's closure
-# (see the `ignite` family).
+# Build the same targets the `ignite` family lists and runs. `--tests` includes unit and
+# integration tests and the `ignite` executable the CLI integration tests launch. It skips
+# the dashboard preview example, which has no tests and is still checked by Clippy.
 [product.ignite-tests]
-build = "cargo test --locked --no-run"
+build = "cargo nextest run --no-run --locked --cargo-quiet --workspace --tests"
 dir = "ignite"
-inputs = ["crate-closure"]
+inputs = ["crate-closure", ".cargo/config.toml", "ignite/.cargo/config.toml"]
 outputs = ["ignite/target"]
 
 # Only the three test targets `ignite-platform` selects (`ignite_os`, `ignite_daemon`, and
@@ -451,5 +450,15 @@ outputs = ["ignite/target"]
 [product.ignite-platform-tests]
 build = "cargo nextest run --no-run --locked --cargo-quiet -p ignite_os -p ignite_daemon -p ignite_cli --lib --bin ignite"
 dir = "ignite"
-inputs = ["crate:ignite_os", "crate:ignite_daemon", "crate:ignite_cli"]
+# The build uses the three packages' source trees and library dependencies, plus the
+# certificates included by the daemon's TLS tests. Integration tests and examples
+# elsewhere in the workspace cannot change these binaries.
+inputs = [
+  "crate-lib:ignite_os",
+  "crate-lib:ignite_daemon",
+  "crate-lib:ignite_cli",
+  "ignite/crates/ignite_daemon/tests/fixtures/cloud-tls/**",
+  ".cargo/config.toml",
+  "ignite/.cargo/config.toml",
+]
 outputs = ["ignite/target"]

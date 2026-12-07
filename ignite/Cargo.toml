@@ -89,8 +89,17 @@ missing_panics_doc = "allow"
 [profile.release]
 incremental = true
 
-# Express landings and `ignite test` build and link about 30 test binaries after every daemon
-# edit. Line tables keep backtraces readable and leave out the variable information, which
-# nothing here uses; the debug executables are smaller and link faster.
+# Keep source locations in backtraces from Ignite's own code. Fewer codegen units reduce the
+# number of objects to write and link while keeping incremental builds for workspace crates.
 [profile.dev]
 debug = "line-tables-only"
+codegen-units = 32
+
+# Dependencies and build scripts keep the usual non-incremental codegen-unit count.
+[profile.dev.build-override]
+codegen-units = 16
+
+# Dependency line tables add compile and link work to every clean test build.
+[profile.dev.package."*"]
+debug = 0
+codegen-units = 16

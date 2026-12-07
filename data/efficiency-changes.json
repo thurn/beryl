@@ -1690,5 +1690,10 @@
     "label": "Unified `[product.client]` (`tools/src/beryl_tools/ignite/client.py`) from two Cargo invocations (`SHARED_BUILD` + `BERYL_BUILD`, 804 + 841 units with 40 direct feature/profile mismatches and 376+ duplicated transitive units) into a single `SHARED_BUILD` invocation (`--workspace --profile test --lib --bin client --bin gate --bin record --bin beryl --features game_play/driver,beryl_host/drive,tools`, 805 units, 0 transitive diffs against `cargo test --no-run --workspace`), disabled debuginfo on non-workspace dependencies (`[profile.dev.package.\"*\"] debug = 0`) and added `[profile.dev.build-override]` (`opt-level = 1`, `debug = 0`) in root `Cargo.toml` while keeping `debug = \"line-tables-only\"` on workspace and 14 core engine crates, and narrowed `[product.client]` inputs in `ignite/checks/client.toml` from `client/**`, `engine/crates/**`, `engine/cards/**`, `client_validation.py`, `client_windows.py`, and `windows_cross.py` to `crate-lib:` closures with lazy imports in `ignite/client.py`. Measured on macOS (`tree-03`): warm 1-line edit to `game_play/src/lib.rs` dropped from 49.61 to 26.85 CPU-seconds (-45.9%), eliminated 739.77 CPU-seconds of duplicate `BERYL_BUILD` recompilation on feature-stale trees, and shrank single-build `client/target/debug/deps` from 10.70 GB to 5.36 GB (-49.9%) while removing the 2x live-hash duplication that drove `client/target/debug` to 72.46 GB.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Ignite's test builds use fewer codegen units, disable dependency debuginfo by default, split workspace debuginfo on Linux, skip linking the dashboard preview during Nextest builds, and keep integration-only files out of the platform build key, cutting cold macOS builds from 312.14 to 280.26 CPU-seconds for the full workspace and from 198.76 to 192.66 for the platform subset with identical test lists.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

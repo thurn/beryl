@@ -1,0 +1,4 @@
+# Keep Linux DWARF in per-unit files so each test binary links less debug information.
+# macOS already defaults to unpacked debuginfo. The MSVC target only supports packed or off.
+[target.'cfg(target_os = "linux")']
+rustflags = ["-C", "split-debuginfo=unpacked"]
