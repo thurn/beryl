@@ -19,7 +19,7 @@
 set -u -o pipefail
 
 [ "${CLAUDE_CODE_REMOTE:-}" = "true" ] || exit 0
-cargo_alias=/tmp/ignite-cloud-cargo-home
+cargo_alias=/workspace/scratch/ignite-cloud-cargo-home
 cargo_home=${CARGO_HOME:-$HOME/.cargo}
 mkdir -p "$cargo_home" || {
   echo "session_start: cannot create CARGO_HOME ($cargo_home)" >&2
@@ -35,6 +35,10 @@ if [ "$cargo_home" != "$cargo_alias" ]; then
     exit 1
   fi
   if [ "$(cd "$cargo_alias" 2>/dev/null && pwd -P)" != "$cargo_home" ]; then
+    mkdir -p "$(dirname "$cargo_alias")" || {
+      echo "session_start: cannot create parent directory $(dirname "$cargo_alias") for $cargo_alias" >&2
+      exit 1
+    }
     temp=$(mktemp -d "$(dirname "$cargo_alias")/ignite-cloud-cargo-home.XXXXXX") || {
       echo "session_start: cannot create temporary directory in $(dirname "$cargo_alias") for $cargo_alias" >&2
       exit 1

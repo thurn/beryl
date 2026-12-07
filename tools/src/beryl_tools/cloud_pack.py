@@ -66,17 +66,9 @@ TARGETS: tuple[str, ...] = ("engine/target", "client/target", "ignite/target")
 # capability, which the cloud does not offer, so no cloud worker builds Ignite's tests.
 PACKED: tuple[str, ...] = ("engine/target", "client/target")
 # When the packed folders hold this many times their size after their last clean build, `build`
-# empties them and builds from cold. Cargo never deletes the units of earlier commits, so without
-# this the pack grew from 3,395 MiB to 4,088 MiB in two hours on 2026-12-03 and passed the hub's
-# artifact budget. The hub keeps two packs (`[hub] artifact_keep`) beside about 1,900 MiB of
-# oracle builds in a 16,384 MiB budget. A clean pack built with `CARGO_ENV` was about 2,100 MiB
-# at zstd level 3 for the engine, and the count gate's build adds about 376 MiB. On cygnus on
-# 2026-12-04 the `client` and `client-tests` builds made a `client/target` of 25.3 GB without
-# `incremental/` (4,608 MiB at zstd level 9), so a clean pack is about 6,700 MiB, two packs and
-# the oracles are about 15,300 MiB, and there is little room for growth: the hub's limit, not
-# this one, is what a pack must stay under.
-# The 4,814 MiB pack that was refused on 2026-12-03 had been built without `CARGO_ENV` (see
-# `batch`), with full debug info.
+# empties them and builds from cold (Cargo never deletes units of earlier commits). A clean pack
+# with `CARGO_ENV` is ~2,100 MiB for the engine (+376 MiB for the count gate, +4,608 MiB with
+# `client/target` at zstd level 9), so the hub's 16,384 MiB budget leaves little room for growth.
 GROWTH_LIMIT: float = 1.5
 # The compressor for the pack. On a sample of 1.5 GB of `deps`, level 9 took 6.4 s against
 # 1.3 s for level 3 and made 12% less; level 15 took 28 s for only 3% more.
@@ -87,7 +79,10 @@ CLEAN_SIZE: Path = CLONE.parent / "clean-bytes"
 FAILURE_TITLE: str = "Cygnus cannot build or upload the cloud pack"
 OUTPUT_LINES: int = 60
 MANIFEST: str = "cloud-pack.json"
-PACK_CARGO_HOME: Path = Path("/tmp/ignite-cloud-cargo-home")
+# Shared Cargo home alias under `/workspace/scratch` (writable in Codex Cloud when `/tmp` is
+# read-only). `ensure_pack_cargo_home` falls back to `/tmp` when `/workspace/scratch` is missing.
+PACK_CARGO_HOME: Path = Path("/workspace/scratch/ignite-cloud-cargo-home")
+FALLBACK_PACK_CARGO_HOME: Path = Path("/tmp/ignite-cloud-cargo-home")
 VERSION: int = 1
 # The profile settings `CARGO_SETTINGS` in tools/cloud/setup.sh writes to a container's Cargo
 # config, as environment variables. Cargo hashes the resulting profile into every fingerprint,
@@ -241,20 +236,8 @@ def green_commit() -> str:
         common = git(
             "rev-parse", "--path-format=absolute", "--git-common-dir", cwd=REPO
         )
-        subprocess.run(
-            [
-                "git",
-                "clone",
-                "--quiet",
-                "--reference",
-                common,
-                "--dissociate",
-                "--no-checkout",
-                common,
-                str(CLONE),
-            ],
-            check=True,
-        )
+        clone = ["git", "clone", "--quiet", "--reference", common, "--dissociate"]
+        subprocess.run([*clone, "--no-checkout", common, str(CLONE)], check=True)
         git("remote", "set-url", "origin", repository_url(REPO))
     git("fetch", "--quiet", "origin", "refs/ignite/green")
     return git("rev-parse", "FETCH_HEAD")
@@ -475,17 +458,32 @@ def gate_command(root: Path) -> list[str]:
     return [w for w in json.loads(printed) if not w.startswith("--message-format")]
 
 
-def ensure_pack_cargo_home(link: Path = PACK_CARGO_HOME) -> Path:
+def ensure_pack_cargo_home(
+    link: Path = PACK_CARGO_HOME,
+    fallback: Path | None = FALLBACK_PACK_CARGO_HOME,
+) -> Path:
     """Give packed builds a portable Cargo source path without moving the registry."""
     home = Path(os.environ.get("CARGO_HOME") or Path.home() / ".cargo").resolve()
     if link == home:
         return link
     if link.exists() and not link.is_symlink():
         raise FileExistsError(f"Cargo home alias is not a symlink: {link}")
-    with tempfile.TemporaryDirectory(dir=link.parent, prefix=f".{link.name}.") as temp:
-        replacement = Path(temp) / "link"
-        replacement.symlink_to(home, target_is_directory=True)
-        os.replace(replacement, link)
+    try:
+        link.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=link.parent, prefix=f".{link.name}.") as d:
+            replacement = Path(d) / "link"
+            replacement.symlink_to(home, target_is_directory=True)
+            os.replace(replacement, link)
+    except OSError as error:
+        if fallback is None or fallback == link:
+            raise
+        msg = f"cloud-pack: cannot link {link} ({error}); falling back to {fallback}."
+        print(
+            f"{msg} Create {link.parent} writable to align with Codex Cloud.",
+            file=sys.stderr,
+            flush=True,
+        )
+        return ensure_pack_cargo_home(fallback, fallback=None)
     return link
 
 
@@ -713,24 +711,9 @@ def report(text: str, file_if_none: bool) -> None:
         elif file_if_none:
             body = CLONE.parent / ".failure.md"
             body.write_text(text)
-            subprocess.run(
-                [
-                    "ignite",
-                    "ticket",
-                    "create",
-                    FAILURE_TITLE,
-                    "--type",
-                    "bug",
-                    "--priority",
-                    "P1",
-                    "--automatic",
-                    "--labels",
-                    "tier:light",
-                    "--body-file",
-                    str(body),
-                ],
-                check=True,
-            )
+            cmd = ["ignite", "ticket", "create", FAILURE_TITLE, "--type", "bug"]
+            cmd += ["--priority", "P1", "--automatic", "--labels", "tier:light"]
+            subprocess.run([*cmd, "--body-file", str(body)], check=True)
             body.unlink(missing_ok=True)
     except (subprocess.CalledProcessError, OSError, ValueError) as e:
         print(f"cloud-pack: could not report to the hub: {e}", file=sys.stderr)

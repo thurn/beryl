@@ -11,6 +11,7 @@ import pytest
 from beryl_tools import cloud_pack
 
 REPO: Path = Path(__file__).resolve().parents[2]
+RUNS_AS_ROOT: bool = hasattr(os, "geteuid") and os.geteuid() == 0
 
 CHECKS: str = """
 [product.rust-tests]
@@ -360,10 +361,50 @@ def test_pack_cargo_home_preserves_a_real_directory(
     assert (link / "keep").read_text() == "data"
 
 
+def test_pack_cargo_home_creates_missing_parent_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    link = tmp_path / "workspace/scratch/ignite-cloud-cargo-home"
+    monkeypatch.setenv("CARGO_HOME", str(home))
+    assert cloud_pack.ensure_pack_cargo_home(link, fallback=None) == link
+    assert link.is_symlink() and link.resolve() == home
+
+
+@pytest.mark.skipif(RUNS_AS_ROOT, reason="root can write any folder")
+def test_pack_cargo_home_falls_back_when_primary_parent_is_unwritable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    locked.chmod(0o500)
+    fallback = tmp_path / "fallback/ignite-cloud-cargo-home"
+    monkeypatch.setenv("CARGO_HOME", str(home))
+    try:
+        chosen = cloud_pack.ensure_pack_cargo_home(
+            locked / "scratch/ignite-cloud-cargo-home", fallback=fallback
+        )
+    finally:
+        locked.chmod(0o700)
+    assert chosen == fallback
+    assert fallback.is_symlink() and fallback.resolve() == home
+    assert "falling back to" in capsys.readouterr().err
+
+
 def test_session_start_uses_the_pack_cargo_home() -> None:
     script = (REPO / "tools/cloud/session_start.sh").read_text()
     assert f"cargo_alias={cloud_pack.PACK_CARGO_HOME}" in script
+    assert 'mkdir -p "$(dirname "$cargo_alias")"' in script
     assert "export CARGO_HOME=$cargo_alias" in script
+
+
+def test_setup_codex_uses_the_pack_cargo_home() -> None:
+    script = (REPO / "tools/cloud/setup_codex.sh").read_text()
+    assert f"BERYL_CLOUD_CARGO_ALIAS:-{cloud_pack.PACK_CARGO_HOME}" in script
+    assert not str(cloud_pack.PACK_CARGO_HOME).startswith("/tmp/")
 
 
 def test_builds_run_as_batch_class_runs() -> None:

@@ -5369,9 +5369,10 @@ available and compatible with the image's dynamic libraries
 oracle archive was already unpacked so that build-pack extraction always has
 `zstd` available, writes the container Cargo profile settings
 (`debug = "line-tables-only"`) into `$CARGO_HOME/config.toml`, prefetches locked
-`engine/Cargo.toml` dependencies, and links `/tmp/ignite-cloud-cargo-home` to
-`$CARGO_HOME` when writable so Cargo reuses the pack's registry fingerprints.
-The script is idempotent and reports failed steps by name.
+`engine/Cargo.toml` dependencies, and links
+`/workspace/scratch/ignite-cloud-cargo-home` to `$CARGO_HOME` so Cargo reuses
+the pack's registry fingerprints even when `/tmp` is read-only. The script is
+idempotent and reports failed steps by name.
 
 The count gate builds its benchmarks as static musl binaries
 (`x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`) with Rust's
@@ -5393,8 +5394,8 @@ publishable setup command
 during its setup phase. The launcher names that script in
 `[pool.cloud.codex] worker_env` and tells the worker to source it before using
 its code or running any Ignite command. The script gives the worker the same
-`PATH`, `CARGO_HOME` (using `/tmp/ignite-cloud-cargo-home` linked to the
-writable `$CARGO_HOME`, and failing if the alias cannot be linked),
+`PATH`, `CARGO_HOME` (using `/workspace/scratch/ignite-cloud-cargo-home` linked
+to the writable `$CARGO_HOME`, and failing if the alias cannot be linked),
 `RUSTUP_HOME`, `IGNITE_HOME`, `IGNITE_CLOUD_DIR`, `BERYL_CACHE`, `UV_CACHE_DIR`,
 `UV_TOOL_DIR`, `JAVA_HOME` and `PKG_CONFIG_PATH`. It gives Ignite a private
 writable session directory and makes dev and test profiles keep line tables. At

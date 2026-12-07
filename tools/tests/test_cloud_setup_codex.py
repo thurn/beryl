@@ -693,6 +693,41 @@ def test_env_fails_loudly_when_alias_cannot_be_linked(fixture: Fixture) -> None:
         parent.chmod(0o700)
 
 
+@pytest.mark.skipif(RUNS_AS_ROOT, reason="root can write any folder")
+def test_setup_and_env_succeed_with_read_only_tmp_and_nested_scratch_alias(
+    fixture: Fixture,
+) -> None:
+    readonly_tmp = fixture.root / "ro-tmp"
+    readonly_tmp.mkdir()
+    readonly_tmp.chmod(0o500)
+    alias = fixture.root / "workspace/scratch/ignite-cloud-cargo-home"
+    try:
+        result = fixture.run(
+            TMPDIR=str(readonly_tmp),
+            BERYL_CLOUD_CARGO_ALIAS=str(alias),
+        )
+        assert result.returncode == 0, result.stderr + result.stdout
+        assert alias.is_symlink()
+        assert alias.resolve() == (fixture.state / "cargo").resolve()
+
+        alias.unlink()
+        probe = subprocess.run(
+            ["bash", "-c", f'. "{fixture.state}/env.sh" && printf "%s" "$CARGO_HOME"'],
+            env=fixture.env(
+                TMPDIR=str(readonly_tmp),
+                BERYL_CLOUD_CARGO_ALIAS=str(alias),
+            ),
+            capture_output=True,
+            text=True,
+        )
+        assert probe.returncode == 0, probe.stderr + probe.stdout
+        assert probe.stdout == str(alias)
+        assert alias.is_symlink()
+        assert alias.resolve() == (fixture.state / "cargo").resolve()
+    finally:
+        readonly_tmp.chmod(0o700)
+
+
 def test_mirror_serves_oracles_and_ignite_and_skips_incompatible_binary(
     fixture: Fixture,
 ) -> None:

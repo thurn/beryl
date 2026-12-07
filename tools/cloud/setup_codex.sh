@@ -85,9 +85,10 @@ checksum() {
 }
 
 # Registry alias matching `tools/src/beryl_tools/cloud_pack.py` (`PACK_CARGO_HOME`) and
-# `tools/cloud/session_start.sh`. Pointing this alias at `$CARGO_HOME` lets Cargo reuse the
-# prebuilt pack's registry fingerprints without rewriting paths; setup fails if it cannot.
-CARGO_ALIAS=${BERYL_CLOUD_CARGO_ALIAS:-/tmp/ignite-cloud-cargo-home}
+# `tools/cloud/session_start.sh`. Lives under `/workspace/scratch` so it works when `/tmp` is
+# read-only in the Codex Cloud sandbox. Pointing this alias at `$CARGO_HOME` lets Cargo reuse
+# the prebuilt pack's registry fingerprints without rewriting paths; setup fails if it cannot.
+CARGO_ALIAS=${BERYL_CLOUD_CARGO_ALIAS:-/workspace/scratch/ignite-cloud-cargo-home}
 
 # Prerequisites first, so that a container lacking one fails before it downloads anything.
 need() {
@@ -357,7 +358,7 @@ setup_cargo_alias() {
       die "$CARGO_ALIAS already exists and is not a symlink; cannot link it to $real_cargo_home"
     fi
     if [ "$(readlink "$CARGO_ALIAS" 2> /dev/null || true)" != "$real_cargo_home" ]; then
-      if ! err=$(ln -sfn "$real_cargo_home" "$CARGO_ALIAS" 2>&1); then
+      if ! err=$(mkdir -p "$(dirname "$CARGO_ALIAS")" 2>&1 && ln -sfn "$real_cargo_home" "$CARGO_ALIAS" 2>&1); then
         die "cannot link $CARGO_ALIAS to $real_cargo_home: $err"
       fi
     fi
@@ -698,7 +699,7 @@ if [ "$_beryl_cargo_real" != "$_beryl_cargo_alias" ]; then
     return 1
   fi
   if [ "$(cd "$_beryl_cargo_alias" 2> /dev/null && pwd -P)" != "$_beryl_cargo_real" ]; then
-    if ! _beryl_cargo_err=$(ln -sfn "$_beryl_cargo_real" "$_beryl_cargo_alias" 2>&1); then
+    if ! _beryl_cargo_err=$(mkdir -p "$(dirname "$_beryl_cargo_alias")" 2>&1 && ln -sfn "$_beryl_cargo_real" "$_beryl_cargo_alias" 2>&1); then
       echo "env.sh: cannot link $_beryl_cargo_alias to $_beryl_cargo_real: $_beryl_cargo_err" >&2
       unset _beryl_cargo_home _beryl_cargo_alias _beryl_cargo_real _beryl_cargo_err
       return 1
