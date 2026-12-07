@@ -1,5 +1,7 @@
 import argparse
+import json
 import os
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -44,9 +46,21 @@ class Sentry:
         return False, "no issue"
 
 
+class InterruptedStore(MemoryStore):
+    def __init__(self) -> None:
+        super().__init__()
+        self.before_put: dict[str, Callable[[], None]] = {}
+
+    def put(self, key: str, data: bytes, content_type: str, cache_control: str, if_match: str | None = None) -> str:  # fmt: skip
+        action = self.before_put.pop(key, None)
+        if action is not None:
+            action()
+        return super().put(key, data, content_type, cache_control, if_match)
+
+
 class World:
     def __init__(self) -> None:
-        self.store: MemoryStore = MemoryStore()
+        self.store = InterruptedStore()
         self.state: ChannelState = ChannelState(self.store)
         self.signer: promote.Signer = promote.Signer(KEY)
         self.clock: Clock = Clock(START)
@@ -71,9 +85,15 @@ class World:
         key = promote.versions_key(platform, sha)
         self.store.put(key, data, "application/json", "x")
         self.store.put(key + ".sig", sig, "text/plain", "x")
+        self.store.put(
+            self.installer(platform, sha), b"installer", "application/octet-stream", "x"
+        )
         manifest.publish_to_channel(
             self.store, self.state, promote.CANARY, platform, data, sig
         )
+
+    def installer(self, platform: str, sha: str) -> str:
+        return f"installers/{platform}/{sha[:12]}/Beryl.dmg"
 
     def due(self) -> None:
         promote.due(
@@ -288,12 +308,80 @@ def test_an_unsigned_stored_manifest_is_refused(world: World) -> None:
 
 def test_latest_json_names_the_installer(world: World) -> None:
     world.canary(MAC, SHA_A)
-    installer = f"installers/{MAC}/{SHA_A[:12]}/Beryl.dmg"
-    world.store.put(installer, b"dmg", "application/octet-stream", "x")
     world.later(13)
     world.due()
     found = world.store.get(promote.latest_key(MAC))
-    assert found is not None and installer.encode() in found[0]
+    assert found is not None and world.installer(MAC, SHA_A).encode() in found[0]
+
+
+@pytest.mark.parametrize("failure", ["signature", "pointer"])
+def test_due_recovers_a_partial_public_update(world: World, failure: str) -> None:
+    world.canary(MAC, SHA_A)
+    world.later(13)
+    world.due()
+    world.canary(MAC, SHA_B)
+    world.later(13)
+    channel = manifest.channel_key(promote.PUBLIC, MAC)
+    latest = promote.latest_key(MAC)
+
+    def fail() -> None:
+        raise OSError("connection reset")
+
+    world.store.before_put[channel + ".sig" if failure == "signature" else latest] = (
+        fail
+    )
+    with pytest.raises(OSError, match="connection reset"):
+        world.due()
+    assert manifest.parse(world.store.objects[channel][0]).sha == SHA_B
+    assert json.loads(world.store.objects[latest][0])["sha"] == SHA_A
+    assert world.state.read()["promoted"][MAC] == 1
+    assert [e["sha"] for e in world.state.read()["history"]["public"][MAC]] == [SHA_A]
+
+    world.state.set_hold(True, "wait")
+    world.due()
+    world.state.set_hold(False)
+    world.state.set_public(False)
+    world.due()
+    assert json.loads(world.store.objects[latest][0])["sha"] == SHA_A
+    world.state.set_public(True)
+    world.due()
+    data = world.store.objects[channel][0]
+    m = manifest.parse(data)
+    minisign.verify(KEY.public(), data, world.store.objects[channel + ".sig"][0])
+    assert (m.sha, m.serial) == (SHA_B, 3)
+    assert json.loads(world.store.objects[latest][0]) == {
+        "platform": MAC,
+        "sha": SHA_B,
+        "serial": 3,
+        "installer": world.installer(MAC, SHA_B),
+    }
+    assert world.state.read()["promoted"][MAC] == 2
+    assert [e["serial"] for e in world.state.read()["history"]["public"][MAC]] == [1, 3]
+
+
+def test_an_expired_public_publisher_cannot_replace_a_newer_pointer(
+    world: World,
+) -> None:
+    world.canary(MAC, SHA_A)
+    world.later(1)
+    world.canary(MAC, SHA_B)
+    latest = promote.latest_key(MAC)
+
+    def replace_expired_publisher() -> None:
+        world.later(1)
+        promote.promote_now(world.store, world.state, world.signer, SHA_B, world.clock)
+
+    world.store.before_put[latest] = replace_expired_publisher
+    with pytest.raises(promote.Refused, match="lease was replaced"):
+        promote.promote_now(world.store, world.state, world.signer, SHA_A, world.clock)
+
+    channel = manifest.channel_key(promote.PUBLIC, MAC)
+    data = world.store.objects[channel][0]
+    minisign.verify(KEY.public(), data, world.store.objects[channel + ".sig"][0])
+    assert (manifest.parse(data).sha, manifest.parse(data).serial) == (SHA_B, 2)
+    assert json.loads(world.store.objects[latest][0])["sha"] == SHA_B
+    assert world.state.read()["promoted"][MAC] == 2
+    assert [e["sha"] for e in world.state.read()["history"]["public"][MAC]] == [SHA_B]
 
 
 def test_status_lists_hold_and_eligibility(world: World) -> None:

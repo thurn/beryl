@@ -276,6 +276,29 @@ def test_publish_to_channel_refuses_an_older_serial_or_save_format() -> None:
     assert manifest.parse(store.objects["channel/canary/macos-arm64.json"][0]) == newer
 
 
+def test_incomplete_manifest_serial_can_only_be_reused_for_identical_bytes() -> None:
+    current = sample()
+    key = manifest.channel_key("canary", current.platform)
+    data = manifest.to_bytes(current)
+    sig = (FIXTURES / "manifest.json.sig").read_bytes()
+    store = MemoryStore()
+    state = ChannelState(store)
+    store.put(key, data, "application/json", "max-age=60")
+
+    other = dataclasses.replace(current, sha="b" * 40)
+    with pytest.raises(manifest.Refused, match="serial"):
+        manifest.publish_to_channel(
+            store, state, "canary", current.platform, manifest.to_bytes(other), sig
+        )
+    assert store.get(key + ".sig") is None
+    manifest.publish_to_channel(store, state, "canary", current.platform, data, sig)
+    assert store.objects[key + ".sig"][0] == sig
+    assert (
+        state.read()["history"]["canary"][current.platform][0]["serial"]
+        == current.serial
+    )
+
+
 def configured(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     key = tmp_path / "keys" / "manifest.key"
     file = tmp_path / "secrets.toml"

@@ -3,13 +3,13 @@
 `versions/<platform>/<sha>.json` keeps the manifest a commit was first published with, signed
 beside it in `.json.sig`. Promotion and rollback read it to publish that commit again, and
 retention reads its file list to decide which objects under `files/` are still needed. Every
-publish of a stored body goes through `publish_body`, which reserves the serial in the same
-compare-and-swap as the caller's own checks and claims, before anything is written, as the
-release contract requires.
+publish of a stored body goes through `publish_body`, which reserves a serial under the channel
+lease and records completion after writing the manifest, signature and public download pointer.
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -18,12 +18,13 @@ from typing import Any, Callable
 from .. import secrets
 from . import manifest, minisign
 from .manifest import Manifest, ManifestError, Refused
-from .state import ChannelState
-from .store import Store
+from .state import ATTEMPTS, ChannelState, PublishLease
+from .store import MUST_NOT_EXIST, PreconditionFailed, Store
 
 # A version's body never changes once written, but it is small and read rarely, so it gets the
 # same short lifetime as the manifests rather than the one-year lifetime of `files/`.
 CACHE_CONTROL: str = "max-age=300"
+LATEST_CACHE_CONTROL: str = "public, max-age=300"
 
 
 class VersionError(Exception):
@@ -56,17 +57,76 @@ def version_key(platform: str, sha: str) -> str:
     return f"versions/{platform}/{sha}.json"
 
 
+def latest_key(platform: str) -> str:
+    return f"installers/{platform}/latest.json"
+
+
+def installer_prefix(m: Manifest) -> str:
+    # A crash before the archive write can leave an installer behind. Each attempt has its
+    # own prefix so a newly signed seed cannot be paired with that earlier installer.
+    return f"installers/{m.platform}/{m.sha[:12]}/{m.serial}/"
+
+
+def installer_for(store: Store, m: Manifest) -> str:
+    prefix = installer_prefix(m)
+    staged = store.list(prefix)
+    installers = [key for key in staged if key != seed_signature_key(m)]
+    if not staged:
+        # Archives written before installers included the seed serial used a flat folder.
+        legacy = f"installers/{m.platform}/{m.sha[:12]}/"
+        installers = [
+            key for key in store.list(legacy) if "/" not in key[len(legacy) :]
+        ]
+        if installers:
+            return installers[0]
+    if len(installers) != 1:
+        raise Refused(
+            f"expected one installer for {m.platform}/{m.sha[:12]} serial {m.serial}"
+        )
+    return installers[0]
+
+
+def seed_signature_key(m: Manifest) -> str:
+    return installer_prefix(m) + "manifest.sig"
+
+
+def _archive_object(store: Store, key: str, data: bytes, content_type: str) -> None:
+    try:
+        store.put(key, data, content_type, CACHE_CONTROL, if_match=MUST_NOT_EXIST)
+    except PreconditionFailed:
+        found = store.get(key)
+        if found is None or found[0] != data:
+            raise Refused(f"{key} already holds different bytes") from None
+
+
 def write_version(store: Store, signer: Signer, m: Manifest, now: datetime) -> None:
     """Stores `m` and its signature as the body of its commit on its platform."""
-    key = version_key(m.platform, m.sha)
     data = manifest.to_bytes(m)
-    store.put(key, data, "application/json", CACHE_CONTROL)
-    store.put(
-        key + ".sig",
-        signer.sign(data, f"{m.platform}.json", now),
-        "text/plain",
-        CACHE_CONTROL,
-    )
+    archive_version(store, m, data, signer.sign(data, f"{m.platform}.json", now))
+
+
+def archive_version(store: Store, m: Manifest, body: bytes, signature: bytes) -> None:
+    key = version_key(m.platform, m.sha)
+    _archive_object(store, key, body, "application/json")
+    _archive_object(store, key + ".sig", signature, "text/plain")
+
+
+def staged_version(
+    store: Store, signer: Signer, platform: str, sha: str
+) -> tuple[Manifest, bytes, bytes] | None:
+    """Recovers the exact seed after the installer was uploaded and the archive write began."""
+    key = version_key(platform, sha)
+    found = store.get(key)
+    if found is None:
+        return None
+    body = found[0]
+    m = manifest.parse(body)
+    if m.platform != platform or m.sha != sha:
+        raise Refused(f"{key} holds {m.platform}/{m.sha}")
+    signature = store.get(key + ".sig") or store.get(seed_signature_key(m))
+    signed = _verify_signature(signer, key, body, signature)
+    installer_for(store, m)
+    return m, body, signed
 
 
 def read_version(store: Store, platform: str, sha: str) -> Manifest:
@@ -96,17 +156,52 @@ def stored_body(store: Store, signer: Signer, platform: str, sha: str) -> bytes:
         if found is None:
             continue
         body = found[0]
-        if manifest.parse(body).sha != sha:
+        m = manifest.parse(body)
+        if m.sha != sha or m.platform != platform:
             continue
-        signature = store.get(key + ".sig")
-        if signature is None:
-            raise Refused(f"{key} has no signature beside it")
-        try:
-            signer.verify(body, signature[0])
-        except minisign.FormatError as e:
-            raise Refused(f"{key} does not verify: {e}") from None
+        _verify_signature(signer, key, body, store.get(key + ".sig"))
         return body
     raise Refused(f"no stored manifest for {sha[:12]} on {platform}")
+
+
+def _verify_signature(
+    signer: Signer, key: str, body: bytes, signature: tuple[bytes, str] | None
+) -> bytes:
+    if signature is None:
+        raise Refused(f"{key} has no signature beside it")
+    try:
+        signer.verify(body, signature[0])
+    except minisign.FormatError as e:
+        raise Refused(f"{key} does not verify: {e}") from None
+    return signature[0]
+
+
+def _write_latest(
+    store: Store, lease: PublishLease, m: Manifest, installer: str
+) -> None:
+    key = latest_key(m.platform)
+    latest = {
+        "platform": m.platform,
+        "sha": m.sha,
+        "serial": m.serial,
+        "installer": installer,
+    }
+    data = (json.dumps(latest, indent=2) + "\n").encode()
+    for _ in range(ATTEMPTS):
+        found = store.get(key)
+        lease.check()
+        if found is not None:
+            if found[0] == data:
+                return
+            if json.loads(found[0])["serial"] >= m.serial:
+                raise Refused(f"{key} already holds serial {m.serial} or newer")
+        tag = MUST_NOT_EXIST if found is None else found[1]
+        try:
+            store.put(key, data, "application/json", LATEST_CACHE_CONTROL, if_match=tag)
+        except PreconditionFailed:
+            continue
+        return
+    raise Refused(f"{key} kept changing during this publish")
 
 
 def publish_body(
@@ -119,11 +214,14 @@ def publish_body(
     now: datetime,
     change: Callable[[dict[str, Any]], None],
     published_at: str,
+    *,
+    promoted_from: int | None = None,
 ) -> Manifest:
-    """Publishes the commit, files and facts of the manifest `body` to `channel` under the next
-    serial, with the `bad` list as it stands, and returns the manifest written. `change` runs
-    inside the compare-and-swap that reserves the serial: it may claim or record something, or
-    raise `Refused` to stop with nothing written."""
+    """Publishes a stored version under a new serial, superseding any earlier incomplete write.
+
+    `change` checks policy and may update state when reserving the serial. The promotion floor
+    moves only after the channel and download pointer are written.
+    """
     reserved: dict[str, Any] = {}
 
     def reserve(s: dict[str, Any]) -> None:
@@ -132,28 +230,35 @@ def publish_body(
         serials[platform] = serials.get(platform, 0) + 1
         reserved.update(serial=serials[platform], bad=list(s["bad"]))
 
-    state.update(reserve)
     old = manifest.parse(body)
-    new = manifest.build(
-        serial=reserved["serial"],
-        sha=old.sha,
-        built_at=old.built_at,
-        platform=platform,
-        interface=old.interface,
-        save_format=old.save_format,
-        files=list(old.files),
-        bad=reserved["bad"],
-    )
-    data = manifest.to_bytes(new)
-    signature = signer.sign(data, f"{platform}.json", now)
-    manifest.publish_to_channel(
-        store,
-        state,
-        channel,
-        platform,
-        data,
-        signature,
-        published_at=published_at,
-        now=now,
-    )
-    return new
+    if old.platform != platform:
+        raise ManifestError(f"manifest is for {old.platform}, not {platform}")
+    with state.publishing(channel, platform, now) as lease:
+        installer = installer_for(store, old) if channel == "public" else None
+        lease.update(reserve)
+        new = manifest.build(
+            serial=reserved["serial"],
+            sha=old.sha,
+            built_at=old.built_at,
+            platform=platform,
+            interface=old.interface,
+            save_format=old.save_format,
+            files=list(old.files),
+            bad=reserved["bad"],
+        )
+        data = manifest.to_bytes(new)
+        signature = signer.sign(data, f"{platform}.json", now)
+        manifest.write_channel(store, state, lease, channel, platform, data, signature)
+        if installer is not None:
+            _write_latest(store, lease, new, installer)
+        state.record_publish(
+            channel,
+            platform,
+            new.serial,
+            new.sha,
+            published_at,
+            new.save_format,
+            lease=lease,
+            promoted_from=promoted_from,
+        )
+        return new

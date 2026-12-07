@@ -10,7 +10,7 @@ import struct
 import subprocess
 import threading
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -27,10 +27,11 @@ from beryl_tools.publish import (
     nightly,
     pack_macos,
     pack_windows,
+    promote,
 )
 from beryl_tools.publish.state import ChannelState
 from beryl_tools.publish.store import MemoryStore
-from beryl_tools.publish.versions import Signer
+from beryl_tools.publish.versions import Signer, version_key
 
 MAC = "macos-arm64"
 WINDOWS = "windows-x64"
@@ -134,8 +135,12 @@ class RecordingStore(MemoryStore):
         self.writes: list[str] = []
         self.fail_at = fail_at
         self.file_puts = 0
+        self.fail_key: str | None = None
 
     def put(self, key: str, data: bytes, content_type: str, cache_control: str, if_match: str | None = None) -> str:  # fmt: skip
+        if key == self.fail_key:
+            self.fail_key = None
+            raise OSError("connection reset")
         if key.startswith("files/"):
             self.file_puts += 1
             if self.file_puts == self.fail_at:
@@ -407,7 +412,8 @@ def test_publish_uploads_files_then_writes_the_canary_manifest_last(
     for f in m.files:
         assert store.exists(f"files/{f.sha256}")
     assert store.list(f"installers/{MAC}/{SHA[:12]}/") == [
-        f"installers/{MAC}/{SHA[:12]}/Beryl-{SHA[:12]}.dmg"
+        f"installers/{MAC}/{SHA[:12]}/1/Beryl-{SHA[:12]}.dmg",
+        f"installers/{MAC}/{SHA[:12]}/1/manifest.sig",
     ]
     assert store.exists(f"versions/{MAC}/{SHA}.json")
     minisign.verify(KEY.public(), store.get(channel)[0], store.get(channel + ".sig")[0])  # type: ignore[index]
@@ -430,6 +436,62 @@ def test_already_published_commit_stops_before_the_candidate(tmp_path: Path) -> 
     assert not runner.ran("ignite")
     assert build.calls == []
     assert ChannelState(store).read()["serials"]["canary"][MAC] == 1
+
+
+@pytest.mark.parametrize("failure", ["archive signature", "channel signature"])
+def test_retry_publishes_the_installer_seed_byte_for_byte(
+    tmp_path: Path, failure: str
+) -> None:
+    runner = FakeRunner()
+    n, build, _ = make(tmp_path, runner)
+    store = RecordingStore()
+    channel = manifest.channel_key("canary", MAC)
+    archive = version_key(MAC, SHA)
+    store.fail_key = (archive if failure == "archive signature" else channel) + ".sig"
+    with pytest.raises(OSError, match="connection reset"):
+        run(n, store)
+    installer = f"installers/{MAC}/{SHA[:12]}/1/Beryl-{SHA[:12]}.dmg"
+    packed = store.objects[installer][0]
+    assert ChannelState(store).read()["history"] == {}
+
+    n.clock = lambda: NOW + timedelta(hours=4)
+    runner.commands.clear()
+    assert run(n, store) == 0
+    body = store.objects[channel][0]
+    sig = store.objects[channel + ".sig"][0]
+    minisign.verify(KEY.public(), body, sig)
+    assert body == store.objects[archive][0]
+    assert sig == store.objects[archive + ".sig"][0]
+    assert packed == b"dmg" + body + sig
+    assert store.writes.count(installer) == 1
+    assert build.calls == [SHA]
+    assert not runner.ran("ignite", "candidate", SHA)
+    history = ChannelState(store).read()["history"]["canary"][MAC]
+    assert [(e["serial"], e["published_at"]) for e in history] == [
+        (1, "2026-12-03T06:00:00Z")
+    ]
+
+
+def test_retry_before_archiving_uses_a_new_installer_path(tmp_path: Path) -> None:
+    n, _, _ = make(tmp_path, FakeRunner())
+    store = RecordingStore()
+    store.fail_key = version_key(MAC, SHA)
+    with pytest.raises(OSError, match="connection reset"):
+        run(n, store)
+    prefix = f"installers/{MAC}/{SHA[:12]}"
+    name = f"Beryl-{SHA[:12]}.dmg"
+    old_installer = store.objects[f"{prefix}/1/{name}"][0]
+
+    assert run(n, store) == 0
+    channel = manifest.channel_key("canary", MAC)
+    body = store.objects[channel][0]
+    sig = store.objects[channel + ".sig"][0]
+    assert manifest.parse(body).serial == 2
+    assert store.objects[f"{prefix}/2/{name}"][0] == b"dmg" + body + sig
+    assert store.objects[f"{prefix}/1/{name}"][0] == old_installer
+    promote.promote_now(store, ChannelState(store), Signer(KEY), SHA, lambda: NOW)
+    latest = json.loads(store.objects[promote.latest_key(MAC)][0])
+    assert latest["installer"] == f"{prefix}/2/{name}"
 
 
 def test_failed_candidate_builds_nothing(tmp_path: Path) -> None:
@@ -509,7 +571,7 @@ def test_dry_run_prints_upload_preview_without_writing_to_store(
 
     name = f"Beryl-{SHA[:12]}.dmg"
     packed = (built.parent / name).read_bytes()
-    key = f"installers/{MAC}/{SHA[:12]}/{name}"
+    key = f"installers/{MAC}/{SHA[:12]}/{published.serial}/{name}"
     assert out[installer_section + 1 : manifest_section] == [
         f"  {hashlib.sha256(packed).hexdigest()}  {len(packed):>12}  {key}"
     ]

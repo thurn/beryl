@@ -96,6 +96,8 @@ def rollback(
 
     def change_for(step: Step) -> Callable[[dict[str, Any]], None]:
         def change(s: dict[str, Any]) -> None:
+            if sha in s["bad"]:
+                raise Refused(f"{sha} is on the bad list")
             entries = _entries(s, step.channel, step.platform)
             if not entries or entries[-1]["serial"] != step.leaving_serial:
                 raise Refused(

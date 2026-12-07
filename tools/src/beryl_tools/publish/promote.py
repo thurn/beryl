@@ -6,14 +6,12 @@ version that has been on canary for twelve hours, when public is switched on, no
 Sentry has no issue for that commit. `promote <sha>` is the owner doing the same by hand.
 
 "Newer" is always a higher canary serial than the canary serial that public was last promoted
-from (`promoted` in `channel/state.json`). That claim is written in the same compare-and-swap that
-reserves the public serial, so two `--due` runs at once publish once: the second finds the claim
-taken and skips.
+from (`promoted` in `channel/state.json`). The publisher advances it only after writing the
+public manifest, signature and download pointer. Until then, another run can retry the publish.
 """
 
 from __future__ import annotations
 
-import json
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
@@ -25,6 +23,7 @@ from .store import Store
 from .versions import (
     Refused,
     Signer,
+    latest_key as latest_key,
     publish_body,
     stored_body,
     version_key as versions_key,
@@ -34,9 +33,6 @@ CANARY: str = "canary"
 PUBLIC: str = "public"
 CHANNELS: tuple[str, ...] = (CANARY, PUBLIC)
 ELIGIBLE_AFTER: timedelta = timedelta(hours=12)
-# `latest.json` is read by the download page through the same five-minute cache as the state.
-LATEST_CACHE_CONTROL: str = "public, max-age=300"
-
 Clock = Callable[[], datetime]
 # Whether Sentry has an issue for a commit (None: could not ask), with the reason to print.
 CrashCheck = Callable[[str], tuple[bool | None, str]]
@@ -57,10 +53,6 @@ def format_time(when: datetime) -> str:
 
 def _hours(delta: timedelta) -> str:
     return f"{delta.total_seconds() / 3600:.1f} h"
-
-
-def latest_key(platform: str) -> str:
-    return f"installers/{platform}/latest.json"
 
 
 def _history(
@@ -92,21 +84,6 @@ def pending(state: dict[str, Any], platform: str) -> list[dict[str, Any]]:
     return sorted(entries, key=lambda e: e["serial"])
 
 
-def write_latest(
-    store: Store, platform: str, sha: str, serial: int, out: Print
-) -> None:
-    """Points the download page at the installer uploaded for `sha`."""
-    keys = store.list(f"installers/{platform}/{sha[:12]}/")
-    if not keys:
-        out(
-            f"{platform}: no installer under installers/{platform}/{sha[:12]}/; latest.json unchanged"
-        )
-        return
-    latest = {"platform": platform, "sha": sha, "serial": serial, "installer": keys[0]}
-    data = (json.dumps(latest, indent=2) + "\n").encode()
-    store.put(latest_key(platform), data, "application/json", LATEST_CACHE_CONTROL)
-
-
 def publish_public(
     store: Store,
     state: ChannelState,
@@ -119,13 +96,8 @@ def publish_public(
     out: Print,
 ) -> int:
     """Publishes the canary `entry` (whose stored manifest is `body`) to public and returns the
-    public serial. `check` sees the state inside the compare-and-swap that reserves the serial and
-    claims the canary serial, and raises `Refused` to stop with nothing written."""
-
-    def change(s: dict[str, Any]) -> None:
-        check(s)
-        s["promoted"][platform] = max(promoted_serial(s, platform), entry["serial"])
-
+    public serial. `check` sees the state inside the compare-and-swap that reserves the serial.
+    """
     new = publish_body(
         store,
         state,
@@ -134,10 +106,10 @@ def publish_public(
         platform,
         body,
         now,
-        change,
+        check,
         published_at=format_time(now),
+        promoted_from=entry["serial"],
     )
-    write_latest(store, platform, new.sha, new.serial, out)
     out(f"{platform}: published {new.sha[:12]} to public as serial {new.serial}")
     return new.serial
 
@@ -197,6 +169,8 @@ def _due_platform(
             raise Refused("public is off")
         if st["hold"]["on"]:
             raise Refused(f"hold is set: {st['hold']['reason']}")
+        if sha in st["bad"] or sha in st["crashed"]:
+            raise Refused(f"{sha[:12]} was marked bad or crashed")
         if promoted_serial(st, platform) >= entry["serial"]:
             raise Refused(
                 f"another run already promoted canary serial {entry['serial']}"

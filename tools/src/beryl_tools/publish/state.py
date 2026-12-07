@@ -32,6 +32,30 @@ class Conflict(Exception):
     """Every attempt lost the race to another writer."""
 
 
+class PublishLease:
+    def __init__(self, state: ChannelState, key: str, token: str) -> None:
+        self.state = state
+        self.key = key
+        self.token = token
+
+    def _check(self, state: dict[str, Any]) -> None:
+        active = state["publishing"].get(self.key)
+        if active is None or active["token"] != self.token:
+            raise Refused(f"{self.key} publishing lease was replaced")
+
+    def check(self) -> None:
+        self._check(self.state.read())
+
+    def update(self, change: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
+        """Checks ownership inside the same state write, including on a CAS retry."""
+
+        def owned(state: dict[str, Any]) -> None:
+            self._check(state)
+            change(state)
+
+        return self.state.update(owned)
+
+
 def empty() -> dict[str, Any]:
     return {
         "serials": {},
@@ -84,8 +108,8 @@ class ChannelState:
     @contextmanager
     def publishing(
         self, channel: str, platform: str, now: datetime
-    ) -> Iterator[Callable[[], None]]:
-        """Holds a ten-minute lease while writing a channel's manifest and signature."""
+    ) -> Iterator[PublishLease]:
+        """Holds a ten-minute lease while writing and recording a channel update."""
         key: str = f"{channel}/{platform}"
         token: str = uuid4().hex
         expires_at: str = (now + timedelta(minutes=10)).isoformat()
@@ -106,14 +130,9 @@ class ChannelState:
             if active is not None and active["token"] == token:
                 del state["publishing"][key]
 
-        def check_owner() -> None:
-            active = self.read()["publishing"].get(key)
-            if active is None or active["token"] != token:
-                raise Refused(f"{key} publishing lease was replaced")
-
         self.update(acquire)
         try:
-            yield check_owner
+            yield PublishLease(self, key, token)
         finally:
             self.update(release)
 
@@ -137,7 +156,12 @@ class ChannelState:
         sha: str,
         published_at: str,
         save_format: int,
+        *,
+        lease: PublishLease | None = None,
+        promoted_from: int | None = None,
     ) -> None:
+        """Records completion after the channel objects and the public pointer are written."""
+
         def change(state: dict[str, Any]) -> None:
             entries = state["history"].setdefault(channel, {}).setdefault(platform, [])
             entries.append(
@@ -149,8 +173,12 @@ class ChannelState:
                 }
             )
             del entries[:-HISTORY_LIMIT]
+            if promoted_from is not None:
+                promoted = state["promoted"]
+                promoted[platform] = max(promoted.get(platform, 0), promoted_from)
 
-        self.update(change)
+        update = self.update if lease is None else lease.update
+        update(change)
 
     def set_hold(self, on: bool, reason: str = "") -> None:
         self.update(lambda s: s.update(hold={"on": on, "reason": reason if on else ""}))

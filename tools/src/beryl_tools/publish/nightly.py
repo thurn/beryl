@@ -14,11 +14,9 @@ The steps, in the order the release contract requires:
 5. Read `interface` and `save_format` from the built library. On macOS and on Windows real runs,
    sign and verify the library before hashing the version files. Write and sign the manifest,
    then pack the installer, which carries that signed manifest as its seed's.
-6. Upload every version file to `files/<sha256>`, the installer to
-   `installers/<platform>/<sha12>/<name>` and the debug files to Sentry, store the version body
-   under `versions/<platform>/<sha>.json`, and write the canary manifest last. A failure before
-   that last write leaves no published version, because no reader looks at the other keys until
-   a manifest names them.
+6. Upload every version file to `files/<sha256>`, the debug files to Sentry and the installer to
+   `installers/<platform>/<sha12>/<seed serial>/<name>`. Archive the signed version and write
+   the canary manifest last. A retry uses the archived seed and finishes publishing it.
 7. Send the build's size report to Ignite's hub. A failure to send is only printed.
 
 `--dry-run` does steps 1 to 5 against an empty `MemoryStore` with a key generated for the run,
@@ -62,7 +60,7 @@ from .manifest import FileEntry
 from .promote import CANARY, format_time, system_clock
 from .state import ChannelState
 from .store import MUST_NOT_EXIST, MemoryStore, PreconditionFailed, Store
-from .versions import Signer, version_key, write_version
+from .versions import Signer
 
 # What `files/` and an installer folder hold never changes, so a client may cache it for a year.
 IMMUTABLE: str = "public, max-age=31536000, immutable"
@@ -238,13 +236,32 @@ def resolve_commit(n: Nightly, commit: str | None) -> str:
     return n.git("rev-parse", "--verify", f"{commit}^{{commit}}")
 
 
-def already_published(
-    store: Store, state: dict[str, Any], platform: str, sha: str
-) -> bool:
+def already_published(state: dict[str, Any], platform: str, sha: str) -> bool:
     history = state["history"].get(CANARY, {}).get(platform, [])
-    return any(e["sha"] == sha for e in history) or store.exists(
-        version_key(platform, sha)
+    return any(e["sha"] == sha for e in history)
+
+
+def publish_seed(
+    n: Nightly,
+    store: Store,
+    state: ChannelState,
+    m: manifest.Manifest,
+    body: bytes,
+    signature: bytes,
+) -> None:
+    versions.archive_version(store, m, body, signature)
+    now = n.clock()
+    manifest.publish_to_channel(
+        store,
+        state,
+        CANARY,
+        m.platform,
+        body,
+        signature,
+        published_at=format_time(now),
+        now=now,
     )
+    n.step(f"published {m.sha[:12]} to {CANARY} on {m.platform} as serial {m.serial}")
 
 
 def run_candidate(n: Nightly, sha: str) -> bool:
@@ -428,9 +445,20 @@ def publish(
     state = ChannelState(store)
     sha = resolve_commit(n, commit)
     n.step(f"{platform}: commit {sha}")
-    if already_published(store, state.read(), platform, sha):
+    if already_published(state.read(), platform, sha):
         n.step(f"{sha[:12]} already published to {CANARY} on {platform}")
         return 0
+    if not dry_run:
+        staged = versions.staged_version(store, signer, platform, sha)
+        if staged is not None:
+            n.step(f"resuming archived version {sha[:12]}")
+            publish_seed(n, store, state, *staged)
+            report_path = n.root / "out" / sha[:12] / release_build.SIZE_REPORT
+            if report_path.is_file():
+                post_size(
+                    n, sha, report_path.parent, json.loads(report_path.read_text())
+                )
+            return 0
     if dry_run:
         stored_verdict(n, sha)
     elif not run_candidate(n, sha):
@@ -511,7 +539,7 @@ def publish(
         n.step(f"no installer packer for {platform} yet; a publish would stop here")
     else:
         raise Stop(f"no installer packer for {platform}")
-    installer_prefix = f"installers/{platform}/{sha[:12]}/"
+    installer_prefix = versions.installer_prefix(m)
     if dry_run:
         n.out("files:")
         by_group: dict[str, list[FileEntry]] = {}
@@ -540,19 +568,18 @@ def publish(
         for e in listed
     )
     n.step(f"uploaded {uploaded} of {len(listed)} files (the rest were there)")
-    key = f"{installer_prefix}{installer.name}"
-    put_absent(store, key, installer.read_bytes())
-    n.step(f"installer at {key}")
     if not have.missing(symbols_module.KEYS):
         n.upload_symbols(sha, debug_paths(built), have)
         n.step("symbols uploaded")
     else:
         n.step("symbols skipped: Sentry is not configured")
-    write_version(store, signer, m, now)
-    manifest.publish_to_channel(
-        store, state, CANARY, platform, body, signature, now=n.clock()
-    )
-    n.step(f"published {sha[:12]} to {CANARY} on {platform} as serial {serial}")
+    key = installer_prefix + installer.name
+    put_absent(store, key, installer.read_bytes())
+    n.step(f"installer at {key}")
+    # Keep the seed signature with the immutable installer before writing the archive body.
+    # If the archive signature write fails, the retry can still verify and reuse the seed.
+    put_absent(store, versions.seed_signature_key(m), signature)
+    publish_seed(n, store, state, m, body, signature)
     post_size(n, sha, built, report)
     return 0
 

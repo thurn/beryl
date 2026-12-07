@@ -1,10 +1,11 @@
+import json
 from datetime import datetime, timezone
 from beryl_tools.publish import manifest, minisign
 from beryl_tools.publish.manifest import FileEntry, Manifest
 from beryl_tools.publish.rollback import Refused, rollback
 from beryl_tools.publish.state import ChannelState
 from beryl_tools.publish.store import MemoryStore
-from beryl_tools.publish.versions import Signer, publish_body, write_version
+from beryl_tools.publish.versions import Signer, latest_key, publish_body, write_version
 
 import pytest
 
@@ -25,6 +26,7 @@ def publish(
 ) -> None:
     """Publishes the stored body of `m` to `channel` as the nightly or a promotion would."""
     body = store.objects[f"versions/{m.platform}/{m.sha}.json"][0]
+    store.put(f"installers/{MAC}/{m.sha[:12]}/Beryl.dmg", b"dmg", "", "")
     publish_body(
         store,
         state,
@@ -82,6 +84,8 @@ def test_a_rollback_publishes_a_higher_serial_and_marks_the_commit_left_bad() ->
         assert m.files == body(OLD, 1, 16).files
         minisign.verify(SECRET.public(), data, store.objects[key + ".sig"][0])
     assert state.read()["bad"] == [NEW]
+    latest = json.loads(store.objects[latest_key(MAC)][0])
+    assert (latest["sha"], latest["serial"]) == (OLD, 3)
 
 
 def test_an_unpublished_commit_is_refused() -> None:
