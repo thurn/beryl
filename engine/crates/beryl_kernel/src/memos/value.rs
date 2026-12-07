@@ -32,7 +32,7 @@ impl<L: Layout> Memo<L> {
             Memo::ControlledBy(_) => Kinds::CONTROLLED_BY,
             Memo::Convoked(_) => Kinds::CONVOKED,
             Memo::Modes(_) => Kinds::MODES,
-            Memo::ColorsSpent(_) => Kinds::COLORS_SPENT,
+            Memo::ColorsSpent(_) | Memo::ManaSpent(_) | Memo::ColorSpent(_, _) => Kinds::MANA_SPENT,
             Memo::Drawn => Kinds::DRAWN,
             Memo::CostAttackedPlayer(_) | Memo::CostAttackedPlaneswalker(_) => Kinds::COST_ATTACKED,
         }
@@ -59,7 +59,9 @@ impl<L: Layout> Memo<L> {
             | Memo::CombatBand(_)
             | Memo::Solved
             | Memo::Prepared(_)
-            | Memo::Convoked(_) => Zone::Battlefield,
+            | Memo::Convoked(_)
+            | Memo::ManaSpent(_)
+            | Memo::ColorSpent(_, _) => Zone::Battlefield,
             Memo::ExiledWith(_) | Memo::ExiledUntil(_) | Memo::ExiledFromPileOf(_) => Zone::Exile,
             Memo::PartOf(_) => Zone::Merged,
             Memo::Modes(_) | Memo::ColorsSpent(_) => Zone::Stack,
@@ -73,7 +75,11 @@ impl<L: Layout> Memo<L> {
     /// of a spell cast face down that turns face up as it is used, a spell on the stack too.
     #[inline]
     pub(super) fn held_in(self, zone: Zone) -> bool {
-        zone == self.zone() || (self == Memo::TurnsUpWhenUsed && zone == Zone::Stack)
+        zone == self.zone()
+            || (matches!(
+                self,
+                Memo::TurnsUpWhenUsed | Memo::ManaSpent(_) | Memo::ColorSpent(_, _)
+            ) && zone == Zone::Stack)
     }
 
     /// Whether the layers read it: a static ability may apply only while a cost was paid,
@@ -106,6 +112,8 @@ impl<L: Layout> Memo<L> {
             | Memo::Solved
             | Memo::Modes(_)
             | Memo::ColorsSpent(_)
+            | Memo::ManaSpent(_)
+            | Memo::ColorSpent(_, _)
             | Memo::Drawn
             | Memo::CostAttackedPlayer(_) => None,
             Memo::Prepared(copy) => copy,
@@ -124,7 +132,7 @@ impl<L: Layout> Memo<L> {
     /// slot.
     pub(super) fn holds(self, zone: impl Fn(L::Slot) -> Zone) -> bool {
         match self {
-            Memo::X(x) => !x.is_zero(),
+            Memo::X(x) | Memo::ManaSpent(x) | Memo::ColorSpent(_, x) => !x.is_zero(),
             Memo::ClassLevel(level) => level > 1,
             Memo::Paid(paid) => !paid.is_empty(),
             Memo::Modes(picks) => !picks.is_empty(),
@@ -191,6 +199,8 @@ impl<L: Layout> Memo<L> {
             Memo::Convoked(link) => Memo::Convoked(link.relayout()),
             Memo::Modes(picks) => Memo::Modes(picks),
             Memo::ColorsSpent(colors) => Memo::ColorsSpent(colors),
+            Memo::ManaSpent(total) => Memo::ManaSpent(number(total)),
+            Memo::ColorSpent(color, count) => Memo::ColorSpent(color, number(count)),
             Memo::Drawn => Memo::Drawn,
             Memo::CostAttackedPlayer(player) => Memo::CostAttackedPlayer(player),
             Memo::CostAttackedPlaneswalker(link) => Memo::CostAttackedPlaneswalker(link.relayout()),
@@ -204,6 +214,7 @@ impl<L: Layout> Memo<L> {
     pub(super) fn same_variant(self, other: Memo<L>) -> bool {
         match (self, other) {
             (Memo::Convoked(a), Memo::Convoked(b)) => a == b,
+            (Memo::ColorSpent(a, _), Memo::ColorSpent(b, _)) => a == b,
             // A card remembers one thing its cost's creature attacked, a player or a
             // planeswalker.
             (

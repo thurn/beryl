@@ -520,6 +520,9 @@ impl Ctx {
                 "the number of other spells cast before it this turn".to_owned()
             }
             Amount::ColorsSpent => "the number of colors of mana spent to cast this spell".into(),
+            Amount::ManaSpent(objects) => {
+                format!("the amount of mana spent to cast {}", self.objects(objects))
+            }
             Amount::ThoseOf(players) => {
                 let who = self.player(players);
                 format!("the number of them {who} controlled")
@@ -639,7 +642,8 @@ impl Ctx {
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
-            | Amount::ColorsSpent) => {
+            | Amount::ColorsSpent
+            | Amount::ManaSpent(_)) => {
                 format!("a number of {plural} equal to {}", self.amount(other))
             }
         }
@@ -685,7 +689,8 @@ impl Ctx {
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
-            | Amount::ColorsSpent) => format!("{unit} equal to {}", self.amount(other)),
+            | Amount::ColorsSpent
+            | Amount::ManaSpent(_)) => format!("{unit} equal to {}", self.amount(other)),
         }
     }
 
@@ -749,36 +754,12 @@ fn owners_zone(zone: Zone) -> String {
 
 /// Whether the filter says whose zone a card is in, so the zone is said with it.
 pub(super) fn mentions_owner(filter: Filter) -> bool {
-    match filter {
-        Filter::Whose(_) => true,
-        Filter::All(filters) => filters.iter().any(|&f| mentions_owner(f)),
-        Filter::Any
-        | Filter::Types(_)
-        | Filter::Supertypes(_)
-        | Filter::SubtypeWord(_)
-        | Filter::ColorWords(_)
-        | Filter::Colorless
-        | Filter::Colored
-        | Filter::Owned(_)
-        | Filter::Attacking
-        | Filter::Unblocked
-        | Filter::AttackedThisTurn
-        | Filter::WithCounter(_)
-        | Filter::Tapped
-        | Filter::Token
-        | Filter::Named(_)
-        | Filter::SameNameAs(_)
-        | Filter::HasChosenName
-        | Filter::ManaValueAtMost(_)
-        | Filter::ManaCostIs(_)
-        | Filter::PowerAtMost(_)
-        | Filter::ManaValueAtMostX
-        | Filter::Keywords(_)
-        | Filter::ManaValueAtMostPower
-        | Filter::ManaValueIs(_)
-        | Filter::Not(_)
-        | Filter::AnyOf(_)
-        | Filter::InZone(_) => false,
+    if let Filter::Whose(_) = filter {
+        true
+    } else if let Filter::All(filters) = filter {
+        filters.iter().any(|&f| mentions_owner(f))
+    } else {
+        false
     }
 }
 

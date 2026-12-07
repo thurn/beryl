@@ -134,6 +134,7 @@ impl Ability {
                     visit(Node::PlacedCounter(*kind));
                     amount.walk(visit);
                 }
+                Rewrite::EnterAsCopy { of, .. } => of.walk(visit),
                 Rewrite::None
                 | Rewrite::ToZone(_)
                 | Rewrite::EntersTapped
@@ -147,7 +148,6 @@ impl Ability {
                 | Rewrite::Choose(..)
                 | Rewrite::Multiply(_)
                 | Rewrite::Plus(_)
-                | Rewrite::EnterAsCopy { .. }
                 | Rewrite::EntersPrepared
                 | Rewrite::PreventAll => {}
             }

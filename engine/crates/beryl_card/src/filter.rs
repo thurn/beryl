@@ -125,6 +125,12 @@ pub enum Filter {
     ///
     /// [CR 202.3e]: https://yawgatog.com/resources/magic-rules/#R2023e
     ManaValueIs(&'static crate::Amount),
+    /// Mana value less than or equal to an evaluated amount: Mockingbird's "creature on the
+    /// battlefield with mana value less than or equal to the amount of mana spent to cast this
+    /// creature", Wrath of the Skies's "with mana value less than or equal to the amount of
+    /// {E} paid this way", and negated for Lavinia, Azorius Renegade's "with mana value greater
+    /// than the number of lands that player controls".
+    ManaValueAtMostOf(&'static crate::Amount),
     /// Its printed mana cost is exactly one of these, as Urza's Saga's "artifact card with
     /// mana cost {0} or {1}" says ([CR 202.1a]): "The mana cost of an object represents what
     /// a player must spend from their mana pool to cast that card." This is no test of mana
@@ -195,16 +201,17 @@ impl Filter {
             | Filter::PowerAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::ManaValueIs(_)
+            | Filter::ManaValueAtMostOf(_)
             | Filter::Keywords(_)
             | Filter::InZone(_) => false,
         }
     }
 
-    /// The amount this compares mana value with ([`Filter::ManaValueIs`]), itself or through
-    /// a filter it is made of.
+    /// The amount this compares mana value with ([`Filter::ManaValueIs`] or
+    /// [`Filter::ManaValueAtMostOf`]), itself or through a filter it is made of.
     pub const fn reads_amount(&self) -> Option<&'static crate::Amount> {
         match self {
-            Filter::ManaValueIs(amount) => Some(amount),
+            Filter::ManaValueIs(amount) | Filter::ManaValueAtMostOf(amount) => Some(amount),
             Filter::Not(filter) => filter.reads_amount(),
             Filter::All(filters) | Filter::AnyOf(filters) => {
                 let mut i = 0;
@@ -273,6 +280,7 @@ impl Filter {
             | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
             | Filter::ManaValueIs(_)
+            | Filter::ManaValueAtMostOf(_)
             | Filter::Not(_)
             | Filter::AnyOf(_)
             | Filter::InZone(_) => None,
@@ -317,6 +325,7 @@ impl Filter {
             | Filter::ManaValueAtMostX
             | Filter::ManaValueAtMostPower
             | Filter::ManaValueIs(_)
+            | Filter::ManaValueAtMostOf(_)
             | Filter::Keywords(_)
             | Filter::InZone(_) => false,
         }
@@ -362,7 +371,9 @@ impl Filter {
             | Filter::InZone(_) => false,
             Filter::ManaValueAtMostX | Filter::HasChosenName => true,
             Filter::SameNameAs(objects) => objects.needs_a_resolution(),
-            Filter::ManaValueIs(amount) => amount.needs_a_resolution(),
+            Filter::ManaValueIs(amount) | Filter::ManaValueAtMostOf(amount) => {
+                amount.needs_a_resolution()
+            }
             Filter::Whose(players) | Filter::Owned(players) => players.needs_a_resolution(),
             Filter::Not(filter) => filter.needs_a_resolution(),
             Filter::All(filters) | Filter::AnyOf(filters) => {

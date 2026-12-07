@@ -102,6 +102,19 @@ pub(super) struct Noun {
     suffixes: Vec<Suffix>,
 }
 
+impl Noun {
+    /// Places a suffix before any `"with ..."` clause, so `"on the battlefield"` sits
+    /// between `"creature"` (or `"creature you control"`) and `"with mana value ..."`.
+    pub(super) fn before_with(&mut self, text: String) {
+        let at = self
+            .suffixes
+            .iter()
+            .position(|s| s.text(false).starts_with("with "))
+            .unwrap_or(self.suffixes.len());
+        self.suffixes.insert(at, Suffix::Fixed(text));
+    }
+}
+
 /// One card that passes `filter`, with its article, as a prompt names what it takes: "an
 /// artifact, creature, enchantment, or land card", "an artifact card with mana value 1 or
 /// less". The text changes `words` are read through, as the ability that asks reads them.
@@ -254,9 +267,7 @@ impl Ctx {
             }
             // "All cards with that name", as Cabal Therapy says of the name it chose.
             Filter::HasChosenName => noun.suffix("with that name".to_owned()),
-            Filter::ManaValueAtMost(n) => {
-                noun.suffix(format!("with mana value {n} or less"));
-            }
+            Filter::ManaValueAtMost(n) => noun.suffix(format!("with mana value {n} or less")),
             Filter::ManaValueAtMostX => {
                 let x = self.x.map_or_else(|| "X".to_owned(), |x| x.to_string());
                 noun.suffix(format!("with mana value {x} or less"));
@@ -269,18 +280,17 @@ impl Ctx {
                 let amount = self.amount(*amount);
                 noun.suffix(format!("with mana value equal to {amount}"));
             }
+            Filter::ManaValueAtMostOf(amount) => {
+                let amount = self.amount(*amount);
+                noun.suffix(format!("with mana value less than or equal to {amount}"));
+            }
             Filter::PowerAtMost(n) => noun.suffix(format!("with power {n} or less")),
             // "With mana cost {0} or {1}", as Urza's Saga says.
             Filter::ManaCostIs(costs) => {
                 let each: Vec<String> = costs.iter().map(|&c| super::words::mana_text(c)).collect();
                 noun.suffix(format!("with mana cost {}", list(&each, "or")));
             }
-            // "A card with mana value 7 or greater": not at most 6 (CR 202.3 gives a card its
-            // mana value). Ugin's Labyrinth says it of the card it imprints.
-            Filter::Not(Filter::ManaValueAtMost(n)) if *n < u8::MAX => {
-                noun.suffix(format!("with mana value {} or greater", n + 1));
-            }
-            Filter::Not(inner) => self.add_not(noun, *inner, kind),
+            Filter::Not(inner) => self.add_negated(noun, *inner, kind),
             Filter::All(
                 [
                     Filter::ManaValueAtMost(max),
@@ -295,6 +305,20 @@ impl Ctx {
                 }
             }
             Filter::AnyOf(filters) => self.add_any_of(noun, filters, kind),
+        }
+    }
+
+    /// Negated filter clause, with natural wording for mana-value lower bounds.
+    fn add_negated(&mut self, noun: &mut Noun, inner: Filter, kind: Kind) {
+        if let Filter::ManaValueAtMost(n) = inner
+            && n < u8::MAX
+        {
+            noun.suffix(format!("with mana value {} or greater", n + 1));
+        } else if let Filter::ManaValueAtMostOf(amount) = inner {
+            let amount = self.amount(*amount);
+            noun.suffix(format!("with mana value greater than {amount}"));
+        } else {
+            self.add_not(noun, inner, kind);
         }
     }
 
@@ -378,6 +402,7 @@ impl Ctx {
             | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
             | Filter::ManaValueIs(_)
+            | Filter::ManaValueAtMostOf(_)
             | Filter::SameNameAs(_)
             | Filter::HasChosenName
             | Filter::InZone(_)
@@ -728,38 +753,7 @@ impl Noun {
 /// Whether `filter` restricts its matches to the stack (`Filter::InZone(Zone::Stack)`), directly
 /// or inside a conjunction.
 fn in_stack(filter: Filter) -> bool {
-    match filter {
-        Filter::InZone(Zone::Stack) => true,
-        Filter::All(parts) => parts.iter().any(|&part| in_stack(part)),
-        Filter::Any
-        | Filter::Types(_)
-        | Filter::Supertypes(_)
-        | Filter::SubtypeWord(_)
-        | Filter::ColorWords(_)
-        | Filter::Colorless
-        | Filter::Colored
-        | Filter::Whose(_)
-        | Filter::Owned(_)
-        | Filter::Tapped
-        | Filter::Attacking
-        | Filter::Unblocked
-        | Filter::AttackedThisTurn
-        | Filter::WithCounter(_)
-        | Filter::Token
-        | Filter::Named(_)
-        | Filter::SameNameAs(_)
-        | Filter::HasChosenName
-        | Filter::ManaValueAtMost(_)
-        | Filter::ManaCostIs(_)
-        | Filter::PowerAtMost(_)
-        | Filter::ManaValueAtMostX
-        | Filter::Keywords(_)
-        | Filter::ManaValueAtMostPower
-        | Filter::ManaValueIs(_)
-        | Filter::Not(_)
-        | Filter::AnyOf(_)
-        | Filter::InZone(_) => false,
-    }
+    zone_of(filter) == Some(Zone::Stack)
 }
 
 /// The zone `filter` names its objects in ([`Filter::InZone`]), itself or in a conjunction.
@@ -792,6 +786,7 @@ pub(super) fn zone_of(filter: Filter) -> Option<Zone> {
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueAtMostOf(_)
         | Filter::Not(_)
         | Filter::AnyOf(_) => None,
     }

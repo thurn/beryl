@@ -476,3 +476,30 @@ pub const CONDITIONAL_MODES: &[Scenario] = &[
             ME.has(Zone::Graveyard, SAMBAR, 1),
         ]),
 ];
+
+/// Mana spent to cast a spell is tracked on the stack and carried into entering replacements
+/// ([CR 614.12](https://yawgatog.com/resources/magic-rules/#R61412)): Mockingbird cast with
+/// X = 1 spends 2 mana ({1}{U}) and may enter as a copy of a mana-value-2 creature, while
+/// Mockingbird cast with X = 0 spends 1 mana ({U}) and cannot.
+pub const MANA_SPENT: &[Scenario] = &[
+    Scenario::new("Mockingbird cast for 2 mana enters as a copy of a mana-value-2 creature")
+        .hand(P0, &[names::MOCKINGBIRD])
+        .battlefield(P0, &[names::ISLAND, names::ISLAND])
+        .battlefield(P1, &[props::VANILLA.card])
+        .actions(&[
+            ME.casts(names::MOCKINGBIRD),
+            ME.answers(DecisionKind::X, Pick::Number { n: 1 }),
+            Resolve,
+            ME.picks_up_to(props::VANILLA.card),
+            ME.controls(props::VANILLA.card, 1),
+        ]),
+    Scenario::new("Mockingbird cast for 1 mana cannot copy a mana-value-2 creature")
+        .hand(P0, &[names::MOCKINGBIRD])
+        .battlefield(P0, &[names::ISLAND])
+        .battlefield(P1, &[props::VANILLA.card])
+        .actions(&[
+            ME.casts(names::MOCKINGBIRD),
+            Resolve,
+            ME.controls(names::MOCKINGBIRD, 1),
+        ]),
+];

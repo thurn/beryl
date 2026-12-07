@@ -121,7 +121,7 @@ impl<L: Layout> Paying<L> {
     /// it if `entry` is one. One AND in a game whose cards never read them.
     #[inline]
     fn colors_of(t: &GameTable, entry: &StackEntry<L>, paying: Paying<L>) -> Paying<L> {
-        if !t.can(Capability::ColorsSpent) {
+        if !t.can_either(Capability::ColorsSpent, Capability::ManaSpent) {
             return paying;
         }
         Paying::reading_colors(t, entry, paying)
@@ -131,7 +131,8 @@ impl<L: Layout> Paying<L> {
     #[inline(never)]
     fn reading_colors(t: &GameTable, entry: &StackEntry<L>, paying: Paying<L>) -> Paying<L> {
         let colors = matches!(entry.item, StackItem::Spell { card, face, .. }
-            if crate::casting::reads_colors_spent(t, card, face));
+            if crate::casting::reads_colors_spent(t, card, face)
+                || crate::casting::reads_color_spent(t, card, face));
         Paying { colors, ..paying }
     }
 

@@ -35,6 +35,7 @@ pub(super) fn mentions_tapped(filter: Filter) -> bool {
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueAtMostOf(_)
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
         | Filter::InZone(_) => false,
@@ -71,6 +72,7 @@ pub(super) fn mentions_counter(filter: Filter) -> bool {
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueAtMostOf(_)
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
         | Filter::InZone(_) => false,

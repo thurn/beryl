@@ -361,7 +361,8 @@ impl Ctx {
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
-            | Amount::ColorsSpent) => format!("{} cards", self.amount(other)),
+            | Amount::ColorsSpent
+            | Amount::ManaSpent(_)) => format!("{} cards", self.amount(other)),
         };
         let whose = self.possessive(player);
         format!("the top {cards} of {whose} library")

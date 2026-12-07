@@ -144,7 +144,8 @@ fn reads_graveyards(amount: &Amount) -> bool {
         | Amount::SpellsCast(_)
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore
-        | Amount::ColorsSpent => false,
+        | Amount::ColorsSpent
+        | Amount::ManaSpent(_) => false,
     }
 }
 

@@ -1,4 +1,7 @@
-use crate::prelude::{Ability, Amount, CounterKind, Filter, Objects, Players, Trigger, counter};
+use crate::prelude::{
+    Ability, Amount, Comparison, Condition, CounterKind, Effect, Filter, Objects, Players, Trigger,
+    counter, mana,
+};
 use crate::render::render_ability;
 
 /// Chalice of the Void's second ability: a cast trigger whose spell's mana value is compared
@@ -15,5 +18,31 @@ fn a_mana_value_equal_to_an_amount_renders_as_its_oracle_sentence() {
         render_ability(&CHALICE),
         "Whenever a player casts a spell with mana value equal to the number of charge counters \
          on this permanent, counter that spell."
+    );
+}
+
+#[test]
+fn spent_mana_condition_and_zero_mana_spent_render_as_oracle_text() {
+    static VIBRANCE_RED: Ability = Ability::triggered(&Trigger::ENTERS)
+        .only_if(&Condition::SpentMana(mana("{R}{R}")))
+        .effect(&Effect::GainLife {
+            player: Players::You,
+            amount: Amount::Fixed(2),
+        });
+    static LAVINIA_TRIGGER: Ability =
+        Ability::triggered(&Trigger::casts(Players::EachOpponent, Filter::Any))
+            .only_if(&Condition::Compare(
+                Amount::ManaSpent(Objects::TriggeredOn),
+                Comparison::Equal,
+                Amount::Fixed(0),
+            ))
+            .effect(&counter(Objects::TriggeredOn));
+    assert_eq!(
+        render_ability(&VIBRANCE_RED),
+        "When this permanent enters, if {R}{R} was spent to cast it, you gain 2 life."
+    );
+    assert_eq!(
+        render_ability(&LAVINIA_TRIGGER),
+        "Whenever an opponent casts a spell, if no mana was spent to cast it, counter that spell."
     );
 }

@@ -540,6 +540,7 @@ pub(crate) fn without_a_scene<L: Layout>(
         }
         Condition::Did
         | Condition::Paid(_)
+        | Condition::SpentMana(_)
         | Condition::Is(..)
         | Condition::EnteredThisTurn(_)
         | Condition::OnBattlefield(_)
@@ -596,7 +597,8 @@ fn own_amount<L: Layout>(s: &State<L>, you: Seat, amount: Amount) -> Option<u8> 
         | Amount::SpellsCast(_)
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore
-        | Amount::ColorsSpent => None,
+        | Amount::ColorsSpent
+        | Amount::ManaSpent(_) => None,
     }
 }
 

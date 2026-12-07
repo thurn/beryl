@@ -186,6 +186,8 @@ impl<L: Layout> crate::state::State<L> {
             | Memo::ClassLevel(_)
             | Memo::Modes(_)
             | Memo::ColorsSpent(_)
+            | Memo::ManaSpent(_)
+            | Memo::ColorSpent(_, _)
             | Memo::Drawn
             | Memo::Solved
             | Memo::CombatBand(_)

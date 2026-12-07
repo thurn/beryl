@@ -712,6 +712,9 @@ fn enter_battlefield<L: Layout>(
             }
         }
     }
+    if t.can(Capability::ManaSpent) {
+        crate::casting::carry_mana_spent(s, t, spell.slot, entry.card(), entry.face(), &mut how);
+    }
     event::move_batch(
         s,
         t,

@@ -383,11 +383,20 @@ fn copy_to_enter<L: Layout>(
     let words = crate::card::Words::NONE;
     let mut options = <L::Queue<Opt<L>, OPTIONS>>::default();
     options.push(Opt::Done)?;
+    let limit = of
+        .reads_amount()
+        .map(|amount| copy_filter_amount(entry, *amount));
     let eligible = s
         .battlefield()
         .iter()
         .copied()
-        .filter(|&p| p != slot && of.matches(s, t, p, player, &words))
+        .filter(|&p| {
+            p != slot
+                && match limit {
+                    Some(x) => of.matches_x(s, t, p, player, &words, x),
+                    None => of.matches(s, t, p, player, &words),
+                }
+        })
         .collect();
     Candidates::<L>::extend_options(&mut options, eligible, |out, p| out.push(Opt::Object(p)))?;
     let d = Decision::options(
@@ -411,6 +420,23 @@ fn copy_to_enter<L: Layout>(
         copy = copy.with_addition(Addition::new(card, face, except))?;
     }
     Ok(Some(copy))
+}
+
+/// Evaluates the amount in an entering-as-a-copy filter ([`Filter::ManaValueAtMostOf`])
+/// before the permanent enters (CR 614.12): `Amount::ManaSpent(Objects::This)` reads the mana
+/// spent carried from the stack spell on [`Entry`].
+#[cold]
+#[inline(never)]
+fn copy_filter_amount<L: Layout>(entry: Entry<L>, amount: Amount) -> u32 {
+    if let Amount::ManaSpent(beryl_card::Objects::This) = amount {
+        entry.mana_spent
+    } else if let Amount::X = amount {
+        beryl_kernel::UnsignedNumber::to_u32_saturating(entry.x)
+    } else if let Amount::Fixed(n) = amount {
+        u32::from(n)
+    } else {
+        0
+    }
 }
 
 /// The values an entering permanent chose to copy, before it reaches the battlefield

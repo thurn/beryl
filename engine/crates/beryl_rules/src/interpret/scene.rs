@@ -638,6 +638,7 @@ impl<L: Layout> Scene<'_, L> {
             // A coin flip did something when its player won it (`coins::instruction`).
             Condition::Did | Condition::WonFlip => self.registers.outcome.did,
             Condition::Paid(kind) => self.paid(kind),
+            Condition::SpentMana(cost) => self.spent_mana(cost),
             // Each side is never less than zero (CR 107.1b).
             Condition::Compare(left, comparison, right) => {
                 comparison.holds_wide(self.value(left)?.max(0), self.value(right)?.max(0))
@@ -756,6 +757,10 @@ impl<L: Layout> Scene<'_, L> {
         // A filter that compares names with another object needs that object, which only the
         // resolution knows (`beryl_kernel`'s `Capability::SameName`).
         if self.t.can(crate::table::Capability::SameName) && filter.compares_names() {
+            return self.passing_by_name(objects, filter);
+        }
+        if self.t.can(crate::table::Capability::ManaValueAmount) && filter.reads_amount().is_some()
+        {
             return self.passing_by_name(objects, filter);
         }
         filter.select_x(

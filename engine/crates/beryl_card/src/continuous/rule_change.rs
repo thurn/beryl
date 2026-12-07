@@ -644,6 +644,7 @@ fn spells(filter: Filter) -> &'static str {
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueAtMostOf(_)
         | Filter::Not(_)
         | Filter::All(_)
         | Filter::AnyOf(_)

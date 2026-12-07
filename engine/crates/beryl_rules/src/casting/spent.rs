@@ -14,7 +14,7 @@
 //! are kept only in a game with a card that reads them ([`Capability::ColorsSpent`]), only for
 //! a spell whose face reads them, as a memo of the spell (`beryl_kernel`'s `Memo::ColorsSpent`).
 
-use beryl_card::Node;
+use beryl_card::{Condition, Node, Objects};
 
 use crate::card::{Amount, Behavior, Effect, FaceIx, ManaColor, ManaCost};
 use crate::fixed::Full;
@@ -44,6 +44,41 @@ pub(crate) fn reads_colors_spent(t: &GameTable, card: impl CardId, face: FaceIx)
     let mut reads = false;
     for ability in t.def(card).face(face).abilities {
         ability.walk(&mut |node| reads |= matches!(node, Node::Amount(Amount::ColorsSpent)));
+    }
+    reads
+}
+
+/// Whether a face of `card` reads the total mana spent to cast it ([`Amount::ManaSpent`] of
+/// [`Objects::This`]) or specific mana spent ([`Condition::SpentMana`]), in any of its
+/// abilities.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads the printed face of the spell being cast or entering"
+)]
+pub(crate) fn reads_mana_spent(t: &GameTable, card: impl CardId, face: FaceIx) -> bool {
+    let mut reads = false;
+    for ability in t.def(card).face(face).abilities {
+        ability.walk(&mut |node| {
+            reads |= matches!(
+                node,
+                Node::Amount(Amount::ManaSpent(Objects::This))
+                    | Node::Condition(Condition::SpentMana(_))
+            );
+        });
+    }
+    reads
+}
+
+/// Whether a face of `card` checks per-color pip counts spent to cast it
+/// ([`Condition::SpentMana`]), in any of its abilities.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads the printed face of the spell being cast or entering"
+)]
+pub(crate) fn reads_color_spent(t: &GameTable, card: impl CardId, face: FaceIx) -> bool {
+    let mut reads = false;
+    for ability in t.def(card).face(face).abilities {
+        ability.walk(&mut |node| reads |= matches!(node, Node::Condition(Condition::SpentMana(_))));
     }
     reads
 }
@@ -101,7 +136,12 @@ pub(super) fn record<L: Layout>(
     c: &Casting<L>,
     spent: [L::Mana; 6],
 ) -> Result<(), Full> {
-    if !t.can_either(Capability::SpentOnX, Capability::ColorsSpent) {
+    if !t.can_any([
+        Capability::SpentOnX,
+        Capability::ColorsSpent,
+        Capability::ManaSpent,
+        Capability::ManaSpentOnAnySpell,
+    ]) {
         return Ok(());
     }
     record_read(s, t, c, spent)
@@ -119,12 +159,33 @@ fn record_read<L: Layout>(
         .stack()
         .last()
         .expect("the spell or ability being paid for");
-    if t.can(Capability::ColorsSpent)
-        && let StackItem::Spell { card, face, .. } = entry.item
+    if let StackItem::Spell { card, face, .. } = entry.item
         && let Some(spell) = entry.spell()
-        && reads_colors_spent(t, card, face)
     {
-        return s.add_colors_spent(spell.slot, colors_of(&spent));
+        if t.can(Capability::ColorsSpent) && reads_colors_spent(t, card, face) {
+            s.add_colors_spent(spell.slot, colors_of(&spent))?;
+        }
+        let record_total = t.can(Capability::ManaSpentOnAnySpell)
+            || (t.can(Capability::ManaSpent) && reads_mana_spent(t, card, face));
+        if record_total {
+            let mut total: u32 = 0;
+            for &amount in &spent {
+                let n = u32::try_from(beryl_kernel::Number::to_i64(amount))
+                    .map_err(|_| Full::here())?;
+                total = total.checked_add(n).ok_or(Full::here())?;
+            }
+            s.add_mana_spent(spell.slot, total)?;
+        }
+        if t.can(Capability::ManaSpent) && reads_color_spent(t, card, face) {
+            for (&color, &amount) in ManaColor::ALL.iter().zip(spent.iter()) {
+                if amount != L::Mana::default() {
+                    let count = u32::try_from(beryl_kernel::Number::to_i64(amount))
+                        .map_err(|_| Full::here())?;
+                    s.add_color_spent(spell.slot, color, count)?;
+                }
+            }
+        }
+        return Ok(());
     }
     if !t.can(Capability::SpentOnX) {
         return Ok(());
@@ -175,4 +236,52 @@ pub(crate) fn pays(cost: ManaCost, spent: ManaAmounts) -> bool {
         left += u32::from(have - need);
     }
     left >= u32::from(cost.generic)
+}
+
+/// Carries the total mana and per-color pip counts spent to cast a resolving permanent spell
+/// onto its [`crate::replacement::event::Entry`], when the spell's face reads them, so
+/// entering replacements and enters triggers can read them before and after the permanent
+/// arrives.
+#[cold]
+#[inline(never)]
+pub(crate) fn carry_mana_spent<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    spell_slot: L::Slot,
+    card: L::Card,
+    face: FaceIx,
+    how: &mut crate::replacement::event::Entry<L>,
+) {
+    if !reads_mana_spent(t, card, face) {
+        return;
+    }
+    let total = s.mana_spent(spell_slot);
+    if total == 0 {
+        return;
+    }
+    how.mana_spent = total;
+    if reads_color_spent(t, card, face) {
+        for (i, &color) in ManaColor::ALL.iter().enumerate() {
+            how.color_spent[i] = u8::try_from(s.color_spent(spell_slot, color)).unwrap_or(u8::MAX);
+        }
+    }
+}
+
+/// Remembers the total mana and per-color pip counts spent to cast the spell that became
+/// `slot`, so its enters triggers can read them at trigger time and on resolution (see CR 603.4).
+#[cold]
+#[inline(never)]
+pub(crate) fn remember_mana_spent<L: Layout>(
+    s: &mut State<L>,
+    slot: L::Slot,
+    mana_spent: u32,
+    color_spent: [u8; 6],
+) -> Result<(), Full> {
+    s.add_mana_spent(slot, mana_spent)?;
+    for (&color, &count) in ManaColor::ALL.iter().zip(color_spent.iter()) {
+        if count > 0 {
+            s.add_color_spent(slot, color, u32::from(count))?;
+        }
+    }
+    Ok(())
 }

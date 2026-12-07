@@ -54,13 +54,20 @@ pub(super) fn facts_read_by(ability: &Ability) -> Capabilities {
             Node::Amount(Amount::PlayerCounters(..)) => Capability::PlayerCounters.bit(),
             Node::Amount(Amount::CardsDrawn(_)) => Capability::CardsDrawn.bit(),
             Node::Amount(Amount::ColorsSpent) => Capability::ColorsSpent.bit(),
+            Node::Amount(Amount::ManaSpent(Objects::This))
+            | Node::Condition(Condition::SpentMana(_)) => Capability::ManaSpent.bit(),
+            Node::Amount(Amount::ManaSpent(_)) => {
+                Capability::ManaSpent.bit() | Capability::ManaSpentOnAnySpell.bit()
+            }
             Node::Condition(Condition::DrewInDrawStep(_)) => Capability::DrewInDrawStep.bit(),
             Node::Condition(Condition::AttackedThisTurn(_)) => Capability::AttackersDeclared.bit(),
             Node::Condition(Condition::LostLifeThisTurn(_)) => Capability::LifeLost.bit(),
             Node::Filter(Filter::AttackedThisTurn) => Capability::AttackedThisTurn.bit(),
             Node::Condition(Condition::Cast(_)) => Capability::RemembersCast.bit(),
             Node::Filter(Filter::ManaValueAtMostPower) => Capability::ReadsSourcePower.bit(),
-            Node::Filter(Filter::ManaValueIs(_)) => Capability::ManaValueAmount.bit(),
+            Node::Filter(Filter::ManaValueIs(_) | Filter::ManaValueAtMostOf(_)) => {
+                Capability::ManaValueAmount.bit()
+            }
             Node::Filter(Filter::SameNameAs(_) | Filter::HasChosenName) => {
                 Capability::SameName.bit()
             }

@@ -650,7 +650,8 @@ impl Scope<'_> {
             Amount::Power(objects)
             | Amount::Toughness(objects)
             | Amount::ManaValue(objects)
-            | Amount::Counters(objects, _) => both(self.kept(objects), self.objects(objects)),
+            | Amount::Counters(objects, _)
+            | Amount::ManaSpent(objects) => both(self.kept(objects), self.objects(objects)),
         }
     }
 
@@ -667,7 +668,7 @@ impl Scope<'_> {
 
     const fn condition(self, condition: &Condition) -> Checked {
         match condition {
-            Condition::Did | Condition::WonFlip => Ok(()),
+            Condition::Did | Condition::WonFlip | Condition::SpentMana(_) => Ok(()),
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
             | Condition::StartingPlayer(players)
@@ -722,6 +723,7 @@ impl Scope<'_> {
             Filter::Not(filter) => self.filter(filter),
             Filter::All(filters) | Filter::AnyOf(filters) => self.filters(filters),
             Filter::ManaValueIs(_) => Err(Malformed::ManaValueIs),
+            Filter::ManaValueAtMostOf(amount) => self.amount(amount),
             Filter::SameNameAs(objects) => self.objects(objects),
             Filter::Any
             | Filter::Types(_)

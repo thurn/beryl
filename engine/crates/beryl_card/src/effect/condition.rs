@@ -3,6 +3,7 @@
 use crate::cost::CastingKind;
 use crate::effect::{Amount, Objects, Players};
 use crate::filter::Filter;
+use crate::mana::ManaCost;
 
 /// Something true or false of the game: the "if" of an [`crate::Effect::If`], or the intervening
 /// "if" of a triggered ability ([CR 603.4]): "When the trigger event occurs, the ability checks
@@ -130,6 +131,16 @@ pub enum Condition {
     ///
     /// [CR 309.7]: https://yawgatog.com/resources/magic-rules/#R3097
     CompletedDungeon(Players),
+    /// "If {R}{R} was spent to cast it": at least each colored or colorless mana symbol in
+    /// `ManaCost`, and at least its total mana, was spent to cast this spell or the spell that
+    /// became this permanent. Vibrance checks `{R}{R}` and `{G}{G}` on its enters triggers (both
+    /// at trigger time and on resolution, [CR 603.4]). A copy of a spell was not cast and
+    /// fails the check ([CR 707.10]). Kept only in a game with a card that reads it
+    /// (`beryl_kernel`'s `Capability::ManaSpent`).
+    ///
+    /// [CR 603.4]: https://yawgatog.com/resources/magic-rules/#R6034
+    /// [CR 707.10]: https://yawgatog.com/resources/magic-rules/#R70710
+    SpentMana(ManaCost),
     Not(&'static Condition),
     /// Every one of them: "if ... and ...".
     All(&'static [Condition]),
@@ -145,7 +156,7 @@ impl Condition {
     pub const fn needs_a_resolution(&self) -> bool {
         match self {
             Condition::Did | Condition::WonFlip | Condition::HasChosenName(_) => true,
-            Condition::Paid(_) => false,
+            Condition::Paid(_) | Condition::SpentMana(_) => false,
             Condition::MeldPair(partner) => partner.needs_a_resolution(),
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
@@ -183,9 +194,11 @@ impl Condition {
     /// Whether it reads what a cost took ([`Objects::Paid`]).
     pub const fn names_paid(&self) -> bool {
         match self {
-            Condition::Did | Condition::WonFlip | Condition::Paid(_) | Condition::MeldPair(_) => {
-                false
-            }
+            Condition::Did
+            | Condition::WonFlip
+            | Condition::Paid(_)
+            | Condition::SpentMana(_)
+            | Condition::MeldPair(_) => false,
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
             | Condition::StartingPlayer(players)
@@ -226,6 +239,7 @@ impl Condition {
                 }
                 Condition::Did
                 | Condition::Paid(_)
+                | Condition::SpentMana(_)
                 | Condition::Compare(..)
                 | Condition::Is(..)
                 | Condition::EnteredThisTurn(_)

@@ -147,6 +147,16 @@ pub enum Amount {
     /// [CR 702.44a]: https://yawgatog.com/resources/magic-rules/#R70244a
     /// [CR 707.10]: https://yawgatog.com/resources/magic-rules/#R70710
     ColorsSpent,
+    /// "The amount of mana spent to cast [objects]": the total amount of mana spent to cast
+    /// the spell, or the spell that became that permanent, regardless of color. A copy of a
+    /// spell was not cast and reads 0 ([CR 707.10]): "a copy of a spell isn't cast". A spell
+    /// cast without spending mana (such as for an alternative cost of {0} or under Omniscience)
+    /// reads 0. Mockingbird reads it of `Objects::This` as it enters; Lavinia, Azorius Renegade
+    /// and Nix read it of the spell being cast or targeted. Kept only in a game with a card
+    /// that reads it (`beryl_kernel`'s `Capability::ManaSpent` / `Capability::ManaSpentOnAnySpell`).
+    ///
+    /// [CR 707.10]: https://yawgatog.com/resources/magic-rules/#R70710
+    ManaSpent(Objects),
 }
 
 impl Amount {
@@ -190,7 +200,8 @@ impl Amount {
             Amount::Power(objects)
             | Amount::Toughness(objects)
             | Amount::ManaValue(objects)
-            | Amount::Counters(objects, _) => objects.needs_a_resolution(),
+            | Amount::Counters(objects, _)
+            | Amount::ManaSpent(objects) => objects.needs_a_resolution(),
         }
     }
 }
@@ -227,7 +238,8 @@ impl Amount {
             Amount::Power(objects)
             | Amount::Toughness(objects)
             | Amount::ManaValue(objects)
-            | Amount::Counters(objects, _) => objects.names_paid(),
+            | Amount::Counters(objects, _)
+            | Amount::ManaSpent(objects) => objects.names_paid(),
         }
     }
 }

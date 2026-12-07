@@ -201,7 +201,8 @@ impl Scope<'_> {
                 | Amount::SpellsCast(_)
                 | Amount::CardsDrawn(_)
                 | Amount::SpellsCastBefore
-                | Amount::ColorsSpent => Err(Malformed::Fateseal),
+                | Amount::ColorsSpent
+                | Amount::ManaSpent(_) => Err(Malformed::Fateseal),
             },
             Effect::Delay {
                 ability, object, ..

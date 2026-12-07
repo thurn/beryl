@@ -130,6 +130,11 @@ impl<L: Layout> Scene<'_, L> {
         match filter {
             Filter::SameNameAs(others) => self.shares_a_name(slot, *others),
             Filter::HasChosenName => self.has_the_chosen_name(slot),
+            Filter::ManaValueAtMostOf(amount) => self
+                .value(*amount)
+                .ok()
+                .and_then(|limit| u64::try_from(limit).ok())
+                .is_some_and(|limit| self.s.mana_value(self.t, slot) <= limit),
             Filter::Not(filter) => !self.passes_by_name(*filter, slot, words),
             Filter::All(filters) => filters.iter().all(|&f| self.passes_by_name(f, slot, words)),
             Filter::AnyOf(filters) => filters.iter().any(|&f| self.passes_by_name(f, slot, words)),

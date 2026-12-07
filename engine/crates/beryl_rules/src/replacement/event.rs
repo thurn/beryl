@@ -64,11 +64,13 @@ pub struct Entry<L: Layout = Small> {
     /// Its controller paid, before the move, the cost a replacement that lets it enter only
     /// if paid asks: a land being played pays before it moves ([`replacement::cost_to_enter`]).
     pub cost_paid: bool,
-    /// What its spell was cast with that its abilities read, which it enters remembering
-    /// ([`Memo`]): the kinds of cost paid, such as a kicker cost, and the value of X
-    /// (see [CR 107.3m](https://yawgatog.com/resources/magic-rules/#R1073m)).
+    /// What its spell was cast with ([`Memo`]): paid costs, X (see [CR 107.3m]), and mana spent.
+    ///
+    /// [CR 107.3m]: https://yawgatog.com/resources/magic-rules/#R1073m
     pub paid: CastingKinds,
     pub x: L::Count,
+    pub mana_spent: u32,
+    pub color_spent: [u8; 6],
     /// The object or player an Aura spell attaches to as it resolves (see CR 608.3c).
     pub attach: Option<Attachment<L::Slot>>,
 }
@@ -81,9 +83,7 @@ pub enum Preparation {
     Prepared,
 }
 
-/// Gives the permanent that just entered what it enters with, has it remember what its
-/// spell was cast with, and notes that it entered this turn, in a game with a card that reads
-/// that.
+/// Gives the arriving permanent what it enters with, records its spell memos, and tracks entry.
 pub(crate) fn arrive<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
@@ -92,26 +92,26 @@ pub(crate) fn arrive<L: Layout>(
 ) -> Result<(), Full> {
     let slot = permanent.slot();
     s.track(t, Tracker::EnteredThisTurn, permanent);
-    s.arrive(
-        permanent,
-        Arrival {
-            tapped: entry.tapped,
-            attacking: entry.attacking,
-            controller: entry.controller,
-            face: entry.face,
-            counters: entry.counters,
-            attach: entry.attach,
-        },
-    )?;
+    let arrival = Arrival {
+        tapped: entry.tapped,
+        attacking: entry.attacking,
+        controller: entry.controller,
+        face: entry.face,
+        counters: entry.counters,
+        attach: entry.attach,
+    };
+    s.arrive(permanent, arrival)?;
     if entry.saga_lore > L::Count::default() {
         crate::saga::place_entry_lore(s, permanent, entry.saga_lore)?;
     }
     if !entry.paid.is_empty() {
         s.remember(slot, Memo::Paid(entry.paid))?;
     }
-    // Only a nonzero X is remembered: a permanent with no memo of one answers 0.
     if !beryl_kernel::Number::is_zero(entry.x) {
         s.remember(slot, Memo::X(entry.x))?;
+    }
+    if entry.mana_spent > 0 {
+        crate::casting::remember_mana_spent(s, slot, entry.mana_spent, entry.color_spent)?;
     }
     Ok(())
 }

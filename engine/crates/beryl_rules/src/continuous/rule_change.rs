@@ -284,6 +284,7 @@ pub(crate) fn accepts(filter: Filter, face: &Face) -> bool {
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueAtMostOf(_)
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
         | Filter::Not(_)
@@ -328,6 +329,7 @@ fn accepts_composed(filter: Filter, face: &Face) -> bool {
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueAtMostOf(_)
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
         | Filter::InZone(_) => {

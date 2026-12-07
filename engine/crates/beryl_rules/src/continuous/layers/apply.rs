@@ -524,7 +524,8 @@ fn defined<L: Layout>(
         | Amount::SpellsCast(_)
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore
-        | Amount::ColorsSpent => {
+        | Amount::ColorsSpent
+        | Amount::ManaSpent(_) => {
             unreachable!("the card table refuses an amount the layers cannot read")
         }
     })

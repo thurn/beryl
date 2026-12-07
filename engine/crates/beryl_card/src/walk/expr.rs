@@ -33,7 +33,7 @@ impl Filter {
             | Filter::ManaValueAtMostPower
             | Filter::InZone(_) => {}
             Filter::Whose(players) | Filter::Owned(players) => players.walk(visit),
-            Filter::ManaValueIs(amount) => amount.walk(visit),
+            Filter::ManaValueIs(amount) | Filter::ManaValueAtMostOf(amount) => amount.walk(visit),
             Filter::SameNameAs(objects) => objects.walk(visit),
             Filter::Not(filter) => filter.walk(visit),
             Filter::All(filters) | Filter::AnyOf(filters) => {
@@ -142,7 +142,8 @@ impl Amount {
             Amount::Power(objects)
             | Amount::Toughness(objects)
             | Amount::ManaValue(objects)
-            | Amount::Counters(objects, _) => objects.walk(visit),
+            | Amount::Counters(objects, _)
+            | Amount::ManaSpent(objects) => objects.walk(visit),
         }
     }
 }
@@ -152,7 +153,7 @@ impl Condition {
     pub fn walk(&self, visit: Visit) {
         visit(Node::Condition(self));
         match self {
-            Condition::Did | Condition::WonFlip | Condition::Paid(_) => {}
+            Condition::Did | Condition::WonFlip | Condition::Paid(_) | Condition::SpentMana(_) => {}
             Condition::DrewInDrawStep(players)
             | Condition::TurnOf(players)
             | Condition::StartingPlayer(players)

@@ -14,6 +14,51 @@ use crate::state::{AbilityRef, Count, PendingTrigger};
 use super::{Known, Scene};
 
 impl<L: Layout> Scene<'_, L> {
+    /// Whether at least the colored and total mana in `cost` was spent to cast this spell or
+    /// the spell that became this permanent ([`beryl_card::Condition::SpentMana`]). Checked at
+    /// trigger time and on resolution (see CR 603.4); if the permanent left the battlefield
+    /// after triggering (such as an evoked creature sacrificed first), what was spent never
+    /// changes.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn spent_mana(&self, cost: beryl_card::ManaCost) -> bool {
+        let Some(r) = self.subject.of.source else {
+            return false;
+        };
+        if !self.s.is_current(r) {
+            return self.costs.is_none();
+        }
+        let total = self.s.mana_spent(r.slot);
+        if u64::from(total) < cost.total(0) {
+            return false;
+        }
+        for &color in &beryl_card::ManaColor::ALL {
+            let need = u32::from(cost.symbols[color.index()]);
+            if need > 0 && self.s.color_spent(r.slot, color) < need {
+                return false;
+            }
+        }
+        if !cost.hybrid.is_empty() {
+            let mut spent = [0u8; 6];
+            for &color in &beryl_card::ManaColor::ALL {
+                spent[color.index()] =
+                    u8::try_from(self.s.color_spent(r.slot, color)).unwrap_or(u8::MAX);
+            }
+            return crate::casting::spent_pays(cost, spent);
+        }
+        true
+    }
+
+    /// Count of objects from `Those` controlled by `players` as the instruction set out (CR 608.2h).
+    fn those_of(&self, players: Players) -> i64 {
+        let (who, those) = (self.players(players), self.registers.outcome.objects);
+        let theirs = |player: Seat| self.registers.controlled[player.index()] & those;
+        who.in_seat_order().fold(0i64, |acc, player| {
+            let count = i64::try_from(self.s.count_objects(theirs(player))).unwrap_or(i64::MAX);
+            acc.saturating_add(count)
+        })
+    }
+
     /// The total of `of` over the objects `objects` names, the targets the effect has moved
     /// among them (CR 608.2h).
     fn total(
@@ -80,18 +125,16 @@ impl<L: Layout> Scene<'_, L> {
                 Some(spell) => self.s.colors_spent(spell.slot).count_ones().into(),
                 None => 0,
             },
+            // The total amount of mana spent to cast each spell (or the spell that became
+            // each permanent); 0 for copies or spells cast without spending mana.
+            Amount::ManaSpent(objects) => self.total(
+                objects,
+                |scene, slot| i64::from(scene.s.mana_spent(slot)),
+                |_| 0,
+            ),
             // Of those the instruction acted on, the ones each of the players controlled
             // as it set out to (CR 608.2h).
-            Amount::ThoseOf(players) => {
-                let (who, those) = (self.players(players), self.registers.outcome.objects);
-                let theirs = |player: Seat| self.registers.controlled[player.index()] & those;
-                let each = who.in_seat_order();
-                each.fold(0i64, |acc, player| {
-                    let count =
-                        i64::try_from(self.s.count_objects(theirs(player))).unwrap_or(i64::MAX);
-                    acc.saturating_add(count)
-                })
-            }
+            Amount::ThoseOf(players) => self.those_of(players),
             Amount::Count(objects) => {
                 i64::try_from(self.s.count_objects(self.objects(*objects))).unwrap_or(i64::MAX)
             }

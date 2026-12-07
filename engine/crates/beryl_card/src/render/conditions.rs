@@ -17,6 +17,9 @@ impl Ctx {
         match condition {
             Condition::Did => "you do".to_owned(),
             Condition::Paid(kind) => self.paid_condition(kind, true),
+            Condition::SpentMana(cost) => {
+                format!("{} was spent to cast it", super::words::mana_text(cost))
+            }
             Condition::Compare(left, comparison, right) => self.compare(left, comparison, right),
             Condition::Is(objects, filter) => self.is_condition(objects, filter),
             Condition::EnteredThisTurn(objects) => {
@@ -195,6 +198,9 @@ impl Ctx {
         match condition {
             Condition::Did => "you don't".to_owned(),
             Condition::Paid(kind) => self.paid_condition(kind, false),
+            Condition::SpentMana(cost) => {
+                format!("{} wasn't spent to cast it", super::words::mana_text(cost))
+            }
             Condition::Is(objects, filter) => {
                 let what = self.objects(objects);
                 let noun = self.noun(filter, Kind::Card(None));
@@ -342,65 +348,10 @@ impl Ctx {
             let verb = if verb == "have" { "has" } else { "controls" };
             return format!("{who} {verb} {than} {noun} {word} you");
         }
-        if let Amount::Fixed(n) = right {
-            let many = how_many(comparison, n);
-            match left {
-                Amount::Counters(objects, kind) => {
-                    return self.counter_condition(objects, kind, comparison, n);
-                }
-                // "If a card is exiled with Ugin's Labyrinth".
-                Amount::Count(Objects::ExiledWithThis)
-                    if n == 1 && comparison == Comparison::AtLeast =>
-                {
-                    return format!("a card is exiled with {}", self.objects(Objects::This));
-                }
-                Amount::Count(objects) => {
-                    if let Some((players, zone)) = whole_zone(*objects)
-                        && n <= 1
-                        && how_many(comparison, n) == "no"
-                    {
-                        if players == Players::You && zone == Zone::Hand {
-                            return "you have no cards in hand".to_owned();
-                        }
-                        let owner = self.possessive(players);
-                        return format!("{owner} {} has no cards in it", zone_name(zone));
-                    }
-                    if n == 1
-                        && comparison == Comparison::AtLeast
-                        && let Some(phrase) = self.controls_one(*objects)
-                    {
-                        return phrase;
-                    }
-                    if let Some((verb, noun)) = self.holding(left) {
-                        return format!("you {verb} {many} {noun}");
-                    }
-                    let things = self.counted_objects(*objects);
-                    return format!("there are {many} {things}");
-                }
-                Amount::Life(Players::You) => return format!("you have {many} life"),
-                Amount::Fixed(_)
-                | Amount::X
-                | Amount::ThatMany
-                | Amount::Carried
-                | Amount::ThoseOf(_)
-                | Amount::Times(..)
-                | Amount::Half { .. }
-                | Amount::Plus(..)
-                | Amount::CardTypesAmong(_)
-                | Amount::Power(_)
-                | Amount::Toughness(_)
-                | Amount::ManaValue(_)
-                | Amount::Life(_)
-                | Amount::PlayerCounters(..)
-                | Amount::Most(..)
-                | Amount::PlayersWho(..)
-                | Amount::Devotion { .. }
-                | Amount::If { .. }
-                | Amount::SpellsCast(_)
-                | Amount::CardsDrawn(_)
-                | Amount::SpellsCastBefore
-                | Amount::ColorsSpent => {}
-            }
+        if let Amount::Fixed(n) = right
+            && let Some(phrase) = self.compare_fixed(left, comparison, n)
+        {
+            return phrase;
         }
         let left = self.amount(left);
         let right = self.amount(right);
@@ -412,6 +363,83 @@ impl Ctx {
             Comparison::LessThan => "less than",
         };
         format!("{left} is {relation} {right}")
+    }
+
+    /// Common phrasings when comparing an amount against a fixed number.
+    fn compare_fixed(&mut self, left: Amount, comparison: Comparison, n: u8) -> Option<String> {
+        let many = how_many(comparison, n);
+        match left {
+            Amount::Counters(objects, kind) => {
+                Some(self.counter_condition(objects, kind, comparison, n))
+            }
+            // "If a card is exiled with Ugin's Labyrinth".
+            Amount::Count(Objects::ExiledWithThis)
+                if n == 1 && comparison == Comparison::AtLeast =>
+            {
+                Some(format!(
+                    "a card is exiled with {}",
+                    self.objects(Objects::This)
+                ))
+            }
+            Amount::Count(objects) => {
+                if let Some((players, zone)) = whole_zone(*objects)
+                    && n <= 1
+                    && how_many(comparison, n) == "no"
+                {
+                    if players == Players::You && zone == Zone::Hand {
+                        return Some("you have no cards in hand".to_owned());
+                    }
+                    let owner = self.possessive(players);
+                    return Some(format!("{owner} {} has no cards in it", zone_name(zone)));
+                }
+                if n == 1
+                    && comparison == Comparison::AtLeast
+                    && let Some(phrase) = self.controls_one(*objects)
+                {
+                    return Some(phrase);
+                }
+                if let Some((verb, noun)) = self.holding(left) {
+                    return Some(format!("you {verb} {many} {noun}"));
+                }
+                let things = self.counted_objects(*objects);
+                Some(format!("there are {many} {things}"))
+            }
+            Amount::Life(Players::You) => Some(format!("you have {many} life")),
+            // "If no mana was spent to cast it", as Lavinia, Azorius Renegade says.
+            Amount::ManaSpent(objects)
+                if n == 0 && matches!(comparison, Comparison::Equal | Comparison::AtMost) =>
+            {
+                let subject = if matches!(objects, Objects::This | Objects::TriggeredOn) {
+                    "it".to_owned()
+                } else {
+                    self.condition_subject(objects)
+                };
+                Some(format!("no mana was spent to cast {subject}"))
+            }
+            Amount::Fixed(_)
+            | Amount::X
+            | Amount::ThatMany
+            | Amount::Carried
+            | Amount::ThoseOf(_)
+            | Amount::Times(..)
+            | Amount::Half { .. }
+            | Amount::Plus(..)
+            | Amount::CardTypesAmong(_)
+            | Amount::Power(_)
+            | Amount::Toughness(_)
+            | Amount::ManaValue(_)
+            | Amount::ManaSpent(_)
+            | Amount::Life(_)
+            | Amount::PlayerCounters(..)
+            | Amount::Most(..)
+            | Amount::PlayersWho(..)
+            | Amount::Devotion { .. }
+            | Amount::If { .. }
+            | Amount::SpellsCast(_)
+            | Amount::CardsDrawn(_)
+            | Amount::SpellsCastBefore
+            | Amount::ColorsSpent => None,
+        }
     }
 
     /// "you control a Wizard", "you control an artifact": at least one permanent you control.
@@ -484,7 +512,8 @@ impl Ctx {
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
-            | Amount::ColorsSpent => None,
+            | Amount::ColorsSpent
+            | Amount::ManaSpent(_) => None,
         }
     }
 }
@@ -605,6 +634,7 @@ fn without_you(filter: Filter) -> Option<Filter> {
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueAtMostOf(_)
         | Filter::Not(_)
         | Filter::All(_)
         | Filter::AnyOf(_)

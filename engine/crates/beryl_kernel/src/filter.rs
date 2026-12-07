@@ -162,10 +162,11 @@ impl Evaluate for Filter {
             Filter::ManaValueAtMost(n) => s.mana_value(t, slot) <= u64::from(n),
             // Its copiable mana cost, which a face with no mana cost lacks (see CR 202.1b).
             Filter::ManaCostIs(costs) => mana_cost_is(s, t, slot, costs),
-            // The reader passes the power of the filter's source where it would pass X.
-            Filter::ManaValueAtMostX | Filter::ManaValueAtMostPower => {
-                s.mana_value(t, slot) <= u64::from(x)
-            }
+            // The reader passes the power of the filter's source (or evaluated amount) where it
+            // would pass X.
+            Filter::ManaValueAtMostX
+            | Filter::ManaValueAtMostPower
+            | Filter::ManaValueAtMostOf(_) => s.mana_value(t, slot) <= u64::from(x),
             // The reader passes the amount, read for the filter's source, where it would pass X.
             Filter::ManaValueIs(_) => s.mana_value(t, slot) == u64::from(x),
             // Only a resolution names the other object or chooses a name, and its interpreter
@@ -243,6 +244,7 @@ fn combined<L: Layout>(
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueAtMostOf(_)
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
         | Filter::InZone(_) => filter.matches_x(s, t, slot, you, words, x),
@@ -294,6 +296,7 @@ pub(crate) fn passes_so_far<L: Layout>(
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueAtMostOf(_)
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
         | Filter::PowerAtMost(_)
@@ -399,7 +402,9 @@ fn matches_printed(
         Filter::ManaCostIs(costs) => {
             back.is_none() && front.has_mana_cost && costs.contains(&front.cost)
         }
-        Filter::ManaValueAtMostX | Filter::ManaValueAtMostPower => mana_value() <= u64::from(x),
+        Filter::ManaValueAtMostX | Filter::ManaValueAtMostPower | Filter::ManaValueAtMostOf(_) => {
+            mana_value() <= u64::from(x)
+        }
         Filter::ManaValueIs(_) => mana_value() == u64::from(x),
         Filter::PowerAtMost(n) => front.power.unwrap_or(0) <= n,
         Filter::Named(name) => front.name == name || back.is_some_and(|f| f.name == name),
@@ -517,6 +522,7 @@ fn direct_mana_value_is(filter: &Filter) -> usize {
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
+        | Filter::ManaValueAtMostOf(_)
         | Filter::InZone(_) => 0,
     }
 }

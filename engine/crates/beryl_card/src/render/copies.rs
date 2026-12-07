@@ -89,7 +89,8 @@ impl Ctx {
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
-            | Amount::ColorsSpent) => format!(" for each of {}", self.amount(other)),
+            | Amount::ColorsSpent
+            | Amount::ManaSpent(_)) => format!(" for each of {}", self.amount(other)),
         };
         let changes = except
             .and_then(|ix| self.face?.excepts.get(ix.index()))
@@ -223,9 +224,10 @@ impl Ctx {
     /// except ..." (CR 707.9).
     pub(super) fn enter_as_copy(&mut self, of: Filter, except: Option<ExceptIx>) -> String {
         let this = self.this.clone();
-        let noun = self.noun(of, Kind::Permanent).singular(Kind::Permanent);
-        let clause =
-            format!("you may have {this} enter as a copy of any {noun} on the battlefield");
+        let mut noun = self.noun(of, Kind::Permanent);
+        noun.before_with("on the battlefield".to_owned());
+        let noun = noun.singular(Kind::Permanent);
+        let clause = format!("you may have {this} enter as a copy of any {noun}");
         let changes = except
             .and_then(|ix| self.face?.excepts.get(ix.index()))
             .map_or(&[][..], |exception| exception.0);

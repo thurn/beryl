@@ -80,6 +80,7 @@ mod lent;
 mod library;
 mod life_costs;
 mod life_lost;
+mod mana_spent;
 mod many_layers;
 mod may_pay;
 mod miracle;

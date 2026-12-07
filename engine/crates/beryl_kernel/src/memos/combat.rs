@@ -122,6 +122,8 @@ impl<L: Layout> State<L> {
                 | Memo::CombatBand(_)
                 | Memo::Prepared(_)
                 | Memo::CastFromGraveyard
+                | Memo::ManaSpent(_)
+                | Memo::ColorSpent(_, _)
                 | Memo::ControlledBy(_)
                 | Memo::Convoked(_)
                 | Memo::Modes(_)

@@ -44,7 +44,10 @@ pub use legal::{
 pub(crate) use legal::{priority_options, refusal};
 pub use spent::converge_x;
 pub(crate) use spent::pays as pays_from_spent;
-pub(crate) use spent::reads_colors_spent;
+pub(crate) use spent::{
+    carry_mana_spent, pays as spent_pays, reads_color_spent, reads_colors_spent,
+    remember_mana_spent,
+};
 pub(crate) use stack::{leave_stack, unstack};
 pub(crate) use start::search_cast_options;
 pub(crate) use steps::{begin_activate, begin_cast, cast_before, decision, perform, targeted};

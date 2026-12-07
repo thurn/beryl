@@ -157,7 +157,8 @@ impl<L: Layout> State<L> {
             | Amount::SpellsCast(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
-            | Amount::ColorsSpent => unreachable!(
+            | Amount::ColorsSpent
+            | Amount::ManaSpent(_) => unreachable!(
                 "the card table refuses an amount a characteristic-defining ability cannot read"
             ),
         }
@@ -252,6 +253,7 @@ fn depends_on_you(filter: Filter) -> bool {
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueAtMostOf(_)
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
         | Filter::InZone(_) => false,

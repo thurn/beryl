@@ -21,7 +21,7 @@
 //!
 //! Implements: none. Stores facts about objects for their abilities to read later.
 
-use beryl_card::{CastingKind, CastingKinds, ModePicks};
+use beryl_card::{CastingKind, CastingKinds, ManaColor, ModePicks};
 
 use crate::bitboard::Bitboard;
 use crate::chosen::ChosenValue;
@@ -224,6 +224,10 @@ pub enum Memo<L: Layout = Small> {
     /// `Amount::ColorsSpent`. Never 0. Written only in a game with a card that reads it
     /// ([`crate::Capability::ColorsSpent`]); a copy of the spell has none.
     ColorsSpent(u8),
+    /// Total mana spent to cast the spell or permanent (`Amount::ManaSpent`, `Condition::SpentMana`).
+    ManaSpent(L::Count),
+    /// Per-color mana spent to cast the spell or permanent (`Condition::SpentMana`). Never 0.
+    ColorSpent(ManaColor, L::Count),
     /// This card in a hand was drawn this turn: what "cards drawn this turn" reads
     /// (`beryl_card`'s `Objects::DrawnThisTurn`). Written as a card is drawn, only in a game
     /// with a card that reads it ([`crate::Capability::DrawnMemo`]), and ended at cleanup or
@@ -273,8 +277,9 @@ impl Kinds {
     const CONTROLLED_BY: u32 = 1 << 26;
     const CONVOKED: u32 = 1 << 27;
     const MODES: u32 = 1 << 28;
-    /// May share its bit with a tenth kind of cost; readers check each memo's variant.
-    const COLORS_SPENT: u32 = 1 << 29;
+    /// Shared by [`Memo::ColorsSpent`], [`Memo::ManaSpent`], and [`Memo::ColorSpent`];
+    /// may also share its bit with a tenth kind of cost; readers check each memo's variant.
+    const MANA_SPENT: u32 = 1 << 29;
     const DRAWN: u32 = 1 << 30;
     /// May share its bit with a twelfth kind of cost; readers check each memo's variant.
     const COST_ATTACKED: u32 = 1 << 31;

@@ -33,6 +33,7 @@ pub fn watched(condition: &Condition) -> bool {
         Condition::Not(condition) => watched(condition),
         Condition::All(conditions) | Condition::Any(conditions) => conditions.iter().all(watched),
         Condition::Paid(_)
+        | Condition::SpentMana(_)
         | Condition::Did
         | Condition::WonFlip
         | Condition::Is(..)
@@ -66,6 +67,7 @@ fn condition_reads_filter(condition: &Condition, mentions: fn(Filter) -> bool) -
             .iter()
             .any(|condition| condition_reads_filter(condition, mentions)),
         Condition::Paid(_)
+        | Condition::SpentMana(_)
         | Condition::Did
         | Condition::WonFlip
         | Condition::EnteredThisTurn(_)
@@ -96,6 +98,7 @@ fn compares(condition: &Condition, read: &dyn Fn(&Counted) -> bool) -> bool {
         }
         Condition::Did
         | Condition::Paid(_)
+        | Condition::SpentMana(_)
         | Condition::Is(..)
         | Condition::EnteredThisTurn(_)
         | Condition::OnBattlefield(_)
@@ -200,6 +203,7 @@ pub(super) fn supported(condition: &Condition) -> bool {
         | Condition::EnteredThisTurn(_)
         | Condition::OnBattlefield(_)
         | Condition::Cast(_)
+        | Condition::SpentMana(_)
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
         | Condition::StartingPlayer(_)
@@ -241,6 +245,7 @@ pub fn reads_results(condition: &Condition) -> bool {
             conditions.iter().any(reads_results)
         }
         Condition::Paid(_)
+        | Condition::SpentMana(_)
         | Condition::Did
         | Condition::WonFlip
         | Condition::EnteredThisTurn(_)
@@ -314,7 +319,8 @@ fn counted(amount: &Amount) -> Option<Counted> {
         | Amount::SpellsCast(_)
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore
-        | Amount::ColorsSpent => None,
+        | Amount::ColorsSpent
+        | Amount::ManaSpent(_) => None,
     }
 }
 
@@ -407,6 +413,7 @@ pub fn holds<L: Layout>(
         | Condition::EnteredThisTurn(_)
         | Condition::OnBattlefield(_)
         | Condition::Cast(_)
+        | Condition::SpentMana(_)
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
         | Condition::StartingPlayer(_)

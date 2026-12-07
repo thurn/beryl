@@ -252,7 +252,8 @@ fn read_as_the_layer_applies(amount: &Amount) -> Result<(), Unapplied> {
         | Amount::SpellsCast(_)
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore
-        | Amount::ColorsSpent => Err(Unapplied::Amount),
+        | Amount::ColorsSpent
+        | Amount::ManaSpent(_) => Err(Unapplied::Amount),
     }
 }
 
@@ -285,6 +286,7 @@ pub fn read_by_the_layers(filter: Filter) -> bool {
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueAtMostOf(_)
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
         | Filter::PowerAtMost(_)
