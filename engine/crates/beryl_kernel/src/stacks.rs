@@ -445,11 +445,11 @@ impl<L: Layout> State<L> {
         Ok(new_slot)
     }
 
-    /// Merges un-named, face-up battlefield token slots with identical [`State::signature`] and
-    /// timestamp by summing their multiplicities (capped at [`MAX_MULTIPLICITY`]) and
-    /// reclaiming the duplicate slots via [`State::cease_to_exist`] without firing zone-leave
-    /// events.
-    pub fn coalesce_token_stacks(&mut self) {
+    /// Merges un-named, face-up battlefield token slots accepted by `may_stack` with identical
+    /// [`State::signature`] and timestamp by summing their multiplicities (capped at
+    /// [`MAX_MULTIPLICITY`]) and reclaiming the duplicate slots via [`State::cease_to_exist`]
+    /// without firing zone-leave events.
+    pub fn coalesce_token_stacks(&mut self, mut may_stack: impl FnMut(&Self, L::Slot) -> bool) {
         if !L::Multiplicity::SUPPORTED || self.flags.derived_dirty {
             return;
         }
@@ -466,6 +466,7 @@ impl<L: Layout> State<L> {
                 && o.face != FaceIx::DOWN
                 && o.attached_to.is_none()
                 && !excluded.contains(slot)
+                && may_stack(self, slot)
             {
                 eligible.push(slot);
             }

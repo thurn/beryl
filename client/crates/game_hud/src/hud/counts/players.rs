@@ -22,6 +22,7 @@
 use crate::hud::anchors::anchor_target;
 use beryl_protocol::protocol::{Combat, PlayerView, Side, Step};
 use beryl_protocol::script::Subject;
+use game_art::badges::compact_unsigned;
 use glam::Vec2;
 use kit_base::data::profiles::SlotName;
 
@@ -211,7 +212,9 @@ fn incoming_text(
     words: &Words,
 ) -> Element {
     let lethal = damage > 0 && damage >= life;
-    let label = if damage > 0 {
+    let label = if damage >= 10_000 {
+        format!("\u{2212}{}", compact_unsigned(damage.cast_unsigned()))
+    } else if damage > 0 {
         words.format(&Msg::hud_counts_incoming(damage))
     } else {
         "0".to_owned()
@@ -307,9 +310,11 @@ pub fn incoming(view: &PlayerView, side: Side) -> Option<i64> {
         let power = if *blocked {
             0
         } else {
-            object.pt.as_ref().map_or(0, |pt| pt.power.max(0))
+            let per_attacker = object.pt.as_ref().map_or(0, |pt| pt.power.max(0));
+            let copies = i64::try_from(object.count.max(1)).unwrap_or(i64::MAX);
+            per_attacker.saturating_mul(copies)
         };
-        total = Some(total.unwrap_or(0) + power);
+        total = Some(total.unwrap_or(0i64).saturating_add(power));
     }
     total
 }

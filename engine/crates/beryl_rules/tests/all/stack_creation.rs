@@ -720,14 +720,15 @@ fn coalesce_split_stacks_on_untap() {
     let tap_one = put_card_in_zone(&t, &mut s, p0, &TAP_ONE_SPELL, Zone::Hand);
 
     create_tokens_via_rules(&t, &mut s, p0, &SOLDIER_TOKEN, 1_000_000);
+    create_tokens_via_rules(&t, &mut s, p0, &NON_SELF_STATIC_TOKEN, 2);
     cast_and_resolve(&t, &mut s, tap_one);
 
-    // 1 tapped token peeled off; 999,999 remain untapped in the original stack.
+    // 1 tapped Soldier peeled off, 999,999 untapped Soldiers, plus 2 unstacked anthem tokens.
     let creatures = creature_slots(&s);
-    assert_eq!(creatures.len(), 2);
+    assert_eq!(creatures.len(), 4);
     assert_eq!(
         s.count_objects(creatures.iter().copied().collect()),
-        1_000_000
+        1_000_002
     );
 
     // Advance turns by passing priority until p0's next turn (after p0's untap step).
@@ -752,8 +753,11 @@ fn coalesce_split_stacks_on_untap() {
         }
     }
 
-    // After p0's untap step, the untapped 1-token slot coalesced back into the 999,999 stack.
+    // After p0's untap step, the Soldiers coalesced back into 1 stack of 1,000,000 while the
+    // two non-stackable anthem tokens remained 2 separate unstacked slots.
     let creatures = creature_slots(&s);
-    assert_eq!(creatures.len(), 1);
-    assert_eq!(s.multiplicity(creatures[0]), 1_000_000);
+    assert_eq!(creatures.len(), 3);
+    let mut mults: Vec<u64> = creatures.iter().map(|&slot| s.multiplicity(slot)).collect();
+    mults.sort_unstable();
+    assert_eq!(mults, vec![1, 1, 1_000_000]);
 }

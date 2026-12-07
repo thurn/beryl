@@ -642,3 +642,22 @@ fn pool_key(pool: ManaPool, max_width: u32) -> u64 {
     .hash(&mut hasher);
     hasher.finish()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::pool_key;
+    use beryl_protocol::protocol::ManaPool;
+
+    #[test]
+    fn pool_key_distinguishes_large_mana_pools() {
+        let ten_k = ManaPool {
+            red: 10_000,
+            ..ManaPool::default()
+        };
+        let twenty_k = ManaPool {
+            red: 20_000,
+            ..ManaPool::default()
+        };
+        assert_ne!(pool_key(ten_k, 100), pool_key(twenty_k, 100));
+    }
+}

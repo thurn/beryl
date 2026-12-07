@@ -228,7 +228,9 @@ fn untap<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) -> Resu
     untapped?;
     if s.has_stacks() {
         crate::continuous::layers::refresh(s, t, sink)?;
-        s.coalesce_token_stacks();
+        s.coalesce_token_stacks(|state, slot| {
+            crate::zones::tokens::stack::can_stack(t, &state.copiable(slot))
+        });
     }
     Ok(())
 }
@@ -552,7 +554,9 @@ fn finish_cleanup<L: Layout>(
     }
     if s.has_stacks() {
         crate::continuous::layers::refresh(s, t, sink)?;
-        s.coalesce_token_stacks();
+        s.coalesce_token_stacks(|state, slot| {
+            crate::zones::tokens::stack::can_stack(t, &state.copiable(slot))
+        });
     }
     s.set_cleanup_check(true);
     Ok(())

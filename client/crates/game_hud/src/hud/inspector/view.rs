@@ -566,11 +566,7 @@ fn state(input: &CardInputs<'_>) -> Vec<String> {
             )));
         }
         for counter in object.counters.iter().filter(|counter| counter.count != 0) {
-            lines.push(
-                counter
-                    .kind
-                    .count_label(i32::try_from(counter.count).unwrap_or(i32::MAX)),
-            );
+            lines.push(counter.kind.count_label(counter.count));
         }
         if object.damage > 0 {
             lines.push(words.format(&Msg::hud_inspector_damage(object.damage)));

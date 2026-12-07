@@ -219,7 +219,7 @@ fn coalesce_token_stacks_merges_identical_and_frees_pool_slot() {
         s.object(slot_diff_ts).timestamp()
     );
 
-    s.coalesce_token_stacks();
+    s.coalesce_token_stacks(|_, _| true);
 
     assert_eq!(s.battlefield().len(), 2);
     assert_eq!(s.multiplicity(slot_a), 400_000);
@@ -229,6 +229,22 @@ fn coalesce_token_stacks_merges_identical_and_frees_pool_slot() {
     assert_eq!(s.object(slot_c).zone(), Zone::Nowhere);
     assert_eq!(s.multiplicity(slot_b), 1);
     assert_eq!(s.multiplicity(slot_c), 1);
+    s.check_invariants(&t).unwrap();
+}
+
+#[test]
+fn coalesce_token_stacks_skips_tokens_rejected_by_predicate() {
+    let (t, mut s) = dealt_large();
+    let card = LargeCardIx::FIRST;
+    let slot_a = make_battlefield_stack(&t, &mut s, Seat::P0, 2, Copiable::of_card(card));
+    let slot_b = s.split_token_stack(slot_a, 1).unwrap();
+    assert_eq!(s.battlefield().len(), 2);
+
+    s.coalesce_token_stacks(|_, _| false);
+
+    assert_eq!(s.battlefield().len(), 2);
+    assert_eq!(s.multiplicity(slot_a), 1);
+    assert_eq!(s.multiplicity(slot_b), 1);
     s.check_invariants(&t).unwrap();
 }
 

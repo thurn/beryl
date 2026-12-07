@@ -2,7 +2,7 @@
 //!
 //! Implements: none. Layout optimization for identical battlefield tokens in `State<Large>`.
 
-use beryl_card::{Effect, Objects, Subtype};
+use beryl_card::{AbilityKind, Effect, Objects, Subtype};
 use beryl_kernel::reference::Permanent;
 use beryl_kernel::stacks::TokenMultiplicity as _;
 
@@ -39,6 +39,7 @@ pub(crate) fn can_stack<L: Layout>(t: &GameTable, what: &Copiable<L>) -> bool {
             .is_some_and(|spec| !matches!(spec.affected, Objects::This))
             || a.replacement().is_some()
             || a.rule().is_some()
+            || a.kind() == AbilityKind::ManaChange
     };
     if what.face(t).abilities.iter().any(blocks_stack) {
         return false;

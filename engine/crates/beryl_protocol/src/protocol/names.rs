@@ -141,7 +141,7 @@ impl Counter {
     }
 
     /// The count and kind in Arena's inspector wording: `"1 Burden Counter"`, `"2 Burden Counters"`.
-    pub fn count_label(self, count: i32) -> String {
+    pub fn count_label(self, count: i64) -> String {
         let name = match self.name() {
             "+1/+1" => "+1/+1".to_owned(),
             "-1/-1" => "\u{2212}1/\u{2212}1".to_owned(),
@@ -237,6 +237,10 @@ mod tests {
             "1 First Strike Counter"
         );
         assert_eq!(Counter::PlusOne.count_label(1), "1 +1/+1 Counter");
+        assert_eq!(
+            Counter::PlusOne.count_label(3_000_000_000),
+            "3000000000 +1/+1 Counters"
+        );
         assert_eq!(
             Counter::MinusOne.count_label(2),
             "2 \u{2212}1/\u{2212}1 Counters"

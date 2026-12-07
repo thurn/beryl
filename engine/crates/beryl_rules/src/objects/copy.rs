@@ -361,8 +361,18 @@ fn choose_new_targets<L: Layout>(
         copy.targets.as_mut_slice()[i] = match chosen {
             Opt::Player(player) => Target::player(spec, player),
             Opt::Ability(place) => {
-                let place = game.state.peel_stack_entry(place.into())?;
-                Target::ability(spec, place)
+                let raw: usize = place.into();
+                let peeled = game.state.peel_stack_entry(raw)?;
+                if peeled != raw {
+                    for prev in &mut copy.targets.as_mut_slice()[..i] {
+                        if let Some(AbilityTarget::At(p)) = prev.as_ability()
+                            && p >= peeled
+                        {
+                            *prev = Target::ability(prev.spec(), p + 1);
+                        }
+                    }
+                }
+                Target::ability(spec, peeled)
             }
             Opt::Object(slot) if chosen != kept => {
                 let slot = crate::zones::tokens::stack::split_one(game.state, slot)?;

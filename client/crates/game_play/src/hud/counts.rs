@@ -107,7 +107,7 @@ impl Counts {
             match &change.count {
                 Count::Life(side, life) => {
                     let player = &mut players[index(*side)];
-                    player.change = *life - player.life;
+                    player.change = life.saturating_sub(player.life);
                     player.life = *life;
                 }
                 Count::Pool(side, mana) => players[index(*side)].pool = *mana,
