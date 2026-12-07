@@ -296,12 +296,25 @@ fn release(
             return Ok(released(true));
         }
     }
-    let dropped = conn
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(sql_failure)?;
+    let dropped = tx
         .execute(
             "DELETE FROM reservations WHERE ticket = ?1 AND machine = ?2",
             params![ticket.as_str(), CLOUD_MACHINE],
         )
         .map_err(sql_failure)?;
+    if dropped > 0 {
+        tx.execute(
+            "UPDATE cloud_tokens SET revoked_at = ?2
+             WHERE ticket = ?1 AND scope IN ('code', 'work') AND revoked_at IS NULL
+               AND NOT (scope = 'code' AND used_at IS NOT NULL)",
+            params![ticket.as_str(), now.to_string()],
+        )
+        .map_err(sql_failure)?;
+    }
+    tx.commit().map_err(sql_failure)?;
     Ok(released(dropped > 0))
 }
 

@@ -19,7 +19,7 @@
 //! until its ticket is no longer in progress on a cloud machine (`cloud-<session>`), which is
 //! when its work token is revoked.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use rusqlite::{Connection, params};
 
@@ -200,9 +200,33 @@ fn count_provider(sessions: &[OpenCloudSession], provider: CloudProvider) -> u32
     .unwrap_or(u32::MAX)
 }
 
-/// Picks the next ready ticket in queue order that the cloud can run on Codex: tickets pinned
-/// `provider:codex` come before unpinned ones, and tickets released by a Codex session in the
-/// last 24 hours go to the back so one failing ticket cannot hold the slot.
+/// Cooldowns after repeated pre-claim Codex Cloud releases on the same ticket within 24 hours:
+/// 5 min after the first, 15 min after the second, 30 min after the third, and 60 min after
+/// the fourth or more.
+const CODEX_PRECLAIM_BACKOFF_SECONDS: [f64; 4] = [5.0 * 60.0, 15.0 * 60.0, 30.0 * 60.0, 60.0 * 60.0];
+
+/// Recent pre-claim Codex Cloud releases for one ticket within the last 24 hours.
+struct CodexPreclaimReleases {
+    count: usize,
+    latest: Timestamp,
+}
+
+impl CodexPreclaimReleases {
+    fn in_cooldown(&self, now: Timestamp) -> bool {
+        let index = self
+            .count
+            .saturating_sub(1)
+            .min(CODEX_PRECLAIM_BACKOFF_SECONDS.len() - 1);
+        self.latest
+            .plus_seconds(CODEX_PRECLAIM_BACKOFF_SECONDS[index])
+            > now
+    }
+}
+
+/// Picks the next ready ticket in queue order that the cloud can run on Codex: tickets in
+/// pre-claim release backoff are skipped, tickets pinned `provider:codex` come before unpinned
+/// ones, and tickets released by a Codex session in the last 24 hours go to the back so one
+/// failing ticket cannot hold the slot.
 fn pick_codex(
     conn: &Connection,
     routing: &Routing,
@@ -211,18 +235,23 @@ fn pick_codex(
     now: Timestamp,
 ) -> Result<Option<TicketId>> {
     let ready = super::super::queue::ready_for_cloud(conn, CLOUD_MACHINE, now)?;
-    let recent_releases = codex_released_recently(conn, now)?;
+    let preclaim = codex_preclaim_releases(conn, now)?;
+    let mut recent_releases = codex_released_recently(conn, now)?;
+    recent_releases.extend(preclaim.keys().cloned());
     let mut eligible: Vec<_> = ready
         .into_iter()
         .filter(|ticket| {
-            super::super::cloud_manual::ready_refusal(
-                ticket,
-                routing,
-                cloud,
-                families,
-                CloudProvider::Codex,
-            )
-            .is_none()
+            !preclaim
+                .get(ticket.id.as_str())
+                .is_some_and(|releases| releases.in_cooldown(now))
+                && super::super::cloud_manual::ready_refusal(
+                    ticket,
+                    routing,
+                    cloud,
+                    families,
+                    CloudProvider::Codex,
+                )
+                .is_none()
         })
         .collect();
     eligible.sort_by_key(|ticket| {
@@ -235,6 +264,52 @@ fn pick_codex(
         (released_recently, !pinned_codex)
     });
     Ok(eligible.into_iter().next().map(|ticket| ticket.id))
+}
+
+/// Pre-claim Codex Cloud releases per ticket in the last 24 hours: minted exchange codes bound to
+/// a Codex thread that were revoked without ever being traded by `ignite start`.
+fn codex_preclaim_releases(
+    conn: &Connection,
+    now: Timestamp,
+) -> Result<HashMap<String, CodexPreclaimReleases>> {
+    let since = now.plus_seconds(-86_400.0).to_string();
+    let mut statement = conn.prepare_cached(
+        "SELECT ticket, session, revoked_at FROM cloud_tokens
+         WHERE scope = 'code'
+           AND used_at IS NULL
+           AND revoked_at IS NOT NULL
+           AND revoked_at >= ?1
+           AND session IS NOT NULL",
+    )?;
+    let rows = statement
+        .query_map(params![since], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut releases: HashMap<String, CodexPreclaimReleases> = HashMap::new();
+    for (ticket, session, revoked_at) in rows {
+        if !CloudSessionId::new(&session).is_ok_and(|id| id.is_codex_thread()) {
+            continue;
+        }
+        let at = stamp(&revoked_at)?;
+        releases
+            .entry(ticket)
+            .and_modify(|entry| {
+                entry.count += 1;
+                if at > entry.latest {
+                    entry.latest = at;
+                }
+            })
+            .or_insert(CodexPreclaimReleases {
+                count: 1,
+                latest: at,
+            });
+    }
+    Ok(releases)
 }
 
 /// Tickets released from a Codex Cloud session (`cloud-<uuid>`) in the last 24 hours.

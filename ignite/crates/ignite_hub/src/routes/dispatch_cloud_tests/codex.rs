@@ -168,3 +168,166 @@ fn a_ticket_released_by_a_codex_session_in_the_last_24_hours_goes_to_the_back() 
     assert_eq!(next["ticket"], healthy.as_str(), "{next}");
     assert_eq!(next["provider"], "codex");
 }
+
+#[test]
+fn preclaim_codex_releases_back_off_exponentially_and_recover_after_cooldown() {
+    let mut conn = hub_with_cloud();
+    add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    set_cloud_policy(&mut conn, false, 0, 1);
+
+    let solo = ticket(&mut conn, "solo engine work", &[], "engine/src/solo.rs");
+    let threads = [
+        "0199a1b2-c3d4-7e5f-8a9b-000000000001",
+        "0199a1b2-c3d4-7e5f-8a9b-000000000002",
+        "0199a1b2-c3d4-7e5f-8a9b-000000000003",
+        "0199a1b2-c3d4-7e5f-8a9b-000000000004",
+        "0199a1b2-c3d4-7e5f-8a9b-000000000005",
+    ];
+    let expected_cooldowns = [5.0 * 60.0, 15.0 * 60.0, 30.0 * 60.0, 60.0 * 60.0, 60.0 * 60.0];
+
+    let mut now = 10.0;
+    for (index, (thread, cooldown)) in threads.into_iter().zip(expected_cooldowns).enumerate() {
+        let reserved = ask_offering(&mut conn, &["codex"], at(now));
+        assert_eq!(
+            reserved["ticket"],
+            solo.as_str(),
+            "attempt {index}: {reserved}"
+        );
+        let code = reserved["code"].as_str().unwrap();
+
+        let (status, _) = private_call(
+            &mut conn,
+            "/cloud/launches",
+            &json!({"ticket": solo, "reservation": code, "provider": "codex", "session": thread}),
+            at(now + 1.0),
+        );
+        assert_eq!(status, 200);
+
+        // Cover both pre-claim paths: releasing while still only reserved (attempt 0) and
+        // releasing after `/cloud/sessions` claimed the ticket without `ignite start`.
+        if index > 0 {
+            let (status, _) = private_call(
+                &mut conn,
+                "/cloud/sessions",
+                &json!({"ticket": solo, "session": thread, "tier": "default",
+                        "routine": "asenvcfg_saved", "started_at": at(now + 2.0)}),
+                at(now + 2.0),
+            );
+            assert_eq!(status, 200);
+        }
+
+        let released_at = now + 5.0;
+        let (status, reply) = private_call(
+            &mut conn,
+            "/cloud/sessions/release",
+            &json!({"ticket": solo, "session": thread, "reservation_only": true,
+                    "reason": format!("the Codex thread {thread} finished its turn before claiming {solo}")}),
+            at(released_at),
+        );
+        assert_eq!((status, reply), (200, json!({"released": true})));
+
+        // Still backed off 1 second before the cooldown expires.
+        let during = ask_offering(&mut conn, &["codex"], at(released_at + cooldown - 1.0));
+        assert!(
+            during["ticket"].is_null(),
+            "attempt {index} should still be in {cooldown}s cooldown: {during}"
+        );
+
+        // Ready again once the cooldown expires.
+        now = released_at + cooldown;
+    }
+
+    let recovered = ask_offering(&mut conn, &["codex"], at(now));
+    assert_eq!(recovered["ticket"], solo.as_str(), "{recovered}");
+    assert_eq!(recovered["provider"], "codex");
+}
+
+#[test]
+fn manual_codex_launch_bypasses_preclaim_backoff() {
+    let mut conn = hub_with_cloud();
+    add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    set_cloud_policy(&mut conn, false, 1, 1);
+
+    let solo = ticket(&mut conn, "solo engine work", &[], "engine/src/solo.rs");
+    let reserved = ask_offering(&mut conn, &["codex"], at(1.0));
+    assert_eq!(reserved["ticket"], solo.as_str(), "{reserved}");
+    let code = reserved["code"].as_str().unwrap();
+
+    let (status, _) = private_call(
+        &mut conn,
+        "/cloud/launches",
+        &json!({"ticket": solo, "reservation": code, "provider": "codex", "session": THREAD}),
+        at(2.0),
+    );
+    assert_eq!(status, 200);
+    let (status, _) = private_call(
+        &mut conn,
+        "/cloud/sessions/release",
+        &json!({"ticket": solo, "session": THREAD, "reservation_only": true,
+                "reason": "finished before claiming"}),
+        at(10.0),
+    );
+    assert_eq!(status, 200);
+
+    // Auto-dispatch skips the ticket during its 5-minute cooldown.
+    let auto = ask_offering(&mut conn, &["codex"], at(60.0));
+    assert!(auto["ticket"].is_null(), "{auto}");
+
+    // Manual `ignite fleet cloud launch <ticket> --provider codex` still reserves and dispatches it.
+    let (status, reply) = private_call(
+        &mut conn,
+        "/fleet/cloud/launch",
+        &json!({"ticket": solo, "provider": "codex"}),
+        at(61.0),
+    );
+    assert_eq!(status, 200, "{reply}");
+    let manual = ask_offering(&mut conn, &["codex"], at(62.0));
+    assert_eq!(manual["ticket"], solo.as_str(), "{manual}");
+    assert_eq!(manual["provider"], "codex");
+}
+
+#[test]
+fn claimed_codex_release_does_not_trigger_preclaim_backoff() {
+    let mut conn = hub_with_cloud();
+    add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    set_cloud_policy(&mut conn, false, 0, 1);
+
+    let solo = ticket(&mut conn, "solo engine work", &[], "engine/src/solo.rs");
+    let reserved = ask_offering(&mut conn, &["codex"], at(1.0));
+    assert_eq!(reserved["ticket"], solo.as_str(), "{reserved}");
+    let code = reserved["code"].as_str().unwrap();
+
+    let (status, minted) = private_call(
+        &mut conn,
+        "/cloud/launches",
+        &json!({"ticket": solo, "reservation": code, "provider": "codex", "session": THREAD}),
+        at(2.0),
+    );
+    assert_eq!(status, 200, "{minted}");
+    let (status, _) = private_call(
+        &mut conn,
+        "/cloud/sessions",
+        &json!({"ticket": solo, "session": THREAD, "tier": "default",
+                "routine": "asenvcfg_saved", "started_at": at(3.0)}),
+        at(3.0),
+    );
+    assert_eq!(status, 200);
+
+    // Exchange the code as `ignite start` does so the session counts as claimed.
+    let exchange_code = minted["code"].as_str().unwrap();
+    let traded = hub::cloud_tokens::exchange(&mut conn, exchange_code, at(4.0)).unwrap();
+    assert!(traded.is_some());
+
+    let (status, _) = private_call(
+        &mut conn,
+        "/cloud/sessions/release",
+        &json!({"ticket": solo, "session": THREAD, "reason": "turn failed after claim"}),
+        at(10.0),
+    );
+    assert_eq!(status, 200);
+
+    // Because the session traded its code before releasing, it is not subject to pre-claim backoff.
+    let next = ask_offering(&mut conn, &["codex"], at(20.0));
+    assert_eq!(next["ticket"], solo.as_str(), "{next}");
+    assert_eq!(next["provider"], "codex");
+}
