@@ -2,10 +2,26 @@
 //! effect, and those every continuous effect checks.
 
 use super::{Checked, Malformed, Scope, both};
-use crate::continuous::{MODIFY_PARTS, Modification};
+use crate::continuous::{Governed, MODIFY_PARTS, Modification};
 use crate::effect::Objects;
+use crate::ids::Zone;
 
 impl Scope<'_> {
+    /// The spell filter of a rule that protects players' spells from being countered, which
+    /// the table reads of each spell's characteristics on the stack.
+    pub(super) const fn rule_filter(self) -> Checked {
+        if let Some(rule) = self.ability.rule()
+            && let Governed::Counter(Objects::All {
+                zone: Zone::Stack,
+                filter,
+            }) = rule.what
+        {
+            self.filter(&filter)
+        } else {
+            Ok(())
+        }
+    }
+
     /// The parts of a resolving effect: at least one, each checked.
     pub(super) const fn resolved_modifications(
         self,

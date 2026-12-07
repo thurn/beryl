@@ -14,7 +14,7 @@
 //! `Effect::branches`, so a new vocabulary entry is described once for both.
 
 use crate::ability::{Ability, Behavior};
-use crate::continuous::{Governed, LayerSpec, Modification, Rewrite};
+use crate::continuous::{LayerSpec, Modification, Rewrite};
 use crate::cost::{CastingKind, CastingOption, Chosen, Cost, CostAction, CostPart, Measure};
 use crate::definition::{CardDef, Face, FaceUse, Shape};
 use crate::effect::{Amount, Branches, Condition, CopyChange, Effect, Objects};
@@ -318,19 +318,9 @@ impl Scope<'_> {
             },
             None => Ok(()),
         };
-        let rule = if let Some(rule) = self.ability.rule()
-            && let Governed::Counter(Objects::All {
-                zone: Zone::Stack,
-                filter,
-            }) = rule.what
-        {
-            self.filter(&filter)
-        } else {
-            Ok(())
-        };
         both(
             both(both(condition, self.ability_targets()), both(layer, body)),
-            both(copy, rule),
+            both(copy, self.rule_filter()),
         )
     }
 
