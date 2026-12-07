@@ -25,6 +25,7 @@ import forge.game.Match;
 import forge.game.card.Card;
 import forge.game.card.CardCollection;
 import forge.game.card.CardCollectionView;
+import forge.game.card.CardCopyService;
 import forge.game.card.CardLists;
 import forge.game.card.CardPredicates;
 import forge.game.card.CounterEnumType;
@@ -1413,9 +1414,16 @@ public final class BerylForgeHarness {
                         Player caster = player(a);
                         boolean offered = false;
                         for (Card card : game.getCardsIn(zone)) {
-                            if (named(card, name) && card.getAllPossibleAbilities(caster, true).stream()
+                            if (!named(card, name)) {
+                                continue;
+                            }
+                            // Forge sets the origin when it moves a cast to the stack. Pass
+                            // it on a copy so the static restriction can read it during a probe.
+                            Card proposed = CardCopyService.getLKICopy(card);
+                            proposed.setCastFrom(card.getZone());
+                            if (card.getAllPossibleAbilities(caster, true).stream()
                                     .anyMatch(sa -> sa.isSpell() && sa.canPlay()
-                                            && sa.checkRestrictions(card, caster)
+                                            && sa.checkRestrictions(proposed, caster)
                                             && ComputerUtilCost.canPayCost(sa, caster, false)
                                             && hasTargets(sa))) {
                                 offered = true;
