@@ -59,7 +59,7 @@ def test_the_manifest_declares_the_families_and_products() -> None:
             assert f"rest list {name}" in str(family["list"])
             assert "{checks}" in str(family["run"])
     counts = declared["family"]["counts"]
-    assert counts["platforms"] == ["windows", "linux"]
+    assert counts["platforms"] == ["macos", "windows", "linux"]
     assert counts["machine_relative"] is True
     assert counts["list_needs"] == []
     assert counts["resources"] == ["bench-vm"]

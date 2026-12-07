@@ -33,14 +33,12 @@
 # where `bench-vm`, which a container does not declare, has the scheduler's default capacity of
 # one. The cloud pack holds the gate's build, so a container counts without compiling. Linux is
 # deferred like cygnus's other Linux families until tip rounds on cygnus have passed it, and
-# Windows because no machine runs it. macOS is omitted while the macOS Lima verifiers do not
-# yet have static musl calibration profiles registered in count-gate.toml; without profiles,
-# Ignite refuses every counts check on macOS with no calibration digest.
+# Windows because no machine runs it.
 [family.counts]
 kind = "regression"
 adapter = "jsonl"
 machine_relative = true
-platforms = ["windows", "linux"]
+platforms = ["macos", "windows", "linux"]
 defer_platforms = ["windows", "linux"]
 # Only a machine with a calibrated count guest runs these checks, and tip verification runs them
 # for every change to the inputs. A worker therefore needs this family only when its ticket edits
