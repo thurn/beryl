@@ -21,7 +21,7 @@
 use std::collections::VecDeque;
 
 use app_client::Client;
-use kit_frame::frame::{ElementId, Role, StateBits};
+use kit_frame::frame::{ElementId, Place, Role, StateBits};
 use kit_probe::agent::{Context, Fault, navigable, pressable};
 use kit_scene::targets::Group;
 use kit_ui::input::Nav;
@@ -69,6 +69,23 @@ impl Navigator {
             self.queue.extend([Nav::Confirm, Nav::Primary]);
             self.carried += 1;
             return MOVES[(self.carried - 1) % MOVES.len()];
+        }
+        if !held(client)
+            && self.goal.is_none()
+            && !self.goal_confirm
+            && self.queue.front() != Some(&Nav::Confirm)
+        {
+            let tray = tray_cards(client);
+            if let Some(&(card, group)) = tray.get(self.carried % tray.len().max(1)) {
+                self.queue.clear();
+                self.sought = true;
+                self.goal = Some((card, SEEK_MOVES));
+                self.goal_confirm = true;
+                self.queue.extend([Nav::Confirm, Nav::Primary]);
+                if client.focus().and_then(|focus| focus.group) != Some(Group::Table(group)) {
+                    return Nav::Group(group);
+                }
+            }
         }
         if self.queue.front() == Some(&Nav::Primary) && !self.sought {
             // Primary now would decline the creature that awaits its aim, or leave a target
@@ -209,6 +226,25 @@ fn answers(client: &Client) -> Vec<ElementId> {
                 || (element.role == Role::Player && pressable.contains(&target.index))
         })
         .map(|target| target.id)
+        .collect()
+}
+
+/// The eligible cards in an open prompt tray among the focus targets, with their table group.
+fn tray_cards(client: &Client) -> Vec<(ElementId, u8)> {
+    let frame = client.last_frame();
+    let table = client.table();
+    (client.focus_targets().iter())
+        .filter_map(|target| {
+            let Group::Table(group) = target.group else {
+                return None;
+            };
+            let element = &frame.resolved[target.index as usize];
+            (target.place != Place::Layer
+                && element.role == Role::Card
+                && element.state.has(StateBits::ELIGIBLE)
+                && table.in_tray(target.id.0 as usize))
+            .then_some((target.id, group))
+        })
         .collect()
 }
 
