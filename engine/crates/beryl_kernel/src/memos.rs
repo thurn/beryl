@@ -275,16 +275,12 @@ impl Kinds {
     const TURNS_UP: u32 = 1 << 24;
     const CAST_FROM_GRAVEYARD: u32 = 1 << 25;
     const CONTROLLED_BY: u32 = 1 << 26;
-    /// May share its bit with a ninth kind of cost; readers check each memo's variant.
+    // Bits 27..=31 may be shared with the 9th through 13th casting kinds; readers inspect variants.
     const CONVOKED: u32 = 1 << 27;
-    /// May share its bit with a tenth kind of cost; readers check each memo's variant.
     const MODES: u32 = 1 << 28;
-    /// Shared by [`Memo::ColorsSpent`], [`Memo::ManaSpent`], and [`Memo::ColorSpent`];
-    /// may also share its bit with an eleventh kind of cost; readers check each memo's variant.
+    /// Shared by [`Memo::ColorsSpent`], [`Memo::ManaSpent`], and [`Memo::ColorSpent`].
     const MANA_SPENT: u32 = 1 << 29;
-    /// May share its bit with a twelfth kind of cost; readers check each memo's variant.
     const DRAWN: u32 = 1 << 30;
-    /// May share its bit with a thirteenth kind of cost; readers check each memo's variant.
     const COST_ATTACKED: u32 = 1 << 31;
     /// The kinds whose memo names a slot ([`Memo::names`]).
     const NAMING: u32 = Kinds::EXILED_WITH
