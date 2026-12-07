@@ -499,8 +499,7 @@ fn twenty_cards_with_three_raised_draw_in_perspective() {
         let mut target = Target::offscreen(&renderer, width, height);
         let drawn = renderer.render(frame, &mut target);
         assert_eq!(drawn.draw_calls, 3, "{limits:?}");
-        let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
-            .join(format!("twenty-cards-{limits:?}.png"));
+        let path = std::env::temp_dir().join(format!("twenty-cards-{limits:?}.png"));
         renderer
             .write_png(&target, &path)
             .expect("the picture is written");
