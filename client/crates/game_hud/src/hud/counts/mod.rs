@@ -261,9 +261,15 @@ impl CountFloats {
         );
         let mut total_offset = offset + drift;
         // On a short desktop window, the opponent's orb sits near the top edge, so an upward
-        // life-gain drift can push the top-aligned float above the window (`y < 0`).
-        if life_style.change == LifeChange::BesideOrb && align.y == 0.0 {
-            total_offset.y = total_offset.y.max(-table.life_centre(side).y);
+        // life-gain drift can push the float above the window (`y < 0`).
+        if life_style.change == LifeChange::BesideOrb {
+            let title_height = (type_style::TITLE.size * type_style::TITLE.line_height).ceil();
+            let height = layer
+                .float_rect(floats::LIFE_CHANGE[index(side)])
+                .map_or(title_height, |rect| rect.height);
+            total_offset.y = total_offset
+                .y
+                .max(align.y * height - table.life_centre(side).y);
         }
         layer.anchor_float(
             floats::LIFE_CHANGE[index(side)],
@@ -517,23 +523,26 @@ fn change_placement(
             let half = orb::ART[3] * style.orb_scale / 2.0;
             let height = type_style::TITLE.size * type_style::TITLE.line_height;
             let wide_loss = !above && width > WIDE_CHANGE;
-            let (left, offset) = if above {
-                (
-                    size::LIFE_CHANGE_LEFT,
-                    -half + size::LIFE_CHANGE_TOP - GAIN_CLEARANCE + drift,
-                )
+            if above {
+                // Anchor the gain's bottom above the top row of step stops so taller fonts or
+                // wider numbers never dip into the "Your draw" / "Opponent's draw" toggle.
+                let step_top = -(size::STEP + size::STEP_ROW_GAP / 2.0);
+                let bottom =
+                    (-half + size::LIFE_CHANGE_TOP + height).min(step_top - GAIN_CLEARANCE);
+                (size::LIFE_CHANGE_LEFT, bottom + drift, Vec2::new(1.0, 1.0))
             } else if wide_loss {
                 (
                     size::LIFE_CHANGE_WIDE_LEFT,
                     size::LIFE_CHANGE_WIDE_TOP + drift,
+                    Vec2::new(1.0, 0.0),
                 )
             } else {
                 (
                     size::LIFE_CHANGE_LEFT,
                     half - size::LIFE_CHANGE_BOTTOM - height + drift,
+                    Vec2::new(1.0, 0.0),
                 )
-            };
-            (left, offset, Vec2::new(1.0, 0.0))
+            }
         }
     };
     (anchor, Vec2::new(-left, offset))
