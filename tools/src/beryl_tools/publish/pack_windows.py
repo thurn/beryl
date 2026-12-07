@@ -253,4 +253,5 @@ def _add_seed_file(
         checked = blob
     if checked.stat().st_size != entry.size or _sha256(checked) != entry.sha256:
         raise PackError(f"{entry.path} does not match the seed manifest")
-    seed.write(blob, f"seed/{entry.path}")
+    if entry.group == "base":
+        seed.write(blob, f"seed/{entry.path}")

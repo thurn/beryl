@@ -24,7 +24,8 @@ LIBRARY: str = release_build.library_name("win32")
 SIGNATURE = b"manifest signature"
 
 
-def _manifest(files: dict[str, bytes]) -> bytes:
+def _manifest(files: dict[str, bytes], groups: dict[str, str] | None = None) -> bytes:
+    groups = {} if groups is None else groups
     return manifest.to_bytes(
         manifest.build(
             serial=1,
@@ -35,7 +36,12 @@ def _manifest(files: dict[str, bytes]) -> bytes:
             save_format=1,
             bad=[],
             files=[
-                manifest.FileEntry(path, hashlib.sha256(data).hexdigest(), len(data))
+                manifest.FileEntry(
+                    path,
+                    hashlib.sha256(data).hexdigest(),
+                    len(data),
+                    groups.get(path, "base"),
+                )
                 for path, data in files.items()
             ],
         )
@@ -49,6 +55,8 @@ def _build(tmp_path: Path) -> Path:
     (built / LIBRARY).write_bytes(b"game library")
     (built / "audio").mkdir()
     (built / "audio" / "cast.wav").write_bytes(b"sound")
+    (built / "fonts").mkdir()
+    (built / "fonts" / "ja.ttf").write_bytes(b"japanese font")
     return built
 
 
@@ -67,8 +75,10 @@ def _archive(image: bytes, original_host: bytes) -> zipfile.ZipFile:
 def test_unsigned_installer(tmp_path: Path) -> None:
     built = _build(tmp_path)
     host = (built / HOST).read_bytes()
-    files = {LIBRARY: b"game library", "audio/cast.wav": b"sound"}
-    body = _manifest(files)
+    base_files = {LIBRARY: b"game library", "audio/cast.wav": b"sound"}
+    optional_files = {"fonts/ja.ttf": b"japanese font"}
+    all_files = base_files | optional_files
+    body = _manifest(all_files, {"fonts/ja.ttf": "font-ja"})
 
     def unexpected(command: list[str]) -> subprocess.CompletedProcess[str]:
         pytest.fail(f"unsigned pack invoked {command[0]}")
@@ -77,6 +87,12 @@ def test_unsigned_installer(tmp_path: Path) -> None:
         COMMIT, built, body, SIGNATURE, unsigned=True, runner=unexpected
     )
     assert result.installer.name == "BerylSetup.exe"
+    expected_blobs = tuple(
+        sorted(
+            {f"files/{hashlib.sha256(data).hexdigest()}" for data in all_files.values()}
+        )
+    )
+    assert result.files == expected_blobs
     with _archive(result.installer.read_bytes(), host) as archive:
         assert set(archive.namelist()) == {
             "Beryl.exe",
@@ -95,8 +111,9 @@ def test_unsigned_installer(tmp_path: Path) -> None:
         }
         assert archive.read("seed/manifest.json") == body
         assert archive.read("seed/manifest.sig") == SIGNATURE
-        for filename, data in files.items():
+        for filename, data in base_files.items():
             assert archive.read(f"seed/{filename}") == data
+        for filename, data in all_files.items():
             assert (
                 result.installer.parent / "files" / hashlib.sha256(data).hexdigest()
             ).read_bytes() == data
