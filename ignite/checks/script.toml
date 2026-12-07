@@ -77,17 +77,24 @@ list = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app l
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app run native-app {checks}"
 inputs = [
   ".cargo/config.toml",
-  "client/**",
-  # The client workspace's root manifest.
+  "client/.cargo/config.toml",
+  "client/Cargo.lock",
   "Cargo.toml",
-  "engine/crates/**",
-  "engine/cards/**",
   "engine/Cargo.toml",
+  # Hash the packages this build reaches, without their Rust integration tests.
+  "crate-lib:beryl_client",
+  # app_client/build.rs collects the story catalog from every client crate.
+  "client/crates/*/Cargo.toml",
+  "client/crates/**/stories/**",
+  # beryl_client/build.rs compiles this C header test on the desktop.
+  "client/crates/beryl_client/tests/c/**",
   "data/client/*.json",
   "data/client/effects/**",
   "data/client/profiles/**",
   "data/design-tokens.json",
   "data/card-store.tsv",
+  "data/deck-printings.csv",
+  "data/fonts.json",
   "data/catalogs.json",
   "data/set-groups.json",
   "data/table-commands.json",
@@ -108,7 +115,6 @@ inputs = [
   "tools/src/beryl_tools/client/live.py",
   "tools/src/beryl_tools/client/packaging.py",
   "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/client/packaging.py",
   "tools/src/beryl_tools/client/phone_build.py",
   "tools/src/beryl_tools/client/swap_check.py",
   "tools/src/beryl_tools/bugs.py",
@@ -116,7 +122,6 @@ inputs = [
   "tools/src/beryl_tools/ignite/__init__.py",
   "tools/src/beryl_tools/ignite/native_app.py",
   "tools/src/beryl_tools/mobile_sdk.py",
-  "tools/src/beryl_tools/oracle_linux.py",
   "tools/src/beryl_tools/paths.py",
   "tools/src/beryl_tools/system.py",
   "tools/src/beryl_tools/windows_cross.py",
@@ -227,17 +232,26 @@ list = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app l
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app run native-swap {checks}"
 inputs = [
   ".cargo/config.toml",
-  "client/**",
-  # The client workspace's root manifest.
+  "client/.cargo/config.toml",
+  "client/Cargo.lock",
   "Cargo.toml",
-  "engine/crates/**",
-  "engine/cards/**",
   "engine/Cargo.toml",
+  # Hash the packages this build reaches, without their Rust integration tests.
+  "crate-lib:beryl_client",
+  "crate-lib:beryl_desktop",
+  # app_client/build.rs collects the story catalog from every client crate.
+  "client/crates/*/Cargo.toml",
+  "client/crates/**/stories/**",
+  # The desktop builds compile the client header test and the swap stubs.
+  "client/crates/beryl_client/tests/c/**",
+  "client/crates/beryl_desktop/tests/stubs/**",
   "data/client/*.json",
   "data/client/effects/**",
   "data/client/profiles/**",
   "data/design-tokens.json",
   "data/card-store.tsv",
+  "data/deck-printings.csv",
+  "data/fonts.json",
   "data/catalogs.json",
   "data/set-groups.json",
   "data/table-commands.json",
@@ -447,17 +461,22 @@ list = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app l
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app run native-ios {checks}"
 inputs = [
   ".cargo/config.toml",
-  "client/**",
-  # The client workspace's root manifest.
+  "client/.cargo/config.toml",
+  "client/Cargo.lock",
   "Cargo.toml",
-  "engine/crates/**",
-  "engine/cards/**",
   "engine/Cargo.toml",
+  # Hash the packages this build reaches, without their Rust integration tests.
+  "crate-lib:beryl_client",
+  # app_client/build.rs collects the story catalog from every client crate.
+  "client/crates/*/Cargo.toml",
+  "client/crates/**/stories/**",
   "data/client/*.json",
   "data/client/effects/**",
   "data/client/profiles/**",
   "data/design-tokens.json",
   "data/card-store.tsv",
+  "data/deck-printings.csv",
+  "data/fonts.json",
   "data/catalogs.json",
   "data/set-groups.json",
   "data/table-commands.json",
@@ -465,8 +484,8 @@ inputs = [
   "data/ui-conventions.json",
   "data/words/**",
   "docs/sample-decks/**",
-  "data/audio/manifest.json",
-  "data/audio/loops.json",
+  # Xcode copies the tracked sounds into the Simulator bundle.
+  "data/audio/**",
   "tools/src/beryl_tools/__init__.py",
   "tools/src/beryl_tools/android_sdk.py",
   "tools/src/beryl_tools/audio.py",
@@ -479,7 +498,6 @@ inputs = [
   "tools/src/beryl_tools/client/live.py",
   "tools/src/beryl_tools/client/packaging.py",
   "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/client/packaging.py",
   "tools/src/beryl_tools/client/phone_build.py",
   "tools/src/beryl_tools/client/swap_check.py",
   "tools/src/beryl_tools/bugs.py",
@@ -487,7 +505,6 @@ inputs = [
   "tools/src/beryl_tools/ignite/__init__.py",
   "tools/src/beryl_tools/ignite/native_app.py",
   "tools/src/beryl_tools/mobile_sdk.py",
-  "tools/src/beryl_tools/oracle_linux.py",
   "tools/src/beryl_tools/paths.py",
   "tools/src/beryl_tools/system.py",
   "tools/src/beryl_tools/windows_cross.py",
@@ -513,17 +530,22 @@ list = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app l
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app run native-android {checks}"
 inputs = [
   ".cargo/config.toml",
-  "client/**",
-  # The client workspace's root manifest.
+  "client/.cargo/config.toml",
+  "client/Cargo.lock",
   "Cargo.toml",
-  "engine/crates/**",
-  "engine/cards/**",
   "engine/Cargo.toml",
+  # Hash the packages this build reaches, without their Rust integration tests.
+  "crate-lib:beryl_client",
+  # app_client/build.rs collects the story catalog from every client crate.
+  "client/crates/*/Cargo.toml",
+  "client/crates/**/stories/**",
   "data/client/*.json",
   "data/client/effects/**",
   "data/client/profiles/**",
   "data/design-tokens.json",
   "data/card-store.tsv",
+  "data/deck-printings.csv",
+  "data/fonts.json",
   "data/catalogs.json",
   "data/set-groups.json",
   "data/table-commands.json",
@@ -545,7 +567,6 @@ inputs = [
   "tools/src/beryl_tools/client/live.py",
   "tools/src/beryl_tools/client/packaging.py",
   "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/client/packaging.py",
   "tools/src/beryl_tools/client/phone_build.py",
   "tools/src/beryl_tools/client/swap_check.py",
   "tools/src/beryl_tools/bugs.py",
@@ -553,7 +574,6 @@ inputs = [
   "tools/src/beryl_tools/ignite/__init__.py",
   "tools/src/beryl_tools/ignite/native_app.py",
   "tools/src/beryl_tools/mobile_sdk.py",
-  "tools/src/beryl_tools/oracle_linux.py",
   "tools/src/beryl_tools/paths.py",
   "tools/src/beryl_tools/system.py",
   "tools/src/beryl_tools/windows_cross.py",

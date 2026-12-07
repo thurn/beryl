@@ -48,13 +48,18 @@ def swap() -> None:
 
 
 def ios() -> None:
-    bundle = phone_build.ios_app(phone_build.IOS_SIMULATOR, release=False, sign=False)
+    bundle = phone_build.ios_app(
+        phone_build.IOS_SIMULATOR,
+        release=False,
+        sign=False,
+        library_config=phone_build.CHECK_PROFILE_CONFIG,
+    )
     if not (bundle / "Beryl").is_file():
         raise RuntimeError(f"iOS built no executable in {bundle}")
 
 
 def android() -> None:
-    apk = phone_build.android_apk()
+    apk = phone_build.android_apk(library_config=phone_build.CHECK_PROFILE_CONFIG)
     if not apk.is_file():
         raise RuntimeError(f"Android built no APK at {apk}")
 

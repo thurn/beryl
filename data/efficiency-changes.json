@@ -1715,5 +1715,10 @@
     "label": "Autoplay reuses the synchronous game's position hash between commands, reuses check results after unrelated engine test edits, and requires explicit selection of the full regression seed list.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Scoped all four native host checks to the crates and build inputs they use, so an edit to a Rust integration test keeps all four cached passes. The build-only phone checks skip most Rust optimization and debuginfo. On multivac the iOS Simulator build went from 1325.23 to 649.62 CPU-seconds and the Android APK build from 910.03 to 414.23, with both builds passing.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

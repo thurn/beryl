@@ -262,3 +262,28 @@ def test_iroh_family_scopes_inputs_to_beryl_link_iroh() -> None:
     assert "crate-closure" not in family_inputs
     assert "crate:beryl_link_iroh" in family_inputs
     assert "crate:beryl_link_iroh" in product_inputs
+
+
+def test_native_checks_track_production_crates_and_host_build_inputs() -> None:
+    families = tomllib.loads((REPO / "ignite" / "checks" / "script.toml").read_text())[
+        "family"
+    ]
+    for name in ("native-app", "native-swap", "native-ios", "native-android"):
+        inputs = families[name]["inputs"]
+        assert "crate-lib:beryl_client" in inputs
+        assert not {"client/**", "engine/crates/**", "engine/cards/**"}.intersection(
+            inputs
+        )
+        assert "client/crates/**/stories/**" in inputs
+        assert "data/deck-printings.csv" in inputs
+        assert ("client/crates/beryl_client/tests/c/**" in inputs) == (
+            name in ("native-app", "native-swap")
+        )
+
+    swap = families["native-swap"]["inputs"]
+    assert "crate-lib:beryl_desktop" in swap
+    assert "client/crates/beryl_desktop/tests/stubs/**" in swap
+    assert any(
+        pattern(value).match("data/audio/assets/music/game-0.m4a")
+        for value in families["native-ios"]["inputs"]
+    )

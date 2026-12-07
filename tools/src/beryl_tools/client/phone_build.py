@@ -18,6 +18,25 @@ IOS_SIMULATOR = "iphonesimulator"
 ANDROID: Path = CRATE / "android"
 XCODE_LIMIT_S = 600
 
+# The native phone checks link the Swift and Kotlin hosts but don't run the app.
+# Keep the card-store generator fast because every card crate runs it.
+CHECK_PROFILE_CONFIG = (
+    "profile.dev.debug=0",
+    'profile.dev.package."*".opt-level=0',
+    "profile.dev.package.app_client.opt-level=0",
+    "profile.dev.package.ctt.opt-level=0",
+    "profile.dev.package.ctt-astcenc.opt-level=0",
+    "profile.dev.package.ctt-bc7f.opt-level=0",
+    "profile.dev.package.ctt-etcpak.opt-level=0",
+    "profile.dev.package.fast_image_resize.opt-level=0",
+    "profile.dev.package.fearless_simd.opt-level=0",
+    "profile.dev.package.half.opt-level=0",
+    "profile.dev.package.miniz_oxide.opt-level=0",
+    "profile.dev.package.beryl_card_build.opt-level=1",
+    "profile.dev.package.beryl_card_store.opt-level=1",
+    "profile.dev.package.serde_json.opt-level=1",
+)
+
 
 def build_dir(platform: str) -> Path:
     """Keep host projects and Cargo artifacts from different checkouts apart."""
@@ -38,6 +57,7 @@ def library(
     env: dict[str, str],
     *,
     no_default_features: bool = False,
+    config: tuple[str, ...] = (),
 ) -> Path:
     """Builds beryl_client's library for `target` (or the host when `None`) as a `staticlib`
     or `cdylib`, and returns the file. Cargo leaves a crate type the manifest does not declare
@@ -51,6 +71,8 @@ def library(
         "json-render-diagnostics",
         *(["--release"] if release else []),
     ]
+    for setting in config:
+        command.extend(("--config", setting))
     label = target or "host"
     started = time.monotonic()
     with system.file_lock(paths.build_lock()):
@@ -128,7 +150,14 @@ def android_bundle() -> Path:
     )
 
 
-def ios_app(sdk: str, release: bool, sign: bool, tests: bool = False) -> Path:
+def ios_app(
+    sdk: str,
+    release: bool,
+    sign: bool,
+    tests: bool = False,
+    *,
+    library_config: tuple[str, ...] = (),
+) -> Path:
     """Builds the library and the Swift host for `sdk` (iphonesimulator or iphoneos), and
     returns the app. With `tests`, also builds the UI test bundle, and the `.xctestrun` file
     that runs it is in the app's products folder's parent."""
@@ -138,7 +167,7 @@ def ios_app(sdk: str, release: bool, sign: bool, tests: bool = False) -> Path:
             "aarch64-apple-ios-sim" if sdk == IOS_SIMULATOR else "aarch64-apple-ios"
         )
         env = {**os.environ, "IPHONEOS_DEPLOYMENT_TARGET": "15.0"}
-        built = library(target, "staticlib", release, env)
+        built = library(target, "staticlib", release, env, config=library_config)
         lib = root / sdk / "lib"
         lib.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(built, lib / "libberyl_client.a")
@@ -166,14 +195,20 @@ def ios_app(sdk: str, release: bool, sign: bool, tests: bool = False) -> Path:
         return ios_bundle(sdk)
 
 
-def android_apk() -> Path:
+def android_apk(*, library_config: tuple[str, ...] = ()) -> Path:
     """Builds the library and the Kotlin host, and returns the APK."""
     root = build_dir("android")
     with system.file_lock(root / "build.lock"):
         prebuilt = android_sdk.ndk_tools().parent
         for abi in android_sdk.build_abis():
             target = android_sdk.RUST_TARGETS[abi]
-            built = library(target, "cdylib", False, android_sdk.native_env(target))
+            built = library(
+                target,
+                "cdylib",
+                False,
+                android_sdk.native_env(target),
+                config=library_config,
+            )
             jni = root / "jniLibs" / abi
             jni.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(built, jni / "libberyl_client.so")
