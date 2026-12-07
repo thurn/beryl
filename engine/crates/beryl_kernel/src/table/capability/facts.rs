@@ -82,9 +82,7 @@ fn facts_read_by_node(node: Node<'_>, works_on_stack: bool) -> Capabilities {
         Node::Filter(Filter::ManaValueIs(_) | Filter::ManaValueAtMostOf(_)) => {
             Capability::ManaValueAmount.bit()
         }
-        Node::Filter(Filter::SameNameAs(_) | Filter::HasChosenName) => {
-            Capability::SameName.bit()
-        }
+        Node::Filter(Filter::SameNameAs(_) | Filter::HasChosenName) => Capability::SameName.bit(),
         Node::Objects(Objects::Convoked) => Capability::ReadsConvokers.bit(),
         Node::Objects(Objects::DrawnThisTurn(_)) => Capability::DrawnMemo.bit(),
         Node::Players(Players::ControllerOf(Objects::TriggeredOn)) => {

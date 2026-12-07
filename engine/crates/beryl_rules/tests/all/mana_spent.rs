@@ -51,6 +51,7 @@ static FREE_MOCKING: CardDef = CardDef {
         power: Some(1),
         toughness: Some(1),
         casting: &[CastingOption::Alternative {
+            condition: None,
             cost: beryl_card::mana("{0}"),
             parts: &[],
         }],
@@ -199,6 +200,7 @@ static FREE_SPELL: CardDef = CardDef {
         types: Types::INSTANT,
         cost: beryl_card::mana("{3}{U}{U}"),
         casting: &[CastingOption::Alternative {
+            condition: None,
             cost: beryl_card::mana("{0}"),
             parts: &[],
         }],
