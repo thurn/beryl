@@ -439,6 +439,7 @@ choice-loot
 choice-loot-full
 choice-many-search
 choice-many-target
+choice-may-search
 choice-overload
 choice-pay
 choice-pile-order
@@ -517,6 +518,7 @@ companion-into-hand
 companion-into-hand-other
 companion-monarch
 companion-pay
+companion-reveal
 companion-table
 companion-table-other
 concentrate/generated-1-cast-from-hand
@@ -1162,6 +1164,7 @@ immolating-glare/allows-its-target-to-regenerate
 immolating-glare/loses-a-target-that-regenerates-in-response
 immolating-glare/targets-declared-and-entering-attackers
 immolating-glare/targets-declared-and-entering-attackers-3
+inspect-mystic-sanctuary
 island/a-hand-with-fewer-than-two-nonland-cards-takes-a-free-mulligan
 island/a-hand-with-fewer-than-two-nonland-cards-takes-a-free-mulligan-ask-0
 island/drawing-takes-the-top-card-of-the-shared-library
@@ -1634,6 +1637,8 @@ mother-of-runes/protection-from-red-unattaches-an-equipment-painters-servant-mad
 mother-of-runes/protection-from-white-makes-a-white-aura-fall-off
 mother-of-runes/protection-from-white-makes-a-white-aura-fall-off-ask-4
 mother-of-runes/protection-from-white-makes-a-white-aura-fall-off-bounced-2
+mother-of-runes/stops-main
+mother-of-runes/stops-their-end
 mountain/generated-1-play-from-hand
 mountain/generated-3-cast-wetland-sambar-paying-beside-island
 mox-diamond/declining-the-discard-puts-mox-diamond-into-the-graveyard
@@ -1715,6 +1720,9 @@ narset-parter-of-veils/narsets-minus-two-takes-a-noncreature-nonland-card-bounce
 narset-parter-of-veils/narsets-minus-two-takes-a-noncreature-nonland-card-no-1
 narset-parter-of-veils/narsets-minus-two-takes-a-noncreature-nonland-card-no-1-pass
 narset-parter-of-veils/narsets-minus-two-takes-a-noncreature-nonland-card-pass
+naturalize/allows-its-target-to-regenerate
+naturalize/destroys-an-artifact
+naturalize/destroys-an-artifact-0
 necrotic-ooze/an-opponents-griselbrand-lends-its-draw-ability-to-necrotic-ooze
 necrotic-ooze/before-humility-loses-its-lending-ability
 necrotic-ooze/bojuka-bog-removes-an-opponents-creature-card-and-its-lent-ability
@@ -1890,6 +1898,7 @@ parallel-lives/generated-3-create-tokens-on-the-battlefield
 parallel-lives/generated-4-create-tokens-on-the-battlefield
 parallel-lives/generated-5-create-tokens-on-the-battlefield
 parallel-lives/two-parallel-lives-make-four-tokens-without-asking
+pay-candidates
 pay-default
 pay-life
 pay-other
@@ -2129,6 +2138,7 @@ shape-catalog-theirs
 shape-cycle
 shape-declare
 shape-declare-theirs
+shape-distribute-counters
 shape-divide
 shape-divide-theirs
 shape-mode

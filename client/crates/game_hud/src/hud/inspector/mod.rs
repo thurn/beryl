@@ -165,11 +165,13 @@ impl StateUpdate<Inspector> for Draw<'_> {
             })
         {
             let corner = inputs.corner();
+            let area = inputs.area();
             let other = inputs.transformed_from_face();
             self.layer.float(
                 floats::INSPECTOR,
                 Some(Inspector::view(state, Inputs::Card(Box::new(inputs)))),
             );
+            let corner = clamp_to_area(corner, self.layer.float_size(floats::INSPECTOR), area);
             // A focused hand card rises after this frame. The inspector's chosen screen
             // position must not follow the card over the log toggle as the hand animates.
             self.layer.set_float_look(
@@ -188,6 +190,16 @@ impl StateUpdate<Inspector> for Draw<'_> {
             (true, [None, None])
         }
     }
+}
+
+/// Clamps a float's top-left `corner` so that a box of `size` stays inside `area` where it fits.
+fn clamp_to_area(corner: glam::Vec2, size: Option<glam::Vec2>, area: Rect) -> glam::Vec2 {
+    let Some(size) = size else {
+        return corner;
+    };
+    let max_x = (area.x + area.width - size.x).max(area.x);
+    let max_y = (area.y + area.height - size.y).max(area.y);
+    glam::Vec2::new(corner.x.clamp(area.x, max_x), corner.y.clamp(area.y, max_y))
 }
 
 /// Shows the temporary refusal notice at the permanent causing the timing restriction.
