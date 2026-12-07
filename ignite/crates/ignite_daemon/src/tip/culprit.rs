@@ -656,7 +656,7 @@ impl TipVerifier {
         });
         let failure = LandingRegression {
             report,
-            inputs: check.inputs.clone(),
+            inputs: check.inputs.to_vec(),
         };
         match ctx.hub.handoff_regression(&failure) {
             Ok(_) => {

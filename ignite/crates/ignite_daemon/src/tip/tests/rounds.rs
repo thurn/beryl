@@ -165,7 +165,7 @@ fn a_covering_check_that_reads_less_does_not_stand_for_it() {
     let (world, tip) = covered_world();
     let covering = in_family("a", "fast");
     let mut covered = in_family("a", "slow");
-    covered.inputs.push("src/more".to_owned());
+    covered.inputs = ["src/a".to_owned(), "src/more".to_owned()].into();
     world.store(&covering.key, Outcome::Pass, "m-2");
     world.work.set_checks(&tip, vec![covering, covered]);
 

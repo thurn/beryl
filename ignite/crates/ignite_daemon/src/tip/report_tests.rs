@@ -73,7 +73,7 @@ fn check(name: &str, hash: char) -> TipCheck {
         },
         check,
         family: "rust".to_owned(),
-        inputs: Vec::new(),
+        inputs: Vec::new().into(),
         runnable: true,
         reuse: true,
         machine_relative: false,

@@ -130,7 +130,7 @@ pub struct TipCheck {
     /// The result cache key at the commit it was listed at.
     pub key: ResultKey,
     /// The paths its input hash covers, relative to the repository.
-    pub inputs: Vec<String>,
+    pub inputs: Arc<[String]>,
     /// False for a key on another platform, which only another machine can pass.
     pub runnable: bool,
     /// False when the hub no longer trusts the check's cached results, so it runs every time.

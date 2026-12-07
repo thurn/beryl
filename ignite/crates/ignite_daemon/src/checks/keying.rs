@@ -3,6 +3,7 @@
 //! in `docs/ignite.md`).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
 use ignite_core::hash;
 use ignite_core::ids::{CheckName, InputHash, Oid};
@@ -15,6 +16,21 @@ use super::listings::Listing;
 use super::run_reads::{self, RunReads};
 use super::{Checks, Failure, Keyed, Listed, OpenTree, incomplete, invalid_entry, observed};
 use crate::server::Context;
+
+type PackagePaths<'a> = HashMap<(Option<&'a str>, bool), Arc<[String]>>;
+
+/// Keep one allocation for each distinct input list in this pass.
+pub(super) fn share_inputs<T: Eq + std::hash::Hash>(
+    shared: &mut HashSet<Arc<[T]>>,
+    inputs: Vec<T>,
+) -> Arc<[T]> {
+    if let Some(found) = shared.get(inputs.as_slice()) {
+        return Arc::clone(found);
+    }
+    let inputs: Arc<[T]> = inputs.into();
+    shared.insert(Arc::clone(&inputs));
+    inputs
+}
 
 impl Checks {
     /// Keys a listing's checks, and hashes its sources, from one reading of the tree. Returns
@@ -41,7 +57,8 @@ impl Checks {
         // Checks of one package share every family and package pattern, and matching patterns
         // against every tracked file is the costly part, so each package's base paths are
         // resolved once and any per-check `listed.inputs` are merged on top.
-        let mut memo: HashMap<(Option<String>, bool), Vec<String>> = HashMap::new();
+        let mut memo = PackagePaths::new();
+        let mut path_groups = HashMap::new();
         let tracked_set: HashSet<&str> = tree.tracked.iter().map(String::as_str).collect();
         // The observed reads that are tracked in this tree: a file the build read that is gone
         // now names no path, which changes the hash.
@@ -61,6 +78,7 @@ impl Checks {
         } else {
             None
         };
+        let known_paths = lists.as_ref().map(|_| observed::known_paths(&tree.tracked));
         for listed in wanted {
             if let Some(why) = &listed.refused {
                 eprintln!("ignite: {why}");
@@ -75,15 +93,25 @@ impl Checks {
                 &tracked_set,
                 &mut memo,
             ) {
-                Ok(mut paths) => {
-                    let run = lists.as_ref().map_or(RunReads::NotRecorded, |lists| {
-                        run_reads::for_check(lists, listed, &paths, &tree.tracked)
-                    });
-                    if let RunReads::Known { added, .. } = &run {
-                        paths.extend(added.iter().cloned());
-                        paths.sort();
-                    }
-                    resolved.push((listed, paths, run));
+                Ok(paths) => {
+                    let run = lists
+                        .as_ref()
+                        .zip(known_paths.as_ref())
+                        .map_or(RunReads::NotRecorded, |(lists, known)| {
+                            run_reads::for_check(lists, listed, &paths, known)
+                        });
+                    let paths = match &run {
+                        RunReads::Known { added, .. } if !added.is_empty() => {
+                            let mut combined = paths.to_vec();
+                            combined.extend(added.iter().cloned());
+                            combined.sort();
+                            combined.into()
+                        }
+                        _ => paths,
+                    };
+                    let next = path_groups.len();
+                    let group = *path_groups.entry(paths).or_insert(next);
+                    resolved.push((listed, group, run));
                 }
                 Err(error) => broken.push(invalid_entry(&listed.check, &error)),
             }
@@ -94,13 +122,12 @@ impl Checks {
         sources.extend(reads.iter().flat_map(observed::every_path));
         sources.sort();
         sources.dedup();
-        let mut every: Vec<String> = resolved
-            .iter()
-            .flat_map(|(_, paths, _)| paths.iter().cloned())
-            .chain(sources.iter().cloned())
+        let every: BTreeSet<&String> = path_groups
+            .keys()
+            .flat_map(|paths| paths.iter())
+            .chain(&sources)
             .collect();
-        every.sort();
-        every.dedup();
+        let every: Vec<String> = every.into_iter().cloned().collect();
         let ids = match inputs::object_ids(ctx.git.as_ref(), &tree.path, &every) {
             Ok(ids) => ids,
             Err(error) => {
@@ -119,8 +146,15 @@ impl Checks {
             own.sort();
             own
         };
-        for (listed, paths, run) in resolved {
-            keyed.push(self.keyed(family, listed.clone(), own_ids(&paths), run));
+        let mut shared = HashSet::new();
+        let mut groups: Vec<_> = path_groups.into_iter().collect();
+        groups.sort_by_key(|(_, group)| *group);
+        let groups: Vec<_> = groups
+            .into_iter()
+            .map(|(paths, _)| share_inputs(&mut shared, own_ids(&paths)))
+            .collect();
+        for (listed, group, run) in resolved {
+            keyed.push(self.keyed(family, listed.clone(), Arc::clone(&groups[group]), run));
         }
         // A family whose listing ignores comments compares its sources by their code alone.
         let sources = Self::sources_hash(&Self::listing_ids(ctx, tree, family, own_ids(&sources)));
@@ -139,19 +173,19 @@ impl Checks {
     /// profile and fault allowance, so hashing those files whole made one scene's edit change
     /// the key of every scene's check, not only the one whose digest changed. Paths named by the family's own
     /// inputs, its `package_inputs` or the check's own inputs are hashed whole as before.
-    fn key_paths(
+    fn key_paths<'a>(
         &self,
         tree: &OpenTree,
         family: &Family,
-        listed: &Listed,
+        listed: &'a Listed,
         reads: Option<&observed::Reads>,
         tracked_set: &HashSet<&str>,
-        memo: &mut HashMap<(Option<String>, bool), Vec<String>>,
-    ) -> Result<Vec<String>> {
+        memo: &mut PackagePaths<'a>,
+    ) -> Result<Arc<[String]>> {
         let digested = listed.digest.is_some() && !family.digest_inputs.is_empty();
-        let memo_key = (listed.package.clone(), digested);
+        let memo_key = (listed.package.as_deref(), digested);
         let base = if let Some(paths) = memo.get(&memo_key) {
-            paths.clone()
+            Arc::clone(paths)
         } else {
             let package = listed.package.as_deref();
             let resolve = |patterns: &[InputPattern]| {
@@ -181,7 +215,8 @@ impl Checks {
                 paths.sort();
                 paths.dedup();
             }
-            memo.insert(memo_key, paths.clone());
+            let paths: Arc<[String]> = paths.into();
+            memo.insert(memo_key, Arc::clone(&paths));
             paths
         };
         if listed.inputs.is_empty() {
@@ -194,20 +229,25 @@ impl Checks {
                 && tracked_set.contains(input.trim_end_matches('/'))
         });
         if all_literal_files {
-            let mut paths = base;
-            let mut added = false;
+            let mut paths = None;
             for input in &listed.inputs {
                 let file = input.trim_end_matches('/');
-                if !paths.iter().any(|dir| inputs::is_within(file, dir)) {
-                    paths.push(file.to_owned());
-                    added = true;
+                if !paths
+                    .as_deref()
+                    .unwrap_or(base.as_ref())
+                    .iter()
+                    .any(|dir| inputs::is_within(file, dir))
+                {
+                    paths
+                        .get_or_insert_with(|| base.to_vec())
+                        .push(file.to_owned());
                 }
             }
-            if added {
+            return Ok(paths.map_or(base, |mut paths| {
                 paths.sort();
                 paths.dedup();
-            }
-            return Ok(paths);
+                paths.into()
+            }));
         }
         let own_patterns: Vec<InputPattern> = listed
             .inputs
@@ -222,9 +262,9 @@ impl Checks {
             &tree.tracked,
         )
         .map_err(|e| Error::Invalid(e.to_string()))?;
-        let mut combined: BTreeSet<String> = base.into_iter().collect();
+        let mut combined: BTreeSet<String> = base.iter().cloned().collect();
         combined.extend(own);
-        Ok(inputs::outermost(combined))
+        Ok(inputs::outermost(combined).into())
     }
 
     /// The patterns every check of a family hashes: its inputs and those of the products it
@@ -256,7 +296,7 @@ impl Checks {
         &self,
         family: &Family,
         listed: Listed,
-        ids: Vec<(String, Oid)>,
+        ids: Arc<[(String, Oid)]>,
         reads: RunReads,
     ) -> Keyed {
         let key = ResultKey {

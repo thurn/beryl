@@ -43,7 +43,7 @@ fn a_slow_machine_reports_the_failure_and_leaves_the_search_to_a_faster_one() {
     let [handoff] = handoffs.as_slice() else {
         panic!("expected one handed-off search, got {handoffs:?}");
     };
-    assert_eq!(handoff.inputs, failing.inputs);
+    assert_eq!(handoff.inputs.as_slice(), failing.inputs.as_ref());
     let report = &handoff.report;
     assert_eq!(
         report.search,
@@ -85,7 +85,7 @@ fn an_unproven_failure_is_filed_for_the_pool_before_any_search() {
     let [handoff] = handoffs.as_slice() else {
         panic!("expected one handed-off search, got {handoffs:?}");
     };
-    assert_eq!(handoff.inputs, failing.inputs);
+    assert_eq!(handoff.inputs.as_slice(), failing.inputs.as_ref());
     assert_eq!(
         handoff.report.search,
         Some(CulpritSearch::NotRun {

@@ -745,7 +745,7 @@ mod tests {
             check,
             family,
             key,
-            inputs: Vec::new(),
+            inputs: Vec::new().into(),
             runnable: true,
             reuse: true,
             machine_relative: false,

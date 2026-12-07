@@ -27,8 +27,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::PoisonError;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, PoisonError};
 
 use ignite_core::ids::{CheckName, Oid};
 use ignite_core::inputs;
@@ -36,6 +36,7 @@ use ignite_core::manifest::{Adapter, Family, InputPattern};
 use ignite_core::protocol::Outcome;
 use ignite_core::protocol::hub::ListingKey;
 
+use super::keying::share_inputs;
 use super::{Checks, Final, Keyed, Listed, OpenTree, Reported, observed};
 use crate::server::Context;
 
@@ -49,9 +50,9 @@ pub(crate) type Lists = BTreeMap<String, Vec<String>>;
 /// New read lists to keep: each check's name and paths, by the key of its package's lists.
 type NewLists = HashMap<ListingKey, Vec<(String, Vec<String>)>>;
 
-/// A final outcome to key again: its index, its inputs other than run-time reads, the paths its
+/// A final outcome to key again: its index, the paths its
 /// new list adds and the list itself.
-type Rekeying = (usize, Vec<(String, Oid)>, Vec<String>, Vec<String>);
+type Rekeying = (usize, Vec<String>, Vec<String>);
 
 /// Each package's list key, and its kept lists if there are any, by package name.
 pub(crate) type PackageLists = HashMap<String, (ListingKey, Option<Lists>)>;
@@ -106,7 +107,7 @@ pub(crate) fn for_check(
     lists: &PackageLists,
     listed: &Listed,
     base: &[String],
-    tracked: &[String],
+    known: &HashSet<&str>,
 ) -> RunReads {
     let Some((key, found)) = listed.package.as_ref().and_then(|p| lists.get(p)) else {
         return RunReads::Unknown { key: None };
@@ -117,22 +118,20 @@ pub(crate) fn for_check(
         },
         Some(paths) => RunReads::Known {
             key: key.clone(),
-            added: added(paths, base.iter().map(String::as_str), tracked),
+            added: added(paths, known, |path| base.binary_search(path).is_ok()),
         },
     }
 }
 
 /// The paths of `read` that are tracked (a file, or a directory holding one) and not in
 /// `base`. A file the test read that is gone names no path, which changes the hash.
-fn added<'a>(
+fn added(
     read: &[String],
-    base: impl Iterator<Item = &'a str>,
-    tracked: &[String],
+    known: &HashSet<&str>,
+    contains: impl Fn(&String) -> bool,
 ) -> Vec<String> {
-    let known = observed::known_paths(tracked);
-    let base: HashSet<&str> = base.collect();
     read.iter()
-        .filter(|p| known.contains(p.as_str()) && !base.contains(p.as_str()))
+        .filter(|p| known.contains(p.as_str()) && !contains(p))
         .cloned()
         .collect()
 }
@@ -280,6 +279,7 @@ impl Checks {
             .map(|f| f.0.listed.check.clone())
             .collect();
         let mut plans: Vec<Rekeying> = Vec::new();
+        let mut known = None;
         for (at, (keyed, outcome, ..)) in finals.iter().enumerate() {
             let check = &keyed.listed.check;
             let Some(read) = fresh.get(check) else {
@@ -292,41 +292,55 @@ impl Checks {
                 RunReads::Known { added, .. } => added,
                 _ => &[],
             };
-            let base: Vec<(String, Oid)> = keyed
-                .inputs
-                .iter()
-                .filter(|(path, _)| !old.contains(path))
-                .cloned()
-                .collect();
-            let added = added(read, base.iter().map(|(p, _)| p.as_str()), &tree.tracked);
-            plans.push((at, base, added, read.clone()));
+            let known = known.get_or_insert_with(|| observed::known_paths(&tree.tracked));
+            let added = added(read, known, |path| {
+                !old.contains(path) && keyed.inputs.binary_search_by(|(p, _)| p.cmp(path)).is_ok()
+            });
+            plans.push((at, added, read.clone()));
         }
         if plans.is_empty() {
             return unkeyed;
         }
-        let wanted: BTreeSet<&String> = plans.iter().flat_map(|(_, _, added, _)| added).collect();
+        let wanted: BTreeSet<&String> = plans.iter().flat_map(|(_, added, _)| added).collect();
         let wanted: Vec<String> = wanted.into_iter().cloned().collect();
         let Ok(ids) = inputs::object_ids(ctx.git.as_ref(), &tree.path, &wanted) else {
             return unkeyed;
         };
         let ids: HashMap<String, Oid> = ids.into_iter().collect();
         let mut lists = NewLists::new();
-        for (at, mut inputs, added, read) in plans {
+        let mut shared = HashSet::new();
+        let mut rekeyed = HashMap::new();
+        for (at, added, read) in plans {
             let keyed = &mut finals[at].0;
             let Some(key) = keyed.reads.key().cloned() else {
                 continue;
             };
-            inputs.extend(
-                added
+            let old = match &keyed.reads {
+                RunReads::Known { added, .. } => added.as_slice(),
+                _ => &[],
+            };
+            // The same original inputs and read changes give the same replacement IDs.
+            let recipe = (Arc::as_ptr(&keyed.inputs), old.to_vec(), added.clone());
+            let inputs = rekeyed.entry(recipe).or_insert_with(|| {
+                let mut inputs: Vec<_> = keyed
+                    .inputs
                     .iter()
-                    .filter_map(|p| ids.get(p).map(|oid| (p.clone(), oid.clone()))),
-            );
-            inputs.sort();
+                    .filter(|(path, _)| !old.contains(path))
+                    .cloned()
+                    .collect();
+                inputs.extend(
+                    added
+                        .iter()
+                        .filter_map(|p| ids.get(p).map(|oid| (p.clone(), oid.clone()))),
+                );
+                inputs.sort();
+                share_inputs(&mut shared, inputs)
+            });
             let check = keyed.listed.check.clone();
             *keyed = self.keyed(
                 family,
                 keyed.listed.clone(),
-                inputs,
+                Arc::clone(inputs),
                 RunReads::Known {
                     key: key.clone(),
                     added,
