@@ -435,4 +435,16 @@ pub const X_MANA_VALUE_DISCOUNT: &[Scenario] = &[
             ME.counters(ENDLESS, CounterKind::PlusOne, 7),
             ME.pt(ENDLESS, 9, 9),
         ]),
+    Scenario::new("A Herald leaves an opponent's spell at its full cost")
+        .interaction(&[ENDLESS])
+        .battlefield(P0, &[names::ISLAND; 7])
+        .battlefield(P1, &[HERALD])
+        .hand(P0, &[ENDLESS])
+        .actions(&[
+            ME.casts(ENDLESS),
+            ME.x(7),
+            ME.tapped(names::ISLAND, 7),
+            Resolve,
+            ME.pt(ENDLESS, 7, 7),
+        ]),
 ];

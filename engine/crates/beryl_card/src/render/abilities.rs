@@ -393,14 +393,15 @@ impl Ctx {
     /// What a static ability's continuous effect does to its affected objects
     /// ([CR 611.3](https://yawgatog.com/resources/magic-rules/#R6113)).
     fn layered(&mut self, layer: &LayerSpec) -> String {
-        let (mut who, plural) = match layer.affected {
-            Objects::Other(&Objects::All {
-                zone: Zone::Battlefield,
-                filter,
-            }) if super::references::mentions_owner(filter) => {
-                (self.counted_objects(layer.affected), true)
-            }
-            affected => (self.objects(affected), self.is_plural(affected)),
+        let (mut who, plural) = if let Objects::Other(&Objects::All {
+            zone: Zone::Battlefield,
+            filter,
+        }) = layer.affected
+            && super::references::mentions_owner(filter)
+        {
+            (self.counted_objects(layer.affected), true)
+        } else {
+            (self.objects(layer.affected), self.is_plural(layer.affected))
         };
         // Omit "all" when the phrase already names who controls the permanents.
         if let Objects::All {
@@ -412,7 +413,6 @@ impl Ctx {
         {
             who = rest.to_owned();
         }
-        // An effect with parts in several layers shares a subject across those parts.
         let mut clauses = Vec::new();
         let mut predicates = Vec::new();
         for &modification in layer.modifications {

@@ -778,37 +778,11 @@ fn in_stack(filter: Filter) -> bool {
 
 /// The zone `filter` names its objects in ([`Filter::InZone`]), itself or in a conjunction.
 pub(super) fn zone_of(filter: Filter) -> Option<Zone> {
-    match filter {
-        Filter::InZone(zone) => Some(zone),
-        Filter::All(filters) => filters.iter().find_map(|&f| zone_of(f)),
-        Filter::Any
-        | Filter::Types(_)
-        | Filter::Supertypes(_)
-        | Filter::SubtypeWord(_)
-        | Filter::ColorWords(_)
-        | Filter::Colorless
-        | Filter::Colored
-        | Filter::Whose(_)
-        | Filter::Owned(_)
-        | Filter::Attacking
-        | Filter::Unblocked
-        | Filter::AttackedThisTurn
-        | Filter::WithCounter(_)
-        | Filter::Tapped
-        | Filter::Token
-        | Filter::Named(_)
-        | Filter::SameNameAs(_)
-        | Filter::HasChosenName
-        | Filter::ManaValueAtMost(_)
-        | Filter::ManaCostIs(_)
-        | Filter::PowerAtMost(_)
-        | Filter::ToughnessAtMost(_)
-        | Filter::ManaValueAtMostX
-        | Filter::Keywords(_)
-        | Filter::ManaValueAtMostPower
-        | Filter::ManaValueIs(_)
-        | Filter::ManaValueAtMostOf(_)
-        | Filter::Not(_)
-        | Filter::AnyOf(_) => None,
+    if let Filter::InZone(zone) = filter {
+        Some(zone)
+    } else if let Filter::All(filters) = filter {
+        filters.iter().find_map(|&f| zone_of(f))
+    } else {
+        None
     }
 }

@@ -198,7 +198,33 @@ fn last_drop_in_filter(
             .iter()
             .filter_map(|&inner| last_drop_in_filter(inner, whole, face, change))
             .max(),
-        _ => None,
+        Filter::Any
+        | Filter::Types(_)
+        | Filter::Supertypes(_)
+        | Filter::Keywords(_)
+        | Filter::SubtypeWord(_)
+        | Filter::ColorWords(_)
+        | Filter::Colorless
+        | Filter::Colored
+        | Filter::Whose(_)
+        | Filter::Owned(_)
+        | Filter::Tapped
+        | Filter::AttackedThisTurn
+        | Filter::WithCounter(_)
+        | Filter::Token
+        | Filter::Named(_)
+        | Filter::SameNameAs(_)
+        | Filter::HasChosenName
+        | Filter::PowerAtMost(_)
+        | Filter::ToughnessAtMost(_)
+        | Filter::ManaValueAtMostX
+        | Filter::ManaValueAtMostPower
+        | Filter::ManaValueIs(_)
+        | Filter::ManaValueAtMostOf(_)
+        | Filter::ManaCostIs(_)
+        | Filter::InZone(_)
+        | Filter::Attacking
+        | Filter::Unblocked => None,
     }
 }
 

@@ -7,12 +7,11 @@ similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
 - **A spell's announced X did not qualify it for mana-value cost changes.**
-  Spell-cost filters read the printed mana cost with X set to zero. The X
-  choice also stopped at the first unaffordable amount, so it could miss a
-  larger X that unlocked a discount. The rules test
-  `mana_value_discounts_can_make_x_payable_after_a_gap` checks that the
-  discount uses the announced X and that the larger value can be chosen and
-  paid for.
+  Spell-cost filters read the printed mana cost with X set to zero. The X choice
+  also stopped at the first unaffordable amount, so it could miss a larger X
+  that unlocked a discount. The rules test
+  `mana_value_discounts_can_make_x_payable_after_a_gap` checks that the discount
+  uses the announced X and that the larger value can be chosen and paid for.
 
 - **Damage could panic while scanning shields in a game with 256 or more
   effects.** The shield scan counted every effect with a byte-sized index, even
