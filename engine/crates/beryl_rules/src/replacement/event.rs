@@ -499,6 +499,14 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
         sink.push_joined(changed(slot, s.object_ref(slot), from, dest, mult), || {
             !std::ptr::eq(each, first)
         });
+        if dest == Zone::Exile
+            && let Some((kind, amount)) = entry.counters
+        {
+            let current = s
+                .current(s.object_ref(slot))
+                .expect("an object just exiled");
+            sink.push(s.add_counters(current, kind, amount, false)?);
+        }
     }
     if !sink.chosen.is_empty() {
         remember_chosen(s, sink)?;

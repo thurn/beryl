@@ -5,7 +5,7 @@
 //! [`Pending`]; every candidate offered is legal, so a declaration never has to be undone
 //! (CR 508.1, 509.1 return the game to before an illegal one).
 //!
-//! Implements: CR 506.2, CR 506.4, CR 508.1, CR 508.3a, CR 509.1, CR 509.3a, CR 702.9b, CR 702.10b, CR 702.14c
+//! Implements: CR 506.2, CR 506.4, CR 508.1, CR 508.3a, CR 509.1, CR 509.3a, CR 702.9b, CR 702.10b, CR 702.14c, CR 702.28b
 
 use crate::bitboard::Bitboard;
 use crate::card::{Keywords, Part, Prompt, Purpose, Types};
@@ -338,6 +338,10 @@ fn declare_attacker<L: Layout>(
 /// [CR 702.9b](https://yawgatog.com/resources/magic-rules/#R7029b): "A creature with flying can't
 /// be blocked except by creatures with flying and/or reach."
 ///
+/// [CR 702.28b](https://yawgatog.com/resources/magic-rules/#R70228b): "A creature
+/// with shadow can’t be blocked by creatures without shadow, and a creature without shadow
+/// can’t be blocked by creatures with shadow."
+///
 /// See [CR 702.16f](https://yawgatog.com/resources/magic-rules/#R70216f): "Attacking creatures with
 /// protection can’t be blocked by creatures that have the stated quality."
 pub fn can_block<L: Layout>(
@@ -360,6 +364,8 @@ pub fn can_block<L: Layout>(
         || has(s, blocker, Keywords::FLYING)
         || has(s, blocker, Keywords::REACH))
         && !(evasion.intersects(Keywords::ANY_LANDWALK) && landwalks(s, t, evasion, target))
+        && (!t.can(Capability::Shadow)
+            || evasion.contains(Keywords::SHADOW) == has(s, blocker, Keywords::SHADOW))
         && !protection::protected(s, t, attacker, blocker)
 }
 

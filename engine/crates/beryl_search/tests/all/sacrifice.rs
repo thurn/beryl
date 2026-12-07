@@ -3,16 +3,19 @@
 //! lands longest.
 
 use beryl_engine::card::{
-    Ability, Amount, CardDef, CardShape, Cost, Effect, Face, ObjectAbility, Players, Purpose, Types,
+    Ability, Amount, CardDef, CardShape, CastTerms, Cost, CostPart, Duration, Effect, Face,
+    ObjectAbility, Objects, Players, Prompt, Purpose, Types,
 };
 use beryl_engine::event::Sink;
 use beryl_engine::filter::Filter;
+use beryl_engine::state::CounterKind;
 use beryl_engine::two_player::TwoPlayerSeat as _;
 use beryl_engine::zone::Place;
 use beryl_engine::{
     CardTable, Choice, DecisionKind, Decklist, Format, GameTable, Opt, Profile, Replay, Scratch,
     Seat, Slot, State, Step, Zone, ZoneKey, apply, next, observe,
 };
+use beryl_scenario::{Action, Live, P0, P1, Scenario};
 use beryl_search::RolloutPolicy;
 
 /// "{0}: Each opponent sacrifices three permanents of their choice."
@@ -120,4 +123,64 @@ fn a_rollout_sacrifices_its_lands_last() {
     assert_eq!(picks, 2);
     assert!(named(&s, them, Zone::Battlefield, BEAR.name).is_empty());
     assert_eq!(named(&s, them, Zone::Battlefield, WASTE.name).len(), 3);
+}
+
+static EXILE_PLAYER: CardDef = CardDef {
+    name: "Test Exile Player",
+    shape: CardShape::Single,
+    tokens: &[],
+    faces: &[Face::EMPTY
+        .types(Types::CREATURE)
+        .power_toughness(3, 2)
+        .abilities(&[
+            Ability::activated(Cost::of_parts(&[CostPart::SACRIFICE])).effect(&Effect::Sequence(
+                &[
+                    Effect::Choose {
+                        player: Players::You,
+                        among: Objects::All {
+                            zone: Zone::Exile,
+                            filter: Filter::All(&[
+                                Filter::Owned(&Players::EachOpponent),
+                                Filter::WithCounter(CounterKind::Void),
+                            ]),
+                        },
+                        prompt: Prompt::new(Purpose::Choose),
+                        optional: false,
+                        hidden: false,
+                    },
+                    Effect::PermitCast {
+                        player: Players::You,
+                        cards: Objects::Those,
+                        duration: Duration::EndOfTurn,
+                        terms: CastTerms::PLAIN.played().free(),
+                    },
+                ],
+            )),
+        ])],
+};
+
+#[test]
+fn a_rollout_keeps_the_creature_when_it_cannot_play_an_exiled_card() {
+    static CARDS: CardTable = CardTable::new(&[&WASTE, &EXILE_PLAYER]);
+    const SCENARIO: Scenario = Scenario::new("an exile play ability with no card to choose")
+        .battlefield(P0, &["Test Exile Player"])
+        .library(P0, &["Test Waste"; 8])
+        .library(P1, &["Test Waste"; 8]);
+    let mut live = Live::new(&CARDS, &SCENARIO).unwrap();
+    let Step::Decide(decision) = live.position(Action::pass(P0)).unwrap() else {
+        panic!("expected priority");
+    };
+    assert!((0..decision.len()).any(|i| {
+        matches!(
+            decision.candidates.option(Choice(i as u16)),
+            Some(Opt::Activate { .. })
+        )
+    }));
+    let t = live.table();
+    let choice = RolloutPolicy::new(t).choose(
+        t,
+        beryl_engine::Observation::new(live.state(), P0),
+        &decision,
+    );
+    assert_eq!(decision.candidates.option(choice), Some(Opt::Pass));
 }

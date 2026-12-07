@@ -118,6 +118,11 @@ pub(crate) fn check(def: &CardDef) -> Result<Replaces, Unreplaced> {
             (Replaced::PutInto(_, zone), Rewrite::ToZone(instead)) if zone != instead => {
                 mask = mask | ReplacementKind::Move;
             }
+            (Replaced::PutInto(_, zone), Rewrite::ToZoneWithCounter(Zone::Exile, _))
+                if zone != Zone::Exile =>
+            {
+                mask = mask | ReplacementKind::Move | ReplacementKind::MoveWithCounter;
+            }
             // Entering is a move to the battlefield, replaced as the move's destination is.
             (Replaced::Enters { .. }, Rewrite::ToZone(instead)) if instead != Zone::Battlefield => {
                 mask = mask | ReplacementKind::Move;
@@ -170,6 +175,7 @@ pub(crate) fn check(def: &CardDef) -> Result<Replaces, Unreplaced> {
                 | Replaced::Counters { .. },
                 Rewrite::None
                 | Rewrite::ToZone(_)
+                | Rewrite::ToZoneWithCounter(..)
                 | Rewrite::EntersTapped
                 | Rewrite::EntersPrepared
                 | Rewrite::EntersTappedUnlessFewLands(_)

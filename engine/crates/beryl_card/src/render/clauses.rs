@@ -7,6 +7,7 @@ use super::filters::Kind;
 use super::joins::{joined_by_and, joined_by_then};
 use crate::cost::Cost;
 use crate::effect::{Amount, Condition, Effect, ExileMatch, LibraryPosition, Objects, Players};
+use crate::filter::Filter;
 use crate::ids::{TurnStep, Zone};
 use crate::target::TargetKind;
 use crate::trigger::{Subject, Trigger, TriggerEvent};
@@ -275,6 +276,40 @@ impl Ctx {
     /// Each instruction's clauses in turn, two that Oracle text joins with ", then" joined
     /// so: "draw a card, then discard a card".
     pub(super) fn sequence(&mut self, effects: &[Effect]) -> Vec<String> {
+        if let [
+            Effect::Choose {
+                player: Players::You,
+                among:
+                    Objects::All {
+                        zone: Zone::Exile,
+                        filter:
+                            Filter::All(
+                                [
+                                    Filter::Owned(Players::EachOpponent),
+                                    Filter::WithCounter(kind),
+                                ],
+                            ),
+                    },
+                optional: false,
+                hidden: false,
+                ..
+            },
+            Effect::PermitCast {
+                player: Players::You,
+                cards: Objects::Those,
+                duration: crate::Duration::EndOfTurn,
+                terms,
+            },
+        ] = effects
+            && *terms == crate::CastTerms::PLAIN.played().free()
+        {
+            let name = super::words::with_article(kind.name());
+            return vec![
+                format!("choose an exiled card an opponent owns with {name} counter on it"),
+                "you may play it this turn without paying its mana cost".to_owned(),
+            ];
+        }
+
         if let Some(clauses) = self.exile_until_then_bottom(effects) {
             return clauses;
         }

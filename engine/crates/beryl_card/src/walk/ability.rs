@@ -137,6 +137,7 @@ impl Ability {
                 Rewrite::EnterAsCopy { of, .. } => of.walk(visit),
                 Rewrite::None
                 | Rewrite::ToZone(_)
+                | Rewrite::ToZoneWithCounter(..)
                 | Rewrite::EntersTapped
                 | Rewrite::EntersTappedUnlessFewLands(_)
                 | Rewrite::EntersTappedUnlessYouControl(..)

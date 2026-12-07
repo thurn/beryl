@@ -292,6 +292,7 @@ impl Scope<'_> {
                 } if ix.index() >= self.face.excepts.len() => Err(Malformed::Copy),
                 Rewrite::None
                 | Rewrite::ToZone(_)
+                | Rewrite::ToZoneWithCounter(..)
                 | Rewrite::EntersTapped
                 | Rewrite::EntersPrepared
                 | Rewrite::EntersTappedUnlessFewLands(_)

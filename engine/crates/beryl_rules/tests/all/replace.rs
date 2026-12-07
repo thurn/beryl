@@ -6,7 +6,7 @@
 //! [CR 616.1]: https://yawgatog.com/resources/magic-rules/#R6161
 
 use beryl_card::effect::build::{create_tokens, draw, each_player, hand_of, win_game, you};
-use beryl_card::{Amount, Comparison, Condition};
+use beryl_card::{Amount, Comparison, Condition, CounterKind};
 
 use crate::facade::actions::destroy::destroy;
 use crate::facade::actions::manifest::manifest;
@@ -46,6 +46,25 @@ pub(super) static REST: CardDef = CardDef {
             &Filter::Any,
             Zone::Graveyard,
             Zone::Exile,
+        ))],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+pub(super) static VOID: CardDef = CardDef {
+    name: "Test Void",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::ENCHANTMENT,
+        abilities: &[Ability::replacing(&Replacement::put_into_with_counter(
+            &Filter::All(&[
+                Filter::Owned(&Players::EachOpponent),
+                Filter::Not(&Filter::Token),
+            ]),
+            Zone::Graveyard,
+            Zone::Exile,
+            CounterKind::Void,
         ))],
         ..Face::EMPTY
     }],
@@ -186,6 +205,7 @@ static MAKE_TOKEN: CardDef = CardDef {
 static CARDS: CardTable = CardTable::new(&[
     &LAND,
     &REST,
+    &VOID,
     &BEAR,
     &WATCH,
     &TANGLE,
@@ -637,4 +657,113 @@ fn doubling_two_hundred_tokens_is_full_in_small() {
         result = tokens::create(game, Seat::P0, values, 200, TokenEntry::default());
     });
     assert_eq!(result, Err(Full::here()));
+}
+
+#[test]
+fn redirecting_to_exile_with_a_counter_is_distinct_from_plain_exile() {
+    let deck = [
+        (2, "Test Void"),
+        (1, "Test Rest"),
+        (1, "Test Bear"),
+        (9, "Test Land"),
+    ];
+    let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [&deck, &deck]).unwrap();
+    let mut s = State::new(&t, 3, Profile::EXACT).unwrap();
+    s.board().begin_at(1, Seat::P0, TurnStep::PrecombatMain);
+    let mut x = Scratch::new();
+    let void = put(&t, &mut s, &mut x, Seat::P0, "Test Void");
+    put(&t, &mut s, &mut x, Seat::P0, "Test Void");
+    let rest = put(&t, &mut s, &mut x, Seat::P0, "Test Rest");
+    let bear = put(&t, &mut s, &mut x, Seat::P1, "Test Bear");
+    let batch = Bitboard::single(bear);
+    x.events.asking.begin(&[], true).unwrap();
+    assert!(
+        zones::move_all(
+            &mut Game::new(&mut s, &t, &mut x.events),
+            batch,
+            Zone::Graveyard,
+            Reason::Destroy,
+        )
+        .is_err()
+    );
+    let choice = x.events.asking.end().unwrap();
+    assert_eq!(
+        (
+            choice.kind,
+            choice.prompt.purpose,
+            choice.player,
+            choice.len()
+        ),
+        (DecisionKind::ChooseObject, Purpose::Replace, Seat::P1, 2)
+    );
+    assert_eq!(s.object(bear).zone(), Zone::Battlefield);
+
+    for (replacement, counters) in [(void, 1), (rest, 0)] {
+        let mut state = s;
+        let index = (0..2)
+            .find(|&i| choice.candidates.option(Choice(i)) == Some(Opt::Object(replacement)))
+            .unwrap();
+        x.events
+            .asking
+            .begin(&[index.try_into().unwrap()], true)
+            .unwrap();
+        zones::move_all(
+            &mut Game::new(&mut state, &t, &mut x.events),
+            batch,
+            Zone::Graveyard,
+            Reason::Destroy,
+        )
+        .unwrap();
+        assert!(x.events.asking.end().is_none());
+        assert_eq!(state.object(bear).zone(), Zone::Exile);
+        assert_eq!(state.counters_of(bear, CounterKind::Void), counters);
+    }
+}
+
+#[test]
+fn exile_counters_follow_a_move_from_hand_library_or_battlefield_but_not_a_token() {
+    let deck = [(1, "Test Void"), (4, "Test Bear"), (9, "Test Land")];
+    let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [&deck, &deck]).unwrap();
+    let mut s = State::new(&t, 3, Profile::EXACT).unwrap();
+    s.board().begin_at(1, Seat::P0, TurnStep::PrecombatMain);
+    let mut x = Scratch::new();
+    put(&t, &mut s, &mut x, Seat::P0, "Test Void");
+    let source = put(&t, &mut s, &mut x, Seat::P1, "Test Bear");
+    let values = s.copiable(source);
+    for from in [Zone::Hand, Zone::Library, Zone::Battlefield] {
+        let bear = super::events::find(&s, &t, Seat::P1, "Test Bear");
+        crate::facade::replacement::event::move_one(
+            &mut s,
+            &t,
+            &mut x.events,
+            bear,
+            from,
+            Reason::Effect,
+        )
+        .unwrap();
+        assert_eq!(s.object(bear).zone(), from);
+        zones::move_all(
+            &mut Game::new(&mut s, &t, &mut x.events),
+            Bitboard::single(bear),
+            Zone::Graveyard,
+            Reason::Effect,
+        )
+        .unwrap();
+        assert_eq!(s.object(bear).zone(), Zone::Exile);
+        assert_eq!(s.counters_of(bear, CounterKind::Void), 1);
+    }
+    with_game(&t, &mut s, &mut x, source, |game, resolution| {
+        let made = tokens::create(
+            game,
+            resolution.controller(),
+            values,
+            1,
+            TokenEntry::default(),
+        )
+        .unwrap();
+        let token = made.sole().unwrap();
+        let permanent = game.state().permanent_at(token).unwrap();
+        destroy(game, permanent).unwrap();
+        assert_eq!(game.state().object(token).zone(), Zone::Graveyard);
+    });
 }

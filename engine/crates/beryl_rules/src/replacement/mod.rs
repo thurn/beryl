@@ -18,15 +18,17 @@
 //! [CR 614.1]: https://yawgatog.com/resources/magic-rules/#R6141
 //! [CR 614.6]: https://yawgatog.com/resources/magic-rules/#R6146
 
-use crate::card::{Ability, AbilityKind, Drawers, ObjectAbility, Replaced, Replacement, Rewrite};
-use crate::decision::{Choice, Decision};
+use crate::card::{
+    Ability, AbilityKind, Drawers, ObjectAbility, Prompt, Purpose, Replaced, Replacement, Rewrite,
+};
+use crate::decision::{Choice, Decision, DecisionKind, OPTIONS, Opt};
 use crate::filter::Evaluate;
 use crate::fixed::{Fixed, Full};
 use crate::interpret;
 use crate::layout::{Layout, Queue};
 use crate::profile::Stops;
 use crate::replacement::event::{Entry, ReplacementKind, Sink};
-use crate::state::{Count, MoveReplacement, StackEntry, State, TurnStep, Zone};
+use crate::state::{Count, CounterKind, MoveReplacement, StackEntry, State, TurnStep, Zone};
 use crate::table::{Capability, GameTable};
 use beryl_kernel::Number as _;
 use beryl_kernel::reference::Spell;
@@ -125,6 +127,22 @@ enum Source<S> {
     Ability(S, ObjectAbility),
 }
 
+/// The new destination and the counter the move itself puts on the object.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Destination {
+    zone: Zone,
+    counter: Option<CounterKind>,
+}
+
+impl From<Zone> for Destination {
+    fn from(zone: Zone) -> Self {
+        Self {
+            zone,
+            counter: None,
+        }
+    }
+}
+
 /// The most replacements one move can meet: [`moving_with_replacements`] holds this many.
 const MOST: usize = 16;
 
@@ -138,7 +156,7 @@ const MOST: usize = 16;
 /// process is repeated (taking into account only replacement or prevention effects that would
 /// now be applicable) until there are no more left to apply."
 ///
-/// Effects that would put the object into the same zone are one candidate, applied together:
+/// Effects with the same destination and counter are one candidate, applied together:
 /// which of two Rest in Peace exiles a card makes no difference. A self-replacement effect
 /// ([CR 616.1a]), such as "counter it; if it is countered this way, exile it instead", was
 /// applied by the instruction that asked for the move, before it got here. An entry copy is
@@ -147,8 +165,7 @@ const MOST: usize = 16;
 /// another object as it enters the battlefield, one of them must be chosen." No replacement
 /// changes control or turns a face (CR 616.1b and 616.1d). Apply the remaining candidates
 /// under [CR 616.1e]: "Any of the applicable replacement and/or prevention effects may be chosen."
-/// Where two candidates differ, they are applied in the order they are found, which no card
-/// of a game makes happen yet.
+/// Where two candidates differ, the affected player chooses which applies first.
 ///
 /// [`Full`] past [`MOST`] replacements.
 ///
@@ -176,7 +193,7 @@ fn moving_with_replacements<L: Layout>(
             copied = entering_copy(s, t, sink, &proposal)?;
             checked_copy = true;
         }
-        let mut found: Fixed<Option<(Source<L::Slot>, Zone)>, MOST> = Fixed::new();
+        let mut found: Fixed<Option<(Source<L::Slot>, Destination)>, MOST> = Fixed::new();
         let mut add = |source, instead| {
             if applied.as_slice().contains(&Some(source)) {
                 Ok(())
@@ -186,7 +203,7 @@ fn moving_with_replacements<L: Layout>(
         };
         for r in s.move_replacements(object) {
             if let Some(instead) = effect_destination(r, to) {
-                add(Source::Effect(r), instead)?;
+                add(Source::Effect(r), instead.into())?;
             }
         }
         if statics {
@@ -194,27 +211,64 @@ fn moving_with_replacements<L: Layout>(
                 add(Source::Ability(permanent, ability), instead)?;
             }
             if to == Zone::Battlefield {
-                entering_destinations(s, t, &proposal, copied, &mut add)?;
+                entering_destinations(s, t, &proposal, copied, |source, zone| {
+                    add(source, zone.into())
+                })?;
             }
         }
         let Some(&Some((_, instead))) = found.as_slice().first() else {
             break;
         };
-        debug_assert!(
-            found.iter().flatten().all(|&(_, zone)| zone == instead),
-            "the affected player would choose between replacements putting it into different zones"
-        );
+        let instead = if found.iter().flatten().any(|&(_, dest)| dest != instead) {
+            choose_destination(s, sink, slot, &found)?
+        } else {
+            instead
+        };
         for &(source, zone) in found.iter().flatten() {
             if zone == instead {
                 applied.push(Some(source))?;
             }
         }
-        proposal.to = instead;
+        proposal.to = instead.zone;
+        proposal.entry.counters = instead.counter.map(|kind| (kind, L::Count::ONE));
     }
     if proposal.to == Zone::Battlefield {
         proposal.entry = entering(s, t, sink, proposal.slot, proposal.entry, copied)?;
     }
     Ok(proposal)
+}
+
+/// Offer one representative effect for each distinct result of the move.
+fn choose_destination<L: Layout>(
+    s: &State<L>,
+    sink: &mut Sink<L>,
+    slot: L::Slot,
+    found: &Fixed<Option<(Source<L::Slot>, Destination)>, MOST>,
+) -> Result<Destination, Full> {
+    let mut destinations = Fixed::<Option<Destination>, MOST>::new();
+    let mut options = <L::Queue<Opt<L>, OPTIONS>>::default();
+    for &(source, destination) in found.iter().flatten() {
+        if destinations.as_slice().contains(&Some(destination)) {
+            continue;
+        }
+        destinations.push(Some(destination))?;
+        let shown = match source {
+            Source::Effect(_) => slot,
+            Source::Ability(permanent, _) => permanent,
+        };
+        options.push(Opt::Object(shown))?;
+    }
+    let Some(player) = s.controller_or_owner(slot) else {
+        return Ok(destinations.as_slice()[0].expect("a competing replacement"));
+    };
+    let decision = Decision::options(
+        player,
+        DecisionKind::ChooseObject,
+        options,
+        Prompt::new(Purpose::Replace),
+    );
+    let Choice(index) = answer(s, sink, &decision)?;
+    Ok(destinations.as_slice()[usize::from(index)].expect("a chosen replacement"))
 }
 
 /// Where an entry of the Effects store puts an object that would be put into `to`, if it
@@ -319,12 +373,22 @@ fn static_destinations<'a, L: Layout>(
     t: &'a GameTable,
     slot: L::Slot,
     to: Zone,
-) -> impl Iterator<Item = (L::Slot, ObjectAbility, Zone)> + 'a {
+) -> impl Iterator<Item = (L::Slot, ObjectAbility, Destination)> + 'a {
     let put_into = move |_, a: &Ability, r: &Replacement| match *r {
         Replacement {
             replaces: Replaced::PutInto(objects, zone),
             rewrite: Rewrite::ToZone(instead),
-        } if a.kind() == AbilityKind::Replacement && zone == to => Some((objects, instead)),
+        } if a.kind() == AbilityKind::Replacement && zone == to => Some((objects, instead.into())),
+        Replacement {
+            replaces: Replaced::PutInto(objects, zone),
+            rewrite: Rewrite::ToZoneWithCounter(instead, counter),
+        } if a.kind() == AbilityKind::Replacement && zone == to => Some((
+            objects,
+            Destination {
+                zone: instead,
+                counter: Some(counter),
+            },
+        )),
         _ => None,
     };
     replacements(s, t, ReplacementKind::Move, put_into).filter_map(
@@ -378,20 +442,21 @@ pub(crate) fn may_ask(t: &GameTable) -> bool {
 /// being put ([`ReplacementKind::Counters`]): the affected player chooses the order of
 /// replacements when different orders change the result ([`damage`], [`tokens`],
 /// [`counters`]). A game whose cards have none of these pays two
-/// ANDs. Two replacements of a move that send an object to different zones would be a choice
-/// too, but every card with such a replacement sends it to exile. Two replacements of the
-/// same draw that give different players the win would also differ. With the current card
-/// pool this cannot happen, and the engine takes the first candidate if it does.
+/// ANDs. A replacement that exiles with a counter ([`ReplacementKind::MoveWithCounter`])
+/// can compete with another replacement that exiles without that counter.
 ///
 /// [CR 702.52a]: https://yawgatog.com/resources/magic-rules/#R70252a
 #[inline]
 fn may_ask_besides_miracle(t: &GameTable) -> bool {
     let replaces = t.replaces_any();
     t.can(Capability::Dredge)
-        || replaces.replaces(ReplacementKind::DrawInstructions)
-        || replaces.replaces(ReplacementKind::Damage)
-        || replaces.replaces(ReplacementKind::Tokens)
-        || replaces.replaces(ReplacementKind::Counters)
+        || replaces.replaces_any([
+            ReplacementKind::DrawInstructions,
+            ReplacementKind::Damage,
+            ReplacementKind::Tokens,
+            ReplacementKind::Counters,
+            ReplacementKind::MoveWithCounter,
+        ])
 }
 
 /// Whether the turn-based actions of the step that has just begun in `s` may meet a

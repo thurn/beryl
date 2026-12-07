@@ -197,6 +197,7 @@ pub(super) fn entering<L: Layout>(
             | Rewrite::EntersUnless { .. }
             | Rewrite::None
             | Rewrite::ToZone(_)
+            | Rewrite::ToZoneWithCounter(..)
             | Rewrite::Instead
             | Rewrite::Dredge(_)
             | Rewrite::MaySkipTurnToUntap
@@ -358,6 +359,7 @@ fn copy_to_enter<L: Layout>(
                 Rewrite::EnterAsCopy { of, except } => Some((n, a, of, except)),
                 Rewrite::None
                 | Rewrite::ToZone(_)
+                | Rewrite::ToZoneWithCounter(..)
                 | Rewrite::EntersTapped
                 | Rewrite::EntersPrepared
                 | Rewrite::EntersTappedUnlessFewLands(_)
@@ -493,6 +495,7 @@ fn life_asked(face: &crate::card::Face) -> Option<(AbilityIx, u8)> {
             Rewrite::EntersTappedUnlessPayLife(life) => Some((AbilityIx::new(n), life)),
             Rewrite::None
             | Rewrite::ToZone(_)
+            | Rewrite::ToZoneWithCounter(..)
             | Rewrite::EntersTapped
             | Rewrite::EntersPrepared
             | Rewrite::EntersTappedUnlessFewLands(_)
@@ -601,6 +604,7 @@ fn chooses(face: &crate::card::Face) -> Option<(AbilityIx, (ChosenKind, Option<&
             Rewrite::Choose(kind, among) => Some((AbilityIx::new(n), (kind, among))),
             Rewrite::None
             | Rewrite::ToZone(_)
+            | Rewrite::ToZoneWithCounter(..)
             | Rewrite::EntersTapped
             | Rewrite::EntersPrepared
             | Rewrite::EntersTappedUnlessFewLands(_)

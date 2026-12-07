@@ -736,17 +736,17 @@ public final class BerylForgeHarness {
             return find(player, name, false, zones);
         }
 
-        Card find(Player player, String name, boolean casting, ZoneType... zones) {
+        Card find(Player player, String name, boolean mayUseExilePermission, ZoneType... zones) {
             for (ZoneType zone : zones) {
                 for (Card card : game.getCardsIn(zone)) {
                     if (!named(card, name)) {
                         continue;
                     }
                     Player holder = zone == ZoneType.Battlefield ? card.getController() : card.getOwner();
-                    // A permission can let this player cast another player's card from exile.
-                    if (holder == player || casting && zone == ZoneType.Exile
+                    // A permission can let this player play another player's card from exile.
+                    if (holder == player || mayUseExilePermission && zone == ZoneType.Exile
                             && card.getAllPossibleAbilities(player, true).stream()
-                                    .anyMatch(sa -> sa.isSpell() && sa.canPlay())) {
+                                    .anyMatch(sa -> (sa.isSpell() || sa.isLandAbility()) && sa.canPlay())) {
                         return card;
                     }
                 }
@@ -755,12 +755,13 @@ public final class BerylForgeHarness {
         }
 
         SpellAbility landPlay(Player player, JsonObject step) {
-            // A land card may be played from exile under a permission, as Urza's is, or from a
-            // graveyard under a static rule change such as Crucible of Worlds.
-            Card card = find(player, step.get("card").getAsString(),
+            // A permission can allow a land play from exile, including from another player's exile.
+            // A static rule change can also allow a land play from a graveyard.
+            Card card = find(player, step.get("card").getAsString(), true,
                     ZoneType.Hand, ZoneType.Exile, ZoneType.Graveyard);
             for (SpellAbility sa : card.getAllPossibleAbilities(player, true)) {
-                if (sa.isLandAbility()) {
+                if (sa.isLandAbility() && sa.canPlay()) {
+                    sa.setActivatingPlayer(player);
                     return sa;
                 }
             }
@@ -816,6 +817,11 @@ public final class BerylForgeHarness {
                 boolean alternative = sa.getAlternativeCost() != null || unnamed;
                 if (!alternative && plain == null) {
                     plain = sa;
+                }
+                if (cost == null && card.getOwner() != player && alternative
+                        && sa.getPayCosts().getTotalMana().isZero()) {
+                    chosen = sa; // The permission to cast the opponent's card without its mana cost.
+                    break;
                 }
                 boolean conditional = "ConditionalAlternative".equals(cost);
                 if (alternative && cost != null && (conditional

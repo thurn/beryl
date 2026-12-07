@@ -81,6 +81,7 @@ impl Change {
             Rewrite::Plus(n) => Some(Change::Plus(n)),
             Rewrite::None
             | Rewrite::ToZone(_)
+            | Rewrite::ToZoneWithCounter(..)
             | Rewrite::EntersTapped
             | Rewrite::EntersPrepared
             | Rewrite::EntersTappedUnlessFewLands(_)

@@ -197,6 +197,9 @@ pub enum ReplacementKind {
     Counters,
     /// The number of cards a player would draw in one instruction (`Replaced::DrawOfAny`).
     DrawCount,
+    /// A replacement sends an object into exile with a counter. It can compete with
+    /// another move replacement that sends the object into exile without that counter.
+    MoveWithCounter,
 }
 
 impl ReplacementKind {
@@ -247,6 +250,18 @@ impl Replaces {
     #[inline]
     pub const fn replaces(self, kind: ReplacementKind) -> bool {
         self.0 & Replaces::kind(kind).0 != 0
+    }
+
+    /// Whether it replaces any of the named kinds of events.
+    #[inline]
+    pub const fn replaces_any<const N: usize>(self, kinds: [ReplacementKind; N]) -> bool {
+        let mut mask = 0;
+        let mut index = 0;
+        while index < N {
+            mask |= kinds[index].bit();
+            index += 1;
+        }
+        self.0 & mask != 0
     }
 
     /// Whether a static ability of it changes a rule for players.
