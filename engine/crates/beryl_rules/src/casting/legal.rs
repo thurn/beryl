@@ -111,6 +111,20 @@ impl<L: Layout, const TARGETS: bool> Situation<L, TARGETS> {
         if t.rules_of(RuleKind::SpellCost).is_empty() {
             return Ok(cost);
         }
+        self.apply_active_spell_costs(s, t, spell, face, x, cost)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn apply_active_spell_costs(
+        &self,
+        s: &State<L>,
+        t: &GameTable,
+        spell: (L::Slot, FaceIx),
+        face: &Face,
+        x: u64,
+        cost: ManaCost<u64>,
+    ) -> Result<ManaCost<u64>, Full> {
         self.spell_costs
             .get_or_init(|| rule_change::SpellCosts::of(s, t, self.player))
             .apply(s, t, self.player, spell, face, x, cost)

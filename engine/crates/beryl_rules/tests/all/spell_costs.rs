@@ -5,9 +5,10 @@
 //!
 //! [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
 
+use beryl_card::definition::Shape;
 use beryl_card::{
     CastingOption, Castings, ChosenKind, CostPart, FaceIx, ManaCost, Players, Replacement,
-    RuleChange, Shape, SpellCost,
+    RuleChange, SpellCost,
 };
 
 use crate::facade::card::{Ability, CardDef, Face, Types};
@@ -180,6 +181,7 @@ static ALTERNATIVE: CardDef = beryl_card::definition::card(
         .types(Types::ARTIFACT)
         .cost(ManaCost::generic(5))
         .casting(&[CastingOption::Alternative {
+            condition: None,
             cost: ManaCost::NONE,
             parts: &[CostPart::Life(1)],
         }])],
