@@ -207,6 +207,12 @@ const UNREACHED: &[(&str, &str)] = &[
          hand-written scenarios cast it during the search",
     ),
     (
+        "Silkweaver Elite: ability 0 (Triggered)",
+        "its revolt trigger needs a permanent its controller controlled to have left the \
+         battlefield earlier in the turn, which no generated position does before casting it; the \
+         rules library's zones::REVOLT scenarios exercise it",
+    ),
+    (
         "Simian Spirit Guide: ability 0 (Mana)",
         "it works only in its owner's hand, and generated positions pay for no spell with a card \
          in hand; the card's hand-written scenario exercises it",

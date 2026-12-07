@@ -191,3 +191,101 @@ pub const ENTERS_TAPPED: &[Scenario] = &[Scenario::new("Spara's Headquarters ent
         ME.plays(names::SPARAS_HEADQUARTERS),
         ME.tapped(names::SPARAS_HEADQUARTERS, 1),
     ])];
+
+/// Revolt asks whether a permanent its controller controlled left the battlefield this turn
+/// ([CR 603.6c](https://yawgatog.com/resources/magic-rules/#R6036c)): "Leaves-the-battlefield
+/// abilities trigger when a permanent moves from the battlefield to another zone". A land
+/// sacrificed to its own cost counts, a permanent another player controlled does not, and the
+/// next turn begins with nothing left. Only the permanent with the ability entering triggers it.
+pub const REVOLT: &[Scenario] = &[
+    Scenario::new("A fetchland sacrificed this turn turns revolt on")
+        .interaction(&[names::POLLUTED_DELTA])
+        .permanents(
+            P0,
+            &[
+                Permanent::new(names::POLLUTED_DELTA),
+                Permanent::new(names::FOREST),
+                Permanent::new(names::FOREST),
+                Permanent::new(names::FOREST),
+            ],
+        )
+        .hand(P0, &[names::SILKWEAVER_ELITE, names::FOREST])
+        .library(P0, &[names::ISLAND, names::SWAMP, names::PLAINS])
+        .library(P1, &[names::PLAINS])
+        .actions(&[
+            ME.activates(names::POLLUTED_DELTA, 0),
+            Resolve,
+            ME.picks_up_to(names::ISLAND),
+            ME.casts(names::SILKWEAVER_ELITE),
+            Resolve,
+            Resolve,
+            stack(0),
+            ME.has_cards(Zone::Hand, 2),
+            THEM.has_cards(Zone::Hand, 0),
+            // Only the Elite's own entering triggers it.
+            ME.plays(names::FOREST),
+            stack(0),
+            ME.has_cards(Zone::Hand, 1),
+        ]),
+    Scenario::new("With no permanent left this turn, revolt is off")
+        .permanents(P0, &[Permanent::new(names::FOREST); 3])
+        .hand(P0, &[names::SILKWEAVER_ELITE])
+        .library(P0, &[names::SWAMP, names::PLAINS])
+        .library(P1, &[names::PLAINS])
+        .actions(&[
+            ME.casts(names::SILKWEAVER_ELITE),
+            Resolve,
+            stack(0),
+            ME.controls(names::SILKWEAVER_ELITE, 1),
+            ME.has_cards(Zone::Hand, 0),
+        ]),
+    Scenario::new("An opponent's permanent leaving does not turn on your revolt")
+        .interaction(&[names::UNSUMMON])
+        .permanents(
+            P0,
+            &[
+                Permanent::new(names::ISLAND),
+                Permanent::new(names::FOREST),
+                Permanent::new(names::FOREST),
+                Permanent::new(names::FOREST),
+            ],
+        )
+        .permanents(P1, &[Permanent::new(names::GRIZZLY_BEARS)])
+        .hand(P0, &[names::UNSUMMON, names::SILKWEAVER_ELITE])
+        .library(P0, &[names::SWAMP, names::PLAINS])
+        .library(P1, &[names::PLAINS])
+        .actions(&[
+            ME.casts(names::UNSUMMON),
+            Resolve,
+            THEM.has(Zone::Hand, names::GRIZZLY_BEARS, 1),
+            ME.casts(names::SILKWEAVER_ELITE),
+            Resolve,
+            stack(0),
+            ME.has_cards(Zone::Hand, 0),
+        ]),
+    Scenario::new("Revolt is off again the next turn")
+        .interaction(&[names::POLLUTED_DELTA])
+        .permanents(
+            P0,
+            &[
+                Permanent::new(names::POLLUTED_DELTA),
+                Permanent::new(names::FOREST),
+                Permanent::new(names::FOREST),
+                Permanent::new(names::FOREST),
+            ],
+        )
+        .hand(P0, &[names::SILKWEAVER_ELITE])
+        .library(P0, &[names::ISLAND, names::SWAMP, names::PLAINS])
+        .library(P1, &[names::PLAINS, names::PLAINS])
+        .actions(&[
+            ME.activates(names::POLLUTED_DELTA, 0),
+            Resolve,
+            ME.picks_up_to(names::ISLAND),
+            advance_to(3, TurnStep::PrecombatMain),
+            ME.has_cards(Zone::Hand, 2),
+            ME.casts(names::SILKWEAVER_ELITE),
+            Resolve,
+            stack(0),
+            ME.has_cards(Zone::Hand, 1),
+        ]),
+];

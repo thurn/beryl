@@ -4975,6 +4975,38 @@
     }
   ],
   "Silent Arbiter": [],
+  "Silkweaver Elite": [
+    {
+      "published_at": "2017-02-09",
+      "hash": "35d0da455deb",
+      "scenario": [
+        "A fetchland sacrificed this turn turns revolt on",
+        "An opponent's permanent leaving does not turn on your revolt"
+      ]
+    },
+    {
+      "published_at": "2017-02-09",
+      "hash": "7f4d4196e64c",
+      "covered": "Condition::PermanentLeftBattlefield"
+    },
+    {
+      "published_at": "2017-02-09",
+      "hash": "6ced2202e8f8",
+      "covered": "Condition::PermanentLeftBattlefield"
+    },
+    {
+      "published_at": "2017-02-09",
+      "hash": "4aa69e18a458",
+      "scenario": [
+        "With no permanent left this turn, revolt is off"
+      ]
+    },
+    {
+      "published_at": "2017-02-09",
+      "hash": "a370b4c39056",
+      "covered": "Condition::PermanentLeftBattlefield"
+    }
+  ],
   "Simian Spirit Guide": [
     {
       "published_at": "2021-03-19",

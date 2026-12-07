@@ -10,6 +10,12 @@ use crate::ids::Zone;
 use crate::target::TargetKind;
 
 impl Ctx {
+    /// "[A|No] permanent left the battlefield under [whose] control this turn" (revolt).
+    fn left_battlefield(&mut self, players: Players, which: &str) -> String {
+        let whose = self.possessive(players);
+        format!("{which} permanent left the battlefield under {whose} control this turn")
+    }
+
     /// A condition, as it follows "if" or "as long as": "you do", "it was kicked", "an
     /// opponent controls more lands than you", "there are five or more cards in your
     /// graveyard".
@@ -82,6 +88,7 @@ impl Ctx {
             Condition::LostLifeThisTurn(players) => {
                 format!("{} lost life this turn", self.player(players))
             }
+            Condition::PermanentLeftBattlefield(players) => self.left_battlefield(players, "a"),
             Condition::MeldPair(partner) => {
                 let noun = self.noun(partner, Kind::Permanent);
                 format!(
@@ -255,6 +262,7 @@ impl Ctx {
             Condition::LostLifeThisTurn(players) => {
                 format!("{} didn't lose life this turn", self.player(players))
             }
+            Condition::PermanentLeftBattlefield(players) => self.left_battlefield(players, "no"),
             Condition::Not(inner) => self.condition(*inner),
             Condition::HasChosenName(Objects::Those) if self.done_this_way.is_some() => {
                 format!(

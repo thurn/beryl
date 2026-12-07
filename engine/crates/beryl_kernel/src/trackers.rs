@@ -147,7 +147,8 @@ kinds! {
 pub enum TurnFlag {
     /// A permanent the player controlled left the battlefield this turn, moving from the
     /// battlefield to another zone (see [CR 603.6c]): "Leaves-the-battlefield abilities
-    /// trigger when a permanent moves from the battlefield to another zone".
+    /// trigger when a permanent moves from the battlefield to another zone". `beryl_card`'s
+    /// `Condition::PermanentLeftBattlefield` reads it.
     ///
     /// [CR 603.6c]: https://yawgatog.com/resources/magic-rules/#R6036c
     LeftBattlefield,

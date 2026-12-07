@@ -19,6 +19,9 @@ pub enum Designation {
     ///
     /// [CR 207.2c]: https://yawgatog.com/resources/magic-rules/#R2072c
     Imprint,
+    /// The revolt ability word (see CR 207.2c). Its abilities ask
+    /// [`Condition::PermanentLeftBattlefield`], which says what revolt means.
+    Revolt,
 }
 
 const YOUR_END_STEP: Trigger = Trigger::step(TurnStep::End, Players::You);
@@ -103,6 +106,20 @@ impl Ability {
         assert!(matches!(self.designation, Designation::None));
         Self {
             designation: Designation::Imprint,
+            ..self
+        }
+    }
+
+    /// Marks this as a revolt ability (see CR 207.2c).
+    ///
+    /// # Panics
+    ///
+    /// If it already has a designation.
+    #[must_use]
+    pub const fn revolt(self) -> Self {
+        assert!(matches!(self.designation, Designation::None));
+        Self {
+            designation: Designation::Revolt,
             ..self
         }
     }

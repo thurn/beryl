@@ -106,6 +106,7 @@ mod replay;
 mod resolving_mana;
 mod restricted_mana;
 mod reveal_until;
+mod revolt;
 mod rules;
 mod sacrifice_mana;
 mod saga;

@@ -31,6 +31,7 @@ impl Ctx {
         match ability.designation() {
             crate::Designation::Solved => text = format!("Solved — {text}"),
             crate::Designation::Imprint => text = format!("Imprint — {text}"),
+            crate::Designation::Revolt => text = format!("Revolt — {text}"),
             crate::Designation::None
             | crate::Designation::LevelUp(_)
             | crate::Designation::AtLevel(_)

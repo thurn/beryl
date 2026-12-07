@@ -33,12 +33,15 @@ use crate::table::{Capability, GameTable};
 use crate::zone::Place;
 use crate::zones::piles;
 
+mod left;
 mod shared;
+mod tapping;
 
 pub use shared::move_batch_by;
 pub(crate) use shared::move_batch_to_by;
 pub use shared::move_one_by;
 use shared::{assert_none_taken, claim_taken, disown_unmoved, match_shared, putters};
+pub(crate) use tapping::{set_tapped, untap};
 
 /// How a permanent enters, as decided by whatever puts it onto the battlefield, before the
 /// replacement effects of §8.2 apply.
@@ -441,6 +444,12 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
             s.record_deathtouch_source(t, slot)?;
         }
     }
+    // Revolt asks whether a permanent its controller controlled left the battlefield this
+    // turn, so the controller is read now, before the move ends what the permanent was. One AND
+    // in a game with no card that asks.
+    if t.can(Capability::LeftBattlefield) {
+        left::note_left_battlefield(s, t, moves.as_slice());
+    }
     // The cards of merged or melded permanents going to a graveyard or library, which their
     // owners arrange once the batch has moved ([`piles`]): one AND while no permanent is made
     // of several cards, read before the moves end what the stores hold of them.
@@ -723,53 +732,6 @@ fn unattach_from<L: Layout>(s: &mut State<L>, slot: L::Slot) {
             s.unattach(aura);
         }
     }
-}
-
-/// Taps or untaps a permanent.
-///
-/// see [CR 701.26a](https://yawgatog.com/resources/magic-rules/#R70126a): "To tap a permanent,
-/// turn it sideways from an upright position. Only untapped permanents can be tapped."
-///
-/// see [CR 701.26b](https://yawgatog.com/resources/magic-rules/#R70126b): "To untap a permanent,
-/// rotate it back to the upright position from a sideways position. Only tapped permanents
-/// can be untapped."
-// Inline: every mana payment taps through here, and out of line it cost the rollout
-// benchmark about a million instructions more than inlined into its callers.
-#[inline]
-pub(crate) fn set_tapped<L: Layout>(
-    s: &mut State<L>,
-    t: &GameTable,
-    sink: &mut Sink<L>,
-    permanent: Permanent<L>,
-    tapped: bool,
-) -> Result<(), Full> {
-    if s.object(permanent.slot()).is_tapped() == tapped {
-        return Ok(());
-    }
-    if tapped {
-        crate::objects::face_down::before_use(s, t, sink, permanent.slot())?;
-    }
-    let e = s.set_tapped(permanent, tapped);
-    settle(s, t, sink, e)
-}
-
-/// Untaps a permanent, unless a stun counter comes off it instead (see CR 122.1d). Every
-/// untap goes through here: the untap step's, and an effect's. Paying a cost taps through
-/// [`set_tapped`] alone, so a game with no stun counters pays one capability test per untap.
-#[inline]
-pub(crate) fn untap<L: Layout>(
-    s: &mut State<L>,
-    t: &GameTable,
-    sink: &mut Sink<L>,
-    permanent: Permanent<L>,
-) -> Result<(), Full> {
-    if t.can(Capability::Stun)
-        && s.object(permanent.slot()).is_tapped()
-        && crate::zones::counters::stun_instead_of_untap(s, t, sink, permanent)?
-    {
-        return Ok(());
-    }
-    set_tapped(s, t, sink, permanent, false)
 }
 
 /// What a face-down spell passes on to the permanent it becomes as it resolves, read before

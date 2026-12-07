@@ -9,8 +9,9 @@
 //! Implements: CR 107.1a, CR 107.1b, CR 109.5, CR 608.2h
 
 mod amounts;
+mod conditions;
 
-use beryl_card::{CastingKind, Condition, Objects, Players, SpecIx, Words};
+use beryl_card::{CastingKind, Objects, Players, SpecIx, Words};
 use beryl_kernel::Number as _;
 use beryl_kernel::chosen::ChosenValue;
 use beryl_kernel::memos::LinkKind;
@@ -28,8 +29,8 @@ use crate::objects::linked;
 use crate::query::Copiable;
 use crate::stack::trigger::entered_with;
 use crate::state::{
-    AbilityTarget, Count, CountersHeld, ObjectRef, PendingTrigger, State, TARGETS, Target,
-    TargetPlace, TargetPlaces, Tracker, Zone, ZoneKey, placed,
+    AbilityTarget, CountersHeld, ObjectRef, PendingTrigger, State, TARGETS, Target, TargetPlace,
+    TargetPlaces, Zone, ZoneKey, placed,
 };
 use crate::table::GameTable;
 
@@ -625,132 +626,6 @@ impl<L: Layout> Scene<'_, L> {
             mana_value: u32::try_from(self.s.mana_value(self.t, slot)).unwrap_or(u32::MAX),
             counters: self.s.counters(slot).held(),
         }
-    }
-
-    /// Whether `condition` holds.
-    pub(crate) fn holds(&self, condition: &Condition) -> bool {
-        self.try_holds(condition).unwrap_or(false)
-    }
-
-    /// Reads a resolving condition, where an unrepresentable quantity stalls the layout.
-    pub(crate) fn try_holds(&self, condition: &Condition) -> Result<bool, Full> {
-        Ok(match *condition {
-            // A coin flip did something when its player won it (`coins::instruction`).
-            Condition::Did | Condition::WonFlip => self.registers.outcome.did,
-            Condition::Paid(kind) => self.paid(kind),
-            Condition::SpentMana(cost) => self.spent_mana(cost),
-            // Each side is never less than zero (CR 107.1b).
-            Condition::Compare(left, comparison, right) => {
-                comparison.holds_wide(self.value(left)?.max(0), self.value(right)?.max(0))
-            }
-            Condition::Token(names) => self.is_a_token(names),
-            // "If it's on the battlefield": of the ability's source, still the object it was
-            // (see CR 400.7).
-            Condition::OnBattlefield(names) => {
-                let objects = self.objects(names);
-                !objects.is_empty() && objects.all(|slot| self.s.object(slot).on_battlefield())
-            }
-            // "If you cast it": a permanent remembers it was a spell its controller cast, in
-            // a game with a card that asks (`beryl_kernel`'s `Capability::RemembersCast`).
-            Condition::Cast(names) => {
-                let objects = self.objects(names);
-                !objects.is_empty() && objects.all(|slot| self.s.was_cast(slot))
-            }
-            Condition::Is(names, filter) => {
-                // What a target was is not kept once the effect has moved it (`Known` holds
-                // no characteristics), so "if it was a [filter]" cannot be asked of one: a
-                // definition that would is refused as it compiles (`beryl_card`'s
-                // `Malformed::LastKnown`).
-                debug_assert!(
-                    self.moved(names).next().is_none(),
-                    "the last known characteristics of a target the effect moved"
-                );
-                let objects = self.objects(names);
-                !objects.is_empty() && self.passing(objects, filter) == objects
-            }
-            // A permanent is tracked from the turn it enters to that turn's end, in a game
-            // with a card that asks (`beryl_kernel`'s `Capability::EnteredThisTurn`).
-            Condition::EnteredThisTurn(names) => {
-                let objects = self.objects(names);
-                !objects.is_empty()
-                    && objects.all(|slot| self.s.tracked(Tracker::EnteredThisTurn, slot))
-            }
-            // See CR 504.1: whether each of the players has drawn a card in their own draw step
-            // this turn, counted in a game with a card that asks
-            // (`beryl_kernel`'s `Capability::DrewInDrawStep`).
-            Condition::DrewInDrawStep(players) => {
-                let who = self.players(players);
-                let mut each = who.in_seat_order().peekable();
-                each.peek().is_some()
-                    && each.all(|p| !self.s.counted(Count::DrewInDrawStep, p).is_zero())
-            }
-            // See CR 102.1: whether the active player is one of `players`.
-            Condition::TurnOf(players) => self.players(players).contains(self.s.turn().active()),
-            // See CR 103.1: "The player chosen to take the first turn is the starting player."
-            Condition::StartingPlayer(players) => self
-                .players(players)
-                .contains(self.s.turn().starting_player()),
-            // See CR 726.3: whether each of the players holds the designation.
-            Condition::Holds(players, designation) => {
-                crate::game::designations::hold(self.s, self.players(players), designation)
-            }
-            // See CR 309.7: whether each of the players has completed a dungeon.
-            Condition::CompletedDungeon(players) => {
-                crate::game::dungeon::completed(self.s, self.players(players))
-            }
-            // See CR 508.4: whether each of the players declared at least one creature as an
-            // attacker this turn, counted in a game with a card that asks
-            // (`beryl_kernel`'s `Capability::AttackersDeclared`).
-            Condition::AttackedThisTurn(players) => {
-                let who = self.players(players);
-                let mut each = who.in_seat_order().peekable();
-                each.peek().is_some()
-                    && each.all(|p| !self.s.counted(Count::AttackersDeclared, p).is_zero())
-            }
-            // See CR 119.3: whether each of the players lost life this turn, counted in a game
-            // with a card that asks (`beryl_kernel`'s `Capability::LifeLost`).
-            Condition::LostLifeThisTurn(players) => {
-                let who = self.players(players);
-                let mut each = who.in_seat_order().peekable();
-                each.peek().is_some() && each.all(|p| !self.s.counted(Count::LifeLost, p).is_zero())
-            }
-            // See CR 701.42a (`actions::meld`).
-            Condition::MeldPair(partner) => self.meld_pair(partner).is_some(),
-            Condition::HasChosenName(names) => self.has_chosen_name(names),
-            Condition::Not(condition) => !self.try_holds(condition)?,
-            Condition::All(conditions) => {
-                for condition in conditions {
-                    if !self.try_holds(condition)? {
-                        return Ok(false);
-                    }
-                }
-                true
-            }
-            Condition::Any(conditions) => {
-                for condition in conditions {
-                    if self.try_holds(condition)? {
-                        return Ok(true);
-                    }
-                }
-                false
-            }
-        })
-    }
-
-    /// Whether there is an object `names` names and every one is a token. The ability's own
-    /// source that has left the battlefield is read as it last was there, from the last-known
-    /// information an ability that triggered on its leaving kept ([`State::last_known`])
-    /// (see [CR 603.10a](https://yawgatog.com/resources/magic-rules/#R60310a)): "Some zone-change
-    /// triggers look back in time."
-    fn is_a_token(&self, names: Objects) -> bool {
-        let objects = self.objects(names);
-        if objects.is_empty() && names == Objects::This {
-            let source = self.subject.of.source;
-            return source
-                .and_then(|r| self.s.last_known(r))
-                .is_some_and(|row| row.token);
-        }
-        !objects.is_empty() && objects.all(|slot| self.s.object(slot).is_token())
     }
 
     pub(crate) fn passing(&self, objects: Bitboard<L::Slot>, filter: Filter) -> Bitboard<L::Slot> {

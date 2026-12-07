@@ -150,6 +150,7 @@ pub(super) fn preserve(ability: &Ability, mut changed: Ability) -> Ability {
         Designation::AtLevel(level) => changed.at_class_level(level),
         Designation::Solved => changed.solved(),
         Designation::Imprint => changed.imprint(),
+        Designation::Revolt => changed.revolt(),
         _ => changed,
     };
     if ability.shares_paragraph() {

@@ -695,7 +695,8 @@ impl Scope<'_> {
             | Condition::Holds(players, _)
             | Condition::CompletedDungeon(players)
             | Condition::AttackedThisTurn(players)
-            | Condition::LostLifeThisTurn(players) => self.players(players),
+            | Condition::LostLifeThisTurn(players)
+            | Condition::PermanentLeftBattlefield(players) => self.players(players),
             Condition::Paid(kind) => {
                 let casting = self.face.casting;
                 let mut i = 0;

@@ -23,7 +23,8 @@ impl Ctx {
             Designation::None
             | Designation::AtLevel(_)
             | Designation::Solved
-            | Designation::Imprint => None,
+            | Designation::Imprint
+            | Designation::Revolt => None,
         }
     }
 

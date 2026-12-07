@@ -89,6 +89,17 @@ pub enum Condition {
     ///
     /// [CR 119.3]: https://yawgatog.com/resources/magic-rules/#R1193
     LostLifeThisTurn(Players),
+    /// "If a permanent left the battlefield under your control this turn" (revolt): there is
+    /// such a player, and for every one a permanent they controlled moved from the battlefield
+    /// to another zone this turn, whatever moved it and wherever it went ([CR 603.6c]):
+    /// "Leaves-the-battlefield abilities trigger when a permanent moves from the battlefield
+    /// to another zone". A permanent that phases out does not leave ([CR 702.26d]). Kept only
+    /// in a game with a card that reads it (`beryl_kernel`'s `TurnFlag::LeftBattlefield`).
+    /// Fatal Push, Hidden Stockpile and Renegade Rallier ask it of their controller.
+    ///
+    /// [CR 603.6c]: https://yawgatog.com/resources/magic-rules/#R6036c
+    /// [CR 702.26d]: https://yawgatog.com/resources/magic-rules/#R70226d
+    PermanentLeftBattlefield(Players),
     /// "If you cast it": there is such an object, and every one is a permanent that was a
     /// spell its controller cast, which became that permanent as it resolved. A copy of a
     /// spell was not cast ([CR 707.10]): "a copy of a spell isn't cast". A permanent that was
@@ -164,7 +175,8 @@ impl Condition {
             | Condition::Holds(players, _)
             | Condition::CompletedDungeon(players)
             | Condition::AttackedThisTurn(players)
-            | Condition::LostLifeThisTurn(players) => players.needs_a_resolution(),
+            | Condition::LostLifeThisTurn(players)
+            | Condition::PermanentLeftBattlefield(players) => players.needs_a_resolution(),
             Condition::Compare(left, _, right) => {
                 left.needs_a_resolution() || right.needs_a_resolution()
             }
@@ -205,7 +217,8 @@ impl Condition {
             | Condition::Holds(players, _)
             | Condition::CompletedDungeon(players)
             | Condition::AttackedThisTurn(players)
-            | Condition::LostLifeThisTurn(players) => players.names_paid(),
+            | Condition::LostLifeThisTurn(players)
+            | Condition::PermanentLeftBattlefield(players) => players.names_paid(),
             Condition::Compare(left, _, right) => left.names_paid() || right.names_paid(),
             Condition::Is(objects, _)
             | Condition::EnteredThisTurn(objects)
@@ -255,7 +268,8 @@ impl Condition {
                 | Condition::Holds(..)
                 | Condition::CompletedDungeon(_)
                 | Condition::AttackedThisTurn(_)
-                | Condition::LostLifeThisTurn(_) => false,
+                | Condition::LostLifeThisTurn(_)
+                | Condition::PermanentLeftBattlefield(_) => false,
             }
     }
 }

@@ -28,6 +28,7 @@ pub(crate) fn available<L: Layout>(s: &State<L>, slot: L::Slot, ability: &Abilit
         Designation::Solved => s.is_solved(slot),
         Designation::None
         | Designation::Imprint
+        | Designation::Revolt
         | Designation::LevelUp(_)
         | Designation::ToSolve => true,
     }
@@ -113,6 +114,7 @@ pub fn resolve<L: Layout>(
         | Designation::LevelUp(_)
         | Designation::AtLevel(_)
         | Designation::Solved
-        | Designation::Imprint => Ok(()),
+        | Designation::Imprint
+        | Designation::Revolt => Ok(()),
     }
 }

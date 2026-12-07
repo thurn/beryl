@@ -48,6 +48,7 @@ pub fn watched(condition: &Condition) -> bool {
         | Condition::CompletedDungeon(_)
         | Condition::AttackedThisTurn(_)
         | Condition::LostLifeThisTurn(_)
+        | Condition::PermanentLeftBattlefield(_)
         | Condition::MeldPair(_)
         | Condition::Token(_) => false,
     }
@@ -81,6 +82,7 @@ fn condition_reads_filter(condition: &Condition, mentions: fn(Filter) -> bool) -
         | Condition::CompletedDungeon(_)
         | Condition::AttackedThisTurn(_)
         | Condition::LostLifeThisTurn(_)
+        | Condition::PermanentLeftBattlefield(_)
         | Condition::MeldPair(_)
         | Condition::Token(_) => false,
     }
@@ -113,7 +115,8 @@ fn compares(condition: &Condition, read: &dyn Fn(&Counted) -> bool) -> bool {
         | Condition::Holds(..)
         | Condition::CompletedDungeon(_)
         | Condition::AttackedThisTurn(_)
-        | Condition::LostLifeThisTurn(_) => false,
+        | Condition::LostLifeThisTurn(_)
+        | Condition::PermanentLeftBattlefield(_) => false,
     }
 }
 
@@ -211,6 +214,7 @@ pub(super) fn supported(condition: &Condition) -> bool {
         | Condition::CompletedDungeon(_)
         | Condition::AttackedThisTurn(_)
         | Condition::LostLifeThisTurn(_)
+        | Condition::PermanentLeftBattlefield(_)
         | Condition::MeldPair(_)
         | Condition::Token(_) => false,
     }
@@ -258,6 +262,7 @@ pub fn reads_results(condition: &Condition) -> bool {
         | Condition::CompletedDungeon(_)
         | Condition::AttackedThisTurn(_)
         | Condition::LostLifeThisTurn(_)
+        | Condition::PermanentLeftBattlefield(_)
         | Condition::MeldPair(_)
         | Condition::Token(_) => false,
     }
@@ -421,6 +426,7 @@ pub fn holds<L: Layout>(
         | Condition::CompletedDungeon(_)
         | Condition::AttackedThisTurn(_)
         | Condition::LostLifeThisTurn(_)
+        | Condition::PermanentLeftBattlefield(_)
         | Condition::MeldPair(_)
         | Condition::Token(_) => {
             unreachable!("the card table refuses a static ability with this condition")
