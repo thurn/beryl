@@ -111,7 +111,3 @@ pub(super) fn stall_code(reason: Stall) -> u8 {
         Stall::Capacity => 4,
     }
 }
-
-/// Reports a stall to Sentry as a message with the replay attached. The crash reporter has no
-/// message path yet, so this does nothing until it has one.
-pub(super) fn report_stall(_reason: Stall) {}

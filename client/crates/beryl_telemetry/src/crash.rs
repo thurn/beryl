@@ -16,11 +16,11 @@
 //! journaled.
 
 use std::cell::{Cell, RefCell};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, Once, TryLockError, Weak};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
-use sentry::protocol::{Attachment, EnvelopeItem, Thread};
+use sentry::protocol::{Attachment, EnvelopeItem, Event, Thread};
 use sentry::{Client, ClientOptions, Envelope, Hub, Transport};
 use serde_json::{Map, Value, json};
 
@@ -109,6 +109,26 @@ impl Drop for Reporter {
 }
 
 impl Telemetry {
+    /// Queues a Sentry message about a stalled game while crash reporting is allowed.
+    /// The uploader prepares the replay attachment using the path captured at game over.
+    pub fn report_stall(&self, code: u8) {
+        let inner = &self.inner;
+        if !destination_on(&inner.urls, Kind::Envelope) {
+            return;
+        }
+        let mut pending = lock(&inner.pending);
+        if !inner.consent.get().may_send(Kind::Envelope) {
+            return;
+        }
+        pending.stalls.push(StallReport {
+            code,
+            replay: lock(&inner.replay).clone(),
+            at: SystemTime::now(),
+        });
+        drop(pending);
+        inner.wake();
+    }
+
     /// Starts reporting panics into this telemetry's spool, and gives the reporter to hold for as
     /// long as panics are to be reported. The first reporter of a process installs a panic hook
     /// that runs before the hooks installed earlier, then calls them, so the app installs the
@@ -118,10 +138,11 @@ impl Telemetry {
         if !destination_on(&self.inner.urls, Kind::Envelope) {
             return None;
         }
+        let mut tags = reports.facts.properties();
+        tags.insert("commit".to_owned(), Value::String(reports.commit.clone()));
         let transport = Arc::new(SpoolTransport {
             inner: Arc::clone(&self.inner),
-            commit: reports.commit.clone(),
-            tags: reports.facts.properties(),
+            tags,
             scrub: Arc::clone(&reports.scrub),
             recent: Arc::clone(&reports.recent),
         });
@@ -177,10 +198,52 @@ impl Telemetry {
     }
 }
 
+pub(super) struct StallReport {
+    code: u8,
+    replay: Option<PathBuf>,
+    at: SystemTime,
+}
+
+impl Inner {
+    /// Writes a warning with the stalled game's replay through the same spool as Sentry panics.
+    pub(super) fn write_stall(&self, report: &StallReport) {
+        if !self.consent.get().may_send(Kind::Envelope) {
+            return;
+        }
+        let facts = lock(&self.facts).clone();
+        let event = Event {
+            message: Some("Beryl game stalled".to_owned()),
+            level: sentry::Level::Warning,
+            release: facts.commit.clone().map(Into::into),
+            environment: facts.channel.clone().map(Into::into),
+            timestamp: report.at,
+            tags: [("stall_code".to_owned(), report.code.to_string())].into(),
+            ..Event::default()
+        };
+        let Ok(Value::Object(mut event)) = serde_json::to_value(event) else {
+            return;
+        };
+        add_tags(self, &mut event, &facts.properties());
+        let mut event = Value::Object(event);
+        self.scrubber.scrub_json(&mut event);
+        let attachment = report
+            .replay
+            .as_deref()
+            .and_then(|path| replay_attachment(path, &|value| self.scrubber.scrub_json(value)));
+        let attachments = attachment.as_ref();
+        if self.consent.get().may_send(Kind::Envelope) {
+            self.write(
+                Kind::Envelope,
+                &Headers::new(),
+                &envelope_bytes(&event, attachments.as_slice()),
+            );
+        }
+    }
+}
+
 /// Writes each event to the spool instead of sending it.
 struct SpoolTransport {
     inner: Arc<Inner>,
-    commit: String,
     /// The common properties.
     tags: Map<String, Value>,
     scrub: Scrub,
@@ -231,22 +294,7 @@ impl SpoolTransport {
     fn add_context(&self, event: &mut Map<String, Value>) {
         event.remove("server_name");
         event.remove("user");
-        let tags = event
-            .entry("tags")
-            .or_insert_with(|| Value::Object(Map::new()));
-        if let Value::Object(tags) = tags {
-            for (key, value) in &self.tags {
-                let text = match value {
-                    Value::String(text) => text.clone(),
-                    other => other.to_string(),
-                };
-                tags.insert(key.clone(), Value::String(text));
-            }
-            tags.insert("commit".to_owned(), Value::String(self.commit.clone()));
-            if let Some(id) = lock(&self.inner.install_id).as_ref() {
-                tags.insert("install".to_owned(), Value::String(id.as_str().to_owned()));
-            }
-        }
+        add_tags(&self.inner, event, &self.tags);
         let extra = event
             .entry("extra")
             .or_insert_with(|| Value::Object(Map::new()));
@@ -268,6 +316,24 @@ impl SpoolTransport {
                 other => other,
             };
             extra.insert("journal".to_owned(), journal);
+        }
+    }
+}
+
+fn add_tags(inner: &Inner, event: &mut Map<String, Value>, properties: &Map<String, Value>) {
+    let tags = event
+        .entry("tags")
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Value::Object(tags) = tags {
+        for (key, value) in properties {
+            let text = match value {
+                Value::String(text) => text.clone(),
+                other => other.to_string(),
+            };
+            tags.insert(key.clone(), Value::String(text));
+        }
+        if let Some(id) = lock(&inner.install_id).as_ref() {
+            tags.insert("install".to_owned(), Value::String(id.as_str().to_owned()));
         }
     }
 }
@@ -366,7 +432,7 @@ fn gather_attachments() -> Gathered {
     let mut attachments = Vec::new();
     if let Ok(Some(attachment)) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let path = try_lock_nowait(&ctx.inner.replay).and_then(|g| g.clone())?;
-        replay_attachment(&path, &ctx.scrub)
+        replay_attachment(&path, &*ctx.scrub)
     })) {
         attachments.push(attachment);
     }
@@ -395,7 +461,7 @@ fn gather_attachments() -> Gathered {
     }
 }
 
-fn scrub_text(text: &str, scrub: &Scrub) -> String {
+fn scrub_text(text: &str, scrub: &dyn Fn(&mut Value)) -> String {
     let mut value = Value::String(text.to_owned());
     scrub(&mut value);
     match value {
@@ -414,7 +480,7 @@ fn gzip_attachment(filename: &str, bytes: &[u8]) -> Option<Attachment> {
     })
 }
 
-fn replay_attachment(path: &Path, scrub: &Scrub) -> Option<Attachment> {
+fn replay_attachment(path: &Path, scrub: &dyn Fn(&mut Value)) -> Option<Attachment> {
     let text = std::fs::read_to_string(path).ok()?;
     let scrubbed = match serde_json::from_str::<Value>(&text) {
         Ok(mut value) => {
@@ -523,7 +589,7 @@ fn frame_log_tail(text: &str, window_ms: f64, scrub: &Scrub) -> String {
             }
             FrameLine::Raw(line) => {
                 if after_cutoff {
-                    out.push_str(&scrub_text(line, scrub));
+                    out.push_str(&scrub_text(line, &**scrub));
                     out.push('\n');
                 }
             }

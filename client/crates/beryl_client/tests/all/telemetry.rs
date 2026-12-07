@@ -2,6 +2,7 @@
 //! nothing, a saved setting that turns a switch on makes the install id, and the flush at exit
 //! writes what was queued to the spool.
 
+use std::io::Read as _;
 use std::path::PathBuf;
 
 use app_client::command::{Request, SessionCommand};
@@ -13,6 +14,7 @@ use beryl_protocol::StartRequest;
 use beryl_session::SessionId;
 use beryl_session::protocol::{LossReason, OutcomeView, Side, Stall};
 use beryl_telemetry::{Urls, identity};
+use flate2::read::GzDecoder;
 use serde_json::json;
 
 /// A fresh data folder, removed when the guard drops.
@@ -141,7 +143,11 @@ pub(super) fn events_named(
     hooks.flush();
     let folder = hooks.telemetry().unwrap().spool_folder();
     let mut found = Vec::new();
-    for entry in folder.entries() {
+    for entry in folder
+        .entries()
+        .into_iter()
+        .filter(|entry| entry.kind == beryl_telemetry::Kind::Analytics)
+    {
         let item = folder.read(&entry).unwrap();
         collect(
             &serde_json::from_slice(&item.body).unwrap(),
@@ -215,6 +221,96 @@ fn fifty_failed_images_send_one_image_failed_and_a_stall_sends_one_stall() {
     assert_eq!(kinds, ["image_failed", "stall"]);
     assert_eq!(hooks.errors_seen().get(Kind::ImageFailed), 50);
     assert_eq!(hooks.errors_seen().get(Kind::Stall), 1);
+}
+
+#[test]
+fn a_stalled_game_reports_a_scrubbed_sentry_message_with_crash_report_consent() {
+    let _guard = super::write_failures::hook_lock();
+    for (name, crash_reports, gameplay_logs) in [
+        ("stall-both", true, true),
+        ("stall-crash-only", true, false),
+        ("stall-logs-only", false, true),
+        ("stall-neither", false, false),
+    ] {
+        let data = data_dir(name);
+        let settings = Settings {
+            analytics_answered: true,
+            collect_crash_reports: crash_reports,
+            collect_gameplay_logs: gameplay_logs,
+            ..Settings::default()
+        };
+        let urls = Urls {
+            sentry_dsn: "http://key@127.0.0.1:9/1".to_owned(),
+            ..unreachable()
+        };
+        let mut hooks = Hooks::start(data.0.clone(), Some(&settings), urls);
+        let replay = data.0.join("game.json");
+        std::fs::write(
+            &replay,
+            json!({ "seed": 42, "path": data.0.join("save.json") }).to_string(),
+        )
+        .unwrap();
+        hooks.telemetry().unwrap().set_replay(Some(replay));
+        hooks.game_over(
+            SessionId(1),
+            &OutcomeView::Stalled {
+                reason: Stall::Turns,
+            },
+            12,
+            None,
+            0,
+        );
+
+        let events = error_events(&hooks);
+        assert_eq!(events.len(), usize::from(gameplay_logs), "{name}");
+        if gameplay_logs {
+            assert_eq!(events[0]["kind"], "stall");
+            assert_eq!(events[0]["code"], "2");
+        }
+
+        let spool = hooks.telemetry().unwrap().spool_folder();
+        let envelopes: Vec<_> = spool
+            .entries()
+            .into_iter()
+            .filter(|entry| entry.kind == beryl_telemetry::Kind::Envelope)
+            .collect();
+        assert_eq!(envelopes.len(), usize::from(crash_reports), "{name}");
+        if let Some(entry) = envelopes.first() {
+            assert_stall_envelope(&spool.read(entry).unwrap().body);
+        }
+        assert!(
+            beryl_telemetry::State::load(&data.0).crashes.is_empty(),
+            "the stall used the daily crash allowance"
+        );
+    }
+}
+
+fn assert_stall_envelope(bytes: &[u8]) {
+    let mut lines = bytes.splitn(5, |&byte| byte == b'\n');
+    let envelope: serde_json::Value = serde_json::from_slice(lines.next().unwrap()).unwrap();
+    let header: serde_json::Value = serde_json::from_slice(lines.next().unwrap()).unwrap();
+    let event: serde_json::Value = serde_json::from_slice(lines.next().unwrap()).unwrap();
+    assert_eq!(header["type"], "event");
+    assert_eq!(envelope["event_id"], event["event_id"]);
+    assert_eq!(event["message"], "Beryl game stalled");
+    assert_eq!(event["level"], "warning");
+    assert_eq!(event["tags"]["stall_code"], "2");
+    assert!(event.get("exception").is_none());
+    assert!(event.get("threads").is_none());
+
+    let attachment: serde_json::Value = serde_json::from_slice(lines.next().unwrap()).unwrap();
+    assert_eq!(attachment["type"], "attachment");
+    assert_eq!(attachment["filename"], "replay.json.gz");
+    let compressed = lines.next().unwrap().strip_suffix(b"\n").unwrap();
+    assert_eq!(attachment["length"], compressed.len());
+    let mut replay = String::new();
+    GzDecoder::new(compressed)
+        .read_to_string(&mut replay)
+        .unwrap();
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&replay).unwrap(),
+        json!({ "seed": 42, "path": "save.json" })
+    );
 }
 
 #[test]

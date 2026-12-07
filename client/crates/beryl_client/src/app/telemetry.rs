@@ -60,7 +60,7 @@ mod matches;
 mod timing;
 mod update;
 pub use errors::{ErrorCounts, Kind, write_code, write_failed};
-use errors::{Errors, WRITES, Writes, report_stall, stall_code};
+use errors::{Errors, WRITES, Writes, stall_code};
 use matches::{PendingMatch, StartedGame, game_finished_event};
 use timing::Timing;
 pub use timing::overlay_shown;
@@ -607,8 +607,11 @@ impl Hooks {
             );
         }
         if let OutcomeView::Stalled { reason } = outcome {
-            self.note(Kind::Stall, stall_code(*reason), 1);
-            report_stall(*reason);
+            let code = stall_code(*reason);
+            self.note(Kind::Stall, code, 1);
+            if let Some(telemetry) = &self.telemetry {
+                telemetry.report_stall(code);
+            }
         }
         let game_errors = std::mem::take(&mut self.game_errors);
         let (game, duration_s) = self.take_game(session);

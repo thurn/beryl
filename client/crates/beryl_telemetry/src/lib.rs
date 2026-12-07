@@ -122,6 +122,8 @@ struct Pending {
     /// When the batch's first event arrived.
     batch_started: Option<Duration>,
     items: Vec<(Kind, Headers, Vec<u8>)>,
+    /// Stalled games whose replays still need to be scrubbed and attached.
+    stalls: Vec<crash::StallReport>,
     /// Bug report folders to scan and bundle on the uploader thread: `(folder, commit, archiver)`.
     bug_folders: Vec<(PathBuf, String, bugs::Archiver)>,
 }
@@ -362,6 +364,9 @@ impl Telemetry {
             pending
                 .items
                 .retain(|(kind, _, _)| consent.may_write(*kind));
+            if !consent.may_send(Kind::Envelope) {
+                pending.stalls.clear();
+            }
         }
         let removed = inner.spool.remove_where(|kind| !consent.may_write(kind));
         if removed > 0 {
@@ -554,7 +559,7 @@ impl Inner {
     /// `force` says so.
     fn write_pending(&self, force: bool) {
         let now = self.clock.now();
-        let (items, batch, bug_folders) = {
+        let (items, batch, bug_folders, stalls) = {
             let mut pending = lock(&self.pending);
             let items = std::mem::take(&mut pending.items);
             let bug_folders = std::mem::take(&mut pending.bug_folders);
@@ -567,13 +572,17 @@ impl Inner {
             } else {
                 Vec::new()
             };
-            (items, batch, bug_folders)
+            let stalls = std::mem::take(&mut pending.stalls);
+            (items, batch, bug_folders, stalls)
         };
         let consent = self.consent.get();
         for (kind, headers, body) in items {
             if consent.may_write(kind) {
                 self.write(kind, &headers, &body);
             }
+        }
+        for stall in &stalls {
+            self.write_stall(stall);
         }
         if !bug_folders.is_empty() {
             for (folder, commit, archiver) in bug_folders {
