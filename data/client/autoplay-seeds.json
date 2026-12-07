@@ -1,1 +1,1802 @@
-[]
+[
+  {
+    "seed": 1,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 1,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 1,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 1,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 2,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 2,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 2,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 2,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 6,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 3,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 4,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 4,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 7,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 5,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 7,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 5,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 8,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 8,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 9,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 8,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 11,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 9,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 11,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 9,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 12,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 10,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 14,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 12,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 13,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 11,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 15,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 13,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 14,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 12,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 16,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 14,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 15,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 13,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 17,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 16,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 16,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 14,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 19,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 17,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 17,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 15,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 20,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 19,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 19,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 16,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 21,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 21,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 20,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 17,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 22,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 22,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 21,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 18,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 24,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 23,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 22,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 19,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 25,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 24,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 23,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 20,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 26,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 25,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 24,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 21,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 27,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 26,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 25,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 22,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 29,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 27,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 26,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 24,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 32,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 29,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 28,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 26,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 33,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 30,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 30,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 27,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 34,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 31,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 31,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 29,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 35,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 33,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 32,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 30,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 36,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 35,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 34,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 31,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 37,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 36,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 36,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 32,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 38,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 39,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 37,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 33,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 39,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 41,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 38,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 34,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 40,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 44,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 39,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 35,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 42,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 45,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 41,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 36,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 43,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 46,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 42,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 39,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 44,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 47,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 43,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 40,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 45,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 48,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 44,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 41,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 46,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 49,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 45,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 43,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 47,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 50,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 46,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 44,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 48,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 51,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 47,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 45,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 50,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 54,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 49,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 46,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 51,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 55,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 50,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 47,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 52,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 57,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 51,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 48,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 53,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 62,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 52,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 49,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 54,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 63,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 53,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 50,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 56,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 64,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 55,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 51,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 58,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 65,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 56,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 52,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 59,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 66,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 57,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 53,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 61,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 67,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 59,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 54,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 62,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 69,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 60,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 55,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 64,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 70,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 61,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 56,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 66,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 71,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 62,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 57,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 67,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 74,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 63,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 58,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 70,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 76,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 64,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 60,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 75,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 77,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 66,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 61,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 77,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 78,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 68,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 62,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 79,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 80,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 69,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 63,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 80,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 81,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 71,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 64,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 81,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 83,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 73,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 65,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 82,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 84,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 74,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 67,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 83,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 85,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 75,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 68,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 84,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 86,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 76,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 69,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 85,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 89,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 78,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 70,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 87,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 91,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 79,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 72,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 88,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 92,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 80,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 75,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 89,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 93,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 81,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 76,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 91,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 94,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 84,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 77,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 93,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 97,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 85,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 79,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 94,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 98,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 87,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 81,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 97,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 99,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 88,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 82,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 98,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 100,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 93,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 84,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 99,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 101,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 97,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 85,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 101,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 102,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 98,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 86,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 102,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 104,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 99,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 87,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 104,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 106,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 101,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 88,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 105,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 107,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 102,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 89,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 107,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 108,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 103,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 90,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 110,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 111,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 104,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 93,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 112,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 112,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 105,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 94,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 114,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 113,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 106,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 95,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 116,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 116,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 108,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 97,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 118,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 117,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 110,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 98,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 119,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 118,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 111,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 99,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 120,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 119,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 113,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 102,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 121,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 121,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 114,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 103,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 122,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 122,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 116,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 104,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 123,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 126,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 117,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 105,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 125,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 127,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 119,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 107,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 126,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 128,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 120,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 108,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 127,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 130,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 122,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 110,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 129,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 132,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 123,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 111,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 130,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 133,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 124,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 114,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 133,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 135,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 125,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 116,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 134,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 137,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 126,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 117,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 135,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 138,
+    "deck": "forgetful-fish",
+    "seat": 1
+  }
+]

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import concurrent.futures
 import json
+import os
 import re
 import secrets
 import subprocess
@@ -76,6 +78,17 @@ def run(check: str) -> Result:
     return Result(check, "pass")
 
 
+def _cores() -> int:
+    """Return the core count granted by Ignite, or the host CPU count."""
+    cores_file = os.environ.get("IGNITE_CORES_FILE")
+    if cores_file:
+        try:
+            return max(1, int(Path(cores_file).read_text(encoding="utf-8").strip()))
+        except (OSError, ValueError):
+            pass
+    return max(1, int(os.environ.get("IGNITE_CORES") or os.cpu_count() or 1))
+
+
 def main(args: list[str]) -> int:
     match args:
         case [family, "list"] if family == REGRESSION:
@@ -85,9 +98,13 @@ def main(args: list[str]) -> int:
         case [family, "next"] if family == EXPLORE:
             listed(next_checks(paths.cache_root() / "ignite/autoplay.json"))
         case [family, "run", *checks] if family in (REGRESSION, EXPLORE):
-            results = [run(check) for check in checks]
-            report(results)
-            return int(any(result.outcome == "fail" for result in results))
+            failed = False
+            with concurrent.futures.ThreadPoolExecutor(max_workers=_cores()) as pool:
+                for result in pool.map(run, checks):
+                    report([result])
+                    if result.outcome == "fail":
+                        failed = True
+            return int(failed)
         case _:
             print("usage: autoplay <family> list|next|run [checks...]", file=sys.stderr)
             return 1
