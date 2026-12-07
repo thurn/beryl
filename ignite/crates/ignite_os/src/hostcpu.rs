@@ -45,7 +45,7 @@ pub trait HostCpu {
     /// previous one, so an answer of "0" would be a guess. Only one thread may sample a
     /// meter, because two samples microseconds apart each see almost no ticks.
     fn busy(&self) -> io::Result<f64>;
-    /// Memory not in use, in megabytes.
+    /// Memory available to this process, in MiB.
     fn free_memory_mb(&self) -> io::Result<u64>;
     /// Whether the OS currently reports warning or critical memory pressure.
     fn active_memory_pressure(&self) -> io::Result<bool> {
