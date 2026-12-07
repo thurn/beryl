@@ -118,6 +118,36 @@ mod tests {
         (dir, conn)
     }
 
+    fn cached_result(hash: &str, at: &str, output: String) -> rows::CachedResult {
+        rows::CachedResult {
+            check_name: "unit:a".to_owned(),
+            hash: hash.to_owned(),
+            platform: String::new(),
+            outcome: "pass".to_owned(),
+            record: None,
+            at: at.to_owned(),
+            output: Some(output),
+            machine: Some("m-1".to_owned()),
+        }
+    }
+
+    fn handle_row(id: &str, state: &str, at: &str, reply: Option<String>) -> rows::Handle {
+        rows::Handle {
+            id: id.to_owned(),
+            verb: "land".to_owned(),
+            session: None,
+            tree: None,
+            state: state.to_owned(),
+            exit: (state != "running").then_some(0),
+            reply,
+            started_at: at.to_owned(),
+            finished_at: (state != "running").then(|| at.to_owned()),
+            pid: None,
+            executable: None,
+            protocol: None,
+        }
+    }
+
     #[test]
     fn run_pass_prunes_bounded_tables_and_reclaims_free_pages() {
         let (dir, conn) = temp_db("prune");
@@ -125,75 +155,14 @@ mod tests {
         let old = start.to_string();
         let fresh = start.plus_seconds(7.0 * 86_400.0).to_string();
 
-        // Results: one expired with a large output payload, one fresh.
-        results::put(
-            &conn,
-            &rows::CachedResult {
-                check_name: "unit:a".to_owned(),
-                hash: "h-old".to_owned(),
-                platform: String::new(),
-                outcome: "pass".to_owned(),
-                record: None,
-                at: old.clone(),
-                output: Some("x".repeat(64 * 1024)),
-                machine: Some("m-1".to_owned()),
-            },
-        )
-        .unwrap();
-        results::put(
-            &conn,
-            &rows::CachedResult {
-                check_name: "unit:a".to_owned(),
-                hash: "h-fresh".to_owned(),
-                platform: String::new(),
-                outcome: "pass".to_owned(),
-                record: None,
-                at: fresh.clone(),
-                output: Some("ok".to_owned()),
-                machine: Some("m-1".to_owned()),
-            },
-        )
-        .unwrap();
-
-        // Handles: one expired finished, one running.
+        results::put(&conn, &cached_result("h-old", &old, "x".repeat(64 * 1024))).unwrap();
+        results::put(&conn, &cached_result("h-fresh", &fresh, "ok".to_owned())).unwrap();
         handles::upsert(
             &conn,
-            &rows::Handle {
-                id: "L-99".to_owned(),
-                verb: "land".to_owned(),
-                session: None,
-                tree: None,
-                state: "done".to_owned(),
-                exit: Some(0),
-                reply: Some("y".repeat(64 * 1024)),
-                started_at: old.clone(),
-                finished_at: Some(old.clone()),
-                pid: None,
-                executable: None,
-                protocol: None,
-            },
+            &handle_row("L-99", "done", &old, Some("y".repeat(64 * 1024))),
         )
         .unwrap();
-        handles::upsert(
-            &conn,
-            &rows::Handle {
-                id: "L-10".to_owned(),
-                verb: "land".to_owned(),
-                session: None,
-                tree: None,
-                state: "running".to_owned(),
-                exit: None,
-                reply: None,
-                started_at: old.clone(),
-                finished_at: None,
-                pid: None,
-                executable: None,
-                protocol: None,
-            },
-        )
-        .unwrap();
-
-        // Listings: one expired retired family, one fresh family.
+        handles::upsert(&conn, &handle_row("L-10", "running", &old, None)).unwrap();
         listings::put(&conn, "retired", "r0", &"z".repeat(64 * 1024), &old).unwrap();
         listings::put(&conn, "active", "a0", "[]", &fresh).unwrap();
 
