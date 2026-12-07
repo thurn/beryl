@@ -179,6 +179,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ),
     (
         "continuous",
+        names::GAEAS_HERALD,
+        continuous::COUNTER_PROTECTION,
+    ),
+    (
+        "continuous",
         names::OPALESCENCE,
         continuous::ANIMATED_ENCHANTMENTS,
     ),

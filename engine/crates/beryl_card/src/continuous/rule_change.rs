@@ -97,8 +97,9 @@ pub enum Governed {
     },
     /// Countering these spells ([CR 701.6a]): "To counter a spell or ability means to cancel
     /// it, removing it from the stack." With [`When::Never`], "that spell can't be
-    /// countered": the players are those whose spells or abilities would counter it, each
-    /// player. A spell or ability may still target the spell, and does nothing to it.
+    /// countered". With [`Objects::This`], the rule applies to counter attempts by any
+    /// player. With [`Objects::All`] on the stack, the named players control the protected
+    /// spells. A spell or ability may still target a protected spell.
     ///
     /// [CR 701.6a]: https://yawgatog.com/resources/magic-rules/#R7016a
     Counter(Objects),

@@ -6,12 +6,21 @@ use super::Ctx;
 use super::filters::Kind;
 use crate::continuous::{Added, Duration, Governed, ManaChange, RuleChange, Tapped};
 use crate::effect::{Amount, CastFace, CastTerms, Objects, Players};
+use crate::ids::Zone;
 
 impl Ctx {
     /// A rule change from a resolving spell or ability, with how long it lasts: "until end of
     /// turn, ..." ahead of it, or "this turn" after a prevention of all damage.
     pub(super) fn change_rule(&mut self, rule: &RuleChange, duration: Duration) -> Vec<String> {
-        if matches!(rule.what, Governed::PreventDamage) && duration == Duration::EndOfTurn {
+        if matches!(
+            rule.what,
+            Governed::PreventDamage
+                | Governed::Counter(Objects::All {
+                    zone: Zone::Stack,
+                    ..
+                })
+        ) && duration == Duration::EndOfTurn
+        {
             return vec![format!("{} this turn", self.rule_change(rule))];
         }
         // "Target creature must be blocked this turn if able."

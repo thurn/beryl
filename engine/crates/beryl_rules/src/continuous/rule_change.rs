@@ -25,6 +25,7 @@ use crate::layout::Layout;
 use crate::state::{Count, RuleId, RuleKind, Rules, State};
 use crate::table::{Capability, GameTable};
 
+mod counter;
 mod named;
 
 pub(crate) use named::{prohibitions, unprohibited};
@@ -553,9 +554,10 @@ pub(crate) fn attack_refusal<L: Layout>(
 /// means to cancel it, removing it from the stack." A prohibition beats what would counter
 /// it (see [CR 101.2]): "When a rule or effect allows or directs something to happen, and another
 /// effect states that it can't happen, the "can't" effect takes precedence." Its own static
-/// ability may say so, or the mana spent on it (see [CR 106.6]): "Some spells or abilities that
+/// ability may say so, another rule may protect its controller's spells, or the mana spent
+/// on it may protect it (see [CR 106.6]): "Some spells or abilities that
 /// produce mana ... have an additional effect that affects the spell or ability that mana is
-/// spent on". One test while no card of the game says it.
+/// spent on".
 ///
 /// [CR 701.6a]: https://yawgatog.com/resources/magic-rules/#R7016a
 /// [CR 101.2]: https://yawgatog.com/resources/magic-rules/#R1012
@@ -570,7 +572,7 @@ pub(crate) fn cant_be_countered<L: Layout>(s: &State<L>, t: &GameTable, spell: S
 }
 
 /// [`cant_be_countered`] in a game whose cards can say it: whether the spell is on the stack
-/// and an effect on it, or a static ability of its own whose condition holds, says it.
+/// and a rule on the spell itself or one on its controller protects it.
 #[cold]
 #[inline(never)]
 fn countered_never<L: Layout>(
@@ -579,14 +581,16 @@ fn countered_never<L: Layout>(
     spell: Spell<L>,
     of_kind: Rules,
 ) -> bool {
-    if s.spell_entry(spell).is_none() {
+    let Some(entry) = s.spell_entry(spell) else {
         return false;
-    }
-    if !s.effect_rules_on(spell.into()).common(of_kind).is_empty() {
+    };
+    let by_controller = t.rules_of(RuleKind::SpellsCantBeCountered);
+    let of_spell = of_kind.without(by_controller);
+    if !s.effect_rules_on(spell.into()).common(of_spell).is_empty() {
         return true;
     }
     let slot = spell.slot();
-    let own = s.definition(slot).rules(t).common(of_kind);
+    let own = s.definition(slot).rules(t).common(of_spell);
     own.iter().any(|id| {
         let holds = match t.rule_condition(id) {
             None => true,
@@ -599,7 +603,8 @@ fn countered_never<L: Layout>(
             crate::coverage::hit(ability);
         }
         holds
-    })
+    }) || (!by_controller.is_empty()
+        && counter::protects_spell(s, t, spell, entry.controller(), by_controller))
 }
 
 /// Whether a static ability of the permanent in `slot` whose condition holds makes a rule

@@ -40,6 +40,7 @@ mod conditional_alternative_cost;
 mod conditional_mana;
 mod convoke;
 mod costly_mana;
+mod counter_protection;
 mod counter_replacements;
 mod dash;
 mod delayed;

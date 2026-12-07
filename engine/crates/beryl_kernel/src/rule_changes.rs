@@ -96,8 +96,8 @@ pub enum RuleKind {
     /// [CR 602.5]: https://yawgatog.com/resources/magic-rules/#R6025
     CantActivateNamed,
     /// The spell can't be countered (see [CR 701.6a]): "To counter a spell or ability means to
-    /// cancel it, removing it from the stack." Asked of the spell: its own static ability
-    /// says it, or the mana spent on it did ([`beryl_card::ManaRestriction::rider`]).
+    /// cancel it, removing it from the stack." The mask for this kind includes both rules
+    /// that apply to one spell and rules that apply to players' spells.
     ///
     /// [CR 701.6a]: https://yawgatog.com/resources/magic-rules/#R7016a
     CantBeCountered,
@@ -218,6 +218,8 @@ pub enum RuleKind {
     ///
     /// [CR 116.2a]: https://yawgatog.com/resources/magic-rules/#R1162a
     PlayLandsFromGraveyard,
+    /// Spells controlled by an affected player can't be countered (see CR 701.6a).
+    SpellsCantBeCountered,
 }
 
 impl RuleKind {
@@ -225,7 +227,7 @@ impl RuleKind {
         self as usize
     }
 
-    const COUNT: usize = Self::PlayLandsFromGraveyard as usize + 1;
+    const COUNT: usize = Self::SpellsCantBeCountered as usize + 1;
 
     /// The kind of change `rule` is, or the part of it no code reads.
     #[allow(
@@ -313,6 +315,18 @@ impl RuleKind {
                     Err(Unchecked::Players)
                 }
             }
+            (
+                Governed::Counter(Objects::All {
+                    zone: Zone::Stack,
+                    filter,
+                }),
+                When::Never,
+            ) => {
+                if !of_a_spells_characteristics(filter) {
+                    return Err(Unchecked::Filter);
+                }
+                for_players(RuleKind::SpellsCantBeCountered)
+            }
             (Governed::PreventDamage, When::Never)
                 if matches!(rule.players, Players::EachPlayer) =>
             {
@@ -382,6 +396,7 @@ impl RuleKind {
                 | RuleKind::CantCast
                 | RuleKind::CantActivateNamed
                 | RuleKind::CantCastNamed
+                | RuleKind::SpellsCantBeCountered
                 | RuleKind::AlternativeCost
                 | RuleKind::Player
                 | RuleKind::CantPreventDamage
@@ -482,6 +497,10 @@ impl RuleChanges {
         self.list.push(rule);
         self.conditions.push(None);
         self.of_kind[kind.index()] = self.of_kind[kind.index()].with(id);
+        if kind == RuleKind::SpellsCantBeCountered {
+            let counter = &mut self.of_kind[RuleKind::CantBeCountered.index()];
+            *counter = counter.with(id);
+        }
         if matches!(rule.what, Governed::CastSpells(Filter::Any)) {
             self.of_every_spell = self.of_every_spell.with(id);
         }

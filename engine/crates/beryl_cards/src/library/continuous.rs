@@ -402,3 +402,22 @@ pub const GRAVEYARD_GROUPS: &[Scenario] =
                 THEM.pt(props::FLIER.card, 3, 1),
             ]),
     ];
+
+/// A static ability protects a creature spell on the stack (see CR 701.6a).
+pub const COUNTER_PROTECTION: &[Scenario] =
+    &[
+        Scenario::new("Gaea's Herald lets a creature resolve through Counterspell")
+            .interaction(&[names::COUNTERSPELL, props::VANILLA.card])
+            .battlefield(P0, &[names::GAEAS_HERALD, names::PLAINS, names::PLAINS])
+            .hand(P0, &[props::VANILLA.card])
+            .battlefield(P1, &[names::ISLAND, names::ISLAND])
+            .hand(P1, &[names::COUNTERSPELL])
+            .actions(&[
+                ME.casts(props::VANILLA.card),
+                THEM.casts(names::COUNTERSPELL),
+                Resolve,
+                Resolve,
+                ME.controls(props::VANILLA.card, 1),
+                THEM.has(Zone::Graveyard, names::COUNTERSPELL, 1),
+            ]),
+    ];

@@ -7,6 +7,7 @@ use super::words::number;
 use crate::continuous::{Governed, Named, PlayerRules, RuleChange, SpellCost, When};
 use crate::effect::{Amount, Objects, Players};
 use crate::filter::Filter;
+use crate::ids::Zone;
 use crate::mana::ManaRestriction;
 
 impl Ctx {
@@ -76,7 +77,21 @@ impl Ctx {
             }
             // "This spell can't be countered": of the spells, not of who would counter them.
             Governed::Counter(objects) => {
-                let spells = self.objects(objects);
+                let spells = if let Objects::All {
+                    zone: Zone::Stack,
+                    filter,
+                } = objects
+                {
+                    let noun = self.noun(filter, Kind::Spell).plural(Kind::Spell);
+                    match rule.players {
+                        Players::You => format!("{noun} you control"),
+                        Players::EachPlayer => noun,
+                        Players::EachOpponent => format!("{noun} your opponents control"),
+                        _ => format!("{noun} {who} controls"),
+                    }
+                } else {
+                    self.objects(objects)
+                };
                 return match rule.when {
                     When::Never => format!("{spells} can't be countered"),
                     When::OnlyAsSorcery | When::AsInstant | When::AsUsual => {
