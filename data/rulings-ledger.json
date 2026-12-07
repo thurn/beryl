@@ -4991,6 +4991,22 @@
       ]
     }
   ],
+  "Sidisi, Brood Tyrant": [
+    {
+      "published_at": "2014-09-20",
+      "hash": "6f1fd2406da4",
+      "scenario": [
+        "Sidisi triggers for a creature found below the top of the library"
+      ]
+    },
+    {
+      "published_at": "2014-09-20",
+      "hash": "504c92762059",
+      "scenario": [
+        "Sidisi creates one Zombie for three creatures milled together"
+      ]
+    }
+  ],
   "Silent Arbiter": [],
   "Silkweaver Elite": [
     {

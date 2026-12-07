@@ -2,9 +2,13 @@
 //!
 //! Implements: none. Reads the players of the graveyard triggers its parent module matches.
 
+use super::subject::MatchSubject;
+use crate::card::{Players, Words};
+use crate::filter::is_for;
 use crate::ids::Seat;
 use crate::layout::Layout;
-use crate::state::{ObjectRef, State};
+use crate::state::{ObjectRef, State, TriggerInfo};
+use beryl_kernel::Number as _;
 
 /// The player whose graveyard `object` was put into or, with `leaving`, is leaving, for an
 /// ability controlled by `you`: the card's owner (see [CR 404.1]): "Any object that's countered,
@@ -30,4 +34,21 @@ pub(super) fn owner<L: Layout>(
         return Some(you);
     }
     s.object(object.slot).owner()
+}
+
+/// Matches a card's arrival in a graveyard. See CR 111.6: "A token isn't a card".
+pub(super) fn arrival<L: Layout>(
+    s: &State<L>,
+    object: ObjectRef<L>,
+    whose: &Players,
+    subject: &MatchSubject<'_, L>,
+    words: impl FnOnce() -> Words,
+) -> Option<TriggerInfo<L>> {
+    owner(s, object, subject.controller, false)
+        .filter(|&player| {
+            is_for(whose, player, subject.controller)
+                && !s.object(object.slot).is_token()
+                && subject.matches(object, words)
+        })
+        .map(|player| TriggerInfo::new(Some(object), player, L::Count::ZERO))
 }

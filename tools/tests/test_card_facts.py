@@ -7,6 +7,7 @@ import pytest
 from beryl_tools.card_facts import Cards, Json, Unsupported, payment_position
 from beryl_tools.trigger_facts import (
     first_trigger_text,
+    is_batched_trigger,
     trigger_selector,
     xmage_trigger_text,
 )
@@ -379,3 +380,20 @@ def test_alternative_trigger_events_share_one_oracle_paragraph() -> None:
             "Whenever Gadget enters or attacks, draw",
             False,
         )
+
+
+def test_trigger_order_keeps_the_plural_subject_of_a_batched_trigger() -> None:
+    one = ability(0, "Triggered", does("Draw"), trigger="Dies", batched_trigger=True)
+    each = ability(1, "Triggered", does("Tap"), trigger="Dies")
+    oracle = "Whenever one or more creatures die, draw a card.\nWhenever a creature dies, tap this creature."
+    cards = Cards({"Gadget": card(one, each)}, {"Gadget": oracle})
+    assert is_batched_trigger(cards, "Gadget", 0)
+    assert not is_batched_trigger(cards, "Gadget", 1)
+    assert (
+        first_trigger_text(cards, "Gadget")
+        == "Whenever one or more creatures die, draw"
+    )
+    assert trigger_selector(cards, "Gadget", 0) == (
+        "Whenever one or more creatures die, draw",
+        False,
+    )

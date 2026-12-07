@@ -3,7 +3,7 @@
 //!
 //! Implements: CR 107.3m, CR 603.2, CR 603.3, CR 603.4, CR 603.6a, CR 603.8, CR 603.10
 
-use beryl_card::{CombatDamageRecipient, PlayerDesignation};
+use beryl_card::CombatDamageRecipient;
 use beryl_kernel::listener::{
     AttackTrigger, CastTrigger, ClassifiedTrigger, DamageTrigger, EntersTrigger, TargetedTrigger,
 };
@@ -18,10 +18,8 @@ use crate::card::{
 use crate::continuous::layers;
 use crate::filter::is_for;
 use crate::fixed::Full;
-use crate::game::designations;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
-use crate::query::Copiable;
 use crate::replacement::event::{Event, EventKind, Listens, MatchedEvent, Reason, Recipient};
 use crate::state::TriggeredAbility;
 use crate::state::{
@@ -40,6 +38,7 @@ mod step;
 mod subject;
 mod times;
 mod waiting;
+mod zone_batch;
 
 pub(crate) use look_back::match_look_back;
 use look_back::{keep_last_known, look_back, look_back_kinds};
@@ -50,6 +49,7 @@ use times::times;
 pub use waiting::next_to_stack;
 pub use waiting::put_on_stack;
 pub(crate) use waiting::{same_trigger_again, waiting_or_on_stack};
+pub(crate) use zone_batch::match_batched_graveyard;
 
 /// The triggered ability a waiting trigger or stack entry names: one of its face's own, or one
 /// of its grants that a copy exception gives ([`Copiable::given_abilities`]).
@@ -213,7 +213,24 @@ pub(super) fn match_kind<L: Layout>(
     t: &GameTable,
     e: &MatchedEvent<L>,
 ) -> Result<(), Full> {
-    let k = e.kind();
+    visit_kind(s, t, e.kind(), |s, trigger, of, words| {
+        fire_through(s, t, trigger, of, e, words)
+    })
+}
+
+/// Visits the listeners of one event kind, including distinct instances of a granted ability.
+#[inline]
+fn visit_kind<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    k: EventKind,
+    mut visit: impl FnMut(
+        &mut State<L>,
+        &Trigger,
+        AbilityRef<L, TriggeredAbility>,
+        Option<Words>,
+    ) -> Result<(), Full>,
+) -> Result<(), Full> {
     let mask = Listens::event(k);
     // Only permanents can have changed what listens while the layer results are stale.
     let listening = s.listening().map_or(t.listens_any(), |listening| {
@@ -237,7 +254,7 @@ pub(super) fn match_kind<L: Layout>(
                 // see CR 613.1f: a permanent that lost the ability has no trigger to match.
                 if s.has_ability(slot, l.ability) {
                     let ability = TriggeredAbility::own(l.ability);
-                    fire(s, t, l.trigger, AbilityRef { ability, ..of }, e)?;
+                    visit(s, l.trigger, AbilityRef { ability, ..of }, None)?;
                 }
             }
         }
@@ -247,86 +264,32 @@ pub(super) fn match_kind<L: Layout>(
     // battlefield's definitions. The granted ones are not among what the layer results say
     // the battlefield listens to, which the layers would pay for in every game.
     if t.listens_away().intersects(mask) {
-        other_zones::match_away(s, t, e)?;
+        other_zones::match_away(s, t, k, &mut visit)?;
         if t.can(Capability::GivesTriggers) || t.can(Capability::Merges) {
-            other_zones::match_given(s, t, e)?;
+            other_zones::match_given(s, t, k, &mut visit)?;
         }
         if t.listens_granted().intersects(mask) && !s.grant_rows().is_empty() {
-            other_zones::match_granted(s, t, e)?;
+            other_zones::match_granted(s, t, k, &mut visit)?;
         }
     }
     // Triggers wait in the order found, which the queue of them keeps: by seat.
     for player in s.players().in_seat_order() {
         for index in 0..s.player(player).emblems().len() {
             let card = s.player(player).emblems()[index];
-            fire_sourceless(s, t, e, player, card)?;
+            other_zones::visit_sourceless(s, t, k, player, card, &mut visit)?;
         }
     }
     // The abilities of each designation a player holds, which its holder controls (see
     // CR 726.2): "These triggered abilities have no source and are controlled by the player
     // who was the monarch at the time the abilities triggered."
     if t.can(Capability::PlayerMarks) {
-        match_designations(s, t, e)?;
+        other_zones::visit_designations(s, t, k, &mut visit)?;
     }
     Ok(())
 }
 
-/// Out of line: matches triggered abilities of player designations (monarch, initiative) in
-/// games that have them.
-#[cold]
-#[inline(never)]
-fn match_designations<L: Layout>(
-    s: &mut State<L>,
-    t: &GameTable,
-    e: &MatchedEvent<L>,
-) -> Result<(), Full> {
-    for designation in PlayerDesignation::ALL {
-        if let Some((holder, card)) = designations::held(s, t, designation) {
-            fire_sourceless(s, t, e, holder, card)?;
-        }
-    }
-    Ok(())
-}
-
-/// Fires the triggered abilities of the card `card` that no object has, an emblem's or a
-/// designation's, on `e`, with `controller` as their controller.
-fn fire_sourceless<L: Layout>(
-    s: &mut State<L>,
-    t: &GameTable,
-    e: &MatchedEvent<L>,
-    controller: Seat,
-    card: L::Card,
-) -> Result<(), Full> {
-    let k = e.kind();
-    if !Copiable::<L>::of_card(card).may_listen(t).hears(k) {
-        return Ok(());
-    }
-    for l in t.listeners(card, FaceIx::FRONT, k) {
-        let of = AbilityRef {
-            source: None,
-            card,
-            face: FaceIx::FRONT,
-            ability: TriggeredAbility::own(l.ability),
-            controller: controller.into(),
-        };
-        fire(s, t, l.trigger, of, e)?;
-    }
-    Ok(())
-}
-
-/// Records the ability `of`, whose trigger is `trigger`, each time it triggers on `e`
-/// ([`fires`], [`times`]). Its source, if it has one, is the object the trigger reads as "this".
-fn fire<L: Layout>(
-    s: &mut State<L>,
-    t: &GameTable,
-    trigger: &Trigger,
-    of: AbilityRef<L, TriggeredAbility>,
-    e: &MatchedEvent<L>,
-) -> Result<(), Full> {
-    fire_through(s, t, trigger, of, e, None)
-}
-
-/// Matches and queues a trigger, using the word map of its grant when one is supplied.
+/// Matches and queues the occurrences of a trigger for a single object or event.
+/// A grant supplies its own word map.
 fn fire_through<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
@@ -649,16 +612,10 @@ fn fires<L: Layout>(
             let ClassifiedTrigger::PutIntoGraveyard { from: wanted } = classified else {
                 return Ok(None);
             };
-            if !wanted.is_none_or(|zone| zone == from) {
+            if trigger.batched || !wanted.is_none_or(|zone| zone == from) {
                 return Ok(None);
             }
-            graveyard::owner(s, object, you, false)
-                .filter(|&owner| {
-                    whose(owner)
-                        && !s.object(object.slot).is_token()
-                        && subject.matches(object, words)
-                })
-                .map(|owner| info(Some(object), owner, L::Count::ZERO))
+            graveyard::arrival(s, object, &trigger.whose, &subject, words)
         }
         MatchedEvent::LeavesGraveyard { object, .. } => {
             let ClassifiedTrigger::LeavesGraveyard = classified else {

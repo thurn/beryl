@@ -2698,9 +2698,10 @@ public final class BerylForgeHarness {
                                     && trigger.getKeyword().getKeyword().name()
                                             .equalsIgnoreCase(pick.get("keyword").getAsString());
                         }
-                        String text = triggerText(pick.get("text").getAsString());
-                        String namedText = triggerText(pick.get("named_text").getAsString());
-                        String description = triggerText(trigger.toString());
+                        boolean batched = pick.has("batched_trigger");
+                        String text = triggerText(pick.get("text").getAsString(), batched);
+                        String namedText = triggerText(pick.get("named_text").getAsString(), batched);
+                        String description = triggerText(trigger.toString(), batched);
                         return description.startsWith(text) || description.startsWith(namedText);
                     })
                     .toList();
@@ -2711,8 +2712,11 @@ public final class BerylForgeHarness {
         }
 
         // Forge can describe a printed “Whenever” trigger with “When”.
-        private static String triggerText(String text) {
+        private static String triggerText(String text, boolean batched) {
             String lower = text.toLowerCase(Locale.ROOT);
+            if (batched) {
+                lower = lower.strip().replaceAll("\\s+", " ");
+            }
             String whenever = "whenever ";
             return lower.startsWith(whenever) ? "when " + lower.substring(whenever.length()) : lower;
         }

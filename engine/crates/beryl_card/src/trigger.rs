@@ -22,6 +22,10 @@ pub use room::Room;
 /// (`beryl_kernel`'s `TableError::Trigger`), so a definition that compiles and builds a
 /// table triggers as it reads.
 #[derive(Clone, Copy, Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "batching and delayed timing describe separate properties"
+)]
 pub struct Trigger {
     /// What happens.
     pub event: TriggerEvent,
@@ -31,6 +35,8 @@ pub struct Trigger {
     /// players, read for the ability's controller. [`Players::EachPlayer`] is "a player",
     /// whoever it is, and what a trigger says of an event that has no player.
     pub whose: Players,
+    /// Whether one simultaneous zone change counts as a single occurrence for this ability.
+    pub batched: bool,
     /// Whether this is a delayed triggered ability, which an effect makes and no object has
     /// printed ([CR 603.7](https://yawgatog.com/resources/magic-rules/#R6037)): "An effect
     /// may create a delayed triggered ability that can do something at a later time." It is
@@ -450,6 +456,7 @@ impl Trigger {
             event,
             subject,
             whose: Players::EachPlayer,
+            batched: false,
             delayed: false,
             next_turn: false,
             exact_turn: false,
@@ -484,6 +491,15 @@ impl Trigger {
     /// "Whenever [whose] become the monarch", "whenever [whose] take the initiative".
     pub const fn takes(designation: crate::PlayerDesignation, whose: Players) -> Trigger {
         Trigger::of(TriggerEvent::Takes(designation), Subject::A(Filter::Any)).whose(whose)
+    }
+
+    /// "Whenever one or more" objects match a dies, leaves, or graveyard arrival event.
+    #[must_use]
+    pub const fn batched(self) -> Trigger {
+        Trigger {
+            batched: true,
+            ..self
+        }
     }
 
     /// "Whenever one or more [creatures] deal combat damage to [whose]", once for each

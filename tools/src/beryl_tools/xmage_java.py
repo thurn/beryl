@@ -126,6 +126,16 @@ def entering_counters(oracle: str, kind: str) -> int:
     return NUMBER_WORDS.get(found.group(1), 0) if found else 0
 
 
+def trigger_order_choice(
+    card: str, prefix: str, *, keyword: bool, batched: bool
+) -> str:
+    """The complete structured choice expected by BerylScenarioTest.chooseTriggeredAbility."""
+    if keyword:
+        return f"beryl-trigger\t{card}\tpaid\tits {prefix.lower()} cost was paid"
+    mode = "batched" if batched else "text"
+    return f"beryl-trigger\t{card}\t{mode}\t{prefix}"
+
+
 def xmage_zone(zone: str) -> str:
     """Beryl's zone as the name of XMage's `Zone` constant, which calls exile `EXILED`."""
     return "EXILED" if zone == "Exile" else zone.upper()

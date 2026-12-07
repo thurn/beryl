@@ -42,6 +42,7 @@ enum Recipe {
     DrawFromShortLibrary(Seat),
     DrawWithSmallHand(Seat, u8),
     Discard(Seat, Filter),
+    MillBatch(Seat, Filter),
     GainLife(Seat),
     LoseLife(Seat, u8),
     ExileCreature,
@@ -293,13 +294,19 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
     }
 }
 
-/// The recipes of a card put into a graveyard from `from`, or from anywhere: its source dying,
-/// or a card discarded. No recipe yet mills a library, so a card whose trigger needs one shows
-/// it in scenarios of its own.
+/// A graveyard arrival can follow a permanent dying, a discard, or a batch of cards milled.
 fn graveyard(event: Trigger, from: Option<Zone>, filter: Filter) -> Vec<Recipe> {
     match from {
         None | Some(Zone::Battlefield) if matches!(event.subject, Subject::This) => {
             vec![Recipe::RemoveSource, Recipe::Destroy(P1)]
+        }
+        None if event.batched => {
+            let mut recipes = on(event, |player| Recipe::Discard(player, filter));
+            recipes.extend(on(event, |player| Recipe::MillBatch(player, filter)));
+            recipes
+        }
+        Some(Zone::Library) if event.batched => {
+            on(event, |player| Recipe::MillBatch(player, filter))
         }
         None | Some(Zone::Hand) => on(event, |player| Recipe::Discard(player, filter)),
         Some(_) => Vec::new(),

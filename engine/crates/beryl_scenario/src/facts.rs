@@ -74,6 +74,9 @@ pub struct AbilityFacts {
     /// A triggered ability's event.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trigger: Option<String>,
+    /// Whether the ability triggers once for a simultaneous group of matching zone changes.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub batched_trigger: bool,
     /// This ability is printed in the previous ability's Oracle paragraph.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub shares_paragraph: bool,
@@ -366,6 +369,7 @@ fn ability_facts(index: String, ability: &Ability) -> AbilityFacts {
         restricted: ability.spend().is_some(),
         once_each_turn: ability.is_once_each_turn(),
         trigger: ability.trigger().map(|trigger| variant(&trigger.event)),
+        batched_trigger: ability.trigger().is_some_and(|trigger| trigger.batched),
         shares_paragraph: ability.shares_paragraph(),
         trigger_if_paid: match ability.condition() {
             Some(Condition::Paid(kind)) if ability.trigger().is_some() => Some(format!("{kind:?}")),

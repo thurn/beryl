@@ -28,7 +28,7 @@ use crate::ids::{Seat, SlotId};
 use crate::layout::{Layout, Queue, Small};
 use crate::replacement;
 use crate::stack::trigger;
-use crate::state::{AttackTarget, CounterKind, Memo, ObjectRef, State, Tracker, Zone};
+use crate::state::{AttackTarget, CounterKind, Memo, State, Tracker, Zone};
 use crate::table::{Capability, GameTable};
 use crate::zone::Place;
 use crate::zones::piles;
@@ -42,6 +42,9 @@ pub(crate) use shared::move_batch_to_by;
 pub use shared::move_one_by;
 use shared::{assert_none_taken, claim_taken, disown_unmoved, match_shared, putters};
 pub(crate) use tapping::{set_tapped, untap};
+
+mod moved_triggers;
+use moved_triggers::zone_change;
 
 /// How a permanent enters, as decided by whatever puts it onto the battlefield, before the
 /// replacement effects of §8.2 apply.
@@ -521,6 +524,14 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
             match_shared(s, t, moves.as_slice(), putters.as_slice(), reasons, place)?;
         }
     }
+    if t.can(Capability::BatchedZoneTriggers) {
+        moved_triggers::match_moved(
+            s,
+            t,
+            moves.as_slice(),
+            putters.as_ref().map(Queue::as_slice),
+        )?;
+    }
     if !arrived.is_empty() && t.can(Capability::Saga) {
         crate::saga::match_arrivals(s, t, arrived.as_slice())?;
     }
@@ -528,35 +539,6 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
         return_exiled(s, t, sink, returning)?;
     }
     Ok(())
-}
-
-/// The zone-change event of `object`, in `slot`, moving from `from` to `to` in a batch moved
-/// for `reasons` to `place`.
-#[inline]
-fn zone_change<L: Layout>(
-    reasons: MoveReasons<'_, L::Slot>,
-    place: Place,
-    slot: L::Slot,
-    object: ObjectRef<L>,
-    from: Zone,
-    to: Zone,
-    multiplicity: L::Multiplicity,
-) -> Event<L> {
-    Event::ZoneChange {
-        object,
-        from,
-        to,
-        reason: reasons.for_slot(slot),
-        // see [CR 400.2](https://yawgatog.com/resources/magic-rules/#R4002): "Public zones
-        // are zones in which all players can see the cards' faces" including the stack.
-        // Keep the end chosen for a spell, even when the library was empty.
-        library_top: match (from, to, place) {
-            (Zone::Stack, Zone::Library, Place::Top) => Some(true),
-            (Zone::Stack, Zone::Library, Place::Bottom) => Some(false),
-            _ => None,
-        },
-        multiplicity,
-    }
 }
 
 /// The cards of merged or melded permanents among `moves` going to a graveyard or library,

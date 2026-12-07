@@ -358,6 +358,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ("triggers", names::HARMONIC_SLIVER, triggers::GRANTED_ENTERS),
     (
         "triggers",
+        names::SIDISI_BROOD_TYRANT,
+        triggers::ONE_OR_MORE_MILLED,
+    ),
+    (
+        "triggers",
         names::AGATHAS_SOUL_CAULDRON,
         triggers::REFLEXIVE,
     ),

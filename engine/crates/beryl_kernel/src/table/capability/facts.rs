@@ -17,6 +17,9 @@ pub(super) fn facts_read_by(ability: &Ability) -> Capabilities {
     if ability.is_once_each_turn() {
         found |= Capability::AbilityUsedThisTurn.bit();
     }
+    if ability.trigger().is_some_and(|trigger| trigger.batched) {
+        found |= Capability::BatchedZoneTriggers.bit();
+    }
     if ability.copies_permanent_source() {
         found |= Capability::CopiesPermanentSource.bit();
     }

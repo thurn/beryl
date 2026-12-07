@@ -78,6 +78,8 @@ pub enum Malformed {
     /// [`Effect::GrantTrigger`] of an ability whose trigger states no duration
     /// ([`crate::Trigger::until`]), or an [`Effect::Delay`] of one that does.
     Delayed,
+    /// A batched trigger must listen for a supported zone change with a plural subject.
+    BatchedTrigger,
     /// [`Amount::Carried`] or [`Objects::Carried`] in an ability that is not a delayed
     /// triggered ability: no effect made it, so it carries nothing.
     Carried,
@@ -235,6 +237,9 @@ impl Malformed {
             }
             Malformed::CastBefore => {
                 "`Amount::SpellsCastBefore` works only in a \"when you cast this spell\" trigger (`TriggerEvent::Casts` with `Subject::This`): move the instruction there"
+            }
+            Malformed::BatchedTrigger => {
+                "a batched trigger needs a filtered subject and a supported zone-change event"
             }
             Malformed::TriggeredOn => {
                 "`Objects::TriggeredOn` needs a triggered ability, and `ExileMatch::SharesTypeWithTriggeringSpell` a cast trigger: move the instruction into one"

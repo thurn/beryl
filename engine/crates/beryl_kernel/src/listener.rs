@@ -132,9 +132,8 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
     let kind = classified.kind();
     let (about, has_player) = match classified {
         ClassifiedTrigger::Enters(EntersTrigger::Enters | EntersTrigger::EntersUntapped)
-        | ClassifiedTrigger::Dies
-        | ClassifiedTrigger::Leaves
         | ClassifiedTrigger::TurnedFaceUp => (About::Either, false),
+        ClassifiedTrigger::Dies | ClassifiedTrigger::Leaves => (About::Either, trigger.batched),
         ClassifiedTrigger::Attack(AttackTrigger::Attacks)
         | ClassifiedTrigger::Block
         | ClassifiedTrigger::Damage(DamageTrigger::DealsDamage)

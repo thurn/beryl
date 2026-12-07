@@ -430,6 +430,27 @@ pub(super) fn open_recipe(def: &'static CardDef, place: Place, recipe: Recipe) -
             }
             out
         }
+        Recipe::MillBatch(player, filter) => {
+            let mut out = new("mill matching cards together");
+            let candidates = props::ALL
+                .iter()
+                .map(|prop| prop.card)
+                .chain([names::ISLAND]);
+            let card = candidates.filter_map(|name| CARDS.get(name)).find(|card| {
+                card.name != def.name && matches(filter, card, player, Zone::Graveyard)
+            })?;
+            let mut library = vec![card.name; 2];
+            library.extend(&[names::ISLAND; 3]);
+            if player == P1 {
+                // The draw for the turn happens before this player's mill spell.
+                library.insert(0, names::ISLAND);
+            }
+            out.start = out.start.library(player, Vec::leak(library));
+            out.permanent(player, names::ISLAND);
+            out.own_turn(player);
+            out.cast(def, player, names::MENTAL_NOTE);
+            out
+        }
         Recipe::Discard(player, filter) => {
             let mut out = new("draw and discard");
             let partner = names::JACE_VRYNS_PRODIGY;

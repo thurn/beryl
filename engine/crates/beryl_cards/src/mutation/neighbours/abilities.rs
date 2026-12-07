@@ -351,6 +351,17 @@ fn triggers(trigger: &Trigger, ability: &Ability) -> Vec<(&'static str, Kind, St
             },
         ),
     ];
+    if trigger.batched {
+        out.push((
+            "trigger frequency",
+            Kind::TriggerFrequency,
+            "one per matching object".to_owned(),
+            Trigger {
+                batched: false,
+                ..*trigger
+            },
+        ));
+    }
     if let Some(number) = trigger.cast_number {
         use beryl_card::CastNumber;
         let other = match number {

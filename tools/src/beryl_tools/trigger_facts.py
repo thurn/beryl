@@ -17,6 +17,12 @@ TRIGGER_START: re.Pattern[str] = re.compile(r"^(When|Whenever|At) (this \w+|.+?)
 THIS_TRIGGER: re.Pattern[str] = re.compile(r"^(When|Whenever|At) this \w+ ")
 
 
+def is_batched_trigger(cards: Cards, card: str, index: int) -> bool:
+    """Whether this ability listens once for a simultaneous group of zone changes."""
+    ability = cards.ability(card, "Own", index)
+    return ability is not None and ability.get("batched_trigger") is True
+
+
 def xmage_trigger_text(text: str, card: str) -> str:
     """XMage uses {this} for a trigger that names its own card or uses its short name."""
     names = {card, card.partition(", ")[0]}
@@ -52,7 +58,11 @@ def first_trigger_text(cards: Cards, card: str) -> str | None:
     written = next((p for p in paragraphs if TRIGGER_START.match(p)), None)
     if written is None:
         raise Unsupported(f"ordering two triggers of {card} on one event")
-    text = TRIGGER_START.sub(r"\1 {this} ", written, count=1)
+    text = (
+        xmage_trigger_text(written, card)
+        if repeated[0].get("batched_trigger")
+        else TRIGGER_START.sub(r"\1 {this} ", written, count=1)
+    )
     trigger, comma, rest = text.partition(", ")
     if not comma:
         raise Unsupported(f"ordering two triggers of {card} on one event")
@@ -90,3 +100,19 @@ def trigger_selector(cards: Cards, card: str, index: int) -> tuple[str, bool]:
         if not any(p.startswith(prefix) for p in other):
             return prefix, False
     raise Unsupported(f"distinguishing trigger {index} of {card} by text")
+
+
+def forge_trigger_pick(cards: Cards, pick: dict[str, object]) -> dict[str, object]:
+    """Add the keyword or text the Forge harness uses to identify this trigger."""
+    card = cast(str, pick["card"])
+    index = cast(int, pick["ability"])
+    selector, keyword = trigger_selector(cards, card, index)
+    pick = dict(pick)
+    if keyword:
+        pick["keyword"] = selector
+    else:
+        pick["text"] = selector
+        if is_batched_trigger(cards, card, index):
+            pick["batched_trigger"] = True
+        pick["named_text"] = THIS_TRIGGER.sub(rf"\1 {card} ", selector)
+    return pick

@@ -206,3 +206,68 @@ pub const REFLEXIVE: &[Scenario] = &[
             ME.counters(props::VANILLA.card, CounterKind::PlusOne, 0),
         ]),
 ];
+
+const SIDISI: &str = names::SIDISI_BROOD_TYRANT;
+const ZOMBIE: &str = "Zombie Token";
+
+/// Three creature cards in one mill give Sidisi one trigger and one Zombie.
+pub const ONE_OR_MORE_MILLED: &[Scenario] = &[
+    Scenario::new("Sidisi creates one Zombie for three creatures milled together")
+        .battlefield(
+            P0,
+            &[names::ISLAND, names::SWAMP, names::FOREST, names::FOREST],
+        )
+        .hand(P0, &[SIDISI])
+        .library(P0, &[props::VANILLA.card; 3])
+        .actions(&[
+            ME.casts(SIDISI),
+            Resolve,
+            Resolve,
+            ME.has(Zone::Graveyard, props::VANILLA.card, 3),
+            stack(1),
+            Resolve,
+            ME.controls(ZOMBIE, 1),
+        ]),
+    Scenario::new("Sidisi ignores noncreature cards milled together")
+        .battlefield(
+            P0,
+            &[names::ISLAND, names::SWAMP, names::FOREST, names::FOREST],
+        )
+        .hand(P0, &[SIDISI])
+        .library(P0, &[props::INSTANT.card; 3])
+        .actions(&[
+            ME.casts(SIDISI),
+            Resolve,
+            Resolve,
+            ME.has(Zone::Graveyard, props::INSTANT.card, 3),
+            stack(0),
+            ME.controls(ZOMBIE, 0),
+        ]),
+    Scenario::new("Sidisi triggers for a creature found below the top of the library")
+        .interaction(&[names::ENTOMB])
+        .battlefield(P0, &[SIDISI, names::SWAMP])
+        .hand(P0, &[names::ENTOMB])
+        .library(P0, &[names::ISLAND, props::VANILLA.card])
+        .actions(&[
+            ME.casts(names::ENTOMB),
+            Resolve,
+            ME.picks(props::VANILLA.card),
+            stack(1),
+            Resolve,
+            ME.controls(ZOMBIE, 1),
+        ]),
+    Scenario::new("Sidisi ignores a creature put into the graveyard from the battlefield")
+        .interaction(&[names::GET_LOST])
+        .battlefield(
+            P0,
+            &[SIDISI, props::VANILLA.card, names::PLAINS, names::PLAINS],
+        )
+        .hand(P0, &[names::GET_LOST])
+        .actions(&[
+            ME.casts(names::GET_LOST),
+            ME.targets(props::VANILLA.card),
+            Resolve,
+            ME.has(Zone::Graveyard, props::VANILLA.card, 1),
+            stack(0),
+        ]),
+];

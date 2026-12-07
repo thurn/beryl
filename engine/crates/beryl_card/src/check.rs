@@ -17,19 +17,20 @@ use crate::ability::{Ability, Behavior};
 use crate::continuous::{LayerSpec, Modification, Rewrite};
 use crate::cost::{CastingKind, CastingOption, Chosen, Cost, CostAction, CostPart, Measure};
 use crate::definition::{CardDef, Face, FaceUse, Shape};
-use crate::effect::{Amount, Branches, Condition, CopyChange, Effect, Objects, Players};
+use crate::effect::{Amount, Branches, Condition, CopyChange, Effect, Objects};
 use crate::filter::Filter;
 use crate::ids::Zone;
 use crate::index::SpecIx;
 use crate::target::TargetKind;
-use crate::trigger::{Subject, Trigger, TriggerEvent};
 
 mod casting;
+mod expressions;
 mod instruction;
 mod malformed;
 mod modifications;
 mod movement;
 mod rooms;
+mod trigger;
 mod whole;
 pub use malformed::Malformed;
 use movement::{Moved, moved_by};
@@ -234,6 +235,9 @@ struct Scope<'a> {
 
 impl Scope<'_> {
     const fn ability(self) -> Checked {
+        if let Err(error) = trigger::check(self.ability) {
+            return Err(error);
+        }
         if let Some(modal) = self.ability.modes() {
             let mut checked = match modal.extra {
                 Some(extra) => Scope {
@@ -591,94 +595,6 @@ impl Scope<'_> {
             Objects::Everywhere(_) => Err(Malformed::Everywhere),
             Objects::Other(objects) | Objects::ExceptThose(objects) => self.objects(objects),
             Objects::Matching(objects, filter) => both(self.objects(objects), self.filter(filter)),
-        }
-    }
-
-    const fn players(self, players: &Players) -> Checked {
-        match players {
-            Players::You
-            | Players::EachOpponent
-            | Players::EachPlayer
-            | Players::Enchanted
-            | Players::SubgameNonwinners => Ok(()),
-            Players::Target(target) => match self.target(*target) {
-                Some(TargetKind::Player | TargetKind::PermanentOrPlayer) => Ok(()),
-                Some(
-                    TargetKind::Permanent
-                    | TargetKind::Spell
-                    | TargetKind::SpellOrPermanent
-                    | TargetKind::GraveyardCard
-                    | TargetKind::Ability
-                    | TargetKind::ActivatedAbility
-                    | TargetKind::TriggeredAbility,
-                )
-                | None => Err(Malformed::Target),
-            },
-            Players::ControllerOf(objects) | Players::OwnerOf(objects) => {
-                both(self.kept(objects), self.objects(objects))
-            }
-            Players::EachOther(players) => self.players(players),
-            Players::ThatPlayer if self.for_a_player => Ok(()),
-            Players::ThatPlayer => match self.ability.trigger() {
-                Some(trigger) if trigger.event.names_a_player() => Ok(()),
-                _ => Err(Malformed::ThatPlayer),
-            },
-            Players::DefendingPlayer => match self.ability.trigger() {
-                Some(trigger) if trigger.records_defending_player() => Ok(()),
-                _ => Err(Malformed::DefendingPlayer),
-            },
-        }
-    }
-
-    const fn amount(self, amount: &Amount) -> Checked {
-        match amount {
-            Amount::Fixed(_) | Amount::X | Amount::ThatMany | Amount::ColorsSpent => Ok(()),
-            Amount::Carried => match self.ability.trigger() {
-                Some(trigger) if trigger.delayed => Ok(()),
-                Some(Trigger {
-                    event: TriggerEvent::DealsDamage,
-                    ..
-                }) => Ok(()),
-                _ => Err(Malformed::Carried),
-            },
-            Amount::SpellsCastBefore => match self.ability.trigger() {
-                Some(Trigger {
-                    event: TriggerEvent::Casts,
-                    subject: Subject::This,
-                    ..
-                }) => Ok(()),
-                _ => Err(Malformed::CastBefore),
-            },
-            Amount::Count(objects) | Amount::CardTypesAmong(objects) => self.objects(objects),
-            Amount::DividedBy { by: 0, .. } => Err(Malformed::ZeroDivisor),
-            Amount::DividedBy { of: amount, .. }
-            | Amount::Times(_, amount)
-            | Amount::Plus(_, amount)
-            | Amount::Half { of: amount, .. } => self.amount(amount),
-            Amount::Life(players)
-            | Amount::Devotion { players, .. }
-            | Amount::PlayerCounters(players, _)
-            | Amount::ThoseOf(players)
-            | Amount::SpellsCast(players)
-            | Amount::SpellsCastThisGame(players)
-            | Amount::CardsDrawn(players) => self.players(players),
-            Amount::Most(players, amount) => both(self.players(players), self.amount(amount)),
-            Amount::PlayersWho(players, condition) => {
-                both(self.players(players), self.condition(condition))
-            }
-            Amount::If {
-                condition,
-                then,
-                otherwise,
-            } => both(
-                self.condition(condition),
-                both(self.amount(then), self.amount(otherwise)),
-            ),
-            Amount::Power(objects)
-            | Amount::Toughness(objects)
-            | Amount::ManaValue(objects)
-            | Amount::Counters(objects, _)
-            | Amount::ManaSpent(objects) => both(self.kept(objects), self.objects(objects)),
         }
     }
 

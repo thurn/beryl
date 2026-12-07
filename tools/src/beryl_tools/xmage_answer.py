@@ -6,7 +6,12 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, cast
 
 from .card_facts import Json, Unsupported
-from .trigger_facts import first_trigger_text, trigger_selector, xmage_trigger_text
+from .trigger_facts import (
+    first_trigger_text,
+    is_batched_trigger,
+    trigger_selector,
+    xmage_trigger_text,
+)
 from .xmage_java import (
     ANOTHER_CARD,
     CHOICE_KINDS,
@@ -16,6 +21,7 @@ from .xmage_java import (
     java_string,
     offered_cast_choices,
     return_cost_choice,
+    trigger_order_choice,
 )
 from .xmage_trace import Position, TAPPED_FOR_A_SPELL
 
@@ -230,14 +236,14 @@ def queue_answer(
     ):
         exporter.combat.answer(exporter, action, p)
     elif kind == "TriggerOrder" and what == "Trigger" and card:
-        selector, keyword = trigger_selector(
-            exporter.cards, card, cast(int, pick["ability"])
+        index = cast(int, pick["ability"])
+        selector, keyword = trigger_selector(exporter.cards, card, index)
+        text = trigger_order_choice(
+            card,
+            selector if keyword else xmage_trigger_text(selector, card),
+            keyword=keyword,
+            batched=is_batched_trigger(exporter.cards, card, index),
         )
-        if keyword:
-            text = f"beryl-trigger\t{card}\tpaid\tits {selector.lower()} cost was paid"
-        else:
-            prefix = xmage_trigger_text(selector, card)
-            text = f"beryl-trigger\t{card}\ttext\t{prefix}"
         exporter.emit(f"setChoice({who}, {java_string(text)});")
     elif kind == "TriggerOrder" and card:
         text = first_trigger_text(exporter.cards, card) or p.object_name(card)

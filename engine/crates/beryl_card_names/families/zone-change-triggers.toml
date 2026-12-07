@@ -1,0 +1,14 @@
+# Sidisi's mill ability frequently moves several cards into a graveyard together.
+# Forests and Swamps let both decks cast it.
+[present-cost]
+ratio = 1.25
+board-groups = [
+    ["Sidisi, Brood Tyrant"],
+]
+swaps = [
+    [1, "Sidisi, Brood Tyrant", "Beza, the Bounding Spring"],
+    [1, "Sidisi, Brood Tyrant", "Jace, the Mind Sculptor"],
+    [1, "Sidisi, Brood Tyrant", "Trinket Mage"],
+    [4, "Forest", "Plains"],
+    [4, "Swamp", "Island"],
+]

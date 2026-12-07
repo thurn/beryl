@@ -33,7 +33,7 @@ from .card_facts import (
     made_by,
     named_cards,
 )
-from .trigger_facts import THIS_TRIGGER, trigger_selector
+from .trigger_facts import forge_trigger_pick
 
 HARNESS: Path = paths.TOOLS / "oracles" / "BerylForgeHarness.java"
 HARNESS_CLASS = "beryl.BerylForgeHarness"
@@ -365,16 +365,7 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
         if action["kind"] == "ChooseUpTo" and pick["pick"] == "Cast":
             raise Unsupported("casting while searching a library")
         if action["kind"] == "TriggerOrder" and pick["pick"] == "Trigger":
-            card = cast(str, pick["card"])
-            selector, keyword = trigger_selector(
-                cards, card, cast(int, pick["ability"])
-            )
-            pick = dict(pick)
-            if keyword:
-                pick["keyword"] = selector
-            else:
-                pick["text"] = selector
-                pick["named_text"] = THIS_TRIGGER.sub(rf"\1 {card} ", selector)
+            pick = forge_trigger_pick(cards, pick)
         if action["kind"] == "CastOffer" and pick["pick"] == "Cast":
             card = cast(str, pick["card"])
             if pick["face"] != 0:

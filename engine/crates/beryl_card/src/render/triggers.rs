@@ -168,6 +168,11 @@ impl Ctx {
 
     /// A trigger whose subject is the object the event happens to or the object that acts.
     fn object_trigger_text(&mut self, trigger: &Trigger) -> String {
+        if trigger.batched
+            && let Some(subject) = self.batched_subject(trigger, Kind::Permanent)
+        {
+            return format!("whenever {subject} {}", self.event_verb(trigger));
+        }
         let (word, subject) = match trigger.subject {
             Subject::This => (
                 if matches!(
@@ -217,7 +222,9 @@ impl Ctx {
             {
                 "is put into a graveyard from the battlefield".to_owned()
             }
+            TriggerEvent::Dies if trigger.batched => "die".to_owned(),
             TriggerEvent::Dies => "dies".to_owned(),
+            TriggerEvent::Leaves if trigger.batched => "leave the battlefield".to_owned(),
             TriggerEvent::Leaves => "leaves the battlefield".to_owned(),
             TriggerEvent::Attacks
                 if matches!(trigger.subject, Subject::AttackingYouOrYourPlaneswalkers) =>
@@ -286,15 +293,18 @@ impl Ctx {
     /// from your library", "whenever an instant or sorcery card leaves your graveyard".
     fn graveyard_trigger_text(&mut self, trigger: &Trigger) -> String {
         let kind = Kind::Card(None);
-        let (word, card) = match trigger.subject {
-            Subject::A(filter) => ("whenever", self.noun(filter, kind).indefinite(kind)),
-            Subject::Another(filter) => (
-                "whenever",
-                format!("another {}", self.noun(filter, kind).singular(kind)),
-            ),
-            Subject::This | Subject::AttachedTo | Subject::AttackingYouOrYourPlaneswalkers => {
-                ("when", self.this.clone())
-            }
+        let (word, card) = match self.batched_subject(trigger, kind) {
+            Some(card) => ("whenever", card),
+            None => match trigger.subject {
+                Subject::A(filter) => ("whenever", self.noun(filter, kind).indefinite(kind)),
+                Subject::Another(filter) => (
+                    "whenever",
+                    format!("another {}", self.noun(filter, kind).singular(kind)),
+                ),
+                Subject::This | Subject::AttachedTo | Subject::AttackingYouOrYourPlaneswalkers => {
+                    ("when", self.this.clone())
+                }
+            },
         };
         let graveyard = format!("{} graveyard", self.zone_owner(trigger.whose));
         let TriggerEvent::PutIntoGraveyard { from } = trigger.event else {
@@ -323,7 +333,31 @@ impl Ctx {
                 format!("{whose} {}", zone_name(zone))
             }
         };
-        format!("{word} {card} is put into {graveyard} from {from}")
+        let verb = if trigger.batched { "are" } else { "is" };
+        format!("{word} {card} {verb} put into {graveyard} from {from}")
+    }
+
+    /// The plural subject of a trigger that counts a simultaneous zone change once.
+    fn batched_subject(&mut self, trigger: &Trigger, kind: Kind) -> Option<String> {
+        if !trigger.batched {
+            return None;
+        }
+        let (other, filter) = match trigger.subject {
+            Subject::A(filter) => ("", filter),
+            Subject::Another(filter) => ("other ", filter),
+            Subject::This | Subject::AttachedTo | Subject::AttackingYouOrYourPlaneswalkers => {
+                return None;
+            }
+        };
+        let whose = match (trigger.event, trigger.whose) {
+            (TriggerEvent::Dies | TriggerEvent::Leaves, Players::You) => " you control",
+            (TriggerEvent::Dies | TriggerEvent::Leaves, Players::EachOpponent) => {
+                " your opponents control"
+            }
+            _ => "",
+        };
+        let objects = self.noun(filter, kind).plural(kind);
+        Some(format!("one or more {other}{objects}{whose}"))
     }
 
     /// The player a trigger is about, and whether the verb after takes an "s": "you",

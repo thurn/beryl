@@ -367,13 +367,14 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
             String choice = choices.isEmpty() ? "" : choices.get(0);
             if (choice.startsWith("beryl-trigger\t")) {
                 String[] selector = choice.split("\t", 4);
-                String expected = selector[3].toLowerCase(Locale.ROOT);
+                boolean batched = selector[2].equals("batched");
+                String expected = triggerRule(selector[3], batched);
                 List<TriggeredAbility> matches = abilities.stream().filter(ability -> {
                     MageObject source = ability.getSourceObject(game);
                     if (source == null || !source.getName().equals(selector[1])) {
                         return false;
                     }
-                    String rule = ability.toString().toLowerCase(Locale.ROOT);
+                    String rule = triggerRule(ability.toString(), batched);
                     return selector[2].equals("paid") ? rule.contains(expected) : rule.startsWith(expected);
                 }).collect(Collectors.toList());
                 Assert.assertEquals("Expected one trigger matching " + choice + " among " + abilities,
@@ -390,6 +391,12 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
                 }
             }
             return super.chooseTriggeredAbility(abilities, game);
+        }
+
+        private String triggerRule(String text, boolean batched) {
+            String lower = text.toLowerCase(Locale.ROOT);
+            return batched ? lower.strip().replaceAll("\\s+", " ").replaceFirst("^whenever ", "when ")
+                    : lower;
         }
 
         /** XMage can ask for one mana with either a color choice or a distribution. */

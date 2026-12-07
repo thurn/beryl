@@ -7,18 +7,21 @@
 //! Implements: none. Matches triggers under the rules declared by its parent module.
 
 use super::{
-    ability, away, away_controllers, fire, fire_through, keep_last_known, look_back,
-    look_back_kinds, of_permanent,
+    ability, away, away_controllers, keep_last_known, look_back, look_back_kinds, of_permanent,
 };
-use crate::card::{FaceAbility, FaceIx};
+use crate::card::{FaceAbility, FaceIx, Trigger, Words};
 use crate::fixed::Full;
+use crate::game::designations;
+use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
-use crate::replacement::event::MatchedEvent;
+use crate::query::Copiable;
+use crate::replacement::event::EventKind;
 use crate::state::{AbilityMask, AbilityRef, Flag, State, TriggeredAbility, Zone};
 use crate::table::GameTable;
+use beryl_card::PlayerDesignation;
 use beryl_kernel::listener;
 
-/// Matches `e`, an event of kind `k`, against the triggered abilities that copy exceptions give
+/// Visits the listeners of kind `k` among the triggered abilities that copy exceptions give
 /// the permanents that are copies ([`Copiable::given_abilities`]), in the order of the
 /// battlefield (see [CR 707.9a]): "This ability becomes part of the copiable values for the copy,
 /// along with any other abilities that were copied." No face of a copy's definition lists such
@@ -46,9 +49,14 @@ use beryl_kernel::listener;
 pub(super) fn match_given<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
-    e: &MatchedEvent<L>,
+    k: EventKind,
+    visit: &mut impl FnMut(
+        &mut State<L>,
+        &Trigger,
+        AbilityRef<L, TriggeredAbility>,
+        Option<Words>,
+    ) -> Result<(), Full>,
 ) -> Result<(), Full> {
-    let k = e.kind();
     for i in 0..s.battlefield().len() {
         let slot = s.battlefield()[i];
         if !s.object(slot).flags().has(Flag::Copy) {
@@ -64,7 +72,7 @@ pub(super) fn match_given<L: Layout>(
             };
             let listens = listener::listens_to(trigger, a.zones());
             if matches!(listens, Ok(Some(kind)) if kind == k) {
-                fire(s, t, trigger, of, e)?;
+                visit(s, trigger, of, None)?;
             }
         }
         for (card, face) in values.merged_faces(t) {
@@ -73,7 +81,7 @@ pub(super) fn match_given<L: Layout>(
                 let ability_def = &t.def(card).face(face).abilities[l.ability.index()];
                 if crate::objects::designation::available(s, slot, ability_def) {
                     let ability = TriggeredAbility::own(l.ability);
-                    fire(s, t, l.trigger, AbilityRef { ability, ..of }, e)?;
+                    visit(s, l.trigger, AbilityRef { ability, ..of }, None)?;
                 }
             }
         }
@@ -81,7 +89,7 @@ pub(super) fn match_given<L: Layout>(
     Ok(())
 }
 
-/// Matches `e`, an event of kind `k`, against the triggered abilities that continuous effects
+/// Visits the listeners of kind `k` among the triggered abilities that continuous effects
 /// grant the permanents on the battlefield, in the order of the battlefield and, for each
 /// permanent, of the rows of the table of grants it has ([`State::grant_rows`]). A permanent
 /// "has" each such ability (see [CR 613.1f]): "Layer 6: Ability-adding effects, keyword
@@ -102,9 +110,14 @@ pub(super) fn match_given<L: Layout>(
 pub(super) fn match_granted<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
-    e: &MatchedEvent<L>,
+    k: EventKind,
+    visit: &mut impl FnMut(
+        &mut State<L>,
+        &Trigger,
+        AbilityRef<L, TriggeredAbility>,
+        Option<Words>,
+    ) -> Result<(), Full>,
 ) -> Result<(), Full> {
-    let k = e.kind();
     let mut listening = 0;
     for (i, row) in s.grant_rows().iter().enumerate() {
         if !row.is_lent()
@@ -128,7 +141,7 @@ pub(super) fn match_granted<L: Layout>(
                 .expect("a listening grant");
             let ability = TriggeredAbility::of(FaceAbility::Grant(row.grant));
             let of = of_permanent(s, slot, row.card, FaceIx::FRONT, ability);
-            fire_through(s, t, l.trigger, of, e, Some(s.grant_words(row)))?;
+            visit(s, l.trigger, of, Some(s.grant_words(row)))?;
         }
     }
     Ok(())
@@ -161,7 +174,7 @@ pub(super) fn look_back_merged<L: Layout>(
         for (card, face) in values.merged_faces(t) {
             let of = of_permanent(s, slot, card, face, TriggeredAbility::default());
             for kind in look_back_kinds(to) {
-                for l in t.listeners(card, face, kind) {
+                for l in t.listeners(card, face, kind).filter(|l| !l.trigger.batched) {
                     let ability = TriggeredAbility::own(l.ability);
                     look_back(
                         s,
@@ -178,7 +191,7 @@ pub(super) fn look_back_merged<L: Layout>(
     Ok(())
 }
 
-/// Matches `e`, an event of kind `k`, against the abilities of the objects outside the battlefield
+/// Visits the listeners of kind `k` among the abilities of the objects outside the battlefield
 /// that work where they are ([`away`]), once for each of the players who control them
 /// ([`away_controllers`]). Out of line: most games have none.
 #[cold]
@@ -186,9 +199,14 @@ pub(super) fn look_back_merged<L: Layout>(
 pub(super) fn match_away<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
-    e: &MatchedEvent<L>,
+    k: EventKind,
+    visit: &mut impl FnMut(
+        &mut State<L>,
+        &Trigger,
+        AbilityRef<L, TriggeredAbility>,
+        Option<Words>,
+    ) -> Result<(), Full>,
 ) -> Result<(), Full> {
-    let k = e.kind();
     for &slot in s.in_game_order(t, away(s, t))?.iter() {
         let zone = s.object(slot).zone();
         let (card, face) = s.definition(slot).record(t);
@@ -205,7 +223,7 @@ pub(super) fn match_away<L: Layout>(
                         ability,
                         controller,
                     };
-                    fire(s, t, l.trigger, of, e)?;
+                    visit(s, l.trigger, of, None)?;
                 }
             }
         }
@@ -236,7 +254,10 @@ pub(super) fn look_back_away<L: Layout>(
                 let controller = controller.into();
                 for kind in look_back_kinds(to) {
                     for l in t.away_listeners(card, face, kind) {
-                        if l.zones.contains(zone) && s.has_ability(slot, l.ability) {
+                        if !l.trigger.batched
+                            && l.zones.contains(zone)
+                            && s.has_ability(slot, l.ability)
+                        {
                             let ability = TriggeredAbility::own(l.ability);
                             let of = AbilityRef {
                                 source,
@@ -252,6 +273,59 @@ pub(super) fn look_back_away<L: Layout>(
             }
         }
         keep_last_known(s, object, waiting)?;
+    }
+    Ok(())
+}
+
+/// Out of line: matches triggered abilities of player designations (monarch, initiative) in
+/// games that have them.
+#[cold]
+#[inline(never)]
+pub(super) fn visit_designations<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    k: EventKind,
+    visit: &mut impl FnMut(
+        &mut State<L>,
+        &Trigger,
+        AbilityRef<L, TriggeredAbility>,
+        Option<Words>,
+    ) -> Result<(), Full>,
+) -> Result<(), Full> {
+    for designation in PlayerDesignation::ALL {
+        if let Some((holder, card)) = designations::held(s, t, designation) {
+            visit_sourceless(s, t, k, holder, card, visit)?;
+        }
+    }
+    Ok(())
+}
+
+/// Visits the listeners of kind `k` on an emblem or designation.
+pub(super) fn visit_sourceless<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    k: EventKind,
+    controller: Seat,
+    card: L::Card,
+    visit: &mut impl FnMut(
+        &mut State<L>,
+        &Trigger,
+        AbilityRef<L, TriggeredAbility>,
+        Option<Words>,
+    ) -> Result<(), Full>,
+) -> Result<(), Full> {
+    if !Copiable::<L>::of_card(card).may_listen(t).hears(k) {
+        return Ok(());
+    }
+    for l in t.listeners(card, FaceIx::FRONT, k) {
+        let of = AbilityRef {
+            source: None,
+            card,
+            face: FaceIx::FRONT,
+            ability: TriggeredAbility::own(l.ability),
+            controller: controller.into(),
+        };
+        visit(s, l.trigger, of, None)?;
     }
     Ok(())
 }

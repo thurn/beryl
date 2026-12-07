@@ -56,6 +56,8 @@ macro_rules! ench_card {
     };
 }
 
+mod zone_changes;
+
 static INSECT_TOKEN: CardDef = creature_card!("Test Insect Token", &[]);
 static SOLDIER_TOKEN: CardDef = creature_card!("Test Soldier Token", &[]);
 static MONK_TOKEN: CardDef = creature_card!("Test Monk Token", &[Ability::prowess()]);

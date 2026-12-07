@@ -44,6 +44,9 @@ pub(crate) fn match_look_back<L: Layout>(
     ]) {
         if t.can(Capability::LooksBackOnLeaving) {
             match_leaving_triggers(s, t, leaving.clone())?;
+            if t.can(Capability::BatchedZoneTriggers) {
+                match_batched_leaving(s, t, &leaving)?;
+            }
             if t.listens_anywhere().hears(EventKind::LeavesGraveyard) {
                 match_leaving_graveyards(s, t, leaving_graveyards)?;
             }
@@ -111,7 +114,7 @@ fn match_leaving_triggers<L: Layout>(
                 for l in t.listeners(card, face, kind) {
                     // CR 603.10: the game looks back to whether the ability existed just
                     // before the event, as the permanent is now.
-                    if s.has_ability(slot, l.ability) {
+                    if !l.trigger.batched && s.has_ability(slot, l.ability) {
                         let ability = TriggeredAbility::own(l.ability);
                         look_back(
                             s,
@@ -129,6 +132,64 @@ fn match_leaving_triggers<L: Layout>(
             other_zones::look_back_merged(s, t, left, to)?;
         }
         keep_last_known(s, object, waiting)?;
+    }
+    Ok(())
+}
+
+/// Matches each "one or more" listener against the whole set of departing permanents
+/// before any moves (see CR 603.10a). The set is one trigger occurrence (see [CR 603.2c]):
+/// "An ability triggers only once each time its trigger event occurs."
+///
+/// [CR 603.2c]: https://yawgatog.com/resources/magic-rules/#R6032c
+#[cold]
+#[inline(never)]
+fn match_batched_leaving<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    leaving: &(impl Iterator<Item = (L::Slot, Zone)> + Clone),
+) -> Result<(), Full> {
+    for kind in [EventKind::Dies, EventKind::Leaves] {
+        if !t.listens_anywhere().hears(kind)
+            || !leaving
+                .clone()
+                .any(|(_, to)| look_back_kinds(to).any(|happened| happened == kind))
+        {
+            continue;
+        }
+        super::visit_kind(s, t, kind, |s, trigger, of, words| {
+            if !trigger.batched {
+                return Ok(());
+            }
+            let controller = of.controller.seat();
+            let source = of.source.map(|source| source.slot);
+            for (slot, to) in leaving.clone() {
+                let subject = MatchSubject {
+                    state: s,
+                    table: t,
+                    subject: &trigger.subject,
+                    source,
+                    controller,
+                };
+                let player = s.controller(slot);
+                let object = s.object_ref(slot);
+                if !look_back_kinds(to).any(|happened| happened == kind)
+                    || !crate::filter::is_for(&trigger.whose, player, controller)
+                    || !subject.matches(object, || {
+                        words.unwrap_or_else(|| source.map_or(Words::NONE, |slot| s.words_of(slot)))
+                    })
+                {
+                    continue;
+                }
+                let info = TriggerInfo::new(Some(object), player, L::Count::ZERO);
+                if super::zone_batch::queue_batched_zone_trigger(s, t, of, info, words)? {
+                    if let Some(permanent) = s.permanent(object) {
+                        s.record_last_known(permanent)?;
+                    }
+                    break;
+                }
+            }
+            Ok(())
+        })?;
     }
     Ok(())
 }
