@@ -13,6 +13,8 @@ CHECKS = {
     "native-app": "native-app:smoke",
     "client-windows-smoke": "client-windows-smoke:smoke",
     "native-swap": "native-swap:swap",
+    "native-package": "native-package:package",
+    "client-windows-package": "client-windows-package:package",
     "native-ios": "native-ios:simulator-build",
     "native-android": "native-android:arm64-build",
 }
@@ -26,6 +28,19 @@ def desktop() -> None:
 def windows_smoke() -> None:
     if app.smoke(target="windows") != 0:
         raise RuntimeError("Windows desktop smoke under Wine failed")
+
+
+def package() -> None:
+    # Imported here so that only the two package families declare the packers as inputs.
+    from ..client import package_check
+
+    package_check.macos()
+
+
+def windows_package() -> None:
+    from ..client import package_check
+
+    package_check.windows()
 
 
 def swap() -> None:
@@ -48,6 +63,8 @@ RUN: dict[str, Callable[[], None]] = {
     "native-app": desktop,
     "client-windows-smoke": windows_smoke,
     "native-swap": swap,
+    "native-package": package,
+    "client-windows-package": windows_package,
     "native-ios": ios,
     "native-android": android,
 }

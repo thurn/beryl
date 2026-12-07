@@ -128,7 +128,10 @@ def _codesign(
     adhoc = identity == ADHOC_IDENTITY
     redact = () if adhoc else (identity,)
     command = ["/usr/bin/codesign", "--force", "--sign", identity]
-    if runtime:
+    # Hardened runtime turns on library validation, which refuses to load a library whose
+    # signature has no team identifier into a host with none. An ad-hoc signature has none, so
+    # an ad-hoc host could not load its own seed library with it.
+    if runtime and not adhoc:
         command += ["--options", "runtime"]
     command += ["--timestamp=none" if adhoc else "--timestamp", str(target)]
     _run(runner, command, redact=redact)

@@ -244,6 +244,8 @@ def test_adhoc_mode_uses_timestamp_none_and_skips_notarization_and_spctl(
     for cmd in sign_commands:
         assert "--timestamp=none" in cmd
         assert "--timestamp" not in cmd
+        # Library validation would refuse the ad-hoc library in the ad-hoc host.
+        assert "runtime" not in cmd
     tools = {Path(c[0]).name for c in runner.commands}
     assert "xcrun" not in tools
     assert "spctl" not in tools

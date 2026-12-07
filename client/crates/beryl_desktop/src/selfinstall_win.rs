@@ -42,7 +42,7 @@ pub struct InstallPaths {
 
 /// Resolves the per-user install folder, Start-menu shortcut path, and registry key.
 ///
-/// Under `cfg(test)`, `BERYL_TEST_INSTALL_DIR`, `BERYL_TEST_START_MENU_DIR`, and
+/// In a test build or one with `test-hooks`, `BERYL_TEST_INSTALL_DIR`, `BERYL_TEST_START_MENU_DIR`, and
 /// `BERYL_TEST_UNINSTALL_KEY` override those destinations so tests never touch a real install.
 pub fn install_paths() -> Result<InstallPaths, String> {
     let install_dir = test_env_path("BERYL_TEST_INSTALL_DIR").map_or_else(
@@ -76,24 +76,24 @@ pub fn install_paths() -> Result<InstallPaths, String> {
     })
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-hooks"))]
 fn test_env_path(name: &str) -> Option<PathBuf> {
     std::env::var_os(name)
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
 }
 
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "test-hooks")))]
 fn test_env_path(_name: &str) -> Option<PathBuf> {
     None
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-hooks"))]
 fn test_env_string(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|value| !value.is_empty())
 }
 
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "test-hooks")))]
 fn test_env_string(_name: &str) -> Option<String> {
     None
 }

@@ -136,16 +136,37 @@ pub fn maybe_run() -> Result<Outcome, String> {
     }
 
     let installed_exe = win::install_from_reader(&mut file, trailer, &paths)?;
-    std::process::Command::new(&installed_exe)
-        .current_dir(&paths.install_dir)
-        .spawn()
-        .map_err(|error| {
-            format!(
-                "could not start installed host {}: {error}",
-                installed_exe.display()
-            )
-        })?;
+    let mut command = std::process::Command::new(&installed_exe);
+    command.current_dir(&paths.install_dir);
+    start_installed(&mut command, &installed_exe)?;
     Ok(Outcome::Exit)
+}
+
+/// Starts the installed host and leaves it running, as the installer does for a player.
+#[cfg(all(windows, not(feature = "test-hooks")))]
+fn start_installed(command: &mut std::process::Command, exe: &Path) -> Result<(), String> {
+    command
+        .spawn()
+        .map(drop)
+        .map_err(|error| format!("could not start installed host {}: {error}", exe.display()))
+}
+
+/// A `test-hooks` build gives the installed host the installer's own flags and waits for it,
+/// so that a check sees the installed host's output and exit status through the installer's.
+#[cfg(all(windows, feature = "test-hooks"))]
+fn start_installed(command: &mut std::process::Command, exe: &Path) -> Result<(), String> {
+    let status = command
+        .args(std::env::args_os().skip(1))
+        .status()
+        .map_err(|error| format!("could not start installed host {}: {error}", exe.display()))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "the installed host {} exited with {status}",
+            exe.display()
+        ))
+    }
 }
 
 /// Reads the PE header and searches for the 26-byte `BERYLSEED1` trailer before the Authenticode
