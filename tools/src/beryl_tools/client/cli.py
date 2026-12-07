@@ -185,6 +185,7 @@ RECORDING_OPTIONS = {
     "--scale",
     "--tier",
     "--locale",
+    "--font-scale",
     "--at",
     "--do",
     "--from",
@@ -204,12 +205,7 @@ def pack_selection(arguments: list[str]) -> tuple[str, ...]:
     if not arguments or "--help" in arguments or "-h" in arguments:
         return ()
     command, *args = arguments
-    if (
-        command == "test"
-        and "--all" in args
-        or command == "timeline"
-        and "--all" in args
-    ):
+    if command in {"test", "timeline"} and "--all" in args:
         return ("--all",)
     if command == "corpus":
         if "--snapshot" in args or "--against" in args:

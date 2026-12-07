@@ -95,7 +95,7 @@ fn orb(view: &PlayerView, side: Side, input: &HudIn) -> Element {
                 damage,
                 life,
                 side,
-                width * units,
+                Vec2::new(width * units, height * units),
                 (profile.data().hud.incoming, input.data.hud.incoming),
                 input.words,
             )
@@ -200,13 +200,13 @@ const LETHAL_INK: [u8; 4] = [255, 255, 255, 255];
 /// The combat damage `damage` that `side`, at `life`, stands to take, as the web's `Incoming`
 /// writes it ("−3", or "0") on a badge on the rim of their orb toward the table: the upper rim
 /// for the viewer and the lower for the opponent, as `.life-incoming` places it, a fixed
-/// distance right of the middle of the orb's art, which is `orb_width` wide. A phone puts it on
+/// distance right of the middle of the orb's art, whose size is `orb_size`. A phone puts it on
 /// the upper rim for both players, as `.phone-orb .life-incoming` does.
 fn incoming_text(
     damage: i32,
     life: i32,
     side: Side,
-    orb_width: f32,
+    orb_size: Vec2,
     (metrics, style): (Incoming, IncomingStyle),
     words: &Words,
 ) -> Element {
@@ -237,6 +237,14 @@ fn incoming_text(
     if lethal {
         shadows.push(Shadow::new(0.0, 0.0, style.lethal_glow_blur, LETHAL_GLOW));
     }
+    // An upper-rim badge is anchored by its bottom edge so enlarged text grows upward away from
+    // the orb and step stops instead of overlapping them, while staying pixel-identical at 100%.
+    let base_height = text_size * style.line + 2.0 * padding_y;
+    let (inset_top, inset_bottom) = if top < orb_size.y / 2.0 {
+        (None, Some(orb_size.y - (top + base_height)))
+    } else {
+        (Some(top), None)
+    };
     let mut element = text(&label)
         .name(&format!(
             "{damage} combat damage{}",
@@ -250,7 +258,7 @@ fn incoming_text(
         })
         .text_align(TextAlign::Center)
         .position(Position::Absolute)
-        .inset([Some(top), None, None, Some(orb_width / 2.0 + left)])
+        .inset([inset_top, None, inset_bottom, Some(orb_size.x / 2.0 + left)])
         .min_width(min_width)
         .background(fill)
         // `border-radius: 999px`: half the badge's height rounds its ends fully.

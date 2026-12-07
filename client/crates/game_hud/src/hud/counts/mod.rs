@@ -252,27 +252,36 @@ impl CountFloats {
         (table, by): (&Table, i32),
         (number, tint, offset): (NumberLook, Option<[u8; 4]>, Vec2),
     ) {
+        let at = index(side);
         let life_style = table.layout().play.life;
+        let life_size = layer
+            .float_size(floats::LIFE[at])
+            .unwrap_or(Vec2::new(0.0, 2.0 * HALF_LIFE));
+        let title_height = (type_style::TITLE.size * type_style::TITLE.line_height).ceil();
+        let change_size = layer
+            .float_size(floats::LIFE_CHANGE[at])
+            .unwrap_or(Vec2::new(0.0, title_height));
         let (align, drift) = change_placement(
             number,
             (self.change_width(by), side),
             life_style,
             table.data().verbs.count.drift,
+            (life_size, change_size),
         );
         let mut total_offset = offset + drift;
-        // On a short desktop window, the opponent's orb sits near the top edge, so an upward
-        // life-gain drift can push the float above the window (`y < 0`).
-        if life_style.change == LifeChange::BesideOrb {
-            let title_height = (type_style::TITLE.size * type_style::TITLE.line_height).ceil();
-            let height = layer
-                .float_rect(floats::LIFE_CHANGE[index(side)])
-                .map_or(title_height, |rect| rect.height);
+        // On a short desktop window, or on a phone at enlarged font scale, the opponent's orb
+        // sits near the top edge, so an upward life-gain drift can push the float above the
+        // window (`y < 0`).
+        if matches!(
+            life_style.change,
+            LifeChange::BesideOrb | LifeChange::AroundTotal
+        ) {
             total_offset.y = total_offset
                 .y
-                .max(align.y * height - table.life_centre(side).y);
+                .max(align.y * change_size.y - table.life_centre(side).y);
         }
         layer.anchor_float(
-            floats::LIFE_CHANGE[index(side)],
+            floats::LIFE_CHANGE[at],
             HudAnchor::Life(side).at(Vec2::ZERO, align, total_offset),
             FloatLook {
                 opacity: number.opacity,
@@ -506,30 +515,41 @@ fn change_placement(
     (width, side): (usize, Side),
     style: Life,
     drift: f32,
+    (life_size, change_size): (Vec2, Vec2),
 ) -> (Vec2, Vec2) {
     let drift = drift * number.drift;
     let above = number.origin == NumberOrigin::Above;
+    let half_life = HALF_LIFE.max(life_size.y / 2.0);
     let (left, offset, anchor) = match style.change {
-        LifeChange::AroundTotal if above => (0.0, -HALF_LIFE + drift, Vec2::new(0.5, 1.0)),
-        LifeChange::AroundTotal => (0.0, HALF_LIFE + drift, Vec2::new(0.5, 0.0)),
+        LifeChange::AroundTotal if above => (0.0, -half_life + drift, Vec2::new(0.5, 1.0)),
+        LifeChange::AroundTotal => (0.0, half_life + drift, Vec2::new(0.5, 0.0)),
         LifeChange::AwayFromEdge if side == Side::You => {
-            (0.0, -HALF_LIFE - drift.abs(), Vec2::new(0.5, 1.0))
+            (0.0, -half_life - drift.abs(), Vec2::new(0.5, 1.0))
         }
         // The opponent's total stands at the window's top edge with the phase's name under it,
         // so its change floats out to the right of it, clear of a total of three digits.
-        LifeChange::AwayFromEdge => (-2.0 * HALF_LIFE - drift.abs(), 0.0, Vec2::new(0.0, 0.5)),
+        LifeChange::AwayFromEdge => (
+            -(2.0 * HALF_LIFE).max(life_size.x / 2.0) - drift.abs(),
+            0.0,
+            Vec2::new(0.0, 0.5),
+        ),
         LifeChange::BesideOrb => {
             // Measure the gain from the top of the orb art and the loss from its bottom.
             let half = orb::ART[3] * style.orb_scale / 2.0;
-            let height = type_style::TITLE.size * type_style::TITLE.line_height;
-            let wide_loss = !above && width > WIDE_CHANGE;
+            let height =
+                (type_style::TITLE.size * type_style::TITLE.line_height).max(change_size.y);
+            let clear_life = (life_size.x / 2.0).ceil();
+            // A loss wider than two characters, or beside a life total that has grown past
+            // `LIFE_CHANGE_LEFT` at an enlarged font scale, drops below the step stops instead.
+            let wide_loss = !above && (width > WIDE_CHANGE || clear_life > size::LIFE_CHANGE_LEFT);
             if above {
                 // Anchor the gain's bottom above the top row of step stops so taller fonts or
                 // wider numbers never dip into the "Your draw" / "Opponent's draw" toggle.
                 let step_top = -(size::STEP + size::STEP_ROW_GAP / 2.0);
                 let bottom =
                     (-half + size::LIFE_CHANGE_TOP + height).min(step_top - GAIN_CLEARANCE);
-                (size::LIFE_CHANGE_LEFT, bottom + drift, Vec2::new(1.0, 1.0))
+                let left = size::LIFE_CHANGE_LEFT.max(clear_life + GAIN_CLEARANCE);
+                (left, bottom + drift, Vec2::new(1.0, 1.0))
             } else if wide_loss {
                 (
                     size::LIFE_CHANGE_WIDE_LEFT,
