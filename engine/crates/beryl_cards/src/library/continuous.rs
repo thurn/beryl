@@ -389,6 +389,7 @@ pub const GRAVEYARD_GROUPS: &[Scenario] =
     &[
         Scenario::new("The enters trigger reaches seven cards in its controller's graveyard")
             .battlefield(P0, &[names::SWAMP])
+            .battlefield(P1, &[props::FLIER.card])
             .graveyard(P0, &[names::SWAMP; 4])
             .library(P0, &[names::ISLAND; 4])
             .hand(P0, &[names::DARK_MATTER_MANIPULATOR])
@@ -398,5 +399,6 @@ pub const GRAVEYARD_GROUPS: &[Scenario] =
                 ME.pt(names::DARK_MATTER_MANIPULATOR, 1, 2),
                 Resolve,
                 ME.pt(names::DARK_MATTER_MANIPULATOR, 3, 2),
+                THEM.pt(props::FLIER.card, 3, 1),
             ]),
     ];
