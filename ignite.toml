@@ -201,15 +201,15 @@ wordmark = "ignite/wordmark.html"
 # <public_url>/<project>/api/artifacts/<name>, which is where a cloud container's setup script
 # fetches the prebuilt oracles.
 public_url = "https://jarvis.tail4b0774.ts.net"
-# Cloud packs (`cloud-target-<commit>.tar.zst`) are over a gigabyte each and one is built per
-# green commit, so only the newest two stay on the hub to keep them within the artifact budget.
-# The same holds for the release `ignite` binaries (`ignite-linux-<commit>.tar.zst`) of the pack
-# producer, which `tools/cloud/setup.sh` downloads.
-artifact_keep = { cloud-target = 2, ignite-linux = 2 }
-# The hub keeps two packs beside about 1,900 MiB of oracles. A pack is about 2,100 MiB of engine
-# build, 376 MiB of count gate build and, measured on cygnus on 2026-12-04, 4,608 MiB of client
-# build, all compressed: about 6,700 MiB, so two packs and the oracles are about 15,300 MiB. The
-# default budget of 10 GB is too small, and jarvis had 42 GiB free, so the budget is 16 GB.
+# Cloud packs (`cloud-target-<commit>.tar.zst`) are over 2.6 GiB each and one is built per
+# green commit, so only the newest one stays on the hub; cloud workers fetch from the R2 mirror,
+# which keeps older packs until its lifecycle rule deletes them, and keeping one on the hub
+# leaves room for the next upload's temporary file on jarvis's disk. The release `ignite`
+# binaries (`ignite-linux-<commit>.tar.zst`) are ~13 MiB, so the newest two stay.
+artifact_keep = { cloud-target = 1, ignite-linux = 2 }
+# The hub keeps one pack (~2,700 MiB, plus a second temporarily during upload) beside about
+# 1,900 MiB of oracles. The default budget of 10 GB is too small if client builds are ever
+# packed again, so the budget is 16 GB.
 artifact_budget_gb = 16
 
 # A copy of every build artifact in R2, which a cloud container downloads faster and more

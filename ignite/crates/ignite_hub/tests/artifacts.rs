@@ -270,6 +270,10 @@ fn upkeep_keeps_the_newest_three_of_each_kind() {
     let mut deleted = tight.tidy(now).unwrap();
     deleted.sort();
     assert_eq!(deleted, ["oracles-c.tar.zst", "oracles-d.tar.zst"]);
+    // A lowered `[hub] artifact_keep` also prunes on the next upkeep pass.
+    let kept_one = ArtifactFiles::new(dir.clone(), 1_000)
+        .with_keep(BTreeMap::from([("oracles".to_owned(), 0)]));
+    assert_eq!(kept_one.tidy(now).unwrap(), ["oracles-e.tar.zst"]);
     let _ = fs::remove_dir_all(dir);
 }
 

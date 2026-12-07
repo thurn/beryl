@@ -4343,16 +4343,18 @@ setup script, can download them.
   listener.
 - **Budget and removal.** `[hub] artifact_budget_gb` (default 10) caps the
   total, and an upload that would pass it is refused with 507. Upkeep keeps the
-  newest 3 artifacts of each kind, deletes the rest, and over the budget deletes
-  the oldest kept ones except the newest of each kind. It deletes an upload's
-  temporary file once it has not been written for an hour.
+  newest `[hub] artifact_keep` (or 3 when unset) artifacts of each kind, deletes
+  the rest, and over the budget deletes the oldest kept ones except the newest
+  of each kind. It deletes an upload's temporary file once it has not been
+  written for an hour.
 - **Keep rule.** `[hub] artifact_keep` maps a kind to how many of it to keep,
-  such as `{ cloud-target = 2 }`. After an upload of that kind is stored, the
-  oldest artifacts of the kind past the count are deleted with their markers.
-  This keeps `cloud-target` packs, which are over a gigabyte each, from filling
-  the budget. The budget check does not count the artifacts an upload will
-  replace this way, so a new pack is not refused for the space its predecessors
-  hold; they are deleted only once it is stored.
+  such as `{ cloud-target = 1 }`. After an upload of that kind is stored (and on
+  upkeep), the oldest artifacts of the kind past the count are deleted with
+  their markers. This keeps `cloud-target` packs, which are over a gigabyte
+  each, from filling the budget or the hub's disk. The budget check does not
+  count the artifacts an upload will replace this way, so a new pack is not
+  refused for the space its predecessors hold; they are deleted only once it is
+  stored.
 - **Mirror.** `[hub.mirror]` gives a public `url` and a `command`
   (`tools/cloud/r2_put.sh {file} {name}`, resolved against the hub's repository
   checkout). After an upload is stored, and at every upkeep pass for each

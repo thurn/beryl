@@ -328,8 +328,9 @@ impl ArtifactFiles {
     }
 
     /// One pass of upkeep at `now`: deletes each artifact older than the newest
-    /// [`KEEP_PER_KIND`] of its kind, then the oldest of the rest until they fit the budget, and
-    /// each temporary file older than an hour. Returns the names deleted.
+    /// `[hub] artifact_keep` (or [`KEEP_PER_KIND`] when unset) of its kind, then the oldest of
+    /// the rest until they fit the budget, and each temporary file older than an hour. Returns
+    /// the names deleted.
     pub fn tidy(&self, now: Timestamp) -> io::Result<Vec<String>> {
         let mut deleted = Vec::new();
         let mut kinds: BTreeMap<String, Vec<Artifact>> = BTreeMap::new();
@@ -345,11 +346,15 @@ impl ArtifactFiles {
         // Kept artifacts that are not the newest of their kind, which the budget may take.
         let mut spare = Vec::new();
         let mut total = 0u64;
-        for mut artifacts in kinds.into_values() {
+        for (kind, mut artifacts) in kinds {
+            let keep = self
+                .keep
+                .get(&kind)
+                .map_or(KEEP_PER_KIND, |keep| *keep as usize);
             // Newest first; two uploaded in the same millisecond are ordered by name.
             artifacts.sort_by(|a, b| (b.modified, &b.name).cmp(&(a.modified, &a.name)));
             for (rank, artifact) in artifacts.into_iter().enumerate() {
-                if rank >= KEEP_PER_KIND {
+                if rank >= keep {
                     deleted.push(artifact.name);
                     continue;
                 }
