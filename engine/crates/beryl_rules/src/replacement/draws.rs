@@ -88,7 +88,7 @@ impl<L: Layout> DrawReplacement<L> {
 
 /// The rewritten count and the effects that have already modified this draw instruction.
 pub(crate) struct DrawCount<L: Layout> {
-    pub cards: u32,
+    pub cards: u64,
     applied: L::Queue<(ObjectRef<L>, ObjectAbility), 8>,
 }
 
@@ -123,13 +123,14 @@ impl<L: Layout> DrawCount<L> {
 pub(crate) fn draw_count<L: Layout>(
     game: &mut Game<'_, L>,
     player: Seat,
-    count: u8,
+    count: L::Count,
 ) -> Result<DrawCount<L>, Full> {
+    use beryl_kernel::{Number as _, UnsignedNumber as _};
     let mut result = DrawCount {
-        cards: u32::from(count),
+        cards: count.to_u64(),
         applied: Default::default(),
     };
-    if count == 0
+    if count.is_zero()
         || game
             .state
             .replacing()
@@ -154,7 +155,7 @@ pub(crate) fn draw_count<L: Layout>(
             result.applied.push(effect)?;
             result.cards = result
                 .cards
-                .checked_add(u32::from(plus))
+                .checked_add(u64::from(plus))
                 .ok_or(Full::here())?;
             crate::coverage::hit(ability);
         }
@@ -338,7 +339,7 @@ pub(crate) fn dredge<L: Layout>(game: &mut Game<'_, L>, player: Seat) -> Result<
     crate::coverage::hit(ability);
     let s = &*game.state;
     game.sink.enter_source(|| s.object_ref(card));
-    let done = actions::mill::mill(game, player, n).and_then(|_| {
+    let done = actions::mill::mill(game, player, L::Count::from(n)).and_then(|_| {
         let card = Bitboard::single(card);
         zones::move_all_by(game, player, card, Zone::Hand, Reason::Effect)
     });

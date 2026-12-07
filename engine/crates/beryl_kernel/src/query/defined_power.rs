@@ -36,11 +36,12 @@ impl<L: Layout> State<L> {
     ///
     /// [CR 613.4a]: https://yawgatog.com/resources/magic-rules/#R6134a
     #[inline]
-    pub(crate) fn pt_elsewhere(&self, t: &GameTable, slot: L::Slot) -> (i8, i8) {
+    pub(crate) fn pt_elsewhere(&self, t: &GameTable, slot: L::Slot) -> (L::Pt, L::Pt) {
         if t.can(Capability::DefinesPt) {
             self.defined_pt(t, slot)
         } else {
-            self.copiable_pt(t, slot)
+            let (power, toughness) = self.copiable_pt(t, slot);
+            (L::Pt::from(power), L::Pt::from(toughness))
         }
     }
 
@@ -48,8 +49,9 @@ impl<L: Layout> State<L> {
     /// game comes here only with such a card in it.
     #[cold]
     #[inline(never)]
-    fn defined_pt(&self, t: &GameTable, slot: L::Slot) -> (i8, i8) {
-        let (mut power, mut toughness) = self.copiable_pt(t, slot);
+    fn defined_pt(&self, t: &GameTable, slot: L::Slot) -> (L::Pt, L::Pt) {
+        let (power, toughness) = self.copiable_pt(t, slot);
+        let (mut power, mut toughness) = (L::Pt::from(power), L::Pt::from(toughness));
         let values = self.copiable(slot);
         if values.omits_pt_definitions(t) {
             return (power, toughness);
@@ -59,7 +61,10 @@ impl<L: Layout> State<L> {
         // library or graveyard has no owner, so any count that depends on "you" is zero.
         let you = self.controller_or_owner(slot);
         let words = self.words_of(slot);
-        let number = |amount| i8::try_from(self.defined(t, amount, you, &words)).unwrap_or(i8::MAX);
+        let number = |amount| {
+            use crate::layout::Number as _;
+            L::Pt::saturating_from_usize(self.defined(t, amount, you, &words))
+        };
         for ability in values.face(t).abilities {
             let Some(spec) = ability.layer() else {
                 continue;
@@ -250,5 +255,55 @@ fn depends_on_you(filter: Filter) -> bool {
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
         | Filter::InZone(_) => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use beryl_card::definition::Shape;
+    use beryl_card::{
+        Ability, Amount, CardDef, Face, LayerSpec, Modification, Objects, Types, Zone,
+    };
+
+    use crate::format::Format;
+    use crate::ids::Seat;
+    use crate::layout::Small;
+    use crate::profile::Profile;
+    use crate::state::State;
+    use crate::table::{CardTable, GameTable};
+
+    static HUGE_POWER: CardDef = CardDef {
+        name: "Test Huge Power",
+        shape: Shape::Single,
+        faces: &[Face {
+            name: "Test Huge Power",
+            types: Types::CREATURE,
+            abilities: &[Ability::static_ability(&LayerSpec {
+                affected: Objects::This,
+                condition: None,
+                modifications: &[Modification::SetPower(&Amount::Times(
+                    255,
+                    &Amount::Times(
+                        255,
+                        &Amount::Times(255, &Amount::Times(255, &Amount::Fixed(1))),
+                    ),
+                ))],
+            })],
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    static TABLE: CardTable = CardTable::new(&[&HUGE_POWER]);
+
+    #[test]
+    fn large_defined_power_exceeds_i32_max() {
+        let deck: &[(u8, &str)] = &[(60, "Test Huge Power")];
+        let t = GameTable::new(Format::CONSTRUCTED, &TABLE, [deck, deck]).unwrap();
+        let mut s = State::<Small>::new(&t, 1, Profile::EXACT).unwrap().widen();
+        let slot = s.library(Seat::P0)[0];
+        s.board().place(slot, Zone::Graveyard).unwrap();
+        let expected = 255_i64.pow(4);
+        assert!(expected > i64::from(i32::MAX));
+        assert_eq!(s.power(&t, slot), expected);
     }
 }

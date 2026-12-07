@@ -5,7 +5,6 @@
 use beryl_kernel::Number as _;
 
 use beryl_card::{Amount, Objects, Players};
-use beryl_kernel::UnsignedNumber as _;
 
 use crate::bitboard::Bitboard;
 use beryl_kernel::reference::{Permanent, Permanents};
@@ -212,10 +211,10 @@ pub(crate) fn double<L: Layout>(
         add(run.game(), object, kind, has, true)?;
     }
     let after = counters_on(run, permanents, Some(kind));
-    Outcome::of(
+    Ok(Outcome::of_count(
         permanents.slots(),
-        u32::try_from(after.abs_diff(before)).map_err(|_| Full::here())?,
-    )
+        L::Count::try_from_u64(after.abs_diff(before)).ok_or(Full::here())?,
+    ))
 }
 
 /// [`Effect::RemoveCounters`](beryl_card::Effect::RemoveCounters): "Remove [count] [kind]
@@ -247,10 +246,10 @@ pub(crate) fn remove_all_instruction<L: Layout>(
         }
     }
     let after = counters_on(run, permanents, None);
-    Outcome::of(
+    Ok(Outcome::of_count(
         permanents.slots(),
-        u32::try_from(after.abs_diff(before)).map_err(|_| Full::here())?,
-    )
+        L::Count::try_from_u64(after.abs_diff(before)).ok_or(Full::here())?,
+    ))
 }
 
 /// Puts counters on each permanent `objects` names, or removes them, with `change`, in the
@@ -270,10 +269,10 @@ fn change<L: Layout>(
         change(run.game(), object, kind, count)?;
     }
     let after = counters_on(run, permanents, Some(kind));
-    Outcome::of(
+    Ok(Outcome::of_count(
         permanents.slots(),
-        u32::try_from(after.abs_diff(before)).map_err(|_| Full::here())?,
-    )
+        L::Count::try_from_u64(after.abs_diff(before)).ok_or(Full::here())?,
+    ))
 }
 
 /// The counters of `kind` on `permanents`, or of every kind with none.
@@ -318,7 +317,7 @@ pub(crate) fn add_player_instruction<L: Layout>(
                 count,
             });
         }
-        outcome = outcome.with(Outcome::of(Bitboard::EMPTY, count.to_u32_saturating())?)?;
+        outcome = outcome.with(Outcome::of_count(Bitboard::EMPTY, count))?;
     }
     Ok(outcome)
 }

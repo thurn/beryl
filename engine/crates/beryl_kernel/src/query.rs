@@ -487,7 +487,7 @@ impl<L: Layout> State<L> {
         if o.on_battlefield() {
             self.derived(slot).power
         } else {
-            L::Pt::from(self.pt_elsewhere(t, slot).0)
+            self.pt_elsewhere(t, slot).0
         }
     }
 
@@ -628,7 +628,7 @@ impl<L: Layout> State<L> {
         if o.on_battlefield() {
             self.derived(slot).toughness
         } else {
-            L::Pt::from(self.pt_elsewhere(t, slot).1)
+            self.pt_elsewhere(t, slot).1
         }
     }
 

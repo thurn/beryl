@@ -281,3 +281,77 @@ fn a_state_trigger_not_reading_counters_has_one_answer_for_its_controllers_copie
     assert!(!shared(&NO_ICE));
     assert!(!shared(&Condition::TurnOf(Players::You)));
 }
+
+#[test]
+fn large_life_and_counters_compare_in_i64() {
+    use crate::format::Format;
+    use crate::ids::Seat;
+    use crate::layout::Small;
+    use crate::profile::Profile;
+    use crate::state::State;
+    use crate::table::{CardTable, GameTable};
+    use beryl_card::definition::Shape;
+    use beryl_card::{CardDef, CounterKind};
+
+    struct You(Seat);
+    impl LayerResults for You {
+        fn is(&self, _: Filter) -> bool {
+            false
+        }
+        fn own_hand(&self) -> u32 {
+            0
+        }
+        fn you(&self) -> Seat {
+            self.0
+        }
+        fn graveyard_types(&self, _: GraveyardScope) -> usize {
+            0
+        }
+        fn count(&self, _: Filter) -> usize {
+            0
+        }
+    }
+
+    static DUMMY: CardDef = CardDef {
+        name: "Test Static",
+        shape: Shape::Single,
+        faces: &[Face {
+            name: "Test Static",
+            types: Types::CREATURE,
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    static TABLE: CardTable = CardTable::new(&[&DUMMY]);
+    let deck: &[(u8, &str)] = &[(60, "Test Static")];
+    let t = GameTable::new(Format::CONSTRUCTED, &TABLE, [deck, deck]).unwrap();
+    let mut s = State::<Small>::new(&t, 1, Profile::EXACT).unwrap().widen();
+    let slot = s.library(Seat::P0)[0];
+    s.board().place(slot, Zone::Battlefield).unwrap();
+    let perm = s.current(s.object_ref(slot)).unwrap();
+    let over_i32 = i64::from(i32::MAX) + 10;
+    s.add_counters(
+        perm,
+        CounterKind::PlusOne,
+        u64::try_from(over_i32).unwrap(),
+        false,
+    )
+    .unwrap();
+    s.gain_life(Seat::P0, over_i32).unwrap();
+
+    let at_least_life = Condition::Compare(
+        Amount::Counters(Objects::This, CounterKind::PlusOne),
+        Comparison::AtLeast,
+        Amount::Life(Players::You),
+    );
+    let at = s
+        .battlefield()
+        .iter()
+        .position(|&b| b == slot)
+        .expect("on battlefield");
+    assert!(!holds(&s, at, &at_least_life, &You(Seat::P0)));
+
+    s.add_counters(perm, CounterKind::PlusOne, 25, false)
+        .unwrap();
+    assert!(holds(&s, at, &at_least_life, &You(Seat::P0)));
+}

@@ -23,9 +23,12 @@ use crate::{zones, zones::library};
 pub fn mill<L: Layout>(
     game: &mut Game<'_, L>,
     player: Seat,
-    n: u8,
+    n: L::Count,
 ) -> Result<Bitboard<L::Slot>, Full> {
-    let top = library::top(game.state, player, u32::from(n));
+    use beryl_kernel::UnsignedNumber as _;
+    let limit = u32::try_from(game.state.library(player).len()).unwrap_or(u32::MAX);
+    let clamped = u32::try_from(n.to_u64()).unwrap_or(u32::MAX).min(limit);
+    let top = library::top(game.state, player, clamped);
     zones::move_all_by(game, player, top, Zone::Graveyard, Reason::Mill)?;
     Ok(top)
 }
@@ -37,7 +40,7 @@ pub(crate) fn instruction<L: Layout>(
     players: Players,
     count: Amount,
 ) -> Result<Outcome<L>, Full> {
-    let count = run.scene().byte_amount(count)?;
+    let count = run.scene().amount(count)?;
     let mut milled = Bitboard::EMPTY;
     for player in run.in_turn_order(players) {
         let game = run.game();

@@ -66,12 +66,20 @@ impl<L: Layout> Outcome<L> {
 
     /// The outcome of an instruction that did `number` of something to `objects`.
     pub(crate) fn of(objects: Bitboard<L::Slot>, number: u32) -> Result<Outcome<L>, Full> {
-        Ok(Outcome {
+        Ok(Self::of_count(
             objects,
-            number: L::Count::try_from_i64(i64::from(number)).ok_or(Full::here())?,
-            did: number > 0,
+            L::Count::try_from_i64(i64::from(number)).ok_or(Full::here())?,
+        ))
+    }
+
+    /// The outcome of an instruction that did `number` of something to `objects`.
+    pub(crate) fn of_count(objects: Bitboard<L::Slot>, number: L::Count) -> Outcome<L> {
+        Outcome {
+            objects,
+            number,
+            did: !number.is_zero(),
             ..Self::NOTHING
-        })
+        }
     }
 
     /// This outcome and `other`'s together, as those of each player an instruction was done

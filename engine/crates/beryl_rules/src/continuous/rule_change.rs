@@ -125,7 +125,12 @@ pub fn maximum_hand<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> u32
 ///
 /// [CR 614.17a]: https://yawgatog.com/resources/magic-rules/#R61417a
 #[inline]
-pub(crate) fn draws_allowed<L: Layout>(s: &State<L>, t: &GameTable, player: Seat, cards: u8) -> u8 {
+pub(crate) fn draws_allowed<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    cards: L::Count,
+) -> L::Count {
     if limits_draws(s, t, player) {
         one_draw_left(s, player, cards)
     } else {
@@ -144,11 +149,12 @@ pub(crate) fn limits_draws<L: Layout>(s: &State<L>, t: &GameTable, player: Seat)
 /// only a game with that change in force comes here.
 #[cold]
 #[inline(never)]
-fn one_draw_left<L: Layout>(s: &State<L>, player: Seat, cards: u8) -> u8 {
-    if beryl_kernel::Number::to_i64(s.counted(Count::CardsDrawn, player)) >= 1 {
-        0
+fn one_draw_left<L: Layout>(s: &State<L>, player: Seat, cards: L::Count) -> L::Count {
+    use beryl_kernel::Number as _;
+    if s.counted(Count::CardsDrawn, player).to_i64() >= 1 {
+        L::Count::ZERO
     } else {
-        cards.min(1)
+        cards.min(L::Count::ONE)
     }
 }
 

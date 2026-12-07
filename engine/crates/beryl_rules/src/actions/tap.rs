@@ -56,12 +56,21 @@ pub fn untap_up_to<L: Layout>(
     resolution: &mut Resolution<'_, L>,
     player: Seat,
     permanents: Permanents<L>,
-    n: u8,
+    n: L::Count,
 ) -> Result<Bitboard<L::Slot>, Stop> {
+    use beryl_kernel::UnsignedNumber as _;
     let s = &*game.state;
     let tapped = permanents.slots().filter(|slot| s.object(slot).is_tapped());
-    let prompt = Prompt::new(Purpose::Untap).most(u16::from(n));
-    let chosen = choices::pick_up_to(game, resolution, player, tapped, 0, u32::from(n), prompt)?;
+    let prompt = Prompt::new(Purpose::Untap).most(u16::try_from(n.to_u64()).unwrap_or(u16::MAX));
+    let chosen = choices::pick_up_to(
+        game,
+        resolution,
+        player,
+        tapped,
+        0,
+        n.to_u32_saturating(),
+        prompt,
+    )?;
     untap_selected(game, chosen)?;
     Ok(chosen)
 }
@@ -101,7 +110,7 @@ pub(crate) fn untap_up_to_instruction<L: Layout>(
     count: Amount,
     permanents: Objects,
 ) -> Result<Outcome<L>, Stop> {
-    let count = run.scene().byte_amount(count)?;
+    let count = run.scene().amount(count)?;
     let mut untapped = Bitboard::EMPTY;
     for player in run.in_turn_order(players) {
         let permanents = run.permanents(permanents);

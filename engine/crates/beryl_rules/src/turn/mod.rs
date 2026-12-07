@@ -182,7 +182,11 @@ pub(crate) fn step_actions<L: Layout>(
             };
             if !skip || s.has_turn_plan() {
                 // CR 504.1: "First, the active player draws a card."
-                drawing::draw(&mut Game::new(s, t, sink), active, 1)?;
+                drawing::draw(
+                    &mut Game::new(s, t, sink),
+                    active,
+                    <L::Count as beryl_kernel::Number>::ONE,
+                )?;
             }
         }
         // CR 703.4f: "Immediately after a player’s precombat main phase begins, that player

@@ -665,7 +665,9 @@ fn draws_nothing<L: Layout>(run: &mut Run<'_, '_, L>, drawers: Players) -> bool 
     let mut players = run.in_turn_order(drawers);
     let game = run.game();
     players.all(|who| {
-        crate::continuous::rule_change::draws_allowed(game.state, game.table, who, 1) == 0
+        use beryl_kernel::Number as _;
+        crate::continuous::rule_change::draws_allowed(game.state, game.table, who, L::Count::ONE)
+            .is_zero()
     })
 }
 

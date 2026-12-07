@@ -83,7 +83,7 @@ impl CustomBody for Ponder {
         resolution: &mut Resolution<'_, L>,
     ) -> Flow {
         let you = resolution.controller();
-        drawing::draw(game, you, 2)?;
+        drawing::draw(game, you, L::Count::from(2))?;
         let hand = game.state().zone(ZoneKey::Of(you, Zone::Hand));
         if !hand.is_empty() {
             let card = choices::pick(game, resolution, you, hand, CHOOSE)?;
