@@ -5,8 +5,10 @@
 use crate::bitboard::Bitboard;
 use crate::card::{ChosenKind, FaceIx, Prompt, Purpose, Types};
 use crate::casting::land::{
-    answer_paying, choosing_page, enter_or_choose, enter_played, paying_decision, permitted_lands,
+    answer_paying, choosing_page, enter_or_choose, enter_played, graveyard_lands, paying_decision,
+    permitted_lands,
 };
+use crate::continuous::land_plays;
 use crate::decision::{Answers, Candidates, Choice, Decision, DecisionKind, OPTIONS, Opt, Refusal};
 use crate::fixed::Full;
 use crate::game::{companion, start};
@@ -15,7 +17,7 @@ use crate::layout::{Layout, Queue, index};
 use crate::observation::Observation;
 use crate::replacement::event::Sink;
 use crate::scratch::Scratch;
-use crate::state::{Pending, State};
+use crate::state::{Pending, RuleKind, State};
 use crate::table::GameTable;
 use crate::turn::paused_step;
 use crate::{
@@ -217,14 +219,12 @@ pub(crate) fn priority_decision<L: Layout>(
         unreachable!("built with options");
     };
     list.push(Opt::Pass)?;
-    if turn::may_play_land(s, t, player) {
-        let mut lands = turn::hand(s, player).filter(|slot| land_face(s, t, slot).is_some());
-        if s.cast_permissions().next().is_some() {
-            lands |= permitted_lands(s, t, player);
+    if turn::land_play_timing(s, player) {
+        if t.changes_land_plays() {
+            land_options_with_rule_changes(s, t, player, list)?;
+        } else if s.player(player).lands_played() < t.format().lands_each_turn() {
+            land_options(s, t, player, Bitboard::EMPTY, list)?;
         }
-        Candidates::<L>::extend_options(list, collapse(s, lands), |out, slot| {
-            out.push(Opt::PlayLand(slot))
-        })?;
     }
     casting::priority_options(s, t, player, list)?;
     mana::instant_options(s, t, player, list)?;
@@ -236,6 +236,46 @@ pub(crate) fn priority_decision<L: Layout>(
         mana::standalone_options(s, t, player, list);
     }
     Ok(d)
+}
+
+/// Adds land options after applying any rules that change how many lands can be played or
+/// where they can come from. A game with neither rule uses the format's land limit directly.
+#[cold]
+#[inline(never)]
+fn land_options_with_rule_changes<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    out: &mut L::Queue<Opt<L>, OPTIONS>,
+) -> Result<(), Full> {
+    if land_plays::land_plays_left(s, t, player) == 0 {
+        return Ok(());
+    }
+    let graveyard = if t.rules_of(RuleKind::PlayLandsFromGraveyard).is_empty() {
+        Bitboard::EMPTY
+    } else {
+        graveyard_lands(s, t, player)
+    };
+    land_options(s, t, player, graveyard, out)
+}
+
+/// Adds the land plays from hand, exile under a permission, and the supplied graveyard lands.
+#[inline]
+fn land_options<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    graveyard: Bitboard<L::Slot>,
+    out: &mut L::Queue<Opt<L>, OPTIONS>,
+) -> Result<(), Full> {
+    let mut lands =
+        turn::hand(s, player).filter(|slot| land_face(s, t, slot).is_some()) | graveyard;
+    if s.cast_permissions().next().is_some() {
+        lands |= permitted_lands(s, t, player);
+    }
+    Candidates::<L>::extend_options(out, collapse(s, lands), |out, slot| {
+        out.push(Opt::PlayLand(slot))
+    })
 }
 
 /// Whether `d` is a priority decision whose only action is passing, but for activating mana

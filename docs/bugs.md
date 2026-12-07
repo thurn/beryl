@@ -6,6 +6,16 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A land played from a graveyard could panic during its entry choice or move
+  within the graveyard when its entry cost went unpaid.** The choice looked up
+  the land's owner, and the ownership invariant required an owner while the
+  question was open. A land in a shared graveyard gains an owner when it leaves.
+  The unpaid entry always moved the card to the graveyard, even if it was
+  already there. The entry choice now asks the player playing the land, and a
+  failed entry leaves a land in its graveyard in place. The land-play tests play
+  a land that asks for a creature type from a shared graveyard and check that an
+  unpaid land keeps its graveyard position and object identity.
+
 - **A spell's announced X did not qualify it for mana-value cost changes.**
   Spell-cost filters read the printed mana cost with X set to zero. The X choice
   also stopped at the first unaffordable amount, so it could miss a larger X

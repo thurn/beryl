@@ -206,7 +206,8 @@ impl Ability {
                 | Governed::Goaded
                 | Governed::CombatLimit { .. }
                 | Governed::AttackCost(_)
-                | Governed::ExtraLandPlays(_) => {}
+                | Governed::ExtraLandPlays(_)
+                | Governed::PlayLandsFrom(_) => {}
             }
         }
         if let Some(filter) = &self.only_if_you_control() {

@@ -41,7 +41,7 @@ static DIAMOND: CardDef = beryl_card::card(
 /// "If this land would enter, sacrifice two untapped lands instead. If you do, put this land
 /// onto the battlefield. If you don't, put it into its owner's graveyard. When this land
 /// enters, you gain 1 life."
-static VALE: CardDef = beryl_card::card(
+pub(super) static VALE: CardDef = beryl_card::card(
     "Test Vale",
     &[Face {
         types: Types::LAND,

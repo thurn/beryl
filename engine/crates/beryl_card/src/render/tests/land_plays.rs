@@ -1,8 +1,9 @@
 //! Extra land plays and triggers on playing a land, as Exploration, Azusa, Lost but Seeking,
 //! City of Traitors, Burgeoning and Horn of Greed say them.
 
+use crate::continuous::Duration;
 use crate::prelude::{
-    Ability, Effect, Filter, Governed, Objects, Players, RuleChange, When, draw, gain_life,
+    Ability, Effect, Filter, Governed, Objects, Players, RuleChange, When, Zone, draw, gain_life,
     sacrifice, that_player, you,
 };
 use crate::render::render_ability;
@@ -27,6 +28,28 @@ fn extra_land_plays_render_as_their_oracle_sentences() {
     assert_eq!(
         render_ability(&Ability::rule_change(&TWO)),
         "You may play two additional lands on each of your turns."
+    );
+}
+
+/// Crucible of Worlds' static ability and temporary graveyard land-play permissions.
+#[test]
+fn play_lands_from_graveyard_renders_as_oracle_sentences() {
+    static PLAY_FROM_GY: RuleChange = RuleChange {
+        players: Players::You,
+        what: Governed::PlayLandsFrom(Zone::Graveyard),
+        when: When::AsUsual,
+    };
+    static UNTIL_EOT: Effect = Effect::ChangeRule {
+        rule: &PLAY_FROM_GY,
+        duration: Duration::EndOfTurn,
+    };
+    assert_eq!(
+        render_ability(&Ability::rule_change(&PLAY_FROM_GY)),
+        "You may play lands from your graveyard."
+    );
+    assert_eq!(
+        render_ability(&Ability::spell().effect(&UNTIL_EOT)),
+        "Until end of turn, you may play lands from your graveyard."
     );
 }
 

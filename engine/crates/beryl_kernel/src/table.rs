@@ -583,6 +583,12 @@ impl GameTable {
         self.rule_changes.of_kind(kind)
     }
 
+    /// Whether any card can change the number of land plays or where lands can be played from.
+    #[inline]
+    pub fn changes_land_plays(&self) -> bool {
+        self.rule_changes.changes_land_plays()
+    }
+
     /// The rule changes that govern casting every spell, whatever it is: a check of one of
     /// them in force reads no filter.
     #[inline]

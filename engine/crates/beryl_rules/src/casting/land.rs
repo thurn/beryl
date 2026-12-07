@@ -13,7 +13,7 @@ use crate::replacement::{
     self,
     event::{self, Entry, Reason, Sink},
 };
-use crate::state::{Pending, State, Zone};
+use crate::state::{Pending, RuleKind, State, Zone, ZoneKey};
 use crate::table::{Capability, GameTable};
 
 /// Plays a land: a special action that puts it onto the battlefield. A land that enters
@@ -31,8 +31,8 @@ use crate::table::{Capability, GameTable};
 /// a player to pay an amount of life greater than 0, the player may do so only if their life
 /// total is greater than or equal to the amount of the payment."
 ///
-/// The land is in its owner's hand, or in exile under a permission to play it
-/// ([`permitted_lands`]).
+/// The land is in its owner's hand, in exile under a permission to play it
+/// ([`permitted_lands`]), or in a graveyard under a rule change ([`graveyard_lands`]).
 pub(crate) fn play_land<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
@@ -40,12 +40,16 @@ pub(crate) fn play_land<L: Layout>(
     player: Seat,
     slot: L::Slot,
 ) -> Result<(), Full> {
-    debug_assert!(matches!(s.object(slot).zone(), Zone::Hand | Zone::Exile));
+    debug_assert!(matches!(
+        s.object(slot).zone(),
+        Zone::Hand | Zone::Exile | Zone::Graveyard
+    ));
     s.count_land_played(player);
     s.give_priority(player);
     let face = land_face(s, t, slot).expect("a land face");
     let entry = Entry {
         face,
+        controller: Some(player),
         ..Entry::default()
     };
     match crate::replacement::life_to_enter(s, t, slot, entry)? {
@@ -111,6 +115,9 @@ fn decline<L: Layout>(
     sink: &mut Sink<L>,
     slot: L::Slot,
 ) -> Result<(), Full> {
+    if s.object(slot).zone() == Zone::Graveyard {
+        return Ok(());
+    }
     event::move_batch(
         s,
         t,
@@ -126,6 +133,7 @@ fn decline<L: Layout>(
 fn played<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> Entry<L> {
     Entry {
         face: land_face(s, t, slot).expect("a land face"),
+        controller: Some(s.turn().active()),
         ..Entry::default()
     }
 }
@@ -222,7 +230,7 @@ pub(crate) fn choosing_page<L: Layout>(
 ) -> Result<(Decision<L>, bool), Full> {
     let chosen = crate::replacement::chosen_to_enter(s, t, slot, played(s, t, slot))?;
     let chosen = chosen.expect("a land that chooses as it enters");
-    let player = crate::replacement::entering_player(s, slot, None);
+    let player = s.turn().active();
     let start = usize::from(page) * catalog::PAGE;
     catalog::entering_page(t, player, chosen, slot, start)
 }
@@ -231,8 +239,8 @@ pub(crate) fn choosing_page<L: Layout>(
 /// of the player playing it, who is the active player
 /// (see [CR 305.3](https://yawgatog.com/resources/magic-rules/#R3053): "A player can’t play a land,
 /// for any reason, if it isn't their turn.") and need not be its owner when a permission lets
-/// them play it from exile. A land that enters only if paid has been paid for by now: one not
-/// paid for never gets here.
+/// them play it from exile. In a shared-deck game, a land played from the shared graveyard
+/// gains that player as its owner. A land with an entry cost has been paid for by now.
 pub(crate) fn enter_played<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
@@ -241,21 +249,27 @@ pub(crate) fn enter_played<L: Layout>(
     pay_life: bool,
 ) -> Result<(), Full> {
     let player = s.turn().active();
-    let controller = (s.object(slot).owner() != Some(player)).then_some(player);
-    event::move_batch(
-        s,
-        t,
-        sink,
-        Bitboard::single(slot),
-        Zone::Battlefield,
-        Reason::Play,
-        Entry {
-            pay_life,
-            controller,
-            cost_paid: true,
-            ..played(s, t, slot)
-        },
-    )
+    let objects = Bitboard::single(slot);
+    let mut entry = Entry {
+        pay_life,
+        cost_paid: true,
+        ..played(s, t, slot)
+    };
+    if s.object(slot).owner() == Some(player) {
+        entry.controller = None;
+        event::move_batch(s, t, sink, objects, Zone::Battlefield, Reason::Play, entry)
+    } else {
+        event::move_batch_by(
+            s,
+            t,
+            sink,
+            player,
+            objects,
+            Zone::Battlefield,
+            Reason::Play,
+            entry,
+        )
+    }
 }
 
 /// The land cards in exile that `player` may play now under a permission to play them
@@ -287,4 +301,28 @@ pub(crate) fn permitted_lands<L: Layout>(
         }
     }
     lands
+}
+
+/// The land cards in `player`'s graveyard that `player` has permission to play under a rule change
+/// allowing land plays from their graveyard ([CR 116.2a]): "To play a land, a player puts
+/// that land onto the battlefield from the zone it was in (usually that player's hand)."
+/// Short-circuits in one bitwise AND when no graveyard-land rule is in force for `player`.
+/// Out of line: only a game with a graveyard-land rule comes here.
+///
+/// [CR 116.2a]: https://yawgatog.com/resources/magic-rules/#R1162a
+#[cold]
+#[inline(never)]
+pub(crate) fn graveyard_lands<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+) -> Bitboard<L::Slot> {
+    if s.rules_for(player)
+        .common(t.rules_of(RuleKind::PlayLandsFromGraveyard))
+        .is_empty()
+    {
+        return Bitboard::EMPTY;
+    }
+    s.zone(ZoneKey::Of(player, Zone::Graveyard))
+        .filter(|slot| land_face(s, t, slot).is_some())
 }

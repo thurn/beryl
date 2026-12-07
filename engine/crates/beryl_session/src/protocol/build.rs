@@ -199,7 +199,7 @@ pub fn player_view<L: Layout>(
     }
 }
 
-/// Puts `objects` in slot order and marks cards the viewer has permission to cast from
+/// Puts `objects` in slot order and marks cards the viewer has permission to play from
 /// their graveyard or from exile. An exiled card's mark requires the viewer to know its face.
 fn finish_objects<L: Layout>(t: &GameTable, obs: Observation<'_, L>, objects: &mut [ObjectView]) {
     objects.sort_by_key(|o| o.slot);

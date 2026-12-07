@@ -528,8 +528,8 @@ fn governed(what: Governed) -> Neighbours<Governed> {
             out
         }
         // Goaded: only `Effect::Goad` starts it, as the one shared `GOADED`, and that effect's
-        // own neighbours change what it goads.
-        G::PreventDamage | G::Goaded => Vec::new(),
+        // own neighbours change what it goads. PlayLandsFrom only accepts `Zone::Graveyard`.
+        G::PreventDamage | G::Goaded | G::PlayLandsFrom(_) => Vec::new(),
         G::Player(changes) => player_rule_neighbours(changes),
         G::SpendAsAnyColor(filter) => filters(filter)
             .into_iter()
@@ -642,6 +642,7 @@ fn combat_neighbours(what: Governed) -> Neighbours<Governed> {
         | G::Player(_)
         | G::Goaded
         | G::ExtraLandPlays(_)
+        | G::PlayLandsFrom(_)
         | G::SpendAsAnyColor(_) => unreachable!("a combat rule"),
     }
 }

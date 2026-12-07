@@ -210,6 +210,12 @@ pub enum RuleKind {
     ///
     /// [CR 601.3]: https://yawgatog.com/resources/magic-rules/#R6013
     CantCastNamed,
+    /// The players this applies to may play land cards from their graveyard (see [CR 116.2a]):
+    /// "To play a land, a player puts that land onto the battlefield from the zone it was in
+    /// (usually that player's hand)."
+    ///
+    /// [CR 116.2a]: https://yawgatog.com/resources/magic-rules/#R1162a
+    PlayLandsFromGraveyard,
 }
 
 impl RuleKind {
@@ -217,7 +223,7 @@ impl RuleKind {
         self as usize
     }
 
-    const COUNT: usize = Self::CantCastNamed as usize + 1;
+    const COUNT: usize = Self::PlayLandsFromGraveyard as usize + 1;
 
     /// The kind of change `rule` is, or the part of it no code reads.
     #[allow(
@@ -333,6 +339,9 @@ impl RuleKind {
             (Governed::ExtraLandPlays(n), When::AsUsual) if n > 0 => {
                 for_players(RuleKind::ExtraLandPlays)
             }
+            (Governed::PlayLandsFrom(Zone::Graveyard), When::AsUsual) => {
+                for_players(RuleKind::PlayLandsFromGraveyard)
+            }
             // A change to players said with a time, other permanents' loyalty abilities, attacks
             // or blocks, a restriction to the timing the rules have already, a change to when a
             // creature attacks or blocks, mana abilities or the timing of named sources'
@@ -353,6 +362,7 @@ impl RuleKind {
                 | Governed::PreventDamage
                 | Governed::TakeStep(_)
                 | Governed::ExtraLandPlays(_)
+                | Governed::PlayLandsFrom(_)
                 | Governed::SpendAsAnyColor(_),
                 _,
             ) => Err(Unchecked::Rule),
@@ -378,6 +388,7 @@ impl RuleKind {
                 | RuleKind::CombatLimit
                 | RuleKind::AttackCost
                 | RuleKind::ExtraLandPlays
+                | RuleKind::PlayLandsFromGraveyard
         )
     }
 
@@ -520,6 +531,8 @@ pub(crate) struct RuleChanges {
     /// [`RuleKind::CreaturesCantAttack`]), so that a declaration of attackers in a game with
     /// none tests one set.
     restricting_attacks: Rules,
+    /// Whether any card can change the number of land plays or where lands can be played from.
+    changes_land_plays: bool,
     /// For each, the condition of the static ability that makes it for its own permanent,
     /// if it has one ([`RuleChanges::keep_condition`]).
     conditions: Vec<Option<&'static Condition>>,
@@ -550,6 +563,10 @@ impl RuleChanges {
         if matches!(kind, RuleKind::CantAttack | RuleKind::CreaturesCantAttack) {
             self.restricting_attacks = self.restricting_attacks.with(id);
         }
+        self.changes_land_plays |= matches!(
+            kind,
+            RuleKind::ExtraLandPlays | RuleKind::PlayLandsFromGraveyard
+        );
         Ok(id)
     }
 
@@ -626,6 +643,11 @@ impl RuleChanges {
     #[inline]
     pub(crate) fn of_kind(&self, kind: RuleKind) -> Rules {
         self.of_kind[kind.index()]
+    }
+
+    #[inline]
+    pub(crate) fn changes_land_plays(&self) -> bool {
+        self.changes_land_plays
     }
 
     #[inline]

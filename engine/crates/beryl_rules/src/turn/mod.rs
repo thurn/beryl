@@ -574,13 +574,19 @@ fn finish_cleanup<L: Layout>(
 /// player can play is greater, the play is legal." The number they can play is the format's and
 /// any extra land plays in force for them ([`land_plays::land_plays`]).
 pub(crate) fn may_play_land<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> bool {
+    land_play_timing(s, player)
+        && u32::from(s.player(player).lands_played()) < land_plays::land_plays(s, t, player)
+}
+
+/// The main-phase and empty-stack requirements of [`may_play_land`].
+#[inline]
+pub(crate) fn land_play_timing<L: Layout>(s: &State<L>, player: Seat) -> bool {
     player == s.turn().active()
         && matches!(
             s.turn().step(),
             TurnStep::PrecombatMain | TurnStep::PostcombatMain
         )
         && s.stack().is_empty()
-        && u32::from(s.player(player).lands_played()) < land_plays::land_plays(s, t, player)
 }
 
 /// The cards in a player's hand.

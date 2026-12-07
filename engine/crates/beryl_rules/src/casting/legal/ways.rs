@@ -15,8 +15,8 @@ use crate::state::{RuleKind, State, Zone};
 use crate::table::{Capability, GameTable};
 
 use super::super::costs::{From, option_sets, x_range_start};
-use super::super::graveyard;
 use super::super::start;
+use super::super::{graveyard, land};
 use super::copies;
 
 /// How `player` may cast one card now, apart from its face's own options: for free during a
@@ -357,16 +357,19 @@ fn printed_graveyard_sources<L: Layout>(
         .filter(|slot| has_graveyard_cost(s, t, slot))
 }
 
-/// The cards in `player`'s graveyard that they may cast from there, whatever the step and
-/// whether they could pay: each card a permission names, such as flashback an effect granted;
-/// each card with escape or a printed flashback cost; and each card a permanent's unused permission accepts a face of.
-/// The table shows these cards in their player's hand while they may be cast. Only the
+/// The cards in `player`'s graveyard that they have permission to play, regardless of timing
+/// and costs. This includes spells with a granted or printed casting permission, spells
+/// covered by a permanent's unused permission, and lands covered by a land-play rule
+/// (see [CR 116.2a]: "To play a land, a player puts that land onto the battlefield from
+/// the zone it was in (usually that player's hand)."). The table shows these cards
+/// alongside their player's hand. Only the
 /// player's own permissions count: a card in a graveyard is cast only where a rule or an
 /// effect allows it (see [CR 601.3]): "A player can begin to cast a spell only if a rule or
 /// effect allows that player to cast it". Flashback lets its owner cast the card "from your
 /// graveyard" (see [CR 702.34a]), and escape "functions while the card with escape is in a
 /// player's graveyard" (see [CR 702.138a]).
 ///
+/// [CR 116.2a]: https://yawgatog.com/resources/magic-rules/#R1162a
 /// [CR 601.3]: https://yawgatog.com/resources/magic-rules/#R6013
 /// [CR 702.34a]: https://yawgatog.com/resources/magic-rules/#R70234a
 /// [CR 702.138a]: https://yawgatog.com/resources/magic-rules/#R702138a
@@ -404,6 +407,9 @@ pub fn castable_from_graveyard<L: Layout>(
                 })
             })
         });
+    }
+    if !t.rules_of(RuleKind::PlayLandsFromGraveyard).is_empty() {
+        cards |= land::graveyard_lands(s, t, player);
     }
     cards
 }

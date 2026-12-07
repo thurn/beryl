@@ -252,7 +252,8 @@ fn spells_of(rule: &RuleChange) -> Filter {
         | Governed::BlockedByAtLeast { .. }
         | Governed::BlocksOnly { .. }
         | Governed::AttackCost(_)
-        | Governed::ExtraLandPlays(_) => unreachable!("a rule change about casting"),
+        | Governed::ExtraLandPlays(_)
+        | Governed::PlayLandsFrom(_) => unreachable!("a rule change about casting"),
     }
 }
 

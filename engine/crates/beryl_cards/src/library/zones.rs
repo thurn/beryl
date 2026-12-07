@@ -289,3 +289,32 @@ pub const REVOLT: &[Scenario] = &[
             ME.has_cards(Zone::Hand, 1),
         ]),
 ];
+
+/// A static rule change can let a player play land cards from their graveyard
+/// ([CR 116.2a](https://yawgatog.com/resources/magic-rules/#R1162a)): "To play a land, a
+/// player puts that land onto the battlefield from the zone it was in (usually that player's
+/// hand)."
+pub const PLAY_LAND_FROM_GRAVEYARD: &[Scenario] = &[
+    Scenario::new("Crucible of Worlds lets its controller play a land from their graveyard")
+        .battlefield(P0, &[names::CRUCIBLE_OF_WORLDS])
+        .graveyard(P0, &[names::PLAINS])
+        .library(P0, &[names::ISLAND])
+        .library(P1, &[names::ISLAND])
+        .actions(&[
+            ME.plays(names::PLAINS),
+            ME.controls(names::PLAINS, 1),
+            ME.has(Zone::Graveyard, names::PLAINS, 0),
+        ]),
+    Scenario::new("Crucible of Worlds does not let an opponent play lands from their graveyard")
+        .battlefield(P0, &[names::CRUCIBLE_OF_WORLDS])
+        .graveyard(P1, &[names::PLAINS])
+        .library(P0, &[names::ISLAND])
+        .library(P1, &[names::ISLAND])
+        .actions(&[
+            advance_to(2, TurnStep::PrecombatMain),
+            THEM.deciding(DecisionKind::Priority, 2),
+            THEM.plays(names::ISLAND),
+            THEM.controls(names::ISLAND, 1),
+            THEM.has(Zone::Graveyard, names::PLAINS, 1),
+        ]),
+];

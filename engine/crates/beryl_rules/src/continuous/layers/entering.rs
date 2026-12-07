@@ -56,6 +56,12 @@ pub(crate) fn entered<L: Layout, R>(
 ) -> Result<R, Full> {
     let mut copy = s.clone();
     let mut sink = Sink::off();
+    if !copy.has_owner(slot) {
+        let player = entry
+            .controller
+            .expect("an entry from a shared zone names its controller");
+        copy.claim(slot, player);
+    }
     copy.move_object(&mut sink, slot, Zone::Battlefield, Place::Top)?;
     if let Some(values) = copied {
         entry.face = values.record(t).1;

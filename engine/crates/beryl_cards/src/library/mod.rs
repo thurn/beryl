@@ -390,6 +390,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ),
     ("zones", names::SPARAS_HEADQUARTERS, zones::ENTERS_TAPPED),
     ("zones", names::SILKWEAVER_ELITE, zones::REVOLT),
+    (
+        "zones",
+        names::CRUCIBLE_OF_WORLDS,
+        zones::PLAY_LAND_FROM_GRAVEYARD,
+    ),
     ("shared", names::ISLAND, shared::DRAW),
     ("shared", names::MENTAL_NOTE, shared::MILL),
     ("shared", names::OUST, shared::RETURN_TO_TOP),

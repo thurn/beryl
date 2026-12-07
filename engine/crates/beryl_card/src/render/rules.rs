@@ -112,6 +112,24 @@ impl Ctx {
                 let whose = self.possessive(rule.players);
                 return format!("{who} may play {lands} on each of {whose} turns");
             }
+            // "You may play lands from your graveyard."
+            Governed::PlayLandsFrom(zone) => {
+                let place = match zone {
+                    crate::Zone::Exile => "exile".to_owned(),
+                    crate::Zone::Library
+                    | crate::Zone::Hand
+                    | crate::Zone::Battlefield
+                    | crate::Zone::Graveyard
+                    | crate::Zone::Stack
+                    | crate::Zone::Nowhere
+                    | crate::Zone::Merged => format!(
+                        "{} {}",
+                        self.possessive(rule.players),
+                        super::filters::zone_name(zone)
+                    ),
+                };
+                return format!("{who} may play lands from {place}");
+            }
             Governed::AlternativeCost { .. } => return self.alternative_cost(rule, &who),
             Governed::SpendAsAnyColor(filter) => {
                 let permanents = self.noun(filter, Kind::Permanent).plural(Kind::Permanent);
@@ -223,6 +241,7 @@ impl Ctx {
             | Governed::AlternativeCost { .. }
             | Governed::Player(_)
             | Governed::ExtraLandPlays(_)
+            | Governed::PlayLandsFrom(_)
             | Governed::SpendAsAnyColor(_) => unreachable!("a combat rule"),
         }
     }

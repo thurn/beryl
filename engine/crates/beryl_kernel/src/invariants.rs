@@ -146,7 +146,6 @@ impl<L: Layout> State<L> {
                 .map(L::Slot::shared_deck)
                 .collect()
         });
-        let claimed = self.claimed_by_question();
         for slot in L::Slot::all() {
             let at = Some(At::Slot(slot.index()));
             let o = self.object(slot);
@@ -167,9 +166,9 @@ impl<L: Layout> State<L> {
             if matches!(slot.place(), SlotPlace::Deck(..)) {
                 check(in_deck && !token, "an object outside the deck slots", at)?;
             }
-            // A card in a shared zone has no owner, but one claimed while the question about
-            // its entering is open.
-            let unowned = shared_deck.is_some() && is_shared(o.zone) && claimed != Some(slot);
+            // A card remains unowned in a shared zone while an entry question is open. The
+            // move claims it once the player answers and the entry can go ahead.
+            let unowned = shared_deck.is_some() && is_shared(o.zone);
             Self::check_owner(o, deck_owner, unowned, at)?;
             check(o.card.index() < t.len(), "no such card", at)?;
             for link in o.names() {
@@ -497,19 +496,6 @@ impl<L: Layout> State<L> {
             "a second library or graveyard in a game that shares them",
             None,
         )
-    }
-
-    /// The card in a shared zone that the open question is about, which was claimed for the
-    /// player it enters the battlefield under while that question is asked.
-    fn claimed_by_question(&self) -> Option<L::Slot> {
-        if let Pending::EnterPayingLife { slot, .. }
-        | Pending::EnterChoosing { slot, .. }
-        | Pending::EnterPaying { slot, .. } = self.pending
-        {
-            Some(slot)
-        } else {
-            None
-        }
     }
 
     fn check_players(&self, format: Format) -> Result<(), Violation> {

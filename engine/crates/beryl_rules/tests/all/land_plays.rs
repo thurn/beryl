@@ -6,17 +6,25 @@
 //! played.
 
 use beryl_card::prelude::{
-    Ability, CardDef, Face, Filter, Governed, Players, RuleChange, Types, When, card, gain_life,
-    you,
+    Ability, CardDef, Cost, Face, Filter, Governed, LayerSpec, ManaCost, Modification, Objects,
+    Players, RuleChange, Types, When, Zone as CardZone, card, gain_life, you,
 };
 use beryl_card::trigger::{Subject, Trigger, TriggerEvent};
 
 use super::LAND;
 use super::cast::{BEAR, DIVER, Game, ISLAND, PONDER, cast};
+use super::chosen::{CAVERN, GOBLIN};
+use super::paid_entry::VALE;
 use crate::facade::bitboard::Bitboard;
+use crate::facade::card::Purpose;
+use crate::facade::castable_from_graveyard;
+use crate::facade::ids::Seat;
 use crate::facade::replacement::event::{self, Entry, Reason};
-use crate::facade::state::Zone;
-use crate::facade::{CardTable, Decklist, Opt, Profile, land_plays_left};
+use crate::facade::state::{State, Zone};
+use crate::facade::zone::Place;
+use crate::facade::{CardTable, Choice, Decklist, Opt, Profile, Replay, apply, land_plays_left};
+use beryl_kernel::format::Format;
+use beryl_kernel::table::GameTable;
 
 /// "You may play an additional land on each of your turns."
 static EXPLORER: CardDef = card(
@@ -42,8 +50,56 @@ static TRAITOR: CardDef = card(
         .effect(&gain_life(you(), 1))])],
 );
 
-static CARDS: CardTable =
-    CardTable::new(&[&LAND, &ISLAND, &EXPLORER, &TRAITOR, &BEAR, &DIVER, &PONDER]);
+/// "You may play lands from your graveyard."
+static CRUCIBLE: CardDef = card(
+    "Test Crucible",
+    &[Face::EMPTY
+        .types(Types::CREATURE)
+        .power_toughness(2, 4)
+        .abilities(&[Ability::rule_change(&RuleChange {
+            players: Players::You,
+            what: Governed::PlayLandsFrom(CardZone::Graveyard),
+            when: When::AsUsual,
+        })])],
+);
+
+/// "All creatures lose all abilities."
+static HUMBLE: CardDef = card(
+    "Test Humble",
+    &[Face::EMPTY
+        .types(Types::ENCHANTMENT)
+        .abilities(&[Ability::static_ability(&LayerSpec {
+            affected: Objects::All {
+                zone: CardZone::Battlefield,
+                filter: Filter::Types(Types::CREATURE),
+            },
+            condition: None,
+            modifications: &[Modification::LoseAllAbilities],
+        })])],
+);
+
+/// A land with cycling {2} and a battlefield activated ability ("{T}: You gain 1 life.").
+static CYCLING_LAND: CardDef = card(
+    "Test Cycling Land",
+    &[Face::EMPTY.types(Types::LAND).abilities(&[
+        Ability::cycling(ManaCost::generic(2)),
+        Ability::activated(Cost::TAP).effect(&gain_life(you(), 1)),
+    ])],
+);
+
+static CARDS: CardTable = CardTable::new(&[
+    &LAND,
+    &ISLAND,
+    &EXPLORER,
+    &TRAITOR,
+    &BEAR,
+    &DIVER,
+    &PONDER,
+    &CRUCIBLE,
+    &HUMBLE,
+    &CYCLING_LAND,
+    &VALE,
+]);
 
 const DECK: &Decklist = &[
     (20, "Test Land"),
@@ -53,6 +109,10 @@ const DECK: &Decklist = &[
     (2, "Test Bear"),
     (2, "Test Diver"),
     (2, "Test Ponder"),
+    (2, "Test Crucible"),
+    (2, "Test Humble"),
+    (2, "Test Cycling Land"),
+    (2, VALE.name),
 ];
 
 fn game() -> Game {
@@ -191,4 +251,209 @@ fn the_payment_lookahead_counts_the_extra_land_plays() {
     // the two Islands pay; with none, an Island is kept for the sorcery.
     assert!(keeps_the_plains_with_a_land_played(true));
     assert!(!keeps_the_plains_with_a_land_played(false));
+}
+
+/// All `Opt::PlayLand` slots offered by the open priority decision.
+fn offered_lands(g: &mut Game) -> Vec<crate::facade::ids::Slot> {
+    let d = g.current();
+    (0..d.len())
+        .filter_map(|i| match d.candidates.option(Choice(i as u16)) {
+            Some(Opt::PlayLand(slot)) => Some(slot),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn graveyard_lands_may_be_played_and_stack_with_extra_land_plays() {
+    let mut g = game();
+    let (me, them) = (g.me, g.them);
+    let gy_land1 = g.give(me, "Test Land", Zone::Graveyard);
+    let gy_land2 = g.give(me, "Test Island", Zone::Graveyard);
+
+    // Without permission, graveyard lands are neither offered nor marked playable.
+    assert!(offered_lands(&mut g).is_empty());
+    assert!(castable_from_graveyard(&g.s, &g.t, me).is_empty());
+
+    g.give(me, "Test Crucible", Zone::Battlefield);
+    let offered = offered_lands(&mut g);
+    assert!(offered.contains(&gy_land1) && offered.contains(&gy_land2));
+    let playable = castable_from_graveyard(&g.s, &g.t, me);
+    assert!(playable.contains(gy_land1) && playable.contains(gy_land2));
+
+    // Playing one land from the graveyard consumes the normal land play.
+    g.pick(Opt::PlayLand(gy_land1));
+    assert_eq!(g.s.object(gy_land1).zone(), Zone::Battlefield);
+    assert_eq!(g.s.controller(gy_land1), me);
+    assert_eq!(g.s.player(me).lands_played(), 1);
+    assert!(offered_lands(&mut g).is_empty());
+
+    // Stacking with `ExtraLandPlays` permits a second land play from the graveyard.
+    g.give(me, "Test Explorer", Zone::Battlefield);
+    assert_eq!(offered_lands(&mut g), vec![gy_land2]);
+    g.pick(Opt::PlayLand(gy_land2));
+    assert_eq!(g.s.object(gy_land2).zone(), Zone::Battlefield);
+    assert_eq!(g.s.player(me).lands_played(), 2);
+
+    // "You": the opponent does not gain permission on their turn.
+    g.main(them);
+    let opp_gy = g.give(them, "Test Land", Zone::Graveyard);
+    assert!(offered_lands(&mut g).is_empty());
+    assert!(!castable_from_graveyard(&g.s, &g.t, them).contains(opp_gy));
+}
+
+#[test]
+fn graveyard_land_permission_ends_when_permanent_leaves_or_loses_abilities() {
+    let mut g = game();
+    let me = g.me;
+    let gy_land = g.give(me, "Test Land", Zone::Graveyard);
+    let crucible = g.give(me, "Test Crucible", Zone::Battlefield);
+    assert_eq!(offered_lands(&mut g), vec![gy_land]);
+
+    // Losing all abilities removes the static rule change.
+    let humble = g.give(me, "Test Humble", Zone::Battlefield);
+    assert!(offered_lands(&mut g).is_empty());
+    assert!(castable_from_graveyard(&g.s, &g.t, me).is_empty());
+
+    // Removing the ability-remover restores the permission.
+    g.s.move_object(&mut g.x.events, humble, Zone::Graveyard, Place::Top)
+        .unwrap();
+    assert_eq!(offered_lands(&mut g), vec![gy_land]);
+
+    // Moving the permanent off the battlefield ends the permission.
+    g.s.move_object(&mut g.x.events, crucible, Zone::Graveyard, Place::Top)
+        .unwrap();
+    assert!(offered_lands(&mut g).is_empty());
+    assert!(castable_from_graveyard(&g.s, &g.t, me).is_empty());
+}
+
+#[test]
+fn graveyard_land_choices_collapse_duplicates_but_stay_distinct_from_hand() {
+    let mut g = game();
+    let me = g.me;
+    g.give(me, "Test Crucible", Zone::Battlefield);
+    let hand_land = g.give(me, "Test Land", Zone::Hand);
+    let gy1 = g.give(me, "Test Land", Zone::Graveyard);
+    let gy2 = g.give(me, "Test Land", Zone::Graveyard);
+
+    let offered = offered_lands(&mut g);
+    assert_eq!(
+        offered.len(),
+        2,
+        "hand copy and one collapsed graveyard copy should be offered"
+    );
+    assert!(offered.contains(&hand_land));
+    assert!(offered.contains(&gy1) ^ offered.contains(&gy2));
+}
+
+#[test]
+fn graveyard_land_abilities_and_cycling_remain_unactivatable() {
+    let mut g = game();
+    let me = g.me;
+    g.give(me, "Test Crucible", Zone::Battlefield);
+    // Give plenty of mana sources so cycling {2} would be affordable if legal from graveyard.
+    g.give(me, "Test Island", Zone::Battlefield);
+    g.give(me, "Test Island", Zone::Battlefield);
+    let cyc = g.give(me, "Test Cycling Land", Zone::Graveyard);
+
+    let d = g.current();
+    let mut saw_play = false;
+    for i in 0..d.len() {
+        match d.candidates.option(Choice(i as u16)) {
+            Some(Opt::PlayLand(slot)) if slot == cyc => saw_play = true,
+            Some(Opt::Activate { slot, .. }) if slot == cyc => {
+                panic!("graveyard land activated ability or cycling must not be offered")
+            }
+            _ => {}
+        }
+    }
+    assert!(
+        saw_play,
+        "graveyard land should still be playable as a land"
+    );
+}
+
+#[test]
+fn a_graveyard_land_that_cannot_enter_keeps_its_place_in_the_graveyard() {
+    let mut g = game();
+    let me = g.me;
+    g.give(me, "Test Crucible", Zone::Battlefield);
+    let vale = g.give(me, VALE.name, Zone::Graveyard);
+    let top = g.give(me, LAND.name, Zone::Graveyard);
+    let before = g.s.object_ref(vale);
+
+    g.pick(Opt::PlayLand(vale));
+
+    assert_eq!(g.s.object_ref(vale), before);
+    assert_eq!(g.s.graveyard(me), &[vale, top]);
+    assert_eq!(g.s.player(me).lands_played(), 1);
+}
+
+#[test]
+fn shared_deck_graveyard_land_play_asks_and_enters_for_the_playing_seat() {
+    static SHARED_CARDS: CardTable = CardTable::new(&[&CAVERN, &GOBLIN, &CRUCIBLE]);
+    let deck: &Decklist = &[(20, CAVERN.name), (20, GOBLIN.name), (20, CRUCIBLE.name)];
+    let t = GameTable::new(Format::SHARED_DECK, &SHARED_CARDS, [deck, &[]]).unwrap();
+    let mut s: State = State::new(&t, 7, Profile::EXACT).unwrap();
+    crate::begin(&t, &mut s);
+    let mut x = crate::facade::Scratch::new();
+    // Empty P1's hand so no identical hand copy collapses with or hides the graveyard check.
+    for slot in
+        crate::fixture_slots(s.zone(crate::facade::state::ZoneKey::Of(Seat::P1, Zone::Hand)))
+    {
+        s.move_object(&mut x.events, slot, Zone::Library, Place::Bottom)
+            .unwrap();
+    }
+    // Find a land and a crucible in the shared library.
+    let gy_land = s
+        .library(Seat::P0)
+        .iter()
+        .copied()
+        .find(|&slot| s.definition(slot).name(&t) == CAVERN.name)
+        .expect("a land that chooses as it enters in the shared library");
+    let crucible = s
+        .library(Seat::P0)
+        .iter()
+        .copied()
+        .find(|&slot| s.definition(slot).name(&t) == "Test Crucible")
+        .expect("a Test Crucible in shared library");
+    // Put the land into the shared graveyard (owner == None) and Crucible onto P1's battlefield.
+    s.move_object(&mut x.events, gy_land, Zone::Graveyard, Place::Top)
+        .unwrap();
+    assert!(!s.has_owner(gy_land));
+    event::move_one_by(
+        &mut s,
+        &t,
+        &mut x.events,
+        Seat::P1,
+        crucible,
+        Zone::Battlefield,
+        Reason::Effect,
+    )
+    .unwrap();
+    // Set P1's precombat main phase with priority.
+    {
+        let mut board = s.board();
+        board.set_active(Seat::P1);
+        board.set_step(crate::facade::TurnStep::PrecombatMain);
+        board.set_priority(Seat::P1);
+    }
+    crate::facade::continuous::layers::refresh(&mut s, &t, &mut x.events).unwrap();
+
+    let d = crate::facade::engine::decision(&s, &t, &mut x.events).unwrap();
+    let ix = (0..d.len())
+        .find(|&i| d.candidates.option(Choice(i as u16)) == Some(Opt::PlayLand(gy_land)))
+        .expect("P1 should be offered the shared graveyard land");
+    apply(&mut s, &t, &mut x, &mut Replay, Choice(ix as u16));
+    let d = crate::facade::engine::decision(&s, &t, &mut x.events).unwrap();
+    assert_eq!(
+        (d.prompt.purpose, d.decider),
+        (Purpose::CreatureType, Seat::P1)
+    );
+    assert_eq!(s.object(gy_land).zone(), Zone::Graveyard);
+    assert_eq!(s.object(gy_land).owner(), None);
+    apply(&mut s, &t, &mut x, &mut Replay, Choice(0));
+    assert_eq!(s.object(gy_land).zone(), Zone::Battlefield);
+    assert_eq!(s.object(gy_land).owner(), Some(Seat::P1));
+    assert_eq!(s.controller(gy_land), Seat::P1);
 }

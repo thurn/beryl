@@ -3,6 +3,7 @@
 use crate::characteristics::Types;
 use crate::effect::{Amount, Objects, Players};
 use crate::filter::Filter;
+use crate::ids::Zone;
 use crate::mana::ManaCost;
 
 /// A change to a rule of the game rather than to an object's characteristics
@@ -241,6 +242,14 @@ pub enum Governed {
     ///
     /// [CR 305.2]: https://yawgatog.com/resources/magic-rules/#R3052
     ExtraLandPlays(u8),
+    /// "You may play lands from your graveyard": lets the players it applies to play land
+    /// cards from the named zone using their normal land plays and timing ([CR 116.2a]): "To
+    /// play a land, a player puts that land onto the battlefield from the zone it was in
+    /// (usually that player's hand)." Made with [`When::AsUsual`] for [`Zone::Graveyard`], as
+    /// Crucible of Worlds, Ramunap Excavator, and Icetill Explorer say it.
+    ///
+    /// [CR 116.2a]: https://yawgatog.com/resources/magic-rules/#R1162a
+    PlayLandsFrom(Zone),
 }
 
 impl Governed {
@@ -280,6 +289,7 @@ impl Governed {
             | Governed::CombatLimit { .. }
             | Governed::AttackCost(_)
             | Governed::ExtraLandPlays(_)
+            | Governed::PlayLandsFrom(_)
             | Governed::SpendAsAnyColor(_) => None,
         }
     }
@@ -445,6 +455,7 @@ impl RuleChange {
     /// The change in words, said of who it applies to, as in "player 1 casting sorceries
     /// as though they had flash": how a description of a game names it, as a save's record
     /// of what a checkpoint would lose does.
+    #[allow(clippy::too_many_lines)] // One arm per rule a card may change.
     pub fn words(&self) -> String {
         match (self.what, self.when) {
             (Governed::CastSpells(filter), When::OnlyAsSorcery) => {
@@ -538,6 +549,9 @@ impl RuleChange {
             (Governed::ExtraLandPlays(n), _) => {
                 format!("able to play {n} additional lands each turn")
             }
+            (Governed::PlayLandsFrom(zone), _) => {
+                format!("able to play lands from their {zone:?}")
+            }
             (Governed::SpendAsAnyColor(_), _) => {
                 "spending mana as though it were mana of any color to activate some abilities"
                     .to_owned()
@@ -609,6 +623,7 @@ fn combat_words(what: Governed) -> String {
         | Governed::AlternativeCost { .. }
         | Governed::Player(_)
         | Governed::ExtraLandPlays(_)
+        | Governed::PlayLandsFrom(_)
         | Governed::SpendAsAnyColor(_) => unreachable!("a combat rule"),
     }
 }
