@@ -118,7 +118,10 @@ fn stale_saved_branch_fixture(
     git(&donor, &["init", "--quiet", "-b", "main"]);
     git(&donor, &["config", "user.name", "Test"]);
     git(&donor, &["config", "user.email", "test@example.com"]);
-    write(&donor.join(".gitignore"), "engine/target/\nignite/target/\n");
+    write(
+        &donor.join(".gitignore"),
+        "engine/target/\nignite/target/\n",
+    );
     write(&donor.join("src/kept.rs"), "pub fn kept() -> i32 { 1 }\n");
     write(&donor.join("src/changed.rs"), "pub fn v() -> i32 { 1 }\n");
     let old_base = commit(&donor, "old base");
@@ -148,7 +151,10 @@ fn stale_saved_branch_fixture(
     );
 
     // Create a saved ticket branch forked from `old_base`.
-    git(&donor, &["checkout", "--quiet", "-b", "saved", old_base.as_str()]);
+    git(
+        &donor,
+        &["checkout", "--quiet", "-b", "saved", old_base.as_str()],
+    );
     write(&donor.join("src/changed.rs"), "pub fn v() -> i32 { 99 }\n");
     let saved = commit(&donor, "saved work");
 
