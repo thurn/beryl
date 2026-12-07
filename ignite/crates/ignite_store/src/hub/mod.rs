@@ -10,7 +10,7 @@ pub mod check_state;
 pub mod checks;
 pub mod cloud_launches;
 pub mod cloud_tokens;
-pub mod compaction;
+pub use crate::compaction;
 pub mod cycles;
 pub mod edges;
 pub mod efficiency;

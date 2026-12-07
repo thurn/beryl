@@ -199,9 +199,16 @@ pub fn open_in_memory(migrations: &[Migration]) -> Result<Connection> {
 /// Write-ahead logging so readers never wait for the writer, and a busy timeout so two
 /// connections queue instead of failing.
 fn configure(conn: &Connection) -> Result<()> {
+    conn.busy_timeout(std::time::Duration::from_secs(10))?;
+    // New databases start in incremental auto-vacuum mode so `release_free_pages` returns freed
+    // space to the filesystem. Existing databases cannot change `auto_vacuum` without `VACUUM`,
+    // and checking `page_count` first avoids taking a write lock on every connection open.
+    let pages: i64 = conn.query_row("PRAGMA page_count", [], |row| row.get(0))?;
+    if pages == 0 {
+        conn.pragma_update(None, "auto_vacuum", crate::compaction::INCREMENTAL)?;
+    }
     conn.pragma_update(None, "journal_mode", "WAL")?;
     conn.pragma_update(None, "synchronous", "NORMAL")?;
-    conn.busy_timeout(std::time::Duration::from_secs(10))?;
     Ok(())
 }
 

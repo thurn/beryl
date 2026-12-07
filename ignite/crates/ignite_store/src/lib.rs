@@ -10,6 +10,7 @@
 //! Each database's schema is SQL applied by [`migrate`], which records the schema version in the
 //! `meta` table. Each table has a row struct with the table's columns as fields.
 
+pub mod compaction;
 pub mod hub;
 pub mod import;
 pub mod local;

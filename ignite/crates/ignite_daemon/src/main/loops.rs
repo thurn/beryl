@@ -125,6 +125,7 @@ impl Parts {
         self.spawn_claims();
         self.spawn_idle(server.clone());
         self.spawn_tree_maintenance();
+        self.spawn_db_upkeep();
         self.spawn_metrics();
         self.spawn_mirror();
         self.spawn_overdue_stops(server.clone());

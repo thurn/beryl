@@ -1,9 +1,24 @@
 //! Handles: operations that outlived a client's wait, with their replies once finished.
 
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior, params};
+
+use ignite_core::time::Timestamp;
 
 use crate::Result;
 use crate::local::rows;
+
+/// Finished handles older than this many days are deleted from the local database, unless a CLI
+/// worker turn has not yet collected them.
+pub const KEEP_DAYS: f64 = 2.0;
+
+/// How many handles one transaction of [`prune`] deletes, and how many such transactions one
+/// call runs, so the local database's write lock is held only briefly per batch.
+const PRUNE_BATCH: i64 = 2_000;
+const PRUNE_BATCHES: usize = 50;
+
+/// Key in `meta` holding the highest handle number ever pruned, so [`highest_number`] never
+/// moves backwards after old handles are deleted.
+const HIGHEST_META_KEY: &str = "highest_handle_number";
 
 const COLUMNS: &str = "id, verb, session, tree, state, exit, reply, started_at, finished_at, pid, executable, protocol";
 
@@ -122,15 +137,93 @@ pub fn running(conn: &Connection) -> Result<Vec<rows::Handle>> {
     Ok(handles)
 }
 
+/// The numeric suffix of a handle ID such as `L-189`, if any.
+fn id_number(id: &str) -> Option<u64> {
+    id.split_once('-')?.1.parse().ok()
+}
+
 /// The highest number in any handle's ID, such as 189 for `L-189`, or 0 with no handles. A
-/// restarted daemon numbers its next handle above it, so IDs only grow across restarts.
+/// restarted daemon numbers its next handle above it, so IDs only grow across restarts even
+/// after old handles are pruned.
 pub fn highest_number(conn: &Connection) -> Result<u64> {
     let highest: i64 = conn.query_row(
         "SELECT COALESCE(MAX(CAST(substr(id, instr(id, '-') + 1) AS INTEGER)), 0) FROM handles",
         [],
         |row| row.get(0),
     )?;
-    Ok(u64::try_from(highest).unwrap_or(0))
+    let recorded: u64 = conn
+        .query_row(
+            "SELECT value FROM meta WHERE key = ?1",
+            [HIGHEST_META_KEY],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()?
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(0);
+    Ok(u64::try_from(highest).unwrap_or(0).max(recorded))
+}
+
+/// Deletes finished handles older than [`KEEP_DAYS`] days that no CLI worker turn is waiting to
+/// collect, in up to [`PRUNE_BATCHES`] batches of [`PRUNE_BATCH`] rows. Before deleting a batch,
+/// records its highest handle number in `meta` so [`highest_number`] never decreases. Returns
+/// how many handles were deleted.
+pub fn prune(conn: &Connection, now: Timestamp) -> Result<u64> {
+    let cutoff = now.plus_seconds(-KEEP_DAYS * 86_400.0).to_string();
+    let mut deleted = 0;
+    for _ in 0..PRUNE_BATCHES {
+        let mut ids: Vec<String> = {
+            let mut select = conn.prepare_cached(
+                "SELECT id FROM handles
+                 WHERE state != 'running'
+                   AND finished_at IS NOT NULL
+                   AND finished_at < ?1
+                   AND NOT EXISTS (SELECT 1 FROM cli_verb_results WHERE handle = handles.id)
+                 LIMIT ?2",
+            )?;
+            let rows = select.query_map(params![cutoff, PRUNE_BATCH], |row| row.get(0))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        let remaining = PRUNE_BATCH - ids.len() as i64;
+        if remaining > 0 {
+            let mut select = conn.prepare_cached(
+                "SELECT id FROM handles
+                 WHERE state != 'running'
+                   AND finished_at IS NULL
+                   AND started_at < ?1
+                   AND NOT EXISTS (SELECT 1 FROM cli_verb_results WHERE handle = handles.id)
+                 LIMIT ?2",
+            )?;
+            let rows = select.query_map(params![cutoff, remaining], |row| row.get(0))?;
+            for id in rows {
+                ids.push(id?);
+            }
+        }
+        if ids.is_empty() {
+            break;
+        }
+        let batch_max = ids.iter().filter_map(|id| id_number(id)).max().unwrap_or(0);
+        let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+        if batch_max > 0 {
+            tx.execute(
+                "INSERT INTO meta (key, value) VALUES (?1, ?2)
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                 WHERE CAST(value AS INTEGER) < CAST(excluded.value AS INTEGER)",
+                params![HIGHEST_META_KEY, batch_max.to_string()],
+            )?;
+        }
+        {
+            let mut delete = tx.prepare_cached("DELETE FROM handles WHERE id = ?1")?;
+            for id in &ids {
+                delete.execute([id])?;
+            }
+        }
+        tx.commit()?;
+        deleted += ids.len() as u64;
+        if (ids.len() as i64) < PRUNE_BATCH {
+            break;
+        }
+    }
+    Ok(deleted)
 }
 
 #[cfg(test)]
@@ -200,5 +293,53 @@ mod tests {
         assert_eq!(row.executable.as_deref(), Some("1a2b3c4"));
         assert!(!finish_running(&conn, "L-1", &ending).unwrap());
         assert!(!set_process(&conn, "L-1", &process).unwrap());
+    }
+
+    #[test]
+    fn prune_deletes_old_finished_handles_and_preserves_running_uncollected_and_high_water_mark() {
+        let conn = open_in_memory().unwrap();
+        let start: Timestamp = "2026-11-18T00:00:00.000Z".parse().unwrap();
+        let old_ts = start.to_string();
+        let fresh_ts = start.plus_seconds(2.0 * 86_400.0).to_string();
+
+        // Old finished handle (highest number): deleted, but its number stays in `highest_number`.
+        let mut old_done = running_handle("L-50", &old_ts);
+        old_done.state = "done".to_owned();
+        old_done.finished_at = Some(old_ts.clone());
+        upsert(&conn, &old_done).unwrap();
+
+        // Old finished handle with no finished_at: deleted using started_at.
+        let mut old_no_finish = running_handle("L-40", &old_ts);
+        old_no_finish.state = "stopped".to_owned();
+        upsert(&conn, &old_no_finish).unwrap();
+
+        // Old running handle: kept.
+        upsert(&conn, &running_handle("L-10", &old_ts)).unwrap();
+
+        // Recent finished handle: kept.
+        let mut fresh_done = running_handle("L-20", &fresh_ts);
+        fresh_done.state = "done".to_owned();
+        fresh_done.finished_at = Some(fresh_ts);
+        upsert(&conn, &fresh_done).unwrap();
+
+        // Old finished handle still awaiting collection by a CLI worker turn: kept.
+        let mut uncollected = running_handle("L-30", &old_ts);
+        uncollected.state = "done".to_owned();
+        uncollected.finished_at = Some(old_ts);
+        upsert(&conn, &uncollected).unwrap();
+        conn.execute(
+            "INSERT INTO cli_verb_results (handle, session, turn) VALUES ('L-30', 'cli-1', 1)",
+            [],
+        )
+        .unwrap();
+
+        let now = start.plus_seconds(3.0 * 86_400.0);
+        assert_eq!(prune(&conn, now).unwrap(), 2);
+        assert_eq!(get(&conn, "L-50").unwrap(), None);
+        assert_eq!(get(&conn, "L-40").unwrap(), None);
+        assert!(get(&conn, "L-10").unwrap().is_some(), "running kept");
+        assert!(get(&conn, "L-20").unwrap().is_some(), "fresh kept");
+        assert!(get(&conn, "L-30").unwrap().is_some(), "uncollected kept");
+        assert_eq!(highest_number(&conn).unwrap(), 50);
     }
 }

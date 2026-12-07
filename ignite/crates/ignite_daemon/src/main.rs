@@ -20,6 +20,7 @@ mod cli;
 mod cloud;
 mod cloud_turn;
 pub use cloud::{CloudDaemon, cloud_options};
+mod db_upkeep;
 mod desk;
 pub mod drill;
 mod loops;
@@ -114,6 +115,7 @@ impl Daemon {
     pub fn start_with(options: DaemonOptions, setup: TreeSetup) -> Result<Daemon> {
         let base = assemble::Base::read(options)?;
         let home_root = &base.options.home.root;
+        db_upkeep::compact_at_startup(&base)?;
         let machinery = assemble::machinery(&base, setup)?;
         startup_step(home_root, "setting up check runner, landing and idle work");
         let (checks, landing, idle) = assemble::checking(

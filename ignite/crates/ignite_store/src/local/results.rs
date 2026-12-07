@@ -2,8 +2,19 @@
 
 use rusqlite::{Connection, OptionalExtension, params};
 
+use ignite_core::time::Timestamp;
+
 use crate::Result;
 use crate::local::rows;
+
+/// Entries older than this many days are deleted from the local copy of the result cache. A miss
+/// asks the hub, which keeps entries for 7 days from their last lookup.
+pub const KEEP_DAYS: f64 = 3.0;
+
+/// How many entries one transaction of [`prune`] deletes, and how many such transactions one
+/// call runs, so the local database's write lock is held only briefly per batch.
+const PRUNE_BATCH: i64 = 2_000;
+const PRUNE_BATCHES: usize = 50;
 
 /// The cached result of `check` on inputs hashing to `hash`. `platform` is empty for a portable
 /// check.
@@ -121,6 +132,31 @@ pub fn sightings_since(conn: &Connection, since: &str) -> Result<Vec<rows::Check
     Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
 }
 
+/// Deletes cached results older than [`KEEP_DAYS`] days, up to [`PRUNE_BATCHES`] batches of
+/// [`PRUNE_BATCH`] entries, and deletes check sightings older than a day. Returns how many
+/// cached results were deleted.
+pub fn prune(conn: &Connection, now: Timestamp) -> Result<u64> {
+    let cutoff = now.plus_seconds(-KEEP_DAYS * 86_400.0).to_string();
+    let mut deleted = 0;
+    for _ in 0..PRUNE_BATCHES {
+        let batch = conn.execute(
+            "DELETE FROM results WHERE (check_name, hash, platform) IN (
+               SELECT check_name, hash, platform FROM results WHERE at < ?1 LIMIT ?2)",
+            params![cutoff, PRUNE_BATCH],
+        )?;
+        deleted += batch as u64;
+        if (batch as i64) < PRUNE_BATCH {
+            break;
+        }
+    }
+    let sighting_cutoff = now.plus_seconds(-SIGHTINGS_KEPT_S).to_string();
+    conn.execute(
+        "DELETE FROM check_sightings WHERE at < ?1",
+        params![sighting_cutoff],
+    )?;
+    Ok(deleted)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -207,5 +243,29 @@ mod tests {
         let all = sightings_since(&conn, "").unwrap();
         assert_eq!(all.len(), 1);
         assert_eq!(all[0].session, "s2");
+    }
+
+    #[test]
+    fn prune_deletes_results_older_than_keep_days_and_stale_sightings() {
+        let conn = open_in_memory().unwrap();
+        let start: Timestamp = "2026-11-18T00:00:00.000Z".parse().unwrap();
+        let mut old = result("", "pass");
+        old.hash = "old".to_owned();
+        old.at = start.to_string();
+        let mut fresh = result("", "pass");
+        fresh.hash = "fresh".to_owned();
+        fresh.at = start.plus_seconds(2.0 * 86_400.0).to_string();
+        put(&conn, &old).unwrap();
+        put(&conn, &fresh).unwrap();
+        note_sighting(&conn, &sighting("s1", "fail", &start.to_string())).unwrap();
+
+        let now = start.plus_seconds(4.0 * 86_400.0);
+        assert_eq!(prune(&conn, now).unwrap(), 1);
+        assert_eq!(get(&conn, &old.check_name, "old", "").unwrap(), None);
+        assert_eq!(
+            get(&conn, &fresh.check_name, "fresh", "").unwrap(),
+            Some(fresh)
+        );
+        assert!(sightings_since(&conn, "").unwrap().is_empty());
     }
 }

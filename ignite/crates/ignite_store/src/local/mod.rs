@@ -183,10 +183,30 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("schema_30.sql"),
         code: None,
     },
+    Migration {
+        version: 31,
+        sql: include_str!("schema_31.sql"),
+        code: None,
+    },
 ];
 
+/// The size, in bytes, the daemon's write-ahead log is cut back to after a checkpoint.
+pub const JOURNAL_SIZE_LIMIT: i64 = 64 * 1024 * 1024;
+
+/// The least free space, in bytes, for which [`compact_if_sparse`] rewrites `daemon.db` at
+/// startup.
+pub const COMPACT_MIN_FREE_BYTES: u64 = 512 * 1024 * 1024;
+
 pub fn open(path: &Path) -> Result<Connection> {
-    migrate::open(path, MIGRATIONS)
+    let conn = migrate::open(path, MIGRATIONS)?;
+    conn.pragma_update(None, "journal_size_limit", JOURNAL_SIZE_LIMIT)?;
+    Ok(conn)
+}
+
+/// Rewrites `daemon.db` with `VACUUM` when more than [`COMPACT_MIN_FREE_BYTES`] and more than
+/// half of it are free pages, switching it to incremental auto-vacuum mode.
+pub fn compact_if_sparse(conn: &Connection) -> Result<Option<crate::compaction::Compaction>> {
+    crate::compaction::compact_if_sparse_above(conn, COMPACT_MIN_FREE_BYTES)
 }
 
 /// Opens the daemon's existing database for reading only, with no migration (see
