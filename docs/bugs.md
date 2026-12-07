@@ -119,13 +119,18 @@ fixed in the same session. Newest first.
   `Capability::Stun`, which `body_capabilities` (`beryl_kernel`'s
   `table/capability/body.rs`) set only for `Effect::AddCounters` and a granted
   keyword. In a game with no other stun card, the untap step never looked for
-  the counter, so the permanent untapped on its controller's next turn. The
-  capability now also follows the counters of `Effect::PutOntoBattlefield`. The
-  guard is the test
-  `putting_a_permanent_onto_the_battlefield_with_a_stun_counter_enables_stun`.
-  The class is any counter kind that turns on a rule: `counter_capabilities`
-  holds the mapping in one place, but each instruction that places counters has
-  to consult it, and no type forces that.
+  the counter, so the permanent untapped on its controller's next turn. Counter
+  capability discovery now runs through `beryl_card::walk`: exhaustive matches
+  on `Effect` (`walk/effect.rs`) and `Rewrite` (`walk/ability.rs`) emit
+  `Node::PlacedCounter(kind)` for every instruction or replacement that places
+  counters, and `facts_read_by` (`beryl_kernel`'s `table/capability/facts.rs`)
+  calls `counter_capabilities(kind)` in one place, so any new counter-placing
+  variant must be classified at compile time. The tests
+  `a_walk_meets_every_counter_kind_placed_by_effects_and_replacements`,
+  `putting_a_permanent_onto_the_battlefield_with_a_stun_counter_enables_stun`
+  and
+  `putting_a_permanent_onto_the_battlefield_with_a_keyword_counter_enables_its_capabilities`
+  verify both the walk and the resulting capabilities.
 
 - **An emblem with a replacement effect, or with a rule that is not a player's,
   did nothing.** The card table checked an emblem's static layer effects

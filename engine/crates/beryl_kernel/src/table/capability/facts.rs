@@ -7,9 +7,11 @@ use beryl_card::{
     PlayerRules, Players, RuleChange, TriggerEvent, Zone,
 };
 
+use super::face::counter_capabilities;
 use super::{Capabilities, Capability};
 
-/// The facts an ability reads, whether they appear in its body or in its conditions.
+/// The facts an ability reads and the counter capabilities of any counters it places, whether
+/// they appear in its body, its modes, its replacement effect or its conditions.
 pub(super) fn facts_read_by(ability: &Ability) -> Capabilities {
     let mut found = Capabilities::NONE;
     if ability.copies_permanent_source() {
@@ -67,6 +69,7 @@ pub(super) fn facts_read_by(ability: &Ability) -> Capabilities {
             Node::Players(Players::ControllerOf(Objects::TriggeredOn)) => {
                 Capability::ReadsTriggeringController.bit()
             }
+            Node::PlacedCounter(kind) => counter_capabilities(kind),
             Node::Filter(_)
             | Node::Amount(_)
             | Node::Condition(_)

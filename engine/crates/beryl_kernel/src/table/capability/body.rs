@@ -2,9 +2,11 @@
 //!
 //! Implements: none. Finds the mechanics a game's effects can use.
 
-use beryl_card::{Behavior, Effect, Keywords, Objects};
+use core::cell::Cell;
 
-use super::face::{counter_capabilities, keyword_grants};
+use beryl_card::{Behavior, Effect, Objects};
+
+use super::face::keyword_grants;
 use super::facts::facts_read_by_rule;
 use super::{Capabilities, Capability};
 use crate::rule_changes::RuleKind;
@@ -14,12 +16,6 @@ pub(super) fn body_capabilities(body: Behavior) -> Capabilities {
     match body {
         Behavior::Data(effect) => {
             let mut found = Capabilities::NONE;
-            if effect.any(&|instruction| {
-                matches!(instruction, Effect::AddCounters { kind, .. }
-                    if kind.keywords() != Keywords::NONE)
-            }) {
-                found |= Capability::KeywordCounters.bit() | Capability::LayerInputs.bit();
-            }
             if effect.any(&|instruction| {
                 matches!(
                     instruction,
@@ -83,27 +79,14 @@ pub(super) fn body_capabilities(body: Behavior) -> Capabilities {
                 found |= Capability::TurnStructure.bit();
             }
             found |= rule_change_capabilities(effect);
-            for capability in [
-                Capability::CombatRequirements,
-                Capability::Deathtouch,
-                Capability::Shroud,
-                Capability::Hexproof,
-                Capability::Stun,
-            ] {
-                if effect.any(&|instruction| {
-                    matches!(instruction, Effect::Modify { modifications, .. }
-                        if keyword_grants(modifications).contains(capability))
-                        || matches!(instruction, Effect::AddCounters { kind, .. }
-                            if counter_capabilities(*kind).contains(capability))
-                        || matches!(instruction, Effect::PutOntoBattlefield(put)
-                        if put.counters.is_some_and(|(kind, _)| {
-                            counter_capabilities(kind).contains(capability)
-                        }))
-                }) {
-                    found |= capability.bit();
+            let granted = Cell::new(Capabilities::NONE);
+            effect.any(&|instruction| {
+                if let Effect::Modify { modifications, .. } = instruction {
+                    granted.set(granted.get() | keyword_grants(modifications));
                 }
-            }
-            found
+                false
+            });
+            found | granted.get()
         }
         Behavior::Custom(body) if body.says().changes_turn_structure => {
             Capability::TurnStructure.bit()

@@ -296,9 +296,6 @@ fn replacement_capabilities(replacement: &Replacement) -> Capabilities {
     ) {
         found |= Capability::ChoosesAsEnters.bit() | Capability::ChoosesAsSpellResolves.bit();
     }
-    if let Rewrite::EntersWithCounters(kind, _) = replacement.rewrite {
-        found |= counter_capabilities(kind);
-    }
     found
 }
 

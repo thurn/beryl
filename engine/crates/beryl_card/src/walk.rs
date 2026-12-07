@@ -11,13 +11,15 @@ pub use ability::FilterIx;
 use crate::ability::Behavior;
 use crate::characteristics::Subtypes;
 use crate::continuous::Modification;
+use crate::counter::CounterKind;
 use crate::definition::CardDef;
 use crate::effect::{Amount, Condition, Effect, Objects, Players};
 use crate::filter::Filter;
 use crate::words::Words;
 
 /// A part of a definition a walk meets: each filter, amount, condition, object and player
-/// expression, those inside another included.
+/// expression, and each counter kind an instruction or replacement places, those inside
+/// another included.
 #[derive(Clone, Copy, Debug)]
 pub enum Node<'a> {
     Filter(&'a Filter),
@@ -25,6 +27,8 @@ pub enum Node<'a> {
     Condition(&'a Condition),
     Objects(&'a Objects),
     Players(&'a Players),
+    /// A counter kind an instruction or replacement effect places on an object or player.
+    PlacedCounter(CounterKind),
 }
 
 /// What is done with each part met.

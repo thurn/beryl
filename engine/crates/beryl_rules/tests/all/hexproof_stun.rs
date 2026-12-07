@@ -318,3 +318,37 @@ fn putting_a_permanent_onto_the_battlefield_with_a_stun_counter_enables_stun() {
     );
     assert!(g.t.can(Capability::Stun));
 }
+
+static DEATHTOUCH_ARRIVAL: CardDef = CardDef {
+    name: "Test Deathtouch Arrival",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::SORCERY,
+        abilities: &[Ability::spell().effect(&put_onto_battlefield(&PutOnto {
+            objects: Objects::This,
+            under: None,
+            tapped: false,
+            linked: false,
+            attacking: None,
+            counters: Some((CounterKind::Deathtouch, 1)),
+        }))],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+static KEYWORD_ARRIVAL_CARDS: CardTable = CardTable::new(&[&LAND, &DEATHTOUCH_ARRIVAL]);
+
+/// A permanent put onto the battlefield with a keyword counter enables keyword-counter layers
+/// and the keyword's own capability through the same walk as `Effect::AddCounters`.
+#[test]
+fn putting_a_permanent_onto_the_battlefield_with_a_keyword_counter_enables_its_capabilities() {
+    let g = Game::with(
+        &KEYWORD_ARRIVAL_CARDS,
+        &[(19, LAND.name), (1, DEATHTOUCH_ARRIVAL.name)],
+        Profile::EXACT,
+    );
+    assert!(g.t.can(Capability::KeywordCounters));
+    assert!(g.t.can(Capability::LayerInputs));
+    assert!(g.t.can(Capability::Deathtouch));
+}

@@ -2,10 +2,11 @@
 
 use crate::characteristics::{BasicLandTypes, Subtypes};
 use crate::continuous::Modification;
+use crate::counter::CounterKind;
 use crate::effect::{Branches, Effect};
 use crate::words::Words;
 
-use super::Visit;
+use super::{Node, Visit};
 
 impl Effect {
     /// The subtypes named in its modifications and text changes.
@@ -141,7 +142,126 @@ impl Effect {
         found.into_inner()
     }
 
+    /// The kind of counter this instruction itself places on an object or player, if any.
+    /// Exhaustive so every new [`Effect`] variant must be classified.
+    #[allow(clippy::too_many_lines)]
+    fn placed_counter(&self) -> Option<CounterKind> {
+        match self {
+            Effect::AddCounters { kind, .. } | Effect::AddPlayerCounters { kind, .. } => {
+                Some(*kind)
+            }
+            Effect::PutOntoBattlefield(put) => put.counters.map(|(kind, _)| kind),
+            // Doubling counters only adds counters of a kind already present; removing or paying
+            // counters places none.
+            Effect::DoubleCounters { .. }
+            | Effect::RemoveCounters { .. }
+            | Effect::RemoveAllCounters(_)
+            | Effect::MayPayCounters { .. }
+            | Effect::Sequence(_)
+            | Effect::If { .. }
+            | Effect::May { .. }
+            | Effect::Unless { .. }
+            | Effect::ForEachPlayer { .. }
+            | Effect::ForEachObject { .. }
+            | Effect::Repeat { .. }
+            | Effect::Choose { .. }
+            | Effect::ChooseCards { .. }
+            | Effect::SacrificeChosen { .. }
+            | Effect::ChooseAtRandom(_)
+            | Effect::LookAt { .. }
+            | Effect::ChooseValue { .. }
+            | Effect::Counter(_)
+            | Effect::CounterInto { .. }
+            | Effect::CopySpell { .. }
+            | Effect::Destroy { .. }
+            | Effect::Regenerate(_)
+            | Effect::Tap(_)
+            | Effect::Untap(_)
+            | Effect::PhaseOut(_)
+            | Effect::Goad(_)
+            | Effect::SetPrepared { .. }
+            | Effect::Exile(_)
+            | Effect::ExileUntilThisLeaves(_)
+            | Effect::ExileLinked(_)
+            | Effect::Sacrifice(_)
+            | Effect::ReturnToHand(_)
+            | Effect::PutIntoGraveyard(_)
+            | Effect::ReturnToBattlefield(_)
+            | Effect::ReturnTransformed { .. }
+            | Effect::Transform(_)
+            | Effect::Meld(_)
+            | Effect::Flip(_)
+            | Effect::Reveal(_)
+            | Effect::RevealUntil { .. }
+            | Effect::PutIntoLibrary { .. }
+            | Effect::PutBack { .. }
+            | Effect::PutAnyOnBottom { .. }
+            | Effect::Shuffle { .. }
+            | Effect::ShuffleInto { .. }
+            | Effect::Dig { .. }
+            | Effect::ExileUntil { .. }
+            | Effect::Fateseal { .. }
+            | Effect::Wish { .. }
+            | Effect::Search { .. }
+            | Effect::SearchZones { .. }
+            | Effect::Draw { .. }
+            | Effect::Discard { .. }
+            | Effect::DiscardCards(_)
+            | Effect::DiscardUpTo { .. }
+            | Effect::DiscardAtRandom { .. }
+            | Effect::Mill { .. }
+            | Effect::Scry { .. }
+            | Effect::Surveil { .. }
+            | Effect::Explore(_)
+            | Effect::ManifestDread(_)
+            | Effect::Subgame
+            | Effect::FlipCoin(_)
+            | Effect::DealDamage { .. }
+            | Effect::PreventDamage { .. }
+            | Effect::GainLife { .. }
+            | Effect::LoseLife { .. }
+            | Effect::CreateTokens { .. }
+            | Effect::CreateAttackingTokens { .. }
+            | Effect::CreateCopies { .. }
+            | Effect::BecomeCopy { .. }
+            | Effect::Mutate(_)
+            | Effect::Amass { .. }
+            | Effect::AddMana { .. }
+            | Effect::AddManaOfKind { .. }
+            | Effect::AddManaInAnyCombination { .. }
+            | Effect::AddProduct { .. }
+            | Effect::Modify { .. }
+            | Effect::ChangeText { .. }
+            | Effect::ExchangeControl(..)
+            | Effect::Attach { .. }
+            | Effect::ChangeRule { .. }
+            | Effect::ChangeMana { .. }
+            | Effect::GainFlashback(_)
+            | Effect::PermitCast { .. }
+            | Effect::MayCast { .. }
+            | Effect::UntapUpTo { .. }
+            | Effect::Delay { .. }
+            | Effect::GrantTrigger { .. }
+            | Effect::Reflexive { .. }
+            | Effect::GetEmblem { .. }
+            | Effect::WinGame(_)
+            | Effect::TakeDesignation { .. }
+            | Effect::VentureIntoUndercity { .. }
+            | Effect::LoseGame(_)
+            | Effect::ControlPlayer(_)
+            | Effect::RestartGame { .. }
+            | Effect::CumulativeUpkeep
+            | Effect::EndTurn
+            | Effect::AdditionalStep(_)
+            | Effect::AdditionalPhases { .. }
+            | Effect::ExtraTurn(..) => None,
+        }
+    }
+
     pub(super) fn walk(&self, visit: Visit) {
+        if let Some(kind) = self.placed_counter() {
+            visit(Node::PlacedCounter(kind));
+        }
         let operands = self.operands();
         for players in [operands.players, operands.others].into_iter().flatten() {
             players.walk(visit);

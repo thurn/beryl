@@ -1,7 +1,7 @@
 //! Walking an [`Ability`] and the cost and continuous-effect parts it holds.
 
 use crate::ability::{Ability, Behavior};
-use crate::continuous::{Governed, LayerSpec, Modification, Replaced};
+use crate::continuous::{Governed, LayerSpec, Modification, Replaced, Rewrite};
 use crate::cost::{Cost, CostPart};
 use crate::filter::Filter;
 use crate::trigger::Subject;
@@ -128,10 +128,29 @@ impl Ability {
             )
             | None => {}
         }
-        if let Some(crate::continuous::Rewrite::EntersWithCounters(_, amount)) =
-            self.replacement().map(|r| &r.rewrite)
-        {
-            amount.walk(visit);
+        if let Some(replacement) = self.replacement() {
+            match &replacement.rewrite {
+                Rewrite::EntersWithCounters(kind, amount) => {
+                    visit(Node::PlacedCounter(*kind));
+                    amount.walk(visit);
+                }
+                Rewrite::None
+                | Rewrite::ToZone(_)
+                | Rewrite::EntersTapped
+                | Rewrite::EntersTappedUnlessFewLands(_)
+                | Rewrite::EntersTappedUnlessYouControl(..)
+                | Rewrite::EntersUnless { .. }
+                | Rewrite::EntersTappedUnlessPayLife(_)
+                | Rewrite::MaySkipTurnToUntap
+                | Rewrite::Instead
+                | Rewrite::Dredge(_)
+                | Rewrite::Choose(..)
+                | Rewrite::Multiply(_)
+                | Rewrite::Plus(_)
+                | Rewrite::EnterAsCopy { .. }
+                | Rewrite::EntersPrepared
+                | Rewrite::PreventAll => {}
+            }
         }
         if let Some(rule) = self.rule() {
             rule.players.walk(visit);
