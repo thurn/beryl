@@ -199,6 +199,20 @@ impl Layer {
         (self.screen.as_ref()).is_some_and(|node| text_meets(node, rect, Vec2::ZERO))
     }
 
+    /// Whether a line of text of the float `id`, when shown and placed, meets `rect` in logical
+    /// points. Lays out nothing and allocates nothing.
+    #[must_use]
+    pub fn float_text_meets(&self, id: FloatId, rect: Rect) -> bool {
+        let Ok(index) = self.floats.binary_search_by_key(&id, |float| float.id) else {
+            return false;
+        };
+        let float = &self.floats[index];
+        (float.look.opacity > 0.0)
+            .then(|| float.corner())
+            .flatten()
+            .is_some_and(|corner| text_meets(&float.node, rect, corner))
+    }
+
     /// Visits each live control (element that takes a press or focus, excluding `Role::Card`,
     /// `Display::None`, and `LayerDepth::Foreground` subtrees) in the current screen and in floats
     /// other than `skip_float`, plus laid-out text in the current screen (such as prompt titles)

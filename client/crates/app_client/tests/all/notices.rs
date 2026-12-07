@@ -554,3 +554,88 @@ fn each_kind_of_notice_fades_as_the_webs_does() {
         "the pill stands whole: {pill}"
     );
 }
+
+#[test]
+fn the_turn_banner_stands_down_when_the_inspector_crosses_its_band() {
+    use beryl_card_records::card_records_among;
+    use beryl_protocol::protocol::{Counter, CounterView};
+    use kit_ui::input::{Button, Modifiers, Pointer, PointerKind, PointerPhase};
+
+    let mut target = None;
+    let mut name = None;
+    let [start, after] = scripted(vec![vec![turn(Side::Opponent)]], |update| {
+        let card = (update.view.objects.iter_mut())
+            .find(|object| {
+                update.view.battlefield.contains(&object.slot)
+                    && object.controller == Side::Opponent
+            })
+            .expect("an opponent permanent on the battlefield");
+        name = card.name.clone();
+        card.other_face = Some("Island".to_owned());
+        card.transformed = true;
+        card.counters = vec![CounterView {
+            kind: Counter::Loyalty,
+            count: 2,
+        }];
+        target = Some(card.slot);
+    });
+    let mut client = Client::new(
+        crate::test_data::data(),
+        Config {
+            elements: 256,
+            draws: 1024,
+            name_bytes: 4096,
+        },
+    );
+    client.handle(Input::Device(DeviceInput::Surface {
+        size: Size {
+            width: 1440.0,
+            height: 1000.0,
+        },
+        scale: 2.0,
+        safe_area: Insets::default(),
+    }));
+    client.record();
+    client.handle(Input::Update(Box::new(start)));
+    client.frame(0);
+    client.handle(Input::Update(Box::new(after)));
+    client.frame(MS);
+    let record = &client.history()[1];
+    let begun = record.start.expect("the script has started");
+    let steps: Vec<(u64, u64)> = (record.steps.iter())
+        .map(|step| (begun + step.from, begun + step.to))
+        .collect();
+    let records = card_records_among(
+        [name.as_deref().expect("card name"), "Island"],
+        TokenMakers::NONE,
+    );
+    client.handle(Input::Cards(Box::new(records)));
+    let slot = target.expect("target slot");
+    let (from, to) = steps[0];
+    let mid = from + (to - from) / 2;
+    let center = {
+        let frame = client.frame(from);
+        let card = (frame.resolved.iter())
+            .find(|element| element.role == Role::Card && element.id.0 == u32::from(slot.0))
+            .expect("the permanent is drawn");
+        (card.corners[0] + card.corners[2]) / 2.0
+    };
+    client.handle(Input::Device(DeviceInput::Pointer(Pointer {
+        id: 0,
+        kind: PointerKind::Mouse,
+        phase: PointerPhase::Move,
+        position: center,
+        button: Button::Primary,
+        wheel: Vec2::ZERO,
+        modifiers: Modifiers::default(),
+    })));
+    // Pointing updates hover after `frame` builds, so the next frame shows the inspector.
+    client.frame(mid - 1);
+    let frame = client.frame(mid);
+    let loyalty =
+        text_box(frame, "2 Loyalty Counters").expect("the inspector shows its loyalty line");
+    assert!(
+        text_box(frame, "Opponent's Turn").is_none(),
+        "the turn banner stands down while the inspector's text ({loyalty:?}) crosses its band"
+    );
+}

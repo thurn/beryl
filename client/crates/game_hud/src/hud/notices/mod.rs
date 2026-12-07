@@ -265,12 +265,15 @@ impl NoticeFloats {
         visible: bool,
     ) {
         let layout = table.layout();
-        let turn_hidden = self.turn_hidden(layer, table);
         for (at, (id, place)) in FLOATS.into_iter().enumerate() {
+            let units = self.turn.map_or(1.0, |turn| turn.scale);
             let showing = (notices.iter())
                 .rev()
                 .find(|announced| visible && announced.place == place && announced.under_way(now))
-                .filter(|announced| !(announced.turn.is_some() && turn_hidden));
+                .filter(|announced| {
+                    !(announced.turn.is_some()
+                        && self.turn_hidden(layer, table, slide(announced, now) * units))
+                });
             let want = showing.map(|announced| announced.turn.map_or(announced.key, turn_key));
             if want != self.shown[at] {
                 let shown = layer.show_prepared(id, want);
@@ -375,11 +378,12 @@ impl NoticeFloats {
 }
 
 impl NoticeFloats {
-    /// Whether the turn banner stands down because a line of the screen's text lies under its
-    /// band, as the phone's prompt pill does when a prompt opens in the upkeep, such as
-    /// "Pay {U}." for Stasis. The banner only marks the moment, as the step banner does, so
-    /// what the prompt asks matters more, and the phone has no free row to move either into.
-    fn turn_hidden(&self, layer: &Layer, table: &Table) -> bool {
+    /// Whether the turn banner stands down because a line of the screen's text or an open
+    /// inspector or refusal float lies under its band, as the phone's prompt pill does when a
+    /// prompt opens in the upkeep, such as "Pay {U}." for Stasis, or an inspected card crosses the
+    /// middle of the table. The banner only marks the moment, as the step banner does, so what the
+    /// prompt or inspector shows matters more.
+    fn turn_hidden(&self, layer: &Layer, table: &Table, y_slide: f32) -> bool {
         let Some(turn) = self.turn else {
             return false;
         };
@@ -388,12 +392,15 @@ impl NoticeFloats {
             turn.width * turn.scale,
             size::TURN_BANNER_BAND_HEIGHT * turn.scale,
         );
-        layer.screen_text_meets(Rect {
+        let band = Rect {
             x: middle.x + (middle.width - width) / 2.0,
-            y: middle.y + (middle.height - height) / 2.0,
+            y: middle.y + (middle.height - height) / 2.0 + y_slide,
             width,
             height,
-        })
+        };
+        layer.screen_text_meets(band)
+            || layer.float_text_meets(floats::INSPECTOR, band)
+            || layer.float_text_meets(floats::REFUSAL, band)
     }
 }
 
