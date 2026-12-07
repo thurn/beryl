@@ -450,7 +450,8 @@ impl<L: Layout> Policy<'_, L> {
                             .any(|a| a.kind() == AbilityKind::Mana)
                     })
             })
-            .count()
+            .map(|&slot| usize::try_from(self.obs.shown().multiplicity(slot)).unwrap_or(usize::MAX))
+            .fold(0usize, usize::saturating_add)
     }
 
     /// Whether drawing by choice is safe: our library holds more than [`LIBRARY_LOW`] cards
@@ -561,8 +562,8 @@ impl<L: Layout> Policy<'_, L> {
     /// a planeswalker causes that many loyalty counters to be removed from that
     /// planeswalker."
     pub(crate) fn walker_target(&self, walker: L::Slot) -> i32 {
-        use beryl_engine::{Number as _, SignedNumber as _};
-        let sent: i32 = self
+        use beryl_engine::Number as _;
+        let sent: i64 = self
             .obs
             .battlefield()
             .iter()
@@ -570,9 +571,13 @@ impl<L: Layout> Policy<'_, L> {
                 let o = self.obs.object(a);
                 self.obs.controller(a) == self.me && o.attacked_planeswalker() == Some(walker)
             })
-            .map(|&a| self.obs.derived(a).power.to_i32_saturating().max(0))
-            .sum();
-        if i64::from(sent) < self.obs.object(walker).counters().loyalty.to_i64() {
+            .map(|&a| {
+                let power = self.obs.derived(a).power.to_i64().max(0);
+                let mult = i64::try_from(self.obs.shown().multiplicity(a)).unwrap_or(i64::MAX);
+                power.saturating_mul(mult)
+            })
+            .fold(0i64, i64::saturating_add);
+        if sent < self.obs.object(walker).counters().loyalty.to_i64() {
             self.value(walker)
         } else {
             -1
@@ -592,14 +597,19 @@ impl<L: Layout> Policy<'_, L> {
 
     /// The damage the attackers not yet blocked would deal us.
     pub(crate) fn unblocked_damage(&self) -> i32 {
-        self.obs
+        use beryl_engine::Number as _;
+        let total: i64 = self
+            .obs
             .battlefield()
             .iter()
             .filter(|&&a| self.attacking(a) && self.attacks_player(a) && !self.blocked(a))
             .map(|&a| {
-                beryl_engine::SignedNumber::to_i32_saturating(self.obs.derived(a).power).max(0)
+                let power = self.obs.derived(a).power.to_i64().max(0);
+                let mult = i64::try_from(self.obs.shown().multiplicity(a)).unwrap_or(i64::MAX);
+                power.saturating_mul(mult)
             })
-            .sum()
+            .fold(0i64, i64::saturating_add);
+        i32::try_from(total).unwrap_or(i32::MAX)
     }
 
     /// The score of `blocker` blocking `attacker`, if it is a block worth making: killing it

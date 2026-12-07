@@ -120,18 +120,23 @@ impl<L: Layout> Policy<'_, L> {
     pub(crate) fn sweep(&self, spec: &TargetSpec) -> i32 {
         // As in `target_values`, the spec is read as printed.
         let printed = &beryl_engine::card::Words::NONE;
-        self.obs
+        let total: i64 = self
+            .obs
             .battlefield()
             .iter()
             .filter(|&&slot| self.obs.matches(self.t, &spec.filter, slot, printed))
             .map(|&slot| {
+                let v = i64::from(self.value(slot));
+                let mult = i64::try_from(self.obs.shown().multiplicity(slot)).unwrap_or(i64::MAX);
+                let weighted = v.saturating_mul(mult);
                 if self.obs.controller(slot) == self.me {
-                    -self.value(slot)
+                    -weighted
                 } else {
-                    self.value(slot)
+                    weighted
                 }
             })
-            .sum()
+            .fold(0i64, i64::saturating_add);
+        total.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
     }
 
     /// The spec being targeted for and whether its effect helps its controller: the first

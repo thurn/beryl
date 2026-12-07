@@ -26,7 +26,7 @@ mod banding;
 mod swing;
 mod walker;
 
-use swing::{life, swing_back};
+use swing::{clock_damage, life, swing_back};
 
 use crate::AgentDecision;
 use crate::rollout::{Inline, Policy, RolloutPolicy};
@@ -618,31 +618,35 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
         }
         let me = self.me;
         let p = self.policy.view(self.t, Observation::new(s, me), me, true);
-        let mut e = 0;
+        let mut e: i64 = 0;
         for &slot in s.battlefield() {
             if s.derived(slot).types.intersects(Types::LAND) {
                 continue;
             }
-            let v = p.value(slot)
-                + if self.policy.appraises_walkers()
-                    && s.derived(slot).types.intersects(Types::PLANESWALKER)
-                {
-                    walker::value(self.t, s, slot)
-                } else {
-                    0
-                };
-            e += if s.controller(slot) == me { v } else { -v };
+            let v = i64::from(
+                p.value(slot)
+                    + if self.policy.appraises_walkers()
+                        && s.derived(slot).types.intersects(Types::PLANESWALKER)
+                    {
+                        walker::value(self.t, s, slot)
+                    } else {
+                        0
+                    },
+            );
+            let mult = i64::try_from(s.multiplicity(slot)).unwrap_or(i64::MAX);
+            let weighted = v.saturating_mul(mult);
+            e = if s.controller(slot) == me {
+                e.saturating_add(weighted)
+            } else {
+                e.saturating_sub(weighted)
+            };
         }
         let mine = J::life(self.t, s, me);
         // Their creatures are a clock on us, the more so the lower our life.
-        let clock: i32 = s
-            .battlefield()
-            .iter()
-            .filter(|&&c| s.controller(c) != me && s.derived(c).types.intersects(Types::CREATURE))
-            .map(|&c| beryl_engine::SignedNumber::to_i32_saturating(s.derived(c).power).max(0))
-            .sum();
-        e -= clock * if mine <= 10 { 3 } else { 1 };
-        e += life(mine) - life(J::life(self.t, s, me.opponent()));
+        e = e.saturating_sub(clock_damage(s, me).saturating_mul(if mine <= 10 { 3 } else { 1 }));
+        e = e.saturating_add(i64::from(
+            life(mine) - life(J::life(self.t, s, me.opponent())),
+        ));
         // After our attack, our attackers stay tapped through their turn; after our blocks,
         // all of ours untap before they attack again.
         let back = swing_back(s, me, !ours, mine <= 5);
@@ -662,7 +666,7 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
                 if i64::from(back) >= beryl_engine::Number::to_i64(s.object(w).counters().loyalty) {
                     p.value(w)
                 } else {
-                    6 * back
+                    6i32.saturating_mul(back)
                 }
             })
             .max()
@@ -672,7 +676,9 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
         } else {
             0
         };
-        e - to_us.max(to_walker) - risk
+        e.saturating_sub(i64::from(to_us.max(to_walker)))
+            .saturating_sub(i64::from(risk))
+            .clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
     }
 }
 

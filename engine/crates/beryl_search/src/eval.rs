@@ -59,16 +59,17 @@ pub fn features<L: Layout>(s: &State<L>, values: &CardValues, p: Seat) -> Featur
             continue;
         }
         let d = s.derived(slot);
+        let mult = s.multiplicity(slot) as f64;
         if d.types.intersects(Types::LAND) {
-            f[3] += 1.0;
+            f[3] += mult;
             continue;
         }
-        f[4] += f64::from(values.of(s.definition(slot).key()).value);
+        f[4] += mult * f64::from(values.of(s.definition(slot).key()).value);
         if d.types.intersects(Types::CREATURE) {
-            f[5] += d.power.to_i64().max(0) as f64;
+            f[5] += mult * d.power.to_i64().max(0) as f64;
         }
         if d.types.intersects(Types::PLANESWALKER) {
-            f[6] += s.object(slot).counters().loyalty.to_u64() as f64;
+            f[6] += mult * s.object(slot).counters().loyalty.to_u64() as f64;
         }
     }
     // In the shared-deck format both players read the one library, so the feature is the same

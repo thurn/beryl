@@ -22,7 +22,7 @@ pub(super) struct Node {
     pub(super) mover: Seat,
     /// The first child's index, and how many there are; none until the node is expanded.
     pub(super) first: u32,
-    pub(super) children: u8,
+    pub(super) children: u16,
 }
 
 impl Node {
@@ -238,7 +238,7 @@ impl<L: Layout> Tree<L> {
             .extend((0..d.len()).map(|_| Node::new(d.decider)));
         let n = &mut self.nodes[node as usize];
         n.first = first;
-        n.children = d.len() as u8;
+        n.children = u16::try_from(d.len()).expect("decision fits in u16");
     }
 
     /// The child of `node` to play next: one not yet played, chosen at random, else the one

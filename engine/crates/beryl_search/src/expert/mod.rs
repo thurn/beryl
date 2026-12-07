@@ -452,7 +452,8 @@ impl<L: Layout> Expert<'_, L> {
     fn lands(&self, controller: Seat) -> usize {
         self.permanents(controller)
             .filter(|&s| self.has_type(s, Types::LAND))
-            .count()
+            .map(|s| usize::try_from(self.obs().shown().multiplicity(s)).unwrap_or(usize::MAX))
+            .fold(0usize, usize::saturating_add)
     }
 
     /// The mana a player could still make: their pool, an untapped land's one, and an
@@ -1047,22 +1048,34 @@ impl<L: Layout> Expert<'_, L> {
         // Summoning-sick creatures may crew; they could not attack anyway.
         crew.sort_by_key(|&s| (!sick(s), power(s)));
         let mut crewed = extra;
-        let mut attackers = Vec::new();
+        let mut attackers: Vec<(i32, bool, u64)> = Vec::new();
         for s in crew {
-            if crewed < 5 {
-                crewed += power(s);
-            } else if !sick(s) {
-                attackers.push((power(s), flies(s)));
+            let mult = self.obs().shown().multiplicity(s);
+            let p = power(s);
+            let used = if crewed < 5 && p > 0 {
+                let need = u64::try_from((5 - crewed + p - 1) / p).unwrap_or(0);
+                let u = need.min(mult);
+                crewed += i32::try_from(u).unwrap_or(i32::MAX).saturating_mul(p);
+                u
+            } else {
+                0
+            };
+            if mult > used && !sick(s) {
+                attackers.push((p, flies(s), mult - used));
             }
         }
         if crewed < 5 {
             return false;
         }
-        attackers.push((power(vehicle), flies(vehicle)));
-        let blockers: Vec<bool> = self
+        attackers.push((
+            power(vehicle),
+            flies(vehicle),
+            self.obs().shown().multiplicity(vehicle),
+        ));
+        let blockers: Vec<(bool, u64)> = self
             .creatures(self.opp())
             .filter(|&s| !self.tapped(s))
-            .map(|s| self.reaches(s))
+            .map(|s| (self.reaches(s), self.obs().shown().multiplicity(s)))
             .collect();
         through(attackers, blockers) >= self.obs().player(self.opp()).life().to_i32_saturating()
     }
@@ -1922,7 +1935,8 @@ impl<L: Layout> Expert<'_, L> {
                     _ => false,
                 }
             })
-            .count();
+            .map(|s| usize::try_from(self.obs().shown().multiplicity(s)).unwrap_or(usize::MAX))
+            .fold(0usize, usize::saturating_add);
         let costs = self
             .hand(self.me())
             .filter(|slot| {
@@ -1958,7 +1972,9 @@ impl<L: Layout> Expert<'_, L> {
             e.controller() == self.me()
                 && (bounce || (def.name != names::OUST && REMOVAL.contains(&def.name)))
         });
-        walkers + spells + usize::from(aiming)
+        walkers
+            .saturating_add(spells)
+            .saturating_add(usize::from(aiming))
     }
 
     /// The damage our creatures able to attack would deal past the opponent's untapped
@@ -1969,24 +1985,28 @@ impl<L: Layout> Expert<'_, L> {
             return 0;
         }
         let flies = |s: L::Slot, k: Keywords| self.obs().derived(s).keywords.intersects(k);
-        let attackers: Vec<(i32, bool)> = self
-            .creatures(self.me())
-            .filter(|&s| {
-                let o = self.obs().object(s);
-                !o.is_tapped() && !o.is_summoning_sick()
-            })
-            .map(|s| {
-                let power =
-                    beryl_engine::SignedNumber::to_i32_saturating(self.obs().derived(s).power)
-                        .max(0)
-                        + i32::from(pumped == Some(s));
-                (power, flies(s, Keywords::FLYING))
-            })
-            .collect();
-        let blockers: Vec<bool> = self
+        let mut attackers: Vec<(i32, bool, u64)> = Vec::new();
+        for s in self.creatures(self.me()).filter(|&s| {
+            let o = self.obs().object(s);
+            !o.is_tapped() && !o.is_summoning_sick()
+        }) {
+            let power =
+                beryl_engine::SignedNumber::to_i32_saturating(self.obs().derived(s).power).max(0);
+            let flying = flies(s, Keywords::FLYING);
+            let mult = self.obs().shown().multiplicity(s);
+            if pumped == Some(s) {
+                attackers.push((power.saturating_add(1), flying, 1));
+                if mult > 1 {
+                    attackers.push((power, flying, mult - 1));
+                }
+            } else {
+                attackers.push((power, flying, mult));
+            }
+        }
+        let blockers: Vec<(bool, u64)> = self
             .creatures(self.opp())
             .filter(|&s| !self.tapped(s) && !removed.contains(&s))
-            .map(|s| self.reaches(s))
+            .map(|s| (self.reaches(s), self.obs().shown().multiplicity(s)))
             .collect();
         through(attackers, blockers)
     }
@@ -2271,7 +2291,7 @@ impl<L: Layout> Expert<'_, L> {
 
     /// [`Expert::threat_past`] with `fewer` of our blockers gone first, the best of them.
     fn threat_past_fewer(&self, except: Option<L::Slot>, fewer: usize) -> i32 {
-        let attackers: Vec<(i32, bool)> = self
+        let attackers: Vec<(i32, bool, u64)> = self
             .creatures(self.opp())
             .filter(|&s| Some(s) != except)
             .map(|s| {
@@ -2281,15 +2301,25 @@ impl<L: Layout> Expert<'_, L> {
                 (
                     power,
                     self.obs().derived(s).keywords.intersects(Keywords::FLYING),
+                    self.obs().shown().multiplicity(s),
                 )
             })
-            .filter(|&(p, _)| p > 0)
+            .filter(|&(p, _, _)| p > 0)
             .collect();
-        let mut blockers: Vec<bool> = self.creatures(self.me()).map(|s| self.reaches(s)).collect();
+        let mut blockers: Vec<(bool, u64)> = self
+            .creatures(self.me())
+            .map(|s| (self.reaches(s), self.obs().shown().multiplicity(s)))
+            .collect();
         // The best of them go first: those that block fliers too.
-        for _ in 0..fewer.min(blockers.len()) {
-            let i = blockers.iter().position(|&r| r).unwrap_or(0);
-            blockers.swap_remove(i);
+        let mut rem = fewer as u64;
+        while rem > 0 && !blockers.is_empty() {
+            let i = blockers.iter().position(|&(r, _)| r).unwrap_or(0);
+            let drop = rem.min(blockers[i].1);
+            rem -= drop;
+            blockers[i].1 -= drop;
+            if blockers[i].1 == 0 {
+                blockers.swap_remove(i);
+            }
         }
         through(attackers, blockers)
     }
@@ -2966,24 +2996,32 @@ impl<L: Layout> Expert<'_, L> {
 /// by fliers ([CR 702.9b](https://yawgatog.com/resources/magic-rules/#R7029b): "A creature
 /// with flying can't be blocked except by creatures with flying and/or reach"), a ground
 /// attacker by a blocker that could not block a flier when there is one.
-fn through(mut attackers: Vec<(i32, bool)>, mut blockers: Vec<bool>) -> i32 {
-    attackers.sort_unstable_by(|a, b| b.cmp(a));
-    let mut through = 0;
-    for (power, flying) in attackers {
-        let blocker = if flying {
-            blockers.iter().position(|&r| r)
-        } else {
-            blockers
-                .iter()
-                .position(|&r| !r)
-                .or_else(|| blockers.iter().position(|&r| r))
-        };
-        match blocker {
-            Some(i) => {
-                blockers.swap_remove(i);
+fn through(mut attackers: Vec<(i32, bool, u64)>, mut blockers: Vec<(bool, u64)>) -> i32 {
+    attackers.sort_unstable_by_key(|a| std::cmp::Reverse((a.0, a.1)));
+    let mut through: i64 = 0;
+    for (power, flying, mut atk_count) in attackers {
+        while atk_count > 0 {
+            let blocker = if flying {
+                blockers.iter().position(|&(r, _)| r)
+            } else {
+                blockers
+                    .iter()
+                    .position(|&(r, _)| !r)
+                    .or_else(|| blockers.iter().position(|&(r, _)| r))
+            };
+            if let Some(i) = blocker {
+                let taken = atk_count.min(blockers[i].1);
+                atk_count -= taken;
+                blockers[i].1 -= taken;
+                if blockers[i].1 == 0 {
+                    blockers.swap_remove(i);
+                }
+            } else {
+                let mult = i64::try_from(atk_count).unwrap_or(i64::MAX);
+                through = through.saturating_add(i64::from(power).saturating_mul(mult));
+                break;
             }
-            None => through += power,
         }
     }
-    through
+    i32::try_from(through).unwrap_or(i32::MAX)
 }

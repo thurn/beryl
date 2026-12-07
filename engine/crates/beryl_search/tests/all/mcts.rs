@@ -389,3 +389,88 @@ fn a_state_redealt_at_the_last_budgeted_decision_offers_it_again() {
         Step::Decide(d)
     );
 }
+
+#[test]
+fn mcts_handles_million_token_stack_without_overflow_or_stall() {
+    use beryl_cards::{CARDS, names};
+    use beryl_engine::zone::Place;
+    use beryl_engine::{Large, LargeCardIx, LargeSlot, SlotId, TurnStep, Zone, query::Copiable};
+    use beryl_scenario::{P0, P1, Scenario, position};
+    use beryl_search::{CardValues, Knowledge, features};
+
+    const PLAINS_20: &[&str] = &[names::PLAINS; 20];
+    let scenario = Scenario::new("Million token stack")
+        .at(5, P0, TurnStep::PrecombatMain)
+        .hand(P0, &[names::WHITE_KNIGHT])
+        .library(P0, &[names::PLAINS])
+        .library(P1, PLAINS_20);
+
+    let (t, s_small) = position(&CARDS, &scenario).unwrap();
+    let mut s: State<Large> = s_small.widen();
+    s.set_profile(Profile::SMART);
+    let mut x = Scratch::<Large>::new();
+
+    // Place a stack of 1,000,000 2/2 White Knight tokens on the battlefield for P0, ready to attack.
+    let stack = LargeSlot::pool()
+        .find(|&slot| s.object(slot).zone() == Zone::Nowhere)
+        .expect("free pool slot");
+    let token_ix: LargeCardIx = t.index_named(names::WHITE_KNIGHT).unwrap();
+    s.make_token_stack(&t, stack, Seat::P0, Copiable::of_card(token_ix), 1_000_000)
+        .unwrap();
+    s.move_object(
+        &mut beryl_engine::event::Sink::off(),
+        stack,
+        Zone::Battlefield,
+        Place::Top,
+    )
+    .unwrap();
+    let perm = s.permanent_at(stack).unwrap();
+    s.set_summoning_sick(perm, false);
+    beryl_engine::rederive(&mut s, &t).unwrap();
+
+    // Heuristic evaluation weights the 1,000,000-token stack by its multiplicity.
+    let values = CardValues::with(&t, Knowledge::Tuned);
+    let f = features(&s, &values, Seat::P0);
+    assert!((f.0[5] - 2_000_000.0).abs() < 1e-6);
+
+    let budget = Budget {
+        iterations: 30,
+        trees: 1,
+        parallel: false,
+    };
+    let mut mcts = Mcts::<Large>::new(&t, Sight::Omniscient, budget, 42);
+    let mut agents = [GreedyAgent::new(&t), GreedyAgent::new(&t)];
+    let mut decision_ix = 0u32;
+    let mut attacked_with_stack = false;
+    let mut log = Vec::new();
+
+    let outcome = loop {
+        match next(&mut s, &t, &mut x, &mut Replay) {
+            Step::Over(o) => break o,
+            Step::Decide(d) => {
+                let c = if d.player == Seat::P0 {
+                    let obs = observe(&s, &t, &mut x, Seat::P0);
+                    let choice = mcts.choose(obs, &d, AgentDecision(decision_ix));
+                    decision_ix += 1;
+                    log.push((d.kind, d.candidates.option(choice), d.len()));
+                    if d.kind == DecisionKind::Attacker
+                        && matches!(d.candidates.option(choice), Some(Opt::AttackAll(sl)) if sl == stack)
+                    {
+                        attacked_with_stack = true;
+                    }
+                    choice
+                } else {
+                    let obs = observe(&s, &t, &mut x, d.decider);
+                    agents[d.decider.index()].choose(obs, &d, AgentDecision(0))
+                };
+                apply(&mut s, &t, &mut x, &mut Replay, c);
+            }
+        }
+    };
+
+    assert!(
+        attacked_with_stack,
+        "MCTS should attack with the 1,000,000-token stack; outcome={outcome:?}, log={log:?}"
+    );
+    assert_eq!(outcome, Outcome::Win(Seat::P0));
+}

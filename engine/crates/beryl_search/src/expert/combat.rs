@@ -18,12 +18,15 @@ impl<L: Layout> Judgments<L> for ExpertCombat {
 
     fn life(t: &GameTable, s: &State<L>, player: Seat) -> i16 {
         // Each Mana Crypt flip costs 3 life half the time.
-        let crypts = s
+        let crypts: u64 = s
             .battlefield()
             .iter()
             .filter(|&&c| s.controller(c) == player && s.definition_name(t, c) == names::MANA_CRYPT)
-            .count() as i16;
-        beryl_engine::SignedNumber::to_i16_saturating(s.player(player).life()) - 2 * crypts
+            .map(|&c| s.multiplicity(c))
+            .fold(0u64, u64::saturating_add);
+        let penalty = i16::try_from(crypts.saturating_mul(2)).unwrap_or(i16::MAX);
+        beryl_engine::SignedNumber::to_i16_saturating(s.player(player).life())
+            .saturating_sub(penalty)
     }
 
     /// After our attack, what the opponent's The Wandering Emperor takes on their turn: "−2:

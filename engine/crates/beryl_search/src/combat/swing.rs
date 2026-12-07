@@ -18,7 +18,7 @@ pub(super) fn swing_back<L: Layout>(s: &State<L>, me: Seat, untap: bool, fragile
     use beryl_engine::{Number as _, SignedNumber as _};
     let creature = |slot: L::Slot| s.derived(slot).types.intersects(Types::CREATURE);
     let flies = |slot: L::Slot, k: Keywords| s.derived(slot).keywords.intersects(k);
-    let mut attackers: Vec<(i32, bool)> = s
+    let mut attackers: Vec<(i32, bool, u64)> = s
         .battlefield()
         .iter()
         .copied()
@@ -27,30 +27,60 @@ pub(super) fn swing_back<L: Layout>(s: &State<L>, me: Seat, untap: bool, fragile
             (
                 s.derived(a).power.to_i32_saturating(),
                 flies(a, Keywords::FLYING),
+                s.multiplicity(a),
             )
         })
         .collect();
-    attackers.sort_unstable_by(|a, b| b.cmp(a));
-    let mut blockers: Vec<bool> = s
+    attackers.sort_unstable_by_key(|a| std::cmp::Reverse((a.0, a.1)));
+    let mut blockers: Vec<(bool, u64)> = s
         .battlefield()
         .iter()
         .copied()
         .filter(|&b| s.controller(b) == me && creature(b) && (untap || !s.object(b).is_tapped()))
-        .map(|b| flies(b, Keywords::FLYING.union(Keywords::REACH)))
+        .map(|b| {
+            (
+                flies(b, Keywords::FLYING.union(Keywords::REACH)),
+                s.multiplicity(b),
+            )
+        })
         .collect();
     if fragile && !blockers.is_empty() {
         // The best of them: one that blocks fliers too, if any.
-        let i = blockers.iter().position(|&reach| reach).unwrap_or(0);
-        blockers.swap_remove(i);
-    }
-    let mut damage = 0;
-    for (power, flying) in attackers {
-        match blockers.iter().position(|&reach| reach || !flying) {
-            Some(i) => {
-                blockers.swap_remove(i);
-            }
-            None => damage += power,
+        let i = blockers.iter().position(|&(reach, _)| reach).unwrap_or(0);
+        blockers[i].1 -= 1;
+        if blockers[i].1 == 0 {
+            blockers.swap_remove(i);
         }
     }
-    damage
+    let mut damage: i64 = 0;
+    for (power, flying, mut atk_count) in attackers {
+        while atk_count > 0 {
+            if let Some(i) = blockers.iter().position(|&(reach, _)| reach || !flying) {
+                let blocked = atk_count.min(blockers[i].1);
+                atk_count -= blocked;
+                blockers[i].1 -= blocked;
+                if blockers[i].1 == 0 {
+                    blockers.swap_remove(i);
+                }
+            } else {
+                let mult = i64::try_from(atk_count).unwrap_or(i64::MAX);
+                damage = damage.saturating_add(i64::from(power).saturating_mul(mult));
+                break;
+            }
+        }
+    }
+    i32::try_from(damage).unwrap_or(i32::MAX)
+}
+
+/// Total power of the opponent's creatures on the battlefield, weighted by stack multiplicity.
+pub(super) fn clock_damage<L: Layout>(s: &State<L>, me: Seat) -> i64 {
+    s.battlefield()
+        .iter()
+        .filter(|&&c| s.controller(c) != me && s.derived(c).types.intersects(Types::CREATURE))
+        .map(|&c| {
+            let power = beryl_engine::Number::to_i64(s.derived(c).power).max(0);
+            let mult = i64::try_from(s.multiplicity(c)).unwrap_or(i64::MAX);
+            power.saturating_mul(mult)
+        })
+        .fold(0i64, i64::saturating_add)
 }

@@ -62,9 +62,12 @@ impl Catalog {
             Catalog::NewWord { ours, present } => {
                 let [mine, theirs] = *present.get(usize::from(n))?;
                 if ours {
-                    100 * mine.min(theirs) + mine + theirs
+                    100i32
+                        .saturating_mul(mine.min(theirs))
+                        .saturating_add(mine)
+                        .saturating_add(theirs)
                 } else {
-                    -(mine + theirs)
+                    -mine.saturating_add(theirs)
                 }
             }
             Catalog::CardName(name) => i32::from(n == name),
@@ -88,10 +91,11 @@ fn named_land_types<L: Layout>(p: &Policy<'_, L>, d: &Decision<L>) -> Subtypes {
 /// For each of the ten text words ([`TextWord::of_number`]), how many permanents of that color
 /// or basic land type the player controls, then how many the opponent does.
 fn presence<L: Layout>(p: &Policy<'_, L>) -> [[i32; 2]; TextWord::COUNT as usize] {
-    let mut counts = [[0; 2]; TextWord::COUNT as usize];
+    let mut counts = [[0i32; 2]; TextWord::COUNT as usize];
     for &slot in p.obs.battlefield() {
         let derived = p.obs.derived(slot);
         let side = usize::from(p.obs.controller(slot) != p.me);
+        let mult = i32::try_from(p.obs.shown().multiplicity(slot)).unwrap_or(i32::MAX);
         for (n, count) in (0..TextWord::COUNT).zip(&mut counts) {
             let has = match TextWord::of_number(n) {
                 Some(TextWord::Color(color)) => derived.colors.intersects(color),
@@ -100,7 +104,9 @@ fn presence<L: Layout>(p: &Policy<'_, L>) -> [[i32; 2]; TextWord::COUNT as usize
                 }
                 None => false,
             };
-            count[side] += i32::from(has);
+            if has {
+                count[side] = count[side].saturating_add(mult);
+            }
         }
     }
     counts
