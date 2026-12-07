@@ -9,7 +9,8 @@ use beryl_protocol::protocol::{ObjectView, Side, ZoneName};
 use game_table::table::Place;
 use serde_json::Value;
 
-use super::table::{placeholder_records, read_capture_card};
+use super::records::placeholder_records;
+use super::table::read_capture_card;
 
 pub(super) fn read_replay(lines: &[(usize, &str)]) -> Result<Vec<FixtureMessage>, String> {
     let placeholders = lines

@@ -2851,7 +2851,7 @@
     {
       "kind": "not-seen",
       "name": "Colourblind indicators",
-      "rule": "Colourblind indicators are off by default so the default look matches Arena. When on, the table switches to a colourblind-safe palette that uses blue where the default uses green for a friendly target and orange where it uses red for an opposing target. A target arrow from you is a solid line and one from the opponent is dashed with a double-chevron head; a targeted card's outline matches its arrow, solid for your target and dashed for the opponent's. A selected card or life orb has two concentric outlines, while a creature that can attack and a card that can be played each have one outline. The number on a +1/+1 counter's disc has a plus sign and the number on a -1/-1 counter's disc a minus sign."
+      "rule": "Colourblind indicators are off by default so the default look matches Arena. When on, the table switches to a colourblind-safe palette that uses blue where the default uses green for a friendly target and orange where it uses red for an opposing target. A target arrow from you is a solid line and one from the opponent is dashed with a double-chevron head; a targeted card's outline matches its arrow, solid for your target and dashed for the opponent's. A selected card or life orb has two concentric outlines, while a creature that can attack and a card that can be played each have one outline. The number on a +1/+1 counter's disc has a plus sign and the number on a -1/-1 counter's disc a minus sign. On a creature's power/toughness plaque, a raised number has a bar above it and a lowered or damaged number has a bar below it."
     },
     {
       "kind": "not-seen",

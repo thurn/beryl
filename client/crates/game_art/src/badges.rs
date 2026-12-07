@@ -22,8 +22,9 @@ const ROMAN: usize = 14;
 const LONGEST: usize = 24;
 
 /// How a number reads against the one printed on the card.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Tone {
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Tone {
+    #[default]
     Printed,
     Up,
     Down,
@@ -48,10 +49,19 @@ impl Tone {
     }
 }
 
-/// A badge's text: up to `LONGEST` pieces, each with its ink.
+/// One glyph piece of a badge's label, with its ink and whether it belongs to a raised or
+/// lowered number.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Piece {
+    pub glyph: usize,
+    pub ink: [u8; 4],
+    pub tone: Tone,
+}
+
+/// A badge's text: up to `LONGEST` pieces, each with its ink and tone.
 #[derive(Clone, Copy, Default)]
 pub struct Label {
-    pieces: [(usize, [u8; 4]); LONGEST],
+    pieces: [Piece; LONGEST],
     len: usize,
 }
 
@@ -92,8 +102,12 @@ impl Label {
     }
 
     fn push(&mut self, piece: usize, ink: [u8; 4]) {
+        self.push_toned(piece, ink, Tone::Printed);
+    }
+
+    fn push_toned(&mut self, glyph: usize, ink: [u8; 4], tone: Tone) {
         if self.len < LONGEST {
-            self.pieces[self.len] = (piece, ink);
+            self.pieces[self.len] = Piece { glyph, ink, tone };
             self.len += 1;
         }
     }
@@ -115,8 +129,12 @@ impl Label {
 
     /// `value` as pieces, with a minus sign when it is below zero.
     pub fn number(&mut self, value: i32, ink: [u8; 4]) {
+        self.number_with_tone(value, ink, Tone::Printed);
+    }
+
+    fn number_with_tone(&mut self, value: i32, ink: [u8; 4], tone: Tone) {
         if value < 0 {
-            self.push(MINUS, ink);
+            self.push_toned(MINUS, ink, tone);
         }
         let mut magnitude = value.unsigned_abs();
         let mut digits = [0_usize; 10];
@@ -130,14 +148,28 @@ impl Label {
             }
         }
         for &digit in digits[..count].iter().rev() {
-            self.push(digit, ink);
+            self.push_toned(digit, ink, tone);
         }
     }
 
-    /// Glyph indices in display order, each with its ink.
+    /// Glyph indices in display order, each with its ink and tone.
     #[must_use]
-    pub fn pieces(&self) -> &[(usize, [u8; 4])] {
+    pub fn pieces(&self) -> &[Piece] {
         &self.pieces[..self.len]
+    }
+
+    /// Number of contiguous raised or lowered runs in this label.
+    #[must_use]
+    pub fn tone_bar_count(&self) -> usize {
+        let mut count = 0;
+        let mut prev = Tone::Printed;
+        for piece in self.pieces() {
+            if piece.tone != Tone::Printed && piece.tone != prev {
+                count += 1;
+            }
+            prev = piece.tone;
+        }
+        count
     }
 }
 
@@ -166,11 +198,12 @@ pub fn plaque(object: &ObjectView, face: Option<&ListedFace>) -> Option<(Label, 
         } else {
             Tone::of(pt.toughness, printed.map(|[_, toughness]| toughness))
         };
-        label.number(pt.power, power.ink());
+        label.number_with_tone(pt.power, power.ink(), power);
         label.push(SLASH, badge::PLAQUE_INK);
-        label.number(
+        label.number_with_tone(
             pt.toughness.saturating_sub(object.damage).max(0),
             toughness.ink(),
+            toughness,
         );
         return Some((label, fill));
     }

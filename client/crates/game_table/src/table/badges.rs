@@ -8,11 +8,15 @@
 //! for a permanent's note, chosen value and copy label.
 
 pub mod discs;
+mod named;
 mod saga;
 mod tags;
 
+use named::Name;
+pub use named::counter_label;
+
 use beryl_protocol::protocol::{ExileCastKind, ObjectView, PlayerView, ZoneName};
-use game_art::badges::{Disc, GLYPHS, Label, counters, plaque};
+use game_art::badges::{Disc, GLYPHS, Label, Tone, counters, plaque};
 use glam::{Affine3A, Quat, Vec2};
 
 use crate::faces::ListedFace;
@@ -263,17 +267,6 @@ impl Badges {
     }
 }
 
-/// `name` as a named counter's badge shows it: whole up to six letters, and otherwise its first
-/// five and an ellipsis (`NamedCounterBadge` in `ui/src/components/Card.tsx`).
-#[must_use]
-pub fn counter_label(name: &str) -> String {
-    if name.chars().count() > 6 {
-        name.chars().take(5).chain(['\u{2026}']).collect()
-    } else {
-        name.to_owned()
-    }
-}
-
 /// One badge's shape on the card's face, in millimetres from the face's middle, x to the right
 /// and y up.
 struct Plate {
@@ -286,24 +279,6 @@ struct Plate {
     edge: [u8; 4],
     /// The height of its numerals or text.
     numerals: f32,
-}
-
-/// A named counter's label before its count: its shaped name, drawn `size` millimetres high
-/// in `ink`, and the gap after it.
-struct Name<'a> {
-    block: &'a Block,
-    /// The style the name was shaped in.
-    style: TypeStyle,
-    size: f32,
-    gap: f32,
-    ink: [u8; 4],
-}
-
-impl Name<'_> {
-    /// Its width with the gap, in millimetres.
-    fn width(&self) -> f32 {
-        self.block.width * self.size / self.style.size + self.gap
-    }
 }
 
 /// Where a card's badges go: the card's pose, the band they are drawn in and their opacity,
@@ -504,70 +479,6 @@ impl Badges {
         }
     }
 
-    /// Writes a badge for each named counter on `object` onto `card`, left to right in rows
-    /// above the plaque, each its shortened name and then its count, as the web's
-    /// `.card-named-counters` stands them: a badge that would pass the card's right edge
-    /// starts a row above (`flex-wrap: wrap-reverse`). A counter whose name is not shaped yet,
-    /// too wide for a row of its own or past the card's records, is left out with the ones
-    /// after it, so that no later badge stands where it would have.
-    fn write_named(
-        &self,
-        object: &ObjectView,
-        corner: Vec2,
-        (card, on): (Affine3A, &On),
-        left: &mut usize,
-        builder: &mut FrameBuilder,
-    ) {
-        let mut x = -corner.x + self.tuning().counter.left * self.em();
-        let end = corner.x - self.tuning().counter.named_right * self.em();
-        let numerals = self.tuning().counter.numerals * self.em();
-        let height = self.tuning().counter.height * self.em();
-        let start = x;
-        let mut bottom = -corner.y + self.tuning().counter.named_bottom * self.em();
-        for counter in object
-            .named_counters
-            .iter()
-            .filter(|counter| counter.count != 0)
-        {
-            let Some(block) = self.name(&counter.name) else {
-                break;
-            };
-            let name = Name {
-                block,
-                style: self.name_style(),
-                size: self.tuning().counter.name * self.em(),
-                gap: self.tuning().counter.name_gap * self.em(),
-                ink: color::TYPE,
-            };
-            let mut label = Label::default();
-            label.number(counter.count, color::TYPE);
-            let fixed = name.width() + 2.0 * self.tuning().counter.padding * self.em();
-            let max_text = end - start - fixed;
-            if max_text <= 0.0 {
-                break;
-            }
-            let (badge_numerals, text_width) = self.fit_label(&label, numerals, 0.0, 0.0, max_text);
-            let width = fixed + text_width;
-            if x + width > end {
-                x = start;
-                bottom += height + self.tuning().counter.gap * self.em();
-            }
-            let plate = Plate {
-                at: Vec2::new(x + width / 2.0, bottom + height / 2.0),
-                size: Vec2::new(width, height),
-                radius: self.tuning().counter.radius * self.em(),
-                border: self.tuning().counter.border * self.em(),
-                fill: badge::COUNTER,
-                edge: color::METAL_BRIGHT,
-                numerals: badge_numerals,
-            };
-            if !self.badge(&plate, (Some(&name), &label), (card, on), left, builder) {
-                break;
-            }
-            x += width + self.tuning().counter.gap * self.em();
-        }
-    }
-
     /// Writes a `MarkBadge` icon (untap lock, adventure book, or warp mark) onto `card` in its
     /// top-left corner: a counter's panel with the icon in gold. Nothing is written before the
     /// icon's sprite arrives.
@@ -629,7 +540,7 @@ impl Badges {
         let points: f32 = label
             .pieces()
             .iter()
-            .map(|&(piece, _)| self.pieces[piece].width)
+            .map(|piece| self.pieces[piece.glyph].width)
             .sum();
         points * numerals / self.style().size
     }
@@ -669,12 +580,18 @@ impl Badges {
         left: &mut usize,
         builder: &mut FrameBuilder,
     ) -> bool {
+        let bars = if builder.colourblind() {
+            label.tone_bar_count()
+        } else {
+            0
+        };
         let records = 1
+            + bars
             + name.map_or(0, |name| name.block.glyphs.len())
             + label
                 .pieces()
                 .iter()
-                .map(|&(piece, _)| self.pieces[piece].glyphs.len())
+                .map(|piece| self.pieces[piece.glyph].glyphs.len())
                 .sum::<usize>();
         let from_card = records.min(*left);
         let overflow = records - from_card;
@@ -694,16 +611,86 @@ impl Badges {
         // Millimetres per point, and the text box's top left corner.
         let k = plate.numerals / self.style().size;
         let mut pen = Vec2::new(x, plate.at.y + plate.numerals / 2.0);
-        for &(piece, ink) in label.pieces() {
-            let block = &self.pieces[piece];
-            self.text((block, self.style(), k), pen, ink, (card, on), builder);
+        let mut run: Option<(Tone, [u8; 4], Vec2, Vec2)> = None;
+        for &piece in label.pieces() {
+            let block = &self.pieces[piece.glyph];
+            let bounds = self.text(
+                (block, self.style(), k),
+                pen,
+                piece.ink,
+                (card, on),
+                builder,
+            );
+            if bars > 0 {
+                if let Some((tone, ink, min, max)) = run {
+                    if tone == piece.tone {
+                        if let Some((b_min, b_max)) = bounds {
+                            run = Some((tone, ink, min.min(b_min), max.max(b_max)));
+                        }
+                    } else {
+                        self.write_tone_bar(
+                            tone,
+                            ink,
+                            (min, max),
+                            plate.numerals,
+                            (card, on),
+                            builder,
+                        );
+                        run = bounds
+                            .filter(|_| piece.tone != Tone::Printed)
+                            .map(|(b_min, b_max)| (piece.tone, piece.ink, b_min, b_max));
+                    }
+                } else if piece.tone != Tone::Printed
+                    && let Some((b_min, b_max)) = bounds
+                {
+                    run = Some((piece.tone, piece.ink, b_min, b_max));
+                }
+            }
             pen.x += block.width * k;
+        }
+        if let Some((tone, ink, min, max)) = run {
+            self.write_tone_bar(tone, ink, (min, max), plate.numerals, (card, on), builder);
         }
         true
     }
 
+    /// Draws the colourblind overline or underline for a raised or lowered number's glyphs.
+    fn write_tone_bar(
+        &self,
+        tone: Tone,
+        ink: [u8; 4],
+        (min, max): (Vec2, Vec2),
+        numerals: f32,
+        (card, on): (Affine3A, &On),
+        builder: &mut FrameBuilder,
+    ) {
+        let plaque = self.tuning().plaque;
+        let thickness = plaque.bar_thickness * numerals;
+        let gap = plaque.bar_gap * numerals;
+        let y = match tone {
+            Tone::Up => max.y + gap + thickness / 2.0,
+            Tone::Down => min.y - gap - thickness / 2.0,
+            Tone::Printed => return,
+        };
+        let at = Vec2::new(f32::midpoint(min.x, max.x), y);
+        let size = Vec2::new(max.x - min.x, thickness);
+        let raise = self.raise(&on.pose);
+        builder.draw_over(
+            on.band,
+            Draw::panel(
+                quad(card, at, size, 2.0 * raise),
+                faded(ink, on.opacity),
+                [0; 4],
+                size,
+                0.0,
+                0.0,
+            ),
+        );
+    }
+
     /// Writes the glyphs of `block`, shaped in `style` and drawn at `k` millimetres a point,
-    /// with the top left corner of its text box at `pen`, in `ink`, onto `card`.
+    /// with the top left corner of its text box at `pen`, in `ink`, onto `card`. Returns their
+    /// bounding box in card-local millimetres if any glyph was drawn.
     fn text(
         &self,
         (block, style, k): (&Block, TypeStyle, f32),
@@ -711,13 +698,14 @@ impl Badges {
         ink: [u8; 4],
         (card, on): (Affine3A, &On),
         builder: &mut FrameBuilder,
-    ) {
-        self.glyphs(style, &block.glyphs, (pen, k, ink), (card, on), builder);
+    ) -> Option<(Vec2, Vec2)> {
+        self.glyphs(style, &block.glyphs, (pen, k, ink), (card, on), builder)
     }
 
     /// Writes `glyphs`, shaped in `style`, onto `card` in `ink`, with their text box's top
     /// left corner at `pen` on the card's face and `k` millimetres to the point. They lie on the
     /// panel written just before them, so they are drawn over it (`FrameBuilder::draw_over`).
+    /// Returns their bounding box in card-local millimetres if any glyph was drawn.
     fn glyphs(
         &self,
         style: TypeStyle,
@@ -725,9 +713,10 @@ impl Badges {
         (pen, k, ink): (Vec2, f32, [u8; 4]),
         (card, on): (Affine3A, &On),
         builder: &mut FrameBuilder,
-    ) {
+    ) -> Option<(Vec2, Vec2)> {
         let scale = self.scale;
         let raise = self.raise(&on.pose);
+        let mut bounds: Option<(Vec2, Vec2)> = None;
         for glyph in glyphs {
             let Some(placed) = self
                 .glyphs
@@ -746,6 +735,11 @@ impl Badges {
                     top_left.x * k + size.x / 2.0,
                     -top_left.y * k - size.y / 2.0,
                 );
+            let half = size / 2.0;
+            bounds = Some(match bounds {
+                Some((min, max)) => (min.min(at - half), max.max(at + half)),
+                None => (at - half, at + half),
+            });
             builder.draw_over(
                 on.band,
                 Draw::glyph(
@@ -758,6 +752,7 @@ impl Badges {
                 ),
             );
         }
+        bounds
     }
 }
 

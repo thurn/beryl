@@ -1,10 +1,13 @@
 //! The copyable card lines and protocol views of an authored table story.
 
 #[cfg(feature = "stories")]
+use super::records::placeholder_records;
+#[cfg(feature = "stories")]
 use std::collections::{BTreeMap, BTreeSet};
 
+#[cfg(feature = "stories")]
 use beryl_protocol::PlayerView;
-use beryl_protocol::card_records::{CardEntry, CardFace, CardImages, CardRecords, PrintingIx};
+use beryl_protocol::card_records::PrintingIx;
 #[cfg(feature = "stories")]
 use beryl_protocol::ipc::{CARD_RECORDS, FixtureMessage};
 #[cfg(feature = "stories")]
@@ -423,6 +426,9 @@ struct Card {
     /// Its +1/+1 and -1/-1 counters, from `counters(+2,-1)`.
     #[cfg(feature = "stories")]
     counters: Vec<CounterView>,
+    /// Marked damage, from `damage(N)`.
+    #[cfg(feature = "stories")]
+    damage: i32,
 }
 
 impl Card {
@@ -470,6 +476,7 @@ impl Card {
             tail
         };
         let (power_toughness, tail) = read_stats(tail)?;
+        let (damage, tail) = read_damage(tail)?;
         let (counters, tail) = read_counters(tail)?;
         let (token, tail) = match word(tail) {
             ("token", rest) => (true, rest),
@@ -478,7 +485,15 @@ impl Card {
         let (attached, tail) = read_attached(tail)?;
         let (printing, tail) = read_printing(tail)?;
         #[cfg(not(feature = "stories"))]
-        let _ = (side, power_toughness, counters, token, attached, printing);
+        let _ = (
+            side,
+            power_toughness,
+            damage,
+            counters,
+            token,
+            attached,
+            printing,
+        );
         let (states, count) = repeat(tail)?;
         let mut card = Self {
             name,
@@ -502,7 +517,14 @@ impl Card {
             printing,
             #[cfg(feature = "stories")]
             counters,
+            #[cfg(feature = "stories")]
+            damage,
         };
+        card.apply_states(states)?;
+        Ok(card)
+    }
+
+    fn apply_states(&mut self, states: &str) -> Result<(), String> {
         for state in parse_states(states, &GAME_LABELS)? {
             let bit = match state.as_str() {
                 "tapped" => TAPPED,
@@ -511,7 +533,7 @@ impl Card {
                 "picked" => PICKED,
                 text => {
                     for (prefix, name) in
-                        [("copy(\"", &mut card.really), ("note(\"", &mut card.note)]
+                        [("copy(\"", &mut self.really), ("note(\"", &mut self.note)]
                     {
                         if let Some(text) = text.strip_prefix(prefix) {
                             *name = quoted_name(text).map(|(name, _)| name);
@@ -520,9 +542,9 @@ impl Card {
                     continue;
                 }
             };
-            card.states.0 |= bit;
+            self.states.0 |= bit;
         }
-        Ok(card)
+        Ok(())
     }
 
     #[cfg(feature = "stories")]
@@ -545,6 +567,7 @@ impl Card {
             card.attached_to = self.attached.map(ObjectId);
             card.printing = self.printing;
             card.counters.clone_from(&self.counters);
+            card.damage = self.damage;
             if self.states.has(StateBits::FACE_DOWN) {
                 card.facing = Facing::Down;
             }
@@ -600,6 +623,20 @@ fn read_counters(tail: &str) -> Result<(Vec<CounterView>, &str), String> {
         value.split(',').map(counter).collect::<Result<_, _>>()?,
         rest,
     ))
+}
+
+/// A leading `damage(2)` word, the card's marked damage, and what follows.
+fn read_damage(tail: &str) -> Result<(i32, &str), String> {
+    let (first, rest) = word(tail);
+    let Some(text) = (first.strip_prefix("damage(")).and_then(|s| s.strip_suffix(')')) else {
+        return Ok((0, tail));
+    };
+    let damage = text
+        .parse::<i32>()
+        .ok()
+        .filter(|&damage| damage >= 0)
+        .ok_or_else(|| "write card damage as damage(2)".to_owned())?;
+    Ok((damage, rest))
 }
 
 /// A leading `stats(2/2)` word, the card's power and toughness, and what follows.
@@ -714,60 +751,5 @@ impl Slots {
                 *slot = id(*slot);
             }
         }
-    }
-}
-
-/// Placeholder faces for the cards of `views`, one per name.
-#[must_use]
-pub fn placeholder_records(views: &[PlayerView]) -> CardRecords {
-    let mut records = CardRecords::none();
-    for object in views.iter().flat_map(|view| &view.objects) {
-        let Some(name) = &object.name else { continue };
-        // Each printing is a face of its own, as in a game.
-        if let Some(ix) = object.printing {
-            records.printings.entry(ix).or_insert_with(|| {
-                // The printing's real art when the card store has one, which draws once the
-                // art is in the cache; its frame, as every placeholder is, until then.
-                beryl_card_records::printing_entry(ix)
-                    .unwrap_or_else(|| placeholder(name, &format!("stress-printing-{}", ix.0)))
-            });
-        }
-        let entries = if object.token {
-            &mut records.tokens
-        } else {
-            &mut records.cards
-        };
-        entries
-            .entry(name.clone())
-            .or_insert_with(|| placeholder(name, &format!("stress-{}", object.slot.0)));
-    }
-    records
-}
-
-/// A card named `name` whose only face has the image `large`, which names no scan.
-fn placeholder(name: &str, large: &str) -> CardEntry {
-    CardEntry {
-        name: name.to_owned(),
-        scryfall_id: String::new(),
-        set: String::new(),
-        collector_number: String::new(),
-        layout: "normal".to_owned(),
-        rarity: String::new(),
-        artist: String::new(),
-        faces: vec![CardFace {
-            name: name.to_owned(),
-            mana_cost: None,
-            type_line: String::new(),
-            oracle_text: None,
-            power: None,
-            toughness: None,
-            loyalty: None,
-            colors: Vec::new(),
-            images: CardImages {
-                art_crop: String::new(),
-                normal: String::new(),
-                large: large.to_owned(),
-            },
-        }],
     }
 }

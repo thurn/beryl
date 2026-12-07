@@ -2,6 +2,7 @@
 //! protocol views; captured moments keep the messages needed to reconstruct the client state.
 
 mod capture;
+mod records;
 mod source;
 mod table;
 
@@ -15,10 +16,10 @@ use kit_base::geometry::Insets;
 use kit_probe::story::{Header, parse_header};
 use kit_scene::rebinds::Overrides;
 
+pub use records::placeholder_records;
 pub use source::Source;
 #[cfg(feature = "stories")]
 pub use table::TableStory;
-pub use table::placeholder_records;
 
 /// Inputs for a settings sheet story, with omitted controls taking the app defaults.
 #[derive(Clone, Debug, Default, PartialEq)]

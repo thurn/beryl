@@ -62,6 +62,12 @@ pub struct Plaque {
     pub border: f32,
     #[serde(deserialize_with = "positive")]
     pub numerals: f32,
+    /// Thickness of the colourblind raised/lowered bar, as a share of the numeral height.
+    #[serde(deserialize_with = "positive_fraction")]
+    pub bar_thickness: f32,
+    /// Gap between a number's glyphs and its colourblind bar, as a share of the numeral height.
+    #[serde(deserialize_with = "nonnegative")]
+    pub bar_gap: f32,
 }
 
 /// The named counters' rows above the plaque, and the foot line a copy's label sits on.
