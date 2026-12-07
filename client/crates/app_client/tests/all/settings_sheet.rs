@@ -308,7 +308,14 @@ fn input_tab_still_shows_saved_manual_table_shortcuts() {
         }
         let mut wheel = pointer(PointerPhase::Wheel, centre(frame, rows));
         if let Input::Device(DeviceInput::Pointer(pointer)) = &mut wheel {
-            pointer.wheel = Vec2::new(0.0, if target.y > bottom - 4.0 { -160.0 } else { 160.0 });
+            pointer.wheel = Vec2::new(
+                0.0,
+                if target.y > bottom - 4.0 {
+                    -160.0
+                } else {
+                    160.0
+                },
+            );
         }
         client.handle(wheel);
     }
