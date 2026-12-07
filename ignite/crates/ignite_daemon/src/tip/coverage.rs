@@ -73,8 +73,8 @@ impl<'a> Scope<'a> {
     }
 
     /// Whether `check` is this machine's and its family has been owed on this platform's gap
-    /// for at least [`ignite_core::tipround::OWED_LIMIT_S`] at `now`. Such a check runs to
-    /// the end past the tip budget even when a newer tip arrives (see `run_after`).
+    /// for at least [`ignite_core::tipround::OWED_LIMIT_S`] at `now`. Such a check runs first
+    /// past the tip budget for a bounded slice even when a newer tip arrives (see `run_after`).
     pub fn overdue(&self, check: &TipCheck, now: Timestamp) -> bool {
         self.catching_up.is_some_and(|(os, gap)| {
             check.key.platform == Some(os) && gap.overdue(now).contains(check.family.as_str())

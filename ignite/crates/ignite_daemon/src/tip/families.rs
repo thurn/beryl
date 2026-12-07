@@ -55,6 +55,7 @@ use ignite_core::ids::{CheckName, Commit};
 use ignite_core::protocol::hub::{
     ResultKey, TipCheckFailures, TipClaim, TipUnclaimed, TipUnclaimedBatch,
 };
+use ignite_core::time::Timestamp;
 use ignite_core::tipround::{self, TipCosts, TipCostsRequest};
 use ignite_core::traits::Result;
 
@@ -65,6 +66,13 @@ use crate::server::Context;
 /// How often a running batch's claim is renewed: a third of the hub's claim
 /// ([`ignite_store::hub::tips::CLAIM_SECONDS`]), so two renewals can fail before it lapses.
 pub const RENEW_EVERY: Duration = Duration::from_secs(300);
+
+/// How long [`RunPhase::Owed`] runs overdue families past a newer `staging` tip before yielding
+/// to it, once at least one batch has finished. Long enough for each round to make steady
+/// forward progress on large overdue families (whose results are cached by content hash across
+/// rounds), and short enough that an overdue family with tens of thousands of checks cannot
+/// pin a verifier on an already-promoted commit and stall `master` for hours.
+pub(super) const OWED_SLICE_S: f64 = 15.0 * 60.0;
 
 /// One family's batches, in the order every machine cuts them.
 type FamilyBatches = (String, Vec<(u32, Vec<CheckName>)>);
@@ -92,9 +100,11 @@ pub(super) enum RunPhase {
     /// `master` advances to the tip.
     Sweep,
     /// After `master` moves, the checks of families a platform has owed for a day (see
-    /// [`ignite_core::tipround::OWED_LIMIT_S`]). Like [`RunPhase::AfterMaster`], except that a
-    /// newer `staging` tip does not end it: otherwise the families too expensive for the tip
-    /// budget are cut short by every landing and never verified.
+    /// [`ignite_core::tipround::OWED_LIMIT_S`]). Like [`RunPhase::AfterMaster`], except that it
+    /// ignores a newer `staging` tip until at least one batch has finished and [`OWED_SLICE_S`]
+    /// has elapsed: otherwise families too expensive for the tip budget are cut short by every
+    /// landing and never verified, while an unbounded run can pin a verifier for hours and
+    /// stall `master`.
     Owed,
     /// A release candidate run (see `crate::candidate`): every check of the commit that has no
     /// stored result, with nothing to promote. No newer tip ends it and no failure stops it, so
@@ -126,6 +136,11 @@ struct Round<'a> {
     /// What the round runs its checks for. A [`RunPhase::Sweep`] runs after its required
     /// failure was reported.
     phase: RunPhase,
+    /// When this phase started, used to bound [`RunPhase::Owed`] when a newer `staging` tip waits.
+    started: Timestamp,
+    /// Set once at least one batch or family has finished, so [`RunPhase::Owed`] always makes
+    /// forward progress before yielding to a newer `staging` tip.
+    owed_progressed: AtomicBool,
     /// Claim names for checks scoped to an OS or to an individual verifier.
     claim_scopes: BTreeMap<&'a str, (Os, bool)>,
     /// The result key of each check to run, which the hub looks up for a stored result.
@@ -173,6 +188,9 @@ impl Round<'_> {
                             crate::steps::step(format!("verifying family {family}"));
                             let runs = self.run_family(&family, &batches, failed);
                             lock(&self.held).remove(&family);
+                            if !runs.is_empty() {
+                                self.owed_progressed.store(true, Ordering::SeqCst);
+                            }
                             lock(&self.runs).extend(runs);
                         }
                     })
@@ -245,6 +263,13 @@ impl Round<'_> {
         self.failed_required.load(Ordering::SeqCst) || self.should_stop_except_failure()
     }
 
+    /// Whether [`RunPhase::Owed`] has finished at least one batch and reached its per-round
+    /// slice cap, so it may now yield to a newer `staging` tip.
+    fn owed_cap_reached(&self) -> bool {
+        self.owed_progressed.load(Ordering::SeqCst)
+            && self.ctx.clock.now().seconds_since(self.started) >= OWED_SLICE_S
+    }
+
     /// [`Round::should_stop`] without a required failure as a reason.
     fn should_stop_except_failure(&self) -> bool {
         if crate::steps::stop_requested()
@@ -253,7 +278,9 @@ impl Round<'_> {
         {
             return true;
         }
-        let ended = if matches!(self.phase, RunPhase::Candidate | RunPhase::Owed) {
+        let ended = if self.phase == RunPhase::Candidate
+            || (self.phase == RunPhase::Owed && !self.owed_cap_reached())
+        {
             None
         } else if self.phase == RunPhase::Sweep {
             // `master` reaches the tip only by moving from where the round found it.
@@ -372,6 +399,7 @@ impl Round<'_> {
     fn claim(&self, family: &str, batch: u32) -> bool {
         // A family asks for its next batch once the last one has finished.
         lock(&self.held).remove(family);
+        self.owed_progressed.store(true, Ordering::SeqCst);
         if self.should_stop_batches(family) {
             return false;
         }
@@ -516,6 +544,8 @@ impl TipVerifier {
             tip,
             after_master,
             phase,
+            started: ctx.clock.now(),
+            owed_progressed: AtomicBool::new(false),
             claim_scopes: claim_scopes(to_run),
             keys: to_run
                 .iter()
