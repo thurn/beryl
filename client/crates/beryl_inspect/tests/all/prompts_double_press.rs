@@ -16,15 +16,17 @@ use app_client::driver::{Duration, Moment, Page};
 use beryl_inspect::pages::page;
 use beryl_inspect::recordings;
 use beryl_inspect::runner;
-use beryl_protocol::Seat;
+use beryl_protocol::ipc::{self, FixtureMessage};
 use beryl_protocol::prompt::{ClickReply, Purpose, ShapeBody};
 use beryl_protocol::protocol::{Side, Status};
+use beryl_protocol::{GameUpdate, Seat};
 use glam::Vec2;
 use kit_base::data::profiles::SizeClass;
 use kit_frame::frame::{Role, StateBits};
 use kit_ui::input::{
     Button, Input as DeviceInput, Modifiers, Pointer, PointerKind, PointerPhase, Size,
 };
+use serde::Deserialize as _;
 
 const WIDE_WINDOW: Size = Size {
     width: 1440.0,
@@ -46,12 +48,7 @@ const TARGETS: usize = 4;
 
 /// Purposes that no recording shows yet. A purpose leaves this list when a fixture shows it,
 /// and the test fails while a listed purpose has one, so the list only shrinks.
-const WITHOUT_RECORDING: &[Purpose] = &[
-    Purpose::MaySearch,
-    Purpose::Act,
-    Purpose::DistributeCounters,
-    Purpose::Companion,
-];
+const WITHOUT_RECORDING: &[Purpose] = &[];
 
 /// Where a purpose is played: the recording, its seat, and the number of the prompt among the
 /// recording's decisions (`prompt:<n>`), with the index of its view.
@@ -100,24 +97,47 @@ fn shown() -> &'static BTreeMap<&'static str, Shown> {
         let mut out = BTreeMap::new();
         for ((name, seat), needed) in by_recording {
             let messages = recordings::find(&name, seat).expect("winning recording");
-            let views = app_client::driver::Recording(messages.to_vec())
-                .views()
-                .expect("recording views");
+            let mut view = None::<usize>;
             let mut prompts = 0;
-            for (view, update) in views.iter().enumerate() {
-                let Status::Deciding { decision } = &update.view.status else {
-                    continue;
-                };
-                prompts += 1;
-                let purpose = decision.prompt.purpose.name();
-                if needed.contains(&purpose) {
-                    out.entry(purpose).or_insert_with(|| Shown {
-                        recording: name.clone(),
-                        seat,
-                        prompt: prompts,
-                        view,
-                        prompt_view: (*decision.prompt).clone(),
-                    });
+            for (at, message) in messages.iter().enumerate() {
+                match message {
+                    FixtureMessage::Event { event, payload } if event == ipc::GAME_UPDATE => {
+                        let update = GameUpdate::deserialize(payload)
+                            .unwrap_or_else(|error| panic!("message {at} is not a view: {error}"));
+                        let current_view = view.map_or(0, |v| v + 1);
+                        view = Some(current_view);
+                        if let Status::Deciding { decision } = &update.view.status {
+                            prompts += 1;
+                            let purpose = decision.prompt.purpose.name();
+                            if needed.contains(&purpose) {
+                                out.entry(purpose).or_insert_with(|| Shown {
+                                    recording: name.clone(),
+                                    seat,
+                                    prompt: prompts,
+                                    view: current_view,
+                                    prompt_view: (*decision.prompt).clone(),
+                                });
+                            }
+                        }
+                    }
+                    FixtureMessage::Response { command, value, .. } if command == ipc::CLICK => {
+                        if let Ok(ClickReply::Open { prompt }) = ClickReply::deserialize(value) {
+                            let purpose = prompt.purpose.name();
+                            if needed.contains(&purpose)
+                                && let Some(current_view) = view
+                                && prompts > 0
+                            {
+                                out.entry(purpose).or_insert_with(|| Shown {
+                                    recording: name.clone(),
+                                    seat,
+                                    prompt: prompts,
+                                    view: current_view,
+                                    prompt_view: *prompt,
+                                });
+                            }
+                        }
+                    }
+                    _ => {}
                 }
             }
         }

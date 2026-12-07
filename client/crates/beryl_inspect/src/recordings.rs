@@ -480,6 +480,17 @@ struct RawPrompt {
     purpose: String,
 }
 
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum RawClickReply {
+    Open { prompt: RawPrompt },
+    Answered,
+}
+
+fn find_purpose(name: &str) -> Option<Purpose> {
+    Purpose::ALL.iter().copied().find(|p| p.name() == name)
+}
+
 struct MessageList(Vec<Purpose>);
 
 impl<'de> Deserialize<'de> for MessageList {
@@ -516,6 +527,7 @@ impl<'de> Deserialize<'de> for RawMessage {
             }
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
                 let mut is_game_update = None;
+                let mut is_click_response = None;
                 let mut purpose = None;
                 while let Some(key) = map.next_key::<&str>()? {
                     match key {
@@ -523,13 +535,14 @@ impl<'de> Deserialize<'de> for RawMessage {
                             let event: &str = map.next_value()?;
                             is_game_update = Some(event == ipc::GAME_UPDATE);
                         }
+                        "command" => {
+                            let command: &str = map.next_value()?;
+                            is_click_response = Some(command == ipc::CLICK);
+                        }
                         "payload" if is_game_update == Some(true) => {
                             let update: RawUpdate = map.next_value()?;
                             if let RawStatus::Deciding { decision } = update.view.status {
-                                purpose = Purpose::ALL
-                                    .iter()
-                                    .copied()
-                                    .find(|p| p.name() == decision.prompt.purpose);
+                                purpose = find_purpose(&decision.prompt.purpose);
                             }
                         }
                         "payload" if is_game_update.is_none() => {
@@ -542,16 +555,32 @@ impl<'de> Deserialize<'de> for RawMessage {
                                 purpose = Some(decision.prompt.purpose);
                             }
                         }
+                        "value" if is_click_response == Some(true) => {
+                            if let Ok(RawClickReply::Open { prompt }) = map.next_value() {
+                                purpose = find_purpose(&prompt.purpose);
+                            }
+                        }
+                        "value" if is_click_response.is_none() => {
+                            // Fallback if `value` ever appeared before `command`.
+                            let value: serde_json::Value = map.next_value()?;
+                            if let Ok(beryl_protocol::prompt::ClickReply::Open { prompt }) =
+                                beryl_protocol::prompt::ClickReply::deserialize(value)
+                            {
+                                purpose = Some(prompt.purpose);
+                            }
+                        }
                         _ => {
                             map.next_value::<IgnoredAny>()?;
                         }
                     }
                 }
-                Ok(RawMessage(if is_game_update == Some(true) {
-                    purpose
-                } else {
-                    None
-                }))
+                Ok(RawMessage(
+                    if is_game_update == Some(true) || is_click_response == Some(true) {
+                        purpose
+                    } else {
+                        None
+                    },
+                ))
             }
         }
         deserializer.deserialize_map(MapVisitor)

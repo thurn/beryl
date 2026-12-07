@@ -15,6 +15,11 @@
       "until": "first priority decision for seat 0"
     },
     {
+      "name": "companion-reveal",
+      "board": "companion-reveal",
+      "until": "first chooseUpTo decision for seat 0"
+    },
+    {
       "name": "companion-table-other",
       "board": "companion-table",
       "until": "first priority decision for seat 1 from turn 4"
@@ -1415,6 +1420,13 @@
       "where": ["resolving Trinket Mage"]
     },
     {
+      "name": "choice-may-search",
+      "board": "choice-search",
+      "stops": { "fullControl": true },
+      "until": "first yesNo decision for seat 0",
+      "where": ["resolving Trinket Mage"]
+    },
+    {
       "name": "choice-teferi",
       "board": "choice-teferi",
       "until": "first chooseUpTo decision for seat 0",
@@ -1879,6 +1891,17 @@
       "clicks": [
         "number 2 Snapcaster Mage",
         "number 3 Snapcaster Mage",
+        "number 2 Snapcaster Mage",
+        "number 2 Trinket Mage",
+        "press confirm"
+      ]
+    },
+    {
+      "name": "shape-distribute-counters",
+      "board": "shape-stand",
+      "prop": "distribute-counters",
+      "until": "first priority decision for seat 0",
+      "clicks": [
         "number 2 Snapcaster Mage",
         "number 2 Trinket Mage",
         "press confirm"

@@ -53,6 +53,11 @@ const COMPANIONS: Scenario = Scenario::new("companion-table")
 /// Boards that show the table itself: its piles, marks, signals and permanents.
 pub(super) const TABLE: &[Scenario] = &[
     COMPANIONS,
+    Scenario::new("companion-reveal")
+        .at(0, P0, TurnStep::Untap)
+        .library(P0, LANDS)
+        .library(P1, LANDS)
+        .sideboard(P0, &[LURRUS_OF_THE_DREAM_DEN]),
     COMPANIONS.titled("companion-into-hand").actions(&[
         Action::Companion { player: P0 },
         Action::Companion { player: P1 },

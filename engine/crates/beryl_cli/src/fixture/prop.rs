@@ -33,6 +33,8 @@ pub(super) enum Prop {
     Color,
     /// Five damage divided among the permanents on the battlefield.
     Divide,
+    /// Five counters distributed among the permanents on the battlefield.
+    DistributeCounters,
     /// A surveil of the library's top two cards.
     Surveil,
 }
@@ -45,6 +47,7 @@ impl Prop {
         match text {
             "color" => Ok(Prop::Color),
             "divide" => Ok(Prop::Divide),
+            "distribute-counters" => Ok(Prop::DistributeCounters),
             "surveil" => Ok(Prop::Surveil),
             _ => Err(format!("no prop is named {text:?}")),
         }
@@ -66,24 +69,26 @@ impl Prop {
                 prompt,
             ))
         };
+        let divide = |purpose: Purpose| -> Result<Decision, String> {
+            let among = (state.battlefield().iter())
+                .fold(Bitboard::EMPTY, |all, &slot| all | Bitboard::single(slot));
+            let others = u8::try_from(state.battlefield().iter().count())
+                .ok()
+                .and_then(|recipients| recipients.checked_sub(1))
+                .filter(|&others| others < DAMAGE)
+                .ok_or("a division prop's board has one to five permanents")?;
+            let prompt = Prompt::new(purpose)
+                .count(u16::from(DAMAGE))
+                .most(u16::from(DAMAGE));
+            Ok(numbers(1, DAMAGE - others, prompt)?.about(among))
+        };
         match self {
             // A number for each color, in the rules' order.
             Prop::Color => numbers(0, 4, Prompt::new(Purpose::Color)),
             // The decision is about the recipients still to be given a share and offers the
             // shares the first may take: each of the others is left at least one.
-            Prop::Divide => {
-                let among = (state.battlefield().iter())
-                    .fold(Bitboard::EMPTY, |all, &slot| all | Bitboard::single(slot));
-                let others = u8::try_from(state.battlefield().iter().count())
-                    .ok()
-                    .and_then(|recipients| recipients.checked_sub(1))
-                    .filter(|&others| others < DAMAGE)
-                    .ok_or("a division prop's board has one to five permanents")?;
-                let prompt = Prompt::new(Purpose::DivideDamage)
-                    .count(u16::from(DAMAGE))
-                    .most(u16::from(DAMAGE));
-                Ok(numbers(1, DAMAGE - others, prompt)?.about(among))
-            }
+            Prop::Divide => divide(Purpose::DivideDamage),
+            Prop::DistributeCounters => divide(Purpose::DistributeCounters),
             Prop::Surveil => {
                 let mut offered = <Small as Layout>::Queue::<Opt, OPTIONS>::default();
                 offered.push(Opt::Done).map_err(|_| "too many options")?;
