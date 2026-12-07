@@ -1,0 +1,226 @@
+//! Desktop game log layering and hit-testing over opening hands and eligible battlefield cards.
+//!
+//! Generic story checks do not toggle the desktop game log open during an opening hand or while a
+//! targeting prompt marks a permanent in the log's column as eligible (K20).
+
+use app_client::driver::{Page, Recording};
+use beryl_card_records::{TokenMakers, fixture_message};
+use beryl_messages::Msg;
+use beryl_protocol::ipc::FixtureMessage;
+use beryl_protocol::prompt::{ButtonId, ButtonKind, Marked, PromptButton, Purpose, ShapeBody};
+use beryl_protocol::protocol::{
+    CardType, DecisionView, Facing, GameEvent, Kind, SharedPiles, Side, Status, ZoneName,
+};
+use beryl_protocol::script::{Mark, Subject};
+use beryl_protocol::testing::{self, ScriptBuilder, ViewBuilder};
+use kit_ui::input::Size;
+
+use super::flat_layer::decision;
+
+const WINDOW: Size = Size {
+    width: 1440.0,
+    height: 900.0,
+};
+
+fn mulligan_status() -> Status {
+    let buttons = vec![
+        PromptButton {
+            id: ButtonId::Option { index: 0 },
+            label: Msg::literal("Keep 7"),
+            caption: Msg::default(),
+            primary: true,
+            enabled: true,
+            kind: ButtonKind::Other,
+        },
+        PromptButton {
+            id: ButtonId::Option { index: 1 },
+            label: Msg::literal("Mulligan"),
+            caption: Msg::default(),
+            primary: false,
+            enabled: true,
+            kind: ButtonKind::Mulligan,
+        },
+    ];
+    let prompt = testing::prompt(
+        Purpose::Mulligan,
+        "Keep or mulligan?",
+        buttons,
+        ShapeBody::Mode {
+            about: Vec::new(),
+            selection: None,
+            displays: Vec::new(),
+        },
+    );
+    Status::Deciding {
+        decision: DecisionView {
+            id: decision(),
+            kind: Kind::Priority,
+            candidates: Vec::new(),
+            resolving: None,
+            prompt: Box::new(prompt),
+            pass_to: None,
+            pass_on: None,
+            source: None,
+            halt: false,
+            cancellable: false,
+            undo: 0,
+            undo_depth: 0,
+            refused: Vec::new(),
+            acting_for: None,
+        },
+    }
+}
+
+#[test]
+fn opening_hand_game_log_stays_reachable_and_clear_of_cards() {
+    for shared in [false, true] {
+        let mut builder = ViewBuilder::new();
+        builder.script(ScriptBuilder::reset().build());
+        for name in [
+            "Plains",
+            "Island",
+            "Counterspell",
+            "Swords to Plowshares",
+            "Brainstorm",
+            "Memory Lapse",
+            "Dandân",
+        ] {
+            builder.card(ZoneName::Hand, Side::You, name);
+        }
+        let lib_a = builder.card(ZoneName::Library, Side::You, "Island").slot;
+        let lib_b = builder.card(ZoneName::Library, Side::You, "Island").slot;
+        let mut update = builder.update();
+        update.view.turn.number = 0;
+        update.view.turn.starting = Some(Side::You);
+        update.view.status = mulligan_status();
+        update.view.events = vec![GameEvent::LifeGain {
+            player: Side::You,
+            amount: 2,
+        }];
+        if shared {
+            for object in &mut update.view.objects {
+                if object.zone == ZoneName::Library {
+                    object.facing = Facing::Down;
+                    object.name = None;
+                    object.zone_side = None;
+                }
+            }
+            update.view.players.you.library.clear();
+            update.view.players.opponent.library.clear();
+            update.view.shared = Some(SharedPiles {
+                library: vec![lib_a, lib_b],
+                graveyard: Vec::new(),
+            });
+        }
+
+        let mut messages = vec![FixtureMessage::game_update(&update)];
+        messages.insert(0, fixture_message(&messages, TokenMakers::NONE));
+        let mut page = Page::new(
+            crate::test_data::data(),
+            Recording(messages).into(),
+            Side::You,
+            WINDOW,
+        )
+        .unwrap();
+        page.still();
+        page.press("button \"Show log\"");
+        page.still();
+        page.find("list \"Game log\"");
+        page.check();
+
+        page.press("button \"Hide log\"");
+        page.still();
+        page.find("button \"Keep 7\"");
+        page.check();
+    }
+}
+
+#[test]
+fn targeting_prompt_game_log_passes_overlap_and_reachability() {
+    let mut builder = ViewBuilder::new();
+    builder.script(ScriptBuilder::reset().build());
+    let lib_a = builder.card(ZoneName::Library, Side::You, "Island").slot;
+    let lib_b = builder.card(ZoneName::Library, Side::You, "Island").slot;
+    let opp_island = {
+        let card = builder.card(ZoneName::Battlefield, Side::Opponent, "Island");
+        card.types = vec![CardType::Land];
+        card.slot
+    };
+    builder
+        .card(ZoneName::Battlefield, Side::You, "Island")
+        .types = vec![CardType::Land];
+    let mut update = builder.update();
+    for object in &mut update.view.objects {
+        if object.zone == ZoneName::Library {
+            object.facing = Facing::Down;
+            object.name = None;
+            object.zone_side = None;
+        }
+    }
+    update.view.players.you.library.clear();
+    update.view.players.opponent.library.clear();
+    update.view.shared = Some(SharedPiles {
+        library: vec![lib_a, lib_b],
+        graveyard: Vec::new(),
+    });
+    update.view.events = (1..=8)
+        .map(|amount| GameEvent::LifeGain {
+            player: Side::You,
+            amount,
+        })
+        .collect();
+    let mut prompt = testing::prompt(
+        Purpose::Target,
+        "Choose a target.",
+        Vec::new(),
+        ShapeBody::Pick {
+            tray: Vec::new(),
+            least: 1,
+            most: 1,
+            picked: Vec::new(),
+            warned: Vec::new(),
+            blocked: Vec::new(),
+        },
+    );
+    prompt.marks = vec![Marked {
+        on: Subject::Object { slot: opp_island },
+        mark: Mark::Eligible,
+    }];
+    update.view.status = Status::Deciding {
+        decision: DecisionView {
+            id: decision(),
+            kind: Kind::Target,
+            candidates: Vec::new(),
+            resolving: None,
+            prompt: Box::new(prompt),
+            pass_to: None,
+            pass_on: None,
+            source: None,
+            halt: false,
+            cancellable: false,
+            undo: 0,
+            undo_depth: 0,
+            refused: Vec::new(),
+            acting_for: None,
+        },
+    };
+
+    let mut messages = vec![FixtureMessage::game_update(&update)];
+    messages.insert(0, fixture_message(&messages, TokenMakers::NONE));
+    let mut page = Page::new(
+        crate::test_data::data(),
+        Recording(messages).into(),
+        Side::You,
+        WINDOW,
+    )
+    .unwrap();
+    page.still();
+    page.press("button \"Show log\"");
+    page.still();
+    page.find("list \"Game log\"");
+    page.check();
+
+    page.press("button \"Hide log\"");
+    page.still();
+    page.check();
+}

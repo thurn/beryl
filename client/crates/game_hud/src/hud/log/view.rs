@@ -7,7 +7,9 @@ use beryl_messages::Msg;
 use game_table::words::Words;
 use kit_base::geometry::Rect;
 use kit_base::tokens::{color, size, space, type_style};
-use kit_ui::element::{Align, Anchor, Element, Justify, column, holder, row as flex_row, text};
+use kit_ui::element::{
+    Align, Anchor, Element, Justify, LayerDepth, column, holder, row as flex_row, text,
+};
 use kit_ui::widgets::{icon_button, icons, list};
 
 pub(super) fn log_column(
@@ -22,22 +24,38 @@ pub(super) fn log_column(
         .selected(open)
         .on_press(Message::Toggle);
     button.anchor = Some(Anchor::Point(Vec2::new(toggle.x, toggle.y), Vec2::ZERO));
-    let list = (open && !entries.is_empty()).then(|| {
+    let shown = (open && !entries.is_empty()).then(|| {
         // On the desktop the oldest lines fade out under the list's top edge, as
         // `.game-log-list`'s mask fades them; the phone's sheet has no mask.
-        let mut panel = (panel(entries, words)
+        let list = list_entries(entries, words)
             .width(area.width)
-            .max_height(area.height))
-        .mask(kit_base::tokens::gradient::LOG_MASK);
+            .max_height(area.height);
+        let mut panel = column()
+            .name("log panel")
+            .width(area.width)
+            .max_height(area.height)
+            .radius(size::LOG_RADIUS)
+            .background(color::LOG)
+            .mask(kit_base::tokens::gradient::LOG_MASK)
+            .child(list);
+        panel.layer_depth = LayerDepth::AboveCards;
         panel.anchor = Some(Anchor::Point(Vec2::new(area.x, area.y), Vec2::ZERO));
         panel
     });
-    holder().name("log").child(button).children(list)
+    if shown.is_some() {
+        button.layer_depth = LayerDepth::AboveCards;
+    }
+    let mut root = holder().name("log").child(button);
+    if let Some(panel) = shown {
+        // While the log panel is open, it sits above cards (including opening hands and trays)
+        // and takes input so presses on the log cannot reach cards behind it.
+        root = root.modal().child(panel);
+    }
+    root
 }
 
-/// The log's list of `entries`, oldest first, on its panel, with no size or place of its own:
-/// the column and sheet each place it in the log slot.
-fn panel(entries: &[LogEntry], words: &Words) -> Element {
+/// The log's list of `entries`, oldest first, with padding and no background of its own.
+fn list_entries(entries: &[LogEntry], words: &Words) -> Element {
     let last = entries.len().saturating_sub(1);
     let rows = (entries.iter().enumerate()).map(|(at, entry)| {
         // A line said before, such as a second trigger of the same ability, is named with its
@@ -47,12 +65,18 @@ fn panel(entries: &[LogEntry], words: &Words) -> Element {
             .count();
         row(entry, before, (at == last, at == 0), words)
     });
-    let mut panel = list(LIST, rows)
-        .radius(size::LOG_RADIUS)
-        .background(color::LOG);
+    let mut log_list = list(LIST, rows);
     let (x, y) = (size::LOG_PADDING_X, size::LOG_PADDING_Y);
-    panel.style.padding = [y, x, y, x];
-    panel
+    log_list.style.padding = [y, x, y, x];
+    log_list
+}
+
+/// The log's list of `entries`, oldest first, on its panel, with no size or place of its own:
+/// the sheet places it in the log slot.
+fn panel(entries: &[LogEntry], words: &Words) -> Element {
+    list_entries(entries, words)
+        .radius(size::LOG_RADIUS)
+        .background(color::LOG)
 }
 
 /// One entry's row: a turn's heading in gold capitals, a countered spell in orange, anything
@@ -107,6 +131,7 @@ pub(super) fn sheet(entries: &[LogEntry], area: Rect, words: &Words) -> Element 
         .radius(size::PANEL_RADIUS)
         .child(heading)
         .children(list);
+    sheet.layer_depth = LayerDepth::AboveCards;
     sheet.anchor = Some(Anchor::Point(Vec2::new(area.x, area.y), Vec2::ZERO));
     sheet
 }

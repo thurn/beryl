@@ -159,7 +159,7 @@ fn overlays(
         .overlays
         .iter()
         .filter_map(|piece| match piece {
-            Piece::LogColumn | Piece::LogSheet if !viewing => log.take(),
+            Piece::LogColumn | Piece::LogSheet if !viewing && input.sheet.is_none() => log.take(),
             Piece::Viewer => viewer.take(),
             // The result blurs everything drawn before it, including floats.
             Piece::Result => result.take().map(Element::waits),
