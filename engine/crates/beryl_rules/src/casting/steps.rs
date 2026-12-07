@@ -7,8 +7,7 @@ use beryl_kernel::reference::Graveyard;
 
 use crate::bitboard::Bitboard;
 use crate::card::{
-    CastingIx, CastingOption, FaceIx, ObjectAbility, Part, Prompt, Purpose, SpecIx,
-    TargetSpec,
+    CastingIx, CastingOption, FaceIx, ObjectAbility, Part, Prompt, Purpose, SpecIx, TargetSpec,
 };
 use crate::decision::{Candidates, Decision, DecisionKind, OPTIONS, Opt};
 use crate::fixed::Full;
