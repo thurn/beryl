@@ -186,3 +186,40 @@ fn compact_pile_count_stays_inside_safe_area() {
     let faults = page.faults();
     assert!(faults.is_empty(), "{faults:#?}");
 }
+
+/// Hovering a shared pile places its count label clear of the pile on desktop and phone.
+#[test]
+fn shared_library_count_clears_library_pile() {
+    use kit_scene::hit::intersection;
+
+    for (size_class, size) in [
+        (
+            SizeClass::Regular,
+            Size {
+                width: 1440.0,
+                height: 900.0,
+            },
+        ),
+        (
+            SizeClass::Compact,
+            Size {
+                width: 393.0,
+                height: 759.0,
+            },
+        ),
+    ] {
+        let mut page = pages::page("shared-verbs-piles", Side::You, size_class, size)
+            .unwrap_or_else(|why| panic!("{why}"))
+            .with_safe_area(pages::safe_area(size_class));
+        page.seek(&"end".parse::<Moment>().unwrap()).unwrap();
+        page.hover("pile \"Library\"");
+        let pile = page.find("pile \"Library\"").rect;
+        let label = page.find("text \"Library 15\"").rect;
+        assert!(
+            intersection(pile, label).is_none(),
+            "{size_class:?}: label {label:?} overlapped pile {pile:?}"
+        );
+        let faults = page.faults();
+        assert!(faults.is_empty(), "{size_class:?}: {faults:#?}");
+    }
+}

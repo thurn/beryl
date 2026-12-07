@@ -1,4 +1,4 @@
-use beryl_protocol::protocol::Side;
+use beryl_protocol::protocol::{Side, ZoneName};
 use glam::Vec2;
 use kit_frame::frame::{Anchor, ElementId};
 
@@ -31,16 +31,33 @@ impl Table {
                 (top, Vec2::new(0.5, 1.0), Vec2::new(0.0, -gap))
             }
             None if self.layout().fitted_piles.is_none() => {
-                // Banded layouts put shared piles on the left and right edges of the window, so
-                // the count stands over the pile's inner edge and reaches toward the middle. Which
-                // edge a pile is on is read from where it is, not from its zone: the desktop puts
-                // the graveyard on the right and the phone puts it on the left.
-                let (x, ax) = if centre.x < self.camera().window.size.width / 2.0 {
-                    (low.x, 0.0)
+                if self.layout().bands.is_some() {
+                    // Phone stacks the shared piles on the left edge with a prompt beside them,
+                    // so place Library's count below and other shared pile counts above.
+                    corners.sort_unstable_by(|a, b| a.y.total_cmp(&b.y));
+                    if zone == ZoneName::Library {
+                        let bottom =
+                            Vec2::new(f32::midpoint(corners[2].x, corners[3].x), corners[3].y);
+                        (bottom, Vec2::new(0.5, 0.0), Vec2::new(0.0, gap))
+                    } else {
+                        let top =
+                            Vec2::new(f32::midpoint(corners[0].x, corners[1].x), corners[0].y);
+                        (top, Vec2::new(0.5, 1.0), Vec2::new(0.0, -gap))
+                    }
                 } else {
-                    (high.x, 1.0)
-                };
-                (Vec2::new(x, centre.y), Vec2::new(ax, 0.5), Vec2::ZERO)
+                    // Desktop puts shared piles on the left or right edge of the window, so
+                    // place the count just outside the pile's inner edge, clear of the pile.
+                    let (x, ax, dx) = if centre.x < self.camera().window.size.width / 2.0 {
+                        (high.x, 0.0, gap)
+                    } else {
+                        (low.x, 1.0, -gap)
+                    };
+                    (
+                        Vec2::new(x, centre.y),
+                        Vec2::new(ax, 0.5),
+                        Vec2::new(dx, 0.0),
+                    )
+                }
             }
             _ => (centre, Vec2::splat(0.5), Vec2::ZERO),
         };
