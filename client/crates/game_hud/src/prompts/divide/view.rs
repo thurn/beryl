@@ -144,9 +144,9 @@ fn edge_share(
         return Some(vec![control]);
     }
     // A card too short for a strip that leaves a touch target free above it, as on the
-    // landscape phone, holds no share: the steppers then stand in a row, with the share between
-    // them at a stepper's size.
-    let line = type_style::BODY.size * type_style::BODY.line_height;
+    // landscape phone or at an enlarged font scale, holds no share: the steppers then stand in
+    // a row, with the share between them at a stepper's size.
+    let line = type_style::BODY.size * type_style::BODY.line_height * input.font_scale;
     let in_row = high < line;
     let (mut control, control_size) = if in_row {
         let share = shown.clone().height(target).min_width(target).width(target);
