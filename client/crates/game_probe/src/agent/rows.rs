@@ -17,8 +17,8 @@ const SLACK: f32 = 1.0;
 /// The cards of battlefield rows that the row lays out side by side: visible, at rest, not
 /// shown in a box or raised to be read away from the row, and not marked as overlapped on
 /// purpose (`OVERLAPPED`: a copy behind a pile's top card, a card tucked under its host, a row
-/// so crowded that its cards overlap at their least size, or a card on its way along a
-/// script's track).
+/// so crowded that its cards overlap at their least size, a card on its way along a script's
+/// track, or an untapped permanent turned in place by a paying mark).
 pub(super) fn row_cards(frame: &Frame) -> impl Iterator<Item = u32> + '_ {
     (0..frame.resolved.len() as u32).filter(|&index| {
         let element = &frame.resolved[index as usize];
