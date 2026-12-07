@@ -168,13 +168,9 @@ impl<L: Layout> Scene<'_, L> {
                 let life = |p| self.s.player(p).life().to_i64();
                 self.players(players).in_seat_order().map(life).sum()
             }
+            Amount::SpellsCastThisGame(players) => self.spells_cast_this_game(players),
             // Counted for each player this turn, in a game with a card that reads the count
             // (`beryl_kernel`'s `Capability::SpellsCast` and `Capability::CardsDrawn`).
-            Amount::SpellsCastThisGame(players) => self
-                .players(players)
-                .in_seat_order()
-                .map(|player| self.s.spells_cast_this_game(player).to_i64())
-                .sum(),
             Amount::SpellsCast(players) => self.counted(players, Count::SpellsCast),
             Amount::CardsDrawn(players) => self.counted(players, Count::CardsDrawn),
             Amount::Most(players, amount) => {
@@ -299,6 +295,14 @@ impl<L: Layout> Scene<'_, L> {
             n = n.saturating_add(symbols.saturating_mul(mult));
         }
         n
+    }
+
+    /// The game-wide total for players named by the effect.
+    fn spells_cast_this_game(&self, players: Players) -> i64 {
+        self.players(players)
+            .in_seat_order()
+            .map(|player| self.s.spells_cast_this_game(player).to_i64())
+            .fold(0, i64::saturating_add)
     }
 
     /// The total of `count` this turn over the players `players` names.

@@ -9,7 +9,6 @@ use crate::ability::{Ability, AbilityKind, Behavior};
 use crate::characteristics::{Keywords, Types};
 use crate::cost::{CastingOption, Castings, Cost};
 use crate::definition::{CardDef, Face, FaceIx};
-use crate::effect::{Amount, Comparison, Condition, Players};
 use crate::mana::ManaSet;
 use crate::trigger::{Subject, TriggerEvent};
 use crate::words::Words;
@@ -466,35 +465,10 @@ fn casting_line(ctx: &mut Ctx, types: Types, option: CastingOption, first: bool)
             condition,
             cost,
             parts,
-        } => {
-            let mut actions = ctx.cost_actions(Cost::of_parts(parts));
-            if !cost.is_zero() {
-                actions.insert(0, format!("pay {}", mana_text(cost)));
-            }
-            let payment = if actions.is_empty() {
-                "cast it without paying its mana cost".to_owned()
-            } else {
-                format!(
-                    "{} rather than pay this spell's mana cost",
-                    list(&actions, "and")
-                )
-            };
-            let line = match condition {
-                Some(Condition::Compare(
-                    Amount::SpellsCastThisGame(Players::You),
-                    Comparison::Equal,
-                    Amount::Fixed(0),
-                )) => format!(
-                    "If this spell is the first spell you've cast this game, you may {payment}."
-                ),
-                Some(Condition::Not(Condition::TurnOf(Players::You))) => {
-                    format!("If it's not your turn, you may {payment}.")
-                }
-                Some(condition) => format!("If {}, you may {payment}.", ctx.condition(*condition)),
-                None => format!("You may {payment}."),
-            };
-            (true, line)
-        }
+        } => (
+            true,
+            ctx.alternative_casting(Cost::of(cost, parts), condition),
+        ),
         // The prototype line (see CR 702.160a), the first line of the text.
         CastingOption::Prototype {
             cost,

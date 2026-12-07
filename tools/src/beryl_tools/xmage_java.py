@@ -641,12 +641,53 @@ def divided_damage(
     return [f"addTargetAmount({who}, {java_string(name)}, {share});" for name in names]
 
 
+def cast_answers(
+    cards: Cards, card: str, face: int = 0
+) -> list[tuple[str, str | None]]:
+    """For each casting option XMage asks about when the spell is cast, by `costs` bit,
+    XMage's answer for paying it and for not paying it. Alternative costs share one menu,
+    which XMage may omit if none is available. Additional costs such as kicker and
+    offspring are yes or no. Keywords with their own cast commands need no answer.
+    """
+    answers: list[tuple[str, str | None]] = []
+    for option in cards.casting(card, face):
+        keyword = cast(str, option["keyword"])
+        if keyword in (
+            "Escape",
+            "Overload",
+            "Mutate",
+            "Fuse",
+            "Prototype",
+            "Morph",
+            "Warp",
+        ):
+            answers.append(("", None))
+        elif not option["alternative"]:
+            answers.append(("Yes", "No"))
+        elif keyword == "Alternative":
+            # An alternative cost no keyword names, as Force of Will's: XMage names it by
+            # its costs, "Cast with alternative cost: Pay 1 life and ...".
+            cost = cast(Json, option.get("cost", {}))
+            free = option.get("conditional") and not (
+                cost.get("mana") or cost.get("parts")
+            )
+            answer = (
+                "Cast without paying its mana cost"
+                if free
+                else "Cast with alternative cost"
+            )
+            answers.append((answer, "Cast with no"))
+        else:
+            answers.append((f"Cast with {keyword}", "Cast with no"))
+    return answers
+
+
 def cast_choices(cards: Cards, who: str, card: str, costs: int, face: int) -> list[str]:
     """The questions XMage asks about casting options during a priority cast."""
     lines: list[str] = []
     if face == FACE_DOWN:
         return []
-    questions = cards.cast_answers(card, face)
+    questions = cast_answers(cards, card, face)
     if costs >> len(questions):
         raise Unsupported(f"casting option {costs:#b} of {card}")
     alternative = None
@@ -680,7 +721,7 @@ def offered_cast_choices(cards: Cards, who: str, pick: Json) -> list[str]:
     ]
     if costs & ~sum(1 << bit for bit in extra + conditional):
         raise Unsupported(f"casting option {costs:#b} of {card} from an offer")
-    answers = cards.cast_answers(card)
+    answers = cast_answers(cards, card)
     return (
         [f"setChoice({who}, true);"]
         + [f"setChoice({who}, {java_string(answers[bit][0])});" for bit in conditional]

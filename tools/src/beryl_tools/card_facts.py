@@ -403,44 +403,6 @@ class Cards:
             None,
         )
 
-    def cast_answers(self, card: str, face: int = 0) -> list[tuple[str, str | None]]:
-        """For each casting option XMage asks about when the spell is cast, by `costs` bit,
-        XMage's answer for paying it and for not paying it. Alternative costs share one menu,
-        which XMage may omit if none is available. Additional costs such as kicker and
-        offspring are yes or no. Keywords with their own cast commands need no answer.
-        """
-        answers: list[tuple[str, str | None]] = []
-        for option in self.casting(card, face):
-            keyword = cast(str, option["keyword"])
-            if keyword in (
-                "Escape",
-                "Overload",
-                "Mutate",
-                "Fuse",
-                "Prototype",
-                "Morph",
-                "Warp",
-            ):
-                answers.append(("", None))
-            elif not option["alternative"]:
-                answers.append(("Yes", "No"))
-            elif keyword == "Alternative":
-                # An alternative cost no keyword names, as Force of Will's: XMage names it by
-                # its costs, "Cast with alternative cost: Pay 1 life and ...".
-                cost = cast(Json, option.get("cost", {}))
-                free = option.get("conditional") and not (
-                    cost.get("mana") or cost.get("parts")
-                )
-                answer = (
-                    "Cast without paying its mana cost"
-                    if free
-                    else "Cast with alternative cost"
-                )
-                answers.append((answer, "Cast with no"))
-            else:
-                answers.append((f"Cast with {keyword}", "Cast with no"))
-        return answers
-
     def targets_in_cast(self, card: str, face: int | None = None) -> bool:
         """Whether a spell's targets go in the cast command rather than the target queue:
         TestPlayer's addTarget cannot choose a permanent for a "spell or permanent" target.

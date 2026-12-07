@@ -5,6 +5,7 @@ use super::Ctx;
 use super::filters::{Kind, zone_name};
 use super::words::{capitalized, counted, list, mana_text, number, with_article};
 use crate::cost::{Chosen, Cost, CostAction, CostPart, Measure};
+use crate::effect::{Amount, Comparison, Condition, Players};
 use crate::ids::Zone;
 use crate::{AbilityKind, CounterKind, Words};
 
@@ -23,6 +24,40 @@ pub fn counter_payment(kind: CounterKind, count: u8) -> String {
 }
 
 impl Ctx {
+    /// The sentence offering a spell's alternative cost, with its condition when printed.
+    pub(super) fn alternative_casting(
+        &mut self,
+        cost: Cost,
+        condition: Option<&Condition>,
+    ) -> String {
+        let mut actions = self.cost_actions(cost);
+        if !cost.mana.is_zero() {
+            actions.insert(0, format!("pay {}", mana_text(cost.mana)));
+        }
+        let payment = if actions.is_empty() {
+            "cast it without paying its mana cost".to_owned()
+        } else {
+            format!(
+                "{} rather than pay this spell's mana cost",
+                list(&actions, "and")
+            )
+        };
+        match condition {
+            Some(Condition::Compare(
+                Amount::SpellsCastThisGame(Players::You),
+                Comparison::Equal,
+                Amount::Fixed(0),
+            )) => format!(
+                "If this spell is the first spell you've cast this game, you may {payment}."
+            ),
+            Some(Condition::Not(Condition::TurnOf(Players::You))) => {
+                format!("If it's not your turn, you may {payment}.")
+            }
+            Some(condition) => format!("If {}, you may {payment}.", self.condition(*condition)),
+            None => format!("You may {payment}."),
+        }
+    }
+
     /// A cost as it is written before the colon
     /// ([CR 602.1a](https://yawgatog.com/resources/magic-rules/#R6021a)): "{2}, {T}",
     /// "{T}, Sacrifice this land", "+2", "Waterbend {3}".

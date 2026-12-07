@@ -2,7 +2,7 @@
 
 use super::Ctx;
 use super::words::mana_text;
-use crate::cost::{CastingKind, CastingOption};
+use crate::cost::{CastingKind, CastingOption, CostAction};
 
 impl Ctx {
     /// "It was kicked", "its impending cost was paid" (CR 702.33d).
@@ -63,5 +63,19 @@ impl Ctx {
             "{whose} {name} cost {} paid",
             if paid { "was" } else { "wasn't" }
         )
+    }
+}
+
+/// What a cost did it to, such as "the sacrificed permanent" or "the discarded card"
+/// ([CR 608.2k](https://yawgatog.com/resources/magic-rules/#R6082k)).
+pub(super) fn paid_object(action: CostAction) -> &'static str {
+    match action {
+        CostAction::Tap => "the tapped permanent",
+        CostAction::Sacrifice => "the sacrificed permanent",
+        CostAction::ReturnToHand => "the returned permanent",
+        CostAction::Discard => "the discarded card",
+        CostAction::Exile => "the exiled card",
+        CostAction::Reveal => "the revealed card",
+        CostAction::RemoveCounter(_) => "it",
     }
 }

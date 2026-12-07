@@ -11,6 +11,8 @@ from beryl_tools.trigger_facts import (
     xmage_trigger_text,
 )
 
+from beryl_tools.xmage_java import cast_answers
+
 TAP: Json = {"action": "Tap", "of": "This"}
 SACRIFICE: Json = {"action": "Sacrifice", "of": "This"}
 
@@ -236,7 +238,7 @@ def test_casting_options_are_asked_by_their_kind_and_cost() -> None:
         "cost": {"mana": "{1}"},
     }
     cards = gadget(casting=[kicker, evoke, impending])
-    assert cards.cast_answers("Gadget") == [
+    assert cast_answers(cards, "Gadget") == [
         ("Cast with Impending", "Cast with no"),
         ("Cast with Evoke", "Cast with no"),
         ("Yes", "No"),

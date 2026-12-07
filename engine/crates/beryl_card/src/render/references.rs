@@ -2,9 +2,9 @@
 //! ([`Objects`]), how many ([`Amount`]).
 
 use super::filters::{Kind, zone_name, zone_of};
+use super::paid::paid_object;
 use super::words::{counted, list, plural};
 use super::{Attached, Ctx};
-use crate::cost::CostAction;
 use crate::effect::{Amount, Objects, Players};
 use crate::filter::Filter;
 use crate::ids::Zone;
@@ -198,7 +198,7 @@ impl Ctx {
                 let names: Vec<String> = zones.iter().map(|&z| zone_name(z).to_owned()).collect();
                 format!("{owner} {}", list(&names, "and"))
             }
-            Objects::Paid(action) => paid(action).to_owned(),
+            Objects::Paid(action) => paid_object(action).to_owned(),
             // "Each nonland card in your graveyard": an effect on the cards of one zone.
             Objects::Everywhere(filter) if zone_of(filter).is_some() => {
                 let card = Kind::Card(zone_of(filter));
@@ -771,19 +771,5 @@ pub(super) fn mentions_owner(filter: Filter) -> bool {
         filters.iter().any(|&f| mentions_owner(f))
     } else {
         false
-    }
-}
-
-/// What a cost did it to, such as "the sacrificed permanent" or "the discarded card"
-/// ([CR 608.2k](https://yawgatog.com/resources/magic-rules/#R6082k)).
-fn paid(action: CostAction) -> &'static str {
-    match action {
-        CostAction::Tap => "the tapped permanent",
-        CostAction::Sacrifice => "the sacrificed permanent",
-        CostAction::ReturnToHand => "the returned permanent",
-        CostAction::Discard => "the discarded card",
-        CostAction::Exile => "the exiled card",
-        CostAction::Reveal => "the revealed card",
-        CostAction::RemoveCounter(_) => "it",
     }
 }
