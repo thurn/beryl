@@ -136,29 +136,14 @@ pub(super) fn pill(
             bounds = over_slot(scene, slots, bounds, needed, min_width);
         } else {
             bounds = pill_slot(scene, slots, bounds, needed, slots.word_width(asks));
-            // Enlarged text can wrap below the space reserved for the pill. Keep the
-            // estimated height clear of the viewer's life orb.
-            if slots.font_scale > 1.0
-                && let Some((_, orb)) = scene.viewer_orb()
-            {
-                let gap = slots.metrics.asked_gap;
-                let actual_height = estimated_height(
-                    asks,
-                    below_text.as_deref(),
-                    bounds.width,
-                    style,
-                    below_size,
-                    padding,
-                    slots,
-                );
-                if bounds.x < orb.x + orb.width
-                    && orb.x < bounds.x + bounds.width
-                    && bounds.y < orb.y + orb.height
-                    && orb.y < bounds.y + actual_height + gap
-                {
-                    bounds.y = (orb.y - gap - actual_height).max(slots.clearance.y);
-                }
-            }
+            bounds = clear_life_orb(
+                bounds,
+                asks,
+                below_text.as_deref().map(|text| (text, below_size)),
+                style,
+                slots,
+                scene,
+            );
         }
     }
     let mut title = text(asks).style(style).text_align(TextAlign::Center);
@@ -500,22 +485,41 @@ fn wrapped_lines(
     lines
 }
 
-/// Estimates the rendered height of the pill including wrapping and `font_scale`.
-fn estimated_height(
+/// Enlarged text can wrap below the reserved space. Move the pill up when its
+/// estimated height would reach the viewer's life orb.
+fn clear_life_orb(
+    mut bounds: Rect,
     asks: &str,
-    below: Option<&str>,
-    width: f32,
+    subtitle: Option<(&str, f32)>,
     style: TypeStyle,
-    below_size: f32,
-    padding: f32,
     slots: &PromptSlots<'_>,
-) -> f32 {
-    let inner = (width - 2.0 * padding).max(1.0);
+    scene: &PlacementScene,
+) -> Rect {
+    if slots.font_scale <= 1.0 {
+        return bounds;
+    }
+    let Some((_, orb)) = scene.viewer_orb() else {
+        return bounds;
+    };
+    if bounds.x >= orb.x + orb.width
+        || orb.x >= bounds.x + bounds.width
+        || bounds.y >= orb.y + orb.height
+    {
+        return bounds;
+    }
+
+    let padding = slots.metrics.pill_padding;
+    let inner = (bounds.width - 2.0 * padding).max(1.0);
     let title_lines = wrapped_lines(asks, inner, style.size * slots.font_scale, &slots.metrics);
     let title_height = style.size * style.line_height * slots.font_scale * title_lines as f32;
-    let below_height = below.map_or(0.0, |text| {
-        let lines = wrapped_lines(text, inner, below_size * slots.font_scale, &slots.metrics);
-        below_size * type_style::BODY.line_height * slots.font_scale * lines as f32
+    let subtitle_height = subtitle.map_or(0.0, |(text, size)| {
+        let lines = wrapped_lines(text, inner, size * slots.font_scale, &slots.metrics);
+        size * type_style::BODY.line_height * slots.font_scale * lines as f32
     });
-    title_height + below_height + padding
+    let height = title_height + subtitle_height + padding;
+    let gap = slots.metrics.asked_gap;
+    if orb.y < bounds.y + height + gap {
+        bounds.y = (orb.y - gap - height).max(slots.clearance.y);
+    }
+    bounds
 }
