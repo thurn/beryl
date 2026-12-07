@@ -544,3 +544,138 @@ fn a_card_is_checked_as_it_is_built() {
     let face: &'static Face = Box::leak(Box::new(Face::EMPTY.abilities(RITUAL)));
     let _ = crate::card("Test Ritual", std::slice::from_ref(face));
 }
+
+#[test]
+fn dungeon_rooms_refuse_instructions_that_need_a_source() {
+    use crate::effect::build::{
+        exile_linked, exile_until_this_leaves, flip_coin, put_onto_battlefield,
+    };
+    use crate::{Attacking, PutOnto, Room, Types};
+
+    const ROOM: Trigger = Trigger::room(&Room::new("Chamber", &[]));
+    // Putting a card onto the battlefield without attacking or linking needs no source,
+    // as Throne of the Dead Three does.
+    static PLAIN_PUT: Effect = put_onto_battlefield(&PutOnto {
+        objects: target(),
+        under: None,
+        tapped: false,
+        linked: false,
+        attacking: None,
+        counters: None,
+    });
+    static DAMAGE: Effect = deal_damage_to(Players::EachOpponent, 2);
+    static NESTED_DAMAGE: Effect = sequence(&[if_then(Condition::TurnOf(Players::You), &DAMAGE)]);
+    static COIN: Effect = flip_coin(you());
+    static LINKED_EXILE: Effect = exile_linked(target());
+    static UNTIL_LEAVES: Effect = exile_until_this_leaves(target());
+    static MUTATE: Effect = Effect::Mutate(target());
+    static PUT_ATTACKING: Effect = put_onto_battlefield(&PutOnto {
+        objects: target(),
+        under: None,
+        tapped: true,
+        linked: false,
+        attacking: Some(Attacking::WhatCostAttacked),
+        counters: None,
+    });
+    static PUT_LINKED: Effect = put_onto_battlefield(&PutOnto {
+        objects: target(),
+        under: None,
+        tapped: false,
+        linked: true,
+        attacking: None,
+        counters: None,
+    });
+
+    let room_checked = |effect: &'static Effect| {
+        let abilities: &'static [Ability] = Box::leak(Box::new([Ability::room(&ROOM)
+            .target(&A_CREATURE)
+            .effect(effect)]));
+        let face: &'static Face = Box::leak(Box::new(Face {
+            types: Types::DUNGEON,
+            abilities,
+            ..Face::EMPTY
+        }));
+        CardDef {
+            name: "Test Dungeon",
+            shape: Shape::Single,
+            faces: std::slice::from_ref(face),
+            tokens: &[],
+        }
+        .check()
+    };
+
+    assert_eq!(room_checked(&PLAIN_PUT), Ok(()));
+    for refused in [
+        &DAMAGE,
+        &NESTED_DAMAGE,
+        &COIN,
+        &LINKED_EXILE,
+        &UNTIL_LEAVES,
+        &MUTATE,
+        &PUT_ATTACKING,
+        &PUT_LINKED,
+    ] {
+        assert_eq!(room_checked(refused), Err(Malformed::NeedsSource));
+    }
+}
+
+#[test]
+fn emblems_and_designations_refuse_instructions_that_need_a_source() {
+    use crate::effect::build::lose_life;
+    use crate::{PlayerDesignation, Types};
+
+    static DAMAGE: Effect = deal_damage_to(Players::EachOpponent, 2);
+    // An emblem's own ability has no source; an ability it grants to a permanent does.
+    static OK_EMBLEM: CardDef = CardDef {
+        name: "Test Emblem",
+        shape: Shape::Single,
+        faces: &[Face {
+            abilities: &[
+                Ability::triggered(&Trigger::step(TurnStep::End, Players::You))
+                    .effect(&lose_life(Players::EachOpponent, 1)),
+                Ability::static_ability(&LayerSpec {
+                    affected: Objects::All {
+                        zone: Zone::Battlefield,
+                        filter: Filter::Types(Types::CREATURE),
+                    },
+                    condition: None,
+                    modifications: &[Modification::grant(0)],
+                }),
+            ],
+            grants: &[Ability::triggered(&Trigger::ENTERS).effect(&DAMAGE)],
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    static GET_OK_EMBLEM: Effect = get_emblem(you(), &OK_EMBLEM);
+    const MAKES_OK_EMBLEM: &[Ability] = &[Ability::spell().effect(&GET_OK_EMBLEM)];
+    static BAD_EMBLEM: CardDef = CardDef {
+        name: "Bad Emblem",
+        shape: Shape::Single,
+        faces: &[Face {
+            abilities: &[
+                Ability::triggered(&Trigger::step(TurnStep::End, Players::You)).effect(&DAMAGE),
+            ],
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    static GET_BAD_EMBLEM: Effect = get_emblem(you(), &BAD_EMBLEM);
+    const MAKES_BAD_EMBLEM: &[Ability] = &[Ability::spell().effect(&GET_BAD_EMBLEM)];
+    // A designation's own ability also has no source.
+    static BAD_DESIGNATION: CardDef = CardDef {
+        name: "Bad Designation",
+        shape: Shape::Designation(PlayerDesignation::Monarch),
+        faces: &[Face {
+            abilities: &[
+                Ability::triggered(&Trigger::step(TurnStep::End, Players::You)).effect(&DAMAGE),
+            ],
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+
+    assert_eq!(checked(MAKES_OK_EMBLEM), Ok(()));
+    assert_eq!(checked(MAKES_BAD_EMBLEM), Err(Malformed::NeedsSource));
+    assert_eq!(BAD_DESIGNATION.check(), Err(Malformed::NeedsSource));
+}

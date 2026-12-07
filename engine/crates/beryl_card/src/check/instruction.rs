@@ -8,11 +8,36 @@ use crate::effect::{Amount, Effect, Objects, Operands, Players, Recipients};
 use crate::ids::Zone;
 use crate::prompt::Shape;
 
+/// Whether `effect` needs its ability's source object (`Resolution::needed_source` in
+/// `beryl_rules`), so a dungeon room, an emblem's ability or a designation's ability cannot
+/// use it ([`Malformed::NeedsSource`]).
+const fn needs_source(effect: &Effect) -> bool {
+    matches!(
+        effect,
+        Effect::DealDamage { .. }
+            | Effect::FlipCoin(_)
+            | Effect::ExileLinked(_)
+            | Effect::ExileUntilThisLeaves(_)
+            | Effect::Mutate(_)
+            | Effect::PutOntoBattlefield(
+                PutOnto {
+                    attacking: Some(_),
+                    ..
+                } | PutOnto { linked: true, .. }
+            )
+    )
+}
+
 impl Scope<'_> {
     /// One instruction without those it holds: what the check asks of its entry alone, and
     /// of each of its operands.
     #[allow(clippy::too_many_lines)] // Each instruction is classified in one match.
     pub(super) const fn instruction(self, effect: &Effect) -> Checked {
+        let source = if !self.has_source && needs_source(effect) {
+            Err(Malformed::NeedsSource)
+        } else {
+            Ok(())
+        };
         let entry = match effect {
             Effect::DealDamage {
                 to: Recipients::Divided { spec, total },
@@ -251,6 +276,7 @@ impl Scope<'_> {
                     Err(Malformed::Delayed)
                 }
             }
+            Effect::GetEmblem { emblem, .. } => super::check_emblem(emblem),
             Effect::Sequence(_)
             | Effect::If { .. }
             | Effect::May { .. }
@@ -338,7 +364,6 @@ impl Scope<'_> {
             | Effect::PermitCast { .. }
             | Effect::MayCast { .. }
             | Effect::UntapUpTo { .. }
-            | Effect::GetEmblem { .. }
             | Effect::WinGame(_)
             | Effect::TakeDesignation { .. }
             | Effect::VentureIntoUndercity { .. }
@@ -350,7 +375,7 @@ impl Scope<'_> {
             | Effect::AdditionalPhases { .. }
             | Effect::ExtraTurn(_, None) => Ok(()),
         };
-        both(entry, self.operands(effect.operands()))
+        both(source, both(entry, self.operands(effect.operands())))
     }
 
     const fn operands(self, operands: Operands) -> Checked {

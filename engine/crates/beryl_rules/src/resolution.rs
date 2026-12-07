@@ -120,8 +120,10 @@ impl<'a, L: Layout> Resolution<'a, L> {
     /// The source of an instruction that means nothing without one, such as "this deals
     /// damage" or "exile until this leaves the battlefield". With none, as for the ability of
     /// an emblem or a dungeon room, the instruction does nothing: a debug build stops here
-    /// instead, naming the instruction's line, so that a card whose ability has no source and
-    /// uses such an instruction fails its scenarios rather than silently doing nothing.
+    /// instead, naming the instruction's line, and `beryl_card::CardDef::check`
+    /// (`Malformed::NeedsSource`) refuses those instructions in sourceless abilities as the
+    /// card compiles. Any new caller of `needed_source` belongs in `needs_source` in
+    /// `beryl_card`'s `check/instruction.rs`.
     #[track_caller]
     pub(crate) fn needed_source(&self) -> Option<ObjectRef<L>> {
         let source = self.source();

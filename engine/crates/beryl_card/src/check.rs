@@ -104,10 +104,14 @@ impl CardDef {
             if face.use_of_face as u8 != expected_use as u8 {
                 return Err(Malformed::FaceUse);
             }
+            // A designation's and a dungeon's own abilities have no source object (CR 309.4c);
+            // abilities in `face.grants` are granted to permanents, which do have a source.
+            let has_source = !matches!(self.shape, Shape::Designation(_))
+                && face.types.0 & crate::Types::DUNGEON.0 == 0;
             if let Err(malformed) = both(
                 both(
-                    check_abilities(face, face.abilities),
-                    check_abilities(face, face.grants),
+                    check_abilities(face, face.abilities, has_source),
+                    check_abilities(face, face.grants, true),
                 ),
                 check_excepts(face),
             ) {
@@ -139,7 +143,7 @@ const fn check_excepts(face: &Face) -> Checked {
     Ok(())
 }
 
-const fn check_abilities(face: &Face, abilities: &[Ability]) -> Checked {
+const fn check_abilities(face: &Face, abilities: &[Ability], has_source: bool) -> Checked {
     if let Err(malformed) = check_rooms(face, abilities) {
         return Err(malformed);
     }
@@ -150,9 +154,25 @@ const fn check_abilities(face: &Face, abilities: &[Ability]) -> Checked {
             ability: &abilities[i],
             for_a_player: abilities[i].replaces_draws(),
             for_an_object: false,
+            has_source: has_source && abilities[i].room_of().is_none(),
             moved: Moved::NONE,
         };
         if let Err(malformed) = scope.ability() {
+            return Err(malformed);
+        }
+        i += 1;
+    }
+    Ok(())
+}
+
+/// Checks every own ability on every face of `emblem` with no source object: an emblem sits
+/// in the command zone and has no source ([`Malformed::NeedsSource`]). Its `face.grants` are
+/// granted to permanents, which do have a source, and are already checked by `emblem.check()`.
+const fn check_emblem(emblem: &CardDef) -> Checked {
+    let mut i = 0;
+    while i < emblem.faces.len() {
+        let face = &emblem.faces[i];
+        if let Err(malformed) = check_abilities(face, face.abilities, false) {
             return Err(malformed);
         }
         i += 1;
@@ -181,6 +201,9 @@ struct Scope<'a> {
     for_a_player: bool,
     /// Within an [`Effect::ForEachObject`].
     for_an_object: bool,
+    /// Whether the ability has a source object (false for dungeon rooms, emblems and
+    /// designations).
+    has_source: bool,
     /// What the instructions before this one may have moved.
     moved: Moved,
 }

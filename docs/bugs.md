@@ -186,14 +186,15 @@ fixed in the same session. Newest first.
   type of `Resolution::source`, which now returns an `Option`, so every
   instruction has to say what it does without a source. Those that need one call
   `Resolution::needed_source`, which does nothing in a release build and stops a
-  debug build at the instruction's line, so a room or emblem that uses such an
-  instruction fails its scenarios instead of stopping a game. The integration
-  tests in `engine/crates/beryl_cards/tests/sourceless.rs` automatically play
-  every room of every dungeon, every emblem ability, and every player
-  designation ability in `CARDS`, checking `beryl_exhaust::invariants` and
-  ability coverage so any new sourceless ability exercises
-  `Resolution::needed_source` in debug builds. The Undercity's scenario
-  `Forge, Trap!, Archives and the Throne of the Dead Three` also plays the room.
+  debug build at the instruction's line, and `CardDef::check`
+  (`Malformed::NeedsSource`) now refuses those instructions at compile time in
+  any dungeon room, emblem ability or designation ability. The integration tests
+  in `engine/crates/beryl_cards/tests/sourceless.rs` also play every room of
+  every dungeon, every emblem ability, and every player designation ability in
+  `CARDS`, checking `beryl_exhaust::invariants` and ability coverage so any new
+  sourceless ability exercises `Resolution::needed_source` in debug builds. The
+  Undercity's scenario `Forge, Trap!, Archives and the Throne of the Dead Three`
+  also plays the room.
 
 - **A debug game stopped when a hand card supplied mana alongside sequential
   mana abilities.** The sequential payment reference counted only battlefield

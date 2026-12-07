@@ -139,6 +139,12 @@ pub enum Malformed {
     /// [`Filter::ManaValueIs`] anywhere outside a cast trigger's subject (`Trigger::casts`):
     /// only the cast-trigger matcher evaluates its [`Amount`].
     ManaValueIs,
+    /// An instruction that needs its ability's source object (`Effect::DealDamage`,
+    /// `Effect::FlipCoin`, `Effect::ExileLinked`, `Effect::ExileUntilThisLeaves`,
+    /// `Effect::Mutate`, or `Effect::PutOntoBattlefield` with `attacking` or `linked`) in an
+    /// ability that has no source: a dungeon room (CR 309.4c), an emblem's ability, or a
+    /// designation's ability.
+    NeedsSource,
 }
 
 impl Malformed {
@@ -261,6 +267,9 @@ impl Malformed {
             }
             Malformed::ManaValueIs => {
                 "`Filter::ManaValueIs` works only as the subject filter of a cast trigger (`Trigger::casts`): elsewhere, use `Filter::ManaValueAtMost` or `Filter::ManaValueAtMostX`, or escalate the card in `data/card-escalations.json`"
+            }
+            Malformed::NeedsSource => {
+                "a dungeon room, an emblem's ability or a designation's ability has no source object, so it cannot use `Effect::DealDamage`, `Effect::FlipCoin`, `Effect::ExileLinked`, `Effect::ExileUntilThisLeaves`, `Effect::Mutate`, or `Effect::PutOntoBattlefield` with `attacking` or `linked`: use an instruction that needs no source, or escalate the card in `data/card-escalations.json`"
             }
         }
     }
