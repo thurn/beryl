@@ -24,17 +24,19 @@ use crate::clipboard::Clipboard;
 use crate::display::{Display, DisplayWatch};
 use crate::events::Translator;
 use crate::focus::Focus;
-use crate::frames::{Chosen, Feed, FrameLoop, Opened, Opening, Sleep, Ticks};
+use crate::frames::{Chosen, Feed, FrameLoop, Opened, Opening, Sleep};
 use crate::gamepad::Gamepad;
 use crate::inbox::Inbox;
 use crate::timing::{DisplayTick, FrameTiming, Outcome, Timing, elapsed};
 use crate::winit_screen::Screen;
 
+mod pacer;
 mod platform;
 mod request;
 mod saved_mode;
 mod windowed;
 
+use pacer::Pacer;
 use platform::{event_stamp, is_fullscreen, sample_pointer, set_fullscreen};
 use request::carry_out;
 
@@ -73,7 +75,7 @@ pub struct Options {
     /// How long each finished frame is held back before it is shown, to imitate a slow GPU
     /// (`--slow-gpu`). Zero shows it at once.
     pub slow_gpu: Duration,
-    /// The rate the display link is asked for from the start, which the host then never steps
+    /// The rate the pacer is asked for from the start, which the host then never steps
     /// (`--fixed-hz`), to measure late frames at one rate. `None` paces by `crate::rate`.
     pub fixed_hz: Option<f32>,
     /// Where card images the cache lacks download from (`--images`): Scryfall in a shipped build.
@@ -255,39 +257,6 @@ impl Running {
     }
 }
 
-/// Where ticks come from.
-enum Pacer {
-    /// A macOS display link: its ticks arrive as `UserEvent::Tick`.
-    #[cfg(target_os = "macos")]
-    Link(crate::macos::DisplayLink),
-    /// winit's redraw requests: each `RedrawRequested` is a tick, and while frames are wanted
-    /// every pass of the event loop asks for the next.
-    Redraw(Arc<Window>),
-}
-
-impl Ticks for Pacer {
-    fn set_running(&mut self, running: bool) {
-        match self {
-            #[cfg(target_os = "macos")]
-            Pacer::Link(link) => link.set_running(running),
-            Pacer::Redraw(window) => {
-                if running {
-                    window.request_redraw();
-                }
-            }
-        }
-    }
-
-    fn set_rate(&mut self, hz: f32) {
-        #[cfg(target_os = "macos")]
-        if let Pacer::Link(link) = self {
-            link.set_rate(hz);
-        }
-        #[cfg(not(target_os = "macos"))]
-        let _ = hz;
-    }
-}
-
 impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
     fn now(&self) -> u64 {
         self.started.elapsed().as_nanos() as u64
@@ -361,16 +330,13 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
             adapter: renderer.adapter().to_owned(),
         });
         let pacer = self.pacer(&window, display.hz);
-        // winit's redraw requests cannot ask for a lower rate, so only a display link steps.
-        let fixed = matches!(pacer, Pacer::Redraw(_));
+        let has_link = !pacer.is_redraw();
         let frames = FrameLoop::new(client, pacer)
             .with_feed(feed)
             .with_assets(assets)
             .paused_at(self.options.pause_at);
-        let frames = if fixed {
-            frames.fixed_at(display.hz, chosen)
-        } else if let Some(hz) = self.options.fixed_hz {
-            // `fixed_at` asks the link for `hz` and never steps away from it.
+        let frames = if let Some(hz) = self.options.fixed_hz {
+            // `fixed_at` asks the pacer for `hz` and never steps away from it.
             frames.fixed_at(hz, chosen)
         } else {
             frames.paced(display.hz, chosen)
@@ -380,7 +346,7 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
         #[cfg(not(feature = "drive"))]
         let mut frames = frames;
         send_startup_inputs(&mut frames, &translator);
-        let timing = (!fixed).then_some(self.started);
+        let timing = has_link.then_some(self.started);
         if let Some(epoch) = timing {
             frames.start_timing(epoch);
         }
@@ -420,9 +386,7 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
         {
             return Pacer::Link(link);
         }
-        #[cfg(not(target_os = "macos"))]
-        let _ = display_hz;
-        Pacer::Redraw(Arc::clone(window))
+        Pacer::redraw(Arc::clone(window), display_hz)
     }
 
     /// Whether the run has lasted `Options::end_after`.
@@ -448,6 +412,9 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
             &mut running.screen,
             tick.and_then(|tick| tick.reported_hz),
         );
+        if drawn.is_some() {
+            running.frames.ticks().record_tick(now);
+        }
         running.screen.drain(&mut running.frames);
         let requests = tick.map(|_| Instant::now());
         if drawn.is_some() {
@@ -577,8 +544,8 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
         if matches!(event, WindowEvent::RedrawRequested) {
             let redraw = self
                 .running
-                .as_mut()
-                .is_some_and(|running| matches!(running.frames.ticks(), Pacer::Redraw(_)));
+                .as_ref()
+                .is_some_and(|running| running.frames.ticks_ref().is_redraw());
             if redraw {
                 self.tick(None);
             }
@@ -685,7 +652,7 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
         #[cfg(target_os = "macos")]
         let was_running = match running.frames.ticks_ref() {
             Pacer::Link(link) => Some(link.state(now).running),
-            Pacer::Redraw(_) => None,
+            Pacer::Redraw { .. } => None,
         };
         if let Some(size) = running
             .sizing
@@ -694,16 +661,18 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
         {
             running.frames.handle(windowed::told(size));
         }
-        let settle = running.sizing.and_then(|sizing| sizing.due());
-        let wait = match running.frames.schedule(now) {
-            Sleep::UntilEvent => None,
-            Sleep::Until(at) => Some(self.started + Duration::from_nanos(at)),
-        };
-        let wait = match (wait, settle) {
-            (wait, None) => wait,
-            (None, Some(at)) => Some(self.started + Duration::from_nanos(at)),
-            (Some(wait), Some(at)) => Some(wait.min(self.started + Duration::from_nanos(at))),
-        };
+        let wait = [
+            match running.frames.schedule(now) {
+                Sleep::UntilEvent => None,
+                Sleep::Until(at) => Some(at),
+            },
+            running.sizing.and_then(|sizing| sizing.due()),
+            running.frames.ticks_ref().wait_or_redraw(now),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
+        .map(|at| self.started + Duration::from_nanos(at));
         #[cfg(target_os = "macos")]
         if let Pacer::Link(link) = running.frames.ticks_ref() {
             let state = link.state(elapsed(self.started));
