@@ -252,11 +252,17 @@ where a card has one, is a generic function instantiated once per layout
 `Layout::Index`): `Large` has four times the slots, 1,024 (`LargeSlot`, a `u16`,
 with 1,024-bit bitboards), and grows the queues nested in other values (a stack
 entry's targets, a player's emblems, a paused resolution's choice record, a
-decision's options). So `ObjectRef`, `Decision`, `Opt`, `Pending` and `Event`
-take the layout as a parameter, and `Relayout` moves any of them to the other
-layout by slot number; the session keeps its own copies in `Large`. The mana
-solver (§10) grows too: in `Large` a payment holds any number of classes of
-interchangeable sources, plans and spent units.
+decision's options). Numeric quantities also widen in `Large`: `Pt` (`i8` to
+`i64`), `Life` (`i16` to `i64`), `Count` and `Mana` (`u8` to `u64`), and
+`ManaSupply` (`u16` to `i64`). Three layout-specific types —
+`Layout::Multiplicity`, `Layout::StackedMask`, and `Layout::Batch` — are `()` in
+`Small` so `State<Small>` pays zero bytes and zero hot-path branches, and carry
+copy-on-write token stacks and batched stack entries in `Large`. So `ObjectRef`,
+`Decision`, `Opt`, `Pending` and `Event` take the layout as a parameter, and
+`Relayout` moves any of them to the other layout by slot number; the session
+keeps its own copies in `Large`. The mana solver (§10) grows too: in `Large` a
+payment holds any number of classes of interchangeable sources, plans and spent
+units.
 
 ### 4.2 Objects and slots
 
@@ -288,9 +294,49 @@ object in a slot:
   position, which closes the leak Arcana found when it allocated IDs in decklist
   order.
 
-- **Tokens and spell copies** share the remaining 135 slots, allocated from a
-  free bitboard and recycled once they cease to exist. The incarnation counter
-  makes a stale reference to a recycled slot detectable.
+- **Tokens and spell copies** share the remaining 135 slots in `Small`,
+  allocated from a free bitboard and recycled once they cease to exist. The
+  incarnation counter makes a stale reference to a recycled slot detectable.
+
+- **Copy-on-write token stacks and batched entries in `Large`** (`stacks.rs`,
+  `zones/tokens/stack.rs`, `stack/batch/mod.rs`). In `Large`, identical tokens
+  and repeated triggers or spell copies collapse onto single slots and entries
+  instead of allocating one slot per object:
+
+  - `Layout::Multiplicity` (`StackCount(NonZeroU64)`, capped at `i64::MAX`)
+    records how many identical tokens a slot represents, and
+    `Layout::StackedMask` (`Bitboard<LargeSlot>`) tracks which slots have
+    multiplicity above 1 so `count_objects` and `sum_objects` short-circuit to
+    bitboard population counts when `(bits & stacked).is_empty()`.
+  - The `can_stack` predicate (`zones/tokens/stack.rs`) is always `false` in
+    `Small`. In `Large`, plain, keyword, activated, triggered, and self-only
+    static (`Objects::This`) tokens stack; tokens with non-self layer static
+    abilities, replacement effects, rule changes, mana-change abilities, or
+    Auras (`Subtype::Aura` / `Capability::ChoosesAsEnters`) allocate individual
+    slots.
+  - `split_token_stack` peels `take` tokens into a fresh pool slot whenever an
+    individual token is mutated, targeted, attached to, or named, cloning its
+    object fields, derived state, knowledge, trackers, memos, counters,
+    locked-in effect sets, and object-targeted continuous effects.
+    `coalesce_token_stacks` merges un-named, face-up battlefield token stacks
+    that share a `signature()` and timestamp.
+  - `Layout::Batch` (`Batch { count: NonZeroU64, per_member: bool }`) batches
+    identical `PendingTrigger`s and `StackEntry` items in `Large`. Identical
+    pending triggers coalesce on insertion into `State::triggers` (with
+    deduplicated `State::captured_words`), targetless triggers transfer their
+    full batch onto one `StackEntry`, and Storm or `CopySpell` allocates one
+    pool slot and pushes one `StackEntry` with `per_member: false`. Targeting,
+    countering, or choosing new targets for a copy peels one copy off
+    (`count -= 1`).
+  - `stack/batch/mod.rs` (`try_resolve`) resolves batched entries in `O(1)` when
+    no player responds: `per_member` self-mutating triggers (such as Prowess)
+    apply once to an intact stack or split when peeled; linear effects
+    (`GainLife`, `LoseLife`, `DealDamage`, non-Lore `AddCounters`,
+    `CreateTokens`, `CreateCopies(Objects::This)`, `Mill`, `Draw`, and invariant
+    `If` conditions) execute in closed form with state-based-action
+    short-circuiting (`CR 704.5a`, `CR 704.5b`, lethal creature damage); and
+    non-batchable choice-bearing effects peel one copy at a time. A batched
+    resolution counts as one step against `Budgets::decisions_per_turn`.
 
 - **Emblems** are not objects: each player holds up to four, as game-table
   indices of their definitions. The continuous-effect machinery treats an emblem
@@ -845,7 +891,11 @@ machine never has to rewind an illegal cast.
 **Casts that skip or change a cost.**
 
 - Modes are asked before X (CR 601.2b), so a cost that reads the chosen modes is
-  known when X is announced.
+  known when X is announced. When a `Large` state can pay more than 63 for X
+  (`casting/x_options.rs`, capped at `i64::MAX`), `x_options` emits a compact
+  canonical set of at most 64 `Opt::Number` values (`0..=32`, powers of 2 and
+  powers of 10 up to `max_x`, `max_x / 2`, and `max_x`) so neither search nor
+  preview enumerates every integer.
 - `Governed::AlternativeCost` lets a rule cast spells of a filter from a zone
   for a fixed cost, as an alternative cost (X is zero, and it cannot combine
   with another), under `Capability::AlternativeCostRule`. Where the free way is
@@ -1344,6 +1394,11 @@ What becomes a decision:
     that cover the colors, in tens of nanoseconds. It always pays legally and
     occasionally taps a source wanted later in the turn. No profile selects it,
     rollouts included: only tests and the reference check run it.
+- **Large floating mana pools** (`mana/big_pool.rs`): when a player's floating
+  mana pool holds more than 64 total mana in `Large`, the solver pays exact
+  colored, colorless, and hybrid symbols from matching floating mana first and
+  draws generic cost from unreserved surplus in `O(colors)` instead of
+  enumerating `0..=held` across each color.
 - **The human's payment** (`Profile::taps_mana`) offers the same plans, but
   picks each one's taps by looking ahead over the rest of their turn: the most
   mana of later costs payable together (two copies of a card count twice), only
@@ -2909,14 +2964,14 @@ are still the levers.
 
 ### Performance keystone decisions and measurements
 
-| Decision                                                                                | Reason                                                                                |
-| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Each token has its own slot; capacity overflow replays in `Large`.                      | A large board preserves object identity without raising the fast layout's capacities. |
-| Search groups interchangeable attackers and passes between identical triggers per seat. | Wide boards cost fewer decisions while human seats retain their choices.              |
-| Priced mana, changes to mana, grants and combat requirements use gated paths.           | Games without those mechanisms avoid their work.                                      |
-| Grants use a shared table and per-permanent masks; lending uses the same table.         | Many recipients share an ability without a per-object list.                           |
-| Combat choices preserve a legal completion satisfying the maximum requirements.         | Requirements and restrictions can interact with menace and attack costs.              |
-| Token and counter replacements rewrite typed proposals.                                 | Replacement ordering is decided before the state changes.                             |
+| Decision                                                                                                    | Reason                                                                                                                                               |
+| ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Small` gives each token its own slot; `Large` uses copy-on-write token stacks and batched triggers/copies. | `Small` keeps flat 1-slot identity and zero stack overhead; `Large` scales to huge token boards and Storm counts without exhausting slots or queues. |
+| Search groups interchangeable attackers and passes between identical triggers per seat.                     | Wide boards cost fewer decisions while human seats retain their choices.                                                                             |
+| Priced mana, changes to mana, grants and combat requirements use gated paths.                               | Games without those mechanisms avoid their work.                                                                                                     |
+| Grants use a shared table and per-permanent masks; lending uses the same table.                             | Many recipients share an ability without a per-object list.                                                                                          |
+| Combat choices preserve a legal completion satisfying the maximum requirements.                             | Requirements and restrictions can interact with menace and attack costs.                                                                             |
+| Token and counter replacements rewrite typed proposals.                                                     | Replacement ordering is decided before the state changes.                                                                                            |
 
 An audit of the 2026-11-30 staging snapshot measured `State<Small>` at 20,392
 bytes and `Derived<Small>` at 36, down from 20,472 and 40. Ordinary rollout
