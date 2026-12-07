@@ -17,6 +17,7 @@ from . import (
     minisign,
     nightly,
     pack_macos as pack_macos_module,
+    pack_windows as pack_windows_module,
     page as page_module,
     promote,
     retention as retention_module,
@@ -324,6 +325,33 @@ def pack_macos_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def pack_windows_command(args: argparse.Namespace) -> int:
+    """Pack a Windows installer and its content-addressed version files."""
+    try:
+        package = pack_windows_module.pack(
+            args.commit,
+            Path(args.built),
+            Path(args.manifest).read_bytes(),
+            Path(args.signature).read_bytes(),
+            out_dir=Path(args.out) if args.out else None,
+            unsigned=args.unsigned,
+            library_signed=args.library_signed,
+        )
+    except secrets.NotConfigured as e:
+        print(e)
+        return 0
+    except (
+        OSError,
+        ValueError,
+        secrets.SecretsError,
+        pack_windows_module.PackError,
+    ) as e:
+        print(f"publish pack-windows: {e}", file=sys.stderr)
+        return 1
+    print(f"wrote {package.installer}")
+    return 0
+
+
 def page_command(args: argparse.Namespace) -> int:
     """Uploads `data/site/` to the bucket root, or lists keys and sizes with `--dry-run`."""
     if args.dry_run:
@@ -439,6 +467,22 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     v.add_argument("--identity")
     v.add_argument("--notary-profile")
     v.set_defaults(func=pack_macos_command)
+    v = verbs.add_parser("pack-windows", help="build and sign the Windows installer")
+    v.add_argument("commit")
+    v.add_argument("built")
+    v.add_argument("--manifest", required=True)
+    v.add_argument("--signature", required=True)
+    v.add_argument("--out")
+    mode = v.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--unsigned", action="store_true", help="skip Authenticode signing"
+    )
+    mode.add_argument(
+        "--library-signed",
+        action="store_true",
+        help="verify the library already signed before the manifest was generated",
+    )
+    v.set_defaults(func=pack_windows_command)
     v = verbs.add_parser("keygen", help="make the manifest signing key")
     v.set_defaults(func=keygen)
     v = verbs.add_parser("sign", help="write <file>.sig for a file")

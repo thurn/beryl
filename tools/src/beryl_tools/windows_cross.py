@@ -62,6 +62,32 @@ WINE_RELEASE = "https://github.com/Kron4ek/Wine-Builds/releases/download"
 WINE_SHA256 = "fc14d129e6c8944b2f0bfe92740ca114ddfd4c6c4b513703fb7eff6b050fcfc8"
 WINE_RUNNER = "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER"
 
+JSIGN_VERSION = "7.3"
+JSIGN_RELEASE = "https://github.com/ebourg/jsign/releases/download"
+JSIGN_SHA256 = "3faabc9207a093660a10deaab968c73a1f786d84c93fcbcc44545de0636da396"
+
+
+def jsign_jar() -> Path:
+    return paths.cache_root() / "jsign" / JSIGN_VERSION / f"jsign-{JSIGN_VERSION}.jar"
+
+
+def setup_jsign() -> int:
+    """Download and verify jsign before putting it in the tool cache."""
+    jar = jsign_jar()
+    if jar.is_file() and _sha256(jar) == JSIGN_SHA256:
+        return 0
+    jar.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=jar.parent) as scratch:
+        download = Path(scratch) / jar.name
+        print(f"windows-setup: downloading {jar.name} into {jar.parent}")
+        urllib.request.urlretrieve(
+            f"{JSIGN_RELEASE}/{JSIGN_VERSION}/{jar.name}", download
+        )
+        if not _check_sha256(download, JSIGN_SHA256):
+            return 1
+        download.replace(jar)
+    return 0
+
 
 def llvm_root() -> Path:
     """Where a downloaded LLVM is unpacked."""
@@ -335,6 +361,19 @@ def download_llvm() -> int:
     )
 
 
+def _sha256(file: Path) -> str:
+    with file.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _check_sha256(file: Path, expected: str) -> bool:
+    actual = _sha256(file)
+    if actual == expected:
+        return True
+    print(f"windows-setup: {file.name} has SHA-256 {actual}", file=sys.stderr)
+    return False
+
+
 def download_archive(url: str, root: Path, expected: str) -> int:
     """Verify and unpack a pinned tool archive before publishing its directory."""
     name = url.rsplit("/", 1)[-1]
@@ -343,15 +382,7 @@ def download_archive(url: str, root: Path, expected: str) -> int:
     with tempfile.TemporaryDirectory(dir=root.parent) as scratch:
         file = Path(scratch) / name
         urllib.request.urlretrieve(url, file)
-        digest = hashlib.sha256()
-        with file.open("rb") as stream:
-            while chunk := stream.read(1 << 20):
-                digest.update(chunk)
-        if digest.hexdigest() != expected:
-            print(
-                f"windows-setup: {name} has SHA-256 {digest.hexdigest()}",
-                file=sys.stderr,
-            )
+        if not _check_sha256(file, expected):
             return 1
         unpacked = Path(scratch) / "unpacked"
         with tarfile.open(file) as tar:
@@ -412,9 +443,12 @@ def setup_wine() -> int:
 
 
 def setup(_args: argparse.Namespace) -> int:
-    """Set up the cross-build and, on Linux, Wine without sudo."""
+    """Set up jsign, the cross-build and, on Linux, Wine without sudo."""
+    code = setup_jsign()
+    if code != 0:
+        return code
     if system.WINDOWS:
-        print("windows-setup: a Windows machine builds natively; nothing to do")
+        print("windows-setup: a Windows machine builds natively")
         return 0
     if not have_target():
         print(f"windows-setup: rustup target add {TARGET}")
