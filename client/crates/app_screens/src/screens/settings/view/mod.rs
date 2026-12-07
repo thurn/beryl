@@ -18,7 +18,9 @@ use beryl_messages::Msg;
 use game_table::words::Words;
 use kit_base::tokens::{color, ratio, size, space, type_style};
 use kit_scene::SizeClass;
-use kit_ui::element::{Action, Align, Element, Justify, Overflow, Position, column, row, text};
+use kit_ui::element::{
+    Action, Align, Element, Justify, LayerDepth, Overflow, Position, column, row, text,
+};
 use kit_ui::widgets::{button, icon_button, icons, primary, slider};
 
 include!(concat!(env!("OUT_DIR"), "/credits.rs"));
@@ -136,6 +138,9 @@ pub(super) fn settings(state: &State, input: &Inputs) -> Element {
         .align_items(Align::Center)
         .justify_content(Justify::Center)
         .child(panel);
+    // Paint and hit-test the modal sheet above raised or shown cards on the table, such as an
+    // open card browser.
+    sheet.layer_depth = LayerDepth::Foreground;
     sheet.style.padding = [
         bounds.y,
         (size.width - bounds.x - bounds.width).max(0.0),
