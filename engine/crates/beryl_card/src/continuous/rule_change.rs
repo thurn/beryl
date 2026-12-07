@@ -640,6 +640,7 @@ fn spells(filter: Filter) -> &'static str {
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
+        | Filter::ToughnessAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower

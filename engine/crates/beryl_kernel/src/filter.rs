@@ -174,6 +174,7 @@ impl Evaluate for Filter {
             // or name to compare with.
             Filter::SameNameAs(_) | Filter::HasChosenName => false,
             Filter::PowerAtMost(n) => s.power(t, slot) <= L::Pt::from(n),
+            Filter::ToughnessAtMost(n) => s.toughness(t, slot) <= L::Pt::from(n),
             Filter::InZone(zone) => o.zone == zone,
             Filter::Not(_) | Filter::All(_) | Filter::AnyOf(_) => {
                 combined(self, s, t, slot, you, words, x)
@@ -240,6 +241,7 @@ fn combined<L: Layout>(
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
+        | Filter::ToughnessAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
@@ -300,6 +302,7 @@ pub(crate) fn passes_so_far<L: Layout>(
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
         | Filter::PowerAtMost(_)
+        | Filter::ToughnessAtMost(_)
         | Filter::InZone(_) => filter.matches(s, t, slot, you, words),
     }
 }
@@ -407,6 +410,7 @@ fn matches_printed(
         }
         Filter::ManaValueIs(_) => mana_value() == u64::from(x),
         Filter::PowerAtMost(n) => front.power.unwrap_or(0) <= n,
+        Filter::ToughnessAtMost(n) => front.toughness.unwrap_or(0) <= n,
         Filter::Named(name) => front.name == name || back.is_some_and(|f| f.name == name),
         Filter::Not(f) => !passes(f),
         Filter::All(fs) => fs.iter().all(passes),
@@ -519,6 +523,7 @@ fn direct_mana_value_is(filter: &Filter) -> usize {
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
+        | Filter::ToughnessAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower

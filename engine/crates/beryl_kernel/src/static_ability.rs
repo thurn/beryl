@@ -290,6 +290,7 @@ pub fn read_by_the_layers(filter: Filter) -> bool {
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
         | Filter::PowerAtMost(_)
+        | Filter::ToughnessAtMost(_)
         | Filter::Attacking
         | Filter::Unblocked
         | Filter::AttackedThisTurn => false,

@@ -216,6 +216,7 @@ impl<L: Layout> SoFar<'_, '_, L> {
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
+            | Filter::ToughnessAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::ManaValueAtMostPower
             | Filter::ManaValueIs(_)

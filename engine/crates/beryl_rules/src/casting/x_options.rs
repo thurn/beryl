@@ -7,11 +7,13 @@
 
 use beryl_kernel::Number as _;
 
+use crate::continuous::spell_cost::SpellCosts;
 use crate::decision::{OPTIONS, Opt};
 use crate::fixed::Full;
 use crate::layout::{Layout, Queue};
 use crate::state::{Casting, StackItem, State};
 use crate::table::GameTable;
+use beryl_kernel::rule_changes::RuleKind;
 
 use super::costs::{Payability, total_cost, x_range_start};
 use super::graveyard;
@@ -68,6 +70,15 @@ pub(super) fn x_options<L: Layout>(
         payability.covers(s, t, c, entry, cost)
     };
 
+    if !t.rules_of(RuleKind::SpellCost).is_empty()
+        && let StackItem::Spell { card, face, .. } = entry.item
+        && let Some(last_drop) =
+            SpellCosts::of(s, t, c.player).last_x_cost_drop(t, t.def(card).face(face))
+        && last_drop > least
+    {
+        return x_options_with_cost_drops::<L>(least, last_drop, can_pay);
+    }
+
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
     let limit = least
         .saturating_add(OPTIONS as u64)
@@ -92,6 +103,64 @@ pub(super) fn x_options<L: Layout>(
         ))?;
     }
     Ok(compact)
+}
+
+/// Search through any possible cost decreases, then use the monotone tail.
+#[cold]
+#[inline(never)]
+fn x_options_with_cost_drops<L: Layout>(
+    least: u64,
+    last_drop: u64,
+    mut can_pay: impl FnMut(u64) -> Result<bool, Full>,
+) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
+    let small = std::mem::size_of::<L::Count>() == 1;
+    let end = if small {
+        last_drop.min(u64::from(u8::MAX))
+    } else {
+        last_drop
+    };
+    let mut payable = Vec::new();
+    for x in least..=end {
+        if can_pay(x)? {
+            payable.push(x);
+        }
+    }
+
+    let mut max_x = payable.last().copied();
+    if max_x == Some(end) {
+        let cap = if small { u64::from(u8::MAX) } else { MAX_X_CAP };
+        for x in end + 1..=cap.min(end + OPTIONS as u64) {
+            if !can_pay(x)? {
+                break;
+            }
+            payable.push(x);
+        }
+        max_x = payable.last().copied();
+        if !small && max_x == Some(end + OPTIONS as u64) {
+            max_x = Some(find_max_x(end + OPTIONS as u64, &mut can_pay)?);
+        }
+    }
+
+    let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
+    if let Some(max_x) = max_x {
+        let first = payable[0];
+        if payable.len() > OPTIONS || payable.last().copied() != Some(max_x) {
+            payable = canonical_x_values(first, max_x);
+            let mut legal = Vec::with_capacity(payable.len());
+            for x in payable {
+                if can_pay(x)? {
+                    legal.push(x);
+                }
+            }
+            payable = legal;
+        }
+        for x in payable {
+            out.push(Opt::Number(
+                L::Count::try_from_u64(x).expect("bounded by layout"),
+            ))?;
+        }
+    }
+    Ok(out)
 }
 
 /// Finds the largest payable `x >= known_ok` via exponential search followed by binary search.

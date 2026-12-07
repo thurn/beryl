@@ -6,9 +6,9 @@
 
 use beryl_card::effect::build::{gain_life, return_to_hand, search, target, you};
 use beryl_card::{
-    Ability, Amount, CardDef, Cost, CounterKind, Face, Filter, Found, LayerSpec, ManaCost, Modal,
-    Mode, Modification, ObjectAbility, Objects, Players, Purpose, Replacement, TargetKind,
-    TargetSpec, Types,
+    Ability, Amount, CardDef, Cost, CounterKind, Face, Filter, Found, LayerSpec, ManaColor,
+    ManaCost, ManaSet, Modal, Mode, Modification, ObjectAbility, Objects, Players, Purpose,
+    Replacement, RuleChange, SpellCost, TargetKind, TargetSpec, Types,
 };
 
 use super::LAND;
@@ -214,6 +214,56 @@ static CREATURE: CardDef = CardDef {
     }],
     tokens: &[],
 };
+
+static REDUCTION: RuleChange = RuleChange::spell_costs(
+    Players::You,
+    Filter::Not(&Filter::ManaValueAtMost(6)),
+    SpellCost::Less(1),
+);
+static REDUCER: CardDef = CardDef {
+    name: "Test High Mana Value Discount",
+    faces: &[Face::EMPTY
+        .types(Types::ARTIFACT)
+        .abilities(&[Ability::rule_change(&REDUCTION)])],
+    ..LAND
+};
+static COLORLESS_LAND: CardDef = CardDef {
+    name: "Test Colorless Land",
+    faces: &[Face::EMPTY
+        .types(Types::LAND)
+        .abilities(&[Ability::tap_for_mana(ManaSet::one(ManaColor::Colorless))])],
+    ..LAND
+};
+static COLORLESS_X: CardDef = CardDef {
+    name: "Test Colorless X",
+    faces: &[Face {
+        cost: beryl_card::mana::mana("{X}{C}{C}"),
+        has_mana_cost: true,
+        types: Types::INSTANT,
+        abilities: &[Ability::spell().effect(&gain_life(you(), 1))],
+        ..Face::EMPTY
+    }],
+    ..LAND
+};
+
+static GENERIC_X: CardDef = CardDef {
+    name: "Test Generic X",
+    faces: &[Face {
+        cost: beryl_card::mana::mana("{X}{6}"),
+        ..COLORLESS_X.faces[0]
+    }],
+    ..COLORLESS_X
+};
+
+static DISCOUNT_CARDS: CardTable =
+    CardTable::new(&[&LAND, &REDUCER, &COLORLESS_LAND, &COLORLESS_X, &GENERIC_X]);
+const DISCOUNT_DECK: &Decklist = &[
+    (12, LAND.name),
+    (2, REDUCER.name),
+    (6, COLORLESS_LAND.name),
+    (1, COLORLESS_X.name),
+    (1, GENERIC_X.name),
+];
 
 static CARDS: CardTable = CardTable::new(&[
     &LAND,
@@ -432,4 +482,54 @@ fn a_spell_with_only_x_or_only_modes_is_asked_as_before() {
     g.pick(Opt::Number(0));
     // "Up to X" with no X to announce is up to none.
     assert_ne!(g.current().kind, DecisionKind::X);
+}
+
+/// The announced X counts toward mana value on the stack (see CR 202.3e). An
+/// X of 5 turns on both reductions even though X of 4 cannot be paid.
+#[test]
+fn mana_value_discounts_can_make_x_payable_after_a_gap() {
+    for (reducers, lands, offered) in [
+        (1, 5, &[0, 1, 2, 3][..]),
+        (1, 6, &[0, 1, 2, 3, 4, 5][..]),
+        (2, 5, &[0, 1, 2, 3, 5][..]),
+    ] {
+        let mut g = Game::with(&DISCOUNT_CARDS, DISCOUNT_DECK, Profile::EXACT);
+        for _ in 0..reducers {
+            g.give(g.me, REDUCER.name, Zone::Battlefield);
+        }
+        for _ in 0..lands {
+            g.give(g.me, COLORLESS_LAND.name, Zone::Battlefield);
+        }
+        let spell = g.give(g.me, COLORLESS_X.name, Zone::Hand);
+        g.pick(cast(spell));
+
+        let d = g.decide();
+        assert_eq!(d.kind, DecisionKind::X);
+        let options: Vec<_> = (0..d.len())
+            .map(|i| match d.candidates.option(Choice(i as u16)) {
+                Some(Opt::Number(x)) => x,
+                other => panic!("expected X, got {other:?}"),
+            })
+            .collect();
+        assert_eq!(options, offered);
+
+        g.pick(Opt::Number(*offered.last().unwrap()));
+        assert_eq!(g.s.stack().last().unwrap().x, *offered.last().unwrap());
+        g.pass_both();
+        assert_eq!(g.s.player(g.me).life(), 21);
+    }
+}
+
+#[test]
+fn a_discount_can_make_a_spell_castable_only_above_its_minimum_x() {
+    let mut g = Game::with(&DISCOUNT_CARDS, DISCOUNT_DECK, Profile::EXACT);
+    for _ in 0..2 {
+        g.give(g.me, REDUCER.name, Zone::Battlefield);
+    }
+    lands(&mut g, 5);
+    let spell = g.give(g.me, GENERIC_X.name, Zone::Hand);
+    g.pick(cast(spell));
+    assert_eq!(g.s.stack().last().unwrap().x, 1);
+    g.pass_both();
+    assert_eq!(g.s.player(g.me).life(), 21);
 }

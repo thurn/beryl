@@ -192,6 +192,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ("costs", names::VILLAGE_RITES, costs::SACRIFICE_TO_CAST),
     ("costs", names::SPARAS_HEADQUARTERS, costs::CYCLING),
     ("costs", names::CHORD_OF_CALLING, costs::CONVOKE),
+    (
+        "costs",
+        names::IT_THAT_HERALDS_THE_END,
+        costs::X_MANA_VALUE_DISCOUNT,
+    ),
     ("costs", names::VENERATED_LOXODON, costs::CONVOKED),
     ("costs", names::CRYSTAL_ROD, costs::MAY_PAY),
     ("damage", names::MANA_CRYPT, damage::SCENARIOS),

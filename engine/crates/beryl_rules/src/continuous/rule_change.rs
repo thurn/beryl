@@ -198,7 +198,9 @@ fn governs_cast<L: Layout>(
 /// casting options (the rollout benchmark counts 0.75% more instructions with it inline).
 #[inline(never)]
 fn governs_a_cast_of(t: &GameTable, rules: Rules, face: &Face) -> bool {
-    rules.iter().any(|id| accepts(spells_of(t.rule(id)), face))
+    rules
+        .iter()
+        .any(|id| accepts(spells_of(t.rule(id)), face, 0))
 }
 
 /// Whether the active player skips the given step under a rule in force
@@ -254,11 +256,11 @@ fn spells_of(rule: &RuleChange) -> Filter {
     }
 }
 
-/// Whether the spell `face` would be passes `filter` by its own characteristics: all that
-/// is read of a spell a player has yet to cast. The card table has only filters read this
-/// way (`beryl_kernel`'s `rule_changes::RuleKind::of`).
+/// Whether a spell with `face` passes a filter of its own characteristics. `x` is the
+/// announced X for a spell on the stack, including while probing the cost of a cast. The
+/// card table admits only these filters (`beryl_kernel`'s `rule_changes::RuleKind::of`).
 #[inline]
-pub(crate) fn accepts(filter: Filter, face: &Face) -> bool {
+pub(crate) fn accepts(filter: Filter, face: &Face, x: u64) -> bool {
     match filter {
         Filter::Any => true,
         Filter::Types(types) => face.types.intersects(types),
@@ -280,6 +282,7 @@ pub(crate) fn accepts(filter: Filter, face: &Face) -> bool {
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
+        | Filter::ToughnessAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
@@ -290,12 +293,12 @@ pub(crate) fn accepts(filter: Filter, face: &Face) -> bool {
         | Filter::Not(_)
         | Filter::All(_)
         | Filter::AnyOf(_)
-        | Filter::InZone(_)) => accepts_composed(filter, face),
+        | Filter::InZone(_)) => accepts_composed(filter, face, x),
     }
 }
 
 /// [`accepts`], for a filter made of others: out of line, as it calls itself.
-fn accepts_composed(filter: Filter, face: &Face) -> bool {
+fn accepts_composed(filter: Filter, face: &Face, x: u64) -> bool {
     match filter {
         Filter::Any => true,
         Filter::Types(types) => face.types.intersects(types),
@@ -309,11 +312,16 @@ fn accepts_composed(filter: Filter, face: &Face) -> bool {
         Filter::ColorWords(colors) => face.defined_colors().intersects(colors.read(&Words::NONE)),
         Filter::Colorless => face.defined_colors().is_empty(),
         Filter::Colored => !face.defined_colors().is_empty(),
-        Filter::Not(filter) => !accepts_composed(*filter, face),
-        Filter::All(filters) => filters.iter().all(|&filter| accepts_composed(filter, face)),
-        Filter::AnyOf(filters) => filters.iter().any(|&filter| accepts_composed(filter, face)),
-        // A card yet to be cast is not on the stack, so its X is 0 (see CR 202.3e).
-        Filter::ManaValueAtMost(n) => face.cost.total(0) <= u64::from(n),
+        Filter::Not(filter) => !accepts_composed(*filter, face, x),
+        Filter::All(filters) => filters
+            .iter()
+            .all(|&filter| accepts_composed(filter, face, x)),
+        Filter::AnyOf(filters) => filters
+            .iter()
+            .any(|&filter| accepts_composed(filter, face, x)),
+        // See CR 202.3e: "X is treated as the number chosen for it while the object is on
+        // the stack." A caller evaluating a card outside the stack passes zero.
+        Filter::ManaValueAtMost(n) => face.cost.total(x) <= u64::from(n),
         Filter::ManaCostIs(costs) => face.has_mana_cost && costs.contains(&face.cost),
         Filter::Named(name) => face.name == name,
         Filter::Whose(_)
@@ -325,6 +333,7 @@ fn accepts_composed(filter: Filter, face: &Face) -> bool {
         | Filter::Tapped
         | Filter::Token
         | Filter::PowerAtMost(_)
+        | Filter::ToughnessAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
@@ -745,7 +754,7 @@ pub(crate) fn maker<L: Layout>(
             made.iter().any(|id| {
                 let rule = t.rule(id);
                 filter::is_for(&rule.players, player, d.controller)
-                    && accepts(spells_of(rule), face)
+                    && accepts(spells_of(rule), face, 0)
             })
         })
         .map(|(slot, _)| slot)

@@ -168,7 +168,7 @@ impl<L: Layout> Paying<L> {
         };
         let restriction: &ManaRestriction = t.restriction(restriction);
         let spell: &Face = t.def(card).face(face);
-        rule_change::accepts(restriction.cast, spell)
+        rule_change::accepts(restriction.cast, spell, 0)
             && (!restriction.of_chosen_type
                 || t.face_subtypes(card, face).has_creature_type(chosen_type))
     }

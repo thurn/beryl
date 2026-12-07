@@ -44,3 +44,43 @@ fn being_every_creature_type_renders_as_its_oracle_sentence() {
         "Creatures you control are every creature type."
     );
 }
+
+#[test]
+fn toughness_threshold_and_shared_power_threshold_render_as_oracle_text() {
+    use crate::effect::build::{exile, target};
+    use crate::{Ability, Filter, TargetSpec};
+
+    const TOUGHNESS: Filter = Filter::ToughnessAtMost(1);
+    const EITHER: Filter = Filter::AnyOf(&[Filter::PowerAtMost(1), TOUGHNESS]);
+    const EFFECT: crate::Effect = exile(target());
+    const TOUGHNESS_TARGET: TargetSpec = TargetSpec::permanent(Filter::All(&[
+        Filter::Types(crate::Types::CREATURE),
+        TOUGHNESS,
+    ]));
+    const EITHER_TARGET: TargetSpec = TargetSpec::permanent(Filter::All(&[
+        Filter::Types(crate::Types::CREATURE),
+        EITHER,
+    ]));
+
+    assert_eq!(
+        super::render_ability(&Ability::spell().target(&TOUGHNESS_TARGET).effect(&EFFECT)),
+        "Exile target creature with toughness 1 or less."
+    );
+    assert_eq!(
+        super::render_ability(&Ability::spell().target(&EITHER_TARGET).effect(&EFFECT)),
+        "Exile target creature with power or toughness 1 or less."
+    );
+}
+
+#[test]
+fn targeting_trigger_names_the_opponent_who_controls_the_spell() {
+    use crate::effect::build::{draw, you};
+    use crate::{Ability, Players, Trigger};
+
+    const EFFECT: crate::Effect = draw(you(), 1);
+    const TRIGGER: Trigger = Trigger::BECOMES_TARGET_OF_SPELL.whose(Players::EachOpponent);
+    assert_eq!(
+        super::render_ability(&Ability::triggered(&TRIGGER).effect(&EFFECT)),
+        "Whenever this permanent becomes the target of a spell an opponent controls, draw a card."
+    );
+}

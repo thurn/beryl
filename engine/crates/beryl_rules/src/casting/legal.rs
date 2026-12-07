@@ -105,6 +105,7 @@ impl<L: Layout, const TARGETS: bool> Situation<L, TARGETS> {
         t: &GameTable,
         spell: L::Slot,
         face: &Face,
+        x: u64,
         cost: ManaCost<u64>,
     ) -> Result<ManaCost<u64>, Full> {
         if t.rules_of(RuleKind::SpellCost).is_empty() {
@@ -112,7 +113,7 @@ impl<L: Layout, const TARGETS: bool> Situation<L, TARGETS> {
         }
         self.spell_costs
             .get_or_init(|| rule_change::SpellCosts::of(s, t, self.player))
-            .apply(s, t, self.player, spell, face, cost)
+            .apply(s, t, self.player, spell, face, x, cost)
     }
 
     /// `Full` if a check needed more classes of sources than [`Funds`] holds, so that its answer was
@@ -175,7 +176,7 @@ fn pays_otherwise<L: Layout, const TARGETS: bool>(
     if t.can(Capability::RemembersMana)
         && t.restrictions()
             .iter()
-            .any(|r| rule_change::accepts(r.cast, face_ref))
+            .any(|r| rule_change::accepts(r.cast, face_ref, 0))
     {
         let Some(restricted) = now.restricted(s, t) else {
             return true;
@@ -184,7 +185,7 @@ fn pays_otherwise<L: Layout, const TARGETS: bool>(
         if has_pool
             || restricted
                 .iter()
-                .any(|r| rule_change::accepts(t.restriction(r.restriction).cast, face_ref))
+                .any(|r| rule_change::accepts(t.restriction(r.restriction).cast, face_ref, 0))
         {
             let paying = mana::Paying::casting(s, t, slot, face);
             if paying.reads_restrictions(t)
@@ -225,6 +226,7 @@ fn pays_fallback<L: Layout, const TARGETS: bool>(
     costs: Castings,
     increase: u8,
     free: bool,
+    x: u64,
 ) -> bool {
     ((t.can_either(Capability::RemembersMana, Capability::PricedMana)
         | t.can(Capability::ManaChanges)
@@ -234,7 +236,19 @@ fn pays_fallback<L: Layout, const TARGETS: bool>(
             s, t, now, funds, cost, player, slot, face_index, face, costs,
         ))
         || (t.can(Capability::Phyrexian)
-            && phyrexian_pays(s, t, now, slot, face_index, costs, increase, free))
+            && phyrexian_cast_symbols(
+                s,
+                t,
+                now,
+                slot,
+                face_index,
+                costs,
+                increase,
+                free,
+                Some(x),
+                1,
+            )
+            .is_some())
 }
 
 /// In a game whose cards have a mana ability that works in a hand (`mana::hand`), whether the
@@ -264,31 +278,10 @@ fn pays_without_itself<L: Layout>(
         )
 }
 
-/// In a game whose cards have Phyrexian symbols, whether `now.player` can pay the cost of
-/// casting `face` with `costs`, X at its least and `increase` more generic mana, once some of
-/// its Phyrexian symbols are paid with 2 life each (see CR 107.4f). Those symbols leave the
-/// cost before the rule changes apply to it (`phyrexian::paying_life`), so each number of them
-/// paid with life is its own total. The cost with all of them paid with mana was checked
-/// already.
-#[cold]
-#[inline(never)]
-#[allow(clippy::too_many_arguments)]
-fn phyrexian_pays<L: Layout, const TARGETS: bool>(
-    s: &State<L>,
-    t: &GameTable,
-    now: &Situation<L, TARGETS>,
-    slot: L::Slot,
-    face_index: FaceIx,
-    costs: Castings,
-    increase: u8,
-    free: bool,
-) -> bool {
-    phyrexian_cast_symbols(s, t, now, slot, face_index, costs, increase, free, 1).is_some()
-}
-
 /// The least number of Phyrexian symbols (at least `start`) `now.player` must pay with 2 life
-/// each to cast `slot`'s `face_index` with `costs`, X at its least and `increase` more generic
-/// mana, or `None` if no such life payment makes it payable (see CR 107.4f).
+/// each to cast `slot`'s `face_index` with `costs`, the given X (or its minimum) and
+/// `increase` more generic mana. Each life payment removes those Phyrexian symbols before
+/// cost changes apply (see CR 107.4f).
 #[cold]
 #[inline(never)]
 #[allow(clippy::too_many_arguments)]
@@ -305,19 +298,20 @@ fn phyrexian_cast_symbols<L: Layout, const TARGETS: bool>(
     costs: Castings,
     increase: u8,
     free: bool,
+    x: Option<u64>,
     start: u8,
 ) -> Option<u8> {
     let player = now.player;
     let face = s.copiable(slot).turned(t, face_index).face(t);
-    let x = x_range_start(face, costs, free).unwrap_or(0);
-    let base = base_spell_cost(face, costs, u64::from(x), increase.into(), free);
+    let x = x.unwrap_or_else(|| u64::from(x_range_start(face, costs, free).unwrap_or(0)));
+    let base = base_spell_cost(face, costs, x, increase.into(), free);
     let max = base.phyrexian();
     if max == 0 {
         return (start == 0).then_some(0);
     }
     let funds = now.funds(s, t)?;
     (start..=mana::life_symbols(s, t, player, max)).find(|&life| {
-        let paid = now.apply_spell_cost(s, t, slot, face, base.paying_life(life));
+        let paid = now.apply_spell_cost(s, t, slot, face, x, base.paying_life(life));
         paid.and_then(super::costs::fit_cost::<L>)
             .is_ok_and(|cost| {
                 funds.pays(s, t, cost, Bitboard::EMPTY)
@@ -372,50 +366,61 @@ fn refused<L: Layout, const TARGETS: bool>(
     // once for the decision, first, and the targets, which read the battlefield, last.
     // [CR 118.3](https://yawgatog.com/resources/magic-rules/#R1183): "A player can't pay a
     // cost without having the necessary resources to pay it fully."
-    let x = x_range_start(face, costs, free).unwrap_or(0);
-    let cost = now.apply_spell_cost(
-        s,
-        t,
-        slot,
-        face,
-        base_spell_cost(face, costs, u64::from(x), increase.into(), free),
-    );
-    let Ok(cost) = cost.and_then(super::costs::fit_cost::<L>) else {
-        now.full.set(true);
-        return Some(Refusal::Mana);
-    };
-    let Some(funds) = now.funds(s, t) else {
-        return Some(Refusal::Mana);
-    };
-    let pays = funds.pays(s, t, cost, Bitboard::EMPTY)
-        || (t.can_any([
-            Capability::RemembersMana,
-            Capability::PricedMana,
-            Capability::ManaChanges,
-            Capability::PaysWithObjects,
-            Capability::Phyrexian,
-        ]) && pays_fallback(
-            s, t, now, funds, cost, player, slot, face_index, face, costs, increase, free,
-        ));
-    if !pays
-        || (t.can(Capability::HandMana)
-            && !pays_without_itself(s, t, funds, cost, slot, face_index))
-    {
-        return Some(Refusal::Mana);
-    }
-    // CR 601.2h: the player pays the total cost, including any parts funded by earlier parts.
-    let payable = if t.can(Capability::MovesPermanentToCast) {
-        mana_payment::whole_cost_payable(s, t, player, slot, face_index, face, costs, cost)
-    } else {
-        parts::spell_payable(s, t, player, slot, face, costs)
-    };
-    match payable {
-        Ok(true) => {}
-        Ok(false) => return Some(Refusal::Cost),
-        Err(_) => {
+    let least = x_range_start(face, costs, free);
+    let cost_refusal = |x| {
+        let cost = now.apply_spell_cost(
+            s,
+            t,
+            slot,
+            face,
+            x,
+            base_spell_cost(face, costs, x, increase.into(), free),
+        );
+        let Ok(cost) = cost.and_then(super::costs::fit_cost::<L>) else {
             now.full.set(true);
-            return Some(Refusal::Cost);
+            return Some(Refusal::Mana);
+        };
+        let Some(funds) = now.funds(s, t) else {
+            return Some(Refusal::Mana);
+        };
+        let pays = funds.pays(s, t, cost, Bitboard::EMPTY)
+            || (t.can_any([
+                Capability::RemembersMana,
+                Capability::PricedMana,
+                Capability::ManaChanges,
+                Capability::PaysWithObjects,
+                Capability::Phyrexian,
+            ]) && pays_fallback(
+                s, t, now, funds, cost, player, slot, face_index, face, costs, increase, free, x,
+            ));
+        if !pays
+            || (t.can(Capability::HandMana)
+                && !pays_without_itself(s, t, funds, cost, slot, face_index))
+        {
+            return Some(Refusal::Mana);
         }
+        // CR 601.2h: the player pays the total cost, including any parts funded by earlier parts.
+        let payable = if t.can(Capability::MovesPermanentToCast) {
+            mana_payment::whole_cost_payable(s, t, player, slot, face_index, face, costs, cost)
+        } else {
+            parts::spell_payable(s, t, player, slot, face, costs)
+        };
+        match payable {
+            Ok(true) => {}
+            Ok(false) => return Some(Refusal::Cost),
+            Err(_) => {
+                now.full.set(true);
+                return Some(Refusal::Cost);
+            }
+        }
+        None
+    };
+    if let Some(refusal) = cost_refusal(u64::from(least.unwrap_or(0)))
+        && !least.is_some_and(|least| {
+            higher_x_is_payable(s, t, now, face, least, |x| cost_refusal(x).is_none())
+        })
+    {
+        return Some(refusal);
     }
     (TARGETS
         && !targetable(
@@ -431,6 +436,38 @@ fn refused<L: Layout, const TARGETS: bool>(
             None,
         ))
     .then_some(Refusal::Target)
+}
+
+/// At the minimum X, a mana-value discount may still be unavailable (see CR 202.3e).
+/// Try larger values only through the last point where a rule can lower the total cost.
+#[cold]
+#[inline(never)]
+fn higher_x_is_payable<L: Layout, const TARGETS: bool>(
+    s: &State<L>,
+    t: &GameTable,
+    now: &Situation<L, TARGETS>,
+    face: &Face,
+    least: u8,
+    can_pay: impl Fn(u64) -> bool,
+) -> bool {
+    if t.rules_of(RuleKind::SpellCost).is_empty() {
+        return false;
+    }
+    let last_drop = now
+        .spell_costs
+        .get_or_init(|| rule_change::SpellCosts::of(s, t, now.player))
+        .last_x_cost_drop(t, face);
+    last_drop.is_some_and(|last| {
+        (u64::from(least) + 1..=last).any(|x| {
+            if !can_pay(x) {
+                return false;
+            }
+            if std::mem::size_of::<L::Count>() == 1 && x > u64::from(u8::MAX) {
+                now.full.set(true);
+            }
+            true
+        })
+    })
 }
 
 /// Appends the spells `player` can cast now, by card, face and casting options.
@@ -666,7 +703,7 @@ pub fn phyrexian_least_life<L: Layout>(
             }
             let free = costs.is_free() || ways.free;
             let now = Situation::<L, false>::of(player);
-            phyrexian_cast_symbols(s, t, &now, slot, face, costs, ways.increase, free, 0)
+            phyrexian_cast_symbols(s, t, &now, slot, face, costs, ways.increase, free, None, 0)
                 .map_or(0, |symbols| 2 * symbols)
         }
         Opt::Activate { slot, ability } => {

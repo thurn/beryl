@@ -237,8 +237,8 @@ impl Ctx {
     ) -> String {
         let cast = match players {
             Players::EachPlayer => String::new(),
-            Players::You => " you cast".to_owned(),
-            Players::EachOpponent => " your opponents cast".to_owned(),
+            Players::You => "you cast".to_owned(),
+            Players::EachOpponent => "your opponents cast".to_owned(),
             Players::Target(_)
             | Players::ControllerOf(_)
             | Players::OwnerOf(_)
@@ -246,30 +246,27 @@ impl Ctx {
             | Players::DefendingPlayer
             | Players::ThatPlayer
             | Players::SubgameNonwinners
-            | Players::EachOther(_) => format!(" {who} casts"),
+            | Players::EachOther(_) => format!("{who} casts"),
         };
-        let noun = self.noun(spells, Kind::Spell);
+        let mut noun = self.noun(spells, Kind::Spell);
+        if !cast.is_empty() {
+            noun.prepend_suffix(cast);
+        }
         match change {
             SpellCost::More(n) => {
-                format!(
-                    "{}{cast} cost {{{n}}} more to cast",
-                    noun.plural(Kind::Spell)
-                )
+                format!("{} cost {{{n}}} more to cast", noun.plural(Kind::Spell))
             }
             SpellCost::Less(n) => {
-                format!(
-                    "{}{cast} cost {{{n}}} less to cast",
-                    noun.plural(Kind::Spell)
-                )
+                format!("{} cost {{{n}}} less to cast", noun.plural(Kind::Spell))
             }
             SpellCost::LessBy(amount) => {
                 let less = self.less_by(*amount);
-                format!("{}{cast} cost {less}", noun.plural(Kind::Spell))
+                format!("{} cost {less}", noun.plural(Kind::Spell))
             }
             SpellCost::AtLeast(n) => {
                 let n = number(n);
                 format!(
-                    "each {}{cast} that would cost less than {n} mana to cast costs \
+                    "each {} that would cost less than {n} mana to cast costs \
                      {n} mana to cast",
                     noun.singular(Kind::Spell)
                 )

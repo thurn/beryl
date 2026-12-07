@@ -1019,3 +1019,35 @@ fn a_fixed_base_power_above_i8_max_widens_instead_of_clamping() {
         Ok(Some(LayerChange::SetBasePt(200, 1)))
     );
 }
+
+#[test]
+fn toughness_threshold_reads_printed_and_layer_seven_values() {
+    use beryl_card::Words;
+    use beryl_kernel::filter::{Evaluate, Filter};
+
+    let (t, mut s, p) = game();
+    let bear = put(&mut s, &t, p, "Test Bear");
+    let card = card_of(&s, &t, bear);
+    let perm = s.permanent_at(bear).unwrap();
+    let matches = |s: &State, n| Filter::ToughnessAtMost(n).matches(s, &t, bear, p, &Words::NONE);
+
+    refresh(&mut s, &t);
+    assert!(matches(&s, 2));
+    assert!(!matches(&s, 1));
+
+    for (change, threshold) in [(2, 4), (-3, 1)] {
+        s.start_effect(
+            card,
+            Continuous::Layer(perm, LayerChange::ModifyPt(0, change)),
+            Duration::EndOfTurn,
+        )
+        .unwrap();
+        refresh(&mut s, &t);
+        assert!(matches(&s, threshold));
+        assert!(!matches(&s, threshold - 1));
+    }
+
+    s.board().place(bear, Zone::Graveyard).unwrap();
+    assert!(matches(&s, 2));
+    assert!(!matches(&s, 1));
+}

@@ -491,6 +491,7 @@ fn of_a_spells_characteristics(filter: Filter) -> bool {
         | Filter::Tapped
         | Filter::Token
         | Filter::PowerAtMost(_)
+        | Filter::ToughnessAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
@@ -749,6 +750,7 @@ fn reads_block_rule_source(filter: Filter) -> bool {
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
+        | Filter::ToughnessAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)

@@ -22,19 +22,21 @@ use crate::table::{Capability, GameTable};
 /// cast, "this" of its own abilities. While the game's cards make no such change, one test
 /// and `cost` as it was.
 #[inline]
+#[allow(clippy::too_many_arguments)]
 pub fn spell_cost<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
     spell: L::Slot,
     face: &Face,
+    x: u64,
     cost: ManaCost<u64>,
 ) -> Result<ManaCost<u64>, Full> {
     let of_kind = t.rules_of(RuleKind::SpellCost);
     if of_kind.is_empty() {
         return Ok(cost);
     }
-    changed_cost(s, t, of_kind, player, spell, face, cost)
+    changed_cost(s, t, of_kind, player, spell, face, x, cost)
 }
 
 /// Active spell-cost rule changes for one player in one state, cached once per decision.
@@ -102,8 +104,41 @@ impl SpellCosts {
         }
     }
 
+    /// The last X where a mana-value filter can make the cost drop.
+    pub(crate) fn last_x_cost_drop(&self, t: &GameTable, face: &Face) -> Option<u64> {
+        if face.cost.x == 0 {
+            return None;
+        }
+        let drop_at = |rule: &beryl_card::RuleChange| {
+            let Governed::SpellCosts { spells, change } = rule.what else {
+                return None;
+            };
+            last_drop_in_filter(spells, spells, face, change)
+        };
+        let external = if self.overflow {
+            t.rules_of(RuleKind::SpellCost)
+                .iter()
+                .filter_map(|id| drop_at(t.rule(id)))
+                .max()
+        } else {
+            self.active[..usize::from(self.len)]
+                .iter()
+                .flatten()
+                .filter_map(|&id| drop_at(t.rule(id)))
+                .max()
+        };
+        let own = face
+            .abilities
+            .iter()
+            .filter(|ability| ability.zones().contains(Zone::Stack))
+            .filter_map(|ability| ability.rule().and_then(drop_at))
+            .max();
+        external.max(own)
+    }
+
     /// [`spell_cost`], with the rules this found for the player. `spell` is the card being cast.
     #[inline]
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn apply<L: Layout>(
         &self,
         s: &State<L>,
@@ -111,11 +146,12 @@ impl SpellCosts {
         player: Seat,
         spell: L::Slot,
         face: &Face,
+        x: u64,
         cost: ManaCost<u64>,
     ) -> Result<ManaCost<u64>, Full> {
         if self.overflow {
             let rules = t.rules_of(RuleKind::SpellCost);
-            return changed_cost(s, t, rules, player, spell, face, cost);
+            return changed_cost(s, t, rules, player, spell, face, x, cost);
         }
         let (mut more, mut less, mut floor) = self.any;
         let own = t.can(Capability::SelfCostReduction);
@@ -123,17 +159,46 @@ impl SpellCosts {
             return Ok(cost);
         }
         if own {
-            own_changes(s, t, player, spell, face, &mut more, &mut less, &mut floor)?;
+            own_changes(
+                s, t, player, spell, face, x, &mut more, &mut less, &mut floor,
+            )?;
         }
         for id in self.active[..usize::from(self.len)].iter().flatten() {
             let Governed::SpellCosts { spells, change } = t.rule(*id).what else {
                 unreachable!("a rule change about what a spell costs");
             };
-            if accepts(spells, face) {
+            if accepts(spells, face, x) {
                 add_cost_change(change, 0, &mut more, &mut less, &mut floor);
             }
         }
         Ok(apply_cost_changes(cost, more, less, floor))
+    }
+}
+
+/// A composed mana-value predicate can change only at one of its leaf thresholds.
+fn last_drop_in_filter(
+    filter: Filter,
+    whole: Filter,
+    face: &Face,
+    change: SpellCost,
+) -> Option<u64> {
+    match filter {
+        Filter::ManaValueAtMost(n) => {
+            let remaining = u64::from(n).checked_sub(face.cost.total(0))?;
+            let x = remaining / u64::from(face.cost.x) + 1;
+            let before = accepts(whole, face, x - 1);
+            let after = accepts(whole, face, x);
+            match change {
+                SpellCost::Less(_) | SpellCost::LessBy(_) => (!before && after).then_some(x),
+                SpellCost::More(_) | SpellCost::AtLeast(_) => (before && !after).then_some(x),
+            }
+        }
+        Filter::Not(inner) => last_drop_in_filter(*inner, whole, face, change),
+        Filter::All(filters) | Filter::AnyOf(filters) => filters
+            .iter()
+            .filter_map(|&inner| last_drop_in_filter(inner, whole, face, change))
+            .max(),
+        _ => None,
     }
 }
 
@@ -188,6 +253,7 @@ fn own_changes<L: Layout>(
     player: Seat,
     spell: L::Slot,
     face: &Face,
+    x: u64,
     more: &mut u64,
     less: &mut u64,
     floor: &mut u8,
@@ -201,7 +267,7 @@ fn own_changes<L: Layout>(
         };
         if !ability.zones().contains(Zone::Stack)
             || !filter::is_for(&rule.players, player, player)
-            || !accepts(spells, face)
+            || !accepts(spells, face, x)
             || !interpret::condition_holds_for(s, t, spell, player, ability)
         {
             continue;
@@ -269,6 +335,7 @@ fn cost_rule_holds<L: Layout>(
 /// [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
 #[cold]
 #[inline(never)]
+#[allow(clippy::too_many_arguments)]
 fn changed_cost<L: Layout>(
     s: &State<L>,
     t: &GameTable,
@@ -276,18 +343,21 @@ fn changed_cost<L: Layout>(
     player: Seat,
     spell: L::Slot,
     face: &Face,
+    x: u64,
     cost: ManaCost<u64>,
 ) -> Result<ManaCost<u64>, Full> {
     let (mut more, mut less, mut floor) = (0u64, 0u64, 0u8);
     if t.can(Capability::SelfCostReduction) {
-        own_changes(s, t, player, spell, face, &mut more, &mut less, &mut floor)?;
+        own_changes(
+            s, t, player, spell, face, x, &mut more, &mut less, &mut floor,
+        )?;
     }
     let mut matching = Rules::NONE;
     for id in rules.iter() {
         let Governed::SpellCosts { spells, .. } = t.rule(id).what else {
             unreachable!("a rule change about what a spell costs");
         };
-        if accepts(spells, face) {
+        if accepts(spells, face, x) {
             matching = matching.with(id);
         }
     }

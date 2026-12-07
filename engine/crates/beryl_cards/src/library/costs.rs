@@ -381,3 +381,58 @@ pub const MAY_PAY: &[Scenario] = &[
             THEM.controls(BLUE, 1),
         ]),
 ];
+
+const HERALD: &str = names::IT_THAT_HERALDS_THE_END;
+const ENDLESS: &str = names::ENDLESS_ONE;
+
+/// The announced X counts toward mana value on the stack (see [CR 202.3e]):
+/// "X is treated as the number chosen for it while the object is on the stack."
+///
+/// [CR 202.3e]: https://yawgatog.com/resources/magic-rules/#R2023e
+pub const X_MANA_VALUE_DISCOUNT: &[Scenario] = &[
+    Scenario::new("An announced X of seven qualifies for a spell cost reduction")
+        .interaction(&[ENDLESS])
+        .battlefield(
+            P0,
+            &[
+                HERALD,
+                names::ISLAND,
+                names::ISLAND,
+                names::ISLAND,
+                names::ISLAND,
+                names::ISLAND,
+                names::ISLAND,
+            ],
+        )
+        .hand(P0, &[ENDLESS])
+        .actions(&[
+            ME.casts(ENDLESS),
+            ME.x(7),
+            Resolve,
+            ME.counters(ENDLESS, CounterKind::PlusOne, 7),
+            ME.pt(ENDLESS, 8, 8),
+        ]),
+    Scenario::new("Two mana value discounts make X payable beyond a gap")
+        .interaction(&[ENDLESS])
+        .battlefield(
+            P0,
+            &[
+                HERALD,
+                HERALD,
+                names::ISLAND,
+                names::ISLAND,
+                names::ISLAND,
+                names::ISLAND,
+                names::ISLAND,
+            ],
+        )
+        .hand(P0, &[ENDLESS])
+        .actions(&[
+            ME.pt(HERALD, 3, 3),
+            ME.casts(ENDLESS),
+            ME.x(7),
+            Resolve,
+            ME.counters(ENDLESS, CounterKind::PlusOne, 7),
+            ME.pt(ENDLESS, 9, 9),
+        ]),
+];

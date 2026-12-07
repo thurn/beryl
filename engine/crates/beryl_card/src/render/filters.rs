@@ -285,6 +285,7 @@ impl Ctx {
                 noun.suffix(format!("with mana value less than or equal to {amount}"));
             }
             Filter::PowerAtMost(n) => noun.suffix(format!("with power {n} or less")),
+            Filter::ToughnessAtMost(n) => noun.suffix(format!("with toughness {n} or less")),
             // "With mana cost {0} or {1}", as Urza's Saga says.
             Filter::ManaCostIs(costs) => {
                 let each: Vec<String> = costs.iter().map(|&c| super::words::mana_text(c)).collect();
@@ -325,6 +326,19 @@ impl Ctx {
     /// Adds what "any of [filters]" says: "artifact or creature" where each alternative is a
     /// type, else each alternative as a noun phrase of its own.
     fn add_any_of(&mut self, noun: &mut Noun, filters: &[Filter], kind: Kind) {
+        if let [
+            Filter::PowerAtMost(power),
+            Filter::ToughnessAtMost(toughness),
+        ]
+        | [
+            Filter::ToughnessAtMost(toughness),
+            Filter::PowerAtMost(power),
+        ] = filters
+            && power == toughness
+        {
+            noun.suffix(format!("with power or toughness {power} or less"));
+            return;
+        }
         let simple = filters
             .iter()
             .all(|f| matches!(f, Filter::Types(_) | Filter::SubtypeWord(_)));
@@ -398,6 +412,7 @@ impl Ctx {
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
+            | Filter::ToughnessAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
@@ -618,6 +633,11 @@ pub(super) fn zone_name(zone: Zone) -> &'static str {
 }
 
 impl Noun {
+    /// Adds words directly after the head noun, before any filter qualifications.
+    pub(super) fn prepend_suffix(&mut self, text: String) {
+        self.suffixes.insert(0, Suffix::Fixed(text));
+    }
+
     /// Appends a suffix that reads the same for singular and plural nouns.
     fn suffix(&mut self, text: String) {
         self.suffixes.push(Suffix::Fixed(text));
@@ -782,6 +802,7 @@ pub(super) fn zone_of(filter: Filter) -> Option<Zone> {
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
+        | Filter::ToughnessAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower

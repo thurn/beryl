@@ -226,8 +226,16 @@ impl Ctx {
             }
             TriggerEvent::Attacks => "attacks".to_owned(),
             TriggerEvent::Blocks => "blocks".to_owned(),
-            TriggerEvent::BecomesTarget => "becomes the target of a spell or ability".to_owned(),
-            TriggerEvent::BecomesTargetOfSpell => "becomes the target of a spell".to_owned(),
+            TriggerEvent::BecomesTarget | TriggerEvent::BecomesTargetOfSpell => {
+                let mut verb = "becomes the target of a spell".to_owned();
+                if trigger.event == TriggerEvent::BecomesTarget {
+                    verb.push_str(" or ability");
+                }
+                if trigger.whose == Players::EachOpponent {
+                    verb.push_str(" an opponent controls");
+                }
+                verb
+            }
             TriggerEvent::Mutates => "mutates".to_owned(),
             TriggerEvent::Miracle => "is revealed this way".to_owned(),
             TriggerEvent::Room(_) => "is entered".to_owned(),

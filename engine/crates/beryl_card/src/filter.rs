@@ -159,6 +159,11 @@ pub enum Filter {
     ///
     /// [CR 509.1h]: https://yawgatog.com/resources/magic-rules/#R5091h
     Unblocked,
+    /// Toughness N or less. A permanent's toughness is derived after continuous effects
+    /// ([CR 613.4](https://yawgatog.com/resources/magic-rules/#R6134)): "Within layer 7,
+    /// apply effects in a series of sublayers in the order described below." Elsewhere,
+    /// the filter reads the face's toughness.
+    ToughnessAtMost(i8),
 }
 
 impl Filter {
@@ -199,6 +204,7 @@ impl Filter {
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
+            | Filter::ToughnessAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::ManaValueIs(_)
             | Filter::ManaValueAtMostOf(_)
@@ -244,6 +250,7 @@ impl Filter {
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
+            | Filter::ToughnessAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::ManaValueAtMostPower
             | Filter::Keywords(_)
@@ -276,6 +283,7 @@ impl Filter {
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
+            | Filter::ToughnessAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
@@ -322,6 +330,7 @@ impl Filter {
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
+            | Filter::ToughnessAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::ManaValueAtMostPower
             | Filter::ManaValueIs(_)
@@ -366,6 +375,7 @@ impl Filter {
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
+            | Filter::ToughnessAtMost(_)
             | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
             | Filter::InZone(_) => false,

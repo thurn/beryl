@@ -276,7 +276,7 @@ pub(super) fn spell_cost<L: Layout>(
     if cost.phyrexian() > 0 {
         cost = super::phyrexian::paying_life(cost, c);
     }
-    fit_cost::<L>(rule_change::spell_cost(s, t, player, spell, face, cost)?)
+    fit_cost::<L>(rule_change::spell_cost(s, t, player, spell, face, x, cost)?)
 }
 
 /// Checks the adjusted generic requirement after decreases and the minimum have applied.
@@ -422,7 +422,7 @@ fn changed_cost_in_hand<L: Layout>(
     let player = object.owner()?;
     let face = s.copiable(slot).face(t);
     let printed = face.cost.map_generic(u64::from);
-    let cost = rule_change::spell_cost(s, t, player, slot, face, printed).ok()?;
+    let cost = rule_change::spell_cost(s, t, player, slot, face, 0, printed).ok()?;
     (cost != printed).then_some(cost)
 }
 
