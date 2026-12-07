@@ -985,6 +985,12 @@
   },
   {
     "oracle": "xmage",
+    "card": "Generated",
+    "scenario": "Generated 100",
+    "gap": "The exporter taps Plains before Azorius Signet. XMage spends the white mana on the Signet's activation and leaves only one white mana for Adeline, Resplendent Cathar. Tapping Plains after the Signet lets XMage cast Adeline."
+  },
+  {
+    "oracle": "xmage",
     "card": "Ad Nauseam",
     "scenario": "Ad Nauseam: three reveals, then the player stops",
     "gap": "XMage fails with \"Missing CHOICE def\" at the spell's repeat decision, because the exporter emits no choice for the yes or no that Beryl asks after each revealed card."
