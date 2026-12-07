@@ -583,6 +583,7 @@ crypt-feaster/six-cards-in-the-graveyard-leave-the-attacking-feaster-34
 cryptolith-rite/a-creature-tapped-for-mana-cannot-attack
 cryptolith-rite/a-creature-taps-for-white-mana-to-cast-a-multicolored-spell
 cryptolith-rite/a-new-spirit-token-cannot-tap-for-cryptolith-rites-mana
+crystal-rod/mana-an-effect-offers-is-paid-by-tapping-a-land-as-it-resolves-ask-1
 crystal-spray/can-target-a-permanent-with-no-matching-words
 crystal-spray/changes-a-permanents-text-until-end-of-turn
 crystal-spray/changes-a-permanents-text-until-end-of-turn-0

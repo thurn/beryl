@@ -69,5 +69,5 @@ profiles.
 effect and mark. `just client motion-film` uses the verb entries to select a
 replay. Its `enhanced` entries name the scenes and draw or motion observations
 that demonstrate each Enhanced effect. Run
-`ignite test client-test:beryl_inspect::all::enhanced_effects::enhanced_effect_fixtures_pass_every_tick`
+`ignite test client-test:beryl_inspect_tests::all::enhanced_effects::enhanced_effect_fixtures_pass_every_tick`
 to check those scenes on every tick and require each observation.
