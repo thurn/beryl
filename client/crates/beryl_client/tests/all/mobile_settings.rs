@@ -169,6 +169,7 @@ fn play_and_press(dir: &Path, points: &[Vec2]) {
         // arrives, which wakes the host. Only a hang reaches this limit.
         while {
             frame(app, clock);
+            clock += SECOND;
             !shows(app, PRESSES[0].1)
         } {
             woke.recv_timeout(Duration::from_secs(120))
