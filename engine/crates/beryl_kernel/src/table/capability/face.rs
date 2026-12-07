@@ -11,7 +11,9 @@ use beryl_card::{
 };
 
 use super::body::body_capabilities;
-use super::facts::{facts_read_by, facts_read_by_rule, is_counter_payment};
+use super::facts::{
+    facts_read_by, facts_read_by_condition, facts_read_by_rule, is_counter_payment,
+};
 use super::{Capabilities, Capability, granted_trigger};
 use crate::rule_changes::RuleKind;
 use crate::static_ability::Inputs;
@@ -389,6 +391,15 @@ fn casting_capabilities(face: &Face) -> Capabilities {
         .any(is_counter_payment)
     {
         found |= Capability::PlayerCounters.bit();
+    }
+    for option in face.casting {
+        if let CastingOption::Alternative {
+            condition: Some(condition),
+            ..
+        } = option
+        {
+            found |= facts_read_by_condition(condition);
+        }
     }
     // A Phyrexian symbol in the mana cost, an alternative or additional cost or an ability's
     // cost has casting ask how many of them are paid with life.

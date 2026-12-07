@@ -170,6 +170,11 @@ impl<L: Layout> Scene<'_, L> {
             }
             // Counted for each player this turn, in a game with a card that reads the count
             // (`beryl_kernel`'s `Capability::SpellsCast` and `Capability::CardsDrawn`).
+            Amount::SpellsCastThisGame(players) => self
+                .players(players)
+                .in_seat_order()
+                .map(|player| self.s.spells_cast_this_game(player).to_i64())
+                .sum(),
             Amount::SpellsCast(players) => self.counted(players, Count::SpellsCast),
             Amount::CardsDrawn(players) => self.counted(players, Count::CardsDrawn),
             Amount::Most(players, amount) => {

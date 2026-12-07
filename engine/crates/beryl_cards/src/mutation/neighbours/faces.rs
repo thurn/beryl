@@ -20,27 +20,37 @@ pub(super) fn neighbours(face: &Face) -> Vec<(String, Kind, String, Face)> {
                 ..copy()
             },
         ));
-        let ((cost, parts), rebuild): (_, fn(_, _) -> CastingOption) = match *option {
-            CastingOption::Evoke { cost, parts } => ((cost, parts), |cost, parts| {
+        let ((cost, parts), rebuild): (_, fn(_, _, _) -> CastingOption) = match *option {
+            CastingOption::Evoke { cost, parts } => ((cost, parts), |cost, parts, _| {
                 CastingOption::Evoke { cost, parts }
             }),
-            CastingOption::Alternative { cost, parts } => ((cost, parts), |cost, parts| {
-                CastingOption::Alternative { cost, parts }
-            }),
-            CastingOption::Escape { cost, parts } => ((cost, parts), |cost, parts| {
+            CastingOption::Alternative { cost, parts, .. } => {
+                ((cost, parts), |cost, parts, condition| {
+                    CastingOption::Alternative {
+                        condition,
+                        cost,
+                        parts,
+                    }
+                })
+            }
+            CastingOption::Escape { cost, parts } => ((cost, parts), |cost, parts, _| {
                 CastingOption::Escape { cost, parts }
             }),
-            CastingOption::Flashback { cost, parts } => ((cost, parts), |cost, parts| {
+            CastingOption::Flashback { cost, parts } => ((cost, parts), |cost, parts, _| {
                 CastingOption::Flashback { cost, parts }
             }),
-            CastingOption::Morph(cost) => ((cost.mana, cost.parts()), |mana, parts| {
+            CastingOption::Morph(cost) => ((cost.mana, cost.parts()), |mana, parts, _| {
                 CastingOption::Morph(Cost::of(mana, parts))
             }),
             _ => continue,
         };
         for (name, changed) in costs::parts(parts) {
             let mut casting = face.casting.to_vec();
-            casting[index] = rebuild(cost, changed);
+            let condition = match option {
+                CastingOption::Alternative { condition, .. } => *condition,
+                _ => None,
+            };
+            casting[index] = rebuild(cost, changed, condition);
             out.push((
                 node.clone(),
                 Kind::CastingOptionPart,

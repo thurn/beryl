@@ -663,7 +663,7 @@ def cast_choices(cards: Cards, who: str, card: str, costs: int, face: int) -> li
 
 
 def offered_cast_choices(cards: Cards, who: str, pick: Json) -> list[str]:
-    """Accept a front-face cast and choose its additional costs."""
+    """Accept a front-face cast and choose its costs during resolution."""
     card = cast(str, pick["card"])
     if pick["face"] != 0:
         raise Unsupported(f"casting {card}'s back face from an offer")
@@ -673,8 +673,19 @@ def offered_cast_choices(cards: Cards, who: str, pick: Json) -> list[str]:
         for option in cards.casting(card)
         if not option["alternative"]
     ]
-    if costs & ~sum(1 << bit for bit in extra):
-        raise Unsupported(f"casting option {costs:#b} of {card} from an offer")
-    return [f"setChoice({who}, true);"] + [
-        f"setChoice({who}, {'true' if costs >> bit & 1 else 'false'});" for bit in extra
+    conditional = [
+        cast(int, option["bit"])
+        for option in cards.casting(card)
+        if option.get("conditional") and costs >> cast(int, option["bit"]) & 1
     ]
+    if costs & ~sum(1 << bit for bit in extra + conditional):
+        raise Unsupported(f"casting option {costs:#b} of {card} from an offer")
+    answers = cards.cast_answers(card)
+    return (
+        [f"setChoice({who}, true);"]
+        + [f"setChoice({who}, {java_string(answers[bit][0])});" for bit in conditional]
+        + [
+            f"setChoice({who}, {'true' if costs >> bit & 1 else 'false'});"
+            for bit in extra
+        ]
+    )

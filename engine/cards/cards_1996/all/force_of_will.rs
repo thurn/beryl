@@ -13,6 +13,7 @@ pub static CARD: CardDef = Printed::ForceOfWill
         .target(&TargetSpec::spell())
         .effect(&counter(target()))])
     .casting(&[CastingOption::Alternative {
+        condition: None,
         cost: ManaCost::NONE,
         parts: &[
             CostPart::Life(1),

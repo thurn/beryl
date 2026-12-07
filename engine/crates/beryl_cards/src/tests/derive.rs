@@ -619,6 +619,7 @@ fn generated_casts_return_each_named_payment_candidate() {
             .target(&TargetSpec::spell())
             .effect(&counter(target()))])
         .casting(&[CastingOption::Alternative {
+            condition: None,
             cost: ManaCost::NONE,
             parts: &[CostPart::return_to_hand(Filter::Subtype(Subtype::Island))],
         }])

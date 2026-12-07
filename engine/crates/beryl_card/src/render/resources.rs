@@ -162,6 +162,7 @@ impl Ctx {
             | Amount::Devotion { .. }
             | Amount::If { .. }
             | Amount::SpellsCast(_)
+            | Amount::SpellsCastThisGame(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::ColorsSpent
@@ -201,6 +202,7 @@ impl Ctx {
             | Amount::Devotion { .. }
             | Amount::If { .. }
             | Amount::SpellsCast(_)
+            | Amount::SpellsCastThisGame(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::ColorsSpent
@@ -254,6 +256,7 @@ impl Ctx {
                         | Amount::Life(_)
                         | Amount::Most(..)
                         | Amount::SpellsCast(_)
+                        | Amount::SpellsCastThisGame(_)
                         | Amount::CardsDrawn(_)
                         | Amount::SpellsCastBefore
                         | Amount::ColorsSpent
@@ -435,6 +438,7 @@ impl Ctx {
                 | Amount::Devotion { .. }
                 | Amount::If { .. }
                 | Amount::SpellsCast(_)
+                | Amount::SpellsCastThisGame(_)
                 | Amount::CardsDrawn(_)
                 | Amount::SpellsCastBefore
                 | Amount::ColorsSpent
@@ -561,6 +565,7 @@ fn instead_condition(terms: &[Term]) -> Option<crate::Condition> {
             | Amount::Life(_)
             | Amount::Most(..)
             | Amount::SpellsCast(_)
+            | Amount::SpellsCastThisGame(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::ColorsSpent

@@ -25,6 +25,7 @@ static RETURN_SPELL: CardDef = beryl_card::definition::card(
         cost: ManaCost::generic(4),
         abilities: &[Ability::spell()],
         casting: &[beryl_card::CastingOption::Alternative {
+            condition: None,
             cost: ManaCost::NONE,
             parts: &[CostPart::return_to_hand(beryl_card::Filter::SubtypeWord(
                 beryl_card::SubtypeWord::new(beryl_card::Subtype::Island),

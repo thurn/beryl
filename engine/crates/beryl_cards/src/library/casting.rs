@@ -611,3 +611,50 @@ pub const MANA_SPENT: &[Scenario] = &[
             ME.controls(names::MOCKINGBIRD, 1),
         ]),
 ];
+
+pub const CONDITIONAL_ALTERNATIVE: &[Scenario] = &[
+    Scenario::new("A Swamp permits paying life instead of mana")
+        .hand(P0, &[names::SNUFF_OUT])
+        .permanents(P0, &[Permanent::new(names::SWAMP).tapped()])
+        .battlefield(P1, &[props::FLIER.card])
+        .actions(&[
+            Action::Cast {
+                player: P0,
+                card: names::SNUFF_OUT,
+                face: FaceIx::FRONT,
+                costs: Castings::only(0),
+            },
+            ME.targets(props::FLIER.card),
+            Resolve,
+            ME.life(16),
+            THEM.has(Zone::Graveyard, props::FLIER.card, 1),
+        ]),
+    Scenario::new("Without a Swamp the life cost is unavailable")
+        .hand(P0, &[names::SNUFF_OUT])
+        .battlefield(P0, &[names::PLAINS])
+        .battlefield(P1, &[props::FLIER.card])
+        .actions(&[ME.deciding(DecisionKind::Priority, 1)]),
+];
+
+pub const FIRST_SPELL: &[Scenario] =
+    &[
+        Scenario::new("The first spell can be cast free before the caster's first turn")
+            .at(1, P0, TurnStep::Upkeep)
+            .hand(P1, &[names::ONCE_UPON_A_TIME])
+            .library(
+                P1,
+                &[names::ISLAND, props::ARTIFACT.card, props::SORCERY.card],
+            )
+            .actions(&[
+                Action::Cast {
+                    player: P1,
+                    card: names::ONCE_UPON_A_TIME,
+                    face: FaceIx::FRONT,
+                    costs: Castings::only(0),
+                },
+                Resolve,
+                THEM.picks_up_to(names::ISLAND),
+                THEM.has(Zone::Hand, names::ISLAND, 1),
+                THEM.has(Zone::Graveyard, names::ONCE_UPON_A_TIME, 1),
+            ]),
+    ];

@@ -361,6 +361,14 @@ fn refused<L: Layout, const TARGETS: bool>(
     if !in_time(s, t, now, face, from) || rule_change::prohibits_cast(s, t, player, spell, face) {
         return Some(Refusal::Timing { by: None });
     }
+    if !costs.is_empty()
+        && costs.paid(face).any(|option| {
+            matches!(option, CastingOption::Alternative { condition: Some(condition), .. }
+                if !crate::interpret::holds_for(s, t, slot, player, condition))
+        })
+    {
+        return Some(Refusal::Cost);
+    }
     let free = from.free();
     // The checks are pure, so their order changes nothing but their cost: the mana, found
     // once for the decision, first, and the targets, which read the battlefield, last.

@@ -88,6 +88,7 @@ impl Ctx {
             | Amount::Devotion { .. }
             | Amount::If { .. }
             | Amount::SpellsCast(_)
+            | Amount::SpellsCastThisGame(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::ColorsSpent

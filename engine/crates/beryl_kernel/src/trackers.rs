@@ -200,16 +200,10 @@ impl GameFlag {
             GameFlag::CastSpellThisGame => Capability::SpellsCastThisGame,
         }
     }
-
-    /// The flag's bit in a player's byte.
-    #[inline]
-    const fn bit(self) -> u8 {
-        1 << self as u8
-    }
 }
 
 /// The Trackers store: for each kind keyed by permanent, the permanents it is noted of; for
-/// each player, their counts, their flags of the turn and of the game, and the colors of the
+/// each player, their counts, their flags of the turn, and the colors of the
 /// spells they cast this turn.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Trackers<L: Layout = Small> {
@@ -217,8 +211,8 @@ pub struct Trackers<L: Layout = Small> {
     counts: L::PerPlayer<[L::Count; Count::ALL.len()]>,
     /// Each player's [`TurnFlag`]s, one bit each. The turn clears them.
     turn_flags: L::PerPlayer<u8>,
-    /// Each player's [`GameFlag`]s, one bit each. They last the game.
-    game_flags: L::PerPlayer<u8>,
+    /// Each player's spell count for the entire game.
+    game_spells_cast: L::PerPlayer<L::Count>,
     /// The colors of the spells each player cast this turn, kept in a game with
     /// [`Capability::SpellColorsCast`]. The turn clears them.
     colors_cast: L::PerPlayer<Colors>,
@@ -264,9 +258,9 @@ impl<L: Layout> Hash for Trackers<L> {
             1u8.hash(h);
             self.turn_flags.iter().for_each(|f| f.hash(h));
         }
-        if self.game_flags.iter().any(|&f| f != 0) {
+        if self.game_spells_cast.iter().any(|&f| !f.is_zero()) {
             2u8.hash(h);
-            self.game_flags.iter().for_each(|f| f.hash(h));
+            self.game_spells_cast.iter().for_each(|f| f.hash(h));
         }
         if self.colors_cast.iter().any(|&c| c != Colors::NONE) {
             3u8.hash(h);
@@ -290,7 +284,7 @@ impl<L: Layout> Trackers<L> {
     #[inline]
     pub(crate) fn begin_turn(&mut self) {
         *self = Trackers {
-            game_flags: self.game_flags.clone(),
+            game_spells_cast: self.game_spells_cast.clone(),
             ..Self::empty()
         };
     }
@@ -338,10 +332,11 @@ impl<L: Layout> Trackers<L> {
             }
         }
         let turn_kept = kept_turn_flags(t);
-        let game_kept = kept_game_flags(t);
         for player in Seat::BOTH {
             self.turn_flags[player.index()] &= turn_kept;
-            self.game_flags[player.index()] &= game_kept;
+            if !t.can(Capability::SpellsCastThisGame) {
+                self.game_spells_cast[player.index()] = L::Count::ZERO;
+            }
             if !t.can(Capability::SpellColorsCast) {
                 self.colors_cast[player.index()] = Colors::NONE;
             }
@@ -361,14 +356,6 @@ fn kept_turn_flags(t: &GameTable) -> u8 {
     .fold(0, |bits, flag| bits | flag.bit())
 }
 
-/// The bits of [`GameFlag`] that some card of `t` reads.
-fn kept_game_flags(t: &GameTable) -> u8 {
-    [GameFlag::CastSpellThisGame]
-        .into_iter()
-        .filter(|flag| t.can(flag.capability()))
-        .fold(0, |bits, flag| bits | flag.bit())
-}
-
 impl<L: Layout> Store<L> for Trackers<L> {
     #[inline]
     fn empty() -> Self {
@@ -376,7 +363,7 @@ impl<L: Layout> Store<L> for Trackers<L> {
             sets: [Bitboard::EMPTY; Tracker::ALL.len()],
             counts: Table::filled([L::Count::ZERO; Count::ALL.len()]),
             turn_flags: Table::filled(0),
-            game_flags: Table::filled(0),
+            game_spells_cast: Table::filled(L::Count::ZERO),
             colors_cast: Table::filled(Colors::NONE),
         }
     }
@@ -455,11 +442,12 @@ impl<L: Layout> Store<L> for Trackers<L> {
                 None,
             )?;
         }
-        let (turn_kept, game_kept) = (kept_turn_flags(t), kept_game_flags(t));
+        let turn_kept = kept_turn_flags(t);
         check(
             s.players().in_seat_order().all(|p| {
                 self.turn_flags[p.index()] & !turn_kept == 0
-                    && self.game_flags[p.index()] & !game_kept == 0
+                    && (self.game_spells_cast[p.index()].is_zero()
+                        || t.can(Capability::SpellsCastThisGame))
                     && (self.colors_cast[p.index()] == Colors::NONE
                         || t.can(Capability::SpellColorsCast))
             }),
@@ -517,7 +505,7 @@ impl<L: Layout> Relayout for Trackers<L> {
             sets: self.sets.map(bits),
             counts: Table::from_fn(|i| self.counts[i].map(number)),
             turn_flags: Table::from_fn(|i| self.turn_flags[i]),
-            game_flags: Table::from_fn(|i| self.game_flags[i]),
+            game_spells_cast: Table::from_fn(|i| number(self.game_spells_cast[i])),
             colors_cast: Table::from_fn(|i| self.colors_cast[i]),
         }
     }
@@ -629,7 +617,8 @@ impl<L: Layout> State<L> {
     #[inline]
     pub fn flag_game(&mut self, t: &GameTable, flag: GameFlag, player: Seat) {
         if t.can(flag.capability()) {
-            self.trackers.game_flags[player.index()] |= flag.bit();
+            let count = &mut self.trackers.game_spells_cast[player.index()];
+            *count = (*count).max(L::Count::ONE);
         }
     }
 
@@ -637,7 +626,25 @@ impl<L: Layout> State<L> {
     /// it.
     #[inline]
     pub fn game_flagged(&self, flag: GameFlag, player: Seat) -> bool {
-        self.trackers.game_flags[player.index()] & flag.bit() != 0
+        match flag {
+            GameFlag::CastSpellThisGame => !self.spells_cast_this_game(player).is_zero(),
+        }
+    }
+
+    /// The number of spells this player has cast since the game began.
+    #[inline]
+    pub fn spells_cast_this_game(&self, player: Seat) -> L::Count {
+        self.trackers.game_spells_cast[player.index()]
+    }
+
+    /// Counts a spell as it becomes cast. Returns `Full` when the count overflows.
+    #[inline]
+    pub fn record_spell_cast_game(&mut self, t: &GameTable, player: Seat) -> Result<(), Full> {
+        if t.can(Capability::SpellsCastThisGame) {
+            let count = &mut self.trackers.game_spells_cast[player.index()];
+            *count = count.checked_add(L::Count::ONE).ok_or(Full::here())?;
+        }
+        Ok(())
     }
 
     /// Adds `colors` to the colors of the spells `player` cast this turn, as a spell of those

@@ -42,52 +42,61 @@ pub(super) fn facts_read_by(ability: &Ability) -> Capabilities {
     }
     let works_on_stack =
         ability.kind() == AbilityKind::Triggered && ability.zones().contains(Zone::Stack);
-    ability.walk(&mut |node| {
-        found |= match node {
-            Node::Condition(Condition::EnteredThisTurn(_)) => Capability::EnteredThisTurn.bit(),
-            Node::Amount(Amount::SpellsCast(_) | Amount::SpellsCastBefore) => {
-                Capability::SpellsCast.bit()
-            }
-            Node::Amount(Amount::ManaValue(Objects::This)) if works_on_stack => {
-                Capability::ReadsDepartedSpell.bit()
-            }
-            Node::Amount(Amount::PlayerCounters(..)) => Capability::PlayerCounters.bit(),
-            Node::Amount(Amount::CardsDrawn(_)) => Capability::CardsDrawn.bit(),
-            Node::Amount(Amount::ColorsSpent) => Capability::ColorsSpent.bit(),
-            Node::Amount(Amount::ManaSpent(Objects::This))
-            | Node::Condition(Condition::SpentMana(_)) => Capability::ManaSpent.bit(),
-            Node::Amount(Amount::ManaSpent(_)) => {
-                Capability::ManaSpent.bit() | Capability::ManaSpentOnAnySpell.bit()
-            }
-            Node::Condition(Condition::DrewInDrawStep(_)) => Capability::DrewInDrawStep.bit(),
-            Node::Condition(Condition::AttackedThisTurn(_)) => Capability::AttackersDeclared.bit(),
-            Node::Condition(Condition::LostLifeThisTurn(_)) => Capability::LifeLost.bit(),
-            Node::Condition(Condition::PermanentLeftBattlefield(_)) => {
-                Capability::LeftBattlefield.bit()
-            }
-            Node::Filter(Filter::AttackedThisTurn) => Capability::AttackedThisTurn.bit(),
-            Node::Condition(Condition::Cast(_)) => Capability::RemembersCast.bit(),
-            Node::Filter(Filter::ManaValueAtMostPower) => Capability::ReadsSourcePower.bit(),
-            Node::Filter(Filter::ManaValueIs(_) | Filter::ManaValueAtMostOf(_)) => {
-                Capability::ManaValueAmount.bit()
-            }
-            Node::Filter(Filter::SameNameAs(_) | Filter::HasChosenName) => {
-                Capability::SameName.bit()
-            }
-            Node::Objects(Objects::Convoked) => Capability::ReadsConvokers.bit(),
-            Node::Objects(Objects::DrawnThisTurn(_)) => Capability::DrawnMemo.bit(),
-            Node::Players(Players::ControllerOf(Objects::TriggeredOn)) => {
-                Capability::ReadsTriggeringController.bit()
-            }
-            Node::PlacedCounter(kind) => counter_capabilities(kind),
-            Node::Filter(_)
-            | Node::Amount(_)
-            | Node::Condition(_)
-            | Node::Objects(_)
-            | Node::Players(_) => Capabilities::NONE,
-        };
-    });
+    ability.walk(&mut |node| found |= facts_read_by_node(node, works_on_stack));
     found
+}
+
+pub(super) fn facts_read_by_condition(condition: &Condition) -> Capabilities {
+    let mut found = Capabilities::NONE;
+    condition.walk(&mut |node| found |= facts_read_by_node(node, false));
+    found
+}
+
+fn facts_read_by_node(node: Node<'_>, works_on_stack: bool) -> Capabilities {
+    match node {
+        Node::Condition(Condition::EnteredThisTurn(_)) => Capability::EnteredThisTurn.bit(),
+        Node::Amount(Amount::SpellsCastThisGame(_)) => Capability::SpellsCastThisGame.bit(),
+        Node::Amount(Amount::SpellsCast(_) | Amount::SpellsCastBefore) => {
+            Capability::SpellsCast.bit()
+        }
+        Node::Amount(Amount::ManaValue(Objects::This)) if works_on_stack => {
+            Capability::ReadsDepartedSpell.bit()
+        }
+        Node::Amount(Amount::PlayerCounters(..)) => Capability::PlayerCounters.bit(),
+        Node::Amount(Amount::CardsDrawn(_)) => Capability::CardsDrawn.bit(),
+        Node::Amount(Amount::ColorsSpent) => Capability::ColorsSpent.bit(),
+        Node::Amount(Amount::ManaSpent(Objects::This))
+        | Node::Condition(Condition::SpentMana(_)) => Capability::ManaSpent.bit(),
+        Node::Amount(Amount::ManaSpent(_)) => {
+            Capability::ManaSpent.bit() | Capability::ManaSpentOnAnySpell.bit()
+        }
+        Node::Condition(Condition::DrewInDrawStep(_)) => Capability::DrewInDrawStep.bit(),
+        Node::Condition(Condition::AttackedThisTurn(_)) => Capability::AttackersDeclared.bit(),
+        Node::Condition(Condition::LostLifeThisTurn(_)) => Capability::LifeLost.bit(),
+        Node::Condition(Condition::PermanentLeftBattlefield(_)) => {
+            Capability::LeftBattlefield.bit()
+        }
+        Node::Filter(Filter::AttackedThisTurn) => Capability::AttackedThisTurn.bit(),
+        Node::Condition(Condition::Cast(_)) => Capability::RemembersCast.bit(),
+        Node::Filter(Filter::ManaValueAtMostPower) => Capability::ReadsSourcePower.bit(),
+        Node::Filter(Filter::ManaValueIs(_) | Filter::ManaValueAtMostOf(_)) => {
+            Capability::ManaValueAmount.bit()
+        }
+        Node::Filter(Filter::SameNameAs(_) | Filter::HasChosenName) => {
+            Capability::SameName.bit()
+        }
+        Node::Objects(Objects::Convoked) => Capability::ReadsConvokers.bit(),
+        Node::Objects(Objects::DrawnThisTurn(_)) => Capability::DrawnMemo.bit(),
+        Node::Players(Players::ControllerOf(Objects::TriggeredOn)) => {
+            Capability::ReadsTriggeringController.bit()
+        }
+        Node::PlacedCounter(kind) => counter_capabilities(kind),
+        Node::Filter(_)
+        | Node::Amount(_)
+        | Node::Condition(_)
+        | Node::Objects(_)
+        | Node::Players(_) => Capabilities::NONE,
+    }
 }
 
 /// The facts a rule change reads: a limit of one card drawn each turn reads how many cards each

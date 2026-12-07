@@ -123,6 +123,7 @@ impl Amount {
             | Amount::PlayerCounters(players, _)
             | Amount::ThoseOf(players)
             | Amount::SpellsCast(players)
+            | Amount::SpellsCastThisGame(players)
             | Amount::CardsDrawn(players) => players.walk(visit),
             Amount::Most(players, amount) => {
                 players.walk(visit);

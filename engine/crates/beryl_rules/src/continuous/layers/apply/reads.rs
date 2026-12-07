@@ -77,6 +77,7 @@ pub(in crate::continuous::layers) fn amount_reads<L: Layout>(
             | Amount::Devotion { .. }
             | Amount::If { .. }
             | Amount::SpellsCast(_)
+            | Amount::SpellsCastThisGame(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::ColorsSpent

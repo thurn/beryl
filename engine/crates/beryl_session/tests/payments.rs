@@ -51,6 +51,7 @@ fn returning_a_permanent_cost_uses_an_on_table_picker_for_either_seat() {
         }],
     );
     const ALTERNATIVE: CastingOption = CastingOption::Alternative {
+        condition: None,
         cost: ManaCost::NONE,
         parts: &[CostPart::return_to_hand(Filter::SubtypeWord(
             SubtypeWord::new(Subtype::Island),

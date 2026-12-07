@@ -120,6 +120,26 @@ impl CardDef {
             ) {
                 return Err(malformed);
             }
+            let scope = Scope {
+                face,
+                ability: &Ability::spell(),
+                for_a_player: false,
+                for_an_object: false,
+                has_source,
+                moved: Moved::NONE,
+            };
+            let mut option = 0;
+            while option < face.casting.len() {
+                if let crate::CastingOption::Alternative {
+                    condition: Some(condition),
+                    ..
+                } = face.casting[option]
+                    && let Err(malformed) = scope.condition(condition)
+                {
+                    return Err(malformed);
+                }
+                option += 1;
+            }
             i += 1;
         }
         Ok(())
@@ -656,6 +676,7 @@ impl Scope<'_> {
             | Amount::PlayerCounters(players, _)
             | Amount::ThoseOf(players)
             | Amount::SpellsCast(players)
+            | Amount::SpellsCastThisGame(players)
             | Amount::CardsDrawn(players) => self.players(players),
             Amount::Most(players, amount) => both(self.players(players), self.amount(amount)),
             Amount::PlayersWho(players, condition) => {

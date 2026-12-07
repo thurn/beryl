@@ -597,6 +597,7 @@ fn own_amount<L: Layout>(s: &State<L>, you: Seat, amount: Amount) -> Option<u8> 
         | Amount::Devotion { .. }
         | Amount::If { .. }
         | Amount::SpellsCast(_)
+        | Amount::SpellsCastThisGame(_)
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore
         | Amount::ColorsSpent

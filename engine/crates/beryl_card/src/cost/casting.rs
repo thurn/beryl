@@ -47,6 +47,7 @@ pub enum CastingOption {
     /// mana cost." The cost is `cost` and `parts`, as Force of Will's "You may pay 1 life and
     /// exile a blue card from your hand rather than pay this spell's mana cost."
     Alternative {
+        condition: Option<&'static crate::Condition>,
         cost: ManaCost,
         parts: &'static [CostPart],
     },
@@ -242,6 +243,28 @@ impl CastingKinds {
 }
 
 impl CastingOption {
+    /// An unconditional alternative to the spell's mana cost.
+    pub const fn alternative(cost: ManaCost, parts: &'static [CostPart]) -> Self {
+        Self::Alternative {
+            condition: None,
+            cost,
+            parts,
+        }
+    }
+
+    /// An alternative cost available when the condition holds for the caster.
+    pub const fn alternative_if(
+        condition: &'static crate::Condition,
+        cost: ManaCost,
+        parts: &'static [CostPart],
+    ) -> Self {
+        Self::Alternative {
+            condition: Some(condition),
+            cost,
+            parts,
+        }
+    }
+
     /// The delayed ability the paid option creates when its spell becomes a permanent
     /// (see [CR 608.3g]). The ability receives the new permanent as
     /// [`crate::Objects::TriggeredOn`].

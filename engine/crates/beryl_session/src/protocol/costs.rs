@@ -51,7 +51,7 @@ pub(super) fn casting_options(options: impl Iterator<Item = CastingOption>) -> O
                     words.extend(parts.iter().filter_map(exile_text));
                     Msg::prompt_candidate_with_evoke(cost_parts(words))
                 }
-                CastingOption::Alternative { cost, parts } => {
+                CastingOption::Alternative { cost, parts, .. } => {
                     let mut words = Vec::new();
                     if cost != ManaCost::NONE {
                         words.push(Msg::literal(mana(cost)));

@@ -126,10 +126,11 @@ def queue_answer(
         # XMage asks separately whether to cast and which card to cast before the find.
         raise Unsupported("casting while searching a library")
     if kind == "CastOffer" and what == "Cast":
+        choices = offered_cast_choices(exporter.cards, who, pick)
         exporter.payments.float_for_offer(
             who, exporter.at(p), p, exporter.payment(), exporter.lines
         )
-        exporter.lines.extend(offered_cast_choices(exporter.cards, who, pick))
+        exporter.lines.extend(choices)
         return
     if kind == "YesNo" and source is not None:
         exporter.unless_pays.pop(source, None)

@@ -368,6 +368,7 @@ impl Ctx {
             | Amount::Life(_)
             | Amount::Most(..)
             | Amount::SpellsCast(_)
+            | Amount::SpellsCastThisGame(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::ColorsSpent

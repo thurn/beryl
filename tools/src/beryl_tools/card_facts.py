@@ -427,7 +427,16 @@ class Cards:
             elif keyword == "Alternative":
                 # An alternative cost no keyword names, as Force of Will's: XMage names it by
                 # its costs, "Cast with alternative cost: Pay 1 life and ...".
-                answers.append(("Cast with alternative cost", "Cast with no"))
+                cost = cast(Json, option.get("cost", {}))
+                free = option.get("conditional") and not (
+                    cost.get("mana") or cost.get("parts")
+                )
+                answer = (
+                    "Cast without paying its mana cost"
+                    if free
+                    else "Cast with alternative cost"
+                )
+                answers.append((answer, "Cast with no"))
             else:
                 answers.append((f"Cast with {keyword}", "Cast with no"))
         return answers

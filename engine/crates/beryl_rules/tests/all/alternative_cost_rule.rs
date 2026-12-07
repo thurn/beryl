@@ -129,6 +129,7 @@ static AMBUSHER: CardDef = CardDef {
         power: Some(4),
         toughness: Some(4),
         casting: &[CastingOption::Alternative {
+            condition: None,
             cost: ManaCost::new(0, [1, 0, 0, 0, 0, 0]),
             parts: &[],
         }],

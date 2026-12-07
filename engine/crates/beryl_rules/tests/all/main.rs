@@ -36,6 +36,7 @@ mod class_protection;
 mod colors_spent;
 mod combat;
 mod companion;
+mod conditional_alternative_cost;
 mod conditional_mana;
 mod convoke;
 mod costly_mana;

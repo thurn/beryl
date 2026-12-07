@@ -811,19 +811,21 @@ public final class BerylForgeHarness {
                 if (!alternative && plain == null) {
                     plain = sa;
                 }
-                if (alternative && cost != null && (unnamed
-                        ? cost.equalsIgnoreCase("Alternative")
+                boolean conditional = "ConditionalAlternative".equals(cost);
+                if (alternative && cost != null && (conditional
+                        ? sa.canPlay()
+                        : unnamed ? cost.equalsIgnoreCase("Alternative")
                         : sa.getAlternativeCost().name().equalsIgnoreCase(cost))) {
                     chosen = sa;
                 }
             }
-            if (chosen == null && !escape && !"Morph".equals(cost) && !"Fuse".equals(cost) && !"Prototype".equals(cost)) {
+            if (chosen == null && !escape && !"ConditionalAlternative".equals(cost) && !"Morph".equals(cost) && !"Fuse".equals(cost) && !"Prototype".equals(cost)) {
                 chosen = plain; // with an optional cost, chosen on the spell itself below
             }
             if (chosen == null) {
                 throw new StepFailed("Forge offers no castable spell for " + name + (cost == null ? "" : " with " + cost));
             }
-            if (cost != null && spellMode(chosen) == null && chosen.getAlternativeCost() == null) {
+            if (cost != null && !"ConditionalAlternative".equals(cost) && spellMode(chosen) == null && chosen.getAlternativeCost() == null) {
                 List<OptionalCostValue> picked = optionalCosts(chosen, cost);
                 if (picked.isEmpty()) {
                     keywordCost = cost; // a keyword cost, chosen as Forge casts

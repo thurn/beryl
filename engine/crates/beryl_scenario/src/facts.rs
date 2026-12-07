@@ -160,6 +160,9 @@ pub struct CastingFacts {
     pub keyword: String,
     /// Paid rather than the mana cost; else on top of it.
     pub alternative: bool,
+    /// Whether the alternative is offered only in certain game states.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub conditional: bool,
     pub cost: CostFacts,
     /// The cost to turn a permanent with morph face up.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -643,6 +646,13 @@ fn casting_facts(bit: usize, option: CastingOption) -> CastingFacts {
             _ => variant(&option.kind().expect("a casting cost kind")),
         },
         alternative: option.is_alternative(),
+        conditional: matches!(
+            option,
+            CastingOption::Alternative {
+                condition: Some(_),
+                ..
+            }
+        ),
         cost: CostFacts {
             mana: mana_text(option.cost()),
             parts: option.parts().iter().map(part_facts).collect(),

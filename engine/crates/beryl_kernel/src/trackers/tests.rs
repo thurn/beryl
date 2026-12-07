@@ -339,15 +339,15 @@ fn a_later_count_at_zero_leaves_the_hash_as_it_was() {
 }
 
 #[test]
-fn the_turn_clears_turn_flags_and_colors_cast_but_keeps_game_flags() {
+fn the_turn_clears_turn_flags_and_colors_cast_but_keeps_game_spells_cast() {
     let mut trackers = Trackers::<Small>::empty();
     trackers.turn_flags[0] = TurnFlag::LeftBattlefield.bit() | TurnFlag::LifeGained.bit();
-    trackers.game_flags[1] = GameFlag::CastSpellThisGame.bit();
+    trackers.game_spells_cast[1] = 1;
     trackers.colors_cast[0] = beryl_card::Colors::BLUE;
     trackers.begin_turn();
     assert_eq!(trackers.turn_flags, [0, 0]);
     assert_eq!(trackers.colors_cast, [beryl_card::Colors::NONE; 2]);
-    assert_eq!(trackers.game_flags, [0, GameFlag::CastSpellThisGame.bit()]);
+    assert_eq!(trackers.game_spells_cast, [0, 1]);
     let large: Trackers<Large> = trackers.relayout();
-    assert_eq!(large.game_flags, [0, GameFlag::CastSpellThisGame.bit()]);
+    assert_eq!(large.game_spells_cast, [0, 1]);
 }

@@ -53,6 +53,15 @@ impl CardDef {
             for ability in face.abilities.iter().chain(face.grants) {
                 ability.walk(visit);
             }
+            for option in face.casting {
+                if let crate::CastingOption::Alternative {
+                    condition: Some(condition),
+                    ..
+                } = option
+                {
+                    condition.walk(visit);
+                }
+            }
             let options = face.casting.iter().flat_map(|option| option.parts());
             for part in face.additional_cost.iter().chain(options) {
                 part.walk(visit);

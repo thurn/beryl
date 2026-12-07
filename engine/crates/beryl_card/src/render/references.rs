@@ -562,6 +562,12 @@ impl Ctx {
                     self.player(players)
                 )
             }
+            Amount::SpellsCastThisGame(players) => {
+                format!(
+                    "the number of spells {} cast this game",
+                    self.player(players)
+                )
+            }
             Amount::CardsDrawn(players) => {
                 format!(
                     "the number of cards {} drew this turn",
@@ -642,6 +648,7 @@ impl Ctx {
             | Amount::Devotion { .. }
             | Amount::If { .. }
             | Amount::SpellsCast(_)
+            | Amount::SpellsCastThisGame(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::ColorsSpent
@@ -690,6 +697,7 @@ impl Ctx {
             | Amount::Devotion { .. }
             | Amount::If { .. }
             | Amount::SpellsCast(_)
+            | Amount::SpellsCastThisGame(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::ColorsSpent

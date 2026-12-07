@@ -13,6 +13,7 @@ pub static CARD: CardDef = Printed::Daze
         &unless_its_controller_pays(&counter(target()), ManaCost::generic(1)),
     )])
     .casting(&[CastingOption::Alternative {
+        condition: None,
         cost: ManaCost::NONE,
         parts: &[CostPart::return_to_hand(Filter::Subtype(Subtype::Island))],
     }])

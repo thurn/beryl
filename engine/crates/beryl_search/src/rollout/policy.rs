@@ -3,8 +3,8 @@
 use std::cell::Cell;
 
 use beryl_engine::card::{
-    Ability, AbilityKind, CastingOption, Castings, Face, FaceIx, Keywords, ObjectAbility, Players,
-    TargetKind, TriggerEvent, Types,
+    Ability, AbilityKind, CastingOption, Castings, CostPart, Face, FaceIx, Keywords, ObjectAbility,
+    Players, TargetKind, TriggerEvent, Types,
 };
 use beryl_engine::filter::Filter;
 use beryl_engine::state::AttackTarget;
@@ -339,7 +339,28 @@ impl<L: Layout> Policy<'_, L> {
                     -30
                 }
                 // What it costs besides mana, as Force of Will's card from hand and life.
-                CastingOption::Alternative { .. } => -20,
+                CastingOption::Alternative {
+                    condition,
+                    cost,
+                    parts,
+                } => {
+                    use beryl_engine::Number as _;
+                    let life_cost: i64 = parts
+                        .iter()
+                        .filter_map(|part| match part {
+                            CostPart::Life(amount) => Some(i64::from(*amount)),
+                            _ => None,
+                        })
+                        .sum();
+                    if life_cost > 0 && self.obs.player(self.me).life().to_i64() - life_cost <= 5 {
+                        return 0;
+                    }
+                    if condition.is_some() && cost.is_zero() && parts.is_empty() {
+                        10
+                    } else {
+                        -20
+                    }
+                }
             };
         }
         // Overloaded, a spell hits each permanent its first target's filter accepts

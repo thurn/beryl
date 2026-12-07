@@ -86,6 +86,8 @@ pub enum Amount {
     ///
     /// [CR 601.2i]: https://yawgatog.com/resources/magic-rules/#R6012i
     SpellsCast(Players),
+    /// Spells these players have cast since the game began, including countered spells.
+    SpellsCastThisGame(Players),
     /// "The number of cards [players] drew this turn", or of several players, their total
     /// ([CR 121.1]): "A player draws a card by putting the top card of their library into their
     /// hand." A draw that was replaced never happened and does not count ([CR 614.6]): "If an event
@@ -184,6 +186,7 @@ impl Amount {
             | Amount::Life(players)
             | Amount::Devotion { players, .. }
             | Amount::SpellsCast(players)
+            | Amount::SpellsCastThisGame(players)
             | Amount::CardsDrawn(players) => players.needs_a_resolution(),
             Amount::Most(players, amount) => {
                 players.needs_a_resolution() || amount.needs_a_resolution()
@@ -229,6 +232,7 @@ impl Amount {
             | Amount::PlayerCounters(players, _)
             | Amount::ThoseOf(players)
             | Amount::SpellsCast(players)
+            | Amount::SpellsCastThisGame(players)
             | Amount::CardsDrawn(players) => players.names_paid(),
             Amount::Most(players, amount) => players.names_paid() || amount.names_paid(),
             Amount::PlayersWho(players, condition) => {

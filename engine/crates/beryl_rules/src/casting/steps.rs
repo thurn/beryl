@@ -421,6 +421,13 @@ pub(super) fn after_mana<L: Layout>(
     }
 }
 
+#[cold]
+#[inline(never)]
+fn count_spell<L: Layout>(s: &mut State<L>, t: &GameTable, controller: Seat) -> Result<(), Full> {
+    s.count(t, Count::SpellsCast, controller)?;
+    s.record_spell_cast_game(t, controller)
+}
+
 /// The spell becomes cast, or the ability activated.
 ///
 /// [CR 601.2i](https://yawgatog.com/resources/magic-rules/#R6012i): "Any abilities that
@@ -444,8 +451,10 @@ pub(super) fn finish<L: Layout>(
     }
     // The spell is counted as it becomes cast, before its cast triggers anything (CR 601.2i),
     // so an ability that triggers on the cast and counts the spells cast this turn counts it.
-    if let StackItem::Spell { controller, .. } = top(s).item {
-        s.count(t, Count::SpellsCast, controller)?;
+    if t.can_either(Capability::SpellsCast, Capability::SpellsCastThisGame)
+        && let StackItem::Spell { controller, .. } = top(s).item
+    {
+        count_spell(s, t, controller)?;
     }
     if c.from_graveyard_permission
         && let StackItem::Spell { card, face, .. } = top(s).item
