@@ -152,3 +152,71 @@ fn a_modal_screen_root_restricts_input_and_holds_focus_scope() {
         Some(close.id)
     );
 }
+
+#[test]
+fn an_unanchored_modal_screen_child_restricts_input_on_table_cards() {
+    use glam::{Affine3A, Vec2};
+    use kit_base::geometry::{Window, plane::ScreenPlane};
+    use kit_frame::frame::{
+        ElementId, Frame, FrameBuilder, NameRef, Place, Resolved, Role, StateBits,
+    };
+    use kit_ui::input::Tier;
+
+    let mut layer = Layer::new();
+    let window = Window::default();
+    layer.resize(window);
+    let modal = column().name("panel").modal().child(pressable("close"));
+    let screen = column().name("screen").child(pressable("other")).child(modal);
+    layer.show(Some(screen));
+    assert!(layer.pointer_modal(true));
+
+    let mut frame = Frame::with_capacity(64, 256, 4096);
+    let mut builder = FrameBuilder::new(&mut frame, Tier::Baseline, crate::card());
+    builder.resolved(
+        "Item",
+        Resolved {
+            id: ElementId(1),
+            parent: u32::MAX,
+            role: Role::Card,
+            place: Place::named("table.row"),
+            name: NameRef::default(),
+            pose: None,
+            corners: [
+                Vec2::new(166.0, 309.0),
+                Vec2::new(283.0, 309.0),
+                Vec2::new(283.0, 377.0),
+                Vec2::new(166.0, 377.0),
+            ],
+            depth: 0.0,
+            clip: None,
+            opacity: 1.0,
+            interactive: true,
+            state: StateBits(0),
+            face: None,
+            count: 0,
+            annotations: [NameRef::default(); 2],
+        },
+    );
+    let plane = ScreenPlane::new(Affine3A::IDENTITY, window, 1.0, 1.0);
+    layer.write(&mut builder, &plane, true);
+    builder.finish();
+
+    assert!(
+        !frame.resolved[0].interactive,
+        "cards written before an unanchored modal child stop being interactive"
+    );
+    let other = (frame.resolved.iter())
+        .find(|element| frame.name(element.name) == "other")
+        .expect("sibling control outside the modal is written");
+    assert!(
+        !other.interactive,
+        "controls outside the modal child stop being interactive"
+    );
+    let close = (frame.resolved.iter())
+        .find(|element| frame.name(element.name) == "close")
+        .expect("control inside the modal child is written");
+    assert!(
+        close.interactive,
+        "controls inside the modal child stay interactive"
+    );
+}

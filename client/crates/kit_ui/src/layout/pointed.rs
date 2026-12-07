@@ -240,7 +240,11 @@ impl Layer {
                     .flat_map(|node| node.children.iter().rev())
                     .filter(|child| super::write::above_floats(child))
                     .find_map(|child| {
-                        pick.node(child, (child.corner()?, Zoom::IDENTITY), None, branch)
+                        let corner = match child.element.anchor {
+                            Some(_) => child.corner()?,
+                            None => Vec2::ZERO,
+                        };
+                        pick.node(child, (corner, Zoom::IDENTITY), None, branch)
                     });
                 over_floats
                     .or_else(|| floats(false))

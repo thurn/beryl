@@ -50,6 +50,7 @@ pub(super) fn log_column(
         // While the log panel is open, it sits above cards (including opening hands and trays)
         // and takes input so presses on the log cannot reach cards behind it.
         root = root.modal().child(panel);
+        root.anchor = Some(Anchor::Point(Vec2::ZERO, Vec2::ZERO));
     }
     root
 }

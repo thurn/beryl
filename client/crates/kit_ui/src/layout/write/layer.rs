@@ -127,7 +127,10 @@ impl Layer {
             for (child, departing) in children(node, false)
                 .filter(|(child, _)| above_floats(child) && (open || !child.element.waits))
             {
-                let Some(point) = child.corner() else {
+                let Some(point) = (match child.element.anchor {
+                    Some(_) => child.corner(),
+                    None => Some(Vec2::ZERO),
+                }) else {
                     continue;
                 };
                 let takes_input = !departing && child.element.modal && child.accepts_input(open);
@@ -221,10 +224,9 @@ impl Layer {
 
 /// Visible modal overlays and table dimming are painted in front of the screen and floats.
 pub(in crate::layout) fn above_floats(node: &Node) -> bool {
-    node.element.anchor.is_some()
-        && (node.element.modal
-            || node.element.layer_depth == LayerDepth::Dimming
-            || over_floats(node))
+    node.element.modal
+        || (node.element.anchor.is_some()
+            && (node.element.layer_depth == LayerDepth::Dimming || over_floats(node)))
 }
 
 /// An anchored screen child with a backdrop filter also filters any floats beneath it.
