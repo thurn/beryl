@@ -6,7 +6,8 @@
 //! [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
 
 use beryl_card::{
-    CastingOption, ChosenKind, CostPart, ManaCost, Players, Replacement, RuleChange, SpellCost,
+    CastingOption, Castings, ChosenKind, CostPart, FaceIx, ManaCost, Players, Replacement,
+    RuleChange, Shape, SpellCost,
 };
 
 use crate::facade::card::{Ability, CardDef, Face, Types};
@@ -14,7 +15,7 @@ use crate::facade::filter::Filter;
 use crate::facade::ids::Seat;
 use crate::facade::state::{TurnStep, Zone};
 use crate::facade::{
-    CardTable, GameTable, Profile, State, continuous::layers, continuous::rule_change,
+    CardTable, GameTable, Opt, Profile, State, continuous::layers, continuous::rule_change,
 };
 use beryl_kernel::format::Format;
 
@@ -183,8 +184,32 @@ static ALTERNATIVE: CardDef = beryl_card::definition::card(
             parts: &[CostPart::Life(1)],
         }])],
 );
-static NAMED_CARDS: CardTable =
-    CardTable::new(&[&LAND, &NAMED_TAX, &NAMED_SPELL, &OTHER_SPELL, &ALTERNATIVE]);
+const SPLIT: Shape = Shape::Split { fuse: false };
+const HALF: Face = Face::EMPTY.types(Types::SORCERY).cost(ManaCost::generic(1));
+static SPLIT_SPELL: CardDef = beryl_card::definition::card_with_shape(
+    "Test Left // Test Right",
+    SPLIT,
+    &[
+        Face {
+            name: "Test Left",
+            ..HALF
+        }
+        .for_shape(SPLIT, FaceIx::FRONT),
+        Face {
+            name: "Test Right",
+            ..HALF
+        }
+        .for_shape(SPLIT, FaceIx::BACK),
+    ],
+);
+static NAMED_CARDS: CardTable = CardTable::new(&[
+    &LAND,
+    &NAMED_TAX,
+    &NAMED_SPELL,
+    &OTHER_SPELL,
+    &ALTERNATIVE,
+    &SPLIT_SPELL,
+]);
 
 fn named_game() -> Game {
     let deck = &[
@@ -193,6 +218,7 @@ fn named_game() -> Game {
         (1, NAMED_SPELL.name),
         (1, OTHER_SPELL.name),
         (1, ALTERNATIVE.name),
+        (1, SPLIT_SPELL.name),
     ];
     let game = Game::with(&NAMED_CARDS, deck, Profile::EXACT);
     assert!(game.t.can(beryl_kernel::table::Capability::SameName));
@@ -238,14 +264,43 @@ fn two_permanents_naming_a_spell_each_increase_its_cost() {
 }
 
 #[test]
+fn a_named_split_half_does_not_change_the_other_halfs_cost() {
+    let mut game = named_game();
+    choose_tax_name(&mut game, "Test Right");
+    let split = game.give(game.me, SPLIT_SPELL.name, Zone::Hand);
+    let first = game.give(game.me, LAND.name, Zone::Battlefield);
+
+    let back = Opt::Cast {
+        slot: split,
+        face: FaceIx::BACK,
+        costs: Castings::NONE,
+    };
+    let priority = game.current();
+    assert!(index_of(&priority, cast(split)).is_some());
+    assert!(index_of(&priority, back).is_none());
+    assert_eq!(beryl_rules::cost_in_hand(&game.s, &game.t, split), None);
+
+    let lands: Vec<_> = std::iter::once(first)
+        .chain((0..3).map(|_| game.give(game.me, LAND.name, Zone::Battlefield)))
+        .collect();
+    assert!(index_of(&game.current(), back).is_some());
+    game.pick(back);
+    assert!(
+        lands
+            .into_iter()
+            .all(|land| game.s.object(land).is_tapped())
+    );
+}
+
+#[test]
 fn the_named_tax_adds_three_mana_to_an_alternative_cost() {
     let mut game = named_game();
     choose_tax_name(&mut game, ALTERNATIVE.name);
     let spell = game.give(game.me, ALTERNATIVE.name, Zone::Hand);
-    let alternative = crate::facade::Opt::Cast {
+    let alternative = Opt::Cast {
         slot: spell,
-        face: beryl_card::FaceIx::FRONT,
-        costs: beryl_card::Castings::only(0),
+        face: FaceIx::FRONT,
+        costs: Castings::only(0),
     };
     let first = game.give(game.me, LAND.name, Zone::Battlefield);
     let second = game.give(game.me, LAND.name, Zone::Battlefield);

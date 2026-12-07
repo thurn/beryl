@@ -241,6 +241,7 @@ fn last_drop_in_filter(
 /// from the one the card has in its current zone (see [CR 709.3b]): "While on the stack,
 /// only the characteristics of the half being cast exist." A fused spell has both halves' names
 /// (see [CR 709.4a]): "An object has the chosen name if one of its names is the chosen name."
+/// When showing the cost of a card in hand, check the face whose cost is displayed.
 ///
 /// [CR 709.3b]: https://yawgatog.com/resources/magic-rules/#R7093b
 /// [CR 709.4a]: https://yawgatog.com/resources/magic-rules/#R7094a
@@ -252,6 +253,10 @@ fn has_chosen_name<L: Layout>(
     source: L::Slot,
     (spell, face): (L::Slot, Option<FaceIx>),
 ) -> bool {
+    let face = face.or_else(|| {
+        let object = s.object(spell);
+        (object.zone() == Zone::Hand).then_some(object.face())
+    });
     s.chosen(source)
         .and_then(|chosen| chosen.card_name(t))
         .is_some_and(|name| match face {
