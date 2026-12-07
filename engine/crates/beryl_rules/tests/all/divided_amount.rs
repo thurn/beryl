@@ -172,7 +172,7 @@ fn divided_amount_rounds_down_when_a_spell_resolves() {
 
 #[test]
 fn divided_amount_rejects_a_zero_divisor_in_a_nested_amount() {
-    let invalid = CardDef {
+    static INVALID: CardDef = CardDef {
         faces: &[Face {
             abilities: &[Ability::spell().effect(&Effect::GainLife {
                 player: Players::You,
@@ -188,5 +188,5 @@ fn divided_amount_rejects_a_zero_divisor_in_a_nested_amount() {
         }],
         ..GIFT
     };
-    assert_eq!(invalid.check(), Err(beryl_card::Malformed::ZeroDivisor));
+    assert_eq!(INVALID.check(), Err(beryl_card::Malformed::ZeroDivisor));
 }
