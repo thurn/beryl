@@ -134,7 +134,11 @@ def test_publish_to_channel_writes_both_files_then_history() -> None:
     sig = (FIXTURES / "manifest.json.sig").read_bytes()
     manifest.publish_to_channel(store, state, "canary", "macos-arm64", data, sig)
     assert store.objects["channel/canary/macos-arm64.json"][0] == data
+    assert store.objects["channel/canary/macos-arm64.json"][2] == "application/json"
+    assert store.objects["channel/canary/macos-arm64.json"][3] == "max-age=300"
     assert store.objects["channel/canary/macos-arm64.json.sig"][0] == sig
+    assert store.objects["channel/canary/macos-arm64.json.sig"][2] == "text/plain"
+    assert store.objects["channel/canary/macos-arm64.json.sig"][3] == "max-age=300"
     entry = state.read()["history"]["canary"]["macos-arm64"][0]
     assert (entry["serial"], entry["save_format"]) == (42, 16)
     with pytest.raises(manifest.ManifestError):

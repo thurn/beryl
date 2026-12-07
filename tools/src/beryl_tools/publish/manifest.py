@@ -26,8 +26,8 @@ LIBRARY_NAMES: dict[str, str] = {
     "linux-x64": "libberyl_game.so",
     "windows-x64": "beryl_game.dll",
 }
-# The manifest is fetched on every poll, so clients may cache it only briefly.
-CACHE_CONTROL: str = "max-age=60"
+# The manifest is fetched on every poll, so clients may cache it for five minutes.
+CACHE_CONTROL: str = "max-age=300"
 # The byte record exported by beryl_client::ffi::exports, including its format marker.
 _FACTS_MARKER: bytes = b"BERYL-FACTS-v1:\0"
 _FACTS_VALUES: struct.Struct = struct.Struct("<II")
