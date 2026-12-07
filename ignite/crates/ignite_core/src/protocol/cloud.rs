@@ -132,6 +132,9 @@ cloud_routes! {
     Records => ("POST", "/records", Some(TokenScope::Work)),
     // The emergency in force as an `EmergencyReply`, read by cloud landings before they push.
     Emergency => ("GET", "/emergency", Some(TokenScope::Work)),
+    // A `CloudProgress` from an attached long verb of the session, answered with `{}`. The hub
+    // keeps the latest on the work token, so it describes only the token's session and ticket.
+    Progress => ("POST", "/progress", Some(TokenScope::Work)),
 }
 
 /// The route in [`CLOUD_ROUTES`] that `method` and the full request path `path` name.
@@ -287,6 +290,35 @@ pub struct CloudComment {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CloudClaim {
     pub tree: TreeId,
+}
+
+/// `POST /cloud/v1/progress`: an attached long verb of the session, such as `check` or `land`,
+/// is still running. The verb sends one when it starts and one every [`PROGRESS_INTERVAL_S`]
+/// while it runs; the hub stamps it with its own clock.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudProgress {
+    /// The verb, at most [`MAX_PROGRESS_VERB_BYTES`] of ASCII letters, digits and `-`.
+    pub verb: String,
+}
+
+/// How often a running verb sends [`CloudProgress`]: often enough that a lost report or two
+/// leaves the session well inside the launcher's 30 minutes of silence.
+pub const PROGRESS_INTERVAL_S: f64 = 300.0;
+
+/// The longest verb name a [`CloudProgress`] may carry.
+pub const MAX_PROGRESS_VERB_BYTES: usize = 32;
+
+impl CloudProgress {
+    /// Whether the verb is a name the hub stores: nonempty, short, and only ASCII letters,
+    /// digits and `-`.
+    pub fn is_valid(&self) -> bool {
+        !self.verb.is_empty()
+            && self.verb.len() <= MAX_PROGRESS_VERB_BYTES
+            && self
+                .verb
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+    }
 }
 
 /// `POST /cloud/v1/release`: why the session gives the token's ticket back, and what the ticket
@@ -589,6 +621,10 @@ pub struct OpenCloudSession {
     /// When the session last posted a line of its transcript.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_post: Option<Timestamp>,
+    /// When an attached long verb of the session last reported progress
+    /// (`POST /cloud/v1/progress`), by the hub's clock.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_progress: Option<Timestamp>,
 }
 
 /// Over the last [`MISROUTE_DAYS`] days: the tickets cloud sessions claimed, and the releases by

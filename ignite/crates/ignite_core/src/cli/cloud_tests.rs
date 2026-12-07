@@ -200,6 +200,7 @@ fn a_silent_session_is_released_and_a_stalled_one_woken_once_then_released() {
         code_expires_at: at(2000.0),
         claimed_at: None,
         last_post: None,
+        last_progress: None,
         woken_at: None,
         running_since: None,
     };
@@ -252,6 +253,7 @@ fn a_running_codex_turn_holds_its_claim_for_two_hours_from_its_start() {
         code_expires_at: at(1800.0),
         claimed_at: Some(at(300.0)),
         last_post: None,
+        last_progress: None,
         woken_at: None,
         running_since: Some(at(10.0)),
     };
@@ -283,6 +285,68 @@ fn a_running_codex_turn_holds_its_claim_for_two_hours_from_its_start() {
     let unclaimed = Watched {
         claimed_at: None,
         ..running
+    };
+    assert!(matches!(watch(&unclaimed, at(1800.0)), Watch::Release(r) if r.contains("code")));
+}
+
+/// An attached `ignite` verb's progress reports count as posts after the claim, so a session
+/// waiting on a long landing keeps its ticket past the two hours of a running turn. Once the
+/// reports stop, the silence rules wake it and then give the ticket back; a report from before
+/// the claim, or past the work token's life, counts for nothing.
+#[test]
+fn progress_from_an_attached_verb_holds_a_claim_until_it_stops() {
+    let claimed = Watched {
+        prompted_at: at(0.0),
+        code_expires_at: at(1800.0),
+        claimed_at: Some(at(300.0)),
+        last_post: Some(at(400.0)),
+        last_progress: None,
+        woken_at: None,
+        running_since: Some(at(10.0)),
+    };
+    let three_hours = at(10.0 + LONG_COMMAND_S + 3600.0);
+    assert_eq!(watch(&claimed, three_hours), Watch::Wake);
+    let reporting = Watched {
+        last_progress: Some(at(10.0 + LONG_COMMAND_S + 3300.0)),
+        ..claimed
+    };
+    assert_eq!(watch(&reporting, three_hours), Watch::Wait);
+    // A report wakes nothing for 30 minutes, and answers a wake message already sent.
+    let stale = reporting.last_progress.unwrap().plus_seconds(STALL_S);
+    assert_eq!(watch(&reporting, stale), Watch::Wake);
+    let woken = Watched {
+        woken_at: Some(at(10.0 + LONG_COMMAND_S + 1800.0)),
+        ..reporting
+    };
+    assert_eq!(watch(&woken, three_hours), Watch::Wait);
+    let woken_after = Watched {
+        woken_at: Some(stale),
+        ..reporting
+    };
+    assert!(matches!(
+        watch(&woken_after, stale.plus_seconds(STALL_S)),
+        Watch::Release(r) if r.contains("wake")
+    ));
+    // Reports before the claim or past the work token's life are not the claim's activity.
+    let before_claim = Watched {
+        last_progress: Some(at(200.0)),
+        running_since: None,
+        ..claimed
+    };
+    assert_eq!(watch(&before_claim, at(400.0 + STALL_S)), Watch::Wake);
+    let past_token = Watched {
+        last_progress: Some(at(300.0 + SESSION_S)),
+        ..claimed
+    };
+    assert_eq!(
+        watch(&past_token, at(300.0 + SESSION_S + 60.0)),
+        Watch::Wake
+    );
+    // Before the claim, a report keeps nothing: the code's expiry still applies.
+    let unclaimed = Watched {
+        claimed_at: None,
+        last_progress: Some(at(1700.0)),
+        ..claimed
     };
     assert!(matches!(watch(&unclaimed, at(1800.0)), Watch::Release(r) if r.contains("code")));
 }

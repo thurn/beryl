@@ -13,6 +13,7 @@
 //! only as long as the command that started it. `check`, and a `land` that did not land, send
 //! the ticket's committed work to the hub when they end (`crate::cloud_save`). Both refuse a
 //! change that touches a path `[pool.cloud] refuse_paths` names (`crate::checks::deferred`).
+//! Every long verb reports its progress to the hub while it runs (`crate::cloud_progress`).
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -34,6 +35,7 @@ use crate::checks::verbs::WhyVerb;
 use crate::claim::{BriefVerb, ClaimHook, Claims, CloseVerb, ReleaseVerb, TreeDesk};
 use crate::cloud_hub::{CloudHub, CloudTellVerb};
 use crate::cloud_preflight::CloudStartVerb;
+use crate::cloud_progress::ProgressVerb;
 use crate::cloud_save::{CloudSaver, SavingVerb};
 use crate::cloud_trees::{CloudLandTrees, CloudTreeDesk, Repack};
 use crate::doctor::{self, NativeHost};
@@ -136,8 +138,8 @@ impl Daemon {
         registry.register(Box::new(CloseVerb(claims.clone())));
         registry.register(Box::new(tell));
         for (verb, _) in assemble::long_verbs(&checks, &landing, &idle) {
-            let verb = RefusedPathsVerb::wrap(verb, &checks);
-            registry.register(SavingVerb::wrap(verb, &saver));
+            let verb = SavingVerb::wrap(RefusedPathsVerb::wrap(verb, &checks), &saver);
+            registry.register(ProgressVerb::wrap(verb, saver.hub.clone()));
         }
         registry.register(Box::new(WhyVerb { checks }));
         registry.register(Box::new(SyncVerb { landing }));

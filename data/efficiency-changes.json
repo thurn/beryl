@@ -1725,5 +1725,10 @@
     "label": "Cut `[family.client-corpus]` execution and invalidation CPU without dropping behavioral coverage: `kit_scene::hit::coverage::covered_at_least` specializes `PickTable` before cutting grid cells, returns in O(1) when the target is unblocked, wholly covered by one blocker, or strictly outside the threshold by conservative area bounds, and cuts cells only along surviving table entries; `kit_scene::hit::Overlaps` indexes elements in front-to-back paint order so `uncovered_point` and `kit_probe::agent::navigable::navigable_with_overlaps` pick from one spatial cell instead of scanning all resolved elements; `app_client::driver::check` skips re-running `navigable` when `focus_targets_into` hit its cache with the same initial target and zero prior faults; `game_probe::signature` keeps up to 4,096 shaped texts warm across recordings and deserializes `GameUpdate`/`ClickReply` without cloning `serde_json::Value`; `beryl_tools.client.corpus` caches the baseline `--snapshot` file in `$BERYL_CACHE/b3d` across invocations (88.15 to 0.00 CPU-s warm) and filters unrelated crates, mobile/desktop hosts, tests, benches, examples, and docs out of `parts()`; and `[family.client-corpus].inputs` in `ignite/checks/client.toml` drops 19 unused Python modules. Measured on cygnus: `cards_2022_h2` (420 tests) dropped from 168.85 to 129.46 CPU-s (-23.3%, wall 21.71 to 13.93s), `cards_2018` (1,260 tests) dropped from 387.59 to 284.27 CPU-s (-26.7%, wall 43.66 to 29.78s), and cold `--snapshot` dropped from 92.96 to 88.15 CPU-s (wall 119.69 to 88.46s) with warm invocations at 0.00 CPU-s.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "A cloud session's attached `ignite check` or `land` reports progress every five minutes, and the cloud launcher counts it as activity, so a Codex Cloud worker no longer releases a usable change at the two-hour turn window and hands it to a fleet machine for another gate",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

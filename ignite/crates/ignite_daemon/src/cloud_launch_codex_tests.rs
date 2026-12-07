@@ -37,7 +37,7 @@ enum Submit {
 
 /// The native Codex Cloud client: one thread, whose admitted messages are its turns.
 #[derive(Default)]
-struct FakeCodex {
+pub(super) struct FakeCodex {
     prewarm_fails: Mutex<bool>,
     prewarms: Mutex<Vec<(String, String)>>,
     submits: Mutex<VecDeque<Submit>>,
@@ -45,8 +45,8 @@ struct FakeCodex {
     tried: Mutex<Vec<(String, String, String)>>,
     /// The message IDs admitted, each once: the service deduplicates by message ID.
     admitted: Mutex<Vec<String>>,
-    status_fails: Mutex<bool>,
-    turn: Mutex<Option<CodexTurn>>,
+    pub(super) status_fails: Mutex<bool>,
+    pub(super) turn: Mutex<Option<CodexTurn>>,
 }
 
 impl CodexCloud for FakeCodex {
@@ -110,12 +110,12 @@ impl CloudCli for NoCli {
     }
 }
 
-struct Rig {
+pub(super) struct Rig {
     dir: PathBuf,
-    hub: Arc<FakeCloudHub>,
-    codex: Arc<FakeCodex>,
-    clock: Arc<FakeClock>,
-    launcher: CloudLauncher,
+    pub(super) hub: Arc<FakeCloudHub>,
+    pub(super) codex: Arc<FakeCodex>,
+    pub(super) clock: Arc<FakeClock>,
+    pub(super) launcher: CloudLauncher,
 }
 
 fn config() -> Config {
@@ -130,7 +130,7 @@ fn config() -> Config {
 }
 
 impl Rig {
-    fn new(name: &str) -> Rig {
+    pub(super) fn new(name: &str) -> Rig {
         let dir = ignite_core::test_files::temp_dir()
             .join(format!("ignite-cloud-codex-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -166,11 +166,11 @@ impl Rig {
     }
 
     /// The same home, hub and client, as a daemon started again.
-    fn restarted(self) -> Rig {
+    pub(super) fn restarted(self) -> Rig {
         Rig::over(self.dir, self.hub, Some(self.codex))
     }
 
-    fn reserve(&self) {
+    pub(super) fn reserve(&self) {
         let detail = serde_json::from_value(json!({
             "id": TICKET, "parent": "T", "next_child": 1, "title": "Card work",
             "body": "", "type": "task", "status": "open", "priority": 2,
@@ -197,11 +197,11 @@ impl Rig {
         lock(&self.codex.submits).extend(script.iter().copied());
     }
 
-    fn tried(&self) -> Vec<(String, String, String)> {
+    pub(super) fn tried(&self) -> Vec<(String, String, String)> {
         lock(&self.codex.tried).clone()
     }
 
-    fn released(&self) -> Vec<CloudSessionRelease> {
+    pub(super) fn released(&self) -> Vec<CloudSessionRelease> {
         lock(&self.hub.released).clone()
     }
 
@@ -210,13 +210,14 @@ impl Rig {
     }
 
     /// The hub counts the ticket as open, claimed by the thread.
-    fn open(&self) {
+    pub(super) fn open(&self) {
         lock(&self.hub.status).sessions = vec![OpenCloudSession {
             ticket: TicketId::new(TICKET).unwrap(),
             provider: CloudProvider::Codex,
             session: Some(THREAD.to_owned()),
             since: Timestamp::from_millis(START).plus_seconds(30.0),
             last_post: Some(Timestamp::from_millis(START).plus_seconds(60.0)),
+            last_progress: None,
         }];
     }
 }
@@ -450,92 +451,6 @@ fn a_completed_unclaimed_turn_only_releases_its_reservation() {
     assert_eq!(released[0].session, Some(thread()));
     assert!(released[0].reason.contains("before claiming"));
     assert!(rig.launcher.followed().is_empty());
-}
-
-fn at(seconds: f64) -> Timestamp {
-    Timestamp::from_millis(START).plus_seconds(seconds)
-}
-
-/// The turn that runs the ticket prompt, as the native client reports it: running since
-/// `seconds` after the launch.
-fn running_since(seconds: f64) -> CodexTurn {
-    CodexTurn::Running {
-        started_at: Some(at(seconds)),
-    }
-}
-
-/// A claimed thread whose shell waits on an attached command posts no transcript. While the
-/// native client reports its turn running, it outlives the 30 minutes of silence that wake a
-/// Claude session, however often the status is read, until two hours after the turn's
-/// provider-reported start. Then the silence rules apply: one wake message, and the ticket back
-/// 30 minutes later.
-#[test]
-fn a_running_turn_holds_its_claim_for_two_hours_from_its_start() {
-    let rig = Rig::new("running");
-    rig.reserve();
-    rig.launcher.round().unwrap();
-    rig.open();
-    *lock(&rig.codex.turn) = Some(running_since(5.0));
-    // Rounds every 15 minutes read the status again and again.
-    while rig.clock.now() < at(5.0 + 7200.0 - 900.0) {
-        rig.clock.advance(900.0);
-        rig.launcher.round().unwrap();
-    }
-    assert_eq!(rig.tried().len(), 1, "no wake message within the window");
-    assert!(rig.released().is_empty(), "the claim is kept");
-    rig.clock.set(at(5.0 + 7200.0));
-    rig.launcher.round().unwrap();
-    let tried = rig.tried();
-    assert_eq!(tried.len(), 2, "the wake message at the window's end");
-    assert!(tried[1].2.contains("attached command"), "{}", tried[1].2);
-    rig.clock.advance(1800.0);
-    rig.launcher.round().unwrap();
-    let released = rig.released();
-    assert_eq!(released.len(), 1, "taken back 30 minutes after the wake");
-    assert!(
-        released[0].reason.contains("wake"),
-        "{}",
-        released[0].reason
-    );
-}
-
-/// Without a running turn whose start the launcher can trust, a claimed thread is woken after
-/// 30 minutes of silence, as a Claude session is: an idle or completed turn, a running turn
-/// that started over two hours ago or reports no start, and a status that cannot be read.
-#[test]
-fn a_thread_with_no_fresh_running_turn_follows_the_silence_rules() {
-    let cases: [(&str, Option<CodexTurn>, bool); 5] = [
-        ("idle", Some(CodexTurn::Idle), false),
-        (
-            "completed",
-            Some(CodexTurn::Completed { summary: None }),
-            false,
-        ),
-        ("stale", Some(running_since(-7200.0)), false),
-        (
-            "unstamped",
-            Some(CodexTurn::Running { started_at: None }),
-            false,
-        ),
-        ("unread", Some(running_since(5.0)), true),
-    ];
-    for (name, turn, status_fails) in cases {
-        let rig = Rig::new(name);
-        rig.reserve();
-        rig.launcher.round().unwrap();
-        rig.open();
-        *lock(&rig.codex.turn) = turn;
-        *lock(&rig.codex.status_fails) = status_fails;
-        rig.clock.set(at(60.0 + 1799.0));
-        rig.launcher.round().unwrap();
-        assert_eq!(rig.tried().len(), 1, "{name}: not woken before 30 minutes");
-        rig.clock.set(at(60.0 + 1800.0));
-        rig.launcher.round().unwrap();
-        assert_eq!(rig.tried().len(), 2, "{name}: woken after 30 minutes");
-        rig.clock.advance(1800.0);
-        rig.launcher.round().unwrap();
-        assert_eq!(rig.released().len(), 1, "{name}: given back");
-    }
 }
 
 /// A wake message whose outcome stays unknown counts as sent, so the next rounds do not give

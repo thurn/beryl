@@ -338,6 +338,24 @@ fn add_bytes(
     Ok(changed > 0)
 }
 
+/// Records that an attached `ignite` command running `verb` in `grant`'s session reported
+/// progress at `now`, on the work token itself, so the report can only describe the token's own
+/// session and ticket. Only the latest report is kept. Returns false for a token that is not a
+/// work token.
+pub fn record_progress(
+    conn: &Connection,
+    grant: &Grant,
+    verb: &str,
+    now: Timestamp,
+) -> Result<bool> {
+    let changed = conn.execute(
+        "UPDATE cloud_tokens SET progress_at = ?2, progress_verb = ?3
+          WHERE hash = ?1 AND scope = 'work'",
+        params![grant.hash, now.to_string(), verb],
+    )?;
+    Ok(changed > 0)
+}
+
 /// Records that a bundle sent with the work token `grant_hash` was pushed to the ticket's
 /// saved-work ref, in the token's `used_at`, which a work token uses for nothing else.
 pub fn mark_bundle_pushed(conn: &Connection, grant_hash: &str, now: Timestamp) -> Result<()> {

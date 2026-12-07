@@ -10,10 +10,13 @@
 //!    its reservation lapsed) is forgotten. For the others, [`cloud::watch`] decides: a session
 //!    that never traded its code, or posted nothing within 30 minutes of its prompt, has its
 //!    ticket given back; one silent for 30 minutes is sent one wake message, and one silent
-//!    for 30 more minutes after it has its ticket given back. A Codex thread that claimed its
-//!    ticket and whose turn the native client reports running counts as active for two hours
-//!    from that turn's start, since its shell stays attached to a long command and posts no
-//!    transcript meanwhile. A new `ignite tell` on a claimed ticket is sent to the session.
+//!    for 30 more minutes after it has its ticket given back. A progress report from an
+//!    attached `ignite` verb of a claimed session counts as a post, since its shell stays
+//!    attached to a long check or landing and posts no transcript meanwhile. A Codex thread that
+//!    claimed its ticket and whose turn the native client reports running also counts as active
+//!    for two hours from that turn's start, or from when the launcher first saw it running when
+//!    the client reports no start. A new `ignite tell` on a claimed ticket is sent to the
+//!    session.
 //! 2. It asks `POST /next` with `cloud: true`. A reservation becomes a launch:
 //!    - `POST /cloud/launches` mints the ticket's one-time code and names its model tier;
 //!    - the tier's routine is read from the hub, or created by a turn calling
@@ -67,6 +70,9 @@ mod codex;
 #[cfg(test)]
 #[path = "cloud_launch_codex_tests.rs"]
 mod codex_tests;
+#[cfg(test)]
+#[path = "cloud_launch_codex_turn_tests.rs"]
+mod codex_turn_tests;
 #[path = "cloud_launch_program.rs"]
 mod program;
 #[cfg(test)]
@@ -129,6 +135,11 @@ pub struct Followed {
     /// The number of the last `ignite tell` comment looked at; a higher one is sent.
     #[serde(default)]
     pub tell: u64,
+    /// When the launcher first saw the Codex thread's latest turn running, kept until it sees
+    /// the turn not running. It stands in for the turn's start when the provider reports none,
+    /// so a running turn's window has a fixed start rather than one that moves with each read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub running_seen_at: Option<Timestamp>,
 }
 
 /// What `cloud-launches.json` holds.
@@ -497,6 +508,7 @@ impl CloudLauncher {
             code_expires_at: launch.code_expires_at,
             woken_at: None,
             tell: 0,
+            running_seen_at: None,
         };
         self.update(|state| state.sessions.push(followed));
         let forget = || self.update(|state| state.sessions.retain(|s| s.ticket != *ticket));
@@ -569,14 +581,13 @@ impl CloudLauncher {
             code_expires_at: session.code_expires_at,
             claimed_at,
             last_post: open.last_post,
+            last_progress: open.last_progress,
             woken_at: session.woken_at,
             running_since: None,
         };
         if session.session.is_codex_thread() {
             let turn = self.codex_turn(session);
-            if let Some(CodexTurn::Running { started_at }) = &turn {
-                watched.running_since = *started_at;
-            }
+            watched.running_since = self.turn_start(session, turn.as_ref(), now);
             match turn {
                 Some(CodexTurn::Failed { reason }) => {
                     let reason = format!(
@@ -633,6 +644,29 @@ impl CloudLauncher {
             self.deliver_tell(session, claimed_at);
         }
         true
+    }
+
+    /// When the running turn `turn` of `session` started: the provider's start, or else when the
+    /// launcher first saw it running, which is saved the first time. A turn seen not running
+    /// clears that, and a status that could not be read keeps it.
+    fn turn_start(
+        &self,
+        session: &Followed,
+        turn: Option<&CodexTurn>,
+        now: Timestamp,
+    ) -> Option<Timestamp> {
+        let seen = match turn {
+            Some(CodexTurn::Running { .. }) => Some(session.running_seen_at.unwrap_or(now)),
+            Some(_) => None,
+            None => session.running_seen_at,
+        };
+        if seen != session.running_seen_at {
+            self.change(session, |s| s.running_seen_at = seen);
+        }
+        match turn {
+            Some(CodexTurn::Running { started_at }) => started_at.or(seen),
+            _ => None,
+        }
     }
 
     /// Changes the followed session `session` names.

@@ -67,3 +67,41 @@ fn every_registered_route_reaches_a_handler_through_the_cloud_listener() {
         );
     }
 }
+
+/// An attached long verb in a cloud session reports progress with its work token. The hub
+/// stamps it with its own clock on that token, which the cloud launcher reads to tell a busy
+/// session from a silent one.
+#[test]
+fn a_work_token_reports_progress_on_itself_stamped_by_the_hub() {
+    let hubs = Hubs::start("progress");
+    let ticket = hubs.create("Cloud work", None);
+    let tokens = hubs.session(&ticket);
+    let work = Some(tokens.work.as_str());
+    let stored = || -> (Option<String>, Option<String>) {
+        hubs.db()
+            .query_row(
+                "SELECT progress_at, progress_verb FROM cloud_tokens
+                  WHERE ticket = ?1 AND scope = 'work'",
+                [&ticket],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap()
+    };
+    assert_eq!(stored(), (None, None));
+
+    let before = now();
+    let reply = hubs.cloud("POST", "/progress", work, br#"{"verb":"land"}"#);
+    assert_eq!(reply.status, 200, "{}", reply.text());
+    let (at, verb) = stored();
+    let at = at.unwrap();
+    assert!(at >= before.to_string(), "{at} before {before}");
+    assert_eq!(verb.as_deref(), Some("land"));
+
+    // A malformed verb, and a report token, change nothing.
+    let bad = hubs.cloud("POST", "/progress", work, br#"{"verb":"land; rm"}"#);
+    assert_eq!(bad.status, 400, "{}", bad.text());
+    let report = Some(tokens.report.as_str());
+    let refused = hubs.cloud("POST", "/progress", report, br#"{"verb":"check"}"#);
+    assert_eq!(refused.status, 401, "{}", refused.text());
+    assert_eq!(stored(), (Some(at), Some("land".to_owned())));
+}

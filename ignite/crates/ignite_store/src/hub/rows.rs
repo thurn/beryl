@@ -549,6 +549,8 @@ crate::tables! {
         revoked_at: Option<String>,
         digest_bytes: i64,
         bundle_bytes: i64,
+        progress_at: Option<String>,
+        progress_verb: Option<String>,
     }
 
     /// One model request's token use, reported by a cloud session.

@@ -313,6 +313,7 @@ impl Rig {
             session: claimed_after.map(|_| SESSION.to_owned()),
             since: at(claimed_after.unwrap_or(0.0)),
             last_post: post.map(at),
+            last_progress: None,
         }];
     }
 

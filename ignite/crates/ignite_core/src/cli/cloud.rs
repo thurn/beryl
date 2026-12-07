@@ -51,8 +51,10 @@ pub const MESSAGE_PREFIX: &str = "Message from Ignite:";
 pub const FIRST_POST_S: f64 = 1800.0;
 /// Seconds of silence after which a session is stalled, and again after the wake message.
 pub const STALL_S: f64 = 1800.0;
-/// Seconds one attached command may hold a Codex thread's turn without a transcript post: the
-/// two hours a cloud worker's long command may run (the `cloud-worker` guide's limit).
+/// Seconds a running Codex turn holds its thread's claim without a transcript post or a progress
+/// report: the two hours a command that is not an `ignite` verb may run (the Codex cloud worker
+/// guide's limit). An attached `ignite` verb reports progress instead, which holds the claim for
+/// as long as it runs.
 pub const LONG_COMMAND_S: f64 = 7200.0;
 /// Seconds a cloud session's work token lasts at most after the session claimed its ticket
 /// (`WORK_SECONDS` in the hub's store), which bounds how long any turn can hold it.
@@ -386,9 +388,10 @@ pub fn wake_text(ticket: &str) -> String {
 /// the turn for it.
 pub fn codex_wake_text(ticket: &str) -> String {
     message_text(&format!(
-        "You hold {ticket}, and your turn has run for the two hours Ignite allows it, or \
-         Ignite has seen nothing from you for 30 minutes. If an attached command still runs, keep waiting on it in \
-         this turn. Otherwise continue the ticket now: land it, or release it with a note. If \
+        "You hold {ticket}, and for 30 minutes Ignite has seen no progress from an attached \
+         ignite command and no transcript from you, and your turn is past the two hours Ignite \
+         allows a running turn. If an attached command still runs, keep waiting on it in this \
+         turn. Otherwise continue the ticket now: land it, or release it with a note. If \
          nothing changes in another 30 minutes, the ticket is taken back."
     ))
 }
@@ -405,10 +408,13 @@ pub struct Watched {
     pub claimed_at: Option<Timestamp>,
     /// When the session last posted a line of its transcript.
     pub last_post: Option<Timestamp>,
+    /// When an attached long verb of the session last reported progress, by the hub's clock.
+    pub last_progress: Option<Timestamp>,
     /// When the wake message was sent, if it was.
     pub woken_at: Option<Timestamp>,
-    /// When the provider says the session's current turn started, for a Codex thread whose
-    /// latest turn is running; `None` for a Claude session, a turn that is not running, or a
+    /// When the session's current turn started, for a Codex thread whose latest turn is
+    /// running: the provider's start, or when the launcher first saw the turn running when the
+    /// provider reports none. `None` for a Claude session, a turn that is not running, or a
     /// status that could not be read.
     pub running_since: Option<Timestamp>,
 }
@@ -433,11 +439,16 @@ pub enum Watch {
 /// - Trading the code to claim the ticket counts as a post. A session that claimed its ticket
 ///   holds work in its container that only it can save (with `ignite release`), so it is woken
 ///   before its ticket is taken back, even when its digest never reaches the hub.
-/// - A Codex thread posts no transcript while its shell waits on an attached command, so after
-///   its claim a running turn counts as activity until [`LONG_COMMAND_S`] after the turn
-///   started, and never past [`SESSION_S`] after the claim. The window is measured from the
-///   provider's turn start, so reading the status again never extends it. Past the window, or
-///   with no running turn, the silence rules above apply.
+/// - A session posts no transcript while its shell waits on an attached command. An attached
+///   `ignite` verb reports progress every few minutes instead, and after the claim each report
+///   counts as a post, until [`SESSION_S`] after the claim, when the work token ends anyway. A
+///   report stops when its verb ends, so a session that stalls after one is woken and given
+///   back as any other.
+/// - For a command that reports nothing, a Codex thread's running turn counts as activity after
+///   its claim until [`LONG_COMMAND_S`] after the turn started, and never past [`SESSION_S`]
+///   after the claim. The window is measured from a fixed start (see
+///   [`Watched::running_since`]), so reading the status again never extends it. Past the
+///   window, or with no running turn, the silence rules above apply.
 pub fn watch(session: &Watched, now: Timestamp) -> Watch {
     let Some(claimed_at) = session.claimed_at else {
         if now >= session.code_expires_at {
@@ -459,11 +470,24 @@ pub fn watch(session: &Watched, now: Timestamp) -> Watch {
     silence(session, now)
 }
 
+/// The session's last progress report that counts as a post: one made after its claim and
+/// before the work token's life after it ends.
+fn progress(session: &Watched) -> Option<Timestamp> {
+    let claimed_at = session.claimed_at?;
+    session
+        .last_progress
+        .filter(|at| *at >= claimed_at && *at < claimed_at.plus_seconds(SESSION_S))
+}
+
 /// The silence rules of [`watch`], for a session with no running turn to count as activity.
 fn silence(session: &Watched, now: Timestamp) -> Watch {
     let last_post = match (session.last_post, session.claimed_at) {
         (Some(post), Some(claim)) => Some(post.max(claim)),
         (post, claim) => post.or(claim),
+    };
+    let last_post = match (last_post, progress(session)) {
+        (Some(post), Some(progress)) => Some(post.max(progress)),
+        (post, progress) => post.or(progress),
     };
     let Some(last_post) = last_post else {
         return if now.seconds_since(session.prompted_at) >= FIRST_POST_S {

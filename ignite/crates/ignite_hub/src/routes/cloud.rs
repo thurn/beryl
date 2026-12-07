@@ -186,6 +186,7 @@ pub fn handle(
         CloudRouteKind::Digest => cloud_report::digest(conn, grant, call.body, now),
         CloudRouteKind::Usage => cloud_report::usage(conn, grant, call.body, now),
         CloudRouteKind::Records => cloud_work::records(conn, grant, call.body),
+        CloudRouteKind::Progress => cloud_work::progress(conn, grant, call.body, now),
         CloudRouteKind::Emergency => super::emergency_now::reply(conn, now),
         CloudRouteKind::LookupResults => {
             let Ok(request) = serde_json::from_slice(call.body) else {

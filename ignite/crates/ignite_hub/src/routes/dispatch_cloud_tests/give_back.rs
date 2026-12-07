@@ -82,3 +82,41 @@ fn a_give_back_of_a_session_that_saved_nothing_records_no_saved_work() {
     assert_eq!(recorded, None);
     assert_eq!(note, "Released: stalled");
 }
+
+/// The launcher reads a claimed session's last progress report from its own work token: a
+/// report on another session's token for the same ticket is not this session's activity.
+#[test]
+fn an_open_session_shows_the_progress_reported_with_its_own_work_token() {
+    let mut conn = hub_with_cloud();
+    let engine = ticket(&mut conn, "engine work", &[], "engine/src/rules.rs");
+    let session = "cse_01AbCdEfGhIjKlMnOpQrStUv";
+    claimed_by(&mut conn, &engine, session, false);
+    let shown = |conn: &Connection| {
+        crate::routes::dispatch::machines::cloud::open_sessions(conn, at(2.0))
+            .unwrap()
+            .into_iter()
+            .find(|open| open.ticket == engine)
+            .and_then(|open| open.last_progress)
+    };
+    assert_eq!(shown(&conn), None);
+    conn.execute(
+        "INSERT INTO cloud_tokens (hash, scope, ticket, session, created_at, expires_at,
+                                   progress_at, progress_verb)
+         VALUES ('other-hash', 'work', ?1, 'cse_99AbCdEfGhIjKlMnOpQrStUv', ?2, ?3, ?4, 'land')",
+        rusqlite::params![
+            engine.as_str(),
+            start().to_string(),
+            at(86_400.0).to_string(),
+            at(1.5).to_string()
+        ],
+    )
+    .unwrap();
+    assert_eq!(shown(&conn), None);
+    conn.execute(
+        "UPDATE cloud_tokens SET progress_at = ?1, progress_verb = 'check'
+          WHERE hash = 'work-hash'",
+        [at(1.0).to_string()],
+    )
+    .unwrap();
+    assert_eq!(shown(&conn), Some(at(1.0)));
+}

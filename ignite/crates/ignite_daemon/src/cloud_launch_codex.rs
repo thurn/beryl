@@ -286,6 +286,7 @@ impl CloudLauncher {
             code_expires_at: expires,
             woken_at: None,
             tell: 0,
+            running_seen_at: None,
         };
         self.update(|state| {
             state.pending.retain(|p| p.ticket != *ticket);

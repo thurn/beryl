@@ -18,7 +18,9 @@ use rusqlite::Connection;
 use serde_json::json;
 
 use ignite_core::ids::{SessionId, TicketId};
-use ignite_core::protocol::cloud::{BundleStored, CloudClaim, CloudComment, CloudRelease};
+use ignite_core::protocol::cloud::{
+    BundleStored, CloudClaim, CloudComment, CloudProgress, CloudRelease,
+};
 use ignite_core::protocol::hub::{Landed, RecordBatch};
 use ignite_core::protocol::tell::{self as shared, CloudTell, CloudTold, TellStore, Told};
 use ignite_core::protocol::tickets::{
@@ -468,6 +470,27 @@ pub(super) fn records(conn: &mut Connection, grant: &Grant, body: &[u8]) -> Resp
     }
     match ignite_store::hub::records::insert(conn, &batch.records) {
         Ok(ids) => Response::json(200, &json!({ "ids": ids })),
+        Err(error) => failure(500, &error.to_string()),
+    }
+}
+
+/// `POST /cloud/v1/progress`: records that an attached long verb of the token's session still
+/// runs, on the work token itself (see `cloud_tokens::record_progress`), stamped with the hub's
+/// clock rather than the container's. The cloud launcher counts it as the session's activity.
+pub(super) fn progress(conn: &Connection, grant: &Grant, body: &[u8], now: Timestamp) -> Response {
+    let Ok(progress) = serde_json::from_slice::<CloudProgress>(body) else {
+        return failure(400, "the body must be a progress report");
+    };
+    if !progress.is_valid() {
+        return failure(
+            400,
+            "the verb must be a short name of letters, digits and -",
+        );
+    }
+    match cloud_tokens::record_progress(conn, grant, &progress.verb, now) {
+        Ok(true) => Response::json(200, &json!({})),
+        Ok(false) => failure(403, "only a work token reports progress"),
+        Err(error) if error.is_busy() => Response::busy(&error),
         Err(error) => failure(500, &error.to_string()),
     }
 }

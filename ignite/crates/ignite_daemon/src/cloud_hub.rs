@@ -23,7 +23,8 @@ use ignite_core::admission::Worked;
 use ignite_core::ids::{MachineId, RecordId, SessionId, TicketId};
 use ignite_core::protocol::client::{Exit, Reply, Request};
 use ignite_core::protocol::cloud::{
-    BundleStored, CloudClaim, CloudFailure, CloudRelease, CloudSessionFile, RETRYABLE_STATUS,
+    BundleStored, CloudClaim, CloudFailure, CloudProgress, CloudRelease, CloudSessionFile,
+    RETRYABLE_STATUS,
 };
 use ignite_core::protocol::hub::{
     AuditReport, CachedResult, CheckFix, CheckStatsReply, Claim, ExplorationFind, FlakyReport,
@@ -201,6 +202,16 @@ impl CloudHub {
     /// Makes an `ignite tell` from the session on the hub (`POST /cloud/v1/tells`).
     pub fn tell(&self, tell: &CloudTell) -> Result<CloudTold> {
         self.post("/tells", tell)
+    }
+
+    /// Reports that the attached verb `verb` still runs (`POST /cloud/v1/progress`), once, with
+    /// no retry: the next report follows within minutes.
+    pub fn report_progress(&self, verb: &str) -> Result<()> {
+        let progress = CloudProgress {
+            verb: verb.to_owned(),
+        };
+        let _: serde::de::IgnoredAny = self.post("/progress", &progress)?;
+        Ok(())
     }
 
     fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
@@ -573,5 +584,11 @@ impl crate::checks::sources::CheckHistory for CloudHistory {
 
     fn product_fixes(&self) -> Result<Vec<CheckFix>> {
         self.0.get("/checks/fix-outcomes?outcome=product")
+    }
+}
+
+impl crate::cloud_progress::ProgressSink for CloudHub {
+    fn progress(&self, verb: &str) -> Result<()> {
+        self.report_progress(verb)
     }
 }

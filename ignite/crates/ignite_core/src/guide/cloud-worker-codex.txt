@@ -12,9 +12,10 @@ Rules, and why:
   it exits. Never end the turn while one runs.
 - Never use nohup, setsid, & or a sleep loop: a detached command dies with the
   turn, and nothing reports its result to you.
-- Ignite counts your running turn as activity for two hours from its start.
-  After that it sends one message and takes the ticket back 30 minutes later,
-  so release with a note rather than start a command that would run past it.
+- An attached ignite command tells Ignite every five minutes that it runs,
+  which keeps your ticket as long as it runs. Another command counts only for
+  two hours from your turn's start: release with a note rather than start one
+  that would run past that. Nothing keeps a ticket past 24 hours from claim.
 - A stalled command's last line names what it waits for: comment it on your
   ticket.
 - Never ask a person. Decide, act, and record the choice and why on the ticket.

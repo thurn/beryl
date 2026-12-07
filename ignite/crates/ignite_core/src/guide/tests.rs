@@ -197,6 +197,17 @@ fn a_codex_thread_reads_attached_command_rules_in_the_cloud_worker_topic() {
         "{codex}"
     );
     assert!(!codex.contains("run_in_background"), "{codex}");
+    // When to release: an attached ignite command keeps the ticket while it runs, any other
+    // command only for two hours of the turn, and nothing past the work token's 24 hours.
+    let flat = codex.split_whitespace().collect::<Vec<_>>().join(" ");
+    for phrase in [
+        "An attached ignite command tells Ignite every five minutes that it runs",
+        "keeps your ticket as long as it runs",
+        "two hours from your turn's start: release with a note",
+        "Nothing keeps a ticket past 24 hours",
+    ] {
+        assert!(flat.contains(phrase), "missing {phrase}: {codex}");
+    }
     assert!(codex.lines().count() <= MAX_LINES);
     assert!(
         codex
