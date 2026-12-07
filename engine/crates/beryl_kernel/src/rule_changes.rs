@@ -20,7 +20,9 @@ use beryl_card::{TurnStep, Zone};
 use crate::event::Replaces;
 
 mod set;
+mod spell;
 pub use set::{RuleId, Rules};
+use spell::{of_casting, of_cost};
 
 /// Why the rules cannot check a rule change: the part of it no code reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -441,83 +443,6 @@ impl RuleKind {
     #[inline]
     const fn reads_a_chosen_value(self) -> bool {
         matches!(self, RuleKind::CantActivateNamed | RuleKind::CantCastNamed)
-    }
-}
-
-/// [`RuleKind::of`] for a change to what casting the spells `spells` accepts costs: a change
-/// to the total cost, or an alternative cost. An alternative cost other than none would be
-/// priced where the mana cost is, and no code does that yet.
-fn of_cost(what: Governed, spells: Filter) -> Result<RuleKind, Unchecked> {
-    if matches!(what, Governed::SpellCosts { .. }) && spells == Filter::HasChosenName {
-        return Ok(RuleKind::SpellCost);
-    }
-    if !of_a_spells_characteristics(spells) {
-        return Err(Unchecked::Filter);
-    }
-    if let Governed::AlternativeCost { cost, .. } = what {
-        if cost == beryl_card::ManaCost::NONE {
-            Ok(RuleKind::AlternativeCost)
-        } else {
-            Err(Unchecked::Rule)
-        }
-    } else {
-        Ok(RuleKind::SpellCost)
-    }
-}
-
-/// [`RuleKind::of`] for a change to when the spells `filter` accepts may be cast, for players
-/// a check can read if `supported_players`.
-fn of_casting(filter: Filter, when: When, supported_players: bool) -> Result<RuleKind, Unchecked> {
-    if !of_a_spells_characteristics(filter) {
-        return Err(Unchecked::Filter);
-    }
-    if !supported_players {
-        return Err(Unchecked::Players);
-    }
-    Ok(match when {
-        When::OnlyAsSorcery => RuleKind::CastOnlyAsSorcery,
-        When::AsInstant => RuleKind::CastAsInstant,
-        When::Never => RuleKind::CantCast,
-        When::AsUsual => return Err(Unchecked::Rule),
-    })
-}
-
-/// Whether a filter asks only for what a spell is by its own characteristics, which is all
-/// that is read of a spell a player has yet to cast.
-fn of_a_spells_characteristics(filter: Filter) -> bool {
-    match filter {
-        Filter::Any
-        | Filter::Types(_)
-        | Filter::Supertypes(_)
-        | Filter::SubtypeWord(_)
-        | Filter::ColorWords(_)
-        | Filter::Colorless
-        | Filter::Colored
-        | Filter::Named(_)
-        | Filter::ManaValueAtMost(_)
-        | Filter::ManaCostIs(_) => true,
-        Filter::Whose(_)
-        | Filter::Owned(_)
-        | Filter::Attacking
-        | Filter::Unblocked
-        | Filter::AttackedThisTurn
-        | Filter::WithCounter(_)
-        | Filter::Tapped
-        | Filter::Token
-        | Filter::PowerAtMost(_)
-        | Filter::ToughnessAtMost(_)
-        | Filter::ManaValueAtMostX
-        | Filter::Keywords(_)
-        | Filter::ManaValueAtMostPower
-        | Filter::ManaValueIs(_)
-        | Filter::ManaValueAtMostOf(_)
-        | Filter::SameNameAs(_)
-        | Filter::HasChosenName
-        | Filter::InZone(_) => false,
-        Filter::Not(filter) => of_a_spells_characteristics(*filter),
-        Filter::All(filters) | Filter::AnyOf(filters) => filters
-            .iter()
-            .all(|&filter| of_a_spells_characteristics(filter)),
     }
 }
 

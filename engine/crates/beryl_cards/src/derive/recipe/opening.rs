@@ -6,6 +6,7 @@ use beryl_card::{
 };
 use beryl_engine::{DecisionKind, TurnStep, Zone};
 use beryl_scenario::{Action, P0, P1, Permanent, Scenario};
+use beryl_scenario_types::ME;
 
 use super::{CombatAction, Recipe, players};
 use crate::derive::play::Stimulus;
@@ -382,6 +383,33 @@ pub(super) fn open_recipe(def: &'static CardDef, place: Place, recipe: Recipe) -
             }
             if player == P1 {
                 out.permanent(player, names::ISLAND);
+                out.permanent(player, names::ISLAND);
+            }
+            out
+        }
+        Recipe::CastAfterNaming {
+            player,
+            extra,
+            named,
+        } => {
+            let card = props::VANILLA.card;
+            let chosen = if named { card } else { props::FLIER.card };
+            let spell = if named {
+                "the chosen spell"
+            } else {
+                "a spell with another name"
+            };
+            let cast = if player == P0 {
+                "cast"
+            } else {
+                "have the opponent cast"
+            };
+            let mut out = Opening::new(def, place, format!("{cast} {spell}"));
+            out.cast(def, P0, source);
+            out.stimuli.push(Stimulus::Act(ME.names(chosen)));
+            out.own_turn(player);
+            out.cast(def, player, card);
+            for _ in 0..extra {
                 out.permanent(player, names::ISLAND);
             }
             out

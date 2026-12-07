@@ -5,9 +5,9 @@ use std::cell::RefCell;
 
 use beryl_card::mana::Kinds;
 use beryl_card::{
-    Ability, AbilityKind, Amount, Behavior, CardDef, CastNumber, Comparison, Condition,
+    Ability, AbilityKind, Amount, Behavior, CardDef, CastNumber, ChosenKind, Comparison, Condition,
     CounterKind, Designation, Draws, Effect, Filter, Governed, Modification, Node, Objects,
-    Players, Replaced, Rewrite, Seat, Subject, TargetKind, Trigger, TriggerEvent,
+    Players, Replaced, Rewrite, Seat, SpellCost, Subject, TargetKind, Trigger, TriggerEvent,
 };
 use beryl_engine::{TurnStep, Zone, filter::is_for};
 use beryl_scenario::{Counters, Live, P0, P1};
@@ -37,6 +37,11 @@ enum Recipe {
     Chapter(u8),
     ClassLevel(u8),
     Cast(Seat, Filter, Zone, u8),
+    CastAfterNaming {
+        player: Seat,
+        extra: u8,
+        named: bool,
+    },
     PlayLand(Seat, Filter),
     Draw(Seat),
     DrawFromShortLibrary(Seat),
@@ -378,6 +383,9 @@ fn recipes(def: &'static CardDef, place: Place) -> Vec<Recipe> {
         Place::Mana(..) => return vec![],
     };
     let mut recipes = Vec::new();
+    if place == Place::Hand {
+        named_cost_recipes(face.abilities, &mut recipes);
+    }
     for (index, ability) in face.abilities.iter().enumerate() {
         recipes.extend(attacker_target_recipes(place, ability, index));
         if place == Place::Hand
@@ -454,6 +462,41 @@ fn recipes(def: &'static CardDef, place: Place) -> Vec<Recipe> {
         }
     }
     unique
+}
+
+/// Exercises a named cost after the spell enters and its controller chooses the name.
+fn named_cost_recipes(abilities: &[Ability], recipes: &mut Vec<Recipe>) {
+    if !abilities.iter().any(|ability| {
+        ability.replacement().is_some_and(|replacement| {
+            matches!(
+                replacement.rewrite,
+                Rewrite::Choose(ChosenKind::CardName, None)
+            )
+        })
+    }) {
+        return;
+    }
+    for rule in abilities.iter().filter_map(Ability::rule) {
+        if let Governed::SpellCosts {
+            spells: Filter::HasChosenName,
+            change,
+        } = rule.what
+        {
+            let extra = match change {
+                SpellCost::More(n) | SpellCost::AtLeast(n) => n,
+                SpellCost::Less(_) | SpellCost::LessBy(_) => 0,
+            };
+            for &player in players(rule.players) {
+                for named in [true, false] {
+                    recipes.push(Recipe::CastAfterNaming {
+                        player,
+                        extra,
+                        named,
+                    });
+                }
+            }
+        }
+    }
 }
 
 fn rule_and_layer_recipes(ability: &Ability, place: Place, recipes: &mut Vec<Recipe>) {
