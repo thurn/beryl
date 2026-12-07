@@ -268,7 +268,7 @@ fn entry(words: &str, index: u16, chosen: bool) -> Element {
     element.text = Some(words.to_owned());
     element.style.text = type_style::ENTRY;
     element.style.text_align = kit_ui::element::TextAlign::Center;
-    element.style.padding = [0.0, size::ENTRY_PADDING, 0.0, size::ENTRY_PADDING];
+    element.style.padding = [space::S, size::ENTRY_PADDING, space::S, size::ENTRY_PADDING];
     let (face, rim) = if chosen {
         (color::ENTRY_CHOSEN, color::GOLD)
     } else {
@@ -276,7 +276,7 @@ fn entry(words: &str, index: u16, chosen: bool) -> Element {
     };
     element
         .min_width(size::ENTRY_MIN_WIDTH)
-        .height(size::ENTRY_HEIGHT)
+        .min_height(size::ENTRY_HEIGHT)
         .radius(size::ENTRY_HEIGHT / 2.0)
         .background(face)
         .border((rim, size::TRAY_PILE_BORDER))
