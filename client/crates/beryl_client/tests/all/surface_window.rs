@@ -42,6 +42,7 @@ fn computer_client(name: &str) -> *mut BerylClient {
         handoff: std::ptr::null(),
         handoff_len: 0,
         wake_generation: 0,
+        channel: std::ptr::null(),
     };
     // SAFETY: the config's strings live for the call.
     let app = unsafe { beryl_client_new(&raw const config) };

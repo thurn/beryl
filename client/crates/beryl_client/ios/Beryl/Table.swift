@@ -77,7 +77,7 @@ final class TableController: UIViewController {
                                 },
                                 context: context,
                                 mode: UInt32(BERYL_MODE_MOBILE), version_dir: nil, handoff: nil,
-                                handoff_len: 0, wake_generation: 0)
+                                handoff_len: 0, wake_generation: 0, channel: nil)
                             return beryl_client_new(&config)
                         }
                     }

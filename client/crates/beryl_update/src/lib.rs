@@ -41,7 +41,9 @@ pub mod verify;
 pub use crate::assemble::{assemble, link_or_copy};
 pub use crate::atomic::write_atomic;
 pub use crate::cleanup::{Cleanup, cleanup};
-pub use crate::current::{Accepted, Current, FORMAT};
+pub use crate::current::{
+    Accepted, CANARY_CHANNEL, Current, FORMAT, PUBLIC_CHANNEL, followed_channel,
+};
 pub use crate::key::{Keys, PublicKey, RELEASE_PUBLIC_KEY};
 pub use crate::launches::{Launch, Launches};
 pub use crate::manifest::{MANIFEST_FORMAT, Manifest, Refusal};

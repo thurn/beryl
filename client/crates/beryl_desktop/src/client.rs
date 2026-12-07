@@ -30,6 +30,8 @@ pub struct Start<'a> {
     pub wake: &'static WakeCell,
     /// What the previous version's `beryl_client_handoff` gave, to resume from.
     pub handoff: Option<&'a [u8]>,
+    /// The update channel the host follows, or `None` when not installed by the updater.
+    pub channel: Option<&'a str>,
 }
 
 /// A started client. Its pointer is NULL once it has been closed.
@@ -54,6 +56,7 @@ impl Client {
         let data_dir = path(start.data_dir)?;
         let version_dir = start.version_dir.map(path).transpose()?;
         let fixture = start.fixture.map(c_string).transpose()?;
+        let channel = start.channel.map(c_string).transpose()?;
         let config = BerylConfig {
             size: size_of::<BerylConfig>() as u32,
             fixture: fixture
@@ -76,6 +79,9 @@ impl Client {
                 .handoff
                 .map_or(0, |bytes| u32::try_from(bytes.len()).unwrap_or(0)),
             wake_generation: start.wake.generation(),
+            channel: channel
+                .as_ref()
+                .map_or(std::ptr::null(), |text| text.as_ptr()),
         };
         // SAFETY: the config is whole, its strings and handoff live for the call, and `wake` may be called
         // with the leaked context from any thread for the life of the process.
@@ -280,6 +286,7 @@ pub struct Libraries<'a, A> {
     pub fixture: Option<&'a str>,
     pub display_hz: f32,
     pub wake: &'static WakeCell,
+    pub channel: Option<&'a str>,
     /// Whether a library must report the commit of the folder it was loaded from. Only a test
     /// build checks this, since a release library's embedded commit is not part of what the
     /// signed manifest vouches for.
@@ -341,6 +348,7 @@ impl<A: FnMut(&mut Client) -> Result<(), String>> Library for Libraries<'_, A> {
                 display_hz: self.display_hz,
                 wake: self.wake,
                 handoff,
+                channel: self.channel,
             },
         )
     }

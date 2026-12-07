@@ -44,6 +44,7 @@ pub struct Launch {
     pub version: Version,
     pub seed: Option<crate::library::SeedAnchor>,
     pub fixture: Option<String>,
+    pub channel: Option<String>,
 }
 
 /// What the library draws into: the view's `CAMetalLayer` on macOS, and the window itself
@@ -141,6 +142,7 @@ impl App {
                 display_hz,
                 wake: self.wake,
                 handoff: None,
+                channel: launch.channel.as_deref(),
             },
         )?;
         #[cfg_attr(not(target_os = "macos"), expect(unused_mut, reason = "macOS samples"))]
@@ -269,6 +271,7 @@ impl Running {
             fixture: launch.fixture.as_deref(),
             display_hz,
             wake,
+            channel: launch.channel.as_deref(),
             check_commit: false,
             attach: |client: &mut Client| attach(client, window, translator, surface),
         };

@@ -156,6 +156,7 @@ fn play_and_press(dir: &Path, points: &[Vec2]) {
         handoff: std::ptr::null(),
         handoff_len: 0,
         wake_generation: 0,
+        channel: std::ptr::null(),
     };
     // SAFETY: the config's strings live for the call, and the callback's sender outlives the
     // app, which is closed below.

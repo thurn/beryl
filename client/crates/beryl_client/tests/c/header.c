@@ -68,6 +68,7 @@ static BerylConfig config_for(const char *data_dir) {
     config.handoff = NULL;
     config.handoff_len = 0;
     config.wake_generation = 0;
+    config.channel = NULL;
     return config;
 }
 

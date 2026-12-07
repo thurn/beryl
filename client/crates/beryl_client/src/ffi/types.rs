@@ -99,6 +99,9 @@ pub struct BerylConfig {
     /// Passed back as the second argument of every call of `wake`, so that a host which has
     /// replaced the library can ignore a late wake from the one before.
     pub wake_generation: u64,
+    /// The update channel the host follows (`"public"` or `"canary"`), a UTF-8 C string, or NULL
+    /// for a build that was not installed by the updater.
+    pub channel: *const c_char,
 }
 
 /// The parts of the surface that system bars or a notch cover, in points.

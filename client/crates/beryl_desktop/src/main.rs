@@ -98,7 +98,7 @@ fn options(arguments: impl IntoIterator<Item = String>) -> Result<Options, Strin
 }
 
 /// The release channels an install can follow.
-const CHANNELS: [&str; 2] = ["public", "canary"];
+const CHANNELS: [&str; 2] = [beryl_update::PUBLIC_CHANNEL, beryl_update::CANARY_CHANNEL];
 
 /// A release build ignores flags it does not know.
 #[cfg(not(feature = "test-hooks"))]
@@ -173,6 +173,7 @@ fn run() -> Result<(), String> {
     // The launch to mark in the launch log once it has run, when the guard chose the version.
     let mut guarded = None;
     let (source, seed) = choose_source(&validator, &options, &mut guarded)?;
+    let channel = followed_channel(&Layout::new(&data_dir), &source, options.channel.as_deref());
     let validated = validator.validate(&source)?;
     let api = Api::load(&validated)?;
     let version = Version {
@@ -192,6 +193,7 @@ fn run() -> Result<(), String> {
             options.fixture.as_deref(),
             offscreen::Plan {
                 seed,
+                channel,
                 for_ms: options.for_ms.unwrap_or(2000),
                 layer: options.layer,
                 swap_to: options.swap_to,
@@ -206,6 +208,7 @@ fn run() -> Result<(), String> {
             version,
             seed,
             fixture: options.fixture,
+            channel,
         })
     };
     // A short clean quit ends the run of crashes.
@@ -275,6 +278,31 @@ fn choose_source(
     Ok((source, Some(anchor)))
 }
 
+/// The update channel this launch follows, or `None` when the library was loaded explicitly
+/// rather than installed by the updater.
+#[cfg_attr(
+    not(feature = "test-hooks"),
+    expect(
+        clippy::unnecessary_wraps,
+        reason = "test-hooks returns None for an explicit library"
+    )
+)]
+fn followed_channel(layout: &Layout, source: &Source, requested: Option<&str>) -> Option<String> {
+    #[cfg(feature = "test-hooks")]
+    if matches!(source, Source::Explicit(_)) {
+        return None;
+    }
+    let _ = source;
+    let current = beryl_update::Current::read(&layout.current_file())
+        .ok()
+        .flatten();
+    Some(
+        requested
+            .unwrap_or_else(|| beryl_update::followed_channel(current.as_ref()))
+            .to_owned(),
+    )
+}
+
 /// Marks the launch as having survived once [`guard::CRASH_WINDOW`] has passed,
 /// from a thread of its own, so that the window's loop is not involved. If the process dies
 /// first, the entry stays unmarked and counts as a crash.
@@ -312,6 +340,7 @@ mod offscreen {
     /// How long to run, and the swap to make on the way.
     pub struct Plan {
         pub seed: Option<crate::library::SeedAnchor>,
+        pub channel: Option<String>,
         pub for_ms: u64,
         /// On macOS, attach a standalone `CAMetalLayer` with no window instead of offscreen.
         pub layer: bool,
@@ -390,6 +419,7 @@ mod offscreen {
                 display_hz: HZ,
                 wake: cell,
                 handoff: None,
+                channel: run.channel.as_deref(),
             },
         )?;
         target.attach(&mut client)?;
@@ -401,6 +431,7 @@ mod offscreen {
             fixture,
             display_hz: HZ,
             wake: cell,
+            channel: run.channel.as_deref(),
             check_commit: true,
             attach: |client: &mut Client| target.attach(client),
         };
@@ -495,5 +526,30 @@ mod tests {
         let key = parse(&["--public-key", "/tmp/pub.key", "--offscreen"]).unwrap();
         assert_eq!(key.public_key, Some(PathBuf::from("/tmp/pub.key")));
         assert!(parse(&["--public-key"]).is_err());
+    }
+
+    #[test]
+    fn followed_channel_reads_current_json_and_returns_none_for_explicit_library() {
+        let scratch = support::Scratch::new("followed-channel");
+        let layout = Layout::new(scratch.path());
+        let seed = Source::Seed(crate::library::SeedAnchor {
+            library_dir: scratch.path().to_path_buf(),
+            version_dir: scratch.path().to_path_buf(),
+        });
+        assert_eq!(
+            followed_channel(&layout, &seed, None).as_deref(),
+            Some("public")
+        );
+        let canary = beryl_update::Current::new("abc".into(), 1, "canary".into());
+        std::fs::create_dir_all(layout.root()).unwrap();
+        canary.write(&layout.current_file()).unwrap();
+        assert_eq!(
+            followed_channel(&layout, &seed, None).as_deref(),
+            Some("canary")
+        );
+        assert_eq!(
+            followed_channel(&layout, &Source::Explicit(PathBuf::from("/l.dylib")), None),
+            None
+        );
     }
 }

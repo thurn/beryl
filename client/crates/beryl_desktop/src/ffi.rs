@@ -128,6 +128,7 @@ pub struct BerylConfig {
     pub handoff: *const u8,
     pub handoff_len: u32,
     pub wake_generation: u64,
+    pub channel: *const c_char,
 }
 
 #[repr(C)]
@@ -464,7 +465,7 @@ mod tests {
     #[test]
     fn the_structs_have_the_headers_sizes() {
         // Sizes on a 64-bit target, as the header's fields lay out in C.
-        assert_eq!(size_of::<BerylConfig>(), 120);
+        assert_eq!(size_of::<BerylConfig>(), 128);
         assert_eq!(size_of::<BerylWake>(), 24);
         assert_eq!(size_of::<BerylPointer>(), 36);
         assert_eq!(size_of::<BerylKey>(), 12);

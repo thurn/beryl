@@ -482,3 +482,32 @@ fn queue_reports_spools_a_saved_bug_report_even_with_switches_off() {
     assert_eq!(item.headers.get("commit").map(String::len), Some(40));
     assert_eq!(item.headers.get("install"), None);
 }
+
+#[test]
+fn a_client_given_canary_channel_reports_canary_as_the_environment() {
+    let _guard = super::write_failures::hook_lock();
+    let data = data_dir("channel-canary");
+    let settings = logs_on();
+    let mut hooks = Hooks::start_on_channel(
+        data.0.clone(),
+        Some(&settings),
+        unreachable(),
+        Some("canary"),
+    );
+    hooks.input(&Input::Failure(Failure::SaveNotRestored));
+    let events = error_events(&hooks);
+    assert_eq!(events.len(), 2);
+    assert!(events.iter().all(|event| event["channel"] == "canary"));
+}
+
+#[test]
+fn a_client_given_no_channel_reports_development_as_the_environment() {
+    let _guard = super::write_failures::hook_lock();
+    let data = data_dir("channel-none");
+    let settings = logs_on();
+    let mut hooks = Hooks::start_on_channel(data.0.clone(), Some(&settings), unreachable(), None);
+    hooks.input(&Input::Failure(Failure::SaveNotRestored));
+    let events = error_events(&hooks);
+    assert_eq!(events.len(), 2);
+    assert!(events.iter().all(|event| event["channel"] == "development"));
+}

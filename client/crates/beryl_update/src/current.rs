@@ -8,6 +8,23 @@ use serde_json::{Map, Value};
 
 use crate::atomic::write_atomic;
 
+/// The public release channel.
+pub const PUBLIC_CHANNEL: &str = "public";
+
+/// The canary release channel.
+pub const CANARY_CHANNEL: &str = "canary";
+
+/// The update channel an installed copy follows: `canary` when `current` names it, and
+/// `public` otherwise.
+#[must_use]
+pub fn followed_channel(current: Option<&Current>) -> &'static str {
+    if current.is_some_and(|current| current.channel == CANARY_CHANNEL) {
+        CANARY_CHANNEL
+    } else {
+        PUBLIC_CHANNEL
+    }
+}
+
 /// The format of `current.json` this build writes. It rises only for a change an older reader
 /// cannot ignore; a new field alone does not raise it, since readers keep fields they do not know.
 pub const FORMAT: u32 = 1;
@@ -213,5 +230,16 @@ mod tests {
         assert!(Current::read(&path).is_err());
         std::fs::write(&path, "{\"format\": 1, \"curr").unwrap();
         assert!(Current::read(&path).is_err());
+    }
+
+    #[test]
+    fn followed_channel_defaults_to_public_unless_current_names_canary() {
+        assert_eq!(followed_channel(None), PUBLIC_CHANNEL);
+        assert_eq!(followed_channel(Some(&sample())), PUBLIC_CHANNEL);
+        let mut canary = sample();
+        canary.channel = CANARY_CHANNEL.to_owned();
+        assert_eq!(followed_channel(Some(&canary)), CANARY_CHANNEL);
+        canary.channel = "other".to_owned();
+        assert_eq!(followed_channel(Some(&canary)), PUBLIC_CHANNEL);
     }
 }

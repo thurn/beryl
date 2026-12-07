@@ -55,9 +55,49 @@ pub(crate) enum Place {
     Mobile {
         data_dir: PathBuf,
         installed: Option<Box<Installed>>,
+        channel: Option<String>,
     },
     /// A desktop, run as the whole app (`BERYL_MODE_COMPUTER`).
     Computer(Box<Computer>),
+}
+
+impl Place {
+    fn into_parts(
+        self,
+    ) -> (
+        beryl_shell::Dirs,
+        PathBuf,
+        Option<Installed>,
+        crate::tier::Pending,
+        Option<swap::SwapWatch>,
+        Option<String>,
+    ) {
+        match self {
+            Place::Mobile {
+                data_dir,
+                installed,
+                channel,
+            } => (
+                super::installed::mobile_dirs(&data_dir),
+                data_dir,
+                installed.map(|installed| *installed),
+                Rc::default(),
+                None,
+                channel,
+            ),
+            Place::Computer(computer) => {
+                let Computer {
+                    dirs,
+                    log_dir,
+                    installed,
+                    tier,
+                    swap,
+                    channel,
+                } = *computer;
+                (dirs, log_dir, Some(installed), tier, swap, channel)
+            }
+        }
+    }
 }
 
 /// The desktop app, as the C functions start it.
@@ -73,6 +113,8 @@ pub(crate) struct Computer {
     pub(crate) tier: crate::tier::Pending,
     /// Watches for safe moments to request a library swap, when the updater is running.
     pub(crate) swap: Option<swap::SwapWatch>,
+    /// The update channel the host follows, or `None` when not installed by the updater.
+    pub(crate) channel: Option<String>,
 }
 
 /// The feed of an app that plays a live game: the session thread keeps its replays and its
@@ -86,34 +128,14 @@ pub(crate) fn surface_live_feed(
     resume: Option<crate::audio::Position>,
     inbox: Inbox,
 ) -> Box<dyn Feed> {
-    let (dirs, log_dir, installed, tier, swap) = match place {
-        Place::Mobile {
-            data_dir,
-            installed,
-        } => (
-            super::installed::mobile_dirs(&data_dir),
-            data_dir,
-            installed.map(|installed| *installed),
-            Rc::default(),
-            None,
-        ),
-        Place::Computer(computer) => {
-            let Computer {
-                dirs,
-                log_dir,
-                installed,
-                tier,
-                swap,
-            } = *computer;
-            (dirs, log_dir, Some(installed), tier, swap)
-        }
-    };
+    let (dirs, log_dir, installed, tier, swap, channel) = place.into_parts();
     journal::open_player_dirs(&dirs);
     journal::report_write_failures(inbox.clone());
     let telemetry = telemetry::Hooks::for_surface(
         dirs.data.clone(),
         installed.as_ref().and_then(|app| app.settings.as_ref()),
         stand_in.is_some(),
+        channel.as_deref(),
     );
     let replays = telemetry.replays();
     let calibrate = installed.is_some() && stand_in.is_none();

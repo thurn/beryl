@@ -256,6 +256,7 @@ fn computer_config(sender: &Sender<u64>, version_dir: *const std::ffi::c_char) -
         handoff: std::ptr::null(),
         handoff_len: 0,
         wake_generation: 0,
+        channel: std::ptr::null(),
     }
 }
 

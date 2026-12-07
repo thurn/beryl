@@ -42,6 +42,8 @@ pub(super) struct Start {
     pub(super) wake_enabled: Arc<AtomicBool>,
     /// The state the previous version of the library handed over (`beryl_client_handoff`).
     pub(super) handoff: Option<serde_json::Value>,
+    /// The update channel the host follows, or `None` when not installed by the updater.
+    pub(super) channel: Option<String>,
 }
 
 /// The host's wake callback, its context and the generation it is called with.
@@ -84,6 +86,7 @@ impl BerylClient {
             wake,
             wake_enabled,
             handoff,
+            channel,
         } = start;
         let dirs = computer
             .then(|| computer_dirs(data_dir.as_deref()))
@@ -136,22 +139,9 @@ impl BerylClient {
                 })
             }
             None => NativeSurface::new(client, display_hz, wake, |inbox| {
-                let place = match (dirs, installed) {
-                    (Some(dirs), Some(installed)) => {
-                        inbox.send(platform());
-                        Place::Computer(Box::new(Computer {
-                            dirs,
-                            log_dir,
-                            installed,
-                            tier,
-                            swap,
-                        }))
-                    }
-                    (_, installed) => Place::Mobile {
-                        data_dir,
-                        installed: installed.map(Box::new),
-                    },
-                };
+                let place = live_place(
+                    dirs, installed, data_dir, log_dir, tier, swap, channel, &inbox,
+                );
                 surface_live_feed(place, stand_in, display_hz, resume, inbox)
             }),
         };
@@ -178,6 +168,40 @@ impl BerylClient {
             #[cfg(target_os = "android")]
             window: None,
         })
+    }
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "assembles Place::Computer or Place::Mobile from BerylClient::new"
+)]
+fn live_place(
+    dirs: Option<beryl_shell::Dirs>,
+    installed: Option<Installed>,
+    data_dir: PathBuf,
+    log_dir: PathBuf,
+    tier: crate::tier::Pending,
+    swap: Option<crate::app::swap::SwapWatch>,
+    channel: Option<String>,
+    inbox: &beryl_host::Inbox,
+) -> Place {
+    match (dirs, installed) {
+        (Some(dirs), Some(installed)) => {
+            inbox.send(platform());
+            Place::Computer(Box::new(Computer {
+                dirs,
+                log_dir,
+                installed,
+                tier,
+                swap,
+                channel,
+            }))
+        }
+        (_, installed) => Place::Mobile {
+            data_dir,
+            installed: installed.map(Box::new),
+            channel,
+        },
     }
 }
 
@@ -345,7 +369,7 @@ pub unsafe extern "C" fn beryl_client_new(config: *const BerylConfig) -> *mut Be
             return std::ptr::null_mut();
         }
         // SAFETY: the host passes strings that live for the call, as documented.
-        let (fixture, data_dir, version_dir, stand_in, stand_in_deck, stand_in_opponent) = unsafe {
+        let (fixture, data_dir, version_dir, stand_in, stand_in_deck, stand_in_opponent, channel) = unsafe {
             (
                 optional(config.fixture),
                 optional(config.data_dir),
@@ -353,8 +377,10 @@ pub unsafe extern "C" fn beryl_client_new(config: *const BerylConfig) -> *mut Be
                 optional(config.stand_in),
                 optional(config.stand_in_deck),
                 optional(config.stand_in_opponent),
+                optional(config.channel),
             )
         };
+        let channel = channel.filter(|channel| !channel.is_empty());
         if let Some(dir) = version_dir.as_deref() {
             // The audio thread finds its files through this folder, so a missing one is
             // reported once here rather than as a silent app.
@@ -393,6 +419,7 @@ pub unsafe extern "C" fn beryl_client_new(config: *const BerylConfig) -> *mut Be
             wake,
             wake_enabled,
             handoff,
+            channel,
         })
     })
 }

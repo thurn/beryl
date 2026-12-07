@@ -27,10 +27,10 @@ from . import paths
 # build must not see them.
 DEVELOPER_PREFIX = "BERYL_BUNDLE_BUGS_"
 # A release is built only from its commit: every `BERYL_` variable other than `BERYL_COMMIT` (such
-# as the developer-only ones above, or `BERYL_CHANNEL`, which the game reads at compile time) is
-# dropped, and so are the variables that add compiler flags, change the release profile, or run
-# another program in rustc's place. Cargo's own settings (`CARGO_HOME`, `PATH`, a cross target's
-# linker, the SDK variables) are kept.
+# as the developer-only ones above, or a stray `BERYL_CHANNEL`) is dropped, and so are the
+# variables that add compiler flags, change the release profile, or run another program in rustc's
+# place. Cargo's own settings (`CARGO_HOME`, `PATH`, a cross target's linker, the SDK variables)
+# are kept.
 PROJECT_PREFIX = "BERYL_"
 COMPILER_PREFIXES = ("CARGO_PROFILE_",)
 COMPILER_SUFFIXES = ("RUSTFLAGS", "RUSTDOCFLAGS")

@@ -469,11 +469,7 @@ impl Poller {
         if let Some(current) = &current {
             self.shared.apply_bad_list(current, &self.config.sha);
         }
-        let channel = if current.is_some_and(|current| current.channel == "canary") {
-            "canary"
-        } else {
-            "public"
-        };
+        let channel = crate::followed_channel(current.as_ref());
         let url = format!(
             "{}/channel/{channel}/{}.json",
             self.config.origin, self.config.platform

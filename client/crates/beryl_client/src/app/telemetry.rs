@@ -64,12 +64,9 @@ use matches::{PendingMatch, StartedGame, game_finished_event};
 use timing::Timing;
 pub use timing::overlay_shown;
 
-/// The update channel crash reports name as their environment and analytics events carry. The
-/// release pipeline sets `BERYL_CHANNEL`; a build made any other way is `development`.
-const CHANNEL: &str = match option_env!("BERYL_CHANNEL") {
-    Some(channel) => channel,
-    None => "development",
-};
+/// The environment name crash reports and analytics events carry for a build that was not
+/// installed by the updater (a developer build, a phone build, or an explicit library).
+const DEVELOPMENT_CHANNEL: &str = "development";
 
 /// The crash handler and its monitor process, which exist only on the desktop: the phones report
 /// Rust panics only.
@@ -164,7 +161,25 @@ impl Hooks {
     /// when there are none), sending to `urls`, and reports panics into its spool.
     #[must_use]
     pub fn start(data: PathBuf, settings: Option<&Settings>, urls: Urls) -> Self {
-        Self::start_with_clock(data, settings, urls, Arc::new(SystemClock::default()))
+        Self::start_on_channel(data, settings, urls, None)
+    }
+
+    /// [`Hooks::start`] with the update channel `channel` the host follows, or `development`
+    /// when `None`.
+    #[must_use]
+    pub fn start_on_channel(
+        data: PathBuf,
+        settings: Option<&Settings>,
+        urls: Urls,
+        channel: Option<&str>,
+    ) -> Self {
+        Self::start_with(
+            data,
+            settings,
+            urls,
+            Arc::new(SystemClock::default()),
+            channel,
+        )
     }
 
     /// [`Hooks::start`] using `clock` for both the uploader and the feed's match and prompt
@@ -176,6 +191,19 @@ impl Hooks {
         urls: Urls,
         clock: Arc<dyn Clock>,
     ) -> Self {
+        Self::start_with(data, settings, urls, clock, None)
+    }
+
+    fn start_with(
+        data: PathBuf,
+        settings: Option<&Settings>,
+        urls: Urls,
+        clock: Arc<dyn Clock>,
+        channel: Option<&str>,
+    ) -> Self {
+        let channel = channel
+            .filter(|channel| !channel.is_empty())
+            .unwrap_or(DEVELOPMENT_CHANNEL);
         let consent = settings.map(consent).unwrap_or_default();
         let last_run_clean = !marker(&data).exists();
         let scrubber = beryl_shell::Scrubber::for_machine(&data);
@@ -191,10 +219,10 @@ impl Hooks {
         let timing = Timing::new(telemetry.match_tenths(), clock);
         let commit = env!("BERYL_COMMIT");
         let mut facts = Facts::machine();
-        facts.set_build(commit, CHANNEL);
+        facts.set_build(commit, channel);
         let reporter = telemetry.report_crashes(CrashReports {
             commit: commit.to_owned(),
-            channel: CHANNEL.to_owned(),
+            channel: channel.to_owned(),
             facts,
             scrub: Arc::new(move |value| scrubber.scrub_json(value)),
             recent: Arc::new(|| {
@@ -205,7 +233,7 @@ impl Hooks {
             }),
         });
         telemetry.update_facts(|facts| {
-            facts.set_build(commit, CHANNEL);
+            facts.set_build(commit, channel);
             facts.set_input_kind("mouse");
             if let Some(settings) = settings {
                 facts.set_locale(settings.locale.unwrap_or_default().word());
@@ -284,13 +312,18 @@ impl Hooks {
     #[expect(clippy::unused_self, reason = "no monitor of native crashes runs here")]
     fn update_native(&self) {}
 
-    /// A live surface's telemetry uses the settings it loaded at startup. A stand-in game,
-    /// which an agent plays, has none.
-    pub(super) fn for_surface(data: PathBuf, settings: Option<&Settings>, stand_in: bool) -> Self {
+    /// A live surface's telemetry uses the settings it loaded at startup and the update channel
+    /// the host follows. A stand-in game, which an agent plays, has none.
+    pub(super) fn for_surface(
+        data: PathBuf,
+        settings: Option<&Settings>,
+        stand_in: bool,
+        channel: Option<&str>,
+    ) -> Self {
         if stand_in {
             return Self::off();
         }
-        Self::start(data, settings, Urls::from_constants())
+        Self::start_on_channel(data, settings, Urls::from_constants(), channel)
     }
 
     /// The telemetry, when the run has one.

@@ -188,6 +188,7 @@ fn replay_config(data_dir: &CString) -> BerylConfig {
         handoff: std::ptr::null(),
         handoff_len: 0,
         wake_generation: 0,
+        channel: std::ptr::null(),
     }
 }
 

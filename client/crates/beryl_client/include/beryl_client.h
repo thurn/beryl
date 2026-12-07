@@ -100,6 +100,9 @@ typedef struct {
     /* Passed to every call of wake, so that a host which has replaced the library
      * can tell a late wake from the one before. */
     uint64_t wake_generation;
+    /* The update channel the host follows ("public" or "canary"), UTF-8, or NULL
+     * for a build that was not installed by the updater. */
+    const char *channel;
 } BerylConfig;
 
 /* The parts of the surface that system bars or a notch cover, in points. */

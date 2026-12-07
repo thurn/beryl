@@ -139,6 +139,7 @@ fn run_client_cycle(dir: &Path, generation: u64) {
         handoff: std::ptr::null(),
         handoff_len: 0,
         wake_generation: generation,
+        channel: std::ptr::null(),
     };
     // SAFETY: `config` and its strings live for the call, and `recorder` outlives `close`.
     let app = unsafe { beryl_client_new(&raw const config) };
@@ -273,6 +274,7 @@ fn closing_a_failed_client_stops_all_workers_and_wakes() {
         handoff: std::ptr::null(),
         handoff_len: 0,
         wake_generation: generation,
+        channel: std::ptr::null(),
     };
     // SAFETY: `config` and its strings live for the call, and `recorder` outlives `close`.
     let app = unsafe { beryl_client_new(&raw const config) };

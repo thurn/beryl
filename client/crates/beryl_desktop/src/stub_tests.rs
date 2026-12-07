@@ -38,6 +38,7 @@ fn ok_stub_loads_and_runs_frames() {
             display_hz: 60.0,
             wake: test_wake(),
             handoff: None,
+            channel: None,
         },
     )
     .expect("start ok stub");
@@ -73,6 +74,7 @@ fn null_start_stub_fails_to_start() {
             display_hz: 60.0,
             wake: test_wake(),
             handoff: None,
+            channel: None,
         },
     );
     assert!(result.is_err(), "null_start stub should return NULL");
@@ -92,6 +94,7 @@ fn abort_frame_stub_aborts_child_process() {
                 display_hz: 60.0,
                 wake: test_wake(),
                 handoff: None,
+                channel: None,
             },
         )
         .expect("start abort_frame stub");
@@ -391,6 +394,7 @@ fn live_swap_and_reload_validate_before_loading_and_fall_back_on_tampered_target
             display_hz: 60.0,
             wake,
             handoff: None,
+            channel: None,
         },
     )
     .expect("start old");
@@ -411,6 +415,7 @@ fn live_swap_and_reload_validate_before_loading_and_fall_back_on_tampered_target
         fixture: None,
         display_hz: 60.0,
         wake,
+        channel: None,
         check_commit: false,
         attach: |client: &mut Client| client.offscreen(800, 600),
     };
