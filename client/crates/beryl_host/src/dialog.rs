@@ -3,8 +3,8 @@
 //! error, which nobody sees when the app was not started from a terminal.
 //!
 //! `error` shows a modal alert with one OK button: `NSAlert` on macOS, `zenity` or `kdialog`
-//! on Linux, and the Windows implementation in the `windows` module. Elsewhere, and whenever a
-//! dialog must not be shown, it prints the error to standard error instead.
+//! on Linux, and `MessageBoxW` on Windows. Elsewhere, and whenever a dialog must not be
+//! shown, it prints the error to standard error instead.
 
 /// The environment variable that stops `error` from showing a dialog, so that a test or an
 /// agent's run never waits on a modal nobody can dismiss. Tests and `just smoke` set it.
@@ -108,12 +108,36 @@ mod linux {
     }
 }
 
-/// The Windows dialog. Until it is written, it shows nothing, and `error` prints instead.
+/// The Windows dialog, shown with `MessageBoxW`.
 #[cfg(windows)]
 mod windows {
-    /// Shows the alert, and gives whether it was shown.
-    pub(super) fn show(_title: &str, _text: &str) -> bool {
-        false
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
+
+    /// Encodes `text` as a NUL-terminated UTF-16 string for Win32 `W` functions, dropping any
+    /// embedded NULs so the dialog text is not cut short.
+    pub(super) fn to_wide(text: &str) -> Vec<u16> {
+        text.encode_utf16()
+            .filter(|&unit| unit != 0)
+            .chain(std::iter::once(0))
+            .collect()
+    }
+
+    /// Shows a modal error dialog with one OK button, and gives whether Windows displayed it.
+    #[expect(unsafe_code, reason = "showing a native Win32 error dialog")]
+    pub(super) fn show(title: &str, text: &str) -> bool {
+        let title = to_wide(title);
+        let text = to_wide(text);
+        // SAFETY: `title` and `text` are NUL-terminated UTF-16 slices that outlive the call,
+        // and a null owner window is valid for `MessageBoxW`.
+        let result = unsafe {
+            MessageBoxW(
+                std::ptr::null_mut(),
+                text.as_ptr(),
+                title.as_ptr(),
+                MB_OK | MB_ICONERROR,
+            )
+        };
+        result != 0
     }
 }
 
@@ -158,5 +182,15 @@ mod tests {
     #[test]
     fn any_other_error_follows_the_general_sentence() {
         assert_eq!(friendly("disk full"), "Beryl could not start. disk full");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn wide_encoding_round_trips_non_ascii_text() {
+        let original = "Dandân — café";
+        let wide = super::windows::to_wide(original);
+        assert_eq!(wide.last().copied(), Some(0));
+        let decoded = String::from_utf16(&wide[..wide.len() - 1]).unwrap();
+        assert_eq!(decoded, original);
     }
 }

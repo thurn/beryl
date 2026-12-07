@@ -132,7 +132,8 @@ ndk-sys = "0.6.0"
 
 # Thread priorities (SetThreadPriority in src/threads.rs) and the system's preferred language
 # (GetUserDefaultLocaleName in src/language.rs, via Win32_Globalization). The animation preference
-# (SystemParametersInfoW in src/windows_motion.rs, via Win32_UI_WindowsAndMessaging) uses the same
-# bindings. These replace hand-written declarations of the Win32 functions.
+# (SystemParametersInfoW in src/windows_motion.rs) and the native error dialog (MessageBoxW in
+# src/dialog.rs, which replaces printing to a stream nobody sees) use Win32_UI_WindowsAndMessaging.
+# These replace hand-written declarations of the Win32 functions.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Globalization", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
