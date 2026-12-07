@@ -152,13 +152,11 @@ impl Daemon {
             server: own_server.clone(),
         }));
         let local = Arc::new(Mutex::new(base.open()?));
-        let mut server = Server::with_processes(
-            ctx.clone(),
-            registry,
-            Some(local),
-            crate::steps::global(),
-            None,
-        )?;
+        let steps = crate::steps::global();
+        let checkout = base.options.repo.clone();
+        steps
+            .measure_disk(move || crate::trees::volume_space(&checkout).map(|disk| disk.available));
+        let mut server = Server::with_processes(ctx.clone(), registry, Some(local), steps, None)?;
         server.add_hook(Box::new(ClaimHook(claims.clone())));
         let server = Arc::new(server);
         claims.watch_commands(server.clone());

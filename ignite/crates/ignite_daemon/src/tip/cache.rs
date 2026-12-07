@@ -181,6 +181,7 @@ impl TipVerifier {
                 ignite: self.ignite.clone(),
                 at: ctx.clock.now(),
                 bytes_freed: None,
+                disk: None,
                 compile_units: Vec::new(),
             })
             .collect();

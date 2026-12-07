@@ -34,6 +34,12 @@ fn insert_one(tx: &Transaction, record: &Record) -> Result<RecordId> {
     let bytes_freed = record
         .bytes_freed
         .map(|bytes| i64::try_from(bytes).unwrap_or(i64::MAX));
+    let disk = record
+        .disk
+        .as_ref()
+        .map(serde_json::to_string)
+        .transpose()
+        .map_err(|e| StoreError::Invalid(e.to_string()))?;
     let existing: Option<i64> = tx
         .query_row(
             "SELECT id FROM records
@@ -41,7 +47,7 @@ fn insert_one(tx: &Transaction, record: &Record) -> Result<RecordId> {
                AND ticket IS ?5 AND session IS ?6 AND tree IS ?7 AND family IS ?8
                AND queued_s = ?9 AND wall_s = ?10 AND cpu_s = ?11 AND instructions IS ?12
                AND peak_mb = ?13 AND outcome IS ?14 AND commit_sha IS ?15 AND ignite = ?16
-               AND bytes_freed IS ?17",
+               AND bytes_freed IS ?17 AND disk IS ?18",
             params![
                 record.machine.as_str(),
                 at,
@@ -60,6 +66,7 @@ fn insert_one(tx: &Transaction, record: &Record) -> Result<RecordId> {
                 record.commit.as_ref().map(ToString::to_string),
                 record.ignite,
                 bytes_freed,
+                disk,
             ],
             |row| row.get(0),
         )
@@ -70,8 +77,8 @@ fn insert_one(tx: &Transaction, record: &Record) -> Result<RecordId> {
     tx.execute(
         "INSERT INTO records (machine, ticket, session, tree, verb, class, family, queued_s,
                               wall_s, cpu_s, instructions, peak_mb, outcome, commit_sha,
-                              ignite, at, bytes_freed)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+                              ignite, at, bytes_freed, disk)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
         params![
             record.machine.as_str(),
             record.ticket.as_ref().map(ToString::to_string),
@@ -90,6 +97,7 @@ fn insert_one(tx: &Transaction, record: &Record) -> Result<RecordId> {
             record.ignite,
             at,
             bytes_freed,
+            disk,
         ],
     )?;
     let id = tx.last_insert_rowid();
@@ -122,7 +130,7 @@ fn insert_one(tx: &Transaction, record: &Record) -> Result<RecordId> {
 pub fn of_ticket(conn: &Connection, ticket: &str) -> Result<Vec<Record>> {
     let mut statement = conn.prepare(
         "SELECT id, machine, ticket, session, tree, verb, class, family, queued_s, wall_s, cpu_s,
-                instructions, peak_mb, outcome, commit_sha, ignite, at, bytes_freed
+                instructions, peak_mb, outcome, commit_sha, ignite, at, bytes_freed, disk
          FROM records WHERE ticket = ?1 ORDER BY id",
     )?;
     let rows = statement
@@ -171,6 +179,7 @@ struct RawRecord {
     ignite: String,
     at: String,
     bytes_freed: Option<i64>,
+    disk: Option<String>,
 }
 
 impl RawRecord {
@@ -193,6 +202,7 @@ impl RawRecord {
             ignite: row.get(15)?,
             at: row.get(16)?,
             bytes_freed: row.get(17)?,
+            disk: row.get(18)?,
         })
     }
 
@@ -215,6 +225,12 @@ impl RawRecord {
             ignite: self.ignite,
             at: Timestamp::parse(&self.at).map_err(|e| StoreError::Invalid(e.to_string()))?,
             bytes_freed: self.bytes_freed.and_then(|bytes| u64::try_from(bytes).ok()),
+            disk: self
+                .disk
+                .as_deref()
+                .map(serde_json::from_str)
+                .transpose()
+                .map_err(|e| StoreError::Invalid(e.to_string()))?,
             compile_units,
         })
     }
@@ -268,6 +284,9 @@ mod tests {
             ignite: "d97ed0e".into(),
             at: "2026-11-17T14:12:00.000Z".parse().unwrap(),
             bytes_freed: Some(42_000_000_000),
+            disk: Some(ignite_core::protocol::hub::DiskObservation::Progress {
+                min_free_bytes: Some(17_000_000_000),
+            }),
             compile_units: vec![CompileUnit {
                 crate_name: "crate_b".into(),
                 mode: "check".into(),

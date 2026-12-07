@@ -23,11 +23,22 @@ pub fn records(conn: &Connection, after: i64, limit: i64) -> Result<Vec<FleetRec
     let mut statement = conn.prepare(
         "SELECT r.id, r.machine, r.ticket, r.session, r.tree, r.verb, r.class, r.family,
                 r.queued_s, r.wall_s, r.cpu_s, r.instructions, r.peak_mb, r.outcome,
-                r.commit_sha, r.ignite, r.at, m.name, m.cores, r.bytes_freed
+                r.commit_sha, r.ignite, r.at, m.name, m.cores, r.bytes_freed, r.disk
          FROM records r LEFT JOIN machines m ON m.id = r.machine
          WHERE r.id > ?1 ORDER BY r.id LIMIT ?2",
     )?;
     let rows = statement.query_map(params![after, limit], |row| {
+        let disk = row
+            .get::<_, Option<String>>(20)?
+            .map(|value| serde_json::from_str(&value))
+            .transpose()
+            .map_err(|error| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    20,
+                    rusqlite::types::Type::Text,
+                    Box::new(error),
+                )
+            })?;
         Ok(FleetRecord {
             record: Record {
                 id: row.get(0)?,
@@ -48,6 +59,7 @@ pub fn records(conn: &Connection, after: i64, limit: i64) -> Result<Vec<FleetRec
                 ignite: row.get(15)?,
                 at: row.get(16)?,
                 bytes_freed: row.get(19)?,
+                disk,
             },
             machine_name: row.get(17)?,
             machine_cores: row.get(18)?,

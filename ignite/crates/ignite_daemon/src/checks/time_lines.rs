@@ -94,6 +94,7 @@ impl Checks {
             ignite: self.settings.ignite.clone(),
             at: ctx.clock.now(),
             bytes_freed: None,
+            disk: None,
             compile_units,
         };
         self.cache.record(&record)

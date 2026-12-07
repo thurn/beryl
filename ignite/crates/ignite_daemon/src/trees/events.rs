@@ -63,6 +63,7 @@ impl Trees {
             ignite: source.ignite.clone(),
             at,
             bytes_freed,
+            disk: None,
             compile_units: Vec::new(),
         };
         // Cloud commands have no daemon outbox loop and only one tree.

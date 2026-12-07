@@ -608,9 +608,37 @@ pub struct Record {
     /// Output bytes recovered by a tree cleanup, measured in the same units as its ceiling.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bytes_freed: Option<u64>,
+    /// Disk observations for a cloud check or landing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disk: Option<DiskObservation>,
     /// Per-crate compile costs measured by the compiler wrapper.
     #[serde(default)]
     pub compile_units: Vec<CompileUnit>,
+}
+
+/// Disk admission inputs or the lowest free space observed during a verb.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum DiskObservation {
+    Wait {
+        admissions: Vec<DiskAdmission>,
+    },
+    /// A null minimum means none of the probes produced a reading.
+    Progress {
+        min_free_bytes: Option<u64>,
+    },
+}
+
+/// The inputs at the start of one wait to admit a build.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiskAdmission {
+    pub at: Timestamp,
+    pub product: String,
+    pub free_bytes: u64,
+    pub predicted_growth_bytes: u64,
+    pub reserved_bytes: u64,
+    /// Recent measured growth before the margin, or null when the estimate used the fallback.
+    pub measured_growth_bytes: Option<u64>,
 }
 
 /// One compiler process's cost.

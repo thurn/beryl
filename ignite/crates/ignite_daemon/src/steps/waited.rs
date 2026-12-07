@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
 use ignite_core::ids::Handle;
+use ignite_core::protocol::hub::DiskAdmission;
 use ignite_core::time::Timestamp;
 
 use super::{Activity, Kind, State, Stop, Wait, Work, current, lock};
@@ -26,6 +27,8 @@ pub(crate) const BUILDING_PREFIX: &str = "building ";
 pub(super) struct Tally {
     since: Option<Timestamp>,
     by: BTreeMap<&'static str, f64>,
+    min_free_bytes: Option<u64>,
+    disk_admissions: Vec<DiskAdmission>,
 }
 
 impl Tally {
@@ -95,6 +98,9 @@ pub struct FinishedVerb {
     pub stop_requested: bool,
     /// Seconds by cause, each over zero, in name order.
     pub by: Vec<(&'static str, f64)>,
+    /// Outer None means disk sampling was disabled, inner None means every probe failed.
+    pub disk_minimum: Option<Option<u64>>,
+    pub disk_admissions: Vec<DiskAdmission>,
 }
 
 type Sink = Box<dyn Fn(FinishedVerb) + Send + Sync>;
@@ -112,21 +118,32 @@ pub(super) fn finished(activity: &Activity, state: &mut State) -> Option<Finishe
         return None;
     };
     SINK.get()?;
+    Some(snapshot(activity, state, verb))
+}
+
+fn snapshot(activity: &Activity, state: &mut State, verb: &str) -> FinishedVerb {
     let now = activity.clock.now();
     state.waited.charge(&state.waits, now);
     let by = std::mem::take(&mut state.waited.by)
         .into_iter()
-        .filter(|(_, s)| *s >= 0.5)
+        .filter(|(cause, s)| {
+            *s >= 0.5 || (*cause == "disk-space" && !state.waited.disk_admissions.is_empty())
+        })
         .collect();
-    Some(FinishedVerb {
-        verb: verb.clone(),
+    FinishedVerb {
+        verb: verb.to_owned(),
         work: state.work.clone(),
         handle: state.handle.clone(),
         started: activity.started,
         at: now,
         stop_requested: state.stop == Stop::Asked,
         by,
-    })
+        disk_minimum: activity
+            .disk_probe
+            .as_ref()
+            .map(|_| state.waited.min_free_bytes),
+        disk_admissions: std::mem::take(&mut state.waited.disk_admissions),
+    }
 }
 
 pub(super) fn emit(finished: FinishedVerb) {
@@ -156,7 +173,59 @@ pub(crate) fn waiting_with_progress(
     }
 }
 
+pub(super) type DiskProbe = dyn Fn() -> Option<u64> + Send + Sync;
+
+pub(crate) fn observe_free_bytes(free: Option<u64>) {
+    if let Some(activity) = current().filter(|activity| activity.disk_probe.is_some()) {
+        lock(&activity.state).waited.observe_free_bytes(free);
+    }
+}
+
+pub(crate) fn disk_admission(
+    product: &str,
+    free_bytes: u64,
+    predicted_growth_bytes: u64,
+    reserved_bytes: u64,
+    measured_growth_bytes: Option<u64>,
+) {
+    if let Some(activity) = current().filter(|activity| activity.disk_probe.is_some()) {
+        lock(&activity.state)
+            .waited
+            .disk_admissions
+            .push(DiskAdmission {
+                at: activity.clock.now(),
+                product: product.to_owned(),
+                free_bytes,
+                predicted_growth_bytes,
+                reserved_bytes,
+                measured_growth_bytes,
+            });
+    }
+}
+
+impl Tally {
+    fn observe_free_bytes(&mut self, free: Option<u64>) {
+        if let Some(free) = free {
+            self.min_free_bytes = Some(self.min_free_bytes.map_or(free, |low| low.min(free)));
+        }
+    }
+}
+
 impl Activity {
+    pub(super) fn sample_disk(&self, state: &mut State) {
+        if let Some(probe) = &self.disk_probe {
+            state.waited.observe_free_bytes(probe());
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn disk_test_snapshot(&self) -> FinishedVerb {
+        let Kind::Verb(verb) = &self.kind else {
+            panic!("expected a verb")
+        };
+        snapshot(self, &mut lock(&self.state), verb)
+    }
+
     #[cfg(test)]
     pub(crate) fn waited_for(&self, cause: &str) -> Option<f64> {
         lock(&self.state).waited.by.get(cause).copied()

@@ -13,7 +13,7 @@ use ignite_core::protocol::host::ExpressBuildStage;
 use ignite_core::traits::{BuildResult, Error, Result};
 
 use super::flight::{FlightGuard, STOP_RECHECK};
-use super::growth::{FlightKey, gb};
+use super::growth::{Estimate, FlightKey, gb};
 use super::{BuildManager, NOT_STARTED, Plan};
 use crate::trees::{
     BuildSlot, CommandOwner, SharedCommandLock, Trees, ceiling_bytes, command_lock, volume_space,
@@ -317,6 +317,7 @@ impl BuildManager {
         let result = loop {
             let (root, fallback) = volume();
             let free = probe.available(&root);
+            crate::steps::waited::observe_free_bytes(free);
             let mut state = super::lock(&self.state);
             let estimate = Self::estimate(&state, own, cold, fallback);
             let Some(free) = free else {
@@ -376,17 +377,8 @@ impl BuildManager {
                 state.waiting_for_room.insert(own.clone());
             }
             drop(state);
-            if waiting.is_none() {
-                let reason = format!(
-                    "{DISK_WAIT} {} GB free, under the {} GB {product} may need ({source}) \
-                     plus {} GB that running builds may still write",
-                    gb(free),
-                    gb(estimate.bytes),
-                    gb(reserved),
-                );
-                eprintln!("ignite: {tree} waits to build: {reason}");
-                waiting = Some(crate::steps::waiting(reason));
-            }
+            waiting
+                .get_or_insert_with(|| disk_wait(tree, product, free, estimate, reserved, &source));
             let mut paused = Duration::ZERO;
             while paused < RECHECK && !stopped() {
                 probe.pause(STOP_RECHECK);
@@ -405,6 +397,32 @@ impl BuildManager {
         }
         result
     }
+}
+
+fn disk_wait(
+    tree: &TreeId,
+    product: &str,
+    free: u64,
+    estimate: Estimate,
+    reserved: u64,
+    source: &str,
+) -> crate::steps::Waiting {
+    crate::steps::waited::disk_admission(
+        product,
+        free,
+        estimate.bytes,
+        reserved,
+        estimate.measured,
+    );
+    let reason = format!(
+        "{DISK_WAIT} {} GB free, under the {} GB {product} may need ({source}) \
+         plus {} GB that running builds may still write",
+        gb(free),
+        gb(estimate.bytes),
+        gb(reserved),
+    );
+    eprintln!("ignite: {tree} waits to build: {reason}");
+    crate::steps::waiting(reason)
 }
 
 /// Keeps a build's outputs in place through publication of its result. Supervisors

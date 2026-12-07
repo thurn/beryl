@@ -87,6 +87,112 @@ fn a_build_waits_while_the_disk_is_short_and_starts_once_it_has_room() {
     assert_eq!(f.launcher.builds().len(), 1);
 }
 
+#[test]
+fn a_cloud_check_records_disk_admission_and_progress_separately_from_shared_builds() {
+    use ignite_core::fakes::{FakeClock, FakeHub};
+    use ignite_core::ids::{MachineId, SessionId, TicketId};
+    use ignite_core::protocol::hub::DiskObservation;
+    use ignite_core::time::Timestamp;
+
+    use crate::steps::waited::{BuildWait, waiting_with_progress};
+    use crate::steps::{Kind, Steps, Work};
+
+    let room = FakeRoom::new(&[Some(7 * GB), Some(6 * GB), Some(20 * GB)]);
+    let f = with_room("cloud-disk-record", false, &room);
+    f.manager.hold_other_build();
+    f.manager.seed_growth("tests", &[4 * GB, 4 * GB]);
+    {
+        let mut state = lock(&f.manager.state);
+        let key = state.flights.keys().next().unwrap().clone();
+        state.reserve(
+            &key,
+            super::growth::Estimate {
+                bytes: 4 * GB,
+                measured: Some(4 * GB),
+            },
+            f.dir.clone(),
+            Some(7 * GB),
+            true,
+        );
+    }
+
+    let clock = Arc::new(FakeClock::new(Timestamp::EPOCH));
+    let steps = Steps::new(clock.clone());
+    let progress = FakeRoom::new(&[None, Some(3 * GB), Some(10 * GB)]);
+    steps.measure_disk(move || progress.available(Path::new(".")));
+    let ticket = TicketId::new("t.1").unwrap();
+    let session = SessionId::new("cloud-session").unwrap();
+    let work = Work {
+        ticket: Some(ticket.clone()),
+        session: Some(session.clone()),
+        tree: Some(tree()),
+        ..Work::default()
+    };
+    let check = steps.begin(Kind::Verb("check".to_owned()), work.clone());
+    let entered = check.enter();
+    check.set_step("listing checks");
+    assert!(matches!(
+        f.manager.ensure(&tree(), "tests", &[]),
+        BuildResult::Built { .. }
+    ));
+    {
+        let _shared = waiting_with_progress("building other tests", None, Some(BuildWait::Shared));
+        clock.advance(2.0);
+    }
+    drop(entered);
+
+    let hub = Arc::new(FakeHub::default());
+    let cache = crate::cache::ResultCache::new(
+        ignite_store::local::open_in_memory().unwrap(),
+        hub.clone(),
+        MachineId::new("cloud-machine").unwrap(),
+        clock,
+    );
+    cache.record_waits_and_disk(&check.disk_test_snapshot(), "version");
+
+    let records = hub.stored_records();
+    assert_eq!(records.len(), 3);
+    for record in &records {
+        assert_eq!(record.ticket.as_ref(), Some(&ticket));
+        assert_eq!(record.session.as_ref(), Some(&session));
+        assert_eq!(record.tree, work.tree);
+    }
+    let disk_wait = &records[0];
+    assert_eq!(disk_wait.family.as_deref(), Some("check:disk-space"));
+    let Some(DiskObservation::Wait { admissions }) = &disk_wait.disk else {
+        panic!("missing admission inputs");
+    };
+    assert_eq!(admissions.len(), 1);
+    assert_eq!(admissions[0].free_bytes, 7 * GB);
+    assert_eq!(admissions[0].predicted_growth_bytes, 5 * GB);
+    assert_eq!(admissions[0].measured_growth_bytes, Some(4 * GB));
+    assert_eq!(admissions[0].reserved_bytes, 4 * GB);
+    assert_eq!(records[1].family.as_deref(), Some("check:shared-build"));
+    assert_eq!(records[1].disk, None);
+    assert_eq!(records[2].verb, "disk-sample");
+    assert_eq!(records[2].family.as_deref(), Some("check"));
+    assert_eq!(
+        records[2].disk,
+        Some(DiskObservation::Progress {
+            min_free_bytes: Some(3 * GB)
+        })
+    );
+
+    let steps = Steps::new(Arc::new(FakeClock::new(Timestamp::EPOCH)));
+    steps.measure_disk(|| None);
+    let land = steps.begin(Kind::Verb("land".to_owned()), work);
+    land.set_step("rebasing");
+    cache.record_waits_and_disk(&land.disk_test_snapshot(), "version");
+    let records = hub.stored_records();
+    assert_eq!(records[3].family.as_deref(), Some("land"));
+    assert_eq!(
+        records[3].disk,
+        Some(DiskObservation::Progress {
+            min_free_bytes: None
+        })
+    );
+}
+
 /// In a cloud container the one tree's outputs are under the ceiling and nothing else builds, so
 /// a wait for space would never end.
 #[test]

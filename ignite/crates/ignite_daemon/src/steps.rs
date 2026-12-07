@@ -158,6 +158,7 @@ pub struct Activity {
     admission: Mutex<Vec<Weak<crate::sched::Admission>>>,
     changed: Condvar,
     keeper: std::sync::OnceLock<Arc<dyn StopKeeper>>,
+    disk_probe: Option<Arc<waited::DiskProbe>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -170,6 +171,7 @@ impl Activity {
         work: Work,
         clock: Arc<dyn Clock>,
         adopted_from: Option<Timestamp>,
+        disk_probe: Option<Arc<waited::DiskProbe>>,
     ) -> Activity {
         Activity {
             kind,
@@ -192,6 +194,7 @@ impl Activity {
             admission: Mutex::default(),
             changed: Condvar::new(),
             keeper: std::sync::OnceLock::new(),
+            disk_probe,
         }
     }
 
@@ -219,6 +222,7 @@ impl Activity {
         if state.finished {
             return;
         }
+        self.sample_disk(&mut state);
         let timing = waited::finished(self, &mut state);
         state.finished = true;
         state.observers.clear();
@@ -381,12 +385,14 @@ impl Activity {
 
     pub fn set_step(&self, text: &str) {
         let mut state = lock(&self.state);
+        self.sample_disk(&mut state);
         state.step = Some((text.to_owned(), self.clock.now()));
         state.observers.retain(|o| o.send(text.to_owned()).is_ok());
     }
 
     fn swap_step(&self, step: Option<(String, Timestamp)>) -> Option<(String, Timestamp)> {
         let mut state = lock(&self.state);
+        self.sample_disk(&mut state);
         if let Some((text, _)) = &step {
             state.observers.retain(|o| o.send(text.clone()).is_ok());
         }
@@ -593,6 +599,7 @@ pub struct Steps {
     clock: Arc<dyn Clock>,
     live: Mutex<BTreeMap<u64, Weak<Activity>>>,
     next: AtomicU64,
+    disk_probe: std::sync::OnceLock<Arc<waited::DiskProbe>>,
 }
 
 impl Steps {
@@ -601,7 +608,13 @@ impl Steps {
             clock,
             live: Mutex::new(BTreeMap::new()),
             next: AtomicU64::new(1),
+            disk_probe: std::sync::OnceLock::new(),
         }
+    }
+
+    /// Measures free space on the cloud checkout's volume at verb progress points.
+    pub(crate) fn measure_disk(&self, probe: impl Fn() -> Option<u64> + Send + Sync + 'static) {
+        let _ = self.disk_probe.set(Arc::new(probe));
     }
 
     /// A new activity, listed until it finishes or is dropped.
@@ -616,7 +629,19 @@ impl Steps {
         work: Work,
         started: Option<Timestamp>,
     ) -> Arc<Activity> {
-        let activity = Arc::new(Activity::new(kind, work, self.clock.clone(), started));
+        let disk_probe = match &kind {
+            Kind::Verb(verb) if matches!(verb.as_str(), "check" | "land") => {
+                self.disk_probe.get().cloned()
+            }
+            _ => None,
+        };
+        let activity = Arc::new(Activity::new(
+            kind,
+            work,
+            self.clock.clone(),
+            started,
+            disk_probe,
+        ));
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let mut live = lock(&self.live);
         live.retain(|_, weak| weak.upgrade().is_some_and(|a| !a.is_finished()));

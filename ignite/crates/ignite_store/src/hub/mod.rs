@@ -463,6 +463,11 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("cloud_token_progress.sql"),
         code: None,
     },
+    Migration {
+        version: 79,
+        sql: "ALTER TABLE records ADD COLUMN disk TEXT;",
+        code: None,
+    },
 ];
 
 /// The size, in bytes, the hub's write-ahead log is cut back to after a checkpoint. Without a
