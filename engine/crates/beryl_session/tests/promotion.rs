@@ -534,7 +534,8 @@ fn controlled_by_p0(s: &State<Large>) -> usize {
     s.battlefield()
         .iter()
         .filter(|&&slot| s.controller(slot) == P0)
-        .count()
+        .map(|&slot| usize::try_from(s.multiplicity(slot)).unwrap())
+        .sum()
 }
 
 const MINES_AND_ISLAND: [Permanent; 18] = {
