@@ -133,11 +133,13 @@ fn a_resumed_game_keeps_its_callers_search_budget() {
 
 #[test]
 fn a_scripted_human_plays_a_whole_game_and_its_replay_reproduces_it() {
-    let dir = std::env::temp_dir().join(format!("beryl-session-{}", std::process::id()));
+    let dir = tempfile::tempdir().unwrap();
     let (sent, views) = channel();
     let (finished, reported) = finished_files();
-    let sessions = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap())
-        .with_finished(finished);
+    let sessions = Sessions::new(&CARDS, Some(dir.path().to_owned()), move |u| {
+        sent.send(u).unwrap();
+    })
+    .with_finished(finished);
     let session = sessions
         .start_game(
             &StartGame {
@@ -221,9 +223,8 @@ fn a_scripted_human_plays_a_whole_game_and_its_replay_reproduces_it() {
     );
 
     sessions.close();
-    let path = the_only_replay_reproduces(&dir, session, &last, decisions);
+    let path = the_only_replay_reproduces(dir.path(), session, &last, decisions);
     assert_eq!(*reported.lock().unwrap(), [path], "reported once");
-    std::fs::remove_dir_all(&dir).unwrap();
     // The end says why the loser lost.
     if let Status::Over {
         outcome: OutcomeView::Win { winner, reason, .. },
@@ -291,11 +292,13 @@ fn the_latest_view_of_the_game_in_progress_is_kept_for_a_reloaded_ui() {
 
 #[test]
 fn a_concession_ends_the_game_in_defeat_and_its_replay_reproduces_it() {
-    let dir = std::env::temp_dir().join(format!("beryl-concede-{}", std::process::id()));
+    let dir = tempfile::tempdir().unwrap();
     let (sent, views) = channel();
     let (finished, reported) = finished_files();
-    let sessions = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap())
-        .with_finished(finished);
+    let sessions = Sessions::new(&CARDS, Some(dir.path().to_owned()), move |u| {
+        sent.send(u).unwrap();
+    })
+    .with_finished(finished);
     let session = sessions
         .start_game(&start(4, StopsSetting::SMART), None)
         .unwrap();
@@ -329,15 +332,13 @@ fn a_concession_ends_the_game_in_defeat_and_its_replay_reproduces_it() {
     let (id, index) = script(&view);
     assert_eq!(sessions.choose(id, index), Err(SessionError::NotDeciding));
 
-    let replays: Vec<_> = std::fs::read_dir(&dir).unwrap().collect();
-    let path = replays[0].as_ref().unwrap().path();
+    sessions.close();
+    let path = only_replay(dir.path());
     let file = ReplayFile::load(&path, &CARDS).unwrap();
     let (_, replayed) = Game::from_replay(&CARDS, &file, session).unwrap();
     assert_eq!(replayed.status, over.status);
     // The game's end was reported once, with the file that holds it.
-    sessions.close();
     assert_eq!(*reported.lock().unwrap(), [path]);
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 /// The path of the one replay file in `dir`, after checking that it holds more than
@@ -433,13 +434,6 @@ fn a_replay_cut_at_a_decision_resumes_there() {
     assert_eq!(resumed, view);
 }
 
-/// A fresh directory for one test's replay files.
-pub(crate) fn replay_dir(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("beryl-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    dir
-}
-
 /// The one replay file in `dir`.
 pub(crate) fn only_replay(dir: &std::path::Path) -> std::path::PathBuf {
     let files: Vec<_> = std::fs::read_dir(dir)
@@ -478,9 +472,11 @@ fn a_game_resumed_from_its_save_plays_on_as_if_it_never_stopped() {
         expected.push(next);
     }
 
-    let dir = replay_dir("resume");
+    let dir = tempfile::tempdir().unwrap();
     let (sent, views) = channel();
-    let first = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap());
+    let first = Sessions::new(&CARDS, Some(dir.path().to_owned()), move |u| {
+        sent.send(u).unwrap();
+    });
     first
         .start_game(&start(3, StopsSetting::EXACT), None)
         .unwrap();
@@ -488,7 +484,7 @@ fn a_game_resumed_from_its_save_plays_on_as_if_it_never_stopped() {
     played.extend(answer(&first, &views, played[0].clone(), 15));
     // The app quits at the human's decision.
     drop(first);
-    let path = only_replay(&dir);
+    let path = only_replay(dir.path());
     let mut saved = ReplayFile::load(&path, &CARDS).unwrap();
     assert!(saved.commit.is_some(), "the save names its build");
     // A file from before saves named their build still resumes.
@@ -496,7 +492,9 @@ fn a_game_resumed_from_its_save_plays_on_as_if_it_never_stopped() {
     saved.save(&path).unwrap();
 
     let (sent, views) = channel();
-    let second = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap());
+    let second = Sessions::new(&CARDS, Some(dir.path().to_owned()), move |u| {
+        sent.send(u).unwrap();
+    });
     let session = (second.resume_latest().session).expect("the unfinished game resumes");
     assert_eq!(
         second.resume_latest().session,
@@ -515,11 +513,10 @@ fn a_game_resumed_from_its_save_plays_on_as_if_it_never_stopped() {
     // The resumed game keeps saving to its file, which is written as of the newest decision
     // once the sessions drop.
     drop(second);
-    assert_eq!(only_replay(&dir), path);
+    assert_eq!(only_replay(dir.path()), path);
     let saved = ReplayFile::load(&path, &CARDS).unwrap();
     assert_eq!(saved.log, game.replay().log);
     assert!(saved.commit.is_some());
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 /// The human's decisions a resume is tried at, and the views after it compared.
@@ -579,9 +576,12 @@ fn a_game_against_the_expert_resumes_at_any_decision() {
 
 #[test]
 fn only_an_unfinished_game_that_still_replays_is_resumed() {
-    let dir = replay_dir("no-resume");
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("replays");
     let (sent, views) = channel();
-    let sessions = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap());
+    // Exercise resume selection on this thread. The replay writer still saves on its own thread.
+    let sessions = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap())
+        .on_calling_thread();
     assert_eq!(
         sessions.resume_latest().session,
         None,
@@ -606,7 +606,8 @@ fn only_an_unfinished_game_that_still_replays_is_resumed() {
     let (sent, views) = channel();
     let (finished, reported) = finished_files();
     let sessions = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap())
-        .with_finished(finished);
+        .with_finished(finished)
+        .on_calling_thread();
     assert_eq!(
         sessions.resume_latest(),
         Resumed::default(),
@@ -647,10 +648,6 @@ fn only_an_unfinished_game_that_still_replays_is_resumed() {
         Some(session),
         "a game is in progress"
     );
-    // The game in progress saves its replay on a writer thread. Dropping the sessions waits for
-    // it, so that it cannot create a file while the folder is being removed.
-    drop(sessions);
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]

@@ -9,14 +9,16 @@ use beryl_cards::CARDS;
 use beryl_session::replay::FORMAT_VERSION;
 use beryl_session::{PlayerView, Resumed, Sessions, Status, StopsSetting, fault};
 
-use crate::sessions::{answer, only_replay, replay_dir, start, to_decision};
+use crate::sessions::{answer, only_replay, start, to_decision};
 
 /// The text of a saved game that ended, and of one stopped at the human's decision, with the
 /// view it stopped at.
-fn saved_games(name: &str) -> (String, String, PlayerView) {
-    let dir = replay_dir(&format!("{name}-over"));
+fn saved_games() -> (String, String, PlayerView) {
+    let dir = tempfile::tempdir().unwrap();
     let (sent, views) = channel();
-    let sessions = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap());
+    let sessions = Sessions::new(&CARDS, Some(dir.path().to_owned()), move |u| {
+        sent.send(u).unwrap();
+    });
     let session = sessions
         .start_game(&start(4, StopsSetting::SMART), None)
         .unwrap();
@@ -24,22 +26,22 @@ fn saved_games(name: &str) -> (String, String, PlayerView) {
     answer(&sessions, &views, view, 3);
     sessions.concede(session).unwrap();
     assert!(matches!(to_decision(&views).status, Status::Over { .. }));
-    drop(sessions);
-    let over = std::fs::read_to_string(only_replay(&dir)).unwrap();
-    std::fs::remove_dir_all(&dir).unwrap();
+    sessions.close();
+    let over = std::fs::read_to_string(only_replay(dir.path())).unwrap();
 
-    let dir = replay_dir(&format!("{name}-unfinished"));
+    let dir = tempfile::tempdir().unwrap();
     let (sent, views) = channel();
-    let sessions = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap());
+    let sessions = Sessions::new(&CARDS, Some(dir.path().to_owned()), move |u| {
+        sent.send(u).unwrap();
+    });
     sessions
         .start_game(&start(3, StopsSetting::EXACT), None)
         .unwrap();
     let view = to_decision(&views);
     let stopped = answer(&sessions, &views, view, 5).pop().unwrap();
     // The app quits at the human's decision.
-    drop(sessions);
-    let unfinished = std::fs::read_to_string(only_replay(&dir)).unwrap();
-    std::fs::remove_dir_all(&dir).unwrap();
+    sessions.close();
+    let unfinished = std::fs::read_to_string(only_replay(dir.path())).unwrap();
     (over, unfinished, stopped)
 }
 
@@ -63,9 +65,9 @@ fn files(dir: &Path) -> Vec<PathBuf> {
 
 #[test]
 fn unreadable_saves_are_moved_aside_and_an_older_unfinished_game_resumes() {
-    let (over, unfinished, stopped) = saved_games("resume-past");
-    let dir = replay_dir("resume-past");
-    std::fs::create_dir_all(&dir).unwrap();
+    let (over, unfinished, stopped) = saved_games();
+    let folder = tempfile::tempdir().unwrap();
+    let dir = folder.path();
     // From oldest to newest.
     std::fs::write(dir.join("1000-1.json"), &over).unwrap();
     std::fs::write(dir.join("2000-2.json"), &unfinished).unwrap();
@@ -85,7 +87,7 @@ fn unreadable_saves_are_moved_aside_and_an_older_unfinished_game_resumes() {
     fault::panic_on_replay(&dir.join("4000-4.json"));
 
     let (sent, views) = channel();
-    let sessions = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap());
+    let sessions = Sessions::new(&CARDS, Some(dir.to_owned()), move |u| sent.send(u).unwrap());
     let resumed = sessions.resume_latest();
     assert!(resumed.session.is_some(), "{resumed:?}");
     assert_eq!(resumed.moved_aside, 2);
@@ -94,9 +96,9 @@ fn unreadable_saves_are_moved_aside_and_an_older_unfinished_game_resumes() {
         stopped,
         "the older unfinished game resumes"
     );
-    drop(sessions);
+    sessions.close();
     assert_eq!(
-        files(&dir),
+        files(dir),
         [
             "1000-1.json",
             "2000-2.json",
@@ -123,12 +125,11 @@ fn unreadable_saves_are_moved_aside_and_an_older_unfinished_game_resumes() {
         std::fs::read_to_string(dir.join("unreadable/4000-4.json.1")).unwrap(),
         unfinished
     );
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
 fn a_panic_starting_a_resumed_game_leaves_other_saves_resumable() {
-    let (_, unfinished, stopped) = saved_games("resume-poisoned");
+    let (_, unfinished, stopped) = saved_games();
     let dir = tempfile::tempdir().unwrap();
     let older = dir.path().join("1000-1.json");
     let newer = dir.path().join("2000-2.json");
@@ -168,27 +169,26 @@ fn a_panic_starting_a_resumed_game_leaves_other_saves_resumable() {
 
 #[test]
 fn a_finished_newest_game_stops_the_search() {
-    let (over, unfinished, _) = saved_games("resume-over");
-    let dir = replay_dir("resume-over");
-    std::fs::create_dir_all(&dir).unwrap();
+    let (over, unfinished, _) = saved_games();
+    let folder = tempfile::tempdir().unwrap();
+    let dir = folder.path();
     std::fs::write(dir.join("1000-1.json"), &unfinished).unwrap();
     std::fs::write(dir.join("2000-2.json"), &over).unwrap();
-    let sessions = Sessions::new(&CARDS, Some(dir.clone()), |_| {});
+    let sessions = Sessions::new(&CARDS, Some(dir.to_owned()), |_| {});
     assert_eq!(sessions.resume_latest(), Resumed::default());
     assert_eq!(sessions.current(), None);
-    drop(sessions);
+    sessions.close();
     assert_eq!(
-        files(&dir),
+        files(dir),
         ["1000-1.json", "2000-2.json"].map(PathBuf::from),
         "nothing is moved"
     );
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
 fn dropping_sessions_before_the_resumed_view_leaves_the_save_untouched() {
     const HANG: Duration = Duration::from_secs(120);
-    let (_, mut unfinished, _) = saved_games("resume-before-drop");
+    let (_, mut unfinished, _) = saved_games();
     // Keep the save valid but distinguish it from the game thread's reserialization.
     unfinished.push('\n');
     let dir = tempfile::tempdir().unwrap();
@@ -219,7 +219,7 @@ fn dropping_sessions_before_the_resumed_view_leaves_the_save_untouched() {
 
 #[test]
 fn truncated_replays_and_leftover_partials_never_panic_or_delete_files() {
-    let (_, older_good, _) = saved_games("resume-truncated-older");
+    let (_, older_good, _) = saved_games();
     let scratch = tempfile::tempdir().unwrap();
     let record_dir = scratch.path().join("record");
     let (sent, views) = channel();
@@ -255,34 +255,32 @@ fn truncated_replays_and_leftover_partials_never_panic_or_delete_files() {
         lengths.push(bytes.len());
     }
 
-    let case = tempfile::tempdir().unwrap();
     for len in lengths {
-        let dir = case.path().join("truncated");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let dir = folder.path();
         std::fs::write(dir.join("2000-2.json"), &bytes[..len]).unwrap();
 
-        let sessions = Sessions::new(&CARDS, Some(dir.clone()), |_| {});
+        let sessions = Sessions::new(&CARDS, Some(dir.to_owned()), |_| {}).on_calling_thread();
         let resumed = sessions.resume_latest();
-        drop(sessions);
+        sessions.close();
         if len < bytes.len() {
             assert_eq!(resumed.session, None, "truncated at {len} bytes");
             assert_eq!(resumed.moved_aside, 1, "truncated at {len} bytes");
             assert_eq!(
-                files(&dir),
+                files(dir),
                 [PathBuf::from("unreadable/2000-2.json")],
                 "truncated at {len} bytes"
             );
         } else {
             assert!(resumed.session.is_some(), "full replay resumes");
             assert_eq!(resumed.moved_aside, 0);
-            assert_eq!(files(&dir), [PathBuf::from("2000-2.json")]);
+            assert_eq!(files(dir), [PathBuf::from("2000-2.json")]);
         }
     }
 
     for prefix in [0, 1, bytes.len() / 2, bytes.len() - 1, bytes.len()] {
-        let only_partial = case.path().join("only-partial");
-        let _ = std::fs::remove_dir_all(&only_partial);
+        let folder = tempfile::tempdir().unwrap();
+        let only_partial = folder.path().join("only-partial");
         std::fs::create_dir_all(&only_partial).unwrap();
         std::fs::write(only_partial.join("2000-2.partial"), &bytes[..prefix]).unwrap();
         let sessions = Sessions::new(&CARDS, Some(only_partial.clone()), |_| {});
@@ -290,8 +288,7 @@ fn truncated_replays_and_leftover_partials_never_panic_or_delete_files() {
         drop(sessions);
         assert_eq!(files(&only_partial), [PathBuf::from("2000-2.partial")]);
 
-        let beside_good = case.path().join("beside-good");
-        let _ = std::fs::remove_dir_all(&beside_good);
+        let beside_good = folder.path().join("beside-good");
         std::fs::create_dir_all(&beside_good).unwrap();
         std::fs::write(beside_good.join("1000-1.json"), &older_good).unwrap();
         std::fs::write(beside_good.join("2000-2.partial"), &bytes[..prefix]).unwrap();
@@ -301,10 +298,8 @@ fn truncated_replays_and_leftover_partials_never_panic_or_delete_files() {
         });
         let resumed = sessions.resume_latest();
         assert!(resumed.session.is_some(), "older good game resumes");
-        // Wait for the resumed game's decision before inspecting its replay files: its game
-        // thread can otherwise start writing after the session is dropped.
         to_decision(&views);
-        drop(sessions);
+        sessions.close();
         assert_eq!(resumed.moved_aside, 0);
         assert_eq!(
             files(&beside_good),
