@@ -2499,3 +2499,14 @@ fixed in the same session. Newest first.
   and
   `batched_triggers::one_million_prowess_monks_get_plus_one_once_and_stifle_splits_one`
   cast Stifle while stacked tokens are on the battlefield.
+
+- **Scenario snapshots and assertions counted stacked tokens as one permanent.**
+  In `State<Large>` scenarios (including generated oracle scenarios),
+  `tokens::create` stacks identical tokens into one pool slot with
+  `multiplicity > 1`, so `beryl_scenario`'s `snapshot.rs`, `assertion.rs`, and
+  `Position.creatures` counted each slot as 1 instead of summing
+  `s.multiplicity(slot)`. Fixed by summing `s.multiplicity(slot)` when counting
+  permanents, tapped/attacking/face-down permanents, tapped mana sources, zone
+  counts, creature counts, and `SnapshotRef` indices. Prevention:
+  `snapshot::tests::stacked_tokens_count_by_multiplicity_in_snapshots_and_assertions`
+  and `oracle:Generated/Generated+79/forge`.

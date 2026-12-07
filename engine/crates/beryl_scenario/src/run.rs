@@ -637,7 +637,8 @@ impl<L: Layout> Runner<L> {
             for &slot in self.s.battlefield() {
                 if self.s.derived(slot).types.contains(Types::CREATURE) {
                     let count = &mut creatures[self.s.controller(slot).index()];
-                    *count = count.saturating_add(1);
+                    let mult = u8::try_from(self.s.multiplicity(slot)).unwrap_or(u8::MAX);
+                    *count = count.saturating_add(mult);
                 }
             }
         }

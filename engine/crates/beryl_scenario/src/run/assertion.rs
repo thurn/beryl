@@ -18,10 +18,19 @@ impl<L: Layout> Runner<L> {
             return Err(format!("no permanents to read: the game is over ({o:?})"));
         }
         let tapped = self.mana_sources(player);
-        let n = tapped
+        let n: usize = tapped
             .filter(|&(slot, _)| self.s.object(slot).is_tapped())
-            .count();
+            .map(|(slot, _)| usize::try_from(self.s.multiplicity(slot)).unwrap_or(usize::MAX))
+            .sum();
         Ok((n.to_string(), count.to_string()))
+    }
+
+    /// Total multiplicity of permanents named `card` controlled by `player` that satisfy `keep`.
+    fn permanent_count(&self, player: Seat, card: &str, keep: impl Fn(L::Slot) -> bool) -> usize {
+        self.permanents(player, card)
+            .filter(|&slot| keep(slot))
+            .map(|slot| usize::try_from(self.s.multiplicity(slot)).unwrap_or(usize::MAX))
+            .sum()
     }
 
     /// The actual and expected values of an assertion about permanents.
@@ -34,24 +43,20 @@ impl<L: Layout> Runner<L> {
                 card,
                 count,
             } => tally(
-                self.permanents(player, card)
-                    .filter(|&slot| s.object(slot).is_tapped())
-                    .count(),
+                self.permanent_count(player, card, |slot| s.object(slot).is_tapped()),
                 count,
             ),
             Assertion::Controls {
                 player,
                 card,
                 count,
-            } => tally(self.permanents(player, card).count(), count),
+            } => tally(self.permanent_count(player, card, |_| true), count),
             Assertion::FaceDown {
                 player,
                 card,
                 count,
             } => tally(
-                self.permanents(player, card)
-                    .filter(|&slot| s.object(slot).face() == FaceIx::DOWN)
-                    .count(),
+                self.permanent_count(player, card, |slot| s.object(slot).face() == FaceIx::DOWN),
                 count,
             ),
             Assertion::Attacking {
@@ -59,9 +64,7 @@ impl<L: Layout> Runner<L> {
                 card,
                 count,
             } => tally(
-                self.permanents(player, card)
-                    .filter(|&slot| s.object(slot).is_attacking())
-                    .count(),
+                self.permanent_count(player, card, |slot| s.object(slot).is_attacking()),
                 count,
             ),
             Assertion::Pt {
@@ -214,10 +217,10 @@ impl<L: Layout> Runner<L> {
                 // A cast offer can follow a move inside the enclosing resolution.
                 // Count cards where they are at the question the script will answer.
                 let shown = view(s, &self.t, &mut self.x);
-                let n = shown
+                let n: usize = shown
                     .zone(ZoneKey::Of(player, zone))
                     .filter(|slot| card.is_none_or(|c| shown.name(&self.t, slot) == c))
-                    .count();
+                    .sum(|slot| usize::try_from(shown.multiplicity(slot)).unwrap_or(usize::MAX));
                 (n.to_string(), count.to_string())
             }
             Assertion::Tapped { .. }

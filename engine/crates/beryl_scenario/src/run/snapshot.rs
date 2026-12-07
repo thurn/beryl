@@ -231,10 +231,11 @@ impl<L: Layout> Runner<L> {
                 .filter(|&slot| self.name(slot) == card)
                 .collect();
             let flag = |slot: L::Slot, f: Flag| s.object(slot).flags().has(f);
+            let mult = |slot: L::Slot| usize::try_from(s.multiplicity(slot)).unwrap_or(usize::MAX);
             out.push(Assertion::Controls {
                 player,
                 card,
-                count: count(named.len()),
+                count: count(named.iter().copied().map(mult).sum()),
             });
             let makes_mana = named.iter().any(|&slot| {
                 let face = s.copiable(slot).face(&self.t);
@@ -247,8 +248,10 @@ impl<L: Layout> Runner<L> {
                     count: count(
                         named
                             .iter()
-                            .filter(|&&slot| flag(slot, Flag::Tapped))
-                            .count(),
+                            .copied()
+                            .filter(|&slot| flag(slot, Flag::Tapped))
+                            .map(mult)
+                            .sum(),
                     ),
                 });
             }
@@ -320,7 +323,10 @@ impl<L: Layout> Runner<L> {
             if !one {
                 return None;
             }
-            count += u8::from(self.s.object(slot).flags().has(Flag::Tapped));
+            if self.s.object(slot).flags().has(Flag::Tapped) {
+                let mult = u8::try_from(self.s.multiplicity(slot)).unwrap_or(u8::MAX);
+                count = count.saturating_add(mult);
+            }
         }
         Some(count)
     }
@@ -381,10 +387,18 @@ impl<L: Layout> Runner<L> {
         let name = self.public_name(slot);
         let (player, index) = if zone == Zone::Battlefield {
             let controller = self.s.controller(slot);
-            let index = self
-                .matching_permanents(controller, name)
-                .position(|other| other == slot);
-            (controller, index)
+            let mut index = 0usize;
+            let mut found = false;
+            for other in self.matching_permanents(controller, name) {
+                if other == slot {
+                    found = true;
+                    break;
+                }
+                index = index.saturating_add(
+                    usize::try_from(self.s.multiplicity(other)).unwrap_or(usize::MAX),
+                );
+            }
+            (controller, found.then_some(index))
         } else {
             debug_assert_eq!(zone, Zone::Graveyard);
             // A shared graveyard is every player's: the first seat's names it.
@@ -411,9 +425,15 @@ impl<L: Layout> Runner<L> {
         if object.zone != Zone::Battlefield {
             return Err(format!("not a battlefield reference: {object:?}"));
         }
-        self.matching_permanents(object.player, object.name)
-            .nth(usize::from(object.index))
-            .ok_or_else(|| format!("no permanent matches {object:?}"))
+        let mut remaining = usize::from(object.index);
+        for slot in self.matching_permanents(object.player, object.name) {
+            let mult = usize::try_from(self.s.multiplicity(slot)).unwrap_or(usize::MAX);
+            if remaining < mult {
+                return Ok(slot);
+            }
+            remaining -= mult;
+        }
+        Err(format!("no permanent matches {object:?}"))
     }
 
     pub(super) fn permanent_state(&self, slot: L::Slot) -> PermanentState {
@@ -516,4 +536,68 @@ pub fn mana_activation<L: Layout>(t: &GameTable, s: &State<L>, action: &Action) 
                 && (face.abilities.get(i.index())).is_some_and(|a| a.kind() == AbilityKind::Mana)
         })
         .then_some(player)
+}
+
+#[cfg(test)]
+mod tests {
+    use beryl_card::effect::build::{create_tokens, you};
+    use beryl_engine::card::{Ability, CardDef, Face, Types};
+    use beryl_engine::{CardTable, TurnStep, Zone};
+
+    use super::outcome;
+    use crate::prelude::ME;
+    use crate::{Action, Assertion, P0, P1, Scenario};
+
+    #[test]
+    fn stacked_tokens_count_by_multiplicity_in_snapshots_and_assertions() {
+        static TOKEN: CardDef =
+            beryl_card::card("Test Token", &[Face::EMPTY.types(Types::ARTIFACT)]);
+        static SPELL: CardDef = beryl_card::card(
+            "Make Two",
+            &[Face::EMPTY
+                .types(Types::SORCERY)
+                .abilities(&[Ability::spell().effect(&create_tokens(you(), &TOKEN, 2))])],
+        )
+        .creating(&[&TOKEN]);
+        static CARDS: CardTable = CardTable::new(&[&SPELL, &TOKEN]);
+
+        let scenario = Scenario::new("stacked tokens")
+            .at(1, P0, TurnStep::PrecombatMain)
+            .hand(P0, &["Make Two"])
+            .library(P0, &["Make Two"])
+            .library(P1, &["Make Two"])
+            .actions(
+                const {
+                    &[
+                        ME.casts("Make Two"),
+                        Action::Resolve,
+                        ME.has(Zone::Battlefield, "Test Token", 2),
+                        Action::Assert {
+                            assertion: Assertion::Controls {
+                                player: P0,
+                                card: "Test Token",
+                                count: 2,
+                            },
+                        },
+                    ]
+                },
+            );
+        let snapshot = outcome(&CARDS, &scenario).expect("scenario with stacked tokens passes");
+        assert!(snapshot.iter().any(|a| matches!(
+            a,
+            Assertion::Controls {
+                player: P0,
+                card: "Test Token",
+                count: 2,
+            }
+        )));
+        assert!(snapshot.iter().any(|a| matches!(
+            a,
+            Assertion::Tapped {
+                player: P0,
+                card: "Test Token",
+                count: 0,
+            }
+        )));
+    }
 }
