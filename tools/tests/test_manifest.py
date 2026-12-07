@@ -134,21 +134,21 @@ def test_overlapping_publish_leaves_a_verifiable_pair() -> None:
     rival = dataclasses.replace(current, serial=current.serial + 1)
     data = (FIXTURES / "manifest.json").read_bytes()
     sig = (FIXTURES / "manifest.json.sig").read_bytes()
-    key = manifest.channel_key("canary", current.platform)
+    manifest_key = manifest.channel_key("canary", current.platform)
     now = datetime(2026, 12, 1, tzinfo=timezone.utc)
     refusals: list[str] = []
 
     class OverlappingStore(MemoryStore):
         def put(
             self,
-            key_to_write: str,
+            key: str,
             data: bytes,
             content_type: str,
             cache_control: str,
             if_match: str | None = None,
         ) -> str:
-            tag = super().put(key_to_write, data, content_type, cache_control, if_match)
-            if key_to_write == key:
+            tag = super().put(key, data, content_type, cache_control, if_match)
+            if key == manifest_key:
                 before = dict(self.objects)
                 with pytest.raises(
                     manifest.Refused, match="already has a publisher"
@@ -174,41 +174,41 @@ def test_overlapping_publish_leaves_a_verifiable_pair() -> None:
 
     assert len(refusals) == 1
     public = minisign.parse_public_key((FIXTURES / "public.key").read_text())
-    minisign.verify(public, store.objects[key][0], store.objects[key + ".sig"][0])
+    minisign.verify(
+        public, store.objects[manifest_key][0], store.objects[manifest_key + ".sig"][0]
+    )
     assert state.read()["publishing"] == {}
 
 
 def test_expired_publisher_cannot_overwrite_the_replacement_signature() -> None:
     current = sample()
     previous = dataclasses.replace(current, serial=current.serial - 1)
-    data = (FIXTURES / "manifest.json").read_bytes()
+    signed_data = (FIXTURES / "manifest.json").read_bytes()
     sig = (FIXTURES / "manifest.json.sig").read_bytes()
-    key = manifest.channel_key("canary", current.platform)
+    manifest_key = manifest.channel_key("canary", current.platform)
     now = datetime(2026, 12, 1, tzinfo=timezone.utc)
     previous_signature = b"previous signature"
 
     class TakeoverStore(MemoryStore):
         def put(
             self,
-            key_to_write: str,
-            body: bytes,
+            key: str,
+            data: bytes,
             content_type: str,
             cache_control: str,
             if_match: str | None = None,
         ) -> str:
-            if key_to_write == key + ".sig" and body == previous_signature:
+            if key == manifest_key + ".sig" and data == previous_signature:
                 manifest.publish_to_channel(
                     self,
                     ChannelState(self),
                     "canary",
                     current.platform,
-                    data,
+                    signed_data,
                     sig,
                     now=now + timedelta(minutes=10),
                 )
-            return super().put(
-                key_to_write, body, content_type, cache_control, if_match
-            )
+            return super().put(key, data, content_type, cache_control, if_match)
 
     store = TakeoverStore()
     state = ChannelState(store)
@@ -224,7 +224,9 @@ def test_expired_publisher_cannot_overwrite_the_replacement_signature() -> None:
         )
 
     public = minisign.parse_public_key((FIXTURES / "public.key").read_text())
-    minisign.verify(public, store.objects[key][0], store.objects[key + ".sig"][0])
+    minisign.verify(
+        public, store.objects[manifest_key][0], store.objects[manifest_key + ".sig"][0]
+    )
     assert state.read()["publishing"] == {}
 
 
