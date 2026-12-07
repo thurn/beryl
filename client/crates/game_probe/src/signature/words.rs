@@ -94,7 +94,12 @@ impl Words {
     }
 
     pub(super) fn end_recording(&mut self) {
-        self.text.end_pass();
+        // Keep shaped card names, prompt titles, and log strings warm across recordings so a
+        // full corpus scan does not evict and re-shape common text after every entry.
+        const MAX_CACHED_SHAPES: usize = 4096;
+        if self.text.cached_len() > MAX_CACHED_SHAPES {
+            self.text.end_pass();
+        }
     }
 
     pub(super) fn counter_label_shape(&mut self, name: &str) -> (u32, usize) {

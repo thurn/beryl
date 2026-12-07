@@ -27,6 +27,20 @@ pub fn hit(frame: &Frame, point: Vec2) -> Option<u32> {
     hit_where(frame, point, |_| true)
 }
 
+/// [`hit`], using a spatial index already built for `frame` so picking inspects only the
+/// elements whose boxes touch `point`'s cell rather than every resolved element in the frame.
+#[must_use]
+pub fn hit_with_overlaps(frame: &Frame, overlaps: &Overlaps, point: Vec2) -> Option<u32> {
+    let index = frame
+        .pick_from(
+            point,
+            overlaps.at_point(point).iter().copied(),
+            catches_anywhere,
+        )
+        .or_else(|| near_card(frame, point, |_| true))?;
+    Some(redirect(frame, point, index))
+}
+
 /// The route reached by one pointer pick.
 pub enum PointerHit {
     Layer(PointerTarget),
@@ -171,7 +185,6 @@ fn uncovered_in_near(
 /// crossing card can cover the centre of the sampled rectangle, and a narrow exposed edge
 /// may hold a press even when it holds no full cell. Try the cell centres in both cases.
 pub(crate) fn uncovered_point(frame: &Frame, index: u32, scratch: &mut Scratch) -> Option<Vec2> {
-    let reaches = |point| hit(frame, point).is_some_and(|at| is_within(frame, at, index));
     let element = &frame.resolved[index as usize];
     if let Some(area) = visible_bounds(element)
         && area.width > 0.0
@@ -179,7 +192,9 @@ pub(crate) fn uncovered_point(frame: &Frame, index: u32, scratch: &mut Scratch) 
     {
         let centre = Vec2::new(area.x + area.width / 2.0, area.y + area.height / 2.0);
         scratch.probes += 1;
-        if reaches(centre) {
+        if hit_with_overlaps(frame, &scratch.overlaps, centre)
+            .is_some_and(|at| is_within(frame, at, index))
+        {
             return Some(centre);
         }
     }
@@ -195,7 +210,9 @@ pub(crate) fn uncovered_point(frame: &Frame, index: u32, scratch: &mut Scratch) 
     );
     if scratch.grid.clear_whole(frame, index, area) {
         let centre = Vec2::new(area.x + area.width / 2.0, area.y + area.height / 2.0);
-        if reaches(centre) {
+        if hit_with_overlaps(frame, &scratch.overlaps, centre)
+            .is_some_and(|at| is_within(frame, at, index))
+        {
             return Some(centre);
         }
     }
@@ -211,7 +228,9 @@ pub(crate) fn uncovered_point(frame: &Frame, index: u32, scratch: &mut Scratch) 
             .search(&scratch.free, Size::default(), false, &mut scratch.open)
     {
         let centre = Vec2::new(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
-        if reaches(centre) {
+        if hit_with_overlaps(frame, &scratch.overlaps, centre)
+            .is_some_and(|at| is_within(frame, at, index))
+        {
             return Some(centre);
         }
     }
@@ -219,7 +238,10 @@ pub(crate) fn uncovered_point(frame: &Frame, index: u32, scratch: &mut Scratch) 
     for ys in grid.ys.windows(2) {
         for xs in grid.xs.windows(2) {
             let point = Vec2::new(f32::midpoint(xs[0], xs[1]), f32::midpoint(ys[0], ys[1]));
-            if grid.reaches(frame, index, point) && reaches(point) {
+            if grid.reaches(frame, index, point)
+                && hit_with_overlaps(frame, &scratch.overlaps, point)
+                    .is_some_and(|at| is_within(frame, at, index))
+            {
                 return Some(point);
             }
         }
@@ -364,17 +386,33 @@ impl Overlaps {
         for square in &mut self.squares {
             square.clear();
         }
-        for (index, element) in frame.resolved.iter().enumerate() {
+        // Insert in front-to-back paint order so `at_point` yields candidates ready for
+        // `Frame::pick_from` without sorting. `near_into` sorts and deduplicates `near`.
+        for index in frame.paint_order().rev() {
+            let element = &frame.resolved[index as usize];
             if never_catches(element.role) {
                 continue;
             }
-            let (left, top, right, bottom) = self.span(self.boxes[index]);
+            let (left, top, right, bottom) = self.span(self.boxes[index as usize]);
             for row in top..=bottom {
                 for column in left..=right {
-                    self.squares[row * columns + column].push(index as u32);
+                    self.squares[row * columns + column].push(index);
                 }
             }
         }
+    }
+
+    /// The elements whose boxes touch the cell containing `point`, in front-to-back paint order.
+    pub(crate) fn at_point(&self, point: Vec2) -> &[u32] {
+        if self.squares.is_empty() || point.x < self.origin.x || point.y < self.origin.y {
+            return &[];
+        }
+        let column = ((point.x - self.origin.x) / self.side).floor() as usize;
+        let row = ((point.y - self.origin.y) / self.side).floor() as usize;
+        if column >= self.columns || row >= self.rows {
+            return &[];
+        }
+        &self.squares[row * self.columns + column]
     }
 
     /// The columns and rows of the squares `rect` touches, clamped to the frame's: left, top,

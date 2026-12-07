@@ -268,6 +268,105 @@ impl PickTable {
         self.can_fast_path
     }
 
+    /// Whether the specialized table proved the target catches presses and has zero candidates
+    /// that can block it anywhere inside the grid.
+    #[must_use]
+    pub fn target_unblocked(&self) -> bool {
+        self.can_fast_path && self.target_pos.is_some() && self.entries.len() == 1
+    }
+
+    /// Whether any guaranteed blocker in the specialized table contains every corner of a convex
+    /// polygon, proving that the entire polygon is covered.
+    #[must_use]
+    pub fn single_blocker_covers(&self, corners: [Vec2; 4]) -> bool {
+        self.can_fast_path
+            && self.entries.iter().any(|entry| {
+                entry.relation == Relation::BlocksTarget
+                    && corners.iter().all(|&corner| entry.contains(corner))
+            })
+    }
+
+    /// Upper bound on the area of `area` that all non-target entries in the specialized table can
+    /// cover combined, computed from their padded bounding boxes.
+    #[must_use]
+    pub fn max_blocker_overlap_area(&self, area: Rect) -> f32 {
+        if !self.can_fast_path {
+            return f32::INFINITY;
+        }
+        let (ax0, ay0) = (area.x, area.y);
+        let (ax1, ay1) = (area.x + area.width, area.y + area.height);
+        let mut total = 0.0;
+        for entry in &self.entries {
+            if entry.relation == Relation::Target {
+                continue;
+            }
+            let x0 = ax0.max(entry.min_x);
+            let y0 = ay0.max(entry.min_y);
+            let x1 = ax1.min(entry.max_x);
+            let y1 = ay1.min(entry.max_y);
+            if x1 > x0 && y1 > y0 {
+                total += (x1 - x0) * (y1 - y0);
+            }
+        }
+        total
+    }
+
+    /// Lower bound on the area of `area` covered by a single guaranteed blocker in the
+    /// specialized table, using an axis-aligned rectangle verified to lie wholly inside that
+    /// blocker.
+    #[must_use]
+    pub fn max_single_blocker_area(&self, area: Rect) -> f32 {
+        if !self.can_fast_path {
+            return 0.0;
+        }
+        let (ax0, ay0) = (area.x, area.y);
+        let (ax1, ay1) = (area.x + area.width, area.y + area.height);
+        let mut best = 0.0_f32;
+        for entry in &self.entries {
+            if entry.relation != Relation::BlocksTarget {
+                continue;
+            }
+            // Inner axis-aligned rectangle of the blocker's quad (and clip, if any).
+            let c = entry.corners;
+            let mut bx0 = c[0].x.max(c[3].x);
+            let mut bx1 = c[1].x.min(c[2].x);
+            let mut by0 = c[0].y.max(c[1].y);
+            let mut by1 = c[2].y.min(c[3].y);
+            if let Some(clip) = entry.clip {
+                bx0 = bx0.max(clip.x);
+                by0 = by0.max(clip.y);
+                bx1 = bx1.min(clip.x + clip.width);
+                by1 = by1.min(clip.y + clip.height);
+            }
+            let x0 = ax0.max(bx0);
+            let y0 = ay0.max(by0);
+            let x1 = ax1.min(bx1);
+            let y1 = ay1.min(by1);
+            if x1 <= x0 || y1 <= y0 {
+                continue;
+            }
+            let covered = (x1 - x0) * (y1 - y0);
+            if covered <= best {
+                continue;
+            }
+            let rect_corners = [
+                Vec2::new(x0, y0),
+                Vec2::new(x1, y0),
+                Vec2::new(x1, y1),
+                Vec2::new(x0, y1),
+            ];
+            if rect_corners.iter().all(|&corner| entry.contains(corner)) {
+                best = covered;
+            }
+        }
+        best
+    }
+
+    /// The resolved element indices remaining in the table.
+    pub fn indices(&self) -> impl Iterator<Item = u32> + '_ {
+        self.entries.iter().map(|entry| entry.index)
+    }
+
     /// Specializes the table for repeated "does a press reach `target`?" queries inside the
     /// convex quad `area_corners`. Removes candidates that are strictly behind `target` at all
     /// four corners and marks guaranteed blockers when `has_descendants_or_shown` is false.

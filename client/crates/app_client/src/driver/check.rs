@@ -389,6 +389,7 @@ impl Page {
         let mut named: Vec<Vec<Subject>> = vec![Vec::new(); found.len()];
         let mut nav_targets = Vec::new();
         let mut nav_listing = kit_scene::targets::Listing::with_cache();
+        let mut prev_nav = None;
         for &t in &all {
             page.advance_to(t);
             let mut context = page.context();
@@ -402,15 +403,14 @@ impl Page {
                 life_anchors.check(frame, &context, &mut tally, &mut faults);
                 if scope == Scope::Every {
                     faults.extend(game_probe::agent::check(frame, &context));
-                    tally.add(
-                        Rule::Navigable,
-                        page.check_navigation_into(
-                            &context,
-                            &mut faults,
-                            &mut nav_targets,
-                            &mut nav_listing,
-                        ),
+                    let judged_nav = page.check_navigation_into(
+                        &context,
+                        &mut faults,
+                        &mut nav_targets,
+                        &mut nav_listing,
+                        &mut prev_nav,
                     );
+                    tally.add(Rule::Navigable, judged_nav);
                     tally.frame(frame, &context);
                     game_probe::agent::count_frame(&mut tally, frame);
                     tally.lines(&kept, frame);
@@ -422,29 +422,10 @@ impl Page {
                 }
             }
             if sampled.contains(&t) {
-                for step in judged
-                    .iter_mut()
-                    .filter(|step| step.from <= t && t < step.until)
-                {
-                    let slot = history[step.script].steps[step.step]
-                        .subject
-                        .expect("only steps with a subject are judged");
-                    step.evaluated |= t <= step.to;
-                    step.under_opening &= t > step.to || steps::opening_up(frame);
-                    if let Some(sample) = sample(frame, slot, t, size, audit) {
-                        step.samples.push(sample);
-                        step.subject.get_or_insert_with(|| subject(frame, slot));
-                    }
-                }
+                sample_judged(&mut judged, history, frame, t, size, audit);
             }
             if naming.contains(&t) {
-                for (index, found) in found.iter().enumerate().filter(|(_, f)| f.at == t) {
-                    named[index] = found
-                        .slots
-                        .iter()
-                        .map(|&slot| subject(frame, slot))
-                        .collect();
-                }
+                record_named(&mut named, &found, frame, t);
             }
         }
         let mut faults = unique(faults.into_iter().chain(page.missing_character_fault()));
@@ -479,12 +460,27 @@ impl Page {
         faults: &mut Vec<Fault>,
         targets: &mut Vec<kit_scene::targets::Target>,
         listing: &mut kit_scene::targets::Listing,
+        prev_nav: &mut Option<(Option<usize>, usize, bool)>,
     ) -> usize {
         let frame = self.client.last_frame();
         self.client.focus_targets_into(targets, listing);
         let initial = self.client.initial_focus_target(targets);
-        faults.extend(navigable::navigable(frame, targets, initial, context));
-        navigable::judged(frame, targets)
+        // When `focus_targets_into` hit its cache, the frame's picking geometry, `lifted`,
+        // `resolved`, and `targets` are identical to the previous frame; if `initial` also
+        // matches and the previous frame had no navigable faults, this frame has none either.
+        if listing.cache_hit()
+            && let Some((prev_initial, prev_judged, false)) = *prev_nav
+            && prev_initial == initial
+        {
+            return prev_judged;
+        }
+        let overlaps = (!listing.cache_hit()).then(|| listing.overlaps());
+        let found = navigable::navigable_with_overlaps(frame, targets, initial, context, overlaps);
+        let had_faults = !found.is_empty();
+        faults.extend(found);
+        let judged = navigable::judged(frame, targets);
+        *prev_nav = Some((initial, judged, had_faults));
+        judged
     }
 
     /// Checks the last drawn frame using the layer's modal scope and returns the number of

@@ -115,6 +115,7 @@ struct FocusCache {
     table_targets: Vec<Option<TableTarget>>,
     next_table_targets: Vec<Option<TableTarget>>,
     targets: Vec<Target>,
+    last_hit: bool,
 }
 
 impl Listing {
@@ -126,6 +127,20 @@ impl Listing {
             cache: Some(FocusCache::default()),
             ..Self::default()
         }
+    }
+
+    /// Whether the most recent `focus_targets_into` call reused the cached listing because
+    /// the scope, table mapping, and picking fields of the frame were unchanged.
+    #[must_use]
+    pub fn cache_hit(&self) -> bool {
+        self.cache.as_ref().is_some_and(|cache| cache.last_hit)
+    }
+
+    /// The spatial overlap index built during the most recent non-cached `focus_targets_into`
+    /// call (for the resting frame when `frame.lifted` was swapped).
+    #[must_use]
+    pub fn overlaps(&self) -> &crate::hit::Overlaps {
+        &self.scratch.overlaps
     }
 
     /// The points tested for a press while listing since the last call (`Scratch::take_probes`).
@@ -177,9 +192,11 @@ pub fn focus_targets_into(
             && cache.table_targets == cache.next_table_targets
             && frame.matches_picking(&cache.snapshot)
         {
+            cache.last_hit = true;
             targets.extend_from_slice(&cache.targets);
             return;
         }
+        cache.last_hit = false;
     }
     let root = match scope {
         Scope::Screen => None,

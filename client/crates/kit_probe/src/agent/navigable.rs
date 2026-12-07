@@ -13,7 +13,7 @@ use super::checks::{fault, subject};
 use super::fault::{Context, Fault, Rule};
 use kit_frame::frame::{Frame, Role};
 use kit_scene::focus_search::{Direction, jump_group, nearest, next_group};
-use kit_scene::hit::{hit, is_within};
+use kit_scene::hit::{Overlaps, hit, hit_with_overlaps, is_within};
 use kit_scene::targets::{Group, Target};
 
 /// The faults of `frame` whose focus targets in the current scope are `targets`: a fault for
@@ -30,6 +30,19 @@ pub fn navigable(
     targets: &[Target],
     initial: Option<usize>,
     context: &Context,
+) -> Vec<Fault> {
+    navigable_with_overlaps(frame, targets, initial, context, None)
+}
+
+/// [`navigable`], reusing a spatial overlap index already built for `frame` (or for its
+/// resting copy when `frame.lifted` is non-empty outside a modal sheet).
+#[must_use]
+pub fn navigable_with_overlaps(
+    frame: &Frame,
+    targets: &[Target],
+    initial: Option<usize>,
+    context: &Context,
+    overlaps: Option<&Overlaps>,
 ) -> Vec<Fault> {
     let mut faults = Vec::new();
     if targets.is_empty() {
@@ -61,7 +74,10 @@ pub fn navigable(
             ));
             continue;
         }
-        let pressed = hit(frame, target.press);
+        let pressed = match overlaps {
+            Some(overlaps) => hit_with_overlaps(frame, overlaps, target.press),
+            None => hit(frame, target.press),
+        };
         // Even when several cards form one target, the press point belongs to its first member.
         if pressed.is_some_and(|at| is_within(frame, at, index)) {
             continue;

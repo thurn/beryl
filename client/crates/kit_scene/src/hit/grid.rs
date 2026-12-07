@@ -149,6 +149,66 @@ impl Grid {
         .all(|point| within(element, point))
     }
 
+    /// Cuts `area` into cells along `CELL` and the edges of the surviving `pick_table` entries
+    /// (when specialized), skipping candidates already proved strictly behind `index`.
+    pub(super) fn build_cells_from_pick_table(
+        &mut self,
+        frame: &Frame,
+        index: u32,
+        area: Rect,
+        shear: Shear,
+    ) {
+        let box_of = |other: u32| shear.bounds(&frame.resolved[other as usize]);
+        let room = MOST_CUTS as usize + 1 + 2 * self.candidates.len() + 4;
+        let Self {
+            xs,
+            ys,
+            candidates,
+            pick_table,
+            ..
+        } = self;
+        let mut cell = Vec2::ZERO;
+        for (edges, start, length, side) in [
+            (&mut *xs, area.x, area.width, &mut cell.x),
+            (&mut *ys, area.y, area.height, &mut cell.y),
+        ] {
+            edges.clear();
+            edges.reserve(room);
+            let cuts = (length / CELL).ceil().clamp(1.0, MOST_CUTS) as u32;
+            edges.extend((0..=cuts).map(|cut| start + length * cut as f32 / cuts as f32));
+            *side = length / cuts as f32;
+        }
+        let mut add_edges = |other: u32| {
+            if other == index {
+                return;
+            }
+            if let Some(shared) = intersection(area, box_of(other)) {
+                xs.extend([shared.x, shared.x + shared.width]);
+                ys.extend([shared.y, shared.y + shared.height]);
+            }
+        };
+        if pick_table.can_fast_path() {
+            for other in pick_table.indices() {
+                add_edges(other);
+            }
+        } else {
+            for &other in &*candidates {
+                add_edges(other);
+            }
+        }
+        if shear != Shear::NONE {
+            for corner in frame.resolved[index as usize].corners {
+                xs.push(corner.x - shear.lean * corner.y);
+                ys.push(corner.y);
+            }
+        }
+        for edges in [xs, ys] {
+            edges.sort_by(f32::total_cmp);
+            edges.dedup_by(|a, b| (*a - *b).abs() < 0.001);
+        }
+        self.cell = cell;
+    }
+
     /// Cuts `area` into cells along `CELL` and the edges of `candidates`.
     pub(super) fn build_cells(
         &mut self,

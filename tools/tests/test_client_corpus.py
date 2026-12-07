@@ -210,3 +210,77 @@ def test_sweep_writes_progress_file_when_configured(
     assert "cards_cached" in lines[0]
     assert "baseline" in lines[1]
     assert "cards_fresh" in lines[2]
+
+
+def test_sweep_reuses_cached_baseline_snapshot_across_invocations(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    baseline_pack = tmp_path / "baseline.bin"
+    baseline_pack.write_bytes(encode([("opening", 0, "[]")]))
+    card_pack = tmp_path / "part.bin"
+    card_pack.write_bytes(encode([("card/cast", 0, "[]")]))
+    inspector = tmp_path / "client"
+    inspector.write_bytes(b"inspector-v1")
+    snapshots = 0
+
+    def inspect(
+        _binary: Path, _selected: Path, operation: str, baseline: str
+    ) -> subprocess.CompletedProcess[str]:
+        nonlocal snapshots
+        if operation == "--snapshot":
+            snapshots += 1
+            Path(baseline).write_bytes(b"snap")
+            return subprocess.CompletedProcess[str]([], 0, "", "")
+        assert Path(baseline).read_bytes() == b"snap"
+        return subprocess.CompletedProcess[str](
+            [], 0, json.dumps({"missing": [], "faults": [], "tests": 2}), ""
+        )
+
+    monkeypatch.setattr(corpus.client_paths, "cache", lambda: tmp_path)
+    monkeypatch.setattr(corpus.card_files, "implemented", lambda: {})
+    monkeypatch.setattr(corpus, "inspect", inspect)
+    monkeypatch.setattr(
+        pack,
+        "record",
+        lambda _binary, *selection: card_pack if selection else baseline_pack,
+    )
+
+    list(corpus.sweep([corpus.Part("cards_a", "digest-a")], inspector, Path("record")))
+    list(corpus.sweep([corpus.Part("cards_b", "digest-b")], inspector, Path("record")))
+    assert snapshots == 1
+
+    # Rebuilding the inspector binary invalidates the cached baseline snapshot.
+    inspector.write_bytes(b"inspector-v2")
+    list(corpus.sweep([corpus.Part("cards_c", "digest-c")], inspector, Path("record")))
+    assert snapshots == 2
+
+
+def test_parts_ignores_unrelated_crates_tests_and_docs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for rel, text in (
+        ("engine/cards/cards_a/Cargo.toml", "[package]\n"),
+        ("engine/cards/cards_a/set/card.rs", "// card\n"),
+        ("client/crates/beryl_desktop/src/lib.rs", "// desktop\n"),
+        ("client/crates/app_client/src/lib.rs", "// app\n"),
+        ("client/crates/app_client/tests/all/mod.rs", "// test\n"),
+        ("client/crates/app_client/AGENTS.md", "# docs\n"),
+        ("engine/crates/beryl_bench/src/lib.rs", "// bench\n"),
+    ):
+        target = tmp_path / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    monkeypatch.setattr(corpus.paths, "REPO", tmp_path)
+    monkeypatch.setattr(corpus, "CRATES", tmp_path / "engine/cards")
+
+    before = corpus.parts(["cards_a"])[0].digest
+
+    (tmp_path / "client/crates/beryl_desktop/src/lib.rs").write_text("// changed\n")
+    (tmp_path / "client/crates/app_client/tests/all/mod.rs").write_text("// changed\n")
+    (tmp_path / "client/crates/app_client/AGENTS.md").write_text("# changed\n")
+    (tmp_path / "engine/crates/beryl_bench/src/lib.rs").write_text("// changed\n")
+    assert corpus.parts(["cards_a"])[0].digest == before
+
+    (tmp_path / "client/crates/app_client/src/lib.rs").write_text("// changed\n")
+    assert corpus.parts(["cards_a"])[0].digest != before

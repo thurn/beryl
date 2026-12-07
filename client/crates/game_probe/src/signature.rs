@@ -18,6 +18,7 @@ use game_hud::prompts::prompt_title;
 use game_table::table::Window;
 use game_table::table::badges::name_style;
 use kit_base::data::Data;
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use self::table::{CardGroup, zone_groups};
@@ -68,14 +69,14 @@ impl Measure {
         for (index, message) in messages.iter().enumerate() {
             let shape = match message {
                 FixtureMessage::Event { event, payload } if event == GAME_UPDATE => {
-                    let update: GameUpdate = serde_json::from_value(payload.clone())
+                    let update = GameUpdate::deserialize(payload)
                         .map_err(|error| format!("view message {index}: {error}"))?;
                     acting_for = matches!(&update.view.status,
                         Status::Deciding { decision } if decision.acting_for.is_some());
                     self.view(&update.view, &mut log)
                 }
                 FixtureMessage::Response { command, value, .. } if command == CLICK => {
-                    match serde_json::from_value::<ClickReply>(value.clone())
+                    match ClickReply::deserialize(value)
                         .map_err(|error| format!("click reply {index}: {error}"))?
                     {
                         ClickReply::Open { prompt } => {

@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -87,6 +88,67 @@ def digest_files(digest: str, files: Iterable[str]) -> str:
     return result.hexdigest()
 
 
+# Crates and host directories that neither `beryl_inspect` nor `beryl_record` links, so edits
+# under them cannot change recording packs, signatures, or interface sweep results.
+_EXCLUDED_CLIENT_DIRS: frozenset[str] = frozenset(
+    {
+        "android",
+        "ios",
+        "macos",
+        "windows",
+    }
+)
+_EXCLUDED_CLIENT_CRATES: frozenset[str] = frozenset(
+    {
+        "beryl_assets",
+        "beryl_client",
+        "beryl_desktop",
+        "beryl_host",
+        "beryl_pictures",
+        "beryl_render",
+        "beryl_telemetry",
+        "beryl_update",
+    }
+)
+_EXCLUDED_ENGINE_CRATES: frozenset[str] = frozenset(
+    {
+        "beryl_art",
+        "beryl_bench",
+        "beryl_cli_main",
+        "beryl_exhaust",
+        "beryl_shell",
+        "beryl_test_files",
+        "beryl_workspace_hack",
+    }
+)
+
+
+def _affects_corpus(name: str) -> bool:
+    """Whether a tracked file under `SHARED` or `engine/cards` can affect corpus sweep output."""
+    if name.endswith(".md"):
+        return False
+    segments = name.split("/")
+    if any(seg in ("tests", "benches", "examples") for seg in segments):
+        return False
+    if len(segments) >= 2 and segments[0] == "client":
+        if segments[1] in _EXCLUDED_CLIENT_DIRS:
+            return False
+        if (
+            len(segments) >= 3
+            and segments[1] == "crates"
+            and segments[2] in _EXCLUDED_CLIENT_CRATES
+        ):
+            return False
+    if (
+        len(segments) >= 3
+        and segments[0] == "engine"
+        and segments[1] == "crates"
+        and segments[2] in _EXCLUDED_ENGINE_CRATES
+    ):
+        return False
+    return True
+
+
 def parts(wanted: Iterable[str]) -> list[Part]:
     """One digest per crate, shared by manual sweep checkpoints and Ignite's `next`.
 
@@ -114,7 +176,13 @@ def parts(wanted: Iterable[str]) -> list[Part]:
         ],
         cwd=paths.REPO,
     )
-    files = sorted({os.fsdecode(name) for name in raw.split(b"\0") if name})
+    files = sorted(
+        {
+            name
+            for raw_name in raw.split(b"\0")
+            if raw_name and _affects_corpus(name := os.fsdecode(raw_name))
+        }
+    )
     baseline = digest_files("", files)
     return [
         Part(name, hashlib.sha256(f"{baseline}\0{name}".encode()).hexdigest())
@@ -151,12 +219,49 @@ def _write_progress(line: str) -> None:
             out.write(f"{line}\n")
 
 
+def _snapshot_cache_path(corpus_pack: Path, inspector: Path) -> Path:
+    """Cache path for the baseline corpus signatures, keyed by pack and inspector binary."""
+    digest = hashlib.sha256()
+    digest.update(os.fsencode(corpus_pack.name))
+    digest.update(b"\0")
+    if corpus_pack.is_file():
+        stat = corpus_pack.stat()
+        digest.update(f"{stat.st_size}:{stat.st_mtime_ns}".encode())
+    digest.update(b"\0")
+    if inspector.is_file():
+        with inspector.open("rb") as handle:
+            digest.update(hashlib.file_digest(handle, "sha256").digest())
+    else:
+        digest.update(os.fsencode(inspector))
+    return client_paths.cache() / f"corpus-signatures-{digest.hexdigest()[:24]}.bin"
+
+
+def _persist_snapshot(source: Path, destination: Path) -> None:
+    """Atomically store a freshly built baseline snapshot in the cache directory."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp_name = tempfile.mkstemp(
+        prefix=f".{destination.name}.", dir=destination.parent
+    )
+    os.close(fd)
+    temp_path = Path(temp_name)
+    try:
+        shutil.copyfile(source, temp_path)
+        os.replace(temp_path, destination)
+    except PermissionError:
+        temp_path.unlink(missing_ok=True)
+        if not (system.WINDOWS and destination.is_file()):
+            raise
+    except BaseException:
+        temp_path.unlink(missing_ok=True)
+        raise
+
+
 def sweep(
     pending: Iterable[Part], inspector: Path, recorder: Path
 ) -> Iterable[tuple[Part, Sweep]]:
     """Yield each completed part, keeping its verdict for a resumed sweep of the same sources."""
     with tempfile.TemporaryDirectory(prefix="client-corpus-") as temp:
-        baseline = Path(temp) / "signatures.bin"
+        baseline: Path | None = None
         cards: dict[str, list[str]] = {}
         for part in pending:
             kept = client_paths.cache() / f"corpus-{part.digest}.json"
@@ -164,14 +269,22 @@ def sweep(
                 _write_progress(f"{part.crate} (cached)")
                 yield part, Sweep(**json.loads(kept.read_text(encoding="utf-8")))
                 continue
-            if not baseline.is_file():
+            if baseline is None:
                 corpus_pack = pack.record(recorder)
-                output(
-                    inspect(inspector, corpus_pack, "--snapshot", str(baseline)), (0,)
-                )
+                cached = _snapshot_cache_path(corpus_pack, inspector)
+                if cached.is_file():
+                    baseline = cached
+                    _write_progress("baseline snapshot reused")
+                else:
+                    built = Path(temp) / "signatures.bin"
+                    output(
+                        inspect(inspector, corpus_pack, "--snapshot", str(built)), (0,)
+                    )
+                    _persist_snapshot(built, cached)
+                    baseline = cached
+                    _write_progress("baseline snapshot recorded")
                 for name, path in card_files.implemented().items():
                     cards.setdefault(path.parent.parent.name, []).append(name)
-                _write_progress("baseline snapshot recorded")
             selected = pack.record(
                 recorder, "--cards", *sorted(cards.get(part.crate, []))
             )

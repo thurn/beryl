@@ -27,10 +27,13 @@ pub(crate) fn covered_at_least(
     if scratch.grid.alone && catches_anywhere(element) {
         return 0.0 >= threshold;
     }
+    scratch.grid.prepare_pick(frame, index);
+    if let Some(covered) = fast_coverage(element, area, threshold, &scratch.grid.pick_table) {
+        return covered;
+    }
     scratch
         .grid
-        .build_cells(frame, index, area, scratch.near.len(), Shear::NONE);
-    scratch.grid.prepare_pick(frame, index);
+        .build_cells_from_pick_table(frame, index, area, Shear::NONE);
     let grid = &scratch.grid;
     let cells = || {
         grid.ys.windows(2).flat_map(|ys| {
@@ -67,4 +70,65 @@ pub(crate) fn covered_at_least(
         }
     }
     true
+}
+
+/// Decides `covered_at_least` in O(1) from the specialized pick table when the result is
+/// unambiguous without cutting a cell grid.
+fn fast_coverage(
+    element: &kit_frame::frame::Resolved,
+    area: kit_ui::input::Rect,
+    threshold: f32,
+    pick_table: &kit_frame::frame::picking::PickTable,
+) -> Option<bool> {
+    if pick_table.target_unblocked() {
+        return Some(0.0 >= threshold);
+    }
+    if area.width <= 0.0 || area.height <= 0.0 {
+        return None;
+    }
+    let area_corners = [
+        Vec2::new(area.x, area.y),
+        Vec2::new(area.x + area.width, area.y),
+        Vec2::new(area.x + area.width, area.y + area.height),
+        Vec2::new(area.x, area.y + area.height),
+    ];
+    if pick_table.single_blocker_covers(element.corners)
+        || pick_table.single_blocker_covers(area_corners)
+    {
+        let centre = Vec2::new(area.x + area.width * 0.5, area.y + area.height * 0.5);
+        if within(element, centre) {
+            return Some(1.0 >= threshold);
+        }
+    }
+    // Conservative O(1) area bounds when `element` is unclipped. The 0.05 margin keeps
+    // discrete cell-centre sampling at the boundary from ever disagreeing with the fast path.
+    let unclipped = element.clip.is_none_or(|clip| {
+        let b = super::bounds(element);
+        clip.x <= b.x
+            && clip.y <= b.y
+            && clip.x + clip.width >= b.x + b.width
+            && clip.y + clip.height >= b.y + b.height
+    });
+    if !unclipped || !pick_table.can_fast_path() {
+        return None;
+    }
+    let c = element.corners;
+    let elem_area = f32::midpoint(
+        (c[1] - c[0]).perp_dot(c[2] - c[0]).abs(),
+        (c[2] - c[0]).perp_dot(c[3] - c[0]).abs(),
+    );
+    if elem_area <= 0.0 {
+        return None;
+    }
+    if threshold > 0.05
+        && pick_table.max_blocker_overlap_area(area) < (threshold - 0.05) * elem_area
+    {
+        return Some(false);
+    }
+    let single = pick_table.max_single_blocker_area(area);
+    let max_uncovered = (area.width * area.height - single).max(0.0);
+    if threshold < 0.95 && max_uncovered < (1.0 - threshold - 0.05) * elem_area {
+        return Some(true);
+    }
+    None
 }

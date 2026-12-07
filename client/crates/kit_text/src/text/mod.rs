@@ -346,6 +346,12 @@ impl Text {
         &shaped.breaks[at]
     }
 
+    /// Number of shaped text entries currently in the cache.
+    #[must_use]
+    pub fn cached_len(&self) -> usize {
+        self.shaped.len()
+    }
+
     /// Drops every text the pass since the last call has not used, and returns how many texts
     /// were shaped since then.
     pub fn end_pass(&mut self) -> u32 {
