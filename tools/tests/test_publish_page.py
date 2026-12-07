@@ -67,9 +67,7 @@ def test_licenses_and_credits_present() -> None:
         "UI Audio — Kenney — CC0.",
     ):
         assert audio in items
-    assert any(
-        i.startswith("Phosphor Icons") and "MIT License" in i for i in items
-    )
+    assert any(i.startswith("Phosphor Icons") and "MIT License" in i for i in items)
 
 
 def test_no_external_urls_or_disallowed_names() -> None:
