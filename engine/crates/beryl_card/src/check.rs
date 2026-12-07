@@ -24,6 +24,7 @@ use crate::index::SpecIx;
 use crate::target::TargetKind;
 use crate::trigger::{Subject, Trigger, TriggerEvent};
 
+mod casting;
 mod instruction;
 mod malformed;
 mod modifications;
@@ -120,25 +121,8 @@ impl CardDef {
             ) {
                 return Err(malformed);
             }
-            let scope = Scope {
-                face,
-                ability: &Ability::spell(),
-                for_a_player: false,
-                for_an_object: false,
-                has_source,
-                moved: Moved::NONE,
-            };
-            let mut option = 0;
-            while option < face.casting.len() {
-                if let crate::CastingOption::Alternative {
-                    condition: Some(condition),
-                    ..
-                } = face.casting[option]
-                    && let Err(malformed) = scope.condition(condition)
-                {
-                    return Err(malformed);
-                }
-                option += 1;
+            if let Err(malformed) = casting::conditions(face, has_source) {
+                return Err(malformed);
             }
             i += 1;
         }
