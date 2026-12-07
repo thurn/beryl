@@ -33,6 +33,7 @@ pub struct Inputs<'a> {
 pub struct ViewKey {
     drag_threshold: f32,
     window: Window,
+    font_scale: f32,
     profile: ProfileData,
     tuning: kit_base::data::flat::Manual,
     hud_tuning: kit_base::data::hud::Hud,
@@ -52,6 +53,7 @@ impl ViewKey {
         Self {
             drag_threshold: input.drag_threshold,
             window: hud.window,
+            font_scale: hud.font_scale,
             profile: hud.profile.data().clone(),
             tuning: hud.data.flat.manual,
             hud_tuning: hud.data.hud,
@@ -173,7 +175,7 @@ fn controls(input: &HudIn, frozen: bool, covered: bool, next_slot: Option<Rect>)
     let profile = input.profile;
     let next = (input.view.and_then(|view| view.table.as_ref()))
         .filter(|_| !covered && !frozen)
-        .map(|table| turn::next(table, input.window, next_slot));
+        .map(|table| turn::next(table, input, next_slot));
     let pools = input
         .view
         .map(|view| pools::pools(view, input.window, profile, input.words));

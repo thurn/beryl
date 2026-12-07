@@ -6,18 +6,6 @@
     "client:ninjutsu-planeswalker/you/375x647/@150": {
       "text-overlap": 1
     },
-    "client:screen/table-assists/you/375x647/@150": {
-      "text-fits": 1
-    },
-    "client:screen/table-pile-scroll/you/375x647/@150": {
-      "text-fits": 1
-    },
-    "client:screen/table-search/you/375x647/@150": {
-      "text-fits": 1
-    },
-    "client:screen/table/you/375x647/@150": {
-      "text-fits": 1
-    },
     "client:story/game_hud/cycling-land-ways-drag-phone/you/375x647/@150": {
       "text-overlap": 6
     },
@@ -26,30 +14,6 @@
     },
     "client:story/game_hud/cycling-unavailable-cast-ways-phone/you/375x647/@150": {
       "text-overlap": 6
-    },
-    "client:table-auto-tap-preview/you/375x647/@150": {
-      "text-fits": 1
-    },
-    "client:table-auto-tap/you/375x647/@150": {
-      "text-fits": 1
-    },
-    "client:table-board/you/375x647/@150": {
-      "text-fits": 1
-    },
-    "client:table-crowded/you/375x647/@150": {
-      "text-fits": 1
-    },
-    "client:table-drawn/you/375x647/@150": {
-      "text-fits": 1
-    },
-    "client:table-opening/you/375x647/@150": {
-      "text-fits": 1
-    },
-    "client:table-piles/you/375x647/@150": {
-      "text-fits": 1
-    },
-    "client:table-stack/you/375x647/@150": {
-      "text-fits": 1
     }
   }
 }

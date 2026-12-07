@@ -15,9 +15,8 @@ use kit_base::data::profiles::SlotName;
 
 use crate::features::table::Message as TableMessage;
 use game_hud::hud::HudIn;
-use game_table::table::Window;
 use kit_base::geometry::Rect;
-use kit_base::tokens::{color, type_style};
+use kit_base::tokens::{color, ratio, space, type_style};
 use kit_ui::element::{Anchor, Element, Position, TextAlign, text};
 use kit_ui::widgets::{primary, start_panel::small};
 
@@ -37,6 +36,8 @@ const PHASES: [TablePhase; 12] = [
     TablePhase::End,
     TablePhase::End,
 ];
+
+const CAPTION_HEIGHT: f32 = type_style::SCREEN_BODY.size * type_style::SCREEN_BODY.line_height;
 
 /// The index in the step track of the icon `phase` lights: the first whose phase it is.
 #[must_use]
@@ -162,8 +163,15 @@ pub(super) fn ai_answer(view: &PlayerView, command: &str) -> Option<Answer> {
 /// The compact slot for Next, after clearing the table's resting cards.
 #[must_use]
 pub fn next_slot(hud: &HudIn<'_>) -> Option<Rect> {
-    let preferred = hud.profile.slot(SlotName::ManualNext)?.rect;
+    let mut preferred = hud.profile.slot(SlotName::ManualNext)?.rect;
     let bands = hud.profile.bands()?;
+    // Keep the room between the two lines and the rim as the text grows. Placement uses
+    // the taller touch target when finding a spot clear of the cards.
+    let label_height =
+        type_style::BUTTON.size * ratio::SMALL_SCALE * type_style::BUTTON.line_height;
+    let extra = (label_height + CAPTION_HEIGHT) * (hud.font_scale - 1.0);
+    preferred.y -= extra;
+    preferred.height += extra;
     Some(super::profiles::next_slot(
         preferred,
         bands,
@@ -174,7 +182,7 @@ pub fn next_slot(hud: &HudIn<'_>) -> Option<Rect> {
 /// Next advances to the phase named in its caption. Compact layouts put both labels
 /// inside one touch target. Desktop keeps the caption below the dock's button.
 #[must_use]
-pub fn next(table: &TableView, window: Window, slot: Option<Rect>) -> Element {
+pub fn next(table: &TableView, hud: &HudIn<'_>, slot: Option<Rect>) -> Element {
     use game_hud::prompts::bar::{captioned_dock, dock_sized, turn_action};
     use kit_ui::layout::{DOCK_BOTTOM, DOCK_RIGHT};
     let press = table
@@ -193,24 +201,35 @@ pub fn next(table: &TableView, window: Window, slot: Option<Rect>) -> Element {
         phase => caption(next_phase(phase)),
     };
     if let Some(slot) = slot {
-        let phase_style = type_style::SCREEN_BODY;
-        let phase_height = phase_style.size * phase_style.line_height;
-        let mut button = small(button).width(slot.width).height(slot.height).child(
-            text(caption)
-                .style(phase_style)
-                .color(color::PRIMARY_INK)
-                .text_align(TextAlign::Center)
-                .position(Position::Absolute)
-                .inset([None, Some(0.0), Some(0.0), Some(0.0)]),
-        );
-        button.style.padding = [0.0, 0.0, phase_height, 0.0];
+        let caption_height = CAPTION_HEIGHT * hud.font_scale;
+        let mut caption = text(caption)
+            .style(type_style::SCREEN_BODY)
+            .color(color::PRIMARY_INK)
+            .text_align(TextAlign::Center)
+            .position(Position::Absolute)
+            .inset([None, Some(0.0), Some(0.0), Some(0.0)]);
+        if hud.font_scale > 1.0 {
+            // Fit long phase names on one line inside the button's rounded corners.
+            caption.style.fit = true;
+            caption = caption.height(caption_height).inset([
+                None,
+                Some(space::M),
+                Some(0.0),
+                Some(space::M),
+            ]);
+        }
+        let mut button = small(button)
+            .width(slot.width)
+            .height(slot.height)
+            .child(caption);
+        button.style.padding = [0.0, 0.0, caption_height, 0.0];
         button.anchor = Some(Anchor::Point(Vec2::new(slot.x, slot.y), Vec2::ZERO));
         return button;
     }
     let mut dock = captioned_dock().child(turn_action(dock_sized(button), None, caption));
     let corner = Vec2::new(
-        window.size.width - DOCK_RIGHT,
-        window.size.height - DOCK_BOTTOM,
+        hud.window.size.width - DOCK_RIGHT,
+        hud.window.size.height - DOCK_BOTTOM,
     );
     dock.anchor = Some(Anchor::Point(corner, Vec2::ONE));
     dock
