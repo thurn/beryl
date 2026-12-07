@@ -491,6 +491,7 @@ fn a_grant_sets_the_thread_counts() {
 struct FakeHost {
     busy: Mutex<f64>,
     free_memory_mb: Mutex<Option<u64>>,
+    cgroup_headroom_mb: Mutex<Option<u64>>,
     active_memory_pressure: Mutex<Option<bool>>,
     /// The CPU seconds each process tree has used so far, by the PID at its root. A PID not
     /// listed does not run.
@@ -510,6 +511,7 @@ impl HostCpu for FakeHost {
         self.free_memory_mb
             .lock()
             .unwrap()
+            .map(|host| host.min(self.cgroup_headroom_mb.lock().unwrap().unwrap_or(host)))
             .ok_or_else(|| io::Error::other("not read"))
     }
 
@@ -616,6 +618,26 @@ fn worker_admission_reads_memory_since_the_last_scheduler_sample() {
     *host.active_memory_pressure.lock().unwrap() = None;
     *host.free_memory_mb.lock().unwrap() = None;
     assert_eq!(scheduler.worker_memory(), (false, None));
+}
+
+#[test]
+fn concurrent_commands_wait_for_cgroup_headroom() {
+    let (scheduler, _, host) = scheduler();
+    let request = GrantRequest {
+        memory_mb: Some(8_000),
+        ..ask(Class::Agent, 4)
+    };
+    let _running = scheduler.try_acquire(&request).unwrap();
+    *host.free_memory_mb.lock().unwrap() = Some(24_000);
+    *host.cgroup_headroom_mb.lock().unwrap() = Some(512);
+    let waiting = scheduler.lock().ledger.enqueue(request, T0);
+    scheduler.sample();
+    assert_eq!(scheduler.status().free_memory_mb, Some(512));
+    assert_eq!(scheduler.worker_memory(), (true, Some(512)));
+    assert!(!scheduler.lock().ready.contains_key(&waiting));
+    *host.cgroup_headroom_mb.lock().unwrap() = Some(12_000);
+    scheduler.sample();
+    assert!(scheduler.lock().ready.contains_key(&waiting));
 }
 
 #[test]

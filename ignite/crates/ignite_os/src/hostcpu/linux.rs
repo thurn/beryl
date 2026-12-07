@@ -11,6 +11,8 @@ use super::{HostCpu, NATIVE_WINDOW, no_reading};
 use crate::Native;
 use crate::procfs::meminfo_kib;
 
+mod memory;
+
 /// How many times `Native::busy` doubles its window when no tick passed.
 const WINDOW_DOUBLINGS: u32 = 3;
 
@@ -121,12 +123,11 @@ impl HostCpu for Native {
         Err(no_reading())
     }
 
-    /// `MemAvailable`: the kernel's estimate of what it can hand out without swapping,
-    /// counting reclaimable cache.
+    /// Memory available without swapping, bounded by the host and visible cgroup limits.
     fn free_memory_mb(&self) -> io::Result<u64> {
         let meminfo = fs::read_to_string("/proc/meminfo")?;
         meminfo_kib(&meminfo, "MemAvailable")
-            .map(|kib| kib / 1024)
+            .map(memory::available_mb)
             .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))
     }
 
@@ -244,10 +245,10 @@ mod tests {
     }
 
     #[test]
-    fn the_machine_has_cores_and_free_memory() {
+    fn the_machine_reports_cores_and_memory() {
         assert!(Native.cores() >= 1);
         assert!((1..=Native.cores()).contains(&Native.physical_cores()));
-        assert!(Native.free_memory_mb().unwrap() > 0);
+        Native.free_memory_mb().unwrap();
         // Swap may be zero, but it can be read.
         Native.swap_used_mb().unwrap();
     }
