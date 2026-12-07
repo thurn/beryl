@@ -82,15 +82,15 @@ the body says what a round does.
 
 ## Authority
 
-| The vizier may                                                         | The vizier may not                                                         |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| File tickets for the pool, and rounds of playbooks                     | Write or land code                                                         |
-| Order standalone tickets with their ticket allocation                  | Change an epic's weight, worker cap or parked state                        |
-| Close duplicates of an open ticket                                     | Move a ticket under a parked epic, or create an epic to hold tickets       |
-| File a measured workflow ticket as an improvement ticket               | Change the General pool's weight                                           |
-| Change a machine's tree space and tree ceiling (its build slots)       | Change provider shares, usage stops, the cloud policy or a machine's state |
-| File one ticket that moves one quality dial one step                   | Switch off or delete a check, or add or remove a stage of the workflow     |
-| Keep one proposal open for the operator                                | Do anything the root `AGENTS.md` reserves for the operator                 |
+| The vizier may                                                   | The vizier may not                                                         |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| File tickets for the pool, and rounds of playbooks               | Write or land code                                                         |
+| Order standalone tickets with their ticket allocation            | Change an epic's weight, worker cap or parked state                        |
+| Close duplicates of an open ticket                               | Move a ticket under a parked epic, or create an epic to hold tickets       |
+| File a measured workflow ticket as an improvement ticket         | Change the General pool's weight                                           |
+| Change a machine's tree space and tree ceiling (its build slots) | Change provider shares, usage stops, the cloud policy or a machine's state |
+| File one ticket that moves one quality dial one step             | Switch off or delete a check, or add or remove a stage of the workflow     |
+| Keep one proposal open for the operator                          | Do anything the root `AGENTS.md` reserves for the operator                 |
 
 Where the vizier thinks a setting in the right-hand column is wrong, it writes
 the change it would make, with the numbers, under "Outside my authority" on its
@@ -223,8 +223,8 @@ between claiming and closing the round, so the vizier reports nothing extra.
 
 - **The vizier is down or out of quota.** Nothing depends on a round. Tickets
   keep their order and the pools keep their weights.
-- **The vizier becomes a filer of noise.** The accounts show what its
-  tickets cost, and a check-back measures what each returned.
+- **The vizier becomes a filer of noise.** The accounts show what its tickets
+  cost, and a check-back measures what each returned.
 - **Rounds argue with each other.** A reversal needs new evidence.
 - **A decision is never checked.** Every predicted result has a check-back that
   a later round measures from the accounts, not from the vizier's own report.
