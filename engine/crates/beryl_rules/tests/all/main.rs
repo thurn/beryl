@@ -17,6 +17,7 @@
 mod abilities_away;
 mod ability_removal;
 mod activation_costs;
+mod activation_locks;
 mod affinity;
 mod alternative_cost_rule;
 mod amass;

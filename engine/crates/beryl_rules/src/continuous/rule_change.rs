@@ -26,9 +26,10 @@ use crate::state::{Count, RuleId, RuleKind, Rules, State};
 use crate::table::{Capability, GameTable};
 
 mod counter;
+mod locks;
 mod named;
 
-pub(crate) use named::{prohibitions, unprohibited};
+pub(crate) use locks::{mana_locked, prohibitions, unprohibited};
 
 /// Whether a rule change in force has `player` cast the spell `face` would be only when
 /// they could cast a sorcery, as a static ability "Each opponent can cast spells only any

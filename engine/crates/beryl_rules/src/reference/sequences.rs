@@ -183,7 +183,10 @@ fn activations<L: Layout>(
     let mut permanents = Vec::new();
     for &slot in s.battlefield() {
         let (d, o) = (s.derived(slot), s.object(slot));
-        if d.controller != player || exclude.contains(slot) {
+        if d.controller != player
+            || exclude.contains(slot)
+            || super::payment::mana_locked(s, t, player, slot)
+        {
             continue;
         }
         let can_tap = !(o.is_tapped()

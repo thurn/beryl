@@ -164,7 +164,7 @@ pub fn standalone_options<L: Layout>(
         })
         .map(|(slot, _)| slot)
         .collect();
-    let sources = crate::engine::collapse(s, sources);
+    let sources = crate::engine::collapse(s, unlocked(s, t, player, sources));
     add_activations::<L, true>(s, t, player, out, sources);
     if t.can(Capability::HandMana) {
         super::hand::options(s, t, player, out);
@@ -223,9 +223,11 @@ fn list_instant_options<L: Layout>(
                 })
         })
     };
-    let objects: Bitboard<L::Slot> = (s.battlefield().iter().copied())
-        .filter(|&slot| s.controller(slot) == player && instant(slot).next().is_some())
+    let objects: Bitboard<L::Slot> = controlled(s, player)
+        .filter(|&(slot, _)| instant(slot).next().is_some())
+        .map(|(slot, _)| slot)
         .collect();
+    let objects = unlocked(s, t, player, objects);
     Candidates::<L>::extend_options(out, crate::engine::collapse(s, objects), |out, slot| {
         for (ability, _) in instant(slot) {
             out.push(Opt::Activate { slot, ability })?;
@@ -515,7 +517,23 @@ pub(crate) fn waterbend_mana_options<L: Layout>(
     out: &mut L::Queue<Opt<L>, OPTIONS>,
 ) {
     let sources = controlled(s, player).map(|(slot, _)| slot).collect();
-    add_activations::<L, false>(s, t, player, out, sources);
+    add_activations::<L, false>(s, t, player, out, unlocked(s, t, player, sources));
+}
+
+/// Of `sources`, those whose mana abilities `player` may activate: all of them in a game whose
+/// cards stop no mana ability, after one test of its capabilities.
+#[inline]
+fn unlocked<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    sources: Bitboard<L::Slot>,
+) -> Bitboard<L::Slot> {
+    if t.can(Capability::ManaLocks) {
+        sources & !super::sources::locked(s, t, player)
+    } else {
+        sources
+    }
 }
 
 /// Whether the untapped source `player` controls in `slot` makes mana for {T} alone and also

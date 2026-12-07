@@ -78,7 +78,7 @@ pub fn reference_outlets<L: Layout>(
 ) -> Option<bool> {
     let mut permanents: Vec<Permanent<L>> = Vec::new();
     for &slot in s.battlefield() {
-        if s.controller(slot) != player {
+        if s.controller(slot) != player || super::payment::mana_locked(s, t, player, slot) {
             continue;
         }
         permanents.push(permanent(s, t, player, paying, slot)?);

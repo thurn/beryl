@@ -11,33 +11,12 @@ use crate::bitboard::Bitboard;
 use crate::filter;
 use crate::ids::Seat;
 use crate::layout::Layout;
-use crate::state::{RuleKind, Rules, State};
+use crate::state::{Rules, State};
 use crate::table::GameTable;
 
-/// The rule changes in force that keep `player` from activating the activated abilities,
-/// other than mana abilities, of some sources, as "Activated abilities of sources with the
-/// chosen name can't be activated unless they're mana abilities." does (see [CR 602.5]): "A
-/// player can't begin to activate an ability that's prohibited from being activated." A
-/// prohibition beats a permission (see [CR 101.2]): "When a rule or effect allows or directs
-/// something to happen, and another effect states that it can't happen, the "can't" effect
-/// takes precedence." While none is in force, one AND and nothing else to ask; while one is,
-/// [`unprohibited`] says which sources it stops.
-///
-/// [CR 602.5]: https://yawgatog.com/resources/magic-rules/#R6025
-/// [CR 101.2]: https://yawgatog.com/resources/magic-rules/#R1012
-#[inline]
-pub(crate) fn prohibitions<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Rules {
-    // The table's set first: in a game whose cards make no such change, the state is not read.
-    let of_kind = t.rules_of(RuleKind::CantActivateNamed);
-    if of_kind.is_empty() {
-        return Rules::NONE;
-    }
-    s.rules_for(player).common(of_kind)
-}
-
-/// Of `objects`, those whose activated abilities `player` may activate as far as `rules`
-/// ([`prohibitions`]) say. Find the permanents that named a card once for all candidate
-/// sources. A rule change is numbered once for the game, so each permanent that makes it
+/// Of `objects`, those whose activated abilities `player` may activate as far as `rules`, rule
+/// changes that stop activating the abilities of sources with a chosen name, say. Find the
+/// permanents that named a card once for all candidate sources. A rule change is numbered once for the game, so each permanent that makes it
 /// can choose a different name.
 ///
 /// A source's names come from its copiable values (see [CR 707.2]). For a split card
@@ -52,9 +31,7 @@ pub(crate) fn prohibitions<L: Layout>(s: &State<L>, t: &GameTable, player: Seat)
 /// [CR 708.2a]: https://yawgatog.com/resources/magic-rules/#R7082a
 /// [CR 709.4a]: https://yawgatog.com/resources/magic-rules/#R7094a
 /// [CR 109.5]: https://yawgatog.com/resources/magic-rules/#R1095
-#[cold]
-#[inline(never)]
-pub(crate) fn unprohibited<L: Layout>(
+pub(super) fn unnamed<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     rules: Rules,

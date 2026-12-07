@@ -1,9 +1,9 @@
 //! Neighbours of static abilities, replacements and rules.
 
 use beryl_card::{
-    Ability, Amount, Condition, CounterKind, Draws, Duration, Filter, Governed, LayerSpec,
-    ManaCost, Modification, Objects, PlayerRules, Replaced, Replacement, Rewrite, RuleChange,
-    SpellCost, Types, When, Zone,
+    Ability, AbilitySources, Amount, Condition, CounterKind, Draws, Duration, Filter, Governed,
+    LayerSpec, ManaCost, Modification, Objects, PlayerRules, Replaced, Replacement, Rewrite,
+    RuleChange, SpellCost, Types, When, Zone,
 };
 
 use super::{Kind, Neighbours, costs, leak, leak_slice, operands};
@@ -457,7 +457,7 @@ fn governed(what: Governed) -> Neighbours<Governed> {
         G::CastNamed(sources) => vec![(
             "activate named".to_owned(),
             G::ActivateAbilities {
-                sources,
+                sources: AbilitySources::Named(sources),
                 mana_abilities: false,
             },
         )],
@@ -503,13 +503,7 @@ fn governed(what: Governed) -> Neighbours<Governed> {
         G::ActivateAbilities {
             sources,
             mana_abilities,
-        } => vec![(
-            format!("mana abilities {}", !mana_abilities),
-            G::ActivateAbilities {
-                sources,
-                mana_abilities: !mana_abilities,
-            },
-        )],
+        } => activate_abilities(sources, mana_abilities),
         G::SpellCosts { spells, change } => spell_cost_neighbours(spells, change),
         G::AlternativeCost { spells, from, cost } => {
             let mut out: Neighbours<Governed> = filters(spells)
@@ -744,5 +738,29 @@ fn spell_cost_neighbours(spells: Filter, change: SpellCost) -> Neighbours<Govern
             .into_iter()
             .map(|(name, spells)| (name, Governed::SpellCosts { spells, change })),
     );
+    out
+}
+
+/// The neighbours of a prohibition on activating abilities: mana abilities stopped or not, and
+/// of a filter, the same prohibition on other permanents.
+fn activate_abilities(sources: AbilitySources, mana_abilities: bool) -> Neighbours<Governed> {
+    let mut out = vec![(
+        format!("mana abilities {}", !mana_abilities),
+        Governed::ActivateAbilities {
+            sources,
+            mana_abilities: !mana_abilities,
+        },
+    )];
+    if let AbilitySources::Matching(filter) = sources {
+        out.extend(filters(filter).into_iter().map(|(name, f)| {
+            (
+                name,
+                Governed::ActivateAbilities {
+                    sources: AbilitySources::Matching(f),
+                    mana_abilities,
+                },
+            )
+        }));
+    }
     out
 }

@@ -450,11 +450,13 @@
 //!   entry ends with its duration or when the creature leaves the battlefield, as any entry
 //!   on an object does. The table refuses an ability whose effect would start any other
 //!   kind asked of a permanent.
-//! - A change whose meaning depends on a value its permanent chose as it entered, as "sources
-//!   with the chosen name" does ([`rule_changes::RuleKind::CantActivateNamed`]), is numbered
+//! - A change whose meaning depends on its permanent, a value it chose as it entered, as
+//!   "sources with the chosen name" does ([`rule_changes::RuleKind::CantActivateNamed`]), or
+//!   its controller, for whom a filter is read, as "activated abilities of artifacts your
+//!   opponents control" does ([`rule_changes::RuleKind::CantActivateFiltered`]), is numbered
 //!   once for the game like any other. Its check finds the permanents that make it only
-//!   once it is in force for the player, and reads each one's [`State::chosen`]. Only a
-//!   static ability may make one: the table refuses an effect that would start it.
+//!   once it is in force for the player, and reads each one's [`State::chosen`] or filter.
+//!   Only a static ability may make one: the table refuses an effect that would start it.
 //! - A change to what casting some spells costs ([`rule_changes::RuleKind::SpellCost`]: an
 //!   increase, a reduction or a floor) applies to players but is asked of the permanents
 //!   that make it, since its condition ("as long as this artifact is untapped") is the

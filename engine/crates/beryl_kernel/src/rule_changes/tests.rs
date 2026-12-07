@@ -90,6 +90,35 @@ fn only_a_creatures_own_attack_restriction_is_checked() {
     );
 }
 
+/// "Activated abilities of artifacts can't be activated" applies to players, and is a kind of its
+/// own with mana abilities, which finding mana sources asks, and another without. A filter that
+/// reads a chosen name is refused.
+#[test]
+fn a_prohibition_on_filtered_permanents_applies_to_players() {
+    let activate = |sources, mana_abilities| {
+        RuleKind::of(&RuleChange {
+            players: Players::EachPlayer,
+            what: Governed::ActivateAbilities {
+                sources: AbilitySources::Matching(sources),
+                mana_abilities,
+            },
+            when: When::Never,
+        })
+    };
+    let artifacts = Filter::Types(beryl_card::Types::ARTIFACT);
+    assert_eq!(activate(artifacts, true), Ok(RuleKind::CantActivateMana));
+    assert_eq!(
+        activate(artifacts, false),
+        Ok(RuleKind::CantActivateFiltered)
+    );
+    assert!(RuleKind::CantActivateMana.of_players());
+    assert!(RuleKind::CantActivateFiltered.of_players());
+    assert_eq!(
+        activate(Filter::HasChosenName, true),
+        Err(Unchecked::Filter)
+    );
+}
+
 /// "Activated abilities of sources with the chosen name can't be activated unless they're
 /// mana abilities" applies to players; mana abilities, or a change to when the abilities
 /// may be activated, are refused.
@@ -99,7 +128,7 @@ fn a_prohibition_on_named_sources_applies_to_players() {
         RuleKind::of(&RuleChange {
             players,
             what: Governed::ActivateAbilities {
-                sources: Named::Chosen,
+                sources: AbilitySources::Named(Named::Chosen),
                 mana_abilities,
             },
             when,

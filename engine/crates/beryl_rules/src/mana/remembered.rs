@@ -287,8 +287,9 @@ pub(crate) fn restricted_sources<L: Layout>(
     if !t.can(Capability::RemembersMana) {
         return Ok(out);
     }
+    let locked = super::sources::locked(s, t, player);
     for (slot, d) in super::sources::controlled(s, player) {
-        if !s.definition(slot).facts(t).has_restricted_mana {
+        if !s.definition(slot).facts(t).has_restricted_mana || locked.contains(slot) {
             continue;
         }
         if let Some(r) = restricted_of_slot(s, t, player, slot, d) {

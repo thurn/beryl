@@ -4,8 +4,8 @@
 //! Implements: none. Builds card and deck indexes for a game.
 
 use beryl_card::{
-    AbilityKind, BasicLandTypes, CardDef, Condition, Face, FaceIx, ManaRestriction,
-    PlayerDesignation, RuleChange, Words, Zone, ZoneSet,
+    AbilityKind, BasicLandTypes, CardDef, Face, FaceIx, ManaRestriction, PlayerDesignation, Words,
+    Zone, ZoneSet,
 };
 
 use beryl_card::definition::Shape;
@@ -18,7 +18,7 @@ use crate::listener::{self, Listener, Unmatched};
 use crate::mana_memory;
 use crate::payable::{self, Unpayable};
 use crate::replacement::{self, Unreplaced};
-use crate::rule_changes::{self, RuleChanges, RuleId, RuleKind, Rules, Unchecked};
+use crate::rule_changes::{self, RuleChanges, Rules, Unchecked};
 use crate::static_ability::{self, Unapplied};
 use crate::subtypes::{GameSubtypes, SubtypeNumbers};
 use listeners::{Indexed, found_where_they_work};
@@ -32,6 +32,7 @@ mod listeners;
 mod lists;
 mod mana_abilities;
 mod names;
+mod rules;
 
 pub use crate::payable::{ANY_COLOR, is_instant_mana, is_outlet_mana, outlet_part};
 pub use capability::{Capabilities, Capability};
@@ -554,60 +555,6 @@ impl GameTable {
             Some(&rules) => rules,
             None => self.rule_changes.of_face(self.def(card).face(face)),
         }
-    }
-
-    /// The rule change the game numbered `id`.
-    #[inline]
-    pub fn rule(&self, id: RuleId) -> &'static RuleChange {
-        self.rule_changes.get(id)
-    }
-
-    /// The condition of the static ability that makes the rule change `id` for its own
-    /// permanent, if it has one: its "as long as".
-    #[inline]
-    pub fn rule_condition(&self, id: RuleId) -> Option<&'static Condition> {
-        self.rule_changes.condition(id)
-    }
-
-    /// The number of `rule` in the game, if a card of it names that rule change
-    /// ([`beryl_card::Ability::rule`]).
-    #[inline]
-    pub fn rule_id(&self, rule: &'static RuleChange) -> Option<RuleId> {
-        self.rule_changes.id(rule)
-    }
-
-    /// The rule changes of `kind` the game's cards can make: what a check of that kind
-    /// holds against the rule changes in force, in one AND.
-    #[inline]
-    pub fn rules_of(&self, kind: RuleKind) -> Rules {
-        self.rule_changes.of_kind(kind)
-    }
-
-    /// Whether any card can change the number of land plays or where lands can be played from.
-    #[inline]
-    pub fn changes_land_plays(&self) -> bool {
-        self.rule_changes.changes_land_plays()
-    }
-
-    /// The rule changes that govern casting every spell, whatever it is: a check of one of
-    /// them in force reads no filter.
-    #[inline]
-    pub fn rules_of_every_spell(&self) -> Rules {
-        self.rule_changes.of_every_spell()
-    }
-
-    /// The rule changes that keep creatures from attacking, of either kind
-    /// ([`RuleKind::CantAttack`], [`RuleKind::CreaturesCantAttack`]).
-    #[inline]
-    pub fn rules_restricting_attacks(&self) -> Rules {
-        self.rule_changes.restricting_attacks()
-    }
-
-    /// The rule changes that apply to players, which the layers find
-    /// ([`RuleKind::of_players`]).
-    #[inline]
-    pub fn player_rules(&self) -> Rules {
-        self.rule_changes.of_players()
     }
 
     /// The kinds of event any card of this game replaces, and whether any changes a rule for

@@ -6,6 +6,7 @@
 mod costly;
 mod fixed;
 mod production;
+mod restricted;
 
 pub use production::mana_contribution;
 pub(super) use production::{
@@ -195,13 +196,34 @@ pub(super) fn can_tap<L: Layout>(
 }
 
 /// The permanents `player` controls, in battlefield order: read from their derived
-/// characteristics, which are at their places in the battlefield list.
+/// characteristics, which are at their places in the battlefield list. Each search for mana
+/// sources leaves out those [`locked`] says.
 pub(super) fn controlled<L: Layout>(
     s: &State<L>,
     player: Seat,
 ) -> impl Iterator<Item = (L::Slot, &Derived<L>)> + '_ {
     s.permanents_with_derived()
         .filter(move |(_, d)| d.controller == player)
+}
+
+pub(super) use crate::continuous::rule_change::mana_locked as locked;
+
+/// For [`Sources::of`] in a game with a mana ability that works in a hand or a card that stops
+/// mana abilities: adds the classes of the cards in `player`'s hand that make mana there to
+/// `out`, and gives `exclude` with the permanents whose mana abilities `player` can't activate.
+#[cold]
+#[inline(never)]
+fn hand_and_locked<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    exclude: Bitboard<L::Slot>,
+    out: &mut Sources<L>,
+) -> Result<Bitboard<L::Slot>, Full> {
+    if t.can(Capability::HandMana) {
+        super::hand::classes(s, t, player, exclude, out)?;
+    }
+    Ok(exclude | locked(s, t, player))
 }
 
 /// The second way a source `player` controls makes mana, the permanent in `slot`,
@@ -320,8 +342,11 @@ impl<L: Layout> Sources<L> {
         // Before the permanents, while `exclude` is read anyway: kept past their loop, it cost
         // the rollout benchmark 0.1% in a game with no such card. The sort below puts these
         // classes after every source that costs nothing to use.
-        if t.can(Capability::HandMana) {
-            super::hand::classes(s, t, player, exclude, &mut out)?;
+        // The permanents whose mana abilities a rule change stops, once for the search, are
+        // excluded with them: tested together, a game with neither card asks one AND.
+        let mut exclude = exclude;
+        if t.can_either(Capability::HandMana, Capability::ManaLocks) {
+            exclude = hand_and_locked(s, t, player, exclude, &mut out)?;
         }
         let classes = &mut out.classes;
         for (slot, d) in controlled(s, player) {
@@ -462,7 +487,7 @@ impl<L: Layout> Sources<L> {
         }
         if reads_restrictions {
             if !restricted_slots.is_empty() {
-                out.restricted = restricted_classes(
+                out.restricted = restricted::restricted_classes(
                     s,
                     t,
                     player,
@@ -718,48 +743,6 @@ pub(crate) fn available<L: Layout>(
 ) -> Result<Supply<L>, Full> {
     let sources = Sources::of(s, t, player, exclude, paying)?;
     Ok(sources.units(s.player(player).mana().amounts(), &Table::filled(0)))
-}
-
-/// Adds to `classes` a class of its own for each source `player` controls, but those in
-/// `exclude`, whose restricted mana `paying` accepts ([`super::remembered`]), and says
-/// whether it added one.
-#[cold]
-#[inline(never)]
-fn restricted_classes<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    player: Seat,
-    restricted_slots: &[L::Slot],
-    paying: Paying<L>,
-    classes: &mut L::Queue<Class<L>, CLASSES>,
-) -> Result<bool, Full> {
-    let mut added = false;
-    // A [`Small`] payment holds this many restricted sources, and one more is [`Full`]: the
-    // game goes on in a larger layout, whose queue grows.
-    let mut found: L::Queue<L::Slot, { remembered::RESTRICTED }> = Default::default();
-    for &slot in restricted_slots {
-        let Some(r) = remembered::restricted_of_slot(s, t, player, slot, s.derived(slot)) else {
-            continue;
-        };
-        found.push(slot)?;
-        if !paying.accepts(t, r.restriction, r.chosen_type) {
-            continue;
-        }
-        let rider = u8::from(t.restriction(r.restriction).rider.is_some()) * CLASS_RIDER;
-        let mult = u8::try_from(s.multiplicity(r.slot)).unwrap_or(u8::MAX);
-        classes.push(Class {
-            kinds: r.kinds,
-            amount: r.amount,
-            rank: RESTRICTED_RANK,
-            count: mult,
-            members: Bitboard::single(r.slot),
-            least: s.definition(r.slot).key(),
-            flags: CLASS_RESTRICTED | rider,
-            twin: NO_TWIN,
-        })?;
-        added = true;
-    }
-    Ok(added)
 }
 
 /// Links each restricted class with the class of its member's unrestricted mana, if it has one,

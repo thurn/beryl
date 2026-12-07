@@ -1,7 +1,7 @@
 //! Walking an [`Ability`] and the cost and continuous-effect parts it holds.
 
 use crate::ability::{Ability, Behavior};
-use crate::continuous::{Governed, LayerSpec, Modification, Replaced, Rewrite};
+use crate::continuous::{AbilitySources, Governed, LayerSpec, Modification, Replaced, Rewrite};
 use crate::cost::{Cost, CostPart};
 use crate::filter::Filter;
 use crate::trigger::Subject;
@@ -198,7 +198,14 @@ impl Ability {
                         filter.walk(visit);
                     }
                 }
-                Governed::ActivateAbilities { .. }
+                Governed::ActivateAbilities {
+                    sources: AbilitySources::Matching(filter),
+                    ..
+                } => filter.walk(visit),
+                Governed::ActivateAbilities {
+                    sources: AbilitySources::Named(_),
+                    ..
+                }
                 | Governed::CastNamed(_)
                 | Governed::Player(_)
                 | Governed::PreventDamage

@@ -1,0 +1,21 @@
+cards = [
+    "Stony Silence",
+    "Cursed Totem",
+]
+
+# The rule changes that stop activating the abilities of the permanents a filter accepts, mana
+# abilities among them: Stony Silence stops the deck's artifacts, Mana Crypt's mana ability with
+# them, and Cursed Totem its creatures. Every payment while one is in play reads which permanents
+# it stops. The initial ratio was 1.292 on Jarvis and 1.359 on Multivac. The limits
+# round those ratios up to the next 0.05 until the cost falls to 1.25.
+[present-cost]
+ratio = 1.40
+swaps = [
+    [1, "Stony Silence", "Reprieve"],
+    [1, "Stony Silence", "Oust"],
+    [1, "Cursed Totem", "Stock Up"],
+    [1, "Cursed Totem", "Thirst for Discovery"],
+]
+
+[present-cost.limits]
+m-cf83bfb6 = 1.30

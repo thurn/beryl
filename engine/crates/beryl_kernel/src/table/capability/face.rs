@@ -192,6 +192,11 @@ impl Capability {
             {
                 found |= Capability::CombatRequirements.bit();
             }
+            if a.rule()
+                .is_some_and(|rule| RuleKind::of(rule) == Ok(RuleKind::CantActivateMana))
+            {
+                found |= Capability::ManaLocks.bit();
+            }
             found |= a.rule().map_or(Capabilities::NONE, facts_read_by_rule);
             if matches!(
                 a.designation(),

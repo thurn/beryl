@@ -4,7 +4,9 @@
 use super::Ctx;
 use super::filters::Kind;
 use super::words::number;
-use crate::continuous::{Governed, Named, PlayerRules, RuleChange, SpellCost, When};
+use crate::continuous::{
+    AbilitySources, Governed, Named, PlayerRules, RuleChange, SpellCost, When,
+};
 use crate::effect::{Amount, Objects, Players};
 use crate::filter::Filter;
 use crate::ids::Zone;
@@ -61,9 +63,21 @@ impl Ctx {
             } => return self.attack_restriction(attackers, unless_defender_controls, rule.when),
             // Of the abilities, not of who would activate them.
             Governed::ActivateAbilities {
-                sources: Named::Chosen,
+                sources: AbilitySources::Named(Named::Chosen),
                 mana_abilities,
-            } => return named_sources(rule.when, mana_abilities),
+            } => {
+                let sources = "activated abilities of sources with the chosen name";
+                return abilities_of(sources, rule.when, mana_abilities);
+            }
+            // "Activated abilities of artifacts can't be activated."
+            Governed::ActivateAbilities {
+                sources: AbilitySources::Matching(filter),
+                mana_abilities,
+            } => {
+                let permanents = self.noun(filter, Kind::Permanent).plural(Kind::Permanent);
+                let sources = format!("activated abilities of {permanents}");
+                return abilities_of(&sources, rule.when, mana_abilities);
+            }
             // "Spells with the chosen name can't be cast": of the spells, not of who would
             // cast them.
             Governed::CastNamed(Named::Chosen) => {
@@ -558,9 +572,9 @@ impl Ctx {
 }
 
 /// "Activated abilities of sources with the chosen name can't be activated unless they're mana
-/// abilities": of the abilities, not of who would activate them.
-fn named_sources(when: When, mana_abilities: bool) -> String {
-    let sources = "activated abilities of sources with the chosen name";
+/// abilities", "activated abilities of artifacts can't be activated": of the abilities, not of
+/// who would activate them. `sources` says whose abilities they are.
+fn abilities_of(sources: &str, when: When, mana_abilities: bool) -> String {
     match (when, mana_abilities) {
         (When::Never, false) => {
             format!("{sources} can't be activated unless they're mana abilities")

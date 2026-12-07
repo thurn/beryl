@@ -12,7 +12,8 @@ mod rule_change;
 
 pub use mana_change::{Added, ManaChange, Tapped};
 pub use rule_change::{
-    AFFINITY_FOR_ARTIFACTS, GOADED, Governed, Named, PlayerRules, RuleChange, SpellCost, When,
+    AFFINITY_FOR_ARTIFACTS, AbilitySources, GOADED, Governed, Named, PlayerRules, RuleChange,
+    SpellCost, When,
 };
 
 mod replacement;

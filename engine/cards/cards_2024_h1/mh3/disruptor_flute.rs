@@ -23,7 +23,7 @@ pub static CARD: CardDef = Printed::DisruptorFlute
         Ability::rule_change(&RuleChange {
             players: Players::EachPlayer,
             what: Governed::ActivateAbilities {
-                sources: Named::Chosen,
+                sources: AbilitySources::Named(Named::Chosen),
                 mana_abilities: false,
             },
             when: When::Never,

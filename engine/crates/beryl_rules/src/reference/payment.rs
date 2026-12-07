@@ -91,7 +91,7 @@ fn reference_units<L: Layout>(
     for &slot in s.battlefield() {
         let d = s.derived(slot);
         let o = s.object(slot);
-        if d.controller != player || exclude.contains(slot) {
+        if d.controller != player || exclude.contains(slot) || mana_locked(s, t, player, slot) {
             continue;
         }
         let can_tap = !(o.is_tapped()
@@ -161,4 +161,37 @@ fn reference_units<L: Layout>(
         }
     }
     Some(units)
+}
+
+/// Whether a static ability of a permanent on the battlefield keeps `player` from activating
+/// the mana abilities of the permanent in `slot`, as "Activated abilities of artifacts can't
+/// be activated." does those of an artifact (see CR 602.5). Read from each permanent's
+/// abilities and filter, sharing no code with the rules' `rule_change::mana_locked`, which reads
+/// the rule changes in force from the layers.
+pub(super) fn mana_locked<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+) -> bool {
+    use crate::filter::{self, Evaluate};
+    use beryl_card::{AbilitySources, Governed, RuleChange, When};
+    s.battlefield().iter().any(|&maker| {
+        let controller = s.controller(maker);
+        s.abilities(t, maker).any(|(_, a)| {
+            a.kind() == AbilityKind::Static
+                && matches!(
+                    a.rule(),
+                    Some(&RuleChange {
+                        players,
+                        what: Governed::ActivateAbilities {
+                            sources: AbilitySources::Matching(sources),
+                            mana_abilities: true,
+                        },
+                        when: When::Never,
+                    }) if filter::is_for(&players, player, controller)
+                        && sources.matches(s, t, slot, controller, &s.words_of(maker))
+                )
+        })
+    })
 }

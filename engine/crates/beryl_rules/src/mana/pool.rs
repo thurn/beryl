@@ -104,6 +104,33 @@ impl<L: Layout> FreeSubstitutes<L> {
 
 impl<L: Layout> Funds<L> {
     pub fn of(s: &State<L>, t: &GameTable, player: Seat) -> Result<Funds<L>, Full> {
+        if t.can(Capability::ManaLocks) {
+            return Self::of_locked(s, t, player);
+        }
+        Self::gather(s, t, player, Bitboard::EMPTY)
+    }
+
+    /// [`Funds::of`] in a game whose cards stop some mana abilities: the permanents whose mana
+    /// abilities `player` can't activate make none of their funds. Out of line.
+    #[cold]
+    #[inline(never)]
+    fn of_locked(s: &State<L>, t: &GameTable, player: Seat) -> Result<Funds<L>, Full> {
+        Self::gather(s, t, player, super::sources::locked(s, t, player))
+    }
+
+    /// [`Funds::of`], leaving out the permanents in `locked`, which is empty but in a game whose
+    /// cards stop some mana abilities.
+    #[allow(
+        clippy::inline_always,
+        reason = "two copies, the common one testing no lock"
+    )]
+    #[inline(always)]
+    fn gather(
+        s: &State<L>,
+        t: &GameTable,
+        player: Seat,
+        locked: Bitboard<L::Slot>,
+    ) -> Result<Funds<L>, Full> {
         let mut units = Supply::<L>::NONE;
         for (k, &n) in s.player(player).mana().amounts().iter().enumerate() {
             units.add(1 << k, L::mana_supply(n));
@@ -118,6 +145,9 @@ impl<L: Layout> Funds<L> {
         let live_changes = mana_changes && s.has_mana_changes();
         let changes = ChangeScan::new();
         for (slot, d) in controlled(s, player) {
+            if !locked.is_empty() && locked.contains(slot) {
+                continue;
+            }
             if let Some((kinds, amount, other, consumed)) =
                 source_unless_changed(s, t, player, slot, d, || {
                     live_changes && changes.matches(s, t, slot)

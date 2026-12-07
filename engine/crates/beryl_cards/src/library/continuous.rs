@@ -440,3 +440,33 @@ pub const COUNTER_PROTECTION: &[Scenario] = &[
             ME.has(Zone::Graveyard, props::ARTIFACT.card, 1),
         ]),
 ];
+
+/// A static ability that stops activations works only while its permanent has it
+/// ([CR 613.1f](https://yawgatog.com/resources/magic-rules/#R6131f)): "Layer 6:
+/// Ability-adding effects, keyword counters, ability-removing effects, and effects that say an
+/// object can't have an ability are applied." Oko's +1 makes Cursed Totem an Elk with no
+/// abilities, a creature whose activated abilities it would stop, and Mother of Runes can be
+/// activated again.
+pub const ACTIVATION_LOCK: &[Scenario] =
+    &[
+        Scenario::new("a permanent that loses the ability that stops activations stops nothing")
+            .interaction(&[names::OKO_THIEF_OF_CROWNS, names::MOTHER_OF_RUNES])
+            .battlefield(
+                P0,
+                &[
+                    names::OKO_THIEF_OF_CROWNS,
+                    names::CURSED_TOTEM,
+                    names::MOTHER_OF_RUNES,
+                ],
+            )
+            .actions(&[
+                ME.activates(names::OKO_THIEF_OF_CROWNS, 1),
+                ME.targets(names::CURSED_TOTEM),
+                Resolve,
+                ME.activates(names::MOTHER_OF_RUNES, 0),
+                ME.targets(names::MOTHER_OF_RUNES),
+                Resolve,
+                ME.chooses_color(Colors::RED),
+                ME.tapped(names::MOTHER_OF_RUNES, 1),
+            ]),
+    ];

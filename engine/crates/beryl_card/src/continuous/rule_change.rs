@@ -86,13 +86,14 @@ pub enum Governed {
     },
     /// Activating the activated abilities of the sources these name, as "Activated
     /// abilities of sources with the chosen name can't be activated unless they're mana
-    /// abilities." says ([CR 602.5]): "A player can't begin to activate an ability that's
-    /// prohibited from being activated." With `mana_abilities` false, mana abilities are
-    /// the exception.
+    /// abilities." and "Activated abilities of artifacts can't be activated." say
+    /// ([CR 602.5]): "A player can't begin to activate an ability that's prohibited from
+    /// being activated." With `mana_abilities` false, mana abilities are the exception; with
+    /// it true, they are stopped too.
     ///
     /// [CR 602.5]: https://yawgatog.com/resources/magic-rules/#R6025
     ActivateAbilities {
-        sources: Named,
+        sources: AbilitySources,
         mana_abilities: bool,
     },
     /// Countering these spells ([CR 701.6a]): "To counter a spell or ability means to cancel
@@ -384,7 +385,34 @@ impl PlayerRules {
     }
 }
 
-/// The sources a [`Governed::ActivateAbilities`] names, by their names.
+/// The sources whose activated abilities a [`Governed::ActivateAbilities`] is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum AbilitySources {
+    /// Those with a name, wherever they are, as "sources with the chosen name" says.
+    Named(Named),
+    /// The permanents a filter accepts, read for the controller of the permanent that makes
+    /// the change, as "artifacts" in "Activated abilities of artifacts can't be activated."
+    /// says. A filter that names a card type without "card", "spell" or "source" means only
+    /// permanents ([CR 109.2](https://yawgatog.com/resources/magic-rules/#R1092)): "If a spell
+    /// or ability uses a description of an object that includes a card type or subtype, but
+    /// doesn't refer to a specific zone or include the word 'card,' 'spell,' 'source,' or
+    /// 'scheme,' it means a permanent of that card type or subtype on the battlefield." So an
+    /// artifact card's cycling in a hand is not stopped.
+    Matching(Filter),
+}
+
+impl AbilitySources {
+    /// The sources in words, as a description of a game names them.
+    const fn words(self) -> &'static str {
+        match self {
+            AbilitySources::Named(_) => "sources with a chosen name",
+            AbilitySources::Matching(_) => "some permanents",
+        }
+    }
+}
+
+/// The sources a [`Governed::ActivateAbilities`] or [`Governed::CastNamed`] names, by their
+/// names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Named {
     /// Those with the card name the permanent with the ability chose as it entered
@@ -496,8 +524,8 @@ impl RuleChange {
             (Governed::Attack { .. }, When::OnlyAsSorcery | When::AsInstant) => {
                 "with creatures that attack at a changed time".to_owned()
             }
-            (Governed::ActivateAbilities { .. }, When::Never) => {
-                "unable to activate the abilities of sources with a chosen name".to_owned()
+            (Governed::ActivateAbilities { sources, .. }, When::Never) => {
+                format!("unable to activate the abilities of {}", sources.words())
             }
             (Governed::ActivateAbilities { .. }, When::OnlyAsSorcery | When::AsInstant) => {
                 "with abilities of named sources to activate at a changed time".to_owned()

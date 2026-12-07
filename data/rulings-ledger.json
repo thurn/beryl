@@ -1347,6 +1347,39 @@
       ]
     }
   ],
+  "Cursed Totem": [
+    {
+      "published_at": "2016-06-08",
+      "hash": "6fab38b0aaba",
+      "scenario": [
+        "a creature's ability can't be activated"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "6d2812e505e5",
+      "covered": "AbilitySources::Matching"
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "96fb22ae757e",
+      "covered": "Governed::ActivateAbilities"
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "ce11e84ddae6",
+      "scenario": [
+        "a creature's mana ability can't be activated"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "5d0f623febce",
+      "scenario": [
+        "a Vehicle crews once and not again once it is a creature"
+      ]
+    }
+  ],
   "Dandân": [],
   "Dark Depths": [
     {
@@ -5367,6 +5400,28 @@
       "scenario": [
         "Stoneforge Mystic puts an Equipment from hand onto the battlefield"
       ]
+    }
+  ],
+  "Stony Silence": [
+    {
+      "published_at": "2017-03-14",
+      "hash": "dc5c0758a5e0",
+      "scenario": [
+        "equip can't be activated"
+      ]
+    },
+    {
+      "published_at": "2017-03-14",
+      "hash": "ad9f58ebb344",
+      "scenario": [
+        "an artifact's mana ability can't be activated",
+        "an instant-speed mana ability can't be activated"
+      ]
+    },
+    {
+      "published_at": "2017-03-14",
+      "hash": "f9f516e06d75",
+      "covered": "AbilitySources::Matching"
     }
   ],
   "Stormchaser's Talent": [

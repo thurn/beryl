@@ -12,8 +12,8 @@
 //! Implements: none. Classifies and indexes rule changes described by card definitions.
 
 use beryl_card::{
-    Ability, AbilityKind, CardDef, Condition, Face, Filter, Governed, Named, Objects, Players,
-    RuleChange, When,
+    Ability, AbilityKind, AbilitySources, CardDef, Condition, Face, Filter, Governed, Named,
+    Objects, Players, RuleChange, When,
 };
 use beryl_card::{TurnStep, Zone};
 
@@ -95,6 +95,21 @@ pub enum RuleKind {
     ///
     /// [CR 602.5]: https://yawgatog.com/resources/magic-rules/#R6025
     CantActivateNamed,
+    /// Some players can't activate the activated abilities other than mana abilities of the
+    /// permanents a filter accepts, read for the controller of the permanent that makes the
+    /// change (see [CR 602.5]): "A player can't begin to activate an ability that's prohibited
+    /// from being activated."
+    ///
+    /// [CR 602.5]: https://yawgatog.com/resources/magic-rules/#R6025
+    CantActivateFiltered,
+    /// Some players can't activate any activated ability, mana abilities among them, of the
+    /// permanents a filter accepts, as "Activated abilities of artifacts can't be activated."
+    /// says (see [CR 602.5]). Kept apart from [`RuleKind::CantActivateFiltered`] so that
+    /// finding mana sources, which every payment does, asks one set that is empty in a game
+    /// whose cards stop no mana ability.
+    ///
+    /// [CR 602.5]: https://yawgatog.com/resources/magic-rules/#R6025
+    CantActivateMana,
     /// The spell can't be countered (see [CR 701.6a]): "To counter a spell or ability means to
     /// cancel it, removing it from the stack." The mask for this kind includes both rules
     /// that apply to one spell and rules that apply to players' spells.
@@ -295,14 +310,31 @@ impl RuleKind {
                 },
                 When::Never,
             ) => for_controller(RuleKind::CreaturesCantAttack),
-            // Mana abilities are activated while a cost is paid, which reads no rule change.
             (
                 Governed::ActivateAbilities {
-                    sources: Named::Chosen,
+                    sources: AbilitySources::Named(Named::Chosen),
                     mana_abilities: false,
                 },
                 When::Never,
             ) => for_players(RuleKind::CantActivateNamed),
+            // The permanents a filter accepts: with their mana abilities, which finding mana
+            // sources asks of its own kind, or without.
+            (
+                Governed::ActivateAbilities {
+                    sources: AbilitySources::Matching(filter),
+                    mana_abilities,
+                },
+                When::Never,
+            ) => {
+                if !of_a_permanent(filter) {
+                    return Err(Unchecked::Filter);
+                }
+                for_players(if mana_abilities {
+                    RuleKind::CantActivateMana
+                } else {
+                    RuleKind::CantActivateFiltered
+                })
+            }
             (Governed::CastNamed(Named::Chosen), When::Never) => {
                 for_players(RuleKind::CantCastNamed)
             }
@@ -395,6 +427,8 @@ impl RuleKind {
                 | RuleKind::CastAsInstant
                 | RuleKind::CantCast
                 | RuleKind::CantActivateNamed
+                | RuleKind::CantActivateFiltered
+                | RuleKind::CantActivateMana
                 | RuleKind::CantCastNamed
                 | RuleKind::SpellsCantBeCountered
                 | RuleKind::AlternativeCost
@@ -453,11 +487,18 @@ impl RuleKind {
         self.is_combat() && !self.of_players()
     }
 
-    /// Whether a change of this kind reads a value the permanent that makes it chose as it
-    /// entered, so that only a static ability may make it.
+    /// Whether a change of this kind reads the permanent that makes it: a value it chose as it
+    /// entered, or its controller, for whom a filter is read. So only a static ability may
+    /// make it.
     #[inline]
-    const fn reads_a_chosen_value(self) -> bool {
-        matches!(self, RuleKind::CantActivateNamed | RuleKind::CantCastNamed)
+    const fn reads_its_maker(self) -> bool {
+        matches!(
+            self,
+            RuleKind::CantActivateNamed
+                | RuleKind::CantActivateFiltered
+                | RuleKind::CantActivateMana
+                | RuleKind::CantCastNamed
+        )
     }
 }
 
@@ -476,6 +517,15 @@ pub(crate) struct RuleChanges {
     restricting_attacks: Rules,
     /// Whether any card can change the number of land plays or where lands can be played from.
     changes_land_plays: bool,
+    /// Those that stop activating some abilities, of any kind ([`RuleKind::CantActivateNamed`],
+    /// [`RuleKind::CantActivateFiltered`], [`RuleKind::CantActivateMana`]), so that listing the
+    /// activations in a game with none tests one set.
+    prohibiting_activation: Rules,
+    /// Those that stop activating the abilities of the permanents of some card types for each
+    /// player, as "Activated abilities of artifacts can't be activated." does, and the card
+    /// types of each, by number: read without finding the permanents that make them.
+    locking_types: Rules,
+    locked_types: Vec<beryl_card::Types>,
     /// For each, the condition of the static ability that makes it for its own permanent,
     /// if it has one ([`RuleChanges::keep_condition`]).
     conditions: Vec<Option<&'static Condition>>,
@@ -514,6 +564,26 @@ impl RuleChanges {
             kind,
             RuleKind::ExtraLandPlays | RuleKind::PlayLandsFromGraveyard
         );
+        if matches!(
+            kind,
+            RuleKind::CantActivateNamed
+                | RuleKind::CantActivateFiltered
+                | RuleKind::CantActivateMana
+        ) {
+            self.prohibiting_activation = self.prohibiting_activation.with(id);
+        }
+        let types = if let Governed::ActivateAbilities {
+            sources: AbilitySources::Matching(Filter::Types(types)),
+            ..
+        } = rule.what
+            && matches!(rule.players, Players::EachPlayer)
+        {
+            self.locking_types = self.locking_types.with(id);
+            types
+        } else {
+            beryl_card::Types::NONE
+        };
+        self.locked_types.push(types);
         Ok(id)
     }
 
@@ -612,6 +682,21 @@ impl RuleChanges {
     pub(crate) fn restricting_attacks(&self) -> Rules {
         self.restricting_attacks
     }
+
+    #[inline]
+    pub(crate) fn prohibiting_activation(&self) -> Rules {
+        self.prohibiting_activation
+    }
+
+    #[inline]
+    pub(crate) fn locking_types(&self) -> Rules {
+        self.locking_types
+    }
+
+    #[inline]
+    pub(crate) fn locked_types(&self, id: RuleId) -> beryl_card::Types {
+        self.locked_types[id.index()]
+    }
 }
 
 /// Numbers the rule changes the abilities of a card's faces name, or of the abilities they
@@ -669,7 +754,7 @@ fn named_by(ability: &Ability, rules: &mut RuleChanges) -> Result<Replaces, Unch
         (true, true) if ability.condition().is_some() => Err(Unchecked::Condition),
         // A resolved effect has no permanent whose chosen value it could read.
         (false, _)
-            if kind.reads_a_chosen_value()
+            if kind.reads_its_maker()
                 || matches!(
                     rule.what,
                     Governed::SpellCosts {
@@ -703,46 +788,10 @@ fn named_by(ability: &Ability, rules: &mut RuleChanges) -> Result<Replaces, Unch
     }
 }
 
-/// Whether a block filter needs the controller (see CR 109.5) or rules text (see CR 612.1)
-/// of the object that makes it. A rule on another object keeps only its number.
-fn reads_block_rule_source(filter: Filter) -> bool {
-    match filter {
-        Filter::SubtypeWord(_) | Filter::ColorWords(_) | Filter::Whose(_) | Filter::Owned(_) => {
-            true
-        }
-        Filter::Not(filter) => reads_block_rule_source(*filter),
-        Filter::All(filters) | Filter::AnyOf(filters) => {
-            filters.iter().copied().any(reads_block_rule_source)
-        }
-        Filter::Any
-        | Filter::Types(_)
-        | Filter::Supertypes(_)
-        | Filter::Keywords(_)
-        | Filter::Colorless
-        | Filter::Colored
-        | Filter::Tapped
-        | Filter::Attacking
-        | Filter::Unblocked
-        | Filter::AttackedThisTurn
-        | Filter::WithCounter(_)
-        | Filter::Token
-        | Filter::Named(_)
-        | Filter::ManaValueAtMost(_)
-        | Filter::ManaCostIs(_)
-        | Filter::PowerAtMost(_)
-        | Filter::ToughnessAtMost(_)
-        | Filter::ManaValueAtMostX
-        | Filter::ManaValueAtMostPower
-        | Filter::ManaValueIs(_)
-        | Filter::ManaValueAtMostOf(_)
-        | Filter::SameNameAs(_)
-        | Filter::HasChosenName
-        | Filter::InZone(_) => false,
-    }
-}
-
 mod combat;
+mod filters;
 use combat::of_combat;
+use filters::{of_a_permanent, reads_block_rule_source};
 
 #[cfg(test)]
 pub(crate) mod fixtures;

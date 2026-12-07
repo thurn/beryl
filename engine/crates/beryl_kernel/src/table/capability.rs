@@ -375,9 +375,14 @@ pub enum Capability {
     /// A card reads whether a player gained life this turn, so the Trackers store keeps a flag
     /// of each player's for the turn ([`crate::trackers::TurnFlag::LifeGained`]).
     LifeGained,
+    /// A card stops the mana abilities of the permanents a filter accepts, as "Activated
+    /// abilities of artifacts can't be activated." does ([`crate::rule_changes::RuleKind::CantActivateMana`]),
+    /// so each search for mana sources asks which permanents it stops. Its test is folded into
+    /// the one a search makes already, so a game without such a card asks nothing more.
+    ManaLocks,
 }
 
-const _: () = assert!((Capability::LifeGained as u32) < Capabilities::BITS);
+const _: () = assert!((Capability::ManaLocks as u32) < Capabilities::BITS);
 
 impl super::GameTable {
     /// Whether a card of the game has any of these capabilities, in one AND.
