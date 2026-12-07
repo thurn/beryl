@@ -708,4 +708,3 @@ fn an_active_peer_finishes_its_budget_before_master_and_catches_up_afterward() {
     );
     server.stop();
 }
-

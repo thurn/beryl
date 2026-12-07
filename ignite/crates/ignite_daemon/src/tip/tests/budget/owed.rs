@@ -318,10 +318,7 @@ fn an_overdue_family_runs_one_slice_even_when_build_exceeds_cap() {
         .collect();
     assert_eq!(
         ran_with_master(&world),
-        vec![
-            (vec![within.check.to_string()], master),
-            (first_batch, tip),
-        ],
+        vec![(vec![within.check.to_string()], master), (first_batch, tip),],
         "at least one overdue batch still runs even when the build exceeded the slice cap"
     );
 }
