@@ -7,28 +7,6 @@
 #[path = "../../../../test_data.rs"]
 mod test_data;
 
-/// Path to a `beryl_inspect` binary (`client` or `gate`) built by `[product.client]` in
-/// `target/<profile>/`, one directory above this integration test binary in `target/<profile>/deps/`.
-pub(crate) fn inspect_bin(name: &str) -> std::path::PathBuf {
-    let exe = std::env::current_exe().expect("current test executable path");
-    let target_dir = exe
-        .parent()
-        .and_then(|deps| deps.parent())
-        .expect("test binary sits in target/<profile>/deps/");
-    let file = if cfg!(windows) {
-        format!("{name}.exe")
-    } else {
-        name.to_owned()
-    };
-    let path = target_dir.join(file);
-    assert!(
-        path.is_file(),
-        "expected `{name}` binary at {} (build `[product.client]` or run `cargo build -p beryl_inspect --bin {name}`)",
-        path.display()
-    );
-    path
-}
-
 mod bug_moments;
 mod chrome;
 mod cli;
@@ -37,7 +15,6 @@ mod differential;
 mod enhanced_effects;
 mod explain;
 mod faults;
-mod frame_allocation;
 mod furniture;
 mod gate;
 mod hud;
@@ -46,7 +23,6 @@ mod manual_table;
 mod map;
 mod motion_recordings;
 mod opening;
-mod pack;
 mod pointer_held;
 mod pointer_twin;
 #[path = "profiles/prompt_placement.rs"]
@@ -63,7 +39,6 @@ mod reduced_motion;
 mod relabel;
 mod replay;
 mod resize_animation;
-mod runner;
 mod screens;
 mod specs;
 mod stress;

@@ -40,7 +40,10 @@ recorder and the gate share a build in Cargo's test profile. Use these commands
 to reuse it. Avoid `just client cargo build` and `cargo run`, which compile a
 separate profile.
 
-Put integration tests in `tests/all/main.rs` with one module per file. Tests
+Put integration tests in `tests/all/main.rs` with one module per file. Use
+`app_client_tests` for tests of the assembled client and `beryl_inspect_tests`
+for inspector tests. Tests that launch the inspector binaries live in
+`beryl_inspect/tests/process/`, where Cargo builds those binaries for them. Tests
 that install a global allocator have their own binaries. Programs that spread
 work over threads use `beryl_inspect::runner::threads` for the core count Ignite
 granted.

@@ -9,7 +9,7 @@ use serde_json::Value;
 
 #[test]
 fn no_frame_of_a_gated_board_allocates() {
-    let output = Command::new(crate::inspect_bin("gate"))
+    let output = Command::new(env!("CARGO_BIN_EXE_gate"))
         .output()
         .expect("the gate binary runs");
     assert!(

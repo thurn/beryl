@@ -321,7 +321,7 @@ fn a_changed_byte_in_the_fixture_definitions_changes_the_hash() {
 fn the_every_tick_replay_reports_a_recordings_failure() {
     let dir = scratch("broken-replay");
     let pack = pack::ensure(&dir, "broken", &Counting::default()).unwrap();
-    let output = Command::new(crate::inspect_bin("client"))
+    let output = Command::new(env!("CARGO_BIN_EXE_client"))
         .args(["test", "broken/you/1440x900", "--every-tick", "--json"])
         .env(beryl_inspect::recordings::PACK_ENV, &pack)
         .output()
@@ -399,7 +399,7 @@ fn the_corpus_and_an_on_demand_pack_are_separate() {
             .collect::<Vec<_>>(),
         [(name, Seat::P0), (name, Seat::P1)]
     );
-    let output = Command::new(crate::inspect_bin("client"))
+    let output = Command::new(env!("CARGO_BIN_EXE_client"))
         .args(["tree", name])
         .env(beryl_inspect::recordings::PACK_ENV, selected)
         .output()

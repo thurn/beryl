@@ -9,8 +9,8 @@ publish = false
 [lints]
 workspace = true
 
-# Unit and integration tests run from `beryl_inspect_tests` (`opt-level = 0`), so building tests
-# does not recompile `libberyl_inspect` or empty binary test harnesses at `opt-level = 2`.
+# Most tests run from `beryl_inspect_tests`, which links this library once. CLI process tests
+# stay in this package so Cargo builds the binaries they launch.
 [lib]
 test = false
 
@@ -20,7 +20,7 @@ name = "client"
 path = "src/main.rs"
 test = false
 
-# Allocation gate binary run by `beryl_inspect_tests`.
+# Allocation gate binary run by the CLI process tests.
 [[bin]]
 name = "gate"
 path = "src/bin/gate.rs"

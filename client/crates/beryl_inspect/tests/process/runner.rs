@@ -419,7 +419,7 @@ fn logged_verdict(name: &str, rule: &str, allowed: Option<usize>, label: &str) -
     let tests = serde_json::json!({ name: entry });
     std::fs::write(&list, serde_json::json!({ "tests": tests }).to_string()).expect("a list");
     let results = dir.join("results.jsonl");
-    let status = std::process::Command::new(crate::inspect_bin("client"))
+    let status = std::process::Command::new(env!("CARGO_BIN_EXE_client"))
         .args(["test", name])
         .env(PATH_VARIABLE, &list)
         .env("BERYL_CHECK_RESULTS", &results)
@@ -623,7 +623,7 @@ fn a_tests_file_updates_only_the_listed_tests_in_the_fault_list() {
     let tests_file = dir.join("names.txt");
     std::fs::write(&tests_file, format!("{listed_test}\n")).expect("tests file");
 
-    let output = std::process::Command::new(crate::inspect_bin("client"))
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_client"))
         .args([
             "test",
             "--tests-file",
@@ -657,7 +657,7 @@ fn a_tests_file_updates_only_the_listed_tests_in_the_fault_list() {
         updated.tests
     );
 
-    let raise_output = std::process::Command::new(crate::inspect_bin("client"))
+    let raise_output = std::process::Command::new(env!("CARGO_BIN_EXE_client"))
         .args([
             "test",
             "--tests-file",

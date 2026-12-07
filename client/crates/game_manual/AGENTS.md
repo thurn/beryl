@@ -9,5 +9,5 @@ protocol view as the source of truth for game state. Keep pending choices and
 view-only state local to the relevant feature.
 
 Opening and turn controls have local unit tests. The user flows are in
-`app_client/tests/all/manual*.rs` and `lobby.rs`. A routing change can affect
+`app_client_tests/tests/all/manual*.rs` and `lobby.rs`. A routing change can affect
 hover or click targets, the viewer and the assisted and unassisted paths.

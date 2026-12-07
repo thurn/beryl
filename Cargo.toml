@@ -286,7 +286,8 @@ lto = "thin"
 # 47 CPU-second cost per run that the engine-side compile saving (about 16% of CPU on a
 # non-incremental rebuild) does not clearly outweigh, so `lto = "off"` was not adopted here.
 #
-# Rebuilding the `app_client` and `beryl_inspect` test binaries for `client-tests` after a touch of
+# Before moving the main integration tests to their own crates, rebuilding the
+# `app_client` and `beryl_inspect` test binaries for `client-tests` after a touch of
 # both crates' `lib.rs` (`cargo nextest run --no-run`, warm, load 20): 25.6 user CPU-s and 20.2 sys
 # with this profile; 27.1 and 16.4 with `lto = "off"`, so no compile CPU is saved; 25.4 and 13.1
 # with both packages at opt-level 0, which saves under 1% of user CPU while the interface tests
@@ -316,7 +317,7 @@ opt-level = 0
 opt-level = 0
 # Integration test crates for `app_client` and `beryl_inspect` compile at opt-level 0 while the
 # libraries themselves stay at opt-level 2, avoiding LLVM optimization and local ThinLTO on
-# ~830 integration test functions without regressing test or `client-interface` execution speed.
+# their integration test functions without slowing down `client-interface`.
 [profile.test.package.app_client_tests]
 opt-level = 0
 [profile.test.package.beryl_inspect_tests]

@@ -578,8 +578,8 @@ inputs = [
 ]
 
 # Every test of the workspace that cargo-nextest runs, each hashed over the package that holds
-# it and the packages it depends on across workspaces (`crate-closure`). The three packages whose
-# tests read the recordings pack (`beryl_client`, `beryl_inspect`, `beryl_pictures`) also hash
+# it and the packages it depends on across workspaces (`crate-closure`). Packages whose tests
+# read the recordings pack also hash
 # `crate:beryl_record`, the sample decks and the build script in `package_inputs`, so engine and
 # card edits only invalidate and rebuild the client packages that actually depend on them. As for
 # the `rust` family (rust.toml), Ignite appends the filterset of the tests to run and reads their
@@ -631,6 +631,15 @@ inputs = [
 [family.client-test.package_inputs]
 beryl_client = [
   "crate:beryl_record",
+  "docs/sample-decks/**",
+  "tools/src/beryl_tools/ignite/client.py",
+  "tools/src/beryl_tools/ignite/client_validation.py",
+  "tools/src/beryl_tools/ignite/client_windows.py",
+  "tools/src/beryl_tools/windows_cross.py",
+]
+beryl_inspect = [
+  "crate:beryl_record",
+  "data/client/test-faults/**",
   "docs/sample-decks/**",
   "tools/src/beryl_tools/ignite/client.py",
   "tools/src/beryl_tools/ignite/client_validation.py",
