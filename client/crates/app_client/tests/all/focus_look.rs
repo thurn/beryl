@@ -151,3 +151,136 @@ fn focused_pile_element_and_stack_ability_show_focus_ring() {
     assert_eq!(mark.role, Role::Mark);
     assert_eq!(ring.tint, Palette::DEFAULT.mark_hover);
 }
+
+fn write_looking(layer: &mut kit_ui::layout::Layer) -> Frame {
+    let mut frame = Frame::with_capacity(64, 256, 1024);
+    frame.looking = true;
+    let mut builder = kit_frame::frame::FrameBuilder::new(
+        &mut frame,
+        kit_ui::input::Tier::Baseline,
+        crate::test_data::data().card.size(),
+    );
+    let (layout_nodes, text_runs) = layer.take_work();
+    builder.layout_work(layout_nodes, text_runs);
+    layer.write(
+        &mut builder,
+        &game_table::table::Table::new(
+            crate::test_data::data(),
+            game_table::table::Window::default(),
+        )
+        .camera()
+        .screen_plane(),
+        true,
+    );
+    builder.finish().clone()
+}
+
+fn element_look(frame: &Frame, index: usize) -> &kit_frame::frame::ElementLook {
+    frame
+        .looks
+        .elements
+        .iter()
+        .find(|look| look.element as usize == index)
+        .expect("element look is recorded")
+}
+
+fn element_box_shadows(frame: &Frame, index: usize) -> Vec<kit_base::paint::Shadow> {
+    frame
+        .looks
+        .shadows
+        .iter()
+        .filter(|shadow| shadow.element as usize == index && !shadow.drop)
+        .map(|shadow| shadow.shadow)
+        .collect()
+}
+
+#[test]
+fn focused_icon_toggle_and_menu_row_gate_focus_look_on_focus_shown() {
+    use super::flat_layer::find;
+    use glam::Vec2;
+    use kit_base::tokens::{color, shadow};
+    use kit_ui::element::{Action, row};
+    use kit_ui::layout::Layer;
+    use kit_ui::widgets::{self, MenuGroup, MenuRow, icons};
+
+    #[derive(Clone, Debug, PartialEq)]
+    struct DummyAction;
+
+    // 1. Focused icon toggle and icon button: neither highlights when focus_shown is false,
+    // and both show ICON_BUTTON_HOVERED and bright TEXT ink when focus_shown is true.
+    let mut layer = Layer::new();
+    layer.show(Some(
+        row()
+            .name("controls")
+            .child(
+                widgets::toggle(icons::SPEAKER, "Mute", false).on_press(Action::new(DummyAction)),
+            )
+            .child(
+                widgets::icon_button(icons::GEAR, "Settings").on_press(Action::new(DummyAction)),
+            ),
+    ));
+    let frame = write_looking(&mut layer);
+    let mute_id = frame.resolved[find(&frame, Role::Toggle, "Mute")].id;
+    let settings_id = frame.resolved[find(&frame, Role::Button, "Settings")].id;
+
+    for (role, name, id) in [
+        (Role::Toggle, "Mute", mute_id),
+        (Role::Button, "Settings", settings_id),
+    ] {
+        layer.focus(Some(id));
+        layer.show_focus(false);
+        let hidden = write_looking(&mut layer);
+        let index = find(&hidden, role, name);
+        assert!(hidden.resolved[index].state.has(StateBits::FOCUSED));
+        assert_eq!(element_look(&hidden, index).color, color::TEXT_DIM);
+        assert_eq!(
+            element_box_shadows(&hidden, index),
+            shadow::ICON_BUTTON.to_vec()
+        );
+
+        layer.show_focus(true);
+        let shown = write_looking(&mut layer);
+        let index = find(&shown, role, name);
+        assert!(shown.resolved[index].state.has(StateBits::FOCUSED));
+        assert_eq!(element_look(&shown, index).color, color::TEXT);
+        assert_eq!(
+            element_box_shadows(&shown, index),
+            shadow::ICON_BUTTON_HOVERED.to_vec()
+        );
+    }
+
+    // 2. Focused menu row: does not draw MENU_ACTIVE when focus_shown is false, and draws
+    // MENU_ACTIVE when focus_shown is true.
+    let mut menu_layer = Layer::new();
+    let menu = widgets::menu(
+        "Island",
+        "",
+        &[MenuGroup {
+            rows: vec![MenuRow {
+                label: "Tap".to_owned(),
+                key: None,
+                checked: false,
+                enabled: true,
+                action: Some(Action::new(DummyAction)),
+                submenu: Vec::new(),
+            }],
+        }],
+    );
+    menu_layer.show(Some(
+        row()
+            .name("table")
+            .child(widgets::context_menu(Vec2::new(400.0, 300.0), menu)),
+    ));
+    let hidden = write_looking(&mut menu_layer);
+    let tap = find(&hidden, Role::MenuItem, "Tap");
+    assert!(hidden.resolved[tap].state.has(StateBits::FOCUSED));
+    assert_eq!(element_look(&hidden, tap).background, None);
+
+    menu_layer.show_focus(true);
+    let shown = write_looking(&mut menu_layer);
+    let tap = find(&shown, Role::MenuItem, "Tap");
+    assert_eq!(
+        element_look(&shown, tap).background,
+        Some(color::MENU_ACTIVE)
+    );
+}

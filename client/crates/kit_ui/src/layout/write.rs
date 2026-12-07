@@ -11,10 +11,10 @@ use std::cell::Cell;
 use glam::{Affine3A, Vec2};
 
 use super::edit::Marks;
-use super::panel::{Chain, box_shadows, look_of, panel, write_box};
+use super::panel::{Chain, Panel, box_shadows, ink, look_of, panel, write_box};
 use super::shadows::write_icon_shadows;
 use super::{Layer, Node, text_top};
-use crate::element::{Anchor, Display, Element, LayerDepth, Overflow, Property, Shown, TextAlign};
+use crate::element::{Anchor, Display, Element, LayerDepth, Overflow, Shown, TextAlign};
 use crate::input::{FaceId, FaceSize, Rect};
 use crate::widgets::icons::{LayeredIcon, cell_width};
 use kit_base::atlas::Tier;
@@ -181,11 +181,7 @@ impl Layer {
                 builder.screen_clip(clip, self.window.scale).unwrap_or(0),
             ));
         }
-        // A menu row is drawn highlighted while it has the focus or its submenu is open.
-        let active = element.role == Role::MenuItem
-            && (state.has(StateBits::FOCUSED) || self.submenu == Some(node.id));
-        let panel = panel(node, top, state, (active, self.rings(node, state)));
-        let shadows = box_shadows(node, state, look.parent_control);
+        let (panel, shadows) = self.box_look(node, top, state, look.parent_control);
         if panel.is_some() || !element.style.backdrop_filter.is_empty() {
             state.0 |= StateBits::PAINTED;
         }
@@ -215,7 +211,7 @@ impl Layer {
             builder.shows(index, show.object_id());
         }
         if builder.looking() {
-            let ink = ink(node, state, look.tint);
+            let ink = ink(node, state, look.tint, self.focus_shown);
             look_of(
                 node,
                 (index, state),
@@ -388,7 +384,8 @@ impl Layer {
                     builder.undrawn(index, missing);
                 }
                 let tint = faded(
-                    look.filters.color(ink(node, state, look.tint)),
+                    look.filters
+                        .color(ink(node, state, look.tint, self.focus_shown)),
                     look.opacity,
                 );
                 Draw::icon(camera.layer_transform(at), tint, sprite)
@@ -559,7 +556,7 @@ impl Layer {
                 line.words(&words),
             );
         }
-        let tint = fade(ink(node, state, look.tint));
+        let tint = fade(ink(node, state, look.tint, self.focus_shown));
         let block_look = BlockLook {
             tint,
             opacity: look.opacity,
@@ -661,39 +658,31 @@ fn sinks(node: &Node) -> bool {
         && !matches!(node.element.shows, Some(Shown::Icon(..)))
 }
 
-/// The color of `node`'s text and icon: `tint`, a float's, if given; while it is disabled,
-/// whatever its style says, a disabled button's dim label color (`.button:disabled`) on a
-/// button with words and the faint type color on anything else; its style's color; or the type
-/// color. An icon with no color of its own is drawn in the dim text
-/// color, and in the text color under the pointer or with the focus (`.icon-button`).
-fn ink(node: &Node, state: StateBits, tint: Option<[u8; 4]>) -> [u8; 4] {
-    let element = &node.element;
-    if let Some(tint) = tint {
-        return tint;
-    }
-    if !element.enabled {
-        let words = element.role == Role::Button && !matches!(element.shows, Some(Shown::Icon(..)));
-        return if words {
-            color::DISABLED_INK
-        } else {
-            color::TEXT_FAINT
-        };
-    }
-    if let Some(color) = node.paint_color(Property::Color).or(element.style.color) {
-        return color;
-    }
-    match element.shows {
-        Some(Shown::Icon(..))
-            if !(state.has(StateBits::HOVERED) || state.has(StateBits::FOCUSED)) =>
-        {
-            color::TEXT_DIM
-        }
-        Some(Shown::Icon(..)) => color::TEXT,
-        _ => color::TYPE,
-    }
-}
-
 impl Layer {
+    /// The panel and box shadows for `node`, gating focus highlights on `focus_shown`.
+    fn box_look<'a>(
+        &self,
+        node: &'a Node,
+        top: bool,
+        state: StateBits,
+        parent_control: StateBits,
+    ) -> (Option<Panel>, &'a [crate::element::Shadow]) {
+        // A menu row is drawn highlighted while it has the focus (and navigation is in use) or
+        // its submenu is open.
+        let active = node.element.role == Role::MenuItem
+            && ((self.focus_shown && state.has(StateBits::FOCUSED))
+                || self.submenu == Some(node.id));
+        let panel = panel(
+            node,
+            top,
+            state,
+            (active, self.rings(node, state)),
+            self.focus_shown,
+        );
+        let shadows = box_shadows(node, state, parent_control, self.focus_shown);
+        (panel, shadows)
+    }
+
     /// The state `node` is drawn in and its resolved element has: disabled, focused, selected,
     /// primary, under the pointer and held down by a press.
     pub(super) fn state(&self, node: &Node) -> StateBits {

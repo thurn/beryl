@@ -9,7 +9,7 @@ use super::shadows::{ShadowBox, write_box_shadows};
 use super::write::{Look, clip_inside, intersection, scaled};
 use super::{Layer, Node};
 use crate::element::paint::{blur_of, filtered};
-use crate::element::{BackgroundBox, Border, Filter, Gradient, Shadow, Shown, Stop};
+use crate::element::{BackgroundBox, Border, Filter, Gradient, Property, Shadow, Shown, Stop};
 use crate::input::Rect;
 use kit_base::geometry::plane::ScreenPlane;
 use kit_base::tokens::{color, ratio, shadow, size};
@@ -165,8 +165,9 @@ pub(super) fn panel(
     top: bool,
     state: StateBits,
     (active, ring): (bool, bool),
+    focus_shown: bool,
 ) -> Option<Panel> {
-    let panel = plain_panel(node, top, state, active);
+    let panel = plain_panel(node, top, state, active, focus_shown);
     if !ring {
         return panel;
     }
@@ -200,7 +201,13 @@ impl Layer {
 }
 
 /// The panel `panel` draws without the focus ring.
-fn plain_panel(node: &Node, top: bool, state: StateBits, active: bool) -> Option<Panel> {
+fn plain_panel(
+    node: &Node,
+    top: bool,
+    state: StateBits,
+    active: bool,
+    focus_shown: bool,
+) -> Option<Panel> {
     if active {
         return Some(Panel {
             tint: color::MENU_ACTIVE,
@@ -246,7 +253,7 @@ fn plain_panel(node: &Node, top: bool, state: StateBits, active: bool) -> Option
         if state.has(StateBits::HELD) {
             tint = color::ICON_BUTTON_PRESSED;
         }
-        if state.has(StateBits::HOVERED) || state.has(StateBits::FOCUSED) {
+        if state.has(StateBits::HOVERED) || (focus_shown && state.has(StateBits::FOCUSED)) {
             border = recolor(border, color::ICON_BUTTON_RIM_HOVERED);
         }
     } else if style.hover_filter.is_none()
@@ -292,22 +299,28 @@ pub(super) fn padding_box(rect: Rect, radius: f32, border: [f32; 4]) -> (Rect, f
 
 /// The box shadows `node` is drawn with in `state`, as `buttons.css` and `icon-button.css`
 /// change them: a disabled button with words has a faint dark ring whatever its style says, and
-/// an icon button's rim brightens under the pointer or with the focus. Any other element has
-/// its style's.
-pub(super) fn box_shadows(node: &Node, state: StateBits, parent_control: StateBits) -> &[Shadow] {
+/// an icon button or toggle's rim brightens under the pointer or with the focus while navigation
+/// is shown. Any other element has its style's.
+pub(super) fn box_shadows(
+    node: &Node,
+    state: StateBits,
+    parent_control: StateBits,
+    focus_shown: bool,
+) -> &[Shadow] {
     let element = &node.element;
-    if (parent_control.has(StateBits::HOVERED) || parent_control.has(StateBits::FOCUSED))
+    let focused = |bits: StateBits| focus_shown && bits.has(StateBits::FOCUSED);
+    if (parent_control.has(StateBits::HOVERED) || focused(parent_control))
         && !element.style.parent_highlight_shadow.is_empty()
     {
         return element.style.parent_highlight_shadow;
     }
     let icon = matches!(element.shows, Some(Shown::Icon(..)));
-    if element.role != Role::Button || element.style.box_shadow.is_empty() {
+    if !matches!(element.role, Role::Button | Role::Toggle) || element.style.box_shadow.is_empty() {
         return &element.style.box_shadow;
     }
     if state.has(StateBits::DISABLED) && !icon {
         &shadow::DISABLED
-    } else if icon && (state.has(StateBits::HOVERED) || state.has(StateBits::FOCUSED)) {
+    } else if icon && (state.has(StateBits::HOVERED) || focused(state)) {
         &shadow::ICON_BUTTON_HOVERED
     } else {
         &element.style.box_shadow
@@ -651,4 +664,43 @@ pub(super) fn look_of(
 /// `color` 10% brighter, as CSS's `brightness(1.1)` makes it.
 pub(super) fn brighter(color: [u8; 4]) -> [u8; 4] {
     Filter::Brightness(ratio::BUTTON_HOVER_BRIGHTNESS).color(color)
+}
+
+/// The color of `node`'s text and icon: `tint`, a float's, if given; while it is disabled,
+/// whatever its style says, a disabled button's dim label color (`.button:disabled`) on a
+/// button with words and the faint type color on anything else; its style's color; or the type
+/// color. An icon with no color of its own is drawn in the dim text
+/// color, and in the text color under the pointer or with the focus while navigation is shown
+/// (`.icon-button`).
+pub(super) fn ink(
+    node: &Node,
+    state: StateBits,
+    tint: Option<[u8; 4]>,
+    focus_shown: bool,
+) -> [u8; 4] {
+    let element = &node.element;
+    if let Some(tint) = tint {
+        return tint;
+    }
+    if !element.enabled {
+        let words = element.role == Role::Button && !matches!(element.shows, Some(Shown::Icon(..)));
+        return if words {
+            color::DISABLED_INK
+        } else {
+            color::TEXT_FAINT
+        };
+    }
+    if let Some(color) = node.paint_color(Property::Color).or(element.style.color) {
+        return color;
+    }
+    match element.shows {
+        Some(Shown::Icon(..))
+            if !(state.has(StateBits::HOVERED)
+                || (focus_shown && state.has(StateBits::FOCUSED))) =>
+        {
+            color::TEXT_DIM
+        }
+        Some(Shown::Icon(..)) => color::TEXT,
+        _ => color::TYPE,
+    }
 }

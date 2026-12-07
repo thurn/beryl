@@ -365,10 +365,18 @@ fn down_twice_and_return_presses_the_third_row_of_a_menu() {
             .name("table")
             .child(widgets::context_menu(Vec2::new(400.0, 300.0), menu)),
     ));
-    // The menu opens with its first row highlighted.
+    // The menu opens with its first row focused, highlighted once navigation is shown.
     let frame = write_layer(&mut layer, true);
     let tap = &frame.resolved[find(&frame, Role::MenuItem, "Tap")];
     assert!(tap.state.has(StateBits::FOCUSED));
+    assert!(
+        frame
+            .draws
+            .iter()
+            .all(|draw| draw.tint != color::MENU_ACTIVE)
+    );
+    layer.show_focus(true);
+    let frame = write_layer(&mut layer, true);
     assert!(
         frame
             .draws
