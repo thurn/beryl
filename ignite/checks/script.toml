@@ -57,7 +57,8 @@ inputs = [
   "data/ui-conventions.json",
   "data/words/**",
   "docs/sample-decks/**",
-  "data/client/fixtures.json",
+  # `data/client/fixtures.json` is listed on each fixture check (`script:fixtures/*`) rather
+  # than here, so editing fixtures invalidates only fixture checks and not every card moment.
   "tools/src/beryl_tools/ignite/script.py",
 ]
 

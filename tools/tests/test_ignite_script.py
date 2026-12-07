@@ -34,7 +34,9 @@ def test_the_manifest_declares_the_families_and_their_products() -> None:
     assert set(families) == {"script", *native_app.CHECKS}
     script = families["script"]
     assert script["needs"] == ["engine-bins", "python-env"]
-    assert adapter.FIXTURES in script["inputs"]
+    # Each fixture check declares `data/client/fixtures.json` in its own inputs, so the
+    # family omits it and fixture edits do not invalidate card-moment checks.
+    assert adapter.FIXTURES not in script["inputs"]
     for name, family in families.items():
         assert family["adapter"] == "jsonl"
         assert family["kind"] == "regression"

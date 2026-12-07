@@ -372,7 +372,7 @@ pub(crate) fn side<L: Layout>(obs: Observation<'_, L>, p: Seat) -> Side {
 pub(crate) fn slots_by_id<S: SlotId>(
     objects: beryl_engine::Bitboard<S>,
 ) -> impl Iterator<Item = S> {
-    S::all().filter(move |&slot| objects.contains(slot))
+    objects.sorted(|slot| slot).into_iter()
 }
 
 /// Slots as the protocol numbers them. A set of objects is sent in the candidate order.
@@ -419,11 +419,8 @@ fn owner_and_controller<L: Layout>(obs: Observation<'_, L>, slot: L::Slot) -> (S
 /// Whether a face-up permanent is still counting down a paid impending cost.
 fn impending<L: Layout>(obs: Observation<'_, L>, slot: L::Slot) -> bool {
     obs.object(slot).face() != FaceIx::DOWN
-        && obs
-            .counters(slot)
-            .iter()
-            .any(|(kind, _)| kind == CounterKind::Time)
         && obs.memos(slot).paid(CastingKind::Impending)
+        && beryl_engine::UnsignedNumber::to_u64(obs.counters(slot).get(CounterKind::Time)) > 0
 }
 
 /// Whether a visible permanent is showing the back face of a transforming double-faced card
@@ -445,9 +442,7 @@ fn is_transformed<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Sl
 ///
 /// [CR 122.1d]: https://yawgatog.com/resources/magic-rules/#R1221d
 fn stunned<L: Layout>(obs: Observation<'_, L>, slot: L::Slot) -> bool {
-    obs.counters(slot)
-        .iter()
-        .any(|(kind, _)| kind == CounterKind::Stun)
+    beryl_engine::UnsignedNumber::to_u64(obs.counters(slot).get(CounterKind::Stun)) > 0
 }
 
 fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot) -> ObjectView {

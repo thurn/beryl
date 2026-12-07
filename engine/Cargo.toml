@@ -53,17 +53,18 @@ codegen-units = 1
 
 # `cargo test` (the rust lane's tests step, `just test-rust`) defaults to opt-level 0 for
 # workspace crates and test binaries, while keeping third-party dependencies, build scripts,
-# and the core engine, search, card, and scenario crates (`beryl_card`, `beryl_card_build`,
-# `beryl_card_store`, `beryl_cards`, `beryl_kernel`, `beryl_rules`, `beryl_scenario`,
-# `beryl_search`, `beryl_search_frozen`) at opt-level 1.
+# and the core engine, search, card, protocol, and scenario crates (`beryl_card`,
+# `beryl_card_build`, `beryl_card_store`, `beryl_cards`, `beryl_kernel`, `beryl_messages`,
+# `beryl_protocol`, `beryl_rules`, `beryl_scenario`, `beryl_search`, `beryl_search_frozen`)
+# at opt-level 1.
 # Compiling all workspace test binaries at opt-level 1 spent ~385 CPU-hours/week in `rust-tests`
 # builds (74.6% in workspace test binaries, ~163 CPU-hours/week in upper-layer crates such as
 # `beryl_session`, `beryl_table_session`, `beryl_cli`, `beryl_table`, `beryl_protocol`, and
 # `beryl_bench`), while running all `rust` tests spent 43.3 CPU-hours/week.
-# Keeping the hot engine, search, and scenario crates at opt-level 1 preserves fast test
-# execution, `beryl_scenario dump`, and `oracle` runs, while cutting compile CPU on upper-layer
-# crates and their test binaries. Debug assertions and overflow checks stay on, as `dev` has
-# them.
+# Keeping the hot engine, search, protocol, and scenario crates at opt-level 1 preserves fast
+# test execution, `beryl_cli script-check`, `beryl_scenario dump`, and `oracle` runs, while
+# cutting compile CPU on upper-layer crates and their test binaries. Debug assertions and
+# overflow checks stay on, as `dev` has them.
 # `lto = "off"` turns off the ThinLTO that Cargo otherwise runs across a crate's own codegen units
 # at opt-level 1. Line tables still give file and line in backtraces (matching the client
 # workspace's root `Cargo.toml` and .cargo/config.toml), while keeping engine/target/debug under
@@ -100,6 +101,10 @@ opt-level = 1
 [profile.test.package.beryl_cards]
 opt-level = 1
 [profile.test.package.beryl_kernel]
+opt-level = 1
+[profile.test.package.beryl_messages]
+opt-level = 1
+[profile.test.package.beryl_protocol]
 opt-level = 1
 [profile.test.package.beryl_rules]
 opt-level = 1

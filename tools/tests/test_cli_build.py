@@ -74,6 +74,8 @@ def test_the_cli_builds_over_the_tests_steps_packages_in_its_profile() -> None:
         "beryl_card",
         "beryl_cards",
         "beryl_kernel",
+        "beryl_messages",
+        "beryl_protocol",
         "beryl_rules",
         "beryl_scenario",
         "beryl_search",

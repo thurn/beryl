@@ -89,6 +89,7 @@ fn an_object_holds_each_kind_with_its_own_count() {
     let bear = current(&s, slot);
     let (first, second) = table_kinds();
     derive(&t, &mut s);
+    assert_eq!(s.counters(slot).iter().collect::<Vec<_>>(), vec![]);
     assert_eq!(
         s.add_counters(bear, second, 2, false),
         Ok(Event::CountersAdded {
@@ -142,6 +143,24 @@ fn an_object_holds_each_kind_with_its_own_count() {
     assert_eq!(s.counters, CounterTable::empty());
     assert!(s.keyed.is_empty());
     assert_eq!(s.counters_of(slot, CounterKind::PlusOne), 1);
+    assert_eq!(
+        s.counters(slot).iter().collect::<Vec<_>>(),
+        vec![(CounterKind::PlusOne, 1)]
+    );
+    let _ = s
+        .add_counters(bear, CounterKind::Loyalty, 2, false)
+        .unwrap();
+    let _ = s
+        .add_counters(bear, CounterKind::MinusOne, 1, true)
+        .unwrap();
+    assert_eq!(
+        s.counters(slot).iter().collect::<Vec<_>>(),
+        vec![
+            (CounterKind::PlusOne, 1),
+            (CounterKind::MinusOne, 1),
+            (CounterKind::Loyalty, 2),
+        ]
+    );
     assert_eq!(s.check_stores(&t), Ok(()));
 }
 

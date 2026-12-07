@@ -306,6 +306,19 @@ pub struct CountersOf<'a, L: Layout = Small> {
     rows: CounterRows<'a, L>,
 }
 
+/// The three counter kinds stored in fields on [`Counters`], in their [`CounterKind::ALL`]
+/// order.
+const FIELD_KINDS: &[CounterKind] = &[
+    CounterKind::PlusOne,
+    CounterKind::MinusOne,
+    CounterKind::Loyalty,
+];
+
+const _: () = assert!(
+    (CounterKind::PlusOne as u8) < (CounterKind::MinusOne as u8)
+        && (CounterKind::MinusOne as u8) < (CounterKind::Loyalty as u8)
+);
+
 impl<L: Layout> CountersOf<'_, L> {
     /// How many counters of a kind are on the object
     /// (see [CR 122.1](https://yawgatog.com/resources/magic-rules/#R1221)).
@@ -321,7 +334,16 @@ impl<L: Layout> CountersOf<'_, L> {
     /// vocabulary's list: the same for two objects with the same counters, however they came
     /// by them.
     pub fn iter(&self) -> impl Iterator<Item = (CounterKind, L::Count)> + '_ {
-        CounterKind::ALL.iter().filter_map(|&kind| {
+        let kinds = if self.rows.rows.is_empty() {
+            if self.fields == Counters::NONE {
+                &[][..]
+            } else {
+                FIELD_KINDS
+            }
+        } else {
+            CounterKind::ALL
+        };
+        kinds.iter().filter_map(|&kind| {
             let n = self.get(kind);
             (n > L::Count::ZERO).then_some((kind, n))
         })
