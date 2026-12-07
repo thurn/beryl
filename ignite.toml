@@ -415,10 +415,12 @@ light = "claude-sonnet-5-5"
 opus = "claude-opus-5-5"
 sonnet = "claude-sonnet-5-5"
 
-# The newest Terra that Codex runs with a ChatGPT account is 6.1: `gpt-6.2-terra` is refused.
+# `light` runs Sol too: the operator does not trust Terra's results, and Codex usage is far
+# below its weekly limit. `tier:terra` still names Terra. The newest Terra that Codex runs with a
+# ChatGPT account is 6.1: `gpt-6.2-terra` is refused.
 [pool.models.codex]
 high = "gpt-6.2-sol"
-light = "gpt-6.1-terra"
+light = "gpt-6.2-sol"
 sol = "gpt-6.2-sol"
 terra = "gpt-6.1-terra"
 
