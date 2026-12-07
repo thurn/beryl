@@ -331,59 +331,14 @@ impl Inspector {
                 ]
             })
             .collect();
-        let mut chosen = None;
-        'sides: for side in sides {
-            let mut width = side.width;
-            while width >= least_width {
-                let place = StageSide {
-                    left: if side == left {
-                        side.left
-                    } else {
-                        side.left + side.width - width
-                    },
-                    width,
-                    ..side
-                };
-                if self.covered(place, &scaled, aspect, (dual, gap)) <= 0.0 {
-                    chosen = Some((place, fits_with_edge && side == left));
-                    break 'sides;
-                }
-                width -= narrow_step;
-            }
-        }
-        if chosen.is_none() {
-            let margin = crate::tokens::space::S * per_point;
-            'nudged: for side in sides {
-                let height = self.panel_height(side.width, aspect, (dual, gap));
-                let mut tops: Vec<f32> = scaled
-                    .iter()
-                    .filter(|&&[tx, ty, tw, th]| {
-                        let right = side.left + side.width;
-                        right.min(tx + tw) > side.left.max(tx)
-                            && ty < side.top
-                            && ty + th > side.top
-                    })
-                    .map(|&[_, ty, _, th]| ty + th + margin)
-                    .filter(|&top| top + height <= self.stage_height - self.edge)
-                    .collect();
-                tops.sort_by(f32::total_cmp);
-                if let Some(top) = tops.into_iter().find(|&top| {
-                    self.covered(StageSide { top, ..side }, &scaled, aspect, (dual, gap)) <= 0.0
-                }) {
-                    chosen = Some((StageSide { top, ..side }, fits_with_edge && side == left));
-                    break 'nudged;
-                }
-            }
-        }
-        let (place, on_left) = chosen.unwrap_or_else(|| {
-            if self.covered(sides[1], &scaled, aspect, (dual, gap))
-                < self.covered(sides[0], &scaled, aspect, (dual, gap))
-            {
-                (sides[1], fits_with_edge && sides[1] == left)
-            } else {
-                (sides[0], fits_with_edge && sides[0] == left)
-            }
-        });
+        let (place, on_left) = self.choose_side(
+            sides,
+            left,
+            (fits_with_edge, least_width, narrow_step),
+            &scaled,
+            aspect,
+            (dual, gap, per_point),
+        );
         let panel_width = if dual {
             (place.width - gap) / 2.0
         } else {
@@ -395,6 +350,73 @@ impl Inspector {
             panel_width: panel_width / per_point,
             on_left,
         }
+    }
+
+    fn choose_side(
+        self,
+        sides: [StageSide; 2],
+        left: StageSide,
+        (fits_with_edge, least_width, narrow_step): (bool, f32, f32),
+        scaled: &[[f32; 4]],
+        aspect: f32,
+        (dual, gap, per_point): (bool, f32, f32),
+    ) -> (StageSide, bool) {
+        let mut best: Option<(f32, StageSide, bool)> = None;
+        let mut consider = |place: StageSide, on_left: bool| {
+            let area = self.covered(place, scaled, aspect, (dual, gap));
+            if area <= 0.0 {
+                return true;
+            }
+            if best.is_none_or(|(best_area, _, _)| area < best_area) {
+                best = Some((area, place, on_left));
+            }
+            false
+        };
+        for side in sides {
+            let on_left = fits_with_edge && side == left;
+            if side.width < least_width {
+                consider(side, on_left);
+                continue;
+            }
+            let mut width = side.width;
+            while width >= least_width {
+                let place = StageSide {
+                    left: if side == left {
+                        side.left
+                    } else {
+                        side.left + side.width - width
+                    },
+                    width,
+                    ..side
+                };
+                if consider(place, on_left) {
+                    return (place, on_left);
+                }
+                width -= narrow_step;
+            }
+        }
+        let margin = crate::tokens::space::S * per_point;
+        for side in sides {
+            let height = self.panel_height(side.width, aspect, (dual, gap));
+            let mut tops: Vec<f32> = scaled
+                .iter()
+                .filter(|&&[tx, ty, tw, th]| {
+                    let right = side.left + side.width;
+                    right.min(tx + tw) > side.left.max(tx) && ty < side.top && ty + th > side.top
+                })
+                .map(|&[_, ty, _, th]| ty + th + margin)
+                .filter(|&top| top + height <= self.stage_height - self.edge)
+                .collect();
+            tops.sort_by(f32::total_cmp);
+            let on_left = fits_with_edge && side == left;
+            if let Some(top) = tops.into_iter().find(|&top| {
+                self.covered(StageSide { top, ..side }, scaled, aspect, (dual, gap)) <= 0.0
+            }) {
+                return (StageSide { top, ..side }, on_left);
+            }
+        }
+        let (_, place, on_left) = best.expect("two candidate sides");
+        (place, on_left)
     }
 
     fn candidate_sides(

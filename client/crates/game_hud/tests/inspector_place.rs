@@ -99,3 +99,44 @@ fn dual_inspector_stays_inside_regular_and_compact_areas() {
         assert!(placed.panel_width > 100.0, "{w}x{h}: {placed:?}");
     }
 }
+
+#[test]
+fn fallback_when_all_sides_overlap_still_minimizes_covered_area() {
+    let phase_stop = Rect {
+        x: 566.0,
+        y: 108.0,
+        width: 22.0,
+        height: 22.0,
+    };
+    let left_card = Rect {
+        x: 332.0,
+        y: 192.0,
+        width: 249.0,
+        height: 339.0,
+    };
+    let right_card = Rect {
+        x: 858.0,
+        y: 192.0,
+        width: 249.0,
+        height: 339.0,
+    };
+    let view_battlefield = Rect {
+        x: 1150.0,
+        y: 104.0,
+        width: 208.0,
+        height: 48.0,
+    };
+    let placed = stage_place(
+        window(1440.0, 900.0),
+        955.0,
+        false,
+        &[phase_stop, left_card, right_card, view_battlefield],
+        true,
+    );
+    let total_width = 2.0 * placed.panel_width + kit_base::tokens::space::S;
+    assert!(
+        placed.offset.x + total_width <= phase_stop.x
+            || placed.offset.x >= phase_stop.x + phase_stop.width,
+        "fallback inspector {placed:?} overlaps phase stop {phase_stop:?}"
+    );
+}
