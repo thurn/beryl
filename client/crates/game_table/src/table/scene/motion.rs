@@ -28,6 +28,8 @@ pub struct Motion<'a> {
     /// The zones the script's steps put cards in, and when, sorted by slot and then time
     /// (`ZoneChange`).
     pub zones: &'a [ZoneChange],
+    /// The card whose track starts where the pointer released it.
+    pub pointer_handoff: Option<usize>,
 }
 
 /// A step of the script begins to put the card in `slot` into `zone` at `at` on the script's
@@ -181,6 +183,17 @@ impl<'a> Motion<'a> {
 }
 
 impl super::Table {
+    /// A card waiting between steps can still be drawn in an earlier zone while its record
+    /// already names its destination. A press would act on the card before it arrives.
+    pub(super) fn waiting_between_zones(&self, slot: usize, motion: Motion<'_>) -> bool {
+        motion.tracks.get(slot).is_some_and(|track| {
+            track.begun(motion.t)
+                && !track.settled(motion.t)
+                && !track.moving(motion.t)
+                && self.objects.card_place(slot) != motion.finals.card_place(slot)
+        })
+    }
+
     /// An arriving creature's effect waits for the zone change's motion to finish. A tap or
     /// another motion on the battlefield keeps the effect attached to the creature.
     pub(super) fn landed(&self, slot: usize, motion: Option<Motion<'_>>) -> bool {

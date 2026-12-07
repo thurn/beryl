@@ -94,13 +94,14 @@ impl Show {
         let table = &self.table;
         let rest = |slot| table.rest(slot);
         let camera = table.camera();
-        if !pointer::hand_over(
+        playing.pointer_handoff = pointer::hand_over(
             &mut self.pointer,
             &mut playing.compiled,
             rest,
             (now, camera),
             &table.data().pointer,
-        ) {
+        );
+        if playing.pointer_handoff.is_none() {
             return;
         }
         if let Some(playing) = self.playing.take() {

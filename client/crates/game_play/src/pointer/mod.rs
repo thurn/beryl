@@ -565,33 +565,22 @@ pub(crate) fn update(
 /// instead of from where the card rests (`rest`), and the pointer lets the card go. Each of the
 /// card's first segments that starts from its resting place starts from there instead, and one
 /// that holds it there holds it where the pointer had it, so that the card waits where it was
-/// let go until the script carries it on, as the web interface's taken drop does. Returns
-/// whether it did, so that the script's record is written again.
+/// let go until the script carries it on, as the web interface's taken drop does. Returns the
+/// slot whose track took the card.
 pub(crate) fn hand_over(
     pointer: &mut Pointer,
     compiled: &mut Compiled,
     rest: impl Fn(usize) -> Option<Pose>,
     (now, camera): (u64, &Camera),
     tuning: &PointerTuning,
-) -> bool {
-    let Some(slot) = pointer.held().or(pointer
+) -> Option<usize> {
+    let slot = pointer.held().or(pointer
         .fall
         .filter(|fall| !fall.done(now, tuning.fall_ms))
-        .map(|fall| fall.slot))
-    else {
-        return false;
-    };
-    let Some(track) = compiled.tracks.get_mut(slot) else {
-        return false;
-    };
-    let Some(resting) = track.segments().first().map(|first| first.from) else {
-        return false;
-    };
-    let Some(from) =
-        rest(slot).and_then(|pose| pointer.carried(slot, &pose, (now, camera), tuning))
-    else {
-        return false;
-    };
+        .map(|fall| fall.slot))?;
+    let track = compiled.tracks.get_mut(slot)?;
+    let resting = track.segments().first()?.from;
+    let from = rest(slot).and_then(|pose| pointer.carried(slot, &pose, (now, camera), tuning))?;
     let moved = |segment: &mut Segment| {
         if segment.from != resting {
             return false;
@@ -621,7 +610,7 @@ pub(crate) fn hand_over(
     if pointer.held() == Some(slot) {
         pointer.held = None;
     }
-    true
+    Some(slot)
 }
 
 /// Finds the card under the pointer in `frame` and marks it `HOVERED`, as `update` says, with

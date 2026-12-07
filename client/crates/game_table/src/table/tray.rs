@@ -220,9 +220,9 @@ impl Table {
     /// prompt (`cover_for_prompt`). Scripts are played from where the cards rest in their
     /// zones: only the table's own resting places put them in the tray.
     ///
-    /// The table takes no press either while a card the tray let go still waits where it was
-    /// held up for its own step (`waiting`, from `handed_waiting`): it stands over the table as
-    /// it did in the tray, and nothing under it could be reached.
+    /// The table takes no card presses while a card released by the tray or pointer waits
+    /// for its own step (`waiting`, from `handed_waiting`). The card can cover the battlefield
+    /// until it starts to move.
     pub(super) fn pressable(&self, slot: usize, place: crate::table::Place, waiting: bool) -> bool {
         match self.held {
             _ if self.covered() => false,
@@ -235,12 +235,18 @@ impl Table {
         }
     }
 
-    /// Whether a card the tray let go, which the script playing in `motion` took over, still
-    /// waits where the tray held it up: the script's track has not yet begun to move it.
+    /// Whether a card handed to the playing script still waits where the tray or pointer
+    /// released it because its track has yet to move it.
     pub(super) fn handed_waiting(&self, motion: Option<super::Motion<'_>>) -> bool {
         motion.is_some_and(|motion| {
-            (self.tray.handed.iter())
-                .any(|&slot| (motion.tracks.get(slot)).is_some_and(|track| !track.begun(motion.t)))
+            (self.tray.handed.iter().copied())
+                .chain(motion.pointer_handoff)
+                .any(|slot| {
+                    motion
+                        .tracks
+                        .get(slot)
+                        .is_some_and(|track| !track.begun(motion.t))
+                })
         })
     }
 

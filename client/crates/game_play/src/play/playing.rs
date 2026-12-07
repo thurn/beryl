@@ -67,6 +67,8 @@ pub(super) struct Playing {
     /// `announce`).
     pub(super) effects_given: usize,
     pub(super) notices_given: usize,
+    /// The slot of the card this script took from the pointer.
+    pub(super) pointer_handoff: Option<usize>,
 }
 
 /// A session update already owns its timings. Other callers may supply their own.
@@ -104,6 +106,7 @@ impl Playing {
             sounds_given: 0,
             effects_given: 0,
             notices_given: 0,
+            pointer_handoff: None,
         }
     }
 
@@ -119,6 +122,7 @@ impl Playing {
             turns: &self.compiled.turns,
             pile_counts: &self.compiled.pile_counts,
             zones: &self.compiled.zones,
+            pointer_handoff: self.pointer_handoff,
         })
     }
 
