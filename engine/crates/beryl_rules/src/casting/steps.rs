@@ -199,6 +199,7 @@ pub(crate) fn begin_activate<L: Layout>(
     slot: L::Slot,
     ability: ObjectAbility,
 ) -> Result<(), Full> {
+    let slot = crate::zones::tokens::stack::split_one(s, slot)?;
     let (source, index) = activated(s, t, slot, ability).expect("an ability offered");
     let a = source.face(t).ability(index);
     let (card, face) = source.record(t);
@@ -688,6 +689,7 @@ pub(crate) fn perform<L: Layout>(
                 (Some(Opt::Player(player)), _) => Target::player(c.spec, player),
                 (Some(Opt::Ability(place)), _) => Target::ability(c.spec, place.into()),
                 (Some(Opt::Object(slot)), _) | (_, Some(slot)) => {
+                    let slot = crate::zones::tokens::stack::split_one(s, slot)?;
                     Target::object(c.spec, s.object_ref(slot))
                 }
                 _ => unreachable!("a target"),

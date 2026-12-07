@@ -892,7 +892,8 @@ fn three_hundred_token_copies_can_enter_as_one_event_in_large() {
         Err(Stop::Full(Full::here()))
     );
     resolve(&mut large, &t, source.to().unwrap(), &COPY).unwrap();
-    assert_eq!(large.battlefield().len(), 301);
+    assert_eq!(large.battlefield().len(), 2);
+    assert_eq!(large.count_objects(large.in_zone(Zone::Battlefield)), 301);
 }
 
 #[test]

@@ -109,7 +109,7 @@ impl<L: Layout> Run<'_, '_, L> {
                 count,
                 prompt,
             } => search::cards_instruction(self, player, among, count, prompt)?,
-            Effect::ChooseAtRandom(among) => choices::choose_at_random_instruction(self, among),
+            Effect::ChooseAtRandom(among) => choices::choose_at_random_instruction(self, among)?,
             Effect::LookAt { player, cards } => zones::look_at_instruction(self, player, cards),
             Effect::ChooseValue {
                 player,
@@ -141,7 +141,7 @@ impl<L: Layout> Run<'_, '_, L> {
                 prevention,
                 from,
             } => damage::prevent_instruction(self, to, prevention, from)?,
-            Effect::Attach { objects, to } => attach::instruction(self, objects, to),
+            Effect::Attach { objects, to } => attach::instruction(self, objects, to)?,
             Effect::Exile(objects) => exile::instruction(self, objects)?,
             Effect::ExileUntil {
                 player,

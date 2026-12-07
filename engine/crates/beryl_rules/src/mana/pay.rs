@@ -572,8 +572,8 @@ fn activate_as<L: Layout, const RESTRICTED: bool>(
     color: ManaColor,
     consume: bool,
 ) -> Result<(), Full> {
-    let restricted = RESTRICTED;
-    let slot = permanent.slot();
+    let permanent = crate::zones::tokens::stack::split_permanent(s, permanent)?;
+    let (restricted, slot) = (RESTRICTED, permanent.slot());
     let (card, face) = s.definition(slot).record(t);
     // The ability found is the permanent's own, one of a card under a merged permanent (see
     // CR 702.140e), or a plain mana ability granted or lent to it in layer 6 (see CR 613.1f).

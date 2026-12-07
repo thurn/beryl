@@ -204,7 +204,7 @@ pub(super) fn putters<L: Layout, const N: usize>(
     moves: &[PreparedMove<L>],
 ) -> L::Queue<(L::Slot, Seat), N> {
     let mut putters: L::Queue<(L::Slot, Seat), N> = Default::default();
-    for &(slot, _, dest, _) in moves {
+    for &(slot, _, dest, _, _) in moves {
         if dest == Zone::Graveyard
             && let Some(player) = s.controller_or_owner(slot)
         {
@@ -231,8 +231,8 @@ pub(super) fn match_shared<L: Layout>(
     reasons: MoveReasons<'_, L::Slot>,
     place: Place,
 ) -> Result<(), Full> {
-    for &(slot, from, dest, _) in moves {
-        let event = zone_change(reasons, place, slot, s.object_ref(slot), from, dest);
+    for &(slot, from, dest, _, mult) in moves {
+        let event = zone_change(reasons, place, slot, s.object_ref(slot), from, dest, mult);
         let putter = putters
             .iter()
             .find(|&&(put, _)| put == slot)

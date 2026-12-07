@@ -132,7 +132,13 @@ impl<L: Layout> Funds<L> {
                     classes.push((kinds, amount, true, Some(s.definition(slot).key())))?;
                 }
                 let (most, n) = capacity(kinds, amount, alternative);
-                units.add(most, n.into());
+                let total = if s.has_stacks() {
+                    let mult = u8::try_from(s.multiplicity(slot)).unwrap_or(u8::MAX);
+                    (u16::from(n) * u16::from(mult)).into()
+                } else {
+                    n.into()
+                };
+                units.add(most, total);
                 // Sources a plan consumes are a class per card.
                 let card = consumed.then(|| s.definition(slot).key());
                 let class = (kinds, amount, other, card);
@@ -187,7 +193,13 @@ impl<L: Layout> Funds<L> {
         let alternatives = t.can(Capability::SacrificeAlternative);
         excluded.fold(self.units, |mut units, slot| {
             let (kinds, amount) = self.source_capacity(s, t, slot, alternatives);
-            units.take(kinds, amount.into());
+            let total = if s.has_stacks() {
+                let mult = u8::try_from(s.multiplicity(slot)).unwrap_or(u8::MAX);
+                (u16::from(amount) * u16::from(mult)).into()
+            } else {
+                amount.into()
+            };
+            units.take(kinds, total);
             units
         })
     }

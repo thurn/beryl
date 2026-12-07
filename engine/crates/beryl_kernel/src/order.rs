@@ -149,7 +149,22 @@ impl<L: Layout> State<L> {
                 )
             });
         }
-        while sources.len() > usize::from(count) {
+        let target = usize::from(count);
+        if self.has_stacks() {
+            let mut expanded: L::Queue<L::Slot, 64> = Default::default();
+            for &slot in sources.as_slice() {
+                let mult = usize::try_from(self.multiplicity(slot)).unwrap_or(usize::MAX);
+                let take = mult.min(target.saturating_sub(expanded.len()));
+                for _ in 0..take {
+                    expanded.push(slot)?;
+                }
+                if expanded.len() >= target {
+                    break;
+                }
+            }
+            return Ok(expanded);
+        }
+        while sources.len() > target {
             sources.pop();
         }
         Ok(sources)

@@ -110,6 +110,7 @@ mod search_zones;
 mod shared_zones;
 mod shroud;
 mod spell_costs;
+mod stack_creation;
 mod stacks;
 mod stall;
 mod static_abilities;

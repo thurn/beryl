@@ -200,7 +200,7 @@ pub(crate) fn step_actions<L: Layout>(
         TurnStep::FirstStrikeDamage | TurnStep::CombatDamage => {
             combat::begin_damage(s, t, sink)?;
         }
-        TurnStep::Cleanup => cleanup(s, t),
+        TurnStep::Cleanup => cleanup(s, t, sink)?,
         TurnStep::Upkeep
         | TurnStep::PrecombatMain
         | TurnStep::BeginningOfCombat
@@ -225,7 +225,12 @@ fn untap<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) -> Resu
         untap_all::<L, true>(s, t, sink)
     };
     sink.apart();
-    untapped
+    untapped?;
+    if s.has_stacks() {
+        crate::continuous::layers::refresh(s, t, sink)?;
+        s.coalesce_token_stacks();
+    }
+    Ok(())
 }
 
 /// [`untap`], inside the group it opens.
@@ -475,12 +480,13 @@ pub(crate) fn finish_planned_cleanup<L: Layout>(
 /// hand contains more cards than their maximum hand size (normally seven), they discard enough
 /// cards to reduce their hand size to that number." The discards are decisions, one card at a
 /// time; [`finish_cleanup`] follows them.
-fn cleanup<L: Layout>(s: &mut State<L>, t: &GameTable) {
+fn cleanup<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) -> Result<(), Full> {
     if cleanup_discards(s, t) > 0 {
         s.ask(Pending::Discard);
     } else {
-        finish_cleanup(s, t);
+        finish_cleanup(s, t, sink)?;
     }
+    Ok(())
 }
 
 /// How many cards the active player still has to discard in the cleanup step (CR 514.1): the
@@ -518,7 +524,7 @@ pub(crate) fn cleanup_discard<L: Layout>(
     )?;
     if cleanup_discards(s, t) == 0 {
         s.settle_question();
-        finish_cleanup(s, t);
+        finish_cleanup(s, t, sink)?;
     }
     Ok(())
 }
@@ -534,13 +540,22 @@ pub(crate) fn cleanup_discard<L: Layout>(
 /// be put onto the stack ... If so, ... the active player gets priority." That check runs
 /// where every priority check runs, in `next`; `cleanup_check` tells it to end the turn
 /// instead when nothing happens.
-fn finish_cleanup<L: Layout>(s: &mut State<L>, t: &GameTable) {
+fn finish_cleanup<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+) -> Result<(), Full> {
     s.clear_damage();
     s.expire(Duration::EndOfTurn);
     if !s.delayed().is_empty() {
         crate::stack::delayed_triggers::expire(s, t, Duration::EndOfTurn);
     }
+    if s.has_stacks() {
+        crate::continuous::layers::refresh(s, t, sink)?;
+        s.coalesce_token_stacks();
+    }
     s.set_cleanup_check(true);
+    Ok(())
 }
 
 /// Whether a player may play a land now.

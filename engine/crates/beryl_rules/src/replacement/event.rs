@@ -18,6 +18,7 @@ pub use crate::zones::tokens::TokenEntry;
 use beryl_kernel::Attachment;
 use beryl_kernel::mutate::Arrival;
 use beryl_kernel::reference::{Exile, Permanent};
+use beryl_kernel::stacks::TokenMultiplicity as _;
 
 use crate::bitboard::Bitboard;
 use crate::card::{CastingKinds, FaceIx, Subtype};
@@ -352,7 +353,13 @@ pub fn move_state_based<L: Layout>(
 }
 
 /// A prepared move: the slot, the old and new zones, and how it enters.
-type PreparedMove<L> = (<L as Layout>::Slot, Zone, Zone, Entry<L>);
+type PreparedMove<L> = (
+    <L as Layout>::Slot,
+    Zone,
+    Zone,
+    Entry<L>,
+    <L as Layout>::Multiplicity,
+);
 
 /// Runs the zone-change pipeline for `ordered`, in the steps [`move_batch`] describes. With
 /// `SHARED`, in a game whose players share a library and a graveyard, it first makes the
@@ -420,17 +427,17 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
     // nothing looks back.
     let leaving = moves
         .iter()
-        .filter(|&&(_, from, _, _)| from == Zone::Battlefield)
-        .map(|&(slot, _, dest, _)| (slot, dest));
+        .filter(|&&(_, from, _, _, _)| from == Zone::Battlefield)
+        .map(|&(slot, _, dest, _, _)| (slot, dest));
     // The cards of the batch leaving a graveyard, each with where it goes and why, which only a
     // game with an ability that triggers on one reads.
     let leaving_graveyards = moves
         .iter()
-        .filter(|&&(_, from, _, _)| from == Zone::Graveyard)
-        .map(|&(slot, _, dest, _)| (slot, dest, reasons.for_slot(slot)));
+        .filter(|&&(_, from, _, _, _)| from == Zone::Graveyard)
+        .map(|&(slot, _, dest, _, _)| (slot, dest, reasons.for_slot(slot)));
     trigger::match_look_back(s, t, leaving, leaving_graveyards)?;
     if t.can(Capability::Deathtouch) {
-        for &(slot, _, _, _) in moves.iter() {
+        for &(slot, _, _, _, _) in moves.iter() {
             s.record_deathtouch_source(t, slot)?;
         }
     }
@@ -441,12 +448,13 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
     // A card that enters a shared graveyard has no owner after the move, so the player who
     // put it there is read now.
     let putters = SHARED.then(|| putters::<L, N>(s, moves.as_slice()));
-    let changed = |slot, object, from, to| zone_change(reasons, place, slot, object, from, to);
+    let changed =
+        |slot, object, from, to, mult| zone_change(reasons, place, slot, object, from, to, mult);
     let first = moves.as_slice().as_ptr();
     // The permanents the batch puts onto the battlefield, in the order they move.
     let mut arrived: L::Queue<L::Slot, N> = Default::default();
     for each in moves.iter() {
-        let &(slot, from, dest, entry) = each;
+        let &(slot, from, dest, entry, mult) = each;
         if dest == Zone::Battlefield && entry.pay_life {
             replacement::pay_life_to_enter(s, t, sink, slot, entry)?;
         }
@@ -476,7 +484,7 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
             }
             arrived.push_bounded(slot);
         }
-        sink.push_joined(changed(slot, s.object_ref(slot), from, dest), || {
+        sink.push_joined(changed(slot, s.object_ref(slot), from, dest, mult), || {
             !std::ptr::eq(each, first)
         });
     }
@@ -496,8 +504,8 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
     }
     match &putters {
         None => {
-            for &(slot, from, dest, _) in moves.iter() {
-                trigger::match_event(s, t, &changed(slot, s.object_ref(slot), from, dest))?;
+            for &(slot, from, dest, _, mult) in moves.iter() {
+                trigger::match_event(s, t, &changed(slot, s.object_ref(slot), from, dest, mult))?;
             }
         }
         Some(putters) => {
@@ -523,6 +531,7 @@ fn zone_change<L: Layout>(
     object: ObjectRef<L>,
     from: Zone,
     to: Zone,
+    multiplicity: L::Multiplicity,
 ) -> Event<L> {
     Event::ZoneChange {
         object,
@@ -537,7 +546,7 @@ fn zone_change<L: Layout>(
             (Zone::Stack, Zone::Library, Place::Bottom) => Some(false),
             _ => None,
         },
-        multiplicity: Default::default(),
+        multiplicity,
     }
 }
 
@@ -553,7 +562,7 @@ fn leaving_piles<L: Layout>(s: &State<L>, moves: &[PreparedMove<L>]) -> Bitboard
         s,
         moves
             .iter()
-            .map(|&(slot, from, dest, _)| (slot, from, dest)),
+            .map(|&(slot, from, dest, _, _)| (slot, from, dest)),
     )
 }
 
@@ -593,7 +602,7 @@ fn prepare_arrivals<L: Layout>(
     sink: &mut Sink<L>,
     moves: &[PreparedMove<L>],
 ) -> Result<(), Full> {
-    for &(slot, _, dest, entry) in moves {
+    for &(slot, _, dest, entry, _) in moves {
         if dest == Zone::Battlefield
             && entry.preparation == Preparation::Prepared
             && let Some(permanent) = s.permanent_at(slot)
@@ -645,6 +654,11 @@ fn prepare_move<L: Layout>(
     if auras && m.to == Zone::Battlefield && m.entry.attach.is_none() {
         match replacement::enchants(s, t, sink, slot, m.entry)? {
             replacement::Enchants::NotAnAura => {}
+            replacement::Enchants::Host(Attachment::Object(host)) => {
+                m.entry.attach = Some(Attachment::Object(crate::zones::tokens::stack::split_one(
+                    s, host,
+                )?));
+            }
             replacement::Enchants::Host(host) => m.entry.attach = Some(host),
             replacement::Enchants::Nothing => {
                 sink.copies.retain(|&(copier, _)| copier != slot);
@@ -658,7 +672,8 @@ fn prepare_move<L: Layout>(
             }
         }
     }
-    Ok(Some((m.slot, m.from, m.to, m.entry)))
+    let mult = L::Multiplicity::of(s.multiplicity(m.slot)).unwrap_or(L::Multiplicity::ONE);
+    Ok(Some((m.slot, m.from, m.to, m.entry, mult)))
 }
 
 /// When each permanent enters under its owner's control, prepare the moves by those players

@@ -722,6 +722,7 @@ pub(super) fn perform<L: Layout>(
                     if action == CostAction::Exile {
                         remember_cost_pick(s.graveyard(c.player), &mut paying, slot);
                     } else {
+                        let slot = crate::zones::tokens::stack::split_one(s, slot)?;
                         pay_with(s, t, sink, action, slot)?;
                     }
                     c.substituted += 1;
@@ -743,7 +744,8 @@ pub(super) fn perform<L: Layout>(
         Measure::TotalPower(_) => {
             // See CR 702.122b: "A creature 'crews a Vehicle' when it's tapped to pay the cost to
             // activate a Vehicle's crew ability."
-            let slot = object.expect("an object to pay with");
+            let slot =
+                crate::zones::tokens::stack::split_one(s, object.expect("an object to pay with"))?;
             let power = power_of(s, slot);
             pay_with(s, t, sink, action, slot)?;
             // Remaining power requirement (crew/saddle) floors at 0 once met.
@@ -757,6 +759,7 @@ pub(super) fn perform<L: Layout>(
             if chosen.zone == Zone::Graveyard {
                 remember_cost_pick(s.graveyard(c.player), &mut paying, slot);
             } else {
+                let slot = crate::zones::tokens::stack::split_one(s, slot)?;
                 paying.chosen.insert(slot);
             }
             paying.left -= 1;

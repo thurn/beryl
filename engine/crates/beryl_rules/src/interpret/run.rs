@@ -247,9 +247,16 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
         let mut left = self.scene().objects(objects);
         let mut together = Outcome::NOTHING;
         let mut controlled = self.registers.controlled.clone();
+        let split = crate::zones::tokens::stack::is_non_uniform_body(effect);
         while let Some(object) = left.min(|slot| slot) {
-            left.remove(object);
-            self.registers.each = Some(object);
+            let each =
+                if split && self.state().has_stacks() && self.state().multiplicity(object) > 1 {
+                    crate::zones::tokens::stack::split_one(self.game.state, object)?
+                } else {
+                    left.remove(object);
+                    object
+                };
+            self.registers.each = Some(each);
             self.registers.outcome = before;
             self.carry_out(effect)?;
             together = together.with(self.registers.outcome)?;

@@ -8,6 +8,7 @@ use beryl_kernel::memos::LinkKind;
 
 use crate::card::{Subtype, Types};
 use crate::filter::Evaluate;
+use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::interpret::{Outcome, Run};
 use crate::layout::Layout;
@@ -175,12 +176,12 @@ pub(crate) fn instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
     objects: Objects,
     to: Objects,
-) -> Outcome<L> {
+) -> Result<Outcome<L>, Full> {
     let (Some(attached), Some(host)) = (
         run.permanents(objects).slots().sole(),
         run.permanents(to).slots().min(|slot| slot),
     ) else {
-        return Outcome::NOTHING;
+        return Ok(Outcome::NOTHING);
     };
     let game = run.game();
     let (s, t) = (&*game.state, game.table);
@@ -194,14 +195,22 @@ pub(crate) fn instruction<L: Layout>(
         may_equip_in(s, t, attached, host)
     };
     if s.object(attached).attached_to() == Some(host) || !may {
-        return Outcome::NOTHING;
+        return Ok(Outcome::NOTHING);
     }
-    let attachment = s.permanent_at(attached).expect("a selected attachment");
-    let target = s.permanent_at(host).expect("a selected host");
+    let attached = crate::zones::tokens::stack::split_one(game.state, attached)?;
+    let host = crate::zones::tokens::stack::split_one(game.state, host)?;
+    let attachment = game
+        .state
+        .permanent_at(attached)
+        .expect("a selected attachment");
+    let target = game.state.permanent_at(host).expect("a selected host");
     game.state.attach(attachment, target);
     game.sink.note(Event::Attached {
         slot: attached,
         host,
     });
-    Outcome::acted_on(game.state, crate::bitboard::Bitboard::single(attached))
+    Ok(Outcome::acted_on(
+        game.state,
+        crate::bitboard::Bitboard::single(attached),
+    ))
 }

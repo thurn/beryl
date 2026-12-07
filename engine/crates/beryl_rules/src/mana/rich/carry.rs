@@ -208,6 +208,7 @@ pub(in crate::mana) fn activate_extra_step<L: Layout>(
             );
         }
     }
+    let slot = crate::zones::tokens::stack::split_one(s, slot)?;
     let permanent = tapped_source(s, slot);
     let has_changes =
         act.ability.is_none() && t.can(Capability::ManaChanges) && s.has_mana_changes();

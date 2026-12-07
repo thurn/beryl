@@ -4,6 +4,8 @@
 //!
 //! Implements: CR 111, CR 506.3b, CR 506.3c, CR 508.4, CR 701.7a, CR 707.8a
 
+pub(crate) mod stack;
+
 use beryl_card::{Amount, ExceptIx, Objects, Players};
 
 use beryl_kernel::Number as _;
@@ -78,20 +80,30 @@ pub fn create<L: Layout>(
         },
     )?;
     let (s, t) = (&mut *game.state, game.table);
+    let count_u64 = beryl_kernel::UnsignedNumber::to_u64(count);
     let mut tokens = Bitboard::EMPTY;
-    let mut free = L::Slot::pool().filter(|&slot| s.object(slot).zone() == Zone::Nowhere);
-    for _ in 0..beryl_kernel::UnsignedNumber::to_usize(count) {
-        let slot = free.next().ok_or(Full::here())?;
-        tokens.insert(slot);
-    }
     // A copy of a double-faced permanent enters with the same face up (CR 707.8a).
     let mut face = FaceIx::FRONT;
-    // Each token is made in its own slot, with no event; they enter together below, in the
-    // batch's order. They are the first `count` free slots of the pool, so the walk stops at
-    // the last of them rather than looking at every slot of the pool.
-    let made = L::Slot::pool().filter(|&slot| tokens.contains(slot));
-    for slot in made.take(beryl_kernel::UnsignedNumber::to_usize(count)) {
-        face = s.make_token(t, slot, controller, what)?;
+    if count_u64 > 1 && stack::can_stack(t, &what) {
+        let slot = L::Slot::pool()
+            .find(|&slot| s.object(slot).zone() == Zone::Nowhere)
+            .ok_or(Full::here())?;
+        tokens.insert(slot);
+        face = what.record(t).1;
+        s.make_token_stack(t, slot, controller, what, count_u64)?;
+    } else {
+        let mut free = L::Slot::pool().filter(|&slot| s.object(slot).zone() == Zone::Nowhere);
+        for _ in 0..beryl_kernel::UnsignedNumber::to_usize(count) {
+            let slot = free.next().ok_or(Full::here())?;
+            tokens.insert(slot);
+        }
+        // Each token is made in its own slot, with no event; they enter together below, in the
+        // batch's order. They are the first `count` free slots of the pool, so the walk stops at
+        // the last of them rather than looking at every slot of the pool.
+        let made = L::Slot::pool().filter(|&slot| tokens.contains(slot));
+        for slot in made.take(beryl_kernel::UnsignedNumber::to_usize(count)) {
+            face = s.make_token(t, slot, controller, what)?;
+        }
     }
     let entry = Entry {
         tapped: how.tapped,

@@ -242,7 +242,8 @@ fn pick_about<L: Layout>(
     let candidates = crate::engine::collapse(game.state, candidates);
     let d = Decision::objects(player, DecisionKind::ChooseObject, candidates, prompt).about(about);
     let c = resolution.answer(game, &d)?;
-    Ok(d.candidates.object(c).expect("an answer among the objects"))
+    let chosen = d.candidates.object(c).expect("an answer among the objects");
+    Ok(crate::zones::tokens::stack::split_one(game.state, chosen)?)
 }
 
 /// Asks `player` for one more of `candidates` or for the end of the picks, `None`: a pick of
@@ -274,7 +275,12 @@ pub fn pick_or_end<L: Layout>(
     let list = pick_or_end_options(game, candidates)?;
     let d = Decision::options(player, DecisionKind::ChooseUpTo, list, prompt);
     let answer = resolution.answer(game, &d)?;
-    Ok(picked(&d, answer))
+    match picked(&d, answer) {
+        Some(slot) => Ok(Some(crate::zones::tokens::stack::split_one(
+            game.state, slot,
+        )?)),
+        None => Ok(None),
+    }
 }
 
 /// The options of a pick that may end: the end first, then the objects of `candidates` in
@@ -413,7 +419,7 @@ pub(crate) fn retarget<L: Layout>(
         .map(|(_, opt)| opt);
     let prompt = Prompt::new(Purpose::Retarget).most(1);
     let none = Bitboard::EMPTY;
-    option(
+    let picked = option(
         game,
         resolution,
         player,
@@ -421,7 +427,13 @@ pub(crate) fn retarget<L: Layout>(
         opts,
         prompt,
         none,
-    )
+    )?;
+    if let Opt::Object(slot) = picked {
+        return Ok(Opt::Object(crate::zones::tokens::stack::split_one(
+            game.state, slot,
+        )?));
+    }
+    Ok(picked)
 }
 
 /// Asks `player` what the objects `aimed`, chosen already, are aimed at, one of `targets`:
@@ -776,12 +788,13 @@ pub(crate) fn choose_instruction<L: Layout>(
 pub(crate) fn choose_at_random_instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
     among: Objects,
-) -> Outcome<L> {
+) -> Result<Outcome<L>, Full> {
     let candidates = run.scene().objects(among);
     if candidates.is_empty() {
-        return Outcome::NOTHING;
+        return Ok(Outcome::NOTHING);
     }
     let game = run.game();
     let chosen = crate::chance::pick_at_random(game.state, game.sink, candidates);
-    Outcome::acted_on(run.state(), Bitboard::single(chosen))
+    let chosen = crate::zones::tokens::stack::split_one(game.state, chosen)?;
+    Ok(Outcome::acted_on(run.state(), Bitboard::single(chosen)))
 }

@@ -234,6 +234,8 @@ fn activate_outlet_whole<L: Layout>(
     paid: L::Slot,
     color: ManaColor,
 ) -> Result<(), Full> {
+    let permanent = crate::zones::tokens::stack::split_permanent(s, permanent)?;
+    let paid = crate::zones::tokens::stack::split_one(s, paid)?;
     let slot = permanent.slot();
     let controller = s.controller(slot);
     let source = permanent.into();
