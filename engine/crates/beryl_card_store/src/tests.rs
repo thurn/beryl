@@ -128,6 +128,74 @@ fn the_committed_store_answers_by_card_face_and_token_name() {
     assert!(STORE.card("Nonexistent Card").is_none());
 }
 
+#[cfg(feature = "embedded")]
+#[test]
+fn every_committed_store_row_is_readable_and_its_references_resolve() {
+    use std::collections::HashSet;
+
+    use super::{EMBEDDED_BYTES, Value};
+
+    // The store parses only the rows a lookup returns. Check the whole file here so
+    // an unreadable row or a missing target fails before a player looks it up.
+    let contents = std::str::from_utf8(EMBEDDED_BYTES).expect("card-store.tsv is UTF-8");
+    assert!(
+        contents.ends_with('\n'),
+        "card-store.tsv is missing its final newline"
+    );
+    let mut previous = ("", "");
+    let mut records = HashSet::new();
+    let mut references = Vec::new();
+
+    for (index, line) in contents.split_terminator('\n').enumerate() {
+        let number = index + 1;
+        let (key, value) = line
+            .split_once('\t')
+            .unwrap_or_else(|| panic!("card-store.tsv:{number}: missing tab separator"));
+        assert!(
+            previous < (key, value),
+            "card-store.tsv:{number}: {key:?} is out of order or duplicates the previous row"
+        );
+        previous = (key, value);
+        let (kind, name) = key.split_once(':').unwrap_or_default();
+        assert!(
+            matches!(kind, "card" | "printing" | "token") && !name.is_empty(),
+            "card-store.tsv:{number}: invalid key {key:?}"
+        );
+
+        match serde_json::from_str::<Value>(value)
+            .unwrap_or_else(|error| panic!("card-store.tsv:{number}: {key:?}: {error}"))
+        {
+            Value::Alias { alias, scryfall_id } => {
+                references.push((number, key, format!("{kind}:{alias}"), scryfall_id));
+            }
+            Value::Record(record) => {
+                assert!(
+                    !record.faces.is_empty(),
+                    "card-store.tsv:{number}: {key:?} has no faces"
+                );
+                records.insert((key, record.scryfall_id));
+                for token in record.tokens {
+                    references.push((
+                        number,
+                        key,
+                        format!("token:{}", token.name),
+                        token.scryfall_id,
+                    ));
+                }
+            }
+        }
+    }
+
+    for (number, key, target, id) in references {
+        let target_record = (target.as_str(), id);
+        assert!(
+            records.contains(&target_record),
+            "card-store.tsv:{number}: {key:?} refers to missing record {target:?} ({})",
+            target_record.1
+        );
+    }
+}
+
 #[test]
 fn card_search_returns_prefixes_before_substrings_in_name_order() {
     let bytes = store(vec![
