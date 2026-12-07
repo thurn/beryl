@@ -253,3 +253,68 @@ fn declared_shortcuts_are_labelled_as_they_were_before_they_were_messages() {
         assert!(labels.iter().any(|label| label == old), "{old}");
     }
 }
+
+#[test]
+fn nav_context_covers_start_gallery_testing_and_playground_dock() {
+    use app_client::command::Reply;
+    use app_screens::screens::testing::playground::{Card, Example};
+    use beryl_protocol::testing::ViewBuilder;
+    use beryl_protocol::{GameUpdate, SessionId};
+    use kit_frame::frame::Role;
+    use kit_ui::input::PointerPhase;
+
+    let mut client = on_start(None);
+    client.handle(Input::Recordings(vec!["demo".to_owned()]));
+    assert_eq!(client.screen(), Screen::Start);
+    assert_eq!(client.nav_context(), "start");
+
+    // Gallery uses the start context for its Back shortcut.
+    press(&mut client, KeyCode::G, Modifiers::default());
+    assert_eq!(client.screen(), Screen::Gallery);
+    assert_eq!(client.nav_context(), "start");
+
+    // Back returns to Start, and T opens Testing.
+    press(&mut client, KeyCode::Escape, Modifiers::default());
+    assert_eq!(client.screen(), Screen::Start);
+    press(&mut client, KeyCode::T, Modifiers::default());
+    assert_eq!(client.screen(), Screen::Testing);
+    assert_eq!(client.nav_context(), "testing");
+
+    // Playing an example opens the playground dock over Screen::Game, which stays in the
+    // testing context while the dock is active for that session.
+    client.handle(Input::Reply(Reply::PlaygroundExamples(Ok(Card {
+        name: "Counterspell".to_owned(),
+        slug: "counterspell".to_owned(),
+        examples: vec![Example {
+            title: "Cast".to_owned(),
+            label: "Cast".to_owned(),
+            name: "cast".to_owned(),
+        }],
+        missing: Vec::new(),
+    }))));
+    let frame = client.frame(1);
+    let index = super::flat_layer::find(frame, Role::Button, "Cast");
+    let at = super::flat_layer::centre(frame, index);
+    client.handle(super::flat_layer::pointer(PointerPhase::Down, at));
+    client.handle(super::flat_layer::pointer(PointerPhase::Up, at));
+    let session = SessionId(7);
+    client.handle(Input::Reply(Reply::PlaygroundStarted(Ok(session))));
+    client.handle(Input::Update(Box::new(GameUpdate {
+        session,
+        view: ViewBuilder::sample().build(),
+    })));
+    assert_eq!(client.screen(), Screen::Game);
+    assert_eq!(client.nav_context(), "testing");
+
+    // Without the dock for the current session, Screen::Game uses the game context.
+    client.handle(Input::Update(Box::new(GameUpdate {
+        session: SessionId(8),
+        view: ViewBuilder::sample().build(),
+    })));
+    assert_eq!(client.nav_context(), "game");
+
+    // Opening a sheet switches to the sheet context.
+    let mut settings_client = on_start(Some(("settings", "S")));
+    press(&mut settings_client, KeyCode::S, Modifiers::default());
+    assert_eq!(settings_client.nav_context(), "sheet");
+}

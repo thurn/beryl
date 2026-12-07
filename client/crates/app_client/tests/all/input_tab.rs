@@ -26,7 +26,7 @@ fn open_input_tab(client: &mut Client) {
 }
 
 fn click(client: &mut Client, role: Role, name: &str) {
-    for _ in 0..80 {
+    for _ in 0..160 {
         let frame = client.frame(1);
         let index = find(frame, role, name);
         let target = centre(frame, index);
@@ -41,7 +41,14 @@ fn click(client: &mut Client, role: Role, name: &str) {
         }
         let mut wheel = pointer(PointerPhase::Wheel, centre(frame, rows));
         if let Input::Device(DeviceInput::Pointer(pointer)) = &mut wheel {
-            pointer.wheel = Vec2::new(0.0, if target.y > bottom - 4.0 { -80.0 } else { 80.0 });
+            pointer.wheel = Vec2::new(
+                0.0,
+                if target.y > bottom - 4.0 {
+                    -160.0
+                } else {
+                    160.0
+                },
+            );
         }
         client.handle(wheel);
     }
@@ -293,4 +300,117 @@ fn new_binding_takes_effect_at_once_and_survives_save_and_load() {
     restored.handle(Input::Settings(settings));
     open_input_tab(&mut restored);
     assert_eq!(cell_label(&mut restored, "Primary (Keyboard)"), "P");
+}
+
+#[test]
+fn manual_table_and_lobby_commands_rebind_keyboard_controller_and_detect_conflicts() {
+    let mut client = in_game();
+    open_input_tab(&mut client);
+    let _ = saved(&mut client);
+
+    // Rebind a manual table command's keyboard and controller cells.
+    click(&mut client, Role::Button, "Draw (Keyboard)");
+    assert_eq!(cell_label(&mut client, "Draw (Keyboard)"), "Press a key");
+    key_down(&mut client, KeyCode::F1);
+    assert_eq!(cell_label(&mut client, "Draw (Keyboard)"), "F1");
+    assert!(has_text(&mut client, "Binding saved."));
+    let settings = saved(&mut client).expect("table keyboard rebind saved");
+    assert_eq!(
+        settings
+            .input
+            .keyboard
+            .get("library.draw")
+            .and_then(Option::as_deref),
+        Some("F1")
+    );
+
+    assert_eq!(cell_label(&mut client, "Draw (Controller)"), "None");
+    click(&mut client, Role::Button, "Draw (Controller)");
+    assert_eq!(
+        cell_label(&mut client, "Draw (Controller)"),
+        "Press a button"
+    );
+    pad_down(&mut client, PadButton::Select);
+    assert_eq!(cell_label(&mut client, "Draw (Controller)"), "View");
+    assert!(has_text(&mut client, "Binding saved."));
+    let settings = saved(&mut client).expect("table controller rebind saved");
+    assert_eq!(
+        settings
+            .input
+            .controller
+            .get("library.draw")
+            .and_then(Option::as_deref),
+        Some("select")
+    );
+
+    // Keyboard conflict between two manual table commands requires confirmation.
+    click(&mut client, Role::Button, "Shuffle (Keyboard)");
+    key_down(&mut client, KeyCode::F1);
+    assert!(has_text(
+        &mut client,
+        "Draw uses F1. Press again to take it."
+    ));
+    assert!(saved(&mut client).is_none());
+    click(&mut client, Role::Button, "Shuffle (Keyboard)");
+    assert_eq!(cell_label(&mut client, "Shuffle (Keyboard)"), "F1");
+    assert_eq!(cell_label(&mut client, "Draw (Keyboard)"), "None");
+    assert!(has_text(&mut client, "Draw lost its binding."));
+    let settings = saved(&mut client).expect("confirmed table keyboard conflict saved");
+    assert_eq!(
+        settings
+            .input
+            .keyboard
+            .get("library.shuffle")
+            .and_then(Option::as_deref),
+        Some("F1")
+    );
+    assert_eq!(settings.input.keyboard.get("library.draw"), Some(&None));
+
+    // Controller conflict between two manual table commands requires confirmation.
+    click(&mut client, Role::Button, "Shuffle (Controller)");
+    pad_down(&mut client, PadButton::Select);
+    assert!(has_text(
+        &mut client,
+        "Draw uses View. Press again to take it."
+    ));
+    assert!(saved(&mut client).is_none());
+    click(&mut client, Role::Button, "Shuffle (Controller)");
+    assert_eq!(cell_label(&mut client, "Shuffle (Controller)"), "View");
+    assert_eq!(cell_label(&mut client, "Draw (Controller)"), "None");
+    assert!(has_text(&mut client, "Draw lost its binding."));
+    let settings = saved(&mut client).expect("confirmed table controller conflict saved");
+    assert_eq!(
+        settings
+            .input
+            .controller
+            .get("library.shuffle")
+            .and_then(Option::as_deref),
+        Some("select")
+    );
+    assert_eq!(settings.input.controller.get("library.draw"), Some(&None));
+
+    // Manual lobby commands are also editable in both columns.
+    click(&mut client, Role::Button, "Ready (Keyboard)");
+    key_down(&mut client, KeyCode::F2);
+    assert_eq!(cell_label(&mut client, "Ready (Keyboard)"), "F2");
+    click(&mut client, Role::Button, "Ready (Controller)");
+    pad_down(&mut client, PadButton::Select);
+    assert_eq!(cell_label(&mut client, "Ready (Controller)"), "View");
+    let settings = saved(&mut client).expect("lobby rebinds saved");
+    assert_eq!(
+        settings
+            .input
+            .keyboard
+            .get("lobby.ready")
+            .and_then(Option::as_deref),
+        Some("F2")
+    );
+    assert_eq!(
+        settings
+            .input
+            .controller
+            .get("lobby.ready")
+            .and_then(Option::as_deref),
+        Some("select")
+    );
 }

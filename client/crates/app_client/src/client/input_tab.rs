@@ -4,8 +4,9 @@
 
 use app_screens::screens::settings::{InputTabState, describe_binding};
 use beryl_messages::Msg;
-use game_manual::manual::bindings::binding_for;
-use kit_scene::rebinds::{Device, Rebinds};
+use game_manual::manual::bindings::{Bindings, binding_for};
+use game_manual::manual::commands;
+use kit_scene::rebinds::{BindingAction, Device, Rebinds};
 use kit_ui::input::{Input as DeviceInput, Key, KeyCode, KeyPhase, PadButton, PadEvent};
 
 use super::Client;
@@ -152,25 +153,30 @@ impl Client {
     }
 
     fn apply_captured_input(&mut self, target: Target, binding: String) {
-        let Some(context) = self
+        let mac = self.mac();
+        let owner_label = if let Some(context) = self
             .data()
             .input
             .actions
             .iter()
             .find(|action| action.id == target.action)
             .map(|action| action.context.clone())
-        else {
-            self.features.input_tab.capture = None;
-            self.show_screen();
-            return;
-        };
-        let mac = self.mac();
-        let owner_label = {
+        {
             let rebinds = self.rebinds();
             rebinds
                 .owner(&context, target.device, &binding, mac)
                 .filter(|owner| *owner != target.action)
                 .and_then(|owner| self.input_action_label(owner))
+        } else if let Some((_, command)) = commands::command(&target.action) {
+            let bindings = Bindings::from_input(&self.settings.input);
+            bindings
+                .owner(command.context(), target.device, &binding, mac)
+                .filter(|owner| *owner != target.action)
+                .and_then(|owner| self.input_action_label(owner))
+        } else {
+            self.features.input_tab.capture = None;
+            self.show_screen();
+            return;
         };
         if let Some(owner_label) = owner_label {
             let shown = describe_binding(self.words(), target.device, &binding, mac)
@@ -194,10 +200,26 @@ impl Client {
 
     fn commit_input_binding(&mut self, target: &Target, binding: &str) {
         let mac = self.mac();
-        let mut rebinds =
-            Rebinds::from_overrides(&self.data().input.actions, self.settings.input.clone());
-        let displaced = rebinds.bind(&target.action, target.device, binding, mac);
-        self.settings.input = rebinds.into_overrides();
+        let displaced = if self
+            .data()
+            .input
+            .actions
+            .iter()
+            .any(|action| action.id == target.action)
+        {
+            let mut rebinds =
+                Rebinds::from_overrides(&self.data().input.actions, self.settings.input.clone());
+            let displaced = rebinds.bind(&target.action, target.device, binding, mac);
+            self.settings.input = rebinds.into_overrides();
+            displaced
+        } else if let Some((_, command)) = commands::command(&target.action) {
+            let mut bindings = Bindings::from_input(&self.settings.input);
+            let displaced = bindings.bind_device(command, target.device, binding, mac);
+            self.settings.input = bindings.into_input();
+            displaced
+        } else {
+            return;
+        };
         self.requests
             .push_back(Request::SaveSettings(self.settings.clone()));
         let label = displaced
@@ -220,5 +242,6 @@ impl Client {
             .iter()
             .find(|action| action.id == id)
             .map(|action| action.label.clone())
+            .or_else(|| commands::command(id).map(|(_, command)| command.label_text(self.words())))
     }
 }

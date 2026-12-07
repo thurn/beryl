@@ -391,3 +391,52 @@ fn cancel_puts_a_picked_up_manual_card_back_without_acting() {
     );
     assert!(acts(&mut client).is_empty(), "Cancel sends no table action");
 }
+
+#[test]
+fn nav_bindings_take_precedence_over_table_shortcuts() {
+    use app_client::settings::Settings;
+
+    let (view, _, _) = two_creatures_view();
+    let (mut client, _) = client_at_table(&view);
+
+    // Tab is bound to both `next_group` (global nav) and `phase.next` (table shortcut).
+    // Navigation runs first, so Tab walks groups and sends no table action.
+    press_key(&mut client, KeyCode::Tab, Modifiers::default());
+    client.frame(MS);
+    let first = client.focus().expect("Tab focuses the first group");
+    assert!(acts(&mut client).is_empty(), "Tab should not advance phase");
+
+    // Shift+Tab walks to the previous group rather than triggering `phase.next_with_action`.
+    let shift = Modifiers {
+        shift: true,
+        ..Modifiers::default()
+    };
+    press_key(&mut client, KeyCode::Tab, shift);
+    client.frame(MS);
+    let previous = client.focus().expect("Shift+Tab moves focus to a group");
+    assert_ne!(previous.group, first.group);
+    assert!(
+        acts(&mut client).is_empty(),
+        "Shift+Tab should not advance phase"
+    );
+
+    // Space is `primary` in global nav, which does nothing on the manual table, so it falls
+    // through to `phase.next` in `table::shortcut`.
+    press_key(&mut client, KeyCode::Space, Modifiers::default());
+    assert_eq!(
+        acts(&mut client).len(),
+        1,
+        "Space falls through to phase.next"
+    );
+
+    // A controller button bound to a manual table command runs it when nav does not claim it.
+    let mut settings = Settings::default();
+    settings
+        .input
+        .controller
+        .insert("library.draw".to_owned(), Some("select".to_owned()));
+    client.handle(Input::Settings(settings));
+    press_pad(&mut client, PadButton::Select);
+    let pad_acts = acts(&mut client);
+    assert_eq!(pad_acts.len(), 1, "Select should run library.draw");
+}

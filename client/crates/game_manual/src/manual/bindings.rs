@@ -10,7 +10,8 @@ use kit_ui::input::{Key, KeyCode};
 
 /// The input context for manual table commands.
 pub const TABLE: &str = "table";
-const LOBBY: &str = "lobby";
+/// The input context for manual lobby commands.
+pub const LOBBY: &str = "lobby";
 
 impl BindingAction for Command {
     fn id(&self) -> &str {
@@ -83,9 +84,24 @@ impl<'a> Bindings<'a> {
         }
     }
 
+    /// The binding `command` has on `device`: the player's override, or else its default.
+    #[must_use]
+    pub fn binding(&self, command: &Command, device: Device, mac: bool) -> Option<&str> {
+        match device {
+            Device::Keyboard => self.get(command, mac),
+            Device::Controller => self.0.binding(command.id, Device::Controller),
+        }
+    }
+
     /// Every key that gives `command`, including its aliases when it is on its defaults.
     pub fn keys(&self, command: &Command) -> impl Iterator<Item = &str> {
         self.0.keys(command.id)
+    }
+
+    /// The command of `context` that `input` on `device` gives, if any.
+    #[must_use]
+    pub fn owner(&self, context: &str, device: Device, input: &str, mac: bool) -> Option<&str> {
+        self.0.owner(context, device, input, mac)
     }
 
     /// The first table command that answers this chord.
@@ -96,7 +112,19 @@ impl<'a> Bindings<'a> {
 
     /// Binds the key to the command and returns the id of the command that lost it, if any.
     pub fn bind(&mut self, command: &Command, binding: &str, mac: bool) -> Option<String> {
-        self.0.bind(command.id, Device::Keyboard, binding, mac)
+        self.bind_device(command, Device::Keyboard, binding, mac)
+    }
+
+    /// Binds `binding` on `device` to `command` and returns the id of the command that lost it, if
+    /// any.
+    pub fn bind_device(
+        &mut self,
+        command: &Command,
+        device: Device,
+        binding: &str,
+        mac: bool,
+    ) -> Option<String> {
+        self.0.bind(command.id, device, binding, mac)
     }
 
     /// Restores the keyboard shortcuts for manual commands, including the lobby.

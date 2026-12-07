@@ -191,9 +191,12 @@ fn a_compact_window_omits_the_settings_its_system_decides() {
 
 #[test]
 fn tab_reaches_every_binding_cell_in_order_across_window_sizes() {
+    use game_manual::manual::bindings::{LOBBY, TABLE};
+    use game_manual::manual::commands::{COMMANDS, Scope};
     use kit_base::data::input::CONTEXTS;
     use kit_scene::hit::{bounds, visible_bounds};
 
+    let words = game_table::words::english();
     for (width, height, target) in [(1600.0, 900.0, 24.0), (390.0, 844.0, 40.0)] {
         let mut client = in_game();
         client.handle(Input::Device(DeviceInput::Surface {
@@ -201,20 +204,36 @@ fn tab_reaches_every_binding_cell_in_order_across_window_sizes() {
             scale: 2.0,
             safe_area: Insets::default(),
         }));
-        let mut expected: Vec<_> = CONTEXTS
-            .iter()
-            .flat_map(|&context| {
-                client
-                    .data()
-                    .input
-                    .actions
+        let mut expected = Vec::new();
+        for &context in CONTEXTS {
+            for action in client
+                .data()
+                .input
+                .actions
+                .iter()
+                .filter(|action| action.context == context)
+            {
+                for device in ["Keyboard", "Controller"] {
+                    expected.push(format!("{} ({device})", action.label));
+                }
+            }
+            let scope = match context {
+                TABLE => Some(Scope::Table),
+                LOBBY => Some(Scope::Lobby),
+                _ => None,
+            };
+            if let Some(scope) = scope {
+                for command in COMMANDS
                     .iter()
-                    .filter(move |action| action.context == context)
-            })
-            .flat_map(|action| {
-                ["Keyboard", "Controller"].map(|device| format!("{} ({device})", action.label))
-            })
-            .collect();
+                    .filter(|command| command.scope == scope && command.key.is_some())
+                {
+                    let label = command.label_text(&words);
+                    for device in ["Keyboard", "Controller"] {
+                        expected.push(format!("{label} ({device})"));
+                    }
+                }
+            }
+        }
         expected.push("Reset".to_owned());
         client.dispatch(&Action::new(SettingsMessage::Open));
         click(&mut client, Role::Button, "Input");
@@ -263,6 +282,7 @@ fn tab_reaches_every_binding_cell_in_order_across_window_sizes() {
 #[test]
 fn input_tab_still_shows_saved_manual_table_shortcuts() {
     let mut client = in_game();
+    client.set_looking(true);
     let mut settings = app_client::settings::Settings::default();
     settings
         .input
@@ -273,7 +293,35 @@ fn input_tab_still_shows_saved_manual_table_shortcuts() {
     click(&mut client, Role::Button, "Input");
     let frame = client.frame(1);
     find(frame, Role::Text, "Table");
-    find(frame, Role::Text, "F11");
+    for _ in 0..160 {
+        let frame = client.frame(1);
+        let draw = find(frame, Role::Button, "Draw (Keyboard)");
+        let target = centre(frame, draw);
+        let rows = frame
+            .resolved
+            .iter()
+            .position(|element| frame.name(element.name) == "settings rows")
+            .expect("settings rows");
+        let (_, top, _, bottom) = edges(frame, rows);
+        if frame.resolved[draw].interactive && target.y <= bottom - 4.0 && target.y >= top + 4.0 {
+            break;
+        }
+        let mut wheel = pointer(PointerPhase::Wheel, centre(frame, rows));
+        if let Input::Device(DeviceInput::Pointer(pointer)) = &mut wheel {
+            pointer.wheel = Vec2::new(0.0, if target.y > bottom - 4.0 { -160.0 } else { 160.0 });
+        }
+        client.handle(wheel);
+    }
+    let frame = client.frame(1);
+    let draw = find(frame, Role::Button, "Draw (Keyboard)");
+    let label: String = frame
+        .lines
+        .iter()
+        .filter(|line| line.element as usize == draw)
+        .map(|line| frame.name(line.words))
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert_eq!(label, "F11");
 }
 
 #[test]

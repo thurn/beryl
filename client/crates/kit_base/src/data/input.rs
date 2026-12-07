@@ -10,8 +10,7 @@ use super::tuning::{fraction, positive_fraction, read};
 /// The contexts an action can belong to. A key or button gives at most one action of a
 /// context, and a default may use the same key in two contexts. An action of `global` is given
 /// in every context where no action of that context has the same key or button. `start` and
-/// `testing` hold the keys of the start screen and of the testing screen's playground dock, which
-/// the navigation stage never reads, so they cannot take a key from a navigation action.
+/// `testing` hold the keys of the start screen and of the testing screen and playground dock.
 pub const CONTEXTS: &[&str] = &[
     "global", "game", "manual", "table", "sheet", "lobby", "start", "testing",
 ];

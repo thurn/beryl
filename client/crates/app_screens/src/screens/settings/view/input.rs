@@ -2,10 +2,10 @@
 
 use super::{Inputs, Message, small, small_button};
 use beryl_messages::Msg;
-use game_manual::manual::bindings::{Bindings, TABLE};
+use game_manual::manual::bindings::{Bindings, LOBBY, TABLE};
 use game_manual::manual::commands::{COMMANDS, Scope};
 use game_table::words::{Words, describe_key};
-use kit_base::data::input::{CONTEXTS, InputAction};
+use kit_base::data::input::CONTEXTS;
 use kit_base::tokens::{ratio, space};
 use kit_scene::rebinds::{Device, Rebinds};
 use kit_ui::element::{Align, Display, Element, TextAlign, Track, row};
@@ -30,17 +30,30 @@ pub(super) fn rows(input: &Inputs) -> Vec<Element> {
                 binding_row()
                     .name(&action.id)
                     .child(small(&action.label).min_width(0.0))
-                    .child(cell(input, &rebinds, action, Device::Keyboard, &keyboard))
                     .child(cell(
                         input,
-                        &rebinds,
-                        action,
+                        &action.id,
+                        &action.label,
+                        rebinds.binding(&action.id, Device::Keyboard),
+                        Device::Keyboard,
+                        &keyboard,
+                    ))
+                    .child(cell(
+                        input,
+                        &action.id,
+                        &action.label,
+                        rebinds.binding(&action.id, Device::Controller),
                         Device::Controller,
                         &controller,
                     ))
             });
-        let table = (context == TABLE).then(|| table_rows(input));
-        let mut group = actions.chain(table.into_iter().flatten()).peekable();
+        let scope = match context {
+            TABLE => Some(Scope::Table),
+            LOBBY => Some(Scope::Lobby),
+            _ => None,
+        };
+        let commands = scope.map(|scope| command_rows(input, scope, &keyboard, &controller));
+        let mut group = actions.chain(commands.into_iter().flatten()).peekable();
         if group.peek().is_some() {
             rows.push(small(&input.words.format(&context_label(context))));
             rows.extend(group);
@@ -56,37 +69,45 @@ pub(super) fn rows(input: &Inputs) -> Vec<Element> {
     rows
 }
 
-/// Manual table shortcuts are edited in the command list. Show their current keys and aliases
-/// here under Table, using the same bindings as the command list.
-fn table_rows(input: &Inputs) -> impl Iterator<Item = Element> + '_ {
+/// Manual table and lobby commands that have a default key or a saved override, shown as editable
+/// keyboard and controller rows under their context.
+fn command_rows<'a>(
+    input: &'a Inputs,
+    scope: Scope,
+    keyboard: &'a str,
+    controller: &'a str,
+) -> impl Iterator<Item = Element> + 'a {
     let bindings = Bindings::from_input(&input.input);
     COMMANDS
         .iter()
-        .filter(|command| command.scope == Scope::Table)
+        .filter(move |command| command.scope == scope)
         .filter_map(move |command| {
-            let key = bindings.get(command, input.mac);
-            if command.key.is_none() && key.is_none() {
+            let key = bindings.binding(command, Device::Keyboard, input.mac);
+            let button = bindings.binding(command, Device::Controller, input.mac);
+            if command.key.is_none() && key.is_none() && button.is_none() {
                 return None;
             }
             let label = command.label_text(&input.words);
-            let keys = key
-                .into_iter()
-                .chain(bindings.keys(command).skip(1))
-                .map(|key| describe_key(&input.words, key, input.mac))
-                .collect::<Vec<_>>()
-                .join(", ");
             Some(
                 binding_row()
                     .name(command.id)
                     .child(small(&label).min_width(0.0))
-                    // The keys span both device columns: a chord such as `Option+Shift+Cmd+M`
-                    // does not fit in one column at a narrow window, and it cannot wrap.
-                    .child(
-                        small(&keys)
-                            .min_width(0.0)
-                            .text_align(TextAlign::Center)
-                            .grid_column((2, 4)),
-                    ),
+                    .child(cell(
+                        input,
+                        command.id,
+                        &label,
+                        key,
+                        Device::Keyboard,
+                        keyboard,
+                    ))
+                    .child(cell(
+                        input,
+                        command.id,
+                        &label,
+                        button,
+                        Device::Controller,
+                        controller,
+                    )),
             )
         })
 }
@@ -105,8 +126,9 @@ fn binding_row() -> Element {
 
 fn cell(
     input: &Inputs,
-    rebinds: &Rebinds<'_>,
-    action: &InputAction,
+    action_id: &str,
+    action_label: &str,
+    binding: Option<&str>,
     device: Device,
     heading: &str,
 ) -> Element {
@@ -114,12 +136,12 @@ fn cell(
         .input_tab
         .capture
         .as_ref()
-        .is_some_and(|(id, dev)| id == &action.id && *dev == device);
+        .is_some_and(|(id, dev)| id == action_id && *dev == device);
     let conflicted = input
         .input_tab
         .conflict
         .as_ref()
-        .is_some_and(|(id, dev)| id == &action.id && *dev == device);
+        .is_some_and(|(id, dev)| id == action_id && *dev == device);
     let label = if capturing {
         let prompt = match device {
             Device::Keyboard => Msg::screen_input_press_key(),
@@ -127,18 +149,17 @@ fn cell(
         };
         input.words.format(&prompt)
     } else {
-        rebinds
-            .binding(&action.id, device)
+        binding
             .and_then(|binding| describe_binding(&input.words, device, binding, input.mac))
             .unwrap_or_else(|| input.words.format(&Msg::screen_input_unbound()))
     };
     let name = input
         .words
-        .format(&Msg::screen_input_cell(action.label.as_str(), heading));
+        .format(&Msg::screen_input_cell(action_label, heading));
     let mut button = focus_button(&label, capturing || conflicted)
         .name(&name)
         .on_press(Message::Bind {
-            action: action.id.clone(),
+            action: action_id.to_owned(),
             device,
         });
     button.style.padding = [0.0, space::S, 0.0, space::S];
@@ -169,7 +190,7 @@ fn context_label(context: &str) -> Msg {
         "manual" => Msg::screen_input_manual(),
         TABLE => Msg::table_command_group_table(),
         "sheet" => Msg::screen_input_sheet(),
-        "lobby" => Msg::screen_input_lobby(),
+        LOBBY => Msg::screen_input_lobby(),
         "start" => Msg::screen_input_start(),
         "testing" => Msg::screen_input_testing(),
         _ => Msg::screen_input_global(),

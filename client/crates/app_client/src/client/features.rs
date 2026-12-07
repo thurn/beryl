@@ -317,6 +317,10 @@ impl Features {
         self.state_of::<GameLog>().open
     }
 
+    pub(super) fn dock_over(&self, session: Option<SessionId>) -> bool {
+        self.state_of::<PlaygroundDock>().over(session)
+    }
+
     pub fn update_steps<U: StateUpdate<StepRow>>(&mut self, update: U) -> U::Output {
         self.slot::<StepRow>().apply(update)
     }

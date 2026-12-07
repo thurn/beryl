@@ -31,9 +31,6 @@
 //!   targets on the game screen and the manual table when no sheet or menu is open. Inside a
 //!   sheet or menu, on every other screen, and where all the targets are in one group, Tab
 //!   walks the controls in tree order as before.
-//! - On the manual table, a key one of its table commands is bound to keeps that command, as
-//!   Tab, Shift+Tab and Space are to change the phase, until those commands are rows of the
-//!   input table.
 //!
 //! - Scroll up and down (Page Up and Page Down) scroll the scroll area that holds the focus a
 //!   page, or the one under the pointer while no focus is shown; the controller's right stick
@@ -49,14 +46,15 @@
 use app_screens::screens::Screen;
 use beryl_protocol::prompt::{ButtonId, Click, Purpose};
 use game_hud::hud::inspector::Message as InspectorMessage;
-use game_manual::features::table;
-use game_manual::manual::bindings::Bindings;
+use game_manual::features::{lobby, table};
+use game_manual::manual::bindings::{Bindings, LOBBY, TABLE};
+use game_manual::manual::{commands, link};
 use kit_frame::frame::{Place, Wake};
 use kit_scene::focus_search::{self, Direction};
 use kit_scene::input::KeyResponse;
-use kit_scene::rebinds::Rebinds;
+use kit_scene::rebinds::{Device, Rebinds};
 use kit_scene::targets::Scope;
-use kit_ui::element::{Action, Chord};
+use kit_ui::element::Action;
 use kit_ui::input::{
     Input as DeviceInput, Key, KeyCode, KeyPhase, Modifiers, Nav, NavEvent, NavPhase, PadDirection,
     PadEvent,
@@ -93,6 +91,10 @@ impl Client {
             self.features.navigation.carried = Some(event);
             return;
         }
+        let pad_down = match event {
+            DeviceInput::Pad(PadEvent::Down(button)) => Some(button),
+            _ => None,
+        };
         let nav = match event {
             DeviceInput::Nav(NavEvent { action, phase }) => {
                 (phase != NavPhase::Up).then_some(action)
@@ -105,11 +107,17 @@ impl Client {
             _ => None,
         };
         self.features.navigation.carried = Some(event);
-        let Some(nav) = nav else {
+        if let Some(nav) = nav
+            && let Some(response) = self.nav_action(nav).or_else(|| self.nav_fallback(nav))
+        {
+            if let KeyResponse::Action(action) = response {
+                self.dispatch(&action);
+            }
             return;
-        };
-        let response = self.nav_action(nav).or_else(|| self.nav_fallback(nav));
-        if let Some(KeyResponse::Action(action)) = response {
+        }
+        if let Some(button) = pad_down
+            && let Some(action) = self.pad_manual_command(button.name())
+        {
             self.dispatch(&action);
         }
     }
@@ -131,20 +139,6 @@ impl Client {
             let rebinds = self.rebinds();
             key_action(rebinds.action_for_key(self.nav_context(), &key, self.mac())?)?
         };
-        // The manual table's own commands keep their keys, Escape aside, whose order Cancel
-        // keeps.
-        let chord = Chord::of(&key);
-        if action != KeyAction::Nav(Nav::Cancel)
-            && self.screen_shown(Screen::Table)
-            && table::shortcut(
-                &Bindings::from_input(&self.settings.input),
-                chord,
-                self.mac(),
-            )
-            .is_some()
-        {
-            return None;
-        }
         match action {
             KeyAction::ToggleSelection => {
                 (first && self.toggle_selection_focused()).then_some(KeyResponse::Handled)
@@ -177,21 +171,46 @@ impl Client {
         }
     }
 
+    /// A manual table or lobby command bound to controller `button`, if one applies on the
+    /// current screen after navigation has had first refusal.
+    fn pad_manual_command(&self, button: &str) -> Option<Action> {
+        let bindings = Bindings::from_input(&self.settings.input);
+        if self.screen_shown(Screen::Table) {
+            let frozen = (self.show.latest()).is_some_and(|update| link::frozen(&update.view));
+            if frozen || self.features.menu().is_some() || self.features.overlay_open() {
+                return None;
+            }
+            let id = bindings.owner(TABLE, Device::Controller, button, false)?;
+            let (index, _) = commands::command(id)?;
+            return Some(Action::new(table::Message::Shortcut(index, false)));
+        }
+        if self.screen_shown(Screen::Lobby) {
+            let id = bindings.owner(LOBBY, Device::Controller, button, false)?;
+            let message = lobby::shortcut(id, self.features.lobby_view.as_ref())?;
+            return Some(Action::new(message));
+        }
+        None
+    }
+
     /// The player's bindings over the defaults of the input table.
     pub(super) fn rebinds(&self) -> Rebinds<'_> {
         Rebinds::borrow(&self.data().input.actions, &self.settings.input)
     }
 
     /// The context whose bindings apply now (`kit_base::data::input::CONTEXTS`).
-    pub(super) fn nav_context(&self) -> &'static str {
+    #[must_use]
+    pub fn nav_context(&self) -> &'static str {
         let open = self.features.layer_open;
         if self.features.sheet.is_some() || Scope::of(&self.layer, open) != Scope::Screen {
             return "sheet";
         }
         match self.features.screen {
+            Screen::Start | Screen::Gallery => "start",
+            Screen::Testing => "testing",
+            Screen::Game if self.features.dock_over(self.session) => "testing",
             Screen::Game => "game",
             Screen::Table => "manual",
-            _ => "lobby",
+            Screen::Lobby => "lobby",
         }
     }
 
