@@ -32,27 +32,44 @@ def test_notice_and_readme() -> None:
     assert NOTICE in readme_head
 
 
+def _list_items(html: str) -> list[str]:
+    items = re.findall(r"<li>(.*?)</li>", html, re.S)
+    return [" ".join(re.sub(r"<[^>]+>", "", item).split()) for item in items]
+
+
 def test_licenses_and_credits_present() -> None:
     licenses = (SITE_DIR / "licenses.html").read_text(encoding="utf-8")
-    for expected in (
-        "Cinzel",
-        "Crimson Pro",
-        "Open Sans",
-        "Tinos",
-        "symbols",
-        "SIL Open Font License 1.1",
-        "Not Jam Music Pack",
-        "Not Jam Music Pack 2",
-        "Casino Audio",
-        "Interface Sounds",
-        "Impact Sounds",
-        "RPG Audio",
-        "UI Audio",
-        "CC0",
-        "Phosphor Icons",
-        "MIT License",
+    items = _list_items(licenses)
+    ofl = "Licensed under the SIL Open Font License 1.1."
+    # Each shipped font needs its own entry with an attribution and the license,
+    # not just its name somewhere on the page.
+    for name, attribution in (
+        ("Cinzel", "Copyright 2020 The Cinzel Project Authors"),
+        ("Crimson Pro", "Copyright 2018 The Crimson Pro Project Authors"),
+        ("Open Sans", "Copyright 2020 The Open Sans Project Authors"),
+        ("symbols", "By Andrew Gioia"),
+        ("Tinos", "Copyright 2026 The Tinos Project Authors"),
+        ("LocaleNames", "Language-name font"),
+        ("LocaleNames Latin", "Copyright 2022 The Noto Project Authors"),
+        ("Noto Sans JP", "The Noto Project Authors"),
     ):
-        assert expected in licenses
+        entry = [i for i in items if i.split(" — ")[0].split(" (")[0] == name]
+        assert len(entry) == 1, f"no single credit entry for {name}"
+        assert attribution in entry[0], f"{name} lacks attribution"
+        assert ofl in entry[0], f"{name} lacks its license"
+    for audio in (
+        "Not Jam Music Pack — NotJam — CC0.",
+        "Not Jam Music Pack 2 — NotJam — CC0.",
+        "Casino Audio — Kenney — CC0.",
+        "Interface Sounds — Kenney — CC0.",
+        "Impact Sounds — Kenney — CC0.",
+        "RPG Audio — Kenney — CC0.",
+        "UI Audio — Kenney — CC0.",
+    ):
+        assert audio in items
+    assert any(
+        i.startswith("Phosphor Icons") and "MIT License" in i for i in items
+    )
 
 
 def test_no_external_urls_or_disallowed_names() -> None:
