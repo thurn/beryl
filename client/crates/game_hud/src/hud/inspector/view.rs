@@ -138,6 +138,9 @@ pub struct CardInputs<'a> {
     data: Inspector,
     area: Rect,
     card: Card,
+    taken: bool,
+    log_toggle: Option<Rect>,
+    extra_height: f32,
     place: Placed,
     costs: Option<(u64, &'a [PaidCost])>,
     printed: Option<[i32; 2]>,
@@ -201,26 +204,27 @@ impl<'a> CardInputs<'a> {
         let data = profile.data().table.inspector?;
         let area = profile.slot(SlotName::Inspector)?.rect;
         let card = profile.card();
-        let mut clear = [inspected.targets.as_slice(), controls].concat();
+        let taken = !view.stack.is_empty() || !inspected.targets.is_empty();
         // The log toggle can appear in the same frame as the inspector, before it has a box in
         // the previous frame. Reserve its profile position even on that first frame.
-        if let Some(super::super::log::Layout::Column { toggle, .. }) =
-            super::super::log::Layout::for_profile(profile, false)
-        {
-            clear.push(Rect {
+        let log_toggle = match super::super::log::Layout::for_profile(profile, false) {
+            Some(super::super::log::Layout::Column { toggle, .. }) => Some(Rect {
                 x: toggle.x,
                 y: toggle.y,
                 width: size::ICON_BUTTON,
                 height: size::ICON_BUTTON,
-            });
-        }
-        let place = stage_place(
+            }),
+            _ => None,
+        };
+        let clear = clear_rects(inspected, controls, log_toggle);
+        let place = stage_place_with_extra(
             area,
             (data, card),
             (inspected.x, inspected.origin),
-            !view.stack.is_empty() || !inspected.targets.is_empty(),
+            taken,
             &clear,
             transformed_from.is_some(),
+            0.0,
         );
         Some(Self {
             inspected,
@@ -229,6 +233,9 @@ impl<'a> CardInputs<'a> {
             data,
             area,
             card,
+            taken,
+            log_toggle,
+            extra_height: 0.0,
             place,
             costs,
             printed: faces.find(name).and_then(|face| faces.get(face)?.printed),
@@ -264,6 +271,68 @@ impl<'a> CardInputs<'a> {
     pub(super) fn area(&self) -> Rect {
         self.area
     }
+
+    pub(super) fn place(&self) -> Placed {
+        self.place
+    }
+
+    pub(super) fn overlaps_clear(&self, rect: Rect, controls: &[Rect]) -> bool {
+        let hits = |other: &Rect| {
+            rect.x < other.x + other.width
+                && other.x < rect.x + rect.width
+                && rect.y < other.y + other.height
+                && other.y < rect.y + rect.height
+        };
+        self.inspected.targets.iter().any(hits)
+            || controls.iter().any(hits)
+            || self.log_toggle.as_ref().is_some_and(hits)
+    }
+
+    pub(super) fn overflows_area(&self, rect: Rect) -> bool {
+        rect.y < self.area.y || rect.y + rect.height > self.area.y + self.area.height
+    }
+
+    /// Re-runs placement when the laid-out inspector is taller than the face-only estimate
+    /// (because of rules text, progress or state lines) and therefore overlaps a control.
+    pub(super) fn replace_for_height(&mut self, actual_height: f32, controls: &[Rect]) -> bool {
+        let per_point = self.data.stage_height / self.area.height;
+        let pad = self.data.pad / per_point;
+        let inner = self.place.panel_width - 2.0 * pad;
+        let base =
+            inner * (self.card.height / self.card.width) + 2.0 * pad + self.data.artist / per_point;
+        let extra = (actual_height - base).max(0.0);
+        if extra <= self.extra_height {
+            return false;
+        }
+        self.extra_height = extra;
+        let clear = clear_rects(self.inspected, controls, self.log_toggle);
+        let next = stage_place_with_extra(
+            self.area,
+            (self.data, self.card),
+            (self.inspected.x, self.inspected.origin),
+            self.taken,
+            &clear,
+            self.transformed_from.is_some(),
+            self.extra_height,
+        );
+        if next == self.place {
+            return false;
+        }
+        self.place = next;
+        true
+    }
+}
+
+fn clear_rects(inspected: &Inspected, controls: &[Rect], log_toggle: Option<Rect>) -> Vec<Rect> {
+    let mut clear = Vec::with_capacity(
+        inspected.targets.len() + controls.len() + usize::from(log_toggle.is_some()),
+    );
+    clear.extend_from_slice(&inspected.targets);
+    clear.extend_from_slice(controls);
+    if let Some(toggle) = log_toggle {
+        clear.push(toggle);
+    }
+    clear
 }
 
 fn face_box(face: FaceId, name: &str, inner: f32, card: Card) -> Element {
@@ -556,16 +625,30 @@ pub fn stage_place(
     targets: &[Rect],
     dual: bool,
 ) -> Placed {
+    stage_place_with_extra(area, (data, card), card_pos, taken, targets, dual, 0.0)
+}
+
+/// `stage_place`, accounting for `extra_height` (in logical points) below the card face.
+#[must_use]
+pub fn stage_place_with_extra(
+    area: Rect,
+    (data, card): (Inspector, Card),
+    card_pos: (f32, Vec2),
+    taken: bool,
+    targets: &[Rect],
+    dual: bool,
+    extra_height: f32,
+) -> Placed {
     let boxes: Vec<[f32; 4]> = targets
         .iter()
         .map(|target| [target.x, target.y, target.width, target.height])
         .collect();
-    data.place(
+    data.place_with_extra(
         [area.x, area.y, area.width, area.height],
         card.height / card.width,
         card_pos,
         taken,
         &boxes,
-        dual,
+        (dual, extra_height),
     )
 }

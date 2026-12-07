@@ -199,25 +199,23 @@ impl Layer {
         (self.screen.as_ref()).is_some_and(|node| text_meets(node, rect, Vec2::ZERO))
     }
 
-    /// Gives `found` the box, in logical points, of each of the shown screen's controls
-    /// (elements that take a press) for which `wanted` is true, as the screen is laid out now. An
-    /// element shown with `Display::None` is left out, as is an anchored one that has no place on
-    /// the window. A box is where the layout puts the control at rest: it leaves out a
-    /// transition's motion and a list's scroll. A float placed from the last frame's boxes asks
-    /// this for the controls that frame did not draw, such as those of a screen that opens in
-    /// this frame, or those that wait for the table. Lays out nothing and allocates nothing.
-    pub fn screen_controls_where(
-        &self,
-        wanted: impl Fn(ElementId) -> bool,
-        mut found: impl FnMut(Rect),
-    ) {
+    /// Visits each live control (element that takes a press or focus, excluding `Role::Card`,
+    /// `Display::None`, and `LayerDepth::Foreground` subtrees) in the current screen and in floats
+    /// other than `skip_float`, plus laid-out text in the current screen (such as prompt titles)
+    /// and the frame-rate readout float, passing its element ID and rest layout box in logical
+    /// points to `found`. An anchored element that has no place on the window is left out. A box
+    /// is where the layout puts the control at rest: it leaves out a transition's motion and a
+    /// list's scroll. Lays out nothing and allocates nothing.
+    pub fn live_controls(&self, skip_float: FloatId, mut found: impl FnMut(ElementId, Rect)) {
         fn visit(
             node: &Node,
             shift: Vec2,
-            wanted: &impl Fn(ElementId) -> bool,
-            found: &mut impl FnMut(Rect),
+            include_text: bool,
+            found: &mut impl FnMut(ElementId, Rect),
         ) {
-            if node.element.style.display == crate::element::Display::None {
+            if node.element.style.display == crate::element::Display::None
+                || node.element.layer_depth == crate::element::LayerDepth::Foreground
+            {
                 return;
             }
             // An anchored node and what it holds are laid out as a tree of their own, from the
@@ -229,19 +227,37 @@ impl Layer {
                 },
                 None => shift,
             };
-            if node.element.press.is_some() && wanted(node.id) {
-                found(Rect {
-                    x: node.rect.x + shift.x,
-                    y: node.rect.y + shift.y,
-                    ..node.rect
-                });
+            if (node.element.press.is_some()
+                || node.element.focus
+                || (include_text && node.block.is_some()))
+                && node.element.role != kit_frame::frame::Role::Card
+                && node.rect.width > 0.0
+                && node.rect.height > 0.0
+            {
+                found(
+                    node.id,
+                    Rect {
+                        x: node.rect.x + shift.x,
+                        y: node.rect.y + shift.y,
+                        ..node.rect
+                    },
+                );
             }
             for child in &node.children {
-                visit(child, shift, wanted, found);
+                visit(child, shift, include_text, found);
             }
         }
         if let Some(node) = &self.screen {
-            visit(node, Vec2::ZERO, &wanted, &mut found);
+            visit(node, Vec2::ZERO, true, &mut found);
+        }
+        for float in &self.floats {
+            if float.id == skip_float {
+                continue;
+            }
+            if let Some(corner) = float.corner() {
+                let include_text = float.id == crate::element::floats::FRAME_RATES;
+                visit(&float.node, corner, include_text, &mut found);
+            }
         }
     }
 

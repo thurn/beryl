@@ -300,10 +300,25 @@ impl Inspector {
         self,
         area: [f32; 4],
         aspect: f32,
-        (item_x, item_origin): (f32, glam::Vec2),
+        card_pos: (f32, glam::Vec2),
         taken: bool,
         targets: &[[f32; 4]],
         dual: bool,
+    ) -> InspectorPlace {
+        self.place_with_extra(area, aspect, card_pos, taken, targets, (dual, 0.0))
+    }
+
+    /// `place`, accounting for `extra_height` (in logical points of `area`) below the card face
+    /// when a card has rules text, progress or state lines.
+    #[must_use]
+    pub fn place_with_extra(
+        self,
+        area: [f32; 4],
+        aspect: f32,
+        (item_x, item_origin): (f32, glam::Vec2),
+        taken: bool,
+        targets: &[[f32; 4]],
+        (dual, extra_height): (bool, f32),
     ) -> InspectorPlace {
         let [ax, ay, aw, ah] = area;
         let per_point = self.stage_height / ah;
@@ -313,6 +328,7 @@ impl Inspector {
         } else {
             0.0
         };
+        let extra = extra_height.max(0.0) * per_point;
         let (left, right, fits_with_edge, least_width, narrow_step) =
             self.candidate_sides(stage_width, per_point, taken, dual, gap);
         let sides = if (item_x - ax) * per_point >= stage_width / 2.0 {
@@ -331,14 +347,40 @@ impl Inspector {
                 ]
             })
             .collect();
-        let (place, on_left) = self.choose_side(
-            sides,
+        let min_edge = (crate::tokens::space::S * per_point).min(self.edge);
+        let margin = crate::tokens::space::S * per_point;
+        // Never shrink a single panel below least_width, and never shrink a dual panel below
+        // 160 logical points per card so body text words still fit.
+        let min_panel = (160.0 * per_point).min(self.least_width);
+        let floor_width = if dual {
+            (2.0 * min_panel + gap).min(least_width)
+        } else {
+            least_width
+        };
+        let mut search = PlaceSearch {
+            inspector: self,
             left,
-            (fits_with_edge, least_width, narrow_step),
-            &scaled,
+            fits_with_edge,
             aspect,
-            (dual, gap, per_point),
-        );
+            dual,
+            gap,
+            extra,
+            min_edge,
+            margin,
+            scaled: &scaled,
+            best: None,
+        };
+        let chosen = search
+            .try_width_range(sides, least_width, narrow_step)
+            .or_else(|| search.try_vertical(sides, least_width, narrow_step))
+            .or_else(|| search.try_narrow(sides, least_width, floor_width, narrow_step))
+            .or_else(|| search.try_vertical(sides, floor_width, narrow_step));
+        let (place, on_left) = chosen.unwrap_or_else(|| {
+            search.best.map_or(
+                (sides[0], fits_with_edge && sides[0] == left),
+                |(place, on_left, _, _)| (place, on_left),
+            )
+        });
         let panel_width = if dual {
             (place.width - gap) / 2.0
         } else {
@@ -350,73 +392,6 @@ impl Inspector {
             panel_width: panel_width / per_point,
             on_left,
         }
-    }
-
-    fn choose_side(
-        self,
-        sides: [StageSide; 2],
-        left: StageSide,
-        (fits_with_edge, least_width, narrow_step): (bool, f32, f32),
-        scaled: &[[f32; 4]],
-        aspect: f32,
-        (dual, gap, per_point): (bool, f32, f32),
-    ) -> (StageSide, bool) {
-        let mut best: Option<(f32, StageSide, bool)> = None;
-        let mut consider = |place: StageSide, on_left: bool| {
-            let area = self.covered(place, scaled, aspect, (dual, gap));
-            if area <= 0.0 {
-                return true;
-            }
-            if best.is_none_or(|(best_area, _, _)| area < best_area) {
-                best = Some((area, place, on_left));
-            }
-            false
-        };
-        for side in sides {
-            let on_left = fits_with_edge && side == left;
-            if side.width < least_width {
-                consider(side, on_left);
-                continue;
-            }
-            let mut width = side.width;
-            while width >= least_width {
-                let place = StageSide {
-                    left: if side == left {
-                        side.left
-                    } else {
-                        side.left + side.width - width
-                    },
-                    width,
-                    ..side
-                };
-                if consider(place, on_left) {
-                    return (place, on_left);
-                }
-                width -= narrow_step;
-            }
-        }
-        let margin = crate::tokens::space::S * per_point;
-        for side in sides {
-            let height = self.panel_height(side.width, aspect, (dual, gap));
-            let mut tops: Vec<f32> = scaled
-                .iter()
-                .filter(|&&[tx, ty, tw, th]| {
-                    let right = side.left + side.width;
-                    right.min(tx + tw) > side.left.max(tx) && ty < side.top && ty + th > side.top
-                })
-                .map(|&[_, ty, _, th]| ty + th + margin)
-                .filter(|&top| top + height <= self.stage_height - self.edge)
-                .collect();
-            tops.sort_by(f32::total_cmp);
-            let on_left = fits_with_edge && side == left;
-            if let Some(top) = tops.into_iter().find(|&top| {
-                self.covered(StageSide { top, ..side }, scaled, aspect, (dual, gap)) <= 0.0
-            }) {
-                return (StageSide { top, ..side }, on_left);
-            }
-        }
-        let (_, place, on_left) = best.expect("two candidate sides");
-        (place, on_left)
     }
 
     fn candidate_sides(
@@ -507,10 +482,10 @@ impl Inspector {
         (left, right, fits_with_edge, least_width, narrow_step)
     }
 
-    fn panel_height(self, width: f32, aspect: f32, (dual, gap): (bool, f32)) -> f32 {
+    fn panel_height(self, width: f32, aspect: f32, (dual, gap): (bool, f32), extra: f32) -> f32 {
         let panel_width = if dual { (width - gap) / 2.0 } else { width };
         let inner = panel_width - 2.0 * self.pad;
-        inner * aspect + 2.0 * self.pad + self.artist
+        inner * aspect + 2.0 * self.pad + self.artist + extra
     }
 
     fn covered(
@@ -519,9 +494,10 @@ impl Inspector {
         targets: &[[f32; 4]],
         aspect: f32,
         (dual, gap): (bool, f32),
+        extra: f32,
     ) -> f32 {
         let right = place.left + place.width;
-        let bottom = place.top + self.panel_height(place.width, aspect, (dual, gap));
+        let bottom = place.top + self.panel_height(place.width, aspect, (dual, gap), extra);
         targets
             .iter()
             .map(|&[tx, ty, tw, th]| {
@@ -534,5 +510,169 @@ impl Inspector {
                 }
             })
             .sum()
+    }
+}
+
+struct PlaceSearch<'a> {
+    inspector: Inspector,
+    left: StageSide,
+    fits_with_edge: bool,
+    aspect: f32,
+    dual: bool,
+    gap: f32,
+    extra: f32,
+    min_edge: f32,
+    margin: f32,
+    scaled: &'a [[f32; 4]],
+    best: Option<(StageSide, bool, bool, f32)>,
+}
+
+impl PlaceSearch<'_> {
+    fn try_place(&mut self, side: StageSide, top: f32, width: f32) -> Option<(StageSide, bool)> {
+        let place = StageSide {
+            left: if side == self.left {
+                side.left
+            } else {
+                side.left + side.width - width
+            },
+            top,
+            width,
+        };
+        let on_left = self.fits_with_edge && side == self.left;
+        let h = self
+            .inspector
+            .panel_height(width, self.aspect, (self.dual, self.gap), self.extra);
+        let overflow = (top + h - (self.inspector.stage_height - self.min_edge)).max(0.0) * width
+            + (self.min_edge - top).max(0.0) * width;
+        let cov = self.inspector.covered(
+            place,
+            self.scaled,
+            self.aspect,
+            (self.dual, self.gap),
+            self.extra,
+        ) + overflow;
+        if cov <= 0.0 {
+            return Some((place, on_left));
+        }
+        let out_of_bounds = overflow > 0.0;
+        if self
+            .best
+            .is_none_or(|(_, _, best_oob, best_cov)| (out_of_bounds, cov) < (best_oob, best_cov))
+        {
+            self.best = Some((place, on_left, out_of_bounds, cov));
+        }
+        None
+    }
+
+    fn clamped_top(&self, side: StageSide, width: f32) -> f32 {
+        let h = self
+            .inspector
+            .panel_height(width, self.aspect, (self.dual, self.gap), self.extra);
+        let max_top = (self.inspector.stage_height - self.min_edge - h).max(self.min_edge);
+        side.top.min(max_top)
+    }
+
+    /// Pass 1: preferred width range `[least_width, side.width]` at the profile's top (shifted up
+    /// only when a tall inspector would otherwise overflow the bottom of the stage).
+    fn try_width_range(
+        &mut self,
+        sides: [StageSide; 2],
+        least_width: f32,
+        narrow_step: f32,
+    ) -> Option<(StageSide, bool)> {
+        for side in sides {
+            let mut width = side.width;
+            while width >= least_width {
+                let top = self.clamped_top(side, width);
+                if let Some(found) = self.try_place(side, top, width) {
+                    return Some(found);
+                }
+                width -= narrow_step;
+            }
+            if side.width >= least_width && width + narrow_step > least_width {
+                let top = self.clamped_top(side, least_width);
+                if let Some(found) = self.try_place(side, top, least_width) {
+                    return Some(found);
+                }
+            }
+        }
+        None
+    }
+
+    /// Pass 2: narrow below `least_width` down to `floor_width` before overlapping any control.
+    fn try_narrow(
+        &mut self,
+        sides: [StageSide; 2],
+        least_width: f32,
+        floor_width: f32,
+        narrow_step: f32,
+    ) -> Option<(StageSide, bool)> {
+        for side in sides {
+            let mut width = side.width.min(least_width - narrow_step);
+            while width >= floor_width {
+                let top = self.clamped_top(side, width);
+                if let Some(found) = self.try_place(side, top, width) {
+                    return Some(found);
+                }
+                width -= narrow_step;
+            }
+            if floor_width <= side.width {
+                let top = self.clamped_top(side, floor_width);
+                if let Some(found) = self.try_place(side, top, floor_width) {
+                    return Some(found);
+                }
+            }
+        }
+        None
+    }
+
+    /// Pass 3: shift vertically within the stage to clear controls near the top or bottom.
+    fn try_vertical(
+        &mut self,
+        sides: [StageSide; 2],
+        floor_width: f32,
+        narrow_step: f32,
+    ) -> Option<(StageSide, bool)> {
+        for side in sides {
+            let mut width = side.width;
+            while width >= floor_width {
+                let h = self.inspector.panel_height(
+                    width,
+                    self.aspect,
+                    (self.dual, self.gap),
+                    self.extra,
+                );
+                let max_top = (self.inspector.stage_height - self.min_edge - h).max(self.min_edge);
+                let place_left = if side == self.left {
+                    side.left
+                } else {
+                    side.left + side.width - width
+                };
+                let place_right = place_left + width;
+                for top in [self.min_edge, max_top] {
+                    if let Some(found) = self.try_place(side, top, width) {
+                        return Some(found);
+                    }
+                }
+                for &[tx, ty, tw, th] in self.scaled {
+                    if place_right <= tx || place_left >= tx + tw {
+                        continue;
+                    }
+                    for top in [ty + th + self.margin, ty - self.margin - h] {
+                        if top >= self.min_edge
+                            && top <= max_top
+                            && let Some(found) = self.try_place(side, top, width)
+                        {
+                            return Some(found);
+                        }
+                    }
+                }
+                if width <= floor_width {
+                    break;
+                }
+                width = (width - narrow_step).max(floor_width);
+            }
+        }
+        None
     }
 }

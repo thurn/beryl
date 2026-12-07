@@ -150,7 +150,7 @@ impl StateUpdate<Inspector> for Draw<'_> {
         if !state.refresh(inspected) && !player_changed {
             return (false, [None, None]);
         }
-        if let Some((inspected, inputs)) =
+        if let Some((inspected, mut inputs)) =
             state.shown().zip(self.view).and_then(|(inspected, view)| {
                 Some((
                     inspected,
@@ -164,12 +164,40 @@ impl StateUpdate<Inspector> for Draw<'_> {
                 ))
             })
         {
-            let corner = inputs.corner();
             let area = inputs.area();
             let other = inputs.transformed_from_face();
-            self.layer.float(
-                floats::INSPECTOR,
-                Some(Inspector::view(state, Inputs::Card(Box::new(inputs)))),
+            self.layer
+                .float(floats::INSPECTOR, Some(view::inspector(&inputs)));
+            for _ in 0..4 {
+                let Some(size) = self.layer.float_size(floats::INSPECTOR) else {
+                    break;
+                };
+                let corner = inputs.corner();
+                let rect = Rect {
+                    x: corner.x,
+                    y: corner.y,
+                    width: size.x,
+                    height: size.y,
+                };
+                if !inputs.overlaps_clear(rect, &state.controls) && !inputs.overflows_area(rect) {
+                    break;
+                }
+                let prev = inputs.place();
+                if !inputs.replace_for_height(size.y, &state.controls) {
+                    break;
+                }
+                let next = inputs.place();
+                if next.panel_width.to_bits() != prev.panel_width.to_bits()
+                    || next.on_left != prev.on_left
+                {
+                    self.layer
+                        .float(floats::INSPECTOR, Some(view::inspector(&inputs)));
+                }
+            }
+            let corner = clamp_to_area(
+                inputs.corner(),
+                self.layer.float_size(floats::INSPECTOR),
+                area,
             );
             let corner = avoid_controls(
                 corner,
@@ -416,31 +444,30 @@ impl Inspector {
     }
 }
 
-/// Gathers into `boxes` the boxes of the flat layer's controls and readouts that the inspector
+/// Gathers into `boxes` the boxes of the live flat-layer controls and readouts that the inspector
 /// would cover or overlap, such as a pile viewer's close button, a card browser's "View Battlefield"
-/// toggle, a step of the phase bar, a foreground prompt button like Next whose label would
-/// cross the inspector's rules text, or the FPS monitor float, and returns a hash of them that says
-/// when they change.
+/// toggle, a step of the phase bar, a prompt button like Next, or the FPS monitor float, and
+/// returns a hash of them that says when they change.
 ///
-/// They are the controls the last frame drew, the controls of the layer's screen that frame
-/// did not draw (those of a screen that opens in this frame, such as a pile viewer or a card
-/// browser, and those that wait for the table while it plays), and the FPS monitor float when
-/// shown. The layer knows where they stand.
+/// Only controls still present in `layer` are included, so a panel that closed in this frame (such
+/// as the game log) does not block placement with its previous frame's box. For a control the last
+/// frame already drew, its visible (clipped) box is used; for one opening in this frame or waiting
+/// for the table, its rest layout box is used.
 fn gather_controls(boxes: &mut Vec<Rect>, frame: &Frame, layer: &Layer) -> u64 {
     boxes.clear();
-    boxes.extend(
-        (frame.resolved.iter())
-            .filter(|element| {
-                element.interactive
-                    && element.role != Role::Card
+    layer.live_controls(floats::INSPECTOR, |id, rest| {
+        let rect = (frame.resolved.iter())
+            .find(|element| {
+                element.id == id
                     && element.place == kit_frame::frame::Place::Layer
+                    && element.interactive
             })
-            .map(|element| {
+            .map_or(rest, |element| {
                 kit_scene::hit::visible_bounds(element)
                     .unwrap_or_else(|| kit_scene::hit::bounds(element))
-            }),
-    );
-    layer.screen_controls_where(|id| !drawn(frame, id), |rect| boxes.push(rect));
+            });
+        boxes.push(rect);
+    });
     if let Some(monitor) = layer.float_rect(floats::FRAME_RATES) {
         boxes.push(monitor);
     }
@@ -451,12 +478,6 @@ fn gather_controls(boxes: &mut Vec<Rect>, frame: &Frame, layer: &Layer) -> u64 {
         }
     }
     std::hash::Hasher::finish(&hash)
-}
-
-/// Whether `frame` drew the flat-layer element `id`.
-fn drawn(frame: &Frame, id: ElementId) -> bool {
-    (frame.resolved.iter())
-        .any(|element| element.id == id && element.place == kit_frame::frame::Place::Layer)
 }
 
 /// Priority marks actions the player can take. Those marks need no space

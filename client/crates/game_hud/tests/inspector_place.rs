@@ -3,7 +3,9 @@
 #[path = "../../../test_profiles.rs"]
 mod test_profiles;
 
-use game_hud::hud::inspector::{Placed, stage_place as place_in};
+use game_hud::hud::inspector::{
+    Placed, stage_place as place_in, stage_place_with_extra as place_with_extra_in,
+};
 use glam::Vec2;
 use kit_base::data::Card;
 use kit_base::data::profiles::Profiles;
@@ -33,6 +35,32 @@ fn stage_place(area: Rect, x: f32, taken: bool, targets: &[Rect], dual: bool) ->
         taken,
         targets,
         dual,
+    )
+}
+
+fn stage_place_with_extra(
+    area: Rect,
+    x: f32,
+    taken: bool,
+    targets: &[Rect],
+    dual: bool,
+    extra_height: f32,
+) -> Placed {
+    let card = include_str!("../../../../data/client/card.json");
+    let card = Card::parse(card).expect("repository card");
+    let profiles = Profiles::parse(&SHIPPED, card).expect("repository profiles");
+    let data = profiles.for_size(Size {
+        width: area.width,
+        height: area.height,
+    });
+    place_with_extra_in(
+        area,
+        (data.table.inspector.expect("inspector metrics"), card),
+        (x, Vec2::ZERO),
+        taken,
+        targets,
+        dual,
+        extra_height,
     )
 }
 
@@ -138,5 +166,77 @@ fn fallback_when_all_sides_overlap_still_minimizes_covered_area() {
         placed.offset.x + total_width <= phase_stop.x
             || placed.offset.x >= phase_stop.x + phase_stop.width,
         "fallback inspector {placed:?} overlaps phase stop {phase_stop:?}"
+    );
+}
+
+#[test]
+fn dual_inspector_narrows_to_clear_modal_buttons_and_phase_toggles() {
+    let controls = [
+        Rect {
+            x: 480.0,
+            y: 207.0,
+            width: 233.0,
+            height: 311.0,
+        },
+        Rect {
+            x: 727.0,
+            y: 207.0,
+            width: 233.0,
+            height: 311.0,
+        },
+        Rect {
+            x: 1150.0,
+            y: 104.0,
+            width: 208.0,
+            height: 48.0,
+        },
+        Rect {
+            x: 566.0,
+            y: 108.0,
+            width: 22.0,
+            height: 22.0,
+        },
+    ];
+    let placed = stage_place(window(1440.0, 900.0), 884.0, false, &controls, true);
+    let total = 2.0 * placed.panel_width + kit_base::tokens::space::S;
+    assert!(
+        placed.offset.x + total <= 480.0 + 1e-3,
+        "dual inspector must clear the modal button and phase toggle: {placed:?}"
+    );
+}
+
+#[test]
+fn tall_inspector_moves_off_bottom_button_and_stays_in_window() {
+    let submit = Rect {
+        x: 1151.0,
+        y: 765.0,
+        width: 250.0,
+        height: 48.0,
+    };
+    let log_toggle = Rect {
+        x: 18.0,
+        y: 18.0,
+        width: 44.0,
+        height: 44.0,
+    };
+    let placed = stage_place_with_extra(
+        window(1440.0, 900.0),
+        591.0,
+        false,
+        &[submit, log_toggle],
+        false,
+        360.0,
+    );
+    assert!(
+        placed.on_left,
+        "tall inspector should move left to clear Submit 0: {placed:?}"
+    );
+    assert!(
+        placed.offset.y >= log_toggle.y + log_toggle.height - 1e-3,
+        "tall inspector should stay below the log toggle: {placed:?}"
+    );
+    assert!(
+        placed.offset.y < 118.0,
+        "tall inspector should shift up so its bottom stays inside the window: {placed:?}"
     );
 }
