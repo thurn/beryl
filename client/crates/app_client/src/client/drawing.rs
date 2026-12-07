@@ -69,7 +69,7 @@ impl Client {
         update_hud_features(
             &mut self.features,
             &mut self.layer,
-            &self.show,
+            (&self.show, &builder),
             (table_now, self.tier),
             (visible, counted, covers, hovered_pile),
             targets,
@@ -212,7 +212,7 @@ fn defeated(show: &Show, features: &features::Features, now: u64) -> [f32; 2] {
 fn update_hud_features(
     features: &mut features::Features,
     layer: &mut Layer,
-    show: &Show,
+    (show, builder): (&Show, &FrameBuilder<'_>),
     (table_now, tier): (u64, Tier),
     (visible, counted, covers, hovered_pile): (bool, bool, bool, Option<usize>),
     targets: [bool; 2],
@@ -250,6 +250,10 @@ fn update_hud_features(
         table,
         visible,
     });
+    // Solve the HUD floats' anchors before sampling the step banner so that `Banner::write`
+    // sees the opponent's life-change popup at its current-frame box rather than None or a
+    // previous frame's position.
+    Tree::solve_float_anchors(layer, builder);
     let manual = features.screen == Screen::Table;
     features.banner(banner::Draw {
         layer,

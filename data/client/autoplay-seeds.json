@@ -1798,5 +1798,10 @@
     "seed": 138,
     "deck": "forgetful-fish",
     "seat": 1
+  },
+  {
+    "seed": 4,
+    "deck": "wu-control",
+    "seat": 0
   }
 ]

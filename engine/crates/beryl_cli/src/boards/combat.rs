@@ -5,9 +5,9 @@ use beryl_card_names::names::{
     CURRENCY_CONVERTER, ELITE_SPELLBINDER, GEIST_OF_THE_MOORS, GRIZZLY_BEARS, ISLAND,
     JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, JACE_WIELDER_OF_MYSTERIES,
     KAITO_BANE_OF_NIGHTMARES, MALCOLM_ALLURING_SCOUNDREL, MUTAVAULT, ORNITHOPTER,
-    OVERLORD_OF_THE_MISTMOORS, PLAINS, SEACHROME_COAST, SNAPCASTER_MAGE, STAFF_OF_THE_STORYTELLER,
-    STOCK_UP, SUBTLETY, SWAMP, SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA,
-    THE_WANDERING_EMPEROR, TRINKET_MAGE, TUNDRA, WETLAND_SAMBAR,
+    OVERLORD_OF_THE_MISTMOORS, PLAINS, POLLUTED_DELTA, SEACHROME_COAST, SNAPCASTER_MAGE,
+    STAFF_OF_THE_STORYTELLER, STOCK_UP, SUBTLETY, SWAMP, SWIFT_RECONFIGURATION,
+    TEFERI_HERO_OF_DOMINARIA, THE_WANDERING_EMPEROR, TRINKET_MAGE, TUNDRA, WETLAND_SAMBAR,
 };
 use beryl_engine::{DecisionKind, TurnStep};
 use beryl_scenario::{Action, P0, P1, Permanent, Pick, Scenario};
@@ -349,5 +349,25 @@ pub(super) const COMBAT: &[Scenario] = &[
             choose(P0, DecisionKind::Target, JACE_VRYNS_PRODIGY),
             Action::activate_granted(P0, JACE_VRYNS_PRODIGY, 0),
             choose(P0, DecisionKind::ChooseObject, SNAPCASTER_MAGE),
+        ]),
+    // Beza attacks while the opponent activates Polluted Delta during combat, losing 1 life
+    // while the Combat banner is up.
+    Scenario::new("combat-life-change")
+        .at(4, P1, TurnStep::PrecombatMain)
+        .permanents(P0, &[Permanent::new(ELITE_SPELLBINDER), PLAINS_])
+        .library(P0, LANDS)
+        .permanents(
+            P1,
+            &[
+                Permanent::new(BEZA_THE_BOUNDING_SPRING),
+                Permanent::new(POLLUTED_DELTA),
+                ISLAND_,
+            ],
+        )
+        .library(P1, LANDS)
+        .actions(&[
+            choose(P1, DecisionKind::Attacker, BEZA_THE_BOUNDING_SPRING),
+            Action::activate(P1, POLLUTED_DELTA, 0),
+            Action::answer(P1, DecisionKind::ChooseUpTo, Pick::Done),
         ]),
 ];

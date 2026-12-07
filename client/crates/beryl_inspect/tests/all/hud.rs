@@ -49,6 +49,7 @@ fn life_changes_and_pile_counts_leave_other_text_readable() {
             Side::You,
             "4091ms",
         ),
+        ("combat-life-change", Side::You, "1869ms"),
     ];
     for (recording, side, moment) in moments {
         for window in pages::Windows::Class(SizeClass::Regular).windows() {

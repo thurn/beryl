@@ -642,6 +642,11 @@
       "after": 5
     },
     {
+      "name": "combat-life-change",
+      "board": "combat-life-change",
+      "until": "first blocker decision for seat 0"
+    },
+    {
       "name": "verbs-cast-theirs",
       "board": "combat-declare",
       "until": "first priority decision for seat 1 from turn 6"
