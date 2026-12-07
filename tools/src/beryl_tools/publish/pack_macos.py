@@ -334,6 +334,11 @@ def pack(
         dmg_stage.mkdir()
         shutil.copytree(app_path, dmg_stage / app_path.name, symlinks=True)
         (dmg_stage / "Applications").symlink_to("/Applications")
+        # hdiutil's estimate can leave the image too small to copy the app. Size it
+        # from the logical byte counts and leave room for filesystem metadata.
+        payload_bytes = sum(path.lstat().st_size for path in dmg_stage.rglob("*"))
+        mib = 1024 * 1024
+        image_mib = (payload_bytes + mib - 1) // mib + 64
         _run(
             runner,
             [
@@ -343,6 +348,8 @@ def pack(
                 APP_NAME,
                 "-srcfolder",
                 str(dmg_stage),
+                "-size",
+                f"{image_mib}m",
                 "-ov",
                 "-format",
                 "UDZO",

@@ -192,6 +192,8 @@ def test_real_mode_layout_plist_and_command_order(tmp_path: Path) -> None:
     assert plist["NSHighResolutionCapable"] is True
 
     dmg_name = f"Beryl-{COMMIT[:12]}.dmg"
+    image_command = next(c for c in runner.commands if c[0] == "/usr/bin/hdiutil")
+    assert image_command[image_command.index("-size") + 1] == "65m"
     assert [_command_summary(c) for c in runner.commands] == [
         "codesign:sign:libberyl_game.dylib",
         "codesign:verify:libberyl_game.dylib",
