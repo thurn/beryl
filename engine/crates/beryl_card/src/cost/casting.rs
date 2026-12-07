@@ -136,6 +136,9 @@ pub static ESCAPE_EXILES: [CostPart; 1] = [CostPart::exile_other(3, Zone::Gravey
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CastingKind {
     Kicker,
+    /// The second kicker cost of a face with two distinct kicker costs
+    /// ("Kicker [cost1] and/or [cost2]", [CR 702.33a](https://yawgatog.com/resources/magic-rules/#R70233a)).
+    SecondKicker,
     Offspring,
     Impending,
     Overload,
@@ -164,17 +167,20 @@ impl CastingKind {
 
 /// The kinds of cost paid for one spell, as its cast triggers and the permanent it becomes
 /// remember them.
-/// Two bits record the additional kinds. The remaining bits encode which one alternative
+/// Three bits record the additional kinds. The remaining five bits encode which one alternative
 /// was paid, if any (see CR 118.9a): "Only one alternative cost can be applied to any one
 /// spell as it's being cast."
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct CastingKinds(u8);
 
+const _: () = assert!(size_of::<CastingKinds>() == 1);
+
 impl CastingKinds {
     pub const NONE: CastingKinds = CastingKinds(0);
 
-    const ADDITIONAL_MASK: u8 = 0b11;
-    const ALTERNATIVE_SHIFT: u8 = 2;
+    const ADDITIONAL_MASK: u8 = 0b111;
+    const ALTERNATIVE_SHIFT: u8 = 3;
+    const ALTERNATIVE_OFFSET: u8 = Self::ALTERNATIVE_SHIFT - 1;
 
     /// Records an additional cost or the single alternative cost.
     #[inline]
@@ -184,8 +190,9 @@ impl CastingKinds {
         if index < Self::ALTERNATIVE_SHIFT {
             CastingKinds(self.0 | (1 << index))
         } else {
-            let alternative = (index - 1) << Self::ALTERNATIVE_SHIFT;
-            debug_assert!(self.alternative() == 0 || self.alternative() == index - 1);
+            let code = index - Self::ALTERNATIVE_OFFSET;
+            let alternative = code << Self::ALTERNATIVE_SHIFT;
+            debug_assert!(self.alternative() == 0 || self.alternative() == code);
             CastingKinds((self.0 & Self::ADDITIONAL_MASK) | alternative)
         }
     }
@@ -196,7 +203,7 @@ impl CastingKinds {
         if index < Self::ALTERNATIVE_SHIFT {
             self.0 & (1 << index) != 0
         } else {
-            self.alternative() == index - 1
+            self.alternative() == index - Self::ALTERNATIVE_OFFSET
         }
     }
 
@@ -213,7 +220,7 @@ impl CastingKinds {
     /// Restores a value produced by [`CastingKinds::packed`].
     pub const fn from_packed(packed: u8) -> CastingKinds {
         let kinds = CastingKinds(packed);
-        assert!((kinds.alternative() as u32) + 1 < u16::BITS);
+        assert!((kinds.alternative() as u32) + (Self::ALTERNATIVE_OFFSET as u32) < u16::BITS);
         kinds
     }
 
@@ -229,7 +236,7 @@ impl CastingKinds {
         if alternative == 0 {
             additional
         } else {
-            additional | (1 << (alternative + 1))
+            additional | (1 << (alternative + Self::ALTERNATIVE_OFFSET))
         }
     }
 }
@@ -447,6 +454,13 @@ impl Castings {
         Castings(1 << i)
     }
 
+    /// The same options, with the option at index `i` in [`Face::casting`] too, counting from 0.
+    #[must_use]
+    pub const fn with(self, i: u8) -> Castings {
+        assert!((i as usize) < Castings::MOST, "six options at most");
+        Castings(self.0 | (1 << i))
+    }
+
     /// Every set of `face`'s options, the empty one first.
     pub fn subsets(face: &Face) -> impl Iterator<Item = Castings> {
         let n = face.casting.len();
@@ -528,5 +542,109 @@ impl Castings {
             .filter(move |&(i, _)| i < Castings::MOST && self.0 & (1 << i) != 0)
             .map(|(_, &o)| o)
             .chain(escape)
+    }
+
+    /// The kinds of cost paid for `face`, mapping the first [`CastingOption::Kicker`] to
+    /// [`CastingKind::Kicker`], the second to [`CastingKind::SecondKicker`], and every other
+    /// option via [`CastingOption::kind`].
+    pub fn kinds(self, face: &Face) -> CastingKinds {
+        let mut kinds = CastingKinds::NONE;
+        let mut kickers = 0u8;
+        for (i, &option) in face.casting.iter().enumerate() {
+            let is_kicker = matches!(option, CastingOption::Kicker { .. });
+            if i < Castings::MOST && self.0 & (1 << i) != 0 {
+                let kind = if is_kicker {
+                    Some(if kickers == 0 {
+                        CastingKind::Kicker
+                    } else {
+                        CastingKind::SecondKicker
+                    })
+                } else {
+                    option.kind()
+                };
+                if let Some(kind) = kind {
+                    kinds = kinds.with(kind);
+                }
+            }
+            if is_kicker {
+                kickers += 1;
+            }
+        }
+        if self.escapes() {
+            kinds = kinds.with(CastingKind::Escape);
+        }
+        kinds
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mana;
+
+    #[test]
+    fn casting_kinds_packs_all_additional_and_alternative_kinds_in_one_byte() {
+        assert_eq!(size_of::<CastingKinds>(), 1);
+        let alternatives = [
+            CastingKind::Impending,
+            CastingKind::Overload,
+            CastingKind::Evoke,
+            CastingKind::Alternative,
+            CastingKind::Escape,
+            CastingKind::Mutate,
+            CastingKind::Dash,
+            CastingKind::Warp,
+            CastingKind::Miracle,
+            CastingKind::Flashback,
+        ];
+        for &alt in &alternatives {
+            let kinds = CastingKinds::NONE
+                .with(CastingKind::Kicker)
+                .with(CastingKind::SecondKicker)
+                .with(CastingKind::Offspring)
+                .with(alt);
+            let roundtrip = CastingKinds::from_packed(kinds.packed());
+            assert_eq!(roundtrip, kinds);
+            assert!(roundtrip.contains(CastingKind::Kicker));
+            assert!(roundtrip.contains(CastingKind::SecondKicker));
+            assert!(roundtrip.contains(CastingKind::Offspring));
+            assert!(roundtrip.contains(alt));
+            for &other in &alternatives {
+                assert_eq!(roundtrip.contains(other), other == alt);
+            }
+            let bits = roundtrip.bits();
+            assert_eq!(bits & 0b111, 0b111);
+            assert_eq!(bits & (1 << alt.index()), 1 << alt.index());
+            assert_eq!(bits.count_ones(), 4);
+        }
+    }
+
+    #[test]
+    fn castings_kinds_distinguishes_first_and_second_kicker() {
+        static DUAL: Face = Face::EMPTY.casting(&[
+            CastingOption::Kicker {
+                cost: mana("{G}"),
+                min_x: 0,
+            },
+            CastingOption::Kicker {
+                cost: mana("{1}{U}"),
+                min_x: 0,
+            },
+        ]);
+        assert_eq!(Castings::NONE.kinds(&DUAL), CastingKinds::NONE);
+        assert_eq!(
+            Castings::only(0).kinds(&DUAL),
+            CastingKinds::NONE.with(CastingKind::Kicker)
+        );
+        assert_eq!(
+            Castings::only(1).kinds(&DUAL),
+            CastingKinds::NONE.with(CastingKind::SecondKicker)
+        );
+        assert_eq!(
+            Castings::only(0).with(1).kinds(&DUAL),
+            CastingKinds::NONE
+                .with(CastingKind::Kicker)
+                .with(CastingKind::SecondKicker)
+        );
     }
 }

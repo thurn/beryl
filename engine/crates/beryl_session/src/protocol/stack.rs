@@ -19,11 +19,15 @@ fn paid_costs<L: Layout>(t: &GameTable, e: &StackEntry<L>, flashback: bool) -> V
         return vec![PaidCost::Flashback];
     }
     let face = t.def(e.card()).face(e.face());
+    let mut kicked = false;
     let mut paid: Vec<_> = e
         .costs()
-        .paid(t.def(e.card()).face(e.face()))
+        .paid(face)
         .filter_map(|option| match option {
-            CastingOption::Kicker { .. } => Some(PaidCost::Kicker),
+            CastingOption::Kicker { .. } => (!kicked).then(|| {
+                kicked = true;
+                PaidCost::Kicker
+            }),
             CastingOption::Offspring(_) => Some(PaidCost::Offspring),
             CastingOption::Impending { .. } => Some(PaidCost::Impending),
             CastingOption::Overload { .. } => Some(PaidCost::Overload),

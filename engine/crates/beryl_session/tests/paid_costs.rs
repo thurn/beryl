@@ -47,3 +47,19 @@ fn a_spell_cast_for_its_mana_cost_names_no_cost() {
     assert!(!seen.is_empty(), "Damn is seen on the stack");
     assert!(seen.iter().all(Vec::is_empty), "{seen:?}");
 }
+
+#[test]
+fn a_double_kicked_spell_shows_one_kicker_badge_on_the_stack() {
+    let both = beryl_cards::library::casting::DUAL_KICKER
+        .last()
+        .expect("both-kickers scenario");
+    let seen = paid(both);
+    assert!(
+        !seen.is_empty(),
+        "Thornscape Battlemage is seen on the stack"
+    );
+    assert!(
+        seen.iter().all(|p| p == &[PaidCost::Kicker]),
+        "duplicate kicker badges on stack: {seen:?}"
+    );
+}

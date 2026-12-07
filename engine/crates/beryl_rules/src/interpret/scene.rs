@@ -787,7 +787,7 @@ impl<L: Layout> Scene<'_, L> {
     fn paid(&self, kind: CastingKind) -> bool {
         if let Some(costs) = self.costs {
             let face = self.t.def(self.subject.of.card).face(self.subject.of.face);
-            return costs.paid(face).any(|option| option.kind() == Some(kind));
+            return costs.kinds(face).contains(kind);
         }
         if let Some(paid) = self.subject.of.controller.cast_costs() {
             return paid.contains(kind);

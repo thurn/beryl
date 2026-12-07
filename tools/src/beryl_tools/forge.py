@@ -213,17 +213,29 @@ def permanent_text(
 
 
 def casting_option(cards: Cards, card: str, costs: int, face: int = 0) -> str:
-    """The casting option a Cast's `costs` pays, as the text that names it in Forge: its
-    keyword, which is an alternative cost's name and an optional cost's type there. The harness
-    takes one option."""
+    """The casting option(s) a Cast's `costs` pays, as the text that names them in Forge:
+    its keyword, which is an alternative cost's name and an optional cost's type there.
+    Multiple distinct kickers are named `Kicker1`, `Kicker2`, or `Kicker1,Kicker2` in face
+    order."""
     if costs == ESCAPE:
         return "Escape"
-    options = [
-        o for o in cards.casting(card, face) if costs == 1 << cast(int, o["bit"])
-    ]
-    if not options:
+    all_options = cards.casting(card, face)
+    selected = [o for o in all_options if costs & (1 << cast(int, o["bit"]))]
+    known_mask = sum(1 << cast(int, o["bit"]) for o in selected)
+    if not selected or known_mask != costs:
         raise Unsupported("paying more than one casting option, or one not described")
-    return cast(str, options[0]["keyword"])
+    if len(selected) > 1 and any(o["alternative"] for o in selected):
+        raise Unsupported("paying more than one casting option, or one not described")
+    kicker_bits = [cast(int, o["bit"]) for o in all_options if o["keyword"] == "Kicker"]
+    names: list[str] = []
+    for o in selected:
+        keyword = cast(str, o["keyword"])
+        if keyword == "Kicker" and len(kicker_bits) > 1:
+            index = kicker_bits.index(cast(int, o["bit"])) + 1
+            names.append(f"Kicker{index}")
+        else:
+            names.append(keyword)
+    return ",".join(names)
 
 
 def ability_selector(cards: Cards, card: str, how: str, index: int) -> str:

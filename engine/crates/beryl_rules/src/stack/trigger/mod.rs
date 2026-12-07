@@ -13,8 +13,7 @@ use beryl_kernel::{Number as _, UnsignedNumber as _};
 use crate::PlayerSet;
 use crate::bitboard::Bitboard;
 use crate::card::{
-    Ability, AbilityIx, CastingKind, CastingKinds, CastingOption, Castings, FaceIx, Subject,
-    Trigger, Types, Words,
+    Ability, AbilityIx, CastingKind, CastingKinds, Castings, FaceIx, Subject, Trigger, Types, Words,
 };
 use crate::continuous::layers;
 use crate::filter::is_for;
@@ -731,12 +730,7 @@ fn paid_kinds<L: Layout>(
     if face.casting.is_empty() && costs.is_empty() {
         return None;
     }
-    Some(
-        costs
-            .paid(face)
-            .filter_map(CastingOption::kind)
-            .fold(CastingKinds::NONE, CastingKinds::with),
-    )
+    Some(costs.kinds(face))
 }
 
 /// The controller of a planeswalker dealt combat damage. Check the recipient's types

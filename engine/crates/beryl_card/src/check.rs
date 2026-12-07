@@ -15,7 +15,7 @@
 
 use crate::ability::{Ability, Behavior};
 use crate::continuous::{LayerSpec, Modification, Rewrite};
-use crate::cost::{Chosen, Cost, CostAction, CostPart, Measure};
+use crate::cost::{CastingKind, CastingOption, Chosen, Cost, CostAction, CostPart, Measure};
 use crate::definition::{CardDef, Face, FaceUse, Shape};
 use crate::effect::{Amount, Branches, Condition, CopyChange, Effect, Objects, Players};
 use crate::filter::Filter;
@@ -110,10 +110,13 @@ impl CardDef {
                 && face.types.0 & crate::Types::DUNGEON.0 == 0;
             if let Err(malformed) = both(
                 both(
+                    check_casting(face),
                     check_abilities(face, face.abilities, has_source),
-                    check_abilities(face, face.grants, true),
                 ),
-                check_excepts(face),
+                both(
+                    check_abilities(face, face.grants, true),
+                    check_excepts(face),
+                ),
             ) {
                 return Err(malformed);
             }
@@ -121,6 +124,23 @@ impl CardDef {
         }
         Ok(())
     }
+}
+
+/// Whether a face's casting options are within the vocabulary's limits: at most two
+/// [`CastingOption::Kicker`] entries (`Kicker [cost1] and/or [cost2]`).
+const fn check_casting(face: &Face) -> Checked {
+    let mut kickers = 0u8;
+    let mut i = 0;
+    while i < face.casting.len() {
+        if matches!(face.casting[i], CastingOption::Kicker { .. }) {
+            kickers += 1;
+            if kickers > 2 {
+                return Err(Malformed::Paid);
+            }
+        }
+        i += 1;
+    }
+    Ok(())
 }
 
 /// Whether each copy exception of `face` that gives an ability names one the face lists in
@@ -679,8 +699,19 @@ impl Scope<'_> {
             Condition::Paid(kind) => {
                 let casting = self.face.casting;
                 let mut i = 0;
+                let mut kickers = 0u8;
                 while i < casting.len() {
-                    if let Some(paid) = casting[i].kind()
+                    let paid = if matches!(casting[i], CastingOption::Kicker { .. }) {
+                        kickers += 1;
+                        Some(if kickers == 1 {
+                            CastingKind::Kicker
+                        } else {
+                            CastingKind::SecondKicker
+                        })
+                    } else {
+                        casting[i].kind()
+                    };
+                    if let Some(paid) = paid
                         && paid.index() == kind.index()
                     {
                         return Ok(());

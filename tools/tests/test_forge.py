@@ -860,6 +860,38 @@ def test_a_casting_option_is_named_by_its_keyword() -> None:
         forge.casting_option(cards, "Made-Up Relic", 0b11)
 
 
+def test_dual_kicker_casting_options_are_indexed_and_combinable() -> None:
+    dual: Json = {
+        "Dual Battlemage": {
+            "faces": [
+                {
+                    "name": "Dual Battlemage",
+                    "casting": [
+                        {
+                            "bit": 0,
+                            "keyword": "Kicker",
+                            "alternative": False,
+                            "cost": {},
+                        },
+                        {
+                            "bit": 1,
+                            "keyword": "Kicker",
+                            "alternative": False,
+                            "cost": {},
+                        },
+                    ],
+                }
+            ]
+        }
+    }
+    cards = Cards(dual, {})
+    assert forge.casting_option(cards, "Dual Battlemage", 0b01) == "Kicker1"
+    assert forge.casting_option(cards, "Dual Battlemage", 0b10) == "Kicker2"
+    assert forge.casting_option(cards, "Dual Battlemage", 0b11) == "Kicker1,Kicker2"
+    with pytest.raises(Unsupported):
+        forge.casting_option(cards, "Dual Battlemage", 0b100)
+
+
 def test_a_payment_names_the_mana_sources_beryl_tapped() -> None:
     # The harness taps these for mana before Forge's AI pays, so it cannot spend another
     # source. A source of several colors is tapped for a color the cost needs, one that

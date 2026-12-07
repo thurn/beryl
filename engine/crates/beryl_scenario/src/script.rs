@@ -285,10 +285,23 @@ fn casting_source(face: FaceIx, costs: Castings) -> Option<(&'static str, String
         Castings::NONE => "Castings::NONE".to_owned(),
         Castings::ESCAPE => "Castings::ESCAPE".to_owned(),
         Castings::FREE => "Castings::FREE".to_owned(),
-        _ if costs.bits().is_power_of_two() => {
-            format!("Castings::only({})", costs.bits().trailing_zeros())
+        _ => {
+            let mut indices = costs.indices();
+            let mut expr = match indices.next() {
+                Some(first) => format!("Castings::only({})", first.get()),
+                None => "Castings::NONE".to_owned(),
+            };
+            for next in indices {
+                let _ = write!(expr, ".with({})", next.get());
+            }
+            if costs.is_free() {
+                expr.push_str(".with_free()");
+            }
+            if costs.escapes() {
+                expr.push_str(".with_escape()");
+            }
+            expr
         }
-        _ => return None,
     };
     Some((face, costs))
 }

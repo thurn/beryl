@@ -12,7 +12,7 @@ use crate::effect::{Found, LibraryOrder, LibraryRest, Taken};
 use crate::ids::TurnStep;
 use crate::index::ExceptIx;
 use crate::mana::mana;
-use crate::mana::{ManaColor, ManaSet};
+use crate::mana::{ManaColor, ManaCost, ManaSet};
 use crate::target::TargetSpec;
 use crate::trigger::Trigger;
 
@@ -161,6 +161,66 @@ fn a_cost_the_face_cannot_be_cast_with_is_refused() {
     const OFFSPRING: &[Ability] = &[Ability::offspring()];
     assert_eq!(checked(KICKED), Err(Malformed::Paid));
     assert_eq!(checked(OFFSPRING), Err(Malformed::Paid));
+}
+
+#[test]
+fn second_kicker_and_excess_kickers_are_checked() {
+    // SecondKicker requires at least two kicker options, and more than two kickers are refused.
+    const SECOND_KICKER: &[Ability] = &[Ability::spell().effect(&if_then(
+        Condition::Paid(CastingKind::SecondKicker),
+        &draw(you(), 1),
+    ))];
+    const ONE_KICKER: &[CastingOption] = &[CastingOption::Kicker {
+        cost: ManaCost::generic(1),
+        min_x: 0,
+    }];
+    const TWO_KICKERS: &[CastingOption] = &[
+        CastingOption::Kicker {
+            cost: ManaCost::generic(1),
+            min_x: 0,
+        },
+        CastingOption::Kicker {
+            cost: ManaCost::generic(2),
+            min_x: 0,
+        },
+    ];
+    const THREE_KICKERS: &[CastingOption] = &[
+        CastingOption::Kicker {
+            cost: ManaCost::generic(1),
+            min_x: 0,
+        },
+        CastingOption::Kicker {
+            cost: ManaCost::generic(2),
+            min_x: 0,
+        },
+        CastingOption::Kicker {
+            cost: ManaCost::generic(3),
+            min_x: 0,
+        },
+    ];
+    const ONE_KICKER_FACE: &[Face] = &[Face::EMPTY
+        .types(crate::Types::SORCERY)
+        .casting(ONE_KICKER)
+        .abilities(SECOND_KICKER)];
+    const TWO_KICKERS_FACE: &[Face] = &[Face::EMPTY
+        .types(crate::Types::SORCERY)
+        .casting(TWO_KICKERS)
+        .abilities(SECOND_KICKER)];
+    const THREE_KICKERS_FACE: &[Face] = &[Face::EMPTY
+        .types(crate::Types::SORCERY)
+        .casting(THREE_KICKERS)];
+    let check_faces = |faces: &'static [Face]| {
+        CardDef {
+            name: "Test",
+            shape: Shape::Single,
+            faces,
+            tokens: &[],
+        }
+        .check()
+    };
+    assert_eq!(check_faces(ONE_KICKER_FACE), Err(Malformed::Paid));
+    assert_eq!(check_faces(TWO_KICKERS_FACE), Ok(()));
+    assert_eq!(check_faces(THREE_KICKERS_FACE), Err(Malformed::Paid));
 }
 
 #[test]

@@ -310,6 +310,77 @@ fn a_cast_trigger_checks_kicker_even_after_the_spell_is_countered() {
     }
 }
 
+const SECOND_KICKED: Condition = Condition::Paid(CastingKind::SecondKicker);
+static DUAL_KICKER: CardDef = card(
+    "Test Dual Kicker",
+    &[Face::EMPTY
+        .types(Types::CREATURE)
+        .cost(ManaCost::generic(1))
+        .power_toughness(2, 2)
+        .casting(&[
+            CastingOption::Kicker {
+                cost: ManaCost::new(0, [0, 0, 0, 0, 1, 0]),
+                min_x: 0,
+            },
+            CastingOption::Kicker {
+                cost: ManaCost::new(1, [0, 1, 0, 0, 0, 0]),
+                min_x: 0,
+            },
+        ])
+        .abilities(&[
+            ON_CAST.only_if(&KICKED).effect(&gain_life(you(), 1)),
+            ON_CAST
+                .only_if(&SECOND_KICKED)
+                .effect(&gain_life(you(), 10)),
+        ])],
+);
+static DUAL_KICKER_CARDS: CardTable = CardTable::new(&[&LAND, &DUAL_KICKER]);
+const DUAL_KICKER_DECK: &Decklist = &[(16, LAND.name), (1, DUAL_KICKER.name)];
+
+#[test]
+fn dual_kicker_cast_triggers_distinguish_both_kickers_even_when_countered() {
+    for (costs, countered, expected_triggers, expected_life) in [
+        (Castings::NONE, false, 0, 20),
+        (Castings::only(0), false, 1, 21),
+        (Castings::only(1), false, 1, 30),
+        (Castings::only(0).with(1), false, 2, 31),
+        (Castings::only(0).with(1), true, 2, 31),
+    ] {
+        let mut g = super::cast::Game::with(&DUAL_KICKER_CARDS, DUAL_KICKER_DECK, Profile::EXACT);
+        let source = g.give(g.me, DUAL_KICKER.name, Zone::Hand);
+        for (color, n) in [(ManaColor::Green, 2), (ManaColor::Blue, 2)] {
+            let added = g.s.add_mana(g.me, None, color, n).unwrap();
+            g.x.events.push(added);
+        }
+        g.pick(Opt::Cast {
+            slot: source,
+            face: FaceIx::FRONT,
+            costs,
+        });
+        while g.current().kind == crate::facade::DecisionKind::PaymentPlan {
+            g.choose(crate::facade::Choice(0));
+        }
+        if expected_triggers == 2 {
+            let d = g.current();
+            assert_eq!(d.kind, crate::facade::DecisionKind::TriggerOrder);
+            g.choose(crate::facade::Choice(0));
+        }
+        assert_eq!(g.s.stack().len(), 1 + expected_triggers);
+        if countered {
+            let spell = g.s.spell(g.s.object_ref(source)).unwrap();
+            let mut game = RunningGame::new(&mut g.s, &g.t, &mut g.x.events);
+            assert!(
+                crate::facade::actions::counter::counter(&mut game, spell, Zone::Graveyard)
+                    .unwrap()
+            );
+        }
+        while !g.s.stack().is_empty() {
+            g.pass_both();
+        }
+        assert_eq!(g.s.player(g.me).life(), expected_life);
+    }
+}
+
 /// Both main-phase events match an ordinary trigger for its controller.
 #[test]
 fn a_main_phase_trigger_matches_its_controllers_main_phase_events() {

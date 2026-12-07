@@ -129,6 +129,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ),
     ("casting", names::GET_LOST, casting::LEGAL_TARGETS),
     ("casting", names::THIEVING_SKYDIVER, casting::KICKER_X),
+    (
+        "casting",
+        names::THORNSCAPE_BATTLEMAGE,
+        casting::DUAL_KICKER,
+    ),
     ("casting", names::THUNDERTRAP_TRAINER, casting::OFFSPRING),
     (
         "casting",

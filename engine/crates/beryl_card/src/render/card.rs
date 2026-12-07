@@ -163,7 +163,32 @@ fn opening_paragraphs(ctx: &mut Ctx, face: &Face, costs: Option<Castings>) -> Ve
             list(&actions, "and")
         ));
     }
+    let mut kickers = face.casting.iter().filter_map(|&option| {
+        if let CastingOption::Kicker { cost, .. } = option {
+            Some(cost)
+        } else {
+            None
+        }
+    });
+    let dual_kicker = match (kickers.next(), kickers.next()) {
+        (Some(first), Some(second)) => Some((first, second)),
+        _ => None,
+    };
+    let mut kicker_emitted = false;
     for (index, &option) in face.casting.iter().enumerate() {
+        if matches!(option, CastingOption::Kicker { .. })
+            && let Some((first, second)) = dual_kicker
+        {
+            if !kicker_emitted {
+                lines.push(format!(
+                    "Kicker {} and/or {}",
+                    mana_text(first),
+                    mana_text(second)
+                ));
+                kicker_emitted = true;
+            }
+            continue;
+        }
         if !omitted_alternative(costs, index, option)
             && let Some(line) = casting_line(ctx, face.types, option, true)
         {

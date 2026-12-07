@@ -351,6 +351,57 @@ def test_escape_selects_the_graveyard_spell_ability(costs: int) -> None:
     assert cast(list[Json], exported[0]["steps"])[0]["cost"] == "Escape"
 
 
+@pytest.mark.parametrize(
+    ("costs", "xmage_choices", "forge_cost"),
+    [
+        (0b00, ('setChoice(playerA, "No");', 'setChoice(playerA, "No");'), None),
+        (0b01, ('setChoice(playerA, "Yes");', 'setChoice(playerA, "No");'), "Kicker1"),
+        (0b10, ('setChoice(playerA, "No");', 'setChoice(playerA, "Yes");'), "Kicker2"),
+        (
+            0b11,
+            ('setChoice(playerA, "Yes");', 'setChoice(playerA, "Yes");'),
+            "Kicker1,Kicker2",
+        ),
+    ],
+    ids=["unkicked", "first", "second", "both"],
+)
+def test_dual_kicker_exports_to_xmage_and_forge(
+    costs: int, xmage_choices: tuple[str, str], forge_cost: str | None
+) -> None:
+    name = "Thornscape Battlemage"
+    case = CastingCase(
+        name,
+        name,
+        (name,),
+        "Single",
+        0,
+        ("Forest", "Forest", "Forest", "Mountain", "Plains"),
+        name,
+        cost=forge_cost,
+    )
+    entry = scenario(case)
+    cards = cast(dict[str, Json], entry["cards"])
+    front = cast(list[Json], cards[name]["faces"])[0]
+    front["casting"] = [
+        {"bit": 0, "keyword": "Kicker", "alternative": False},
+        {"bit": 1, "keyword": "Kicker", "alternative": False},
+    ]
+    cast(list[Json], entry["actions"])[0]["costs"] = costs
+
+    faces = xmage_java.Faces.load(card_store.STORE, [name])
+    java = xmage_export.export_one(
+        entry, 1, faces, {name, "Forest", "Mountain", "Plains"}
+    )
+    assert java.unsupported is None
+    choices = [line for line in java.body if line.startswith("setChoice(")]
+    assert tuple(choices) == xmage_choices
+
+    exported, skipped = forge.export([entry], card_store.STORE)
+    assert skipped == []
+    step = cast(list[Json], exported[0]["steps"])[0]
+    assert step.get("cost") == forge_cost
+
+
 @pytest.mark.parametrize("warp", [False, True], ids=["normal", "warp"])
 def test_warp_selects_the_spell_ability(warp: bool) -> None:
     name = "Quantum Riddler"

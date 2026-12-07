@@ -1,7 +1,8 @@
 //! Conditions on the costs paid for a spell: "if it was kicked", "if it escaped".
 
 use super::Ctx;
-use crate::cost::CastingKind;
+use super::words::mana_text;
+use crate::cost::{CastingKind, CastingOption};
 
 impl Ctx {
     /// "It was kicked", "its impending cost was paid" (CR 702.33d).
@@ -12,8 +13,28 @@ impl Ctx {
             self.this.clone()
         };
         let name = match kind {
-            CastingKind::Kicker => {
-                return format!("{it} {} kicked", if paid { "was" } else { "wasn't" });
+            CastingKind::Kicker | CastingKind::SecondKicker => {
+                let mut kickers = self
+                    .face
+                    .into_iter()
+                    .flat_map(|f| f.casting)
+                    .filter_map(|&o| {
+                        if let CastingOption::Kicker { cost, .. } = o {
+                            Some(cost)
+                        } else {
+                            None
+                        }
+                    });
+                let verb = if paid { "was" } else { "wasn't" };
+                if let (Some(first), Some(second)) = (kickers.next(), kickers.next()) {
+                    let cost = if matches!(kind, CastingKind::Kicker) {
+                        first
+                    } else {
+                        second
+                    };
+                    return format!("{it} {verb} kicked with its {} kicker", mana_text(cost));
+                }
+                return format!("{it} {verb} kicked");
             }
             CastingKind::Offspring => "offspring",
             CastingKind::Impending => "impending",

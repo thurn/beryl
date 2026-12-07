@@ -35,8 +35,9 @@ pub enum Malformed {
     /// ("Whenever this creature attacks", "Whenever equipped creature attacks"): the only
     /// abilities that record which player the creature attacks.
     DefendingPlayer,
-    /// [`Condition::Paid`] of a kind of cost its face has no [`crate::CastingOption`] for:
-    /// it could never have been paid.
+    /// [`Condition::Paid`] of a kind of cost its face has no [`crate::CastingOption`] for
+    /// (including [`crate::CastingKind::SecondKicker`] without two kicker options), or a face
+    /// with more than two [`crate::CastingOption::Kicker`] entries.
     Paid,
     /// [`Modification::Grant`] of an ability past the end of its face's [`Face::grants`].
     Grant,
@@ -179,7 +180,7 @@ impl Malformed {
                 "`Players::DefendingPlayer` names no player here: use it only in a triggered ability on this creature's or the equipped or enchanted creature's attack (`Trigger::ATTACKS`), which records the player that creature attacks"
             }
             Malformed::Paid => {
-                "`Condition::Paid` asks about a cost the face cannot be cast with: add the matching `CastingOption` to the face's `.casting(...)`, or remove the condition"
+                "`Condition::Paid` asks about a cost the face cannot be cast with, or the face lists more than two `CastingOption::Kicker` entries: add the matching `CastingOption` to the face's `.casting(...)` (two kickers for `CastingKind::SecondKicker`), or remove the condition"
             }
             Malformed::Grant => {
                 "`Modification::Grant(ix)` points past the face's `.grants(...)`: add the granted ability to `.grants(...)`, or fix the index"

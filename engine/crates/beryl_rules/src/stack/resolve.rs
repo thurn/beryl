@@ -703,10 +703,8 @@ fn enter_battlefield<L: Layout>(
         ..Entry::default()
     };
     if !entry.costs().is_empty() {
+        how.paid = entry.costs().kinds(face);
         for option in entry.costs().paid(face) {
-            if let Some(kind) = option.kind() {
-                how.paid = how.paid.with(kind);
-            }
             if let CastingOption::Impending { counters, .. } = option {
                 how.counters = Some((CounterKind::Time, counters.into()));
             }

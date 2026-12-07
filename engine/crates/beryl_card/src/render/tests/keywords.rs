@@ -20,6 +20,48 @@ fn devoid_renders_before_kicker_and_other_keywords() {
     assert_eq!(lines[2..], ["Flying"]);
 }
 
+#[test]
+fn dual_kicker_renders_combined_line_and_cost_specific_conditions() {
+    use crate::effect::build::{draw, gain_life, you};
+    use crate::{Ability, CastingKind, Condition, Trigger};
+    static DUAL: CardDef = one_face(
+        "Test Battlemage",
+        &[Face::EMPTY
+            .types(Types::CREATURE)
+            .casting(&[
+                CastingOption::Kicker {
+                    cost: mana("{G}"),
+                    min_x: 0,
+                },
+                CastingOption::Kicker {
+                    cost: mana("{1}{U}"),
+                    min_x: 0,
+                },
+            ])
+            .abilities(&[
+                Ability::triggered(&Trigger::CAST)
+                    .on_the_stack()
+                    .only_if(&Condition::Paid(CastingKind::Kicker))
+                    .effect(&draw(you(), 1)),
+                Ability::triggered(&Trigger::CAST)
+                    .on_the_stack()
+                    .only_if(&Condition::Paid(CastingKind::SecondKicker))
+                    .effect(&gain_life(you(), 2)),
+            ])],
+    );
+    let text = render(&DUAL);
+    let lines: Vec<_> = text.lines().collect();
+    assert_eq!(lines[0], "Kicker {G} and/or {1}{U}");
+    assert_eq!(
+        lines[1],
+        "When you cast this spell, if it was kicked with its {G} kicker, draw a card."
+    );
+    assert_eq!(
+        lines[2],
+        "When you cast this spell, if it was kicked with its {1}{U} kicker, you gain 2 life."
+    );
+}
+
 /// Ninja of the Deep Hours' ninjutsu, with Oracle's reminder text, and the parts of its
 /// ability as another card would say them.
 #[test]

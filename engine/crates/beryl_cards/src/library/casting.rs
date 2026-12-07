@@ -266,6 +266,114 @@ pub const KICKER_X: &[Scenario] =
             ]),
     ];
 
+pub const DUAL_KICKER: &[Scenario] = &[
+    Scenario::new("A dual-kicker creature cast unkicked triggers neither kicker ability")
+        .hand(P0, &[names::THORNSCAPE_BATTLEMAGE])
+        .battlefield(
+            P0,
+            &[
+                names::FOREST,
+                names::FOREST,
+                names::FOREST,
+                names::MOUNTAIN,
+                names::PLAINS,
+            ],
+        )
+        .battlefield(P1, &[props::ARTIFACT.card])
+        .actions(&[
+            ME.casts(names::THORNSCAPE_BATTLEMAGE),
+            Resolve,
+            stack(0),
+            ME.controls(names::THORNSCAPE_BATTLEMAGE, 1),
+            THEM.controls(props::ARTIFACT.card, 1),
+            THEM.life(20),
+        ]),
+    Scenario::new("A dual-kicker creature kicked with its first kicker triggers only that ability")
+        .hand(P0, &[names::THORNSCAPE_BATTLEMAGE])
+        .battlefield(
+            P0,
+            &[
+                names::FOREST,
+                names::FOREST,
+                names::FOREST,
+                names::MOUNTAIN,
+                names::PLAINS,
+            ],
+        )
+        .battlefield(P1, &[props::ARTIFACT.card])
+        .actions(&[
+            Action::Cast {
+                player: P0,
+                card: names::THORNSCAPE_BATTLEMAGE,
+                face: FaceIx::FRONT,
+                costs: Castings::only(0),
+            },
+            Resolve,
+            ME.targets_player(THEM),
+            Resolve,
+            ME.controls(names::THORNSCAPE_BATTLEMAGE, 1),
+            THEM.controls(props::ARTIFACT.card, 1),
+            THEM.life(18),
+        ]),
+    Scenario::new(
+        "A dual-kicker creature kicked with its second kicker triggers only that ability",
+    )
+    .hand(P0, &[names::THORNSCAPE_BATTLEMAGE])
+    .battlefield(
+        P0,
+        &[
+            names::FOREST,
+            names::FOREST,
+            names::FOREST,
+            names::MOUNTAIN,
+            names::PLAINS,
+        ],
+    )
+    .battlefield(P1, &[props::ARTIFACT.card])
+    .actions(&[
+        Action::Cast {
+            player: P0,
+            card: names::THORNSCAPE_BATTLEMAGE,
+            face: FaceIx::FRONT,
+            costs: Castings::only(1),
+        },
+        Resolve,
+        Resolve,
+        ME.controls(names::THORNSCAPE_BATTLEMAGE, 1),
+        THEM.has(Zone::Graveyard, props::ARTIFACT.card, 1),
+        THEM.life(20),
+    ]),
+    Scenario::new("A dual-kicker creature kicked with both kickers triggers both abilities")
+        .hand(P0, &[names::THORNSCAPE_BATTLEMAGE])
+        .battlefield(
+            P0,
+            &[
+                names::FOREST,
+                names::FOREST,
+                names::FOREST,
+                names::MOUNTAIN,
+                names::PLAINS,
+            ],
+        )
+        .battlefield(P1, &[props::ARTIFACT.card])
+        .actions(&[
+            Action::Cast {
+                player: P0,
+                card: names::THORNSCAPE_BATTLEMAGE,
+                face: FaceIx::FRONT,
+                costs: Castings::only(0).with(1),
+            },
+            Resolve,
+            Action::order_trigger(P0, names::THORNSCAPE_BATTLEMAGE, 1),
+            ME.targets_player(THEM),
+            Resolve,
+            Resolve,
+            ME.controls(names::THORNSCAPE_BATTLEMAGE, 1),
+            THEM.has(Zone::Graveyard, props::ARTIFACT.card, 1),
+            THEM.life(18),
+        ]),
+];
+
 pub const OFFSPRING: &[Scenario] =
     &[
         Scenario::new("An unaffordable offspring cost is not offered")

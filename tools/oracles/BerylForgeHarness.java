@@ -852,10 +852,41 @@ public final class BerylForgeHarness {
         }
 
         static List<OptionalCostValue> optionalCosts(SpellAbility spell, String cost) {
+            List<OptionalCostValue> available = forge.game.GameActionUtil.getOptionalCostValues(spell);
             List<OptionalCostValue> picked = new ArrayList<>();
-            for (OptionalCostValue value : forge.game.GameActionUtil.getOptionalCostValues(spell)) {
-                if (value.getType().name().equalsIgnoreCase(cost) || value.toString().contains(cost)) {
-                    picked.add(value);
+            for (String raw : cost.split(",")) {
+                String token = raw.trim();
+                if (token.isEmpty()) {
+                    continue;
+                }
+                boolean matched = false;
+                for (OptionalCostValue value : available) {
+                    if (value.getType().name().equalsIgnoreCase(token) || value.toString().contains(token)) {
+                        if (!picked.contains(value)) {
+                            picked.add(value);
+                        }
+                        matched = true;
+                    }
+                }
+                if (matched) {
+                    continue;
+                }
+                int split = token.length();
+                while (split > 0 && Character.isDigit(token.charAt(split - 1))) {
+                    split--;
+                }
+                if (split < token.length()) {
+                    String base = token.substring(0, split);
+                    int wantedIndex = Integer.parseInt(token.substring(split));
+                    int seen = 0;
+                    for (OptionalCostValue value : available) {
+                        if (value.getType().name().equalsIgnoreCase(base)) {
+                            seen++;
+                            if (seen == wantedIndex && !picked.contains(value)) {
+                                picked.add(value);
+                            }
+                        }
+                    }
                 }
             }
             return picked;

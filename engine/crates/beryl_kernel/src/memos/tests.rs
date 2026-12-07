@@ -183,6 +183,32 @@ fn memos_survive_small_to_large_and_back() {
 }
 
 #[test]
+fn memos_distinguish_dual_kickers_and_high_bit_alternatives() {
+    let (t, mut s, slots) = bears(3);
+    let first_only = CastingKinds::NONE.with(CastingKind::Kicker);
+    let second_only = CastingKinds::NONE
+        .with(CastingKind::SecondKicker)
+        .with(CastingKind::Flashback);
+    let both = CastingKinds::NONE
+        .with(CastingKind::Kicker)
+        .with(CastingKind::SecondKicker)
+        .with(CastingKind::Mutate);
+    s.remember(slots[0], Memo::Paid(first_only)).unwrap();
+    s.remember(slots[1], Memo::Paid(second_only)).unwrap();
+    s.remember(slots[2], Memo::Paid(both)).unwrap();
+
+    assert!(s.paid(slots[0], CastingKind::Kicker));
+    assert!(!s.paid(slots[0], CastingKind::SecondKicker));
+    assert!(!s.paid(slots[1], CastingKind::Kicker));
+    assert!(s.paid(slots[1], CastingKind::SecondKicker));
+    assert!(s.paid(slots[1], CastingKind::Flashback));
+    assert!(s.paid(slots[2], CastingKind::Kicker));
+    assert!(s.paid(slots[2], CastingKind::SecondKicker));
+    assert!(s.paid(slots[2], CastingKind::Mutate));
+    assert_eq!(s.check_stores(&t), Ok(()));
+}
+
+#[test]
 fn a_full_store_returns_full_and_a_wide_one_grows() {
     // Two memos for each of sixteen permanents fill the store.
     let (t, mut small, slots) = bears(MEMOS / 2 + 1);

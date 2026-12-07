@@ -160,11 +160,16 @@ impl Ctx {
             lead.push_str(&condition);
         }
         // A state trigger about the object names it, so its instructions say "it": "When
-        // Dark Depths has no ice counters on it, sacrifice it."
+        // Dark Depths has no ice counters on it, sacrifice it." An intervening paid-cost
+        // condition on this object also refers to it as "it" when the body immediately deals
+        // damage: "When this creature enters, if it was kicked with its {R} kicker, it deals 2
+        // damage to any target."
         self.this_is_it = matches!(
             trigger.event,
             TriggerEvent::State(&Condition::Compare(Amount::Counters(Objects::This, _), ..))
-        );
+        ) || (matches!(trigger.subject, Subject::This)
+            && matches!(ability.condition(), Some(Condition::Paid(_)))
+            && matches!(ability.body(), Behavior::Data(Effect::DealDamage { .. })));
         let mut clauses = self.body(ability.body());
         self.this_is_it = false;
         match clauses.first_mut() {

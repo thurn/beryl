@@ -275,13 +275,16 @@ impl Kinds {
     const TURNS_UP: u32 = 1 << 24;
     const CAST_FROM_GRAVEYARD: u32 = 1 << 25;
     const CONTROLLED_BY: u32 = 1 << 26;
+    /// May share its bit with a ninth kind of cost; readers check each memo's variant.
     const CONVOKED: u32 = 1 << 27;
+    /// May share its bit with a tenth kind of cost; readers check each memo's variant.
     const MODES: u32 = 1 << 28;
     /// Shared by [`Memo::ColorsSpent`], [`Memo::ManaSpent`], and [`Memo::ColorSpent`];
-    /// may also share its bit with a tenth kind of cost; readers check each memo's variant.
+    /// may also share its bit with an eleventh kind of cost; readers check each memo's variant.
     const MANA_SPENT: u32 = 1 << 29;
-    const DRAWN: u32 = 1 << 30;
     /// May share its bit with a twelfth kind of cost; readers check each memo's variant.
+    const DRAWN: u32 = 1 << 30;
+    /// May share its bit with a thirteenth kind of cost; readers check each memo's variant.
     const COST_ATTACKED: u32 = 1 << 31;
     /// The kinds whose memo names a slot ([`Memo::names`]).
     const NAMING: u32 = Kinds::EXILED_WITH
@@ -304,13 +307,14 @@ impl Kinds {
     /// The bits of the kinds of cost in `paid`.
     #[inline]
     fn paid(paid: CastingKinds) -> u32 {
-        // Cost kinds added after the first eight use the mask's four remaining bits.
+        // Cost kinds added after the first eight share the mask's five highest bits; readers
+        // inspect each memo's variant.
         let [low, high] = paid.bits().to_le_bytes();
         debug_assert!(
-            high < 16,
-            "the memo index has room for twelve casting kinds"
+            high < 32,
+            "the memo index has room for thirteen casting kinds"
         );
-        (u32::from(low) << 1) | (u32::from(high) << 28)
+        (u32::from(low) << 1) | (u32::from(high) << 27)
     }
 }
 
