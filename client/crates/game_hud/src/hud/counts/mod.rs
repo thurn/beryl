@@ -39,6 +39,8 @@ pub struct LifeLook {
     max_width: u32,
     /// Minimum type size when shrinking to fit in logical points, stored as `f32::to_bits`.
     fit_least: u32,
+    /// Maximum width of a floating mana pool before wrapping, stored as `f32::to_bits`.
+    pool_max_width: u32,
 }
 
 impl LifeLook {
@@ -48,10 +50,16 @@ impl LifeLook {
         let data = profile.data();
         let max_width = (size::ORB_WIDTH - 2.0 * size::ORB_BEZEL) * data.play.life.orb_scale;
         let fit_least = data.checks.text_points.unwrap_or(0.0);
+        let pool_max_width = data
+            .table
+            .banded
+            .and_then(|banded| banded.pool_width)
+            .unwrap_or(size::FLOATING_MANA_WIDTH);
         Self {
             style: data.play.life.text,
             max_width: max_width.to_bits(),
             fit_least: fit_least.to_bits(),
+            pool_max_width: pool_max_width.to_bits(),
         }
     }
 
@@ -62,6 +70,10 @@ impl LifeLook {
     pub(super) fn fit_least(self) -> f32 {
         f32::from_bits(self.fit_least)
     }
+
+    pub(super) fn pool_max_width_bits(self) -> u32 {
+        self.pool_max_width
+    }
 }
 
 /// What one player's floats show now, so that a float is shown again only when it changes.
@@ -70,7 +82,7 @@ struct Shown {
     /// The total, whether a press on it picks the player, whether it lets the pointer
     /// through (`CountFloats::passes`), and how it fits inside its orb.
     life: Option<(i64, bool, bool, LifeLook)>,
-    pool: Option<ManaPool>,
+    pool: Option<(ManaPool, u32)>,
     counters: Option<u64>,
     change: Option<i64>,
 }
@@ -115,7 +127,7 @@ pub enum Message {
 pub enum Kind {
     Total(Side, i64, bool, bool, LifeLook),
     Change(Side, i64),
-    Pool(ManaPool),
+    Pool(ManaPool, u32),
 }
 
 /// The data needed to build one life total, life change or mana pool.
@@ -240,7 +252,7 @@ impl CountFloats {
                 life_total(side, life, (target, passes, look))
             }
             Kind::Change(side, by) => life_change(side, by, words),
-            Kind::Pool(pool) => pool_text(pool),
+            Kind::Pool(pool, max_width) => pool_text(pool, f32::from_bits(max_width)),
         }
     }
 
@@ -381,10 +393,17 @@ impl CountFloats {
             }
             counters::prepare(layer, side, rows);
             let id = floats::POOL[at];
+            let pool_max_width = look.pool_max_width_bits();
             pools.retain(|pool| *pool != ManaPool::default());
-            layer.forget_prepared(id, |key| pools.iter().any(|&pool| pool_key(pool) == key));
+            layer.forget_prepared(id, |key| {
+                pools
+                    .iter()
+                    .any(|&pool| pool_key(pool, pool_max_width) == key)
+            });
             for &pool in pools.iter() {
-                layer.prepare(id, pool_key(pool), || Self::build(Kind::Pool(pool), words));
+                layer.prepare(id, pool_key(pool, pool_max_width), || {
+                    Self::build(Kind::Pool(pool, pool_max_width), words)
+                });
             }
             lives.clear();
             changes.clear();
@@ -432,7 +451,8 @@ impl CountFloats {
                 pool: counts
                     .filter(|_| self.pools)
                     .map(|counts| counts.pool)
-                    .filter(|pool| *pool != ManaPool::default()),
+                    .filter(|pool| *pool != ManaPool::default())
+                    .map(|pool| (pool, look.pool_max_width_bits())),
                 counters: self.shown[at].counters,
                 change: counts.zip(effect.number).map(|(counts, _)| counts.change),
             };
@@ -453,9 +473,16 @@ impl CountFloats {
             }
             if want.pool != shown.pool {
                 let id = floats::POOL[at];
-                show(layer, id, want.pool.map(pool_key), || {
-                    want.pool.map(|pool| Self::build(Kind::Pool(pool), words))
-                });
+                show(
+                    layer,
+                    id,
+                    want.pool.map(|(pool, max_width)| pool_key(pool, max_width)),
+                    || {
+                        want.pool.map(|(pool, max_width)| {
+                            Self::build(Kind::Pool(pool, max_width), words)
+                        })
+                    },
+                );
             }
             if want.change != shown.change {
                 let id = floats::LIFE_CHANGE[at];
@@ -600,9 +627,9 @@ fn life_key(life: i64) -> u64 {
     life.cast_unsigned()
 }
 
-/// The key a pool is prepared under: ten bits for each kind of mana, which tells apart every
-/// pool of fewer than 1,024 of each.
-fn pool_key(pool: ManaPool) -> u64 {
+/// The key a pool is prepared under: its counts and wrapping width.
+fn pool_key(pool: ManaPool, max_width: u32) -> u64 {
+    let mut hasher = DefaultHasher::new();
     [
         pool.white,
         pool.blue,
@@ -610,7 +637,8 @@ fn pool_key(pool: ManaPool) -> u64 {
         pool.red,
         pool.green,
         pool.colorless,
+        u64::from(max_width),
     ]
-    .into_iter()
-    .fold(0, |key, count| key << 10 | count.min(1023))
+    .hash(&mut hasher);
+    hasher.finish()
 }

@@ -4,7 +4,7 @@ use beryl_protocol::prompt::Purpose;
 use beryl_protocol::protocol::{Candidate, CompanionView, DecisionId, PlayerView, Side, Status};
 use game_table::profiles::Profile;
 use glam::Vec2;
-use kit_base::data::profiles::SizeClass;
+use kit_base::data::profiles::{Align as ProfileAlign, SizeClass, SlotName};
 use kit_base::tokens::{color, size, space, type_style};
 use kit_frame::frame::Role;
 use kit_ui::element::{
@@ -65,16 +65,34 @@ fn line(input: &HudIn<'_>, side: Side) -> Option<Element> {
         Side::You => "Your companion",
         Side::Opponent => "Opponent's companion",
     };
+    let slot = match side {
+        Side::You => SlotName::CompanionYou,
+        Side::Opponent => SlotName::CompanionOpponent,
+    };
+    let align_y = input
+        .profile
+        .data()
+        .slots
+        .get(&slot)
+        .map_or(ProfileAlign::Start, |spec| spec.align_y);
+    let (anchor_y, pivot_y) = match align_y {
+        ProfileAlign::Start => (area.y, 0.0),
+        ProfileAlign::Center => (area.y + area.height * 0.5, 0.5),
+        ProfileAlign::End => (area.y + area.height, 1.0),
+    };
     let mut line = row()
         .name(name)
         .width(area.width)
-        .height(area.height)
+        .min_height(area.height)
         .gap(space::S)
         .align_items(Align::Center)
         .on_press(Message::Inspect(side));
     line.role = Role::Button;
     line.layer_depth = LayerDepth::AboveCards;
-    line.anchor = Some(Anchor::Point(Vec2::new(area.x, area.y), Vec2::ZERO));
+    line.anchor = Some(Anchor::Point(
+        Vec2::new(area.x, anchor_y),
+        Vec2::new(0.0, pivot_y),
+    ));
     let can_pay = current.is_some_and(|companion| companion.can_pay);
     let cost = side == Side::You || can_pay;
     line = line

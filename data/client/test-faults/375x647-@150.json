@@ -1,38 +1,5 @@
 {
   "tests": {
-    "client:companion-into-hand-other/opponent/375x647/@150": {
-      "text-overlap": 1
-    },
-    "client:companion-into-hand-other/you/375x647/@150": {
-      "text-overlap": 1
-    },
-    "client:companion-into-hand/opponent/375x647/@150": {
-      "text-overlap": 1
-    },
-    "client:companion-into-hand/you/375x647/@150": {
-      "text-overlap": 1
-    },
-    "client:companion-monarch/opponent/375x647/@150": {
-      "text-overlap": 1
-    },
-    "client:companion-pay/opponent/375x647/@150": {
-      "text-overlap": 1
-    },
-    "client:companion-pay/you/375x647/@150": {
-      "text-overlap": 1
-    },
-    "client:companion-table-other/opponent/375x647/@150": {
-      "text-overlap": 1
-    },
-    "client:companion-table-other/you/375x647/@150": {
-      "text-overlap": 1
-    },
-    "client:companion-table/opponent/375x647/@150": {
-      "text-overlap": 1
-    },
-    "client:companion-table/you/375x647/@150": {
-      "text-overlap": 1
-    },
     "client:curate/surveil-reorders-both-kept-cards-before-drawing-ask-2/you/375x647/@150": {
       "text-fits": 2
     },
@@ -42,31 +9,7 @@
     "client:kaito-bane-of-nightmares/ninjutsu-attacks-the-planeswalker-the-returned-creature-attacked/you/375x647/@150": {
       "text-overlap": 1
     },
-    "client:krark-clan-ironworks/an-outlet-pays-the-signet-during-a-spell-payment/opponent/375x647/@150": {
-      "text-overlap": 2
-    },
-    "client:lurrus-of-the-dream-den/instants-and-sorceries-of-any-mana-value-let-the-deck-reveal-it/you/375x647/@150": {
-      "text-overlap": 2
-    },
-    "client:lurrus-of-the-dream-den/pay-3-to-put-the-companion-into-hand-then-cast-it/you/375x647/@150": {
-      "text-overlap": 2
-    },
-    "client:lurrus-of-the-dream-den/the-companion-action-waits-for-an-empty-stack/you/375x647/@150": {
-      "text-overlap": 2
-    },
-    "client:lurrus-of-the-dream-den/the-companion-action-waits-for-its-players-main-phase/you/375x647/@150": {
-      "text-overlap": 2
-    },
-    "client:manamorphose/chooses-two-mana-colors-before-drawing/opponent/375x647/@150": {
-      "text-overlap": 1
-    },
-    "client:manamorphose/costs-three-under-trinisphere/opponent/375x647/@150": {
-      "text-overlap": 1
-    },
     "client:ninjutsu-planeswalker/you/375x647/@150": {
-      "text-overlap": 1
-    },
-    "client:pay-candidates/opponent/375x647/@150": {
       "text-overlap": 1
     },
     "client:screen/table-assists/you/375x647/@150": {

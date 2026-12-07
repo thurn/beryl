@@ -53,11 +53,11 @@ pub(super) fn life_total(
 /// One compact symbol and its count for each color of unspent mana. Both seats show each
 /// count, including one (Arena, `2VW6ZzmS8U4 1:39.75`, `tovCPHl-gOM 44:02.8` and
 /// `IACoyoys7w8 37:32.6`).
-pub(super) fn pool_text(pool: ManaPool) -> Element {
+pub(super) fn pool_text(pool: ManaPool, max_width: f32) -> Element {
     holder()
         .name(&mana(pool))
         .gap(size::POOL_GAP)
-        .max_width(size::FLOATING_MANA_WIDTH)
+        .max_width(max_width)
         .wrap(true)
         .justify_content(Justify::End)
         .align_items(Align::Center)

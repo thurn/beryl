@@ -3,9 +3,6 @@
     "client:dismember/paid-with-mana-0/you/1440x900/@150": {
       "text-fits": 2
     },
-    "client:opponent-turn/you/1440x900/@150": {
-      "text-overlap": 6
-    },
     "client:screen/lobby/you/1440x900/@150": {
       "text-fits": 3
     },

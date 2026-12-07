@@ -150,6 +150,7 @@
       "button_height": 44,
       "pool_offset": [-30, 0],
       "pool_align": [1, 0.5],
+      "pool_width": 48,
       "rows": {
         "least_width": 48,
         "outer_least": 0.15,

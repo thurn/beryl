@@ -26,6 +26,9 @@ pub struct Banded {
     /// right edge.
     #[serde(default, deserialize_with = "vector")]
     pub pool_align: glam::Vec2,
+    /// Maximum width of a floating resource pool before wrapping, in logical points.
+    #[serde(default)]
+    pub pool_width: Option<f32>,
     /// How the rows scale. With no tuning they overlap and scroll at full size.
     #[serde(default)]
     pub rows: Option<Rows>,
