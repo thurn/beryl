@@ -141,6 +141,8 @@ pub struct Tick<'a> {
     pub view: Option<&'a PlayerView>,
     /// Whether a click the client sent awaits the session's reply.
     pub waiting: bool,
+    /// Whether every script given to the table has played out, so prompts may open.
+    pub settled: bool,
 }
 
 /// A rule over the whole run that the frame checks cannot judge alone, such as a soft lock
@@ -390,14 +392,7 @@ impl Autoplay {
         let mut session = opens(&run).map_err(Why::Illegal)?;
         let mut client = client(&data, run.size);
         let profile = data.profiles.for_size(run.size);
-        let mut context = Context {
-            size_class: profile.size_class,
-            checks: profile.checks,
-            audit: data.audit,
-            size: run.size,
-            safe_area: profile.test_safe_area(),
-            at: 0,
-        };
+        let mut context = run_context(&data, run.size);
         let touch = profile.size_class == kit_base::data::profiles::SizeClass::Compact;
         let mut rng = Rng(run.seed ^ 0xA076_1D64_78BD_642F);
         let mut latest: Option<PlayerView> = None;
@@ -447,6 +442,7 @@ impl Autoplay {
                     pressable: &targets,
                     view: latest.as_ref(),
                     waiting,
+                    settled: client.settled(),
                 };
                 let verdict = self
                     .verdicts
@@ -484,6 +480,19 @@ impl Autoplay {
         };
         session.end();
         ended
+    }
+}
+
+/// Builds the frame-check `Context` for a run's window size.
+fn run_context(data: &Data, size: Size) -> Context {
+    let profile = data.profiles.for_size(size);
+    Context {
+        size_class: profile.size_class,
+        checks: profile.checks,
+        audit: data.audit,
+        size,
+        safe_area: profile.test_safe_area(),
+        at: 0,
     }
 }
 

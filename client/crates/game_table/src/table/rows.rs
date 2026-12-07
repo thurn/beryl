@@ -2,7 +2,7 @@
 
 use std::f32::consts::FRAC_1_SQRT_2;
 
-use beryl_protocol::protocol::{CardType, FaceName, Facing, ObjectId, ObjectView, ZoneName};
+use beryl_protocol::protocol::{CardType, FaceName, Facing, ObjectId, ObjectView, Side, ZoneName};
 use glam::{Quat, Vec2, Vec3};
 use kit_space::arrange::row::{Group, Member, Placed, Tuck};
 
@@ -144,14 +144,19 @@ impl Groups<'_, '_> {
         &self,
         beneath: &Beneath<'_>,
         layout: &Layout,
+        side: Side,
         faces: &[(ObjectId, f32)],
     ) -> impl Iterator<Item = Group> {
         self.piles().map(move |pile| {
             let face = pile[0];
             let card_size = Vec2::new(layout.camera.card.width, layout.camera.card.height);
-            // Keeping tucks level on compact rows keeps them clear of adjacent rows.
+            // Keeping tucks level on compact rows, lands, and the opponent's side keeps them
+            // clear of adjacent rows and the opponent's step stops above their back row.
             let mut held_step = layout.beneath_step * card_size;
-            if face.types.contains(&CardType::Land) || !layout.style.tuck_rise {
+            if face.types.contains(&CardType::Land)
+                || side == Side::Opponent
+                || !layout.style.tuck_rise
+            {
                 held_step.y = 0.0;
             }
             let attached_step = Vec2::new(layout.attachment_peek * card_size.x, 0.0);

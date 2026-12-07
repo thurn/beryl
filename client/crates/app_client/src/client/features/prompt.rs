@@ -42,12 +42,14 @@ impl Features {
     fn draw_prompt(
         &self,
         placement: Placement,
-        inputs: prompts::Inputs<'_>,
+        hud: &HudIn<'_>,
+        bar: Option<&Element>,
         explaining: bool,
     ) -> Option<Element> {
         let entry = REGISTRY
             .iter()
             .find(|entry| entry.placement == Some(placement))?;
+        let inputs = prompts::Inputs { hud: *hud, bar };
         let mut element = (entry.prompt_view?)(&self.slots, inputs);
         if explaining && element.probe_owner.is_none() {
             element.probe_owner = Some((entry.owner)());
@@ -62,7 +64,7 @@ impl Features {
     ) -> Option<Element> {
         hud.prompt = self.prompts.current();
         if placement == Placement::PromptBar {
-            return self.draw_prompt(placement, prompts::Inputs { hud, bar: None }, false);
+            return self.draw_prompt(placement, &hud, None, false);
         }
         let shown = prompt_placement(&hud.prompt?.body)?;
         (shown == placement)
@@ -78,23 +80,12 @@ impl Features {
         if !prompts::bar::appears(&hud) {
             return None;
         }
-        let bar = self.draw_prompt(
-            Placement::PromptBar,
-            prompts::Inputs { hud, bar: None },
-            explaining,
-        )?;
+        let bar = self.draw_prompt(Placement::PromptBar, &hud, None, explaining)?;
         let Some(prompt) = hud.prompt.filter(|_| !hud.browser_hidden) else {
             return Some(bar);
         };
         let placement = prompt_placement(&prompt.body)?;
-        self.draw_prompt(
-            placement,
-            prompts::Inputs {
-                hud,
-                bar: Some(&bar),
-            },
-            explaining,
-        )
+        self.draw_prompt(placement, &hud, Some(&bar), explaining)
     }
 }
 

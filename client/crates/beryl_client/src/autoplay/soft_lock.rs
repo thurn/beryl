@@ -35,6 +35,10 @@ impl Verdict for SoftLock {
             });
         }
         self.waiting = 0;
+        if !tick.settled {
+            self.stuck = 0;
+            return None;
+        }
         let stuck = match tick.view.map(|view| &view.status) {
             Some(Status::Deciding { .. }) => (!tick.pressable.iter().any(answers))
                 .then_some("a decision is pending and nothing on screen answers it"),

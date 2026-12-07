@@ -326,3 +326,23 @@ fn a_cast_flight_starts_without_a_jump_after_input() {
         "{failure}"
     );
 }
+
+#[test]
+fn an_unsettled_client_does_not_fail_as_a_soft_lock() {
+    use beryl_client::autoplay::SoftLock;
+    use kit_frame::frame::Frame;
+
+    let frame = Frame::with_capacity(0, 0, 0);
+    let mut lock = SoftLock::default();
+    for number in 0..=SOFT_LOCK_TICKS {
+        let tick = Tick {
+            number,
+            frame: &frame,
+            pressable: &[],
+            view: None,
+            waiting: false,
+            settled: false,
+        };
+        assert_eq!(lock.judge(&tick), None, "tick {number}");
+    }
+}

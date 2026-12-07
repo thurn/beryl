@@ -531,6 +531,12 @@ impl Client {
         self.features.prompts.waiting_for_reply()
     }
 
+    /// Whether every script given to the table has played out, as of the last `frame`.
+    #[must_use]
+    pub fn settled(&self) -> bool {
+        self.show.settled()
+    }
+
     /// The pointer on the table, for tests that read the held card's lean.
     #[must_use]
     pub fn pointer(&self) -> &game_play::pointer::Pointer {

@@ -165,7 +165,7 @@ pub(crate) fn rezoom(
         let (_, _, container) = row_rules((layout, fits.get(side, row)), (side, row), (1.0, 1.0));
         let beneath = Beneath::new(under, &cards);
         let groups = grouped((&cards, &beneath), (names, ids, piles.for_group(group)));
-        container.fit(groups.solver_groups(&beneath, layout, &[]))
+        container.fit(groups.solver_groups(&beneath, layout, side, &[]))
     };
     Zooms::of_fits(
         [Side::You, Side::Opponent].map(|side| ROWS.map(|row| fit(side, row))),
@@ -304,7 +304,9 @@ pub(super) fn battlefield_row(
     let faces = faces(facing, placement, on_line, layout.blocker_spacing, |x| {
         fit.row.unscaled(x, scale)
     });
-    let inputs: Vec<_> = groups.solver_groups(&beneath, layout, &faces).collect();
+    let inputs: Vec<_> = groups
+        .solver_groups(&beneath, layout, side, &faces)
+        .collect();
     let place = |zone| Place::Card {
         zone,
         side,
@@ -470,7 +472,7 @@ fn laid_zoom(
     let least = limits.least(row);
     let room = |zoom: f32| {
         let (_, _, measure) = row_rules((layout, fit), (side, row), (zoom, 1.0));
-        measure.fit(groups.solver_groups(beneath, layout, &[]))
+        measure.fit(groups.solver_groups(beneath, layout, side, &[]))
     };
     let mut zoom = zoom;
     for _ in 0..8 {

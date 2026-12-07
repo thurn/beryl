@@ -553,7 +553,11 @@ impl Table {
                     return None;
                 }
             }
-            (_, Some(last)) if !last.visible && track.settled(motion.t) => return None,
+            (_, Some(last))
+                if !last.visible && !uncovered && !piles.shows(slot) && track.settled(motion.t) =>
+            {
+                return None;
+            }
             _ => {}
         }
         builder.segment();

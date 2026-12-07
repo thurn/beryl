@@ -113,6 +113,19 @@ pub fn covers(frame: &Frame, context: &Context) -> Vec<Fault> {
             {
                 continue;
             }
+            // A text float anchored directly to a pile (such as its hover/focus count) is placed
+            // over that pile on purpose.
+            if kind == Kind::Line
+                && frame.resolved[second as usize].role == Role::Pile
+                && frame.anchors.iter().any(|anchored| {
+                    matches!(
+                        anchored.anchor.to,
+                        kit_frame::frame::NodeRef::Id(id) if id == frame.resolved[second as usize].id
+                    ) && is_within(frame, first, anchored.element)
+                })
+            {
+                continue;
+            }
             let Some(shared) = intersection(a, b) else {
                 continue;
             };
