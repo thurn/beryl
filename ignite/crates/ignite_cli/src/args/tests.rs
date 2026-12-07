@@ -35,6 +35,33 @@ fn show_is_a_top_level_shorthand_for_ticket_show() {
 }
 
 #[test]
+fn list_is_a_top_level_shorthand_for_ticket_list() {
+    let cli = Cli::try_parse_from([
+        "ignite",
+        "list",
+        "--open",
+        "--label",
+        "regression",
+        "--status",
+        "open",
+    ])
+    .unwrap();
+    let Command::List {
+        label,
+        status,
+        open,
+        all,
+        ..
+    } = cli.command
+    else {
+        panic!("not list");
+    };
+    assert_eq!(label, ["regression"]);
+    assert_eq!(status.as_deref(), Some("open"));
+    assert!(open && !all);
+}
+
+#[test]
 fn hub_serves_without_a_subcommand_and_restores_with_one() {
     let parse = |line: &str| {
         Cli::try_parse_from(line.split_whitespace())

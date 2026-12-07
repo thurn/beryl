@@ -168,6 +168,25 @@ pub enum Command {
         #[arg(long)]
         history: bool,
     },
+    /// List tickets, like `ticket list`. Closed tickets are left out unless `--all` is given.
+    List {
+        #[arg(long)]
+        status: Option<String>,
+        #[arg(long)]
+        parent: Option<String>,
+        #[arg(long)]
+        ancestor: Option<String>,
+        #[arg(long)]
+        label: Vec<String>,
+        #[arg(long)]
+        limit: Option<u32>,
+        /// Include closed tickets.
+        #[arg(long)]
+        all: bool,
+        /// Accepted for habit: open tickets are what the list shows without `--all`.
+        #[arg(long, conflicts_with = "all")]
+        open: bool,
+    },
     /// Print a check's record: its cost, its failures, where it runs and why.
     Why {
         check: String,
@@ -766,7 +785,7 @@ impl Command {
             Command::Wait { .. } => "wait",
             Command::Stop { .. } => "stop",
             // Answered by the same code as `ticket show`.
-            Command::Ticket { .. } | Command::Show { .. } => "ticket",
+            Command::Ticket { .. } | Command::Show { .. } | Command::List { .. } => "ticket",
             Command::Artifact { .. } => "artifact",
             Command::Delegate { .. } => "delegate",
             Command::Why { .. } => "why",
