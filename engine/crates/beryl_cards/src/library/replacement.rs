@@ -284,29 +284,30 @@ pub const PROHIBITED_ENTRY: &[Scenario] = &[
 ];
 
 const fn flashback_with_cage(owner: Seat, title: &'static str) -> Scenario {
+    const ACTIONS: &[Action] = &[
+        ME.casts(names::SNAPCASTER_MAGE),
+        Resolve,
+        Resolve,
+        Action::assert(Assertion::CastAvailable {
+            player: P0,
+            zone: Zone::Graveyard,
+            card: crate::props::SORCERY.card,
+            available: false,
+        }),
+        ME.casts(names::NATURALIZE),
+        Resolve,
+        Action::assert(Assertion::CastAvailable {
+            player: P0,
+            zone: Zone::Graveyard,
+            card: crate::props::SORCERY.card,
+            available: true,
+        }),
+    ];
     let scenario = Scenario::new(title)
         .interaction(&[names::SNAPCASTER_MAGE, names::NATURALIZE])
         .hand(P0, &[names::SNAPCASTER_MAGE, names::NATURALIZE])
         .graveyard(P0, &[crate::props::SORCERY.card])
-        .actions(&[
-            ME.casts(names::SNAPCASTER_MAGE),
-            Resolve,
-            Resolve,
-            Action::assert(Assertion::CastAvailable {
-                player: P0,
-                zone: Zone::Graveyard,
-                card: crate::props::SORCERY.card,
-                available: false,
-            }),
-            ME.casts(names::NATURALIZE),
-            Resolve,
-            Action::assert(Assertion::CastAvailable {
-                player: P0,
-                zone: Zone::Graveyard,
-                card: crate::props::SORCERY.card,
-                available: true,
-            }),
-        ]);
+        .actions(ACTIONS);
     const LANDS: &[&str] = &[
         names::ISLAND,
         names::ISLAND,
