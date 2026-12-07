@@ -40,7 +40,7 @@ fn the_check(platform: Option<Os>) -> TipCheck {
         },
         check,
         family: "unit".to_owned(),
-        inputs: vec!["src/a".to_owned()],
+        inputs: vec!["src/a".to_owned()].into(),
         runnable: true,
         reuse: true,
         machine_relative: false,
@@ -132,7 +132,7 @@ impl TipWork for OneCheck {
             .map(|commit| TipLanding {
                 ticket: None,
                 commits: vec![commit],
-                paths: the_check(self.platform).inputs,
+                paths: the_check(self.platform).inputs.to_vec(),
                 gated_base: None,
             })
             .collect())

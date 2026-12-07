@@ -324,7 +324,7 @@ pub struct Keyed {
     pub listed: Listed,
     pub key: ResultKey,
     /// The paths the hash covers, with their git object IDs.
-    pub inputs: Vec<(String, Oid)>,
+    pub inputs: Arc<[(String, Oid)]>,
     /// What the hash knows of the files the check opens at run time.
     pub reads: run_reads::RunReads,
 }

@@ -228,8 +228,8 @@ fn a_list_that_changes_replaces_the_old_one() {
     assert_eq!(test_runs(&world), 2);
     let paths: Vec<String> = keyed(&world, &checks)
         .inputs
-        .into_iter()
-        .map(|(p, _)| p)
+        .iter()
+        .map(|(p, _)| p.clone())
         .collect();
     assert!(paths.contains(&"data/unread.json".to_owned()), "{paths:?}");
     assert!(run_on(&world, &checks).passed());
@@ -323,4 +323,93 @@ fn a_recorded_runtime_deletion_forces_the_check_and_an_unread_deletion_is_out_of
             .unwrap()
             .contains("data/opened.json")
     );
+}
+
+#[test]
+fn keying_shares_inputs_across_checks_and_tip_records() {
+    use crate::checks::listings::{Listing, Origin};
+
+    let world = opening();
+    let cases = (0..128)
+        .map(|i| {
+            format!(
+                r#""test_{i:03}": {{"ignored": false, "filter-match": {{"status": "matches"}}}}"#
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    *world.launcher.listing.lock().unwrap() =
+        NEXTEST_LISTING.replace(r#""testcases": {"#, &format!(r#""testcases": {{{cases}, "#));
+    let checks = daemon(
+        &world,
+        ignite_store::local::open_in_memory().unwrap(),
+        tree_with(&world, &[]),
+    );
+    let before = keyed(&world, &checks);
+    assert!(run_on(&world, &checks).passed());
+    let tree_id = TreeId::new("tree-01").unwrap();
+    let (_, tree) = checks.open(&world.ctx, &tree_id).unwrap();
+    let family = &checks.settings.manifest.families["rust"].family;
+    let mut probe = CheckRun::default();
+    let prepared = checks.prepare(&world.ctx, &tree, &["rust"], &options(false), &mut probe);
+    let records = &prepared[0].keyed;
+    assert_eq!(records.len(), 129, "{probe:?}");
+    let plain = &records[1];
+    assert_eq!(plain.key.hash, before.key.hash);
+    for record in &records[1..] {
+        assert!(Arc::ptr_eq(&plain.inputs, &record.inputs));
+        assert!(Arc::ptr_eq(&record.inputs, &record.clone().inputs));
+    }
+    let recorded = &records[0];
+    let with_path = |path: &str| {
+        let mut expected = before.inputs.to_vec();
+        expected.push((path.to_owned(), oid('a')));
+        expected.sort();
+        expected
+    };
+    let opened = with_path("data/opened.json");
+    assert_eq!(recorded.inputs.as_ref(), opened);
+    assert_eq!(recorded.key.hash, checks.hash(family, &opened, None));
+
+    let tip = checks.regression_checks(&world.ctx, &tree_id).unwrap();
+    assert_eq!(tip.checks.len(), records.len());
+    for (check, record) in tip.checks.iter().zip(records) {
+        assert_eq!(check.key, record.key);
+        let paths: Vec<_> = record.inputs.iter().map(|(path, _)| path).collect();
+        assert!(check.inputs.iter().eq(paths));
+    }
+    assert!(Arc::ptr_eq(&tip.checks[1].inputs, &tip.checks[2].inputs));
+    assert!(Arc::ptr_eq(
+        &tip.checks[1].inputs,
+        &tip.checks[1].clone().inputs
+    ));
+
+    world.git.set_object("data", oid('a'));
+    let declared = |test, path: &str| Listed {
+        check: name(test),
+        inputs: vec![path.to_owned()],
+        ..plain.listed.clone()
+    };
+    let listing = Listing {
+        checks: vec![
+            recorded.listed.clone(),
+            declared("rust:core::declared_opened", "data/opened.json"),
+            declared("rust:core::declared_unread", "data/unread.json"),
+        ],
+        origin: Origin::Scoped,
+        reads: Some(BTreeMap::from([(
+            "core".to_owned(),
+            vec!["data/included.tsv".to_owned()],
+        )])),
+    };
+    let (records, broken, _) =
+        checks.key_listing(&world.ctx, &tree, ("rust", family), &listing, None);
+    assert!(broken.is_empty(), "{broken:?}");
+    assert_eq!(records[0].key, recorded.key);
+    assert_eq!(records[1].key.hash, recorded.key.hash);
+    assert!(Arc::ptr_eq(&records[0].inputs, &records[1].inputs));
+    let unread = with_path("data/unread.json");
+    assert_eq!(records[2].inputs.as_ref(), unread);
+    assert_eq!(records[2].key.hash, checks.hash(family, &unread, None));
+    assert_ne!(records[2].key.hash, recorded.key.hash);
 }

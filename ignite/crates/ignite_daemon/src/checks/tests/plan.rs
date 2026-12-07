@@ -596,7 +596,7 @@ fn tip_verification_lists_the_regression_checks_the_hub_has_not_switched_off() {
 
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].check, name("unit:a"));
-    assert_eq!(listed[0].inputs, vec!["src".to_owned()]);
+    assert_eq!(listed[0].inputs.as_ref(), ["src"]);
     assert!(listed[0].runnable && listed[0].reuse);
     assert_eq!(listed[0].key.platform, None);
 }

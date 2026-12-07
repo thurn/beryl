@@ -63,7 +63,7 @@ fn check(family: &str, test: &str, hash: char, platform: Option<Os>) -> TipCheck
         },
         check,
         family: family.to_owned(),
-        inputs: Vec::new(),
+        inputs: Vec::new().into(),
         runnable: true,
         reuse: true,
         machine_relative: false,

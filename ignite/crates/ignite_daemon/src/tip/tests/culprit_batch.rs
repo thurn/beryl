@@ -15,7 +15,7 @@ fn in_same_family(label: &str, path: &str) -> TipCheck {
     c.family = "shared".to_owned();
     c.check = name(&format!("shared:{label}"));
     c.key.check = c.check.clone();
-    c.inputs = vec![path.to_owned()];
+    c.inputs = vec![path.to_owned()].into();
     c
 }
 

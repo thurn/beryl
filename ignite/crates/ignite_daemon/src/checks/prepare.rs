@@ -44,7 +44,7 @@ impl Checks {
 pub(super) fn moved_inputs(ctx: &Context, tree: &OpenTree, finals: &[Final]) -> BTreeSet<String> {
     let mut before: BTreeMap<&str, &str> = finals
         .iter()
-        .flat_map(|(keyed, ..)| &keyed.inputs)
+        .flat_map(|(keyed, ..)| keyed.inputs.iter())
         .map(|(path, oid)| (path.as_str(), oid.as_str()))
         .collect();
     let paths: Vec<String> = before.keys().map(|path| (*path).to_owned()).collect();

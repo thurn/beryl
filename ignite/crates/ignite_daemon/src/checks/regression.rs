@@ -366,6 +366,7 @@ fn add_keyed_checks(
     } else {
         platforms.into_iter().map(Some).collect()
     };
+    let mut paths = HashMap::new();
     for keyed in &prepared.keyed {
         let state = states
             .get(&keyed.listed.check)
@@ -374,7 +375,9 @@ fn add_keyed_checks(
         // A check switched off is not needed, but the one this machine would run is
         // kept apart: tip verification cuts its batches over it too.
         let off = state == CheckState::Off;
-        let inputs: Vec<String> = keyed.inputs.iter().map(|(p, _)| p.clone()).collect();
+        let inputs: &Arc<[String]> = paths
+            .entry(Arc::as_ptr(&keyed.inputs))
+            .or_insert_with(|| keyed.inputs.iter().map(|(p, _)| p.clone()).collect());
         for &platform in &keys_for {
             let runnable = runs_here && platform.is_none_or(|os| os == checks.settings.os);
             let key = if platform == keyed.key.platform {
@@ -395,7 +398,7 @@ fn add_keyed_checks(
                 check: keyed.listed.check.clone(),
                 family: prepared.family.clone(),
                 key,
-                inputs: inputs.clone(),
+                inputs: Arc::clone(inputs),
                 runnable,
                 reuse: state == CheckState::On,
                 machine_relative: family.machine_relative,

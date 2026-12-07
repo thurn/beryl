@@ -62,7 +62,7 @@ fn check(text: &str, hash: char) -> TipCheck {
         },
         check,
         family: "unit".to_owned(),
-        inputs: vec![format!("src/{text}")],
+        inputs: vec![format!("src/{text}")].into(),
         runnable: true,
         reuse: true,
         machine_relative: false,

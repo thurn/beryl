@@ -564,7 +564,7 @@ mod tests {
             },
             family: check.family().to_owned(),
             check,
-            inputs: Vec::new(),
+            inputs: Vec::new().into(),
             runnable: true,
             reuse: true,
             machine_relative: false,

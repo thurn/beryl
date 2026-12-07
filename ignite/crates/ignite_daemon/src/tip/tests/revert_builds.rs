@@ -21,7 +21,7 @@ fn build() -> TipCheck {
     check.check = name("vet:all");
     check.key.check = check.check.clone();
     check.family = "vet".to_owned();
-    check.inputs = vec!["src".to_owned()];
+    check.inputs = vec!["src".to_owned()].into();
     check.kind = TipCheckKind::Build;
     check
 }
