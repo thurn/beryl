@@ -4874,12 +4874,13 @@ to the cloud: one that is not open and ready, is claimed or reserved, needs a
 capability `[pool.cloud] offers` lacks, or names files whose check families the
 cloud cannot run. It also refuses while `[pool.cloud] listener` is unset, and
 refuses a session that holds an ordinary ticket: only the operator, an incident
-commander or a justiciar may launch. Otherwise it reserves the ticket for
-`cloud` for 30 minutes and adds `<actor>: cloud launch <ticket>` to the fleet's
-change log. The launcher's next `POST /next` is given that reservation before
-the policy is read, and its session counts as open, but neither the off switch
-nor the cap refuses it. A reservation that no session claims within 30 minutes
-lapses, and the change log says so.
+commander, a justiciar, a graph-repair worker or a vizier round may launch.
+Otherwise it reserves the ticket for `cloud` for 30 minutes and adds
+`<actor>: cloud launch <ticket>` to the fleet's change log. The launcher's next
+`POST /next` is given that reservation before the policy is read, and its
+session counts as open, but neither the off switch nor the cap refuses it. A
+reservation that no session claims within 30 minutes lapses, and the change log
+says so.
 
 `ignite fleet cloud launch <ticket> --provider codex` starts a native Codex
 Cloud thread instead of a Claude session. It needs a `[pool.cloud.codex]` table

@@ -17,6 +17,7 @@ use std::collections::{BTreeMap, HashSet};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::Value;
 
+use ignite_core::protocol::tickets::VIZIER_LABEL;
 use ignite_core::schedule::NextCopy;
 use ignite_core::time::Timestamp;
 use ignite_store::hub::{schedules, tickets};
@@ -30,9 +31,6 @@ use super::references::{display_id, mentions, ticket_url};
 
 /// The page's path after the dashboard root.
 pub(crate) const PATH: &str = "vizier";
-
-/// The label that marks the vizier's meta-ticket.
-const LABEL: &str = "vizier";
 
 /// How many rounds the page reads: enough for a week of rounds every two hours.
 const READ: i64 = 100;
@@ -92,7 +90,7 @@ pub(crate) fn options(
             "SELECT id FROM tickets WHERE type = 'meta'
                AND EXISTS (SELECT 1 FROM json_each(tickets.labels) WHERE value = ?1)
              ORDER BY status = 'open' DESC, created_at DESC LIMIT 1",
-            params![LABEL],
+            params![VIZIER_LABEL],
             |row| row.get(0),
         )
         .optional()?;

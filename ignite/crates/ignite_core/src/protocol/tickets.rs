@@ -21,6 +21,9 @@ pub const INCIDENT_LABEL: &str = "incident";
 /// with the justiciar guide.
 pub const GRAPH_REPAIR_LABEL: &str = "graph-repair";
 
+/// The label on the vizier's meta-ticket and on each round copied from it.
+pub const VIZIER_LABEL: &str = "vizier";
+
 /// A ticket's type.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

@@ -9,9 +9,10 @@
 //! reserved, needing no capability that `[pool.cloud] offers` lacks, and changing no file whose
 //! check families the cloud does not run: those that do not run on Linux and those that
 //! `[pool.cloud] skips` names. A ticket that names a file matching `[pool.cloud] refuse_paths`,
-//! or whose saved branch changes one, is refused, with the file. Only the operator, an incident commander, a justiciar or a worker
-//! on a graph-repair ticket may ask. A graph-repair worker follows the justiciar guide, and
-//! launching a ticket pinned to the cloud is how it unblocks an epic waiting on one.
+//! or whose saved branch changes one, is refused, with the file. Only the operator, an incident
+//! commander, a justiciar, a worker on a graph-repair ticket or a vizier round may ask. A
+//! graph-repair worker follows the justiciar guide, and launching a ticket pinned to the cloud is
+//! how it unblocks an epic waiting on one.
 //!
 //! The request may name the provider to start the session with ([`CloudProvider`], Claude when
 //! it names none). For Codex, `[pool.cloud.codex]` must name a driver this Ignite can run, or
@@ -29,7 +30,9 @@ use ignite_core::protocol::cloud::{
     format_holding_sessions,
 };
 use ignite_core::protocol::emergency::has_emergency_label;
-use ignite_core::protocol::tickets::{BatchRequest, GRAPH_REPAIR_LABEL, Operation, Status};
+use ignite_core::protocol::tickets::{
+    BatchRequest, GRAPH_REPAIR_LABEL, Operation, Status, VIZIER_LABEL,
+};
 use ignite_core::time::Timestamp;
 use ignite_store::hub::{batch, cloud_launches, fleet, fleet_settings, tickets};
 use ignite_store::{Result, StoreError};
@@ -140,8 +143,8 @@ fn launch(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
 }
 
 /// Whether `actor` may launch a ticket in the cloud: the operator, whose request comes from no
-/// session holding a ticket, or a session that holds an in-progress incident, justiciar or
-/// graph-repair ticket. A worker on an ordinary ticket may not.
+/// session holding a ticket, or a session that holds an in-progress incident, justiciar,
+/// graph-repair or vizier ticket. A worker on an ordinary ticket may not.
 fn may_launch(conn: &Connection, actor: &str) -> Result<std::result::Result<(), String>> {
     let mut statement = conn.prepare_cached(
         "SELECT labels FROM tickets
@@ -154,15 +157,17 @@ fn may_launch(conn: &Connection, actor: &str) -> Result<std::result::Result<(), 
     for labels in held {
         let labels: Vec<String> = serde_json::from_str(&labels)
             .map_err(|error| StoreError::Invalid(format!("ticket labels: {error}")))?;
-        emergency |=
-            has_emergency_label(&labels) || labels.iter().any(|label| label == GRAPH_REPAIR_LABEL);
+        emergency |= has_emergency_label(&labels)
+            || labels
+                .iter()
+                .any(|label| label == GRAPH_REPAIR_LABEL || label == VIZIER_LABEL);
     }
     Ok(if emergency {
         Ok(())
     } else {
         Err(format!(
             "{actor} holds an ordinary ticket; only the operator, an incident commander, a \
-             justiciar or a graph-repair worker launches a ticket in the cloud"
+             justiciar, a graph-repair worker or a vizier round launches a ticket in the cloud"
         ))
     })
 }

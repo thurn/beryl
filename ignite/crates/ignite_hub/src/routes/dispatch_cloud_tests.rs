@@ -588,6 +588,38 @@ fn a_manual_launch_is_refused_with_the_reason_for_a_ticket_dispatch_would_not_se
     assert_eq!(launches, [format!("local_w: cloud launch {free}")]);
 }
 
+#[test]
+fn a_vizier_round_may_launch_a_ticket_in_the_cloud_while_an_ordinary_worker_may_not() {
+    let mut conn = hub_with_cloud();
+    let held = ticket(&mut conn, "held", &[], "engine/src/a.rs");
+    conn.execute(
+        "UPDATE tickets SET status = 'in_progress', assignee = 'local_v', session = 'local_v',
+                machine = 'm-2', claimed_at = ?2 WHERE id = ?1",
+        rusqlite::params![held.as_str(), start().to_string()],
+    )
+    .unwrap();
+    let target = ticket(&mut conn, "target", &[], "engine/src/b.rs");
+
+    let (status, reply) = manual_launch(&mut conn, "local_v", &target, at(1.0));
+    assert_eq!(status, 403, "{reply}");
+    assert!(
+        reply["error"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("holds an ordinary ticket"),
+        "{reply}"
+    );
+
+    conn.execute(
+        "UPDATE tickets SET labels = '[\"vizier\"]' WHERE id = ?1",
+        [held.as_str()],
+    )
+    .unwrap();
+    let (status, reply) = manual_launch(&mut conn, "local_v", &target, at(2.0));
+    assert_eq!(status, 200, "{reply}");
+    assert_eq!(reply["ticket"], target.as_str());
+}
+
 /// A ticket whose files feed a family the container does not run, because its `platforms` leave
 /// Linux out or `[pool.cloud] skips` names it, goes to the cloud: its landing leaves that family
 /// to tip verification.
