@@ -84,6 +84,7 @@ fn wrap_buttons(more: &mut Element, width: f32, text_size: f32) {
     for button in &mut more.children {
         button.style.fit = false;
         button.style.text.size = text_size * (2.0 / 3.0); // scene-literals: 3.0 gives two readable lines room in the button.
+        *button = std::mem::replace(button, holder()).line_clamp(2);
     }
 }
 
