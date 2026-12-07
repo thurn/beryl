@@ -43,10 +43,10 @@ separate profile.
 Put integration tests in `tests/all/main.rs` with one module per file. Use
 `app_client_tests` for tests of the assembled client and `beryl_inspect_tests`
 for inspector tests. Tests that launch the inspector binaries live in
-`beryl_inspect/tests/process/`, where Cargo builds those binaries for them. Tests
-that install a global allocator have their own binaries. Programs that spread
-work over threads use `beryl_inspect::runner::threads` for the core count Ignite
-granted.
+`beryl_inspect/tests/process/`, where Cargo builds those binaries for them.
+Tests that install a global allocator have their own binaries. Programs that
+spread work over threads use `beryl_inspect::runner::threads` for the core count
+Ignite granted.
 
 `ignite test <check>` runs the `client-*` families in
 `ignite/checks/client.toml`. Use the smallest check that observes the change.

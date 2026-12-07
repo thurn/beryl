@@ -10,7 +10,7 @@ commands and `driver` replays recordings and stories. These entry points read no
 clock, thread or file. Pass time and assets through inputs. Painting a prepared
 frame allocates nothing.
 
-`app_client_tests/tests/all/` covers input, screens, prompts, table placement and replay through
-the assembled client. The allocation tests in that package use
-separate binaries. A routing or preparation change can alter focus, action
+`app_client_tests/tests/all/` covers input, screens, prompts, table placement
+and replay through the assembled client. The allocation tests in that package
+use separate binaries. A routing or preparation change can alter focus, action
 delivery and animation wakeups across screens.

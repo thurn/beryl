@@ -10,6 +10,6 @@ game over. Derive game state from the current view. Keep each feature's view key
 in sync with what it reads.
 
 Prompt ordering, the inspector and orb art have local tests. Full HUD, prompt
-and compact-layout tests live in `app_client_tests/tests/all/`. A change to a prompt
-can affect button visibility, keyboard actions and the space available for
-cards.
+and compact-layout tests live in `app_client_tests/tests/all/`. A change to a
+prompt can affect button visibility, keyboard actions and the space available
+for cards.
