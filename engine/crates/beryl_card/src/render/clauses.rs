@@ -720,6 +720,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::UntapUpTo { player, .. }
         | Effect::AddPlayerCounters { player, .. }
         | Effect::MayPayCounters { player, .. }
+        | Effect::MayPayAnyCounters { player, .. }
         | Effect::MayPay { player, .. }
         | Effect::GetEmblem { player, .. }
         | Effect::Amass { player, .. }

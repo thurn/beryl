@@ -13,6 +13,7 @@ use super::clauses::prefix;
 use crate::ability::Behavior;
 use crate::continuous::Duration;
 use crate::cost::Cost;
+use crate::counter::CounterKind;
 use crate::effect::{Amount, Effect, Objects, Players, Recipients, Stop};
 
 impl Ctx {
@@ -316,6 +317,11 @@ impl Ctx {
             } => vec![
                 self.stated(player, ("get", "gets"), |c| match (kind, count) {
                     (_, crate::Amount::Fixed(n)) => super::counter_payment(kind, n),
+                    // "You get X {E}", and "an amount of {E} equal to" any other number.
+                    (CounterKind::Energy, crate::Amount::X) => "X {E}".to_owned(),
+                    (CounterKind::Energy, count) => {
+                        format!("an amount of {{E}} equal to {}", c.amount(count))
+                    }
                     _ => c.quantity(count, &format!("{} counters", kind.name())),
                 }),
             ],
@@ -328,6 +334,20 @@ impl Ctx {
                 vec![self.clause(player, ("pay", "pays"), |_| {
                     super::counter_payment(kind, count)
                 })]
+            }
+            Effect::MayPayAnyCounters { player, kind } => {
+                self.may = true;
+                let (paid, counted) = if kind == CounterKind::Energy {
+                    ("any amount of {E}".to_owned(), "the amount of {E}".to_owned())
+                } else {
+                    let name = kind.name();
+                    (
+                        format!("any number of {name} counters"),
+                        format!("the number of {name} counters"),
+                    )
+                };
+                self.paid_this_way = Some(format!("{counted} paid this way"));
+                vec![self.clause(player, ("pay", "pays"), |_| paid)]
             }
             Effect::MayPay { player, cost } => {
                 self.may = true;

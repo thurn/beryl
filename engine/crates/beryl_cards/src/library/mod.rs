@@ -156,6 +156,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         casting::CONDITIONAL_ALTERNATIVE,
     ),
     ("choices", names::ELITE_SPELLBINDER, choices::SCENARIOS),
+    (
+        "choices",
+        names::WRATH_OF_THE_SKIES,
+        choices::PAY_ANY_COUNTERS,
+    ),
     ("coins", names::MANA_CRYPT, coins::SCENARIOS),
     ("combat", props::VANILLA.card, combat::DECLARATIONS),
     ("combat", names::WHITE_KNIGHT, combat::FIRST_STRIKE),

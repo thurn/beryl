@@ -125,6 +125,7 @@ impl Effect {
             | Effect::May { .. }
             | Effect::MayCast { .. }
             | Effect::MayPayCounters { .. }
+            | Effect::MayPayAnyCounters { .. }
             | Effect::MayPay { .. }
             | Effect::Meld(_)
             | Effect::Mill { .. }

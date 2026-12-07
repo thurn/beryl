@@ -195,9 +195,9 @@
   },
   "Life and Limb": {
     "reason": "wording",
-    "note": "The renderer lists each modification of the one static ability as its own clause (a creature land, a Saproling, a Forest, green, base power and toughness 1/1), where Oracle gives them as one phrase, \"1/1 green Saproling creatures and Forest lands in addition to their other types\". The set is the same (Forests or Saprolings: \"and\" reads as either) and the six modifications are the same.",
+    "note": "The renderer lists each modification of the one static ability as its own clause (a creature land, a Saproling, a Forest, green, base power and toughness 1/1), where Oracle gives them as one phrase, \"1/1 green Saproling creatures and Forest lands in addition to their other types\". The set is the same (all Forests and Saprolings, where Oracle repeats \"all\") and the six modifications are the same.",
     "diff": [
-      "Life and Limb: all Forests [-and all-] {+or+} Saprolings are [-1/1 green Saproling creatures and Forest lands-] {+a creature land+} in addition to [-their-] {+its+} other types {+, are a Saproling in addition to its other types , are a Forest in addition to its other land types , are green , and have base power and toughness 1/1+} ."
+      "Life and Limb: all Forests and [-all-] Saprolings are [-1/1 green Saproling creatures and Forest lands-] {+a creature land+} in addition to [-their-] {+its+} other types {+, are a Saproling in addition to its other types , are a Forest in addition to its other land types , are green , and have base power and toughness 1/1+} ."
     ]
   },
   "Lord of Atlantis": {
@@ -427,10 +427,10 @@
   },
   "Wild Nacatl": {
     "reason": "wording",
-    "note": "Oracle says \"as long as you control a Mountain\" and the renderer says \"one or more Mountains\" with the effect after the condition. Same condition (at least one) and the same +1/+1 for each of the two abilities.",
+    "note": "Oracle puts \"~ gets +1/+1\" before \"as long as you control a Mountain\" and the renderer puts the effect after the condition. Same condition and the same +1/+1 for each of the two abilities.",
     "diff": [
-      "Wild Nacatl: [-~ gets +1/+1-] as long as you control [-a Mountain-] {+one or more Mountains , ~ gets +1/+1+} .",
-      "Wild Nacatl: [-~ gets +1/+1-] as long as you control [-a-] {+one or more+} Plains {+, ~ gets +1/+1+} ."
+      "Wild Nacatl: [-~ gets +1/+1-] as long as you control a Mountain {+, ~ gets +1/+1+} .",
+      "Wild Nacatl: [-~ gets +1/+1-] as long as you control a Plains {+, ~ gets +1/+1+} ."
     ]
   },
   "Winds of Abandon": {

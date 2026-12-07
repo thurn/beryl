@@ -167,6 +167,16 @@ impl Ctx {
                 None => "that card",
             }
             .to_owned(),
+            // "Each artifact, creature, and enchantment with mana value less than or equal to
+            // the amount of {E} paid this way": Oracle text says "each" of permanents whose mana
+            // value is compared with an amount the effect works out.
+            Objects::All {
+                zone: Zone::Battlefield,
+                filter,
+            } if filter.reads_amount().is_some() => {
+                let kind = Kind::of_zone(Zone::Battlefield);
+                format!("each {}", self.noun(filter, kind).every(kind, false))
+            }
             Objects::All { zone, filter } => {
                 let kind = Kind::of_zone(zone);
                 let noun = self.noun(filter, kind);
@@ -174,7 +184,7 @@ impl Ctx {
                     (Zone::Battlefield | Zone::Stack, _) | (_, true) => String::new(),
                     (zone, false) => format!(" in all {}", plural(zone_name(zone))),
                 };
-                format!("all {}{place}", noun.plural(kind))
+                format!("all {}{place}", noun.every(kind, true))
             }
             Objects::InZoneOf {
                 zone,
@@ -514,7 +524,10 @@ impl Ctx {
         match amount {
             Amount::Fixed(n) => n.to_string(),
             Amount::X => "X".to_owned(),
-            Amount::ThatMany => "that many".to_owned(),
+            Amount::ThatMany => self
+                .paid_this_way
+                .clone()
+                .unwrap_or_else(|| "that many".to_owned()),
             Amount::Carried => "that amount".to_owned(),
             Amount::SpellsCastBefore => {
                 "the number of other spells cast before it this turn".to_owned()

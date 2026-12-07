@@ -26,8 +26,10 @@
 //!   on top of the library, else the one its deck list has most copies of left.
 
 mod catalog;
+mod counters;
 mod play;
 mod policy;
+mod reads;
 mod targets;
 
 use std::cell::Cell;
@@ -43,42 +45,11 @@ use beryl_engine::{
 
 use crate::values::{CardValues, Knowledge};
 use catalog::Catalog;
+use reads::{converge_x, miracle_castable};
 
 pub use play::{Inline, rollout, rollout_to, soft_rollout, soft_rollout_after, soft_rollout_to};
 pub(crate) use play::{RolloutEnd, soft_rollout_after_within, soft_rollout_within};
 pub(crate) use policy::Policy;
-
-/// Whether the card a miracle question is about could be cast for its miracle cost, as the
-/// deciding player, who drew it and knows their own mana, can tell. Out of line: only a game
-/// with miracle asks.
-#[cold]
-#[inline(never)]
-fn miracle_castable<L: Layout>(t: &GameTable, obs: Observation<'_, L>, d: &Decision<L>) -> bool {
-    d.about
-        .sole()
-        .is_some_and(|slot| beryl_engine::miracle_payable(obs.shown(), t, d.player, slot))
-}
-
-/// The X worth choosing for a spell that reads the colors of mana spent to cast it, as the
-/// deciding player, who knows their own mana, can tell ([`beryl_engine::converge_x`]): `None`
-/// for any other spell, after one AND in a game without such a spell.
-#[inline]
-fn converge_x<L: Layout>(t: &GameTable, obs: Observation<'_, L>, d: &Decision<L>) -> Option<u8> {
-    if !t.can(beryl_engine::table::Capability::ColorsSpent) {
-        return None;
-    }
-    converge_x_read(t, obs, d)
-}
-
-#[cold]
-#[inline(never)]
-fn converge_x_read<L: Layout>(
-    t: &GameTable,
-    obs: Observation<'_, L>,
-    d: &Decision<L>,
-) -> Option<u8> {
-    beryl_engine::converge_x(obs.shown(), t, d.player)
-}
 
 /// The least value of a permanent worth a removal spell or ability.
 pub const REMOVAL_MIN: i32 = 25;
@@ -476,6 +447,9 @@ impl RolloutPolicy {
                     Some(Opt::Number(n)) if ok(n) => Some(-n.to_i32_saturating()),
                     _ => None,
                 })
+            }
+            DecisionKind::Mode if d.prompt.purpose == Purpose::PayAnyCounters => {
+                p.pay_any_counters(d, pick)
             }
             DecisionKind::Mode => pick.choose(d, |_| Some(0)),
             // The most X, or as many as more colors could count for a spell reading colors spent.

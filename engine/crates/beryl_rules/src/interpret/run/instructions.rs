@@ -280,6 +280,9 @@ impl<L: Layout> Run<'_, '_, L> {
                 kind,
                 count,
             } => payment::may_pay_counters(self, player, kind, count)?,
+            Effect::MayPayAnyCounters { player, kind } => {
+                payment::may_pay_any_counters(self, player, kind)?
+            }
             Effect::MayPay { player, cost } => payment::may_pay_instruction(self, player, cost)?,
             Effect::RemoveCounters {
                 objects,
@@ -437,6 +440,7 @@ pub(super) fn at_once(effect: &Effect) -> bool {
             | Effect::AddCounters { .. }
             | Effect::AddPlayerCounters { .. }
             | Effect::MayPayCounters { .. }
+            | Effect::MayPayAnyCounters { .. }
             | Effect::MayPay { .. }
             | Effect::RemoveCounters { .. }
             | Effect::RemoveAllCounters(_)

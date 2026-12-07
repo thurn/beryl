@@ -70,6 +70,12 @@ pub const fn may_pay_counters(player: Players, kind: CounterKind, count: u8) -> 
     }
 }
 
+/// [`Effect::MayPayAnyCounters`]: "[player] may pay any amount of [kind]". A following
+/// instruction reads the number paid as [`Amount::ThatMany`].
+pub const fn may_pay_any_counters(player: Players, kind: CounterKind) -> Effect {
+    Effect::MayPayAnyCounters { player, kind }
+}
+
 /// [`Effect::MayPay`]: "[player] may pay [cost]". Follow it with [`super::if_then`] on
 /// [`super::if_you_do`] for "if you do", or [`super::reflexive`] on it for "when you do".
 pub const fn may_pay(player: Players, cost: crate::ManaCost) -> Effect {

@@ -41,7 +41,9 @@ pub(super) fn body_capabilities(body: Behavior) -> Capabilities {
             if effect.any(&|instruction| {
                 matches!(
                     instruction,
-                    Effect::AddPlayerCounters { .. } | Effect::MayPayCounters { .. }
+                    Effect::AddPlayerCounters { .. }
+                        | Effect::MayPayCounters { .. }
+                        | Effect::MayPayAnyCounters { .. }
                 )
             }) {
                 found |= Capability::PlayerCounters.bit();

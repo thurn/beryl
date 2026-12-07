@@ -20,6 +20,7 @@
 //! | | [`pick_up_to`] | A whole run: up to a number of objects. |
 //! | | [`may_pick`] | A whole run: one object, which may be declined. |
 //! | [`Shape::Split`] | [`pick`], [`pick_or_end`] | A card for the destination the prompt's part names; the second way where the first destination's picks offer an end. |
+//! | [`Shape::Number`] | [`number`] | A number among the values offered, as an amount of counters to pay. |
 //! | [`Shape::Pay`] | [`pay`] | One step of a payment, or the whole of one the engine worked out. |
 //! | [`Shape::Declare`] | [`aim`] | What objects already chosen are aimed at. |
 //! | [`Shape::Catalog`] | [`catalog`] | A color, a creature type, a card name or a word. |
@@ -127,6 +128,34 @@ pub(crate) fn number_among<L: Layout>(
         unreachable!("a mode is answered with one of its numbers")
     };
     Ok(beryl_kernel::UnsignedNumber::to_u8_saturating(number))
+}
+
+/// Asks `player` for one of `numbers`, the values a [`Shape::Number`] prompt offers, as how
+/// many counters to pay for [`Purpose::PayAnyCounters`]. It is asked as the decision a
+/// Phyrexian cost's number is ([`DecisionKind::Mode`] with [`Opt::Number`] options), and a
+/// list too long for `Small` moves the game to `Large`.
+pub(crate) fn number<L: Layout>(
+    game: &mut Game<'_, L>,
+    resolution: &mut Resolution<'_, L>,
+    player: Seat,
+    numbers: impl IntoIterator<Item = L::Count>,
+    prompt: Prompt,
+) -> Result<L::Count, Stop> {
+    debug_assert_eq!(prompt.purpose.shape(), Shape::Number);
+    let opts = numbers.into_iter().map(Opt::Number);
+    let chosen = option(
+        game,
+        resolution,
+        player,
+        DecisionKind::Mode,
+        opts,
+        prompt,
+        Bitboard::EMPTY,
+    )?;
+    let Opt::Number(number) = chosen else {
+        unreachable!("a number is answered with one of its numbers")
+    };
+    Ok(number)
 }
 
 /// Asks `player` for a value of `kind`: a color, a creature type or a card name, one entry of

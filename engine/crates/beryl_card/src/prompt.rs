@@ -436,6 +436,16 @@ purposes! {
     /// An optional payment of mana that an effect offers as it resolves (CR 118.12), as
     /// "you may pay {1}{C}. If you do, ...". The prompt's cost is the mana.
     MayPay = "may-pay" => YesNo,
+    /// How many of a player's own counters of one kind to pay, as "you may pay any amount of
+    /// {E}" asks as it resolves ([CR 107.14]): "To pay {E}, a player removes one energy
+    /// counter from themselves." Zero is a choice too ([CR 107.1c]): "that player may choose
+    /// any positive number or zero." The prompt's count is the most the player can pay, the
+    /// counters they have, and its most is the kind of counter as an index into
+    /// [`CounterKind::ALL`]. An answer is a number from 0 to the count.
+    ///
+    /// [CR 107.14]: https://yawgatog.com/resources/magic-rules/#R10714
+    /// [CR 107.1c]: https://yawgatog.com/resources/magic-rules/#R1071c
+    PayAnyCounters = "pay-any-counters" => Number,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the
@@ -519,7 +529,8 @@ pub struct Prompt {
     /// looked at, the power a crew cost asks, the life a payment costs, the amount to divide.
     /// Zero says nothing: every card of the zone is shown.
     pub count: u16,
-    /// For [`Purpose::PayCounters`], the kind of counter as an index into [`CounterKind::ALL`].
+    /// For [`Purpose::PayCounters`] and [`Purpose::PayAnyCounters`], the kind of counter as an
+    /// index into [`CounterKind::ALL`].
     /// Otherwise, how much this part still takes at most: the objects still to pick, the cards still to
     /// go to a split's first destination, the power still to tap, the amount still to divide.
     /// Zero where the shape counts nothing (yes or no, a mode, a number) or sets no limit.
@@ -618,6 +629,25 @@ impl Prompt {
         Self::new(Purpose::PayCounters)
             .count(count as u16)
             .most(kind as u16)
+    }
+
+    /// A choice of how many of a player's counters of `kind` to pay, from 0 to `most`.
+    pub const fn pay_any_counters(kind: CounterKind, most: u16) -> Prompt {
+        Self::new(Purpose::PayAnyCounters)
+            .count(most)
+            .most(kind as u16)
+    }
+
+    /// The kind of counter paid, for [`Purpose::PayCounters`] and [`Purpose::PayAnyCounters`].
+    pub fn counter_kind(self) -> Option<CounterKind> {
+        if matches!(
+            self.purpose,
+            Purpose::PayCounters | Purpose::PayAnyCounters
+        ) {
+            CounterKind::ALL.get(usize::from(self.most)).copied()
+        } else {
+            None
+        }
     }
 
     /// The kind and count of counters to pay, for [`Purpose::PayCounters`] alone.

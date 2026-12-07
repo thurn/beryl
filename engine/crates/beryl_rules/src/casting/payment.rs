@@ -2,7 +2,7 @@
 //! ability resolves ([CR 118.12](https://yawgatog.com/resources/magic-rules/#R11812)): "The
 //! action [do something] is a cost, paid when the spell or ability resolves."
 //!
-//! Implements: CR 118.12
+//! Implements: CR 107.1c, CR 118.12
 //!
 //! The cost of a spell or an ability is paid as it is cast or activated, by the engine's
 //! casting steps. What is here is the cost an effect names ([`Effect::Unless`]), which a
@@ -135,6 +135,41 @@ pub(crate) fn may_pay_counters<L: Layout>(
         did: true,
         ..Outcome::of(none, u32::from(count))?
     })
+}
+
+/// A player may pay any number of their own counters of `kind`, from none to all they have
+/// ([CR 107.1c]): "If a rule or ability instructs a player to choose “any number,” that
+/// player may choose any positive number or zero." A player with none pays 0 without being
+/// asked. The outcome's count is the number paid, which the next instruction reads as
+/// [`beryl_card::Amount::ThatMany`], and it records a payment of more than 0 as done.
+///
+/// [CR 107.1c]: https://yawgatog.com/resources/magic-rules/#R1071c
+#[cold]
+#[inline(never)]
+pub(crate) fn may_pay_any_counters<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    who: Players,
+    kind: CounterKind,
+) -> Result<Outcome<L>, Stop> {
+    let Some(player) = run.one(who) else {
+        return Ok(Outcome::NOTHING);
+    };
+    let (game, resolution) = run.resolving();
+    let available = game.state.player_counters_of(player, kind);
+    if available.is_zero() {
+        return Ok(Outcome::NOTHING);
+    }
+    let most = u16::try_from(available.to_i64()).unwrap_or(u16::MAX);
+    let prompt = Prompt::pay_any_counters(kind, most);
+    let paid = choices::number(
+        game,
+        resolution,
+        player,
+        super::parts::counter_amounts::<L>(available),
+        prompt,
+    )?;
+    super::parts::pay_player_counter_count(game.state, game.sink, player, kind, paid);
+    Ok(Outcome::of_count(Bitboard::EMPTY, paid))
 }
 
 /// The mana an [`Effect::MayPay`] offers: `who` pays `cost` or does not, as the instruction
@@ -472,6 +507,7 @@ fn discards_of<L: Layout>(
         | Effect::AddCounters { .. }
         | Effect::AddPlayerCounters { .. }
         | Effect::MayPayCounters { .. }
+        | Effect::MayPayAnyCounters { .. }
         | Effect::MayPay { .. }
         | Effect::RemoveCounters { .. }
         | Effect::RemoveAllCounters(_)

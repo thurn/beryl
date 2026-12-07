@@ -87,6 +87,11 @@ def queue_answer(
         raise Unsupported(
             "a choice of how many Phyrexian mana symbols to pay with life"
         )
+    if action.get("purpose", p.purpose) == "pay-any-counters":
+        # XMage asks how many counters to pay with `getAmount`, which its test player answers
+        # from an "X=" choice, and asks nothing when the player has none.
+        exporter.emit(f'setChoice({who}, "X={cast(int, pick["n"])}");')
+        return
     if kind == "Mode" and what == "Number":
         exporter.modes.append((who, cast(int, pick["n"])))
         max_modes = action.get("mode_max")

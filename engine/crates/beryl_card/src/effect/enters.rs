@@ -155,6 +155,7 @@ impl Effect {
             | Effect::AddCounters { .. }
             | Effect::AddPlayerCounters { .. }
             | Effect::MayPayCounters { .. }
+            | Effect::MayPayAnyCounters { .. }
             | Effect::MayPay { .. }
             | Effect::RemoveCounters { .. }
             | Effect::RemoveAllCounters(_)

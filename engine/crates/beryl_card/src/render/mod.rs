@@ -126,6 +126,9 @@ struct Ctx {
     /// What the instruction before did to the cards it acted on, when a condition after it
     /// may say "[a card] was [done] this way" of them: "milled".
     done_this_way: Option<&'static str>,
+    /// What "that many" says after an instruction that paid a number its player chose
+    /// ([`crate::Effect::MayPayAnyCounters`]): "the amount of {E} paid this way".
+    paid_this_way: Option<String>,
     /// Whether a clause of the ability so far had a player other than "you" as its subject,
     /// so that the outcome of a condition about something else says "you": "target player
     /// mills a card. If a card with the chosen name was milled this way, you draw two cards."
@@ -228,6 +231,7 @@ impl Ctx {
             those_named: None,
             carried_tokens_plural: None,
             done_this_way: None,
+            paid_this_way: None,
             other_subject: false,
             state_you: false,
             in_graveyard: false,
@@ -254,6 +258,7 @@ impl Ctx {
         self.discarded = None;
         self.those_named = None;
         self.done_this_way = None;
+        self.paid_this_way = None;
         self.other_subject = false;
         self.state_you = false;
     }

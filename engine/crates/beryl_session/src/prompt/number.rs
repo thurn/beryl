@@ -172,7 +172,9 @@ impl Number {
             id: ButtonId::Confirm,
             label: self.confirm.clone(),
             caption: match self.purpose {
-                Purpose::CombatDamage => Msg::literal(value.n.to_string()),
+                Purpose::CombatDamage | Purpose::PayAnyCounters => {
+                    Msg::literal(value.n.to_string())
+                }
                 Purpose::PhyrexianCost => Msg::default(),
                 _ => Msg::prompt_x_value(i64::try_from(value.n).unwrap_or(i64::MAX)),
             },

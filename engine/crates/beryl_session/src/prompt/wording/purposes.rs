@@ -110,6 +110,14 @@ impl Holes<'_> {
                 confirm: Msg::prompt_x_confirm(),
                 ..Said::default()
             },
+            Purpose::PayAnyCounters => Said {
+                title: self
+                    .cost
+                    .map(Msg::prompt_pay_any_counters_title)
+                    .unwrap_or_default(),
+                confirm: Msg::prompt_pay_any_counters_confirm(),
+                ..Said::default()
+            },
             Purpose::PhyrexianCost => Said {
                 title: Msg::prompt_phyrexian_cost_title(),
                 subtitle: Msg::prompt_phyrexian_cost_subtitle(),

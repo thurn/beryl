@@ -1,12 +1,16 @@
-//! Energy is paid from the player during resolution (see CR 107.14 and CR 118.12).
+//! Energy is paid from the player during resolution (see CR 107.14 and CR 118.12), a fixed
+//! amount or any amount the player chooses (see CR 107.1c).
 //!
 //! Implements: none. Exercises player counter gains and costs through decisions.
 
 use beryl_card::definition::Shape;
 use beryl_card::{
-    Ability, Amount, CardDef, Condition, Cost, CostPart, CounterKind, Effect, Face, ObjectAbility,
-    Players, Trigger, Types,
-    effect::build::{add_player_counters, may_pay_counters, reflexive, sequence},
+    Ability, Amount, CardDef, Condition, Cost, CostPart, CounterKind, Effect, Face, Filter,
+    ManaCost, ObjectAbility, Players, Trigger, Types,
+    effect::build::{
+        add_player_counters, destroy, may_pay_any_counters, may_pay_counters, permanents,
+        reflexive, sequence,
+    },
 };
 
 use super::{LAND, cast::Game};
@@ -16,7 +20,7 @@ use crate::facade::fixed::Full;
 use crate::facade::ids::Slot;
 use crate::facade::state::{StackItem, Zone};
 use crate::facade::table::Capability;
-use crate::facade::{CardTable, Decklist, Opt, Profile};
+use crate::facade::{CardTable, Choice, Decklist, Opt, Profile};
 
 const ENERGY: CounterKind = CounterKind::Energy;
 static ENERGY_DEVICE: CardDef = CardDef {
@@ -176,6 +180,192 @@ fn energy_renders_as_symbols() {
     assert!(rendered.contains("gain 1 life and get {E}."), "{rendered}");
     assert!(
         rendered.contains("You may pay {E}{E}{E}. When you do, you gain 1 life."),
+        "{rendered}"
+    );
+}
+
+/// "Destroy each artifact, creature, and enchantment with mana value less than or equal to
+/// the amount of {E} paid this way."
+const SWEEP: Effect = destroy(permanents(Filter::All(&[
+    Filter::Types(Types::ARTIFACT.union(Types::CREATURE).union(Types::ENCHANTMENT)),
+    Filter::ManaValueAtMostOf(&Amount::ThatMany),
+])));
+
+/// A land, so that its own sweep leaves it: get {E}; get {E}{E}, then pay any amount of {E}
+/// and sweep; pay any amount of {E} and sweep, getting none first.
+static ENERGY_FIELD: CardDef = CardDef {
+    name: "Test Energy Field",
+    shape: Shape::Single,
+    faces: &[Face {
+        types: Types::LAND,
+        abilities: &[
+            Ability::activated(Cost::NONE).effect(&add_player_counters(Players::You, ENERGY, 1)),
+            Ability::activated(Cost::NONE).effect(&sequence(&[
+                add_player_counters(Players::You, ENERGY, 2),
+                may_pay_any_counters(Players::You, ENERGY),
+                SWEEP,
+            ])),
+            Ability::activated(Cost::NONE)
+                .effect(&sequence(&[may_pay_any_counters(Players::You, ENERGY), SWEEP])),
+        ],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+/// A permanent of `types` with mana cost `generic`, or with none, and a 2/2 if a `creature`.
+const fn victim(types: Types, generic: Option<u8>, creature: bool) -> Face {
+    Face {
+        types,
+        cost: match generic {
+            Some(n) => ManaCost::generic(n),
+            None => ManaCost::NONE,
+        },
+        has_mana_cost: generic.is_some(),
+        power: if creature { Some(2) } else { None },
+        toughness: if creature { Some(2) } else { None },
+        ..Face::EMPTY
+    }
+}
+
+static MOX: CardDef = CardDef {
+    name: "Test Mox",
+    shape: Shape::Single,
+    faces: &[victim(Types::ARTIFACT, None, false)],
+    tokens: &[],
+};
+static SHRINE: CardDef = CardDef {
+    name: "Test Shrine",
+    shape: Shape::Single,
+    faces: &[victim(Types::ENCHANTMENT, Some(1), false)],
+    tokens: &[],
+};
+static BEAR: CardDef = CardDef {
+    name: "Test Bear",
+    shape: Shape::Single,
+    faces: &[victim(Types::CREATURE, Some(2), true)],
+    tokens: &[],
+};
+static GOLEM: CardDef = CardDef {
+    name: "Test Golem",
+    shape: Shape::Single,
+    faces: &[victim(Types::ARTIFACT.union(Types::CREATURE), Some(3), true)],
+    tokens: &[],
+};
+static SWEEP_CARDS: CardTable =
+    CardTable::new(&[&LAND, &ENERGY_FIELD, &MOX, &SHRINE, &BEAR, &GOLEM]);
+const SWEEP_DECK: &Decklist = &[
+    (40, "Test Land"),
+    (1, "Test Energy Field"),
+    (1, "Test Mox"),
+    (1, "Test Shrine"),
+    (1, "Test Bear"),
+    (1, "Test Golem"),
+];
+
+/// A game with the field and a land for each player, and each player's permanents of mana
+/// value 0 to 3, in that order.
+fn sweep_game() -> (Game, Slot, [[Slot; 5]; 2]) {
+    let mut game = Game::with(&SWEEP_CARDS, SWEEP_DECK, Profile::EXACT);
+    let field = game.give(game.me, ENERGY_FIELD.name, Zone::Battlefield);
+    let mut each = [[field; 5]; 2];
+    for (i, player) in [game.me, game.them].into_iter().enumerate() {
+        for (j, card) in [&LAND, &MOX, &SHRINE, &BEAR, &GOLEM].into_iter().enumerate() {
+            each[i][j] = game.give(player, card.name, Zone::Battlefield);
+        }
+    }
+    (game, field, each)
+}
+
+/// Which of each player's permanents, land first and then by mana value, are still on the
+/// battlefield.
+fn left(game: &Game, each: &[[Slot; 5]; 2]) -> [[bool; 5]; 2] {
+    each.map(|row| row.map(|slot| game.s.object(slot).zone() == Zone::Battlefield))
+}
+
+/// What is left after paying `paid` of the energy the field's ability `ability` offers, once
+/// the player has `before` energy: the numbers offered, the energy left and the permanents.
+fn pay_any(
+    ability: u8,
+    before: u8,
+    paid: Option<u8>,
+) -> (Option<Vec<u8>>, u32, [[bool; 5]; 2]) {
+    let (mut game, field, each) = sweep_game();
+    for _ in 0..before {
+        activate(&mut game, field, 0);
+    }
+    activate(&mut game, field, ability);
+    let offered = paid.map(|paid| {
+        let d = game.current();
+        assert_eq!(d.kind, DecisionKind::Mode);
+        assert_eq!(d.prompt.purpose, Purpose::PayAnyCounters);
+        assert_eq!(d.prompt.counter_kind(), Some(ENERGY));
+        let numbers: Vec<u8> = (0..d.len())
+            .filter_map(|i| match d.candidates.option(Choice(i as u16)) {
+                Some(Opt::Number(n)) => Some(n),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(u16::from(*numbers.last().unwrap()), d.prompt.count);
+        game.pick(Opt::Number(paid));
+        numbers
+    });
+    let energy = u32::from(game.s.player_counters_of(game.me, ENERGY));
+    assert!(game.s.stack().is_empty());
+    (offered, energy, left(&game, &each))
+}
+
+const ALL_LEFT: [bool; 5] = [true; 5];
+
+#[test]
+fn paying_no_energy_still_destroys_each_permanent_of_mana_value_zero() {
+    let (offered, energy, left) = pay_any(1, 0, Some(0));
+    assert_eq!(offered, Some(vec![0, 1, 2]));
+    assert_eq!(energy, 2);
+    assert_eq!(left, [[true, false, true, true, true]; 2]);
+}
+
+#[test]
+fn paying_part_of_the_energy_gained_destroys_up_to_that_mana_value() {
+    let (_, energy, left) = pay_any(1, 0, Some(1));
+    assert_eq!(energy, 1);
+    assert_eq!(left, [[true, false, false, true, true]; 2]);
+}
+
+#[test]
+fn paying_all_the_energy_gained_destroys_up_to_that_mana_value() {
+    let (_, energy, left) = pay_any(1, 0, Some(2));
+    assert_eq!(energy, 0);
+    assert_eq!(left, [[true, false, false, false, true]; 2]);
+}
+
+#[test]
+fn energy_from_before_adds_to_what_can_be_paid() {
+    let (offered, energy, left) = pay_any(1, 1, Some(3));
+    assert_eq!(offered, Some(vec![0, 1, 2, 3]));
+    assert_eq!(energy, 0);
+    // Lands are none of the swept types, whatever their mana value.
+    assert_eq!(left, [[true, false, false, false, false]; 2]);
+}
+
+#[test]
+fn a_player_without_energy_is_not_asked_and_pays_zero() {
+    let (offered, energy, left) = pay_any(2, 0, None);
+    assert_eq!(offered, None);
+    assert_eq!(energy, 0);
+    assert_eq!(left, [[true, false, true, true, true]; 2]);
+    let (_, _, kept) = pay_any(2, 1, Some(1));
+    assert_ne!(kept, [ALL_LEFT; 2]);
+}
+
+#[test]
+fn any_amount_of_energy_renders_with_the_amount_paid() {
+    let rendered = beryl_card::render::render(&ENERGY_FIELD);
+    assert!(
+        rendered.contains(
+            "You get {E}{E}, then you may pay any amount of {E}. Destroy each artifact, creature, \
+             and enchantment with mana value less than or equal to the amount of {E} paid this way."
+        ),
         "{rendered}"
     );
 }

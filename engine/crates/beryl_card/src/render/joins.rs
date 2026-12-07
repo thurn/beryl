@@ -14,6 +14,10 @@ pub(super) fn joined_by_then(before: &Effect, after: &Effect) -> bool {
             Effect::Discard { .. } | Effect::ShuffleInto { .. } | Effect::PutAnyOnBottom { .. },
             Effect::Draw { .. }
         ) | (
+            // "You get X {E}, then you may pay any amount of {E}".
+            Effect::AddPlayerCounters { .. },
+            Effect::MayPayAnyCounters { .. }
+        ) | (
             // "Target player scries X, then draws a card".
             Effect::Scry { .. },
             Effect::Draw { .. }

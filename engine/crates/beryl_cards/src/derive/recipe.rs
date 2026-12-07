@@ -133,6 +133,9 @@ pub(super) fn next_delayed_step(live: &Live, def: &CardDef) -> Option<(u16, Turn
         .min()
 }
 
+/// The counters each possible payer starts with for a payment of any amount of them.
+const ANY_AMOUNT_SETUP: u8 = 3;
+
 /// Give each possible payer enough of each kind for the largest optional payment
 /// the card can ask for. Other openings start with no counters, so a card that
 /// earns counters or skips an unaffordable payment can also show that path.
@@ -145,11 +148,19 @@ pub(super) fn counter_payment_setup(def: &CardDef) -> [&'static [Counters]; 2] {
     {
         if let Behavior::Data(effect) = ability.body() {
             effect.any(&|instruction| {
-                if let Effect::MayPayCounters {
-                    player,
-                    kind,
-                    count,
-                } = *instruction
+                let payment = match *instruction {
+                    Effect::MayPayCounters {
+                        player,
+                        kind,
+                        count,
+                    } => Some((player, kind, count)),
+                    // Enough for a choice among several amounts, short of every mana value.
+                    Effect::MayPayAnyCounters { player, kind } => {
+                        Some((player, kind, ANY_AMOUNT_SETUP))
+                    }
+                    _ => None,
+                };
+                if let Some((player, kind, count)) = payment
                     && count > 0
                 {
                     for &player in players(player) {

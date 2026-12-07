@@ -565,6 +565,10 @@ def export(
                     ):
                         steps.append(cast(JsonObject, step(answer, described, purpose)))
                 previous = actions[i - 1].get("kind") if 0 < i < len(trace) else None
+                # How many counters to pay is a number asked as a Mode while a spell
+                # resolves, not a casting choice the spell resolves after.
+                if previous == "Mode" and trace[i - 1].get("purpose") == "pay-any-counters":
+                    previous = None
                 if previous in ("Mode", "Target") or (
                     previous == "ChooseObject"
                     and trace[i - 1].get("purpose") == "return-to-hand-cost"

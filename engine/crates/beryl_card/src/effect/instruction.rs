@@ -782,6 +782,12 @@ pub enum Effect {
         kind: CounterKind,
         count: u8,
     },
+    /// "[Player] may pay any amount of [kind]": the player chooses a number from 0 to the
+    /// counters of `kind` they have and removes that many (see CR 107.14 and CR 107.1c).
+    /// The number paid is the outcome's count, which a following instruction reads as
+    /// [`crate::Amount::ThatMany`] ("the amount of {E} paid this way"), and paying more than
+    /// 0 sets [`Condition::Did`]. Wrath of the Skies pays energy this way.
+    MayPayAnyCounters { player: Players, kind: CounterKind },
     /// "[Player] may pay [cost]" as it resolves (see CR 118.12, CR 118.3 and CR 608.2g). A
     /// payment sets [`Condition::Did`] for a following "if you do" or "when you do".
     MayPay { player: Players, cost: ManaCost },

@@ -6863,6 +6863,71 @@
       ]
     }
   ],
+  "Wrath of the Skies": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "d6e868b6fd77",
+      "untestable": "Wrath of the Skies adds no mana; energy staying between steps is the player counter store's, which no step clears."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "c97c9e2d2a9b",
+      "untestable": "Wrath of the Skies has no \"if you do\" or \"when you do\" clause; its sweep reads the amount paid."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "9fd713ef9564",
+      "scenario": [
+        "Paying all the energy from X = 2 sweeps up to mana value 2"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "d60cf66f5fd4",
+      "covered": "build::may_pay_any_counters"
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "e9973c9bc25b",
+      "untestable": "Wrath of the Skies has no target."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "ce646ae5681d",
+      "untestable": "None of the permanents in Wrath of the Skies's scenarios has {X} in its mana cost; mana value on the battlefield is the kernel's, shared by every mana-value filter."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "82bee8aa1009",
+      "untestable": "Wrath of the Skies has no target."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "041670b51ab3",
+      "scenario": [
+        "Energy from before adds to the energy from X",
+        "Paying one of two energy sweeps up to mana value 1"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "240e95247c6a",
+      "scenario": [
+        "Paying no energy still destroys mana value 0 permanents",
+        "With X = 0 and no energy nothing is asked"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "34745bec12ee",
+      "untestable": "Tabletop physical tracking advice has no rules-engine behavior."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "24129044d8e7",
+      "covered": "build::add_player_counters"
+    }
+  ],
   "Young Pyromancer": [
     {
       "published_at": "2021-03-19",

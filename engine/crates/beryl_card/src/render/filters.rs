@@ -673,6 +673,17 @@ impl Noun {
 
     /// The phrase, one thing or several.
     fn phrase(&self, kind: Kind, several: bool) -> String {
+        self.phrase_joined(kind, several, "or")
+    }
+
+    /// The phrase for every object it describes, whose kinds Oracle text joins with "and":
+    /// "all artifacts and enchantments", "each artifact, creature, and enchantment".
+    pub(super) fn every(&self, kind: Kind, several: bool) -> String {
+        self.phrase_joined(kind, several, "and")
+    }
+
+    /// The phrase, one thing or several, with its kinds joined by `joiner`.
+    fn phrase_joined(&self, kind: Kind, several: bool, joiner: &str) -> String {
         let form = |noun: &String| if several { plural(noun) } else { noun.clone() };
         let kinds: Vec<String> = self.kinds.iter().map(form).collect();
         let head = if self.token && kind == Kind::Permanent {
@@ -689,9 +700,9 @@ impl Noun {
             }
             ([], None) => form(&"permanent".to_owned()),
             ([], Some(head)) => form(&head.to_owned()),
-            (_, None) => list(&kinds, "or"),
-            (_, Some(_)) if kind == Kind::Player => list(&kinds, "or"),
-            (_, Some(head)) => format!("{} {}", list(&self.kinds, "or"), form(&head.to_owned())),
+            (_, None) => list(&kinds, joiner),
+            (_, Some(_)) if kind == Kind::Player => list(&kinds, joiner),
+            (_, Some(head)) => format!("{} {}", list(&self.kinds, joiner), form(&head.to_owned())),
         };
         // "Noncreature, nonland card": negated types are listed with commas.
         let mut words: Vec<String> = Vec::new();

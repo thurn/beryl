@@ -33,6 +33,7 @@ import forge.game.combat.Combat;
 import forge.game.combat.CombatUtil;
 import forge.game.cost.Cost;
 import forge.game.cost.CostExile;
+import forge.game.cost.CostPayEnergy;
 import forge.game.cost.CostPartWithList;
 import forge.game.cost.CostReturn;
 import forge.game.cost.CostSacrifice;
@@ -2137,8 +2138,31 @@ public final class BerylForgeHarness {
             return yes(YES_NO, "replacement " + question, super.confirmReplacementEffect(re, effectSA, affected, question));
         }
 
+        /**
+         * Beryl asks once how many counters to pay ("pay-any-counters"). Forge asks the number
+         * first and then whether to pay that much energy as a cost of its own, which follows
+         * from the number, so the energy cost after the number is paid without an answer.
+         */
+        private boolean payingChosenEnergy;
+
+        @Override
+        public int chooseNumber(SpellAbility sa, String title, int min, int max) {
+            JsonObject pick = run.takeFor(player, "pay-any-counters");
+            if (pick == null && min < max) {
+                return super.chooseNumber(sa, title, min, max);
+            }
+            // With nothing to choose between, Beryl asks nothing.
+            payingChosenEnergy = true;
+            return pick == null ? min : pick.get("n").getAsInt();
+        }
+
         @Override
         public boolean payCostToPreventEffect(Cost cost, SpellAbility sa, boolean alreadyPaid, FCollectionView<Player> allPayers) {
+            if (payingChosenEnergy && cost.getCostParts().stream().allMatch(part -> part instanceof CostPayEnergy)) {
+                payingChosenEnergy = false;
+                forge.game.cost.CostPayment pay = new forge.game.cost.CostPayment(cost, sa);
+                return pay.payComputerCosts(new forge.ai.AiCostDecision(player, sa, true));
+            }
             if (!ComputerUtilCost.canPayCost(cost, sa, player, true)) {
                 return false;
             }

@@ -106,6 +106,12 @@ prompt-x =
     .title = Select a value for X.
     .confirm = Pay
 
+# Arena: Ho50lkx10Zc 14:48.0, 40:48.5 ("Choose amount of {E} to pay.", over a value from 0 up
+# to the energy the player has: Wrath of the Skies). `$cost` is one counter of the kind paid.
+prompt-pay-any-counters =
+    .title = Choose amount of { $cost } to pay.
+    .confirm = Pay
+
 # Arena: g_Oit-lEcs4 10:46.0 ("Select Cost", over "Φ represents a cost of 2 life.", with "Done"
 # and "Cancel": Dismember cast).
 prompt-phyrexian-cost =

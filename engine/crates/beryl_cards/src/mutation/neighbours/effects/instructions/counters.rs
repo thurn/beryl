@@ -51,6 +51,15 @@ pub(super) fn player_counters(effect: Effect, add: &mut impl FnMut(Kind, String,
                 );
             }
         }
+        Effect::MayPayAnyCounters { player, kind } => {
+            for (name, player) in chooser(player) {
+                add(
+                    Kind::EffectPlayers,
+                    name,
+                    Effect::MayPayAnyCounters { player, kind },
+                );
+            }
+        }
         Effect::MayPay { player, cost } => {
             for (name, player) in chooser(player) {
                 add(Kind::EffectPlayers, name, Effect::MayPay { player, cost });

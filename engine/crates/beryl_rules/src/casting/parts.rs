@@ -43,7 +43,10 @@ mod source;
 pub(in crate::casting) use eligibility::payable_through;
 use eligibility::power_of;
 pub(crate) use eligibility::{candidates, candidates_through, payable};
-pub(crate) use player_counters::{counter_parts_fit, counter_payment_fits, pay_player_counters};
+pub(crate) use player_counters::{
+    counter_amounts, counter_parts_fit, counter_payment_fits, pay_player_counter_count,
+    pay_player_counters,
+};
 
 pub(super) use source::pay_removing_source;
 use source::{pay_with_source, removes};
