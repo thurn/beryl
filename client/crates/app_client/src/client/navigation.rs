@@ -412,6 +412,7 @@ impl Client {
                     Scope::Screen => Group::Edge,
                     Scope::Within(_) => Group::Sheet,
                 }),
+                interactive: true,
             })
         });
         let mut chosen = pick(targets, from.as_ref());
@@ -485,7 +486,12 @@ fn initial_target(
 ) -> Option<usize> {
     let is_primary = primary_button(layer, prompts);
     let primary = targets.iter().find(|target| is_primary(target));
-    focus_search::initial(targets, HAND, |_| true, primary.map(|target| target.id))
+    focus_search::initial(
+        targets,
+        HAND,
+        |target| target.interactive,
+        primary.map(|target| target.id),
+    )
 }
 
 /// Whether a target is the open prompt's main action button: the one whose press is that of
@@ -583,6 +589,7 @@ fn replacement(
                 rect,
                 press: centre(rect),
                 group,
+                interactive: true,
             };
             focus_search::replace(targets, &lost)
         })

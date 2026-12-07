@@ -27,6 +27,8 @@ pub struct Target {
     /// A point where a press reaches it, or its centre if the object can only be read.
     pub press: Vec2,
     pub group: Group,
+    /// Whether the element takes pointer input in this frame.
+    pub interactive: bool,
 }
 
 /// The groups of targets, in the order the group keys walk them: the table's groups first, in
@@ -236,6 +238,7 @@ pub fn focus_targets_into(
             rect: visible_bounds(element).unwrap_or_else(|| bounds(element)),
             press,
             group,
+            interactive: true,
         });
         listing.shared.push(None);
     }
@@ -297,6 +300,7 @@ fn add_table_object(
         rect,
         press,
         group: Group::Table(mapped.group),
+        interactive: element.interactive,
     });
     listing.shared.push(mapped.shared);
 }

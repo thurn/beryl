@@ -9,7 +9,10 @@ use app_client::command::{Request, SessionCommand};
 use app_client::{Client, Input};
 use app_screens::screens::settings::Message as SettingsMessage;
 use beryl_messages::Msg;
-use beryl_protocol::prompt::{ButtonId, Click, ClickRequest, Marked, PromptButton, ShapeBody};
+use beryl_protocol::prompt::{
+    ButtonId, ButtonKind, Click, ClickRequest, Marked, Pile, PlaceName, PromptButton, Purpose,
+    ShapeBody,
+};
 use beryl_protocol::protocol::{ObjectId, Side, Status, ZoneName};
 use beryl_protocol::script::{Mark, Subject};
 use beryl_protocol::testing;
@@ -314,5 +317,77 @@ fn the_arrows_in_a_menu_stay_in_the_menu() {
     assert!(
         seen.windows(2).any(|pair| pair[0] != pair[1]),
         "the arrows move through the rows: {seen:?}"
+    );
+}
+
+/// A `Split` tray prompt over the sample table: the hand cards stay in hand (not in the tray)
+/// and are non-interactive, while the prompt's primary button is `"Done"`.
+fn split_prompt() -> Client {
+    let Input::Update(mut update) = deciding(prompt("Scry 2")) else {
+        unreachable!("`deciding` makes an update")
+    };
+    let library_cards: Vec<ObjectId> = (update.view.objects.iter())
+        .filter(|object| object.zone == ZoneName::Library && object.owner == Side::You)
+        .take(2)
+        .map(|object| object.slot)
+        .collect();
+    assert_eq!(library_cards.len(), 2, "the sample library holds two cards");
+    let Status::Deciding { decision } = &mut update.view.status else {
+        unreachable!("`deciding` decides")
+    };
+    decision.prompt.purpose = Purpose::Move;
+    decision.prompt.buttons = vec![PromptButton {
+        id: ButtonId::Confirm,
+        label: Msg::literal("Done"),
+        caption: Msg::default(),
+        enabled: true,
+        primary: true,
+        kind: ButtonKind::Other,
+    }];
+    decision.prompt.body = ShapeBody::Split {
+        piles: vec![
+            Pile {
+                label: Msg::literal("Top"),
+                place: Some(PlaceName::OnTop),
+                cards: library_cards,
+                exactly: None,
+                closed: false,
+            },
+            Pile {
+                label: Msg::literal("Bottom"),
+                place: Some(PlaceName::Bottom),
+                cards: Vec::new(),
+                exactly: None,
+                closed: false,
+            },
+        ],
+    };
+    let mut client = client();
+    client.handle(Input::Update(update));
+    client
+}
+
+#[test]
+fn first_move_with_non_interactive_hand_focuses_the_primary_button() {
+    let mut client = split_prompt();
+    tick(&mut client, 0);
+    let frame = tick(&mut client, 5_000 * MS);
+    let done = frame.resolved[find(frame, Role::Button, "Done")].id;
+    let targets = client.focus_targets();
+    let hand: Vec<_> = (targets.iter())
+        .filter(|target| target.group == kit_scene::targets::Group::Table(1))
+        .collect();
+    assert!(!hand.is_empty(), "the hand cards are listed as targets");
+    assert!(
+        hand.iter().all(|target| !target.interactive),
+        "hand cards are non-interactive while a tray prompt is open: {hand:?}"
+    );
+    let initial = client
+        .initial_focus_target(&targets)
+        .expect("initial_focus_target picks the primary button");
+    assert_eq!(
+        (targets[initial].id, targets[initial].place),
+        (done, Place::Layer),
+        "initial focus should land on the primary button instead of a non-interactive hand card"
     );
 }

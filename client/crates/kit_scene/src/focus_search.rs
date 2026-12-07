@@ -254,6 +254,7 @@ mod tests {
             },
             press: Vec2::new(x + width / 2.0, y + height / 2.0),
             group,
+            interactive: true,
         }
     }
 
