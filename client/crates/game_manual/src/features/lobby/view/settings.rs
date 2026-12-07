@@ -6,7 +6,7 @@ use beryl_protocol::ipc::LobbyView;
 use game_table::words::Words;
 use kit_base::tokens::{color, size, space, type_style};
 use kit_frame::frame::Role;
-use kit_ui::element::{Align, Border, Element, Position, column, row, text};
+use kit_ui::element::{Align, Border, Element, column, row, text};
 use kit_ui::widgets::{FieldState, button, field};
 
 use crate::manual::lobby::{STARTING_HAND_SIZE, STARTING_LIFE, asked_settings, unreadable};
@@ -16,17 +16,16 @@ const NUMBER_WIDTH: f32 = size::LOBBY_NUMBER_WIDTH;
 
 /// A desktop game setting's label `label` over `control`, as the web's label holds its field
 /// (`.lobby-panel label:has(input, select)`): the label's words are at least as wide as the
-/// control, and stand the control's height and the gap above it taller than their line, with
-/// the control in the bottom of that room.
+/// control, with the control below them separated by `LOBBY_LABEL_GAP`.
 fn labelled(label: &str, control: Element) -> Element {
-    let height = control.style.height.unwrap_or_default();
     let mut words = text(label).style(PANEL_LABEL).color(color::TEXT_DIM);
-    words.style.min_width = control.style.width;
-    words.style.padding = [0.0, 0.0, size::LOBBY_LABEL_GAP + height, 0.0];
-    let control = control
-        .position(Position::Absolute)
-        .inset([None, None, Some(0.0), Some(0.0)]);
-    column().name(label).child(words).child(control)
+    words.style.min_width = control.style.width.or(control.style.min_width);
+    column()
+        .name(label)
+        .align_items(Align::Start)
+        .gap(size::LOBBY_LABEL_GAP)
+        .child(words)
+        .child(control)
 }
 
 /// A desktop game setting's field, as `.lobby-panel input` draws it: 16-point words in a box
@@ -40,7 +39,7 @@ fn setting_field(name: &str, state: &FieldState, width: f32) -> Element {
     let (y, x) = (size::LOBBY_SETTING_PADDING_Y, size::LOBBY_SETTING_PADDING_X);
     setting.style.padding = [y, x, y, x];
     setting.style.width = Some(width);
-    setting.style.height = Some(size::LOBBY_SETTING_HEIGHT);
+    setting.style.min_height = Some(size::LOBBY_SETTING_HEIGHT);
     setting
 }
 
@@ -135,8 +134,8 @@ fn first_box(view: &LobbyView, words: &Words) -> Element {
     shown.style.color = Some(color::TYPE);
     let (y, x) = (size::LOBBY_SETTING_PADDING_Y, size::LOBBY_SETTING_PADDING_X);
     shown.style.padding = [y, x, y, x];
-    shown.style.width = Some(size::LOBBY_FIRST_WIDTH);
-    shown.style.height = Some(size::LOBBY_SETTING_HEIGHT);
+    shown.style.min_width = Some(size::LOBBY_FIRST_WIDTH);
+    shown.style.min_height = Some(size::LOBBY_SETTING_HEIGHT);
     shown.style.background = Some(color::SURFACE_SUNK);
     shown.style.border = Some(Border::uniform(color::METAL, size::FIELD_BORDER));
     shown.style.radius = size::FIELD_RADIUS;

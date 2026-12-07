@@ -3,12 +3,6 @@
     "client:dismember/paid-with-mana-0/you/1440x900/@150": {
       "text-fits": 2
     },
-    "client:screen/lobby/you/1440x900/@150": {
-      "text-fits": 3
-    },
-    "client:story/game_manual/lobby-updating/you/1440x900/@150": {
-      "text-fits": 3
-    },
     "client:surgical-extraction/exiles-the-cards-in-all-three-zones-0/you/1440x900/@150": {
       "text-fits": 1
     }
