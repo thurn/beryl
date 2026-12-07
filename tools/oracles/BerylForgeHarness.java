@@ -1415,6 +1415,7 @@ public final class BerylForgeHarness {
                         for (Card card : game.getCardsIn(zone)) {
                             if (named(card, name) && card.getAllPossibleAbilities(caster, true).stream()
                                     .anyMatch(sa -> sa.isSpell() && sa.canPlay()
+                                            && sa.checkRestrictions(card, caster)
                                             && ComputerUtilCost.canPayCost(sa, caster, false)
                                             && hasTargets(sa))) {
                                 offered = true;
