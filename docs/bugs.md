@@ -7,12 +7,12 @@ similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
 - **Planning a creature spell could panic with Abundant Countryside untapped.**
-  The mana planner counted the land's two mana abilities together when it
-  built the supply, then subtracted one ability alone when it considered a
-  token activation that would tap the land. It now uses the same
-  `capacity` calculation to add and remove the land's contribution. The
-  scenario “A creature payment can leave Abundant Countryside untapped”
-  checks the payment plans with enough other lands to cast the creature.
+  The mana planner counted the land's two mana abilities together when it built
+  the supply, then subtracted one ability alone when it considered a token
+  activation that would tap the land. It now uses the same `capacity`
+  calculation to add and remove the land's contribution. The scenario “A
+  creature payment can leave Abundant Countryside untapped” checks the payment
+  plans with enough other lands to cast the creature.
 
 - **A run of decisions the engine answered by itself had no bound.** In `next`
   (`beryl_rules`' `engine.rs`), a decision with one candidate, or a priority
