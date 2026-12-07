@@ -109,6 +109,8 @@ pub struct ScreenIn<'a> {
     pub spinning: bool,
     /// The scene used to place controls in the phone layout.
     pub placement_scene: Option<&'a PlacementScene>,
+    /// Interface font-scale multiplier (`1.0` at 100%).
+    pub font_scale: f32,
 }
 
 impl<'a> ScreenIn<'a> {
@@ -138,6 +140,7 @@ impl<'a> ScreenIn<'a> {
             spinning: self.spinning,
             placement_scene: self.placement_scene,
             fields: self.fields,
+            font_scale: self.font_scale,
             words: self.words,
         }
     }

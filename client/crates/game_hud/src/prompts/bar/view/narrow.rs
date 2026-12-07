@@ -6,6 +6,30 @@ use kit_ui::element::{Element, holder};
 
 use super::{Group, PromptSlots};
 
+/// Like `middle_shifted` at the room's right end, but narrower than `width`: as wide as the
+/// room right of every card whose box crosses it, if that room is at least a button's least
+/// width and less than `width`.
+pub(super) fn right_middle(slots: &PromptSlots, width: f32, height: f32, up: bool) -> Option<Rect> {
+    let top = slots
+        .middle_shifted(slots.middle_end() - width, width, height, up)?
+        .y;
+    let overlap = slots.metrics.overlap;
+    let occupied = (slots.scene.into_iter())
+        .flat_map(|scene| {
+            [Group::YourRows, Group::TheirRows, Group::Stack]
+                .into_iter()
+                .flat_map(|group| scene.group(group))
+        })
+        .filter(|card| card.y < top + height - overlap && card.y + card.height > top + overlap)
+        .map(|card| card.x + card.width)
+        .fold(slots.middle_start(), f32::max);
+    let room = slots.middle_end() - occupied - slots.metrics.gap;
+    (slots.metrics.button_min_width..width)
+        .contains(&room)
+        .then(|| slots.middle_shifted(slots.middle_end() - room, room, height, up))
+        .flatten()
+}
+
 /// Fits a button stack to the space left of the cards crossing the middle band.
 pub(super) fn left_middle(slots: &PromptSlots, width: f32, height: f32, up: bool) -> Option<Rect> {
     let start = slots.middle_start();
@@ -46,6 +70,8 @@ pub(super) fn fit(
     if slot >= 7 || narrowed.is_some() {
         let placed = narrowed.unwrap_or(placed);
         wrap_buttons(more, placed.width, slots.metrics.button_text);
+    } else if buttons_only {
+        more.style.max_width = Some(placed.width);
     }
     let placed = narrowed.unwrap_or(placed);
     // The controls that a prompt places after these, such as a division's steppers, keep clear of them.

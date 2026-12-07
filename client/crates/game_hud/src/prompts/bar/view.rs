@@ -328,6 +328,7 @@ struct PromptSlots<'a> {
     phase: (f32, f32),
     /// The phase icon the bar draws in the middle band, with the view whose phase it shows.
     phase_icon: Option<(&'a beryl_protocol::PlayerView, Rect)>,
+    font_scale: f32,
     words: &'a Words,
 }
 
@@ -390,6 +391,7 @@ impl<'a> PromptSlots<'a> {
             keep_clear: None,
             phase,
             phase_icon,
+            font_scale: input.font_scale,
             words: input.words,
         })
     }
@@ -532,7 +534,7 @@ impl<'a> PromptSlots<'a> {
         let start = self.middle_start();
         let narrowed = |up| {
             buttons_only
-                .then(|| self.narrowed_middle(width, height, up))
+                .then(|| narrow::right_middle(self, width, height, up))
                 .flatten()
         };
         [
@@ -553,32 +555,14 @@ impl<'a> PromptSlots<'a> {
         ]
     }
 
-    /// Like `middle_shifted` at the room's right end, but narrower than `width`: as wide as the
-    /// room right of every card whose box crosses it, if that room is at least a button's least
-    /// width and less than `width`.
-    fn narrowed_middle(&self, width: f32, height: f32, up: bool) -> Option<Rect> {
-        let top = self
-            .middle_shifted(self.middle_end() - width, width, height, up)?
-            .y;
-        let overlap = self.metrics.overlap;
-        let occupied = (self.scene.into_iter())
-            .flat_map(|scene| {
-                [Group::YourRows, Group::TheirRows, Group::Stack]
-                    .into_iter()
-                    .flat_map(|group| scene.group(group))
-            })
-            .filter(|card| card.y < top + height - overlap && card.y + card.height > top + overlap)
-            .map(|card| card.x + card.width)
-            .fold(self.middle_start(), f32::max);
-        let room = self.middle_end() - occupied - self.metrics.gap;
-        (self.metrics.button_min_width..width)
-            .contains(&room)
-            .then(|| self.middle_shifted(self.middle_end() - room, room, height, up))
-            .flatten()
-    }
-
     /// Extend one edge into the play area so a tall stack can use an empty side of a row.
-    fn middle_shifted(&self, left: f32, width: f32, height: f32, up: bool) -> Option<Rect> {
+    pub(super) fn middle_shifted(
+        &self,
+        left: f32,
+        width: f32,
+        height: f32,
+        up: bool,
+    ) -> Option<Rect> {
         let left = left.min(self.middle_end() - width);
         let top = if up {
             self.middle.y + self.middle.height - height
@@ -754,7 +738,9 @@ fn dock(
 impl PromptSlots<'_> {
     /// Estimates how much room a button needs when finding a clear spot for it.
     fn button_width(&self, label: &str) -> f32 {
-        (self.metrics.text_width(label, self.metrics.button_text)
+        (self
+            .metrics
+            .text_width(label, self.metrics.button_text * self.font_scale)
             + 2.0 * self.metrics.button_padding)
             .max(self.metrics.button_min_width)
     }
@@ -767,13 +753,18 @@ impl PromptSlots<'_> {
     /// Estimates how wide the longest word of `asks` is in the pill, which a line must hold.
     fn word_width(&self, asks: &str) -> f32 {
         asks.split_whitespace()
-            .map(|word| self.metrics.text_width(word, self.metrics.pill_text))
+            .map(|word| {
+                self.metrics
+                    .text_width(word, self.metrics.pill_text * self.font_scale)
+            })
             .fold(0.0, f32::max)
     }
 
     /// Estimates how wide the pill must be to say `asks` on one line.
     fn pill_width(&self, asks: &str) -> f32 {
-        self.metrics.text_width(asks, self.metrics.pill_text) + 2.0 * self.metrics.pill_padding
+        self.metrics
+            .text_width(asks, self.metrics.pill_text * self.font_scale)
+            + 2.0 * self.metrics.pill_padding
     }
 
     fn button(&self, button_view: &PromptButton) -> Element {

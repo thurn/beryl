@@ -267,6 +267,7 @@ mod milestone_three {
             revealed: &[],
             carried: None,
             placement_scene: None,
+            font_scale: settings.font_scale.factor(),
             words: &WORDS,
         }
     }

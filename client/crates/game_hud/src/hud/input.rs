@@ -41,6 +41,8 @@ pub struct HudIn<'a> {
     pub spinning: bool,
     pub placement_scene: Option<&'a PlacementScene>,
     pub fields: &'a Fields,
+    /// Interface font-scale multiplier (`1.0` at 100%).
+    pub font_scale: f32,
     /// Turns the messages in the view into text.
     pub words: &'a Words,
 }

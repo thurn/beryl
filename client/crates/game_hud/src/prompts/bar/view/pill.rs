@@ -120,7 +120,7 @@ pub(super) fn pill(
         if matches!(place, PillPlace::Over(_)) {
             bounds = over_slot(scene, slots, bounds, needed);
         } else {
-            bounds = pill_slot(scene, slots, bounds, needed);
+            bounds = pill_slot(scene, slots, bounds, needed, slots.word_width(asks));
         }
     }
     let mut title = text(asks).style(style).text_align(TextAlign::Center);
@@ -315,11 +315,18 @@ fn over_slot(scene: &PlacementScene, slots: &PromptSlots, preferred: Rect, neede
 /// prompt's full width. A pill narrower than `needed`, the width its words take on one line,
 /// wraps, so it must be clear of cards for two lines. When cards fill the middle of the board
 /// from top to bottom, the pill can use the space to either side of those cards.
-fn pill_slot(scene: &PlacementScene, slots: &PromptSlots, preferred: Rect, needed: f32) -> Rect {
+fn pill_slot(
+    scene: &PlacementScene,
+    slots: &PromptSlots,
+    preferred: Rect,
+    needed: f32,
+    word_width: f32,
+) -> Rect {
     let gap = slots.metrics.asked_gap;
+    let padding = slots.metrics.pill_padding;
     let height = preferred.height;
     // A narrower pill can wrap. Reserve an extra line when finding its slot.
-    let tall = 2.0 * height - slots.metrics.pill_padding;
+    let tall = 2.0 * height - padding;
     let cards: Vec<_> = [
         Group::YourRows,
         Group::TheirRows,
@@ -344,18 +351,21 @@ fn pill_slot(scene: &PlacementScene, slots: &PromptSlots, preferred: Rect, neede
             .filter(|&top| top >= slots.clearance.y && top + height <= slots.strip_top()),
     );
     tops.sort_by(|a, b| (a - preferred.y).abs().total_cmp(&(b - preferred.y).abs()));
-    let full_width = tops.into_iter().map(|y| {
+    let full_width = tops.into_iter().filter_map(|y| {
         let in_band = y < band.y + band.height && y + height > band.y;
+        if in_band && preferred.width - 2.0 * padding < word_width {
+            return None;
+        }
         let bounds = if in_band {
             Rect { y, ..preferred }
         } else {
             rect(slots.bar.x, y, slots.bar.width, height)
         };
         let high = if bounds.width >= needed { height } else { tall };
-        Candidate {
+        Some(Candidate {
             bounds,
             clearance: rect(slots.bar.x, y - gap, slots.bar.width, high + 2.0 * gap),
-        }
+        })
     });
 
     let end = preferred.x + preferred.width;
@@ -371,9 +381,13 @@ fn pill_slot(scene: &PlacementScene, slots: &PromptSlots, preferred: Rect, neede
     let room = [((right + gap).max(start), end), (start, left - gap)];
     let beside = room
         .into_iter()
-        .filter(|(left, right)| right - left >= slots.metrics.button_min_width)
+        .filter(|(left, right)| {
+            let width = right - left;
+            width >= slots.metrics.button_min_width && width - 2.0 * padding >= word_width
+        })
         .map(|(left, right)| {
-            let bounds = rect(left, preferred.y, right - left, height);
+            let width = right - left;
+            let bounds = rect(left, preferred.y, width, height);
             let clearance = inset(
                 Rect {
                     height: tall,
