@@ -101,13 +101,13 @@ pub fn card_button<'a>(
     });
     let caption_above = (upper > 0.0).then(|| {
         column()
-            .height(upper * scale)
+            .min_height(upper * scale)
             .justify_content(Justify::End)
             .align_items(Align::Center)
             .children(captions.into_iter().flatten().map(|(heading, detail)| {
                 let line = |words: &str, style| {
                     let mut label = caption_text(words, style, share, scale, enabled)
-                        .height(line_height(style) * scale);
+                        .min_height(line_height(style) * scale);
                     label.style.fit = true;
                     label.style.fit_least = least;
                     label

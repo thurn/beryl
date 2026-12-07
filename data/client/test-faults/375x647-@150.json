@@ -127,18 +127,6 @@
       "on-screen": 1,
       "text-fits": 1
     },
-    "client:story/game_hud/choose-impending-phone/you/375x647/@150": {
-      "text-fits": 1,
-      "text-overlap": 1
-    },
-    "client:story/game_hud/choose-improvise-phone/you/375x647/@150": {
-      "text-fits": 2,
-      "text-overlap": 1
-    },
-    "client:story/game_hud/choose-kicker-phone/you/375x647/@150": {
-      "text-fits": 2,
-      "text-overlap": 1
-    },
     "client:story/game_hud/choose-repeated-modes-phone/you/375x647/@150": {
       "reachable": 1
     },
@@ -178,27 +166,7 @@
     "client:table-stack/you/375x647/@150": {
       "text-fits": 1
     },
-    "client:terminus/as-the-first-card-brainstorm-draws-on-the-opponents-turn-ask-4/you/375x647/@150": {
-      "text-fits": 2,
-      "text-overlap": 1
-    },
-    "client:terminus/cast-for-its-miracle-cost-as-the-first-draw-ask-1/you/375x647/@150": {
-      "text-fits": 2,
-      "text-overlap": 1
-    },
-    "client:terminus/drawn-first-and-not-revealed-stays-in-hand-yes-0/you/375x647/@150": {
-      "text-fits": 2,
-      "text-overlap": 1
-    },
     "client:undercity-sewers/surveil-puts-the-top-card-into-the-graveyard-0/you/375x647/@150": {
-      "text-overlap": 1
-    },
-    "client:ways-daze/you/375x647/@150": {
-      "text-fits": 1,
-      "text-overlap": 1
-    },
-    "client:ways-force-of-will/you/375x647/@150": {
-      "text-fits": 1,
       "text-overlap": 1
     }
   }
