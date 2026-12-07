@@ -225,7 +225,8 @@ def test_engine_bins_uses_crate_lib_and_omits_non_compile_inputs() -> None:
 def test_iroh_family_scopes_inputs_to_beryl_link_iroh() -> None:
     """`[family.iroh]` lists and runs only `beryl_link_iroh`, so its inputs must name
     `crate:beryl_link_iroh` rather than `crate-closure` (which expands across every crate in
-    reached workspaces and triggers `[product.iroh-tests]` builds on unrelated edits)."""
+    reached workspaces and triggers `[product.iroh-tests]` builds on unrelated edits).
+    """
     manifest = tomllib.loads((REPO / "ignite" / "checks" / "rest.toml").read_text())
     family_inputs = manifest["family"]["iroh"]["inputs"]
     product_inputs = manifest["product"]["iroh-tests"]["inputs"]
