@@ -15,6 +15,7 @@ mod life;
 mod mana;
 mod opening;
 mod paid_entry;
+mod payments;
 mod protection;
 mod repeats;
 mod sacrifice;

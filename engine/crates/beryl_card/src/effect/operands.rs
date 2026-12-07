@@ -144,6 +144,7 @@ impl Effect {
             Effect::RestartGame { filter } => Operands::NONE.filter(Some(filter)),
             Effect::May { player, .. }
             | Effect::MayPayCounters { player, .. }
+            | Effect::MayPay { player, .. }
             | Effect::ForEachPlayer {
                 players: player, ..
             }

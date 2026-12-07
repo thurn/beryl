@@ -433,6 +433,9 @@ purposes! {
     /// color or by paying 2 life." The prompt's cost is the cost, and most is how many of its
     /// symbols are Phyrexian. An answer is a number from 0 up.
     PhyrexianCost = "phyrexian-cost" => Number,
+    /// An optional payment of mana that an effect offers as it resolves (CR 118.12), as
+    /// "you may pay {1}{C}. If you do, ...". The prompt's cost is the mana.
+    MayPay = "may-pay" => YesNo,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

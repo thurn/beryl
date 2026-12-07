@@ -1,6 +1,7 @@
-//! Neighbours of instructions that give or spend a player's counters.
+//! Neighbours of instructions that give a player counters or offer a payment of counters or
+//! mana.
 
-use beryl_card::Effect;
+use beryl_card::{Effect, ManaCost};
 
 use super::super::super::Kind;
 use super::super::super::costs::unsigned;
@@ -50,6 +51,21 @@ pub(super) fn player_counters(effect: Effect, add: &mut impl FnMut(Kind, String,
                 );
             }
         }
-        _ => unreachable!("only instructions about counters on players"),
+        Effect::MayPay { player, cost } => {
+            for (name, player) in chooser(player) {
+                add(Kind::EffectPlayers, name, Effect::MayPay { player, cost });
+            }
+            for generic in unsigned(cost.generic) {
+                add(
+                    Kind::Amount,
+                    format!("generic {generic}"),
+                    Effect::MayPay {
+                        player,
+                        cost: ManaCost { generic, ..cost },
+                    },
+                );
+            }
+        }
+        _ => unreachable!("only instructions about counters on players or optional payments"),
     }
 }

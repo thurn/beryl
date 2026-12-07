@@ -173,7 +173,9 @@ fn payments<L: Layout>(s: &State<L>, t: &GameTable, d: &Decision<L>) -> Vec<Vec<
                     plan: Some(plan.into()),
                     ..Payment::default()
                 },
-                (DecisionKind::YesNo, Opt::Yes) if d.prompt.purpose == Purpose::UnlessPays => {
+                (DecisionKind::YesNo, Opt::Yes)
+                    if matches!(d.prompt.purpose, Purpose::UnlessPays | Purpose::MayPay) =>
+                {
                     return vec![unless_paid(s, t, d, i)];
                 }
                 _ => return Vec::new(),

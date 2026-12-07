@@ -301,6 +301,15 @@ def resolution_skips(
         not following or following[0].purpose != "wish"
     ):
         yield f'setOptionalChoice({player(top["controller"])}, {at}, "No");'
+    # XMage asks whether to pay the mana a "you may pay" offers even of a player who cannot
+    # pay it (`DoIfCostPaid`), where Beryl asks nothing (CR 118.3).
+    may_pay = cards.instruction(name, "MayPay")
+    if (
+        may_pay is not None
+        and may_pay.get("player") == "You"
+        and (not following or following[0].purpose != "may-pay")
+    ):
+        yield f'setOptionalChoice({player(top["controller"])}, {at}, "No");'
     if not cards.search_by_each_player(name):
         return
     if actions and actions[0].get("kind") == "ChooseUpTo":

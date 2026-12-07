@@ -137,6 +137,38 @@ pub(crate) fn may_pay_counters<L: Layout>(
     })
 }
 
+/// The mana an [`Effect::MayPay`] offers: `who` pays `cost` or does not, as the instruction
+/// is reached (see CR 118.12). A player who cannot pay is not asked (see CR 118.3), and one
+/// who says yes may activate mana abilities to pay (see CR 608.2g); both are [`may_pay`]'s.
+/// The outcome records whether they paid, for a following "if you do" or "when you do".
+#[cold]
+#[inline(never)]
+pub(crate) fn may_pay_instruction<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    who: Players,
+    cost: ManaCost,
+) -> Result<Outcome<L>, Stop> {
+    let Some(player) = run.one(who) else {
+        return Ok(Outcome::NOTHING);
+    };
+    let (game, resolution) = run.resolving();
+    let none = Bitboard::EMPTY;
+    if !may_pay(
+        game,
+        resolution,
+        player,
+        cost,
+        Prompt::new(Purpose::MayPay),
+        none,
+    )? {
+        return Ok(Outcome::NOTHING);
+    }
+    Ok(Outcome {
+        did: true,
+        ..Outcome::NOTHING
+    })
+}
+
 /// `player` pays the mana cost `cost`, which they can pay, under the profile's payment rules
 /// (§10): by hand, one source tapped or one floating mana spent with each answer until
 /// nothing is left to pay, or else by one of the whole payments the engine worked out.
@@ -440,6 +472,7 @@ fn discards_of<L: Layout>(
         | Effect::AddCounters { .. }
         | Effect::AddPlayerCounters { .. }
         | Effect::MayPayCounters { .. }
+        | Effect::MayPay { .. }
         | Effect::RemoveCounters { .. }
         | Effect::RemoveAllCounters(_)
         | Effect::DoubleCounters { .. }

@@ -209,7 +209,7 @@ public final class BerylForgeHarness {
         // over by the next step's handler. Any other purpose left over at priority is a choice
         // that no handler took, so the scenario fails instead of Forge's AI answering it.
         private static final Set<String> UNASKED_PURPOSES = Set.of(
-                "attack", "block", "replace", "look", "unless-pays", "color", "choose", "trigger-order",
+                "attack", "block", "replace", "look", "unless-pays", "may-pay", "color", "choose", "trigger-order",
                 "arrange", "may", "sacrifice", "surveil", "retarget", "target", "scry", "fateseal",
                 "search", "miracle", "pile-order", "explore", "resolving-mana-color", "combat-damage");
 

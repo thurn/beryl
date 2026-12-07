@@ -81,7 +81,7 @@ impl Holes<'_> {
                 no: Msg::prompt_explore_no(),
                 ..Said::default()
             },
-            Purpose::UnlessPays | Purpose::PayCounters => Said {
+            Purpose::UnlessPays | Purpose::PayCounters | Purpose::MayPay => Said {
                 title: pay_title(),
                 yes: self.cost.map(Msg::prompt_pay_cost_yes).unwrap_or_default(),
                 no: Msg::prompt_decline(),

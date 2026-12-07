@@ -16,6 +16,7 @@ impl Effect {
             Effect::May { .. }
             | Effect::Unless { .. }
             | Effect::MayPayCounters { .. }
+            | Effect::MayPay { .. }
             | Effect::Discard { .. }
             | Effect::DiscardUpTo { .. }
             | Effect::Scry { .. }
@@ -201,6 +202,7 @@ impl Effect {
             | Effect::May { .. }
             | Effect::Unless { .. }
             | Effect::MayPayCounters { .. }
+            | Effect::MayPay { .. }
             | Effect::ForEachPlayer { .. }
             | Effect::ForEachObject { .. }
             | Effect::Repeat { .. }

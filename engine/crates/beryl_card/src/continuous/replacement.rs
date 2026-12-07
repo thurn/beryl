@@ -493,6 +493,7 @@ impl ChosenKind {
             | Purpose::Miracle
             | Purpose::Explore
             | Purpose::PayCounters
+            | Purpose::MayPay
             | Purpose::UnlessPays
             | Purpose::UnlessPaysLife
             | Purpose::PayLife

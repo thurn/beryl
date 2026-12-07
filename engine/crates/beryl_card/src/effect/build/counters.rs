@@ -69,3 +69,9 @@ pub const fn may_pay_counters(player: Players, kind: CounterKind, count: u8) -> 
         count,
     }
 }
+
+/// [`Effect::MayPay`]: "[player] may pay [cost]". Follow it with [`super::if_then`] on
+/// [`super::if_you_do`] for "if you do", or [`super::reflexive`] on it for "when you do".
+pub const fn may_pay(player: Players, cost: crate::ManaCost) -> Effect {
+    Effect::MayPay { player, cost }
+}

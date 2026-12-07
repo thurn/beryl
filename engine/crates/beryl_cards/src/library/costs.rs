@@ -305,3 +305,79 @@ pub const CONVOKED: &[Scenario] = &[
             ME.counters(LOXODON, CounterKind::PlusOne, 0),
         ]),
 ];
+
+const ROD: &str = names::CRYSTAL_ROD;
+/// A blue spell: a 2/1 creature for {1}{U}.
+const BLUE: &str = props::VANILLA.card;
+
+/// Mana an effect offers to take as it resolves ([CR 118.12]): "[A player] may [do
+/// something]. If [that player] [does, doesn't, or can't], [effect]." Crystal Rod's player is
+/// asked whether to pay {1} and gains 1 life only on a yes, paying by tapping a land in the
+/// middle of the resolution ([CR 608.2g]): "If an effect gives a player the option to pay
+/// mana, they may activate mana abilities before taking that action." A player without the
+/// mana is not asked at all ([CR 118.3]): "A player can't pay a cost without having the
+/// necessary resources to pay it fully." The payer is the Rod's controller, whoever cast the
+/// blue spell.
+///
+/// [CR 118.12]: https://yawgatog.com/resources/magic-rules/#R11812
+/// [CR 608.2g]: https://yawgatog.com/resources/magic-rules/#R6082g
+/// [CR 118.3]: https://yawgatog.com/resources/magic-rules/#R1183
+pub const MAY_PAY: &[Scenario] = &[
+    Scenario::new("Mana an effect offers is paid by tapping a land as it resolves")
+        .battlefield(P0, &[ROD, names::ISLAND, names::ISLAND, names::ISLAND])
+        .hand(P0, &[BLUE])
+        .library(P0, &[names::PLAINS])
+        .library(P1, &[names::ISLAND])
+        .actions(&[
+            ME.casts(BLUE),
+            ME.deciding(DecisionKind::YesNo, 2),
+            ME.yes(),
+            Resolve,
+            ME.life(21),
+            ME.tapped(names::ISLAND, 3),
+            ME.controls(BLUE, 1),
+        ]),
+    Scenario::new("Mana an effect offers can be declined")
+        .battlefield(P0, &[ROD, names::ISLAND, names::ISLAND, names::ISLAND])
+        .hand(P0, &[BLUE])
+        .library(P0, &[names::PLAINS])
+        .library(P1, &[names::ISLAND])
+        .actions(&[
+            ME.casts(BLUE),
+            ME.no(),
+            Resolve,
+            ME.life(20),
+            ME.tapped(names::ISLAND, 2),
+            ME.controls(BLUE, 1),
+        ]),
+    Scenario::new("A player without the mana an effect offers is not asked")
+        .battlefield(P0, &[ROD, names::ISLAND, names::ISLAND])
+        .hand(P0, &[BLUE])
+        .library(P0, &[names::PLAINS])
+        .library(P1, &[names::ISLAND])
+        .actions(&[
+            ME.casts(BLUE),
+            Resolve,
+            ME.life(20),
+            ME.tapped(names::ISLAND, 2),
+            Resolve,
+            ME.controls(BLUE, 1),
+        ]),
+    Scenario::new("The controller of the effect pays when an opponent casts the spell")
+        .battlefield(P0, &[ROD, names::ISLAND])
+        .battlefield(P1, &[names::ISLAND, names::ISLAND])
+        .hand(P1, &[BLUE])
+        .library(P0, &[names::PLAINS])
+        .library(P1, &[names::PLAINS])
+        .at(2, P1, TurnStep::PrecombatMain)
+        .actions(&[
+            THEM.casts(BLUE),
+            ME.deciding(DecisionKind::YesNo, 2),
+            ME.yes(),
+            Resolve,
+            ME.life(21),
+            THEM.life(20),
+            ME.tapped(names::ISLAND, 1),
+            THEM.controls(BLUE, 1),
+        ]),
+];

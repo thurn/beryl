@@ -81,6 +81,7 @@ mod library;
 mod life_costs;
 mod life_lost;
 mod many_layers;
+mod may_pay;
 mod miracle;
 mod modal;
 mod mulligan;

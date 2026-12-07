@@ -328,6 +328,10 @@ impl Ctx {
                     super::counter_payment(kind, count)
                 })]
             }
+            Effect::MayPay { player, cost } => {
+                self.may = true;
+                vec![self.clause(player, ("pay", "pays"), |_| super::words::mana_text(cost))]
+            }
             Effect::RemoveCounters {
                 objects,
                 kind,

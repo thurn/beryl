@@ -7,7 +7,7 @@ use crate::definition::CardDef;
 use crate::filter::Filter;
 use crate::ids::{TurnPhase, Zone};
 use crate::index::{AbilityIx, ExceptIx};
-use crate::mana::{ManaColor, ManaSet};
+use crate::mana::{ManaColor, ManaCost, ManaSet};
 use crate::prompt::Prompt;
 
 use crate::effect::{
@@ -217,13 +217,13 @@ pub enum Effect {
         count: Amount,
     },
     /// "Return [objects] to their owners' hands"
-    /// ([CR 400.3](https://yawgatog.com/resources/magic-rules/#R4003)): "If an object would
-    /// go to any library, graveyard, or hand other than its owner's, it goes to its owner's
+    /// ([CR 400.3](https://yawgatog.com/resources/magic-rules/#R4003)): "If an object would go to
+    /// any library, graveyard, or hand other than its owner's, it goes to its owner's
     /// corresponding zone."
     ReturnToHand(Objects),
-    /// "Put [objects] into their owners' graveyards" (CR 400.3), from wherever they are, by
-    /// no keyword action: a card put there from exile was not destroyed, sacrificed, milled
-    /// or discarded.
+    /// "Put [objects] into their owners' graveyards" (CR 400.3), from wherever they are, by no
+    /// keyword action: a card put there from exile was not destroyed, sacrificed, milled or
+    /// discarded.
     PutIntoGraveyard(Objects),
     /// "Return [cards] to the battlefield under their owners' control", from whatever zone each is
     /// in ([CR 110.2a](https://yawgatog.com/resources/magic-rules/#R1102a)): "If an effect
@@ -393,9 +393,9 @@ pub enum Effect {
     /// the player wins the flip. Otherwise, the player loses the flip." Whether they won is what
     /// [`Condition::WonFlip`] then reads.
     FlipCoin(Players),
-    /// "Players play a Magic subgame, using their libraries as their decks." The players
-    /// who did not win are available to the next instruction as [`Players::SubgameNonwinners`].
-    /// Under [CR 730.1a](https://yawgatog.com/resources/magic-rules/#R7301a), "The main game is
+    /// "Players play a Magic subgame, using their libraries as their decks." The players who did
+    /// not win are available to the next instruction as [`Players::SubgameNonwinners`]. Under
+    /// [CR 730.1a](https://yawgatog.com/resources/magic-rules/#R7301a), "The main game is
     /// temporarily discontinued while the subgame is in progress. It resumes when the subgame
     /// ends."
     Subgame,
@@ -452,9 +452,8 @@ pub enum Effect {
         attacking: Players,
     },
     /// "[Player] creates [count] tokens that are copies of [object]"
-    /// ([CR 707.2](https://yawgatog.com/resources/magic-rules/#R7072)): "When copying an
-    /// object, the copy acquires the copiable values of the original object's
-    /// characteristics".
+    /// ([CR 707.2](https://yawgatog.com/resources/magic-rules/#R7072)): "When copying an object,
+    /// the copy acquires the copiable values of the original object's characteristics".
     /// A target the effect has moved is copied as it last was
     /// ([CR 608.2h](https://yawgatog.com/resources/magic-rules/#R6082h)): "the effect uses
     /// the object's last known information."
@@ -514,10 +513,9 @@ pub enum Effect {
     /// number of a kind of counters on a player or permanent, give that player or permanent as
     /// many of those counters as that player or permanent already has."
     DoubleCounters { objects: Objects, kind: CounterKind },
-    /// "[Player] adds [mana]"
-    /// ([CR 106.3](https://yawgatog.com/resources/magic-rules/#R1063)): "A spell or ability
-    /// that produces mana instructs a player to add that mana." Where the set has several
-    /// kinds, the player chooses one of them.
+    /// "[Player] adds [mana]" ([CR 106.3](https://yawgatog.com/resources/magic-rules/#R1063)): "A
+    /// spell or ability that produces mana instructs a player to add that mana." Where the set has
+    /// several kinds, the player chooses one of them.
     AddMana { player: Players, mana: ManaSet },
     /// "[Player] adds [amount] mana of [kind]", by a spell or an ability that is no mana
     /// ability, as "add an amount of {C} equal to that spell's mana value"
@@ -732,10 +730,9 @@ pub enum Effect {
     /// "An effect may state that a player loses the game."
     LoseGame(Players),
     /// "You control [player] during that player's next turn"
-    /// ([CR 724.1](https://yawgatog.com/resources/magic-rules/#R7241)): "Some cards allow a
-    /// player to control another player during that player's next turn. This effect applies
-    /// to the next turn that the affected player actually takes." "You" is the controller of
-    /// what is resolving.
+    /// ([CR 724.1](https://yawgatog.com/resources/magic-rules/#R7241)): "Some cards allow a player
+    /// to control another player during that player's next turn. This effect applies to the
+    /// next turn that the affected player actually takes." "You" controls what is resolving.
     ControlPlayer(Players),
     /// "[Player] takes an extra turn after this one"
     /// ([CR 500.7](https://yawgatog.com/resources/magic-rules/#R5007)): "Some effects can give
@@ -790,6 +787,9 @@ pub enum Effect {
         kind: CounterKind,
         count: u8,
     },
+    /// "[Player] may pay [cost]" as it resolves (see CR 118.12, CR 118.3 and CR 608.2g). A
+    /// payment sets [`Condition::Did`] for a following "if you do" or "when you do".
+    MayPay { player: Players, cost: ManaCost },
     /// "[Player] discards [count] cards at random" (see CR 701.9b).
     DiscardAtRandom { player: Players, count: Amount },
     /// "[Player] shuffles their library" (see CR 701.24a).

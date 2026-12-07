@@ -88,6 +88,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::AddCounters { .. }
         | Effect::AddPlayerCounters { .. }
         | Effect::MayPayCounters { .. }
+        | Effect::MayPay { .. }
         | Effect::RemoveCounters { .. }
         | Effect::RemoveAllCounters(_)
         | Effect::DoubleCounters { .. }

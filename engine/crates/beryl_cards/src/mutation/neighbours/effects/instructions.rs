@@ -487,7 +487,7 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                 );
             }
         }
-        Effect::AddPlayerCounters { .. } | Effect::MayPayCounters { .. } => {
+        Effect::AddPlayerCounters { .. } | Effect::MayPayCounters { .. } | Effect::MayPay { .. } => {
             counters::player_counters(*effect, &mut add);
         }
         Effect::AddCounters {
