@@ -411,7 +411,8 @@ impl Drop for Telemetry {
 fn destination_on(urls: &Urls, kind: Kind) -> bool {
     match kind {
         Kind::Analytics => urls.analytics_on(),
-        Kind::Envelope | Kind::Minidump => urls.sentry().is_some(),
+        Kind::Envelope => urls.sentry().is_some(),
+        Kind::Minidump => minidump::CAPTURE_SUPPORTED && urls.sentry().is_some(),
         Kind::Replay | Kind::Bundle => urls.worker_on(),
     }
 }

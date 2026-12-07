@@ -175,6 +175,12 @@ client_workspace_hack.workspace = true
 beryl_host = { path = "../beryl_host", features = ["default", "drive", "headless", "winit"] }
 # Matches the workspace's features so subset test builds reuse client/target.
 game_play = { workspace = true, features = ["driver"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+# The writer's format types and codec replace hard-coded offsets in the native crash tests.
+minidump-common = "0.26.1"
+scroll = "0.12.0"
+
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dev-dependencies]
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["CALayer", "CAMetalLayer"] }
 

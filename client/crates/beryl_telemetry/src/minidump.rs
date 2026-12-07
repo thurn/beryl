@@ -5,10 +5,10 @@
 //! [`MONITOR_FLAG`] and the path of a local socket, and connects to it. The monitor runs
 //! [`serve`], and the app attaches a crash handler with [`Telemetry::watch_native_crashes`].
 //! When the app faults, its handler asks the monitor to write the crashed process's minidump.
-//! The monitor writes it to the spool as a [`Kind::Minidump`] item, through the same daily limit
-//! as the panic reports, and exits. It also exits when the app's connection closes, whether the
-//! app exited or died without a dump, and when no app connects to it within
-//! [`CONNECT_DEADLINE`].
+//! On macOS the monitor rebuilds the dump from symbolication fields before spooling it, through
+//! the same daily limit as the panic reports, and exits. It also exits when the app's connection
+//! closes or when no app connects within [`CONNECT_DEADLINE`]. Only macOS enables native capture
+//! and upload.
 //!
 //! The monitor learns what to write from a message the app sends at start and again whenever it
 //! changes ([`Watch::update`]): the data folder, the consent, the Sentry DSN and the item's
@@ -21,6 +21,8 @@
 
 #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 mod native;
+#[cfg(target_os = "macos")]
+mod sanitize;
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -30,6 +32,8 @@ use serde::{Deserialize, Serialize};
 
 #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 pub use self::native::{Watch, serve};
+#[cfg(target_os = "macos")]
+use self::sanitize::macos as sanitized;
 #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 use crate::consent::Consent;
 use crate::spool::{Headers, Item};
@@ -45,6 +49,14 @@ pub const FILE_FIELD: &str = "upload_file_minidump";
 
 /// How long the monitor waits for the app to connect before it exits.
 pub const CONNECT_DEADLINE: Duration = Duration::from_secs(10);
+
+/// The platforms whose native dump format we can reduce to symbolication fields.
+pub(crate) const CAPTURE_SUPPORTED: bool = cfg!(target_os = "macos");
+
+#[cfg(not(target_os = "macos"))]
+fn sanitized(_dump: &[u8]) -> Option<Vec<u8>> {
+    None
+}
 
 /// The kind of the one message the app sends the monitor: its [`MonitorState`] as JSON.
 #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
@@ -133,8 +145,12 @@ impl Sender for Minidump {
         let Some(dsn) = urls.sentry() else {
             return Outcome::Hold;
         };
+        // An earlier build can have left an unsanitized dump in the spool.
+        let Some(dump) = sanitized(&item.body) else {
+            return Outcome::Invalid("the minidump could not be sanitized".to_owned());
+        };
         let boundary = boundary();
-        let body = multipart(&boundary, &fields(&item.headers), &item.body);
+        let body = multipart(&boundary, &fields(&item.headers), &dump);
         outcome(
             self.0
                 .post(dsn.minidump_url)
@@ -227,6 +243,7 @@ pub fn socket_path() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Kind;
 
     #[test]
     fn a_form_carries_each_tag_and_the_dump() {
@@ -254,5 +271,22 @@ mod tests {
     #[test]
     fn the_socket_path_fits_a_unix_socket() {
         assert!(socket_path().as_os_str().len() < 104);
+    }
+
+    #[test]
+    fn the_sender_discards_a_dump_it_cannot_sanitize() {
+        let sender = Minidump(crate::uploader::agent());
+        let item = Item {
+            kind: Kind::Minidump,
+            unix_ms: 0,
+            path: PathBuf::new(),
+            headers: Headers::new(),
+            body: b"MDMP\x00\x01".to_vec(),
+        };
+        let urls = Urls {
+            sentry_dsn: "http://key@127.0.0.1:9/1".to_owned(),
+            ..Urls::none()
+        };
+        assert!(matches!(sender.send(&item, &urls), Outcome::Invalid(_)));
     }
 }

@@ -35,6 +35,14 @@ impl Fault {
 pub fn fault(fault: Fault) -> ! {
     match fault {
         Fault::Null => {
+            // The dump writer can read this stack slot while the child is faulting.
+            if let Ok(marker) = std::env::var("BERYL_CRASH_TEST_STACK") {
+                let mut stack = [0; 64];
+                for (byte, marker) in stack.iter_mut().zip(marker.bytes()) {
+                    *byte = marker;
+                }
+                std::hint::black_box(&mut stack);
+            }
             let pointer = std::hint::black_box(std::ptr::null_mut::<u64>());
             #[expect(unsafe_code, reason = "the write through a null pointer is the test")]
             unsafe {

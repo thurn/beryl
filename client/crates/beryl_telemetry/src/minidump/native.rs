@@ -17,7 +17,7 @@ use crash_handler::{CrashEventResult, CrashHandler, make_crash_event};
 use minidumper::{Client, LoopAction, MinidumpBinary, Server, ServerHandler, SocketName};
 use serde_json::json;
 
-use super::{CONNECT_DEADLINE, MONITOR_FLAG, MonitorState, STATE_MESSAGE, socket_path};
+use super::{CONNECT_DEADLINE, MONITOR_FLAG, MonitorState, STATE_MESSAGE, sanitized, socket_path};
 use crate::journal::{self, Journal, Level};
 use crate::spool::Kind;
 use crate::{Inner, Options, Telemetry, destination_on, lock};
@@ -291,9 +291,14 @@ impl Monitor {
 impl ServerHandler for Monitor {
     fn create_minidump_file(&self) -> Result<(File, PathBuf), std::io::Error> {
         let held = lock(&self.state);
-        let Some((state, _)) = held.as_ref() else {
+        let Some((state, inner)) = held.as_ref() else {
             return Err(std::io::Error::other("the app sent no state"));
         };
+        if !state.consent().may_write(Kind::Minidump)
+            || !destination_on(&inner.urls, Kind::Minidump)
+        {
+            return Err(std::io::Error::other("native crash collection is disabled"));
+        }
         let path = Self::dump_path(state);
         if let Some(folder) = path.parent() {
             std::fs::create_dir_all(folder)?;
@@ -310,9 +315,16 @@ impl ServerHandler for Monitor {
                     .map_or_else(|| std::fs::read(&binary.path), Ok);
                 drop(binary.file);
                 let _ = std::fs::remove_file(&binary.path);
-                bytes.map_err(|error| error.to_string())
+                bytes.map_err(|error| error.to_string()).and_then(|raw| {
+                    sanitized(&raw).ok_or_else(|| "the minidump could not be sanitized".to_owned())
+                })
             }
-            Err(error) => Err(error.to_string()),
+            Err(error) => {
+                if let Some((state, _)) = held.as_ref() {
+                    let _ = std::fs::remove_file(Self::dump_path(state));
+                }
+                Err(error.to_string())
+            }
         };
         match (written, held.as_ref()) {
             (Ok(bytes), Some((state, inner))) => {
