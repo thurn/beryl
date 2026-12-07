@@ -91,3 +91,21 @@ gungraun = "gungraun-runner 0.20.0"
 
 [profile.m-cf83bfb6.limits]
 instructions = 335_708_972
+
+# Multivac, counting in an aarch64 Lima guest. Two runs at this revision measured 335,708,972
+# instructions (the old glibc bar was 346,335,869, before the benchmark build changed to static
+# musl `aarch64-unknown-linux-musl` with Rust's self-contained linking).
+[profile.m-2c8c786b]
+revision = "03804cefba94d45fe61dd9993dd56c500f9bd894"
+fixture = "wu-control-rollout-and-present-cost/v1"
+
+[profile.m-2c8c786b.runtime]
+backend = "lima"
+guest = "ubuntu 26.04"
+arch = "aarch64"
+valgrind = "valgrind-3.26.0"
+rustc = "rustc 1.98.1 (48a229cea 2026-09-01)"
+gungraun = "gungraun-runner 0.20.0"
+
+[profile.m-2c8c786b.limits]
+instructions = 335_708_972

@@ -339,7 +339,7 @@ the Callgrind `Ir` counts agree. For a new profile, record that count under
 rules in `count-gate.toml` before changing its bar. Record the full revision,
 fixture ID and observed runtime in the profile. The initial bars were
 378,137,522 on ARM64 Lima and 436,580,889 on x86-64 WSL. Multivac (`m-2c8c786b`,
-ARM64 Lima) has its own profile, measured twice at 346,335,869. Its runtime
+ARM64 Lima) has its own profile, measured twice at 335,708,972. Its runtime
 matches Jarvis's, but the two bars were taken at different revisions, so neither
 stands in for the other.
 
