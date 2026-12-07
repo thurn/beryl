@@ -29,6 +29,15 @@ pub fn counter<L: Layout>(game: &mut Game<'_, L>, spell: Spell<L>, to: Zone) -> 
     {
         return Ok(false);
     }
+    let spell = if L::Batch::SUPPORTED {
+        let slot =
+            crate::objects::copy::peel_spell_copy(game.state, game.table, game.sink, spell.slot())?;
+        game.state
+            .spell(game.state.object_ref(slot))
+            .expect("a spell on the stack")
+    } else {
+        spell
+    };
     let Some(entry) = game.state.take_off_stack(game.table, game.sink, spell)? else {
         return Ok(false);
     };

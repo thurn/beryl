@@ -3,9 +3,17 @@
 //!
 //! Implements: none. Resolves batched stack entries under the rules declared by its parent module.
 
+mod sequence;
+
+pub(crate) use sequence::ability_mutates_self;
+use sequence::{
+    amount_is_invariant, condition_is_invariant, mutates_self, resolve_sequence,
+    resolve_this_copiable,
+};
+
 use beryl_card::{
-    Ability, AbilityKind, Amount, Behavior, Comparison, Condition, CounterKind, Effect, Keywords,
-    Objects, Recipients, TriggerEvent, Types, Zone as CardZone,
+    Ability, AbilityKind, Behavior, CounterKind, Effect, Keywords, Objects, Recipients,
+    TriggerEvent, Types,
 };
 use beryl_kernel::format::SimultaneousDraws;
 use beryl_kernel::stacks::{MAX_MULTIPLICITY, TriggerBatch as _};
@@ -13,18 +21,18 @@ use beryl_kernel::{Number as _, UnsignedNumber as _};
 
 use crate::actions::mill;
 use crate::additions::Addition;
+use crate::casting;
 use crate::combat::damage;
 use crate::continuous::rule_change;
-use crate::filter::Filter;
 use crate::fixed::Full;
 use crate::game::{Game, life};
-use crate::interpret::{self, Run, Scene};
+use crate::interpret::{self, Run};
 use crate::layout::{Layout, Queue};
 use crate::query::Copiable;
-use crate::replacement::event::{Event, EventKind, Recipient, ReplacementKind, Sink};
+use crate::replacement::event::{Event, EventKind, Reason, Recipient, ReplacementKind, Sink};
 use crate::resolution::Resolution;
-use crate::stack::resolve::{condition_fails, legal_targets};
-use crate::state::{StackEntry, StackItem, State, TargetPlaces};
+use crate::stack::resolve::{condition_fails, finish_spell, legal_targets, mutating};
+use crate::state::{StackEntry, StackItem, State, TargetPlaces, Zone};
 use crate::table::GameTable;
 use crate::zones::tokens::{self, TokenEntry};
 use crate::zones::{counters, drawing};
@@ -47,6 +55,10 @@ pub(super) enum BatchOutcome {
 /// - Everything else returns [`BatchOutcome::PeelOne`] for per-copy resolution.
 #[cold]
 #[inline(never)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads the resolving spell's face to check instant/sorcery and mutate status"
+)]
 pub(super) fn try_resolve<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
@@ -57,10 +69,19 @@ pub(super) fn try_resolve<L: Layout>(
         return Ok(BatchOutcome::PeelOne);
     };
     let entry = s.stack().last().expect("a batched stack entry").clone();
-    if entry.spell().is_some()
-        || ability.kind() != AbilityKind::Triggered
-        || ability.modes().is_some()
-    {
+    let is_spell = entry.spell().is_some();
+    if ability.modes().is_some() {
+        return Ok(BatchOutcome::PeelOne);
+    }
+    if is_spell {
+        let face = t.def(entry.card()).face(entry.face());
+        if ability.kind() != AbilityKind::Spell
+            || !face.is_instant_or_sorcery()
+            || mutating(face, &entry)
+        {
+            return Ok(BatchOutcome::PeelOne);
+        }
+    } else if ability.kind() != AbilityKind::Triggered {
         return Ok(BatchOutcome::PeelOne);
     }
     let legal = legal_targets(s, t, &entry, ability);
@@ -68,14 +89,17 @@ pub(super) fn try_resolve<L: Layout>(
     if !entry.targets.is_empty() && legal.is_empty() {
         let _ = s.pop_resolving_entry(t);
         sink.enter_resolution(|| s.stack().len());
-        finish_batch(s, sink, true);
+        if is_spell {
+            casting::leave_stack(s, t, sink, &entry, Zone::Graveyard, Reason::Resolve)?;
+        }
+        finish_batch(s, t, sink, &entry, true)?;
         return Ok(BatchOutcome::Resolved);
     }
     // see CR 603.4: if the intervening "if" condition no longer holds, the whole batch does nothing.
     if condition_fails(s, t, &entry, ability) {
         let _ = s.pop_resolving_entry(t);
         sink.enter_resolution(|| s.stack().len());
-        finish_batch(s, sink, true);
+        finish_batch(s, t, sink, &entry, true)?;
         return Ok(BatchOutcome::Resolved);
     }
     let Behavior::Data(effect) = ability.body() else {
@@ -83,7 +107,7 @@ pub(super) fn try_resolve<L: Layout>(
     };
 
     // 1. Per-member self-mutating triggers (e.g., Prowess on stacked Monk tokens).
-    if entry.batch.per_member() && mutates_self(effect) {
+    if !is_spell && entry.batch.per_member() && mutates_self(effect) {
         return resolve_per_member_self(s, t, sink, entry, ability, legal);
     }
 
@@ -159,13 +183,13 @@ fn resolve_per_member_self<L: Layout>(
     if game.state.outcome().is_some() {
         return Ok(BatchOutcome::Resolved);
     }
-    finish_batch(game.state, game.sink, popped);
+    finish_batch(game.state, t, game.sink, &resolution.entry, popped)?;
     Ok(BatchOutcome::Resolved)
 }
 
 /// Runs a read-only evaluation closure against a temporary [`Run`] scoped to `s` and `sink`,
 /// releasing the mutable borrows of `s` and `sink` as soon as the closure returns.
-fn with_run<L: Layout, R>(
+pub(super) fn with_run<L: Layout, R>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
@@ -210,7 +234,7 @@ fn resolve_linear<L: Layout>(
         let Some(branch) = (if holds { Some(*then) } else { *otherwise }) else {
             let _ = s.pop_resolving_entry(t);
             sink.enter_resolution(|| s.stack().len());
-            finish_batch(s, sink, true);
+            finish_batch(s, t, sink, entry, true)?;
             return Ok(BatchOutcome::Resolved);
         };
         if !condition_is_invariant(s, t, entry, condition, branch) {
@@ -248,7 +272,7 @@ fn resolve_linear<L: Layout>(
                     }
                 }
             }
-            finish_batch(s, sink, true);
+            finish_batch(s, t, sink, entry, true)?;
             Ok(BatchOutcome::Resolved)
         }
 
@@ -267,7 +291,7 @@ fn resolve_linear<L: Layout>(
                 let _ = s.pop_resolving_entry(t);
                 sink.enter_resolution(|| s.stack().len());
                 crate::coverage::hit(ability);
-                finish_batch(s, sink, true);
+                finish_batch(s, t, sink, entry, true)?;
                 return Ok(BatchOutcome::Resolved);
             }
             // Short-circuit as soon as any affected player hits <= 0 life (see CR 704.5a).
@@ -302,7 +326,7 @@ fn resolve_linear<L: Layout>(
                     }
                 }
             }
-            finish_batch(s, sink, popped);
+            finish_batch(s, t, sink, entry, popped)?;
             Ok(BatchOutcome::Resolved)
         }
 
@@ -334,7 +358,7 @@ fn resolve_linear<L: Layout>(
                 let _ = s.pop_resolving_entry(t);
                 sink.enter_resolution(|| s.stack().len());
                 crate::coverage::hit(ability);
-                finish_batch(s, sink, true);
+                finish_batch(s, t, sink, entry, true)?;
                 return Ok(BatchOutcome::Resolved);
             }
             let source = source.expect("checked above");
@@ -410,7 +434,7 @@ fn resolve_linear<L: Layout>(
                     }
                 }
             }
-            finish_batch(s, sink, popped);
+            finish_batch(s, t, sink, entry, popped)?;
             Ok(BatchOutcome::Resolved)
         }
 
@@ -439,7 +463,7 @@ fn resolve_linear<L: Layout>(
                     counters::add(&mut game, perm, kind, total_count, true)?;
                 }
             }
-            finish_batch(s, sink, true);
+            finish_batch(s, t, sink, entry, true)?;
             Ok(BatchOutcome::Resolved)
         }
 
@@ -473,7 +497,7 @@ fn resolve_linear<L: Layout>(
                     tokens::create(&mut game, p, what, total_count, TokenEntry::default())?;
                 }
             }
-            finish_batch(s, sink, true);
+            finish_batch(s, t, sink, entry, true)?;
             Ok(BatchOutcome::Resolved)
         }
 
@@ -517,7 +541,7 @@ fn resolve_linear<L: Layout>(
                     tokens::create(&mut game, p, what, total_count, TokenEntry::default())?;
                 }
             }
-            finish_batch(s, sink, true);
+            finish_batch(s, t, sink, entry, true)?;
             Ok(BatchOutcome::Resolved)
         }
 
@@ -546,7 +570,7 @@ fn resolve_linear<L: Layout>(
                     }
                 }
             }
-            finish_batch(s, sink, true);
+            finish_batch(s, t, sink, entry, true)?;
             Ok(BatchOutcome::Resolved)
         }
 
@@ -571,7 +595,7 @@ fn resolve_linear<L: Layout>(
                 let _ = s.pop_resolving_entry(t);
                 sink.enter_resolution(|| s.stack().len());
                 crate::coverage::hit(ability);
-                finish_batch(s, sink, true);
+                finish_batch(s, t, sink, entry, true)?;
                 return Ok(BatchOutcome::Resolved);
             }
             // Short-circuit as soon as the shallowest affected library empties (see CR 704.5b)
@@ -595,8 +619,12 @@ fn resolve_linear<L: Layout>(
                     }
                 }
             }
-            finish_batch(s, sink, popped);
+            finish_batch(s, t, sink, entry, popped)?;
             Ok(BatchOutcome::Resolved)
+        }
+
+        Effect::Sequence(steps) => {
+            resolve_sequence(s, t, sink, entry, ability, legal, steps, count)
         }
 
         _ => Ok(BatchOutcome::PeelOne),
@@ -605,7 +633,7 @@ fn resolve_linear<L: Layout>(
 
 /// Pops the top stack entry if all `count` copies are being resolved (`k == count`), or shrinks
 /// its batch count to `count - k` when short-circuiting early.
-fn pop_or_shrink<L: Layout>(
+pub(super) fn pop_or_shrink<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
@@ -623,49 +651,42 @@ fn pop_or_shrink<L: Layout>(
     }
 }
 
-/// Finishes a batched ability resolution: emits `AbilityFinished`, closes the sink resolution
-/// scope (emitting `StackDeparture` only when the entry was actually popped), settles captured
-/// words, and gives priority to the active player (see CR 117.3b).
-fn finish_batch<L: Layout>(s: &mut State<L>, sink: &mut Sink<L>, popped: bool) {
-    sink.note(Event::AbilityFinished);
+/// Finishes a batched resolution: moves a popped spell to its destination zone, emits
+/// `AbilityFinished` for abilities, closes the sink resolution scope (emitting `StackDeparture`
+/// only when the entry was actually popped), settles captured words, and gives priority to the
+/// active player (see CR 117.3b).
+pub(super) fn finish_batch<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    entry: &StackEntry<L>,
+    popped: bool,
+) -> Result<(), Full> {
+    if entry.spell().is_some() {
+        if popped {
+            finish_spell(s, t, sink, entry, t.def(entry.card()).shape)?;
+        }
+    } else {
+        sink.note(Event::AbilityFinished);
+    }
     if popped {
         sink.resolved();
         s.settle_captured_words();
     }
     s.give_priority(s.turn().active());
-}
-
-/// Whether `amount` does not depend on mutable game state changed by repeated linear resolutions.
-fn amount_is_invariant(amount: &Amount) -> bool {
-    matches!(amount, Amount::Fixed(_) | Amount::X)
-}
-
-/// Resolves the copiable values of `Objects::This` for `Effect::CreateCopies`, falling back to
-/// last-known information when the source has left the battlefield (see CR 608.2h).
-fn resolve_this_copiable<L: Layout>(run: &Run<'_, '_, L>, scene: &Scene<'_, L>) -> Copiable<L> {
-    if let Some(source) = run.resolution().entry.source()
-        && run.state().permanent(source).is_some()
-    {
-        return run.state().copiable(source.slot);
-    }
-    scene
-        .departed_source_copiable()
-        .unwrap_or_else(|| Copiable::of_card(run.resolution().entry.card()))
-}
-
-/// Whether `ability` mutates only `Objects::This`, so triggers from distinct token slots must
-/// keep their own `of.source` instead of coalescing across slots.
-pub(crate) fn ability_mutates_self(ability: &Ability) -> bool {
-    matches!(ability.body(), Behavior::Data(effect) if mutates_self(effect))
+    Ok(())
 }
 
 /// Pops the top stack entry, or peels 1 copy off a batched entry (`count > 1`) when falling back
-/// to per-copy resolution so `count - 1` copies remain on the stack. For a `per_member`
-/// self-mutating trigger peeled to 1 copy, splits 1 token off its stacked source so only that
-/// member is mutated.
+/// to per-copy resolution so `count - 1` copies remain on the stack. For a batched spell copy,
+/// allocates a fresh pool slot via [`crate::objects::copy::peel_spell_copy`] and pops the peeled
+/// copy so `finish_spell` and `enter_battlefield` operate on its own slot without disturbing the
+/// remaining batch. For a `per_member` self-mutating trigger peeled to 1 copy, splits 1 token off
+/// its stacked source so only that member is mutated.
 pub(super) fn pop_or_peel<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
+    sink: &mut Sink<L>,
     ability: Option<&'static Ability>,
 ) -> Result<(StackEntry<L>, crate::state::DamageShares<L>, bool), Full> {
     let (mut entry, shares, popped) = if L::Batch::SUPPORTED
@@ -673,8 +694,14 @@ pub(super) fn pop_or_peel<L: Layout>(
             .last()
             .is_some_and(|entry| entry.batch.count() > 1)
     {
-        let (e, sh) = s.peel_top_resolving_entry();
-        (e, sh, false)
+        if let Some(spell) = s.stack().last().and_then(StackEntry::spell) {
+            let _ = crate::objects::copy::peel_spell_copy(s, t, sink, spell.slot)?;
+            let (e, sh) = s.pop_resolving_entry(t);
+            (e, sh, true)
+        } else {
+            let (e, sh) = s.peel_top_resolving_entry();
+            (e, sh, false)
+        }
     } else {
         let (e, sh) = s.pop_resolving_entry(t);
         (e, sh, true)
@@ -693,97 +720,4 @@ pub(super) fn pop_or_peel<L: Layout>(
         }
     }
     Ok((entry, shares, popped))
-}
-
-/// Whether `effect` mutates only `Objects::This` (the source permanent itself), so a `per_member`
-/// trigger on a token stack applies once to the whole stack when uninterrupted, or once to a
-/// split sub-stack when peeled/interrupted.
-fn mutates_self(effect: &Effect) -> bool {
-    matches!(
-        effect,
-        Effect::Modify {
-            objects: Objects::This,
-            ..
-        } | Effect::AddCounters {
-            objects: Objects::This,
-            ..
-        } | Effect::Tap(Objects::This)
-            | Effect::Untap(Objects::This)
-            | Effect::Destroy {
-                objects: Objects::This,
-                ..
-            }
-            | Effect::Exile(Objects::This)
-            | Effect::Sacrifice(Objects::This)
-    )
-}
-
-/// Whether `condition` is guaranteed to remain unchanged across repeated executions of `branch`.
-///
-/// Covers Scute Swarm's `SIX_OR_MORE_LANDS` check over `CreateCopies(Objects::This)` /
-/// `CreateTokens(Insect)` as well as any permanent-count comparison whose filter cannot match
-/// the tokens created or whose branch does not add or remove permanents.
-#[allow(
-    clippy::wildcard_enum_match_arm,
-    reason = "conservatively returns false for any effect that may alter permanent counts"
-)]
-fn condition_is_invariant<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    entry: &StackEntry<L>,
-    condition: &Condition,
-    branch: &Effect,
-) -> bool {
-    let Condition::Compare(
-        beryl_card::Amount::Count(Objects::All {
-            zone: CardZone::Battlefield,
-            filter,
-        }),
-        Comparison::AtLeast
-        | Comparison::AtMost
-        | Comparison::Equal
-        | Comparison::MoreThan
-        | Comparison::LessThan,
-        beryl_card::Amount::Fixed(_),
-    ) = condition
-    else {
-        return false;
-    };
-    match *branch {
-        Effect::GainLife { .. }
-        | Effect::LoseLife { .. }
-        | Effect::Mill { .. }
-        | Effect::Draw { .. }
-        | Effect::AddCounters { .. }
-        | Effect::DealDamage {
-            to: Recipients::Players(_),
-            ..
-        } => true,
-        Effect::CreateTokens { token, .. } => {
-            let what: Copiable<L> = tokens::predefined(t, token);
-            !filter_may_match_types(filter, what.types(t))
-        }
-        Effect::CreateCopies {
-            of: Objects::This, ..
-        } => {
-            let types = match entry.source() {
-                Some(src) if s.permanent(src).is_some() => s.copiable(src.slot).types(t),
-                _ => Copiable::<L>::of_card(entry.card()).types(t),
-            };
-            !filter_may_match_types(filter, types)
-        }
-        _ => false,
-    }
-}
-
-/// Conservative check: whether a permanent with printed/copiable `types` could match `filter`.
-/// Returns `false` when `filter` requires a type (such as `Types::LAND`) that `types` lacks.
-fn filter_may_match_types(filter: &Filter, types: Types) -> bool {
-    if let Filter::Types(required) = filter {
-        return types.intersects(*required);
-    }
-    if let Filter::All(parts) = filter {
-        return parts.iter().all(|part| filter_may_match_types(part, types));
-    }
-    true
 }

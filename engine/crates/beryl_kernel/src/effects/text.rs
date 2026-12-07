@@ -189,10 +189,13 @@ impl<L: Layout> State<L> {
         let at = if let Some(at) = kept.as_slice().iter().position(|&w| w == words) {
             at
         } else {
+            // Indices 1..=254 name captured sets; 0 is AS_PRINTED and 255 is READ_NOW.
+            if kept.len() >= usize::from(READ_NOW) - 1 {
+                return Err(Full::here());
+            }
             kept.push(words)?;
             kept.len() - 1
         };
-        // A layout that keeps more than 254 sets would name one as AS_PRINTED; none does.
         u8::try_from(at + 1).map_err(|_| Full::here())
     }
 

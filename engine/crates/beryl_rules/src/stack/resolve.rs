@@ -496,7 +496,7 @@ fn run<L: Layout>(
     if answered.open || !answered.record.is_empty() {
         return run_answered(s, t, sink, answers, answered, ability);
     }
-    let (entry, shares, popped) = batch::pop_or_peel(s, t, ability)?;
+    let (entry, shares, popped) = batch::pop_or_peel(s, t, sink, ability)?;
     sink.enter_resolution(|| s.stack().len() - usize::from(!popped));
     body(s, t, sink, answers, entry, ability, shares, popped)
 }
@@ -512,7 +512,7 @@ fn run_answered<L: Layout>(
     ability: Option<&'static Ability>,
 ) -> Result<Option<Decision<L>>, Full> {
     sink.asking.begin(answered.record, answered.open)?;
-    let (entry, shares, popped) = batch::pop_or_peel(s, t, ability)?;
+    let (entry, shares, popped) = batch::pop_or_peel(s, t, sink, ability)?;
     sink.enter_resolution(|| s.stack().len() - usize::from(!popped));
     let scopes = sink.save_scopes();
     let ran = body(s, t, sink, answers, entry, ability, shares, popped);
@@ -634,7 +634,7 @@ fn body<L: Layout>(
 /// is put into its owner's graveyard." A spell that moved itself, as Time Spiral does, has
 /// already left the stack.
 #[inline]
-fn finish_spell<L: Layout>(
+pub(super) fn finish_spell<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
@@ -655,7 +655,7 @@ fn finish_spell<L: Layout>(
 /// spell ability merges it with its target as it resolves ([`beryl_card::Effect::Mutate`]).
 ///
 /// [CR 702.140a]: https://yawgatog.com/resources/magic-rules/#R702140a
-fn mutating<L: Layout>(face: &Face, entry: &StackEntry<L>) -> bool {
+pub(super) fn mutating<L: Layout>(face: &Face, entry: &StackEntry<L>) -> bool {
     !entry.costs().is_empty()
         && (entry.costs().paid(face)).any(|o| matches!(o, CastingOption::Mutate { .. }))
 }

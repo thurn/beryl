@@ -19,7 +19,9 @@
 //! Implements: CR 700.2f, CR 700.2g, CR 707.10
 
 use beryl_card::{Amount, ExceptIx, ModePicks, Objects, Words};
+use beryl_kernel::UnsignedNumber as _;
 use beryl_kernel::memos::Memo;
+use beryl_kernel::stacks::TriggerBatch as _;
 
 use crate::additions::Addition;
 use crate::bitboard::Bitboard;
@@ -34,11 +36,17 @@ use crate::interpret::choices;
 use crate::interpret::{Outcome, Run};
 use crate::layout::{Layout, Queue};
 use crate::query::Copiable;
-use crate::replacement::event::{self, EventKind, Reason};
+use crate::replacement::event::{self, EventKind, Reason, Sink};
 use crate::resolution::Resolution;
 use crate::state::{
-    AbilityTarget, DamageShares, ObjectRef, StackEntry, StackItem, Target, TargetPlace, Zone,
+    AbilityTarget, DamageShares, ObjectRef, StackEntry, StackItem, State, Target, TargetPlace, Zone,
 };
+use crate::table::GameTable;
+
+/// Maximum number of individual retarget prompts offered during a large batched `CopySpell`
+/// before remaining copies keep the original targets in one batched stack entry, preventing
+/// `decisions_per_turn` overflow on huge Storm counts.
+const TARGETED_BATCH_CAP: u64 = 64;
 
 /// [`Effect::CopySpell`](beryl_card::Effect::CopySpell): "Copy [spells] [count] times[, except
 /// ...]. You may choose new targets for the copies" (CR 707.10). Each spell still on the stack
@@ -62,7 +70,7 @@ pub(crate) fn instruction<L: Layout>(
     except: Option<ExceptIx>,
     new_targets: bool,
 ) -> Result<Outcome<L>, Stop> {
-    let count = run.scene().byte_amount(count)?;
+    let count = run.scene().amount(count)?;
     let chosen = run.scene().objects(spells);
     let entry = &run.resolution().entry;
     let controller = entry.controller();
@@ -148,7 +156,7 @@ pub(crate) fn instruction<L: Layout>(
 
 /// How an [`instruction`] makes the copies of each spell it copies.
 struct Copies<L: Layout> {
-    count: u8,
+    count: L::Count,
     controller: Seat,
     addition: Option<Addition<L::Card>>,
     /// The text changes of the spell or ability making the copies, which the exception's
@@ -169,14 +177,122 @@ impl<L: Layout> Copies<L> {
         shares: &DamageShares<L>,
         made: &mut Bitboard<L::Slot>,
     ) -> Result<(), Stop> {
+        let total = self.count.to_u64();
+        if total == 0 {
+            return Ok(());
+        }
         if let Some(addition) = self.addition {
             what = what.with_addition_read(addition, run.game().table, &self.words)?;
         }
-        for _ in 0..self.count {
+        if !L::Batch::SUPPORTED || total == 1 {
+            for _ in 0..total {
+                let (game, resolution) = run.resolving();
+                let mut copy = original.clone();
+                if self.new_targets {
+                    choose_new_targets(game, resolution, self.controller, &mut copy, modes)?;
+                }
+                made.insert(put_copy(
+                    game,
+                    self.controller,
+                    what,
+                    copy,
+                    modes,
+                    shares.clone(),
+                    1,
+                )?);
+            }
+            return Ok(());
+        }
+        if !self.new_targets || original.targets.is_empty() {
+            let (game, _) = run.resolving();
+            made.insert(put_copy(
+                game,
+                self.controller,
+                what,
+                original.clone(),
+                modes,
+                shares.clone(),
+                total,
+            )?);
+            return Ok(());
+        }
+        if total <= TARGETED_BATCH_CAP {
+            return self.make_targeted_small(run, original, what, modes, shares, made, total);
+        }
+        self.make_targeted_large(run, original, what, modes, shares, made, total)
+    }
+
+    /// Creates `total <= TARGETED_BATCH_CAP` targeted copies in `Large`, asking for each copy's
+    /// targets individually while coalescing consecutive identical-target copies into one batch.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "mirrors Copies::make parameters for the small-count targeted loop"
+    )]
+    fn make_targeted_small(
+        &self,
+        run: &mut Run<'_, '_, L>,
+        original: &StackEntry<L>,
+        what: Copiable<L>,
+        modes: ModePicks,
+        shares: &DamageShares<L>,
+        made: &mut Bitboard<L::Slot>,
+        total: u64,
+    ) -> Result<(), Stop> {
+        let mut last_slot: Option<L::Slot> = None;
+        for _ in 0..total {
             let (game, resolution) = run.resolving();
             let mut copy = original.clone();
-            if self.new_targets {
-                choose_new_targets(game, resolution, self.controller, &mut copy, modes)?;
+            choose_new_targets(game, resolution, self.controller, &mut copy, modes)?;
+            if let Some(prev_slot) = last_slot
+                && let Some(top) = game.state.stack().last()
+                && top.spell().is_some_and(|r| r.slot == prev_slot)
+                && top.targets.as_slice() == copy.targets.as_slice()
+            {
+                let next = top.batch.count().saturating_add(1);
+                game.state.set_top_batch_count(next);
+            } else {
+                let slot = put_copy(game, self.controller, what, copy, modes, shares.clone(), 1)?;
+                made.insert(slot);
+                last_slot = Some(slot);
+            }
+        }
+        Ok(())
+    }
+
+    /// Creates `total > TARGETED_BATCH_CAP` targeted copies in `Large`, peeling 1 copy each time
+    /// the player chooses a new target (up to `TARGETED_BATCH_CAP`) and batching all remaining
+    /// copies with the original targets into 1 stack entry.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "mirrors Copies::make parameters for the large-count targeted loop"
+    )]
+    fn make_targeted_large(
+        &self,
+        run: &mut Run<'_, '_, L>,
+        original: &StackEntry<L>,
+        what: Copiable<L>,
+        modes: ModePicks,
+        shares: &DamageShares<L>,
+        made: &mut Bitboard<L::Slot>,
+        total: u64,
+    ) -> Result<(), Stop> {
+        let mut remaining = total;
+        let mut peels: u64 = 0;
+        while remaining > 0 {
+            let (game, resolution) = run.resolving();
+            let mut copy = original.clone();
+            choose_new_targets(game, resolution, self.controller, &mut copy, modes)?;
+            if copy.targets.as_slice() == original.targets.as_slice() {
+                made.insert(put_copy(
+                    game,
+                    self.controller,
+                    what,
+                    copy,
+                    modes,
+                    shares.clone(),
+                    remaining,
+                )?);
+                break;
             }
             made.insert(put_copy(
                 game,
@@ -185,7 +301,23 @@ impl<L: Layout> Copies<L> {
                 copy,
                 modes,
                 shares.clone(),
+                1,
             )?);
+            remaining -= 1;
+            peels += 1;
+            if remaining > 0 && peels >= TARGETED_BATCH_CAP {
+                let (game, _) = run.resolving();
+                made.insert(put_copy(
+                    game,
+                    self.controller,
+                    what,
+                    original.clone(),
+                    modes,
+                    shares.clone(),
+                    remaining,
+                )?);
+                break;
+            }
         }
         Ok(())
     }
@@ -233,6 +365,8 @@ fn choose_new_targets<L: Layout>(
                 Target::ability(spec, place)
             }
             Opt::Object(slot) if chosen != kept => {
+                let slot = crate::zones::tokens::stack::split_one(game.state, slot)?;
+                let slot = peel_spell_copy(game.state, game.table, game.sink, slot)?;
                 Target::object(spec, game.state.object_ref(slot))
             }
             Opt::Object(_)
@@ -280,10 +414,57 @@ fn option_of<L: Layout>(target: Target<L>) -> Opt<L> {
     }
 }
 
-/// Puts a copy with the copiable values `what` and the entry `copy` (the original's, its
-/// targets chosen) on the stack under `controller`'s control, in a free slot of the shared
-/// pool. Returns its slot. [`Full`] if the pool or the stack has no room: the game then
-/// moves to the large layout, which has more of both.
+/// Peels 1 copy off a batched spell copy on the stack (`batch.count() > 1`) into a fresh pool
+/// slot immediately above it, leaving `count - 1` copies batched. Returns the peeled slot, or
+/// `slot` unchanged when it is not a batched spell copy.
+pub(crate) fn peel_spell_copy<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    slot: L::Slot,
+) -> Result<L::Slot, Full> {
+    if !L::Batch::SUPPORTED || s.object(slot).zone() != Zone::Stack {
+        return Ok(slot);
+    }
+    let Some(place) = s.spell_stack_position(slot) else {
+        return Ok(slot);
+    };
+    if s.stack()[place].batch.count() <= 1 {
+        return Ok(slot);
+    }
+    let controller = s.stack()[place].controller();
+    let what = s.copiable(slot);
+    let modes = if t.can(crate::table::Capability::ModalSpells) {
+        s.spell_modes(slot)
+    } else {
+        ModePicks::default()
+    };
+    let shares = if t.can(crate::table::Capability::DividesDamage) {
+        s.stack_damage_shares(place)
+    } else {
+        DamageShares::default()
+    };
+    let new_slot = L::Slot::pool()
+        .find(|&candidate| s.object(candidate).zone() == Zone::Nowhere)
+        .ok_or(Full::here())?;
+    let face = s.make_token(t, new_slot, controller, what)?;
+    event::move_one(s, t, sink, new_slot, Zone::Stack, Reason::Effect)?;
+    let spell = s
+        .spell(s.object_ref(new_slot))
+        .expect("a peeled spell copy just put on the stack");
+    s.become_spell(spell, face, controller);
+    if !modes.is_empty() {
+        s.remember(new_slot, Memo::Modes(modes))?;
+    }
+    let new_ref = s.object_ref(new_slot);
+    s.peel_spell_stack_entry(place, new_ref, shares)?;
+    Ok(new_slot)
+}
+
+/// Puts a copy (or a batch of `batch_count` identical copies in `Large`) with the copiable values
+/// `what` and the entry `copy` (the original's, its targets chosen) on the stack under
+/// `controller`'s control, in a free slot of the shared pool. Returns its slot. [`Full`] if the
+/// pool or the stack has no room: the game then moves to the large layout, which has more of both.
 fn put_copy<L: Layout>(
     game: &mut Game<'_, L>,
     controller: Seat,
@@ -291,6 +472,7 @@ fn put_copy<L: Layout>(
     mut copy: StackEntry<L>,
     modes: ModePicks,
     shares: DamageShares<L>,
+    batch_count: u64,
 ) -> Result<L::Slot, Full> {
     let (s, t) = (&mut *game.state, game.table);
     let slot = L::Slot::pool()
@@ -311,6 +493,9 @@ fn put_copy<L: Layout>(
         face,
         costs: copy.costs(),
     };
+    if L::Batch::SUPPORTED {
+        copy.batch = L::Batch::of(batch_count, false).expect("spell copy batch count >= 1");
+    }
     // CR 700.2f: "Changing a spell or ability’s target can’t change its mode."
     // CR 700.2g: "A copy of a modal spell or ability copies the mode(s) chosen for it."
     if !modes.is_empty() {

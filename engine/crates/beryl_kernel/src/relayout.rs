@@ -612,7 +612,7 @@ impl<L: Layout> Relayout for State<L> {
             stack: queue(stack.as_slice(), StackEntry::relayout),
             stack_damage: queue(stack_damage.as_slice(), Relayout::relayout),
             captured_words: queue(captured_words.as_slice(), |&w| w),
-            triggers: queue(triggers.as_slice(), PendingTrigger::relayout),
+            triggers: relayout_triggers::<L, M, _>(triggers),
             delayed: queue(delayed.as_slice(), Relayout::relayout),
             carried_objects: queue(carried_objects.as_slice(), Relayout::relayout),
             last_known: queue(last_known.as_slice(), LastKnown::relayout),
@@ -648,4 +648,35 @@ impl<L: Layout> Relayout for State<L> {
             ),
         }
     }
+}
+
+/// Transfers waiting triggers to layout `M`, coalescing identical entries when `M` supports
+/// trigger batching so a `Small`-to-`Large` promotion collapses duplicate queued triggers.
+fn relayout_triggers<L: Layout, M: Layout, const N: usize>(
+    triggers: &L::Queue<PendingTrigger<L>, N>,
+) -> M::Queue<PendingTrigger<M>, N> {
+    use crate::stacks::TriggerBatch as _;
+    let mut out: M::Queue<PendingTrigger<M>, N> = Default::default();
+    for tr in triggers.as_slice() {
+        let converted = tr.relayout();
+        if M::Batch::SUPPORTED
+            && let Some(existing) = out.as_mut_slice().iter_mut().find(|e| {
+                e.of == converted.of
+                    && e.info == converted.info
+                    && e.words == converted.words
+                    && e.batch.per_member() == converted.batch.per_member()
+            })
+        {
+            let sum = existing
+                .batch
+                .count()
+                .saturating_add(converted.batch.count());
+            existing.batch = M::Batch::of(sum, existing.batch.per_member())
+                .expect("coalesced trigger batch count is non-zero");
+            continue;
+        }
+        out.push(converted)
+            .expect("the destination layout has room for every waiting trigger");
+    }
+    out
 }

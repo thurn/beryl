@@ -19,8 +19,10 @@ use crate::layout::{Layout, Queue, Small, Table};
 use crate::memos::Remembered;
 use crate::object::Object;
 use crate::query::Copiable;
-use crate::stack::{AbilityTarget, DamageShares, PendingTrigger, StackEntry, Target};
-use crate::state::State;
+use crate::stack::{
+    AbilityTarget, DamageShares, PendingTrigger, StackDamage, StackEntry, StackItem, Target,
+};
+use crate::state::{ObjectRef, State};
 use crate::table::GameTable;
 
 /// Largest token stack multiplicity or trigger batch count represented in [`crate::Large`].
@@ -682,6 +684,83 @@ impl<L: Layout> State<L> {
             let per_member = top.batch.per_member();
             top.batch = L::Batch::of(count, per_member).expect("updated stack batch count >= 1");
         }
+    }
+
+    /// Stack position of the spell entry whose object occupies `slot`, if any.
+    pub fn spell_stack_position(&self, slot: L::Slot) -> Option<usize> {
+        self.stack
+            .iter()
+            .position(|entry| entry.spell().is_some_and(|r| r.slot == slot))
+    }
+
+    /// Peels 1 copy off a batched spell [`StackEntry`] at `place` (`batch.count() > 1`),
+    /// inserting the peeled single copy bound to `new_object` immediately above it at `place + 1`
+    /// and repairing ability-target indices and damage-share positions above it.
+    pub fn peel_spell_stack_entry(
+        &mut self,
+        place: usize,
+        new_object: ObjectRef<L>,
+        shares: DamageShares<L>,
+    ) -> Result<usize, Full> {
+        if !L::Batch::SUPPORTED {
+            return Ok(place);
+        }
+        let Some(mut entry) = self.stack.as_slice().get(place).cloned() else {
+            return Ok(place);
+        };
+        let count = entry.batch.count();
+        if count <= 1 {
+            return Ok(place);
+        }
+        let StackItem::Spell { ref mut object, .. } = entry.item else {
+            return Ok(place);
+        };
+        *object = new_object;
+        let per_member = entry.batch.per_member();
+        let insert_at = place + 1;
+        let peeled = StackEntry {
+            batch: L::Batch::of(1, per_member).expect("peeled spell stack entry count == 1"),
+            ..entry
+        };
+        self.stack.insert(insert_at, peeled)?;
+        self.stack.as_mut_slice()[place].batch =
+            L::Batch::of(count - 1, per_member).expect("remaining spell batch count >= 1");
+        let shift = |target: &mut Target<L>| {
+            if let Some(AbilityTarget::At(p)) = target.as_ability()
+                && p >= insert_at
+            {
+                *target = Target::ability(target.spec(), p + 1);
+            }
+        };
+        for above in &mut self.stack.as_mut_slice()[insert_at + 1..] {
+            for target in above.targets.as_mut_slice() {
+                shift(target);
+            }
+        }
+        for row in self.stack_damage.as_mut_slice() {
+            if row.position >= insert_at {
+                row.position += 1;
+            }
+        }
+        if !shares.is_empty() {
+            let at = self
+                .stack_damage
+                .as_slice()
+                .partition_point(|row| row.position < insert_at);
+            self.stack_damage.insert(
+                at,
+                StackDamage {
+                    position: insert_at,
+                    shares,
+                },
+            )?;
+        }
+        for row in self.departed_spells.as_mut_slice() {
+            for target in row.entry.targets.as_mut_slice() {
+                shift(target);
+            }
+        }
+        Ok(insert_at)
     }
 
     /// Peels 1 copy off the top batched stack entry (`batch.count() > 1`) for per-copy fallback
