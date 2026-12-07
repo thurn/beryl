@@ -166,7 +166,10 @@ fn an_unanchored_modal_screen_child_restricts_input_on_table_cards() {
     let window = Window::default();
     layer.resize(window);
     let modal = column().name("panel").modal().child(pressable("close"));
-    let screen = column().name("screen").child(pressable("other")).child(modal);
+    let screen = column()
+        .name("screen")
+        .child(pressable("other"))
+        .child(modal);
     layer.show(Some(screen));
     assert!(layer.pointer_modal(true));
 
