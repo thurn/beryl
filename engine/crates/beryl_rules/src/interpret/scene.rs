@@ -159,7 +159,7 @@ pub struct Scene<'s, L: Layout> {
     /// A spell's casting options paid; `None` for an ability.
     pub(crate) costs: Option<Castings>,
     /// The announced value of X.
-    pub(crate) x: u8,
+    pub(crate) x: L::Count,
     pub(crate) targets: &'s [Target<L>],
     pub(crate) registers: &'s Registers<L>,
     /// Which text changes of the object the spell or ability is printed on its color words
@@ -606,7 +606,7 @@ impl<L: Layout> Scene<'_, L> {
             copiable: Some(self.s.copiable(slot)),
             power: self.s.power(self.t, slot),
             toughness: self.s.toughness(self.t, slot),
-            mana_value: self.s.mana_value(self.t, slot),
+            mana_value: u32::try_from(self.s.mana_value(self.t, slot)).unwrap_or(u32::MAX),
             counters: self.s.counters(slot).held(),
         }
     }
@@ -748,7 +748,7 @@ impl<L: Layout> Scene<'_, L> {
             objects,
             self.you(),
             &self.words(),
-            u32::from(self.x),
+            beryl_kernel::UnsignedNumber::to_u32_saturating(self.x),
         )
     }
 

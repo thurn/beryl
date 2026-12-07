@@ -318,6 +318,7 @@ impl<L: Layout> State<L> {
                 entry.targets.len(),
                 capacity(|e: &StackEntry<M>| &e.targets),
             )?;
+            fits_number::<M::Count>("announced X", entry.x.to_i64())?;
             if let Some(info) = entry.info() {
                 fits_number::<M::Count>("trigger amount", info.amount.to_i64())?;
             }
@@ -339,6 +340,7 @@ impl<L: Layout> State<L> {
         }
         for row in departed_spells.iter() {
             row.copiable.fits::<M>()?;
+            fits_number::<M::Count>("announced X", row.entry.x.to_i64())?;
             room(
                 "a kept spell's targets",
                 row.entry.targets.len(),
@@ -480,6 +482,8 @@ impl<L: Layout> State<L> {
         for option in options.iter() {
             if let &Opt::Trigger(i) | &Opt::Plan(i) = option {
                 named::<L, M>(i)?;
+            } else if let &Opt::Number(n) = option {
+                fits_number::<M::Count>("decision number", n.to_i64())?;
             }
         }
         Ok(())

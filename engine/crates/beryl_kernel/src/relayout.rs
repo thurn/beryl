@@ -260,7 +260,7 @@ impl<L: Layout> Relayout for StackEntry<L> {
         StackEntry {
             item: self.item.relayout(),
             targets: queue(self.targets.as_slice(), Target::relayout),
-            x: self.x,
+            x: number(self.x),
             words: self.words,
             spent: M::Spent::of(self.spent.amounts())
                 .expect("mana spent on X, which only a layout that holds it holds"),
@@ -423,7 +423,7 @@ impl<L: Layout> Relayout for Opt<L> {
                 color,
             },
             Opt::Pool(c) => Opt::Pool(c),
-            Opt::Number(n) => Opt::Number(n),
+            Opt::Number(n) => Opt::Number(number(n)),
             Opt::Plan(i) => Opt::Plan(index::<M>(i.into())),
             Opt::Player(p) => Opt::Player(p),
             Opt::Ability(i) => Opt::Ability(index::<M>(i.into())),

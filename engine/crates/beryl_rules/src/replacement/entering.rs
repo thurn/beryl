@@ -177,7 +177,7 @@ pub(super) fn entering<L: Layout>(
             // replacement effects." X is its spell's, which a permanent that was not cast
             // enters with as zero (see CR 107.3m).
             Rewrite::EntersWithCounters(kind, Amount::X) => {
-                entry.counters = Some((kind, entry.x.into()));
+                entry.counters = Some((kind, entry.x));
             }
             Rewrite::EntersWithCounters(kind, &Amount::Fixed(n)) => {
                 entry.counters = Some((kind, n.into()));
@@ -546,7 +546,7 @@ fn choose_value<L: Layout>(
     loop {
         let (d, more) = catalog::entering_page(t, player, (kind, among), slot, start)?;
         let chosen = d.candidates.option(answer(s, sink, &d)?);
-        if more && chosen == Some(Opt::Number(ANOTHER)) {
+        if more && chosen == Some(Opt::Number(L::Count::from(ANOTHER))) {
             start += catalog::PAGE;
             continue;
         }

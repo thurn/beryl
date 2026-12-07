@@ -105,13 +105,19 @@ pub(super) fn pick_in<L: Layout>(
             ) =>
         {
             return option_index(d, |o| {
-                matches!(o, Opt::Number(n) if ChosenValue::<L>::of_number(ChosenKind::CardName, n)
+                matches!(o, Opt::Number(n) if ChosenValue::<L>::of_number(
+                    ChosenKind::CardName,
+                    beryl_engine::UnsignedNumber::to_u8_saturating(n),
+                )
                     .is_some_and(|value| value.name(t) == card))
             });
         }
         Pick::Card { card } if d.prompt.purpose == Purpose::Wish => {
             return option_index(d, |o| {
-                matches!(o, Opt::Number(index) if t.sideboard_card::<L::Card>(d.player, index)
+                matches!(o, Opt::Number(index) if t.sideboard_card::<L::Card>(
+                    d.player,
+                    beryl_engine::UnsignedNumber::to_u8_saturating(index),
+                )
                     .is_some_and(|found| t.def(found).name == card))
             });
         }
@@ -149,7 +155,7 @@ pub(super) fn pick_in<L: Layout>(
             });
         }
         Pick::Pass => Opt::Pass,
-        Pick::Number { n } => Opt::Number(n),
+        Pick::Number { n } => Opt::Number(L::Count::from(n)),
         Pick::Yes => Opt::Yes,
         Pick::No => Opt::No,
         Pick::Keep => Opt::Keep,
@@ -163,9 +169,11 @@ pub(super) fn pick_in<L: Layout>(
         Pick::Named { name } => {
             let kind = ChosenKind::of_purpose(d.prompt.purpose)?;
             return option_index(d, |o| match o {
-                Opt::Number(n) => {
-                    ChosenValue::<L>::of_number(kind, n).is_some_and(|v| v.name(t) == *name)
-                }
+                Opt::Number(n) => ChosenValue::<L>::of_number(
+                    kind,
+                    beryl_engine::UnsignedNumber::to_u8_saturating(n),
+                )
+                .is_some_and(|v| v.name(t) == *name),
                 _ => false,
             });
         }
@@ -193,12 +201,15 @@ pub fn describe<L: Layout>(t: &GameTable, s: &State<L>, d: &Decision<L>) -> Stri
             let c = Choice(i);
             match (d.candidates.object(c), d.candidates.option(c)) {
                 (Some(slot), _) => s.name(t, slot).to_string(),
-                (_, Some(Opt::Number(index))) if d.prompt.purpose == Purpose::Wish => {
-                    t.sideboard_card::<L::Card>(d.player, index).map_or_else(
+                (_, Some(Opt::Number(index))) if d.prompt.purpose == Purpose::Wish => t
+                    .sideboard_card::<L::Card>(
+                        d.player,
+                        beryl_engine::UnsignedNumber::to_u8_saturating(index),
+                    )
+                    .map_or_else(
                         || format!("Number({index})"),
                         |card| t.def(card).name.to_owned(),
-                    )
-                }
+                    ),
                 (_, Some(o)) => match o.object_named(s) {
                     Some(slot) => format!("{o:?} ({})", s.name(t, slot)),
                     None => format!("{o:?}"),

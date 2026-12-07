@@ -4,14 +4,14 @@
 //! Implements: CR 107.4a, CR 107.4e
 
 use beryl_kernel::mana_memory::REMEMBERED_MANA;
-use beryl_kernel::{LargeSlot, Number, Slot, SlotId};
+use beryl_kernel::{Number, Slot};
 
 use super::KINDS;
 use super::remembered::RESTRICTED;
 use super::solver::Plan;
 use super::sources::Sources;
 use crate::card::ManaCost;
-use crate::layout::{Large, Layout, Small, Table, UnsignedNumber};
+use crate::layout::{Layout, Small, Table, UnsignedNumber};
 
 /// Mana available to pay with, counted by the set of kinds each unit can be: a floating
 /// {W} is one unit of `{W}`, an untapped Tundra one unit of `{W, U}`, a Mana Crypt two units
@@ -38,27 +38,10 @@ const _: () = assert!(
         <= <Small as Layout>::ManaSupply::MAX as usize
 );
 
-// Large can record a restricted source for each slot and indexes its accepted entries by a byte.
-const _: () = assert!(
-    LargeSlot::COUNT as u64 * (u8::MAX as u64 + 1)
-        + <Large as Layout>::Mana::MAX as u64
-        + (u8::MAX as u64 + 1)
-        <= <Large as Layout>::ManaSupply::MAX as u64
-);
-
 /// A rich check can count a permanent's own mana and the mana an outlet makes by tapping
-/// or sacrificing it. Keep that supply wide even in Small. The pool has six counts of at
-/// most `u32::MAX` and each rich activation has at most that many units per kind in each
-/// of its unrestricted and restricted outputs.
+/// or sacrificing it. Keep that supply wide even in Small, saturating at `i64::MAX`
+/// (~9.2 quintillion) in Large so `Units<i64>` stays 64-bit.
 pub(super) type RichSupply = Units<i64>;
-
-// The outlet upper bound assumes up to three activations per slot, with room for the
-// floating pool, a hypothetical land and the remembered entries indexed by a byte.
-const _: () = assert!(
-    (3 * LargeSlot::COUNT as u64 + 2) * 2 * KINDS as u64 * <Large as Layout>::Mana::MAX as u64
-        + (u8::MAX as u64 + 1)
-        <= i64::MAX as u64
-);
 
 impl<N: Number> Default for Units<N> {
     fn default() -> Self {
@@ -72,14 +55,11 @@ impl<N: Number> Units<N> {
         some: 0,
     };
 
-    /// Adds `n` units. The caller bounds the supply by its sources and pool.
+    /// Adds `n` units, saturating at `N::MAX` when a `Large` mana pool approaches `i64::MAX`.
     pub fn add(&mut self, kinds: u8, n: N) {
         let k = &mut self.by_kinds[usize::from(kinds)];
-        debug_assert!(
-            n >= N::ZERO && k.checked_add(n).is_some(),
-            "mana supply fits its bucket"
-        );
-        *k += n;
+        debug_assert!(n >= N::ZERO, "mana supply additions are non-negative");
+        *k = k.saturating_add(n);
         if !k.is_zero() {
             self.some |= 1 << kinds;
         }
@@ -109,9 +89,9 @@ impl<N: Number> Units<N> {
     }
 
     pub(super) fn total(&self) -> u64 {
-        self.nonempty()
-            .map(|(_, n)| n.to_i64().unsigned_abs())
-            .sum()
+        self.nonempty().fold(0u64, |acc, (_, n)| {
+            acc.saturating_add(n.to_i64().unsigned_abs())
+        })
     }
 
     /// Whether these units can pay `cost` (X already announced): [`pays`].
@@ -132,7 +112,7 @@ impl<N: Number> Units<N> {
         for (kinds, n) in self.nonempty() {
             g.kinds[g.len] = kinds;
             g.units[g.len] = n;
-            g.total += n.to_i64().unsigned_abs();
+            g.total = g.total.saturating_add(n.to_i64().unsigned_abs());
             g.len += 1;
         }
         g
@@ -196,7 +176,7 @@ fn pays(cost: ManaCost<impl UnsignedNumber>, total: u64, cover: impl Fn(u8, u32)
     if !cost.hybrid.is_empty() {
         return pays_hybrid(cost, total, cover);
     }
-    if total < u64::from(cost.total(0)) {
+    if total < cost.total(0) {
         return false;
     }
     let present = symbol_kinds(cost);
@@ -242,7 +222,7 @@ fn pays_hybrid(
     total: u64,
     cover: impl Fn(u8, u32) -> bool,
 ) -> bool {
-    if total < u64::from(cost.total(0)) {
+    if total < cost.total(0) {
         return false;
     }
     let present = symbol_kinds(cost) | cost.hybrid.colors();
@@ -264,6 +244,11 @@ fn pays_hybrid(
 /// Whether `plan` (whose total units equal `cost.total(0)` with no multi-mana source tapped)
 /// covers all colored/colorless/hybrid symbols of `cost`. Fast-paths 0-, 1- and 2-color
 /// non-hybrid costs without building a 136-byte [`Units`] table.
+/// Saturating sum of a player's six mana buckets.
+pub(super) fn sum_mana<M: UnsignedNumber>(a: [M; KINDS]) -> u64 {
+    a.into_iter().fold(0, |s, n| s.saturating_add(n.to_u64()))
+}
+
 #[inline]
 pub(super) fn exact_pays<L: Layout, const MEMORY: bool>(
     cost: ManaCost<impl UnsignedNumber>,
@@ -277,53 +262,53 @@ pub(super) fn exact_pays<L: Layout, const MEMORY: bool>(
             0 => return true,
             1 => {
                 let k = present.trailing_zeros() as usize;
-                let mut have = plan.spend[k].to_u32();
+                let mut have = plan.spend[k].to_u64();
                 if MEMORY {
                     for (i, &(_, kind, _)) in sources.remembered().iter().enumerate() {
                         if plan.remembered & (1 << i) != 0 && usize::from(kind) == k {
-                            have += 1;
+                            have = have.saturating_add(1);
                         }
                     }
                 }
                 for (c, &n) in classes.iter().zip(plan.taps.iter()) {
                     if n > 0 && c.kinds & present != 0 {
-                        have += u32::from(n);
+                        have = have.saturating_add(u64::from(n));
                     }
                 }
-                return have >= u32::from(cost.symbols[k]);
+                return have >= u64::from(cost.symbols[k]);
             }
             2 => {
                 let k1 = present.trailing_zeros() as usize;
                 let b1 = 1u8 << k1;
                 let b2 = present & !b1;
                 let k2 = b2.trailing_zeros() as usize;
-                let (need1, need2) = (u32::from(cost.symbols[k1]), u32::from(cost.symbols[k2]));
-                let mut have1 = plan.spend[k1].to_u32();
-                let mut have2 = plan.spend[k2].to_u32();
-                let mut have_both = have1 + have2;
+                let (need1, need2) = (u64::from(cost.symbols[k1]), u64::from(cost.symbols[k2]));
+                let mut have1 = plan.spend[k1].to_u64();
+                let mut have2 = plan.spend[k2].to_u64();
+                let mut have_both = have1.saturating_add(have2);
                 if MEMORY {
                     for (i, &(_, kind, _)) in sources.remembered().iter().enumerate() {
                         if plan.remembered & (1 << i) != 0 {
                             let bit = 1u8 << kind;
                             if bit == b1 {
-                                have1 += 1;
-                                have_both += 1;
+                                have1 = have1.saturating_add(1);
+                                have_both = have_both.saturating_add(1);
                             } else if bit == b2 {
-                                have2 += 1;
-                                have_both += 1;
+                                have2 = have2.saturating_add(1);
+                                have_both = have_both.saturating_add(1);
                             }
                         }
                     }
                 }
                 for (c, &n) in classes.iter().zip(plan.taps.iter()) {
                     if n > 0 && c.kinds & present != 0 {
-                        let n = u32::from(n);
-                        have_both += n;
+                        let n = u64::from(n);
+                        have_both = have_both.saturating_add(n);
                         if c.kinds & b1 != 0 {
-                            have1 += n;
+                            have1 = have1.saturating_add(n);
                         }
                         if c.kinds & b2 != 0 {
-                            have2 += n;
+                            have2 = have2.saturating_add(n);
                         }
                     }
                 }
@@ -335,7 +320,7 @@ pub(super) fn exact_pays<L: Layout, const MEMORY: bool>(
     let mut units = Units::<L::ManaSupply>::NONE;
     for (k, &n) in plan.spend.iter().enumerate() {
         if !n.is_zero() {
-            units.add(1 << k, n.into());
+            units.add(1 << k, L::mana_supply(n));
         }
     }
     if MEMORY {

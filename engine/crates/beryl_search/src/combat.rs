@@ -363,7 +363,7 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
             .view(self.t, Observation::new(s, self.me), self.me, true);
         let mut walkers: Vec<L::Slot> = self.defenders(s).into_iter().flatten().collect();
         walkers.sort_by_key(|&w| -p.value(w));
-        let power = |a: L::Slot| s.derived(a).power.to_i32().max(0);
+        let power = |a: L::Slot| s.derived(a).power.to_i32_saturating().max(0);
         let mut free = attackers.to_vec();
         free.sort_by_key(|&a| power(a));
         let mut plan = Vec::new();
@@ -425,13 +425,13 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
         let p = self
             .policy
             .view(self.t, Observation::new(s, self.me), self.me, true);
-        let power = |a: L::Slot| s.derived(a).power.to_i32().max(0);
+        let power = |a: L::Slot| s.derived(a).power.to_i32_saturating().max(0);
         let mut attackers = attackers.to_vec();
         attackers.sort_by_key(|&a| -power(a));
         let mut free = blockers.to_vec();
         free.sort_by_key(|&b| p.value(b));
         let mut through: i32 = attackers.iter().map(|&a| power(a)).sum();
-        let life = s.player(self.me).life().to_i32();
+        let life = s.player(self.me).life().to_i32_saturating();
         let mut plan = Vec::new();
         for a in attackers {
             if through < life {
@@ -639,7 +639,7 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
             .battlefield()
             .iter()
             .filter(|&&c| s.controller(c) != me && s.derived(c).types.intersects(Types::CREATURE))
-            .map(|&c| beryl_engine::SignedNumber::to_i32(s.derived(c).power).max(0))
+            .map(|&c| beryl_engine::SignedNumber::to_i32_saturating(s.derived(c).power).max(0))
             .sum();
         e -= clock * if mine <= 10 { 3 } else { 1 };
         e += life(mine) - life(J::life(self.t, s, me.opponent()));

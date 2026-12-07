@@ -37,8 +37,8 @@ use beryl_engine::layout::Queue;
 use beryl_engine::rng::SplitMix64;
 use beryl_engine::two_player::TwoPlayerSeat as _;
 use beryl_engine::{
-    Candidates, Choice, Decision, DecisionKind, GameTable, Layout, Observation, Opt, Seat, Small,
-    Zone,
+    Candidates, Choice, Decision, DecisionKind, GameTable, Layout, Number as _, Observation, Opt,
+    Seat, Small, UnsignedNumber as _, Zone,
 };
 
 use crate::values::{CardValues, Knowledge};
@@ -450,7 +450,7 @@ impl RolloutPolicy {
             // which may be our own or the opponent's.
             DecisionKind::DamageDivision => pick.choose(d, |c| match c.option() {
                 Some(Opt::Lethal(recipient)) => Some(1 + p.value(recipient)),
-                Some(Opt::Number(amount)) => Some(p.damage_share(d.about.sole(), amount)),
+                Some(Opt::Number(a)) => Some(p.damage_share(d.about.sole(), a.to_u8_saturating())),
                 _ => Some(0),
             }),
             DecisionKind::Target => {
@@ -458,34 +458,34 @@ impl RolloutPolicy {
                 pick.choose(d, |c| Some(p.target(c, friendly)))
             }
             DecisionKind::TargetCount => {
-                let worth = p
+                let sign = p
                     .targeting()
-                    .is_some_and(|(spec, friendly)| p.best_target(spec, friendly).is_some());
+                    .and_then(|(s, f)| p.best_target(s, f))
+                    .map_or(-1, |_| 1);
                 pick.choose_fixed(d, |c| match c.option() {
-                    Some(Opt::Number(n)) => Some(if worth { i32::from(n) } else { -i32::from(n) }),
+                    Some(Opt::Number(n)) => Some(sign * n.to_i32_saturating()),
                     _ => None,
                 })
             }
             // Life pays for a Phyrexian symbol only where mana cannot and life stays above
             // five; fall back to the first option when none does because the cast has begun.
             DecisionKind::Mode if d.prompt.purpose == Purpose::PhyrexianCost => {
-                use beryl_engine::Number as _;
                 let life = obs.player(p.me).life().to_i64();
+                let ok = |n: L::Count| n.is_zero() || life - 2 * n.to_i64() > 5;
                 pick.choose_fixed(d, |c| match c.option() {
-                    Some(Opt::Number(n)) if n == 0 || life - 2 * i64::from(n) > 5 => {
-                        Some(-i32::from(n))
-                    }
+                    Some(Opt::Number(n)) if ok(n) => Some(-n.to_i32_saturating()),
                     _ => None,
                 })
             }
             DecisionKind::Mode => pick.choose(d, |_| Some(0)),
-            // The most X, but for a spell that reads the colors of mana spent to cast it: as
-            // many as more colors could count.
+            // The most X, or as many as more colors could count for a spell reading colors spent.
             DecisionKind::X => {
-                let converge = converge_x(t, obs, d);
-                pick.choose_fixed(d, |c| match (c.option(), converge) {
-                    (Some(Opt::Number(n)), None) => Some(i32::from(n)),
-                    (Some(Opt::Number(n)), Some(x)) => Some(-(i32::from(n) - i32::from(x)).abs()),
+                let target = converge_x(t, obs, d).map(i32::from);
+                pick.choose_fixed(d, |c| match c.option() {
+                    Some(Opt::Number(n)) => {
+                        let v = n.to_i32_saturating();
+                        Some(target.map_or(v, |x| -(v - x).abs()))
+                    }
                     _ => None,
                 })
             }
@@ -792,9 +792,9 @@ fn for_each<L: Layout>(d: &Decision<L>, mut f: impl FnMut(usize, Candidate<L>)) 
             .iter()
             .enumerate()
             .for_each(|(i, &opt)| f(i, Candidate::Option(opt))),
-        Candidates::Catalog(page) => page
+        Candidates::Catalog(p) => p
             .numbers()
             .enumerate()
-            .for_each(|(i, n)| f(i, Candidate::Option(Opt::Number(n)))),
+            .for_each(|(i, n)| f(i, Candidate::Option(Opt::Number(n.into())))),
     }
 }

@@ -19,9 +19,9 @@ pub(super) fn matches<L: Layout>(s: &State<L>, caster: Seat, number: Option<Cast
             use beryl_kernel::UnsignedNumber as _;
             s.players()
                 .in_seat_order()
-                .map(|player| s.counted(Count::SpellsCast, player).to_u32())
-                .sum::<u32>()
-                == u32::from(number)
+                .map(|player| s.counted(Count::SpellsCast, player).to_u64())
+                .sum::<u64>()
+                == u64::from(number)
         }
         Some(CastNumber::ByCaster(number)) => {
             s.counted(Count::SpellsCast, caster) == L::Count::from(number)

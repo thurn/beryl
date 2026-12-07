@@ -106,7 +106,7 @@ impl<L: Layout> Funds<L> {
     pub fn of(s: &State<L>, t: &GameTable, player: Seat) -> Result<Funds<L>, Full> {
         let mut units = Supply::<L>::NONE;
         for (k, &n) in s.player(player).mana().amounts().iter().enumerate() {
-            units.add(1 << k, n.into());
+            units.add(1 << k, L::mana_supply(n));
         }
         let mut slots = Bitboard::EMPTY;
         // The classes [`Sources::of`] would form, so that more than it holds is `Full` here

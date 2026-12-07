@@ -188,8 +188,8 @@ fn division<L: Layout>(
     deathtouch: bool,
 ) -> (Bitboard<L::Slot>, Bitboard<L::Slot>, u64) {
     let killed = lethal_targets(source, lethal);
-    let spent: u64 = killed.sum(|slot| u64::from(lethal_damage(s, slot, deathtouch).to_u32()));
-    let left = u64::from(power(s, source).to_u32()) - spent;
+    let spent: u64 = killed.sum(|slot| lethal_damage(s, slot, deathtouch).to_u64());
+    let left = power(s, source).to_u64() - spent;
     (killed, recipients(s, source) & !killed, left)
 }
 
@@ -267,7 +267,7 @@ pub(crate) fn division_decision<L: Layout>(
 ) -> Result<Decision<L>, Full> {
     let deathtouch = has(s, source, Keywords::DEATHTOUCH);
     let (killed, unpicked, left) = division(s, source, lethal_picks, deathtouch);
-    let cost = |slot| u64::from(lethal_damage(s, slot, deathtouch).to_u32());
+    let cost = |slot| lethal_damage(s, slot, deathtouch).to_u64();
     let absorbable: u64 = unpicked.sum(|slot| cost(slot) - 1);
     let mut list: L::Queue<Opt<L>, OPTIONS> = Default::default();
     if !killed.is_empty() || left <= absorbable {
@@ -307,7 +307,7 @@ pub fn preferred_damage<L: Layout>(s: &State<L>, d: &Decision<L>) -> Option<(Cho
     let deathtouch = has(s, *source, Keywords::DEATHTOUCH);
     let (_, unpicked, left) = division(s, *source, chosen.as_slice(), deathtouch);
     let cost: u64 = unpicked.sum(|slot| {
-        let cost = u64::from(lethal_damage(s, slot, deathtouch).to_u32());
+        let cost = lethal_damage(s, slot, deathtouch).to_u64();
         if cost <= left { cost } else { 0 }
     });
     let picks = options.iter().enumerate().filter_map(|(i, option)| {

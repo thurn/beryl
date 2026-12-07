@@ -104,9 +104,7 @@ pub(crate) fn decision<L: Layout>(
     for amount in 0..=dividing.remaining.to_i64() {
         let amount = L::Count::try_from_i64(amount).expect("within the remaining count");
         if trample::allows(s, t, dividing, first, amount) {
-            options.push(Opt::Number(
-                u8::try_from(amount.to_i64()).map_err(|_| Full::here())?,
-            ))?;
+            options.push(Opt::Number(amount))?;
         }
     }
     let player = assigner(s, t, dividing.source);
@@ -156,7 +154,7 @@ pub(super) fn answer<L: Layout>(
         unreachable!("exact damage offers an amount");
     };
     let first = first_recipient(s, &dividing);
-    give(&mut dividing, Some(first), amount.into())?;
+    give(&mut dividing, Some(first), amount)?;
     dividing.recipients.remove(first);
     if dividing.recipients.is_empty() {
         let remainder = dividing.remaining;

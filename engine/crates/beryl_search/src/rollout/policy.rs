@@ -53,7 +53,8 @@ impl<L: Layout> Policy<'_, L> {
                 v = v.min(self.weights.land_max);
             }
             if d.types.intersects(Types::CREATURE) {
-                v += self.weights.power * beryl_engine::SignedNumber::to_i32(d.power).max(0);
+                v += self.weights.power
+                    * beryl_engine::SignedNumber::to_i32_saturating(d.power).max(0);
             }
             if d.types.intersects(Types::PLANESWALKER) {
                 v += self.weights.loyalty
@@ -569,7 +570,7 @@ impl<L: Layout> Policy<'_, L> {
                 let o = self.obs.object(a);
                 self.obs.controller(a) == self.me && o.attacked_planeswalker() == Some(walker)
             })
-            .map(|&a| self.obs.derived(a).power.to_i32().max(0))
+            .map(|&a| self.obs.derived(a).power.to_i32_saturating().max(0))
             .sum();
         if i64::from(sent) < self.obs.object(walker).counters().loyalty.to_i64() {
             self.value(walker)
@@ -595,7 +596,9 @@ impl<L: Layout> Policy<'_, L> {
             .battlefield()
             .iter()
             .filter(|&&a| self.attacking(a) && self.attacks_player(a) && !self.blocked(a))
-            .map(|&a| beryl_engine::SignedNumber::to_i32(self.obs.derived(a).power).max(0))
+            .map(|&a| {
+                beryl_engine::SignedNumber::to_i32_saturating(self.obs.derived(a).power).max(0)
+            })
             .sum()
     }
 
@@ -608,12 +611,12 @@ impl<L: Layout> Policy<'_, L> {
         }
         let (kill, die) = (self.kills(blocker, attacker), self.kills(attacker, blocker));
         let (va, vb) = (self.value(attacker), self.value(blocker));
-        let power = self.obs.derived(attacker).power.to_i32().max(0);
+        let power = self.obs.derived(attacker).power.to_i32_saturating().max(0);
         match (kill, die) {
             (true, false) => Some(300 + va),
             (true, true) if va >= vb => Some(200 + va - vb),
             (false, false) => Some(100 + power),
-            _ if self.unblocked_damage() >= self.obs.player(self.me).life().to_i32()
+            _ if self.unblocked_damage() >= self.obs.player(self.me).life().to_i32_saturating()
                 && self.attacks_player(attacker) =>
             {
                 // Above declining (0) at any blocker value, the cheapest blocker first.

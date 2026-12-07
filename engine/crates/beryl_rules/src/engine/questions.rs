@@ -492,7 +492,7 @@ pub(super) fn perform_machine<L: Layout>(
                 Ok((_, more)) => more,
                 Err(full) => return Some(Err(full)),
             };
-            let another = d.candidates.option(c) == Some(Opt::Number(ANOTHER));
+            let another = d.candidates.option(c) == Some(Opt::Number(L::Count::from(ANOTHER)));
             s.settle_question();
             act(s, &mut x.events, d.player, None);
             if another && more {

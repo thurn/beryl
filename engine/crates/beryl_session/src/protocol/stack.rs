@@ -95,7 +95,7 @@ pub(super) fn stack_item_cast<L: Layout>(
         return StackItem::Spell {
             slot: source.expect("a spell's card"),
             targets,
-            x: e.x,
+            x: beryl_engine::UnsignedNumber::to_u8_saturating(e.x),
             paid: paid_costs(t, e, flashback),
         };
     }
@@ -117,7 +117,7 @@ pub(super) fn stack_item_cast<L: Layout>(
         (of.ability.number(), false, (true, 0), ability)
     };
     let chapter = ability.chapter_numbers().and_then(|(first, last)| {
-        let number = u8::try_from(e.info()?.amount.to_u32()).ok()?;
+        let number = u8::try_from(e.info()?.amount.to_u64()).ok()?;
         (first..=last).contains(&number).then_some(number)
     });
     let text = if chapter.is_some() || ability.room_of().is_some() {
@@ -173,7 +173,7 @@ pub(super) fn stack_item_cast<L: Layout>(
         controller: side(obs, e.controller()),
         manual: None,
         targets,
-        x: e.x,
+        x: beryl_engine::UnsignedNumber::to_u8_saturating(e.x),
     }
 }
 

@@ -143,7 +143,10 @@ fn mana_kind<L: Layout>(opt: Opt<L>) -> Option<Mana> {
     let kind = match opt {
         Opt::Mana { color, .. } => color,
         Opt::Number(n) => {
-            let ChosenValue::Color(colors) = ChosenValue::<L>::of_number(ChosenKind::Color, n)?
+            let ChosenValue::Color(colors) = ChosenValue::<L>::of_number(
+                ChosenKind::Color,
+                beryl_engine::UnsignedNumber::to_u8_saturating(n),
+            )?
             else {
                 return None;
             };

@@ -35,7 +35,7 @@ pub(super) fn player_state<L: Layout>(
     let mut amounts = player
         .mana()
         .amounts()
-        .map(beryl_engine::UnsignedNumber::to_u32);
+        .map(beryl_engine::UnsignedNumber::to_u32_saturating);
     for mana in player.remembered_mana() {
         amounts[mana.color.index()] += 1;
     }
@@ -50,7 +50,7 @@ pub(super) fn player_state<L: Layout>(
         .collect();
     named_counters.sort_unstable_by(|a, b| a.name.cmp(&b.name));
     PlayerState {
-        life: beryl_engine::SignedNumber::to_i32(player.life()),
+        life: beryl_engine::SignedNumber::to_i32_saturating(player.life()),
         mana: ManaPool {
             white,
             blue,

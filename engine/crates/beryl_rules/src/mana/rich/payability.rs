@@ -42,7 +42,7 @@ impl FreeCapacity {
                 let mut kinds = term.kinds;
                 while kinds != 0 {
                     let k = kinds.trailing_zeros() as usize;
-                    available[k] += u64::from(term.amount.to_u32());
+                    available[k] = available[k].saturating_add(term.amount.to_u64());
                     kinds &= kinds - 1;
                 }
                 if i < usize::from(act.own_term_count) {
@@ -115,7 +115,7 @@ pub(super) fn pays_with_free_sources<L: Layout>(
         matching += u64::from(left) * preferred;
     }
     let required = kind.map_or(0, |k| u64::from(cost.symbols[k]));
-    Some(total >= u64::from(cost.total(0)) && matching >= required)
+    Some(total >= cost.total(0) && matching >= required)
 }
 
 /// With two kinds and fixed total mana, store the best supply of the second kind for each
@@ -181,7 +181,7 @@ fn two_kinds<L: Layout>(
             most_second += left * capacity.by_kind[second];
         }
     }
-    if total < u64::from(cost.total(0)) {
+    if total < cost.total(0) {
         return Some(false);
     }
     if needed_first + needed_second <= flexible {
@@ -227,8 +227,9 @@ fn allocate_two<L: Layout>(
         let mut made = [-1i16; ROWS];
         for outcome in extra.outcomes().ok()? {
             let amount = |i: usize| {
-                u64::from(outcome.unrestricted[i].to_u32())
-                    + u64::from(outcome.restricted[i].to_u32())
+                outcome.unrestricted[i]
+                    .to_u64()
+                    .saturating_add(outcome.restricted[i].to_u64())
             };
             let a = usize::try_from(amount(first).min(needed_first)).expect("at most 15");
             let b = i16::try_from(amount(second).min(needed_second)).expect("at most 255");
@@ -299,8 +300,8 @@ pub(super) fn wasteful_with_free_sources<L: Layout>(
             Some((n, mono_capacity(extra, kind, kinds)))
         });
     let mut contributions = plain.map(|(n, made)| (n, Some(made))).chain(extras);
-    let mut total: u64 = pool.iter().map(|n| u64::from(n.to_u32())).sum();
-    let mut matching = kind.map_or(0, |k| u64::from(pool[k].to_u32()));
+    let mut total: u64 = pool.iter().fold(0u64, |a, n| a.saturating_add(n.to_u64()));
+    let mut matching = kind.map_or(0, |k| pool[k].to_u64());
     for (n, made) in contributions.clone() {
         let (most, preferred) = made?;
         total += u64::from(n) * most;
@@ -308,7 +309,7 @@ pub(super) fn wasteful_with_free_sources<L: Layout>(
     }
     let required = kind.map_or(0, |k| u64::from(cost.symbols[k]));
     let (Some(surplus), Some(extra_kind)) = (
-        total.checked_sub(u64::from(cost.total(0))),
+        total.checked_sub(cost.total(0)),
         matching.checked_sub(required),
     ) else {
         return Some(false);

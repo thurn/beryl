@@ -103,7 +103,10 @@ impl<L: Layout> Relayout for Event<L> {
                 amount: number(*amount),
                 combat: *combat,
             },
-            &Event::Draw { player, cards } => Event::Draw { player, cards },
+            &Event::Draw { player, cards } => Event::Draw {
+                player,
+                cards: number(cards),
+            },
             &Event::Scry {
                 player,
                 top,
@@ -212,7 +215,7 @@ impl<L: Layout> Relayout for Event<L> {
                 player,
                 source: source.map(|o| o.relayout()),
                 color,
-                amount,
+                amount: number(amount),
                 restricted,
             },
             Event::ResolutionPayment { player, item } => Event::ResolutionPayment {
@@ -248,7 +251,7 @@ impl<L: Layout> Relayout for Event<L> {
                 spell: spell.relayout(),
                 controller: *controller,
                 targets: queue(targets.as_slice(), Target::relayout),
-                x: *x,
+                x: number(*x),
                 costs: *costs,
                 flashback: *flashback,
                 from: *from,

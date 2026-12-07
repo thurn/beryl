@@ -56,7 +56,7 @@ pub(crate) fn until_instruction<L: Layout>(
     let (game, resolving) = run.resolving();
     let words = resolving.words(game);
     let you = resolving.entry.controller();
-    let x = u32::from(resolving.entry.x);
+    let x = beryl_kernel::UnsignedNumber::to_u32_saturating(resolving.entry.x);
     let mut shown = Bitboard::EMPTY;
     let mut last = None;
     // Read the library anew for each card: revealing a card may fix which card it is.

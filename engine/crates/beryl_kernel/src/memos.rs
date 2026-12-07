@@ -29,7 +29,7 @@ use crate::fit::{Misfit, room};
 use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
 use crate::invariants::{At, Violation, check};
-use crate::layout::{Layout, Queue, Small};
+use crate::layout::{Layout, Number, Queue, Small};
 use crate::observation::Observation;
 use crate::player_set::PlayerSet;
 use crate::reference::{CardIn, Exile};
@@ -70,7 +70,7 @@ pub enum Memo<L: Layout = Small> {
     /// (see [CR 107.3m](https://yawgatog.com/resources/magic-rules/#R1073m)): "the value of X
     /// for that ability is the same as the value of X for that spell". Never 0, which is
     /// what a permanent with no such memo answers.
-    X(u8),
+    X(L::Count),
     /// The card in exile was exiled by an ability of the object in this slot, whose linked
     /// ability refers to the cards "exiled with" it
     /// (see [CR 607.2a](https://yawgatog.com/resources/magic-rules/#R6072a)): "If an object has
@@ -325,7 +325,7 @@ impl<L: Layout> Default for Remembered<L> {
     fn default() -> Self {
         Remembered {
             slot: L::Slot::default(),
-            memo: Memo::X(0),
+            memo: Memo::X(L::Count::ZERO),
         }
     }
 }
@@ -441,6 +441,11 @@ impl<L: Layout> Store<L> for Memos<L> {
 
     fn fits<M: Layout>(&self) -> Result<(), Misfit> {
         self.combat_fits::<M>()?;
+        for e in self.entries.iter() {
+            if let Memo::X(x) = e.memo {
+                crate::fit::fits_number::<M::Count>("remembered X", x.to_i64())?;
+            }
+        }
         room(
             "the memos",
             self.entries.len(),
@@ -635,9 +640,9 @@ impl<L: Layout> State<L> {
     /// (see [CR 107.3m](https://yawgatog.com/resources/magic-rules/#R1073m)), 0 if none. With
     /// no permanent in the game that remembers one, one AND.
     #[inline]
-    pub fn x_of(&self, slot: L::Slot) -> u8 {
+    pub fn x_of(&self, slot: L::Slot) -> L::Count {
         let x = |memo| if let Memo::X(x) = memo { Some(x) } else { None };
-        self.memos.find(Kinds::X, slot, x).unwrap_or(0)
+        self.memos.find(Kinds::X, slot, x).unwrap_or(L::Count::ZERO)
     }
 
     /// The card the permanent in `slot` really is while a copy effect gives it the values of

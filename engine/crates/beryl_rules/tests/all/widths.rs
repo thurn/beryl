@@ -224,7 +224,7 @@ fn a_trigger_counting_three_hundred_objects_reads_no_wrapped_count() {
         tokens: bears,
     };
     trigger::match_event(&mut s, &t, &created).unwrap();
-    let amounts: Vec<u32> = (s.triggers()[waiting..].iter())
+    let amounts: Vec<u64> = (s.triggers()[waiting..].iter())
         .map(|trigger| trigger.info.amount)
         .collect();
     assert_eq!(amounts, [300, 300]);
@@ -517,7 +517,12 @@ fn a_small_state_with_quantities_widens_to_the_large_one() {
             .mark_damage(s.object_ref(bear), perm, 1.into(), false)
             .unwrap();
         let _ = s
-            .add_mana(p, None, crate::facade::card::ManaColor::Blue, 4)
+            .add_mana(
+                p,
+                None,
+                crate::facade::card::ManaColor::Blue,
+                L::Mana::from(4),
+            )
             .unwrap();
         let _ = s.gain_life(p, L::Life::from(5_i16)).unwrap();
         let _ = s.lose_life(s.next_player(p), L::Life::from(3_i16)).unwrap();
@@ -822,7 +827,7 @@ fn a_wide_generic_cost_combines_floating_and_restricted_mana() {
     s.board().place(spell, Zone::Hand).unwrap();
     refresh(&mut s, &t);
     let mut pool = crate::facade::state::ManaPool::default();
-    pool[ManaColor::Blue] = u32::from(u16::MAX);
+    pool[ManaColor::Blue] = u64::from(u16::MAX);
     s.board().set_mana(p, pool);
 
     // The conversion spends one unrestricted blue mana and produces two restricted blue mana.
@@ -867,7 +872,7 @@ fn a_calculated_amount_can_exceed_i32_max_without_losing_counters() {
     );
     let bear = bear.to().unwrap();
     resolve(&mut large, &t, bear, &PUT).unwrap();
-    assert_eq!(large.counters_of(bear, CounterKind::Charge), 250_u32.pow(4));
+    assert_eq!(large.counters_of(bear, CounterKind::Charge), 250_u64.pow(4));
 }
 
 #[test]

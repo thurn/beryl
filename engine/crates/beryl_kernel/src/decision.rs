@@ -267,7 +267,10 @@ impl<L: Layout> Candidates<L> {
         match self {
             Candidates::Objects(_) => None,
             Candidates::Options(o) => o.as_slice().get(usize::from(c.0)).copied(),
-            Candidates::Catalog(page) => page.numbers().nth(usize::from(c.0)).map(Opt::Number),
+            Candidates::Catalog(page) => page
+                .numbers()
+                .nth(usize::from(c.0))
+                .map(|n| Opt::Number(L::Count::from(n))),
         }
     }
 
@@ -278,7 +281,9 @@ impl<L: Layout> Candidates<L> {
             Candidates::Objects(_) | Candidates::Catalog(_) => &[],
         };
         let catalog = match self {
-            Candidates::Catalog(page) => Some(page.numbers().map(Opt::Number)),
+            Candidates::Catalog(page) => {
+                Some(page.numbers().map(|n| Opt::Number(L::Count::from(n))))
+            }
             Candidates::Objects(_) | Candidates::Options(_) => None,
         };
         listed.iter().copied().chain(catalog.into_iter().flatten())
@@ -382,7 +387,7 @@ pub enum Opt<L: Layout = Small> {
     /// Spend floating mana of `color`.
     Pool(ManaColor),
     /// A number: X, or how many targets.
-    Number(u8),
+    Number(L::Count),
     /// The `i`th payment plan.
     Plan(L::Index),
     /// A player, as a target.

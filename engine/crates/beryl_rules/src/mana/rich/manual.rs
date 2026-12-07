@@ -51,7 +51,7 @@ pub(in crate::mana) fn manual_extra_options<L: Layout, N: beryl_kernel::Unsigned
                     let mut spare = RichSupply::NONE;
                     for (k, &n) in restricted_made.iter().enumerate() {
                         if !n.is_zero() {
-                            spare.add(1 << k, n.into());
+                            spare.add(1 << k, n.to_i64());
                         }
                     }
                     ok = pays_from_state_with(
@@ -160,7 +160,7 @@ pub(in crate::mana) fn manual_pay_extra<L: Layout, N: beryl_kernel::UnsignedNumb
             let mut spare = RichSupply::NONE;
             for (k, &n) in restricted_made.iter().enumerate() {
                 if !n.is_zero() {
-                    spare.add(1 << k, n.into());
+                    spare.add(1 << k, n.to_i64());
                 }
             }
             if pays_from_state_with(

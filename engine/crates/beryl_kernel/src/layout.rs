@@ -23,6 +23,8 @@ use crate::subgame::{CompletedTurns, LargeOuter, OuterGame};
 mod numbers;
 mod piles;
 mod targets;
+#[cfg(test)]
+mod tests;
 
 pub use numbers::{LifeNumber, Number, SignedNumber, UnsignedNumber};
 pub use piles::{LargePiles, Piles, SmallPiles};
@@ -177,16 +179,16 @@ pub trait Layout: Copy + Debug + Default + Eq + Hash + Send + Sync + 'static {
     type Index: Item + Copy + Default + Ord + Into<usize> + Into<u16> + TryFrom<usize>;
     /// A sentinel outside the range of battlefield positions.
     const OFF_BATTLEFIELD: Self::Index;
-    /// Power and toughness of a permanent (`i8` in [`Small`], `i32` in [`Large`]).
+    /// Power and toughness of a permanent (`i8` in [`Small`], `i64` in [`Large`]).
     type Pt: SignedNumber;
-    /// Counter counts, marked damage and per-turn tracker counts (`u8` in [`Small`], `u32` in
+    /// Counter counts, marked damage and per-turn tracker counts (`u8` in [`Small`], `u64` in
     /// [`Large`]).
     type Count: UnsignedNumber;
-    /// Unspent mana of one kind in a player's mana pool (`u8` in [`Small`], `u32` in [`Large`]).
+    /// Unspent mana of one kind in a player's mana pool (`u8` in [`Small`], `u64` in [`Large`]).
     type Mana: UnsignedNumber;
     /// Scratch counts of mana across the pool and all available sources, by payment kind.
-    type ManaSupply: Number + From<Self::Mana> + From<u16> + From<u8>;
-    /// A player's life total (`i16` in [`Small`], `i32` in [`Large`]).
+    type ManaSupply: Number + From<u16> + From<u8>;
+    /// A player's life total (`i16` in [`Small`], `i64` in [`Large`]).
     type Life: LifeNumber;
     type Queue<T: Item + Default, const N: usize>: Queue<T>;
     /// A row indexed by target place, inline in `Small` and grown on demand in `Large`.
@@ -220,6 +222,13 @@ pub trait Layout: Copy + Debug + Default + Eq + Hash + Send + Sync + 'static {
     /// The mana spent on an activated ability's X, which only Large can hold
     /// ([`crate::state::SpentMana`]).
     type Spent: crate::state::SpentMana;
+
+    /// Converts a floating mana count to this layout's supply count, saturating at
+    /// `ManaSupply::MAX` in [`Large`].
+    #[inline]
+    fn mana_supply(amount: Self::Mana) -> Self::ManaSupply {
+        Self::ManaSupply::saturating_from_i64(amount.to_i64())
+    }
 
     /// A copy of `state`: for [`Small`], one `memcpy`.
     fn clone_state(state: &State<Self>) -> State<Self>;
@@ -307,11 +316,11 @@ impl Layout for Large {
     type Card = LargeCardIx;
     type Index = u16;
     const OFF_BATTLEFIELD: u16 = u16::MAX;
-    type Pt = i32;
-    type Count = u32;
-    type Mana = u32;
+    type Pt = i64;
+    type Count = u64;
+    type Mana = u64;
     type ManaSupply = i64;
-    type Life = i32;
+    type Life = i64;
     type Queue<T: Item + Default, const N: usize> = Vec<T>;
     type TargetRow<T: Item + Copy + Default, const N: usize> = Vec<T>;
     type Table<T: Item, const N: usize> = PerSlot<T>;

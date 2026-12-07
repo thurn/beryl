@@ -17,7 +17,7 @@ use crate::bitboard::Bitboard;
 use crate::event::Sink;
 use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
-use crate::layout::{Layout, Queue, Small};
+use crate::layout::{Layout, Number, Queue, Small};
 use crate::object::ObjectRef;
 use crate::state::State;
 use crate::table::GameTable;
@@ -341,7 +341,7 @@ pub struct StackEntry<L: Layout = Small> {
     ///
     /// [CR 107.3a]: https://yawgatog.com/resources/magic-rules/#R1073a
     /// [CR 107.3m]: https://yawgatog.com/resources/magic-rules/#R1073m
-    pub x: u8,
+    pub x: L::Count,
     /// The text changes the ability's wording was read through when activated or triggered
     /// ([`State::entry_words`]): [`AS_PRINTED`], [`READ_NOW`],
     /// or the number of one of the state's captured sets, from 1. A spell reads its own words
@@ -384,7 +384,7 @@ impl<L: Layout> StackEntry<L> {
         StackEntry {
             item,
             targets: Default::default(),
-            x: 0,
+            x: L::Count::ZERO,
             words: AS_PRINTED,
             spent: L::Spent::default(),
         }
@@ -724,7 +724,7 @@ impl<L: Layout> State<L> {
     /// Announces the value of X for the spell or ability being cast, the top of the stack
     /// (see CR 601.2b).
     #[inline]
-    pub fn announce_x(&mut self, x: u8) {
+    pub fn announce_x(&mut self, x: L::Count) {
         self.casting_mut().x = x;
     }
 

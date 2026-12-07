@@ -310,7 +310,7 @@ fn phyrexian_cast_symbols<L: Layout, const TARGETS: bool>(
     let player = now.player;
     let face = s.copiable(slot).turned(t, face_index).face(t);
     let x = x_range_start(face, costs, free).unwrap_or(0);
-    let base = base_spell_cost(face, costs, x, increase.into(), free);
+    let base = base_spell_cost(face, costs, u64::from(x), increase.into(), free);
     let max = base.phyrexian();
     if max == 0 {
         return (start == 0).then_some(0);
@@ -378,7 +378,7 @@ fn refused<L: Layout, const TARGETS: bool>(
         t,
         slot,
         face,
-        base_spell_cost(face, costs, x, increase.into(), free),
+        base_spell_cost(face, costs, u64::from(x), increase.into(), free),
     );
     let Ok(cost) = cost.and_then(super::costs::fit_cost::<L>) else {
         now.full.set(true);

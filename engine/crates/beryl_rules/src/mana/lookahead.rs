@@ -553,7 +553,10 @@ impl<L: Layout> Lookahead<'_, L> {
         best: &mut (u32, u32),
         checks: &mut u32,
     ) {
-        *best = (*best).max((sum.total(0), sum.symbol_count()));
+        *best = (*best).max((
+            u32::try_from(sum.total(0)).unwrap_or(u32::MAX),
+            sum.symbol_count(),
+        ));
         for (i, l) in self.later.iter().enumerate().skip(start) {
             // A cost of no mana spends none, and a permanent taps once.
             if l.cost.total(0) == 0
@@ -574,7 +577,7 @@ impl<L: Layout> Lookahead<'_, L> {
             if !l.cost.hybrid.is_empty() {
                 next.hybrid = plus_hybrid(next.hybrid, l.cost.hybrid);
             }
-            if u64::from(next.total(0)) > u.total() + self.extra_max {
+            if next.total(0) > u.total() + self.extra_max {
                 continue;
             }
             if *checks == 0 {
@@ -677,7 +680,7 @@ pub(super) fn fixed_plan(
         ahead.add(cost, None);
     }
     let mut best = None;
-    each_plan(cost, pool, sources, &mut |plan| {
+    each_plan(cost, pool.map(u64::from), sources, &mut |plan| {
         let score = outlook(
             sources,
             PlanRef::plain(plan),

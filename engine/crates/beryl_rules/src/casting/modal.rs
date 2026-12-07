@@ -121,11 +121,18 @@ pub(super) fn decision<L: Layout>(
     let entry = top(s);
     let modal = definition(t, entry).expect("a modal spell");
     let mut list = L::Queue::default();
-    let legal = legal_modes(s, t, modal, c.player, Itself::top(entry), entry.x);
+    let legal = legal_modes(
+        s,
+        t,
+        modal,
+        c.player,
+        Itself::top(entry),
+        beryl_kernel::UnsignedNumber::to_u8_saturating(entry.x),
+    );
     for (index, _) in (0u8..).zip(modal.modes) {
         let mode = ModeIx::new(index);
         if legal & (1 << index) != 0 && (modal.repeat || picks.count(mode) == 0) {
-            list.push(Opt::Number(index))?;
+            list.push(Opt::Number(L::Count::from(index)))?;
         }
     }
     let prompt = Prompt::new(Purpose::Modes)

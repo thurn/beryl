@@ -127,13 +127,13 @@ pub(in crate::mana) fn pays_through_outlets<L: Layout>(
     }
     let mut pool = RichSupply::NONE;
     for (k, &n) in s.player(player).mana().amounts().iter().enumerate() {
-        pool.add(1 << k, n.into());
+        pool.add(1 << k, beryl_kernel::Number::to_i64(n));
     }
     let search = Search {
         s,
         t,
         player,
-        cost: cost.map_generic(beryl_kernel::UnsignedNumber::to_u32),
+        cost: cost.map_generic(beryl_kernel::UnsignedNumber::to_u32_saturating),
         exclude,
         paying,
         sources: Sources::of(s, t, player, exclude, paying)?,

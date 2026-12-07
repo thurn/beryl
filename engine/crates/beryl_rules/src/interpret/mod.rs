@@ -131,7 +131,7 @@ pub(crate) fn mana_ability<L: Layout>(
         debug_assert!(mana.includes(color));
         let activation = activation();
         let (player, source) = (activation.of.controller.seat(), activation.of.source);
-        let added = s.add_mana(player, source, color, mana.amount)?;
+        let added = s.add_mana(player, source, color, L::Mana::from(mana.amount))?;
         sink.note_from(source, added);
         return layers::refresh(s, t, sink);
     }
@@ -216,7 +216,7 @@ pub(crate) fn mana_ability_multiplied<L: Layout>(
         let amount = mana.amount.checked_mul(multiplier).ok_or(Full::here())?;
         let activation = activation();
         let (player, source) = (activation.of.controller.seat(), activation.of.source);
-        let added = s.add_mana(player, source, color, amount)?;
+        let added = s.add_mana(player, source, color, L::Mana::from(amount))?;
         sink.note_from(source, added);
         return layers::refresh(s, t, sink);
     }
@@ -247,7 +247,7 @@ pub(crate) fn mana_ability_multiplied<L: Layout>(
                 | beryl_card::Kinds::CouldProduce(_)
                 | beryl_card::Kinds::ColorsOfExiledWithThis => color,
             };
-            let added = s.add_mana(player, source, kind, scaled)?;
+            let added = s.add_mana(player, source, kind, L::Mana::from(scaled))?;
             sink.note_from(source, added);
         }
         return layers::refresh(s, t, sink);
@@ -261,7 +261,7 @@ pub(crate) fn mana_ability_multiplied<L: Layout>(
         .ok_or(Full::here())?;
     mana_ability(s, t, sink, || activation, ability, color, words)?;
     if extra > 0 {
-        let added = s.add_mana(player, source, color, extra)?;
+        let added = s.add_mana(player, source, color, L::Mana::from(extra))?;
         sink.note_from(source, added);
     }
     Ok(())
@@ -353,7 +353,7 @@ fn without_resolution<L: Layout, R>(
         t,
         subject,
         costs: None,
-        x: 0,
+        x: <L::Count as beryl_kernel::Number>::ZERO,
         targets: &[],
         registers: &Registers::default(),
         words: subject.words.unwrap_or(crate::state::READ_NOW),

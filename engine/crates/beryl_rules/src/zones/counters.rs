@@ -318,7 +318,7 @@ pub(crate) fn add_player_instruction<L: Layout>(
                 count,
             });
         }
-        outcome = outcome.with(Outcome::of(Bitboard::EMPTY, count.to_u32())?)?;
+        outcome = outcome.with(Outcome::of(Bitboard::EMPTY, count.to_u32_saturating())?)?;
     }
     Ok(outcome)
 }

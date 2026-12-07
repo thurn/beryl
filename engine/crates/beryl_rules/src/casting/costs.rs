@@ -237,7 +237,7 @@ pub(super) fn x_range_start(face: &Face, costs: Castings, free: bool) -> Option<
 pub(super) fn base_spell_cost(
     face: &Face,
     costs: Castings,
-    x: u8,
+    x: u64,
     increase: u64,
     free: bool,
 ) -> ManaCost<u64> {
@@ -247,7 +247,10 @@ pub(super) fn base_spell_cost(
         with_options(face, costs, free)
     };
     ManaCost {
-        generic: cost.generic + increase + u64::from(cost.x) * u64::from(x),
+        generic: cost
+            .generic
+            .saturating_add(increase)
+            .saturating_add(u64::from(cost.x).saturating_mul(x)),
         x: 0,
         ..cost
     }
@@ -264,7 +267,7 @@ pub(super) fn spell_cost<L: Layout>(
     spell: L::Slot,
     face: &Face,
     costs: Castings,
-    x: u8,
+    x: u64,
     increase: u64,
     free: bool,
     c: &Casting<L>,
@@ -282,7 +285,10 @@ pub(super) fn fit_cost<L: Layout>(cost: ManaCost<u64>) -> Result<ManaCost<L::Man
     let generic = i64::try_from(cost.generic).map_err(|_| Full::here())?;
     let generic = L::Mana::try_from_i64(generic).ok_or(Full::here())?;
     if std::mem::size_of::<L::Mana>() > 1
-        && generic.to_u32().checked_add(cost.symbol_count()).is_none()
+        && generic
+            .to_u64()
+            .checked_add(u64::from(cost.symbol_count()))
+            .is_none()
     {
         return Err(Full::here());
     }
@@ -345,7 +351,7 @@ pub(super) fn total_cost<L: Layout>(
                 object.slot,
                 face,
                 costs,
-                entry.x,
+                entry.x.to_u64(),
                 increase,
                 c.free(),
                 c,
@@ -365,8 +371,9 @@ pub(super) fn total_cost<L: Layout>(
         (_, Some(ability)) => {
             let a = face.ability(ability);
             let printed = a.cost().mana;
-            let mut cost =
-                printed.map_generic(|n| u64::from(n) + u64::from(printed.x) * u64::from(entry.x));
+            let mut cost = printed.map_generic(|n| {
+                u64::from(n).saturating_add(u64::from(printed.x).saturating_mul(entry.x.to_u64()))
+            });
             if cost.phyrexian() > 0 {
                 cost = super::phyrexian::paying_life(cost, c);
             }
@@ -440,7 +447,11 @@ pub fn chosen_cost_being_paid<L: Layout>(
 /// [CR 601.2f](https://yawgatog.com/resources/magic-rules/#R6012f): "The total cost is the
 /// mana cost or alternative cost (as determined in rule 601.2b), plus all additional costs and
 /// cost increases, and minus all cost reductions."
-pub fn cost_being_cast<L: Layout>(s: &State<L>, t: &GameTable, x: u8) -> Option<ManaCost<L::Mana>> {
+pub fn cost_being_cast<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    x: L::Count,
+) -> Option<ManaCost<L::Mana>> {
     match *s.pending() {
         Pending::Casting(c) => total_cost(
             s,

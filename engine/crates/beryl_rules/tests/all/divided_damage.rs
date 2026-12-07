@@ -451,12 +451,12 @@ fn divided_damage_resolves_after_the_ninth_target_widens_the_game() {
 
         assert!(wide.stack().is_empty());
         assert_eq!(wide.object(spell.to().unwrap()).zone(), Zone::Graveyard);
-        assert_eq!(wide.player(game.me).life(), life + i32::from(player_first));
+        assert_eq!(wide.player(game.me).life(), life + i64::from(player_first));
         let expected = std::array::from_fn(|i| {
             if i >= usize::from(count) || illegal == Some(i) {
                 0
             } else {
-                1 + u32::from(count == 9 && i == 7)
+                1 + u64::from(count == 9 && i == 7)
             }
         });
         assert_eq!(targets.map(|slot| wide.object(slot).damage()), expected);

@@ -85,9 +85,11 @@ impl ManaCost {
     /// ([CR 107.4b](https://yawgatog.com/resources/magic-rules/#R1074b)): "Numerical symbols
     /// (such as {1}) and variable symbols (such as {X}) represent generic mana in costs."
     #[must_use]
-    pub fn with_x(self, x: u8) -> ManaCost {
+    pub fn with_x(self, x: u64) -> ManaCost {
+        let added = u64::from(self.x).saturating_mul(x);
+        let generic = u64::from(self.generic).saturating_add(added);
         ManaCost {
-            generic: self.generic.saturating_add(self.x.saturating_mul(x)),
+            generic: u8::try_from(generic).unwrap_or(u8::MAX),
             x: 0,
             ..self
         }
@@ -222,10 +224,13 @@ impl<N> ManaCost<N> {
     }
 }
 
-impl<N: Copy + Into<u32>> ManaCost<N> {
+impl<N: Copy + Into<u64>> ManaCost<N> {
     /// The amount of mana paying it takes once X is `x`.
-    pub fn total(self, x: u8) -> u32 {
-        self.generic.into() + self.symbol_count() + u32::from(self.x) * u32::from(x)
+    pub fn total(self, x: u64) -> u64 {
+        self.generic
+            .into()
+            .saturating_add(u64::from(self.symbol_count()))
+            .saturating_add(u64::from(self.x).saturating_mul(x))
     }
 
     pub fn is_zero(self) -> bool {

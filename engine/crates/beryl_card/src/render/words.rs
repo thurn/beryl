@@ -129,7 +129,7 @@ pub(super) fn sentence(text: &str) -> String {
 /// before the other colored symbols, as most printed costs that have both write them
 /// ("{2}{W/B}{U}"). The Phyrexian symbols, such as {B/P} (see CR 107.4f), come after the
 /// ordinary symbols of their color ("{2}{U}{U/P}").
-pub fn mana_text(cost: ManaCost<impl Into<u32>>) -> String {
+pub fn mana_text(cost: ManaCost<impl Into<u64>>) -> String {
     mana_text_in_order(cost.map_generic(Into::into), ManaColor::ALL)
 }
 
@@ -152,10 +152,10 @@ pub(super) fn mana_text_in_pair_order(cost: ManaCost) -> String {
             }
         }
     }
-    mana_text_in_order(cost.map_generic(u32::from), order)
+    mana_text_in_order(cost.map_generic(u64::from), order)
 }
 
-fn mana_text_in_order(cost: ManaCost<u32>, colors: [ManaColor; 6]) -> String {
+fn mana_text_in_order(cost: ManaCost<u64>, colors: [ManaColor; 6]) -> String {
     let mut text = "{X}".repeat(usize::from(cost.x));
     if cost.generic > 0 || (cost.x == 0 && cost.symbols == [0; 6] && cost.hybrid.is_empty()) {
         text.push('{');

@@ -102,7 +102,7 @@ fn targets<L: Layout>(s: &State<L>, t: &GameTable, d: &Decision<L>) -> Vec<Vec<T
     opts.iter()
         .enumerate()
         .map(|(i, &o)| {
-            if d.kind != DecisionKind::TargetCount || o == Opt::Number(0) {
+            if d.kind != DecisionKind::TargetCount || o == Opt::Number(L::Count::from(0)) {
                 return Vec::new();
             }
             let mut copy = forced(s);
@@ -166,7 +166,7 @@ fn payments<L: Layout>(s: &State<L>, t: &GameTable, d: &Decision<L>) -> Vec<Vec<
                     Payment::default()
                 }
                 (DecisionKind::X, Opt::Number(n)) => Payment {
-                    x: Some(n),
+                    x: Some(beryl_engine::UnsignedNumber::to_u8_saturating(n)),
                     ..Payment::default()
                 },
                 (DecisionKind::PaymentPlan, Opt::Plan(plan)) => Payment {
@@ -247,7 +247,7 @@ fn walk<L: Layout>(
         };
         let branch = |o: Opt<L>| match (d.kind, o) {
             (DecisionKind::X, Opt::Number(n)) => Some(Payment {
-                x: Some(n),
+                x: Some(beryl_engine::UnsignedNumber::to_u8_saturating(n)),
                 ..at.clone()
             }),
             (DecisionKind::PaymentPlan, Opt::Plan(plan)) if opts.len() > 1 => Some(Payment {
@@ -291,7 +291,7 @@ fn walk<L: Layout>(
 fn priced<L: Layout>(at: Payment, s: &State<L>, t: &GameTable) -> Payment {
     match at.x {
         Some(x) if at.cost.is_none() => Payment {
-            cost: cost_being_cast(s, t, x).map(beryl_card::render::mana_text),
+            cost: cost_being_cast(s, t, L::Count::from(x)).map(beryl_card::render::mana_text),
             ..at
         },
         _ => at,

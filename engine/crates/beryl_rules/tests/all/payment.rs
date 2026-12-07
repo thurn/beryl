@@ -575,7 +575,7 @@ fn makes(name: &str) -> (&'static [usize], u8) {
 fn brute_force_pays(cost: ManaCost, pool: [u8; 6], sources: &[&str]) -> bool {
     let Some((first, rest)) = sources.split_first() else {
         let symbols_covered = (0..6).all(|k| pool[k] >= cost.symbols[k]);
-        let total: u32 = pool.iter().map(|&n| u32::from(n)).sum();
+        let total: u64 = pool.iter().map(|&n| u64::from(n)).sum();
         return symbols_covered && total >= cost.total(0);
     };
     let (kinds, amount) = makes(first);
@@ -614,13 +614,13 @@ fn pay_and_check(
     // sources made and the pool held.
     let sacrificed = |slot: Slot| paid.object(slot).zone() == Zone::Graveyard;
     let used = |slot: Slot| paid.object(slot).is_tapped() || sacrificed(slot);
-    let made: u32 = slots
+    let made: u64 = slots
         .iter()
         .zip(names)
         .filter(|&(&slot, _)| used(slot))
-        .map(|(_, name)| u32::from(makes(name).1))
+        .map(|(_, name)| u64::from(makes(name).1))
         .sum();
-    let total = |amounts: [u8; 6]| amounts.iter().map(|&n| u32::from(n)).sum::<u32>();
+    let total = |amounts: [u8; 6]| amounts.iter().map(|&n| u64::from(n)).sum::<u64>();
     let after = paid.player(g.me).mana().amounts();
     assert_eq!(
         made + total(pool) - total(after),

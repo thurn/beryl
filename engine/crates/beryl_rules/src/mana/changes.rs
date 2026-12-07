@@ -500,7 +500,7 @@ pub(super) fn add_extra<L: Layout>(
     let source = Some(source.into());
     for (k, &n) in extra.iter().enumerate() {
         if n > 0 {
-            let added = s.add_mana(player, source, ManaColor::ALL[k], n)?;
+            let added = s.add_mana(player, source, ManaColor::ALL[k], L::Mana::from(n))?;
             sink.note_from(source, added);
         }
     }

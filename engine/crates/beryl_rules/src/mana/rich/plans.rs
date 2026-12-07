@@ -174,7 +174,7 @@ fn run_search<L: Layout>(
     let free = Free::of(sources)?;
     let mut ctx = PlanSearch {
         init_pool: s.player(player).mana().amounts(),
-        cost: cost.map_generic(beryl_kernel::UnsignedNumber::to_u32),
+        cost: cost.map_generic(beryl_kernel::UnsignedNumber::to_u32_saturating),
         sources,
         options,
         sequence: Sequence::default(),
@@ -334,7 +334,7 @@ impl<L: Layout, F: FnMut(Plan<L>, &mut Sequence<L::Mana>, &[u8; CLASSES], &mut b
             }
             let mut next_res = extra_restricted;
             for (r, &m) in next_res.iter_mut().zip(&option.restricted_made) {
-                *r = r.checked_add(m.to_u32()).ok_or(Full::here())?;
+                *r = r.checked_add(m.to_u32_saturating()).ok_or(Full::here())?;
             }
             steps.push(Step {
                 extra: option.extra,
@@ -360,10 +360,10 @@ impl<L: Layout, F: FnMut(Plan<L>, &mut Sequence<L::Mana>, &[u8; CLASSES], &mut b
         let (rest, restricted_spend) = if self.sources.has_memory() {
             let mut units = restricted_units(self.sources, ch);
             for (k, &n) in extra_restricted.iter().enumerate() {
-                units.add(1 << k, n.into());
+                units.add(1 << k, n.to_i64());
             }
             for (k, &n) in pool.iter().enumerate() {
-                units.add(1 << k, n.into());
+                units.add(1 << k, n.to_i64());
             }
             if !units.pays(self.cost) {
                 return false;
@@ -497,9 +497,9 @@ fn removing_any_falls_short<L: Layout>(
     sources: &Sources<L>,
     taps: &Taps<L>,
     extra_used: &[u8; CLASSES],
-    cost: u32,
+    cost: u64,
 ) -> bool {
-    let mut total: u64 = pool.iter().map(|n| u64::from(n.to_u32())).sum();
+    let mut total: u64 = pool.iter().fold(0u64, |a, n| a.saturating_add(n.to_u64()));
     let mut least = None::<u64>;
     let classes = sources
         .classes()
@@ -517,7 +517,7 @@ fn removing_any_falls_short<L: Layout>(
             least = Some(least.map_or(amount, |small| small.min(amount)));
         }
     }
-    least.is_none_or(|least| total - least < u64::from(cost))
+    least.is_none_or(|least| total - least < cost)
 }
 
 fn exact_concrete_spend(
@@ -525,7 +525,7 @@ fn exact_concrete_spend(
     cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
 ) -> Option<[u32; KINDS]> {
     let mut spend = [0u32; KINDS];
-    let mut left = avail.map(beryl_kernel::UnsignedNumber::to_u32);
+    let mut left = avail.map(beryl_kernel::UnsignedNumber::to_u32_saturating);
     for (k, &need) in cost.symbols.iter().enumerate() {
         let need = u32::from(need);
         if left[k] < need {
@@ -546,7 +546,7 @@ fn exact_concrete_spend(
             return None;
         }
     }
-    let mut generic = beryl_kernel::UnsignedNumber::to_u32(cost.generic);
+    let mut generic = beryl_kernel::UnsignedNumber::to_u32_saturating(cost.generic);
     for k in 0..KINDS {
         let take = left[k].min(generic);
         left[k] -= take;

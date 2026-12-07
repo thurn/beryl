@@ -92,7 +92,7 @@ pub(super) fn settle<L: Layout>(
         return Ok(());
     }
     if let Some(&Opt::Number(life)) = options.as_slice().first() {
-        c.phyrexian_life = life;
+        c.phyrexian_life = beryl_kernel::UnsignedNumber::to_u8_saturating(life);
     }
     c.step = super::modal::first(s, t, top(s));
     Ok(())
@@ -117,14 +117,14 @@ fn options<L: Layout>(
         };
         let cost = total_cost(s, t, entry, &chosen)?;
         if payability.covers(s, t, &chosen, entry, cost)? {
-            out.push(Opt::Number(life))?;
+            out.push(Opt::Number(L::Count::from(life)))?;
         }
     }
     if out.is_empty() {
         // The cast was offered as payable, so some answer pays: the payability checks and
         // this one disagree only where one of them is wrong, and paying with mana is the
         // answer that asks nothing of the player's life.
-        out.push(Opt::Number(0))?;
+        out.push(Opt::Number(L::Count::from(0)))?;
     }
     Ok(out)
 }

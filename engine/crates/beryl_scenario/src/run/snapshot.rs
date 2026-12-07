@@ -122,7 +122,7 @@ impl<L: Layout> Runner<L> {
                     .map(|(kind, count)| Assertion::PlayerCounters {
                         player,
                         kind,
-                        count: count.to_u32(),
+                        count: u32::try_from(count.to_u64()).unwrap_or(u32::MAX),
                     }),
             );
         }

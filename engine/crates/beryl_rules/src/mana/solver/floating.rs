@@ -48,7 +48,7 @@ pub(super) fn floats_for_nothing<L: Layout>(
     let mut more = [0; KINDS];
     for (m, (&a, &b)) in more.iter_mut().zip(p.left.iter().zip(&q.left)) {
         // A plan only dominates if the extra sources can make its floating remainder.
-        let Ok(delta) = u8::try_from((a - b).to_u32()) else {
+        let Ok(delta) = u8::try_from((a - b).to_u64()) else {
             return false;
         };
         *m = delta;

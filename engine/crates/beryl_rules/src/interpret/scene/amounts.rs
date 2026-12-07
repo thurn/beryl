@@ -59,7 +59,7 @@ impl<L: Layout> Scene<'_, L> {
     pub(crate) fn value(&self, amount: Amount) -> Result<i64, Full> {
         Ok(match amount {
             Amount::Fixed(n) => i64::from(n),
-            Amount::X => i64::from(self.x),
+            Amount::X => beryl_kernel::Number::to_i64(self.x),
             Amount::ThatMany => self.registers.outcome.number.to_i64(),
             // CR 608.2h: settled once, as the effect that made the delayed ability was
             // applied.
@@ -155,11 +155,12 @@ impl<L: Layout> Scene<'_, L> {
                 .source
                 .and_then(|source| self.s.departed_spell(source))
                 .map_or(0, |spell| {
-                    i64::from(beryl_kernel::query::spell_mana_value(self.t, &spell.entry))
+                    i64::try_from(beryl_kernel::query::spell_mana_value(self.t, &spell.entry))
+                        .unwrap_or(i64::MAX)
                 }),
             Amount::ManaValue(objects) => self.total(
                 objects,
-                |scene, slot| i64::from(scene.s.mana_value(scene.t, slot)),
+                |scene, slot| i64::try_from(scene.s.mana_value(scene.t, slot)).unwrap_or(i64::MAX),
                 |known| i64::from(known.mana_value),
             ),
             Amount::Counters(objects, kind) => self.total(

@@ -161,7 +161,7 @@ fn ninth_player_counter_row_is_full_in_small_and_fits_in_large() {
 
     let first = CounterKind::ALL[0];
     large
-        .add_player_counters(game.me, first, u32::from(u8::MAX))
+        .add_player_counters(game.me, first, u64::from(u8::MAX))
         .unwrap();
     assert_eq!(large.player_counters_of(game.me, first), 256);
     assert!(large.fits::<crate::facade::layout::Small>(&game.t).is_err());

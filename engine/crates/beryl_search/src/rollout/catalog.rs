@@ -53,6 +53,7 @@ impl Catalog {
         let Some(Opt::Number(n)) = c.option() else {
             return None;
         };
+        let n = beryl_engine::UnsignedNumber::to_u8_saturating(n);
         Some(match *self {
             Catalog::ReplaceWord(named) => match TextWord::of_number(n)? {
                 TextWord::LandType(subtype) => i32::from(named.contains(subtype)),
@@ -166,7 +167,7 @@ fn card_name<L: Layout>(p: &Policy<'_, L>) -> u8 {
 fn seen_in_hand<L: Layout>(p: &Policy<'_, L>, d: &Decision<L>) -> u8 {
     let offered = || {
         d.candidates.options().filter_map(|opt| match opt {
-            Opt::Number(n) => Some(n),
+            Opt::Number(n) => Some(beryl_engine::UnsignedNumber::to_u8_saturating(n)),
             _ => None,
         })
     };

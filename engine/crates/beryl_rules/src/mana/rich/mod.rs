@@ -215,7 +215,7 @@ pub(super) fn pays_from_state_with<L: Layout>(
 ) -> Result<bool, Full> {
     let mut base = RichSupply::NONE;
     for (k, &n) in pool.iter().enumerate() {
-        base.add(1 << k, n.into());
+        base.add(1 << k, n.to_i64());
     }
     if let Some((kinds, amount)) = bonus_land {
         base.add(kinds, amount.into());
@@ -445,7 +445,7 @@ fn each_units_payment<N: Number>(
     price: ManaCost,
     f: &mut impl FnMut(Units<N>) -> Result<bool, Full>,
 ) -> Result<bool, Full> {
-    let total = price.total(0);
+    let total = u32::try_from(price.total(0)).expect("printed price fits in u32");
     if total == 0 {
         return f(*pool);
     }
@@ -503,7 +503,7 @@ pub(super) fn each_pool_payment<N: beryl_kernel::UnsignedNumber>(
     price: ManaCost,
     f: &mut impl FnMut([u32; KINDS], [N; KINDS]) -> Result<bool, Full>,
 ) -> Result<bool, Full> {
-    let total = price.total(0);
+    let total = u32::try_from(price.total(0)).expect("printed price fits in u32");
     if total == 0 {
         return f([0; KINDS], pool);
     }
@@ -532,7 +532,7 @@ fn choose_pool_payment<N: beryl_kernel::UnsignedNumber>(
     if k == KINDS {
         return Ok(true);
     }
-    let max_n = pool[k].to_u32().min(left);
+    let max_n = pool[k].to_u32_saturating().min(left);
     for n in (0..=max_n).rev() {
         spend[k] = n;
         if !choose_pool_payment(pool, k + 1, left - n, price, spend, f)? {

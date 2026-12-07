@@ -75,18 +75,18 @@ pub fn fixed_payment(
         .expect("class size fits in a byte");
     }
     let plan = fixed_plan(cost, pool, &classes, later, &creatures).ok()??;
-    let pool_spent: u32 = plan.spend.iter().sum();
-    let single_taps: u32 = classes
+    let pool_spent: u64 = plan.spend.iter().sum();
+    let single_taps: u64 = classes
         .classes()
         .iter()
         .zip(plan.taps.iter())
         .filter(|(class, _)| class.amount == 1)
-        .map(|(_, &taps)| u32::from(taps))
+        .map(|(_, &taps)| u64::from(taps))
         .sum();
     let (spent, _) = spent_by_class(
         &classes,
         &plan,
-        cost.total(0) - pool_spent - single_taps,
+        u32::try_from(cost.total(0) - pool_spent - single_taps).unwrap_or(u32::MAX),
         cost,
         fixed_units::<Large, false>(&classes, &plan),
     );
@@ -121,7 +121,7 @@ pub fn fixed_payment(
         cost,
         floating.chain(
             taps.iter()
-                .map(|&(_, kinds, _, used)| (kinds, u32::from(used))),
+                .map(|&(_, kinds, _, used)| (kinds, u64::from(used))),
         ),
     )
     .ok()?;
@@ -136,7 +136,11 @@ pub fn fixed_payment(
                 spent,
             })
             .collect(),
-        spend: plan.spend,
-        left: plan.left,
+        spend: plan
+            .spend
+            .map(|n| u32::try_from(n).expect("fixed pool fits in u32")),
+        left: plan
+            .left
+            .map(|n| u32::try_from(n).expect("fixed pool fits in u32")),
     })
 }

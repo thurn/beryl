@@ -227,7 +227,7 @@ pub(super) fn object_rules<L: Layout>(
         let count: u32 = state
             .players()
             .in_seat_order()
-            .map(|player| state.counted(Count::SpellsCast, player).to_u32())
+            .map(|player| state.counted(Count::SpellsCast, player).to_u32_saturating())
             .sum();
         let def = t.def(card);
         let rules = text.or_else(|| printed_text(def.face_name(object.face())));

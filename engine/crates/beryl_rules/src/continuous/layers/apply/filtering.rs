@@ -39,7 +39,7 @@ pub(super) fn passes<L: Layout>(
         Filter::Token => s.object(s.battlefield()[i]).is_token(),
         // A name is a copiable value, settled before the layers this function serves.
         Filter::Named(name) => s.definition(s.battlefield()[i]).name(t) == name,
-        Filter::ManaValueAtMost(n) => s.mana_value(t, s.battlefield()[i]) <= u32::from(n),
+        Filter::ManaValueAtMost(n) => s.mana_value(t, s.battlefield()[i]) <= u64::from(n),
         // A mana cost is a copiable value too.
         Filter::ManaCostIs(costs) => filter::mana_cost_is(s, t, s.battlefield()[i], costs),
         // The layers apply to permanents, which are on the battlefield.

@@ -16,7 +16,7 @@ use beryl_card::{AbilityIx, CardDef, Colors, FaceIx, Keywords, Subtype, Supertyp
 
 use crate::bitboard::Bitboard;
 use crate::ids::Seat;
-use crate::layout::Layout;
+use crate::layout::{Layout, UnsignedNumber};
 use crate::object::{AbilityMask, CombatRole, Flag};
 use crate::reference::Permanent;
 use crate::state::{StackEntry, State};
@@ -137,7 +137,7 @@ impl<L: Layout> State<L> {
     /// [CR 712.6d]: https://yawgatog.com/resources/magic-rules/#R7126d
     /// [CR 707.8a]: https://yawgatog.com/resources/magic-rules/#R7078a
     #[inline]
-    pub fn mana_value(&self, t: &GameTable, slot: L::Slot) -> u32 {
+    pub fn mana_value(&self, t: &GameTable, slot: L::Slot) -> u64 {
         let o = self.object(slot);
         if o.zone == Zone::Stack
             && let Some(spell) = self.spell(self.object_ref(slot))
@@ -152,7 +152,11 @@ impl<L: Layout> State<L> {
             && o.zone != Zone::Stack
             && o.face != FaceIx::DOWN
         {
-            return definition.front().cost.total(0) + definition.face(FaceIx::BACK).cost.total(0);
+            return definition
+                .front()
+                .cost
+                .total(0)
+                .saturating_add(definition.face(FaceIx::BACK).cost.total(0));
         }
         let up = definition.face(o.face);
         if !up.uses_front_mana_value() {
@@ -174,11 +178,11 @@ impl<L: Layout> State<L> {
     /// [CR 713.5c]: https://yawgatog.com/resources/magic-rules/#R7135c
     #[cold]
     #[inline(never)]
-    fn melded_mana_value(&self, t: &GameTable, slot: L::Slot) -> u32 {
+    fn melded_mana_value(&self, t: &GameTable, slot: L::Slot) -> u64 {
         let front = |card: L::Card| t.def(card).front().cost.total(0);
         self.pile(slot)
             .fold(front(self.card_really_is(slot)), |sum, card| {
-                sum + front(self.object(card).card)
+                sum.saturating_add(front(self.object(card).card))
             })
     }
 
@@ -705,10 +709,10 @@ impl<L: Layout> State<L> {
 /// See CR 202.3e: "X is treated as the number chosen for it while the object is on the stack."
 #[must_use]
 #[inline]
-pub fn spell_mana_value<L: Layout>(table: &GameTable, entry: &StackEntry<L>) -> u32 {
+pub fn spell_mana_value<L: Layout>(table: &GameTable, entry: &StackEntry<L>) -> u64 {
     table
         .def(entry.card())
         .face(entry.face())
         .cost
-        .total(entry.x)
+        .total(entry.x.to_u64())
 }

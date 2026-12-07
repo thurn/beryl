@@ -105,9 +105,9 @@ fn offer_spell<L: Layout>(
         // only legal choice for X is 0" when casting without paying its mana cost.
         options.retain(|option| {
             if let Opt::Cast { slot, face, .. } = *option {
-                game.state
-                    .card_def(game.table, slot)
-                    .is_some_and(|def| i64::from(def.face(face).cost.total(0)) < below)
+                game.state.card_def(game.table, slot).is_some_and(|def| {
+                    i64::try_from(def.face(face).cost.total(0)).unwrap_or(i64::MAX) < below
+                })
             } else {
                 matches!(option, Opt::Pass)
             }

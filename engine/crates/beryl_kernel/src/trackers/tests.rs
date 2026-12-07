@@ -305,7 +305,7 @@ fn a_count_ends_with_the_turn_and_survives_small_to_large_and_back() {
         for player in s.players().in_seat_order() {
             assert_eq!(
                 large.counted(count, player),
-                u32::from(s.counted(count, player))
+                u64::from(s.counted(count, player))
             );
         }
     }

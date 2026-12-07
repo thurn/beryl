@@ -159,13 +159,15 @@ impl Evaluate for Filter {
             Filter::Token => o.is_token(),
             // A face-down permanent's name is the empty string, which no card names.
             Filter::Named(name) => s.definition(slot).name(t) == name,
-            Filter::ManaValueAtMost(n) => s.mana_value(t, slot) <= u32::from(n),
+            Filter::ManaValueAtMost(n) => s.mana_value(t, slot) <= u64::from(n),
             // Its copiable mana cost, which a face with no mana cost lacks (see CR 202.1b).
             Filter::ManaCostIs(costs) => mana_cost_is(s, t, slot, costs),
             // The reader passes the power of the filter's source where it would pass X.
-            Filter::ManaValueAtMostX | Filter::ManaValueAtMostPower => s.mana_value(t, slot) <= x,
+            Filter::ManaValueAtMostX | Filter::ManaValueAtMostPower => {
+                s.mana_value(t, slot) <= u64::from(x)
+            }
             // The reader passes the amount, read for the filter's source, where it would pass X.
-            Filter::ManaValueIs(_) => s.mana_value(t, slot) == x,
+            Filter::ManaValueIs(_) => s.mana_value(t, slot) == u64::from(x),
             // Only a resolution names the other object or chooses a name, and its interpreter
             // reads the names itself (`beryl_rules`' `Scene::passing`): here there is no object
             // or name to compare with.
@@ -349,7 +351,12 @@ fn matches_printed(
     x: u32,
     x_paid: u8,
 ) -> bool {
-    let mana_value = || front.cost.total(x_paid) + back.map_or(0, |f| f.cost.total(0));
+    let mana_value = || {
+        front
+            .cost
+            .total(u64::from(x_paid))
+            .saturating_add(back.map_or(0, |f| f.cost.total(0)))
+    };
     let passes =
         |subfilter: &Filter| matches_printed(subfilter, front, back, owner, words, x, x_paid);
     match *filter {
@@ -386,14 +393,14 @@ fn matches_printed(
             keywords.define_colors(combined).is_empty() == matches!(filter, Filter::Colorless)
         }
         Filter::Whose(players) | Filter::Owned(players) => is_for(players, owner, owner),
-        Filter::ManaValueAtMost(n) => mana_value() <= u32::from(n),
+        Filter::ManaValueAtMost(n) => mana_value() <= u64::from(n),
         // A split card's mana cost is its two halves' together (see CR 709.4b), which is never
         // one cost of a list such as {0} and {1}, so only a card of one face is compared.
         Filter::ManaCostIs(costs) => {
             back.is_none() && front.has_mana_cost && costs.contains(&front.cost)
         }
-        Filter::ManaValueAtMostX | Filter::ManaValueAtMostPower => mana_value() <= x,
-        Filter::ManaValueIs(_) => mana_value() == x,
+        Filter::ManaValueAtMostX | Filter::ManaValueAtMostPower => mana_value() <= u64::from(x),
+        Filter::ManaValueIs(_) => mana_value() == u64::from(x),
         Filter::PowerAtMost(n) => front.power.unwrap_or(0) <= n,
         Filter::Named(name) => front.name == name || back.is_some_and(|f| f.name == name),
         Filter::Not(f) => !passes(f),

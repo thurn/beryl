@@ -103,13 +103,13 @@ pub(super) struct WalkCost {
 impl WalkCost {
     pub(super) fn new(cost: ManaCost<u32>) -> Self {
         Self {
-            exact_total: u64::from(cost.total(0)),
+            exact_total: cost.total(0),
             minimum_symbols: cost.map_generic(|_| 0),
         }
     }
 
     pub(super) fn add_price(&mut self, price: ManaCost) {
-        self.exact_total += u64::from(price.total(0));
+        self.exact_total = self.exact_total.saturating_add(price.total(0));
         for (symbol, more) in self.minimum_symbols.symbols.iter_mut().zip(price.symbols) {
             *symbol = symbol.saturating_add(more);
         }
@@ -158,7 +158,10 @@ impl<'a, L: Layout> Walk<'a, L> {
             extra_used,
             steps: Vec::new(),
         };
-        let pool_sum: u64 = self.pool.iter().map(|&n| u64::from(n.to_u32())).sum();
+        let pool_sum: u64 = self
+            .pool
+            .iter()
+            .fold(0u64, |a, &n| a.saturating_add(n.to_u64()));
         let mut most = pool_sum + u64::try_from(self.sources.remembered().len()).expect("fits");
         for (i, c) in self.sources.classes().iter().enumerate() {
             most += u64::from(avail_class(self.sources, &ch.taps, i)) * u64::from(c.amount);
@@ -314,8 +317,8 @@ impl<'a, L: Layout> Walk<'a, L> {
             let enough_colors = pool
                 .iter()
                 .zip(self.cost.minimum_symbols.symbols)
-                .all(|(n, need)| n.to_u32() >= u32::from(need));
-            let total: u64 = pool.iter().map(|n| u64::from(n.to_u32())).sum();
+                .all(|(n, need)| n.to_u64() >= u64::from(need));
+            let total: u64 = pool.iter().fold(0u64, |a, n| a.saturating_add(n.to_u64()));
             return (enough_colors && total >= self.cost.exact_total).then_some(pool);
         }
         let mut units = if memory {
@@ -325,7 +328,7 @@ impl<'a, L: Layout> Walk<'a, L> {
         };
         for (k, &n) in pool.iter().enumerate() {
             if !n.is_zero() {
-                units.add(1 << k, n.into());
+                units.add(1 << k, n.to_i64());
             }
         }
         (units.total() >= self.cost.exact_total && units.pays(self.cost.minimum_symbols))
@@ -374,7 +377,7 @@ pub(super) fn restricted_units<L: Layout>(sources: &Sources<L>, ch: &Chosen<L>) 
     for step in &ch.steps {
         for (k, &n) in step.restricted_made.iter().enumerate() {
             if !n.is_zero() {
-                units.add(1 << k, n.into());
+                units.add(1 << k, n.to_i64());
             }
         }
     }
@@ -406,7 +409,7 @@ pub(super) fn after_restricted<L: Layout>(
     let mut step_spend = [0u32; KINDS];
     for step in &ch.steps {
         for (k, &n) in step.restricted_made.iter().enumerate() {
-            for _ in 0..n.to_u32() {
+            for _ in 0..n.to_u64() {
                 if super::super::pool::helps(cost, k) {
                     super::super::pool::pay_unit(&mut cost, k);
                     step_spend[k] += 1;

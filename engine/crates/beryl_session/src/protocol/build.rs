@@ -517,7 +517,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         token: o.is_token(),
         tapped: o.is_tapped(),
         summoning_sick: creature && o.is_summoning_sick(),
-        damage: i32::try_from(beryl_engine::UnsignedNumber::to_u32(o.damage())).unwrap_or(i32::MAX),
+        damage: i32::try_from(beryl_engine::UnsignedNumber::to_u64(o.damage())).unwrap_or(i32::MAX),
         counters: counter_views(obs, slot),
         saga_chapters: saga_chapters(t, obs, slot, on_battlefield && o.face() != FaceIx::DOWN),
         class_bars,
@@ -596,7 +596,7 @@ fn counter_views<L: Layout>(obs: Observation<'_, L>, slot: L::Slot) -> Vec<Count
         .iter()
         .map(|(kind, count)| CounterView {
             kind: kind.into(),
-            count: i32::try_from(beryl_engine::UnsignedNumber::to_u32(count)).unwrap_or(i32::MAX),
+            count: i32::try_from(beryl_engine::UnsignedNumber::to_u64(count)).unwrap_or(i32::MAX),
         })
         .collect()
 }
@@ -746,8 +746,8 @@ fn characteristics<L: Layout>(
             let d = obs.derived(slot);
             return Some(Shown {
                 types: d.types,
-                power: beryl_engine::SignedNumber::to_i32(d.power),
-                toughness: beryl_engine::SignedNumber::to_i32(d.toughness),
+                power: beryl_engine::SignedNumber::to_i32_saturating(d.power),
+                toughness: beryl_engine::SignedNumber::to_i32_saturating(d.toughness),
                 keywords: d.keywords,
             });
         }

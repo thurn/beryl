@@ -14,7 +14,7 @@
 mod taps;
 
 use beryl_engine::card::{ManaCost, Part, Purpose};
-use beryl_engine::{Decision, GameTable, Layout, SignedNumber, SlotId as _, State};
+use beryl_engine::{Decision, GameTable, Layout, SlotId as _, State};
 use beryl_messages::Msg;
 
 use self::taps::Due;
@@ -235,7 +235,7 @@ impl Pay {
             self.picked_power = picked
                 .iter()
                 .filter_map(|pick| L::Slot::from_num(pick.slot.0))
-                .map(|slot| i64::from(s.derived(slot).power.to_i32()))
+                .map(|slot| beryl_engine::Number::to_i64(s.derived(slot).power))
                 .sum();
         }
         self.picked = picked;

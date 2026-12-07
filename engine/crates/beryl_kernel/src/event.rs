@@ -57,7 +57,7 @@ pub enum Event<L: Layout = Small> {
     },
     Draw {
         player: Seat,
-        cards: u8,
+        cards: L::Count,
     },
     /// A public slot taken from the library, in draw order. Kept only for presentation.
     DrawCard {
@@ -159,7 +159,7 @@ pub enum Event<L: Layout = Small> {
         player: Seat,
         source: Option<ObjectRef<L>>,
         color: ManaColor,
-        amount: u8,
+        amount: L::Mana,
         /// Whether the mana remembers a restriction on what it may be spent on (see [CR 106.6]):
         /// "Some spells or abilities that produce mana restrict how that mana can be spent".
         /// A scenario's trace records it, so that an oracle can tap the same mana ability.
@@ -223,7 +223,7 @@ pub enum Event<L: Layout = Small> {
         /// Where the card was before the player put it on the stack (see CR 601.2a).
         from: Zone,
         targets: L::Queue<Target<L>, TARGETS>,
-        x: u8,
+        x: L::Count,
         costs: Castings,
         flashback: bool,
     },

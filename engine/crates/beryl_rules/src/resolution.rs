@@ -155,7 +155,7 @@ impl<'a, L: Layout> Resolution<'a, L> {
     }
 
     /// The announced value of X.
-    pub fn x(&self) -> u8 {
+    pub fn x(&self) -> L::Count {
         self.entry.x
     }
 

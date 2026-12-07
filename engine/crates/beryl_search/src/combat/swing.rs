@@ -23,7 +23,12 @@ pub(super) fn swing_back<L: Layout>(s: &State<L>, me: Seat, untap: bool, fragile
         .iter()
         .copied()
         .filter(|&a| s.controller(a) != me && creature(a) && { s.derived(a).power } > L::Pt::ZERO)
-        .map(|a| (s.derived(a).power.to_i32(), flies(a, Keywords::FLYING)))
+        .map(|a| {
+            (
+                s.derived(a).power.to_i32_saturating(),
+                flies(a, Keywords::FLYING),
+            )
+        })
         .collect();
     attackers.sort_unstable_by(|a, b| b.cmp(a));
     let mut blockers: Vec<bool> = s

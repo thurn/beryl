@@ -96,12 +96,21 @@ pub(crate) fn catalog_label<L: Layout>(
     if d.prompt.purpose == beryl_card::Purpose::Modes
         && let Opt::Number(index) = o
     {
-        return super::rules_text::mode_label(t, obs, index);
+        return super::rules_text::mode_label(
+            t,
+            obs,
+            beryl_engine::UnsignedNumber::to_u8_saturating(index),
+        );
     }
     if d.prompt.purpose == beryl_card::Purpose::Room
         && let Opt::Number(index) = o
     {
-        return super::rules_text::room_label(t, obs, d.player, index);
+        return super::rules_text::room_label(
+            t,
+            obs,
+            d.player,
+            beryl_engine::UnsignedNumber::to_u8_saturating(index),
+        );
     }
     if matches!(
         d.prompt.purpose,
@@ -109,13 +118,17 @@ pub(crate) fn catalog_label<L: Layout>(
     ) && let Opt::Number(index) = o
     {
         return t
-            .sideboard_card::<L::Card>(d.player, index)
+            .sideboard_card::<L::Card>(
+                d.player,
+                beryl_engine::UnsignedNumber::to_u8_saturating(index),
+            )
             .map(|card| t.def(card).name.to_owned());
     }
     let (Some(kind), Opt::Number(n)) = (ChosenKind::of_purpose(d.prompt.purpose), o) else {
         return None;
     };
-    ChosenValue::<L>::of_number(kind, n).map(|value| value.name(t))
+    ChosenValue::<L>::of_number(kind, beryl_engine::UnsignedNumber::to_u8_saturating(n))
+        .map(|value| value.name(t))
 }
 
 pub(super) fn candidate<L: Layout>(
@@ -187,8 +200,10 @@ pub(super) fn candidate<L: Layout>(
             )
         }
         Opt::Number(n) => (
-            Msg::prompt_candidate_number(Arg::Number(n.into())),
-            Candidate::Number { n },
+            Msg::prompt_candidate_number(Arg::Number(beryl_engine::Number::to_i64(n))),
+            Candidate::Number {
+                n: beryl_engine::UnsignedNumber::to_u8_saturating(n),
+            },
         ),
         Opt::Plan(index) => payment_plan(obs, index.into()),
         Opt::Player(p) => (

@@ -603,7 +603,7 @@ impl<L: Layout> Sources<L> {
         }
         let mut u = Supply::<L>::NONE;
         for (k, &n) in pool.iter().enumerate() {
-            u.add(1 << k, n.into());
+            u.add(1 << k, L::mana_supply(n));
         }
         for (c, &taps) in self.classes().iter().zip(tapped.iter()) {
             let amount = u16::from(c.amount) * u16::from(c.count() - taps);
@@ -623,7 +623,7 @@ impl<L: Layout> Sources<L> {
     ) -> Supply<L> {
         let mut u = Supply::<L>::NONE;
         for (k, &n) in pool.iter().enumerate() {
-            u.add(1 << k, n.into());
+            u.add(1 << k, L::mana_supply(n));
         }
         self.restricted_units(&mut u, tapped, spent);
         u

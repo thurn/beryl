@@ -604,7 +604,7 @@ fn side<L: Layout>(
             .player_counters(p)
             .map(|(kind, count)| PlayerCounter {
                 kind: CounterName(kind),
-                count: beryl_engine::UnsignedNumber::to_u32(count),
+                count: beryl_engine::UnsignedNumber::to_u32_saturating(count),
             })
             .collect(),
         hand,

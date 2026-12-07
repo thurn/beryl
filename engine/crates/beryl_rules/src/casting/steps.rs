@@ -14,7 +14,7 @@ use crate::decision::{Candidates, Decision, DecisionKind, OPTIONS, Opt};
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::keywords::flashback;
-use crate::layout::{Layout, Queue, index};
+use crate::layout::{Layout, Queue, UnsignedNumber as _, index};
 use crate::mana;
 use crate::profile::Payment;
 use crate::replacement::event::{self, Event, EventKind, Reason, Sink};
@@ -451,7 +451,7 @@ pub(super) fn finish<L: Layout>(
         && let StackItem::Spell { card, face, .. } = top(s).item
     {
         let x = top(s).x;
-        graveyard::use_permission(s, t, c.player, t.def(card).face(face), x)?;
+        graveyard::use_permission(s, t, c.player, t.def(card).face(face), x.to_u8_saturating())?;
     }
     let entry = top(s);
     if let StackItem::Spell {
@@ -592,12 +592,12 @@ fn x_options<L: Layout>(
             break;
         }
         let mut probe = entry.clone();
-        probe.x = x;
+        probe.x = L::Count::from(x);
         let cost = total_cost(s, t, &probe, c)?;
         if !payability.covers(s, t, c, entry, cost)? {
             break;
         }
-        out.push(Opt::Number(x))?;
+        out.push(Opt::Number(L::Count::from(x)))?;
     }
     Ok(out)
 }
@@ -631,15 +631,15 @@ pub(crate) fn decision<L: Layout>(
             let entry = top(s);
             let spec = target_spec(s, t, entry, c.spec).expect("the pending target spec");
             // "Up to X" reads the X announced before the targets (see CR 601.2c).
-            let most = spec.most(entry.x);
+            let most = spec.most(entry.x.to_u8_saturating());
             let candidates = u8::try_from(target_options(s, t, c).count()).unwrap_or(u8::MAX);
             let most = candidates.min(most);
             let mut list: L::Queue<Opt<L>, OPTIONS> = Default::default();
             for n in spec.minimum..=most {
-                list.push(Opt::Number(n))?;
+                list.push(Opt::Number(L::Count::from(n)))?;
             }
             let count = Prompt::new(Purpose::Target)
-                .most(u16::from(spec.most(entry.x)))
+                .most(u16::from(spec.most(entry.x.to_u8_saturating())))
                 .part(Part::Count);
             options(DecisionKind::TargetCount, list, count)
         }
@@ -694,6 +694,10 @@ pub(crate) fn perform<L: Layout>(
     option: Option<Opt<L>>,
     object: Option<L::Slot>,
 ) -> Result<(), Full> {
+    let num = |msg| match option {
+        Some(Opt::Number(n)) => n.to_u8_saturating(),
+        _ => unreachable!("{msg}"),
+    };
     match c.step {
         CastStep::X => {
             let Some(Opt::Number(x)) = option else {
@@ -706,24 +710,17 @@ pub(crate) fn perform<L: Layout>(
             }
         }
         CastStep::Phyrexian => {
-            let Some(Opt::Number(life)) = option else {
-                unreachable!("a number of Phyrexian symbols paid with life");
-            };
-            c.phyrexian_life = life;
+            c.phyrexian_life = num("Phyrexian life");
             c.step = super::modal::first(s, t, top(s));
         }
         CastStep::Modes(picks) => {
-            let Some(Opt::Number(mode)) = option else {
-                unreachable!("a mode answer");
-            };
             let x = super::costs::announces_x(t, top(s), c.free());
-            c.step = super::modal::pick(s, t, picks, ModeIx::new(mode), x)?;
+            c.step = super::modal::pick(s, t, picks, ModeIx::new(num("mode")), x)?;
         }
         CastStep::TargetCount => {
-            let Some(Opt::Number(n)) = option else {
-                unreachable!("a target count");
-            };
-            c.step = CastStep::Target { left: n };
+            c.step = CastStep::Target {
+                left: num("target count"),
+            }
         }
         CastStep::Target { left } => {
             let target = match (option, object) {
@@ -739,12 +736,7 @@ pub(crate) fn perform<L: Layout>(
         }
         CastStep::DivideDamage {
             place, remaining, ..
-        } => {
-            let Some(Opt::Number(share)) = option else {
-                unreachable!("an announced damage share");
-            };
-            return divide::announce(s, t, sink, c, place, remaining, share);
-        }
+        } => return divide::announce(s, t, sink, c, place, remaining, num("damage share")),
         CastStep::Plan if !matches!(option, Some(Opt::Plan(_))) => {
             let option = option.expect("an answer to a payment");
             return super::outlets::take(s, t, sink, c, option, false);

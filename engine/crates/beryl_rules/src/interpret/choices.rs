@@ -115,7 +115,7 @@ pub(crate) fn number_among<L: Layout>(
     prompt: Prompt,
 ) -> Result<u8, Stop> {
     debug_assert_eq!(prompt.purpose.shape(), Shape::Mode);
-    let opts = numbers.into_iter().map(Opt::Number);
+    let opts = numbers.into_iter().map(|n| Opt::Number(L::Count::from(n)));
     let about = Bitboard::EMPTY;
     let chosen = option(
         game,
@@ -129,7 +129,7 @@ pub(crate) fn number_among<L: Layout>(
     let Opt::Number(number) = chosen else {
         unreachable!("a mode is answered with one of its numbers")
     };
-    Ok(number)
+    Ok(beryl_kernel::UnsignedNumber::to_u8_saturating(number))
 }
 
 /// Asks `player` for a value of `kind`: a color, a creature type or a card name, one entry of
@@ -167,7 +167,7 @@ pub fn catalog_among<L: Layout>(
         let (d, more) = page(game.table, player, kind, (prompt, about), &keep, start)?;
         let c = resolution.answer(game, &d)?;
         let chosen = d.candidates.option(c);
-        if more && chosen == Some(Opt::Number(ANOTHER)) {
+        if more && chosen == Some(Opt::Number(L::Count::from(ANOTHER))) {
             start += PAGE;
             continue;
         }

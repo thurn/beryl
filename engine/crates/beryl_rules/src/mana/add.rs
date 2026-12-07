@@ -26,7 +26,9 @@ pub fn add<L: Layout>(
     color: ManaColor,
     amount: u8,
 ) -> Result<(), Full> {
-    let added = game.state.add_mana(player, source, color, amount)?;
+    let added = game
+        .state
+        .add_mana(player, source, color, L::Mana::from(amount))?;
     game.sink.note(added);
     Ok(())
 }

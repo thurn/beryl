@@ -117,7 +117,7 @@ fn mana_event<L: Layout>(obs: Observation<'_, L>, e: &Event<L>) -> GameEvent {
         player: side(obs, player),
         source: source.map(|o| ObjectId(o.slot.num())),
         color: color.into(),
-        amount,
+        amount: beryl_engine::UnsignedNumber::to_u8_saturating(amount),
     }
 }
 
@@ -142,7 +142,7 @@ fn library_event<L: Layout>(obs: Observation<'_, L>, e: &Event<L>) -> GameEvent 
     match *e {
         Event::Draw { player, cards } => GameEvent::Draw {
             player: side(player),
-            cards,
+            cards: beryl_engine::UnsignedNumber::to_u8_saturating(cards),
             slots: None,
         },
         Event::Scry {
@@ -348,7 +348,7 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
         } => GameEvent::Damage {
             source: ObjectId(source.slot.num()),
             to: recipient(obs, to),
-            amount: beryl_engine::UnsignedNumber::to_u32(amount),
+            amount: beryl_engine::UnsignedNumber::to_u32_saturating(amount),
             combat,
         },
         Event::Draw { .. }
@@ -386,7 +386,7 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
         },
         Event::LifeGain { player, amount } => GameEvent::LifeGain {
             player: side(player),
-            amount: u32::try_from(beryl_engine::SignedNumber::to_i32(amount)).unwrap_or(0),
+            amount: u32::try_from(beryl_engine::Number::to_i64(amount)).unwrap_or(0),
         },
         Event::LifeLoss { player, amount } => GameEvent::LifeLoss {
             player: side(player),
@@ -400,7 +400,7 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
         } => GameEvent::PlayerCounters {
             player: side(player),
             name: kind.name().to_owned(),
-            count: beryl_engine::UnsignedNumber::to_u32(count),
+            count: beryl_engine::UnsignedNumber::to_u32_saturating(count),
         },
         Event::Tap { object } => GameEvent::Tap {
             slot: ObjectId(object.slot.num()),

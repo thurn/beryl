@@ -16,7 +16,12 @@ use crate::state::State;
 /// [CR 603.2c]: https://yawgatog.com/resources/magic-rules/#R6032c
 pub(super) fn times<L: Layout>(s: &State<L>, trigger: &Trigger, e: &Event<L>) -> u8 {
     match *e {
-        Event::Draw { player, cards } => draw::times(s, trigger, player, cards),
+        Event::Draw { player, cards } => draw::times(
+            s,
+            trigger,
+            player,
+            beryl_kernel::UnsignedNumber::to_u8_saturating(cards),
+        ),
         Event::ZoneChange { .. }
         | Event::Damage { .. }
         | Event::DrawCard { .. }

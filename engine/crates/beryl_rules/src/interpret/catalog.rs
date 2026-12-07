@@ -70,7 +70,7 @@ pub(crate) fn decision_among<L: Layout>(
 ) -> Result<Decision<L>, Full> {
     let mut options: L::Queue<Opt<L>, OPTIONS> = Default::default();
     for n in ChosenValue::<L>::candidates(t, kind).filter(|&n| keep(n)) {
-        options.push(Opt::Number(n))?;
+        options.push(Opt::Number(L::Count::from(n)))?;
     }
     Ok(Decision::options(player, DecisionKind::ChooseObject, options, prompt).about(about))
 }
@@ -110,10 +110,10 @@ pub(crate) fn page<L: Layout>(
     }
     let mut options: L::Queue<Opt<L>, OPTIONS> = Default::default();
     for n in values().skip(start).take(if more { PAGE } else { left }) {
-        options.push(Opt::Number(n))?;
+        options.push(Opt::Number(L::Count::from(n)))?;
     }
     if another {
-        options.push(Opt::Number(ANOTHER))?;
+        options.push(Opt::Number(L::Count::from(ANOTHER)))?;
     }
     let d = Decision::options(player, DecisionKind::ChooseObject, options, prompt).about(about);
     Ok((d, more))
@@ -122,7 +122,9 @@ pub(crate) fn page<L: Layout>(
 /// The value of `kind` that the answer `opt` to a [`decision`] of that kind names.
 pub(crate) fn value<L: Layout>(kind: ChosenKind, opt: Option<Opt<L>>) -> ChosenValue<L> {
     match opt {
-        Some(Opt::Number(n)) => ChosenValue::of_number(kind, n),
+        Some(Opt::Number(n)) => {
+            ChosenValue::of_number(kind, beryl_kernel::UnsignedNumber::to_u8_saturating(n))
+        }
         _ => None,
     }
     .expect("an answer among a catalog's numbers")

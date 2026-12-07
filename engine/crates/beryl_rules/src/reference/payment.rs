@@ -77,7 +77,7 @@ fn reference_units<L: Layout>(
 ) -> Option<Units> {
     let mut units = Units::new();
     for (k, &n) in s.player(player).mana().amounts().iter().enumerate() {
-        for _ in 0..beryl_kernel::UnsignedNumber::to_u32(n) {
+        for _ in 0..beryl_kernel::UnsignedNumber::to_u64(n) {
             units.push(1u8 << k).ok()?;
         }
     }

@@ -677,13 +677,15 @@ impl Act {
             Opt::Pool(color) => Act::Pool {
                 color: color.into(),
             },
-            Opt::Number(n) => match ChosenKind::of_purpose(d.prompt.purpose)
-                .and_then(|kind| ChosenValue::<L>::of_number(kind, n))
-            {
+            Opt::Number(n) => match ChosenKind::of_purpose(d.prompt.purpose).and_then(|kind| {
+                ChosenValue::<L>::of_number(kind, beryl_engine::UnsignedNumber::to_u8_saturating(n))
+            }) {
                 Some(value) => Act::Chosen {
                     value: value.name(t),
                 },
-                None => Act::Number { n },
+                None => Act::Number {
+                    n: beryl_engine::UnsignedNumber::to_u8_saturating(n),
+                },
             },
             Opt::Plan(i) => Act::Plan {
                 i: u16::try_from(Into::<usize>::into(i)).expect("a plan's index fits"),

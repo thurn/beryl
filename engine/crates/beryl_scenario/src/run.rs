@@ -569,7 +569,7 @@ impl<L: Layout> Runner<L> {
             .map(|(object, color, amount, restricted)| ManaMade {
                 source: named(object),
                 color,
-                amount,
+                amount: beryl_engine::UnsignedNumber::to_u8_saturating(amount),
                 restricted,
             })
             .collect();
@@ -707,7 +707,8 @@ impl<L: Layout> Runner<L> {
         Some(crate::DamageChoice {
             source: self.name(dividing.source),
             recipient: self.name(recipient),
-            remaining: beryl_engine::UnsignedNumber::to_u32(dividing.remaining),
+            remaining: u32::try_from(beryl_engine::UnsignedNumber::to_u64(dividing.remaining))
+                .unwrap_or(u32::MAX),
             recipients: dividing.recipients.count(),
         })
     }

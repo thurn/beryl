@@ -416,7 +416,7 @@ fn fires<L: Layout>(
                 ..
             },
         ) if entered(s, event, object) && subject.matches(object, words) => {
-            Some(info(Some(object), you, s.x_of(object.slot).into()))
+            Some(info(Some(object), you, s.x_of(object.slot)))
         }
         (TriggerEvent::Attacks, Event::Attack { attackers, .. }) => {
             let subject = if matches!(trigger.subject, Subject::AttachedTo) {

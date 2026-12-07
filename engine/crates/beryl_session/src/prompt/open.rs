@@ -133,7 +133,7 @@ fn show_modes<L: Layout>(
     for i in 0..d.len() {
         let index = u16::try_from(i).expect("a spell has at most eight modes");
         if let Some(Opt::Number(mode)) = d.candidates.option(Choice(index)) {
-            candidates[usize::from(mode)] = Some(index);
+            candidates[beryl_engine::UnsignedNumber::to_usize(mode)] = Some(index);
         }
     }
     let indices = (0u8..).zip(modal.modes).map(|(index, _)| index);
@@ -176,7 +176,12 @@ fn show_rooms<L: Layout>(
                 return None;
             };
             Some(ModeOption {
-                label: Msg::literal(room_label(t, obs, d.player, room)?),
+                label: Msg::literal(room_label(
+                    t,
+                    obs,
+                    d.player,
+                    beryl_engine::UnsignedNumber::to_u8_saturating(room),
+                )?),
                 candidate: Some(index),
             })
         })

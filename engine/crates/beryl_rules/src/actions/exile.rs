@@ -104,8 +104,15 @@ pub(crate) fn until_instruction<L: Layout>(
             let you = resolving.entry.controller();
             let x = resolving.entry.x;
             from_top_until(game, player, |game, slot| {
-                i64::from(game.state.mana_value(game.table, slot)) < below
-                    && filter.matches_x(game.state, game.table, slot, you, &words, u32::from(x))
+                i64::try_from(game.state.mana_value(game.table, slot)).unwrap_or(i64::MAX) < below
+                    && filter.matches_x(
+                        game.state,
+                        game.table,
+                        slot,
+                        you,
+                        &words,
+                        beryl_kernel::UnsignedNumber::to_u32_saturating(x),
+                    )
             })?
         }
         ExileMatch::SharesTypeWithTriggeringSpell => {

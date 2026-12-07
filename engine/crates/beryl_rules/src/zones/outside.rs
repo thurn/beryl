@@ -42,12 +42,15 @@ pub(crate) fn wish<L: Layout>(
             game.table.def(card),
             player,
             &words,
-            resolution.x(),
+            beryl_kernel::UnsignedNumber::to_u8_saturating(resolution.x()),
         ) && !options.iter().any(|&option| {
             matches!(option, Opt::Number(previous)
-                    if game.table.sideboard_card(player, previous) == Some(card))
+                    if game.table.sideboard_card(
+                        player,
+                        beryl_kernel::UnsignedNumber::to_u8_saturating(previous),
+                    ) == Some(card))
         }) {
-            options.push(Opt::Number(index))?;
+            options.push(Opt::Number(L::Count::from(index)))?;
         }
     }
     if options.is_empty() {
@@ -66,7 +69,11 @@ pub(crate) fn wish<L: Layout>(
     };
     let slot = game
         .state
-        .prepare_sideboard_card(game.table, player, index)?
+        .prepare_sideboard_card(
+            game.table,
+            player,
+            beryl_kernel::UnsignedNumber::to_u8_saturating(index),
+        )?
         .expect("the wish chose an available sideboard occurrence");
     reveal::reveal(game, player, slot);
     event::move_one(

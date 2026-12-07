@@ -181,7 +181,7 @@ fn pay_units<L: Layout, const MEMORY: bool>(
         match unit.from {
             From::Remembered(_) => {}
             From::Restricted(slot) => {
-                spend_restricted(s, t, sink, player, slot, color, unit.n.to_u32(), paying)?;
+                spend_restricted(s, t, sink, player, slot, color, unit.n.to_u64(), paying)?;
             }
             From::Tap(slot) | From::Consumed(slot) => {
                 let consume = matches!(unit.from, From::Consumed(_));
@@ -207,7 +207,7 @@ fn spend_restricted<L: Layout>(
     player: Seat,
     slot: L::Slot,
     color: ManaColor,
-    n: u32,
+    n: u64,
     paying: Paying<L>,
 ) -> Result<(), Full> {
     activate_as::<L, true>(s, t, sink, tapped_source(s, slot), color, false)?;
@@ -233,22 +233,18 @@ fn units_of<L: Layout, const MEMORY: bool>(
     mut members: impl FnMut(&Class<L>, u8) -> Result<L::Queue<L::Slot, 64>, Full>,
 ) -> Result<(), Full> {
     let total = cost.total(0);
-    let remembered = if MEMORY {
-        plan.remembered.count_ones()
-    } else {
-        0
-    };
-    let must: u32 = plan.spend.iter().map(|&n| n.to_u32()).sum::<u32>()
-        + remembered
+    let must: u64 = plan.spend.iter().map(|&n| n.to_u64()).sum::<u64>()
+        + u64::from(plan.remembered.count_ones()) * u64::from(MEMORY)
         + sources
             .classes()
             .iter()
             .zip(plan.taps.iter())
             .filter(|(c, _)| c.amount == 1)
-            .map(|(_, &n)| u32::from(n))
-            .sum::<u32>();
+            .map(|(_, &n)| u64::from(n))
+            .sum::<u64>();
     let fixed = fixed_units::<L, MEMORY>(sources, plan);
-    let (spent, _) = spent_by_class(sources, plan, total - must, cost, fixed);
+    let rem = u32::try_from(total - must).unwrap_or(u32::MAX);
+    let (spent, _) = spent_by_class(sources, plan, rem, cost, fixed);
     push_pool::<L>(units, plan.spend)?;
     if MEMORY {
         for (i, &(at, kind, _)) in sources.remembered().iter().enumerate() {
@@ -322,7 +318,8 @@ pub(super) fn color_choices<L: Layout>(
     } else {
         units_of::<L, false>(sources, cost, plan, &mut units, anywhere)?;
     }
-    let units: Vec<(u8, u32)> = units.iter().map(|u| (u.kinds, u.n.to_u32())).collect();
+    let p = |u: &Unit<_, L::Mana>| (u.kinds, u.n.to_u32_saturating());
+    let units: Vec<_> = units.iter().map(p).collect();
     Ok(colors::choices(cost, &units))
 }
 
@@ -336,7 +333,8 @@ fn assign_colors<L: Layout>(
     colors: u8,
     kinds: &mut L::Queue<Option<usize>, 64>,
 ) -> Result<(), Full> {
-    let pairs: Vec<(u8, u32)> = units.iter().map(|u| (u.kinds, u.n.to_u32())).collect();
+    let p = |u: &Unit<_, L::Mana>| (u.kinds, u.n.to_u32_saturating());
+    let pairs: Vec<_> = units.iter().map(p).collect();
     let picks = colors::assign(cost, &pairs, colors & colors::COLORS)
         .expect("the solver offered only colors the plan's mana can pay with");
     for kind in picks {
@@ -357,7 +355,7 @@ fn push_pool<L: Layout>(
             continue;
         }
         if std::mem::size_of::<L::Mana>() == 1 {
-            for _ in 0..n.to_u32() {
+            for _ in 0..n.to_u64() {
                 units.push(Unit {
                     kinds: 1 << k,
                     n: L::Mana::ONE,
@@ -487,9 +485,9 @@ fn assign<L: Layout, const MEMORY: bool>(
 /// Assigns the mana spent by a fixed plan using the same symbols as in-game payment.
 pub(super) fn assign_fixed(
     cost: ManaCost,
-    units: impl Iterator<Item = (u8, u32)>,
+    units: impl Iterator<Item = (u8, u64)>,
 ) -> Result<Vec<usize>, Full> {
-    let units: Vec<Unit<<crate::layout::Large as Layout>::Slot, u32>> = units
+    let units: Vec<Unit<<crate::layout::Large as Layout>::Slot, u64>> = units
         .map(|(kinds, n)| Unit {
             kinds,
             n,

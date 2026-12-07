@@ -67,7 +67,7 @@ pub struct Entry<L: Layout = Small> {
     /// ([`Memo`]): the kinds of cost paid, such as a kicker cost, and the value of X
     /// (see [CR 107.3m](https://yawgatog.com/resources/magic-rules/#R1073m)).
     pub paid: CastingKinds,
-    pub x: u8,
+    pub x: L::Count,
     /// The object or player an Aura spell attaches to as it resolves (see CR 608.3c).
     pub attach: Option<Attachment<L::Slot>>,
 }
@@ -109,7 +109,7 @@ pub(crate) fn arrive<L: Layout>(
         s.remember(slot, Memo::Paid(entry.paid))?;
     }
     // Only a nonzero X is remembered: a permanent with no memo of one answers 0.
-    if entry.x > 0 {
+    if !beryl_kernel::Number::is_zero(entry.x) {
         s.remember(slot, Memo::X(entry.x))?;
     }
     Ok(())

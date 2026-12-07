@@ -132,7 +132,7 @@ pub(super) fn decision<L: Layout>(
 ) -> Result<Decision<L>, Full> {
     let mut options: L::Queue<_, { crate::decision::OPTIONS }> = Default::default();
     for share in 1..=most {
-        options.push(Opt::Number(share))?;
+        options.push(Opt::Number(L::Count::from(share)))?;
     }
     let about = group(entry, place)
         .iter()

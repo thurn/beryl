@@ -282,7 +282,8 @@ pub(in crate::mana) fn activate_extra_step<L: Layout>(
                 } else {
                     // The fixed and type-produced additions can total more than one event holds.
                     super::super::changes::add_extra(s, sink, permanent, player, changes.fixed)?;
-                    let added = s.add_mana(player, Some(source), color, changes.type_produced)?;
+                    let extra = L::Mana::from(changes.type_produced);
+                    let added = s.add_mana(player, Some(source), color, extra)?;
                     sink.note_from(Some(source), added);
                 }
             }
@@ -292,19 +293,15 @@ pub(in crate::mana) fn activate_extra_step<L: Layout>(
             crate::coverage::hit(ability);
             if act.restricted {
                 for (k, &n) in restricted_made.iter().enumerate() {
-                    for _ in 0..n.to_u32() {
+                    for _ in 0..n.to_u64() {
                         remembered::add(s, t, sink, permanent, ability, ManaColor::ALL[k])?;
                     }
                 }
             }
             for (k, &n) in made.iter().enumerate() {
-                let mut left = n.to_u32();
-                // Mana events record at most a byte each, even in a large game.
-                while left > 0 {
-                    let amount = u8::try_from(left).unwrap_or(u8::MAX);
-                    let added = s.add_mana(player, Some(source), ManaColor::ALL[k], amount)?;
+                if !n.is_zero() {
+                    let added = s.add_mana(player, Some(source), ManaColor::ALL[k], n)?;
                     sink.note_from(Some(source), added);
-                    left -= u32::from(amount);
                 }
             }
             crate::continuous::layers::refresh(s, t, sink)

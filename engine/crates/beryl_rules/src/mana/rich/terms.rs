@@ -69,9 +69,8 @@ impl<M: UnsignedNumber> RichActivation<M> {
     pub(in crate::mana) fn total_mana(&self) -> u64 {
         self.terms()
             .iter()
-            .map(|t| u64::from(t.amount.to_u32()))
-            .sum::<u64>()
-            + u64::from(self.type_produced)
+            .fold(0u64, |acc, t| acc.saturating_add(t.amount.to_u64()))
+            .saturating_add(u64::from(self.type_produced))
     }
 
     /// Calls `f` with each concrete color assignment this activation can produce. A false
@@ -158,10 +157,10 @@ impl<M: UnsignedNumber> RichActivation<M> {
             let mut r = *restricted;
             for (k, (nu, nr)) in unres.into_iter().zip(res).enumerate() {
                 if !nu.is_zero() {
-                    u.add(1 << k, nu.into());
+                    u.add(1 << k, nu.to_i64());
                 }
                 if !nr.is_zero() {
-                    r.add(1 << k, nr.into());
+                    r.add(1 << k, nr.to_i64());
                 }
             }
             f(u, r)
@@ -354,15 +353,15 @@ fn eval_activation<L: Layout>(
     let mut terms = [EvaluatedTerm::default(); 8];
     let mut count = 0usize;
     let tapped = a.cost().does(CostAction::Tap);
-    let multiplier = u32::from(if tapped { changes.multiplier } else { 1 });
+    let multiplier = u64::from(if tapped { changes.multiplier } else { 1 });
     // Read only for an amount or kinds that depend on the game: most mana abilities make fixed
     // mana.
     let words = || s.ability_words(slot, obj_ability);
     for term in a.product() {
         let amount = if let Amount::Fixed(n) = term.amount {
-            u32::from(n)
+            u64::from(n)
         } else {
-            crate::interpret::counted_amount_through(s, t, slot, term.amount, words())?.to_u32()
+            crate::interpret::counted_amount_through(s, t, slot, term.amount, words())?.to_u64()
         };
         if amount == 0 {
             continue;
@@ -384,7 +383,7 @@ fn eval_activation<L: Layout>(
                 }
                 terms[count] = EvaluatedTerm {
                     kinds,
-                    amount: L::Mana::try_from_i64(multiplier.into()).ok_or(Full::here())?,
+                    amount: L::Mana::try_from_u64(multiplier).ok_or(Full::here())?,
                     uniform: true,
                 };
                 count += 1;
@@ -397,7 +396,7 @@ fn eval_activation<L: Layout>(
             }
             terms[count] = EvaluatedTerm {
                 kinds,
-                amount: L::Mana::try_from_i64(scaled.into()).ok_or(Full::here())?,
+                amount: L::Mana::try_from_u64(scaled).ok_or(Full::here())?,
                 uniform,
             };
             count += 1;
@@ -486,9 +485,9 @@ fn assign_each_of<M: UnsignedNumber>(
             continue;
         }
         let rest_mask = kinds & !((1u8 << (k + 1)).wrapping_sub(1));
-        let min_n = if rest_mask == 0 { left.to_u32() } else { 0 };
-        for n in (min_n..=left.to_u32()).rev() {
-            let n = M::try_from_i64(n.into()).expect("bounded by the term");
+        let min_n = if rest_mask == 0 { left.to_u64() } else { 0 };
+        for n in (min_n..=left.to_u64()).rev() {
+            let n = M::try_from_u64(n).expect("bounded by the term");
             made[k] = made[k].checked_add(n).ok_or(Full::here())?;
             let cont = assign_each_of(kinds, k + 1, left - n, made, f);
             made[k] -= n;
@@ -511,13 +510,13 @@ fn assign_term_units<M: UnsignedNumber>(
         return f(units);
     };
     if !term.uniform || term.kinds.is_power_of_two() {
-        units.add(term.kinds, term.amount.into());
+        units.add(term.kinds, term.amount.to_i64());
         return assign_term_units(terms, ix + 1, units, f);
     }
     for k in 0..KINDS {
         if term.kinds & (1 << k) != 0 {
             let mut next = units;
-            next.add(1 << k, term.amount.into());
+            next.add(1 << k, term.amount.to_i64());
             if !assign_term_units(terms, ix + 1, next, f)? {
                 return Ok(false);
             }

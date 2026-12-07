@@ -559,7 +559,7 @@ impl Step {
             {
                 None
             }
-            Step::One(_, Want::Number(n)) => position(Opt::Number(*n)),
+            Step::One(_, Want::Number(n)) => position(Opt::Number(L::Count::from(*n))),
             Step::One(_, Want::Done) => position(Opt::Done),
             Step::One(_, Want::Yes) => position(Opt::Yes),
             Step::One(_, Want::No) => position(Opt::No),

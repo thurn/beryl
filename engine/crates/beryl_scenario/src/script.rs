@@ -118,7 +118,12 @@ pub(crate) fn pick<L: Layout>(
         Opt::FreeMulligan => Pick::FreeMulligan,
         Opt::Done => Pick::Done,
         Opt::Number(n) if d.prompt.purpose == Purpose::Wish => Pick::Card {
-            card: t.def(t.sideboard_card::<L::Card>(d.player, n)?).name,
+            card: t
+                .def(t.sideboard_card::<L::Card>(
+                    d.player,
+                    beryl_engine::UnsignedNumber::to_u8_saturating(n),
+                )?)
+                .name,
         },
         // A card name of the game is a card, which the oracles name; "another card" stays a
         // number, which they read as a name no card of the scenario has.
@@ -128,6 +133,7 @@ pub(crate) fn pick<L: Layout>(
                 Purpose::CardName | Purpose::CardNameOfKind
             ) =>
         {
+            let n = beryl_engine::UnsignedNumber::to_u8_saturating(n);
             match ChosenValue::<L>::of_number(ChosenKind::CardName, n)
                 .and_then(|value| value.card_name(t))
             {
@@ -136,6 +142,7 @@ pub(crate) fn pick<L: Layout>(
             }
         }
         Opt::Number(n) => {
+            let n = beryl_engine::UnsignedNumber::to_u8_saturating(n);
             value_name(t, d, n).map_or(Pick::Number { n }, |name| Pick::Named { name })
         }
         Opt::Plan(i) => Pick::Plan {

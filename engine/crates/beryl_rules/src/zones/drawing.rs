@@ -129,7 +129,10 @@ fn draw_cards<L: Layout>(game: &mut Game<'_, L>, player: Seat, cards: u8) -> Res
             if dredge && !replacement::dredges(game.state, game.table, player).is_empty() {
                 if drawn > 0 {
                     let cards = std::mem::take(&mut drawn);
-                    game.settle(Event::Draw { player, cards })?;
+                    game.settle(Event::Draw {
+                        player,
+                        cards: L::Count::from(cards),
+                    })?;
                 }
                 if replacement::dredge(game, player)? {
                     dredged = true;
@@ -165,7 +168,10 @@ fn draw_cards<L: Layout>(game: &mut Game<'_, L>, player: Seat, cards: u8) -> Res
         }
         if drawn > 0 {
             let cards = drawn;
-            game.settle(Event::Draw { player, cards })?;
+            game.settle(Event::Draw {
+                player,
+                cards: L::Count::from(cards),
+            })?;
         }
         if dredged {
             continue;

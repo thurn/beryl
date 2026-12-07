@@ -156,9 +156,14 @@ impl<L: Layout> Scene<'_, L> {
             | Filter::ManaValueIs(_)
             | Filter::InZone(_)
             | Filter::Attacking
-            | Filter::Unblocked) => {
-                other.matches_x(self.s, self.t, slot, self.you(), words, u32::from(self.x))
-            }
+            | Filter::Unblocked) => other.matches_x(
+                self.s,
+                self.t,
+                slot,
+                self.you(),
+                words,
+                beryl_kernel::UnsignedNumber::to_u32_saturating(self.x),
+            ),
         }
     }
 

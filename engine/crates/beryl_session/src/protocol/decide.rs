@@ -435,7 +435,11 @@ fn decision_what<L: Layout>(
                 &words,
             )
         } else {
-            Some(render_card_filter_with_x(filter, &words, Some(e.x)))
+            Some(render_card_filter_with_x(
+                filter,
+                &words,
+                Some(beryl_engine::UnsignedNumber::to_u8_saturating(e.x)),
+            ))
         }
     })
 }

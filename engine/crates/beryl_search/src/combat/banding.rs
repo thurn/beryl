@@ -41,7 +41,7 @@ pub(super) fn append_plans<L: Layout>(
             _ => None,
         })
         .collect();
-    joins.sort_by_key(|&(slot, _)| -beryl_engine::SignedNumber::to_i32(start.derived(slot).power));
+    joins.sort_by_key(|&(slot, _)| -beryl_engine::Number::to_i64(start.derived(slot).power));
     for (slot, first) in joins.into_iter().take(MAX_BAND_PLANS) {
         plans.push(vec![Declare::Band {
             slot,
@@ -68,7 +68,7 @@ pub(super) fn append_plans<L: Layout>(
             _ => None,
         })
         .collect();
-    starters.sort_by_key(|&slot| -beryl_engine::SignedNumber::to_i32(start.derived(slot).power));
+    starters.sort_by_key(|&slot| -beryl_engine::Number::to_i64(start.derived(slot).power));
     let mut partners: Vec<L::Slot> = options
         .iter()
         .filter_map(|&o| match o {
@@ -80,7 +80,7 @@ pub(super) fn append_plans<L: Layout>(
             _ => None,
         })
         .collect();
-    partners.sort_by_key(|&slot| -beryl_engine::SignedNumber::to_i32(start.derived(slot).power));
+    partners.sort_by_key(|&slot| -beryl_engine::Number::to_i64(start.derived(slot).power));
     for starter in starters.into_iter().take(2) {
         for &partner in partners.iter().filter(|&&p| p != starter).take(3) {
             if added >= MAX_BAND_PLANS {

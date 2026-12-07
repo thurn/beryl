@@ -670,17 +670,17 @@ pub fn holds<L: Layout>(
     results: &impl LayerResults,
 ) -> bool {
     let amount = |amount: &Amount| match counted(amount) {
-        Some(Counted::Number(n)) => i32::from(n),
+        Some(Counted::Number(n)) => i64::from(n),
         Some(Counted::Counters(kind)) => {
             use crate::layout::Number as _;
-            i32::try_from(s.counters_of(s.battlefield()[at], kind).to_i64()).unwrap_or(i32::MAX)
+            s.counters_of(s.battlefield()[at], kind).to_i64()
         }
-        Some(Counted::Hand) => i32::try_from(results.own_hand()).unwrap_or(i32::MAX),
+        Some(Counted::Hand) => i64::from(results.own_hand()),
         Some(Counted::GraveyardTypes(scope)) => {
-            i32::try_from(results.graveyard_types(scope)).expect("card types fit in i32")
+            i64::try_from(results.graveyard_types(scope)).expect("card types fit in i64")
         }
         Some(Counted::Permanents(filter)) => {
-            i32::try_from(results.count(filter)).unwrap_or(i32::MAX)
+            i64::try_from(results.count(filter)).unwrap_or(i64::MAX)
         }
         // See CR 119.1: a player's life total, read from the state as the layers apply.
         Some(Counted::Life(players)) => {
@@ -702,10 +702,10 @@ pub fn holds<L: Layout>(
             };
             who.in_seat_order()
                 .map(|p| {
-                    use crate::layout::SignedNumber as _;
-                    s.player(p).life().to_i32()
+                    use crate::layout::Number as _;
+                    s.player(p).life().to_i64()
                 })
-                .sum()
+                .fold(0i64, i64::saturating_add)
         }
         None => unreachable!("the card table refuses a static ability that compares this"),
     };
@@ -723,10 +723,10 @@ pub fn holds<L: Layout>(
         Condition::Compare(Amount::Counters(Objects::This, kind), cmp, Amount::Fixed(n)) => {
             use crate::layout::Number as _;
             let count = s.counters_of(s.battlefield()[at], *kind).to_i64();
-            cmp.holds(i32::try_from(count).unwrap_or(i32::MAX), i32::from(*n))
+            cmp.holds_wide(count, i64::from(*n))
         }
         Condition::Compare(left, comparison, right) => {
-            comparison.holds(amount(left), amount(right))
+            comparison.holds_wide(amount(left), amount(right))
         }
         Condition::Is(Objects::This, filter) => results.is(*filter),
         Condition::Not(condition) => !holds(s, at, condition, results),

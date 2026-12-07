@@ -223,14 +223,14 @@ pub(super) fn improvises(action: CostAction, chosen: &Chosen) -> bool {
 /// How much of `cost`, what is left to pay, the part at `index` may pay with objects: its
 /// generic mana, and for convoke its colored symbols too. Never a colorless symbol ({C}).
 pub(super) fn payable_count(index: u8, cost: ManaCost<impl beryl_kernel::UnsignedNumber>) -> u8 {
-    let generic = cost.generic.to_u32();
+    let generic = cost.generic.to_u64();
     let colored = if index == CONVOKE_PART {
-        cost.symbols[..5].iter().map(|&n| u32::from(n)).sum()
+        cost.symbols[..5].iter().map(|&n| u64::from(n)).sum()
     } else {
         0
     };
     // This is the number of choices the current step can hold.
-    u8::try_from(generic + colored).unwrap_or(u8::MAX)
+    u8::try_from(generic.saturating_add(colored)).unwrap_or(u8::MAX)
 }
 
 /// The colors `cost` still has a symbol of, a bit per [`ManaColor`] from white to green.

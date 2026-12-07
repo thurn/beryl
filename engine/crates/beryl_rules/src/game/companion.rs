@@ -74,7 +74,7 @@ pub(crate) fn decision<L: Layout>(
 ) -> Result<Decision<L>, Full> {
     let mut options: L::Queue<Opt<L>, OPTIONS> = Default::default();
     for (index, _) in s.companion_choices(t, chooser) {
-        options.push(Opt::Number(index))?;
+        options.push(Opt::Number(L::Count::from(index)))?;
     }
     options.push(Opt::Done)?;
     Ok(Decision::options(
@@ -96,7 +96,10 @@ pub(crate) fn answer<L: Layout>(
     option: Option<Opt<L>>,
 ) -> Result<(), Full> {
     if let Some(Opt::Number(index)) = option {
-        s.reveal_companion(chooser, index);
+        s.reveal_companion(
+            chooser,
+            beryl_kernel::UnsignedNumber::to_u8_saturating(index),
+        );
     }
     if let Some(next) = next_chooser(s, t, Some(chooser)) {
         s.ask(Pending::Companion { chooser: next });

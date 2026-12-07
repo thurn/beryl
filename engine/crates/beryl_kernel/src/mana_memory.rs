@@ -22,7 +22,7 @@ use crate::chosen::ANOTHER;
 use crate::event::Event;
 use crate::fixed::Full;
 use crate::ids::Seat;
-use crate::layout::{Layout, Queue, Small};
+use crate::layout::{Layout, Number, Queue, Small};
 use crate::object::ObjectRef;
 use crate::state::State;
 use crate::table::GameTable;
@@ -146,7 +146,7 @@ impl<L: Layout> State<L> {
             player,
             source,
             color: mana.color,
-            amount: 1,
+            amount: L::Mana::ONE,
             restricted: true,
         })
     }

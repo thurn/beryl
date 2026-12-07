@@ -71,7 +71,7 @@ mod tests {
         };
         assert_eq!(
             (d.len(), state.canonical_hash()),
-            (2, 15_156_386_995_023_020_106),
+            (2, 12_072_290_673_213_448_381),
             "the calibration position moved"
         );
     }

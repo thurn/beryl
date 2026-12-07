@@ -91,8 +91,8 @@ pub(crate) fn match_lore<L: Layout>(
             matching.push(chapter)?;
         }
     }
-    let before_u32 = before.to_u32();
-    let after_u32 = after.to_u32();
+    let before_u32 = before.to_u32_saturating();
+    let after_u32 = after.to_u32_saturating();
     for &(card, face, ability, (first, last)) in matching.as_slice() {
         // A matching chapter has a last printed number higher than the old lore count.
         for number in u32::from(first).max(before_u32 + 1)..=u32::from(last).min(after_u32) {

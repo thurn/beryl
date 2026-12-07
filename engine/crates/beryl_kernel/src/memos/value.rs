@@ -2,6 +2,8 @@
 //! Implements: none. Describes how the store retains each memo.
 
 use super::{Kinds, Layout, Memo, Zone, slot};
+use crate::layout::Number;
+use crate::relayout::number;
 
 impl<L: Layout> Memo<L> {
     /// The bits of its kinds in a store's [`Kinds`].
@@ -122,7 +124,7 @@ impl<L: Layout> Memo<L> {
     /// slot.
     pub(super) fn holds(self, zone: impl Fn(L::Slot) -> Zone) -> bool {
         match self {
-            Memo::X(x) => x > 0,
+            Memo::X(x) => !x.is_zero(),
             Memo::ClassLevel(level) => level > 1,
             Memo::Paid(paid) => !paid.is_empty(),
             Memo::Modes(picks) => !picks.is_empty(),
@@ -167,7 +169,7 @@ impl<L: Layout> Memo<L> {
     pub(super) fn relayout<M: Layout>(self) -> Memo<M> {
         match self {
             Memo::Paid(paid) => Memo::Paid(paid),
-            Memo::X(x) => Memo::X(x),
+            Memo::X(x) => Memo::X(number(x)),
             Memo::ExiledWith(link) => Memo::ExiledWith(link.relayout()),
             Memo::ExiledUntil(by) => Memo::ExiledUntil(by.relayout()),
             Memo::Chosen(value) => Memo::Chosen(value.relayout()),

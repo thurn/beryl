@@ -31,7 +31,7 @@ pub(super) fn of<L: Layout>(
         let counted = match amount {
             Amount::CardTypesAmong(objects) => graveyard_types(t, obs, controller, objects),
             Amount::Counters(Objects::This, kind) => Some(Counted {
-                count: obs.shown().counters_of(slot, *kind).to_u32(),
+                count: obs.shown().counters_of(slot, *kind).to_u32_saturating(),
                 subject: Msg::hud_progress_counters(kind.name()),
                 description: Msg::default(),
                 items: Vec::new(),

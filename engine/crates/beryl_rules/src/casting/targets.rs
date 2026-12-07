@@ -540,7 +540,7 @@ pub(crate) fn new_targets<L: Layout>(
         spec,
         entry.controller(),
         itself,
-        entry.x,
+        beryl_kernel::UnsignedNumber::to_u8_saturating(entry.x),
         None,
         Words::NONE,
     );
@@ -581,7 +581,7 @@ pub(crate) fn target_trigger<L: Layout>(
         Some(ability),
         entry.controller(),
         Itself::top(entry),
-        entry.x,
+        beryl_kernel::UnsignedNumber::to_u8_saturating(entry.x),
         source_of(entry),
         || s.entry_words(entry),
     ) {
@@ -608,7 +608,7 @@ fn entry_candidates<L: Layout>(
         spec,
         entry.controller(),
         itself,
-        entry.x,
+        beryl_kernel::UnsignedNumber::to_u8_saturating(entry.x),
         source_of(entry),
         s.entry_words(entry),
     )

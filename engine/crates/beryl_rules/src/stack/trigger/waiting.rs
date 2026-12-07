@@ -235,10 +235,9 @@ pub fn put_on_stack<L: Layout>(
         sink,
         StackEntry {
             x: if entering {
-                u8::try_from(beryl_kernel::Number::to_i64(tr.info.amount))
-                    .map_err(|_| Full::here())?
+                tr.info.amount
             } else {
-                0
+                <L::Count as beryl_kernel::Number>::ZERO
             },
             ..StackEntry::new(StackItem::Triggered {
                 of: tr.of,

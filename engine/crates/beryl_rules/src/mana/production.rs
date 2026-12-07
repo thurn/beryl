@@ -217,7 +217,7 @@ fn add<L: Layout>(
     amount: u8,
 ) -> Result<(), Full> {
     let source = Some(source);
-    let added = s.add_mana(player, source, color, amount)?;
+    let added = s.add_mana(player, source, color, L::Mana::from(amount))?;
     sink.note_from(source, added);
     Ok(())
 }

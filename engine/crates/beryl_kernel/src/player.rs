@@ -299,12 +299,10 @@ impl<L: Layout> State<L> {
         player: Seat,
         source: Option<ObjectRef<L>>,
         color: ManaColor,
-        amount: u8,
+        amount: L::Mana,
     ) -> Result<Event<L>, Full> {
         let pool = &mut self.player_mut(player).mana[color];
-        *pool = pool
-            .checked_add(L::Mana::from(amount))
-            .ok_or(Full::here())?;
+        *pool = pool.checked_add(amount).ok_or(Full::here())?;
         Ok(Event::Mana {
             player,
             source,
