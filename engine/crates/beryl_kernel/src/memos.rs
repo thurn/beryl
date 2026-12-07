@@ -311,9 +311,9 @@ impl Kinds {
 
 /// An entry: a memo of the object now in a slot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-struct Remembered<L: Layout = Small> {
-    slot: L::Slot,
-    memo: Memo<L>,
+pub(crate) struct Remembered<L: Layout = Small> {
+    pub(crate) slot: L::Slot,
+    pub(crate) memo: Memo<L>,
 }
 
 /// An entry is 4 bytes in [`Small`] and the store 136, the most the state's room (the
@@ -333,7 +333,7 @@ impl<L: Layout> Default for Remembered<L> {
 /// The Memos store: the entries in the order they were written, and the kinds among them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Memos<L: Layout = Small> {
-    entries: L::Queue<Remembered<L>, MEMOS>,
+    pub(crate) entries: L::Queue<Remembered<L>, MEMOS>,
     kinds: Kinds,
 }
 

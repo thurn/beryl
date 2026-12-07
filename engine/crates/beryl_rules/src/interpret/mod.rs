@@ -334,6 +334,7 @@ fn ability_of<L: Layout>(
         },
         info: TriggerInfo::default(),
         words: None,
+        batch: Default::default(),
     }
 }
 

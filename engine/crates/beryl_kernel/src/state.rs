@@ -309,34 +309,29 @@ pub struct State<L: Layout = Small> {
     pub(crate) player_counters: crate::player_counters::PlayerCounters<L>,
     /// The `PlayerMarks` store ([`crate::player_marks`]): who holds each designation.
     pub(crate) player_marks: crate::player_marks::PlayerMarks,
+    /// Slots whose stack multiplicity is greater than 1 (ZST in `Small`).
+    pub(crate) stacked: L::StackedMask,
 }
 
-// Subgame storage occupies no space in Small.
+// Large-only fields occupy no space in Small.
 const _: () = {
     assert!(size_of::<State<Small>>() == 20_480);
     assert!(size_of::<<Small as Layout>::Outer>() == 0);
     assert!(size_of::<<Small as Layout>::SubgameTurns>() == 0);
 };
 
-/// The most rows of the table of grants a [`Small`] game keeps ([`State::grant_rows`]): as
-/// many as a permanent's [`Derived::granted`] has bits. One past it stalls the game into
-/// [`crate::Large`].
+/// Max grant rows in [`Small`]; one past it stalls into [`crate::Large`].
 pub const GRANTS: usize = 16;
 
-/// The most word maps held by stacked abilities and waiting triggers in a [`Small`] game.
-/// One past it stalls the game into [`crate::Large`].
+/// Max captured word maps in [`Small`]; one past it stalls into [`crate::Large`].
 pub const CAPTURED_WORDS: usize = 4;
 
-/// Every field in the order the game is described in, whatever order they are laid out in,
-/// but the stores' index of keyed slots, which says nothing the stores do not: so a hash of
-/// a state is a hash of the game, and moving a field for speed leaves it alone
-/// (`beryl_bench` pins the hash of its corpus).
+/// Hashes every field in game order (excluding store-key caches) so field reordering keeps
+/// pinned benchmark hashes intact.
 impl<L: Layout> std::hash::Hash for State<L> {
     fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
         self.hash_position(h, true);
-        // Each of these is hashed only when present, so that an ordinary game keeps the hash
-        // the benchmark pins. A tag names each one, or five turns before a restart and five
-        // turns in an ended subgame would hash alike.
+        // Hashed with a tag only when present so ordinary games keep their pinned hash.
         if self.restarted_turns != 0 {
             (0u8, self.restarted_turns).hash(h);
         }
@@ -398,14 +393,14 @@ impl<L: Layout> State<L> {
             repeats: _,
             // Bookkeeping about the past, which changes no state trigger's condition.
             states_due: _,
-            // Admitted cards stay in the game. The objects and their original identities
-            // determine which cards are left in the sideboard. A revealed companion is
-            // hashed below.
+            // Admitted cards stay in the game; a revealed companion is hashed below.
             sideboard_taken,
             turn_plan,
             outer: _,
             subgame_turns: _,
             restarted_turns: _,
+            // Each stacked object hashes its multiplicity when > 1.
+            stacked: _,
         } = self;
         objects.hash(h);
         battlefield.hash(h);

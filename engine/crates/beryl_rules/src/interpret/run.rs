@@ -53,6 +53,7 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
             },
             info: entry.info().copied().unwrap_or_default(),
             words: None,
+            batch: Default::default(),
         };
         Run {
             game,

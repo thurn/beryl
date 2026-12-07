@@ -252,6 +252,7 @@ fn instructions<L: Layout>(
         },
         info: TriggerInfo::default(),
         words: None,
+        batch: Default::default(),
     };
     let answers: Option<&mut dyn Answers<L>> = if game.sink.asking.is_open() {
         None

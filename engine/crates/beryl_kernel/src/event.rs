@@ -48,6 +48,8 @@ pub enum Event<L: Layout = Small> {
         reason: Reason,
         /// A public spell moved to the top (`true`) or bottom (`false`) of its owner's library.
         library_top: Option<bool>,
+        /// How many identical tokens moved together as one stacked permanent.
+        multiplicity: L::Multiplicity,
     },
     Damage {
         source: ObjectRef<L>,

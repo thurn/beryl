@@ -173,6 +173,21 @@ impl<L: Layout> CounterTable<L> {
             .filter(|row| row.timestamp != NO_TIMESTAMP)
             .map(|row| &mut row.timestamp)
     }
+
+    /// Copies every counter row belonging to `from` onto `to`, returning whether any existed.
+    pub(crate) fn clone_slot(&mut self, from: L::Slot, to: L::Slot) -> Result<bool, Full> {
+        let len = self.rows.len();
+        let mut copied = false;
+        for i in 0..len {
+            let mut row = self.rows.as_slice()[i];
+            if row.slot == from {
+                row.slot = to;
+                self.rows.push(row)?;
+                copied = true;
+            }
+        }
+        Ok(copied)
+    }
 }
 
 impl<L: Layout> std::hash::Hash for CounterTable<L> {

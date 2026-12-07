@@ -219,6 +219,16 @@ impl<L: Layout> Trackers<L> {
         }
     }
 
+    /// Copies every per-permanent tracker membership from `from` onto `to`.
+    #[inline]
+    pub(crate) fn clone_slot(&mut self, from: L::Slot, to: L::Slot) {
+        for set in &mut self.sets {
+            if set.contains(from) {
+                set.insert(to);
+            }
+        }
+    }
+
     /// Ends every tracker and count that no card of `t` reads: what a game played on `t` would
     /// not have kept.
     pub(crate) fn forget_unread(&mut self, t: &GameTable) {

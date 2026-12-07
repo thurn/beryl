@@ -15,6 +15,7 @@ use crate::ids::{Seat, SlotId};
 use crate::layout::{Layout, PileCards, Piles, Queue, Table};
 use crate::reference::{CardIn, Library};
 use crate::rng::SplitMix64;
+use crate::stacks::TokenMultiplicity;
 use crate::state::{
     CombatRole, Counters, Derived, Flag, Object, ObjectRef, State, Tracked, Zone, ZoneKey,
     is_shared,
@@ -607,6 +608,7 @@ impl<L: Layout> State<L> {
                 incarnation: 0,
                 timestamp: 0,
                 battlefield_index: L::Index::default(),
+                multiplicity: L::Multiplicity::ONE,
                 ..o.clone()
             },
             permanent,
@@ -628,13 +630,8 @@ impl<L: Layout> State<L> {
     }
 }
 
-/// A card put from its owner's hand into their library unrevealed, as Brainstorm puts two back: the
-/// other player sees a card back go and cannot tell which of the hand's cards it was, so they
-/// forget it and every card still in that hand, however they came to know them (a look at the hand,
-/// a card they saw on top of the library drawn). A hand and a library are hidden zones (see [CR 400.2]:
-/// "Library and hand are hidden zones, even if all the cards in one such zone happen to be
-/// revealed"), and the owner keeps their hand in any order (see [CR 402.3]: "A player may arrange their
-/// hand in any convenient fashion").
+/// A card put from its owner's hand into their library unrevealed (see [CR 400.2], see [CR 402.3]):
+/// the other player forgets it and every card still in that hand.
 ///
 /// [CR 400.2]: https://yawgatog.com/resources/magic-rules/#R4002
 /// [CR 402.3]: https://yawgatog.com/resources/magic-rules/#R4023
@@ -659,6 +656,7 @@ fn forget_hand<L: Layout>(s: &mut State<L>, owner: Seat, moved: L::Slot) {
 )]
 #[inline(always)]
 fn leave<L: Layout, const SHARED: bool>(s: &mut State<L>, slot: L::Slot, to: Zone) {
+    s.clear_stack_if_off_battlefield(slot, to);
     let o = s.object(slot).clone();
     if SHARED && is_shared(o.zone) {
         leave_shared(s, slot, o.zone);

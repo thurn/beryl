@@ -1190,6 +1190,7 @@ fn triggers_of_twins_are_equivalent_while_the_waiting_triggers_name_both_alike()
             ..TriggerInfo::default()
         },
         words: None,
+        batch: Default::default(),
     };
     // Each twin's own ability, on its own entering.
     for twin in [first, second] {
@@ -1779,6 +1780,7 @@ fn a_permanent_a_triggered_ability_names_is_not_interchangeable_with_its_twin() 
             ..TriggerInfo::default()
         },
         words: None,
+        batch: Default::default(),
     };
 
     let mut on_the_stack = s;

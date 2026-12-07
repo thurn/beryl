@@ -239,6 +239,7 @@ fn due<L: Layout>(
         of,
         info,
         words: None,
+        batch: Default::default(),
     };
     let holds = *answer.get_or_insert_with(|| crate::interpret::holds(s, t, &pending, condition));
     if holds { Due::Holds(pending) } else { Due::No }

@@ -12,6 +12,7 @@ use crate::layout::{Item, Layout, Number, Piles, Queue, Table, index};
 use crate::mana_memory::RememberedMana;
 use crate::object::AbilityMask as _;
 use crate::pending::{hidden_pick_answer, hidden_pick_of};
+use crate::stacks::{StackedSet, TokenMultiplicity, TriggerBatch};
 use crate::state::{
     AbilityRef, DepartedSpell, Derived, GrantRow, GrantSource, LastKnown, Object, ObjectRef,
     PendingTrigger, Player, Resolving, SLOTS, SpentMana, StackEntry, StackItem, State, Target,
@@ -264,6 +265,8 @@ impl<L: Layout> Relayout for StackEntry<L> {
             words: self.words,
             spent: M::Spent::of(self.spent.amounts())
                 .expect("mana spent on X, which only a layout that holds it holds"),
+            batch: M::Batch::of(self.batch.count(), self.batch.per_member())
+                .expect("batched stack entry, which only a layout that holds it holds"),
         }
     }
 }
@@ -276,6 +279,8 @@ impl<L: Layout> Relayout for PendingTrigger<L> {
             of: self.of.relayout(),
             info: self.info.relayout(),
             words: self.words,
+            batch: M::Batch::of(self.batch.count(), self.batch.per_member())
+                .expect("batched trigger, which only a layout that holds it holds"),
         }
     }
 }
@@ -305,6 +310,8 @@ impl<L: Layout> Relayout for Object<L> {
             } else {
                 index::<M>(self.battlefield_index.into())
             },
+            multiplicity: M::Multiplicity::of(self.multiplicity.get())
+                .expect("token stack multiplicity, which only a layout that holds it holds"),
         }
     }
 }
@@ -533,6 +540,7 @@ impl<L: Layout> Relayout for State<L> {
     /// The game in layout `M`, losslessly: every slot keeps its place and object, every
     /// queue its order, every player their knowledge, and the random streams their place, so
     /// the game goes on exactly as it would have, past where `L` runs out.
+    #[allow(clippy::too_many_lines)] // A line for every field of the state.
     fn relayout<M: Layout>(&self) -> State<M> {
         let State {
             objects,
@@ -577,6 +585,7 @@ impl<L: Layout> Relayout for State<L> {
             outer,
             subgame_turns,
             restarted_turns,
+            stacked,
         } = self;
         let mut new_outer = M::Outer::default();
         if let Some(outer) = outer.get() {
@@ -630,6 +639,8 @@ impl<L: Layout> Relayout for State<L> {
             outer: new_outer,
             subgame_turns: M::SubgameTurns::from_turns(subgame_turns.get()),
             restarted_turns: *restarted_turns,
+            stacked: M::StackedMask::from_bitboard(bits(stacked.as_bitboard()))
+                .expect("stacked tokens, which only a layout that holds them holds"),
             grants: grants.relayout(),
             elsewhere: queue(
                 elsewhere.as_slice(),

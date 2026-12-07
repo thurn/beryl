@@ -343,6 +343,7 @@ fn fire_through<L: Layout>(
             of,
             info,
             words: None,
+            batch: Default::default(),
         };
         let a = ability(t, &of);
         if crate::interpret::condition_holds_through(s, t, &pending, a, words) {

@@ -168,6 +168,7 @@ pub(crate) fn reflexive<L: Layout>(
             of: source(resolution, ability),
             info: TriggerInfo::default(),
             words: None,
+            batch: Default::default(),
         };
         game.state.queue_trigger(reflexive)?;
     }

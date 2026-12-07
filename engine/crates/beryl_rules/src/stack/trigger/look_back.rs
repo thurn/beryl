@@ -257,6 +257,7 @@ pub(super) fn look_back<L: Layout>(
             of,
             info,
             words: None,
+            batch: Default::default(),
         },
     )
 }
@@ -295,6 +296,7 @@ fn match_leaving_graveyards<L: Layout>(
             to,
             reason,
             library_top: None,
+            multiplicity: Default::default(),
         };
         super::match_kind(s, t, EventKind::LeavesGraveyard, &e)?;
     }

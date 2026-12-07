@@ -441,6 +441,7 @@ fn condition_fails<L: Layout>(
             of,
             info,
             words: Some(entry.words),
+            batch: entry.batch,
         },
         ability,
     )

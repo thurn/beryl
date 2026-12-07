@@ -17,6 +17,7 @@ use crate::fixed::{Fixed, Full};
 use crate::ids::{CardId, CardIx, LargeCardIx, LargeSlot, Seat, Slot, SlotId};
 use crate::object::Object;
 use crate::relayout::Relayout;
+use crate::stacks::{Batch, StackCount, StackedSet, TokenMultiplicity, TriggerBatch};
 use crate::state::State;
 use crate::subgame::{CompletedTurns, LargeOuter, OuterGame};
 
@@ -222,6 +223,12 @@ pub trait Layout: Copy + Debug + Default + Eq + Hash + Send + Sync + 'static {
     /// The mana spent on an activated ability's X, which only Large can hold
     /// ([`crate::state::SpentMana`]).
     type Spent: crate::state::SpentMana;
+    /// How many identical tokens a single slot represents, which only Large can hold above 1.
+    type Multiplicity: TokenMultiplicity;
+    /// Bitset of slots whose multiplicity is greater than 1, which only Large keeps.
+    type StackedMask: StackedSet<Self::Slot>;
+    /// Batch count and per-member flag for identical triggers/stack entries, only in Large.
+    type Batch: TriggerBatch;
 
     /// Converts a floating mana count to this layout's supply count, saturating at
     /// `ManaSupply::MAX` in [`Large`].
@@ -274,6 +281,9 @@ impl Layout for Small {
     type Outer = ();
     type SubgameTurns = ();
     type Spent = ();
+    type Multiplicity = ();
+    type StackedMask = ();
+    type Batch = ();
 
     const TOKEN_POOL: Bitboard =
         Bitboard([0, !0 << (Slot::POOL - 64), !0, !0 >> (256 - Slot::COUNT)]);
@@ -333,6 +343,9 @@ impl Layout for Large {
     type Outer = LargeOuter;
     type SubgameTurns = u16;
     type Spent = crate::state::Spent;
+    type Multiplicity = StackCount;
+    type StackedMask = Bitboard<LargeSlot>;
+    type Batch = Batch;
 
     const TOKEN_POOL: Bitboard<LargeSlot> = {
         assert!(LargeSlot::POOL.is_multiple_of(64) && LargeSlot::COUNT == 16 * 64);
@@ -389,6 +402,7 @@ impl Layout for Large {
             outer,
             subgame_turns,
             restarted_turns,
+            stacked,
         } = state;
         State {
             objects: objects.clone(),
@@ -433,6 +447,7 @@ impl Layout for Large {
             outer: outer.clone(),
             subgame_turns: *subgame_turns,
             restarted_turns: *restarted_turns,
+            stacked: *stacked,
         }
     }
 
@@ -519,6 +534,7 @@ impl State<Large> {
             outer,
             subgame_turns,
             restarted_turns,
+            stacked,
         );
         None
     }

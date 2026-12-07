@@ -11,14 +11,14 @@
 
 use beryl_card::{AbilityIx, CastingIx, Castings, FaceAbility, FaceIx, GrantIx, SpecIx};
 
-use crate::reference::Spell;
-
 use crate::bitboard::Bitboard;
 use crate::event::Sink;
 use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
 use crate::layout::{Layout, Number, Queue, Small};
 use crate::object::ObjectRef;
+use crate::reference::Spell;
+use crate::stacks::TriggerBatch;
 use crate::state::State;
 use crate::table::GameTable;
 
@@ -349,6 +349,7 @@ pub struct StackEntry<L: Layout = Small> {
     pub words: u8,
     /// The mana spent on an activated ability's X, where its effect reads it ([`spent`]).
     pub spent: L::Spent,
+    pub batch: L::Batch,
 }
 
 impl Copy for StackEntry<Small> {}
@@ -367,6 +368,7 @@ impl<L: Layout> std::hash::Hash for StackEntry<L> {
         if L::Spent::SUPPORTED && self.spent != L::Spent::default() {
             self.spent.hash(h);
         }
+        self.batch.hash_if_batched(h);
     }
 }
 
@@ -387,6 +389,7 @@ impl<L: Layout> StackEntry<L> {
             x: L::Count::ZERO,
             words: AS_PRINTED,
             spent: L::Spent::default(),
+            batch: L::Batch::ONE,
         }
     }
 
@@ -515,6 +518,7 @@ pub struct PendingTrigger<L: Layout = Small> {
     /// The captured wording of a granted ability as it triggered, if it had one.
     /// Uses the same indices as [`StackEntry::words`].
     pub words: Option<u8>,
+    pub batch: L::Batch,
 }
 
 impl<L: Layout> std::hash::Hash for PendingTrigger<L> {
@@ -524,6 +528,7 @@ impl<L: Layout> std::hash::Hash for PendingTrigger<L> {
         if let Some(words) = self.words {
             words.hash(h);
         }
+        self.batch.hash_if_batched(h);
     }
 }
 
@@ -744,31 +749,25 @@ impl<L: Layout> State<L> {
             .expect("the spell or ability being cast")
     }
 
-    /// An ability has triggered and waits to be put on the stack
-    /// (see [CR 603.3](https://yawgatog.com/resources/magic-rules/#R6033)): "Once an ability has
-    /// triggered, its controller puts it on the stack as an object that's not a card the
-    /// next time a player would receive priority."
+    /// Queues a triggered ability waiting for the stack (see [CR 603.3](https://yawgatog.com/resources/magic-rules/#R6033)).
     #[inline]
     pub fn queue_trigger(&mut self, trigger: PendingTrigger<L>) -> Result<(), Full> {
         self.triggers.push(trigger)
     }
 
-    /// Takes the waiting trigger at `index` among [`State::triggers`], for its controller to
-    /// put it on the stack (see CR 603.3b).
+    /// Takes the waiting trigger at `index` among [`State::triggers`] (see CR 603.3b).
     #[inline]
     pub fn take_trigger(&mut self, index: usize) -> PendingTrigger<L> {
         self.triggers.remove(index)
     }
 
-    /// See [CR 725.1a](https://yawgatog.com/resources/magic-rules/#R7251a): waiting
-    /// triggers "cease to exist." Delayed abilities that have yet to trigger keep waiting.
+    /// See [CR 725.1a](https://yawgatog.com/resources/magic-rules/#R7251a): waiting triggers
+    /// cease to exist; delayed abilities keep waiting.
     pub fn discard_waiting_triggers(&mut self) {
         self.triggers.clear();
     }
 
-    /// The delayed triggered abilities that `due` says trigger now do, each once, in the
-    /// order they were created: they wait with the other triggers to be put on the stack
-    /// (see [CR 603.7b](https://yawgatog.com/resources/magic-rules/#R6037b)).
+    /// Fires due delayed triggers in creation order (see [CR 603.7b](https://yawgatog.com/resources/magic-rules/#R6037b)).
     #[inline]
     pub fn fire_delayed(
         &mut self,
@@ -783,6 +782,7 @@ impl<L: Layout> State<L> {
                     of: d.of,
                     info: d.info,
                     words: None,
+                    batch: L::Batch::ONE,
                 })?;
             } else {
                 i += 1;

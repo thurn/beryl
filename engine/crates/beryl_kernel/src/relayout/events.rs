@@ -5,6 +5,7 @@
 use crate::cause::{Cause, Tag};
 use crate::event::{Event, LookedAt, LossCause, Recipient, Tagged};
 use crate::layout::{Layout, Queue};
+use crate::stacks::TokenMultiplicity;
 use crate::state::Target;
 
 use super::{Relayout, bits, card, number, queue, slot};
@@ -85,12 +86,15 @@ impl<L: Layout> Relayout for Event<L> {
                 to,
                 reason,
                 library_top,
+                multiplicity,
             } => Event::ZoneChange {
                 object: object.relayout(),
                 from,
                 to,
                 reason,
                 library_top,
+                multiplicity: M::Multiplicity::of(multiplicity.get())
+                    .expect("token stack multiplicity, which only a layout that holds it holds"),
             },
             Event::Damage {
                 source,

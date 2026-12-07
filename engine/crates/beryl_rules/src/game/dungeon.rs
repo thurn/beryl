@@ -209,6 +209,7 @@ fn room_triggers<L: Layout>(
         },
         info: TriggerInfo::new(None, player, L::Count::ZERO),
         words: None,
+        batch: Default::default(),
     })
 }
 

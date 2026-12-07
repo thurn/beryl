@@ -145,6 +145,7 @@ fn activation<L: Layout>(
         },
         info: TriggerInfo::default(),
         words: None,
+        batch: Default::default(),
     }
 }
 

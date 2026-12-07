@@ -146,6 +146,7 @@ fn equivalent<L: Layout>(
             ..tr.info
         },
         words: tr.words,
+        batch: tr.batch,
     };
     // It is one renaming only if it makes each of the other: a creature that saw itself
     // enter is no twin of one that saw another.

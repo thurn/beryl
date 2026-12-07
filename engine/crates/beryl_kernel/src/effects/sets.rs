@@ -118,6 +118,18 @@ impl<L: Layout> Sets<L> {
         left
     }
 
+    /// Inserts `to` into every locked-in set containing `from`, returning whether any matched.
+    pub(super) fn clone_slot(&mut self, from: L::Slot, to: L::Slot) -> bool {
+        let mut copied = false;
+        for set in self.0.as_mut_slice() {
+            if set.contains(from) {
+                set.insert(to);
+                copied = true;
+            }
+        }
+        copied
+    }
+
     /// Whether layout `M`'s table has a place for each of the sets'.
     pub(super) fn fits<M: Layout>(&self) -> Result<(), Misfit> {
         room(

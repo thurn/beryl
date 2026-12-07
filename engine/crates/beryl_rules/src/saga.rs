@@ -112,6 +112,7 @@ pub(crate) fn match_lore<L: Layout>(
                     of,
                     info,
                     words: None,
+                    batch: Default::default(),
                 },
             )?;
         }

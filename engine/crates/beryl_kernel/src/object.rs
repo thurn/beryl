@@ -15,6 +15,7 @@ use beryl_card::{Colors, FaceIx, Keywords, Supertypes, Types, Zone};
 use crate::counters::Counters;
 use crate::ids::{CardId, CardIx, Seat, Slot, SlotId};
 use crate::layout::{Layout, Number, Small};
+use crate::stacks::TokenMultiplicity;
 
 mod ability_mask;
 mod block_list;
@@ -350,6 +351,8 @@ pub struct Object<L: Layout = Small> {
     /// one read rather than a search of the battlefield. [`Layout::OFF_BATTLEFIELD`] marks
     /// a slot outside that list. Only entering and leaving the list change this index.
     pub(crate) battlefield_index: L::Index,
+    /// How many identical tokens this slot represents (`1` in [`Small`]).
+    pub(crate) multiplicity: L::Multiplicity,
 }
 
 // A small object's clone is a copy, as with State<Small>.
@@ -378,6 +381,7 @@ impl<L: Layout> Object<L> {
         face: FaceIx::FRONT,
         combat: CombatRole::None,
         battlefield_index: L::OFF_BATTLEFIELD,
+        multiplicity: L::Multiplicity::ONE,
     };
 }
 
@@ -673,6 +677,7 @@ impl<L: Layout> std::hash::Hash for Object<L> {
             face,
             combat,
             battlefield_index: _,
+            multiplicity,
         } = self;
         card.hash(h);
         crate::repeats::incarnation(*incarnation).hash(h);
@@ -695,6 +700,7 @@ impl<L: Layout> std::hash::Hash for Object<L> {
         {
             attackers.hash(h);
         }
+        multiplicity.hash_if_stacked(h);
     }
 }
 

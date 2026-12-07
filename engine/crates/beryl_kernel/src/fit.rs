@@ -15,6 +15,7 @@ use crate::pending::{CastStep, Pending, Resolving, hidden_pick_of};
 use crate::player::Player;
 use crate::relayout::Relayout;
 use crate::stack::{SpentMana, StackEntry};
+use crate::stacks::{TokenMultiplicity, TriggerBatch};
 use crate::state::State;
 use crate::subgame::{CompletedTurns, OuterGame};
 use crate::table::GameTable;
@@ -49,6 +50,10 @@ pub enum Misfit {
     /// An ability on the stack remembers the mana spent on its X, which only Large holds
     /// ([`crate::state::SpentMana`]).
     SpentOnX,
+    /// A token stack with multiplicity greater than 1 requires Large.
+    TokenStack,
+    /// A batched trigger or stack entry requires Large.
+    BatchedTrigger,
     /// A numeric quantity (power, toughness, counters, damage, mana, life or a tracker count)
     /// is outside what the layout's numeric type can represent.
     ValueOutOfRange {
@@ -64,6 +69,8 @@ impl fmt::Display for Misfit {
         match *self {
             Misfit::Subgame => f.write_str("subgames require the Large layout"),
             Misfit::SpentOnX => f.write_str("mana spent on X requires the Large layout"),
+            Misfit::TokenStack => f.write_str("token stacks require the Large layout"),
+            Misfit::BatchedTrigger => f.write_str("batched triggers require the Large layout"),
             Misfit::DeckTooLarge {
                 player,
                 cards,
@@ -237,10 +244,14 @@ impl<L: Layout> State<L> {
             outer: _,
             subgame_turns,
             restarted_turns: _,
+            stacked: _,
         } = self;
         t.fits::<M>()?;
         if !M::Outer::SUPPORTED && (self.in_subgame() || subgame_turns.get() != 0) {
             return Err(Misfit::Subgame);
+        }
+        if !M::Multiplicity::SUPPORTED && self.has_stacks() {
+            return Err(Misfit::TokenStack);
         }
         if let Some(outer) = self.suspended_game() {
             outer.fits::<M>(t)?;
@@ -249,6 +260,9 @@ impl<L: Layout> State<L> {
         for slot in L::Slot::all() {
             let object = self.object(slot);
             if object != &Object::EMPTY {
+                if M::Multiplicity::of(object.multiplicity.get()).is_none() {
+                    return Err(Misfit::TokenStack);
+                }
                 fits_number::<M::Count>("marked damage", object.damage().to_i64())?;
                 object.counters.fits::<M>()?;
             }
@@ -325,6 +339,14 @@ impl<L: Layout> State<L> {
             if M::Spent::of(entry.spent_on_x()).is_none() {
                 return Err(Misfit::SpentOnX);
             }
+            if M::Batch::of(entry.batch.count(), entry.batch.per_member()).is_none() {
+                return Err(Misfit::BatchedTrigger);
+            }
+        }
+        for tr in triggers.iter() {
+            if M::Batch::of(tr.batch.count(), tr.batch.per_member()).is_none() {
+                return Err(Misfit::BatchedTrigger);
+            }
         }
         let amounts = triggers
             .iter()
@@ -346,6 +368,9 @@ impl<L: Layout> State<L> {
                 row.entry.targets.len(),
                 capacity(|e: &StackEntry<M>| &e.targets),
             )?;
+            if M::Batch::of(row.entry.batch.count(), row.entry.batch.per_member()).is_none() {
+                return Err(Misfit::BatchedTrigger);
+            }
         }
         turn_plan.fits::<M>()?;
         self.stores_fit::<M>()?;

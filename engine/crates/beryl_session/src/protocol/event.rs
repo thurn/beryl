@@ -68,6 +68,7 @@ fn cast_item<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) ->
         x,
         words: state::AS_PRINTED,
         spent: Default::default(),
+        batch: Default::default(),
     };
     stack_item_cast(t, obs, &entry, flashback && obs.card(spell.slot).is_some())
 }
@@ -333,6 +334,7 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
             to,
             reason,
             library_top,
+            multiplicity: _,
         } => GameEvent::ZoneChange {
             slot: ObjectId(object.slot.num()),
             from: from.into(),

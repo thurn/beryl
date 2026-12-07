@@ -323,6 +323,7 @@ impl<L: Layout> State<L> {
             flags: Flags::default(),
             outcome: None,
             restarted_turns: 0,
+            stacked: Default::default(),
             outer: Default::default(),
             subgame_turns: Default::default(),
         }

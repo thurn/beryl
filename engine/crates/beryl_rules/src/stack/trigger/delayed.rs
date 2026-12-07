@@ -94,6 +94,7 @@ pub(super) fn match_delayed<L: Layout>(
                         of,
                         info,
                         words: None,
+                        batch: Default::default(),
                     },
                     1,
                 )?;
@@ -111,6 +112,7 @@ pub(super) fn match_delayed<L: Layout>(
                     of,
                     info,
                     words: None,
+                    batch: Default::default(),
                 },
                 times,
             )?;

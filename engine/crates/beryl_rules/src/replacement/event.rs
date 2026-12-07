@@ -537,6 +537,7 @@ fn zone_change<L: Layout>(
             (Zone::Stack, Zone::Library, Place::Bottom) => Some(false),
             _ => None,
         },
+        multiplicity: Default::default(),
     }
 }
 

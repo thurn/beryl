@@ -92,6 +92,7 @@ pub(crate) fn as_drawn<L: Layout>(
         },
         info: TriggerInfo::default(),
         words: None,
+        batch: Default::default(),
     };
     s.queue_trigger(trigger)
 }

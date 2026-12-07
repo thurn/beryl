@@ -740,6 +740,7 @@ pub mod rng;
 pub mod rule_changes;
 mod sideboard;
 mod stack;
+pub mod stacks;
 pub mod state;
 pub mod static_ability;
 pub mod store;

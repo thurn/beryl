@@ -7,6 +7,7 @@ use crate::bitboard::Bitboard;
 use crate::format::Format;
 use crate::ids::{CardId, Seat, SlotId, SlotPlace};
 use crate::layout::{Layout, Piles, Queue, Table};
+use crate::stacks::{StackedSet, TokenMultiplicity};
 use crate::state::{AbilityMask, AbilityTarget, Flag, Object, Pending, State, Zone, is_shared};
 use crate::table::GameTable;
 use beryl_card::FaceIx;
@@ -57,6 +58,7 @@ impl<L: Layout> State<L> {
         }
         self.check_sideboard(t)?;
         self.check_objects(t)?;
+        self.check_stacks()?;
         self.check_zones()?;
         self.check_players(t.format())?;
         self.check_stores(t)?;
@@ -239,6 +241,51 @@ impl<L: Layout> State<L> {
                     at,
                 )?;
             }
+        }
+        Ok(())
+    }
+
+    /// Validates that [`State::stacked`] equals `{ s | multiplicity(s) > 1 }`, and that every
+    /// stacked slot is an unattached, un-named token on the battlefield.
+    fn check_stacks(&self) -> Result<(), Violation> {
+        let mut expected = Bitboard::EMPTY;
+        for slot in L::Slot::all() {
+            if self.object(slot).multiplicity.get() > 1 {
+                expected.insert(slot);
+            }
+        }
+        check(
+            self.stacked.as_bitboard() == expected,
+            "stacked mask disagrees with object multiplicities",
+            None,
+        )?;
+        if expected.is_empty() {
+            return Ok(());
+        }
+        let named = self.named();
+        for slot in expected.iter() {
+            let at = Some(At::Slot(slot.index()));
+            let o = self.object(slot);
+            check(
+                o.is_token(),
+                "a non-token object has stack multiplicity > 1",
+                at,
+            )?;
+            check(
+                o.zone == Zone::Battlefield && o.on_battlefield(),
+                "a stacked token is not on the battlefield",
+                at,
+            )?;
+            check(
+                o.attached_to.is_none(),
+                "a stacked token is attached to an object",
+                at,
+            )?;
+            check(
+                !named.contains(slot),
+                "a stacked token is named by another object or target",
+                at,
+            )?;
         }
         Ok(())
     }
