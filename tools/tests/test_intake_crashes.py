@@ -5,7 +5,7 @@ comment on a regressed issue."""
 import json
 import threading
 from collections.abc import Iterator
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any
@@ -111,7 +111,12 @@ class Hub:
     def __call__(self, *args: str) -> Any:
         verb, rest = args[0], list(args[1:])
         if verb == "list":
-            return [t for t in self.tickets if rest[-1] in t["labels"]]
+            return [
+                t
+                for t in self.tickets
+                if rest[-1] in t["labels"]
+                and ("--all" in rest or t["status"] != "closed")
+            ]
         if verb == "batch":
             [op] = json.loads(Path(rest[0]).read_text())["ops"]
             fields = op["fields"]
@@ -154,9 +159,9 @@ def issue(n: int, seen: str = "2026-12-03T10:00:00Z", **more: Any) -> dict[str, 
     }
 
 
-def run(sentry: Sentry, tmp_path: Path) -> crashes.Crashes:
+def run(sentry: Sentry, tmp_path: Path, now: datetime = NOW) -> crashes.Crashes:
     job = crashes.Crashes(
-        crashes.Sentry(sentry.base, "org", "proj", "token"), tmp_path / "intake", NOW
+        crashes.Sentry(sentry.base, "org", "proj", "token"), tmp_path / "intake", now
     )
     assert job.run() == 0
     return job
@@ -174,10 +179,11 @@ def test_an_issue_is_filed_once_even_when_its_ticket_is_closed(
     assert epic["allocation"] == 0 and first["parent"] == epic["id"]
     assert f"Build commit: {COMMIT}" in first["body"]
     assert "cpu.brand: M3" in first["body"]
-    for t in hub.tickets:
-        t["status"] = "closed"
+    first["status"] = second["status"] = "closed"
+    sentry.requests.clear()
     run(sentry, tmp_path)
     assert len(hub.crashes()) == 2 and second["labels"][1] == "sentry:12"
+    assert all(not path.endswith("/events/latest/") for path in sentry.requests)
 
 
 def test_event_text_stays_inside_the_fence(
@@ -222,6 +228,25 @@ def test_at_most_twenty_tickets_a_run(
     assert "wait for the next run" in capsys.readouterr().out
     run(sentry, tmp_path)
     assert len(hub.crashes()) == 21
+
+
+def test_the_daily_cap_holds_across_runs_and_resets_at_utc_midnight(
+    sentry: Sentry, hub: Hub, tmp_path: Path
+) -> None:
+    before_midnight = NOW.replace(hour=23, minute=59)
+    sentry.issues = [issue(n) for n in range(1, 20)]
+    run(sentry, tmp_path, before_midnight)
+    sentry.issues.extend(issue(n) for n in range(20, 102))
+    for _ in range(5):
+        run(sentry, tmp_path, before_midnight)
+    assert len(hub.crashes()) == 100
+
+    run(sentry, tmp_path, before_midnight)
+    assert len(hub.crashes()) == 100
+
+    run(sentry, tmp_path, before_midnight + timedelta(minutes=1))
+    assert len(hub.crashes()) == 101
+    assert hub.crashes()[-1]["labels"] == ["crash", "sentry:101"]
 
 
 def test_a_regressed_issue_gets_one_comment(
