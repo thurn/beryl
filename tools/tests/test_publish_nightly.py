@@ -9,6 +9,7 @@ import json
 import struct
 import subprocess
 import threading
+import zipfile
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -287,6 +288,101 @@ def test_windows_nightly_hashes_signed_library_and_sends_pdb_files(
     ]
     assert runner.ran("ignite", "candidate", SHA)
     assert runner.ran("ignite", "candidate", "size", SHA, "--platform", WINDOWS)
+
+
+class MacSigningRunner(FakeRunner):
+    def __init__(self) -> None:
+        super().__init__()
+        self.library_signs: list[list[str]] = []
+        self.library_verifications: list[bytes] = []
+        self.notarized: dict[str, bytes] = {}
+
+    def __call__(
+        self, command: list[str], cwd: Path
+    ) -> subprocess.CompletedProcess[str]:
+        result = super().__call__(command, cwd)
+        target = Path(command[-1])
+        if command[0] == "/usr/bin/codesign" and target.name == "libberyl_game.dylib":
+            if "--sign" in command:
+                self.library_signs.append(command)
+                target.write_bytes(target.read_bytes() + b"-signed")
+            elif "--verify" in command:
+                self.library_verifications.append(target.read_bytes())
+        elif command[:2] == ["/usr/bin/hdiutil", "create"]:
+            target.write_bytes(b"dmg")
+        elif command[:3] == ["/usr/bin/xcrun", "notarytool", "submit"]:
+            artifact = Path(command[3])
+            if artifact.suffix == ".zip":
+                with zipfile.ZipFile(artifact) as archive:
+                    self.notarized = {
+                        name: archive.read(name) for name in archive.namelist()
+                    }
+            return subprocess.CompletedProcess[str](
+                command, 0, '{"status":"Accepted"}', ""
+            )
+        return result
+
+
+@pytest.mark.parametrize("dry_run", [False, True], ids=["signed", "adhoc"])
+def test_macos_nightly_seed_matches_signed_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dry_run: bool
+) -> None:
+    def unexpected_secrets() -> secrets.Secrets:
+        pytest.fail("macOS packaging tried to load credentials")
+
+    monkeypatch.setattr(secrets, "load", unexpected_secrets)
+    runner = MacSigningRunner()
+    output: list[str] = []
+    n = nightly.Nightly(
+        MAC,
+        tmp_path,
+        runner=runner,
+        build=FakeBuild(),
+        facts=lambda _: ((3, 1), 16),
+        clock=lambda: NOW,
+        out=output.append,
+        repo=tmp_path,
+    )
+    identity = "Developer ID Application: Test"
+    have = secrets.fake({"apple_identity": identity, "apple_notary_profile": "test"})
+    store = RecordingStore()
+    if dry_run:
+        assert nightly.command(argparse.Namespace(dry_run=True, commit=SHA), n) == 0
+    else:
+        assert nightly.publish(n, store, Signer(KEY), have, SHA, False) == 0
+
+    contents = n.root / "out" / "package" / "Beryl.app" / "Contents"
+    seed = contents / "Resources" / "seed"
+    body = (seed / "manifest.json").read_bytes()
+    signature = (seed / "manifest.sig").read_bytes()
+    library_name = "libberyl_game.dylib"
+    library = next(
+        entry for entry in manifest.parse(body).files if entry.path == library_name
+    )
+    signed = b"library " + SHA.encode() + b"-signed"
+    assert library.size == len(signed)
+    assert library.sha256 == hashlib.sha256(signed).hexdigest()
+    assert (contents / "Frameworks" / library_name).read_bytes() == signed
+    assert (n.root / "out" / SHA[:12] / library_name).read_bytes() == signed
+    assert runner.library_verifications == [signed, signed]
+    (sign_command,) = runner.library_signs
+    assert ("-" if dry_run else identity) == sign_command[
+        sign_command.index("--sign") + 1
+    ]
+    assert ("--timestamp=none" if dry_run else "--timestamp") in sign_command
+
+    if dry_run:
+        assert not runner.ran("/usr/bin/xcrun")
+        assert not runner.ran("/usr/sbin/spctl")
+        assert output[output.index("manifest:") + 1] == body.decode().rstrip()
+        assert "dry run: nothing uploaded" in output
+    else:
+        assert runner.notarized == {library_name: signed}
+        assert store.objects[f"files/{library.sha256}"][0] == signed
+        channel = manifest.channel_key("canary", MAC)
+        assert store.objects[channel][0] == body
+        assert store.objects[channel + ".sig"][0] == signature
+        minisign.verify(KEY.public(), body, signature)
 
 
 def test_publish_uploads_files_then_writes_the_canary_manifest_last(

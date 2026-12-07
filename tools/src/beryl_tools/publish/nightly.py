@@ -11,7 +11,8 @@ The steps, in the order the release contract requires:
    harmless; a serial is never used for two manifests.
 4. Check the commit out, detached, in a worktree under `$BERYL_CACHE/publish/<platform>/tree`,
    which is reused between nights so that its build folder stays warm, and run the release build.
-5. Read `interface` and `save_format` from the built library, write the manifest and sign it,
+5. Read `interface` and `save_format` from the built library. On macOS and on Windows real runs,
+   sign and verify the library before hashing the version files. Write and sign the manifest,
    then pack the installer, which carries that signed manifest as its seed's.
 6. Upload every version file to `files/<sha256>`, the installer to
    `installers/<platform>/<sha12>/<name>` and the debug files to Sentry, store the version body
@@ -87,9 +88,25 @@ def _default_linux_packer(
 
 
 def _default_macos_packer(
-    commit: str, built: Path, body: bytes, signature: bytes
+    commit: str,
+    built: Path,
+    body: bytes,
+    signature: bytes,
+    *,
+    identity: str | None = None,
+    notary_profile: str | None = None,
+    runner: pack_macos.Runner = pack_macos.run_command,
 ) -> Path:
-    return pack_macos.pack(commit, built, body, signature).installer
+    return pack_macos.pack(
+        commit,
+        built,
+        body,
+        signature,
+        library_signed=True,
+        identity=identity,
+        notary_profile=notary_profile,
+        runner=runner,
+    ).installer
 
 
 def _default_windows_packer(
@@ -445,6 +462,27 @@ def publish(
     interface, save_format = facts(str(library))
     if windows_signing is not None:
         windows_signing.prepare_library(built)
+    if packer is _default_macos_packer:
+        identity = pack_macos.ADHOC_IDENTITY
+        profile = None
+        if not dry_run:
+            identity = str(have.get("apple_identity"))
+            if identity == pack_macos.ADHOC_IDENTITY:
+                raise Stop(
+                    "ad-hoc signing identity '-' is not allowed in a real nightly publish"
+                )
+            profile = str(have.get("apple_notary_profile"))
+
+        def macos_runner(command: list[str]) -> subprocess.CompletedProcess[str]:
+            return n.runner(command, n.repo)
+
+        pack_macos.prepare_library(built, identity=identity, runner=macos_runner)
+        packer = partial(
+            _default_macos_packer,
+            identity=identity,
+            notary_profile=profile,
+            runner=macos_runner,
+        )
     files = version_files(built)
     listed = entries(built, files)
     present_groups = {e.group for e in listed}
@@ -465,21 +503,6 @@ def publish(
     body = manifest.to_bytes(m)
     signature = signer.sign(body, f"{platform}.json", now)
     n.step(f"manifest written and signed: {len(listed)} files, serial {serial}")
-    if packer is _default_macos_packer:
-        if dry_run:
-            packer = lambda c, b, m, s: pack_macos.pack(
-                c, b, m, s, identity=pack_macos.ADHOC_IDENTITY
-            ).installer
-        else:
-            identity = str(have.get("apple_identity"))
-            if identity == pack_macos.ADHOC_IDENTITY:
-                raise Stop(
-                    "ad-hoc signing identity '-' is not allowed in a real nightly publish"
-                )
-            profile = str(have.get("apple_notary_profile"))
-            packer = lambda c, b, m, s: pack_macos.pack(
-                c, b, m, s, identity=identity, notary_profile=profile
-            ).installer
     installer: Path | None = None
     if packer is not None:
         installer = packer(sha, built, body, signature)

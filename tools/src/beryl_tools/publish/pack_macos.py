@@ -135,10 +135,26 @@ def _codesign(
         command += ["--options", "runtime"]
     command += ["--timestamp=none" if adhoc else "--timestamp", str(target)]
     _run(runner, command, redact=redact)
+    _verify_signature(runner, target)
+
+
+def _verify_signature(runner: Runner, target: Path) -> None:
     _run(
         runner,
         ["/usr/bin/codesign", "--verify", "--deep", "--strict", str(target)],
     )
+
+
+def prepare_library(
+    built: Path, *, identity: str, runner: Runner = run_command
+) -> None:
+    """Replace the built dylib with a signed, verified copy before hashing it."""
+    library = built / release_build.library_name("darwin")
+    if not library.is_file():
+        raise PackError(f"missing game library: {library}")
+    with packaging.staging(library) as staged:
+        shutil.copy(library, staged)
+        _codesign(runner, staged, identity, runtime=True)
 
 
 def _parse_notary_json(stdout: str) -> dict[str, object]:
@@ -285,6 +301,7 @@ def pack(
     signature: bytes,
     *,
     out_dir: Path | None = None,
+    library_signed: bool = False,
     identity: str | None = None,
     notary_profile: str | None = None,
     have: secrets.Secrets | None = None,
@@ -294,6 +311,9 @@ def pack(
     out: Callable[[str], None] = print,
 ) -> Package:
     """Builds, signs, notarizes (unless `identity="-"`) and verifies `Beryl.app` and its `.dmg`.
+
+    Nightly prepares the library before hashing it and sets `library_signed` to preserve
+    those bytes in the app and the notarization zip.
 
     Raises `PackError` on any missing input or failed signing, notarization, stapling or
     verification command, and `secrets.NotConfigured` when real-mode signing keys are absent.
@@ -322,8 +342,11 @@ def pack(
             icon=icon,
             built_at=built_at,
         )
-        # Sign innermost first: library, then host, then the app bundle.
-        _codesign(runner, framework, resolved_identity, runtime=True)
+        # Verify the library before signing the host and then the app bundle.
+        if library_signed:
+            _verify_signature(runner, framework)
+        else:
+            _codesign(runner, framework, resolved_identity, runtime=True)
         _codesign(runner, executable, resolved_identity, runtime=True)
         _codesign(runner, staged, resolved_identity, runtime=True)
 

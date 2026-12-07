@@ -89,19 +89,25 @@ class FakeRunner:
         reject_notary: bool = False,
     ) -> None:
         self.commands: list[list[str]] = []
-        self.zip_members: list[list[str]] = []
+        self.zip_members: list[dict[str, bytes]] = []
         self.fail_when = fail_when
         self.reject_notary = reject_notary
 
     def __call__(self, command: list[str]) -> subprocess.CompletedProcess[str]:
         self.commands.append(list(command))
+        if command[0] == "/usr/bin/codesign" and "--sign" in command:
+            target = Path(command[-1])
+            if target.name == "libberyl_game.dylib":
+                target.write_bytes(target.read_bytes() + b"-signed")
         if command[:2] == ["/usr/bin/hdiutil", "create"]:
             Path(command[-1]).write_bytes(b"fake-dmg")
         if command[:3] == ["/usr/bin/xcrun", "notarytool", "submit"]:
             artifact = Path(command[3])
             if artifact.suffix == ".zip" and artifact.is_file():
                 with zipfile.ZipFile(artifact) as zf:
-                    self.zip_members.append(zf.namelist())
+                    self.zip_members.append(
+                        {name: zf.read(name) for name in zf.namelist()}
+                    )
             if self.reject_notary:
                 payload = json.dumps({"id": "sub-1234", "status": "Invalid"})
                 return subprocess.CompletedProcess(command, 0, payload, "")
@@ -166,7 +172,8 @@ def test_real_mode_layout_plist_and_command_order(tmp_path: Path) -> None:
     assert (pkg.app / "Contents" / "MacOS" / "Beryl").read_bytes() == b"host-binary"
     assert (
         pkg.app / "Contents" / "Frameworks" / "libberyl_game.dylib"
-    ).read_bytes() == b"lib-binary"
+    ).read_bytes() == b"lib-binary-signed"
+    assert (built / "libberyl_game.dylib").read_bytes() == b"lib-binary"
     assert (
         pkg.app / "Contents" / "Resources" / "icon.icns"
     ).read_bytes() == b"icns-bytes"
@@ -219,7 +226,21 @@ def test_real_mode_layout_plist_and_command_order(tmp_path: Path) -> None:
         assert "--timestamp" in sign_cmd
         assert IDENTITY in sign_cmd
     # The nightly library zip submitted to notarytool holds the signed dylib.
-    assert runner.zip_members == [["libberyl_game.dylib"]]
+    assert runner.zip_members == [{"libberyl_game.dylib": b"lib-binary-signed"}]
+
+
+def test_failed_library_verification_preserves_build_output(tmp_path: Path) -> None:
+    built, _, _ = _make_built(tmp_path)
+    runner = FakeRunner(fail_when=("--verify",))
+
+    with pytest.raises(pack_macos.PackError, match="verification failed"):
+        pack_macos.prepare_library(built, identity=IDENTITY, runner=runner)
+
+    assert [_command_summary(c) for c in runner.commands] == [
+        "codesign:sign:libberyl_game.dylib",
+        "codesign:verify:libberyl_game.dylib",
+    ]
+    assert (built / "libberyl_game.dylib").read_bytes() == b"lib-binary"
 
 
 def test_adhoc_mode_uses_timestamp_none_and_skips_notarization_and_spctl(
