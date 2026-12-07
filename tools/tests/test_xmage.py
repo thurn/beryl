@@ -15,6 +15,7 @@ from beryl_tools import (
     oracles,
     oracle_exports,
     oracle_pack,
+    oracle_runner,
     xmage,
     card_facts,
     xmage_export,
@@ -461,19 +462,6 @@ def test_write_makes_a_class_per_card_with_a_supported_scenario(tmp_path: Path) 
     assert java.count("@Test") == 1
 
 
-def surefire(path: Path, name: str, cases: dict[str, str | None]) -> None:
-    """A Surefire report for one test class: each method passes or fails with a message."""
-    rows = []
-    for method, failure in cases.items():
-        inner = (
-            "" if failure is None else f'<failure message="{failure}">trace</failure>'
-        )
-        rows.append(f'<testcase name="{method}" classname="x">{inner}</testcase>')
-    path.mkdir(parents=True, exist_ok=True)
-    report = path / f"TEST-{xmage_java.PACKAGE}.{name}.xml"
-    report.write_text(f"<testsuite>{''.join(rows)}</testsuite>")
-
-
 def scenarios(summary: dict[str, object]) -> list[dict[str, object]]:
     return cast(list[dict[str, object]], summary["scenarios"])
 
@@ -499,16 +487,15 @@ def test_the_summary_counts_passes_failures_and_allowlisted_divergences(
     crypt: xmage_java.Export = next(e for e in found if e.card == "Mana Crypt")
     get_lost: xmage_java.Export = next(e for e in found if e.card == "Get Lost")
 
-    def maven(*args: object, **kwargs: object) -> str:
-        # Stands in for Maven: Mana Drain passes, Mana Crypt and Get Lost fail.
-        surefire(oracles.reports(), "ManaDrainBerylTest", {drain.method: None})
-        surefire(oracles.reports(), "ManaCryptBerylTest", {crypt.method: "no flip"})
-        surefire(oracles.reports(), "GetLostBerylTest", {get_lost.method: "no Map"})
-        return ""
+    def run_xmage_tests(*args: object) -> dict[tuple[str, str], str | None]:
+        return {
+            ("ManaDrainBerylTest", drain.method): None,
+            ("ManaCryptBerylTest", crypt.method): "no flip",
+            ("GetLostBerylTest", get_lost.method): "no Map",
+        }
 
-    monkeypatch.setattr(oracles, "run", maven)
+    monkeypatch.setattr(oracle_runner, "run_xmage_tests", run_xmage_tests)
     monkeypatch.setattr(oracles, "java_home", lambda: tmp_path)
-    monkeypatch.setattr(xmage_java, "xmage_cards", lambda checkout: XMAGE_CARDS)
     allowed = tmp_path / "divergences.json"
     monkeypatch.setattr(oracles, "DIVERGENCES", allowed)
     log = tmp_path / "oracle.log"

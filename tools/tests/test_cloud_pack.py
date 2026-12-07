@@ -516,25 +516,22 @@ def test_a_non_restart_exit_3_is_not_retried(tmp_path: Path) -> None:
     assert (tmp_path / "calls").read_text().splitlines() == ["run -- cargo build"]
 
 
-def test_the_count_gate_folder_is_where_a_containers_gate_builds() -> None:
-    """A container's Ignite daemon moves the pack's `count-gate/` to `$HOME/<GATE_HOME>` and
-    writes its checkout into the stamp, which must be the folder and stamp `bench.count_script`
-    uses, or the gate builds elsewhere or runs `cargo clean` on the unpacked build."""
+def test_the_count_gate_folder_is_where_a_containers_gate_builds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The pack's owner stamp must be the one the cloud worker reads before building."""
     from beryl_tools import bench, count_gate
 
-    home = bench.VM_TARGETS.removeprefix("$HOME/")
-    assert cloud_pack.GATE_HOME == f"{home}/{bench.GATE_NAME}"
+    # The pack builder and its cloud workers are x86-64, regardless of the test host.
+    monkeypatch.setattr(bench.platform, "machine", lambda: "x86_64")
     build = count_gate.prebuild_command(REPO)
-    profile = bench.named_profile(build) or "bench"
-    triple = bench.named_target(build)
-    expected_stamp = (
-        f"{bench.VM_OWNER}.{triple}.{profile}"
-        if triple
-        else f"{bench.VM_OWNER}.{profile}"
-    )
-    assert cloud_pack.GATE_STAMP == expected_stamp
-    assert cloud_pack.outside()["home"] == cloud_pack.GATE_HOME
-    assert cloud_pack.outside()["stamps"] == [cloud_pack.GATE_STAMP]
+    script = bench.count_script("", build, bench.GATE_NAME, "/checkout", [])
+    outside = cloud_pack.outside()
+    assert outside["home"] == cloud_pack.GATE_HOME
+    assert outside["stamps"] == [cloud_pack.GATE_STAMP]
+    folder = f"$HOME/{cloud_pack.GATE_HOME}"
+    assert f"CARGO_TARGET_DIR={folder} " in script
+    assert f'$(cat {folder}/{cloud_pack.GATE_STAMP} 2>/dev/null)' in script
 
 
 def test_the_count_gate_build_is_the_one_a_landing_runs() -> None:
