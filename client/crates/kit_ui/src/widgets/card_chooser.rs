@@ -27,6 +27,9 @@ pub struct Tile {
     pub share: f32,
     pub aspect: f32,
     pub scale: f32,
+    /// The interface font-scale multiplier (`1.0` at 100%), which makes caption lines taller
+    /// than their type style says.
+    pub text: f32,
     /// Height reserved for captions above each face, in unscaled points.
     pub upper: f32,
     /// The smallest type size, in points, that a caption shrinks to before it is cut with an
@@ -58,6 +61,7 @@ pub fn card_button<'a>(
         share,
         aspect,
         scale,
+        text: text_scale,
         upper,
         least,
         hover,
@@ -91,13 +95,18 @@ pub fn card_button<'a>(
             .align_items(Align::Center)
             .gap(space::M * scale)
             .child(Element::new(Role::Region).height(height * (hover.0 - 1.0)))
-            .child(caption_text(
-                label,
-                type_style::WAY_CAPTION,
-                share.max(width),
-                scale,
-                enabled,
-            ))
+            // The row reserves two lines for the label, so a longer one is cut with an ellipsis
+            // instead of growing the button over the prompt's heading.
+            .child(
+                caption_text(
+                    label,
+                    type_style::WAY_CAPTION,
+                    share.max(width),
+                    scale,
+                    enabled,
+                )
+                .line_clamp(2),
+            )
     });
     let caption_above = (upper > 0.0).then(|| {
         column()
@@ -107,7 +116,7 @@ pub fn card_button<'a>(
             .children(captions.into_iter().flatten().map(|(heading, detail)| {
                 let line = |words: &str, style| {
                     let mut label = caption_text(words, style, share, scale, enabled)
-                        .min_height(line_height(style) * scale);
+                        .min_height(line_height(style) * scale * text_scale);
                     label.style.fit = true;
                     label.style.fit_least = least;
                     label
@@ -326,6 +335,7 @@ impl Panel {
             share: width,
             aspect: geometry.aspect,
             scale: 1.0,
+            text: 1.0,
             upper: 0.0,
             least: 0.0,
             hover: (

@@ -5,15 +5,6 @@
     },
     "client:ninjutsu-planeswalker/you/375x647/@150": {
       "text-overlap": 1
-    },
-    "client:story/game_hud/cycling-land-ways-drag-phone/you/375x647/@150": {
-      "text-overlap": 6
-    },
-    "client:story/game_hud/cycling-land-ways-phone/you/375x647/@150": {
-      "text-overlap": 6
-    },
-    "client:story/game_hud/cycling-unavailable-cast-ways-phone/you/375x647/@150": {
-      "text-overlap": 6
     }
   }
 }

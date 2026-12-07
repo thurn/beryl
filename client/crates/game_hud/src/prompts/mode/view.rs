@@ -77,13 +77,16 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
         .max()
         .unwrap_or(0);
     let upper = (0..upper).fold(0.0, |height, _| {
-        height + line_height(type_style::BODY) + line_height(type_style::WAY_CAPTION) + space::S
+        height
+            + (line_height(type_style::BODY) + line_height(type_style::WAY_CAPTION))
+                * input.font_scale
+            + space::S
     });
     let lower = if ways
         .iter()
         .any(|way| !displays.iter().any(|display| display.button == way.id))
     {
-        space::M + 2.0 * line_height(type_style::WAY_CAPTION)
+        space::M + 2.0 * line_height(type_style::WAY_CAPTION) * input.font_scale
     } else {
         0.0
     };
@@ -121,6 +124,7 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
         share,
         aspect: space.card.height / space.card.width,
         scale: per_stage,
+        text: input.font_scale,
         upper,
         least: input.profile.data().checks.text_points.unwrap_or(0.0),
         hover: (hover, hover_timing),
