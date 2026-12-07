@@ -143,24 +143,49 @@ impl Verdict {
 /// scripts a [`PackProbe`]/[`PackOutcome`] without `curl` or `zstd`.
 pub trait PackBackend: Send + Sync {
     /// Checks whether a compatible pack exists for `tree` and fits the free disk, without
-    /// extracting its files.
-    fn probe(&self, tree: &TreeId, url: &str, required: &[String]) -> Result<PackProbe, String>;
+    /// extracting its files. `fallback` is searched when `HEAD`'s ancestors have no usable pack.
+    fn probe(
+        &self,
+        tree: &TreeId,
+        url: &str,
+        required: &[String],
+        fallback: Option<&Commit>,
+    ) -> Result<PackProbe, String>;
 
-    /// Unpacks the pack for `tree` when the other preflight checks passed.
-    fn unpack(&self, tree: &TreeId, url: &str, required: &[String]) -> Result<PackOutcome, String>;
+    /// Unpacks the pack for `tree` when the other preflight checks passed. `fallback` is searched
+    /// when `HEAD`'s ancestors have no usable pack.
+    fn unpack(
+        &self,
+        tree: &TreeId,
+        url: &str,
+        required: &[String],
+        fallback: Option<&Commit>,
+    ) -> Result<PackOutcome, String>;
 }
 
 /// Production [`PackBackend`] backed by [`Trees`].
 pub struct TreesPackBackend(pub Trees);
 
 impl PackBackend for TreesPackBackend {
-    fn probe(&self, tree: &TreeId, url: &str, required: &[String]) -> Result<PackProbe, String> {
-        self.0.probe_cloud_pack(tree, url, required)
+    fn probe(
+        &self,
+        tree: &TreeId,
+        url: &str,
+        required: &[String],
+        fallback: Option<&Commit>,
+    ) -> Result<PackProbe, String> {
+        self.0.probe_cloud_pack(tree, url, required, fallback)
     }
 
-    fn unpack(&self, tree: &TreeId, url: &str, required: &[String]) -> Result<PackOutcome, String> {
+    fn unpack(
+        &self,
+        tree: &TreeId,
+        url: &str,
+        required: &[String],
+        fallback: Option<&Commit>,
+    ) -> Result<PackOutcome, String> {
         let started = Instant::now();
-        let result = self.0.unpack_cloud_pack(tree, url, required);
+        let result = self.0.unpack_cloud_pack(tree, url, required, fallback);
         cloud_trees::report(tree, &result, started, "starts from");
         result
     }
@@ -466,6 +491,22 @@ fn with_diagnostic(base: String, diagnostic: Option<&str>) -> String {
     }
 }
 
+/// The commit whose build pack preflight falls back to when `HEAD` (for example, a saved ticket
+/// branch based on an older commit) has no usable pack on the mirror: `repository.green` when
+/// configured and resolvable, otherwise `repository.staging`.
+fn fallback_pack_commit(ctx: &Context) -> Option<Commit> {
+    let repo = &ctx.config.repository;
+    if let Some(green) = &repo.green
+        && let Ok(commit) = ctx.git.tip(green).or_else(|_| ctx.git.known_tip(green))
+    {
+        return Some(commit);
+    }
+    ctx.git
+        .known_tip(&repo.staging)
+        .or_else(|_| ctx.git.tip(&repo.staging))
+        .ok()
+}
+
 /// Checks build pack existence and disk fit (and unpacks when `fast_ok` is true).
 fn check_pack(
     ctx: &Context,
@@ -477,8 +518,9 @@ fn check_pack(
     let Some(mirror) = &ctx.config.hub.mirror else {
         return CheckVerdict::ok("no mirror configured");
     };
+    let fallback = fallback_pack_commit(ctx);
     if fast_ok {
-        match packs.unpack(tree, &mirror.url, required) {
+        match packs.unpack(tree, &mirror.url, required, fallback.as_ref()) {
             Ok(PackOutcome::Unpacked {
                 commit,
                 behind,
@@ -502,7 +544,7 @@ fn check_pack(
             Err(error) => CheckVerdict::fail(error.clone(), vec![error]),
         }
     } else {
-        match packs.probe(tree, &mirror.url, required) {
+        match packs.probe(tree, &mirror.url, required, fallback.as_ref()) {
             Ok(PackProbe::UpToDate { built, pack }) => CheckVerdict::ok(format!(
                 "already built at {} (pack {})",
                 short(&built),

@@ -118,6 +118,7 @@ impl Trees {
                 built: None,
                 required: paths,
                 free: &super::free_bytes,
+                fallback: None,
             },
             &found,
             &staging,

@@ -152,6 +152,10 @@ pub struct Pack<'a> {
     /// The free bytes of the volume holding a path, `None` when unknown: [`free_bytes`] in the
     /// daemon, a fixed number in a test.
     pub free: &'a dyn Fn(&Path) -> Option<u64>,
+    /// Optional fallback commit (such as `repository.green` or `repository.staging`) to search
+    /// when `HEAD` and its first-parent ancestors have no usable pack (missing, incompatible, or
+    /// too large for the free disk).
+    pub fallback: Option<&'a Commit>,
 }
 
 /// The free bytes of the volume holding `path`.
@@ -170,6 +174,7 @@ impl Trees {
         tree: &TreeId,
         url: &str,
         required: &[String],
+        fallback: Option<&Commit>,
     ) -> Result<Outcome, String> {
         let checkout = self
             .path(tree)
@@ -192,6 +197,7 @@ impl Trees {
             built: built.as_ref(),
             required,
             free: &free_bytes,
+            fallback,
         })?;
         self.took(tree, &checkout, &outcome)?;
         Ok(outcome)
@@ -313,29 +319,10 @@ fn alias_cargo_home(alias: &Path, local: &Path) -> bool {
     }
 }
 
-/// Finds, checks and unpacks the pack for `pack.checkout`'s commit. See the module
-/// documentation.
+/// Finds, checks and unpacks the pack for `pack.checkout`'s commit, falling back to
+/// `pack.fallback` when `HEAD` has no usable pack. See the module documentation.
 pub fn unpack(pack: &Pack) -> Result<Outcome, String> {
-    let checkout = pack.checkout;
-    let leased = refs::head(checkout).map_err(|e| e.to_string())?;
-    let Some(found) = find(pack.url, checkout, &leased, None, &fetch)? else {
-        return Ok(Outcome::Skipped(format!(
-            "the mirror has no pack of {leased} or of its {ANCESTORS} first-parent ancestors"
-        )));
-    };
-    if let Some(built) = pack.built
-        && refs::is_ancestor(checkout, &found.commit, built).unwrap_or(false)
-    {
-        return Ok(Outcome::Skipped(format!(
-            "the checkout's build, at {built}, is as new as the pack of {}",
-            found.commit
-        )));
-    }
-    let staging = staging(checkout);
-    clear(&staging)?;
-    let result = unpack_in(pack, &found, &staging);
-    let _ = fs::remove_dir_all(&staging);
-    result
+    outside::unpack(pack)
 }
 
 /// [`unpack`] once a pack is found, using `staging` beside the checkout.

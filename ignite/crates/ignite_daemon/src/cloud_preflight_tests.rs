@@ -21,6 +21,7 @@ struct FakePacks {
     unpack: Mutex<Result<PackOutcome, String>>,
     probe_calls: Mutex<usize>,
     unpack_calls: Mutex<usize>,
+    last_fallback: Mutex<Option<Commit>>,
 }
 
 impl FakePacks {
@@ -43,6 +44,7 @@ impl FakePacks {
             })),
             probe_calls: Mutex::new(0),
             unpack_calls: Mutex::new(0),
+            last_fallback: Mutex::new(None),
         })
     }
 
@@ -61,11 +63,22 @@ impl FakePacks {
     fn unpack_calls(&self) -> usize {
         *self.unpack_calls.lock().unwrap()
     }
+
+    fn last_fallback(&self) -> Option<Commit> {
+        self.last_fallback.lock().unwrap().clone()
+    }
 }
 
 impl PackBackend for FakePacks {
-    fn probe(&self, _tree: &TreeId, _url: &str, _required: &[String]) -> Result<PackProbe, String> {
+    fn probe(
+        &self,
+        _tree: &TreeId,
+        _url: &str,
+        _required: &[String],
+        fallback: Option<&Commit>,
+    ) -> Result<PackProbe, String> {
         *self.probe_calls.lock().unwrap() += 1;
+        *self.last_fallback.lock().unwrap() = fallback.cloned();
         match &*self.probe.lock().unwrap() {
             Ok(PackProbe::UpToDate { built, pack }) => Ok(PackProbe::UpToDate {
                 built: built.clone(),
@@ -90,8 +103,10 @@ impl PackBackend for FakePacks {
         _tree: &TreeId,
         _url: &str,
         _required: &[String],
+        fallback: Option<&Commit>,
     ) -> Result<PackOutcome, String> {
         *self.unpack_calls.lock().unwrap() += 1;
+        *self.last_fallback.lock().unwrap() = fallback.cloned();
         match &*self.unpack.lock().unwrap() {
             Ok(PackOutcome::Unpacked {
                 commit,
@@ -534,6 +549,32 @@ fn combined_failures_are_reported_in_one_verdict() {
     assert!(releases[0].note.contains("no pack"));
     assert!(releases[0].note.contains("desktop: no calibration digest"));
     assert!(releases[0].note.contains("meter: no calibration digest"));
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn preflight_passes_green_commit_as_pack_fallback() {
+    let config = cloud_config_toml(r#"desktop = "no GPU""#, "", true);
+    let (world, launcher, dir) = cloud_world(&config, Some(&config), None);
+    world.desk.add(ticket("T.8", "Resume", "Edit `docs/a.md`."));
+    launcher.script(
+        &["list-meter"],
+        script_output(
+            &dir,
+            "meter.out",
+            r#"{"check":"meter:rollouts","inputs":[],"digest":"d3700cb3ecde9999"}"#,
+            0,
+        ),
+    );
+    let packs = FakePacks::fitting();
+
+    let reply = run_start(&world, packs.clone(), "T.8");
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    assert_eq!(
+        packs.last_fallback(),
+        Some(Commit::new("ccccccc333333333333333333333333333333333").unwrap())
+    );
 
     let _ = fs::remove_dir_all(&dir);
 }

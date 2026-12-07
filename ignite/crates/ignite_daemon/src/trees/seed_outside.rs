@@ -19,8 +19,9 @@ use super::super::Trees;
 use super::fit::{Fit, Shortfall, fit, is_required};
 use super::stream::Stream;
 use super::{
-    ANCESTORS, Fetch, MANIFEST, Manifest, Outcome, Outside, Pack, cargo_home, clear, fetch, find,
-    free_bytes, home, outermost, place_outside, read_manifest, rustc_version, staging,
+    ANCESTORS, Fetch, Found, MANIFEST, Manifest, Outcome, Outside, Pack, cargo_home, clear, fetch,
+    find, free_bytes, home, outermost, place_outside, read_manifest, rustc_version, staging,
+    unpack_in,
 };
 use crate::trees::seed::path_pair;
 use ignite_git::refs;
@@ -305,6 +306,7 @@ impl Trees {
                 built: None,
                 required: &[],
                 free: &free_bytes,
+                fallback: None,
             },
             &commit,
             family,
@@ -313,13 +315,14 @@ impl Trees {
     }
 
     /// Checks whether a cloud build pack exists on `url` for `tree`'s commit (or its nearest
-    /// first-parent ancestors) and fits the free disk under `required` (`[pool.cloud]
-    /// repack_paths`), without extracting its files.
+    /// first-parent ancestors, falling back to `fallback`) and fits the free disk under `required`
+    /// (`[pool.cloud] repack_paths`), without extracting its files.
     pub fn probe_cloud_pack(
         &self,
         tree: &TreeId,
         url: &str,
         required: &[String],
+        fallback: Option<&Commit>,
     ) -> Result<PackProbe, String> {
         let checkout = self
             .path(tree)
@@ -340,6 +343,7 @@ impl Trees {
             built: built.as_ref(),
             required,
             free: &free_bytes,
+            fallback,
         })
     }
 }
@@ -360,29 +364,53 @@ pub enum PackProbe {
     Unusable(String),
 }
 
-/// Checks whether a compatible build pack exists for `pack.checkout`'s HEAD commit and fits the
-/// free disk, reading only the pack's manifest member without extracting any target directories.
+/// Checks whether a compatible build pack exists for `pack.checkout`'s HEAD commit (falling back
+/// to `pack.fallback` when `HEAD` has no usable pack) and fits the free disk, reading only the
+/// pack's manifest member without extracting any target directories.
 pub fn probe(pack: &Pack) -> Result<PackProbe, String> {
     let checkout = pack.checkout;
     let leased = refs::head(checkout).map_err(|e| e.to_string())?;
-    let Some(found) = find(pack.url, checkout, &leased, None, &fetch)? else {
-        return Ok(PackProbe::Unusable(format!(
-            "the mirror has no pack of {leased} or of its {ANCESTORS} first-parent ancestors"
-        )));
+    let mut tried = None;
+    let primary_unusable = match find(pack.url, checkout, &leased, None, &fetch)? {
+        Some(found) => {
+            tried = Some(found.commit.clone());
+            match probe_found(pack, &found)? {
+                PackProbe::Unusable(reason) => Some(reason),
+                probe => return Ok(probe),
+            }
+        }
+        None => None,
     };
+    if let Some(fallback) = pack.fallback.filter(|fb| *fb != &leased)
+        && let Some(found) = find(pack.url, checkout, fallback, None, &fetch)?
+        && tried.as_ref() != Some(&found.commit)
+    {
+        return probe_found(pack, &found);
+    }
+    if let Some(reason) = primary_unusable {
+        return Ok(PackProbe::Unusable(reason));
+    }
+    Ok(PackProbe::Unusable(missing_pack_reason(
+        &leased,
+        pack.fallback,
+    )))
+}
+
+fn probe_found(pack: &Pack, found: &Found) -> Result<PackProbe, String> {
+    let checkout = pack.checkout;
     if let Some(built) = pack.built
         && refs::is_ancestor(checkout, &found.commit, built).unwrap_or(false)
     {
         return Ok(PackProbe::UpToDate {
             built: built.clone(),
-            pack: found.commit,
+            pack: found.commit.clone(),
         });
     }
     let stage = staging(checkout);
     clear(&stage)?;
     let result = (|| {
         let mut stream = Stream::start(pack.url, &found.parts, &stage)?;
-        let manifest = match read_manifest(&stream.first_member(MANIFEST)?, &found, pack.rustc)? {
+        let manifest = match read_manifest(&stream.first_member(MANIFEST)?, found, pack.rustc)? {
             Ok(manifest) => manifest,
             Err(reason) => return Ok(PackProbe::Unusable(reason)),
         };
@@ -398,4 +426,74 @@ pub fn probe(pack: &Pack) -> Result<PackProbe, String> {
     })();
     let _ = fs::remove_dir_all(&stage);
     result
+}
+
+/// Finds, checks and unpacks the pack for `pack.checkout`'s commit, falling back to
+/// `pack.fallback` when `HEAD` has no usable pack (missing, incompatible, or too large for the
+/// free disk).
+pub(super) fn unpack(pack: &Pack) -> Result<Outcome, String> {
+    let checkout = pack.checkout;
+    let leased = refs::head(checkout).map_err(|e| e.to_string())?;
+    let mut tried = None;
+    let primary_skip = match find(pack.url, checkout, &leased, None, &fetch)? {
+        Some(found) => {
+            if let Some(skip) = up_to_date(pack, &found) {
+                return Ok(Outcome::Skipped(skip));
+            }
+            tried = Some(found.commit.clone());
+            match unpack_staged(pack, &found)? {
+                Outcome::Skipped(reason) => Some(reason),
+                outcome @ Outcome::Unpacked { .. } => return Ok(outcome),
+            }
+        }
+        None => None,
+    };
+    if let Some(fallback) = pack.fallback.filter(|fb| *fb != &leased)
+        && let Some(found) = find(pack.url, checkout, fallback, None, &fetch)?
+        && tried.as_ref() != Some(&found.commit)
+    {
+        if let Some(skip) = up_to_date(pack, &found) {
+            return Ok(Outcome::Skipped(skip));
+        }
+        return unpack_staged(pack, &found);
+    }
+    if let Some(reason) = primary_skip {
+        return Ok(Outcome::Skipped(reason));
+    }
+    Ok(Outcome::Skipped(missing_pack_reason(
+        &leased,
+        pack.fallback,
+    )))
+}
+
+fn up_to_date(pack: &Pack, found: &Found) -> Option<String> {
+    let built = pack.built?;
+    refs::is_ancestor(pack.checkout, &found.commit, built)
+        .unwrap_or(false)
+        .then(|| {
+            format!(
+                "the checkout's build, at {built}, is as new as the pack of {}",
+                found.commit
+            )
+        })
+}
+
+fn unpack_staged(pack: &Pack, found: &Found) -> Result<Outcome, String> {
+    let stage = staging(pack.checkout);
+    clear(&stage)?;
+    let result = unpack_in(pack, found, &stage);
+    let _ = fs::remove_dir_all(&stage);
+    result
+}
+
+pub(super) fn missing_pack_reason(leased: &Commit, fallback: Option<&Commit>) -> String {
+    match fallback.filter(|fb| *fb != leased) {
+        Some(fb) => format!(
+            "the mirror has no pack of {leased} or {fb} or of their {ANCESTORS} first-parent \
+             ancestors"
+        ),
+        None => format!(
+            "the mirror has no pack of {leased} or of its {ANCESTORS} first-parent ancestors"
+        ),
+    }
 }

@@ -151,6 +151,7 @@ impl Fixture {
             built,
             required: &required,
             free,
+            fallback: None,
         })
     }
 
@@ -524,6 +525,7 @@ fn family_gated_outside_folder_is_deferred_until_its_family_runs_and_checked_for
         built: None,
         required: &[],
         free,
+        fallback: None,
     };
 
     // If free space is too small for `gate` (1 GB + 4 GB margin), skip cleanly without filling
@@ -583,6 +585,7 @@ fn a_short_disk_leaves_out_client_target_and_outside_folder_for_fresh_checkout()
         built: None,
         required: &required,
         free: &|_| Some(15 * GB),
+        fallback: None,
     })
     .unwrap();
     let Outcome::Unpacked {
@@ -666,54 +669,8 @@ fn make_pack_with_client(donor: &Path, dir: &Path, mirror: &Path, packed: &Commi
     .unwrap();
 }
 
-#[test]
-fn probe_checks_pack_fit_without_extracting() {
-    let f = Fixture::new("probe-fit", true, RUSTC);
-    let url = format!("file://{}", f.mirror.display());
-    let required = ["engine/crates/**".to_owned()];
-    let dirs = ["engine/target".to_owned(), "ignite/target".to_owned()];
-    let probe_with = |free: &'static (dyn Fn(&Path) -> Option<u64> + Sync),
-                      built: Option<&Commit>| {
-        super::outside::probe(&Pack {
-            url: &url,
-            checkout: &f.clone,
-            dirs: &dirs,
-            rustc: RUSTC,
-            cargo_home: &f.cargo_home,
-            home: &f.home,
-            built,
-            required: &required,
-            free,
-        })
-        .unwrap()
-    };
-
-    // Fits when leaving out `ignite/target`, without creating any target dir in the checkout.
-    let fits = probe_with(&|_| Some(24 * GB), None);
-    let PackProbe::Fits {
-        commit, shortfall, ..
-    } = fits
-    else {
-        panic!("expected pack fit: {fits:?}");
-    };
-    assert_eq!(commit, f.packed);
-    assert!(shortfall.is_some());
-    assert!(!f.clone.join("engine/target").exists());
-
-    // Fails when even `engine/target` plus margin does not fit.
-    let too_small = probe_with(&|_| Some(10 * GB), None);
-    assert!(
-        matches!(too_small, PackProbe::Unusable(ref reason) if reason.contains("engine/target") || reason.contains("free")),
-        "{too_small:?}"
-    );
-
-    // Already up to date when the checkout's build is at the pack's commit.
-    let up_to_date = probe_with(&|_| Some(10 * GB), Some(&f.packed));
-    assert!(
-        matches!(up_to_date, PackProbe::UpToDate { .. }),
-        "{up_to_date:?}"
-    );
-}
+#[path = "seed_pack_fallback_tests.rs"]
+mod fallback_tests;
 
 fn make_pack_with_families(
     donor: &Path,
