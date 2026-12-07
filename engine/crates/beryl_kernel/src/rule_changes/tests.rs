@@ -141,6 +141,25 @@ fn a_cost_change_is_asked_of_its_permanent() {
     assert_eq!(RuleKind::of(&cast_as_usual), Err(Unchecked::Rule));
 }
 
+/// A named cost change needs the permanent that chose the name as it entered.
+#[test]
+fn only_a_static_cost_change_can_read_its_sources_chosen_name() {
+    static RULE: RuleChange = RuleChange::spell_costs(
+        Players::EachPlayer,
+        Filter::HasChosenName,
+        beryl_card::SpellCost::More(3),
+    );
+    let mut rules = RuleChanges::default();
+    assert_eq!(
+        named_by(&Ability::rule_change(&RULE), &mut rules),
+        Ok(Replaces::NONE)
+    );
+    assert_eq!(
+        named_by(&Ability::spell().starting(&RULE), &mut rules),
+        Err(Unchecked::Rule)
+    );
+}
+
 /// Spending mana as any color for activations applies to its maker's controller as a player
 /// rule with `When::AsUsual`, and rejects other players or timing changes.
 #[test]

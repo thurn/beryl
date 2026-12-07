@@ -216,6 +216,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ),
     ("costs", names::VENERATED_LOXODON, costs::CONVOKED),
     ("costs", names::CRYSTAL_ROD, costs::MAY_PAY),
+    ("costs", names::DISRUPTOR_FLUTE, costs::NAMED_SPELL_COSTS),
     ("damage", names::MANA_CRYPT, damage::SCENARIOS),
     ("damage", names::LIGHTNING_BOLT, damage::ANY_TARGET),
     ("damage", names::MAZE_OF_ITH, damage::COMBAT_PREVENTION),

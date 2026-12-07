@@ -64,7 +64,7 @@ pub(super) struct Situation<L: Layout = Small, const TARGETS: bool = true> {
     funds: OnceCell<Option<Funds<L>>>,
     rich_sources: mana::CastingSources<L>,
     restricted: OnceCell<Option<L::Queue<mana::Restricted<L>, { mana::RESTRICTED }>>>,
-    spell_costs: OnceCell<rule_change::SpellCosts>,
+    spell_costs: OnceCell<rule_change::SpellCosts<L>>,
     full: Cell<bool>,
 }
 
@@ -103,7 +103,7 @@ impl<L: Layout, const TARGETS: bool> Situation<L, TARGETS> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        spell: L::Slot,
+        spell: (L::Slot, FaceIx),
         face: &Face,
         x: u64,
         cost: ManaCost<u64>,
@@ -311,7 +311,7 @@ fn phyrexian_cast_symbols<L: Layout, const TARGETS: bool>(
     }
     let funds = now.funds(s, t)?;
     (start..=mana::life_symbols(s, t, player, max)).find(|&life| {
-        let paid = now.apply_spell_cost(s, t, slot, face, x, base.paying_life(life));
+        let paid = now.apply_spell_cost(s, t, (slot, face_index), face, x, base.paying_life(life));
         paid.and_then(super::costs::fit_cost::<L>)
             .is_ok_and(|cost| {
                 funds.pays(s, t, cost, Bitboard::EMPTY)
@@ -371,7 +371,7 @@ fn refused<L: Layout, const TARGETS: bool>(
         let cost = now.apply_spell_cost(
             s,
             t,
-            slot,
+            (slot, face_index),
             face,
             x,
             base_spell_cost(face, costs, x, increase.into(), free),

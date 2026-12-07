@@ -267,7 +267,13 @@ impl Ctx {
             | Players::SubgameNonwinners
             | Players::EachOther(_) => format!("{who} casts"),
         };
-        let mut noun = self.noun(spells, Kind::Spell);
+        let mut noun = if spells == Filter::HasChosenName {
+            let mut noun = self.noun(Filter::Any, Kind::Spell);
+            noun.prepend_suffix("with the chosen name".to_owned());
+            noun
+        } else {
+            self.noun(spells, Kind::Spell)
+        };
         if !cast.is_empty() {
             noun.prepend_suffix(cast);
         }

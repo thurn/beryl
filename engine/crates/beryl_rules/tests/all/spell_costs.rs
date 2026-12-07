@@ -5,7 +5,9 @@
 //!
 //! [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
 
-use beryl_card::{ManaCost, Players, RuleChange, SpellCost};
+use beryl_card::{
+    CastingOption, ChosenKind, CostPart, ManaCost, Players, Replacement, RuleChange, SpellCost,
+};
 
 use crate::facade::card::{Ability, CardDef, Face, Types};
 use crate::facade::filter::Filter;
@@ -17,7 +19,9 @@ use crate::facade::{
 use beryl_kernel::format::Format;
 
 use super::LAND;
+use super::cast::{Game, cast, index_of};
 use super::events::find;
+use super::named::naming;
 
 /// "Spells you cast cost {2} less to cast."
 static DISCOUNT_RULE: RuleChange =
@@ -142,4 +146,114 @@ fn a_floor_makes_up_the_total_in_generic_mana() {
     assert_eq!(cost(Seat::P0, blue(0)), blue(2));
     assert_eq!(cost(Seat::P0, blue(2)), blue(2));
     assert_eq!(cost(Seat::P0, blue(4)), blue(4));
+}
+
+static NAMED_TAX_RULE: RuleChange = RuleChange::spell_costs(
+    Players::EachPlayer,
+    Filter::HasChosenName,
+    SpellCost::More(3),
+);
+static NAMED_TAX: CardDef = beryl_card::definition::card(
+    "Test Named Tax",
+    &[Face::EMPTY.types(Types::ARTIFACT).abilities(&[
+        Ability::replacing(&Replacement::choose_as_enters(ChosenKind::CardName)),
+        Ability::rule_change(&NAMED_TAX_RULE),
+    ])],
+);
+
+static NAMED_SPELL: CardDef = beryl_card::definition::card(
+    "Test Named Spell",
+    &[Face::EMPTY
+        .types(Types::ARTIFACT)
+        .cost(ManaCost::generic(1))],
+);
+static OTHER_SPELL: CardDef = beryl_card::definition::card(
+    "Test Other Spell",
+    &[Face::EMPTY
+        .types(Types::ARTIFACT)
+        .cost(ManaCost::generic(1))],
+);
+static ALTERNATIVE: CardDef = beryl_card::definition::card(
+    "Test Alternative",
+    &[Face::EMPTY
+        .types(Types::ARTIFACT)
+        .cost(ManaCost::generic(5))
+        .casting(&[CastingOption::Alternative {
+            cost: ManaCost::NONE,
+            parts: &[CostPart::Life(1)],
+        }])],
+);
+static NAMED_CARDS: CardTable =
+    CardTable::new(&[&LAND, &NAMED_TAX, &NAMED_SPELL, &OTHER_SPELL, &ALTERNATIVE]);
+
+fn named_game() -> Game {
+    let deck = &[
+        (9, LAND.name),
+        (9, NAMED_TAX.name),
+        (1, NAMED_SPELL.name),
+        (1, OTHER_SPELL.name),
+        (1, ALTERNATIVE.name),
+    ];
+    let game = Game::with(&NAMED_CARDS, deck, Profile::EXACT);
+    assert!(game.t.can(beryl_kernel::table::Capability::SameName));
+    game
+}
+
+fn choose_tax_name(game: &mut Game, name: &str) {
+    let tax = game.give(game.me, NAMED_TAX.name, Zone::Hand);
+    game.pick(cast(tax));
+    game.pass_both();
+    let decision = game.current();
+    game.choose(naming(&game.t, &decision, name));
+}
+
+#[test]
+fn two_permanents_naming_a_spell_each_increase_its_cost() {
+    let mut game = named_game();
+    choose_tax_name(&mut game, NAMED_SPELL.name);
+    let named = game.give(game.me, NAMED_SPELL.name, Zone::Hand);
+    let other = game.give(game.me, OTHER_SPELL.name, Zone::Hand);
+    let lands: Vec<_> = (0..4)
+        .map(|_| game.give(game.me, LAND.name, Zone::Battlefield))
+        .collect();
+    assert!(game.offers_cast(named), "one tax makes the spell cost four");
+
+    choose_tax_name(&mut game, NAMED_SPELL.name);
+    assert!(
+        !game.offers_cast(named),
+        "two taxes make the spell cost seven"
+    );
+    assert!(game.offers_cast(other), "the other spell still costs one");
+
+    let lands: Vec<_> = lands
+        .into_iter()
+        .chain((0..3).map(|_| game.give(game.me, LAND.name, Zone::Battlefield)))
+        .collect();
+    game.pick(cast(named));
+    assert!(
+        lands
+            .into_iter()
+            .all(|land| game.s.object(land).is_tapped())
+    );
+}
+
+#[test]
+fn the_named_tax_adds_three_mana_to_an_alternative_cost() {
+    let mut game = named_game();
+    choose_tax_name(&mut game, ALTERNATIVE.name);
+    let spell = game.give(game.me, ALTERNATIVE.name, Zone::Hand);
+    let alternative = crate::facade::Opt::Cast {
+        slot: spell,
+        face: beryl_card::FaceIx::FRONT,
+        costs: beryl_card::Castings::only(0),
+    };
+    let first = game.give(game.me, LAND.name, Zone::Battlefield);
+    let second = game.give(game.me, LAND.name, Zone::Battlefield);
+    assert!(!game.offers_cast(spell));
+    let third = game.give(game.me, LAND.name, Zone::Battlefield);
+    assert!(index_of(&game.current(), alternative).is_some());
+    game.pick(alternative);
+    for land in [first, second, third] {
+        assert!(game.s.object(land).is_tapped());
+    }
 }

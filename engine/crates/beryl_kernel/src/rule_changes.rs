@@ -448,6 +448,9 @@ impl RuleKind {
 /// to the total cost, or an alternative cost. An alternative cost other than none would be
 /// priced where the mana cost is, and no code does that yet.
 fn of_cost(what: Governed, spells: Filter) -> Result<RuleKind, Unchecked> {
+    if matches!(what, Governed::SpellCosts { .. }) && spells == Filter::HasChosenName {
+        return Ok(RuleKind::SpellCost);
+    }
     if !of_a_spells_characteristics(spells) {
         return Err(Unchecked::Filter);
     }
@@ -721,7 +724,18 @@ fn named_by(ability: &Ability, rules: &mut RuleChanges) -> Result<Replaces, Unch
     match (is_static, of_players) {
         (true, true) if ability.condition().is_some() => Err(Unchecked::Condition),
         // A resolved effect has no permanent whose chosen value it could read.
-        (false, _) if kind.reads_a_chosen_value() => Err(Unchecked::Rule),
+        (false, _)
+            if kind.reads_a_chosen_value()
+                || matches!(
+                    rule.what,
+                    Governed::SpellCosts {
+                        spells: Filter::HasChosenName,
+                        ..
+                    }
+                ) =>
+        {
+            Err(Unchecked::Rule)
+        }
         // A static ability's combat rule is found on the creature with it or the one it is
         // attached to, never on a creature another object names.
         (true, false)

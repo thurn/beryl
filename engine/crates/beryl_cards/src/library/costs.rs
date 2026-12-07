@@ -1,6 +1,7 @@
 //! Costs ([CR 118](https://yawgatog.com/resources/magic-rules/#R118)) paid to cast a spell,
 //! activate an ability, or carry out an instruction during resolution.
 
+use beryl_card::{Castings, FaceIx};
 use beryl_engine::state::CounterKind;
 use beryl_engine::{DecisionKind, TurnStep, Zone};
 use beryl_scenario::{Action, Assertion, P0, P1, Permanent, Pick, Scenario};
@@ -483,3 +484,39 @@ pub const X_MANA_VALUE_DISCOUNT: &[Scenario] = &[
             ME.pt(ENDLESS, 7, 7),
         ]),
 ];
+
+const FLUTE: &str = names::DISRUPTOR_FLUTE;
+const FORCE: &str = names::FORCE_OF_WILL;
+
+/// A tax on the named spell is added to its alternative cost (see [CR 601.2f]):
+/// "The total cost is the mana cost or alternative cost (as determined in rule 601.2b),
+/// plus all additional costs and cost increases, and minus all cost reductions."
+///
+/// [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
+pub const NAMED_SPELL_COSTS: &[Scenario] =
+    &[
+        Scenario::new("Naming Force of Will adds three mana to its alternative cost")
+            .interaction(&[FORCE])
+            .at(2, P1, TurnStep::PrecombatMain)
+            .battlefield(P0, &[names::ISLAND; 5])
+            .battlefield(P1, &[names::PLAINS])
+            .hand(P0, &[FLUTE, FORCE, props::UNTARGETED_SPELL.card])
+            .hand(P1, &[props::ARTIFACT.card, names::PLAINS])
+            .actions(&[
+                THEM.passes(),
+                ME.casts(FLUTE),
+                Resolve,
+                ME.names(FORCE),
+                THEM.casts(props::ARTIFACT.card),
+                Action::Cast {
+                    player: P0,
+                    card: FORCE,
+                    face: FaceIx::FRONT,
+                    costs: Castings::only(0),
+                },
+                ME.tapped(names::ISLAND, 5),
+                ME.life(19),
+                ME.has(Zone::Exile, props::UNTARGETED_SPELL.card, 1),
+                THEM.has(Zone::Graveyard, props::ARTIFACT.card, 1),
+            ]),
+    ];
