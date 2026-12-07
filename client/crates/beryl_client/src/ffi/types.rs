@@ -17,7 +17,7 @@ use kit_ui::input::{
 pub const BERYL_INTERFACE_MAJOR: u32 = 2;
 /// The interface's minor version: raised for each new function. A host looks up every function
 /// added after minor 0 by name, so it works with a library of a higher minor.
-pub const BERYL_INTERFACE_MINOR: u32 = 2;
+pub const BERYL_INTERFACE_MINOR: u32 = 3;
 
 /// Returned by a function that did what it was asked.
 pub const BERYL_STATUS_OK: u32 = 0;
@@ -132,6 +132,67 @@ pub const BERYL_WAKE_NEVER: u32 = 2;
 pub const BERYL_SUSPENDED: u32 = 0;
 pub const BERYL_RESUMED: u32 = 1;
 pub const BERYL_LOW_MEMORY: u32 = 2;
+pub const BERYL_UNFOCUSED: u32 = 3;
+pub const BERYL_FOCUSED: u32 = 4;
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BerylWindowSettings {
+    pub width: u32,
+    pub height: u32,
+    pub fullscreen: bool,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct BerylPadTuning {
+    pub dead_zone: f32,
+    pub hysteresis: f32,
+    pub repeat_delay_ms: u64,
+    pub repeat_interval_ms: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct BerylPadEvent {
+    pub kind: u32,
+    pub control: u32,
+    pub stick: u32,
+    pub phase: u32,
+    pub points: f32,
+}
+
+pub const BERYL_PAD_CONNECTED: u32 = 0;
+pub const BERYL_PAD_DISCONNECTED: u32 = 1;
+pub const BERYL_PAD_BUTTON_DOWN: u32 = 2;
+pub const BERYL_PAD_BUTTON_UP: u32 = 3;
+pub const BERYL_PAD_DIRECTION: u32 = 4;
+pub const BERYL_PAD_SCROLL: u32 = 5;
+pub const BERYL_PAD_BUTTON_SOUTH: u32 = 0;
+pub const BERYL_PAD_BUTTON_EAST: u32 = 1;
+pub const BERYL_PAD_BUTTON_WEST: u32 = 2;
+pub const BERYL_PAD_BUTTON_NORTH: u32 = 3;
+pub const BERYL_PAD_BUTTON_LEFT_SHOULDER: u32 = 4;
+pub const BERYL_PAD_BUTTON_RIGHT_SHOULDER: u32 = 5;
+pub const BERYL_PAD_BUTTON_LEFT_TRIGGER: u32 = 6;
+pub const BERYL_PAD_BUTTON_RIGHT_TRIGGER: u32 = 7;
+pub const BERYL_PAD_BUTTON_START: u32 = 8;
+pub const BERYL_PAD_BUTTON_SELECT: u32 = 9;
+pub const BERYL_PAD_BUTTON_DPAD_UP: u32 = 10;
+pub const BERYL_PAD_BUTTON_DPAD_DOWN: u32 = 11;
+pub const BERYL_PAD_BUTTON_DPAD_LEFT: u32 = 12;
+pub const BERYL_PAD_BUTTON_DPAD_RIGHT: u32 = 13;
+pub const BERYL_PAD_BUTTON_LEFT_STICK: u32 = 14;
+pub const BERYL_PAD_BUTTON_RIGHT_STICK: u32 = 15;
+pub const BERYL_PAD_STICK_DPAD: u32 = 0;
+pub const BERYL_PAD_STICK_LEFT: u32 = 1;
+pub const BERYL_PAD_DIRECTION_UP: u32 = 0;
+pub const BERYL_PAD_DIRECTION_DOWN: u32 = 1;
+pub const BERYL_PAD_DIRECTION_LEFT: u32 = 2;
+pub const BERYL_PAD_DIRECTION_RIGHT: u32 = 3;
+pub const BERYL_PAD_PHASE_DOWN: u32 = 0;
+pub const BERYL_PAD_PHASE_REPEAT: u32 = 1;
+pub const BERYL_PAD_PHASE_UP: u32 = 2;
 
 /// A mouse, touch or pen event. `kind`, `phase` and `button` are `BERYL_POINTER_`,
 /// `BERYL_PHASE_` and `BERYL_BUTTON_` values, `modifiers` a sum of the modifier bits, and the

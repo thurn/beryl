@@ -2,7 +2,7 @@
 //! one that replays a recording and one that plays a live game.
 
 use std::cell::RefCell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use beryl_host::{Feed, Inbox};
@@ -126,17 +126,21 @@ pub(crate) fn surface_live_feed(
     stand_in: Option<StandIn>,
     display_hz: f32,
     resume: Option<crate::audio::Position>,
+    monitor_version: Option<(&Path, &Path)>,
     inbox: Inbox,
 ) -> Box<dyn Feed> {
     let (dirs, log_dir, installed, tier, swap, channel) = place.into_parts();
     journal::open_player_dirs(&dirs);
     journal::report_write_failures(inbox.clone());
-    let telemetry = telemetry::Hooks::for_surface(
+    let mut telemetry = telemetry::Hooks::for_surface(
         dirs.data.clone(),
         installed.as_ref().and_then(|app| app.settings.as_ref()),
         stand_in.is_some(),
         channel.as_deref(),
     );
+    if let Some((data_dir, version)) = monitor_version {
+        telemetry.watch_native_crashes(&[data_dir.as_os_str(), version.as_os_str()]);
+    }
     let replays = telemetry.replays();
     let calibrate = installed.is_some() && stand_in.is_none();
     let analytics = telemetry.calibration_recorder();

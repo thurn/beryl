@@ -35,6 +35,8 @@ pub(super) struct Start {
     /// app: the tier probe, the platform's keys and the desktop's folders. Either kind of host
     /// has the player's saved settings and audio at their levels in a live game a person plays.
     pub(super) computer: bool,
+    pub(super) shipped_desktop: bool,
+    pub(super) language: Option<String>,
     /// The agent that answers the person's decisions, in a debug build.
     pub(super) stand_in: Option<StandIn>,
     pub(super) display_hz: f32,
@@ -81,6 +83,8 @@ impl BerylClient {
             data_dir,
             version_dir,
             computer,
+            shipped_desktop,
+            language,
             stand_in,
             display_hz,
             wake,
@@ -115,6 +119,15 @@ impl BerylClient {
             &data_dir,
             stand_in.is_some(),
         );
+        if let Some(tag) = language {
+            client.handle(app_client::Input::Device(kit_ui::input::Input::Language(
+                tag,
+            )));
+        }
+        let monitor_version = version_dir
+            .as_ref()
+            .filter(|_| shipped_desktop && computer && !data_dir.as_os_str().is_empty())
+            .map(|version| (data_dir.clone(), version.clone()));
         // The desktop updater starts with the saved locale already applied.
         let locale = client.locale();
         let (updater, swap) = (computer && fixture.is_none())
@@ -142,7 +155,10 @@ impl BerylClient {
                 let place = live_place(
                     dirs, installed, data_dir, log_dir, tier, swap, channel, &inbox,
                 );
-                surface_live_feed(place, stand_in, display_hz, resume, inbox)
+                let monitor = monitor_version
+                    .as_ref()
+                    .map(|(base, version)| (base.as_path(), version.as_path()));
+                surface_live_feed(place, stand_in, display_hz, resume, monitor, inbox)
             }),
         };
         match handed_off_tier(&handoff) {
@@ -357,7 +373,34 @@ unsafe fn read_config(config: *const BerylConfig) -> Option<BerylConfig> {
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn beryl_client_new(config: *const BerylConfig) -> *mut BerylClient {
+    // SAFETY: the caller's promise about config; no language pointer was supplied.
+    unsafe { start_from_config(config, std::ptr::null(), false) }
+}
+
+/// Starts the shipped desktop app with its system language already applied.
+///
+/// # Safety
+///
+/// The promises of `beryl_client_new` apply. `language` must be NULL or a NUL-terminated
+/// UTF-8 language tag readable for the duration of the call.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_new_desktop(
+    config: *const BerylConfig,
+    language: *const std::ffi::c_char,
+) -> *mut BerylClient {
+    // SAFETY: the caller's promises, passed on.
+    unsafe { start_from_config(config, language, true) }
+}
+
+#[allow(unsafe_code)]
+unsafe fn start_from_config(
+    config: *const BerylConfig,
+    language: *const std::ffi::c_char,
+    shipped_desktop: bool,
+) -> *mut BerylClient {
     shielded(std::ptr::null_mut(), || {
+        super::desktop::start_error(None);
         crate::app::telemetry::process_started();
         // SAFETY: the host's config, as documented.
         let Some(config) = (unsafe { read_config(config) }) else {
@@ -414,6 +457,9 @@ pub unsafe extern "C" fn beryl_client_new(config: *const BerylConfig) -> *mut Be
             data_dir: data_dir.map(PathBuf::from),
             version_dir: version_dir.map(PathBuf::from),
             computer: config.mode == BERYL_MODE_COMPUTER,
+            shipped_desktop,
+            // SAFETY: the host's language string lives for the call.
+            language: unsafe { optional(language) },
             stand_in,
             display_hz: config.display_hz,
             wake,
@@ -431,6 +477,7 @@ pub(super) fn start_client(start: Start) -> *mut BerylClient {
     let client = shielded(std::ptr::null_mut(), || match BerylClient::new(start) {
         Ok(app) => Box::into_raw(Box::new(app)),
         Err(error) => {
+            super::desktop::start_error(Some(&error));
             report(&error);
             std::ptr::null_mut()
         }

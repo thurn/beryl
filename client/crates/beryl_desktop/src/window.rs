@@ -8,22 +8,24 @@ use std::sync::Mutex;
 use beryl_update::Layout;
 
 use winit::application::ApplicationHandler;
-use winit::dpi::LogicalSize;
 use winit::event::{ElementState, KeyEvent, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::window::{Window, WindowId};
 
 use crate::client::{Client, Libraries, LoadedLibrary, Start};
+use crate::display::{Display, DisplayWatch, refresh_hz};
 use crate::events::{Event, Translator, is_fullscreen_key};
 use crate::ffi::{Api, BERYL_LOW_MEMORY, BERYL_RESUMED, BERYL_SUSPENDED};
+use crate::focus::Focus;
 use crate::frames::{Clock, Plan, plan};
+use crate::gamepad::{DEFAULT_TUNING, Gamepad, PadEvent};
 use crate::library::Validator;
+use crate::pacer::{Due, RedrawPacer};
 use crate::requests::{Clipboard, Outcome, carry_out};
 use crate::swap::{Kind, Library, Swapper, Version};
 use crate::wake::WakeCell;
 
-/// The window's size in logical points when it opens.
-const SIZE: (f64, f64) = (1600.0, 900.0);
+use crate::window_settings::{self, Settings};
 
 /// What wakes the event loop from another thread or a display link.
 #[derive(Clone, Copy, Debug)]
@@ -33,6 +35,9 @@ pub enum UserEvent {
     /// The display link fired.
     #[cfg_attr(not(target_os = "macos"), expect(dead_code, reason = "macOS only"))]
     Tick,
+    Pad(PadEvent),
+    #[cfg(target_os = "macos")]
+    ReduceMotion(bool),
 }
 
 /// What the window's client is started with.
@@ -93,7 +98,6 @@ struct App {
     launch: Launch,
     swapper: Swapper,
     wake: &'static WakeCell,
-    #[cfg_attr(not(target_os = "macos"), expect(dead_code, reason = "macOS only"))]
     proxy: EventLoopProxy<UserEvent>,
     clock: Clock,
     running: Option<Running>,
@@ -104,7 +108,7 @@ struct App {
 enum Ticks {
     #[cfg(target_os = "macos")]
     Link(crate::macos::DisplayLink),
-    Redraw,
+    Redraw(RedrawPacer),
 }
 
 /// The open window and its client. The client is the first field, so it closes before the
@@ -116,7 +120,13 @@ struct Running {
     window: Window,
     translator: Translator,
     clipboard: Clipboard,
-    fullscreen: bool,
+    settings: Settings,
+    display: DisplayWatch,
+    focus: Focus,
+    gamepad: Gamepad,
+    #[cfg(target_os = "macos")]
+    _motion_observer: Option<crate::macos_motion::MotionObserver>,
+    motion: Option<bool>,
     /// The rate the ticks ask the display for.
     hz: f32,
     /// When a paused client wants its next frame.
@@ -125,26 +135,41 @@ struct Running {
 
 impl App {
     fn open(&mut self, event_loop: &ActiveEventLoop) -> Result<Running, String> {
-        let attributes = Window::default_attributes()
-            .with_title("Beryl")
-            .with_inner_size(LogicalSize::new(SIZE.0, SIZE.1));
-        let window = event_loop
-            .create_window(attributes)
-            .map_err(|error| format!("no window: {error}"))?;
-        let display_hz = display_hz(&window);
+        let initial_hz = refresh_hz(event_loop.primary_monitor());
         let launch = &self.launch;
-        let client = Client::start(
+        let mut client = Client::start(
             launch.api,
             &Start {
                 data_dir: &launch.data_dir,
                 version_dir: launch.version.located.version_dir.as_deref(),
                 fixture: launch.fixture.as_deref(),
-                display_hz,
+                display_hz: initial_hz,
                 wake: self.wake,
                 handoff: None,
                 channel: launch.channel.as_deref(),
             },
         )?;
+        let desired = client.window_settings();
+        let initial_size = window_settings::initial_size(event_loop, desired);
+        let window = event_loop
+            .create_window(window_settings::attributes(initial_size))
+            .map_err(|error| format!("no window: {error}"))?;
+        if let Some(settings) = desired {
+            window_settings::set_fullscreen(&window, settings.fullscreen);
+        }
+        let display = Display::read(&window);
+        client.display_hz(display.hz);
+        let focused = window.has_focus();
+        let pad_proxy = self.proxy.clone();
+        let gamepad = Gamepad::start(
+            move |event| pad_proxy.send_event(UserEvent::Pad(event)).is_ok(),
+            client.pad_tuning().unwrap_or(DEFAULT_TUNING),
+            focused,
+        );
+        let motion = system_motion();
+        if let Some(reduced) = motion {
+            client.reduce_motion(reduced);
+        }
         #[cfg_attr(not(target_os = "macos"), expect(unused_mut, reason = "macOS samples"))]
         let mut translator = Translator::new(window.inner_size(), window.scale_factor());
         #[cfg(target_os = "macos")]
@@ -154,22 +179,31 @@ impl App {
                 translator.sample_while_held();
             }
             let proxy = self.proxy.clone();
-            let link = crate::macos::DisplayLink::new(&surface, display_hz, move || {
+            let link = crate::macos::DisplayLink::new(&surface, display.hz, move || {
                 let _ = proxy.send_event(UserEvent::Tick);
             });
-            (surface, link.map_or(Ticks::Redraw, Ticks::Link))
+            (
+                surface,
+                link.map_or_else(|| Ticks::Redraw(RedrawPacer::new(display.hz)), Ticks::Link),
+            )
         };
         #[cfg(not(target_os = "macos"))]
-        let (surface, ticks) = ((), Ticks::Redraw);
+        let (surface, ticks) = ((), Ticks::Redraw(RedrawPacer::new(display.hz)));
         let mut running = Running {
             client,
             ticks,
             surface,
-            fullscreen: false,
+            settings: Settings::new(desired, initial_size),
+            display: DisplayWatch::new(display),
+            focus: Focus::new(focused),
+            gamepad,
+            #[cfg(target_os = "macos")]
+            _motion_observer: crate::macos_motion::MotionObserver::new(self.proxy.clone()),
+            motion,
             window,
             translator,
             clipboard: Clipboard::default(),
-            hz: display_hz,
+            hz: display.hz,
             timer: None,
         };
         attach(
@@ -178,6 +212,7 @@ impl App {
             &running.translator,
             &running.surface,
         )?;
+        running.client.lifecycle(running.focus.lifecycle());
         running.resume();
         Ok(running)
     }
@@ -190,6 +225,12 @@ impl App {
             return;
         };
         let (launch, wake_cell, swapper) = (&self.launch, self.wake, &mut self.swapper);
+        match &mut running.ticks {
+            Ticks::Redraw(pacer) => pacer.record_tick(now),
+            #[cfg(target_os = "macos")]
+            Ticks::Link(_) => {}
+        }
+        let generation = wake_cell.generation();
         running.sample_pointer();
         let wake = running.client.frame(now);
         let mut result = running.swap(launch, wake_cell, |libraries, client| {
@@ -225,13 +266,19 @@ impl App {
             event_loop.exit();
             return;
         }
-        if wake.hz > 0.0 && (wake.hz - running.hz).abs() > 0.01 {
-            running.hz = wake.hz;
-            #[cfg(target_os = "macos")]
-            if let Ticks::Link(link) = &mut running.ticks {
-                link.set_rate(wake.hz);
-            }
+        if wake_cell.generation() != generation {
+            // A different client now owns the surface. Its first frame supplies its own wake
+            // and rate, including any new limit.
+            running
+                .gamepad
+                .set_pad(running.client.pad_tuning().unwrap_or(DEFAULT_TUNING));
+            running.resume();
+            return;
         }
+        if let Some(settings) = running.client.window_settings() {
+            running.settings.follow(&running.window, settings);
+        }
+        running.set_rate(wake.hz);
         // A version on trial is asked for frames throughout, so that its trial measures drawing.
         let plan = if self.swapper.on_trial() {
             Plan::Run
@@ -262,9 +309,14 @@ impl Running {
             window,
             translator,
             surface,
+            motion,
+            focus,
+            display,
             ..
         } = self;
-        let display_hz = display_hz(window);
+        let display_hz = display.display().hz;
+        let focused = focus.lifecycle();
+        let motion = *motion;
         let mut libraries = Libraries {
             validator: &launch.validator,
             data_dir: &launch.data_dir,
@@ -273,7 +325,14 @@ impl Running {
             wake,
             channel: launch.channel.as_deref(),
             check_commit: false,
-            attach: |client: &mut Client| attach(client, window, translator, surface),
+            attach: |client: &mut Client| {
+                if let Some(reduced) = motion {
+                    client.reduce_motion(reduced);
+                }
+                attach(client, window, translator, surface)?;
+                client.lifecycle(focused);
+                Ok(())
+            },
         };
         f(&mut libraries, client)
     }
@@ -288,12 +347,52 @@ impl Running {
         match &mut self.ticks {
             #[cfg(target_os = "macos")]
             Ticks::Link(link) => link.set_running(on),
-            Ticks::Redraw => {
-                if on {
-                    self.window.request_redraw();
-                }
-            }
+            Ticks::Redraw(pacer) => pacer.set_running(on),
         }
+    }
+
+    fn set_rate(&mut self, hz: f32) {
+        if !hz.is_finite() || hz < 1.0 || (hz - self.hz).abs() <= 0.01 {
+            return;
+        }
+        self.hz = hz;
+        match &mut self.ticks {
+            #[cfg(target_os = "macos")]
+            Ticks::Link(link) => link.set_rate(hz),
+            Ticks::Redraw(pacer) => pacer.set_rate(hz),
+        }
+    }
+
+    fn focus_changed(&mut self, focused: bool) {
+        // winit does not expose Windows' settings-change broadcast.
+        #[cfg(windows)]
+        if focused && let Some(reduced) = system_motion() {
+            self.reduce_motion(reduced);
+        }
+        self.gamepad.set_focused(focused);
+        let change = self.focus.change(focused);
+        for key in change.keys {
+            self.client.send(Event::Key(key));
+        }
+        for event in change.pad {
+            self.client.pad(event);
+        }
+        self.client.lifecycle(change.lifecycle);
+    }
+
+    #[cfg(any(windows, target_os = "macos"))]
+    fn reduce_motion(&mut self, reduced: bool) {
+        self.motion = Some(reduced);
+        self.client.reduce_motion(reduced);
+    }
+
+    fn attach(&mut self) -> Result<(), String> {
+        attach(
+            &mut self.client,
+            &self.window,
+            &self.translator,
+            &self.surface,
+        )
     }
 
     /// While a mouse button is held, tells the client where the pointer is now, as the system
@@ -311,24 +410,27 @@ impl Running {
             self.client.send(event);
         }
     }
+}
 
-    fn toggle_fullscreen(&mut self) {
-        let on = !self.fullscreen;
-        // On macOS the window grows over the display and hides the menu bar and the Dock, as
-        // the developer host does, rather than moving to a fullscreen Space, where the display
-        // link's timestamps skipped on a ProMotion display.
-        #[cfg(target_os = "macos")]
-        {
-            use winit::platform::macos::WindowExtMacOS;
-            self.window.set_simple_fullscreen(on);
-            self.fullscreen = self.window.simple_fullscreen();
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            self.window
-                .set_fullscreen(on.then_some(winit::window::Fullscreen::Borderless(None)));
-            self.fullscreen = self.window.fullscreen().is_some();
-        }
+#[cfg_attr(
+    target_os = "macos",
+    allow(
+        clippy::unnecessary_wraps,
+        reason = "other platforms can lack a system preference"
+    )
+)]
+fn system_motion() -> Option<bool> {
+    #[cfg(windows)]
+    {
+        crate::windows_motion::reduce_motion()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        Some(crate::macos_motion::reduce_motion())
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        None
     }
 }
 
@@ -379,18 +481,6 @@ fn attach(
     }
 }
 
-/// The display's highest refresh rate in frames a second, or 60 where it is unknown.
-fn display_hz(window: &Window) -> f32 {
-    let millihertz = window.current_monitor().and_then(|monitor| {
-        monitor
-            .video_modes()
-            .map(|mode| mode.refresh_rate_millihertz())
-            .max()
-            .or_else(|| monitor.refresh_rate_millihertz())
-    });
-    millihertz.unwrap_or(60_000) as f32 / 1000.0
-}
-
 impl ApplicationHandler<UserEvent> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if let Some(running) = &mut self.running {
@@ -430,6 +520,21 @@ impl ApplicationHandler<UserEvent> for App {
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: UserEvent) {
         match event {
             UserEvent::Tick => self.frame(event_loop),
+            UserEvent::Pad(event) => {
+                if let Some(running) = &mut self.running
+                    && running.focus.accept(event)
+                {
+                    running.client.pad(event);
+                    running.resume();
+                }
+            }
+            #[cfg(target_os = "macos")]
+            UserEvent::ReduceMotion(reduced) => {
+                if let Some(running) = &mut self.running {
+                    running.reduce_motion(reduced);
+                    running.resume();
+                }
+            }
             UserEvent::Wake => {
                 if let Some(running) = &mut self.running {
                     running.resume();
@@ -440,10 +545,11 @@ impl ApplicationHandler<UserEvent> for App {
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         if matches!(event, WindowEvent::RedrawRequested) {
-            if self
-                .running
-                .as_ref()
-                .is_some_and(|running| matches!(running.ticks, Ticks::Redraw))
+            if let Some(Running {
+                ticks: Ticks::Redraw(pacer),
+                ..
+            }) = &self.running
+                && !matches!(pacer.due(self.clock.now()), Due::At(_))
             {
                 self.frame(event_loop);
             }
@@ -452,6 +558,22 @@ impl ApplicationHandler<UserEvent> for App {
         let Some(running) = &mut self.running else {
             return;
         };
+        let display = running.display.follow(&event, &running.window);
+        let mut surface_changed = false;
+        if let Some(display) = display {
+            running.client.display_hz(display.hz);
+            if running.translator.scale().to_bits() != display.scale.to_bits() {
+                running
+                    .translator
+                    .update_surface(running.window.inner_size(), display.scale);
+                surface_changed = true;
+            }
+        }
+        if let WindowEvent::Resized(size) = event {
+            running
+                .settings
+                .resized(&running.window, size, self.clock.now());
+        }
         let events: Vec<Event> = match &event {
             WindowEvent::CloseRequested => {
                 event_loop.exit();
@@ -470,7 +592,9 @@ impl ApplicationHandler<UserEvent> for App {
             } => {
                 if is_fullscreen_key(*physical_key, running.translator.modifiers()) {
                     if *state == ElementState::Pressed && !repeat {
-                        running.toggle_fullscreen();
+                        let fullscreen = running.settings.toggle(&running.window);
+                        running.client.fullscreen(fullscreen);
+                        running.resume();
                     }
                     return;
                 }
@@ -485,24 +609,22 @@ impl ApplicationHandler<UserEvent> for App {
                 .collect(),
         };
         let moved = matches!(event, WindowEvent::CursorMoved { .. });
-        if events.is_empty() && !moved {
+        if events.is_empty() && !moved && display.is_none() {
             return;
         }
         for event in events {
-            if event == Event::Surface {
-                let Running {
-                    client,
-                    window,
-                    translator,
-                    surface,
-                    ..
-                } = running;
-                if let Err(error) = attach(client, window, translator, surface) {
-                    eprintln!("{error}");
+            match event {
+                Event::Surface => surface_changed = true,
+                Event::Focused(focused) => running.focus_changed(focused),
+                Event::Key(key) => {
+                    running.focus.note_key(key);
+                    running.client.send(Event::Key(key));
                 }
-            } else {
-                running.client.send(event);
+                event => running.client.send(event),
             }
+        }
+        if surface_changed && let Err(error) = running.attach() {
+            eprintln!("{error}");
         }
         if moved {
             running.sample_pointer();
@@ -515,14 +637,32 @@ impl ApplicationHandler<UserEvent> for App {
         let Some(running) = &mut self.running else {
             return;
         };
-        let flow = match running.timer {
-            Some(at) if at <= now => {
-                running.resume();
-                ControlFlow::Wait
-            }
-            Some(at) => ControlFlow::WaitUntil(self.clock.instant(at)),
-            None => ControlFlow::Wait,
+        if let Some(size) = running.settings.settled(now) {
+            running.client.window_size(size);
+            running.resume();
+        }
+        if running.timer.is_some_and(|at| at <= now) {
+            running.resume();
+        }
+        let redraw = match &running.ticks {
+            Ticks::Redraw(pacer) => match pacer.due(now) {
+                Due::Now => {
+                    running.window.request_redraw();
+                    None
+                }
+                Due::At(at) => Some(at),
+                Due::Idle => None,
+            },
+            #[cfg(target_os = "macos")]
+            Ticks::Link(_) => None,
         };
+        let deadline = [running.timer, running.settings.due(), redraw]
+            .into_iter()
+            .flatten()
+            .min();
+        let flow = deadline.map_or(ControlFlow::Wait, |at| {
+            ControlFlow::WaitUntil(self.clock.instant(at))
+        });
         event_loop.set_control_flow(flow);
     }
 }

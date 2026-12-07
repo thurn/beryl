@@ -156,6 +156,16 @@ impl NativeSurface {
         }
     }
 
+    /// Retunes pacing for the display that now contains the window.
+    pub fn set_display_hz(&mut self, hz: f32) {
+        if hz.is_finite() && hz >= 1.0 && (self.display_hz - hz).abs() > 0.01 {
+            self.display_hz = hz;
+            if let State::Running(running) = &mut self.state {
+                running.frames.set_display_hz(hz);
+            }
+        }
+    }
+
     /// The platform has a surface to draw in, `width` by `height` physical pixels at `scale`
     /// physical pixels per point. The first one makes the renderer on a GPU that can present
     /// to it; a later one, after the last was lost, gets a surface on the same GPU.

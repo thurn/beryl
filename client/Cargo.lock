@@ -597,6 +597,7 @@ dependencies = [
  "cc",
  "client_workspace_hack",
  "ed25519-dalek",
+ "gilrs",
  "libloading",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",

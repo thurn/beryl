@@ -96,10 +96,20 @@ fn mouse_events_become_pointers_in_points() {
             },
             Some(mouse(BERYL_PHASE_LEAVE, BERYL_BUTTON_NONE, 100.0, 50.0, 0)),
         ),
-        (WindowEvent::Focused(true), None),
     ];
     for (event, expected) in table {
         assert_eq!(translator.window_event(&event), expected, "{event:?}");
+    }
+}
+
+#[test]
+fn window_focus_reaches_the_host() {
+    let mut translator = translator();
+    for focused in [false, true] {
+        assert_eq!(
+            translator.window_event(&WindowEvent::Focused(focused)),
+            Some(Event::Focused(focused))
+        );
     }
 }
 

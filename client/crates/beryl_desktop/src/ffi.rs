@@ -30,6 +30,67 @@ pub const BERYL_WAKE_NEVER: u32 = 2;
 pub const BERYL_SUSPENDED: u32 = 0;
 pub const BERYL_RESUMED: u32 = 1;
 pub const BERYL_LOW_MEMORY: u32 = 2;
+pub const BERYL_UNFOCUSED: u32 = 3;
+pub const BERYL_FOCUSED: u32 = 4;
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BerylWindowSettings {
+    pub width: u32,
+    pub height: u32,
+    pub fullscreen: bool,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct BerylPadTuning {
+    pub dead_zone: f32,
+    pub hysteresis: f32,
+    pub repeat_delay_ms: u64,
+    pub repeat_interval_ms: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct BerylPadEvent {
+    pub kind: u32,
+    pub control: u32,
+    pub stick: u32,
+    pub phase: u32,
+    pub points: f32,
+}
+
+pub const BERYL_PAD_CONNECTED: u32 = 0;
+pub const BERYL_PAD_DISCONNECTED: u32 = 1;
+pub const BERYL_PAD_BUTTON_DOWN: u32 = 2;
+pub const BERYL_PAD_BUTTON_UP: u32 = 3;
+pub const BERYL_PAD_DIRECTION: u32 = 4;
+pub const BERYL_PAD_SCROLL: u32 = 5;
+pub const BERYL_PAD_BUTTON_SOUTH: u32 = 0;
+pub const BERYL_PAD_BUTTON_EAST: u32 = 1;
+pub const BERYL_PAD_BUTTON_WEST: u32 = 2;
+pub const BERYL_PAD_BUTTON_NORTH: u32 = 3;
+pub const BERYL_PAD_BUTTON_LEFT_SHOULDER: u32 = 4;
+pub const BERYL_PAD_BUTTON_RIGHT_SHOULDER: u32 = 5;
+pub const BERYL_PAD_BUTTON_LEFT_TRIGGER: u32 = 6;
+pub const BERYL_PAD_BUTTON_RIGHT_TRIGGER: u32 = 7;
+pub const BERYL_PAD_BUTTON_START: u32 = 8;
+pub const BERYL_PAD_BUTTON_SELECT: u32 = 9;
+pub const BERYL_PAD_BUTTON_DPAD_UP: u32 = 10;
+pub const BERYL_PAD_BUTTON_DPAD_DOWN: u32 = 11;
+pub const BERYL_PAD_BUTTON_DPAD_LEFT: u32 = 12;
+pub const BERYL_PAD_BUTTON_DPAD_RIGHT: u32 = 13;
+pub const BERYL_PAD_BUTTON_LEFT_STICK: u32 = 14;
+pub const BERYL_PAD_BUTTON_RIGHT_STICK: u32 = 15;
+pub const BERYL_PAD_STICK_DPAD: u32 = 0;
+pub const BERYL_PAD_STICK_LEFT: u32 = 1;
+pub const BERYL_PAD_DIRECTION_UP: u32 = 0;
+pub const BERYL_PAD_DIRECTION_DOWN: u32 = 1;
+pub const BERYL_PAD_DIRECTION_LEFT: u32 = 2;
+pub const BERYL_PAD_DIRECTION_RIGHT: u32 = 3;
+pub const BERYL_PAD_PHASE_DOWN: u32 = 0;
+pub const BERYL_PAD_PHASE_REPEAT: u32 = 1;
+pub const BERYL_PAD_PHASE_UP: u32 = 2;
 
 pub const BERYL_POINTER_MOUSE: u32 = 0;
 pub const BERYL_POINTER_TOUCH: u32 = 1;
@@ -294,6 +355,15 @@ api! {
     optional {
         beryl_client_reduce_motion(*mut BerylClient, bool) -> u32;
         beryl_client_language(*mut BerylClient, *const c_char) -> u32;
+        beryl_client_new_desktop(*const BerylConfig, *const c_char) -> *mut BerylClient;
+        beryl_client_start_error() -> *const c_char;
+        beryl_client_window_settings(*mut BerylClient, *mut BerylWindowSettings) -> u32;
+        beryl_client_fullscreen(*mut BerylClient, bool) -> u32;
+        beryl_client_window_size(*mut BerylClient, u32, u32) -> u32;
+        beryl_client_display_hz(*mut BerylClient, f32) -> u32;
+        beryl_client_pad_tuning(*mut BerylClient, *mut BerylPadTuning) -> u32;
+        beryl_client_pad(*mut BerylClient, BerylPadEvent) -> u32;
+        beryl_crash_monitor(*const c_char) -> u32;
     }
 }
 
@@ -412,7 +482,7 @@ mod tests {
         assert_eq!(define("BERYL_INTERFACE_MAJOR"), INTERFACE_MAJOR);
         assert_eq!(
             define("BERYL_INTERFACE_MINOR"),
-            2,
+            3,
             "add the new functions as optional"
         );
     }
@@ -437,6 +507,11 @@ mod tests {
             ("BERYL_MODE_COMPUTER", BERYL_MODE_COMPUTER),
             ("BERYL_WAKE_NEVER", BERYL_WAKE_NEVER),
             ("BERYL_LOW_MEMORY", BERYL_LOW_MEMORY),
+            ("BERYL_UNFOCUSED", BERYL_UNFOCUSED),
+            ("BERYL_FOCUSED", BERYL_FOCUSED),
+            ("BERYL_PAD_DIRECTION", BERYL_PAD_DIRECTION),
+            ("BERYL_PAD_BUTTON_RIGHT_STICK", BERYL_PAD_BUTTON_RIGHT_STICK),
+            ("BERYL_PAD_PHASE_REPEAT", BERYL_PAD_PHASE_REPEAT),
             ("BERYL_PHASE_WHEEL", BERYL_PHASE_WHEEL),
             ("BERYL_BUTTON_NONE", BERYL_BUTTON_NONE),
             ("BERYL_COMMAND", BERYL_COMMAND),
@@ -467,6 +542,9 @@ mod tests {
         // Sizes on a 64-bit target, as the header's fields lay out in C.
         assert_eq!(size_of::<BerylConfig>(), 128);
         assert_eq!(size_of::<BerylWake>(), 24);
+        assert_eq!(size_of::<BerylWindowSettings>(), 12);
+        assert_eq!(size_of::<BerylPadTuning>(), 24);
+        assert_eq!(size_of::<BerylPadEvent>(), 20);
         assert_eq!(size_of::<BerylPointer>(), 36);
         assert_eq!(size_of::<BerylKey>(), 12);
         assert_eq!(size_of::<BerylRequest>(), 32);

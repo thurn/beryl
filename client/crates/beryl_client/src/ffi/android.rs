@@ -281,11 +281,14 @@ pub unsafe extern "C" fn Java_ca_thurn_beryl_Native_create(
             data_dir: Some(PathBuf::from(data_dir)),
             version_dir: None,
             computer: false,
+            shipped_desktop: false,
+            language: None,
             stand_in,
             display_hz,
             wake,
             wake_enabled,
             handoff: None,
+            channel: None,
         }) as jlong
     })
 }

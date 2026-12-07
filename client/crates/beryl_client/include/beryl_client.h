@@ -14,7 +14,7 @@
  * - The major rises when a function is removed, or for any change to the layout
  *   of BerylRequest, BerylWake, BerylPointer or BerylKey, or to the arguments or
  *   result of a function.
- * - The minor rises for each new function. A host looks up every function added
+ * - The minor rises when functions are added. A host looks up every function added
  *   after minor 0 by name, and copes with its absence.
  * - BerylConfig grows at its end without a change of version: the host sets size,
  *   and the library reads only that many bytes and takes later fields as zero.
@@ -37,7 +37,7 @@
 #endif
 
 #define BERYL_INTERFACE_MAJOR 2
-#define BERYL_INTERFACE_MINOR 2
+#define BERYL_INTERFACE_MINOR 3
 
 enum {
     BERYL_STATUS_OK = 0,
@@ -131,6 +131,8 @@ enum {
     BERYL_SUSPENDED = 0,
     BERYL_RESUMED = 1,
     BERYL_LOW_MEMORY = 2,
+    BERYL_UNFOCUSED = 3,
+    BERYL_FOCUSED = 4,
 };
 
 enum {
@@ -367,7 +369,8 @@ BERYL_API uint32_t beryl_client_text_preedit(BerylClient *app, const char *utf8)
 /* The clipboard's text, UTF-8, the answer to BERYL_REQUEST_PASTE. */
 BERYL_API uint32_t beryl_client_paste(BerylClient *app, const char *utf8);
 
-/* BERYL_SUSPENDED, BERYL_RESUMED or BERYL_LOW_MEMORY. */
+/* BERYL_SUSPENDED, BERYL_RESUMED or BERYL_LOW_MEMORY. Desktop window focus
+ * is BERYL_UNFOCUSED or BERYL_FOCUSED, added in interface 2.3. */
 BERYL_API uint32_t beryl_client_lifecycle(BerylClient *app, uint32_t event);
 
 /* Draws one frame if one is wanted at now_nanoseconds, the monotonic clock's time.
@@ -396,5 +399,105 @@ BERYL_API uint32_t beryl_client_reduce_motion(BerylClient *app, bool reduced);
  * is ignored. When the player has no saved Locale, the client picks the matching
  * language if it is one of the six, else English. */
 BERYL_API uint32_t beryl_client_language(BerylClient *app, const char *tag);
+
+/* Optional desktop functions, added in interface 2.3. */
+
+typedef struct {
+    uint32_t width;
+    uint32_t height;
+    bool fullscreen;
+} BerylWindowSettings;
+
+typedef struct {
+    float dead_zone;
+    float hysteresis;
+    uint64_t repeat_delay_ms;
+    uint64_t repeat_interval_ms;
+} BerylPadTuning;
+
+enum {
+    BERYL_PAD_CONNECTED = 0,
+    BERYL_PAD_DISCONNECTED = 1,
+    BERYL_PAD_BUTTON_DOWN = 2,
+    BERYL_PAD_BUTTON_UP = 3,
+    BERYL_PAD_DIRECTION = 4,
+    BERYL_PAD_SCROLL = 5,
+};
+
+enum {
+    BERYL_PAD_BUTTON_SOUTH = 0,
+    BERYL_PAD_BUTTON_EAST = 1,
+    BERYL_PAD_BUTTON_WEST = 2,
+    BERYL_PAD_BUTTON_NORTH = 3,
+    BERYL_PAD_BUTTON_LEFT_SHOULDER = 4,
+    BERYL_PAD_BUTTON_RIGHT_SHOULDER = 5,
+    BERYL_PAD_BUTTON_LEFT_TRIGGER = 6,
+    BERYL_PAD_BUTTON_RIGHT_TRIGGER = 7,
+    BERYL_PAD_BUTTON_START = 8,
+    BERYL_PAD_BUTTON_SELECT = 9,
+    BERYL_PAD_BUTTON_DPAD_UP = 10,
+    BERYL_PAD_BUTTON_DPAD_DOWN = 11,
+    BERYL_PAD_BUTTON_DPAD_LEFT = 12,
+    BERYL_PAD_BUTTON_DPAD_RIGHT = 13,
+    BERYL_PAD_BUTTON_LEFT_STICK = 14,
+    BERYL_PAD_BUTTON_RIGHT_STICK = 15,
+};
+
+enum {
+    BERYL_PAD_STICK_DPAD = 0,
+    BERYL_PAD_STICK_LEFT = 1,
+};
+
+enum {
+    BERYL_PAD_DIRECTION_UP = 0,
+    BERYL_PAD_DIRECTION_DOWN = 1,
+    BERYL_PAD_DIRECTION_LEFT = 2,
+    BERYL_PAD_DIRECTION_RIGHT = 3,
+};
+
+enum {
+    BERYL_PAD_PHASE_DOWN = 0,
+    BERYL_PAD_PHASE_REPEAT = 1,
+    BERYL_PAD_PHASE_UP = 2,
+};
+
+/* Unused fields are zero. For button events, control is a BERYL_PAD_BUTTON_.
+ * For directions, control is a BERYL_PAD_DIRECTION_, and stick and phase are
+ * BERYL_PAD_STICK_ and BERYL_PAD_PHASE_ values. Scroll uses points alone. */
+typedef struct {
+    uint32_t kind;
+    uint32_t control;
+    uint32_t stick;
+    uint32_t phase;
+    float points;
+} BerylPadEvent;
+
+/* Starts the desktop client, applying the UTF-8 system language (or NULL)
+ * before settings and startup services. For an installed version, it can
+ * start a crash monitor by invoking the host again with --crash-monitor. */
+BERYL_API BerylClient *beryl_client_new_desktop(const BerylConfig *config, const char *language);
+
+/* The latest startup or surface error on this thread, as UTF-8, or NULL. The
+ * pointer is valid until the next startup or surface call on this thread. */
+BERYL_API const char *beryl_client_start_error(void);
+
+/* Reads the current window settings, including before attaching a surface.
+ * The windowed size is in logical points even when fullscreen is selected. */
+BERYL_API uint32_t beryl_client_window_settings(BerylClient *app, BerylWindowSettings *out);
+
+/* A fullscreen shortcut or a settled, player-resized window. */
+BERYL_API uint32_t beryl_client_fullscreen(BerylClient *app, bool fullscreen);
+BERYL_API uint32_t beryl_client_window_size(BerylClient *app, uint32_t width, uint32_t height);
+
+/* The window moved to a display with a different refresh rate. */
+BERYL_API uint32_t beryl_client_display_hz(BerylClient *app, float hz);
+
+/* The desktop host applies the library's tuning before sending pad events. */
+BERYL_API uint32_t beryl_client_pad_tuning(BerylClient *app, BerylPadTuning *out);
+BERYL_API uint32_t beryl_client_pad(BerylClient *app, BerylPadEvent event);
+
+/* Runs the crash monitor to completion in the child process, without a client
+ * or window. socket is a NUL-terminated UTF-8 path. */
+BERYL_API uint32_t beryl_crash_monitor(const char *socket);
 
 #endif

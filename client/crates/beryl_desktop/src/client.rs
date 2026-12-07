@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use crate::events::Event;
 use crate::ffi::{
     Api, BERYL_MODE_COMPUTER, BERYL_STATUS_FAILED, BerylClient, BerylConfig, BerylInsets,
-    BerylRequest, BerylWake,
+    BerylPadEvent, BerylPadTuning, BerylRequest, BerylWake, BerylWindowSettings,
 };
 use crate::library::Validator;
 use crate::requests::Request;
@@ -83,11 +83,32 @@ impl Client {
                 .as_ref()
                 .map_or(std::ptr::null(), |text| text.as_ptr()),
         };
+        let language =
+            crate::language::system_language().map(|tag| CString::new(tag).unwrap_or_default());
+        let language = language
+            .as_ref()
+            .map_or(std::ptr::null(), |tag| tag.as_ptr());
         // SAFETY: the config is whole, its strings and handoff live for the call, and `wake` may be called
         // with the leaked context from any thread for the life of the process.
-        let app = unsafe { (api.beryl_client_new)(&raw const config) };
+        let app = unsafe {
+            if let Some(start_desktop) = api.beryl_client_new_desktop {
+                start_desktop(&raw const config, language)
+            } else {
+                let app = (api.beryl_client_new)(&raw const config);
+                if !app.is_null()
+                    && !language.is_null()
+                    && let Some(send) = api.beryl_client_language
+                {
+                    send(app, language);
+                }
+                app
+            }
+        };
         if app.is_null() {
-            return Err("the library did not start; its error log says why".into());
+            return Err(start_error(
+                api,
+                "the library did not start; its error log says why",
+            ));
         }
         Ok(Client { api, app })
     }
@@ -178,7 +199,14 @@ impl Client {
                 BerylInsets::default(),
             )
         };
-        ok(status, "the library could not draw in the window")
+        if status == BERYL_STATUS_FAILED {
+            Err(start_error(
+                self.api,
+                "the library could not draw in the window",
+            ))
+        } else {
+            Ok(())
+        }
     }
 
     /// Has the client draw into an offscreen target of `width` by `height` pixels.
@@ -213,7 +241,7 @@ impl Client {
                 Event::Preedit(composing) => {
                     (self.api.beryl_client_text_preedit)(self.app, text(&composing).as_ptr());
                 }
-                Event::Surface => {}
+                Event::Focused(_) | Event::Surface => {}
             }
         }
     }
@@ -229,6 +257,55 @@ impl Client {
     pub fn lifecycle(&mut self, event: u32) {
         // SAFETY: `app` is live.
         unsafe { (self.api.beryl_client_lifecycle)(self.app, event) };
+    }
+
+    pub fn window_settings(&self) -> Option<BerylWindowSettings> {
+        let read = self.api.beryl_client_window_settings?;
+        let mut settings = BerylWindowSettings::default();
+        // SAFETY: the client is live and the output is writable.
+        (unsafe { read(self.app, &raw mut settings) } != BERYL_STATUS_FAILED).then_some(settings)
+    }
+
+    pub fn pad_tuning(&self) -> Option<BerylPadTuning> {
+        let read = self.api.beryl_client_pad_tuning?;
+        let mut tuning = BerylPadTuning::default();
+        // SAFETY: the client is live and the output is writable.
+        (unsafe { read(self.app, &raw mut tuning) } != BERYL_STATUS_FAILED).then_some(tuning)
+    }
+
+    pub fn fullscreen(&mut self, fullscreen: bool) {
+        if let Some(send) = self.api.beryl_client_fullscreen {
+            // SAFETY: this client's pointer is live.
+            unsafe { send(self.app, fullscreen) };
+        }
+    }
+
+    pub fn window_size(&mut self, (width, height): (u32, u32)) {
+        if let Some(send) = self.api.beryl_client_window_size {
+            // SAFETY: this client's pointer is live.
+            unsafe { send(self.app, width, height) };
+        }
+    }
+
+    pub fn display_hz(&mut self, hz: f32) {
+        if let Some(send) = self.api.beryl_client_display_hz {
+            // SAFETY: this client's pointer is live.
+            unsafe { send(self.app, hz) };
+        }
+    }
+
+    pub fn reduce_motion(&mut self, reduced: bool) {
+        if let Some(send) = self.api.beryl_client_reduce_motion {
+            // SAFETY: this client's pointer is live.
+            unsafe { send(self.app, reduced) };
+        }
+    }
+
+    pub fn pad(&mut self, event: crate::gamepad::PadEvent) {
+        if let Some(send) = self.api.beryl_client_pad {
+            // SAFETY: this client's pointer is live.
+            unsafe { send(self.app, BerylPadEvent::from(event)) };
+        }
     }
 
     /// Draws a frame if one is wanted at `now`, and says when the next is.
@@ -360,6 +437,20 @@ impl<A: FnMut(&mut Client) -> Result<(), String>> Library for Libraries<'_, A> {
     fn failed(&mut self, client: &mut Client) -> bool {
         client.failed()
     }
+}
+
+fn start_error(api: Api, fallback: &str) -> String {
+    if let Some(read) = api.beryl_client_start_error {
+        // SAFETY: the return value is NULL or a C string valid until the next startup or
+        // surface call. Copy it before calling the library again.
+        let text = unsafe { read() };
+        if !text.is_null() {
+            return unsafe { CStr::from_ptr(text) }
+                .to_string_lossy()
+                .into_owned();
+        }
+    }
+    fallback.to_owned()
 }
 
 fn ok(status: u32, error: &str) -> Result<(), String> {

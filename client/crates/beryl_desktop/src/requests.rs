@@ -234,6 +234,37 @@ impl Clipboard {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    #[expect(unsafe_code, reason = "reads a test-owned C string")]
+    fn every_request_kind_in_the_header_has_a_desktop_handler() {
+        let header = include_str!("../../beryl_client/include/beryl_client.h");
+        let mut count = 0;
+        for line in header.lines().map(str::trim) {
+            let Some((name, value)) = line.split_once(" = ") else {
+                continue;
+            };
+            if !name.starts_with("BERYL_REQUEST_") {
+                continue;
+            }
+            count += 1;
+            let kind = value.trim_end_matches(',').parse().unwrap();
+            let raw = BerylRequest {
+                kind,
+                text: c"example".as_ptr(),
+                ..BerylRequest::default()
+            };
+            // SAFETY: the string literal is NUL-terminated and lives for the process.
+            assert!(
+                unsafe { Request::from_c(&raw) }.is_some(),
+                "{name} has no desktop handler"
+            );
+        }
+        assert!(
+            count >= 10,
+            "the header's request declarations must be read"
+        );
+    }
+
     use std::ffi::CString;
 
     use super::*;

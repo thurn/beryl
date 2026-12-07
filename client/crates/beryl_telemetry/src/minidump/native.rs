@@ -91,11 +91,16 @@ impl Watch {
 impl Telemetry {
     /// Starts the monitor from `executable`, which must handle
     /// [`MONITOR_FLAG`](super::MONITOR_FLAG) first thing in `main`, and attaches a crash
-    /// handler that has the monitor write the app's minidump when it faults. `None` when the
+    /// handler that has the monitor write the app's minidump when it faults. `args` follow
+    /// the socket path in the child's command line. `None` when the
     /// consent forbids writing minidumps, when they have no destination, and when the monitor
     /// cannot be started or reached, which is journaled: the app then runs without.
     #[must_use]
-    pub fn watch_native_crashes(&self, executable: &Path) -> Option<Watch> {
+    pub fn watch_native_crashes(
+        &self,
+        executable: &Path,
+        args: &[&std::ffi::OsStr],
+    ) -> Option<Watch> {
         let inner = &*self.inner;
         if !inner.consent.get().may_write(Kind::Minidump)
             || !destination_on(&inner.urls, Kind::Minidump)
@@ -104,6 +109,7 @@ impl Telemetry {
         }
         match start(
             executable,
+            args,
             &self.monitor_state(),
             Arc::clone(&inner.journal),
         ) {
@@ -120,9 +126,13 @@ impl Telemetry {
     }
 }
 
-fn monitor_command(executable: &Path, socket: &Path) -> Command {
+fn monitor_command(executable: &Path, socket: &Path, args: &[&std::ffi::OsStr]) -> Command {
     let mut command = Command::new(executable);
-    command.arg(MONITOR_FLAG).arg(socket).stdout(Stdio::null());
+    command
+        .arg(MONITOR_FLAG)
+        .arg(socket)
+        .args(args)
+        .stdout(Stdio::null());
     #[cfg(not(windows))]
     command.stdin(Stdio::null());
     #[cfg(windows)]
@@ -132,9 +142,14 @@ fn monitor_command(executable: &Path, socket: &Path) -> Command {
     command
 }
 
-fn start(executable: &Path, state: &MonitorState, journal: Journal) -> Result<Watch, String> {
+fn start(
+    executable: &Path,
+    args: &[&std::ffi::OsStr],
+    state: &MonitorState,
+    journal: Journal,
+) -> Result<Watch, String> {
     let socket = socket_path();
-    let mut monitor = monitor_command(executable, &socket)
+    let mut monitor = monitor_command(executable, &socket, args)
         .spawn()
         .map_err(|error| format!("the monitor could not be started: {error}"))?;
     let client =
@@ -400,9 +415,13 @@ mod tests {
         assert_eq!(MONITOR_CREATION_FLAGS, 0x0800_0000);
         let executable = Path::new("C:\\Program Files\\Beryl\\Beryl Crash Test.exe");
         let socket = Path::new("C:\\Users\\Temp Folder\\beryl-crash-1.sock");
-        let command = monitor_command(executable, socket);
+        let version = OsStr::new("C:\\Program Files\\Beryl\\seed");
+        let command = monitor_command(executable, socket, &[version]);
         assert_eq!(command.get_program(), executable.as_os_str());
         let args: Vec<&OsStr> = command.get_args().collect();
-        assert_eq!(args, [OsStr::new(MONITOR_FLAG), socket.as_os_str()]);
+        assert_eq!(
+            args,
+            [OsStr::new(MONITOR_FLAG), socket.as_os_str(), version]
+        );
     }
 }

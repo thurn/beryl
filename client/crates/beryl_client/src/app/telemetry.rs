@@ -276,20 +276,20 @@ impl Hooks {
             return Self::off();
         };
         let mut hooks = Self::start(dirs.data, settings, urls());
-        hooks.watch_native_crashes();
+        hooks.watch_native_crashes(&[]);
         hooks
     }
 
     /// Starts the monitor of native crashes and attaches the crash handler, before the window
-    /// is created. The executable is started again as the monitor, which only `main` handles,
-    /// so only the desktop app's run calls this.
+    /// is created. A shipped desktop host receives the base and version directories after its
+    /// monitor flag and socket, so it can load the same validated version in the child.
     #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
-    fn watch_native_crashes(&mut self) {
+    pub(super) fn watch_native_crashes(&mut self, args: &[&std::ffi::OsStr]) {
         let Some(telemetry) = &self.telemetry else {
             return;
         };
         match std::env::current_exe() {
-            Ok(executable) => self.native = telemetry.watch_native_crashes(&executable),
+            Ok(executable) => self.native = telemetry.watch_native_crashes(&executable, args),
             Err(error) => beryl_session::journal::warn(
                 "telemetry",
                 "the app's executable could not be found, so native crashes are not reported",
@@ -300,7 +300,7 @@ impl Hooks {
 
     #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
     #[expect(clippy::unused_self, reason = "no monitor of native crashes runs here")]
-    fn watch_native_crashes(&mut self) {}
+    pub(super) fn watch_native_crashes(&mut self, _args: &[&std::ffi::OsStr]) {}
 
     /// Tells the monitor of native crashes what changed: the consent, the install id or the
     /// common properties.

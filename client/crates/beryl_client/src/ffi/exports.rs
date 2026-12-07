@@ -52,6 +52,7 @@ impl BerylClient {
             self.surface_host
                 .surface(native, width, height, scale, safe_area)
         };
+        super::desktop::start_error(attached.as_ref().err().map(String::as_str));
         if let Err(error) = &attached {
             report(error);
         }
@@ -85,6 +86,8 @@ impl BerylClient {
             BERYL_SUSPENDED => Lifecycle::Suspended,
             BERYL_RESUMED => Lifecycle::Resumed,
             BERYL_LOW_MEMORY => Lifecycle::LowMemory,
+            super::BERYL_UNFOCUSED => Lifecycle::Focused(false),
+            super::BERYL_FOCUSED => Lifecycle::Focused(true),
             _ => return,
         };
         self.surface_host.lifecycle(lifecycle);
@@ -93,8 +96,11 @@ impl BerylClient {
     /// The next request the platform carries out, skipping those the app keeps.
     pub(super) fn next_request(&mut self) -> Option<BerylRequest> {
         while let Some(request) = self.surface_host.next_request() {
-            if !self.computer && matches!(request, app_client::command::Request::Reload) {
-                continue;
+            if matches!(request, app_client::command::Request::Reload) {
+                if !self.computer {
+                    continue;
+                }
+                report("the graphics device was lost; requesting a reload");
             }
             if let Some(out) = request_to_c(&request, &mut self.request_text) {
                 return Some(out);

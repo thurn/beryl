@@ -19,6 +19,12 @@ use crate::FrameRates;
 use crate::settings::{FpsLimit, Graphics, RenderScale};
 
 impl Client {
+    /// The desktop window mode and the size to restore when windowed.
+    #[must_use]
+    pub fn window_setting(&self) -> (crate::settings::WindowMode, (u32, u32)) {
+        (self.settings.window_mode, self.settings.window_size.size())
+    }
+
     /// The graphics preference the player selected.
     #[must_use]
     pub fn graphics_setting(&self) -> Graphics {

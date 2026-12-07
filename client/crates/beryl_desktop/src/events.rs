@@ -34,6 +34,8 @@ pub enum Event {
     Insert(String),
     /// The text an input method is composing; empty ends it (`beryl_client_text_preedit`).
     Preedit(String),
+    /// The window gained or lost focus.
+    Focused(bool),
     /// The window's size or scale changed (`beryl_client_surface_window`).
     Surface,
 }
@@ -111,6 +113,7 @@ impl Translator {
     /// because winit's key event cannot be built outside winit.
     pub fn window_event(&mut self, event: &WindowEvent) -> Option<Event> {
         match event {
+            WindowEvent::Focused(focused) => Some(Event::Focused(*focused)),
             WindowEvent::Resized(size) => {
                 self.size = *size;
                 Some(Event::Surface)
@@ -226,6 +229,12 @@ impl Translator {
             wheel_y: 0.0,
             modifiers: self.modifiers,
         })
+    }
+
+    /// Reads size and scale together after a display move.
+    pub fn update_surface(&mut self, size: PhysicalSize<u32>, scale: f64) {
+        self.size = size;
+        self.scale = scale;
     }
 
     /// The window's size in physical pixels.
