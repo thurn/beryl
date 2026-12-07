@@ -405,6 +405,32 @@ def test_fresh_setup_then_repeat(fixture: Fixture) -> None:
     assert snapshot(state) == before
 
 
+def test_worker_environment_configures_gungraun_on_reuse(fixture: Fixture) -> None:
+    for _ in range(2):
+        result = fixture.run()
+        assert result.returncode == 0, result.stderr + result.stdout
+        for existing in ("", "FOO='two words' BAR"):
+            probe = subprocess.run(
+                [
+                    "bash",
+                    "-ec",
+                    'source "$1"; source "$1"; test -d "$TMPDIR"; test -w "$TMPDIR"; '
+                    """printf '%s\\n' "$GUNGRAUN_ALLOW_ASLR" "$GUNGRAUN_ENVS" "$TMPDIR" """,
+                    "_",
+                    str(fixture.state / "env.sh"),
+                ],
+                env=fixture.env(GUNGRAUN_ENVS=existing),
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            assert probe.stdout.splitlines() == [
+                "yes",
+                f"TMPDIR {existing}" if existing else "TMPDIR",
+                str(fixture.state / "tmp"),
+            ]
+
+
 def test_worker_home_can_hold_the_pack_when_host_targets_are_unavailable(
     fixture: Fixture,
 ) -> None:
