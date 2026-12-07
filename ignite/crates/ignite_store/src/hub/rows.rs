@@ -285,6 +285,7 @@ crate::tables! {
         #[serde(skip_serializing_if = "Option::is_none")]
         bytes_freed: Option<i64>,
         /// JSON text in SQLite, decoded for the exported record.
+        #[serde(skip_serializing_if = "Option::is_none")]
         disk: Option<ignite_core::protocol::hub::DiskObservation>,
     }
 

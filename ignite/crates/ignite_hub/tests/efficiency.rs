@@ -153,7 +153,13 @@ fn efficiency_records_page_in_hub_id_order_with_machine_details() {
     let conn = fixture.db();
     machine(&conn, "m-1", "first", 16);
     machine(&conn, "m-2", "second", 8);
-    for (id, machine) in [(4, "m-2"), (2, "m-1"), (8, "legacy")] {
+    for (id, machine) in [
+        (4, "m-2"),
+        (2, "m-1"),
+        (8, "legacy"),
+        (9, "m-2"),
+        (10, "m-2"),
+    ] {
         conn.execute(
             "INSERT INTO records (id, machine, verb, class, family, queued_s, wall_s, cpu_s,
                                   peak_mb, outcome, ignite, at)
@@ -166,6 +172,22 @@ fn efficiency_records_page_in_hub_id_order_with_machine_details() {
         "UPDATE records SET verb = 'clean', family = 'incremental caches',
                             tree = 'tree-02', bytes_freed = 42000000000 WHERE id = 4",
         [],
+    )
+    .unwrap();
+    let admission = json!({"kind": "wait", "admissions": [{
+        "at": NOW, "product": "tests", "free_bytes": 7_000_000_000_u64,
+        "predicted_growth_bytes": 5_000_000_000_u64, "reserved_bytes": 4_000_000_000_u64,
+        "measured_growth_bytes": 4_000_000_000_u64
+    }]});
+    let missing_sample = json!({"kind": "progress", "min_free_bytes": null});
+    conn.execute(
+        "UPDATE records SET verb = 'wait', family = 'check:disk-space', disk = ?1 WHERE id = 9",
+        [admission.to_string()],
+    )
+    .unwrap();
+    conn.execute(
+        "UPDATE records SET verb = 'disk-sample', family = 'check', disk = ?1 WHERE id = 10",
+        [missing_sample.to_string()],
     )
     .unwrap();
     let private = fixture.server.start().unwrap();
@@ -188,15 +210,21 @@ fn efficiency_records_page_in_hub_id_order_with_machine_details() {
     assert_eq!(records[1]["family"], "incremental caches");
     assert_eq!(records[1]["bytes_freed"], 42_000_000_000_i64);
     assert_eq!(page["next_id"], 4);
-    let page = fixture.get(addr, "records?after=4&limit=2");
+    let page = fixture.get(addr, "records?after=4&limit=1");
     assert_eq!(page["records"].as_array().unwrap().len(), 1);
     assert_eq!(page["records"][0]["id"], 8);
     assert_eq!(page["records"][0]["machine_name"], Value::Null);
     assert_eq!(page["records"][0]["machine_cores"], Value::Null);
     assert_eq!(page["next_id"], 8);
+    let page = fixture.get(addr, "records?after=8&limit=2");
+    assert_eq!(page["records"][0]["family"], "check:disk-space");
+    assert_eq!(page["records"][0]["disk"], admission);
+    assert_eq!(page["records"][1]["verb"], "disk-sample");
+    assert_eq!(page["records"][1]["disk"], missing_sample);
+    assert_eq!(page["next_id"], 10);
     assert_eq!(
-        fixture.get(addr, "records?after=8"),
-        json!({"records": [], "next_id": 8})
+        fixture.get(addr, "records?after=10"),
+        json!({"records": [], "next_id": 10})
     );
     private.stop();
 }
