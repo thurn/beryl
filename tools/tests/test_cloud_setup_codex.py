@@ -663,6 +663,42 @@ def test_rootless_setup_provisions_reference_engines(fixture: Fixture) -> None:
     assert snapshot(state) == before
 
 
+def test_maven_egress_environment_preserves_user_settings(fixture: Fixture) -> None:
+    (fixture.home / "targets").touch()
+    settings = fixture.home / ".m2" / "settings.xml"
+    settings.parent.mkdir()
+    original = "<settings><offline>true</offline></settings>"
+    settings.write_text(original)
+    proxy = "http://proxy-user:fixture-secret@proxy.example:8080"
+    result = fixture.run(HTTPS_PROXY=proxy)
+    assert result.returncode == 0, result.stderr + result.stdout
+
+    env_script = fixture.state / "env.sh"
+    for value in (env_script.read_text(), result.stdout, result.stderr):
+        assert "fixture-secret" not in value
+    assert settings.read_text() == original
+    probe = subprocess.run(
+        [
+            "bash",
+            "-c",
+            '. "$1"; . "$1"; printf "%s\\n" "$BERYL_CODEX_MAVEN_TRUST_STORE" '
+            '"$BERYL_CODEX_MAVEN_USER_SETTINGS" "$HOME"; test "$HTTPS_PROXY" = "$2"',
+            "bash",
+            str(env_script),
+            proxy,
+        ],
+        env=fixture.env(HTTPS_PROXY=proxy),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert probe.stdout.splitlines() == [
+        "/etc/ssl/certs/java/cacerts",
+        str(settings),
+        str(fixture.state / "home"),
+    ]
+
+
 def test_package_download_uses_private_indexes_when_system_has_none(
     fixture: Fixture,
 ) -> None:

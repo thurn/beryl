@@ -3,12 +3,13 @@ import json
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from beryl_tools import deps, oracle_exports, oracles, xmage_java
+from beryl_tools import deps, oracle_exports, oracle_runner, oracles, xmage_java
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -65,6 +66,78 @@ def test_setup_fetches_and_builds_once(
     second = summary()
     assert (second["fetched"], second["built"]) == (False, False)
     assert (checkout / "builds").read_text() == "built\n"
+
+
+def test_card_classpath_miss_uses_cloud_maven_egress(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("BERYL_CACHE", str(tmp_path))
+    monkeypatch.setenv("BERYL_CODEX_MAVEN_TRUST_STORE", str(tmp_path / "cacerts"))
+    (tmp_path / "cacerts").touch()
+    monkeypatch.setenv(
+        "https_proxy", "http://worker:fixture%26secret@proxy.example:8080"
+    )
+    monkeypatch.setenv("no_proxy", ".local.example")
+    monkeypatch.setenv("JDK_JAVA_OPTIONS", "-XX:+UseSerialGC")
+    for name in ("JAVA_TOOL_OPTIONS", "MAVEN_ARGS", "MAVEN_OPTS", "_JAVA_OPTIONS"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(oracle_runner.shutil, "which", lambda _: None)
+
+    settings = tmp_path / "original-home" / ".m2" / "settings.xml"
+    settings.parent.mkdir(parents=True)
+    monkeypatch.setenv("BERYL_CODEX_MAVEN_USER_SETTINGS", str(settings))
+    original = (
+        '<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0">'
+        "<mirrors><mirror><id>existing</id></mirror></mirrors></settings>"
+    )
+    settings.write_text(original)
+    seen_settings: list[Path] = []
+
+    def resolve(
+        argv: list[str], *, env: dict[str, str], **kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        assert argv[0] == "mvn" and "dependency:build-classpath" in argv
+        assert kwargs["cwd"] == tmp_path
+        path = Path(argv[argv.index("--settings") + 1])
+        seen_settings.append(path)
+        config = ET.parse(path).getroot()
+        assert config.findtext("{*}mirrors/{*}mirror/{*}id") == "existing"
+        proxy = config.find("{*}proxies/{*}proxy")
+        assert proxy is not None
+        assert proxy.findtext("{*}host") == "proxy.example"
+        assert proxy.findtext("{*}port") == "8080"
+        assert proxy.findtext("{*}nonProxyHosts") == "local.example|*.local.example"
+        assert proxy.findtext("{*}password") == "${env.BERYL_MAVEN_PROXY_PASSWORD}"
+        assert env["BERYL_MAVEN_PROXY_PASSWORD"] == "fixture&secret"
+        assert env["JDK_JAVA_OPTIONS"] == (
+            f'-XX:+UseSerialGC -Djavax.net.ssl.trustStore="{tmp_path / "cacerts"}"'
+        )
+        assert "fixture&secret" not in path.read_text()
+        output = next(
+            arg.split("=", 1)[1] for arg in argv if arg.startswith("-Dmdep.outputFile=")
+        )
+        Path(output).write_text("resolved.jar")
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(oracle_runner.subprocess, "run", resolve)
+    log = tmp_path / "oracle.log"
+    cp = oracle_runner.xmage_classpath(
+        tmp_path, "pin", tmp_path, oracles.mvn, tmp_path, log
+    )
+    assert cp.endswith("resolved.jar")
+    assert settings.read_text() == original
+    assert len(seen_settings) == 1 and not seen_settings[0].exists()
+    assert "fixture" not in log.read_text()
+
+    monkeypatch.delenv("https_proxy")
+    assert (
+        oracle_runner.xmage_classpath(
+            tmp_path, "pin", tmp_path, oracles.mvn, tmp_path, log
+        )
+        == cp
+    )
+    assert len(seen_settings) == 1
 
 
 def test_exporter_gaps_turn_failures_unsupported_and_report_stale_ones(

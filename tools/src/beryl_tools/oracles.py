@@ -133,14 +133,15 @@ def run(
     """Runs a command with its output streaming into `log`, and returns that output. A failure
     raises StepFailed unless `check` is off."""
     started = time.monotonic()
-    with log.open("a") as f:
-        f.write(f"$ {' '.join(argv)}\n")
+    command = oracle_runner.maven_egress(argv, cwd)
+    with command as (cmd, command_env), log.open("a") as f:
+        f.write(f"$ {' '.join(cmd)}\n")
         f.flush()
         offset = f.tell()
         code = subprocess.run(
-            list(argv),
+            cmd,
             cwd=cwd,
-            env={**os.environ, **env},
+            env={**command_env, **env},
             stdin=subprocess.DEVNULL,
             stdout=f,
             stderr=subprocess.STDOUT,
