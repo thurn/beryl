@@ -88,7 +88,9 @@ pub(crate) fn refusal<L: Layout>(
             ways
         };
         let from = ways.from(From::Priority);
-        for (costs, increase) in ways.option_sets(face, in_own_hand) {
+        for (costs, increase) in ways.option_sets(face, in_own_hand, |condition| {
+            crate::interpret::holds_for(s, t, slot, player, condition)
+        }) {
             let Some(r) = refused(s, t, &now, slot, f, costs, from, increase) else {
                 return Ok(None);
             };
@@ -98,7 +100,7 @@ pub(crate) fn refusal<L: Layout>(
             && ways.may_be_free()
             && free_by_rule(s, t, player, slot, face)
         {
-            for costs in option_sets::<false>(face, true, || in_own_hand) {
+            for costs in option_sets::<false>(face, true, || in_own_hand, |_| false) {
                 let free = from.without_paying();
                 let Some(r) = refused(s, t, &now, slot, f, costs, free, ways.increase) else {
                     return Ok(None);

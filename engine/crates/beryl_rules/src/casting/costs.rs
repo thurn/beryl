@@ -90,6 +90,7 @@ pub(super) fn option_sets<'a, const GRAVEYARD: bool>(
     face: &'a Face,
     alternative: bool,
     in_own_hand: impl Fn() -> bool + 'a,
+    meets_condition: impl Fn(&crate::card::Condition) -> bool + 'a,
 ) -> impl Iterator<Item = Castings> + 'a {
     Castings::subsets(face).filter(move |&costs| {
         if costs.is_empty() {
@@ -105,6 +106,13 @@ pub(super) fn option_sets<'a, const GRAVEYARD: bool>(
                     return false;
                 }
                 CastingOption::Warp(_) if !in_own_hand() => return false,
+                CastingOption::Alternative {
+                    condition: Some(condition),
+                    ..
+                } if alternative || GRAVEYARD || !meets_condition(condition) => {
+                    return false;
+                }
+
                 CastingOption::Prototype { .. } => prototyped = true,
                 CastingOption::Escape { .. } | CastingOption::Flashback { .. } if !GRAVEYARD => {
                     return false;

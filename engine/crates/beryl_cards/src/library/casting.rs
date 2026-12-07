@@ -616,7 +616,7 @@ pub const CONDITIONAL_ALTERNATIVE: &[Scenario] = &[
     Scenario::new("A Swamp permits paying life instead of mana")
         .hand(P0, &[names::SNUFF_OUT])
         .permanents(P0, &[Permanent::new(names::SWAMP).tapped()])
-        .battlefield(P1, &[props::FLIER.card])
+        .battlefield(P1, &[props::FLIER.card, props::VANILLA.card])
         .actions(&[
             Action::Cast {
                 player: P0,
@@ -630,10 +630,10 @@ pub const CONDITIONAL_ALTERNATIVE: &[Scenario] = &[
             THEM.has(Zone::Graveyard, props::FLIER.card, 1),
         ]),
     Scenario::new("Without a Swamp the life cost is unavailable")
-        .hand(P0, &[names::SNUFF_OUT])
+        .hand(P0, &[names::SNUFF_OUT, names::PLAINS])
         .battlefield(P0, &[names::PLAINS])
         .battlefield(P1, &[props::FLIER.card])
-        .actions(&[ME.deciding(DecisionKind::Priority, 1)]),
+        .actions(&[ME.deciding(DecisionKind::Priority, 2)]),
 ];
 
 pub const FIRST_SPELL: &[Scenario] =
@@ -643,7 +643,14 @@ pub const FIRST_SPELL: &[Scenario] =
             .hand(P1, &[names::ONCE_UPON_A_TIME])
             .library(
                 P1,
-                &[names::ISLAND, props::ARTIFACT.card, props::SORCERY.card],
+                &[
+                    names::ISLAND,
+                    props::ARTIFACT.card,
+                    props::ARTIFACT.card,
+                    props::SORCERY.card,
+                    names::SWAMP,
+                    names::FOREST,
+                ],
             )
             .actions(&[
                 Action::Cast {
@@ -653,8 +660,10 @@ pub const FIRST_SPELL: &[Scenario] =
                     costs: Castings::only(0),
                 },
                 Resolve,
-                THEM.picks_up_to(names::ISLAND),
-                THEM.has(Zone::Hand, names::ISLAND, 1),
+                THEM.yes(),
+                THEM.picks(names::SWAMP),
+                THEM.has(Zone::Hand, names::SWAMP, 1),
+                THEM.library_top(&[names::FOREST]),
                 THEM.has(Zone::Graveyard, names::ONCE_UPON_A_TIME, 1),
             ]),
     ];

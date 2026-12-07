@@ -173,13 +173,14 @@ impl Ways {
     /// [CR 702.109a]: https://yawgatog.com/resources/magic-rules/#R702109a
     ///
     /// The casting options `face` may use and the mana each permission adds to them.
-    pub(super) fn option_sets(
+    pub(super) fn option_sets<'a>(
         self,
-        face: &Face,
+        face: &'a Face,
         in_own_hand: bool,
-    ) -> impl Iterator<Item = (Castings, u8)> + '_ {
+        meets_condition: impl Fn(&crate::card::Condition) -> bool + 'a,
+    ) -> impl Iterator<Item = (Castings, u8)> + 'a {
         let plain = self.plain.then(|| {
-            option_sets::<false>(face, self.alternative, move || in_own_hand)
+            option_sets::<false>(face, self.alternative, move || in_own_hand, meets_condition)
                 .map(move |costs| (costs, self.increase))
         });
         plain
@@ -192,12 +193,12 @@ impl Ways {
     /// granted escape cost uses [`Castings::ESCAPE`]. Each can be combined with the face's
     /// additional costs.
     pub(super) fn graveyard_sets(self, face: &Face) -> impl Iterator<Item = Castings> + '_ {
-        let granted = self
-            .granted_escape
-            .then(|| option_sets::<false>(face, true, || false).map(Castings::with_escape));
+        let granted = self.granted_escape.then(|| {
+            option_sets::<false>(face, true, || false, |_| false).map(Castings::with_escape)
+        });
         let printed = self
             .printed_graveyard
-            .then(|| option_sets::<true>(face, false, || false));
+            .then(|| option_sets::<true>(face, false, || false, |_| false));
         granted
             .into_iter()
             .flatten()

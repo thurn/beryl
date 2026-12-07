@@ -149,6 +149,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ("casting", names::TENDRILS_OF_AGONY, casting::STORM),
     ("casting", names::SOUL_TRANSFER, casting::CONDITIONAL_MODES),
     ("casting", names::MOCKINGBIRD, casting::MANA_SPENT),
+    ("casting", names::ONCE_UPON_A_TIME, casting::FIRST_SPELL),
     (
         "casting",
         names::SNUFF_OUT,

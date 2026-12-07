@@ -233,7 +233,7 @@ def casting_option(cards: Cards, card: str, costs: int, face: int = 0) -> str:
         if keyword == "Kicker" and len(kicker_bits) > 1:
             index = kicker_bits.index(cast(int, o["bit"])) + 1
             names.append(f"Kicker{index}")
-        elif option.get("conditional", False):
+        elif o.get("conditional", False):
             names.append("ConditionalAlternative")
         else:
             names.append(keyword)

@@ -101,10 +101,7 @@ fn the_first_spell_can_be_free_on_the_opponents_first_upkeep() {
     assert_eq!(g.s.spells_cast_this_game(g.them), 1);
     assert_eq!(g.s.spells_cast_this_game(g.me), 0);
     g.pass_both();
-    let turn = g.s.turn().number();
-    while g.s.turn().number() == turn {
-        g.choose(Choice(0));
-    }
+    g.main(g.them);
     assert_eq!(g.s.spells_cast_this_game(g.them), 1);
     assert!(!g.offers_cast(second));
 }
