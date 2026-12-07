@@ -15,12 +15,16 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Callable, Sequence
+import xml.etree.ElementTree as ET
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import cast
+from urllib.parse import unquote, urlsplit
 
 from . import paths, xmage_java
 
@@ -83,6 +87,119 @@ def compile_forge_harness(java_home: Path, jar: Path, harness: Path, out: Path) 
     stamp_file.write_text(expected + "\n")
 
 
+def _maven_settings(path: Path) -> ET.Element:
+    return ET.parse(path).getroot() if path.is_file() else ET.Element("settings")
+
+
+def _active_maven_proxy(settings: ET.Element) -> bool:
+    return any(
+        proxy.findtext("{*}active", "true").strip().lower() == "true"
+        for proxy in settings.findall("{*}proxies/{*}proxy")
+    )
+
+
+def _maven_bypass() -> str:
+    entries = (os.environ.get("no_proxy") or os.environ.get("NO_PROXY", "")).split(",")
+    hosts = []
+    for entry in entries:
+        host = entry.strip().lstrip(".")
+        if host and ":" not in host and "/" not in host:
+            hosts.append(host)
+            if "*" not in host:
+                hosts.append(f"*.{host}")
+    return "|".join(hosts)
+
+
+@contextmanager
+def maven_egress(
+    argv: Sequence[str], cwd: Path | None
+) -> Iterator[tuple[list[str], dict[str, str]]]:
+    """Supply Codex Cloud egress to Maven without changing the user's settings files."""
+    cmd = list(argv)
+    env = dict(os.environ)
+    trust_store = env.get("BERYL_CODEX_MAVEN_TRUST_STORE")
+    proxy_url = env.get("https_proxy") or env.get("HTTPS_PROXY")
+    if not trust_store or not proxy_url or Path(cmd[0]).name != "mvn":
+        yield cmd, env
+        return
+
+    proxy = urlsplit(proxy_url if "://" in proxy_url else f"http://{proxy_url}")
+    if proxy.scheme not in {"http", "https"} or not proxy.hostname:
+        raise ValueError("Invalid Codex Cloud HTTPS proxy URL")
+    if Path(trust_store).is_file() and not any(
+        "-Djavax.net.ssl.trustStore=" in env.get(name, "")
+        for name in (
+            "JAVA_TOOL_OPTIONS",
+            "JDK_JAVA_OPTIONS",
+            "MAVEN_OPTS",
+            "_JAVA_OPTIONS",
+        )
+    ):
+        env["JDK_JAVA_OPTIONS"] = (
+            f'{env.get("JDK_JAVA_OPTIONS", "")} -Djavax.net.ssl.trustStore="{trust_store}"'
+        ).strip()
+
+    # Explicit settings may carry routing and credentials of their own.
+    config = (cwd or Path.cwd()) / ".mvn" / "maven.config"
+    options = shlex.split(env.get("MAVEN_ARGS", "")) + cmd[1:]
+    if config.is_file():
+        options += config.read_text(encoding="utf-8").splitlines()
+    if any(
+        option.strip().split("=", 1)[0]
+        in {"-s", "--settings", "-gs", "--global-settings"}
+        or option.lstrip().startswith(
+            ("-s ", "--settings ", "-gs ", "--global-settings ")
+        )
+        for option in options
+    ):
+        yield cmd, env
+        return
+
+    user_settings = env.get("BERYL_CODEX_MAVEN_USER_SETTINGS")
+    settings = _maven_settings(
+        Path(user_settings) if user_settings else Path.home() / ".m2" / "settings.xml"
+    )
+    executable = shutil.which(cmd[0])
+    if executable:
+        global_settings = (
+            Path(executable).resolve().parent.parent / "conf" / "settings.xml"
+        )
+        if _active_maven_proxy(_maven_settings(global_settings)):
+            yield cmd, env
+            return
+    if _active_maven_proxy(settings):
+        yield cmd, env
+        return
+
+    namespace = settings.tag.rpartition("}")[0] + "}" if "}" in settings.tag else ""
+    proxies = settings.find(f"{namespace}proxies")
+    if proxies is None:
+        proxies = ET.SubElement(settings, f"{namespace}proxies")
+    node = ET.SubElement(proxies, f"{namespace}proxy")
+    fields = {
+        "id": "beryl-codex-egress",
+        "active": "true",
+        "protocol": proxy.scheme,
+        "host": proxy.hostname,
+        "port": str(proxy.port or (443 if proxy.scheme == "https" else 80)),
+        "nonProxyHosts": _maven_bypass(),
+    }
+    for field, credential in (
+        ("username", proxy.username),
+        ("password", proxy.password),
+    ):
+        if credential is not None:
+            name = f"BERYL_MAVEN_PROXY_{field.upper()}"
+            env[name] = unquote(credential)
+            fields[field] = "${env." + name + "}"
+    for field, value in fields.items():
+        ET.SubElement(node, namespace + field).text = value
+    with tempfile.TemporaryDirectory(prefix="beryl-maven-") as tmp:
+        path = Path(tmp) / "settings.xml"
+        ET.ElementTree(settings).write(path, encoding="utf-8", xml_declaration=True)
+        yield [cmd[0], "--settings", str(path), *cmd[1:]], env
+
+
 def xmage_classpath(
     xmage: Path,
     xmage_stamp: str,
@@ -110,13 +227,13 @@ def xmage_classpath(
         f"-Dmdep.outputFile={raw_cp}",
         "-q",
     )
-    with log.open("a", encoding="utf-8") as f:
+    with maven_egress(cmd, xmage) as (cmd, env), log.open("a", encoding="utf-8") as f:
         f.write(f"$ {' '.join(cmd)}\n")
         f.flush()
         done = subprocess.run(
             cmd,
             cwd=xmage,
-            env={**os.environ, "JAVA_HOME": str(java_home)},
+            env={**env, "JAVA_HOME": str(java_home)},
             stdin=subprocess.DEVNULL,
             stdout=f,
             stderr=subprocess.STDOUT,

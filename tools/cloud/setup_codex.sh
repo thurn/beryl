@@ -705,6 +705,8 @@ write_env() {
     echo "export UV_TOOL_DIR='$UV_TOOL_DIR'"
     echo "export TMPDIR='$TMPDIR'"
     cat <<'EOF'
+# Keep Maven's settings path if the worker needs a writable HOME for build packs.
+export BERYL_CODEX_MAVEN_USER_SETTINGS="${BERYL_CODEX_MAVEN_USER_SETTINGS:-$HOME/.m2/settings.xml}"
 # Ignite unpacks the count target under HOME. The setup phase can write directories that
 # are read-only when the worker sources this script, so test the target's parent here.
 _beryl_targets="$HOME/targets"
@@ -773,6 +775,8 @@ case " ${JDK_JAVA_OPTIONS:-} " in
 esac
 EOF
     fi
+    # Maven reads the current proxy at invocation, so env.sh never stores its credentials.
+    echo 'export BERYL_CODEX_MAVEN_TRUST_STORE=${BERYL_CODEX_MAVEN_TRUST_STORE:-/etc/ssl/certs/java/cacerts}'
     echo "export PATH='$BIN':'$CARGO_HOME/bin':'$STATE/maven/bin':\"\$PATH\""
     echo 'export CARGO_PROFILE_DEV_DEBUG=${CARGO_PROFILE_DEV_DEBUG:-line-tables-only}'
     echo 'export CARGO_PROFILE_TEST_DEBUG=${CARGO_PROFILE_TEST_DEBUG:-line-tables-only}'
