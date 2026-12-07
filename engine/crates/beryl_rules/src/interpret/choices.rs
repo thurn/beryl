@@ -63,7 +63,7 @@
 //!   record is all that carries over, and only these functions read it.
 //!
 //! The ability must say that it asks: effect data does by what it holds
-//! ([`Effect::asks`]), a Rust body by its registration ([`crate::CustomBody::SAYS`]).
+//! ([`beryl_card::Effect::asks`]), a Rust body by its registration ([`crate::CustomBody::SAYS`]).
 //!
 //! How many questions an effect asks, in what order and with which candidates is part of
 //! every save and every rollout, which replay the answers by their place. A change to any of
@@ -71,19 +71,16 @@
 //!
 //! Implements: CR 608.2d
 
-use beryl_card::{Amount, ChosenKind, Effect, Objects, Place, Zone};
+use beryl_card::ChosenKind;
 use beryl_kernel::chosen::{ANOTHER, ChosenValue};
 
 use crate::bitboard::Bitboard;
-use crate::card::{Flow, Part, Players, Prompt, Purpose, Shape, Stop};
+use crate::card::{Part, Prompt, Purpose, Shape, Stop};
 use crate::decision::{Candidates, Decision, DecisionKind, OPTIONS, Opt};
-use crate::filter::Filter;
 use crate::fixed::Full;
 use crate::game::Game;
 use crate::ids::Seat;
-use crate::interpret::{Outcome, Run};
 use crate::layout::{Layout, Queue};
-use crate::replacement::event::Event;
 use crate::resolution::{Resolution, picked};
 
 /// Asks `player` to take one of `opts`, as a question of `kind`.
@@ -488,201 +485,6 @@ pub fn pay<L: Layout>(
     option(game, resolution, player, kind, options, prompt, none)
 }
 
-/// The yes or no of an [`Effect::May`], about nothing but the effect.
-const MAY: Prompt = Prompt::new(Purpose::May);
-
-/// The yes or no of an [`Effect::May`] whose whole effect is to exile cards: whether to move
-/// them there.
-const MAY_EXILE: Prompt = Prompt::new(Purpose::Move).places(Place::Exile, Place::None);
-
-/// The yes or no of an [`Effect::May`] whose effect is a search: "you may search your
-/// library".
-const MAY_SEARCH: Prompt = Prompt::new(Purpose::MaySearch);
-
-/// [`Effect::May`]: "[Player] may [effect]" (CR 608.2d). The player is asked as the effect
-/// is applied, and with no such player no one is. Where the effect is to exile cards the
-/// question is about them ([`Purpose::Move`]), and with none to exile there is nothing to
-/// ask; where it is a search, the question is whether to search ([`Purpose::MaySearch`]).
-/// Where it is to draw and no one it names may draw a card ([`draws_nothing`]), nothing is
-/// asked. The outcome is the effect's, or nothing when it was declined.
-#[allow(clippy::too_many_lines)] // One exhaustive match, a line per instruction.
-pub(crate) fn may_instruction<L: Layout>(
-    run: &mut Run<'_, '_, L>,
-    player: Players,
-    effect: &'static Effect,
-) -> Flow {
-    let Some(player) = run.one(player) else {
-        return run.carry_out_or_nothing(None);
-    };
-    if let Effect::Draw {
-        player: drawers, ..
-    } = *effect
-        && draws_nothing(run, drawers)
-    {
-        return run.carry_out_or_nothing(None);
-    }
-    // A search's question names what it finds ("Search your library for an artifact card
-    // with mana value 1 or less?").
-    let mut described = Filter::Any;
-    let (prompt, about) = match *effect {
-        Effect::Exile(cards) | Effect::ExileLinked(cards) => {
-            let cards = run.elsewhere_than(cards, Zone::Exile);
-            if cards.is_empty() {
-                return run.carry_out_or_nothing(None);
-            }
-            (MAY_EXILE, cards)
-        }
-        Effect::Search { filter, .. } | Effect::SearchZones { filter, .. } => {
-            described = filter;
-            (MAY_SEARCH, Bitboard::EMPTY)
-        }
-        Effect::Draw {
-            count: Amount::Fixed(1),
-            ..
-        } => (Prompt::new(Purpose::MayDraw), Bitboard::EMPTY),
-        Effect::Shuffle { .. } => (Prompt::new(Purpose::MayShuffle), Bitboard::EMPTY),
-        Effect::Reveal(cards) => {
-            let cards = run.scene().objects(cards);
-            if cards.is_empty() {
-                return run.carry_out_or_nothing(None);
-            }
-            (MAY, cards)
-        }
-        Effect::Sequence(_)
-        | Effect::If { .. }
-        | Effect::May { .. }
-        | Effect::Unless { .. }
-        | Effect::ForEachPlayer { .. }
-        | Effect::ForEachObject { .. }
-        | Effect::Repeat { .. }
-        | Effect::Choose { .. }
-        | Effect::ChooseCards { .. }
-        | Effect::SacrificeChosen { .. }
-        | Effect::ChooseAtRandom(_)
-        | Effect::LookAt { .. }
-        | Effect::ChooseValue { .. }
-        | Effect::Counter(_)
-        | Effect::CounterInto { .. }
-        | Effect::CopySpell { .. }
-        | Effect::Destroy { .. }
-        | Effect::Regenerate(_)
-        | Effect::Tap(_)
-        | Effect::Untap(_)
-        | Effect::PhaseOut(_)
-        | Effect::Goad(_)
-        | Effect::SetPrepared { .. }
-        | Effect::ExileUntilThisLeaves(_)
-        | Effect::Sacrifice(_)
-        | Effect::ReturnToHand(_)
-        | Effect::PutIntoGraveyard(_)
-        | Effect::ReturnToBattlefield(_)
-        | Effect::PutOntoBattlefield(_)
-        | Effect::ReturnTransformed { .. }
-        | Effect::Transform(_)
-        | Effect::Meld(_)
-        | Effect::Flip(_)
-        | Effect::PutIntoLibrary { .. }
-        | Effect::PutBack { .. }
-        | Effect::PutAnyOnBottom { .. }
-        | Effect::ShuffleInto { .. }
-        | Effect::Dig { .. }
-        | Effect::ExileUntil { .. }
-        | Effect::RevealUntil { .. }
-        | Effect::Fateseal { .. }
-        | Effect::Draw { .. }
-        | Effect::Discard { .. }
-        | Effect::DiscardCards(_)
-        | Effect::DiscardUpTo { .. }
-        | Effect::DiscardAtRandom { .. }
-        | Effect::Mill { .. }
-        | Effect::Scry { .. }
-        | Effect::Surveil { .. }
-        | Effect::Explore(_)
-        | Effect::ManifestDread(_)
-        | Effect::Amass { .. }
-        | Effect::Subgame
-        | Effect::FlipCoin(_)
-        | Effect::DealDamage { .. }
-        | Effect::PreventDamage { .. }
-        | Effect::GainLife { .. }
-        | Effect::LoseLife { .. }
-        | Effect::CreateTokens { .. }
-        | Effect::CreateAttackingTokens { .. }
-        | Effect::CreateCopies { .. }
-        | Effect::BecomeCopy { .. }
-        | Effect::Mutate(_)
-        | Effect::AddCounters { .. }
-        | Effect::AddPlayerCounters { .. }
-        | Effect::MayPayCounters { .. }
-        | Effect::RemoveCounters { .. }
-        | Effect::RemoveAllCounters(_)
-        | Effect::DoubleCounters { .. }
-        | Effect::AddMana { .. }
-        | Effect::AddManaOfKind { .. }
-        | Effect::AddManaInAnyCombination { .. }
-        | Effect::AddProduct { .. }
-        | Effect::Modify { .. }
-        | Effect::ChangeText { .. }
-        | Effect::ExchangeControl(..)
-        | Effect::Attach { .. }
-        | Effect::ChangeRule { .. }
-        | Effect::ChangeMana { .. }
-        | Effect::GainFlashback(_)
-        | Effect::PermitCast { .. }
-        | Effect::MayCast { .. }
-        | Effect::UntapUpTo { .. }
-        | Effect::Delay { .. }
-        | Effect::GrantTrigger { .. }
-        | Effect::Reflexive { .. }
-        | Effect::GetEmblem { .. }
-        | Effect::WinGame(_)
-        | Effect::TakeDesignation { .. }
-        | Effect::VentureIntoUndercity { .. }
-        | Effect::LoseGame(_)
-        | Effect::ControlPlayer(_)
-        | Effect::RestartGame { .. }
-        | Effect::CumulativeUpkeep
-        | Effect::EndTurn
-        | Effect::AdditionalStep(_)
-        | Effect::AdditionalPhases { .. }
-        | Effect::ExtraTurn(..)
-        | Effect::Wish { .. } => (MAY, Bitboard::EMPTY),
-    };
-    let (game, resolution) = run.resolving();
-    let agreed = resolution.described_by(described, |resolution| {
-        yes_no(game, resolution, player, prompt, about)
-    })?;
-    if agreed {
-        run.carry_out(effect)?;
-        // The player chose to draw ([CR 608.2d]: "the player announces these while applying
-        // the effect"), so "if you do" is true though an effect replaced every draw: the
-        // ruling for Sylvan Library says "If you choose to draw two cards, then replace one
-        // or more of those draws with some other effect, the rest of Sylvan Library's
-        // ability still happens."
-        //
-        // [CR 608.2d]: https://yawgatog.com/resources/magic-rules/#R6082d
-        if matches!(effect, Effect::Draw { .. }) {
-            run.count_as_done();
-        }
-        Ok(())
-    } else {
-        run.carry_out_or_nothing(None)
-    }
-}
-
-/// Whether none of `drawers` may draw a card now, as a player who "can't draw more than one
-/// card each turn" and has drawn one may not (`rule_change::draws_allowed`). Then a "you may
-/// draw" does nothing whichever way it is answered, so it is not asked.
-fn draws_nothing<L: Layout>(run: &mut Run<'_, '_, L>, drawers: Players) -> bool {
-    let mut players = run.in_turn_order(drawers);
-    let game = run.game();
-    players.all(|who| {
-        use beryl_kernel::Number as _;
-        crate::continuous::rule_change::draws_allowed(game.state, game.table, who, L::Count::ONE)
-            .is_zero()
-    })
-}
-
 /// Asks `player` for one of `candidates`, cards of a hidden zone of theirs, or for none
 /// (`Opt::Done`, offered first), without revealing which
 /// ([CR 101.4a](https://yawgatog.com/resources/magic-rules/#R1014a)): "If an effect has each
@@ -701,100 +503,4 @@ pub fn hidden_pick<L: Layout>(
     let list = pick_or_end_options(game, candidates)?;
     let d = Decision::options(player, DecisionKind::ChooseUpTo, list, prompt);
     resolution.answer_hidden(game, &d)
-}
-
-/// [`Effect::Choose`]: "[Player] chooses one of [objects]", or with `optional` may choose
-/// none (CR 608.2d): a [`pick`], or a [`may_pick`]. With no such player or no object there
-/// is nothing to ask. A `hidden` pick is a [`hidden_pick`], asked of the player whatever
-/// their candidates. The outcome is the object chosen.
-pub(crate) fn choose_instruction<L: Layout>(
-    run: &mut Run<'_, '_, L>,
-    player: Players,
-    among: Objects,
-    prompt: Prompt,
-    (optional, hidden): (bool, bool),
-) -> Result<Outcome<L>, Stop> {
-    let candidates = run.scene().objects(among);
-    let Some(player) = run.one(player) else {
-        return Ok(Outcome::NOTHING);
-    };
-    // Cards a filter chooses in a zone are named by it ("Put an artifact, creature,
-    // enchantment, or land card onto the battlefield?").
-    let described = match among {
-        Objects::InZoneOf { filter, .. } | Objects::Matching(_, filter) => filter,
-        Objects::This
-        | Objects::Target(_)
-        | Objects::AttachedTo
-        | Objects::Those
-        | Objects::Each
-        | Objects::LastOfThose
-        | Objects::TriggeredOn
-        | Objects::TriggeredOnIn(_)
-        | Objects::ExiledWithThis
-        | Objects::LibraryTop { .. }
-        | Objects::ExceptThose(_)
-        | Objects::PutOntoBattlefieldWithThis
-        | Objects::Convoked
-        | Objects::DrawnThisTurn(_)
-        | Objects::Carried
-        | Objects::CarriedYouControl
-        | Objects::All { .. }
-        | Objects::CardsIn { .. }
-        | Objects::Everywhere(_)
-        | Objects::Paid(_)
-        | Objects::Other(_) => Filter::Any,
-    };
-    if hidden {
-        let (game, resolution) = run.resolving();
-        let chosen = resolution.described_by(described, |resolution| {
-            hidden_pick(game, resolution, player, candidates, prompt)
-        })?;
-        return Ok(chosen.map_or(Outcome::NOTHING, |slot| Outcome {
-            hidden: true,
-            ..Outcome::acted_on(run.state(), Bitboard::single(slot))
-        }));
-    }
-    if candidates.is_empty() {
-        return Ok(Outcome::NOTHING);
-    }
-    let (game, resolution) = run.resolving();
-    let chosen = resolution.described_by(described, |resolution| {
-        if optional {
-            may_pick(game, resolution, player, candidates, prompt)
-        } else {
-            pick(game, resolution, player, candidates, prompt).map(Some)
-        }
-    })?;
-    Ok(chosen.map_or(Outcome::NOTHING, |slot| {
-        if game.sink.records_resolution()
-            && prompt.purpose == Purpose::Choose
-            && (candidates & !game.state.permanents().slots()).is_empty()
-        {
-            game.sink.note(Event::PermanentAffected {
-                object: game.state.object_ref(slot),
-                controller: game.state.controller(slot),
-                source_controller: resolution.entry.controller(),
-                impact: None,
-            });
-        }
-        Outcome::acted_on(game.state, Bitboard::single(slot))
-    }))
-}
-
-/// [`Effect::ChooseAtRandom`]: picks one object uniformly at random from `among`, or nothing
-/// if `among` is empty (see [CR 609.3]). The outcome is the chosen object.
-///
-/// [CR 609.3]: https://yawgatog.com/resources/magic-rules/#R6093
-pub(crate) fn choose_at_random_instruction<L: Layout>(
-    run: &mut Run<'_, '_, L>,
-    among: Objects,
-) -> Result<Outcome<L>, Full> {
-    let candidates = run.scene().objects(among);
-    if candidates.is_empty() {
-        return Ok(Outcome::NOTHING);
-    }
-    let game = run.game();
-    let chosen = crate::chance::pick_at_random(game.state, game.sink, candidates);
-    let chosen = crate::zones::tokens::stack::split_one(game.state, chosen)?;
-    Ok(Outcome::acted_on(run.state(), Bitboard::single(chosen)))
 }

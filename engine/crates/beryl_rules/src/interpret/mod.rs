@@ -9,6 +9,8 @@
 
 pub(crate) mod catalog;
 pub mod choices;
+mod choose;
+mod may;
 mod modal;
 mod named;
 mod repeat;

@@ -21,13 +21,13 @@ use crate::casting::{payment, start};
 use crate::game::{designations, ending, life, restart, subgame};
 use crate::interpret::run::Run;
 use crate::interpret::scene::Outcome;
-use crate::interpret::{named, repeat};
+use crate::interpret::{choose, may, named, repeat};
 use crate::keywords::flashback;
 use crate::layout::Layout;
 use crate::objects::{copy, linked, one_shot};
 use crate::stack::delayed_triggers::{self, reflexive};
 use crate::zones::{self, counters, drawing, emblems, library, tokens};
-use crate::{combat::damage, continuous, interpret::choices, mana};
+use crate::{combat::damage, continuous, mana};
 
 impl<L: Layout> Run<'_, '_, L> {
     /// Carries out one instruction: the table of the entries, each naming its arm. The
@@ -60,7 +60,7 @@ impl<L: Layout> Run<'_, '_, L> {
             // See CR 608.2d: "If an effect of a spell or ability offers any choices ..., the
             // player announces these while applying the effect."
             Effect::May { player, effect } => {
-                choices::may_instruction(self, player, effect)?;
+                may::instruction(self, player, effect)?;
                 self.registers.outcome
             }
             Effect::Unless {
@@ -102,14 +102,14 @@ impl<L: Layout> Run<'_, '_, L> {
                 prompt,
                 optional,
                 hidden,
-            } => choices::choose_instruction(self, player, among, prompt, (optional, hidden))?,
+            } => choose::instruction(self, player, among, prompt, (optional, hidden))?,
             Effect::ChooseCards {
                 player,
                 among,
                 count,
                 prompt,
             } => search::cards_instruction(self, player, among, count, prompt)?,
-            Effect::ChooseAtRandom(among) => choices::choose_at_random_instruction(self, among)?,
+            Effect::ChooseAtRandom(among) => choose::at_random_instruction(self, among)?,
             Effect::LookAt { player, cards } => zones::look_at_instruction(self, player, cards),
             Effect::ChooseValue {
                 player,
