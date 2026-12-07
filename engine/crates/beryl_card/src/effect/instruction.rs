@@ -740,18 +740,15 @@ pub enum Effect {
     /// player's current phase (see [CR 500.9](https://yawgatog.com/resources/magic-rules/#R5009)).
     AdditionalStep(crate::TurnStep),
     /// Adds these phases, in order, immediately after the current phase if it matches `after`
-    /// ([CR 500.8]). A spell may do this during another player's turn.
-    ///
-    /// [CR 500.8]: https://yawgatog.com/resources/magic-rules/#R5008
+    /// (see CR 500.8). A spell may do this during another player's turn.
     AdditionalPhases {
         after: TurnPhase,
         phases: &'static [TurnPhase],
     },
     /// "End the turn" ([CR 725.1](https://yawgatog.com/resources/magic-rules/#R7251)): stop
-    /// resolving, exile the stack and go to cleanup.
-    /// The skipped steps trigger nothing. An ability still waiting for the next end step
-    /// waits for the next one that actually begins. Triggers from the turn-ending process
-    /// go on the stack in cleanup, where priority is followed by another cleanup step.
+    /// resolving, exile the stack and go to cleanup. The skipped steps trigger nothing. An ability
+    /// waiting for the next end step waits for the next one that begins. Triggers from ending the
+    /// turn go on the stack in cleanup, where priority is followed by another cleanup step.
     EndTurn,
     /// Restarts the game and keeps the linked cards that pass the filter in exile.
     /// After mulligans the ability's controller puts those cards onto the battlefield
@@ -774,19 +771,16 @@ pub enum Effect {
         kind: CounterKind,
         count: Amount,
     },
-    /// "[Player] may pay [count] [kind] counters". Only a player able to pay is asked.
-    /// A successful payment sets [`Condition::Did`] for the following instruction, such
-    /// as an [`Effect::Reflexive`] ("when you do").
+    /// "[Player] may pay [count] [kind] counters". Only a player able to pay is asked. A payment
+    /// sets [`Condition::Did`] for the next instruction, such as an [`Effect::Reflexive`].
     MayPayCounters {
         player: Players,
         kind: CounterKind,
         count: u8,
     },
-    /// "[Player] may pay any amount of [kind]": the player chooses a number from 0 to the
-    /// counters of `kind` they have and removes that many (see CR 107.14 and CR 107.1c).
-    /// The number paid is the outcome's count, which a following instruction reads as
-    /// [`crate::Amount::ThatMany`] ("the amount of {E} paid this way"), and paying more than
-    /// 0 sets [`Condition::Did`]. Wrath of the Skies pays energy this way.
+    /// "[Player] may pay any amount of [kind]", from 0 to all they have (see CR 107.1c). The next
+    /// instruction reads the number paid as [`Amount::ThatMany`]. Paying more than 0 sets
+    /// [`Condition::Did`].
     MayPayAnyCounters { player: Players, kind: CounterKind },
     /// "[Player] may pay [cost]" as it resolves (see CR 118.12, CR 118.3 and CR 608.2g). A
     /// payment sets [`Condition::Did`] for a following "if you do" or "when you do".
