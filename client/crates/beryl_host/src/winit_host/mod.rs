@@ -235,6 +235,26 @@ struct Running {
     _motion_observer: crate::motion::MotionObserver,
 }
 
+impl Running {
+    fn focus_changed(&mut self, focused: bool) {
+        // winit handles the Windows setting-change broadcast without exposing it.
+        #[cfg(target_os = "windows")]
+        if focused {
+            crate::motion::send_system_motion(&mut self.frames, &crate::motion::SystemMotion);
+        }
+        if let Some(gamepad) = &self.gamepad {
+            gamepad.set_focused(focused);
+        }
+        for release in self.focus.set_focused(focused) {
+            self.frames.handle(release);
+        }
+        self.frames
+            .handle(Input::Device(DeviceInput::Lifecycle(Lifecycle::Focused(
+                focused,
+            ))));
+    }
+}
+
 /// Where ticks come from.
 enum Pacer {
     /// A macOS display link: its ticks arrive as `UserEvent::Tick`.
@@ -570,19 +590,7 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
         };
         match &event {
             WindowEvent::Occluded(occluded) => running.frames.set_monitor_visible(!occluded),
-            WindowEvent::Focused(focused) => {
-                if let Some(gamepad) = &running.gamepad {
-                    gamepad.set_focused(*focused);
-                }
-                for release in running.focus.set_focused(*focused) {
-                    running.frames.handle(release);
-                }
-                running
-                    .frames
-                    .handle(Input::Device(DeviceInput::Lifecycle(Lifecycle::Focused(
-                        *focused,
-                    ))));
-            }
+            WindowEvent::Focused(focused) => running.focus_changed(*focused),
             WindowEvent::CloseRequested => {
                 event_loop.exit();
                 return;
@@ -714,7 +722,7 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
 }
 
 /// Sends the host facts the client needs before its first frame: the platform's shortcut
-/// modifier, the operating system's preferred language, and the initial surface.
+/// modifier, the operating system's language and motion preferences, and the initial surface.
 fn send_startup_inputs(frames: &mut FrameLoop<Pacer>, translator: &Translator) {
     frames.handle(Input::Device(DeviceInput::Platform {
         mac: cfg!(target_os = "macos"),
@@ -722,6 +730,6 @@ fn send_startup_inputs(frames: &mut FrameLoop<Pacer>, translator: &Translator) {
     if let Some(tag) = crate::language::system_language() {
         frames.handle(Input::Device(DeviceInput::Language(tag)));
     }
-    crate::motion::send_startup_motion(frames, &crate::motion::SystemMotion);
+    crate::motion::send_system_motion(frames, &crate::motion::SystemMotion);
     frames.handle(translator.surface());
 }

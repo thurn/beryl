@@ -9,7 +9,7 @@ use crate::{FrameLoop, Ticks};
 /// A source of the operating system's reduce-motion preference.
 pub trait ReadReduceMotion {
     /// Returns `Some(true)` when the system asks for reduced motion, `Some(false)` when it does
-    /// not, or `None` when the platform has no reader wired here.
+    /// not, or `None` when the preference is unavailable.
     fn read_reduce_motion(&self) -> Option<bool>;
 }
 
@@ -22,7 +22,11 @@ impl ReadReduceMotion for SystemMotion {
         {
             Some(crate::macos_motion::reduce_motion())
         }
-        #[cfg(not(all(feature = "winit", target_os = "macos")))]
+        #[cfg(all(feature = "winit", target_os = "windows"))]
+        {
+            crate::windows_motion::reduce_motion()
+        }
+        #[cfg(not(all(feature = "winit", any(target_os = "macos", target_os = "windows"))))]
         {
             None
         }
@@ -48,7 +52,7 @@ pub fn reduce_motion_input(reduced: bool) -> Input {
 }
 
 /// Sends the operating system's reduce-motion preference to `frames` when `reader` reports one.
-pub fn send_startup_motion<T: Ticks>(frames: &mut FrameLoop<T>, reader: &impl ReadReduceMotion) {
+pub fn send_system_motion<T: Ticks>(frames: &mut FrameLoop<T>, reader: &impl ReadReduceMotion) {
     if let Some(reduced) = reader.read_reduce_motion() {
         frames.handle(reduce_motion_input(reduced));
     }

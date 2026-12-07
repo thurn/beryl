@@ -131,7 +131,8 @@ libc = "0.2.191"
 ndk-sys = "0.6.0"
 
 # Thread priorities (SetThreadPriority in src/threads.rs) and the system's preferred language
-# (GetUserDefaultLocaleName in src/language.rs, via Win32_Globalization), in place of hand-written
-# declarations of the Win32 functions.
+# (GetUserDefaultLocaleName in src/language.rs, via Win32_Globalization). The animation preference
+# (SystemParametersInfoW in src/windows_motion.rs, via Win32_UI_WindowsAndMessaging) uses the same
+# bindings. These replace hand-written declarations of the Win32 functions.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Globalization", "Win32_System_Threading"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Globalization", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }

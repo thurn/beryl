@@ -4,7 +4,7 @@
 use app_client::{Client, Config, Input};
 use beryl_host::{
     Chosen, Draw, FrameLoop, ReadReduceMotion, Shown, Ticks, reduce_motion_input,
-    send_startup_motion,
+    send_system_motion,
 };
 use kit_frame::frame::Frame;
 use kit_ui::input::Input as DeviceInput;
@@ -64,7 +64,7 @@ fn reduce_motion_flag_maps_to_device_input() {
 #[test]
 fn startup_sends_reduce_motion_when_reader_reports_true() {
     let mut frames = FrameLoop::new(client(), NoTicks).paced(60.0, Chosen::BASELINE);
-    send_startup_motion(&mut frames, &FakeMotion(Some(true)));
+    send_system_motion(&mut frames, &FakeMotion(Some(true)));
     let mut capture = CaptureMotion::default();
     frames.tick(1, &mut capture);
     assert_eq!(capture.reduced, Some(true));
@@ -74,9 +74,21 @@ fn startup_sends_reduce_motion_when_reader_reports_true() {
 fn startup_leaves_reduce_motion_off_when_reader_reports_false_or_none() {
     for reported in [Some(false), None] {
         let mut frames = FrameLoop::new(client(), NoTicks).paced(60.0, Chosen::BASELINE);
-        send_startup_motion(&mut frames, &FakeMotion(reported));
+        send_system_motion(&mut frames, &FakeMotion(reported));
         let mut capture = CaptureMotion::default();
         frames.tick(1, &mut capture);
         assert_eq!(capture.reduced, Some(false), "reported {reported:?}");
+    }
+}
+
+#[cfg(all(feature = "winit", target_os = "windows"))]
+#[test]
+fn windows_reads_client_area_animation_preference() {
+    let reduced = beryl_host::SystemMotion
+        .read_reduce_motion()
+        .expect("Windows should return the client-area animation preference");
+    // Ignite runs the Windows suite with a Wine prefix that uses the default preference.
+    if std::env::var_os("WINEPREFIX").is_some() {
+        assert!(!reduced, "Wine enables client-area animations by default");
     }
 }
