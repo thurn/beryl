@@ -23,7 +23,8 @@ The steps, in the order the release contract requires:
 `--dry-run` does steps 1 to 5 against an empty `MemoryStore` with a key generated for the run,
 needs no secrets file, reserves no serial and uploads nothing. It reads the stored candidate
 verdict with `ignite candidate status` instead of running the checks, and prints that verdict,
-each version file with its sha-256 and size, and the manifest it would sign.
+each version file with its SHA-256 and size, the packed installer's upload key, SHA-256 and
+size, and the manifest it would sign.
 
 Each step is also written, without any secret, to a log under `$BERYL_CACHE/publish/log/`.
 """
@@ -487,6 +488,7 @@ def publish(
         n.step(f"no installer packer for {platform} yet; a publish would stop here")
     else:
         raise Stop(f"no installer packer for {platform}")
+    installer_prefix = f"installers/{platform}/{sha[:12]}/"
     if dry_run:
         n.out("files:")
         by_group: dict[str, list[FileEntry]] = {}
@@ -496,6 +498,14 @@ def publish(
             n.out(f"  [{group}]")
             for e in by_group[group]:
                 n.out(f"  {e.sha256}  {e.size:>12}  {e.path}")
+        if installer is not None:
+            with installer.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            n.out("installer:")
+            n.out(
+                f"  {digest}  {installer.stat().st_size:>12}  "
+                f"{installer_prefix}{installer.name}"
+            )
         n.out("manifest:")
         n.out(body.decode().rstrip())
         n.step("dry run: nothing uploaded")
@@ -507,7 +517,7 @@ def publish(
         for e in listed
     )
     n.step(f"uploaded {uploaded} of {len(listed)} files (the rest were there)")
-    key = f"installers/{platform}/{sha[:12]}/{installer.name}"
+    key = f"{installer_prefix}{installer.name}"
     put_absent(store, key, installer.read_bytes())
     n.step(f"installer at {key}")
     if not have.missing(symbols_module.KEYS):

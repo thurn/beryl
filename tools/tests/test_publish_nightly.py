@@ -377,24 +377,46 @@ def test_missing_packer_stops_before_any_upload(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("status", [0, 2])
-def test_dry_run_uploads_nothing_and_prints_verdict_files_and_manifest(
-    tmp_path: Path, status: int
+def test_dry_run_prints_upload_preview_without_writing_to_store(
+    tmp_path: Path, status: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     runner = FakeRunner(status=status)
     n, build, out = make(tmp_path, runner)
+    store = RecordingStore()
+    monkeypatch.setattr(nightly, "MemoryStore", lambda: store)
     args = argparse.Namespace(dry_run=True, commit=SHA)
     assert nightly.command(args, n) == 0
+    assert store.writes == []
     text = "\n".join(out)
     assert ("macos  passed" if status == 0 else "no verdict stored") in text
     assert not runner.ran("ignite", "candidate", SHA)
     assert not runner.ran("ignite", "candidate", "size")
-    library = b"library " + SHA.encode()
-    assert (
-        f"{hashlib.sha256(library).hexdigest()}  {len(library):>12}  libberyl_game.dylib"
-        in text
-    )
-    printed = text.split("manifest:\n", 1)[1]
-    assert json.loads(printed[: printed.rindex("}") + 1])["sha"] == SHA
+    files = out.index("files:")
+    installer_section = out.index("installer:")
+    manifest_section = out.index("manifest:")
+    published = manifest.parse(out[manifest_section + 1].encode())
+    assert published.sha == SHA
+    assert [entry.path for entry in published.files] == [
+        "data/audio/a.m4a",
+        "data/audio/b.m4a",
+        "data/card-store.tsv",
+        "libberyl_game.dylib",
+    ]
+    built = n.root / "out" / SHA[:12]
+    version_rows = []
+    for entry in published.files:
+        data = (built / entry.path).read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        assert (entry.sha256, entry.size) == (digest, len(data))
+        version_rows.append(f"  {digest}  {len(data):>12}  {entry.path}")
+    assert out[files + 1 : installer_section] == ["  [base]", *version_rows]
+
+    name = f"Beryl-{SHA[:12]}.dmg"
+    packed = (built.parent / name).read_bytes()
+    key = f"installers/{MAC}/{SHA[:12]}/{name}"
+    assert out[installer_section + 1 : manifest_section] == [
+        f"  {hashlib.sha256(packed).hexdigest()}  {len(packed):>12}  {key}"
+    ]
     assert build.calls == [SHA]
 
 
