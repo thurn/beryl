@@ -40,7 +40,7 @@
     "seat": 1
   },
   {
-    "seed": 6,
+    "seed": 3,
     "deck": "wu-control",
     "seat": 0
   },
@@ -55,17 +55,17 @@
     "seat": 1
   },
   {
-    "seed": 4,
+    "seed": 3,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 4,
+    "seed": 3,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 7,
+    "seed": 6,
     "deck": "wu-control",
     "seat": 0
   },
@@ -75,7 +75,7 @@
     "seat": 1
   },
   {
-    "seed": 7,
+    "seed": 4,
     "deck": "forgetful-fish",
     "seat": 0
   },
@@ -85,6 +85,26 @@
     "seat": 1
   },
   {
+    "seed": 7,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 7,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 5,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 6,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
     "seed": 8,
     "deck": "wu-control",
     "seat": 0
@@ -95,7 +115,27 @@
     "seat": 1
   },
   {
+    "seed": 7,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 7,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
     "seed": 9,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 9,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 8,
     "deck": "forgetful-fish",
     "seat": 0
   },
@@ -105,27 +145,7 @@
     "seat": 1
   },
   {
-    "seed": 11,
-    "deck": "wu-control",
-    "seat": 0
-  },
-  {
-    "seed": 9,
-    "deck": "wu-control",
-    "seat": 1
-  },
-  {
-    "seed": 11,
-    "deck": "forgetful-fish",
-    "seat": 0
-  },
-  {
-    "seed": 9,
-    "deck": "forgetful-fish",
-    "seat": 1
-  },
-  {
-    "seed": 12,
+    "seed": 10,
     "deck": "wu-control",
     "seat": 0
   },
@@ -135,17 +155,17 @@
     "seat": 1
   },
   {
-    "seed": 14,
+    "seed": 10,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 12,
+    "seed": 10,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 13,
+    "seed": 11,
     "deck": "wu-control",
     "seat": 0
   },
@@ -155,17 +175,17 @@
     "seat": 1
   },
   {
-    "seed": 15,
+    "seed": 11,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 13,
+    "seed": 11,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 14,
+    "seed": 12,
     "deck": "wu-control",
     "seat": 0
   },
@@ -175,38 +195,18 @@
     "seat": 1
   },
   {
-    "seed": 16,
+    "seed": 12,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 14,
+    "seed": 12,
     "deck": "forgetful-fish",
     "seat": 1
-  },
-  {
-    "seed": 15,
-    "deck": "wu-control",
-    "seat": 0
   },
   {
     "seed": 13,
     "deck": "wu-control",
-    "seat": 1
-  },
-  {
-    "seed": 17,
-    "deck": "forgetful-fish",
-    "seat": 0
-  },
-  {
-    "seed": 16,
-    "deck": "forgetful-fish",
-    "seat": 1
-  },
-  {
-    "seed": 16,
-    "deck": "wu-control",
     "seat": 0
   },
   {
@@ -215,17 +215,17 @@
     "seat": 1
   },
   {
-    "seed": 19,
+    "seed": 13,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 17,
+    "seed": 14,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 17,
+    "seed": 14,
     "deck": "wu-control",
     "seat": 0
   },
@@ -235,17 +235,17 @@
     "seat": 1
   },
   {
-    "seed": 20,
+    "seed": 14,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 19,
+    "seed": 15,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 19,
+    "seed": 15,
     "deck": "wu-control",
     "seat": 0
   },
@@ -255,17 +255,17 @@
     "seat": 1
   },
   {
-    "seed": 21,
+    "seed": 16,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 21,
+    "seed": 16,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 20,
+    "seed": 16,
     "deck": "wu-control",
     "seat": 0
   },
@@ -275,17 +275,17 @@
     "seat": 1
   },
   {
-    "seed": 22,
+    "seed": 17,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 22,
+    "seed": 18,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 21,
+    "seed": 18,
     "deck": "wu-control",
     "seat": 0
   },
@@ -295,17 +295,17 @@
     "seat": 1
   },
   {
-    "seed": 24,
+    "seed": 19,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 23,
+    "seed": 19,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 22,
+    "seed": 19,
     "deck": "wu-control",
     "seat": 0
   },
@@ -315,17 +315,17 @@
     "seat": 1
   },
   {
-    "seed": 25,
+    "seed": 20,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 24,
+    "seed": 20,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 23,
+    "seed": 20,
     "deck": "wu-control",
     "seat": 0
   },
@@ -335,17 +335,17 @@
     "seat": 1
   },
   {
-    "seed": 26,
+    "seed": 21,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 25,
+    "seed": 21,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 24,
+    "seed": 21,
     "deck": "wu-control",
     "seat": 0
   },
@@ -355,7 +355,67 @@
     "seat": 1
   },
   {
-    "seed": 27,
+    "seed": 23,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 22,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 22,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 22,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 24,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 23,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 23,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 23,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 25,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 24,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 24,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 24,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 26,
     "deck": "forgetful-fish",
     "seat": 0
   },
@@ -370,12 +430,12 @@
     "seat": 0
   },
   {
-    "seed": 22,
+    "seed": 25,
     "deck": "wu-control",
     "seat": 1
   },
   {
-    "seed": 29,
+    "seed": 27,
     "deck": "forgetful-fish",
     "seat": 0
   },
@@ -390,12 +450,32 @@
     "seat": 0
   },
   {
-    "seed": 24,
+    "seed": 26,
     "deck": "wu-control",
     "seat": 1
   },
   {
-    "seed": 32,
+    "seed": 28,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 28,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 27,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 27,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 29,
     "deck": "forgetful-fish",
     "seat": 0
   },
@@ -410,42 +490,22 @@
     "seat": 0
   },
   {
-    "seed": 26,
+    "seed": 28,
     "deck": "wu-control",
     "seat": 1
-  },
-  {
-    "seed": 33,
-    "deck": "forgetful-fish",
-    "seat": 0
   },
   {
     "seed": 30,
     "deck": "forgetful-fish",
-    "seat": 1
-  },
-  {
-    "seed": 30,
-    "deck": "wu-control",
     "seat": 0
   },
   {
-    "seed": 27,
-    "deck": "wu-control",
-    "seat": 1
-  },
-  {
-    "seed": 34,
-    "deck": "forgetful-fish",
-    "seat": 0
-  },
-  {
-    "seed": 31,
+    "seed": 32,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 31,
+    "seed": 29,
     "deck": "wu-control",
     "seat": 0
   },
@@ -455,7 +515,7 @@
     "seat": 1
   },
   {
-    "seed": 35,
+    "seed": 31,
     "deck": "forgetful-fish",
     "seat": 0
   },
@@ -465,7 +525,7 @@
     "seat": 1
   },
   {
-    "seed": 32,
+    "seed": 30,
     "deck": "wu-control",
     "seat": 0
   },
@@ -475,17 +535,17 @@
     "seat": 1
   },
   {
-    "seed": 36,
+    "seed": 32,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 35,
+    "seed": 34,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 34,
+    "seed": 31,
     "deck": "wu-control",
     "seat": 0
   },
@@ -495,17 +555,17 @@
     "seat": 1
   },
   {
-    "seed": 37,
+    "seed": 33,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 36,
+    "seed": 35,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 36,
+    "seed": 32,
     "deck": "wu-control",
     "seat": 0
   },
@@ -515,17 +575,17 @@
     "seat": 1
   },
   {
-    "seed": 38,
+    "seed": 34,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 39,
+    "seed": 36,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 37,
+    "seed": 34,
     "deck": "wu-control",
     "seat": 0
   },
@@ -535,17 +595,17 @@
     "seat": 1
   },
   {
-    "seed": 39,
+    "seed": 35,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 41,
+    "seed": 37,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 38,
+    "seed": 36,
     "deck": "wu-control",
     "seat": 0
   },
@@ -555,17 +615,17 @@
     "seat": 1
   },
   {
-    "seed": 40,
+    "seed": 36,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 44,
+    "seed": 38,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 39,
+    "seed": 37,
     "deck": "wu-control",
     "seat": 0
   },
@@ -575,17 +635,17 @@
     "seat": 1
   },
   {
-    "seed": 42,
+    "seed": 37,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 45,
+    "seed": 39,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 41,
+    "seed": 38,
     "deck": "wu-control",
     "seat": 0
   },
@@ -595,17 +655,57 @@
     "seat": 1
   },
   {
-    "seed": 43,
+    "seed": 38,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 46,
+    "seed": 40,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
+    "seed": 39,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 37,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 39,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 41,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 40,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 38,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 40,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
     "seed": 42,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 41,
     "deck": "wu-control",
     "seat": 0
   },
@@ -615,17 +715,17 @@
     "seat": 1
   },
   {
-    "seed": 44,
+    "seed": 41,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 47,
+    "seed": 43,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 43,
+    "seed": 42,
     "deck": "wu-control",
     "seat": 0
   },
@@ -635,37 +735,37 @@
     "seat": 1
   },
   {
-    "seed": 45,
+    "seed": 42,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 48,
+    "seed": 45,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 43,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 42,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 43,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 46,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
     "seed": 44,
-    "deck": "wu-control",
-    "seat": 0
-  },
-  {
-    "seed": 41,
-    "deck": "wu-control",
-    "seat": 1
-  },
-  {
-    "seed": 46,
-    "deck": "forgetful-fish",
-    "seat": 0
-  },
-  {
-    "seed": 49,
-    "deck": "forgetful-fish",
-    "seat": 1
-  },
-  {
-    "seed": 45,
     "deck": "wu-control",
     "seat": 0
   },
@@ -675,17 +775,17 @@
     "seat": 1
   },
   {
-    "seed": 47,
+    "seed": 44,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 50,
+    "seed": 47,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 46,
+    "seed": 45,
     "deck": "wu-control",
     "seat": 0
   },
@@ -695,17 +795,17 @@
     "seat": 1
   },
   {
-    "seed": 48,
+    "seed": 45,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 51,
+    "seed": 48,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 47,
+    "seed": 46,
     "deck": "wu-control",
     "seat": 0
   },
@@ -715,17 +815,17 @@
     "seat": 1
   },
   {
-    "seed": 50,
+    "seed": 46,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 54,
+    "seed": 49,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 49,
+    "seed": 47,
     "deck": "wu-control",
     "seat": 0
   },
@@ -735,17 +835,17 @@
     "seat": 1
   },
   {
-    "seed": 51,
+    "seed": 48,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 55,
+    "seed": 50,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 50,
+    "seed": 49,
     "deck": "wu-control",
     "seat": 0
   },
@@ -755,37 +855,17 @@
     "seat": 1
   },
   {
-    "seed": 52,
+    "seed": 49,
     "deck": "forgetful-fish",
     "seat": 0
-  },
-  {
-    "seed": 57,
-    "deck": "forgetful-fish",
-    "seat": 1
   },
   {
     "seed": 51,
-    "deck": "wu-control",
-    "seat": 0
-  },
-  {
-    "seed": 48,
-    "deck": "wu-control",
-    "seat": 1
-  },
-  {
-    "seed": 53,
-    "deck": "forgetful-fish",
-    "seat": 0
-  },
-  {
-    "seed": 62,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 52,
+    "seed": 50,
     "deck": "wu-control",
     "seat": 0
   },
@@ -795,17 +875,17 @@
     "seat": 1
   },
   {
-    "seed": 54,
+    "seed": 50,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 63,
+    "seed": 54,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 53,
+    "seed": 52,
     "deck": "wu-control",
     "seat": 0
   },
@@ -815,17 +895,17 @@
     "seat": 1
   },
   {
-    "seed": 56,
+    "seed": 51,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 64,
+    "seed": 57,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 55,
+    "seed": 53,
     "deck": "wu-control",
     "seat": 0
   },
@@ -835,17 +915,17 @@
     "seat": 1
   },
   {
-    "seed": 58,
+    "seed": 52,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 65,
+    "seed": 62,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 56,
+    "seed": 54,
     "deck": "wu-control",
     "seat": 0
   },
@@ -855,37 +935,17 @@
     "seat": 1
   },
   {
-    "seed": 59,
-    "deck": "forgetful-fish",
-    "seat": 0
-  },
-  {
-    "seed": 66,
-    "deck": "forgetful-fish",
-    "seat": 1
-  },
-  {
-    "seed": 57,
-    "deck": "wu-control",
-    "seat": 0
-  },
-  {
     "seed": 53,
-    "deck": "wu-control",
-    "seat": 1
-  },
-  {
-    "seed": 61,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 67,
+    "seed": 64,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 59,
+    "seed": 55,
     "deck": "wu-control",
     "seat": 0
   },
@@ -895,17 +955,17 @@
     "seat": 1
   },
   {
-    "seed": 62,
+    "seed": 54,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 69,
+    "seed": 65,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 60,
+    "seed": 58,
     "deck": "wu-control",
     "seat": 0
   },
@@ -915,37 +975,17 @@
     "seat": 1
   },
   {
-    "seed": 64,
-    "deck": "forgetful-fish",
-    "seat": 0
-  },
-  {
-    "seed": 70,
-    "deck": "forgetful-fish",
-    "seat": 1
-  },
-  {
-    "seed": 61,
-    "deck": "wu-control",
-    "seat": 0
-  },
-  {
     "seed": 56,
-    "deck": "wu-control",
-    "seat": 1
+    "deck": "forgetful-fish",
+    "seat": 0
   },
   {
     "seed": 66,
     "deck": "forgetful-fish",
-    "seat": 0
-  },
-  {
-    "seed": 71,
-    "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 62,
+    "seed": 59,
     "deck": "wu-control",
     "seat": 0
   },
@@ -955,17 +995,17 @@
     "seat": 1
   },
   {
-    "seed": 67,
+    "seed": 59,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 74,
+    "seed": 67,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 63,
+    "seed": 60,
     "deck": "wu-control",
     "seat": 0
   },
@@ -975,17 +1015,37 @@
     "seat": 1
   },
   {
-    "seed": 70,
+    "seed": 61,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 76,
+    "seed": 69,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 64,
+    "seed": 61,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 59,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 62,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 70,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 63,
     "deck": "wu-control",
     "seat": 0
   },
@@ -995,17 +1055,17 @@
     "seat": 1
   },
   {
-    "seed": 75,
+    "seed": 63,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 77,
+    "seed": 71,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 66,
+    "seed": 64,
     "deck": "wu-control",
     "seat": 0
   },
@@ -1015,17 +1075,17 @@
     "seat": 1
   },
   {
-    "seed": 77,
+    "seed": 64,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 78,
+    "seed": 74,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 68,
+    "seed": 66,
     "deck": "wu-control",
     "seat": 0
   },
@@ -1035,37 +1095,17 @@
     "seat": 1
   },
   {
-    "seed": 79,
+    "seed": 65,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 80,
+    "seed": 76,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 69,
-    "deck": "wu-control",
-    "seat": 0
-  },
-  {
-    "seed": 63,
-    "deck": "wu-control",
-    "seat": 1
-  },
-  {
-    "seed": 80,
-    "deck": "forgetful-fish",
-    "seat": 0
-  },
-  {
-    "seed": 81,
-    "deck": "forgetful-fish",
-    "seat": 1
-  },
-  {
-    "seed": 71,
+    "seed": 68,
     "deck": "wu-control",
     "seat": 0
   },
@@ -1075,37 +1115,17 @@
     "seat": 1
   },
   {
-    "seed": 81,
+    "seed": 66,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 83,
+    "seed": 77,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 73,
-    "deck": "wu-control",
-    "seat": 0
-  },
-  {
-    "seed": 65,
-    "deck": "wu-control",
-    "seat": 1
-  },
-  {
-    "seed": 82,
-    "deck": "forgetful-fish",
-    "seat": 0
-  },
-  {
-    "seed": 84,
-    "deck": "forgetful-fish",
-    "seat": 1
-  },
-  {
-    "seed": 74,
+    "seed": 70,
     "deck": "wu-control",
     "seat": 0
   },
@@ -1115,12 +1135,52 @@
     "seat": 1
   },
   {
-    "seed": 83,
+    "seed": 70,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 85,
+    "seed": 78,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 71,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 68,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 75,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 80,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 74,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 69,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 79,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 81,
     "deck": "forgetful-fish",
     "seat": 1
   },
@@ -1130,7 +1190,47 @@
     "seat": 0
   },
   {
-    "seed": 68,
+    "seed": 70,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 80,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 83,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 76,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 71,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 83,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 84,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 78,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 73,
     "deck": "wu-control",
     "seat": 1
   },
@@ -1145,12 +1245,12 @@
     "seat": 1
   },
   {
-    "seed": 76,
+    "seed": 79,
     "deck": "wu-control",
     "seat": 0
   },
   {
-    "seed": 69,
+    "seed": 75,
     "deck": "wu-control",
     "seat": 1
   },
@@ -1165,67 +1265,7 @@
     "seat": 1
   },
   {
-    "seed": 78,
-    "deck": "wu-control",
-    "seat": 0
-  },
-  {
-    "seed": 70,
-    "deck": "wu-control",
-    "seat": 1
-  },
-  {
-    "seed": 87,
-    "deck": "forgetful-fish",
-    "seat": 0
-  },
-  {
-    "seed": 91,
-    "deck": "forgetful-fish",
-    "seat": 1
-  },
-  {
-    "seed": 79,
-    "deck": "wu-control",
-    "seat": 0
-  },
-  {
-    "seed": 72,
-    "deck": "wu-control",
-    "seat": 1
-  },
-  {
-    "seed": 88,
-    "deck": "forgetful-fish",
-    "seat": 0
-  },
-  {
-    "seed": 92,
-    "deck": "forgetful-fish",
-    "seat": 1
-  },
-  {
     "seed": 80,
-    "deck": "wu-control",
-    "seat": 0
-  },
-  {
-    "seed": 75,
-    "deck": "wu-control",
-    "seat": 1
-  },
-  {
-    "seed": 89,
-    "deck": "forgetful-fish",
-    "seat": 0
-  },
-  {
-    "seed": 93,
-    "deck": "forgetful-fish",
-    "seat": 1
-  },
-  {
-    "seed": 81,
     "deck": "wu-control",
     "seat": 0
   },
@@ -1235,12 +1275,12 @@
     "seat": 1
   },
   {
-    "seed": 91,
+    "seed": 88,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 94,
+    "seed": 91,
     "deck": "forgetful-fish",
     "seat": 1
   },
@@ -1255,17 +1295,37 @@
     "seat": 1
   },
   {
-    "seed": 93,
+    "seed": 89,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 97,
+    "seed": 92,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
     "seed": 85,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 78,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 91,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 93,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 87,
     "deck": "wu-control",
     "seat": 0
   },
@@ -1280,12 +1340,12 @@
     "seat": 0
   },
   {
-    "seed": 98,
+    "seed": 94,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 87,
+    "seed": 88,
     "deck": "wu-control",
     "seat": 0
   },
@@ -1300,12 +1360,12 @@
     "seat": 0
   },
   {
-    "seed": 99,
+    "seed": 97,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 88,
+    "seed": 97,
     "deck": "wu-control",
     "seat": 0
   },
@@ -1320,47 +1380,7 @@
     "seat": 0
   },
   {
-    "seed": 100,
-    "deck": "forgetful-fish",
-    "seat": 1
-  },
-  {
-    "seed": 93,
-    "deck": "wu-control",
-    "seat": 0
-  },
-  {
-    "seed": 84,
-    "deck": "wu-control",
-    "seat": 1
-  },
-  {
-    "seed": 99,
-    "deck": "forgetful-fish",
-    "seat": 0
-  },
-  {
-    "seed": 101,
-    "deck": "forgetful-fish",
-    "seat": 1
-  },
-  {
-    "seed": 97,
-    "deck": "wu-control",
-    "seat": 0
-  },
-  {
-    "seed": 85,
-    "deck": "wu-control",
-    "seat": 1
-  },
-  {
-    "seed": 101,
-    "deck": "forgetful-fish",
-    "seat": 0
-  },
-  {
-    "seed": 102,
+    "seed": 98,
     "deck": "forgetful-fish",
     "seat": 1
   },
@@ -1370,17 +1390,17 @@
     "seat": 0
   },
   {
-    "seed": 86,
+    "seed": 84,
     "deck": "wu-control",
     "seat": 1
   },
   {
-    "seed": 102,
+    "seed": 101,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 104,
+    "seed": 99,
     "deck": "forgetful-fish",
     "seat": 1
   },
@@ -1390,17 +1410,17 @@
     "seat": 0
   },
   {
-    "seed": 87,
+    "seed": 85,
     "deck": "wu-control",
     "seat": 1
   },
   {
-    "seed": 104,
+    "seed": 102,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 106,
+    "seed": 101,
     "deck": "forgetful-fish",
     "seat": 1
   },
@@ -1410,17 +1430,17 @@
     "seat": 0
   },
   {
-    "seed": 88,
+    "seed": 86,
     "deck": "wu-control",
     "seat": 1
   },
   {
-    "seed": 105,
+    "seed": 104,
     "deck": "forgetful-fish",
     "seat": 0
   },
   {
-    "seed": 107,
+    "seed": 102,
     "deck": "forgetful-fish",
     "seat": 1
   },
@@ -1430,7 +1450,27 @@
     "seat": 0
   },
   {
-    "seed": 89,
+    "seed": 87,
+    "deck": "wu-control",
+    "seat": 1
+  },
+  {
+    "seed": 105,
+    "deck": "forgetful-fish",
+    "seat": 0
+  },
+  {
+    "seed": 106,
+    "deck": "forgetful-fish",
+    "seat": 1
+  },
+  {
+    "seed": 103,
+    "deck": "wu-control",
+    "seat": 0
+  },
+  {
+    "seed": 88,
     "deck": "wu-control",
     "seat": 1
   },
@@ -1440,12 +1480,12 @@
     "seat": 0
   },
   {
-    "seed": 108,
+    "seed": 107,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 103,
+    "seed": 104,
     "deck": "wu-control",
     "seat": 0
   },
@@ -1460,12 +1500,12 @@
     "seat": 0
   },
   {
-    "seed": 111,
+    "seed": 108,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 104,
+    "seed": 105,
     "deck": "wu-control",
     "seat": 0
   },
@@ -1480,12 +1520,12 @@
     "seat": 0
   },
   {
-    "seed": 112,
+    "seed": 111,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 105,
+    "seed": 106,
     "deck": "wu-control",
     "seat": 0
   },
@@ -1500,12 +1540,12 @@
     "seat": 0
   },
   {
-    "seed": 113,
+    "seed": 112,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 106,
+    "seed": 108,
     "deck": "wu-control",
     "seat": 0
   },
@@ -1525,7 +1565,7 @@
     "seat": 1
   },
   {
-    "seed": 108,
+    "seed": 110,
     "deck": "wu-control",
     "seat": 0
   },
@@ -1545,7 +1585,7 @@
     "seat": 1
   },
   {
-    "seed": 110,
+    "seed": 111,
     "deck": "wu-control",
     "seat": 0
   },
@@ -1565,7 +1605,7 @@
     "seat": 1
   },
   {
-    "seed": 111,
+    "seed": 113,
     "deck": "wu-control",
     "seat": 0
   },
@@ -1585,26 +1625,6 @@
     "seat": 1
   },
   {
-    "seed": 113,
-    "deck": "wu-control",
-    "seat": 0
-  },
-  {
-    "seed": 102,
-    "deck": "wu-control",
-    "seat": 1
-  },
-  {
-    "seed": 121,
-    "deck": "forgetful-fish",
-    "seat": 0
-  },
-  {
-    "seed": 121,
-    "deck": "forgetful-fish",
-    "seat": 1
-  },
-  {
     "seed": 114,
     "deck": "wu-control",
     "seat": 0
@@ -1615,7 +1635,7 @@
     "seat": 1
   },
   {
-    "seed": 122,
+    "seed": 121,
     "deck": "forgetful-fish",
     "seat": 0
   },
@@ -1630,12 +1650,12 @@
     "seat": 0
   },
   {
-    "seed": 104,
+    "seed": 105,
     "deck": "wu-control",
     "seat": 1
   },
   {
-    "seed": 123,
+    "seed": 122,
     "deck": "forgetful-fish",
     "seat": 0
   },
@@ -1650,7 +1670,7 @@
     "seat": 0
   },
   {
-    "seed": 105,
+    "seed": 107,
     "deck": "wu-control",
     "seat": 1
   },
@@ -1670,7 +1690,7 @@
     "seat": 0
   },
   {
-    "seed": 107,
+    "seed": 108,
     "deck": "wu-control",
     "seat": 1
   },
@@ -1690,7 +1710,7 @@
     "seat": 0
   },
   {
-    "seed": 108,
+    "seed": 110,
     "deck": "wu-control",
     "seat": 1
   },
@@ -1710,7 +1730,7 @@
     "seat": 0
   },
   {
-    "seed": 110,
+    "seed": 111,
     "deck": "wu-control",
     "seat": 1
   },
@@ -1720,32 +1740,12 @@
     "seat": 0
   },
   {
-    "seed": 132,
-    "deck": "forgetful-fish",
-    "seat": 1
-  },
-  {
-    "seed": 123,
-    "deck": "wu-control",
-    "seat": 0
-  },
-  {
-    "seed": 111,
-    "deck": "wu-control",
-    "seat": 1
-  },
-  {
-    "seed": 130,
-    "deck": "forgetful-fish",
-    "seat": 0
-  },
-  {
     "seed": 133,
     "deck": "forgetful-fish",
     "seat": 1
   },
   {
-    "seed": 124,
+    "seed": 123,
     "deck": "wu-control",
     "seat": 0
   },
@@ -1770,7 +1770,7 @@
     "seat": 0
   },
   {
-    "seed": 116,
+    "seed": 117,
     "deck": "wu-control",
     "seat": 1
   },
@@ -1790,7 +1790,7 @@
     "seat": 0
   },
   {
-    "seed": 117,
+    "seed": 127,
     "deck": "wu-control",
     "seat": 1
   },

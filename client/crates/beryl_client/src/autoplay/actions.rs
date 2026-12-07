@@ -132,6 +132,23 @@ pub(super) fn is_settings(locator: &str) -> bool {
     locator.starts_with("button \"Settings\"") || locator.starts_with("button \"Menu\"")
 }
 
+/// Whether a button's locator names the Undo button.
+fn is_undo(locator: &str) -> bool {
+    locator.starts_with("button \"Undo\"")
+}
+
+impl Action {
+    /// Whether this action presses the Undo button.
+    pub(super) fn presses_undo(&self) -> bool {
+        match self {
+            Self::Press(target) | Self::PressTwice(target) | Self::Drag(_, target) => {
+                is_undo(&target.locator)
+            }
+            _ => false,
+        }
+    }
+}
+
 /// Hands the client the device inputs of `action`.
 pub(super) fn deliver(client: &mut Client, action: &Action, touch: bool) {
     let pointer = |phase, position| {

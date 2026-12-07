@@ -95,6 +95,11 @@ const SCALE: f32 = 2.0;
 /// How many ticks the settings sheet stays open before the autoplayer presses Escape.
 const SETTINGS_OPEN: u32 = 30;
 
+/// How many ticks after pressing Undo before the autoplayer may press Undo again: ten seconds
+/// of the client's clock, so Undo is exercised without letting repeated undos during
+/// animations walk a run backwards until `MOST_TICKS`.
+const UNDO_COOLDOWN: u32 = 600;
+
 /// One run: what the seed, deck, seat and window make a pure function of.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Run {
@@ -399,6 +404,7 @@ impl Autoplay {
         let mut kept: Vec<KeptArrow> = Vec::new();
         let mut scripts_checked = 0;
         let mut close_settings: Option<u32> = None;
+        let mut undo_after: u32 = 0;
         let (mut navigator, mut pad) = (nav::Navigator::default(), pad::Pad::new(&data.input));
         let mut now = 0;
         let ended = 'run: {
@@ -434,7 +440,7 @@ impl Autoplay {
                 faults.extend(lines_hold(&kept, frame, &context));
                 faults.extend(nav_faults);
                 keep_arrows(frame, &mut kept);
-                let targets = targets(frame);
+                let targets = targets(frame, tick >= undo_after);
                 let shown = Tick {
                     number: tick,
                     frame,
@@ -457,19 +463,18 @@ impl Autoplay {
                 if let Some(why) = verdict {
                     break 'run Err(Why::Verdict(why));
                 }
-                let action = if self.padding {
-                    pad.next(&client)
-                } else if self.navigating {
-                    Action::Nav(navigator.next(&client))
-                } else if close_settings == Some(tick) {
-                    close_settings = None;
-                    Action::Key(KeyCode::Escape)
-                } else {
-                    choose(&mut rng, &targets)
-                };
-                if matches!(action, Action::Settings(_)) {
-                    close_settings = Some(tick + SETTINGS_OPEN);
-                }
+                let action = next_action(
+                    self.padding,
+                    self.navigating,
+                    tick,
+                    &client,
+                    &targets,
+                    &mut pad,
+                    &mut navigator,
+                    &mut rng,
+                    &mut close_settings,
+                    &mut undo_after,
+                );
                 trail.actions.push(format!("{tick}: {action}"));
                 deliver(&mut client, &action, touch);
                 send_commands(&mut client, session.as_mut());
@@ -480,6 +485,39 @@ impl Autoplay {
         session.end();
         ended
     }
+}
+
+/// Picks the next action for `tick` and updates the settings-close and undo cooldowns.
+#[expect(clippy::too_many_arguments, reason = "local loop state of `ticks`")]
+fn next_action(
+    padding: bool,
+    navigating: bool,
+    tick: u32,
+    client: &Client,
+    targets: &[Target],
+    pad: &mut pad::Pad,
+    navigator: &mut nav::Navigator,
+    rng: &mut Rng,
+    close_settings: &mut Option<u32>,
+    undo_after: &mut u32,
+) -> Action {
+    let action = if padding {
+        pad.next(client)
+    } else if navigating {
+        Action::Nav(navigator.next(client))
+    } else if *close_settings == Some(tick) {
+        *close_settings = None;
+        Action::Key(KeyCode::Escape)
+    } else {
+        choose(rng, targets)
+    };
+    if matches!(action, Action::Settings(_)) {
+        *close_settings = Some(tick + SETTINGS_OPEN);
+    }
+    if action.presses_undo() {
+        *undo_after = tick + UNDO_COOLDOWN;
+    }
+    action
 }
 
 /// Sends the session every command the client queued.
@@ -629,12 +667,14 @@ fn fill_faces(client: &mut Client) {
 }
 
 /// What the frame lists as pressable and a press reaches, in drawing order.
-fn targets(frame: &Frame) -> Vec<Target> {
+fn targets(frame: &Frame, allow_undo: bool) -> Vec<Target> {
     pressable(frame)
         .filter_map(|index| {
             let element = &frame.resolved[index as usize];
+            let name = frame.name(element.name);
             if element.state.has(StateBits::DISABLED)
-                || NEVER_PRESSED.contains(&frame.name(element.name))
+                || NEVER_PRESSED.contains(&name)
+                || (!allow_undo && name == "Undo")
             {
                 return None;
             }
