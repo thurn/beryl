@@ -1755,5 +1755,10 @@
     "label": "Ignite gives new and reopened build-failure tickets an hour before worker dispatch. Upkeep can close them during that hour if checks report again, a family lists again, or a tip verifies. Workers had claimed three such tickets in a row and found that the build failure had already cleared.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Windows checks reuse cached passes after edits to unrelated Python adapters, client data, and Rust crates.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

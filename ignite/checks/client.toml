@@ -3,9 +3,9 @@
 # share. See docs/ignite.md, "Declaring a family" and "Builds".
 #
 # Commands run from the checkout's root. The `python-env` product is in python.toml.
-# The adapter for every `jsonl` family here is
-# tools/src/beryl_tools/ignite/client.py, which runs the programs the `client` product built
-# rather than `just client`, whose commands build again. A `jsonl` family's `list` prints one JSON
+# Most `jsonl` families use tools/src/beryl_tools/ignite/client.py, which runs the programs
+# the `client` product built. The Windows cross-build and tests use client_windows.py.
+# A `jsonl` family's `list` prints one JSON
 # object per check, with the inputs of its own, and its `run` appends one JSON line per check to
 # $IGNITE_RESULTS.
 #
@@ -152,7 +152,7 @@ outputs = ["client/target/clippy"]
 [product.client-windows-build]
 compiles = true
 dir = "client"
-build = "uv run --quiet --project ../tools python -m beryl_tools.ignite.client client-windows-build build"
+build = "uv run --quiet --project ../tools python -m beryl_tools.ignite.client_windows client-windows-build build"
 inputs = [
   ".cargo/config.toml",
   "client/.cargo/config.toml",
@@ -165,6 +165,8 @@ inputs = [
   "data/design-tokens.json",
   "data/card-store.tsv",
   "data/catalogs.json",
+  "data/deck-printings.csv",
+  "data/fonts.json",
   "data/audio/manifest.json",
   "data/audio/loops.json",
   "data/set-groups.json",
@@ -173,11 +175,16 @@ inputs = [
   "data/ui-conventions.json",
   "data/words/**",
   "docs/sample-decks/**",
+  "tools/src/beryl_tools/__init__.py",
+  "tools/src/beryl_tools/paths.py",
+  "tools/src/beryl_tools/system.py",
+  "tools/src/beryl_tools/windows_cross.py",
+  "tools/src/beryl_tools/client/__init__.py",
+  "tools/src/beryl_tools/client/pack.py",
+  "tools/src/beryl_tools/client/paths.py",
   "tools/src/beryl_tools/ignite/__init__.py",
   "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/ignite/client.py",
   "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
 ]
 outputs = ["client/target/windows-build"]
 
@@ -363,12 +370,11 @@ always_when = [
   "ignite/checks/client.toml",
   "tools/src/beryl_tools/ignite/__init__.py",
   "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/ignite/client.py",
   "tools/src/beryl_tools/ignite/client_windows.py",
   "tools/src/beryl_tools/windows_cross.py",
 ]
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-windows-build list"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-windows-build run {checks}"
+list = "uv run --quiet --project tools python -m beryl_tools.ignite.client_windows client-windows-build list"
+run = "uv run --quiet --project tools python -m beryl_tools.ignite.client_windows client-windows-build run {checks}"
 inputs = [
   ".cargo/config.toml",
   "client/.cargo/config.toml",
@@ -381,6 +387,8 @@ inputs = [
   "data/design-tokens.json",
   "data/card-store.tsv",
   "data/catalogs.json",
+  "data/deck-printings.csv",
+  "data/fonts.json",
   "data/audio/manifest.json",
   "data/audio/loops.json",
   "data/set-groups.json",
@@ -389,42 +397,20 @@ inputs = [
   "data/ui-conventions.json",
   "data/words/**",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/rust.py",
-  "tools/src/beryl_tools/ignite/client.py",
-  "tools/src/beryl_tools/ignite/client_validation.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
   "tools/src/beryl_tools/__init__.py",
+  "tools/src/beryl_tools/paths.py",
+  "tools/src/beryl_tools/system.py",
+  "tools/src/beryl_tools/windows_cross.py",
   "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/gate.py",
   "tools/src/beryl_tools/client/pack.py",
   "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/client/crate_levels.py",
-  "tools/src/beryl_tools/client/purity.py",
-  "tools/src/beryl_tools/card.py",
-  "tools/src/beryl_tools/card_crates.py",
-  "tools/src/beryl_tools/card_files.py",
-  "tools/src/beryl_tools/card_header.py",
-  "tools/src/beryl_tools/card_names.py",
-  "tools/src/beryl_tools/card_store.py",
-  "tools/src/beryl_tools/card_text.py",
-  "tools/src/beryl_tools/cards.py",
-  "tools/src/beryl_tools/catalogs.py",
-  "tools/src/beryl_tools/nearest.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/render_diff.py",
-  "tools/src/beryl_tools/rulings.py",
-  "tools/src/beryl_tools/scryfall.py",
-  "tools/src/beryl_tools/set_groups.py",
-  "tools/src/beryl_tools/store_cards.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/vocabulary.py",
-  "tools/src/beryl_tools/xmage_classes.py",
+  "tools/src/beryl_tools/ignite/__init__.py",
+  "tools/src/beryl_tools/ignite/rust.py",
+  "tools/src/beryl_tools/ignite/client_windows.py",
 ]
 
 # Runs each Windows test suite with Wine. The Windows build product provides the target directory
-# so Cargo can reuse its Windows dependencies. Each listing adds its crate and test dependencies.
+# so Cargo can reuse its Windows dependencies.
 # The native client product supplies the recordings pack used by beryl_client's tests.
 [family.client-windows-test]
 kind = "regression"
@@ -438,61 +424,49 @@ dispatch_paths = [
 ]
 needs = ["python-env", "client", "client-windows-build"]
 list_needs = ["python-env"]
-single_batch = true
-list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-windows-test list"
-run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-windows-test run {checks}"
-inputs = [
-  ".cargo/config.toml",
-  "client/.cargo/config.toml",
-  "engine/Cargo.lock",
+# Each suite lists the crates and data it actually reads. These paths would otherwise enter
+# every suite's key through the build products, even for the standalone networking tests.
+digest_inputs = [
+  "client/Cargo.lock",
+  "client/crates/**",
+  "engine/crates/**",
+  "engine/cards/**",
+  "data/audio/manifest.json",
+  "data/audio/loops.json",
+  "data/card-store.tsv",
+  "data/catalogs.json",
   "data/client/*.json",
   "data/client/conventions/**",
   "data/client/corpus.txt",
   "data/client/effects/**",
   "data/client/profiles/**",
+  "data/deck-printings.csv",
   "data/design-tokens.json",
-  "data/card-store.tsv",
-  "data/catalogs.json",
-  "data/audio/manifest.json",
-  "data/audio/loops.json",
+  "data/fonts.json",
+  "data/save-breaks.json",
   "data/set-groups.json",
   "data/table-commands.json",
-  "data/save-breaks.json",
   "data/ui-conventions.json",
   "data/words/**",
   "docs/sample-decks/**",
-  "tools/src/beryl_tools/ignite/__init__.py",
-  "tools/src/beryl_tools/ignite/rust.py",
   "tools/src/beryl_tools/ignite/client.py",
-  "tools/src/beryl_tools/ignite/client_validation.py",
-  "tools/src/beryl_tools/ignite/client_windows.py",
-  "tools/src/beryl_tools/windows_cross.py",
+]
+single_batch = true
+list = "uv run --quiet --project tools python -m beryl_tools.ignite.client_windows client-windows-test list"
+run = "uv run --quiet --project tools python -m beryl_tools.ignite.client_windows client-windows-test run {checks}"
+inputs = [
+  ".cargo/config.toml",
+  "client/.cargo/config.toml",
   "tools/src/beryl_tools/__init__.py",
+  "tools/src/beryl_tools/paths.py",
+  "tools/src/beryl_tools/system.py",
+  "tools/src/beryl_tools/windows_cross.py",
   "tools/src/beryl_tools/client/__init__.py",
-  "tools/src/beryl_tools/client/gate.py",
   "tools/src/beryl_tools/client/pack.py",
   "tools/src/beryl_tools/client/paths.py",
-  "tools/src/beryl_tools/client/crate_levels.py",
-  "tools/src/beryl_tools/client/purity.py",
-  "tools/src/beryl_tools/card.py",
-  "tools/src/beryl_tools/card_crates.py",
-  "tools/src/beryl_tools/card_files.py",
-  "tools/src/beryl_tools/card_header.py",
-  "tools/src/beryl_tools/card_names.py",
-  "tools/src/beryl_tools/card_store.py",
-  "tools/src/beryl_tools/card_text.py",
-  "tools/src/beryl_tools/cards.py",
-  "tools/src/beryl_tools/catalogs.py",
-  "tools/src/beryl_tools/nearest.py",
-  "tools/src/beryl_tools/paths.py",
-  "tools/src/beryl_tools/render_diff.py",
-  "tools/src/beryl_tools/rulings.py",
-  "tools/src/beryl_tools/scryfall.py",
-  "tools/src/beryl_tools/set_groups.py",
-  "tools/src/beryl_tools/store_cards.py",
-  "tools/src/beryl_tools/system.py",
-  "tools/src/beryl_tools/vocabulary.py",
-  "tools/src/beryl_tools/xmage_classes.py",
+  "tools/src/beryl_tools/ignite/__init__.py",
+  "tools/src/beryl_tools/ignite/rust.py",
+  "tools/src/beryl_tools/ignite/client_windows.py",
 ]
 
 # The source rules of tools/src/beryl_tools/client/purity.py inspect the checkout without

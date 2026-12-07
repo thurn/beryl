@@ -8,7 +8,8 @@ from pathlib import Path
 
 from .. import windows_cross
 from ..client import pack
-from . import Listed, Result
+from ..client import paths as client_paths
+from . import Listed, Result, listed, report
 from .rust import asked
 
 FAMILY = "client-windows-build"
@@ -68,9 +69,60 @@ def run(workspace: Path, checks: list[str]) -> list[Result]:
     return [Result(CHECK, "fail", done.stderr.strip()[-4000:])]
 
 
+# The test crates compile or load data outside their crate directories.
+_CARD_DATA_INPUTS: list[str] = [
+    "data/card-store.tsv",
+    "data/catalogs.json",
+    "data/deck-printings.csv",
+    "data/set-groups.json",
+    "data/words/**",
+]
+_CLIENT_DATA_INPUTS: list[str] = [
+    "data/audio/manifest.json",
+    "data/audio/loops.json",
+    "data/client/*.json",
+    "data/client/conventions/**",
+    "data/client/corpus.txt",
+    "data/client/effects/**",
+    "data/client/profiles/**",
+    "data/design-tokens.json",
+    "data/fonts.json",
+    "data/save-breaks.json",
+    "data/table-commands.json",
+    "data/ui-conventions.json",
+    "docs/sample-decks/**",
+]
+
+
 def test_checks() -> list[Listed]:
+    client_data = _CARD_DATA_INPUTS + _CLIENT_DATA_INPUTS
+    extra_inputs = {
+        "beryl_net": ["engine/Cargo.lock"],
+        "beryl_host": client_data
+        + [
+            "client/test_data.rs",
+            "client/test_profiles.rs",
+            "client/test_scans.rs",
+        ],
+        "beryl_telemetry": _CARD_DATA_INPUTS,
+        "beryl_client": client_data
+        + [
+            "crate-lib:beryl_record",
+            "client/drive/**",
+            "client/test_data.rs",
+            "tools/src/beryl_tools/ignite/client.py",
+        ],
+        "beryl_desktop": ["client/crates/beryl_client/include/beryl_client.h"],
+    }
+    # Ignite applies digest_inputs only to entries with a digest. The suite's own input
+    # patterns supply the file hashes, so the crate name suffices to identify the selection.
     return [
-        Listed(f"{TEST_FAMILY}:{crate}", [f"crate:{crate}"]) for crate in TEST_CRATES
+        Listed(
+            f"{TEST_FAMILY}:{crate}",
+            [f"crate:{crate}"] + extra_inputs[crate],
+            digest=crate,
+        )
+        for crate in TEST_CRATES
     ]
 
 
@@ -83,7 +135,7 @@ def test_command(workspace: Path, crate: str) -> list[str]:
         "--target",
         windows_cross.TARGET,
         "--target-dir",
-        str(workspace / "target" / "windows-build"),
+        str(windows_cross.debug_target_dir(workspace)),
         "-p",
         crate,
         "--no-fail-fast",
@@ -143,3 +195,31 @@ def run_tests(workspace: Path, checks: list[str]) -> list[Result]:
             else Result(check, "fail", done.stdout.strip()[-4000:])
         )
     return results
+
+
+def main(args: list[str]) -> int:
+    workspace = client_paths.WORKSPACE
+    match args:
+        case ["client-windows-build", "build"]:
+            return build(workspace)
+        case ["client-windows-build", "list"]:
+            listed([Listed(CHECK)])
+            return 0
+        case ["client-windows-build", "run", *checks]:
+            results = run(workspace, checks)
+            report(results)
+            return 0 if all(r.outcome == "pass" for r in results) else 1
+        case ["client-windows-test", "list"]:
+            listed(test_checks())
+            return 0
+        case ["client-windows-test", "run", *checks]:
+            results = run_tests(workspace, checks)
+            report(results)
+            return 0 if all(r.outcome == "pass" for r in results) else 1
+        case _:
+            print(f"unknown command: {' '.join(args)}", file=sys.stderr)
+            return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

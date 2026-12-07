@@ -137,12 +137,13 @@ def test_client_windows_build_uses_dedicated_product_and_narrow_inputs(
     assert product["compiles"] is True
     assert product["dir"] == "client"
     assert product["outputs"] == ["client/target/windows-build"]
-    assert str(product["build"]).endswith("client client-windows-build build")
+    assert str(product["build"]).endswith("client_windows client-windows-build build")
     product_inputs = product["inputs"]
     assert isinstance(product_inputs, list)
     assert "crate-lib:beryl_client" in product_inputs
     assert "engine/crates/**" not in product_inputs
     assert "engine/cards/**" not in product_inputs
+    assert "tools/src/beryl_tools/ignite/client.py" not in product_inputs
 
     family = loaded["family"]["client-windows-build"]
     assert family["needs"] == ["python-env", "client-windows-build"]
@@ -152,6 +153,17 @@ def test_client_windows_build_uses_dedicated_product_and_narrow_inputs(
     assert "crate-lib:beryl_client" in family_inputs
     assert "engine/crates/**" not in family_inputs
     assert "engine/cards/**" not in family_inputs
+    assert "tools/src/beryl_tools/card.py" not in family_inputs
+
+    test_family = loaded["family"]["client-windows-test"]
+    test_inputs = test_family["inputs"]
+    assert isinstance(test_inputs, list)
+    assert "engine/Cargo.lock" not in test_inputs
+    assert "data/card-store.tsv" not in test_inputs
+    assert "tools/src/beryl_tools/card.py" not in test_inputs
+    assert "data/card-store.tsv" in test_family["digest_inputs"]
+    assert "client/crates/**" in test_family["digest_inputs"]
+    assert "client/Cargo.lock" in test_family["digest_inputs"]
 
     seen: list[tuple[list[str], object]] = []
 
@@ -164,7 +176,7 @@ def test_client_windows_build_uses_dedicated_product_and_narrow_inputs(
     monkeypatch.setattr(windows_cross, "missing", lambda: None)
     monkeypatch.setattr(windows_cross, "environment", lambda: {})
     monkeypatch.setattr(subprocess, "run", fake_run)
-    assert client_adapter.main(["client-windows-build", "build"]) == 0
+    assert client_windows.main(["client-windows-build", "build"]) == 0
     assert seen == [
         (client_windows.command(client_adapter.WORKSPACE), client_adapter.WORKSPACE)
     ]
@@ -207,10 +219,32 @@ def test_windows_test_runs_the_requested_crates_under_wine(
     monkeypatch.setattr(windows_cross, "wine_executable", lambda: wine)
     monkeypatch.setattr(windows_cross, "wine_prefix", lambda: prefix)
     monkeypatch.delenv("IGNITE_RESULTS", raising=False)
-    assert client_adapter.main(["client-windows-test", "list"]) == 0
-    assert {
-        json.loads(line)["check"] for line in capsys.readouterr().out.splitlines()
-    } == {f"client-windows-test:{crate}" for crate in client_windows.TEST_CRATES}
+    assert client_windows.main(["client-windows-test", "list"]) == 0
+    listed_checks = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert {item["check"] for item in listed_checks} == {
+        f"client-windows-test:{crate}" for crate in client_windows.TEST_CRATES
+    }
+    assert all(
+        item["digest"] == item["check"].split(":", 1)[1] for item in listed_checks
+    )
+    by_check = {item["check"]: item["inputs"] for item in listed_checks}
+    assert "engine/Cargo.lock" in by_check["client-windows-test:beryl_net"]
+    assert "data/card-store.tsv" not in by_check["client-windows-test:beryl_net"]
+    assert "data/card-store.tsv" not in by_check["client-windows-test:beryl_desktop"]
+    for crate in ("beryl_client", "beryl_host", "beryl_telemetry"):
+        assert "data/card-store.tsv" in by_check[f"client-windows-test:{crate}"]
+    assert (
+        "data/client/profiles/**" not in by_check["client-windows-test:beryl_telemetry"]
+    )
+    assert "client/test_data.rs" in by_check["client-windows-test:beryl_client"]
+    assert "client/test_profiles.rs" in by_check["client-windows-test:beryl_host"]
+    assert "client/test_scans.rs" in by_check["client-windows-test:beryl_host"]
+    assert (
+        "client/crates/beryl_client/include/beryl_client.h"
+        in by_check["client-windows-test:beryl_desktop"]
+    )
+
+    assert "crate-lib:beryl_record" in by_check["client-windows-test:beryl_client"]
 
     workspace: Path = client_adapter.WORKSPACE
     seen: list[tuple[str, object]] = []
@@ -251,7 +285,7 @@ def test_windows_test_runs_the_requested_crates_under_wine(
         "client-windows-test:beryl_telemetry",
         "client-windows-test:beryl_client",
     ]
-    assert client_adapter.main(["client-windows-test", "run", *checks]) == 1
+    assert client_windows.main(["client-windows-test", "run", *checks]) == 1
     assert seen == [
         ("beryl_net", workspace.parent / "engine"),
         ("beryl_telemetry", workspace),
