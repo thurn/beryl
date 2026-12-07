@@ -23,7 +23,7 @@ mod lifecycle_game;
 mod live;
 mod mana_in_response;
 mod mobile_settings;
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 mod native_crash;
 mod nav_game;
 mod offline_services;

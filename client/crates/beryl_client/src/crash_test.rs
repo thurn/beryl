@@ -7,7 +7,7 @@
 pub enum Fault {
     /// A write through a null pointer: a segmentation fault.
     Null,
-    /// `std::process::abort`.
+    /// The platform's C runtime abort.
     Abort,
     /// Unbounded recursion: a stack overflow.
     StackOverflow,
@@ -42,12 +42,30 @@ pub fn fault(fault: Fault) -> ! {
             }
             unreachable!("a write through a null pointer returned");
         }
+        #[cfg(not(windows))]
         Fault::Abort => std::process::abort(),
+        #[cfg(windows)]
+        Fault::Abort => crt_abort(),
         Fault::StackOverflow => {
             let depth = recurse(std::hint::black_box(0));
             unreachable!("unbounded recursion returned at depth {depth}");
         }
     }
+}
+
+/// The Windows crash handler catches the C runtime's `SIGABRT`. Rust's abort uses a fast fail
+/// that terminates the process before any in-process exception handler runs.
+#[cfg(windows)]
+#[expect(
+    unsafe_code,
+    reason = "the test deliberately calls the C runtime's abort"
+)]
+fn crt_abort() -> ! {
+    unsafe extern "C" {
+        fn abort() -> !;
+    }
+    // SAFETY: `abort` takes no arguments and never returns.
+    unsafe { abort() }
 }
 
 /// Calls itself until the stack runs out, keeping a frame's worth of data live on each call so

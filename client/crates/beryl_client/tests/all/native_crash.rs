@@ -1,4 +1,4 @@
-//! Native crashes on macOS and Linux: the built app, started with `--crash-test`, starts its
+//! Native crashes on desktop: the built app, started with `--crash-test`, starts its
 //! monitor, faults, and leaves one minidump in the spool with the build's commit, the platform
 //! and the install id; the uploader then posts it to the stub's minidump endpoint as a form.
 
@@ -68,7 +68,9 @@ fn stub() -> (String, mpsc::Receiver<Request>) {
 
 /// The data folder of an app whose home folder is `home`.
 fn data_of(home: &Path) -> PathBuf {
-    if cfg!(target_os = "linux") {
+    if cfg!(windows) {
+        home.join("ca.thurn.beryl")
+    } else if cfg!(target_os = "linux") {
         home.join(".local").join("share").join("ca.thurn.beryl")
     } else {
         home.join("Library")
@@ -87,7 +89,27 @@ fn crash(home: &Path, fault: &str, dsn: &str) -> Item {
         ..Settings::default()
     };
     beryl_client::settings::save(&data, settings, &beryl_client::settings::Unknown::new()).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_beryl"))
+    let built = Path::new(env!("CARGO_BIN_EXE_beryl"));
+    #[cfg(not(windows))]
+    let mut command = Command::new(built);
+    #[cfg(windows)]
+    let mut command = {
+        // The app must be able to start its own monitor from an installation path with spaces.
+        let executable = home.join("Beryl Crash Test.exe");
+        if std::fs::hard_link(built, &executable).is_err() {
+            std::fs::copy(built, &executable).unwrap();
+        }
+        let sockets = home.join("Socket Folder");
+        std::fs::create_dir(&sockets).unwrap();
+        let mut command = Command::new(executable);
+        command
+            .env("APPDATA", home)
+            .env("LOCALAPPDATA", home)
+            .env("TMP", &sockets)
+            .env("TEMP", &sockets);
+        command
+    };
+    let output = command
         .args(["--crash-test", fault])
         .env("HOME", home)
         .env_remove("XDG_DATA_HOME")
@@ -160,14 +182,29 @@ fn a_fault_leaves_one_minidump_that_the_uploader_posts_as_a_form() {
 }
 
 #[test]
-fn an_abort_and_a_stack_overflow_each_leave_a_minidump() {
-    for fault in ["abort", "stack-overflow"] {
-        let home = tempfile::tempdir().unwrap();
-        // Nothing listens: the item stays in the spool.
-        let item = crash(home.path(), fault, "http://key@127.0.0.1:9/1");
-        assert!(
-            item.body.starts_with(b"MDMP"),
-            "{fault}: a minidump's signature"
+fn an_abort_leaves_a_minidump() {
+    assert_minidump("abort");
+}
+
+#[test]
+fn a_stack_overflow_leaves_a_minidump() {
+    #[cfg(windows)]
+    if beryl_net::under_wine() {
+        println!(
+            "skipping a_stack_overflow_leaves_a_minidump: Wine does not reserve \
+             SetThreadStackGuarantee space for a STATUS_STACK_OVERFLOW vectored exception handler"
         );
+        return;
     }
+    assert_minidump("stack-overflow");
+}
+
+fn assert_minidump(fault: &str) {
+    let home = tempfile::tempdir().unwrap();
+    // Nothing listens, so the item stays in the spool.
+    let item = crash(home.path(), fault, "http://key@127.0.0.1:9/1");
+    assert!(
+        item.body.starts_with(b"MDMP"),
+        "{fault}: a minidump's signature"
+    );
 }

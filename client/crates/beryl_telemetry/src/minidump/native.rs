@@ -1,7 +1,12 @@
 //! The two halves of native crash capture on desktop platforms: the crash handler the app
 //! attaches ([`Watch`]), and the monitor process that writes the dump ([`serve`]).
 
+#[cfg(windows)]
+mod windows;
+
 use std::fs::File;
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -23,14 +28,49 @@ const CONNECT_WAIT: Duration = Duration::from_secs(5);
 /// How often the monitor checks that its app is still there.
 const WATCH_INTERVAL: Duration = Duration::from_millis(500);
 
+/// Windows `CREATE_NO_WINDOW` process creation flag, so starting the monitor never flashes a
+/// console window. Checked at compile time against `windows_sys` on Windows.
+#[cfg_attr(
+    not(any(windows, test)),
+    expect(dead_code, reason = "used on Windows and in unit tests")
+)]
+const MONITOR_CREATION_FLAGS: u32 = 0x0800_0000;
+
+/// Windows `STATUS_STACK_OVERFLOW` exception code. Checked at compile time against `windows_sys`
+/// on Windows.
+#[cfg_attr(
+    not(any(windows, test)),
+    expect(dead_code, reason = "used on Windows and in unit tests")
+)]
+const STACK_OVERFLOW_EXCEPTION: i32 = 0xC000_00FDu32.cast_signed();
+
+/// Stack reserve requested via `SetThreadStackGuarantee` on Windows so the stack-overflow
+/// exception handler has enough stack space to ask the monitor for a dump.
+#[cfg_attr(
+    not(any(windows, test)),
+    expect(dead_code, reason = "used on Windows and in unit tests")
+)]
+const STACK_OVERFLOW_GUARANTEE_BYTES: u32 = 64 * 1024;
+
+/// Whether a Windows exception code is handled by the dedicated stack-overflow filter rather than
+/// falling through to the shared crash handler.
+#[cfg_attr(
+    not(any(windows, test)),
+    expect(dead_code, reason = "used on Windows and in unit tests")
+)]
+const fn is_stack_overflow_exception(code: i32) -> bool {
+    code == STACK_OVERFLOW_EXCEPTION
+}
+
 /// The app's side: the crash handler and its connection to the monitor. Dropping it detaches
 /// the handler and closes the connection, after which the monitor exits.
 pub struct Watch {
-    // Fields drop in this order: the handler detaches before the connection closes.
+    // The handlers detach and the monitor's stdin closes before the connection closes.
+    #[cfg(windows)]
+    _stack_overflow: Option<windows::StackOverflow>,
     _handler: CrashHandler,
-    client: Arc<Client>,
-    /// Held so that the monitor is not reaped early; it exits by itself.
     _monitor: Child,
+    client: Arc<Client>,
     journal: Journal,
 }
 
@@ -80,34 +120,50 @@ impl Telemetry {
     }
 }
 
+fn monitor_command(executable: &Path, socket: &Path) -> Command {
+    let mut command = Command::new(executable);
+    command.arg(MONITOR_FLAG).arg(socket).stdout(Stdio::null());
+    #[cfg(not(windows))]
+    command.stdin(Stdio::null());
+    #[cfg(windows)]
+    command
+        .stdin(Stdio::piped())
+        .creation_flags(MONITOR_CREATION_FLAGS);
+    command
+}
+
 fn start(executable: &Path, state: &MonitorState, journal: Journal) -> Result<Watch, String> {
     let socket = socket_path();
-    let mut monitor = Command::new(executable)
-        .arg(MONITOR_FLAG)
-        .arg(&socket)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
+    let mut monitor = monitor_command(executable, &socket)
         .spawn()
         .map_err(|error| format!("the monitor could not be started: {error}"))?;
-    let connected = connect(&socket, &mut monitor).and_then(|client| {
-        let client = Arc::new(client);
-        send(&client, state)?;
-        let handler = attach(Arc::clone(&client))?;
-        Ok((handler, client))
-    });
-    match connected {
-        Ok((handler, client)) => Ok(Watch {
-            _handler: handler,
-            client,
-            _monitor: monitor,
-            journal,
-        }),
-        Err(error) => {
-            let _ = monitor.kill();
-            let _ = monitor.wait();
-            Err(error)
-        }
-    }
+    let client =
+        Arc::new(connect(&socket, &mut monitor).inspect_err(|_| stop_monitor(&mut monitor))?);
+    let handler = send(&client, state)
+        .and_then(|()| attach(Arc::clone(&client)))
+        .inspect_err(|_| stop_monitor(&mut monitor))?;
+    Ok(Watch {
+        #[cfg(windows)]
+        _stack_overflow: windows::StackOverflow::attach(&client)
+            .inspect_err(|error| {
+                journal(
+                    Level::Warn,
+                    "the stack overflow filter could not be installed",
+                    json!({ "error": error.to_string() }),
+                );
+            })
+            .ok(),
+        _handler: handler,
+        _monitor: monitor,
+        client,
+        journal,
+    })
+}
+
+/// Stops a monitor that failed to initialize before the socket is dropped.
+fn stop_monitor(monitor: &mut Child) {
+    let _ = monitor.kill();
+    let _ = monitor.wait();
 }
 
 /// Connects to the monitor at `socket`, waiting up to [`CONNECT_WAIT`] for it to listen.
@@ -149,6 +205,7 @@ fn attach(client: Arc<Client>) -> Result<CrashHandler, String> {
         make_crash_event(move |context: &crash_handler::CrashContext| {
             // On macOS the dump request travels by a Mach port and the messages by the socket,
             // unsynchronized: the ping makes the monitor read the latest state first.
+            #[cfg(target_os = "macos")]
             let _ = client.ping();
             CrashEventResult::Handled(client.request_dump(context).is_ok())
         })
@@ -175,6 +232,18 @@ pub fn serve(socket: &Path) -> Result<(), String> {
     let ready = Arc::clone(&monitor.ready);
     let stop = Arc::clone(&shutdown);
     std::thread::spawn(move || watchdog(&ready, &stop));
+    #[cfg(windows)]
+    {
+        use std::io::Read as _;
+
+        // An abrupt exit can leave the socket's disconnect unreported. The app holds the
+        // write end of our stdin pipe, so a read returns when the app goes away.
+        let stop = Arc::clone(&shutdown);
+        std::thread::spawn(move || {
+            let _ = std::io::stdin().read(&mut [0]);
+            stop.store(true, Ordering::Release);
+        });
+    }
     let ran = server.run(Box::new(monitor), &shutdown, None);
     let _ = std::fs::remove_file(socket);
     ran.map_err(|error| format!("the crash monitor failed: {error}"))
@@ -296,5 +365,32 @@ impl ServerHandler for Monitor {
         } else {
             LoopAction::Continue
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::OsStr;
+
+    use super::*;
+
+    #[test]
+    fn stack_overflow_filter_matches_only_status_stack_overflow() {
+        let access_violation = 0xC000_0005u32.cast_signed();
+        assert!(is_stack_overflow_exception(STACK_OVERFLOW_EXCEPTION));
+        assert!(!is_stack_overflow_exception(access_violation));
+        assert!(!is_stack_overflow_exception(0));
+        assert_eq!(STACK_OVERFLOW_GUARANTEE_BYTES, 64 * 1024);
+    }
+
+    #[test]
+    fn monitor_command_preserves_paths_with_spaces_and_uses_no_window_flag() {
+        assert_eq!(MONITOR_CREATION_FLAGS, 0x0800_0000);
+        let executable = Path::new("C:\\Program Files\\Beryl\\Beryl Crash Test.exe");
+        let socket = Path::new("C:\\Users\\Temp Folder\\beryl-crash-1.sock");
+        let command = monitor_command(executable, socket);
+        assert_eq!(command.get_program(), executable.as_os_str());
+        let args: Vec<&OsStr> = command.get_args().collect();
+        assert_eq!(args, [OsStr::new(MONITOR_FLAG), socket.as_os_str()]);
     }
 }
