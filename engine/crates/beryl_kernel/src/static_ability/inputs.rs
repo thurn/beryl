@@ -3,12 +3,15 @@
 //!
 //! Implements: none. Classifies which non-battlefield changes mark the layer results stale.
 
-use beryl_card::{Condition, Face, LentFrom, Modification, Objects};
+use beryl_card::{Amount, CounterKind, Face, LentFrom, Modification, Objects};
 
-use super::{
-    Counted, asks_turn, compares, condition_reads_filter, mentions_counter, mentions_tapped,
-    reads_graveyards, state_condition,
-};
+use crate::layout::Layout;
+use crate::state::State;
+use crate::table::GameTable;
+
+use super::condition::inputs_read;
+use super::mentions::{mentions_counter, mentions_tapped};
+use super::{GraveyardScope, reads_counters, state_condition};
 
 /// What a face's static abilities read as the layers apply that no layer writes, one bit
 /// each: the layer results are stale when one of these changes while a permanent on the
@@ -69,7 +72,7 @@ impl Inputs {
         let mut inputs = Inputs::NONE;
         for spec in face.abilities.iter().filter_map(beryl_card::Ability::layer) {
             if let Some(condition) = &spec.condition {
-                inputs = inputs.union(Inputs::read_by(condition));
+                inputs = inputs.union(inputs_read(condition));
             }
             let graveyards = spec.modifications.iter().any(|m| {
                 m.pt_amounts().is_some_and(|(power, toughness)| {
@@ -98,39 +101,9 @@ impl Inputs {
             }
         }
         for condition in face.abilities.iter().filter_map(state_condition) {
-            inputs = inputs.union(Inputs::read_by(condition));
+            inputs = inputs.union(inputs_read(condition));
         }
         inputs
-    }
-
-    /// What `condition`, an "as long as" or a state trigger's condition, reads that no layer
-    /// writes.
-    fn read_by(condition: &Condition) -> Inputs {
-        let compared = |read: fn(&Counted) -> bool| compares(condition, &read);
-        [
-            (
-                compared(|n| matches!(n, Counted::Counters(_))),
-                Inputs::COUNTERS,
-            ),
-            (compared(|n| matches!(n, Counted::Life(_))), Inputs::LIFE),
-            (compared(|n| matches!(n, Counted::Hand)), Inputs::HAND),
-            (
-                compared(|n| matches!(n, Counted::GraveyardTypes(_))),
-                Inputs::GRAVEYARDS,
-            ),
-            (
-                condition_reads_filter(condition, mentions_tapped),
-                Inputs::TAPPED,
-            ),
-            (
-                condition_reads_filter(condition, mentions_counter),
-                Inputs::ANY_COUNTERS,
-            ),
-            (asks_turn(condition), Inputs::TURN),
-        ]
-        .into_iter()
-        .filter(|&(reads, _)| reads)
-        .fold(Inputs::NONE, |inputs, (_, input)| inputs.union(input))
     }
 }
 
@@ -143,4 +116,84 @@ fn affected_mentions(affected: Objects, mentions: fn(beryl_card::Filter) -> bool
         affected,
         Objects::Other(&Objects::All { filter, .. }) if mentions(filter)
     )
+}
+
+/// Whether the layers' reading of `amount` counts cards in graveyards.
+fn reads_graveyards(amount: &Amount) -> bool {
+    match amount {
+        Amount::CardTypesAmong(objects) => GraveyardScope::of(objects).is_some(),
+        Amount::Times(_, amount) | Amount::Plus(_, amount) | Amount::Half { of: amount, .. } => {
+            reads_graveyards(amount)
+        }
+        Amount::Fixed(_)
+        | Amount::X
+        | Amount::ThatMany
+        | Amount::Carried
+        | Amount::ThoseOf(_)
+        | Amount::Count(_)
+        | Amount::Power(_)
+        | Amount::Toughness(_)
+        | Amount::ManaValue(_)
+        | Amount::Counters(..)
+        | Amount::PlayerCounters(..)
+        | Amount::Life(_)
+        | Amount::Most(..)
+        | Amount::PlayersWho(..)
+        | Amount::Devotion { .. }
+        | Amount::If { .. }
+        | Amount::SpellsCast(_)
+        | Amount::CardsDrawn(_)
+        | Amount::SpellsCastBefore
+        | Amount::ColorsSpent => false,
+    }
+}
+
+impl<L: Layout> State<L> {
+    /// Whether a change in the number of `kind` counters on the object in `slot` can change
+    /// a layer result, so that the counter mutators mark the results stale
+    /// ([`State::add_counters`]). Only +1/+1 and -1/-1 counters modify power and toughness
+    /// (see [CR 613.4c]): "Effects and counters that modify power and/or toughness ... are
+    /// applied". Keyword counters add abilities in layer 6 (see CR 613.1f). Other counters
+    /// matter when an ability filters by counters ([`Inputs::ANY_COUNTERS`]), or when their
+    /// own permanent has an "as long as" that compares their kind ([`Inputs::COUNTERS`]).
+    ///
+    /// A state trigger's condition that compares the kind counts as such an "as long as"
+    /// ([`super::watched`]).
+    ///
+    /// [CR 613.4c]: https://yawgatog.com/resources/magic-rules/#R6134c
+    #[inline]
+    pub fn layers_read_counters(&self, t: &GameTable, slot: L::Slot, kind: CounterKind) -> bool {
+        matches!(kind, CounterKind::PlusOne | CounterKind::MinusOne)
+            || !self.object(slot).on_battlefield()
+            || self.layer_inputs.contains(Inputs::ANY_COUNTERS)
+            || (self.layer_inputs.contains(Inputs::COUNTERS)
+                && ((t.can(crate::table::Capability::KeywordCounters)
+                    && kind.keywords() != beryl_card::Keywords::NONE)
+                    || self.definition(slot).face(t).abilities.iter().any(|a| {
+                        a.layer()
+                            .and_then(|spec| spec.condition.as_ref())
+                            .or_else(|| state_condition(a))
+                            .is_some_and(|condition| reads_counters(condition, kind))
+                    })))
+    }
+
+    /// Whether a card moving into or out of a graveyard can change a layer result: whether
+    /// a permanent on the battlefield counts the cards in graveyards
+    /// ([`Inputs::GRAVEYARDS`]).
+    #[inline]
+    pub(crate) fn layers_read_graveyards(&self) -> bool {
+        self.layer_inputs.contains(Inputs::GRAVEYARDS)
+    }
+
+    /// Whether a card moving into or out of a hand can change a layer result.
+    pub(crate) fn layers_read_hands(&self) -> bool {
+        self.layer_inputs.contains(Inputs::HAND)
+    }
+
+    /// Whether a card joining or leaving the cards exiled with a permanent can change a layer
+    /// result ([`Inputs::LINKED`]).
+    #[inline]
+    pub(crate) fn layers_read_linked(&self) -> bool {
+        self.layer_inputs.contains(Inputs::LINKED)
+    }
 }

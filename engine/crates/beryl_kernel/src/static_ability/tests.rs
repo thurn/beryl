@@ -1,8 +1,12 @@
 use beryl_card::{
-    CastingKind, Comparison, Face, Filter, Keywords, Modification, Players, SpecIx, Types, Zone,
+    Amount, CardDef, CastingKind, Comparison, Condition, CounterKind, Face, Filter, Keywords,
+    LayerSpec, Modification, Objects, Players, SpecIx, Types, Zone,
 };
 
-use super::*;
+use super::{
+    GraveyardScope, Inputs, LayerResults, Unapplied, applied, check, holds, reads_counters,
+    reads_results, shared, state_condition, watched,
+};
 
 const GAINS_FLYING: Modification = Modification::AddKeywords(Keywords::FLYING);
 
@@ -291,7 +295,6 @@ fn large_life_and_counters_compare_in_i64() {
     use crate::state::State;
     use crate::table::{CardTable, GameTable};
     use beryl_card::definition::Shape;
-    use beryl_card::{CardDef, CounterKind};
 
     struct You(Seat);
     impl LayerResults for You {
