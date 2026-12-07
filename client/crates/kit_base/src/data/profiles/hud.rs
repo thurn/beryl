@@ -372,8 +372,8 @@ impl Inspector {
         };
         let chosen = search
             .try_width_range(sides, least_width, narrow_step)
-            .or_else(|| search.try_vertical(sides, least_width, narrow_step))
             .or_else(|| search.try_narrow(sides, least_width, floor_width, narrow_step))
+            .or_else(|| search.try_vertical(sides, least_width, narrow_step))
             .or_else(|| search.try_vertical(sides, floor_width, narrow_step));
         let (place, on_left) = chosen.unwrap_or_else(|| {
             search.best.map_or(
