@@ -15,8 +15,8 @@ use beryl_cards::names::{
     TRINKET_MAGE,
 };
 use beryl_engine::{
-    CardTable, Choice, Decision, DecisionKind, Layout, OPTIONS, Observation, Opt, Replay, Scratch,
-    Seat, Slot, SlotId as _, Small, Step, TurnStep, apply, next,
+    CardTable, Choice, Decision, DecisionKind, Large, LargeSlot, Layout, OPTIONS, Observation, Opt,
+    Replay, Scratch, Seat, Slot, SlotId as _, Small, Step, TurnStep, apply, next,
 };
 use beryl_scenario::{P0, P1, Permanent, Scenario};
 use beryl_search::{Agent, AgentDecision};
@@ -512,4 +512,74 @@ fn a_color_is_chosen_from_its_catalog() {
     };
     assert_eq!(run.answer(&state, &d), Some(Choice(1)), "blue");
     assert_eq!(run.rest(), None, "one pick");
+}
+
+#[test]
+fn an_amount_above_255_is_divided_among_recipients() {
+    let (table, small_state) = position(&RECIPIENTS);
+    let state: beryl_engine::State<Large> = small_state.widen();
+    let mut among = beryl_engine::Bitboard::<LargeSlot>::default();
+    for &s in state.battlefield() {
+        among.insert(s);
+    }
+    let offered = vec![Opt::Number(1), Opt::Number(260), Opt::Number(298)];
+    let prompt = Prompt::new(Purpose::DivideDamage).count(300).most(300);
+    let d = Decision::<Large>::options(Seat::P0, DecisionKind::ChooseObject, offered, prompt)
+        .about(among);
+    let view = player_view(
+        &table,
+        Observation::new(&state, Seat::P0),
+        Moment::Deciding(
+            DecisionId {
+                session: play::SESSION,
+                seq: 1,
+            },
+            &d,
+            None,
+        ),
+        StopsSetting::EXACT,
+        &[],
+    );
+    let mut held = Held::opening(&view, &state, &table, Some(&d)).expect("a held prompt");
+    let [a, b, _c] = held.view().about[..] else {
+        panic!("three recipients");
+    };
+    let state_of = |held: &Held| crate::common::english_view(held.view());
+    assert!(matches!(
+        held.click(
+            &state,
+            &table,
+            Some(&d),
+            Click::Number {
+                n: 260,
+                on: Some(card(a)),
+            },
+        ),
+        Clicked::Changed
+    ));
+    assert!(
+        state_of(&held).contains("divide 300, 38 left:"),
+        "{}",
+        state_of(&held)
+    );
+    assert!(matches!(
+        held.click(
+            &state,
+            &table,
+            Some(&d),
+            Click::Number {
+                n: 39,
+                on: Some(card(b)),
+            },
+        ),
+        Clicked::Changed
+    ));
+    let Clicked::Answers(mut forced) = held.click(&state, &table, Some(&d), CONFIRM) else {
+        panic!("the button answers");
+    };
+    assert_eq!(
+        forced.answer(&state, &d),
+        Some(Choice(1)),
+        "the number 260 on the first recipient"
+    );
 }

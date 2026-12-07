@@ -72,7 +72,7 @@ pub struct Described {
     /// Where the candidate taken stood among those that do alike, in the order of the
     /// battlefield or its graveyard, since version 6: two permanents alike to one answer can
     /// differ to the answers after it, as two triggers that target one of them or both.
-    pub nth: Option<u8>,
+    pub nth: Option<u16>,
 }
 
 /// A [`Chosen`] as a file holds it: a bare index (version 1) or the whole description.
@@ -110,7 +110,7 @@ enum ChosenFile {
         kind_before_v10: Option<KindBeforeV10>,
         act: Act,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        nth: Option<u8>,
+        nth: Option<u16>,
     },
 }
 
@@ -200,7 +200,7 @@ impl Chosen {
             .collect();
         let nth = in_order(s, d, alike)
             .and_then(|alike| alike.iter().position(|&other| other == c))
-            .map(|i| u8::try_from(i).expect("a decision has under 256 candidates"));
+            .map(|i| u16::try_from(i).expect("a decision has under 65536 candidates"));
         Chosen {
             index: c.0,
             continuation: false,

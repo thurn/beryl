@@ -27,9 +27,9 @@ use crate::script::{Mark, Subject};
 pub(crate) struct Divide {
     purpose: Purpose,
     /// What there is to give out among the recipients.
-    total: u8,
+    total: u64,
     /// The least a recipient may be given.
-    least: u8,
+    least: u64,
     /// Each recipient and its share, in the order the engine asks for them.
     shares: Vec<Share>,
     /// The recipients the viewer controls.
@@ -55,14 +55,14 @@ impl Divide {
             Subject::Ability { .. } => false,
         };
         let offered = (decision.candidates.iter()).filter_map(|c| match c.option {
-            Candidate::Number { n } => u8::try_from(n).ok(),
+            Candidate::Number { n } => Some(n),
             _ => None,
         });
         let (least, most) = (offered.clone().min()?, offered.max()?);
         let (total, shares) = if let ShapeBody::Divide { total, shares, .. } = &prompt.body {
             (*total, shares.clone())
         } else {
-            let others = u8::try_from(prompt.about.len().checked_sub(1)?).ok()?;
+            let others = u64::try_from(prompt.about.len().checked_sub(1)?).ok()?;
             let total = most.checked_add(least.checked_mul(others)?)?;
             let shares = prompt
                 .about
@@ -90,17 +90,14 @@ impl Divide {
     }
 
     /// How much is not yet given out.
-    fn left(&self) -> u8 {
-        let given: u8 = self.shares.iter().map(|share| share.amount).sum();
+    fn left(&self) -> u64 {
+        let given: u64 = self.shares.iter().map(|share| share.amount).sum();
         self.total - given
     }
 
     pub(crate) fn click(&mut self, click: Click) -> Clicked {
         match click {
             Click::Number { n, on: Some(on) } => {
-                let Ok(n) = u8::try_from(n) else {
-                    return Clicked::Same;
-                };
                 let left = self.left();
                 let Some(share) = self.shares.iter_mut().find(|share| share.on == on) else {
                     return Clicked::Same;
@@ -121,13 +118,19 @@ impl Divide {
 
     /// Answers only the shares for which the engine offers a choice.
     fn run(&self) -> Run {
-        let mut remaining = usize::from(self.total);
+        let mut remaining = self.total;
         let steps = self.shares.iter().enumerate().map_while(|(index, share)| {
-            let targets = self.shares.len() - index;
-            if index > 0 && (targets == 1 || remaining == targets * usize::from(self.least)) {
+            let targets = u64::try_from(self.shares.len() - index).ok()?;
+            if index > 0
+                && (targets == 1
+                    || self
+                        .least
+                        .checked_mul(targets)
+                        .is_some_and(|min| remaining == min))
+            {
                 return None;
             }
-            remaining -= usize::from(share.amount);
+            remaining -= share.amount;
             Some(Step::One(Part::Pick, Want::Number(share.amount)))
         });
         Run::new(self.purpose, steps)

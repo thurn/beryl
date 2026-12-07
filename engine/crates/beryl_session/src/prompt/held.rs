@@ -391,7 +391,7 @@ pub(crate) enum Step {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Want {
     /// This number: a count of targets.
-    Number(u8),
+    Number(u64),
     /// No more picks.
     Done,
     /// Yes or no.
@@ -559,7 +559,9 @@ impl Step {
             {
                 None
             }
-            Step::One(_, Want::Number(n)) => position(Opt::Number(L::Count::from(*n))),
+            Step::One(_, Want::Number(n)) => {
+                beryl_engine::Number::try_from_u64(*n).and_then(|n| position(Opt::Number(n)))
+            }
             Step::One(_, Want::Done) => position(Opt::Done),
             Step::One(_, Want::Yes) => position(Opt::Yes),
             Step::One(_, Want::No) => position(Opt::No),

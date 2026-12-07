@@ -263,8 +263,8 @@ pub enum Candidate {
     Attack {
         slot: ObjectId,
     },
-    /// Attack with the creature in `slot` and every other creature interchangeable with it.
-    /// Offered only to an agent's seat, never to a human's.
+    /// Attack with the creature in `slot` and every other creature interchangeable with it, such
+    /// as stacked tokens.
     AttackAll {
         slot: ObjectId,
     },

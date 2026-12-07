@@ -89,8 +89,8 @@ pub(crate) fn prompt_view<L: Layout>(
     if d.prompt.purpose == Purpose::DivideDamage
         && let Some(targets) = division_targets(obs)
     {
-        let total = u8::try_from(d.prompt.count).unwrap_or(u8::MAX);
-        let used = u8::try_from(targets.len()).expect("a byte counts the targets");
+        let total = u64::from(d.prompt.count);
+        let used = u64::try_from(targets.len()).expect("target count fits u64");
         view.about = targets
             .iter()
             .filter_map(|target| match *target {

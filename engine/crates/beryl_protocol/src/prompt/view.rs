@@ -366,9 +366,9 @@ pub enum ShapeBody {
     },
     /// An amount divided among recipients.
     Divide {
-        total: u8,
+        total: u64,
         /// How much of it is not yet given out.
-        left: u8,
+        left: u64,
         shares: Vec<Share>,
     },
     /// A cost paid with permanents: the marks say which are picked to pay (`paying`), which
@@ -479,7 +479,7 @@ pub struct Pile {
 #[serde(rename_all = "camelCase")]
 pub struct Share {
     pub on: Subject,
-    pub amount: u8,
+    pub amount: u64,
 }
 
 /// An object and what it is aimed at: an attacker and the player or planeswalker it attacks,

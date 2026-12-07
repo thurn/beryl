@@ -233,11 +233,37 @@ fn class_levels_and_solved_cases_survive_checkpoint_recovery() {
     let saved = Checkpoint::of(&table, &initial);
     let serialized = serde_json::to_string(&saved).unwrap();
     let loaded: Checkpoint = serde_json::from_str(&serialized).unwrap();
-    let mut recovered = State::deal(&table, 5, Profile::EXACT).unwrap();
+    let mut recovered = State::<beryl_engine::Small>::deal(&table, 5, Profile::EXACT).unwrap();
     loaded.arrange(&table, &mut recovered, 5).unwrap();
 
     let captured = Checkpoint::of(&table, &recovered);
     assert_eq!(captured.battlefield, saved.battlefield);
     assert_eq!(captured.battlefield[0].class_level, Some(3));
     assert!(captured.battlefield[1].solved);
+}
+
+#[test]
+fn arrange_preserves_more_than_255_player_counters_on_large_state() {
+    use beryl_engine::state::CounterKind;
+    use beryl_engine::{Format, GameTable, Large, Profile, Small, State};
+
+    let table = GameTable::new(Format::CONSTRUCTED, &CARDS, [WU_CONTROL, WU_CONTROL]).unwrap();
+    let mut initial: State<Large> = State::<Small>::deal(&table, 5, Profile::EXACT)
+        .unwrap()
+        .widen();
+    initial
+        .add_player_counters(Seat::P0, CounterKind::Energy, 300)
+        .unwrap();
+
+    let mut saved = Checkpoint::of(&table, &initial);
+    saved.turn = 1;
+    let serialized = serde_json::to_string(&saved).unwrap();
+    let loaded: Checkpoint = serde_json::from_str(&serialized).unwrap();
+    let mut recovered: State<Large> = State::<Small>::deal(&table, 5, Profile::EXACT)
+        .unwrap()
+        .widen();
+    loaded.arrange(&table, &mut recovered, 5).unwrap();
+
+    let energy: Vec<_> = recovered.player_counters(Seat::P0).collect();
+    assert_eq!(energy, vec![(CounterKind::Energy, 300)]);
 }

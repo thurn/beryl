@@ -63,7 +63,7 @@ pub(super) fn view(prompt: &PromptView, input: &HudIn, bar: Element) -> Element 
 /// On windows shorter than `size::SHORT_WINDOW_HEIGHT`, cards narrow enough that the default
 /// offset leaves too little room on the left for a press target, so shift the column closer
 /// to the card's right edge without moving taller windows.
-fn share_control(share: Share, left: u8, input: &HudIn) -> Option<Vec<Element>> {
+fn share_control(share: Share, left: u64, input: &HudIn) -> Option<Vec<Element>> {
     let Subject::Object { slot } = share.on else {
         return None;
     };
@@ -98,7 +98,7 @@ fn share_control(share: Share, left: u8, input: &HudIn) -> Option<Vec<Element>> 
 /// table, where the prompt bar is.
 fn edge_share(
     share: Share,
-    left: u8,
+    left: u64,
     input: &HudIn,
     (safe, side): (Slot, Option<Slot>),
     steppers: &mut Vec<Rect>,
@@ -299,18 +299,15 @@ fn occupied(pill: bool) -> Vec<kit_scene::NodeQuery> {
 /// The buttons `side` points across that give the share one more and take one away, each
 /// sending the session `Click::Number` with the share it asks for. One more cannot be given
 /// when nothing is left, nor one taken from nothing, as the web's `Shares` disables them.
-fn steps(Share { on, amount }: Share, left: u8, side: f32, words: &Words) -> (Element, Element) {
-    let step = |icon, name: &str, to: Option<u8>| {
+fn steps(Share { on, amount }: Share, left: u64, side: f32, words: &Words) -> (Element, Element) {
+    let step = |icon, name: &str, to: Option<u64>| {
         let button = icon_button(icon, name)
             .width(side)
             .height(side)
             .radius(side / 2.0)
             .enabled(to.is_some());
         match to {
-            Some(n) => button.on_press(Divide::message(Click::Number {
-                n: u64::from(n),
-                on: Some(on),
-            })),
+            Some(n) => button.on_press(Divide::message(Click::Number { n, on: Some(on) })),
             None => button,
         }
     };
@@ -329,7 +326,7 @@ fn steps(Share { on, amount }: Share, left: u8, side: f32, words: &Words) -> (El
 }
 
 /// A recipient's share, on a panel.
-fn amount(amount: u8) -> Element {
+fn amount(amount: u64) -> Element {
     text(&amount.to_string())
         .style(type_style::TITLE)
         .text_align(TextAlign::Center)

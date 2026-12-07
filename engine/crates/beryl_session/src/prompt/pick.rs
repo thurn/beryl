@@ -601,7 +601,7 @@ impl Objects {
         let yes = |yes: bool| if yes { Want::Yes } else { Want::No };
         let opens = match &self.opens {
             Opens::Picks => None,
-            Opens::Count => Some(Step::One(Part::Count, Want::Number(count))),
+            Opens::Count => Some(Step::One(Part::Count, Want::Number(u64::from(count)))),
             Opens::Whether => Some(Step::One(Part::Whether, yes(count > 0))),
             Opens::Instead(_) => Some(Step::One(Part::Instead, yes(self.alone()))),
         };

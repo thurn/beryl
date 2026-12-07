@@ -20,10 +20,13 @@ use beryl_engine::query::Copiable;
 use beryl_engine::rng::SplitMix64;
 use beryl_engine::state::{Flag, Link, LinkKind, Memo};
 use beryl_engine::two_player::TwoPlayerSeat as _;
-use beryl_engine::{CardIx, GameTable, Layout, Seat, Small, State, Zone, ZoneKey};
+use beryl_engine::{
+    CardId as _, CardIx, GameTable, Layout, Number as _, Seat, State, Zone, ZoneKey,
+};
 use serde::{Deserialize, Serialize};
 
 mod counters;
+mod diff;
 
 pub use counters::{CounterName, PlayerCounter};
 
@@ -202,10 +205,13 @@ impl Exception {
     }
 
     /// The addition this names in the game of table `t`.
-    fn addition(&self, t: &GameTable) -> Result<Addition<CardIx>, String> {
-        let card = game_index(t, &self.card)?;
+    fn addition<C: beryl_engine::CardId>(&self, t: &GameTable) -> Result<Addition<C>, String> {
+        let ix = game_index(t, &self.card)?;
         let face = self.face.ix();
-        let lists = t.def(card).faces.get(usize::from(face.get()));
+        let lists = t.def(ix).faces.get(usize::from(face.get()));
+        let card = ix
+            .to::<C>()
+            .ok_or_else(|| format!("the game has no {}", self.card))?;
         let Some(except) = self.except else {
             return Ok(Addition::every_ability(card, face));
         };
@@ -315,7 +321,12 @@ impl Checkpoint {
     /// cards no player knows go in an order `seed` shuffles. Fails, saying why, where the
     /// game's decks cannot hold the board.
     #[allow(clippy::too_many_lines)] // A few lines per zone of the board, in order.
-    pub fn arrange(&self, t: &GameTable, s: &mut State<Small>, seed: u64) -> Result<(), String> {
+    pub fn arrange<L: Layout>(
+        &self,
+        t: &GameTable,
+        s: &mut State<L>,
+        seed: u64,
+    ) -> Result<(), String> {
         if self.outer.is_some() || self.elapsed.is_some() {
             return Err(
                 "a checkpoint with another game in its history needs its replay log".to_owned(),
@@ -325,16 +336,17 @@ impl Checkpoint {
         let full = |_| "a zone is full".to_owned();
         s.board().begin_before_turn(self.turn, seat(self.active)?);
         for (p, side) in Seat::BOTH.into_iter().zip(&self.players) {
-            s.board().set_life(p, side.life);
+            let life = L::Life::try_from_i64(i64::from(side.life)).ok_or("life out of range")?;
+            s.board().set_life(p, life);
             for counter in &side.counters {
-                let count = u8::try_from(counter.count).map_err(|_| "too many player counters")?;
+                let count = L::Count::try_from_u64(u64::from(counter.count))
+                    .ok_or("too many player counters")?;
                 s.add_player_counters(p, counter.kind.0, count)
                     .map_err(|_| "player counter store is full")?;
             }
             for name in &side.emblems {
-                s.board()
-                    .add_emblem(p, game_index(t, name)?)
-                    .map_err(full)?;
+                let card = game_index_for(t, name)?;
+                s.board().add_emblem(p, card).map_err(full)?;
             }
             let mut shown = side.shown.clone();
             for name in &side.hand {
@@ -362,7 +374,7 @@ impl Checkpoint {
                 .collect::<Result<Vec<_>, _>>()?;
             let slot = if b.token {
                 s.board()
-                    .place_token(owner, game_index(t, &b.card)?, b.face.ix(), &additions)
+                    .place_token(owner, game_index_for(t, &b.card)?, b.face.ix(), &additions)
                     .map_err(full)?
             } else {
                 let slot = from_library(t, s, owner, &b.card)?;
@@ -374,7 +386,7 @@ impl Checkpoint {
                 s.board().set_face(slot, b.face.ix());
             }
             if let Some(copied) = b.copy_of.as_deref().filter(|_| !b.token) {
-                let copied = Copiable::<Small>::of_card(game_index(t, copied)?);
+                let copied = Copiable::<L>::of_card(game_index_for(t, copied)?);
                 let values = additions
                     .iter()
                     .try_fold(copied.turned(t, b.face.ix()), |values, &a| {
@@ -389,11 +401,14 @@ impl Checkpoint {
             s.board().set_tapped(slot, b.tapped);
             s.board().set_sick(slot, b.sick);
             for c in &b.counters {
+                let count =
+                    L::Count::try_from_u64(u64::from(c.count)).ok_or("too many counters")?;
                 s.board()
-                    .set_counters(slot, c.kind.0, c.count)
+                    .set_counters(slot, c.kind.0, count)
                     .map_err(full)?;
             }
-            s.board().set_damage(slot, b.damage);
+            let damage = L::Count::try_from_u64(u64::from(b.damage)).ok_or("too much damage")?;
+            s.board().set_damage(slot, damage);
             if b.impending {
                 let impending = CastingKinds::NONE.with(CastingKind::Impending);
                 s.board()
@@ -482,7 +497,7 @@ impl Checkpoint {
     ///
     /// A rebuild restores each of these as recorded.
     pub fn difference(&self, t: &GameTable, replayed: &Checkpoint) -> Option<String> {
-        first_difference("", &self.canonical(t), &replayed.canonical(t))
+        diff::first_difference("", &self.canonical(t), &replayed.canonical(t))
     }
 
     /// This board as [`Checkpoint::difference`] compares it: without noncreature cards'
@@ -670,9 +685,9 @@ fn permanent<L: Layout>(
 
 /// Puts the cards left in `p`'s library in order, top first: those some player knows where
 /// `side` says, the rest as `seed` shuffles them.
-fn arrange_library(
+fn arrange_library<L: Layout>(
     t: &GameTable,
-    s: &mut State<Small>,
+    s: &mut State<L>,
     p: Seat,
     side: &Side,
     seed: u64,
@@ -724,12 +739,12 @@ fn arrange_library(
 }
 
 /// A slot of `player`'s library holding the card `name`.
-fn from_library(
+fn from_library<L: Layout>(
     t: &GameTable,
-    s: &State<Small>,
+    s: &State<L>,
     player: Seat,
     name: &str,
-) -> Result<beryl_engine::Slot, String> {
+) -> Result<L::Slot, String> {
     s.library(player)
         .iter()
         .copied()
@@ -743,52 +758,11 @@ fn game_index(t: &GameTable, name: &str) -> Result<CardIx, String> {
         .ok_or_else(|| format!("the game has no {name}"))
 }
 
-/// Where `b` first differs from `a`, at `path`: the first leaf that differs, or for lists of
-/// different lengths, what only one of them has.
-fn first_difference(path: &str, a: &serde_json::Value, b: &serde_json::Value) -> Option<String> {
-    use serde_json::Value;
-    match (a, b) {
-        (Value::Object(x), Value::Object(y)) => {
-            let mut keys: Vec<&String> = x.keys().chain(y.keys()).collect();
-            keys.sort();
-            keys.dedup();
-            keys.into_iter().find_map(|k| {
-                let null = Value::Null;
-                first_difference(
-                    &format!("{path}.{k}"),
-                    x.get(k).unwrap_or(&null),
-                    y.get(k).unwrap_or(&null),
-                )
-            })
-        }
-        (Value::Array(x), Value::Array(y)) if x.len() == y.len() => x
-            .iter()
-            .zip(y)
-            .enumerate()
-            .find_map(|(i, (a, b))| first_difference(&format!("{path}[{i}]"), a, b)),
-        (Value::Array(x), Value::Array(y)) => {
-            let only = |x: &[Value], y: &[Value]| {
-                let mut y = y.to_vec();
-                let mut only = Vec::new();
-                for v in x {
-                    match y.iter().position(|w| w == v) {
-                        Some(i) => {
-                            y.swap_remove(i);
-                        }
-                        None => only.push(v.to_string()),
-                    }
-                }
-                only.join(", ")
-            };
-            Some(format!(
-                "{path}: only the record has [{}], only the replay [{}]",
-                only(x, y),
-                only(y, x)
-            ))
-        }
-        _ if a == b => None,
-        _ => Some(format!("{path}: the record has {a}, the replay {b}")),
-    }
+/// The game index of the card or token `name` in layout card numbering `C`.
+fn game_index_for<C: beryl_engine::CardId>(t: &GameTable, name: &str) -> Result<C, String> {
+    game_index(t, name)?
+        .to::<C>()
+        .ok_or_else(|| format!("the game has no {name}"))
 }
 
 #[cfg(test)]
