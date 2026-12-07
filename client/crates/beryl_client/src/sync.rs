@@ -11,6 +11,7 @@
 //!
 //! It keeps no replays, ledger or bug reports, as `Live::new` keeps none without data folders.
 
+use std::cell::OnceCell;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use app_client::Input;
@@ -34,6 +35,9 @@ pub const BUDGET: Budget = Budget {
 /// for `take`, in the order the app's session thread would have sent it.
 pub struct SyncSession {
     live: Live,
+    /// A headless driver can ask for progress on every frame. The game only advances
+    /// during a command, so keep the position hash between commands.
+    progress: OnceCell<Option<Progress>>,
     /// Where `send` queues a command's reply, after the views the command emitted.
     replies: Sender<Input>,
     queued: Receiver<Input>,
@@ -68,6 +72,7 @@ impl SyncSession {
             .playing(start);
         let mut session = Self {
             live,
+            progress: OnceCell::new(),
             replies,
             queued,
         };
@@ -92,17 +97,19 @@ impl SyncSession {
     /// recorded. None with no game in progress, or once it has ended.
     #[must_use]
     pub fn progress(&self) -> Option<Progress> {
-        self.live.progress()
+        *self.progress.get_or_init(|| self.live.progress())
     }
 }
 
 /// `new` has already begun the session, so `begin` does nothing more.
 impl Session for SyncSession {
     fn run(&mut self, command: SessionCommand) -> Reply {
+        self.progress.take();
         self.live.run(command)
     }
 
     fn end(&mut self) {
+        self.progress.take();
         self.live.end();
     }
 }

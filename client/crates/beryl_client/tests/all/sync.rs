@@ -3,11 +3,14 @@
 //! decision, plays to the same end twice. A decision whose orange button is off, such as the
 //! discard to hand size, is answered by clicking the first card it marks as eligible.
 
+use app_client::command::{Reply, SessionCommand};
 use app_client::{Client, Config, Input};
 use beryl_client::session::Session;
 use beryl_client::sync::SyncSession;
+use beryl_protocol::ipc::ChooseRequest;
 use beryl_protocol::protocol::{DecisionId, PlayerView, Status};
 use beryl_protocol::script::{Mark, Subject};
+use beryl_session::CandidateIndex;
 use glam::Vec2;
 use kit_frame::frame::Role;
 use kit_ui::input::{
@@ -18,6 +21,39 @@ use kit_ui::input::{
 /// The ticks a decision may stay open, with the orange button pressed on each, before the
 /// first card it marks as eligible is clicked.
 const PATIENCE: u32 = 60;
+
+#[test]
+fn progress_follows_commands_and_clears_when_the_session_ends() {
+    let deck = beryl_protocol::DECKS[0].key;
+    let mut session = SyncSession::new(deck, "greedy", 7).expect("the deck is known");
+    let before = session.progress().expect("the game is in progress");
+    let decision = session
+        .take()
+        .into_iter()
+        .rev()
+        .find_map(|input| match input {
+            Input::Update(update) => match &update.view.status {
+                Status::Deciding { decision } => Some(decision.id),
+                _ => None,
+            },
+            _ => None,
+        })
+        .expect("the game starts with a decision");
+    assert_eq!(session.progress(), Some(before));
+    let reply = session.run(SessionCommand::Choose(ChooseRequest {
+        decision,
+        index: CandidateIndex(0),
+        continuation: None,
+    }));
+    assert!(matches!(
+        reply,
+        Reply::DecisionAction { result: Ok(()), .. }
+    ));
+    let after = session.progress().expect("the game is still in progress");
+    assert!(after.decisions > before.decisions);
+    session.end();
+    assert_eq!(session.progress(), None);
+}
 
 /// Clicks the middle of the card in `slot`, if the client draws it.
 fn click_card(client: &mut Client, now: u64, slot: u16) {
