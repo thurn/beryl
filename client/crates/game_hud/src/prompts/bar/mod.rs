@@ -74,7 +74,6 @@ impl Feature for PromptBar {
             candidates,
             cancellable,
             stops_right: question::stops_right(inputs.hud.profile),
-            log_open: inputs.hud.log_open,
         };
         ViewKey::new(inputs, details)
     }

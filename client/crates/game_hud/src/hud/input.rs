@@ -17,7 +17,6 @@ use kit_ui::widgets::Fields;
 
 /// The game view, playback state and UI state that the HUD reads.
 #[derive(Clone, Copy, Debug)]
-#[allow(clippy::struct_excessive_bools)]
 pub struct HudIn<'a> {
     pub data: &'a kit_base::data::Data,
     pub window: Window,
@@ -47,8 +46,6 @@ pub struct HudIn<'a> {
     pub fields: &'a Fields,
     /// Interface font-scale multiplier (`1.0` at 100%).
     pub font_scale: f32,
-    /// Whether the game log panel is open.
-    pub log_open: bool,
     /// Turns the messages in the view into text.
     pub words: &'a Words,
 }

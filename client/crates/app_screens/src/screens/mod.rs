@@ -114,8 +114,6 @@ pub struct ScreenIn<'a> {
     pub log_panel: Option<Rect>,
     /// Interface font-scale multiplier (`1.0` at 100%).
     pub font_scale: f32,
-    /// Whether the game log panel is open.
-    pub log_open: bool,
 }
 
 impl<'a> ScreenIn<'a> {
@@ -147,7 +145,6 @@ impl<'a> ScreenIn<'a> {
             log_panel: self.log_panel,
             fields: self.fields,
             font_scale: self.font_scale,
-            log_open: self.log_open,
             words: self.words,
         }
     }

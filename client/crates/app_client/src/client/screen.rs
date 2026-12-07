@@ -362,7 +362,6 @@ impl Client {
             log_panel,
             fields: self.layer.fields(),
             font_scale: self.settings.font_scale.factor(),
-            log_open: self.features.game_log_open(),
             words: &self.words,
         };
         let menu_face = context_menu::sheet_face(self.features.menu(), &hud);
@@ -420,7 +419,6 @@ impl Client {
             placement_scene: None,
             log_panel: self.open_log_panel(),
             font_scale: self.settings.font_scale.factor(),
-            log_open: self.features.game_log_open(),
             words: &self.words,
         }
     }
