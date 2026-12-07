@@ -221,26 +221,85 @@ def lines(
 # --- The scenario dump ---
 
 
+# Number of cached `beryl_scenario dump` JSON files kept per machine.
+DUMP_CACHE_LIMIT = 4
+
+
 def binary(repo: Path) -> Path:
     """The `beryl_scenario` binary the `engine-bins` build product makes."""
     return system.exe(repo / "engine" / "target" / "debug" / "beryl_scenario")
+
+
+def dump_cache_dir() -> Path:
+    """Where cached `beryl_scenario dump` outputs live, keyed by binary SHA-256."""
+    path = oracles.root() / "ignite" / "dumps"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _binary_digest(path: Path) -> str:
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def _prune_dump_cache(cache_dir: Path, keep: int = DUMP_CACHE_LIMIT) -> None:
+    files = sorted(
+        cache_dir.glob("*.json"),
+        key=lambda p: p.stat().st_mtime_ns if p.exists() else 0,
+        reverse=True,
+    )
+    for stale in files[keep:]:
+        try:
+            stale.unlink()
+        except OSError:
+            pass
 
 
 def dump(
     repo: Path, generated: int, seed: int | None = None
 ) -> list[dict[str, object]]:
     """The scenarios `beryl_scenario dump` writes, with the random ones of `generated` seeds
-    from `seed` on (from the binary's own first seed when None)."""
-    command = [str(binary(repo)), "dump"]
-    with tempfile.TemporaryDirectory(prefix="beryl-ignite-oracle-") as work:
-        path = Path(work) / "scenarios.json"
-        command += [str(path), "--generated", str(generated)]
-        if seed is not None:
-            command += ["--seed", str(seed)]
+    from `seed` on (from the binary's own first seed when None).
+
+    When `seed` is None, the dump is deterministic for a given `beryl_scenario` binary and
+    `generated` count, so its JSON is cached under `$BERYL_CACHE/oracles/ignite/dumps` keyed
+    by the binary's SHA-256 and reused across `list` and `run` invocations.
+    """
+    exe = binary(repo)
+    if seed is not None:
+        command = [str(exe), "dump"]
+        with tempfile.TemporaryDirectory(prefix="beryl-ignite-oracle-") as work:
+            path = Path(work) / "scenarios.json"
+            command += [str(path), "--generated", str(generated), "--seed", str(seed)]
+            done = subprocess.run(command, capture_output=True, text=True)
+            if done.returncode != 0:
+                raise RuntimeError(f"{' '.join(command)} failed:\n{done.stderr}")
+            return cast(list[dict[str, object]], json.loads(path.read_text()))
+
+    cache_dir = dump_cache_dir()
+    cached = cache_dir / f"{_binary_digest(exe)}-{generated}.json"
+    if cached.is_file():
+        try:
+            os.utime(cached, None)
+            return cast(list[dict[str, object]], json.loads(cached.read_text()))
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    fd, tmp_name = tempfile.mkstemp(prefix="dump-", suffix=".tmp", dir=cache_dir)
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        command = [str(exe), "dump", str(tmp_path), "--generated", str(generated)]
         done = subprocess.run(command, capture_output=True, text=True)
         if done.returncode != 0:
             raise RuntimeError(f"{' '.join(command)} failed:\n{done.stderr}")
-        return cast(list[dict[str, object]], json.loads(path.read_text()))
+        entries = cast(list[dict[str, object]], json.loads(tmp_path.read_text()))
+        os.replace(tmp_path, cached)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
+    _prune_dump_cache(cache_dir, DUMP_CACHE_LIMIT)
+    return entries
 
 
 def exported(entries: list[dict[str, object]]) -> dict[str, str]:

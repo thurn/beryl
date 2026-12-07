@@ -226,3 +226,176 @@ def test_a_random_scenario_lists_the_card_files_it_draws(tmp_path: Path) -> None
         ]
         # A card's own scenario names no inputs of its own.
         assert found[f"oracle:Trinket+Mage/finds+an+artifact/{engine}"] is None
+
+
+def test_dump_caches_by_binary_digest_and_prunes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo = tmp_path / "repo"
+    exe = repo / "engine" / "target" / "debug" / "beryl_scenario"
+    exe.parent.mkdir(parents=True)
+    exe.write_bytes(b"binary-v1")
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    monkeypatch.setattr(adapter, "binary", lambda _repo: exe)
+    monkeypatch.setattr(adapter, "dump_cache_dir", lambda: cache_dir)
+    monkeypatch.setattr(adapter, "DUMP_CACHE_LIMIT", 2)
+
+    calls: list[list[str]] = []
+
+    def fake_run(
+        cmd: list[str], capture_output: bool = False, text: bool = False
+    ) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        out_path = Path(cmd[2])
+        payload = [{"card": "Island", "name": f"call-{len(calls)}"}]
+        out_path.write_text(json.dumps(payload))
+        return subprocess.CompletedProcess[str](cmd, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    first = adapter.dump(repo, 100)
+    second = adapter.dump(repo, 100)
+    assert first == second == [{"card": "Island", "name": "call-1"}]
+    assert len(calls) == 1
+
+    # Explicit seed bypasses the regression cache.
+    seeded = adapter.dump(repo, 5, seed=42)
+    assert seeded == [{"card": "Island", "name": "call-2"}]
+    assert len(calls) == 2
+
+    # Updating the binary invalidates the cache and prunes past DUMP_CACHE_LIMIT.
+    exe.write_bytes(b"binary-v2")
+    third = adapter.dump(repo, 100)
+    assert third == [{"card": "Island", "name": "call-3"}]
+    exe.write_bytes(b"binary-v3")
+    fourth = adapter.dump(repo, 100)
+    assert fourth == [{"card": "Island", "name": "call-4"}]
+    assert len(calls) == 4
+    assert len(list(cache_dir.glob("*.json"))) == 2
+
+
+def test_compile_forge_harness_caches_until_source_changes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from beryl_tools import oracle_runner
+
+    java_home = tmp_path / "jdk"
+    jar = tmp_path / "forge.jar"
+    jar.write_bytes(b"jar-bytes")
+    harness = tmp_path / "BerylForgeHarness.java"
+    harness.write_text("class BerylForgeHarness {}\n")
+    out: Path = tmp_path / "classes"
+
+    invocations: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        invocations.append(cmd)
+        cls = out / "beryl" / "BerylForgeHarness.class"
+        cls.parent.mkdir(parents=True, exist_ok=True)
+        cls.write_bytes(b"bytecode")
+        return subprocess.CompletedProcess[str](cmd, 0, "", "")
+
+    monkeypatch.setattr(oracle_runner.subprocess, "run", fake_run)
+
+    oracle_runner.compile_forge_harness(java_home, jar, harness, out)
+    oracle_runner.compile_forge_harness(java_home, jar, harness, out)
+    assert len(invocations) == 1
+
+    harness.write_text("class BerylForgeHarness { int x; }\n")
+    oracle_runner.compile_forge_harness(java_home, jar, harness, out)
+    assert len(invocations) == 2
+
+
+def test_run_xmage_tests_reuses_cached_classpath_and_parses_results(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from beryl_tools import oracle_runner
+
+    java_home = tmp_path / "jdk"
+    xmage = tmp_path / "xmage"
+    (xmage / "Mage.Tests").mkdir(parents=True)
+    root: Path = tmp_path / "root"
+    root.mkdir()
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    (src_dir / "BerylScenarioTest.java").write_text("class BerylScenarioTest {}\n")
+    (src_dir / "BoltBerylTest.java").write_text("class BoltBerylTest {}\n")
+    log = tmp_path / "xmage.log"
+    log.write_text("")
+
+    # Seed a cached classpath so Maven is not invoked.
+    (root / "xmage-test.cp").write_text("/cp/junit.jar\n")
+    (root / "xmage-test.cp.stamp").write_text("pin-1\n")
+
+    calls: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        argfile = Path(cmd[1].removeprefix("@"))
+        args = [line.strip().strip('"') for line in argfile.read_text().splitlines()]
+        if cmd[0].endswith("javac"):
+            out_dir = Path(args[args.index("-d") + 1])
+            if out_dir == root / "xmage-base":
+                pkg = out_dir / "org" / "mage" / "test" / "beryl"
+                pkg.mkdir(parents=True, exist_ok=True)
+                (pkg / "BerylScenarioTest.class").write_bytes(b"1")
+                (pkg / "BerylXmageRunner.class").write_bytes(b"2")
+        else:
+            results_path = Path(args[args.index(oracle_runner.XMAGE_RUNNER_CLASS) + 1])
+            results_path.write_text(
+                json.dumps(
+                    {
+                        "BoltBerylTest.s01_pass": None,
+                        "BoltBerylTest.s02_fail": "life 20, expected 17",
+                    }
+                )
+            )
+        return subprocess.CompletedProcess[str](cmd, 0, "", "")
+
+    monkeypatch.setattr(oracle_runner.subprocess, "run", fake_run)
+
+    outcomes = oracle_runner.run_xmage_tests(
+        java_home,
+        xmage,
+        "pin-1",
+        root,
+        lambda *a: ["mvn", *a],
+        src_dir,
+        ["BoltBerylTest"],
+        log,
+    )
+    assert outcomes == {
+        ("BoltBerylTest", "s01_pass"): None,
+        ("BoltBerylTest", "s02_fail"): "life 20, expected 17",
+    }
+    # 1 base javac + 1 test javac + 1 java run; no mvn call.
+    assert len(calls) == 3
+
+    # Second run reuses the compiled base classes (only 1 test javac + 1 java run).
+    outcomes2 = oracle_runner.run_xmage_tests(
+        java_home,
+        xmage,
+        "pin-1",
+        root,
+        lambda *a: ["mvn", *a],
+        src_dir,
+        ["BoltBerylTest"],
+        log,
+    )
+    assert outcomes2 == outcomes
+    assert len(calls) == 5
+
+
+def test_oracle_manifest_digest_inputs_cover_engine_bins() -> None:
+    import tomllib
+
+    manifest = tomllib.loads(
+        (
+            Path(__file__).resolve().parents[2] / "ignite" / "checks" / "oracle.toml"
+        ).read_text()
+    )
+    digest_inputs = set(manifest["family"]["oracle"]["digest_inputs"])
+    assert "engine/**" in digest_inputs
+    assert "data/card-store.tsv" in digest_inputs
+    assert "tools/oracles/**" in digest_inputs

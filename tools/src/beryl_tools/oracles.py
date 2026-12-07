@@ -45,6 +45,7 @@ from . import card_store, cards, deps, forge, oracle_summary, paths, system
 from . import (
     oracle_exports,
     oracle_linux,
+    oracle_runner,
     xmage,
     xmage_java,
 )
@@ -632,32 +633,34 @@ def surefire_results(classes: Sequence[str]) -> dict[tuple[str, str], str | None
 
 
 def check_xmage(prepared: oracle_exports.Exports, log: Path) -> dict[str, object]:
-    """Exports the scenarios as XMage tests and runs them with Maven: one status per scenario
-    (pass, fail, allowlisted, unsupported) and their counts, as `oracle_summary.summarize` reports.
+    """Exports the scenarios as XMage tests and runs them directly via `oracle_runner`: one
+    status per scenario (pass, fail, allowlisted, unsupported) and their counts, as
+    `oracle_summary.summarize` reports.
     """
     exports = prepared.xmage
-    classes = xmage_java.write(exports, xmage_tests())
-    clear_compiled_tests()
-    for old in reports().glob(f"TEST-{xmage_java.PACKAGE}.*.xml"):
-        old.unlink()
-    if classes:
-        run(
-            mvn(
-                "-pl",
-                "Mage.Tests",
-                f"-Dtest={xmage_java.PACKAGE}.*BerylTest",
-                "-Dsurefire.failIfNoSpecifiedTests=false",
-                "-Dxmage.dataCollectors.printGameLogs=false",
-                "test",
-            ),
-            log,
-            checkout(XMAGE),
-            check=False,
-            JAVA_HOME=str(java_home()),
+    with tempfile.TemporaryDirectory(prefix="beryl-xmage-src-") as src_tmp:
+        src_dir = Path(src_tmp)
+        classes = xmage_java.write(exports, src_dir)
+        outcomes = (
+            oracle_runner.run_xmage_tests(
+                java_home(),
+                checkout(XMAGE),
+                stamp(XMAGE),
+                root(),
+                mvn,
+                src_dir,
+                classes,
+                log,
+            )
+            if classes
+            else {}
         )
-    outcomes = surefire_results(classes)
     if classes and not outcomes:
-        errors = [line for line in log.read_text().splitlines() if "[ERROR]" in line]
+        errors = [
+            line
+            for line in log.read_text().splitlines()
+            if "[ERROR]" in line or "error:" in line
+        ]
         detail = "\n".join(errors[:6])
         raise StepFailed(f"XMage ran no Beryl tests; see {log}\n{detail}")
     allowed = oracle_summary.divergences(DIVERGENCES, "xmage")

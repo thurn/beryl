@@ -6,17 +6,18 @@
 # exported Java method and Forge JSON, the oracles' pins, the Java harnesses and the entries of
 # data/oracle-divergences.json and data/oracle-exporter-gaps.json that name it. The family
 # inputs below are only the adapter and the modules it loads (held to its imports by
-# tools/tests/test_ignite_inputs.py). Each check's hash also covers the inputs of the
-# `engine-bins` product it needs, which include every card crate, so an edit to a card or the
-# rules gives every check a new hash; the gate's scores, not the hashes, keep most of them out
-# of a card's landing. A machine without `just oracle-setup` fails to list, which leaves the
-# family incomplete.
+# tools/tests/test_ignite_inputs.py). The `engine-bins` product's inputs are listed under
+# `digest_inputs` below because `beryl_scenario` only feeds the oracles through the exported
+# scenarios already hashed into each check's `digest`: editing a card or narrow rules area then
+# invalidates only the scenarios whose export changed (plus generated scenarios whose drawn card
+# files changed, via their own `inputs`), instead of all ~9,800 checks. A machine without
+# `just oracle-setup` fails to list, which leaves the family incomplete.
 #
-# `digest_inputs` names the files a digest is computed from beyond those inputs and the
-# `engine-bins` product's (which the dump that is exported is built from): the Java harnesses
-# (`SIDE_GLOBS` in the adapter) and the two lists. The pins are in oracles.py, an input. With
-# them declared, the family's listing is kept, and a landing that touches none of these files
-# leaves the family out instead of building `engine-bins` and listing it (about 9 s).
+# `digest_inputs` names the files a digest is computed from beyond those inputs: the Java
+# harnesses (`SIDE_GLOBS` in the adapter), the two lists, and the inputs of `engine-bins`
+# (which build the dump that is exported). The pins are in oracles.py, an input. With them
+# declared, the family's listing is kept, and a landing that touches none of these files leaves
+# the family out instead of building `engine-bins` and listing it (about 9 s).
 
 # Lessons from the checks Ignite replaces:
 #
@@ -60,6 +61,17 @@ digest_inputs = [
   "tools/src/beryl_tools/BerylScenarioTest.java",
   "data/oracle-divergences.json",
   "data/oracle-exporter-gaps.json",
+  # Inputs of `engine-bins`: they reach XMage and Forge only through `beryl_scenario dump`,
+  # whose exported Java method and Forge JSON are hashed into each check's `digest`.
+  "engine/**",
+  "data/card-store.tsv",
+  "data/catalogs.json",
+  "data/table-commands.json",
+  "data/save-breaks.json",
+  "data/ui-conventions.json",
+  "data/words/**",
+  "docs/sample-decks/**",
+  "data/set-groups.json",
 ]
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.oracle run oracle {checks}"
 inputs = [
@@ -77,6 +89,7 @@ inputs = [
   "tools/src/beryl_tools/mana_symbols.py",
   "tools/src/beryl_tools/oracle_exports.py",
   "tools/src/beryl_tools/oracle_linux.py",
+  "tools/src/beryl_tools/oracle_runner.py",
   "tools/src/beryl_tools/oracle_summary.py",
   "tools/src/beryl_tools/oracles.py",
   "tools/src/beryl_tools/paths.py",
@@ -124,6 +137,7 @@ inputs = [
   "tools/src/beryl_tools/mana_symbols.py",
   "tools/src/beryl_tools/oracle_exports.py",
   "tools/src/beryl_tools/oracle_linux.py",
+  "tools/src/beryl_tools/oracle_runner.py",
   "tools/src/beryl_tools/oracle_summary.py",
   "tools/src/beryl_tools/oracles.py",
   "tools/src/beryl_tools/paths.py",

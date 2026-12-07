@@ -193,6 +193,10 @@
     "tools/src/beryl_tools/oracle_pack.py": [
       "ignite.toml"
     ],
+    "tools/src/beryl_tools/oracle_runner.py": [
+      "tools/oracles/BerylXmageRunner.java",
+      "tools/src/beryl_tools/BerylScenarioTest.java"
+    ],
     "tools/src/beryl_tools/oracle_summary.py": [
       "data/oracle-divergences.json"
     ],
@@ -349,6 +353,9 @@
       "ignite/checks",
       "tools/src",
       "tools/tests"
+    ],
+    "tools/tests/test_ignite_oracle.py": [
+      "ignite/checks/oracle.toml"
     ],
     "tools/tests/test_ignite_rest.py": [
       "ignite/checks"

@@ -746,23 +746,9 @@ def export(
 
 
 def compile_harness(java_home: Path, jar: Path, out: Path) -> None:
-    out.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
-        [
-            str(java_home / "bin" / "javac"),
-            "-nowarn",
-            "-encoding",
-            "UTF-8",
-            "-d",
-            str(out),
-            "-cp",
-            str(jar),
-            str(HARNESS),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
+    from . import oracle_runner
+
+    oracle_runner.compile_forge_harness(java_home, jar, HARNESS, out)
 
 
 def play(
