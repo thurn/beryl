@@ -390,9 +390,8 @@ impl Ctx {
         format!("each {each} in your starting deck {has}")
     }
 
-    /// What a static ability's continuous effect does to the objects it affects: "Adeline's
-    /// power is equal to the number of creatures you control", "enchanted permanent has crew
-    /// 5" ([CR 611.3](https://yawgatog.com/resources/magic-rules/#R6113)).
+    /// What a static ability's continuous effect does to its affected objects
+    /// ([CR 611.3](https://yawgatog.com/resources/magic-rules/#R6113)).
     fn layered(&mut self, layer: &LayerSpec) -> String {
         let (mut who, plural) = match layer.affected {
             Objects::Other(&Objects::All {
@@ -403,8 +402,7 @@ impl Ctx {
             }
             affected => (self.objects(affected), self.is_plural(affected)),
         };
-        // A static ability over the permanents some players control names them with no
-        // "all": "creatures you control get +1/+1", but "all creatures have flying".
+        // Omit "all" when the phrase already names who controls the permanents.
         if let Objects::All {
             zone: Zone::Battlefield,
             filter,
@@ -414,8 +412,7 @@ impl Ctx {
         {
             who = rest.to_owned();
         }
-        // One effect with parts in several layers is one sentence, its subject once: "all
-        // creatures lose all abilities and have base power and toughness 1/1".
+        // An effect with parts in several layers shares a subject across those parts.
         let mut clauses = Vec::new();
         let mut predicates = Vec::new();
         for &modification in layer.modifications {
