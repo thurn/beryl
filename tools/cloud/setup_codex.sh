@@ -150,19 +150,43 @@ fetch() {
   mv "$tmp" "$dest"
 }
 
-# A saved image can already have the pinned compiler and components. Link that immutable
-# toolchain into a private Rustup home so Cargo's cache and Rustup's settings remain writable.
+# Prints each target listed in `targets = [...]` in `$REPO/rust-toolchain.toml`, one per line.
+toolchain_targets() {
+  awk '
+    /^[[:space:]]*targets[[:space:]]*=[[:space:]]*\[/ { in_targets = 1 }
+    in_targets {
+      line = $0
+      sub(/#.*/, "", line)
+      if (match(line, /\]/)) {
+        line = substr(line, 1, RSTART)
+        in_targets = 0
+      }
+      while (match(line, /"[^"]+"/)) {
+        print substr(line, RSTART + 1, RLENGTH - 2)
+        line = substr(line, RSTART + RLENGTH)
+      }
+    }
+  ' "$REPO/rust-toolchain.toml"
+}
+
+# A saved image can already have the pinned compiler, components and targets. Link that
+# immutable toolchain into a private Rustup home so Cargo's cache and Rustup's settings remain
+# writable.
 reuse_image_toolchain() {
   local channel=$1 snapshot=${BERYL_CODEX_TOOLCHAIN_CACHE:-}
+  shift
   [ -n "$snapshot" ] || return 1
   local installed=$channel-$ARCH-unknown-linux-gnu
   local source=$snapshot/rustup/toolchains/$installed
   local destination=$RUSTUP_HOME/toolchains/$installed
-  local proxies=$snapshot/cargo/bin tool version
+  local proxies=$snapshot/cargo/bin tool target version
   local tools=(cargo rustc rustdoc rustup cargo-fmt rustfmt cargo-clippy clippy-driver)
   for tool in "${tools[@]}"; do
     [ -x "$proxies/$tool" ] || return 1
     [ "$tool" = rustup ] || [ -x "$source/bin/$tool" ] || return 1
+  done
+  for target; do
+    [ -d "$source/lib/rustlib/$target" ] || return 1
   done
   version=$("$source/bin/rustc" --version) || return 1
   [[ "$version" == "rustc $channel "* ]] || return 1
@@ -183,15 +207,30 @@ reuse_image_toolchain() {
 }
 
 install_toolchain() {
-  local channel
+  local channel stamp target targets=() target_args=()
   channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' "$REPO/rust-toolchain.toml" | head -n 1)
   [ -n "$channel" ] || die "no channel in $REPO/rust-toolchain.toml"
-  if [ -x "$CARGO_HOME/bin/cargo" ] && [ -f "$STATE/.toolchain-$channel" ]; then
+  stamp="$STATE/.toolchain-$(sha256sum "$REPO/rust-toolchain.toml" | awk '{ print $1 }')"
+  if [ -x "$CARGO_HOME/bin/cargo" ] && [ -f "$stamp" ]; then
     return 0
   fi
-  if reuse_image_toolchain "$channel"; then
-    touch "$STATE/.toolchain-$channel"
+  while IFS= read -r target; do
+    [ -n "$target" ] && targets+=("$target")
+  done < <(toolchain_targets)
+  if reuse_image_toolchain "$channel" ${targets[@]+"${targets[@]}"}; then
+    touch "$stamp"
     return 0
+  fi
+  local installed=$channel-$ARCH-unknown-linux-gnu tool
+  local destination=$RUSTUP_HOME/toolchains/$installed
+  [ -L "$destination" ] && rm -f "$destination"
+  for tool in cargo rustc rustdoc rustup cargo-fmt rustfmt cargo-clippy clippy-driver; do
+    [ -L "$CARGO_HOME/bin/$tool" ] && rm -f "$CARGO_HOME/bin/$tool"
+  done
+  if [ "${#targets[@]}" -gt 0 ]; then
+    for target in "${targets[@]}"; do
+      target_args+=(-t "$target")
+    done
   fi
   log "Rust $channel"
   local init=$WORK/rustup-init
@@ -199,11 +238,11 @@ install_toolchain() {
     https://static.rust-lang.org "$init"
   chmod +x "$init"
   "$init" -y --no-modify-path --profile minimal --default-toolchain "$channel" \
-    -c rustfmt -c clippy > "$WORK/rustup-init.log" 2>&1 \
+    -c rustfmt -c clippy ${target_args[@]+"${target_args[@]}"} > "$WORK/rustup-init.log" 2>&1 \
     || { tail -n 20 "$WORK/rustup-init.log" >&2; die "rustup-init failed (log $WORK/rustup-init.log)"; }
   rm -f "$init"
   [ -x "$CARGO_HOME/bin/cargo" ] || die "rustup-init did not install $CARGO_HOME/bin/cargo"
-  touch "$STATE/.toolchain-$channel"
+  touch "$stamp"
 }
 
 install_just() {

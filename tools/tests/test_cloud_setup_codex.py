@@ -472,8 +472,12 @@ def test_provisions_valgrind_from_apt_without_root(fixture: Fixture) -> None:
     assert out == f"valgrind-3.24.0:{fixture.state / 'valgrind/usr/libexec/valgrind'}"
 
 
-def test_reuses_the_pinned_toolchain_from_a_saved_image(fixture: Fixture) -> None:
-    snapshot_dir = fixture.root / "snapshot"
+def make_toolchain_snapshot(
+    fixture: Fixture,
+    snapshot_dir: Path,
+    *,
+    targets: tuple[str, ...] = (),
+) -> tuple[str, Path]:
     arch = "aarch64" if fixture.arm() else "x86_64"
     name = f"1.98.1-{arch}-unknown-linux-gnu"
     toolchain = snapshot_dir / "rustup/toolchains" / name
@@ -491,7 +495,36 @@ def test_reuses_the_pinned_toolchain_from_a_saved_image(fixture: Fixture) -> Non
     executable(
         snapshot_dir / "cargo/bin/rustup", '#!/bin/sh\n[ "$*" = "default 1.98.1" ]\n'
     )
-    first = fixture.run(BERYL_CODEX_TOOLCHAIN_CACHE=str(snapshot_dir))
+    for target in targets:
+        (toolchain / "lib/rustlib" / target).mkdir(parents=True, exist_ok=True)
+    return name, toolchain
+
+
+def chmod_tree(root: Path, *, writable: bool) -> None:
+    # Make directories writable before their contents, and read-only after their contents.
+    paths = sorted(root.rglob("*"), key=lambda p: len(p.parts), reverse=not writable)
+    paths = [root, *paths] if writable else [*paths, root]
+    for path in paths:
+        mode = path.stat().st_mode
+        if writable:
+            path.chmod(mode | 0o200)
+        else:
+            path.chmod(mode & ~0o222)
+
+
+def test_reuses_the_pinned_toolchain_from_a_saved_image(fixture: Fixture) -> None:
+    targets = ("x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl")
+    (fixture.repo / "rust-toolchain.toml").write_text(
+        '[toolchain]\nchannel = "1.98.1"\ncomponents = ["rustfmt", "clippy"]\n'
+        'targets = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]\n'
+    )
+    snapshot_dir = fixture.root / "snapshot"
+    name, toolchain = make_toolchain_snapshot(fixture, snapshot_dir, targets=targets)
+    chmod_tree(snapshot_dir, writable=False)
+    try:
+        first = fixture.run(BERYL_CODEX_TOOLCHAIN_CACHE=str(snapshot_dir))
+    finally:
+        chmod_tree(snapshot_dir, writable=True)
     assert first.returncode == 0, first.stderr + first.stdout
     assert "reusing image Rust 1.98.1" in first.stdout
     assert not (fixture.state / "rustup/args").exists()
@@ -500,6 +533,37 @@ def test_reuses_the_pinned_toolchain_from_a_saved_image(fixture: Fixture) -> Non
         fixture.state / "cargo/bin/cargo"
     ).readlink() == snapshot_dir / "cargo/bin/cargo"
     assert (fixture.state / "bin/ignite").is_file()
+
+
+def test_installs_writable_toolchain_when_readonly_snapshot_lacks_target(
+    fixture: Fixture,
+) -> None:
+    (fixture.repo / "rust-toolchain.toml").write_text(
+        '[toolchain]\nchannel = "1.98.1"\ncomponents = ["rustfmt", "clippy"]\n'
+        'targets = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]\n'
+    )
+    snapshot_dir = fixture.root / "snapshot"
+    name, _ = make_toolchain_snapshot(
+        fixture, snapshot_dir, targets=("x86_64-unknown-linux-musl",)
+    )
+    chmod_tree(snapshot_dir, writable=False)
+    try:
+        first = fixture.run(BERYL_CODEX_TOOLCHAIN_CACHE=str(snapshot_dir))
+        assert first.returncode == 0, first.stderr + first.stdout
+        assert "reusing image Rust 1.98.1" not in first.stdout
+        assert not (fixture.state / "rustup/toolchains" / name).is_symlink()
+        assert not (fixture.state / "cargo/bin/cargo").is_symlink()
+        args = (fixture.state / "rustup/args").read_text()
+        assert "-t x86_64-unknown-linux-musl" in args
+        assert "-t aarch64-unknown-linux-musl" in args
+        assert (fixture.state / "bin/ignite").is_file()
+
+        before = snapshot(fixture.state)
+        second = fixture.run(BERYL_CODEX_TOOLCHAIN_CACHE=str(snapshot_dir))
+        assert second.returncode == 0, second.stderr + second.stdout
+        assert snapshot(fixture.state) == before
+    finally:
+        chmod_tree(snapshot_dir, writable=True)
 
 
 def test_rootless_setup_provisions_reference_engines(fixture: Fixture) -> None:
