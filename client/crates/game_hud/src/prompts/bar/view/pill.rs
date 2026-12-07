@@ -136,9 +136,11 @@ pub(super) fn pill(
             bounds = over_slot(scene, slots, bounds, needed, min_width);
         } else {
             bounds = pill_slot(scene, slots, bounds, needed, slots.word_width(asks));
-            // A wrapped or scaled pill grows downward from `bounds.y`, so keep its full
+            // Enlarged text can wrap below the space reserved for the pill. Keep the
             // estimated height clear of the viewer's life orb.
-            if let Some((_, orb)) = scene.viewer_orb() {
+            if slots.font_scale > 1.0
+                && let Some((_, orb)) = scene.viewer_orb()
+            {
                 let gap = slots.metrics.asked_gap;
                 let actual_height = estimated_height(
                     asks,
