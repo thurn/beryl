@@ -661,9 +661,9 @@ pub const FIRST_SPELL: &[Scenario] =
                 },
                 Resolve,
                 THEM.yes(),
+                THEM.deciding(DecisionKind::ChooseObject, 2),
                 THEM.picks(names::SWAMP),
                 THEM.has(Zone::Hand, names::SWAMP, 1),
-                THEM.library_top(&[names::FOREST]),
                 THEM.has(Zone::Graveyard, names::ONCE_UPON_A_TIME, 1),
             ]),
     ];
