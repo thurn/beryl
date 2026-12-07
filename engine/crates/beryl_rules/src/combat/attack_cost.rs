@@ -19,7 +19,9 @@
 //!
 //! Implements: none. The combat module declares the rules of declaring attackers.
 
-use beryl_card::ManaCost;
+use beryl_card::{Hybrid, ManaCost};
+use beryl_kernel::Number as _;
+use beryl_kernel::stacks::TokenMultiplicity as _;
 
 use crate::bitboard::Bitboard;
 use crate::card::{AbilityKind, Keywords, Types};
@@ -106,13 +108,17 @@ impl<L: Layout> AttackCosts<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        n: u32,
+        n: u64,
         attackers: Bitboard<L::Slot>,
     ) -> Result<bool, Full> {
         if n == 0 {
             return Ok(true);
         }
-        let total = times(self.per, n)?;
+        let total = match times::<L::Mana>(self.per, n) {
+            Ok(total) => total,
+            Err(_) if L::Multiplicity::SUPPORTED => return Ok(false),
+            Err(full) => return Err(full),
+        };
         Ok(self.funds.pays_without_outlets(
             s,
             t,
@@ -173,16 +179,15 @@ pub(super) fn tapping<L: Layout>(s: &State<L>, attackers: Bitboard<L::Slot>) -> 
 }
 
 /// The creatures attacking the defending player itself, which pay the cost, rather than a
-/// planeswalker.
-pub(super) fn attacking_the_player<L: Layout>(s: &State<L>, attackers: Bitboard<L::Slot>) -> u32 {
-    attackers
-        .filter(|slot| {
-            matches!(
-                s.object(slot).attack_target(),
-                Some(AttackTarget::Player(_))
-            )
-        })
-        .count()
+/// planeswalker, counting stacked tokens by their multiplicity.
+pub(super) fn attacking_the_player<L: Layout>(s: &State<L>, attackers: Bitboard<L::Slot>) -> u64 {
+    let facing_player = attackers.filter(|slot| {
+        matches!(
+            s.object(slot).attack_target(),
+            Some(AttackTarget::Player(_))
+        )
+    });
+    s.count_objects(facing_player)
 }
 
 /// The creatures attacking.
@@ -233,13 +238,19 @@ fn total<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     attackers: Bitboard<L::Slot>,
-) -> Result<ManaCost, Full> {
+) -> Result<ManaCost<L::Mana>, Full> {
+    let zero = ManaCost {
+        generic: L::Mana::ZERO,
+        symbols: [0; 6],
+        x: 0,
+        hybrid: Hybrid::NONE,
+    };
     let Some(defending) = defending(s) else {
-        return Ok(ManaCost::NONE);
+        return Ok(zero);
     };
     let n = attacking_the_player(s, attackers);
     if n == 0 {
-        return Ok(ManaCost::NONE);
+        return Ok(zero);
     }
     times(attack_cost(s, t, defending)?, n)
 }
@@ -275,7 +286,7 @@ fn begin_payment<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
-    owed: ManaCost,
+    owed: ManaCost<L::Mana>,
 ) -> Result<bool, Full> {
     let player = s.turn().active();
     if s.profile().payment != Payment::Manual {
@@ -301,7 +312,7 @@ pub(crate) fn decision<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
-    remaining: ManaCost,
+    remaining: ManaCost<L::Mana>,
 ) -> Result<Decision<L>, Full> {
     face_down::special_action_payment(s, t, sink, s.turn().active(), remaining)
 }
@@ -314,7 +325,7 @@ pub(crate) fn pay<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
-    remaining: ManaCost,
+    remaining: ManaCost<L::Mana>,
     option: Opt<L>,
 ) -> Result<(), Full> {
     let player = s.turn().active();

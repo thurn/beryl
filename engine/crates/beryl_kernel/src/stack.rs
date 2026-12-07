@@ -504,7 +504,7 @@ impl<L: Layout> StackEntry<L> {
 
     /// The slots it names ([`State::named`]).
     #[inline]
-    fn names(&self) -> Bitboard<L::Slot> {
+    pub(crate) fn names(&self) -> Bitboard<L::Slot> {
         self.object_references().map(|r| r.slot).collect()
     }
 }
@@ -541,7 +541,7 @@ impl<L: Layout> PendingTrigger<L> {
 
     /// The slots it names ([`State::named`]): its source and the object it triggered on.
     #[inline]
-    fn names(&self) -> Bitboard<L::Slot> {
+    pub(crate) fn names(&self) -> Bitboard<L::Slot> {
         self.object_references().map(|r| r.slot).collect()
     }
 }

@@ -8,7 +8,10 @@ use beryl_card::{
 };
 
 use beryl_kernel::reference::Permanent;
+use beryl_kernel::stacks::TokenMultiplicity as _;
 use beryl_kernel::{Number as _, UnsignedNumber as _};
+
+use super::stacks;
 
 use crate::bitboard::Bitboard;
 use crate::card::Stop;
@@ -110,7 +113,10 @@ pub(crate) fn dealt<L: Layout>(
             let Some(permanent) = game.state.permanent(r) else {
                 return Ok((L::Count::ZERO, to));
             };
-            if game.table.can(Capability::Deathtouch) {
+            if L::Multiplicity::SUPPORTED && combat && game.state.multiplicity(permanent.slot()) > 1
+            {
+                mark_stacked_blocker_damage(game, source, permanent, amount, combat)?
+            } else if game.table.can(Capability::Deathtouch) {
                 mark_damage_with_deathtouch(game, source, permanent, amount, combat)?
             } else {
                 game.state.mark_damage(source, permanent, amount, combat)?
@@ -122,6 +128,166 @@ pub(crate) fn dealt<L: Layout>(
         life::gain(game, controller, amount.to_layout().ok_or(Full::here())?)?;
     }
     Ok((amount, to))
+}
+
+/// Deals combat damage from a stacked token source (`mult > 1`) in `Large`, scaling per-token
+/// damage, modifiers, and lifelink by `mult` in O(1) without splitting the attacking stack.
+#[cold]
+#[inline(never)]
+pub(crate) fn dealt_stacked<L: Layout>(
+    game: &mut Game<'_, L>,
+    source: ObjectRef<L>,
+    to: Recipient<L>,
+    per_token: L::Count,
+    mult: u64,
+    combat: bool,
+) -> Result<(L::Count, Recipient<L>), Full> {
+    if per_token.is_zero() {
+        return Ok((L::Count::ZERO, to));
+    }
+    let (source, to, amount, combat) = if game.state().has_prevention_shields() {
+        let proposed = stacks::scale_damage::<L>(per_token, mult);
+        let replaced = replacement::damage(
+            game,
+            replacement::Damage {
+                source,
+                to,
+                amount: proposed,
+                combat,
+                preventable: true,
+            },
+        )?;
+        if replaced.amount.is_zero() {
+            return Ok((L::Count::ZERO, replaced.to));
+        }
+        (
+            replaced.source,
+            replaced.to,
+            replaced.amount,
+            replaced.combat,
+        )
+    } else {
+        let replaced = replacement::damage(
+            game,
+            replacement::Damage {
+                source,
+                to,
+                amount: per_token,
+                combat,
+                preventable: true,
+            },
+        )?;
+        if replaced.amount.is_zero() {
+            return Ok((L::Count::ZERO, replaced.to));
+        }
+        let total = stacks::scale_damage::<L>(replaced.amount, mult);
+        (replaced.source, replaced.to, total, replaced.combat)
+    };
+    let lifelink = lifelink(game, source);
+    let e = match to {
+        Recipient::Player(p) => {
+            let loses_life = rule_change::life_can_change(game.state, game.table, p);
+            if loses_life {
+                life::note_life_lost(game.state, game.table, p, amount)?;
+            }
+            game.state
+                .damage_player(source, p, amount, combat, loses_life)?
+        }
+        Recipient::Permanent(r) => {
+            let Some(permanent) = game.state.permanent(r) else {
+                return Ok((L::Count::ZERO, to));
+            };
+            if L::Multiplicity::SUPPORTED && combat && game.state.multiplicity(permanent.slot()) > 1
+            {
+                mark_stacked_blocker_damage(game, source, permanent, amount, combat)?
+            } else if game.table.can(Capability::Deathtouch) {
+                mark_damage_with_deathtouch(game, source, permanent, amount, combat)?
+            } else {
+                game.state.mark_damage(source, permanent, amount, combat)?
+            }
+        }
+    };
+    game.settle(e)?;
+    if let Some(controller) = lifelink {
+        life::gain(game, controller, amount.to_layout().ok_or(Full::here())?)?;
+    }
+    Ok((amount, to))
+}
+
+/// Marks `amount` combat damage on a stacked creature (`multiplicity > 1`) by killing
+/// `min(M, D / T)` tokens (or `min(M, D)` with deathtouch): peels the killed tokens into a doomed
+/// stack with lethal damage marked while leaving the `M - killed` survivors undamaged. If `D` is
+/// nonzero but less than one token's toughness, peels 1 token to carry the nonlethal damage.
+#[cold]
+#[inline(never)]
+fn mark_stacked_blocker_damage<L: Layout>(
+    game: &mut Game<'_, L>,
+    source: ObjectRef<L>,
+    to: Permanent<L>,
+    amount: L::Count,
+    combat: bool,
+) -> Result<beryl_kernel::event::Event<L>, Full> {
+    let slot = to.slot();
+    let mult = game.state.multiplicity(slot);
+    let deathtouch = game.table.can(Capability::Deathtouch) && source_has_deathtouch(game, source);
+    let lethal_per_token = if deathtouch {
+        1_u64
+    } else {
+        let s = game.state();
+        let left = s.derived(slot).toughness.to_i64() - s.object(slot).damage().to_i64();
+        u64::try_from(left.max(1)).expect("at least 1")
+    };
+    let total = amount.to_u64();
+    let killed = mult.min(total / lethal_per_token);
+    let (target, marked) = if killed == mult {
+        (
+            to,
+            L::Count::try_from_u64(lethal_per_token).expect("lethal damage fits Large::Count"),
+        )
+    } else if killed > 0 {
+        let doomed_slot = game.state.split_token_stack(slot, killed)?;
+        let doomed = game
+            .state
+            .permanent_at(doomed_slot)
+            .expect("peeled doomed stack");
+        (
+            doomed,
+            L::Count::try_from_u64(lethal_per_token).expect("lethal damage fits Large::Count"),
+        )
+    } else {
+        let damaged_slot = game.state.split_token_stack(slot, 1)?;
+        let damaged = game
+            .state
+            .permanent_at(damaged_slot)
+            .expect("peeled damaged token");
+        (damaged, amount)
+    };
+    let mut event = if deathtouch {
+        game.state
+            .mark_deathtouch_damage(source, target, marked, combat)?
+    } else {
+        game.state.mark_damage(source, target, marked, combat)?
+    };
+    if let beryl_kernel::event::Event::Damage {
+        amount: ref mut event_amount,
+        ..
+    } = event
+    {
+        *event_amount = amount;
+    }
+    Ok(event)
+}
+
+/// Whether `source` currently has (or last had) deathtouch ([CR 702.2d], [CR 702.2e]).
+fn source_has_deathtouch<L: Layout>(game: &Game<'_, L>, source: ObjectRef<L>) -> bool {
+    let s = game.state();
+    let keywords = if s.is_current(source) && !s.object(source.slot).is_phased_out() {
+        s.keywords(game.table(), source.slot)
+    } else {
+        s.last_known(source)
+            .map_or(Keywords::NONE, |known| known.derived.keywords)
+    };
+    keywords.contains(Keywords::DEATHTOUCH)
 }
 
 /// Accounts for deathtouch from current and departed sources. Per [CR 702.2d],

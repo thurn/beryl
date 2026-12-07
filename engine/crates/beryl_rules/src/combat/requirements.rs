@@ -27,6 +27,7 @@ use crate::layout::{Layout, Queue};
 use crate::state::{AttackTarget, RuleKind, State};
 use crate::table::{Capability, GameTable};
 use beryl_card::Governed;
+use beryl_kernel::stacks::TokenMultiplicity as _;
 
 mod blocks;
 use blocks::BlockBoard;
@@ -48,10 +49,10 @@ pub(super) fn attack_options<L: Layout>(
     list: &mut L::Queue<Opt<L>, OPTIONS>,
 ) -> Result<(), Full> {
     let attackers = collapse(s, eligible_attackers::<L, false>(s, t).collect());
-    let limit = usize::from(attack_limit(s, t, s.turn().active()));
+    let limit = attack_limit(s, t, s.turn().active());
     let declared = attack_cost::attacking(s);
     let has_alone = !t.rules_of(RuleKind::Alone).is_empty();
-    let count = usize::try_from(declared.count()).expect("all slots fit in usize");
+    let count = usize::try_from(s.count_objects(declared)).unwrap_or(usize::MAX);
     // With no room for another attacker, the requirements already obeyed are maximal.
     if !has_alone && (count >= limit || attackers.is_empty()) {
         if count <= limit {
@@ -75,14 +76,16 @@ pub(super) fn attack_options<L: Layout>(
                 None => kept = attackers,
                 Some(costs) => {
                     let paying = attack_cost::attacking_the_player(s, declared)
-                        + u32::from(costs.new_attackers_pay());
+                        + u64::from(costs.new_attackers_pay());
                     for &slot in s
                         .battlefield()
                         .iter()
                         .filter(|&&slot| attackers.contains(slot))
                     {
                         let mut with_pick = declared;
-                        with_pick.insert(slot);
+                        if !L::Multiplicity::SUPPORTED || s.multiplicity(slot) == 1 {
+                            with_pick.insert(slot);
+                        }
                         if costs.pays(s, t, paying, with_pick)? {
                             kept.insert(slot);
                         }
@@ -142,7 +145,31 @@ pub(super) fn attack_options<L: Layout>(
     if done {
         list.push(Opt::Done)?;
     }
-    Candidates::<L>::extend_options(list, kept, |out, slot| out.push(Opt::attack(slot)))?;
+    Candidates::<L>::extend_options(list, kept, |out, slot| {
+        out.push(Opt::attack(slot))?;
+        if L::Multiplicity::SUPPORTED && !has_alone && !has_requirement {
+            let mult = s.multiplicity(slot);
+            if mult > 1
+                && count.saturating_add(usize::try_from(mult).unwrap_or(usize::MAX)) <= limit
+            {
+                let payable = match costs {
+                    None => true,
+                    Some(costs) => {
+                        let extra = if costs.new_attackers_pay() { mult } else { 0 };
+                        let paying =
+                            attack_cost::attacking_the_player(s, declared).saturating_add(extra);
+                        let mut with_all = declared;
+                        with_all.insert(slot);
+                        costs.pays(s, t, paying, with_all)?
+                    }
+                };
+                if payable {
+                    out.push(Opt::AttackAll(slot))?;
+                }
+            }
+        }
+        Ok(())
+    })?;
     if t.can(Capability::Banding) {
         banding::append_attack_options(s, t, kept, list, |slot, first| {
             let Some(costs) = costs.filter(|costs| !costs.new_attackers_pay()) else {
@@ -246,19 +273,19 @@ fn blockers_against<'a, L: Layout>(
 /// [CR 508.1c]: https://yawgatog.com/resources/magic-rules/#R5081c
 #[cold]
 #[inline(never)]
-fn attack_limit<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> u8 {
+fn attack_limit<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> usize {
     let rules = combat_rules_for(s, t, player).common(t.rules_of(RuleKind::CombatLimit));
     rules
         .iter()
         .filter_map(|id| {
             if let Governed::CombatLimit { attackers, .. } = t.rule(id).what {
-                attackers
+                attackers.map(usize::from)
             } else {
                 None
             }
         })
         .min()
-        .unwrap_or(u8::MAX)
+        .unwrap_or(usize::MAX)
 }
 
 /// The maximum number of blockers `player` may declare this combat ([CR 509.1b]).
@@ -356,7 +383,7 @@ struct AttackBoard<S: SlotId> {
     declared: Bitboard<S>,
     chosen: Chosen,
     limit: usize,
-    paying: u32,
+    paying: u64,
     eligible: Vec<AttackPick<S>>,
 }
 
@@ -389,7 +416,7 @@ impl<S: SlotId> AttackBoard<S> {
                 remaining.map(|pick| (pick.required, pick.alone)).collect(),
             ),
             Some(costs) => {
-                let paying = self.paying + u32::from(extra.is_some() && costs.new_attackers_pay());
+                let paying = self.paying + u64::from(extra.is_some() && costs.new_attackers_pay());
                 best_paid_attack(
                     s, t, costs, self.limit, chosen, attackers, paying, remaining,
                 )?
@@ -421,7 +448,7 @@ fn best_paid_attack<L: Layout>(
     limit: usize,
     chosen: Chosen,
     attackers: Bitboard<L::Slot>,
-    paying: u32,
+    paying: u64,
     eligible: impl Iterator<Item = AttackPick<L::Slot>>,
 ) -> Result<Option<u16>, Full> {
     if chosen.count > limit {

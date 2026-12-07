@@ -88,7 +88,14 @@ impl<L: Layout> Relayout for Pending<L> {
             &Pending::DeclareAttackers { attacker } => Pending::DeclareAttackers {
                 attacker: attacker.map(slot),
             },
-            &Pending::PayingToAttack { remaining } => Pending::PayingToAttack { remaining },
+            &Pending::PayingToAttack { remaining } => Pending::PayingToAttack {
+                remaining: beryl_card::ManaCost {
+                    generic: number(remaining.generic),
+                    symbols: remaining.symbols,
+                    x: remaining.x,
+                    hybrid: remaining.hybrid,
+                },
+            },
             &Pending::DeclareBlockers { blocker } => Pending::DeclareBlockers {
                 blocker: blocker.map(slot),
             },

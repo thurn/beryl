@@ -517,7 +517,7 @@ pub enum Pending<L: Layout = Small> {
     ///
     /// [CR 508.1h]: https://yawgatog.com/resources/magic-rules/#R5081h
     /// [CR 508.1i]: https://yawgatog.com/resources/magic-rules/#R5081i
-    PayingToAttack { remaining: ManaCost },
+    PayingToAttack { remaining: ManaCost<L::Mana> },
     /// The controller of the permanent in `slot` activates its mana-priced mana ability
     /// `ability` at priority and pays the remaining mana cost `remaining` of its price, by a
     /// payment plan or under manual payment one source at a time.

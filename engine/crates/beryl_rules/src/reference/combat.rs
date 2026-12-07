@@ -189,7 +189,7 @@ fn enumerate_attacks<L: Layout>(
         if n == 0 || per.is_zero() {
             return Some(true);
         }
-        let total = times(per, u32::try_from(n).ok()?).ok()?;
+        let total = times::<u8>(per, u64::try_from(n).ok()?).ok()?;
         pays_to_attack(s, t, chosen, total)
     };
 

@@ -4,8 +4,8 @@
 //! Implements: CR 107.3m, CR 603.2, CR 603.3, CR 603.4, CR 603.6a, CR 603.8, CR 603.10
 
 use beryl_card::{CombatDamageRecipient, PlayerDesignation};
-use beryl_kernel::Number as _;
-use beryl_kernel::stacks::TriggerBatch as _;
+use beryl_kernel::stacks::{TokenMultiplicity as _, TriggerBatch as _};
+use beryl_kernel::{Number as _, UnsignedNumber as _};
 
 use crate::PlayerSet;
 use crate::bitboard::Bitboard;
@@ -346,6 +346,19 @@ fn fire_through<L: Layout>(
             words: None,
             batch: Default::default(),
         };
+        if L::Multiplicity::SUPPORTED
+            && let &Event::Damage { source, amount, .. } = e
+            && s.is_current(source)
+        {
+            let mult = s.multiplicity(source.slot);
+            if mult > 1 {
+                let total = amount.to_u64();
+                let per_trigger = if total >= mult { total / mult } else { 1 };
+                if let Some(per) = L::Count::try_from_u64(per_trigger) {
+                    pending.info.amount = per;
+                }
+            }
+        }
         let a = ability(t, &of);
         if crate::interpret::condition_holds_through(s, t, &pending, a, words) {
             if L::Batch::SUPPORTED {

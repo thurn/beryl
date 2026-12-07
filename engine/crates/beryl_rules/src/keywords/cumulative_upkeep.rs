@@ -66,8 +66,7 @@ pub(crate) fn instruction<L: Layout>(run: &mut Run<'_, '_, L>) -> Flow {
             let total = if cost.mana.is_zero() {
                 ManaCost::NONE
             } else {
-                let n = u32::try_from(ages.to_u64()).map_err(|_| Full::here())?;
-                combat_rules::times(cost.mana, n)?
+                combat_rules::times(cost.mana, ages.to_u64())?
             };
             payment::may_pay(game, resolution, player, total, payment::UNLESS, about)?
         }

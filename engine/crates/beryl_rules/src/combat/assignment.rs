@@ -5,8 +5,9 @@
 //!
 //! Implements: CR 510, CR 702.2c, CR 702.4, CR 702.19b, CR 702.19d
 
-use super::{banding, damage};
+use super::{banding, damage, stacks};
 use super::{blockers_of, has, in_combat_now};
+use beryl_kernel::stacks::TokenMultiplicity as _;
 use beryl_kernel::{Number as _, UnsignedNumber as _};
 
 use crate::bitboard::Bitboard;
@@ -89,11 +90,13 @@ pub(super) fn power<L: Layout>(s: &State<L>, slot: L::Slot) -> L::Count {
 /// [CR 120.6]: https://yawgatog.com/resources/magic-rules/#R1206
 /// [CR 702.2c]: https://yawgatog.com/resources/magic-rules/#R7022c
 fn lethal_damage<L: Layout>(s: &State<L>, slot: L::Slot, deathtouch: bool) -> L::Count {
-    if deathtouch {
-        return L::Count::ONE;
-    }
-    let left = s.derived(slot).toughness.to_i64() - s.object(slot).damage().to_i64();
-    L::Count::try_from_i64(left.max(1)).expect("positive toughness fits the layout's count")
+    let per_token = if deathtouch {
+        1_u64
+    } else {
+        let left = s.derived(slot).toughness.to_i64() - s.object(slot).damage().to_i64();
+        u64::try_from(left.max(1)).expect("at least 1")
+    };
+    stacks::lethal_damage_scaled(s, slot, per_token)
 }
 
 /// What an attacker attacks, as a recipient of its damage: nothing once a planeswalker it
@@ -368,6 +371,9 @@ struct Assignment<L: Layout = Small> {
     source: ObjectRef<L>,
     to: Option<Recipient<L>>,
     amount: L::Count,
+    /// Snapshot of the source's stack multiplicity when combat damage was assigned (CR 510.2),
+    /// so simultaneous damage to a stacked creature does not alter its own outgoing damage.
+    source_mult: L::Multiplicity,
 }
 
 /// Deals the combat damage assigned in this step.
@@ -389,7 +395,11 @@ fn deal<L: Layout>(
     let dealt = assigned.iter().try_for_each(|a| {
         let Some(to) = a.to else { return Ok(()) };
         let game = &mut Game::new(s, t, sink);
-        let (amount, to) = damage::dealt(game, a.source, to, a.amount, true)?;
+        let (amount, to) = if L::Multiplicity::SUPPORTED && a.source_mult.get() > 1 {
+            damage::dealt_stacked(game, a.source, to, a.amount, a.source_mult.get(), true)?
+        } else {
+            damage::dealt(game, a.source, to, a.amount, true)?
+        };
         if batches
             && !amount.is_zero()
             && let Recipient::Player(player) = to
@@ -422,11 +432,17 @@ fn assign<L: Layout>(
         }
         let o = s.object(slot);
         let source = s.object_ref(slot);
+        let source_mult = if L::Multiplicity::SUPPORTED {
+            L::Multiplicity::of(s.multiplicity(slot)).expect("non-zero stack multiplicity")
+        } else {
+            L::Multiplicity::ONE
+        };
         let mut push = |to: Recipient<L>, amount: L::Count| {
             assigned.push(Assignment {
                 source,
                 to: Some(to),
                 amount,
+                source_mult,
             })
         };
         match o.combat() {

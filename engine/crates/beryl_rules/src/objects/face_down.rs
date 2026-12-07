@@ -12,6 +12,7 @@
 //! A face-down permanent an effect cast face down may also be turned face up by a replacement
 //! effect of its own, as it would be used ([`before_use`]).
 
+use beryl_kernel::UnsignedNumber;
 use beryl_kernel::reference::Permanent;
 
 use crate::bitboard::Bitboard;
@@ -243,12 +244,12 @@ pub(crate) fn decision<L: Layout>(
 
 /// The question of paying `remaining`, the mana cost of a special action: a payment plan, or
 /// under manual payment the next source (§10).
-pub(crate) fn special_action_payment<L: Layout>(
+pub(crate) fn special_action_payment<L: Layout, N: UnsignedNumber>(
     s: &State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    remaining: ManaCost,
+    remaining: ManaCost<N>,
 ) -> Result<Decision<L>, Full> {
     let (kind, part, list) = if s.profile().payment == Payment::Manual {
         (
@@ -271,12 +272,18 @@ pub(crate) fn special_action_payment<L: Layout>(
         }
         (DecisionKind::PaymentPlan, Part::Plan, list)
     };
+    let shown = ManaCost {
+        generic: remaining.generic.to_u8_saturating(),
+        symbols: remaining.symbols,
+        x: remaining.x,
+        hybrid: remaining.hybrid,
+    };
     Ok(Decision {
         player,
         decider: player,
         kind,
         candidates: Candidates::Options(list),
-        prompt: Prompt::new(Purpose::Mana).cost(remaining).part(part),
+        prompt: Prompt::new(Purpose::Mana).cost(shown).part(part),
         about: Bitboard::EMPTY,
         filter: None,
     })
@@ -346,12 +353,12 @@ pub(crate) fn perform<L: Layout>(
 }
 
 /// The payment plans for the special action's mana cost, `remaining`.
-pub(crate) fn plans<L: Layout>(
+pub(crate) fn plans<L: Layout, N: UnsignedNumber>(
     s: &State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    remaining: ManaCost,
+    remaining: ManaCost<N>,
     greedy: bool,
 ) -> Result<mana::Plans<L>, Full> {
     mana::plans(
@@ -366,12 +373,12 @@ pub(crate) fn plans<L: Layout>(
     )
 }
 
-pub(crate) fn pay_plan<L: Layout>(
+pub(crate) fn pay_plan<L: Layout, N: UnsignedNumber>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    remaining: ManaCost,
+    remaining: ManaCost<N>,
     plan: mana::PlanRef<'_, L>,
 ) -> Result<(), Full> {
     mana::pay(
@@ -396,14 +403,14 @@ fn chosen_part(cost: Cost, part: u8) -> (CostAction, Chosen) {
 }
 
 /// Pays a mana plan or takes one step of manual payment for the special action.
-pub(crate) fn pay_mana<L: Layout>(
+pub(crate) fn pay_mana<L: Layout, N: UnsignedNumber>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    remaining: ManaCost,
+    remaining: ManaCost<N>,
     option: Opt<L>,
-) -> Result<ManaCost, Full> {
+) -> Result<ManaCost<N>, Full> {
     Ok(match option {
         Opt::Plan(i) => {
             let plans = plans(s, t, sink, player, remaining, false)?;
@@ -415,7 +422,12 @@ pub(crate) fn pay_mana<L: Layout>(
                 remaining,
                 plans.get(i.into()).expect("an offered plan"),
             )?;
-            ManaCost::NONE
+            ManaCost {
+                generic: N::ZERO,
+                symbols: [0; 6],
+                x: 0,
+                hybrid: beryl_card::Hybrid::NONE,
+            }
         }
         option @ (Opt::Pass
         | Opt::PlayLand(_)

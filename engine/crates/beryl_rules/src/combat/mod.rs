@@ -28,6 +28,7 @@ mod banding;
 pub mod damage;
 mod finish;
 pub(crate) mod requirements;
+pub(super) mod stacks;
 
 pub use assignment::first_strike_step;
 pub use assignment::{assigner, preferred_damage};
@@ -172,7 +173,7 @@ pub fn attack_decision<L: Layout>(
                 && attack_targets(s)?.len() == 1;
             Candidates::<L>::extend_options(&mut list, attackers, |out, slot| {
                 out.push(Opt::attack(slot))?;
-                if groups && class_of(s, eligible, slot).count() > 1 {
+                if stacks::offers_attack_all(s, eligible, slot, groups) {
                     out.push(Opt::AttackAll(slot))?;
                 }
                 Ok(())
@@ -244,36 +245,26 @@ pub(crate) fn attack<L: Layout>(
 ) -> Result<(), Full> {
     match opt {
         Opt::Attack { slot, band: None } => {
+            let slot = stacks::peel_one_if_stacked(s, slot)?;
             declare_attacker(s, t, s.permanent_at(slot).expect("a declared attacker"))?;
             s.ask(Pending::DeclareAttackers {
                 attacker: Some(slot),
             });
             Ok(())
         }
-        Opt::AttackAll(slot) => {
-            // Offered only when the defending player is the one thing to attack, so each
-            // member attacks them, as the single picks would after the target is applied
-            // silently (§7.2).
-            let class = class_of(s, eligible_attackers::<L, false>(s, t).collect(), slot);
-            // Declaring an attacker leaves the battlefield's order as it is.
-            for i in 0..s.battlefield().len() {
-                let slot = s.battlefield()[i];
-                if class.contains(slot) {
-                    declare_attacker(s, t, s.permanent_at(slot).expect("an eligible attacker"))?;
-                }
-            }
-            s.ask(Pending::DeclareAttackers { attacker: None });
-            Ok(())
-        }
+        Opt::AttackAll(slot) => stacks::attack_all(s, t, slot),
         Opt::Attack {
             slot,
             band: Some(first),
-        } => banding::attack(
-            s,
-            t,
-            s.permanent_at(slot).expect("a declared attacker"),
-            first,
-        ),
+        } => {
+            let slot = stacks::peel_one_if_stacked(s, slot)?;
+            banding::attack(
+                s,
+                t,
+                s.permanent_at(slot).expect("a declared attacker"),
+                first,
+            )
+        }
         Opt::Defender(target) => {
             let Pending::DeclareAttackers {
                 attacker: Some(attacker),
@@ -331,7 +322,8 @@ fn declare_attacker<L: Layout>(
     // See CR 508.4: creatures put onto the battlefield attacking never "attacked"
     // for effects. Only a declaration pick records the turn's attack history.
     s.track(t, Tracker::AttackedThisTurn, attacker);
-    s.count(t, Count::AttackersDeclared, s.turn().active())
+    let count = stacks::attacker_count(s, attacker.slot())?;
+    s.count_by(t, Count::AttackersDeclared, s.turn().active(), count)
 }
 
 /// Whether `blocker` may block `attacker`: an attacker attacking the defending player or a
@@ -545,6 +537,7 @@ pub fn choose_blocker<L: Layout>(
 ) -> Result<(), Full> {
     match option {
         Opt::Block(slot) => {
+            let slot = stacks::peel_one_if_stacked(s, slot)?;
             block_with(s, s.permanent_at(slot).expect("a declared blocker"));
             Ok(())
         }
@@ -607,6 +600,7 @@ pub fn block_attacker<L: Layout>(
     else {
         unreachable!("a block target without a blocker");
     };
+    let attacker = stacks::peel_one_if_stacked(s, attacker)?;
     let blocker = s.permanent_at(blocker).expect("a declared blocker");
     let attacker = s.permanent_at(attacker).expect("a declared attacker");
     s.block(blocker, attacker)?;

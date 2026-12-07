@@ -3,6 +3,7 @@
 mod trample;
 
 use beryl_kernel::Number as _;
+use beryl_kernel::stacks::TokenMultiplicity as _;
 
 use super::{Assignment, assigner, assigns_now, attacked, power, recipients};
 use crate::bitboard::Bitboard;
@@ -186,10 +187,16 @@ fn deal<L: Layout>(
                 .and_then(|target| attacked(s, target)),
         };
         // One assignment for each share, and the shares' queue holds 32.
+        let source_mult = if L::Multiplicity::SUPPORTED {
+            L::Multiplicity::of(s.multiplicity(share.source)).expect("non-zero stack multiplicity")
+        } else {
+            L::Multiplicity::ONE
+        };
         assigned.push_bounded(Assignment {
             source: s.object_ref(share.source),
             to,
             amount: share.amount,
+            source_mult,
         });
     }
     super::deal(s, t, sink, assigned.as_slice())

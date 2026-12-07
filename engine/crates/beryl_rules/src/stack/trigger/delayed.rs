@@ -5,6 +5,7 @@
 
 use beryl_card::{Subject, TriggerEvent};
 use beryl_kernel::Number as _;
+use beryl_kernel::stacks::{TokenMultiplicity as _, TriggerBatch as _};
 
 use super::subject::MatchSubject;
 use super::{ability, fires, times};
@@ -87,6 +88,11 @@ pub(super) fn match_delayed<L: Layout>(
                 } else {
                     TriggerInfo::new(Some(object), you, L::Count::ZERO)
                 };
+                let batch = if !once && L::Multiplicity::SUPPORTED && s.multiplicity(attacker) > 1 {
+                    L::Batch::of(s.multiplicity(attacker), false).unwrap_or_default()
+                } else {
+                    Default::default()
+                };
                 fired |= queue(
                     s,
                     t,
@@ -94,7 +100,7 @@ pub(super) fn match_delayed<L: Layout>(
                         of,
                         info,
                         words: None,
-                        batch: Default::default(),
+                        batch,
                     },
                     1,
                 )?;

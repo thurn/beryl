@@ -236,8 +236,48 @@ fn forbidden_by_makers<L: Layout>(
 
 /// `cost` paid `n` times: what `n` creatures attacking the same player cost. [`Full`] if the
 /// total has more of a symbol than a cost holds.
-pub(crate) fn times(cost: ManaCost, n: u32) -> Result<ManaCost, Full> {
-    (0..n).try_fold(ManaCost::NONE, |sum, _| add_checked(sum, cost))
+pub(crate) fn times<N: beryl_kernel::UnsignedNumber>(
+    cost: ManaCost,
+    n: u64,
+) -> Result<ManaCost<N>, Full> {
+    if n == 0 {
+        return Ok(ManaCost {
+            generic: N::ZERO,
+            symbols: [0; 6],
+            x: 0,
+            hybrid: beryl_card::Hybrid::NONE,
+        });
+    }
+    let generic = u64::from(cost.generic)
+        .checked_mul(n)
+        .and_then(N::try_from_u64)
+        .ok_or(Full::here())?;
+    let mut symbols = [0u8; 6];
+    for (dst, &src) in symbols.iter_mut().zip(cost.symbols.iter()) {
+        *dst = u64::from(src)
+            .checked_mul(n)
+            .and_then(|v| u8::try_from(v).ok())
+            .ok_or(Full::here())?;
+    }
+    let mut hybrid = beryl_card::Hybrid::NONE;
+    for (colors, count) in cost.hybrid.pairs() {
+        let pair = beryl_card::Hybrid::pair(colors).expect("a pair of a hybrid cost");
+        let total = u64::from(count).checked_mul(n).ok_or(Full::here())?;
+        if total > u64::from(beryl_card::Hybrid::MOST) {
+            return Err(Full::here());
+        }
+        hybrid = hybrid.with_count(pair, u8::try_from(total).expect("bounded by Hybrid::MOST"));
+    }
+    let x = u64::from(cost.x)
+        .checked_mul(n)
+        .and_then(|v| u8::try_from(v).ok())
+        .ok_or(Full::here())?;
+    Ok(ManaCost {
+        generic,
+        symbols,
+        x,
+        hybrid,
+    })
 }
 
 /// The two costs together, or [`Full`] where a count would not fit: a cost never saturates.
