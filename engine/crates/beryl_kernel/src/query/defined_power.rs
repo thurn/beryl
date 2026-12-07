@@ -310,9 +310,8 @@ mod tests {
     use crate::format::Format;
     use crate::ids::Seat;
     use crate::layout::Small;
-    use crate::object::Flag;
     use crate::profile::Profile;
-    use crate::state::{State, ZoneKey};
+    use crate::state::State;
     use crate::table::{CardTable, GameTable};
 
     static HUGE_POWER: CardDef = CardDef {
