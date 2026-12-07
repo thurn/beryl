@@ -416,14 +416,16 @@ impl Inspector {
     }
 }
 
-/// Gathers into `boxes` the boxes of the flat layer's controls that the inspector would
-/// cover or overlap, such as a pile viewer's close button, a card browser's "View Battlefield"
-/// toggle, a step of the phase bar, or a foreground prompt button like Next whose label would
-/// cross the inspector's rules text, and returns a hash of them that says when they change.
+/// Gathers into `boxes` the boxes of the flat layer's controls and readouts that the inspector
+/// would cover or overlap, such as a pile viewer's close button, a card browser's "View Battlefield"
+/// toggle, a step of the phase bar, a foreground prompt button like Next whose label would
+/// cross the inspector's rules text, or the FPS monitor float, and returns a hash of them that says
+/// when they change.
 ///
-/// They are the controls the last frame drew, and the controls of the layer's screen that frame
-/// did not draw: those of a screen that opens in this frame, such as a pile viewer or a card
-/// browser, and those that wait for the table while it plays. The layer knows where they stand.
+/// They are the controls the last frame drew, the controls of the layer's screen that frame
+/// did not draw (those of a screen that opens in this frame, such as a pile viewer or a card
+/// browser, and those that wait for the table while it plays), and the FPS monitor float when
+/// shown. The layer knows where they stand.
 fn gather_controls(boxes: &mut Vec<Rect>, frame: &Frame, layer: &Layer) -> u64 {
     boxes.clear();
     boxes.extend(
@@ -439,6 +441,9 @@ fn gather_controls(boxes: &mut Vec<Rect>, frame: &Frame, layer: &Layer) -> u64 {
             }),
     );
     layer.screen_controls_where(|id| !drawn(frame, id), |rect| boxes.push(rect));
+    if let Some(monitor) = layer.float_rect(floats::FRAME_RATES) {
+        boxes.push(monitor);
+    }
     let mut hash = std::hash::DefaultHasher::new();
     for rect in boxes.iter() {
         for value in [rect.x, rect.y, rect.width, rect.height] {
