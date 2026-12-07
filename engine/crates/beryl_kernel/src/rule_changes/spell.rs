@@ -50,7 +50,7 @@ pub(super) fn of_casting(
 
 /// Whether a filter asks only for what a spell is by its own characteristics, which is all
 /// that is read of a spell a player has yet to cast.
-fn of_a_spells_characteristics(filter: Filter) -> bool {
+pub(super) fn of_a_spells_characteristics(filter: Filter) -> bool {
     match filter {
         Filter::Any
         | Filter::Types(_)

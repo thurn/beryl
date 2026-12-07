@@ -22,7 +22,7 @@ use crate::event::Replaces;
 mod set;
 mod spell;
 pub use set::{RuleId, Rules};
-use spell::{of_casting, of_cost};
+use spell::{of_a_spells_characteristics, of_casting, of_cost};
 
 /// Why the rules cannot check a rule change: the part of it no code reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
