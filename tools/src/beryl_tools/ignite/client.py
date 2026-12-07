@@ -38,8 +38,15 @@ DEBUG: Path = WORKSPACE / "target" / "debug"
 # instead of compiling the top-level client crates twice.
 SHARED_BUILD: list[str] = [
     *["cargo", "build", "--locked", "-q", "--workspace", "--profile", "test"],
-    *["--lib", "--bin", "client", "--bin", "gate", "--bin", "record", "--bin", "beryl"],
+    *["--lib", "--bin", "client", "--bin", "gate", "--bin", "record"],
     *["--features", "game_play/driver,beryl_host/drive,beryl_client/tools"],
+]
+
+# `beryl` is built separately with `-p beryl_client --features tools`, because `--workspace`
+# does not activate `beryl_client/tools` on the binary target.
+BERYL_BUILD: list[str] = [
+    *["cargo", "build", "--locked", "-q", "--profile", "test"],
+    *["-p", "beryl_client", "--features", "tools", "--bin", "beryl"],
 ]
 
 # Keep Clippy out of the shared build directory and cap lints so Cargo caches diagnostics.
@@ -88,9 +95,10 @@ def build(to_stderr: bool = False) -> int:
     `to_stderr`, what they print goes to stderr, so that a listing on stdout stays clean.
     """
     out = sys.stderr if to_stderr else None
-    built = subprocess.run(SHARED_BUILD, cwd=WORKSPACE, stdout=out, check=False)
-    if built.returncode != 0:
-        return built.returncode
+    for command in (SHARED_BUILD, BERYL_BUILD):
+        built = subprocess.run(command, cwd=WORKSPACE, stdout=out, check=False)
+        if built.returncode != 0:
+            return built.returncode
     return subprocess.run(
         [str(exe(DEBUG / "record"))], cwd=WORKSPACE, stdout=out, check=False
     ).returncode
