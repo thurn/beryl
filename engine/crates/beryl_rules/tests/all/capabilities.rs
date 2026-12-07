@@ -32,7 +32,7 @@ static CARDS: CardTable = CardTable::new(&[&LAND, &REMOVAL, &GUARD]);
 
 /// The capabilities declared for mechanics that no card sets yet. A game of ordinary cards
 /// has none of them, so their code costs it nothing.
-const UNSET: [Capability; 17] = [
+const UNSET: [Capability; 34] = [
     Capability::OpeningHand,
     Capability::DrawnMemo,
     Capability::Miracle,
@@ -50,6 +50,23 @@ const UNSET: [Capability; 17] = [
     Capability::SelfCostReduction,
     Capability::EmblemStatics,
     Capability::ManaValueAmount,
+    Capability::SpellsCastThisGame,
+    Capability::NoncreatureSpellsCast,
+    Capability::LeftBattlefield,
+    Capability::AbilityUsedThisTurn,
+    Capability::BatchedZoneTriggers,
+    Capability::ManaSpent,
+    Capability::ManaSpentOnAnySpell,
+    Capability::Replicate,
+    Capability::AbilityCostReduction,
+    Capability::CantSpendMana,
+    Capability::Shadow,
+    Capability::SpellColorsCast,
+    Capability::OffBattlefieldSelfStatic,
+    Capability::CostedModes,
+    Capability::DynamicCastLimit,
+    Capability::Ascend,
+    Capability::LifeGained,
 ];
 
 #[test]

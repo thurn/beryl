@@ -16,6 +16,8 @@
 
 use std::hash::{Hash, Hasher};
 
+use beryl_card::Colors;
+
 use crate::bitboard::Bitboard;
 use crate::fit::{Misfit, fits_number};
 use crate::fixed::Full;
@@ -139,12 +141,86 @@ kinds! {
     }
 }
 
+/// A fact of a player's turn kept as one bit of a byte, where a count would cost the store
+/// room it does not have: whether it happened, not how often. The turn clears it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TurnFlag {
+    /// A permanent the player controlled left the battlefield this turn, moving from the
+    /// battlefield to another zone (see [CR 603.6c]): "Leaves-the-battlefield abilities
+    /// trigger when a permanent moves from the battlefield to another zone".
+    ///
+    /// [CR 603.6c]: https://yawgatog.com/resources/magic-rules/#R6036c
+    LeftBattlefield,
+    /// The player gained life this turn (see [CR 119.3]): "If an effect causes a player to
+    /// gain life or lose life, that player's life total is adjusted accordingly."
+    ///
+    /// [CR 119.3]: https://yawgatog.com/resources/magic-rules/#R1193
+    LifeGained,
+    /// The player cast a noncreature spell this turn, counted as it becomes cast (see
+    /// [CR 601.2i]): "the spell becomes cast."
+    ///
+    /// [CR 601.2i]: https://yawgatog.com/resources/magic-rules/#R6012i
+    NoncreatureSpellCast,
+}
+
+impl TurnFlag {
+    /// What a game's cards must be able to do for the flag to be kept.
+    #[inline]
+    pub const fn capability(self) -> Capability {
+        match self {
+            TurnFlag::LeftBattlefield => Capability::LeftBattlefield,
+            TurnFlag::LifeGained => Capability::LifeGained,
+            TurnFlag::NoncreatureSpellCast => Capability::NoncreatureSpellsCast,
+        }
+    }
+
+    /// The flag's bit in a player's byte.
+    #[inline]
+    const fn bit(self) -> u8 {
+        1 << self as u8
+    }
+}
+
+/// A fact of a player's game kept as one bit of a byte, which the turn does not clear.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum GameFlag {
+    /// The player has cast a spell this game, noted as it becomes cast (see [CR 601.2i]):
+    /// "the spell becomes cast."
+    ///
+    /// [CR 601.2i]: https://yawgatog.com/resources/magic-rules/#R6012i
+    CastSpellThisGame,
+}
+
+impl GameFlag {
+    /// What a game's cards must be able to do for the flag to be kept.
+    #[inline]
+    pub const fn capability(self) -> Capability {
+        match self {
+            GameFlag::CastSpellThisGame => Capability::SpellsCastThisGame,
+        }
+    }
+
+    /// The flag's bit in a player's byte.
+    #[inline]
+    const fn bit(self) -> u8 {
+        1 << self as u8
+    }
+}
+
 /// The Trackers store: for each kind keyed by permanent, the permanents it is noted of; for
-/// each player, their counts.
+/// each player, their counts, their flags of the turn and of the game, and the colors of the
+/// spells they cast this turn.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Trackers<L: Layout = Small> {
     sets: [Bitboard<L::Slot>; Tracker::ALL.len()],
     counts: L::PerPlayer<[L::Count; Count::ALL.len()]>,
+    /// Each player's [`TurnFlag`]s, one bit each. The turn clears them.
+    turn_flags: L::PerPlayer<u8>,
+    /// Each player's [`GameFlag`]s, one bit each. They last the game.
+    game_flags: L::PerPlayer<u8>,
+    /// The colors of the spells each player cast this turn, kept in a game with
+    /// [`Capability::SpellColorsCast`]. The turn clears them.
+    colors_cast: L::PerPlayer<Colors>,
 }
 
 /// Hashes the original two sets, and includes the original three counts, later counts and
@@ -183,23 +259,39 @@ impl<L: Layout> Hash for Trackers<L> {
             Tracker::AttackedThisTurn.hash(h);
             attacked.hash(h);
         }
+        if self.turn_flags.iter().any(|&f| f != 0) {
+            1u8.hash(h);
+            self.turn_flags.iter().for_each(|f| f.hash(h));
+        }
+        if self.game_flags.iter().any(|&f| f != 0) {
+            2u8.hash(h);
+            self.game_flags.iter().for_each(|f| f.hash(h));
+        }
+        if self.colors_cast.iter().any(|&c| c != Colors::NONE) {
+            3u8.hash(h);
+            self.colors_cast.iter().for_each(|c| c.hash(h));
+        }
     }
 }
 
 /// Copied with the state that holds it ([`State<Small>`] is `Copy`).
 impl Copy for Trackers<Small> {}
 
-/// The store is 112 bytes in [`Small`]: a set of slots for each kind keyed by permanent, and
-/// a byte for each count of each of the two players, padded to the sets' alignment. Five
-/// counts of two players take ten bytes of sixteen, so three more counts cost no room. The
-/// state's room (the crate's contract, "Stores") counts on it.
+/// The store is 112 bytes in [`Small`]: a set of slots for each kind keyed by permanent, then
+/// for each of the two players a byte for each count, a byte of turn flags, a byte of game
+/// flags and a byte of colors cast, padded to the sets' alignment. Five counts and three
+/// bytes of flags and colors of two players fill all sixteen bytes, so a sixth count costs
+/// the store eight more. The state's room (the crate's contract, "Stores") counts on it.
 const _: () = assert!(size_of::<Trackers<Small>>() == 32 * Tracker::ALL.len() + 16);
 
 impl<L: Layout> Trackers<L> {
     /// The next turn begins: nothing has happened in it. Every kind so far is of this turn.
     #[inline]
     pub(crate) fn begin_turn(&mut self) {
-        *self = Self::empty();
+        *self = Trackers {
+            game_flags: self.game_flags.clone(),
+            ..Self::empty()
+        };
     }
 
     /// Sets `player`'s `count` to `n`.
@@ -244,7 +336,36 @@ impl<L: Layout> Trackers<L> {
                 }
             }
         }
+        let turn_kept = kept_turn_flags(t);
+        let game_kept = kept_game_flags(t);
+        for player in Seat::BOTH {
+            self.turn_flags[player.index()] &= turn_kept;
+            self.game_flags[player.index()] &= game_kept;
+            if !t.can(Capability::SpellColorsCast) {
+                self.colors_cast[player.index()] = Colors::NONE;
+            }
+        }
     }
+}
+
+/// The bits of [`TurnFlag`] that some card of `t` reads.
+fn kept_turn_flags(t: &GameTable) -> u8 {
+    [
+        TurnFlag::LeftBattlefield,
+        TurnFlag::LifeGained,
+        TurnFlag::NoncreatureSpellCast,
+    ]
+    .into_iter()
+    .filter(|flag| t.can(flag.capability()))
+    .fold(0, |bits, flag| bits | flag.bit())
+}
+
+/// The bits of [`GameFlag`] that some card of `t` reads.
+fn kept_game_flags(t: &GameTable) -> u8 {
+    [GameFlag::CastSpellThisGame]
+        .into_iter()
+        .filter(|flag| t.can(flag.capability()))
+        .fold(0, |bits, flag| bits | flag.bit())
 }
 
 impl<L: Layout> Store<L> for Trackers<L> {
@@ -253,6 +374,9 @@ impl<L: Layout> Store<L> for Trackers<L> {
         Trackers {
             sets: [Bitboard::EMPTY; Tracker::ALL.len()],
             counts: Table::filled([L::Count::ZERO; Count::ALL.len()]),
+            turn_flags: Table::filled(0),
+            game_flags: Table::filled(0),
+            colors_cast: Table::filled(Colors::NONE),
         }
     }
 
@@ -330,6 +454,17 @@ impl<L: Layout> Store<L> for Trackers<L> {
                 None,
             )?;
         }
+        let (turn_kept, game_kept) = (kept_turn_flags(t), kept_game_flags(t));
+        check(
+            s.players().in_seat_order().all(|p| {
+                self.turn_flags[p.index()] & !turn_kept == 0
+                    && self.game_flags[p.index()] & !game_kept == 0
+                    && (self.colors_cast[p.index()] == Colors::NONE
+                        || t.can(Capability::SpellColorsCast))
+            }),
+            "a flag or color kept that no card of the game reads",
+            None,
+        )?;
         // A player's draw step is in their own turn (see CR 504.1).
         let active = s.turn().active();
         check(
@@ -353,10 +488,21 @@ impl<L: Layout> Store<L> for Trackers<L> {
         });
         tracked.or_else(|| {
             s.players().in_seat_order().find_map(|player| {
-                Count::ALL.into_iter().find_map(|count| {
-                    let n = self.counts[player.index()][count.index()];
-                    (n > L::Count::ZERO).then(|| format!("{player:?}: {n} {}", count.words()))
-                })
+                Count::ALL
+                    .into_iter()
+                    .find_map(|count| {
+                        let n = self.counts[player.index()][count.index()];
+                        (n > L::Count::ZERO).then(|| format!("{player:?}: {n} {}", count.words()))
+                    })
+                    .or_else(|| {
+                        let flags = self.turn_flags[player.index()];
+                        (flags != 0).then(|| format!("{player:?}: turn flags {flags:#04b}"))
+                    })
+                    .or_else(|| {
+                        let colors = self.colors_cast[player.index()];
+                        (colors != Colors::NONE)
+                            .then(|| format!("{player:?}: cast {colors:?} spells this turn"))
+                    })
             })
         })
     }
@@ -369,6 +515,9 @@ impl<L: Layout> Relayout for Trackers<L> {
         Trackers {
             sets: self.sets.map(bits),
             counts: Table::from_fn(|i| self.counts[i].map(number)),
+            turn_flags: Table::from_fn(|i| self.turn_flags[i]),
+            game_flags: Table::from_fn(|i| self.game_flags[i]),
+            colors_cast: Table::from_fn(|i| self.colors_cast[i]),
         }
     }
 }
@@ -453,6 +602,58 @@ impl<L: Layout> State<L> {
     #[inline]
     pub fn counted(&self, count: Count, player: Seat) -> L::Count {
         self.trackers.counts[player.index()][count.index()]
+    }
+}
+
+impl<L: Layout> State<L> {
+    /// Notes `flag` of `player` for the rest of the turn: the rules call it as the thing
+    /// happens. In a game no card of which reads the flag it writes nothing, at the cost of
+    /// one AND.
+    #[inline]
+    pub fn flag_turn(&mut self, t: &GameTable, flag: TurnFlag, player: Seat) {
+        if t.can(flag.capability()) {
+            self.trackers.turn_flags[player.index()] |= flag.bit();
+        }
+    }
+
+    /// Whether `flag` is noted of `player` this turn. Never, in a game no card of which reads
+    /// it.
+    #[inline]
+    pub fn turn_flagged(&self, flag: TurnFlag, player: Seat) -> bool {
+        self.trackers.turn_flags[player.index()] & flag.bit() != 0
+    }
+
+    /// Notes `flag` of `player` for the rest of the game, as [`State::flag_turn`] notes a flag
+    /// of the turn.
+    #[inline]
+    pub fn flag_game(&mut self, t: &GameTable, flag: GameFlag, player: Seat) {
+        if t.can(flag.capability()) {
+            self.trackers.game_flags[player.index()] |= flag.bit();
+        }
+    }
+
+    /// Whether `flag` is noted of `player` this game. Never, in a game no card of which reads
+    /// it.
+    #[inline]
+    pub fn game_flagged(&self, flag: GameFlag, player: Seat) -> bool {
+        self.trackers.game_flags[player.index()] & flag.bit() != 0
+    }
+
+    /// Adds `colors` to the colors of the spells `player` cast this turn, as a spell of those
+    /// colors becomes cast. Nothing, in a game without [`Capability::SpellColorsCast`].
+    #[inline]
+    pub fn note_colors_cast(&mut self, t: &GameTable, player: Seat, colors: Colors) {
+        if t.can(Capability::SpellColorsCast) {
+            let cast = &mut self.trackers.colors_cast[player.index()];
+            *cast = cast.union(colors);
+        }
+    }
+
+    /// The colors of the spells `player` cast this turn. None, in a game without
+    /// [`Capability::SpellColorsCast`].
+    #[inline]
+    pub fn colors_cast(&self, player: Seat) -> Colors {
+        self.trackers.colors_cast[player.index()]
     }
 }
 

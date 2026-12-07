@@ -337,3 +337,17 @@ fn a_later_count_at_zero_leaves_the_hash_as_it_was() {
     assert_eq!(s.counted(Count::LifeLost, active), 3);
     assert_ne!(hash(&s.trackers), hash(&&s.trackers.sets[..2]));
 }
+
+#[test]
+fn the_turn_clears_turn_flags_and_colors_cast_but_keeps_game_flags() {
+    let mut trackers = Trackers::<Small>::empty();
+    trackers.turn_flags[0] = TurnFlag::LeftBattlefield.bit() | TurnFlag::LifeGained.bit();
+    trackers.game_flags[1] = GameFlag::CastSpellThisGame.bit();
+    trackers.colors_cast[0] = beryl_card::Colors::BLUE;
+    trackers.begin_turn();
+    assert_eq!(trackers.turn_flags, [0, 0]);
+    assert_eq!(trackers.colors_cast, [beryl_card::Colors::NONE; 2]);
+    assert_eq!(trackers.game_flags, [0, GameFlag::CastSpellThisGame.bit()]);
+    let large: Trackers<Large> = trackers.relayout();
+    assert_eq!(large.game_flags, [0, GameFlag::CastSpellThisGame.bit()]);
+}

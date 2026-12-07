@@ -319,9 +319,65 @@ pub enum Capability {
     /// with a chosen name ([`beryl_card::Filter::HasChosenName`]), as Surgical Extraction's
     /// "cards with the same name as that card", so the interpreter reads names in a filter.
     SameName,
+    /// A card asks whether a player has cast a spell this game, as Once Upon a Time's "If this
+    /// spell is the first spell you've cast this game", so the Trackers store keeps a flag of
+    /// each player's that the turn does not clear ([`crate::trackers::GameFlag`]).
+    SpellsCastThisGame,
+    /// A card reads whether a player cast a noncreature spell this turn, as Deafening
+    /// Silence's "Each player can't cast more than one noncreature spell each turn", so the
+    /// Trackers store keeps a flag of each player's for the turn
+    /// ([`crate::trackers::TurnFlag::NoncreatureSpellCast`]).
+    NoncreatureSpellsCast,
+    /// A card asks whether a permanent a player controlled left the battlefield this turn, as
+    /// revolt and Fatal Push do, so the Trackers store keeps a flag of each player's for the
+    /// turn ([`crate::trackers::TurnFlag::LeftBattlefield`]).
+    LeftBattlefield,
+    /// An activated ability can be activated only once each turn, so a permanent remembers
+    /// which of its abilities were activated this turn.
+    AbilityUsedThisTurn,
+    /// A trigger fires once for a batch of cards put into a zone at the same time, as "Whenever
+    /// one or more cards are put into exile from your library", so zone moves are gathered
+    /// into batches before triggers are matched.
+    BatchedZoneTriggers,
+    /// A card reads how much mana was spent to cast its spell, so a spell remembers the amount.
+    ManaSpent,
+    /// A card reads the mana spent on any spell, not only its own, as a trigger on "a spell
+    /// cast with mana spent from" a source, so each cast records what paid for it.
+    ManaSpentOnAnySpell,
+    /// A spell has replicate (see CR 702.56a), so casting asks how many times its replicate
+    /// cost is paid, and a cast trigger copies the spell that many times.
+    Replicate,
+    /// An activated ability costs less to activate by an amount the game reads, so paying an
+    /// ability's cost reads that reduction.
+    AbilityCostReduction,
+    /// A card makes a player unable to spend mana of a kind, so the mana solver and the mana
+    /// payment rules leave such mana unspent.
+    CantSpendMana,
+    /// A face, token or ability can give a creature shadow (see CR 702.28b), so blocking
+    /// reads it.
+    Shadow,
+    /// A card reads the colors of the spells a player cast this turn, as Veil of Summer's "if
+    /// an opponent cast a blue or black spell this turn", so the Trackers store keeps the
+    /// colors cast by each player for the turn.
+    SpellColorsCast,
+    /// A card has a static ability that works only while the card is in a zone other than the
+    /// battlefield, so the zones off the battlefield are read for such abilities.
+    OffBattlefieldSelfStatic,
+    /// A spell's modes each have a cost of their own to choose, so casting adds the costs of
+    /// the chosen modes to the total cost.
+    CostedModes,
+    /// A card limits how many spells a player can cast by an amount the game reads, so
+    /// casting reads that amount.
+    DynamicCastLimit,
+    /// A card has ascend (see CR 702.131a), so a player who controls ten or more permanents
+    /// gets the city's blessing.
+    Ascend,
+    /// A card reads whether a player gained life this turn, so the Trackers store keeps a flag
+    /// of each player's for the turn ([`crate::trackers::TurnFlag::LifeGained`]).
+    LifeGained,
 }
 
-const _: () = assert!((Capability::SameName as u32) < Capabilities::BITS);
+const _: () = assert!((Capability::LifeGained as u32) < Capabilities::BITS);
 
 impl super::GameTable {
     /// Whether a card of the game has any of these capabilities, in one AND.
