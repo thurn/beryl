@@ -87,7 +87,14 @@ impl Ctx {
                         Players::You => format!("{noun} you control"),
                         Players::EachPlayer => noun,
                         Players::EachOpponent => format!("{noun} your opponents control"),
-                        _ => format!("{noun} {who} controls"),
+                        Players::Target(_)
+                        | Players::ControllerOf(_)
+                        | Players::OwnerOf(_)
+                        | Players::ThatPlayer
+                        | Players::SubgameNonwinners
+                        | Players::EachOther(_)
+                        | Players::Enchanted
+                        | Players::DefendingPlayer => format!("{noun} {who} controls"),
                     }
                 } else {
                     self.objects(objects)

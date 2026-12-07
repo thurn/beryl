@@ -318,15 +318,15 @@ impl Scope<'_> {
             },
             None => Ok(()),
         };
-        let rule = match self.ability.rule() {
-            Some(rule) => match rule.what {
-                Governed::Counter(Objects::All {
-                    zone: Zone::Stack,
-                    filter,
-                }) => self.filter(&filter),
-                _ => Ok(()),
-            },
-            None => Ok(()),
+        let rule = if let Some(rule) = self.ability.rule()
+            && let Governed::Counter(Objects::All {
+                zone: Zone::Stack,
+                filter,
+            }) = rule.what
+        {
+            self.filter(&filter)
+        } else {
+            Ok(())
         };
         both(
             both(both(condition, self.ability_targets()), both(layer, body)),

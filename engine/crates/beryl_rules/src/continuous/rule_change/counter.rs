@@ -66,6 +66,31 @@ fn matches_spell<L: Layout>(
         Filter::Not(inner) => !matches(inner),
         Filter::All(filters) => filters.iter().all(matches),
         Filter::AnyOf(filters) => filters.iter().any(matches),
-        _ => filter.matches(s, t, spell.slot(), you, words),
+        Filter::Any
+        | Filter::Types(_)
+        | Filter::Supertypes(_)
+        | Filter::SubtypeWord(_)
+        | Filter::Colorless
+        | Filter::Colored
+        | Filter::Named(_)
+        | Filter::ManaValueAtMost(_)
+        | Filter::ManaCostIs(_) => filter.matches(s, t, spell.slot(), you, words),
+        Filter::Keywords(_)
+        | Filter::Whose(_)
+        | Filter::Owned(_)
+        | Filter::Tapped
+        | Filter::AttackedThisTurn
+        | Filter::WithCounter(_)
+        | Filter::Token
+        | Filter::SameNameAs(_)
+        | Filter::HasChosenName
+        | Filter::PowerAtMost(_)
+        | Filter::ManaValueAtMostX
+        | Filter::ManaValueAtMostPower
+        | Filter::ManaValueIs(_)
+        | Filter::ManaValueAtMostOf(_)
+        | Filter::InZone(_)
+        | Filter::Attacking
+        | Filter::Unblocked => unreachable!("the table only accepts spell characteristics"),
     }
 }
