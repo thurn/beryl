@@ -287,3 +287,70 @@ fn a_verifier_that_cannot_list_a_family_leaves_the_platform_split_to_one_that_ca
     let saved = world.hub.tip_selection(&tip).unwrap().unwrap();
     assert_eq!(saved.native[&Os::Macos], vec![narrow.key.clone()]);
 }
+
+#[test]
+fn waiting_round_records_deferred_family_in_budget() {
+    let world = World::new();
+    let tip = commit("bbbb000");
+    world.land(&tip);
+
+    let mut ctx = world.ctx("linux");
+    ctx.config.machine.get_mut("local").unwrap().os = Some(Os::Linux);
+    let mut linux_deferred = named_check("client-interface", "scene", 'a');
+    linux_deferred.key.platform = Some(Os::Linux);
+    let mut mac_remote = named_check("client-interface", "scene", 'a');
+    mac_remote.key.platform = Some(Os::Macos);
+    mac_remote.runnable = false;
+    let unit = named_check("unit", "a", 'b');
+    world
+        .work
+        .defer_platforms
+        .lock()
+        .unwrap()
+        .insert("client-interface".to_owned(), vec![Os::Linux]);
+    world
+        .work
+        .set_checks(&tip, vec![linux_deferred, mac_remote, unit.clone()]);
+    *world.work.scoring.lock().unwrap() = Some(Scoring {
+        areas: vec!["src".to_owned()],
+        checks: vec![scored(unit.check.as_str(), 1)],
+    });
+
+    let outcome = world.verifier().verify(&ctx, &tip).unwrap();
+    assert!(matches!(outcome, TipOutcome::Waiting { .. }), "{outcome:?}");
+
+    let budget = world.hub.tip_rounds().pop().unwrap().budget.unwrap();
+    assert_eq!(
+        budget.deferred,
+        BTreeMap::from([("client-interface".to_owned(), 1)])
+    );
+}
+
+#[test]
+fn failed_family_stopping_within_records_unstarted_family_as_unrun() {
+    let world = World::new();
+    let tip = commit("bbbb000");
+    world.land(&tip);
+
+    let mut ctx = world.ctx("local");
+    ctx.config.tip.seconds = 1000.0;
+    let first = named_check("a", "first", 'a');
+    let second = named_check("b", "second", 'b');
+    world.work.set_outcome(&tip, &first.check, Outcome::Fail);
+    world
+        .work
+        .set_checks(&tip, vec![first.clone(), second.clone()]);
+    *world.work.scoring.lock().unwrap() = Some(Scoring {
+        areas: vec!["src".to_owned()],
+        checks: vec![
+            scored(first.check.as_str(), 9),
+            scored(second.check.as_str(), 5),
+        ],
+    });
+
+    let outcome = world.verifier().verify(&ctx, &tip).unwrap();
+    assert!(matches!(outcome, TipOutcome::Failed { .. }), "{outcome:?}");
+
+    let budget = world.hub.tip_rounds().pop().unwrap().budget.unwrap();
+    assert_eq!(budget.unrun, BTreeMap::from([("b".to_owned(), 1)]));
+}

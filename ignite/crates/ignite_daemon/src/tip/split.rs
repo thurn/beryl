@@ -383,14 +383,18 @@ pub(super) fn unrun<'a>(
     left
 }
 
-/// For each family, how many of `set` have no verdict yet: a round that stopped before it ran
-/// them leaves them unrun, whatever the budget said.
+/// For each family, how many of `set` have no verdict yet and were not left to other machines:
+/// a round that stopped before it ran them leaves them unrun, whatever the budget said.
 pub(super) fn unrun_without_verdict<'a>(
     set: impl Iterator<Item = &'a &'a TipCheck>,
     verdicts: &HashMap<ResultKey, TipRun>,
+    elsewhere: &Elsewhere,
 ) -> BTreeMap<String, u32> {
+    let left_elsewhere: HashSet<&CheckName> = elsewhere.values().flatten().collect();
     let mut left: BTreeMap<String, u32> = BTreeMap::new();
-    for check in set.filter(|check| !verdicts.contains_key(&check.key)) {
+    for check in set.filter(|check| {
+        !verdicts.contains_key(&check.key) && !left_elsewhere.contains(&check.check)
+    }) {
         *left.entry(check.family.clone()).or_default() += 1;
     }
     left

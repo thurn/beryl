@@ -280,6 +280,7 @@ impl TipVerifier {
                     })
             };
         tally.budget.clone_from(&split.budget);
+        split::note_deferred(tally, &deferred);
         let mut ran_within = false;
         if !broken && !unticketed_failure(&verdicts, &regressions) {
             // Confirm cached failures before unrelated batches so a newer tip can be
@@ -326,8 +327,23 @@ impl TipVerifier {
                     if let Some(left) = unrun_if_superseded {
                         split::note_unrun(tally, left, Some(by.clone()));
                     }
-                } else if !unticketed_failure(&verdicts, &regressions) {
-                    self.run_rechecks(ctx, tip, &checks, &cache_disabled, &mut verdicts, tally);
+                } else {
+                    if !unticketed_failure(&verdicts, &regressions) {
+                        self.run_rechecks(ctx, tip, &checks, &cache_disabled, &mut verdicts, tally);
+                    }
+                    // A required failure in another family can stop `run_families` before it
+                    // starts every family in `split.within`, so record any check still without
+                    // a verdict or elsewhere claim as unrun instead of leaving it out of
+                    // `budget.unrun`.
+                    split::note_unrun(
+                        tally,
+                        split::unrun_without_verdict(
+                            split.within.iter().chain(&split.after),
+                            &verdicts,
+                            &elsewhere,
+                        ),
+                        None,
+                    );
                 }
             }
         }
@@ -338,7 +354,11 @@ impl TipVerifier {
             // round.
             split::note_unrun(
                 tally,
-                split::unrun_without_verdict(split.within.iter().chain(&split.after), &verdicts),
+                split::unrun_without_verdict(
+                    split.within.iter().chain(&split.after),
+                    &verdicts,
+                    &super::families::Elsewhere::new(),
+                ),
                 None,
             );
         }
@@ -406,6 +426,9 @@ impl TipVerifier {
         if let Some(by) = candidate::replacement(ctx, tip)
             && (!runnable_failure(&verdicts, &regressions) || master_reached(ctx, tip).is_some())
         {
+            if let Some(budget) = tally.budget.as_mut() {
+                budget.ended_by.get_or_insert_with(|| by.clone());
+            }
             return Ok(TipOutcome::Superseded { by });
         }
         if let Some((builds, unlisted_builds)) = pending_green {
@@ -475,6 +498,7 @@ impl TipVerifier {
                     .push((missing.name.clone(), missing.family.clone()));
             }
         }
+        split::note_deferred(tally, &deferred);
         if !failed.is_empty() {
             let keys: Vec<_> = failed.iter().map(|check| check.key.clone()).collect();
             let known = super::sweep::all_ticketed(&failed, &regressions, failed_descendant);
@@ -673,9 +697,11 @@ impl TipVerifier {
             names.dedup();
         }
         if let Some(by) = replaced_fallback()? {
+            if let Some(budget) = tally.budget.as_mut() {
+                budget.ended_by.get_or_insert_with(|| by.clone());
+            }
             return Ok(TipOutcome::Superseded { by });
         }
-        split::note_deferred(tally, &deferred);
         scope.record_deferrals(ctx, last, tip, &deferred)?;
         let regression_passes = checks
             .iter()
