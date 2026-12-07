@@ -196,7 +196,7 @@ pub(super) fn export(options: &Options) -> Result<Printed, Usage> {
     // Export recordings in parallel within the command's CPU grant.
     let written = runner::each(&names, |(name, seat)| -> Result<(), Usage> {
         let seat = side_of(*seat);
-        let recording = pages::recording(name, seat).map_err(Usage)?;
+        let recording = pages::uncached_recording(name, seat).map_err(Usage)?;
         let json = serde_json::to_string(&with_own_timings(recording.0))
             .map_err(|e| Usage(format!("{name}: {e}")))?;
         let file = directory.join(format!(

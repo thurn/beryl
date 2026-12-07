@@ -38,7 +38,7 @@ fn play(name: &str, seat: Seat) -> Result<(), String> {
         Seat::P1 => Side::Opponent,
     };
     caught(|| {
-        let mut page = pages::page(
+        let mut page = pages::uncached_page(
             name,
             side,
             SizeClass::Regular,

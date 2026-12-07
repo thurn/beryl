@@ -19,7 +19,7 @@ fn every_script_replays_to_its_view() {
             Side::Opponent
         };
         // A recording that could not be recorded fails the interface tests instead.
-        let Ok(recording) = pages::recording(&name, side) else {
+        let Ok(recording) = pages::uncached_recording(&name, side) else {
             continue;
         };
         let views = recording.views().expect("a recording's views are views");

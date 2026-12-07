@@ -229,7 +229,7 @@ pub fn uncached_page(
     size: Size,
 ) -> Result<Page, String> {
     let (data, window) = scene_window(size, 1.0, Some(size_class), None)?;
-    let recording = recording_with(name, seat, recordings::decode)?;
+    let recording = uncached_recording(name, seat)?;
     page_with_messages(name, recording, seat, data, window, None, Locale::English)
 }
 
@@ -413,6 +413,16 @@ pub fn recording(name: &str, seat: Side) -> Result<Recording, String> {
     recording_with(name, seat, |name, seat| {
         recordings::find(name, seat).map(|messages| Recording(messages.to_vec()))
     })
+}
+
+/// [`recording`] without adding the decoded messages to the process-wide cache, so corpus scans
+/// release each recording's memory as soon as the caller drops it.
+///
+/// # Errors
+///
+/// When there is no such recording for `seat`, or it could not be recorded.
+pub fn uncached_recording(name: &str, seat: Side) -> Result<Recording, String> {
+    recording_with(name, seat, recordings::decode)
 }
 
 fn recording_with(
