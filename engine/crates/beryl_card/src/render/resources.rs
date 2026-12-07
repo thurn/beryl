@@ -4,7 +4,7 @@
 use super::Ctx;
 use super::filters::Kind;
 use super::words::{mana_set, number, symbol, with_article};
-use crate::characteristics::Types;
+use crate::characteristics::{Keywords, Types};
 use crate::counter::CounterKind;
 use crate::definition::CardDef;
 use crate::effect::{Amount, Objects, Players};
@@ -442,6 +442,16 @@ impl Ctx {
             .iter()
             .map(crate::Subtype::name)
             .collect();
+        let subtypes = subtypes.join(" ");
+        // Changeling supplies every creature type to the face. For a token named from its
+        // type line (CR 111.4), its name preserves the subtypes the creating effect actually says.
+        let subtypes = if face.keywords.contains(Keywords::CHANGELING)
+            && let Some(printed) = token.name.strip_suffix(" Token")
+        {
+            printed
+        } else {
+            &subtypes
+        };
         let (one, many) = if let (Some(power), Some(toughness)) = (face.power, face.toughness) {
             let colors = super::words::colors(face.defined_colors());
             let colors = if colors.is_empty() {
@@ -463,14 +473,11 @@ impl Ctx {
             if !supertypes.is_empty() {
                 supertypes.push(' ');
             }
-            let named = format!(
-                "{supertypes}{power}/{toughness} {colors} {} {types}",
-                subtypes.join(" ")
-            );
+            let named = format!("{supertypes}{power}/{toughness} {colors} {subtypes} {types}");
             // A token the effect names, as "create Marit Lage, a legendary 20/20 black Avatar
             // creature token" does. One the effect doesn't name is named by its subtypes and
             // the word "Token" (CR 111.4), which the text doesn't say.
-            if token.name != format!("{} Token", subtypes.join(" ")) && count == Amount::Fixed(1) {
+            if token.name != format!("{subtypes} Token") && count == Amount::Fixed(1) {
                 return format!(
                     "{}, {}",
                     token.name,
@@ -482,8 +489,7 @@ impl Ctx {
                 format!("{named} tokens{with}"),
             )
         } else {
-            let named = subtypes.join(" ");
-            (format!("{named} token"), format!("{named} tokens"))
+            (format!("{subtypes} token"), format!("{subtypes} tokens"))
         };
         self.count_of(count, &one, &many)
     }

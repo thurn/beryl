@@ -16,7 +16,7 @@ use crate::table::{Capability, GameTable, ManaFace};
 
 use super::rich::Sequence;
 use super::solver::{Plan, PlanRef, Plans, each_plan};
-use super::sources::{Sources, can_tap, controlled};
+use super::sources::{Sources, can_tap, capacity, controlled};
 use super::{CLASSES, Taps, units::Supply};
 
 /// A cost the player might want to pay later: a card's mana cost, or an ability's
@@ -437,13 +437,15 @@ impl<L: Layout> Lookahead<'_, L> {
             return None;
         }
         let mut u = units;
-        if let Some(c) = self
-            .sources
-            .classes()
-            .iter()
-            .find(|c| c.members.contains(slot))
-        {
-            u.take(c.kinds, c.amount.into());
+        let classes = self.sources.classes();
+        if let Some(class) = classes.iter().find(|class| class.members.contains(slot)) {
+            // The supply counts twin abilities as one contribution from their shared source.
+            let twin = class.twin().map(|index| {
+                let other = &classes[usize::from(index)];
+                (other.kinds, other.amount)
+            });
+            let (kinds, amount) = capacity(class.kinds, class.amount, twin);
+            u.take(kinds, amount.into());
         }
         Some(u)
     }

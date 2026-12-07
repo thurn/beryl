@@ -1,4 +1,30 @@
 {
+  "Abundant Countryside": [
+    {
+      "published_at": "2025-11-17",
+      "hash": "b83bc05f1685",
+      "covered": "Subtypes::every"
+    },
+    {
+      "published_at": "2025-11-17",
+      "hash": "d8a14fb11084",
+      "scenario": [
+        "Abundant Countryside's token keeps its types under Dress Down"
+      ]
+    },
+    {
+      "published_at": "2025-11-17",
+      "hash": "d11994f17e79",
+      "scenario": [
+        "Abundant Countryside creates a colorless 1/1 with every creature type"
+      ]
+    },
+    {
+      "published_at": "2025-11-17",
+      "hash": "6dbbd75c70e8",
+      "covered": "Modification::SetSubtype"
+    }
+  ],
   "Accumulated Knowledge": [
     {
       "published_at": "2018-03-16",
@@ -1734,6 +1760,29 @@
       "hash": "c4bce91b93e3",
       "scenario": [
         "two Explorations allow three land plays"
+      ]
+    }
+  ],
+  "Eye of Ugin": [
+    {
+      "published_at": "2010-03-01",
+      "hash": "ddb803b36818",
+      "scenario": [
+        "Eye of Ugin searches for a colorless creature card"
+      ]
+    },
+    {
+      "published_at": "2010-03-01",
+      "hash": "33b5b024ec9e",
+      "scenario": [
+        "Eye of Ugin supplies no mana"
+      ]
+    },
+    {
+      "published_at": "2013-04-15",
+      "hash": "1ff8ae20ee77",
+      "scenario": [
+        "Eye of Ugin lets its controller cast a colorless changeling for free"
       ]
     }
   ],
@@ -4985,6 +5034,40 @@
       "scenario": [
         "Sneak Attack does not sacrifice a creature that left and was cast again"
       ]
+    }
+  ],
+  "Snow-Covered Mountain": [
+    {
+      "published_at": "2021-02-05",
+      "hash": "568ea9e0fa14",
+      "scenario": [
+        "A snow Mountain pays for a red creature"
+      ]
+    },
+    {
+      "published_at": "2021-02-05",
+      "hash": "923f3cdd04aa",
+      "untestable": "ManaCost cannot represent a snow mana cost."
+    },
+    {
+      "published_at": "2021-02-05",
+      "hash": "fca206ae586c",
+      "untestable": "The engine cannot count mana from snow sources spent to cast a spell."
+    },
+    {
+      "published_at": "2021-02-05",
+      "hash": "8fbae042d2e4",
+      "untestable": "ManaCost cannot represent a snow mana cost to which a reduction would apply."
+    },
+    {
+      "published_at": "2021-02-05",
+      "hash": "49d946f31033",
+      "untestable": "ManaCost cannot represent a snow mana symbol."
+    },
+    {
+      "published_at": "2021-02-05",
+      "hash": "5ec987c05063",
+      "untestable": "Limited deck construction is outside the scenario runner."
     }
   ],
   "Solitude": [

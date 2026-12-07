@@ -89,6 +89,14 @@ pub static ELDRAZI_SPAWN: CardDef = Token::EldraziSpawnToken
     )])
     .card();
 
+/// The 1/1 Eldrazi Scion token that can be sacrificed for colorless mana.
+pub static ELDRAZI_SCION: CardDef = Token::EldraziScionToken
+    .abilities(&[Ability::mana(
+        Cost::of_parts(&[CostPart::SACRIFICE]),
+        ManaSet::one(ManaColor::Colorless),
+    )])
+    .card();
+
 /// The 0/0 black Orc Army token created by amass Orcs.
 pub static ORC_ARMY: CardDef = Token::OrcArmyToken.card();
 /// The 0/0 black Zombie Army token created by amass Zombies.
