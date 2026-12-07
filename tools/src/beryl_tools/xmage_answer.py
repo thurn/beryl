@@ -23,7 +23,7 @@ from .xmage_java import (
     return_cost_choice,
     trigger_order_choice,
 )
-from .xmage_trace import Position, TAPPED_FOR_A_SPELL
+from .xmage_trace import ObjectPayment, Position, TAPPED_FOR_A_SPELL
 
 if TYPE_CHECKING:
     from .xmage import Exporter
@@ -60,6 +60,25 @@ class Surveil:
         return [f"addTarget({who}, {graveyard});"] + [
             f"setChoice({who}, {java_string(card)});" for card in top_choices
         ]
+
+
+def object_only_payment(who: str, payment: ObjectPayment) -> list[str]:
+    """Queue the object picks for XMage's automatic no-mana payment.
+
+    Convoke asks for creatures through the target queue and delve asks for cards
+    through the choice queue. XMage can therefore replay both even when it asks
+    about them in a different order.
+    """
+    if payment.taps or payment.mana:
+        raise Unsupported("a no-mana spell with a recorded mana payment")
+    if any(color is not None for _, color in payment.objects):
+        raise Unsupported(
+            "an explicit convoke color in XMage's automatic no-mana payment"
+        )
+    return [
+        *(f"addTarget({who}, {java_string(card)});" for card, _ in payment.objects),
+        *(f"setChoice({who}, {java_string(card)});" for card in payment.delve),
+    ]
 
 
 def queue_answer(

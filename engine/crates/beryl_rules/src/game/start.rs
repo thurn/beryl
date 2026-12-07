@@ -123,6 +123,7 @@ pub(crate) fn declare<L: Layout>(
         | Opt::Activate { .. }
         | Opt::Mana { .. }
         | Opt::Pool(_)
+        | Opt::ConvokeHybrid { .. }
         | Opt::Number(_)
         | Opt::Plan(_)
         | Opt::Player(_)

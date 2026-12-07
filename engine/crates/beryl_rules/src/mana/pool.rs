@@ -4,7 +4,7 @@
 
 use std::cell::OnceCell;
 
-use beryl_kernel::UnsignedNumber;
+use beryl_kernel::{Number, UnsignedNumber};
 
 use crate::bitboard::Bitboard;
 use crate::card::{Hybrid, ManaCost};
@@ -91,6 +91,21 @@ pub struct Funds<L: Layout = Small> {
 pub(crate) struct FreeSubstitutes<L: Layout>(Supply<L>);
 
 impl<L: Layout> FreeSubstitutes<L> {
+    /// A supply made only of creatures or artifacts, for a spell that forbids spending
+    /// mana. Their colors can cover colored or hybrid symbols, and each can cover generic
+    /// mana. No permanent contributes colorless mana.
+    pub(crate) fn objects_only(
+        s: &State<L>,
+        objects: Bitboard<L::Slot>,
+        kinds: impl Fn(L::Slot) -> u8,
+    ) -> Self {
+        Self(objects.fold(Supply::<L>::NONE, |mut units, slot| {
+            let count = L::Mana::try_from_u64(s.multiplicity(slot)).unwrap_or(L::Mana::MAX);
+            units.add(kinds(slot), L::mana_supply(count));
+            units
+        }))
+    }
+
     pub(crate) fn pays(&self, cost: ManaCost<L::Mana>) -> bool {
         self.0.pays(cost)
     }

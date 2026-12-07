@@ -226,6 +226,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         costs::X_MANA_VALUE_DISCOUNT,
     ),
     ("costs", names::VENERATED_LOXODON, costs::CONVOKED),
+    (
+        "costs",
+        names::HOGAAK_ARISEN_NECROPOLIS,
+        costs::DELVE_AND_CONVOKE,
+    ),
     ("costs", names::CRYSTAL_ROD, costs::MAY_PAY),
     ("costs", names::DISRUPTOR_FLUTE, costs::NAMED_SPELL_COSTS),
     ("damage", names::MANA_CRYPT, damage::SCENARIOS),

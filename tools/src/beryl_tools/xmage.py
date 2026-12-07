@@ -526,11 +526,14 @@ class Exporter:
         face = cast(int, action["face"])
         chosen = spell_cast(self.cards, card, face, p.supported_castings(action))
         name = chosen.command
-        if Position.delves_next(self.trace, self.index):
+        no_mana = self.cards.forbids_spending_mana(card, face)
+        if not no_mana and Position.delves_next(self.trace, self.index):
             payment = self.payment()
             paid = None if payment is None else list(payment.taps)
             self.cards.delve_reachable(self.setup, action["player"], paid)
-        objects = ObjectPayment.after_cast(self.actions, self.trace, self.index)
+        objects = ObjectPayment.after_cast(
+            self.actions, self.trace, self.index, collect_delve=no_mana
+        )
         if face == 0 and name == card and card in p.flashback:
             if objects is not None:
                 raise Unsupported("flashback with convoke or improvise")
@@ -544,7 +547,9 @@ class Exporter:
             if (
                 face != 0
                 or action["costs"]
-                or any(s in cost for s in ("/", "{S}", "{C}"))
+                or any(s in cost for s in ("{S}", "{C}"))
+                or "/" in cost
+                and not no_mana
             ):
                 raise Unsupported("convoke or improvise with a nonstandard mana cost")
             self.taken.update(map(id, objects.answers))
@@ -614,7 +619,11 @@ class Exporter:
             )
         )
         if objects is not None:
-            self.emit(self.payments.for_cast(who, objects))
+            if no_mana:
+                self.lines.extend(xmage_answer.object_only_payment(who, objects))
+                self.payments.as_made = True
+            else:
+                self.emit(self.payments.for_cast(who, objects))
         if self.cards.unless_pays(card, chosen.face):
             self.unless_pays[chosen.name] = self.target_controller(
                 action["player"], card

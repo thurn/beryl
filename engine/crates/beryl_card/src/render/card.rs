@@ -72,7 +72,18 @@ fn render_face_with(def: &CardDef, face: FaceIx, words: &Words, costs: Option<Ca
     let mut ctx = Ctx::of_face(face, name);
     ctx.words = *words;
     ctx.meld = def.shape.meld_pair();
-    let mut lines = opening_paragraphs(&mut ctx, face, costs);
+    let object_keywords = Keywords::CONVOKE.union(Keywords::DELVE);
+    let combined = face.keywords.contains(object_keywords);
+    let mut lines = opening_paragraphs(&mut ctx, face, costs, !combined);
+    if combined {
+        lines.extend(
+            face.abilities
+                .iter()
+                .filter(|a| a.forbids_spending_mana())
+                .map(|a| ctx.paragraph(a)),
+        );
+        lines.push("Convoke, delve".to_owned());
+    }
     let overloaded: Vec<usize> = face
         .casting
         .iter()
@@ -87,7 +98,10 @@ fn render_face_with(def: &CardDef, face: FaceIx, words: &Words, costs: Option<Ca
     let lost_bits = printed_basics.minus(read_basics).mana().intrinsic_mana();
     let gained_bits = read_basics.minus(printed_basics).mana().intrinsic_mana();
     for (index, ability) in face.abilities.iter().enumerate() {
-        if !printed(ability) || overloaded.contains(&index) {
+        if !printed(ability)
+            || overloaded.contains(&index)
+            || combined && ability.forbids_spending_mana()
+        {
             continue;
         }
         // A basic land type's intrinsic "{T}: Add [mana]" changes with its subtype ([CR 305.6]).
@@ -144,6 +158,13 @@ fn render_face_with(def: &CardDef, face: FaceIx, words: &Words, costs: Option<Ca
             lines.push(line);
         }
     }
+    if combined {
+        push_keywords(
+            &mut lines,
+            ctx.words
+                .landwalk(face.keywords.minus(object_keywords).minus(Keywords::DEVOID)),
+        );
+    }
     if fuse {
         lines.push("Fuse".to_owned());
     }
@@ -151,7 +172,12 @@ fn render_face_with(def: &CardDef, face: FaceIx, words: &Words, costs: Option<Ca
 }
 
 /// The rules text before the face's numbered abilities, in Oracle order.
-fn opening_paragraphs(ctx: &mut Ctx, face: &Face, costs: Option<Castings>) -> Vec<String> {
+fn opening_paragraphs(
+    ctx: &mut Ctx,
+    face: &Face,
+    costs: Option<Castings>,
+    opening_keywords: bool,
+) -> Vec<String> {
     let mut lines = Vec::new();
     if face.keywords.contains(Keywords::DEVOID) {
         lines.push("Devoid (This card has no color.)".to_owned());
@@ -195,7 +221,17 @@ fn opening_paragraphs(ctx: &mut Ctx, face: &Face, costs: Option<Castings>) -> Ve
             lines.push(line);
         }
     }
-    let mut keywords = keywords(ctx.words.landwalk(face.keywords.minus(Keywords::DEVOID)));
+    if opening_keywords {
+        push_keywords(
+            &mut lines,
+            ctx.words.landwalk(face.keywords.minus(Keywords::DEVOID)),
+        );
+    }
+    lines
+}
+
+fn push_keywords(lines: &mut Vec<String>, flags: Keywords) {
+    let mut keywords = keywords(flags);
     if keywords.first().is_some_and(|k| k == "flash") {
         keywords.remove(0);
         lines.push("Flash".to_owned());
@@ -203,7 +239,17 @@ fn opening_paragraphs(ctx: &mut Ctx, face: &Face, costs: Option<Castings>) -> Ve
     if !keywords.is_empty() {
         lines.push(capitalized(&keywords.join(", ")));
     }
-    lines
+}
+
+/// A spell's permission to cast its own card from the ability's zone.
+pub(super) fn self_cast_line(ability: &Ability) -> Option<String> {
+    let zone = ability.self_cast_zone()?;
+    let from = if zone == crate::Zone::Exile {
+        "exile".to_owned()
+    } else {
+        format!("your {}", super::filters::zone_name(zone))
+    };
+    Some(format!("you may cast this card from {from}"))
 }
 
 /// One ability's rules text, for an ability with no card to read: it refers to itself as

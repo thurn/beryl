@@ -103,6 +103,16 @@ impl Entries {
         for part in ability.cost().parts() {
             self.add(format!("cost part {}", cost_part(part)), by, card);
         }
+        if ability.forbids_spending_mana() {
+            self.add(
+                "prohibition on spending mana to cast a spell".to_owned(),
+                by,
+                card,
+            );
+        }
+        if let Some(zone) = ability.self_cast_zone() {
+            self.add(format!("self-cast permission from {zone:?}"), by, card);
+        }
         if let Some(rule) = ability.rule() {
             self.add(format!("rule {}", variant(&rule.what)), by, card);
         }

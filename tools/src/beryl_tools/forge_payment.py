@@ -10,6 +10,30 @@ from .card_facts import Cards, made_by, payment_position, SYMBOLS, Unsupported
 JsonObject = dict[str, object]
 
 
+def convoke_payment_symbol(answer: JsonObject, position: JsonObject) -> None:
+    if answer.get("purpose") != "convoke":
+        return
+    symbol = {
+        key: position[key]
+        for key in ("convoke_color", "convoke_pair")
+        if key in position
+    }
+    if symbol:
+        answer["pick"] = {**cast(JsonObject, answer["pick"]), **symbol}
+
+
+def replays_plan(action: JsonObject, paid_as_made: bool) -> bool:
+    """Whether `action` answers a choice among the ways to pay ("PaymentPlan") that the
+    harness need not answer: the payment before it tapped every one of its sources for the
+    mana Beryl made, as for a source of restricted mana, so Forge pays from that mana.
+    """
+    return (
+        paid_as_made
+        and action["action"] == "Answer"
+        and action["kind"] == "PaymentPlan"
+    )
+
+
 def record_payment_pick(
     paying: JsonObject | None, answer: JsonObject, purpose: object
 ) -> bool:
@@ -28,7 +52,11 @@ def record_payment_pick(
                 "a return-to-hand cost outside a scripted cast or non-mana activation"
             )
         return False
-    if purpose == "delve" and paying.get("cost") != "Escape":
+    if (
+        purpose == "delve"
+        and paying.get("cost") != "Escape"
+        and not paying.get("forbids_spending_mana")
+    ):
         return False
     exile = purpose in ("exile-cost", "exile-other-cost")
     if exile and paying.get("cost") not in ("Escape", "Evoke"):
@@ -40,8 +68,8 @@ def record_payment_pick(
         key = "sacrifice-cost"
     else:
         key = str(purpose)
+    picks = cast(list[JsonObject], paying.setdefault(key, []))
     if pick["pick"] == "Card":
-        picks = cast(list[JsonObject], paying.setdefault(key, []))
         picks.append(pick)
     elif purpose != "delve" or pick["pick"] != "Done":
         raise Unsupported(f"a {purpose} payment with a pick other than a card")

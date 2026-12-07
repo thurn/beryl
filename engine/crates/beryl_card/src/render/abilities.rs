@@ -362,6 +362,10 @@ impl Ctx {
         } else if let Some(quality) = ability.bands_with() {
             let noun = self.noun(*quality, Kind::Permanent).plural(Kind::Permanent);
             (None, format!("bands with other {noun}"))
+        } else if ability.forbids_spending_mana() {
+            (None, "you can't spend mana to cast this spell".to_owned())
+        } else if let Some(text) = super::card::self_cast_line(ability) {
+            (ability.condition().copied(), text)
         } else if ability.permits_cast_while_searching() {
             (
                 None,

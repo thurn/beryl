@@ -302,6 +302,7 @@ fn manual_step<L: Layout, N: beryl_kernel::UnsignedNumber, const SPEND: bool>(
         | Opt::Draw
         | Opt::Keep
         | Opt::Mulligan
+        | Opt::ConvokeHybrid { .. }
         | Opt::FreeMulligan
         | Opt::Trigger(_)
         | Opt::Yes

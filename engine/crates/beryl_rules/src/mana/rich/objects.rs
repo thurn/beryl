@@ -25,7 +25,8 @@ const BOTH_WAYS: usize = 6;
 /// their other permanents' mana abilities in sequence for the rest (see [CR 702.51a]): "For
 /// each colored mana in this spell's total cost, you may tap an untapped creature of that color
 /// you control rather than pay that mana. For each generic mana in this spell's total cost,
-/// you may tap an untapped creature you control rather than pay that mana." Improvise says the
+/// you may tap an untapped creature you control rather than pay that mana." The supply
+/// matches each creature to either half of a hybrid symbol (see CR 107.4e). Improvise says the
 /// same of artifacts and generic mana (see CR 702.126a).
 ///
 /// The objects pay part of the total cost as it is paid, after the mana abilities are

@@ -17,8 +17,15 @@ from pathlib import Path
 from typing import cast
 
 from . import card_store, cards, paths
-from .forge_payment import mixed_mana, payment, record_payment_pick, taps
-from .forge_payment import refuse_unexported_pick
+from .forge_payment import (
+    convoke_payment_symbol,
+    mixed_mana,
+    payment,
+    record_payment_pick,
+    refuse_unexported_pick,
+    replays_plan,
+    taps,
+)
 from .outlets import refuse_outlet_payments
 from .card_facts import (
     as_their_own,
@@ -316,6 +323,8 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
             out.pop("spell", None)  # The fused ability belongs to the whole card.
         if cost is not None:
             out["cost"] = cost
+        if cards.forbids_spending_mana(card, face):
+            out["forbids_spending_mana"] = True
         damage = cards.instruction(card, "DealDamage", face)
         if damage and "divided" in damage:
             out["divided"] = damage["divided"]
@@ -456,18 +465,6 @@ def resolve_after_choice(before: JsonObject, after: JsonObject) -> JsonObject | 
     return {"op": "resolve", "stack": len(remaining) + 1}
 
 
-def replays_plan(action: JsonObject, paid_as_made: bool) -> bool:
-    """Whether `action` answers a choice among the ways to pay ("PaymentPlan") that the
-    harness need not answer: the payment before it tapped every one of its sources for the
-    mana Beryl made, as for a source of restricted mana, so Forge pays from that mana.
-    """
-    return (
-        paid_as_made
-        and action["action"] == "Answer"
-        and action["kind"] == "PaymentPlan"
-    )
-
-
 def advance_to_snapshot(
     setup: JsonObject,
     actions: Sequence[JsonObject],
@@ -566,7 +563,9 @@ def export(
                         or combat_pick
                         or purpose in ("legend-rule", "convoke", "improvise", "surveil")
                     ):
-                        steps.append(cast(JsonObject, step(answer, described, purpose)))
+                        forced_step = cast(JsonObject, step(answer, described, purpose))
+                        convoke_payment_symbol(forced_step, forced)
+                        steps.append(forced_step)
                 previous = actions[i - 1].get("kind") if 0 < i < len(trace) else None
                 if previous in ("Mode", "Target") or (
                     previous == "ChooseObject"
@@ -656,6 +655,13 @@ def export(
                     unchecked += 1
                     continue
                 converted = step(action, described, purpose)
+                if converted is not None:
+                    convoke_payment_symbol(converted, position)
+                    if (
+                        converted["op"] == "cast"
+                        and position.get("cast_from") == "Graveyard"
+                    ):
+                        converted["from_graveyard"] = True
                 if (
                     converted is not None
                     and converted.get("kind") == "TakeByType"

@@ -168,6 +168,8 @@ pub struct Casting<L: Layout = Small> {
     /// count of color `c` is `(paid_colors >> (3 * c)) & 7`. Generic mana they paid is in
     /// `substituted`. The steps after that part read it ([`Casting::paid`]).
     pub paid_colors: u16,
+    /// Which hybrid symbols were paid by tapping creatures for convoke (see CR 702.51a).
+    pub paid_hybrid: beryl_card::Hybrid,
     /// Where a spell was before it moved to the stack (see CR 601.2a).
     pub from: Zone,
     /// The spell is cast from its owner's graveyard under a permanent's permission to cast
@@ -207,6 +209,9 @@ impl<L: Layout> std::hash::Hash for Casting<L> {
         if self.paid_colors != 0 {
             self.paid_colors.hash(h);
         }
+        if !self.paid_hybrid.is_empty() {
+            self.paid_hybrid.hash(h);
+        }
         if self.phyrexian_life != 0 {
             self.phyrexian_life.hash(h);
         }
@@ -226,6 +231,7 @@ impl<L: Layout> Casting<L> {
             spec: SpecIx::default(),
             substituted: 0,
             paid_colors: 0,
+            paid_hybrid: beryl_card::Hybrid::NONE,
             from: Zone::Nowhere,
             from_graveyard_permission: false,
             phyrexian_life: 0,

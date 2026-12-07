@@ -246,6 +246,11 @@ impl Face {
         )
     }
 
+    /// Whether this face's own static ability forbids mana payments when casting it.
+    pub fn cant_spend_mana(&self) -> bool {
+        self.abilities.iter().any(Ability::forbids_spending_mana)
+    }
+
     /// Whether this face allows its owner to cast it while searching their own library.
     pub fn permits_cast_while_searching(&self) -> bool {
         self.abilities

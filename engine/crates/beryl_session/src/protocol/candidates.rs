@@ -192,6 +192,19 @@ pub(super) fn candidate<L: Layout>(
             activate(slot, ability),
         ),
         Opt::Mana { slot, color } => mana_candidate(t, obs, slot, color, named(slot)),
+        Opt::ConvokeHybrid { slot, pair } => {
+            let cost = beryl_engine::card::ManaCost {
+                hybrid: beryl_engine::card::Hybrid::NONE.with_count(
+                    beryl_engine::card::Hybrid::pair(pair).expect("a hybrid convoke symbol"),
+                    1,
+                ),
+                ..ManaCost::NONE
+            };
+            (
+                Msg::prompt_candidate_tap_for(named(slot), mana_text(cost)),
+                Candidate::Object { slot: id(slot) },
+            )
+        }
         Opt::Pool(color) => {
             let (color, symbol) = mana(color);
             (

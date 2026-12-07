@@ -469,6 +469,10 @@ pub enum Act {
     Pool {
         color: Color,
     },
+    ConvokeHybrid {
+        creature: Obj,
+        pair: u8,
+    },
     Number {
         n: u8,
     },
@@ -531,6 +535,7 @@ impl Act {
             | Act::Cast { card, .. }
             | Act::Activate { card, .. }
             | Act::Mana { source: card, .. }
+            | Act::ConvokeHybrid { creature: card, .. }
             | Act::Object { object: card }
             | Act::TurnFaceUp { card } => Some(card),
             Act::Trigger { source: card, .. }
@@ -551,6 +556,7 @@ impl Act {
             | Act::Cast { card, .. }
             | Act::Activate { card, .. }
             | Act::Mana { source: card, .. }
+            | Act::ConvokeHybrid { creature: card, .. }
             | Act::Object { object: card }
             | Act::TurnFaceUp { card } => Some(card),
             Act::Trigger { source: card, .. }
@@ -673,6 +679,10 @@ impl Act {
             Opt::Mana { slot, color } => Act::Mana {
                 source: obj(slot),
                 color: color.into(),
+            },
+            Opt::ConvokeHybrid { slot, pair } => Act::ConvokeHybrid {
+                creature: obj(slot),
+                pair,
             },
             Opt::Pool(color) => Act::Pool {
                 color: color.into(),

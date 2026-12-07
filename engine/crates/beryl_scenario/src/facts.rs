@@ -71,6 +71,9 @@ pub struct AbilityFacts {
     /// Whether the activated ability says “Activate only once each turn.”
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub once_each_turn: bool,
+    /// A spell with this static ability can only be cast without spending mana.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub forbids_spending_mana: bool,
     /// A triggered ability's event.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trigger: Option<String>,
@@ -368,6 +371,7 @@ fn ability_facts(index: String, ability: &Ability) -> AbilityFacts {
         conditional: ability.only_if_you_control().is_some(),
         restricted: ability.spend().is_some(),
         once_each_turn: ability.is_once_each_turn(),
+        forbids_spending_mana: ability.forbids_spending_mana(),
         trigger: ability.trigger().map(|trigger| variant(&trigger.event)),
         batched_trigger: ability.trigger().is_some_and(|trigger| trigger.batched),
         shares_paragraph: ability.shares_paragraph(),

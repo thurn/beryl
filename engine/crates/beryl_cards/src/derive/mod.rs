@@ -40,7 +40,10 @@ mod recipe;
 mod witness;
 
 use play::{Answers, Walk, openings, walk};
-use position::{Place, early, preamble, start, with_filter_partners, with_graveyard_payment};
+use position::{
+    Place, early, preamble, start, with_filter_partners, with_graveyard_payment,
+    with_object_payment,
+};
 use witness::{Witness, witnesses};
 
 /// What every generated scenario's name starts with, which the oracles' report marks them by.
@@ -213,6 +216,10 @@ pub(super) fn for_card_with(cards: &'static CardTable, def: &'static CardDef) ->
         let payment = with_graveyard_payment(def, place, &base);
         let filtered = with_filter_partners(def, place, payment.as_ref().unwrap_or(&base));
         for (start, detail) in [
+            (
+                with_object_payment(def, place, payment.as_ref().unwrap_or(&base)),
+                "object payment",
+            ),
             (payment, "graveyard payment"),
             (filtered, "filter partners"),
         ] {

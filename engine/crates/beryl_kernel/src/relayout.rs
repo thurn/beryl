@@ -430,6 +430,10 @@ impl<L: Layout> Relayout for Opt<L> {
                 color,
             },
             Opt::Pool(c) => Opt::Pool(c),
+            Opt::ConvokeHybrid { slot: s, pair } => Opt::ConvokeHybrid {
+                slot: slot(s),
+                pair,
+            },
             Opt::Number(n) => Opt::Number(number(n)),
             Opt::Plan(i) => Opt::Plan(index::<M>(i.into())),
             Opt::Player(p) => Opt::Player(p),

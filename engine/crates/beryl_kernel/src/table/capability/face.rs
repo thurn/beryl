@@ -163,6 +163,12 @@ impl Capability {
             if a.opening_hand_action().is_some() {
                 found |= Capability::OpeningHand.bit();
             }
+            if a.forbids_spending_mana() {
+                found |= Capability::CantSpendMana.bit();
+            }
+            if a.self_cast_zone() == Some(beryl_card::Zone::Graveyard) {
+                found |= Capability::GraveyardCasts.bit();
+            }
             if a.graveyard_cast().is_some() {
                 found |= Capability::CastsFromGraveyard.bit();
             }

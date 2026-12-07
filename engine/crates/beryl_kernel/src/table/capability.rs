@@ -254,8 +254,8 @@ pub enum Capability {
     DividesDamage,
     /// A "blocks" ability can trigger or banding can spread blocks after requirements.
     BlockDeclarationRules,
-    /// A card has a printed escape or flashback cost, so priority decisions look in
-    /// graveyards for casts.
+    /// A card may cast itself from a graveyard, including with escape or flashback,
+    /// so priority decisions look in graveyards for casts.
     GraveyardCasts,
     /// A face or a copy exception gives an object a characteristic-defining color ability.
     DefinesColor,
@@ -350,8 +350,8 @@ pub enum Capability {
     /// An activated ability costs less to activate by an amount the game reads, so paying an
     /// ability's cost reads that reduction.
     AbilityCostReduction,
-    /// A card makes a player unable to spend mana of a kind, so the mana solver and the mana
-    /// payment rules leave such mana unspent.
+    /// A spell forbids spending mana to cast it, so its total cost must be payable
+    /// without mana from the caster's pool or sources.
     CantSpendMana,
     /// A face, token or ability can give a creature shadow (see CR 702.28b), so blocking
     /// reads it.

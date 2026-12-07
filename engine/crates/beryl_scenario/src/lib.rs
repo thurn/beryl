@@ -18,7 +18,7 @@ mod setup;
 mod tests;
 
 use beryl_engine::card::{ManaColor, Purpose};
-use beryl_engine::{DecisionKind, Seat, TurnStep};
+use beryl_engine::{DecisionKind, Seat, TurnStep, Zone};
 use serde::Serialize;
 
 pub use beryl_scenario_types::{
@@ -110,8 +110,17 @@ pub struct Position {
         skip_serializing_if = "Option::is_none"
     )]
     pub convoke_color: Option<ManaColor>,
+    /// The color mask of the hybrid symbol chosen for convoke.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub convoke_pair: Option<u8>,
     /// Whether the open decision chooses objects that pay a spell or ability cost.
     pub paying_objects: bool,
+    /// The source zone of the cast this position is about to take.
+    #[serde(
+        serialize_with = "json::optional_variant",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub cast_from: Option<Zone>,
     /// The current exact combat damage assignment, when there is a choice of amounts.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub damage_choice: Option<DamageChoice>,
@@ -205,6 +214,9 @@ pub struct Forced {
         skip_serializing_if = "Option::is_none"
     )]
     pub convoke_color: Option<ManaColor>,
+    /// The color mask of the hybrid symbol chosen for convoke.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub convoke_pair: Option<u8>,
     /// Whether the forced answer declines an entry copy with no candidates.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub enter_as_copy: bool,

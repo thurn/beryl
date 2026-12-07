@@ -54,6 +54,7 @@ pub(crate) use outlet::{activate_paid as activate_outlet, answer_outlet, outlet_
 pub use pay::activate;
 pub use pay::pay;
 pub(crate) use pay::pay_from_sources;
+pub(crate) use pool::FreeSubstitutes;
 pub use pool::Funds;
 pub use pool::payable;
 pub(crate) use pool::{CastingSources, helps, life_symbols, pay_unit, payable_without_outlets};

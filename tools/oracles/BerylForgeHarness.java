@@ -793,7 +793,7 @@ public final class BerylForgeHarness {
             String name = step.get("card").getAsString();
             String cost = step.has("cost") ? step.get("cost").getAsString() : null;
             boolean escape = "Escape".equals(cost);
-            Card card = escape ? find(player, name, ZoneType.Graveyard)
+            Card card = escape || step.has("from_graveyard") ? find(player, name, ZoneType.Graveyard)
                     : find(player, name, true, ZoneType.Hand, ZoneType.Graveyard, ZoneType.Exile, ZoneType.Library);
             SpellAbility chosen = null;
             SpellAbility plain = null;
@@ -851,10 +851,11 @@ public final class BerylForgeHarness {
                         && exile.getFrom().equals(List.of(from)) && exile.zoneRestriction == 1
                         ? new ScriptedExile(exile, from, picks) : part);
                 chosen.setPayCosts(payment);
-                JsonArray delve = escape
-                        ? step.has("delve") ? step.getAsJsonArray("delve") : new JsonArray()
-                        : null;
-                exilePayment = new ExilePayment(delve, picks);
+                exilePayment = new ExilePayment(escape ? new JsonArray() : null, picks);
+            }
+            if (step.has("delve")) {
+                exilePayment = new ExilePayment(step.getAsJsonArray("delve"),
+                        exilePayment == null ? new ArrayDeque<>() : exilePayment.exile());
             }
             return chosen;
         }
@@ -2812,8 +2813,14 @@ public final class BerylForgeHarness {
                         forge.card.mana.ManaCostShard.BLACK, forge.card.mana.ManaCostShard.RED,
                         forge.card.mana.ManaCostShard.GREEN);
                 Map<forge.card.mana.ManaCostShard, Integer> owed = new java.util.HashMap<>();
-                for (var color : colors) {
-                    owed.put(color, manaCost.getShardCount(color));
+                var symbols = new ArrayList<>(colors);
+                for (var shard : forge.card.mana.ManaCostShard.values()) {
+                    if (Integer.bitCount(shard.getColorMask()) == 2 && manaCost.getShardCount(shard) > 0) {
+                        symbols.add(shard);
+                    }
+                }
+                for (var symbol : symbols) {
+                    owed.put(symbol, manaCost.getShardCount(symbol));
                 }
                 for (JsonObject pick = run.takeFollowingFor(player, purpose); pick != null; pick = run.takeFollowingFor(player, purpose)) {
                     if (pick.get("pick").getAsString().equals("Done")) {
@@ -2823,14 +2830,19 @@ public final class BerylForgeHarness {
                     remaining.remove(card);
                     var shard = forge.card.mana.ManaCostShard.GENERIC;
                     if (creatures) {
-                        // Beryl offers each owed color in this order; a card pick takes the
-                        // first one. With no matching color it pays generic mana instead.
-                        for (var color : colors) {
-                            if (owed.get(color) > 0 && card.getColor().hasAnyColor(color.getColorMask())) {
-                                shard = color;
-                                owed.put(color, owed.get(color) - 1);
+                        int pair = pick.has("convoke_pair") ? pick.get("convoke_pair").getAsInt() : 0;
+                        String color = pick.has("convoke_color") ? pick.get("convoke_color").getAsString() : "";
+                        for (var symbol : symbols) {
+                            if (owed.get(symbol) > 0 && card.getColor().hasAnyColor(symbol.getColorMask())
+                                    && (pair == 0 || symbol.getColorMask() == pair)
+                                    && (color.isEmpty() || symbol.name().equalsIgnoreCase(color))) {
+                                shard = symbol;
+                                owed.put(symbol, owed.get(symbol) - 1);
                                 break;
                             }
+                        }
+                        if (shard == forge.card.mana.ManaCostShard.GENERIC && (pair != 0 || !color.isEmpty())) {
+                            throw new StepFailed("no remaining convoke symbol for " + pick);
                         }
                     }
                     tapped.put(card, shard);

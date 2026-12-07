@@ -3,7 +3,7 @@
 use beryl_engine::card::{ChosenKind, ManaSet, Purpose};
 use beryl_engine::chosen::ChosenValue;
 use beryl_engine::table::{is_sacrificed, is_simple};
-use beryl_engine::{Choice, Decision, DecisionKind, GameTable, Layout, Opt, State};
+use beryl_engine::{Choice, Decision, DecisionKind, GameTable, Layout, Opt, State, Zone};
 
 use crate::{Action, Pick};
 
@@ -32,6 +32,20 @@ pub fn answer<L: Layout>(
         Action::Answer { pick, .. } => pick_in(t, s, d, pick),
         _ => option_index(d, |o| takes(t, s, action, o)),
     }
+}
+
+pub(super) fn cast_from<L: Layout>(
+    t: &GameTable,
+    s: &State<L>,
+    d: &Decision<L>,
+    action: &Action,
+) -> Option<Zone> {
+    if matches!(action, Action::Cast { .. })
+        && let Some(Opt::Cast { slot, .. }) = d.candidates.option(answer(t, s, d, action)?)
+    {
+        return Some(s.object(slot).zone());
+    }
+    None
 }
 
 /// Whether `o` is the priority option `action` takes: playing, casting, activating or turning

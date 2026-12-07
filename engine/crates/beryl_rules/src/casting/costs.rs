@@ -395,6 +395,9 @@ pub(super) fn total_cost<L: Layout>(
                     *symbols -= c.paid(color);
                 }
             }
+            if !c.paid_hybrid.is_empty() {
+                cost.hybrid = cost.hybrid.after_paying(c.paid_hybrid);
+            }
             cost
         }
         (_, Some(ability)) => {
@@ -592,6 +595,9 @@ impl<L: Layout> Payability<L> {
     ) -> Result<bool, Full> {
         if cost.phyrexian() > 0 {
             return self.covers_paying_life(s, t, c, entry, cost);
+        }
+        if super::parts::forbids_mana(t, entry) {
+            return convoke::entry_pays(s, t, c, cost);
         }
         let available = match &self.other {
             Some(other) => other.payable(s, t, cost, self.paying)?,

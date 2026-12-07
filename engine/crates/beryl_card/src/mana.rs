@@ -446,6 +446,21 @@ impl Hybrid {
             .filter(|&(_, n)| n > 0)
     }
 
+    /// Subtracts the pair counts in `paid`, leaving the Phyrexian count intact.
+    ///
+    /// # Panics
+    ///
+    /// If any pair has been overpaid.
+    #[must_use]
+    pub fn after_paying(self, paid: Hybrid) -> Hybrid {
+        let mut remaining = self;
+        for (pair, count) in paid.pairs() {
+            let pair = Hybrid::pair(pair).expect("a hybrid pair");
+            remaining = remaining.with_count(pair, self.count(pair) - count);
+        }
+        remaining
+    }
+
     /// The same with one symbol of `colors`' pair fewer.
     ///
     /// # Panics

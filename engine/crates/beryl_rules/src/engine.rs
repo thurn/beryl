@@ -541,6 +541,7 @@ fn perform_priority<L: Layout>(
         | Opt::Draw
         | Opt::Keep
         | Opt::Mulligan
+        | Opt::ConvokeHybrid { .. }
         | Opt::FreeMulligan
         | Opt::Trigger(_)
         | Opt::Yes
@@ -606,6 +607,7 @@ fn take_action<L: Layout>(
         | Opt::Draw
         | Opt::Keep
         | Opt::Mulligan
+        | Opt::ConvokeHybrid { .. }
         | Opt::FreeMulligan
         | Opt::Trigger(_)
         | Opt::Yes
@@ -663,6 +665,7 @@ fn perform<L: Layout>(
             | Opt::Draw
             | Opt::Keep
             | Opt::Mulligan
+            | Opt::ConvokeHybrid { .. }
             | Opt::FreeMulligan
             | Opt::Yes
             | Opt::No

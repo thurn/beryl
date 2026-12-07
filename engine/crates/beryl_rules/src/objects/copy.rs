@@ -386,6 +386,7 @@ fn choose_new_targets<L: Layout>(
             | Opt::Draw
             | Opt::Keep
             | Opt::Mulligan
+            | Opt::ConvokeHybrid { .. }
             | Opt::FreeMulligan
             | Opt::Trigger(_)
             | Opt::Yes

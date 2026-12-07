@@ -197,6 +197,10 @@ fn walk<L: Layout>(
             && let Some(choice) = pick_in(&runner.t, &runner.s, d, pick)
         {
             position.convoke_color = convoke_color(d, choice);
+            position.convoke_pair = convoke_pair(d, choice);
+        }
+        if let Step::Decide(d) = &step {
+            position.cast_from = answer::cast_from(&runner.t, &runner.s, d, &action);
         }
         positions.push(position);
         runner.act(action).map_err(|m| fail(Some(i), m))?;
@@ -208,6 +212,13 @@ fn walk<L: Layout>(
 fn convoke_color<L: Layout>(d: &Decision<L>, choice: Choice) -> Option<ManaColor> {
     match d.candidates.option(choice) {
         Some(Opt::Mana { color, .. }) if d.prompt.purpose == Purpose::Convoke => Some(color),
+        _ => None,
+    }
+}
+
+fn convoke_pair<L: Layout>(d: &Decision<L>, choice: Choice) -> Option<u8> {
+    match d.candidates.option(choice) {
+        Some(Opt::ConvokeHybrid { pair, .. }) => Some(pair),
         _ => None,
     }
 }
@@ -360,6 +371,7 @@ impl<L: Layout> Runner<L> {
                             step: turn.step(),
                             purpose: d.prompt.purpose,
                             convoke_color: convoke_color(&d, Choice(0)),
+                            convoke_pair: convoke_pair(&d, Choice(0)),
                             enter_as_copy: self.enter_as_copy,
                             mode_max: (d.prompt.purpose == Purpose::Modes)
                                 .then(|| u8::try_from(d.prompt.count).unwrap_or(u8::MAX)),
@@ -670,6 +682,8 @@ impl<L: Layout> Runner<L> {
                 .filter(|p| p.purpose == Purpose::ManaColor && p.count != 0)
                 .map(|p| u8::try_from(p.most).unwrap_or(u8::MAX)),
             convoke_color: None,
+            convoke_pair: None,
+            cast_from: None,
             paying_objects: matches!(shown_pending, Pending::Casting(cast) if matches!(cast.step, CastStep::Objects(_))),
             graveyard_cards: self.graveyard_counts(),
             stack,

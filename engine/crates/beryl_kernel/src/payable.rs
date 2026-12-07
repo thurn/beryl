@@ -26,10 +26,8 @@ pub enum Unpayable {
     /// An effect or an intervening "if" names what a cost took
     /// ([`beryl_card::Objects::Paid`]), which the engine does not keep.
     Named,
-    /// A face with two or more of delve, convoke and improvise, whose payments the casting
-    /// steps would have to share out between them, or with convoke and a hybrid symbol in its
-    /// mana cost, which a creature's color might pay either half of. No card needs either
-    /// yet.
+    /// A face with improvise and another keyword that pays for mana with objects. The
+    /// casting steps only combine delve and convoke when sharing out the total cost.
     Substitutes,
     /// A modal spell outside the limits of the casting steps and target list.
     Modes,
@@ -160,16 +158,12 @@ fn ability(a: &Ability) -> Result<(), Unpayable> {
     Ok(())
 }
 
-/// Whether the casting steps can pay for `face` with objects as its keywords say: at most one
-/// of delve, convoke and improvise, and convoke only with no hybrid symbol.
+/// Whether the casting steps can pay for `face` with objects as its keywords say. Delve
+/// can be followed by convoke, but improvise still needs a separate payment plan.
 fn substitutes(face: &beryl_card::Face) -> Result<(), Unpayable> {
     use beryl_card::Keywords;
     let k = face.keywords;
-    let count = [Keywords::DELVE, Keywords::CONVOKE, Keywords::IMPROVISE]
-        .into_iter()
-        .filter(|&one| k.contains(one))
-        .count();
-    if count > 1 || (k.contains(Keywords::CONVOKE) && face.cost.hybrid.has_pairs()) {
+    if k.contains(Keywords::IMPROVISE) && k.intersects(Keywords::DELVE.union(Keywords::CONVOKE)) {
         return Err(Unpayable::Substitutes);
     }
     Ok(())
@@ -618,19 +612,10 @@ mod tests {
         assert!(table("Hand Mana").is_ok());
     }
 
-    /// The casting steps keep one count of what objects paid, so a face pays with objects in
-    /// one way only, and a creature paying for convoke is never asked which half of a hybrid
-    /// symbol its color pays.
     #[test]
-    fn a_table_refuses_two_ways_to_pay_with_objects_and_convoke_with_hybrid_mana() {
+    fn a_table_accepts_hybrid_convoke_and_convoke_with_delve() {
         for card in ["Delving Convoker", "Hybrid Convoker"] {
-            assert_eq!(
-                table(card).err(),
-                Some(TableError::Cost {
-                    card,
-                    unpayable: Unpayable::Substitutes
-                })
-            );
+            assert!(table(card).is_ok(), "{card}");
         }
     }
 

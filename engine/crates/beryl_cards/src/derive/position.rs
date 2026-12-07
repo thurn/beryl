@@ -5,8 +5,8 @@ use std::cell::Cell;
 
 use beryl_card::{Amount, CastingOption, CostAction, CostPart, LibraryOrder, LibraryRest, Measure};
 use beryl_engine::card::{
-    Ability, AbilityKind, Behavior, CardDef, Cost, Effect, Face, FaceIx, ManaColor, Players,
-    Rewrite, Supertypes, TriggerEvent, Types,
+    Ability, AbilityKind, Behavior, CardDef, Cost, Effect, Face, FaceIx, Keywords, ManaColor,
+    Players, Rewrite, Supertypes, TriggerEvent, Types,
 };
 use beryl_engine::state::CounterKind;
 use beryl_engine::{TurnStep, Zone};
@@ -506,6 +506,84 @@ pub(super) fn with_graveyard_payment(
     );
     let mut scenario = (*start).interaction(leak(interactions));
     scenario.setup.players[P0.index()].graveyard = leak(graveyard);
+    Some(scenario)
+}
+
+/// Adds objects that can pay a spell's mana cost when mana itself is forbidden.
+pub(super) fn with_object_payment(
+    def: &CardDef,
+    place: Place,
+    start: &Scenario,
+) -> Option<Scenario> {
+    let face = def.front();
+    let casts_here = match place {
+        Place::Hand => true,
+        Place::Graveyard => face
+            .abilities
+            .iter()
+            .any(|a| a.self_cast_zone() == Some(Zone::Graveyard)),
+        _ => false,
+    };
+    if !casts_here || !face.cant_spend_mana() {
+        return None;
+    }
+    let mut scenario = *start;
+    let setup = &mut scenario.setup.players[P0.index()];
+    let mut graveyard = setup.graveyard.to_vec();
+    // Start with the objects needed for the payment. XMage's automatic payer can tap
+    // otherwise unused lands while setting up a no-mana payment.
+    let mut permanents: Vec<_> = setup
+        .permanents
+        .iter()
+        .copied()
+        .filter(|permanent| {
+            crate::CARDS.get(permanent.card).is_none_or(|card| {
+                !card
+                    .face(permanent.face)
+                    .abilities
+                    .iter()
+                    .any(|a| a.kind() == AbilityKind::Mana)
+            })
+        })
+        .collect();
+    if face.keywords.contains(Keywords::DELVE) {
+        graveyard.extend(std::iter::repeat_n(
+            names::SWAMP,
+            usize::from(face.cost.generic),
+        ));
+    } else if face.keywords.contains(Keywords::CONVOKE) {
+        permanents.extend(std::iter::repeat_n(
+            Permanent::new(props::COLORLESS_CREATURE.card),
+            usize::from(face.cost.generic),
+        ));
+    }
+    if face.keywords.contains(Keywords::CONVOKE) {
+        let colored = (0..5).filter_map(|i| {
+            let count = face.cost.symbols[i];
+            (count > 0).then_some((1 << i, count))
+        });
+        for (colors, count) in colored.chain(face.cost.hybrid.pairs()) {
+            let creature = [
+                props::GREEN_CREATURE,
+                props::GREEN_WHITE_CREATURE,
+                props::FLIER,
+            ]
+            .into_iter()
+            .map(|prop| prop.card)
+            .filter(|&name| name != def.name)
+            .find(|name| {
+                crate::CARDS
+                    .get(name)
+                    .is_some_and(|card| card.front().colors.0 & colors != 0)
+            })?;
+            permanents.extend(std::iter::repeat_n(
+                Permanent::new(creature),
+                usize::from(count),
+            ));
+        }
+    }
+    setup.graveyard = leak(graveyard);
+    setup.permanents = leak(permanents);
     Some(scenario)
 }
 

@@ -262,6 +262,9 @@ class Cards:
             for p in self.oracle.get(cast(str, face["name"]), "").split("\n")
         ]
 
+    def forbids_spending_mana(self, card: str, face: int) -> bool:
+        return any(a.get("forbids_spending_mana") for a in self.abilities(card, face))
+
     def delve_reachable(
         self, setup: Json, seat: object, taps: list[str] | None
     ) -> None:

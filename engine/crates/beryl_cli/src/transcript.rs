@@ -441,6 +441,9 @@ fn option(t: &GameTable, s: &State, o: Opt) -> String {
             }
         },
         Opt::Mana { slot, color } => format!("tap {} for {}", named(slot), color.index()),
+        Opt::ConvokeHybrid { slot, pair } => {
+            format!("convoke {} for hybrid mask {pair}", named(slot))
+        }
         Opt::Pool(color) => format!("spend pool {}", color.index()),
         Opt::Number(n) => n.to_string(),
         Opt::Plan(i) => format!("plan {}", i + 1),

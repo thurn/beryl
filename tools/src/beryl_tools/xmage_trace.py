@@ -67,6 +67,7 @@ class Position:
 
     damage_choice: Json | None = None
     convoke_color: str | None = None
+    convoke_pair: int | None = None
     paying_objects: bool = False
     mana_choices_remaining: int | None = None
     mode_max: int | None = None
@@ -160,6 +161,7 @@ class Position:
         return Position(
             damage_choice=cast(Json | None, t.get("damage_choice")),
             convoke_color=cast(str | None, t.get("convoke_color")),
+            convoke_pair=cast(int | None, t.get("convoke_pair")),
             paying_objects=cast(bool, t.get("paying_objects", False)),
             mana_choices_remaining=cast("int | None", t.get("mana_choices_remaining")),
             mode_max=cast("int | None", t.get("mode_max")),
@@ -201,21 +203,31 @@ class ObjectPayment:
     objects: list[tuple[str, str | None]]
     taps: list[str]
     mana: list[Json]
+    delve: list[str] = field(default_factory=list)
 
     @staticmethod
     def after_cast(
-        actions: Sequence[Json], trace: Sequence[Position], index: int
+        actions: Sequence[Json],
+        trace: Sequence[Position],
+        index: int,
+        *,
+        collect_delve: bool = False,
     ) -> ObjectPayment | None:
         purposes: set[str] = set()
         answers: list[Json] = []
         objects: list[tuple[str, str | None]] = []
         taps: list[str] = []
         mana: list[Json] = []
+        delve: list[str] = []
 
         def record(p: Position, answer: Json, purpose: str, color: str | None) -> None:
-            purposes.add(purpose)
             answers.append(answer)
             pick = cast(Json, answer["pick"])
+            if purpose == "delve":
+                if pick["pick"] == "Card":
+                    delve.append(p.object_name(cast(str, pick["card"])))
+                return
+            purposes.add(purpose)
             if pick["pick"] == "Card":
                 name = cast(str, pick["card"])
                 objects.append((p.object_name(name), color))
@@ -230,7 +242,15 @@ class ObjectPayment:
             mana.extend(p.mana)
             for forced in p.forced:
                 purpose = cast(str, forced.get("purpose"))
-                if purpose in TAPPED_FOR_A_SPELL:
+                if (
+                    purpose in TAPPED_FOR_A_SPELL
+                    or collect_delve
+                    and purpose == "delve"
+                ):
+                    if forced.get("convoke_pair") is not None:
+                        raise Unsupported(
+                            "choosing among multiple hybrid symbols with convoke"
+                        )
                     record(
                         p,
                         forced,
@@ -241,8 +261,14 @@ class ObjectPayment:
                 break
             action = actions[i]
             purpose = p.purpose
-            if purpose is not None and purpose in TAPPED_FOR_A_SPELL:
+            if purpose is not None and (
+                purpose in TAPPED_FOR_A_SPELL or collect_delve and purpose == "delve"
+            ):
                 if action["action"] == "Answer":
+                    if p.convoke_pair is not None:
+                        raise Unsupported(
+                            "choosing among multiple hybrid symbols with convoke"
+                        )
                     record(p, action, purpose, p.convoke_color)
                 continue
             if not p.paying_objects and p.kind not in (
@@ -255,14 +281,18 @@ class ObjectPayment:
                 break
 
         if not purposes:
-            return None
+            return (
+                ObjectPayment("delve", answers, objects, taps, mana, delve)
+                if delve
+                else None
+            )
         if len(purposes) != 1:
             raise Unsupported("a cast combining convoke and improvise")
         for name in picked_names:
             if name not in taps:
                 raise Unsupported(f"a payment that did not record the tap of {name}")
             taps.remove(name)
-        return ObjectPayment(purposes.pop(), answers, objects, taps, mana)
+        return ObjectPayment(purposes.pop(), answers, objects, taps, mana, delve)
 
 
 def meld_partner(export: Exporter, p: Position) -> None:

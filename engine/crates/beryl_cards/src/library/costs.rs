@@ -241,6 +241,37 @@ pub const CONVOKE: &[Scenario] = &[
     ]),
 ];
 
+const DELVING_CONVOKER: &str = names::HOGAAK_ARISEN_NECROPOLIS;
+
+/// Cards exiled for delve pay the generic mana, and creatures tapped for convoke pay the
+/// two hybrid symbols (see CR 702.66a, CR 702.51a and CR 107.4e).
+pub const DELVE_AND_CONVOKE: &[Scenario] =
+    &[
+        Scenario::new("delve and hybrid convoke cast a spell from its own graveyard")
+            .battlefield(P0, &[BEARS, WOLF])
+            .graveyard(
+                P0,
+                &[
+                    DELVING_CONVOKER,
+                    names::SWAMP,
+                    names::SWAMP,
+                    names::SWAMP,
+                    names::SWAMP,
+                    names::SWAMP,
+                ],
+            )
+            .actions(&[
+                ME.casts(DELVING_CONVOKER),
+                ME.chooses(DecisionKind::ManaPayment, WOLF),
+                ME.tapped(BEARS, 1),
+                ME.tapped(WOLF, 1),
+                ME.has(Zone::Exile, names::SWAMP, 5),
+                ME.has(Zone::Graveyard, DELVING_CONVOKER, 0),
+                Resolve,
+                ME.controls(DELVING_CONVOKER, 1),
+            ]),
+    ];
+
 const LOXODON: &str = names::VENERATED_LOXODON;
 
 /// Creatures that convoked a spell ([CR 702.51a]): Venerated Loxodon remembers the creatures

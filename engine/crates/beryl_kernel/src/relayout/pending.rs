@@ -156,6 +156,7 @@ impl<L: Layout> Relayout for Pending<L> {
                 spec: c.spec,
                 substituted: c.substituted,
                 paid_colors: c.paid_colors,
+                paid_hybrid: c.paid_hybrid,
                 from: c.from,
                 from_graveyard_permission: c.from_graveyard_permission,
                 phyrexian_life: c.phyrexian_life,

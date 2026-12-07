@@ -49,6 +49,7 @@ fn priority_slot<L: Layout>(opt: Opt<L>) -> Option<L::Slot> {
         | Opt::Draw
         | Opt::Keep
         | Opt::Mulligan
+        | Opt::ConvokeHybrid { .. }
         | Opt::FreeMulligan
         | Opt::Trigger(_)
         | Opt::Yes
@@ -77,6 +78,7 @@ fn attack_slot<L: Layout>(opt: Opt<L>) -> Option<L::Slot> {
         | Opt::Draw
         | Opt::Keep
         | Opt::Mulligan
+        | Opt::ConvokeHybrid { .. }
         | Opt::FreeMulligan
         | Opt::Trigger(_)
         | Opt::Yes

@@ -46,6 +46,10 @@ pub(super) enum OfKind {
     CastWhileSearching,
     /// Static abilities: the escape permission whose cost is on the face.
     Escape,
+    /// Static abilities: mana cannot be spent on this spell's total cost.
+    CantSpendMana,
+    /// Static abilities: permission to cast this card from the named zone.
+    CastSelfFrom(Zone),
     /// Static abilities: the affinity keyword, whose rule change is the ability's own
     /// ([`Ability::affinity`]).
     Affinity,
@@ -88,6 +92,8 @@ impl OfKind {
             | OfKind::ManaChange(_)
             | OfKind::CastWhileSearching
             | OfKind::Escape
+            | OfKind::CantSpendMana
+            | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
             | OfKind::Companion(_)
             | OfKind::OpeningHand
@@ -98,6 +104,40 @@ impl OfKind {
 }
 
 impl Ability {
+    /// "You can't spend mana to cast this spell." The restriction applies as it is cast,
+    /// including when it is cast for an alternative cost.
+    pub const fn cant_spend_mana() -> Ability {
+        Ability {
+            of_kind: OfKind::CantSpendMana,
+            zones: ZoneSet::STACK,
+            ..Ability::of(AbilityKind::Static)
+        }
+    }
+
+    /// Whether this is a spell's restriction on spending mana to cast it.
+    pub const fn forbids_spending_mana(&self) -> bool {
+        matches!(self.of_kind, OfKind::CantSpendMana)
+    }
+
+    /// "You may cast this card from your graveyard" (or the other named zone).
+    /// Cast it using its normal costs and timing. Use [`Ability::only_if`] to restrict the
+    /// permission to positions where a condition holds.
+    pub const fn cast_self_from(zone: Zone) -> Ability {
+        Ability {
+            of_kind: OfKind::CastSelfFrom(zone),
+            zones: ZoneSet::of(zone),
+            ..Ability::of(AbilityKind::Static)
+        }
+    }
+
+    /// The zone from which this ability permits casting its own card.
+    pub const fn self_cast_zone(&self) -> Option<Zone> {
+        match self.of_kind {
+            OfKind::CastSelfFrom(zone) => Some(zone),
+            _ => None,
+        }
+    }
+
     /// "While you're searching your library, you may cast this card from your library."
     /// This static ability works in the library ([CR 113.6b]): "An ability that states
     /// which zones it functions in functions only from those zones." It allows only the
@@ -141,6 +181,8 @@ impl Ability {
             | OfKind::Layer(_)
             | OfKind::CastWhileSearching
             | OfKind::Escape
+            | OfKind::CantSpendMana
+            | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
@@ -204,6 +246,8 @@ impl Ability {
             | OfKind::Layer(_)
             | OfKind::CastWhileSearching
             | OfKind::Escape
+            | OfKind::CantSpendMana
+            | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
             | OfKind::Companion(_)
             | OfKind::CastFromGraveyard(_)
@@ -239,6 +283,8 @@ impl Ability {
             | OfKind::Layer(_)
             | OfKind::CastWhileSearching
             | OfKind::Escape
+            | OfKind::CantSpendMana
+            | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
             | OfKind::Companion(_)
             | OfKind::OpeningHand
@@ -282,6 +328,8 @@ impl Ability {
             | OfKind::Layer(_)
             | OfKind::CastWhileSearching
             | OfKind::Escape
+            | OfKind::CantSpendMana
+            | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
             | OfKind::Companion(_)
             | OfKind::OpeningHand
@@ -359,6 +407,8 @@ impl Ability {
             | OfKind::Mana(..)
             | OfKind::CastWhileSearching
             | OfKind::Escape
+            | OfKind::CantSpendMana
+            | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
             | OfKind::Companion(_)
             | OfKind::OpeningHand
@@ -380,6 +430,8 @@ impl Ability {
             | OfKind::Mana(..)
             | OfKind::CastWhileSearching
             | OfKind::Escape
+            | OfKind::CantSpendMana
+            | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
             | OfKind::Companion(_)
             | OfKind::OpeningHand
@@ -401,6 +453,8 @@ impl Ability {
             | OfKind::Mana(..)
             | OfKind::CastWhileSearching
             | OfKind::Escape
+            | OfKind::CantSpendMana
+            | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
             | OfKind::Companion(_)
             | OfKind::OpeningHand
@@ -422,6 +476,8 @@ impl Ability {
             | OfKind::Mana(..)
             | OfKind::CastWhileSearching
             | OfKind::Escape
+            | OfKind::CantSpendMana
+            | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
             | OfKind::Companion(_)
             | OfKind::OpeningHand

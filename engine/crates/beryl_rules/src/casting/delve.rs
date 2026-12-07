@@ -18,11 +18,12 @@ use crate::layout::Layout;
 use crate::mana::{self, Funds};
 use crate::objects::linked::link;
 use crate::replacement::event::Sink;
-use crate::state::{State, Zone};
+use crate::state::{Casting, StackEntry, StackItem, State, Zone};
 use crate::table::{Capability, GameTable};
 use beryl_card::Node;
 use beryl_kernel::memos::LinkKind;
 
+use super::convoke;
 use super::parts::{candidates, payable_with_substitutes};
 
 /// What delve has its spell's caster do rather than pay generic mana
@@ -75,9 +76,136 @@ pub(super) fn delve_pays<L: Layout>(
     cost: ManaCost<L::Mana>,
 ) -> bool {
     let cards = delve_candidates(s, t, player, slot);
-    let most = delve_most(s.copiable(slot).turned(t, face).face(t), costs, cards);
+    let face_ref = s.copiable(slot).turned(t, face).face(t);
+    let most = delve_most(face_ref, costs, cards);
+    if let Some(part) = convoke::part_of(face_ref) {
+        return convoke::convoke_pays(
+            s,
+            t,
+            funds,
+            player,
+            slot,
+            face,
+            part,
+            after_delving::<L>(cost, most),
+        );
+    }
     let paying = mana::Paying::casting(s, t, slot, face);
     payable_with_substitutes(s, t, funds, cost, most, cards, Bitboard::EMPTY, paying)
+}
+
+/// The rest of a locked-in cost after exiling up to `cards` for delve (CR 702.66a).
+pub(super) fn after_delving<L: Layout>(
+    mut cost: ManaCost<L::Mana>,
+    cards: u8,
+) -> ManaCost<L::Mana> {
+    cost.generic -= cost.generic.min(L::Mana::from(cards));
+    cost
+}
+
+/// Whether the spell can pay without spending mana, including a free cost. Delve can only
+/// discharge generic mana (CR 702.66a). The rest may be paid by convoke or improvise.
+#[cold]
+#[inline(never)]
+pub(super) fn pays_without_mana<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    face: &Face,
+    costs: Castings,
+    mut cost: ManaCost<L::Mana>,
+) -> bool {
+    if cost.is_zero() {
+        return true;
+    }
+    if delves(face) && cost.generic != L::Mana::default() {
+        let cards = delve_candidates(s, t, player, slot);
+        cost = after_delving::<L>(cost, delve_most(face, costs, cards));
+    }
+    cost.is_zero()
+        || convoke::part_of(face).is_some_and(|part| convoke::objects_pay(s, player, part, cost))
+}
+
+/// Tests the announced cost while selecting X or a Phyrexian payment.
+pub(super) fn entry_pays<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    c: &Casting<L>,
+    entry: &StackEntry<L>,
+    face_ref: &Face,
+    cost: ManaCost<L::Mana>,
+) -> Result<bool, Full> {
+    let StackItem::Spell {
+        object,
+        face,
+        costs,
+        ..
+    } = entry.item
+    else {
+        return Ok(false);
+    };
+    if super::parts::forbids_mana(t, entry) {
+        return Ok(pays_without_mana(
+            s,
+            t,
+            c.player,
+            object.slot,
+            face_ref,
+            costs,
+            cost,
+        ));
+    }
+    let funds = Funds::of(s, t, c.player)?;
+    Ok(delve_pays(
+        s,
+        t,
+        &funds,
+        c.player,
+        object.slot,
+        face,
+        costs,
+        cost,
+    ))
+}
+
+/// Whether the cost remaining after delve is payable, with convoke if the spell has it.
+#[allow(clippy::too_many_arguments)]
+#[allow(clippy::disallowed_methods, reason = "reads the face being cast")]
+pub(super) fn after_delve_pays<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    entry: &StackEntry<L>,
+    funds: Option<&Funds<L>>,
+    cost: ManaCost<L::Mana>,
+) -> bool {
+    if cost.is_zero() {
+        return true;
+    }
+    let StackItem::Spell {
+        object, card, face, ..
+    } = entry.item
+    else {
+        unreachable!("delve is a spell ability");
+    };
+    let player = entry.controller();
+    if let Some(part) = convoke::part_of(t.def(card).face(face)) {
+        return match funds {
+            Some(funds) => {
+                convoke::convoke_pays(s, t, funds, player, object.slot, face, part, cost)
+            }
+            None => convoke::objects_pay(s, player, part, cost),
+        };
+    }
+    funds.is_some_and(|funds| {
+        funds.pays_for(
+            s,
+            t,
+            cost,
+            Bitboard::EMPTY,
+            mana::Paying::entry(s, t, entry),
+        )
+    })
 }
 
 /// The cards in `player`'s graveyard that delve could exile for the spell whose card is in

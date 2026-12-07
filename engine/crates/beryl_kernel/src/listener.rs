@@ -330,8 +330,8 @@ pub(crate) fn given(def: &CardDef) -> Result<Listens, Unmatched> {
 /// that states which zones it functions in functions only from those zones." A triggered
 /// ability is matched on the battlefield and in the zones of [`AWAY`] ([`listens_to`]).
 /// Priority decisions find activated abilities on the battlefield and in hands, graveyards,
-/// and exile, printed escape in graveyards, and a spell's own change to what it costs on the
-/// stack. A search finds the casting permissions
+/// and exile, and a card's own permissions in its graveyard. Casting reads a spell's own
+/// cost changes and mana spending prohibition on the stack. A search finds the casting permissions
 /// of cards in the library. The mana solver finds a mana ability that exiles its card from its
 /// owner's hand ([`crate::table::is_hand_mana`]) in the payer's hand. Other abilities are found
 /// in the usual zone for their kind.
@@ -352,13 +352,15 @@ pub fn found_where_it_works(ability: &Ability) -> bool {
             ability.works_where_its_kind_does()
                 || (ability.permits_cast_while_searching()
                     && ability.zones() == ZoneSet::of(Zone::Library))
-                || (ability.is_escape() && ability.zones() == ZoneSet::GRAVEYARD)
+                || ((ability.is_escape() || ability.self_cast_zone() == Some(Zone::Graveyard))
+                    && ability.zones() == ZoneSet::GRAVEYARD)
                 // A spell's own change to what it costs is read of its face as its cost is
                 // determined, when it is on the stack (see CR 601.2a).
                 || (ability.zones() == ZoneSet::STACK
-                    && ability
-                        .rule()
-                        .is_some_and(|rule| matches!(rule.what, Governed::SpellCosts { .. })))
+                    && (ability.forbids_spending_mana()
+                        || ability.rule().is_some_and(|rule| {
+                            matches!(rule.what, Governed::SpellCosts { .. })
+                        })))
                 // A companion ability works outside the game, which is no zone: the rules read
                 // it of the sideboard's cards before the game begins.
                 || (ability.companion_condition().is_some() && ability.zones().is_empty())

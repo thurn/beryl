@@ -405,6 +405,11 @@ pub enum Opt<L: Layout = Small> {
     /// Reveal the opening hand and redraw without counting a mulligan
     /// (`Mulligan::LondonWithFreeRedraw`).
     FreeMulligan,
+    /// Tap this creature to pay a hybrid symbol. The pair is a mask of its two colors.
+    ConvokeHybrid {
+        slot: L::Slot,
+        pair: u8,
+    },
 }
 
 const _: () = assert!(size_of::<Opt<Small>>() == 4);
@@ -429,6 +434,7 @@ impl<L: Layout> Opt<L> {
             | Opt::Cast { slot, .. }
             | Opt::Activate { slot, .. }
             | Opt::Mana { slot, .. }
+            | Opt::ConvokeHybrid { slot, .. }
             | Opt::Object(slot)
             | Opt::TurnFaceUp(slot) => Some(slot),
             Opt::Defender(slot) => slot,

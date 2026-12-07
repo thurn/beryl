@@ -25,7 +25,7 @@ use crate::state::{
     CastKind, CastStep, Casting, CounterKind, PayingObjects, Pending, StackEntry, StackItem, State,
     Zone,
 };
-use crate::table::GameTable;
+use crate::table::{Capability, GameTable};
 use crate::zones::counters;
 
 use super::activation_payment::{self, ActivationPayment};
@@ -37,6 +37,9 @@ use super::steps::{finish, pay_mana, top};
 mod card_types;
 mod eligibility;
 mod moving;
+mod substitutes;
+
+use substitutes::substitute_options;
 mod player_counters;
 mod source;
 
@@ -330,6 +333,28 @@ pub(super) fn pay<L: Layout>(
     }
 }
 
+/// A spell's own spending prohibition applies while it is being cast. See [CR 101.2]:
+/// "When a rule or effect allows or directs something to happen, and another effect states
+/// that it can’t happen, the “can’t” effect takes precedence."
+///
+/// [CR 101.2]: https://yawgatog.com/resources/magic-rules/#R1012
+#[inline]
+#[allow(clippy::disallowed_methods, reason = "reads the face being cast")]
+pub(super) fn forbids_mana<L: Layout>(t: &GameTable, entry: &StackEntry<L>) -> bool {
+    t.can(Capability::CantSpendMana)
+        && entry.spell().is_some()
+        && t.def(entry.card()).face(entry.face()).cant_spend_mana()
+}
+
+#[allow(clippy::disallowed_methods, reason = "reads the face being cast")]
+pub(super) fn hit_spending_prohibition<L: Layout>(t: &GameTable, entry: &StackEntry<L>) {
+    for ability in t.def(entry.card()).face(entry.face()).abilities {
+        if ability.forbids_spending_mana() {
+            crate::coverage::hit(ability);
+        }
+    }
+}
+
 /// Turns to the mana of an ability or a spell: first the part of its cost that may be paid
 /// rather than generic mana, if it has one and there is a choice to make, then the mana
 /// itself. A spell's is delve's, whose cards pay for generic mana of the total cost once it
@@ -372,141 +397,11 @@ pub(super) fn pay_substitutes<L: Layout>(
             s.ask(Pending::Casting(c));
             return Ok(());
         }
+        if part == DELVE_PART {
+            return after_delve(s, t, sink, c);
+        }
     }
     pay_mana(s, t, sink, c)
-}
-
-/// The answers while paying generic mana with objects (see CR 701.67a): tap one more, while the
-/// rest stays payable, or pay what is left with mana, when it can be. Interchangeable ones
-/// are one answer (§7.2). The human can also activate a mana ability
-/// ([CR 601.2g](https://yawgatog.com/resources/magic-rules/#R6012g)): "the player then has a
-/// chance to activate mana abilities". Empty when there is no choice to make.
-fn substitute_options<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    c: &Casting<L>,
-) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
-    let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
-    let entry = top(s);
-    let cost = total_cost(s, t, entry, c)?;
-    let activation = ActivationPayment::of_entry(t, entry, cost);
-    let mut objects: L::Queue<Opt<L>, OPTIONS> = Default::default();
-    let paying_objects = step(c);
-    let left = paying_objects.left;
-    let (action, chosen) = part_being_paid(t, entry, c);
-    if chosen.measure == Measure::ForMana {
-        return convoke::options(s, t, c, entry, cost);
-    }
-    if left > 0 {
-        let able = candidates_through(
-            s,
-            t,
-            c.player,
-            itself(entry),
-            action,
-            chosen,
-            s.entry_words(entry),
-        ) & !paying_objects.chosen;
-        let mut fewer = cost;
-        fewer.generic -= L::Mana::from(1);
-        let funds = Funds::of(s, t, c.player)?;
-        // Cards from a graveyard are chosen from the bottom up (see `choices`): each set is
-        // one sequence of answers, and a card leaves only those above it to choose after.
-        let graveyard = s.graveyard(c.player);
-        let from = graveyard_start(graveyard, &paying_objects);
-        let (offered, above) = if chosen.zone == Zone::Graveyard {
-            let order = graveyard.get(from..).unwrap_or_default();
-            let offered = collapse_in_order(s, order.iter().copied().filter(|&g| able.contains(g)));
-            (offered, Some(order))
-        } else {
-            (collapse(s, able), None)
-        };
-        Candidates::<L>::extend_options(&mut objects, offered, |out, slot| {
-            let rest = Bitboard::single(slot);
-            let later = match above {
-                Some(order) => {
-                    let i = order
-                        .iter()
-                        .position(|&g| g == slot)
-                        .expect("in the graveyard");
-                    order[i + 1..]
-                        .iter()
-                        .copied()
-                        .filter(|&g| able.contains(g))
-                        .collect()
-                }
-                None => able,
-            };
-            let paying = mana::Paying::entry(s, t, entry);
-            let keeps = if let Some(activation) = &activation {
-                let after = super::outlets::simulate(s, t, |after, sink| {
-                    pay_with(after, t, sink, action, slot)
-                })?;
-                let reduced = after_free_substitutes(
-                    &after,
-                    t,
-                    &funds,
-                    fewer,
-                    left - 1,
-                    later,
-                    activation.exclude | rest,
-                    paying,
-                )?;
-                activation.payable(&after, t, reduced)?
-            } else {
-                payable_with_substitutes(s, t, &funds, fewer, left - 1, later, rest, paying)
-            };
-            if keeps {
-                out.push(Opt::Object(slot))?;
-            }
-            Ok(())
-        })?;
-    }
-    // Delve chooses cards before making mana. With only generic symbols, tapping a source
-    // for mana preserves at least as much payment as leaving it untapped.
-    let may_activate =
-        action == CostAction::Tap && s.profile().taps_mana == Some(c.player) && c.substituted == 0;
-    let manual_mana =
-        may_activate && cost.symbols.iter().all(|&n| n == 0) && cost.hybrid.is_empty();
-    if objects.is_empty() && !manual_mana {
-        return Ok(out);
-    }
-    if substitute_mana_payable(s, t, entry, cost, activation.as_ref())? {
-        out.push(Opt::Done)?;
-    }
-    for &o in objects.iter() {
-        out.push(o)?;
-    }
-    // Append the mana choices so existing candidate indices hold.
-    if manual_mana {
-        mana::waterbend_mana_options(s, t, c.player, &mut out);
-    } else if may_activate && !objects.is_empty() && convoke::improvises(action, chosen) {
-        convoke::improvise_mana(s, t, c, cost, &objects, &mut out)?;
-    }
-    if out.as_slice() == [Opt::Done] {
-        return Ok(Default::default());
-    }
-    Ok(out)
-}
-
-fn substitute_mana_payable<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    entry: &StackEntry<L>,
-    cost: ManaCost<L::Mana>,
-    activation: Option<&ActivationPayment<L>>,
-) -> Result<bool, Full> {
-    if let Some(activation) = activation {
-        return activation.payable(s, t, cost);
-    }
-    mana::payable(
-        s,
-        t,
-        entry.controller(),
-        cost,
-        Bitboard::EMPTY,
-        mana::Paying::entry(s, t, entry),
-    )
 }
 
 /// The objects the step may choose next, one of each set of interchangeable ones (§7.2).
@@ -682,6 +577,32 @@ fn end_substitutes<L: Layout>(
         c.step = CastStep::Objects(paying);
     }
     crate::continuous::layers::refresh(s, t, sink)?;
+    if paying.part == DELVE_PART {
+        return after_delve(s, t, sink, c);
+    }
+    pay_mana(s, t, sink, c)
+}
+
+/// After delve, convoke can pay the remaining mana symbols (see CR 702.51a).
+#[allow(clippy::disallowed_methods, reason = "reads the face being cast")]
+fn after_delve<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    mut c: Casting<L>,
+) -> Result<(), Full> {
+    let entry = top(s);
+    if let StackItem::Spell { card, face, .. } = entry.item
+        && convoke::part_of(t.def(card).face(face)) == Some(convoke::CONVOKE_PART)
+    {
+        let cost = total_cost(s, t, entry, &c)?;
+        let left = convoke::payable_count(convoke::CONVOKE_PART, cost);
+        if left > 0 && !convoke::options(s, t, &c, entry, cost)?.is_empty() {
+            c.step = CastStep::Objects(PayingObjects::start(convoke::CONVOKE_PART, left));
+            s.ask(Pending::Casting(c));
+            return Ok(());
+        }
+    }
     pay_mana(s, t, sink, c)
 }
 
@@ -708,12 +629,10 @@ pub(super) fn perform<L: Layout>(
             match option {
                 // See CR 702.51a: "you may tap an untapped creature of that color you control
                 // rather than pay that mana."
-                Some(Opt::Mana { slot, color }) if convokes => {
-                    convoke::pay_with(s, t, sink, &mut c, slot, Some(color))?;
-                    paying.left -= 1;
-                }
-                Some(Opt::Object(slot)) if convokes => {
-                    convoke::pay_with(s, t, sink, &mut c, slot, None)?;
+                Some(option @ (Opt::Mana { .. } | Opt::Object(_) | Opt::ConvokeHybrid { .. }))
+                    if convokes =>
+                {
+                    convoke::pay_with(s, t, sink, &mut c, option)?;
                     paying.left -= 1;
                 }
                 Some(Opt::Mana { slot, color }) => {

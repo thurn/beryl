@@ -571,6 +571,8 @@ def spell_cast(cards: Cards, card: str, face: int, costs: int) -> SpellCast:
         if costs and (morph is None or costs != 1 << morph):
             raise Unsupported(f"casting option {costs:#b} of face-down {card}")
         return SpellCast(name + SPELL_SUFFIX["Morph"], name, FACE_DOWN, 0)
+    # A card's own permission to cast it from its graveyard uses the regular spell
+    # ability. Escape and other alternatives select a separate ability below.
     command, costs = cards.escape_spell(name, costs)
     for option in cards.casting(card, face):
         keyword = cast(str, option["keyword"])

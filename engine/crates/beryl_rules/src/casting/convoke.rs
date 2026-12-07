@@ -16,7 +16,8 @@
 
 use crate::bitboard::Bitboard;
 use crate::card::{
-    Chosen, CostAction, CostPart, Face, FaceIx, Keywords, ManaColor, ManaCost, Measure, Types,
+    Chosen, CostAction, CostPart, Face, FaceIx, Hybrid, Keywords, ManaColor, ManaCost, Measure,
+    Types,
 };
 use crate::decision::{Candidates, OPTIONS, Opt};
 use crate::engine::collapse;
@@ -24,7 +25,7 @@ use crate::filter::Filter;
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
-use crate::mana::{self, Funds};
+use crate::mana::{self, FreeSubstitutes, Funds};
 use crate::replacement::event::{self, Sink};
 use crate::state::{Casting, Memo, StackEntry, StackItem, State, Zone};
 use crate::table::{Capability, GameTable};
@@ -72,8 +73,8 @@ pub(super) const IMPROVISE_PART: u8 = u8::MAX - 2;
 /// The part, by its index, that convoke or improvise adds to the cost of a spell of `face`,
 /// if it has one of them. Each functions only while its spell is on the stack
 /// ([CR 702.51a], [CR 702.126a]), where an effect that grants or removes abilities reaches no
-/// spell this engine plays, so the face's keywords answer. A card table holds no face with
-/// both, nor with delve beside one (`beryl_kernel`'s `payable`).
+/// spell this engine plays, so the face's keywords answer. The table allows delve ahead
+/// of convoke, and rejects improvise combined with either one.
 ///
 /// [CR 702.51a]: https://yawgatog.com/resources/magic-rules/#R70251a
 /// [CR 702.126a]: https://yawgatog.com/resources/magic-rules/#R702126a
@@ -147,9 +148,19 @@ pub(super) fn convoke_pays<L: Layout>(
     funds.pays_with_objects(s, t, cost, Bitboard::EMPTY, paying, objects, kinds)
 }
 
-/// Whether the caster of `c`, the spell at the top of the stack, can pay `cost` for it by
-/// tapping the objects its convoke or improvise may tap for some of it: false for a spell with
-/// neither, and for an ability.
+/// Whether these creatures or artifacts can pay the rest without mana.
+pub(super) fn objects_pay<L: Layout>(
+    s: &State<L>,
+    player: Seat,
+    part: u8,
+    cost: ManaCost<L::Mana>,
+) -> bool {
+    let able = objects(s, player, part);
+    FreeSubstitutes::objects_only(s, able, |slot| kinds(s, part, slot)).pays(cost)
+}
+
+/// Whether the spell being cast can pay `cost` with its object-payment keywords, using
+/// mana for any remainder its abilities allow.
 #[allow(clippy::disallowed_methods, reason = "the face being cast")]
 pub(super) fn entry_pays<L: Layout>(
     s: &State<L>,
@@ -161,7 +172,11 @@ pub(super) fn entry_pays<L: Layout>(
     let StackItem::Spell { card, face, .. } = entry.item else {
         return Ok(false);
     };
-    let Some(index) = part_of(t.def(card).face(face)) else {
+    let face_ref = t.def(card).face(face);
+    if super::delve::delves(face_ref) || super::parts::forbids_mana(t, entry) {
+        return super::delve::entry_pays(s, t, c, entry, face_ref, cost);
+    }
+    let Some(index) = part_of(face_ref) else {
         return Ok(false);
     };
     let slot = entry.object().expect("a spell's card").slot;
@@ -225,7 +240,8 @@ pub(super) fn improvises(action: CostAction, chosen: &Chosen) -> bool {
 pub(super) fn payable_count(index: u8, cost: ManaCost<impl beryl_kernel::UnsignedNumber>) -> u8 {
     let generic = cost.generic.to_u64();
     let colored = if index == CONVOKE_PART {
-        cost.symbols[..5].iter().map(|&n| u64::from(n)).sum()
+        cost.symbols[..5].iter().map(|&n| u64::from(n)).sum::<u64>()
+            + u64::from(cost.hybrid.total())
     } else {
         0
     };
@@ -264,20 +280,39 @@ pub(super) fn options<L: Layout>(
 ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
     let able = objects(s, c.player, CONVOKE_PART);
-    let funds = Funds::of(s, t, c.player)?;
+    let no_mana = super::parts::forbids_mana(t, entry);
+    let funds = if no_mana {
+        None
+    } else {
+        Some(Funds::of(s, t, c.player)?)
+    };
     let paying = mana::Paying::entry(s, t, entry);
     let kinds = |o: L::Slot| kinds(s, CONVOKE_PART, o);
-    let supply = funds.with_free_substitutes(t, able, kinds);
+    let supply = match &funds {
+        Some(funds) => funds.with_free_substitutes(t, able, kinds),
+        None => Some(FreeSubstitutes::objects_only(s, able, kinds)),
+    };
     let left = colors_left(&cost);
     let rest_pays = |slot: L::Slot, fewer: ManaCost<L::Mana>| {
         if let Some(supply) = &supply {
             supply.pays_after_tapping(fewer, kinds(slot))
         } else {
-            funds.pays_with_objects(s, t, fewer, Bitboard::single(slot), paying, able, kinds)
+            funds.as_ref().expect("mana is allowed").pays_with_objects(
+                s,
+                t,
+                fewer,
+                Bitboard::single(slot),
+                paying,
+                able,
+                kinds,
+            )
         }
     };
     let mut picks: L::Queue<Opt<L>, OPTIONS> = Default::default();
     Candidates::<L>::extend_options(&mut picks, collapse(s, able), |picks, slot| {
+        if cost.hybrid.has_pairs() {
+            return hybrid_picks::<L>(picks, slot, kinds(slot), cost, &rest_pays);
+        }
         let colors = kinds(slot) & left;
         if colors.count_ones() < 2 {
             let mut fewer = cost;
@@ -309,13 +344,73 @@ pub(super) fn options<L: Layout>(
     if picks.is_empty() {
         return Ok(out);
     }
-    if mana::payable(s, t, c.player, cost, Bitboard::EMPTY, paying)? {
+    if !no_mana && mana::payable(s, t, c.player, cost, Bitboard::EMPTY, paying)? {
         out.push(Opt::Done)?;
     }
     for &o in picks.iter() {
         out.push(o)?;
     }
     Ok(out)
+}
+
+/// The colored and hybrid symbols this creature can pay for (see CR 107.4e).
+fn matching_symbols<N>(cost: ManaCost<N>, colors: u8) -> impl Iterator<Item = Symbol> {
+    (0..5)
+        .filter(move |&c| cost.symbols[c] > 0 && colors & (1 << c) != 0)
+        .map(Symbol::Color)
+        .chain(
+            cost.hybrid
+                .pairs()
+                .filter(move |&(pair, _)| pair & colors != 0)
+                .map(|(pair, _)| Symbol::Hybrid(pair)),
+        )
+}
+
+#[derive(Clone, Copy)]
+enum Symbol {
+    Color(usize),
+    Hybrid(u8),
+}
+
+fn hybrid_picks<L: Layout>(
+    picks: &mut L::Queue<Opt<L>, OPTIONS>,
+    slot: L::Slot,
+    colors: u8,
+    cost: ManaCost<L::Mana>,
+    rest_pays: impl Fn(L::Slot, ManaCost<L::Mana>) -> bool,
+) -> Result<(), Full> {
+    let mut symbols = matching_symbols(cost, colors).peekable();
+    let Some(first) = symbols.next() else {
+        let mut fewer = cost;
+        if fewer.generic != L::Mana::default() {
+            fewer.generic -= L::Mana::from(1);
+            if rest_pays(slot, fewer) {
+                picks.push(Opt::Object(slot))?;
+            }
+        }
+        return Ok(());
+    };
+    let multiple = symbols.peek().is_some();
+    for symbol in std::iter::once(first).chain(symbols) {
+        let mut fewer = cost;
+        let opt = match symbol {
+            Symbol::Color(color) => {
+                fewer.symbols[color] -= 1;
+                Opt::Mana {
+                    slot,
+                    color: ManaColor::ALL[color],
+                }
+            }
+            Symbol::Hybrid(pair) => {
+                fewer.hybrid = fewer.hybrid.without_one(pair);
+                Opt::ConvokeHybrid { slot, pair }
+            }
+        };
+        if rest_pays(slot, fewer) {
+            picks.push(if multiple { opt } else { Opt::Object(slot) })?;
+        }
+    }
+    Ok(())
 }
 
 /// Taps the creature in `slot` for convoke and records what it paid of `c`'s cost: a symbol
@@ -326,18 +421,26 @@ pub(super) fn pay_with<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     c: &mut Casting<L>,
-    slot: L::Slot,
-    color: Option<ManaColor>,
+    option: Opt<L>,
 ) -> Result<(), Full> {
+    let (slot, symbol) = match option {
+        Opt::Mana { slot, color } => (slot, Some(Symbol::Color(color.index()))),
+        Opt::ConvokeHybrid { slot, pair } => (slot, Some(Symbol::Hybrid(pair))),
+        Opt::Object(slot) => (slot, None),
+        _ => unreachable!("a convoke payment"),
+    };
     let entry = super::steps::top(s);
     let spell = entry.spell();
     let cost = super::costs::total_cost(s, t, entry, c)?;
-    let colors = kinds(s, CONVOKE_PART, slot) & colors_left(&cost);
-    let paid = color.map(ManaColor::index).or_else(|| {
-        (colors != 0).then(|| usize::try_from(colors.trailing_zeros()).expect("a color"))
-    });
+    let paid = symbol.or_else(|| matching_symbols(cost, kinds(s, CONVOKE_PART, slot)).next());
     match paid {
-        Some(color) => c.pay_color(color)?,
+        Some(Symbol::Color(color)) => c.pay_color(color)?,
+        Some(Symbol::Hybrid(pair)) => {
+            let pair = Hybrid::pair(pair).expect("an offered hybrid pair");
+            c.paid_hybrid = c
+                .paid_hybrid
+                .with_count(pair, c.paid_hybrid.count(pair) + 1);
+        }
         None => c.substituted += 1,
     }
     let slot = crate::zones::tokens::stack::split_one(s, slot)?;

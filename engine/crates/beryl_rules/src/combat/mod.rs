@@ -285,6 +285,7 @@ pub(crate) fn attack<L: Layout>(
         | Opt::Draw
         | Opt::Keep
         | Opt::Mulligan
+        | Opt::ConvokeHybrid { .. }
         | Opt::FreeMulligan
         | Opt::Trigger(_)
         | Opt::Yes
@@ -547,6 +548,7 @@ pub fn choose_blocker<L: Layout>(
         | Opt::Draw
         | Opt::Keep
         | Opt::Mulligan
+        | Opt::ConvokeHybrid { .. }
         | Opt::FreeMulligan
         | Opt::Trigger(_)
         | Opt::Yes

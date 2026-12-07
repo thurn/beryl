@@ -310,6 +310,7 @@ pub(super) fn only_idle<L: Layout>(s: &State<L>, t: &GameTable, d: &Decision<L>)
             | Opt::Draw
             | Opt::Keep
             | Opt::Mulligan
+            | Opt::ConvokeHybrid { .. }
             | Opt::FreeMulligan
             | Opt::Trigger(_)
             | Opt::Yes

@@ -435,6 +435,7 @@ pub(crate) fn pay_mana<L: Layout, N: UnsignedNumber>(
         | Opt::Draw
         | Opt::Keep
         | Opt::Mulligan
+        | Opt::ConvokeHybrid { .. }
         | Opt::FreeMulligan
         | Opt::Trigger(_)
         | Opt::Yes
