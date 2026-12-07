@@ -38,6 +38,7 @@ pub struct ViewKey {
     text_points: Option<f32>,
     tray: TraySpace,
     prompt: Option<PromptView>,
+    log_panel: Option<Rect>,
     placement: Option<Vec<(ElementId, Option<u32>, Rect)>>,
     bar: Option<Element>,
     details: Details,
@@ -113,6 +114,7 @@ impl ViewKey {
                 hud.profile.tray()
             },
             prompt: hud.prompt.cloned(),
+            log_panel: hud.log_panel,
             placement,
             bar: inputs.bar.cloned(),
             details,

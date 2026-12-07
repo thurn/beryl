@@ -336,6 +336,7 @@ impl Client {
         } else {
             Vec::new()
         };
+        let log_panel = self.open_log_panel();
         let hud = HudIn {
             data: self.show.table().data(),
             window,
@@ -358,6 +359,7 @@ impl Client {
             carried: self.carried_item(),
             spinning: self.opening_spinning(),
             placement_scene,
+            log_panel,
             fields: self.layer.fields(),
             font_scale: self.settings.font_scale.factor(),
             words: &self.words,
@@ -415,9 +417,21 @@ impl Client {
             carried: self.carried_item(),
             spinning: self.opening_spinning(),
             placement_scene: None,
+            log_panel: self.open_log_panel(),
             font_scale: self.settings.font_scale.factor(),
             words: &self.words,
         }
+    }
+
+    fn open_log_panel(&self) -> Option<kit_base::geometry::Rect> {
+        let view = self.show.latest().map(|update| &update.view)?;
+        game_hud::hud::log::Layout::open_column_panel(
+            self.show.table().profile(),
+            self.layout_window(),
+            self.features.game_log_open(),
+            self.features.game_log_has_entries(),
+            view.shared.is_some(),
+        )
     }
 
     fn opening_spinning(&self) -> bool {

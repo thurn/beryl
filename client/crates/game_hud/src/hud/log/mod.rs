@@ -79,6 +79,25 @@ impl Layout {
         }
         Some(layout)
     }
+
+    /// The open desktop log panel's bounds when the column has entries to show, or `None` when
+    /// closed, empty, or on profiles that show the log as a sheet.
+    #[must_use]
+    pub fn open_column_panel(
+        profile: Profile,
+        window: Window,
+        open: bool,
+        has_entries: bool,
+        shared: bool,
+    ) -> Option<Rect> {
+        if !open || !has_entries {
+            return None;
+        }
+        match Self::for_table(profile, window, open, shared)? {
+            Self::Column { panel, .. } => Some(panel),
+            Self::Sheet(_) => None,
+        }
+    }
 }
 
 pub struct Inputs<'a> {

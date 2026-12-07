@@ -134,6 +134,7 @@ fn panel(slots: Option<&PromptSlots<'_>>, input: &HudIn<'_>) -> Panel {
         if let Some(steps) = crate::hud::steps::bounds(Side::You, input.profile) {
             area.height = area.height.min((steps.y - space::S - area.y).max(0.0));
         }
+        area = crate::prompts::clear_of_log(area, input.log_panel);
         return Panel {
             area,
             landscape,

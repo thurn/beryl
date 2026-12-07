@@ -12,6 +12,7 @@ use game_table::faces::FaceList;
 use game_table::profiles::Profile;
 use game_table::table::Window;
 use game_table::words::Words;
+use kit_base::geometry::Rect;
 use kit_ui::widgets::Fields;
 
 /// The game view, playback state and UI state that the HUD reads.
@@ -40,6 +41,8 @@ pub struct HudIn<'a> {
     pub carried: Option<Subject>,
     pub spinning: bool,
     pub placement_scene: Option<&'a PlacementScene>,
+    /// Bounds of the open desktop game log panel when it has entries, so prompts keep clear of it.
+    pub log_panel: Option<Rect>,
     pub fields: &'a Fields,
     /// Interface font-scale multiplier (`1.0` at 100%).
     pub font_scale: f32,

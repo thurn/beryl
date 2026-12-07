@@ -317,6 +317,10 @@ impl Features {
         self.state_of::<GameLog>().open
     }
 
+    pub(super) fn game_log_has_entries(&self) -> bool {
+        !self.log_history.entries().is_empty()
+    }
+
     pub(super) fn dock_over(&self, session: Option<SessionId>) -> bool {
         self.state_of::<PlaygroundDock>().over(session)
     }

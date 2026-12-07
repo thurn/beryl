@@ -31,6 +31,7 @@ use game_hud::inspect::revealed::RevealedFace;
 use game_table::faces::FaceList;
 use game_table::table::Window;
 use game_table::words::Words;
+use kit_base::geometry::Rect;
 use kit_ui::element::{Action, Element};
 use kit_ui::widgets::Fields;
 
@@ -109,6 +110,8 @@ pub struct ScreenIn<'a> {
     pub spinning: bool,
     /// The scene used to place controls in the phone layout.
     pub placement_scene: Option<&'a PlacementScene>,
+    /// Bounds of the open desktop game log panel when it has entries, so prompts keep clear of it.
+    pub log_panel: Option<Rect>,
     /// Interface font-scale multiplier (`1.0` at 100%).
     pub font_scale: f32,
 }
@@ -139,6 +142,7 @@ impl<'a> ScreenIn<'a> {
             carried: self.carried,
             spinning: self.spinning,
             placement_scene: self.placement_scene,
+            log_panel: self.log_panel,
             fields: self.fields,
             font_scale: self.font_scale,
             words: self.words,

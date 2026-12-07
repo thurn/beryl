@@ -12,7 +12,7 @@ use super::Mode;
 use crate::hud::HudIn;
 use crate::hud::placement_scene::{Group, rect};
 use crate::hud::players::face_centre;
-use crate::prompts::{feature::Details, modal_selection, shade, ways};
+use crate::prompts::{clear_of_log, feature::Details, modal_selection, shade, ways};
 use game_table::faces::FaceList;
 use game_table::words::Words;
 use kit_base::tokens::{ratio, space, type_style};
@@ -55,6 +55,7 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
     }
     let space = input.profile.tray();
     let (mut tray, per_stage) = space.on_window(input.window.size);
+    tray = clear_of_log(tray, input.log_panel);
     #[expect(clippy::cast_precision_loss, reason = "a card has a few ways")]
     let count = ways.len() as f32;
     let gap = space.gap * per_stage;
@@ -107,15 +108,17 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
         1.0
     };
     let face_tall = (tray.height - (upper + lower) * per_stage) / hover;
+    let share = ((tray.width - gap * (count - 1.0)) / count).max(0.0);
     let width = (((tray_wide - space.gap) / count - space.gap).clamp(space.least, space.most)
         * per_stage)
         .min(face_tall * space.card.width / space.card.height)
+        .min(share)
         .max(0.0);
     let hover = hover.min(1.0 + gap / width.max(1.0));
     let hover_timing = Timing::new(input.data.flat.way_hover_ms, 0.0, Curve::EASE);
     let tile = Tile {
         width,
-        share: (tray.width - gap * (count - 1.0)) / count,
+        share,
         aspect: space.card.height / space.card.width,
         scale: per_stage,
         upper,

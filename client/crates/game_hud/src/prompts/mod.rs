@@ -42,7 +42,9 @@ pub use tray::{Piles, ordered_cards};
 use crate::hud::HudIn;
 use game_play::light::{ArrowSpan, Lit, MarkSpan, Span};
 use game_play::verbs::Interval;
+use kit_base::geometry::Rect;
 use kit_base::pose::Curve;
+use kit_base::tokens::space;
 use kit_ui::element::Element;
 use kit_ui::input::FaceId;
 
@@ -227,6 +229,23 @@ pub fn bar_buttons(prompt: &PromptView) -> impl Iterator<Item = &PromptButton> {
 /// prompt `shown`, which was `was` before (none when it has just opened), as one beat of
 /// `steps`. `shown` is none when the prompt `was` has closed, which ends what it drew. Where
 /// the two are of different shapes, the shape of `was` ends what it drew and then the shape of
+/// Shifts `area`'s left edge right of the open desktop game log panel when they overlap
+/// vertically, shrinking its width to keep the same right edge.
+pub(super) fn clear_of_log(mut area: Rect, log_panel: Option<Rect>) -> Rect {
+    if let Some(panel) = log_panel
+        && panel.y < area.y + area.height
+        && area.y < panel.y + panel.height
+    {
+        let clear_left = panel.x + panel.width + space::M;
+        if clear_left > area.x {
+            let right = area.x + area.width;
+            area.x = clear_left;
+            area.width = (right - clear_left).max(0.0);
+        }
+    }
+    area
+}
+
 /// `shown` draws.
 pub fn own(shown: Option<Shown>, was: Option<Shown>, steps: &mut Steps) {
     let showing = |prompt: &Shown| on_table(prompt.prompt);
