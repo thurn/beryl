@@ -1,6 +1,6 @@
 //! The Input tab lists the current keyboard and controller bindings by context.
 
-use super::{Inputs, Message, small, small_button};
+use super::{Inputs, Message, compact, small, small_button};
 use beryl_messages::Msg;
 use game_manual::manual::bindings::{Bindings, LOBBY, TABLE};
 use game_manual::manual::commands::{COMMANDS, Scope};
@@ -8,18 +8,13 @@ use game_table::words::{Words, describe_key};
 use kit_base::data::input::CONTEXTS;
 use kit_base::tokens::{ratio, space};
 use kit_scene::rebinds::{Device, Rebinds};
-use kit_ui::element::{Align, Display, Element, TextAlign, Track, row};
+use kit_ui::element::{Align, Display, Element, TextAlign, Track, column, row};
 use kit_ui::input::PadButton;
 
 pub(super) fn rows(input: &Inputs) -> Vec<Element> {
     let keyboard = input.words.format(&Msg::screen_input_keyboard());
     let controller = input.words.format(&Msg::screen_input_controller());
-    let mut rows = vec![
-        binding_row()
-            .child(row())
-            .child(small(&keyboard).text_align(TextAlign::Center))
-            .child(small(&controller).text_align(TextAlign::Center)),
-    ];
+    let mut rows = vec![header(input, &keyboard, &controller)];
     let rebinds = Rebinds::borrow(&input.data.input.actions, &input.input);
     for &context in CONTEXTS {
         let actions = rebinds
@@ -27,25 +22,15 @@ pub(super) fn rows(input: &Inputs) -> Vec<Element> {
             .iter()
             .filter(|action| action.context == context)
             .map(|action| {
-                binding_row()
-                    .name(&action.id)
-                    .child(small(&action.label).min_width(0.0))
-                    .child(cell(
-                        input,
-                        &action.id,
-                        &action.label,
-                        rebinds.binding(&action.id, Device::Keyboard),
-                        Device::Keyboard,
-                        &keyboard,
-                    ))
-                    .child(cell(
-                        input,
-                        &action.id,
-                        &action.label,
-                        rebinds.binding(&action.id, Device::Controller),
-                        Device::Controller,
-                        &controller,
-                    ))
+                entry_row(
+                    input,
+                    &action.id,
+                    &action.label,
+                    rebinds.binding(&action.id, Device::Keyboard),
+                    rebinds.binding(&action.id, Device::Controller),
+                    &keyboard,
+                    &controller,
+                )
             });
         let scope = match context {
             TABLE => Some(Scope::Table),
@@ -88,28 +73,57 @@ fn command_rows<'a>(
                 return None;
             }
             let label = command.label_text(&input.words);
-            Some(
-                binding_row()
-                    .name(command.id)
-                    .child(small(&label).min_width(0.0))
-                    .child(cell(
-                        input,
-                        command.id,
-                        &label,
-                        key,
-                        Device::Keyboard,
-                        keyboard,
-                    ))
-                    .child(cell(
-                        input,
-                        command.id,
-                        &label,
-                        button,
-                        Device::Controller,
-                        controller,
-                    )),
-            )
+            Some(entry_row(
+                input, command.id, &label, key, button, keyboard, controller,
+            ))
         })
+}
+
+fn header(input: &Inputs, keyboard: &str, controller: &str) -> Element {
+    let keyboard = small(keyboard).text_align(TextAlign::Center);
+    let controller = small(controller).text_align(TextAlign::Center);
+    if compact(input) {
+        binding_pair().child(keyboard).child(controller)
+    } else {
+        binding_row().child(row()).child(keyboard).child(controller)
+    }
+}
+
+/// On compact windows, each action's label sits above its Keyboard and Controller buttons so that
+/// long multi-modifier chords have half the sheet's width and stay at or above 11 points.
+fn entry_row(
+    input: &Inputs,
+    id: &str,
+    label: &str,
+    key: Option<&str>,
+    button: Option<&str>,
+    keyboard: &str,
+    controller: &str,
+) -> Element {
+    let keyboard_cell = cell(input, id, label, key, Device::Keyboard, keyboard);
+    let controller_cell = cell(input, id, label, button, Device::Controller, controller);
+    let label = small(label).min_width(0.0);
+    if compact(input) {
+        column()
+            .name(id)
+            .gap(space::S)
+            .child(label)
+            .child(binding_pair().child(keyboard_cell).child(controller_cell))
+    } else {
+        binding_row()
+            .name(id)
+            .child(label)
+            .child(keyboard_cell)
+            .child(controller_cell)
+    }
+}
+
+fn binding_pair() -> Element {
+    row()
+        .display(Display::Grid)
+        .grid_template_columns(vec![Track::Fraction(1.0), Track::Fraction(1.0)])
+        .gap(space::S)
+        .align_items(Align::Center)
 }
 
 fn binding_row() -> Element {
