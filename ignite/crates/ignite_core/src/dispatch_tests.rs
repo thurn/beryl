@@ -525,13 +525,16 @@ fn the_cloud_is_not_offered_a_ticket_that_names_a_refused_path() {
     let mut engine = ticket("engine", None);
     engine.files = vec!["engine/crates/a/src/lib.rs".to_owned()];
     assert!(super::platform_fits(&cloud, &engine));
-    // A regression ticket keeps its rule: it fits when the cloud runs the family that regressed.
+    // A regression is held to the refused paths too, even when the cloud runs the family that
+    // regressed, and fits once it names none.
     let mut regression = client.clone();
     regression.kind = TicketKind::Regression;
     regression.families = vec![super::RequiredFamily {
         name: "rust".to_owned(),
         platforms: crate::manifest::Platforms::Each(vec![Os::Linux]),
     }];
+    assert!(!super::platform_fits(&cloud, &regression));
+    regression.files.pop();
     assert!(super::platform_fits(&cloud, &regression));
     // A fleet machine is never refused by the cloud's paths.
     let mut linux = cloud.clone();
@@ -610,5 +613,75 @@ fn the_cloud_requires_repaired_families_for_explicit_check_repairs_only() {
     assert_eq!(
         super::cloud_fit_refusal(&repair, Os::Linux, &cloud.families, &cloud.refuse_paths),
         None
+    );
+}
+
+/// A pytest repair as the cloud sees it: an explicit repair of the `pytest` family, which the
+/// cloud runs, whose check identifies a test file under `tools/`.
+fn pytest_repair(kind: TicketKind) -> ReadyTicket {
+    let mut repair = ticket("pytest-repair", None);
+    repair.kind = kind;
+    repair.explicit_families = true;
+    repair.families = vec![super::RequiredFamily {
+        name: "pytest".to_owned(),
+        platforms: crate::manifest::Platforms::Any(crate::manifest::AnyPlatform::Any),
+    }];
+    repair.files = vec!["tools/tests/test_autoplay.py".to_owned()];
+    repair
+}
+
+#[test]
+fn the_cloud_refuses_a_repair_of_a_family_it_runs_when_a_known_path_is_refused() {
+    fn refuses<'a>(cloud: &MachineFree, ticket: &'a ReadyTicket) -> Option<CloudFitRefusal<'a>> {
+        super::cloud_fit_refusal(ticket, Os::Linux, &cloud.families, &cloud.refuse_paths)
+    }
+    let mut cloud = machine(Vec::new());
+    cloud.os = Os::Linux;
+    cloud.cloud = true;
+    cloud.families = vec!["pytest".to_owned()];
+    cloud.refuse_paths = vec!["client/**".to_owned(), "data/client/**".to_owned()];
+
+    // A tools-only repair of a family the cloud runs still goes there, as a regression or as an
+    // explicit check repair.
+    for kind in [TicketKind::Regression, TicketKind::Ordinary] {
+        let tools_only = pytest_repair(kind);
+        assert_eq!(refuses(&cloud, &tools_only), None);
+        assert!(super::platform_fits(&cloud, &tools_only));
+
+        // The same repair whose text names the fixture its test reads is refused.
+        let mut fixture = tools_only.clone();
+        fixture
+            .files
+            .push("data/client/autoplay-seeds.json".to_owned());
+        assert_eq!(
+            refuses(&cloud, &fixture),
+            Some(super::CloudFitRefusal::RefusedPath(
+                "data/client/autoplay-seeds.json"
+            ))
+        );
+        assert!(!super::platform_fits(&cloud, &fixture));
+
+        // So is one whose text names only the test, once a fleet worker's release saved a
+        // branch that changed the fixture.
+        let mut resumed = tools_only.clone();
+        resumed.saved_files = vec![
+            "tools/tests/test_autoplay.py".to_owned(),
+            "data/client/autoplay-seeds.json".to_owned(),
+        ];
+        assert_eq!(
+            refuses(&cloud, &resumed),
+            Some(super::CloudFitRefusal::RefusedSavedPath(
+                "data/client/autoplay-seeds.json"
+            ))
+        );
+    }
+
+    // A missing family is still the first reason given.
+    let mut unfit = pytest_repair(TicketKind::Regression);
+    unfit.files.push("client/app/src/x.rs".to_owned());
+    cloud.families = vec!["rust".to_owned()];
+    assert_eq!(
+        super::cloud_fit_refusal(&unfit, Os::Linux, &cloud.families, &cloud.refuse_paths),
+        Some(super::CloudFitRefusal::UnfitFamilies(vec!["pytest"]))
     );
 }

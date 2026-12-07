@@ -79,7 +79,8 @@ pub struct ReadyTicket {
     /// rather than path inference. When true, even the cloud must run every family in
     /// [`Self::families`] instead of deferring unavailable families to tip verification.
     pub explicit_families: bool,
-    /// The files it names.
+    /// The files it names, and for a check repair the test files its check names identify
+    /// (such as `tools/tests/test_x.py` in `pytest:tools/tests/test_x.py::test_y`).
     pub files: Vec<String>,
     /// The files its saved branch changes, which an earlier release recorded. Cloud dispatch
     /// checks them against `[pool.cloud] refuse_paths` as it checks [`Self::files`], since the
@@ -217,11 +218,16 @@ pub enum CloudFitRefusal<'a> {
 /// `ticket`, or returns why it cannot.
 ///
 /// Ordinary tickets leave families the container does not run to tip verification (their
-/// `platforms` leave Linux out, or `[pool.cloud] skips` names them), and are refused only when
-/// they need another operating system, or name or have saved work changing a file matching
-/// `refuse_paths`. Regressions and
-/// explicit check repairs must run the families they repair, so the cloud must offer every
-/// required family on `os` and is not blocked by `refuse_paths`.
+/// `platforms` leave Linux out, or `[pool.cloud] skips` names them). Regressions and explicit
+/// check repairs must run the families they repair, so the cloud must also offer every required
+/// family on `os`. Every ticket is then refused when it needs another operating system, or
+/// names or has saved work changing a file matching `refuse_paths`.
+///
+/// A repair is held to `refuse_paths` too. Seen on 2026-12-06: a pytest regression whose fix
+/// had to change a refused fixture went to the cloud because the cloud ran its family, and the
+/// cloud's check verb then refused the change, so the worker released it to a fleet machine
+/// after almost seven minutes. Paths that only the worker's diff reveals are still left to the
+/// cloud's check and landing guard.
 pub fn cloud_fit_refusal<'a>(
     ticket: &'a ReadyTicket,
     os: Os,
@@ -235,7 +241,9 @@ pub fn cloud_fit_refusal<'a>(
     }
     if ticket.must_run_families() {
         let unfit = unfit_families(ticket, os, families);
-        return (!unfit.is_empty()).then_some(CloudFitRefusal::UnfitFamilies(unfit));
+        if !unfit.is_empty() {
+            return Some(CloudFitRefusal::UnfitFamilies(unfit));
+        }
     }
     let refused = |files: &'a [String]| {
         files.iter().find(|file| {

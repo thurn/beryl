@@ -26,7 +26,7 @@ use ignite_core::config::Os;
 use ignite_core::dispatch::{self, ReadyTicket, SavedWork, TicketKind};
 use ignite_core::dispatch_pressure::{Budget, DispatchPressure};
 use ignite_core::fleet::{Allocations, FleetSettings, MachineState};
-use ignite_core::ids::{MachineId, SessionId, TicketId};
+use ignite_core::ids::{CheckName, MachineId, SessionId, TicketId};
 use ignite_core::pins::Pins;
 use ignite_core::protocol::hub::{MachineFree, Reservation};
 use ignite_core::protocol::tickets::{LandedWork, Saving, Status, Ticket, TicketType};
@@ -628,7 +628,14 @@ impl Snapshot {
         memo: &mut HashMap<String, u32>,
         now: Timestamp,
     ) -> ReadyTicket {
-        let files = named_files(&format!("{}\n{}", ticket.body, ticket.acceptance));
+        let mut files = named_files(&format!("{}\n{}", ticket.body, ticket.acceptance));
+        files::add_check_files(
+            &mut files,
+            self.requirements
+                .checks(&ticket)
+                .iter()
+                .map(CheckName::as_str),
+        );
         let resolved = resolved_files(&files, landed);
         let regression = self.requirements.is_regression(ticket.id.as_str());
         // A ticket pinned to a machine can only run on that machine's operating system, so, as

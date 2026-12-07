@@ -237,6 +237,36 @@ impl Requirements {
         })
     }
 
+    /// The checks the ticket repairs, by name: those of its failing regressions, its
+    /// `ignite_checks` metadata, and an `ignite_fault` subject that is a qualified check name.
+    pub(super) fn checks(&self, ticket: &Ticket) -> Vec<CheckName> {
+        let mut checks: Vec<CheckName> = self
+            .regressions
+            .get(ticket.id.as_str())
+            .cloned()
+            .unwrap_or_default();
+        let listed = ticket
+            .metadata
+            .get(CHECKS_KEY)
+            .and_then(serde_json::Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(serde_json::Value::as_str);
+        let subject = ticket
+            .metadata
+            .get(FAULT_KEY)
+            .and_then(|fault| fault.get("subject"))
+            .and_then(serde_json::Value::as_str);
+        for check in listed.chain(subject) {
+            if let Ok(parsed) = check.parse::<CheckName>()
+                && !checks.contains(&parsed)
+            {
+                checks.push(parsed);
+            }
+        }
+        checks
+    }
+
     pub(super) fn is_regression(&self, ticket: &str) -> bool {
         self.regressions.contains_key(ticket)
     }

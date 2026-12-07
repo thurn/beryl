@@ -238,8 +238,8 @@ pub(super) fn ready_refusal(
         ));
     }
     // Share the cloud eligibility rule with automatic dispatch (`cloud_fit_refusal`): ordinary
-    // tickets defer unavailable families and are refused only on `refuse_paths`, while
-    // regressions and explicit check repairs must run their repaired families on Linux.
+    // tickets defer unavailable families, regressions and explicit check repairs must run their
+    // repaired families on Linux, and every ticket is refused on `refuse_paths`.
     if let Some(refusal) =
         ignite_core::dispatch::cloud_fit_refusal(ready, Os::Linux, families, &cloud.refuse_paths)
     {

@@ -5250,11 +5250,15 @@ worker to run the family that regressed.
 
 **Which tickets the cloud is refused.** `[pool.cloud] refuse_paths` lists the
 paths whose checks a cloud landing would skip: `client/**` and `data/client/**`.
-Dispatch and `ignite fleet cloud launch` refuse an ordinary ticket that names a
-matching file or whose saved branch changes one. When a release saves a branch,
-the ticket's `saved_files` records the files the branch changed since it forked
-from the integration branch. Landing or closing the ticket clears the list with
-the saved branch. Regression tickets follow their check-family requirement.
+Dispatch and `ignite fleet cloud launch` refuse a ticket that names a matching
+file or whose saved branch changes one. When a release saves a branch, the
+ticket's `saved_files` records the files the branch changed since it forked from
+the integration branch. Landing or closing the ticket clears the list with the
+saved branch. A regression or check repair must also be one whose family the
+cloud runs, and the test files its check names identify (`tools/tests/x.py` in
+`pytest:tools/tests/x.py::test_y`) count as files it names. A file that only the
+worker's change reveals, such as a fixture a test reads, is caught by the cloud
+session's `ignite check` and `ignite land` below.
 
 A cloud session's `ignite check` and `ignite land` also refuse a change that
 touches a matching file. They exit 1, list the files and tell the worker to

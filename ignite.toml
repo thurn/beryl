@@ -499,7 +499,8 @@ args = ["--dangerously-skip-permissions"]
 #
 # The cloud is offered a ticket whatever check families its files require, because its landing
 # leaves those a container does not run to tip verification. A regression ticket is the
-# exception: it is offered only when the cloud runs the family that regressed. The native app's
+# exception: it is offered only when the cloud runs the family that regressed, and like any ticket
+# not when it names a file under `refuse_paths` below. The native app's
 # families take every engine file as input, so requiring them kept all engine work off the
 # cloud. The cloud is offered a ticket only when it offers every capability the ticket needs:
 # exactly `offers`, so a capability added to `[capabilities]` later stays off the cloud until it

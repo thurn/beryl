@@ -63,6 +63,25 @@ pub fn named_files(text: &str) -> Vec<String> {
     files
 }
 
+/// Adds to `files` the test file that each of `checks` identifies, such as
+/// `tools/tests/test_x.py` for `pytest:tools/tests/test_x.py::test_y`: the part after the
+/// family and before any `::` when it names a file. Check names whose cases are not paths, such
+/// as `rust:rules::tests::x` or `client-autoplay:1/wu-control/0`, add nothing.
+///
+/// A regression ticket bundles every check that failed in its run, but its text names only the
+/// first one, so without this the cloud saw no path for the others.
+pub(super) fn add_check_files<'a>(files: &mut Vec<String>, checks: impl Iterator<Item = &'a str>) {
+    for check in checks {
+        let Some((_, case)) = check.split_once(':') else {
+            continue;
+        };
+        let path = case.split_once("::").map_or(case, |(path, _)| path);
+        if is_named_path(path) && !files.iter().any(|file| file == path) {
+            files.push(path.to_owned());
+        }
+    }
+}
+
 /// Whether a word names a file: it contains a `/`, no space and no URL scheme, and its last
 /// part has an extension and is not a dotfile.
 fn is_named_path(word: &str) -> bool {

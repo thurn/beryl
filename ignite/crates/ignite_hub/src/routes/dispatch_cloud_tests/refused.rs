@@ -156,3 +156,136 @@ fn a_flaky_check_repair_requires_its_family_in_automatic_and_manual_cloud_dispat
     let (status, reply) = manual_launch(&mut conn, "thurn", &flaky_manual, at(5.0));
     assert_eq!(status, 200, "{reply}");
 }
+
+/// Declares the hub's `rust` family and a `pytest` family for `tools/**` that runs anywhere,
+/// so the cloud runs it.
+fn declare_with_pytest(conn: &Connection) {
+    let manifest = r#"
+[family.rust]
+kind = "regression"
+adapter = "jsonl"
+platforms = "any"
+list = "list"
+run = "run"
+inputs = ["engine/**"]
+
+[family.pytest]
+kind = "regression"
+adapter = "jsonl"
+platforms = "any"
+list = "list"
+run = "run"
+inputs = ["tools/**"]
+"#;
+    let manifest =
+        Manifest::from_files(&[(PathBuf::from("checks.toml"), manifest.to_owned())]).unwrap();
+    super::super::publish_check_families(conn, &manifest).unwrap();
+}
+
+/// Files a pytest regression whose open checks are `checks` and whose text is `body`, as the
+/// hub files one for a run in which every check in `checks` failed.
+fn pytest_regression(conn: &mut Connection, checks: &[&str], body: &str) -> TicketId {
+    let title = format!("Regression: {}", checks[0]);
+    let id = file(conn, &[(&title, &["regression", "check:pytest"], &[])]).remove(0);
+    conn.execute(
+        "UPDATE tickets SET cores = 1, body = ?2 WHERE id = ?1",
+        rusqlite::params![id.as_str(), body],
+    )
+    .unwrap();
+    for check in checks {
+        conn.execute(
+            "INSERT INTO regressions (check_name, ticket, first_bad, last_good, state)
+             VALUES (?1, ?2, 'b1', 'a1', 'open')",
+            [*check, id.as_str()],
+        )
+        .unwrap();
+    }
+    id
+}
+
+const PINNED: &str = "pytest:tools/tests/test_autoplay.py::test_pinned_checks_are_stable";
+const SEEDS: &str = "pytest:tools/tests/test_autoplay.py::test_seeds_are_listed";
+const COUNTS: &str = "pytest:tools/tests/test_autoplay.py::test_counts";
+
+#[test]
+fn a_pytest_repair_with_a_known_refused_path_stays_off_the_cloud_while_a_tools_only_one_goes() {
+    let mut conn = hub_with_cloud();
+    declare_with_pytest(&conn);
+    add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    set_cloud_policy(&mut conn, true, 4, 1);
+
+    // The cloud runs `pytest`, but the fix changes the fixture the test reads, which its text
+    // names.
+    let fixture = pytest_regression(
+        &mut conn,
+        &[PINNED],
+        &format!("rerun: ignite test {PINNED}\n\nThe pinned seeds are in `refused/seeds.json`."),
+    );
+    // A run bundled a second failing check, whose test file is refused, into one ticket whose
+    // text names only the first.
+    let bundled = pytest_regression(
+        &mut conn,
+        &[SEEDS, "pytest:refused/tests/test_view.py::test_layout"],
+        &format!("rerun: ignite test {SEEDS}"),
+    );
+    for (ticket, path) in [
+        (&fixture, "refused/seeds.json"),
+        (&bundled, "refused/tests/test_view.py"),
+    ] {
+        let (status, reply) = manual_launch(&mut conn, "thurn", ticket, at(0.0));
+        assert_eq!(status, 409, "{reply}");
+        assert!(reply.to_string().contains(path), "{path}: {reply}");
+    }
+    let reply = ask_offering(&mut conn, &["codex"], at(1.0));
+    assert!(reply.get("ticket").is_none(), "{reply}");
+
+    // The same repair with only the test file to change still goes to Codex in the cloud.
+    let tools_only = pytest_regression(
+        &mut conn,
+        &[COUNTS],
+        &format!("rerun: ignite test {COUNTS}\n\nSee `tools/tests/test_autoplay.py`."),
+    );
+    let reply = ask_offering(&mut conn, &["codex"], at(2.0));
+    assert_eq!(reply["ticket"], tools_only.as_str(), "{reply}");
+    assert_eq!(reply["provider"], "codex", "{reply}");
+    // The refused ones still go to a fleet machine. They were filed at the same moment, so
+    // either may go first.
+    let reply = ask(&mut conn, "m-1", false, at(3.0));
+    assert!(
+        [fixture.as_str(), bundled.as_str()].contains(&reply["ticket"].as_str().unwrap_or("")),
+        "{reply}"
+    );
+}
+
+#[test]
+fn a_pytest_repair_whose_saved_branch_changes_a_refused_path_stays_off_the_cloud() {
+    let mut conn = hub_with_cloud();
+    declare_with_pytest(&conn);
+    set_cloud(&mut conn, true, 2);
+    // Nothing in the ticket's text or checks names a refused file, so the cloud would take it.
+    let resumed = pytest_regression(
+        &mut conn,
+        &[PINNED],
+        &format!("rerun: ignite test {PINNED}"),
+    );
+    // A worker found that the fix changes a refused fixture, saved its branch and released.
+    let claim = super::super::tests::claim(resumed.as_str(), "local_a");
+    assert_eq!(post(&mut conn, "/claims", &claim, at(1.0)).0, 200);
+    let mut release = super::super::tests::release(resumed.as_str(), "local_a");
+    release["branch"] = json!(format!("ignite/{resumed}"));
+    release["files"] = json!(["tools/tests/test_autoplay.py", "refused/seeds.json"]);
+    assert_eq!(post(&mut conn, "/release", &release, at(2.0)).0, 200);
+
+    let reply = ask(&mut conn, "m-1", true, at(3.0));
+    assert!(reply.get("ticket").is_none(), "{reply}");
+    let (status, reply) = manual_launch(&mut conn, "thurn", &resumed, at(4.0));
+    assert_eq!(status, 409, "{reply}");
+    assert!(
+        reply
+            .to_string()
+            .contains("saved branch changes refused/seeds.json"),
+        "{reply}"
+    );
+    let reply = ask(&mut conn, "m-1", false, at(5.0));
+    assert_eq!(reply["ticket"], resumed.as_str(), "{reply}");
+}
