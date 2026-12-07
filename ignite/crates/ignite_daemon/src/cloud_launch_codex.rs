@@ -88,7 +88,12 @@ pub enum CodexTurn {
         #[serde(default, rename = "started_at_s", deserialize_with = "unix_seconds")]
         started_at: Option<Timestamp>,
     },
-    Completed,
+    Completed {
+        /// A bounded excerpt of the completed turn's final output, when reported by the
+        /// adapter.
+        #[serde(default)]
+        summary: Option<String>,
+    },
     /// The turn ended in failure, was interrupted or was refused; the thread does no more work
     /// on its own.
     Failed {

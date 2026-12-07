@@ -586,10 +586,11 @@ impl CloudLauncher {
                     self.give_back(&session.ticket, Some(&session.session), &reason);
                     return false;
                 }
-                Some(CodexTurn::Completed) if claimed_at.is_none() => {
-                    let reason = format!(
-                        "the Codex thread {} finished its turn before claiming {}",
-                        session.session, session.ticket
+                Some(CodexTurn::Completed { summary }) if claimed_at.is_none() => {
+                    let reason = completed_before_claim_reason(
+                        &session.session,
+                        &session.ticket,
+                        summary.as_deref(),
                     );
                     return match self.release_cloud_hold(
                         &session.ticket,
@@ -694,5 +695,26 @@ impl CloudLauncher {
             }
         }
         self.change(session, |s| s.tell = tell);
+    }
+}
+
+const MAX_COMPLETED_SUMMARY_CHARS: usize = 500;
+
+/// Formats the release reason when a Codex thread finishes its turn before claiming its ticket.
+pub(super) fn completed_before_claim_reason(
+    session: &CloudSessionId,
+    ticket: &TicketId,
+    summary: Option<&str>,
+) -> String {
+    let base = format!("the Codex thread {session} finished its turn before claiming {ticket}");
+    let Some(trimmed) = summary.map(str::trim).filter(|s| !s.is_empty()) else {
+        return base;
+    };
+    let mut chars = trimmed.chars();
+    let excerpt: String = chars.by_ref().take(MAX_COMPLETED_SUMMARY_CHARS).collect();
+    if chars.next().is_some() {
+        format!("{base}: {excerpt}...")
+    } else {
+        format!("{base}: {excerpt}")
     }
 }

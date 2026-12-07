@@ -435,7 +435,7 @@ fn a_completed_unclaimed_turn_only_releases_its_reservation() {
     rig.reserve();
     rig.launcher.round().unwrap();
     rig.open();
-    *lock(&rig.codex.turn) = Some(CodexTurn::Completed);
+    *lock(&rig.codex.turn) = Some(CodexTurn::Completed { summary: None });
     rig.launcher.round().unwrap();
     assert!(
         rig.released().is_empty(),
@@ -506,7 +506,11 @@ fn a_running_turn_holds_its_claim_for_two_hours_from_its_start() {
 fn a_thread_with_no_fresh_running_turn_follows_the_silence_rules() {
     let cases: [(&str, Option<CodexTurn>, bool); 5] = [
         ("idle", Some(CodexTurn::Idle), false),
-        ("completed", Some(CodexTurn::Completed), false),
+        (
+            "completed",
+            Some(CodexTurn::Completed { summary: None }),
+            false,
+        ),
         ("stale", Some(running_since(-7200.0)), false),
         (
             "unstamped",
@@ -719,5 +723,69 @@ fn the_adapter_reports_when_a_running_turn_started() {
         }
     );
     assert_eq!(turn(&codex), CodexTurn::Running { started_at: None });
-    assert_eq!(turn(&codex), CodexTurn::Completed);
+    assert_eq!(turn(&codex), CodexTurn::Completed { summary: None });
+}
+
+#[test]
+fn the_adapter_reports_an_optional_summary_on_completed_turns() {
+    let replies = [
+        reply(&json!({"turn": {"state": "completed"}})),
+        reply(&json!({"turn": {
+            "state": "completed",
+            "summary": "setup failed: missing ignite binary",
+        }})),
+    ];
+    let (codex, _dir) = adapter("completed-summary", &replies);
+    let turn = |codex: &ProgramCodex| codex.status(&thread(), None).unwrap().turn;
+    assert_eq!(turn(&codex), CodexTurn::Completed { summary: None });
+    assert_eq!(
+        turn(&codex),
+        CodexTurn::Completed {
+            summary: Some("setup failed: missing ignite binary".to_owned())
+        }
+    );
+}
+
+#[test]
+fn a_completed_unclaimed_turn_includes_a_bounded_summary_in_the_release_reason() {
+    let rig = Rig::new("completed-summary-before-claim");
+    rig.reserve();
+    rig.launcher.round().unwrap();
+    rig.open();
+    lock(&rig.hub.status).sessions[0].session = None;
+    *lock(&rig.codex.turn) = Some(CodexTurn::Completed {
+        summary: Some("  setup failed: missing ignite binary  ".to_owned()),
+    });
+    rig.launcher.round().unwrap();
+    let released = rig.released();
+    assert_eq!(released.len(), 1);
+    assert!(released[0].reservation_only);
+    assert_eq!(
+        released[0].reason,
+        format!(
+            "the Codex thread {THREAD} finished its turn before claiming {TICKET}: \
+             setup failed: missing ignite binary"
+        )
+    );
+
+    let long_summary = "a".repeat(600);
+    let bounded = completed_before_claim_reason(
+        &thread(),
+        &TicketId::new(TICKET).unwrap(),
+        Some(&long_summary),
+    );
+    assert_eq!(
+        bounded,
+        format!(
+            "the Codex thread {THREAD} finished its turn before claiming {TICKET}: {}...",
+            "a".repeat(500)
+        )
+    );
+
+    let blank =
+        completed_before_claim_reason(&thread(), &TicketId::new(TICKET).unwrap(), Some("  \n\t "));
+    assert_eq!(
+        blank,
+        format!("the Codex thread {THREAD} finished its turn before claiming {TICKET}")
+    );
 }
