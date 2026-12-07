@@ -211,8 +211,16 @@ struct Scope<'a> {
 impl Scope<'_> {
     const fn ability(self) -> Checked {
         if let Some(modal) = self.ability.modes() {
+            let mut checked = match modal.extra {
+                Some(extra) => Scope {
+                    for_a_player: false,
+                    for_an_object: false,
+                    ..self
+                }
+                .condition(&extra.condition),
+                None => Ok(()),
+            };
             let mut i = 0;
-            let mut checked = Ok(());
             while i < modal.modes.len() {
                 checked = both(
                     checked,

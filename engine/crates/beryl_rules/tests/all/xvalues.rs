@@ -81,6 +81,7 @@ static COMMAND: CardDef = CardDef {
             choose: 1,
             repeat: false,
             modes: MODES,
+            extra: None,
         })],
         ..Face::EMPTY
     }],

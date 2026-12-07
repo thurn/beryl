@@ -17,6 +17,7 @@ pub static CARD: CardDef = Printed::KozileksCommand
     .abilities(&[Ability::modal(&Modal {
         choose: 2,
         repeat: false,
+        extra: None,
         modes: &[
             Mode {
                 effect: &Effect::CreateTokens {

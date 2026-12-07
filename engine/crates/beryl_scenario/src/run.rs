@@ -361,6 +361,8 @@ impl<L: Layout> Runner<L> {
                             purpose: d.prompt.purpose,
                             convoke_color: convoke_color(&d, Choice(0)),
                             enter_as_copy: self.enter_as_copy,
+                            mode_max: (d.prompt.purpose == Purpose::Modes)
+                                .then(|| u8::try_from(d.prompt.count).unwrap_or(u8::MAX)),
                             decides_for: (d.player != d.decider).then_some(d.player),
                             answer: Action::answer(d.decider, d.kind, pick),
                         });
@@ -661,18 +663,15 @@ impl<L: Layout> Runner<L> {
                 .filter(|p| p.purpose == Purpose::TakeByType)
                 .map(|p| u8::try_from(p.most).unwrap_or(u8::MAX)),
             surveil_look,
+            mode_max: prompt
+                .filter(|p| p.purpose == Purpose::Modes)
+                .map(|p| u8::try_from(p.count).unwrap_or(u8::MAX)),
             mana_choices_remaining: prompt
                 .filter(|p| p.purpose == Purpose::ManaColor && p.count != 0)
                 .map(|p| u8::try_from(p.most).unwrap_or(u8::MAX)),
             convoke_color: None,
             paying_objects: matches!(shown_pending, Pending::Casting(cast) if matches!(cast.step, CastStep::Objects(_))),
-            graveyard_cards: Seat::BOTH.map(|player| {
-                self.s
-                    .graveyard(player)
-                    .iter()
-                    .filter(|&&slot| self.s.card_behind(slot).is_some())
-                    .count()
-            }),
+            graveyard_cards: self.graveyard_counts(),
             stack,
             enter_as_copy: self.enter_as_copy,
             kept,
@@ -680,6 +679,16 @@ impl<L: Layout> Runner<L> {
             taps,
             mana,
         }
+    }
+
+    fn graveyard_counts(&self) -> [usize; 2] {
+        Seat::BOTH.map(|player| {
+            self.s
+                .graveyard(player)
+                .iter()
+                .filter(|&&slot| self.s.card_behind(slot).is_some())
+                .count()
+        })
     }
 
     fn surveil_look(shown: &State<L>, table: &GameTable, step: &Step<L>) -> Vec<&'static str> {

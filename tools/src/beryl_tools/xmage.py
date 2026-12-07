@@ -98,6 +98,7 @@ class Exporter:
         self.index = 0
         self.taken: set[int] = set()
         self.modes: list[tuple[str, int]] = []
+        self.mode_max: int = 0
         # XMage takes all five color amounts in one choice.
         self.mana_distribution: list[int] = []
         # Each player's payments, which XMage may pay with sources of its own choosing.
@@ -237,12 +238,19 @@ class Exporter:
             raise Unsupported(f"{self.take_pending} putting cards into a hand unasked")
         self.stop()
 
-    def queue_modes(self) -> None:
+    def queue_modes(self, *, skip: bool = False) -> None:
         # XMage visits the selected modes in selection order. Number them from one and
         # queue them in printed order so its targets and effects follow Beryl's order.
+        if not self.modes:
+            self.mode_max = 0
+            return
+        who = self.modes[0][0]
         for who, mode in sorted(self.modes, key=lambda entry: entry[1]):
             self.emit(f'setModeChoice({who}, "{mode + 1}");')
+        if skip or self.mode_max > len(self.modes):
+            self.emit(f"setModeChoice({who}, TestPlayer.MODE_SKIP);")
         self.modes.clear()
+        self.mode_max = 0
 
     def resolve_cast_after_choice(self, before: Position, after: Position) -> None:
         """Pass to let the response resolve if Beryl is already back at the

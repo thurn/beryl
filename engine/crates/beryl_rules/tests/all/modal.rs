@@ -1,8 +1,10 @@
 //! Modal casts and their copies, driven through the engine's decisions.
 
+use beryl_card::effect::build::{land, permanents, yours};
 use beryl_card::{
-    Ability, Amount, CardDef, Effect, Face, Filter, Modal, Mode, Objects, Players, Purpose, SpecIx,
-    TargetSpec, Types, definition::Shape,
+    Ability, Amount, CardDef, Comparison, Condition, Effect, ExtraModes, Face, Filter, Modal, Mode,
+    Objects, Players, Purpose, SpecIx, Subtype, SubtypeWords, Subtypes, TargetSpec, Types,
+    definition::Shape,
 };
 use beryl_kernel::format::Format;
 
@@ -75,6 +77,7 @@ static ONE: CardDef = instant(
             choose: 1,
             repeat: false,
             modes: MODES,
+            extra: None,
         })],
         ..INSTANT
     }],
@@ -86,6 +89,7 @@ static THREE: CardDef = instant(
             choose: 3,
             repeat: true,
             modes: REPEATED_MODES,
+            extra: None,
         })],
         ..INSTANT
     }],
@@ -128,23 +132,123 @@ static CREATURE_B: CardDef = CardDef {
     name: "Test Creature B",
     ..CREATURE_A
 };
+const TWO_MODES: &[Mode] = &[MODES[0], MODES[2]];
+const CONTROLS_WIZARD: Condition = Condition::Compare(
+    Amount::Count(&permanents(Filter::All(&[
+        yours(),
+        Filter::Subtype(Subtype::Wizard),
+    ]))),
+    Comparison::AtLeast,
+    Amount::Fixed(1),
+);
+const CONTROLS_LAND: Condition = Condition::Compare(
+    Amount::Count(&permanents(Filter::All(&[yours(), land()]))),
+    Comparison::AtLeast,
+    Amount::Fixed(1),
+);
+static OPTIONAL_EXTRA: CardDef = instant(
+    "Test Optional Extra Modes",
+    &[Face {
+        abilities: &[Ability::modal(&Modal {
+            choose: 1,
+            repeat: false,
+            modes: MODES,
+            extra: Some(&ExtraModes {
+                condition: CONTROLS_WIZARD,
+                max: 2,
+                optional: true,
+            }),
+        })],
+        ..INSTANT
+    }],
+);
+static MANDATORY_EXTRA: CardDef = instant(
+    "Test Mandatory Extra Modes",
+    &[Face {
+        abilities: &[Ability::modal(&Modal {
+            choose: 1,
+            repeat: false,
+            modes: TWO_MODES,
+            extra: Some(&ExtraModes {
+                condition: CONTROLS_WIZARD,
+                max: 2,
+                optional: false,
+            }),
+        })],
+        ..INSTANT
+    }],
+);
+static OPTIONAL_LAND_EXTRA: CardDef = instant(
+    "Test Optional Land Extra",
+    &[Face {
+        abilities: &[Ability::modal(&Modal {
+            choose: 1,
+            repeat: false,
+            modes: TWO_MODES,
+            extra: Some(&ExtraModes {
+                condition: CONTROLS_LAND,
+                max: 2,
+                optional: true,
+            }),
+        })],
+        ..INSTANT
+    }],
+);
+static MANDATORY_LAND_EXTRA: CardDef = instant(
+    "Test Mandatory Land Extra",
+    &[Face {
+        abilities: &[Ability::modal(&Modal {
+            choose: 1,
+            repeat: false,
+            modes: TWO_MODES,
+            extra: Some(&ExtraModes {
+                condition: CONTROLS_LAND,
+                max: 2,
+                optional: false,
+            }),
+        })],
+        ..INSTANT
+    }],
+);
+static WIZARD: CardDef = CardDef {
+    name: "Test Wizard",
+    shape: Shape::Single,
+    faces: &[Face {
+        types: Types::CREATURE,
+        subtypes: SubtypeWords::new(Subtypes::of(&[Subtype::Wizard])),
+        power: Some(1),
+        toughness: Some(1),
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
 static CARDS: CardTable = CardTable::new(&[
     &ONE,
     &THREE,
+    &OPTIONAL_EXTRA,
+    &MANDATORY_EXTRA,
+    &OPTIONAL_LAND_EXTRA,
+    &MANDATORY_LAND_EXTRA,
     &BOUNCE,
     &COPY,
     &CREATURE_A,
     &CREATURE_B,
+    &WIZARD,
     &LAND,
 ]);
 const DECK: &[(u8, &str)] = &[
     (3, ONE.name),
     (3, THREE.name),
+    (3, OPTIONAL_EXTRA.name),
+    (3, MANDATORY_EXTRA.name),
+    (2, OPTIONAL_LAND_EXTRA.name),
+    (2, MANDATORY_LAND_EXTRA.name),
     (3, BOUNCE.name),
     (3, COPY.name),
     (3, CREATURE_A.name),
     (3, CREATURE_B.name),
-    (22, LAND.name),
+    (3, WIZARD.name),
+    (9, LAND.name),
 ];
 
 struct Game {
@@ -370,4 +474,158 @@ fn a_copy_keeps_its_modes_and_can_choose_new_targets_for_each() {
     assert_eq!(game.state.object(first).zone(), Zone::Hand);
     assert_eq!(game.state.object(second).zone(), Zone::Hand);
     assert_eq!(game.life(), life + 4);
+}
+
+#[test]
+fn conditional_modal_renders_optional_two_and_mandatory_both() {
+    assert_eq!(
+        beryl_card::render::render_face(&OPTIONAL_EXTRA, beryl_card::FaceIx::FRONT),
+        "Choose one. If you control a Wizard as you cast this spell, you may choose two instead.\n\
+         • Return target creature to its owner's hand.\n\
+         • Put target permanent into its owner's graveyard.\n\
+         • You gain 2 life."
+    );
+    assert_eq!(
+        beryl_card::render::render_face(&MANDATORY_EXTRA, beryl_card::FaceIx::FRONT),
+        "Choose one. If you control a Wizard as you cast this spell, choose both instead.\n\
+         • Return target creature to its owner's hand.\n\
+         • You gain 2 life."
+    );
+}
+
+#[test]
+fn conditional_modal_chooses_one_when_condition_is_false() {
+    let mut game = Game::new();
+    let spell = game.hand(&OPTIONAL_EXTRA);
+    let creature = game.permanent(&CREATURE_A);
+    let life = game.life();
+    game.cast(spell);
+    let d = game.next();
+    assert_eq!(d.kind, DecisionKind::Mode);
+    assert_eq!(d.prompt.count, 1);
+    assert_eq!(d.prompt.most, 1);
+    assert_eq!(index_of(&d, Opt::Pass), None);
+    game.mode(2);
+    // Condition is false, so picking 1 mode commits immediately without asking for a second.
+    let next = game.next();
+    assert_eq!(next.kind, DecisionKind::Priority);
+    game.resolve();
+    assert_eq!(game.life(), life + 2);
+    assert_eq!(game.state.object(creature).zone(), Zone::Battlefield);
+}
+
+#[test]
+fn conditional_optional_modal_can_pick_two_or_pass_after_one() {
+    // Pick two modes when controlling a Wizard.
+    let mut game = Game::new();
+    let spell = game.hand(&OPTIONAL_EXTRA);
+    let _wizard = game.permanent(&WIZARD);
+    let creature = game.permanent(&CREATURE_A);
+    let life = game.life();
+    game.cast(spell);
+    let first = game.next();
+    assert_eq!(first.kind, DecisionKind::Mode);
+    assert_eq!(first.prompt.count, 2);
+    assert_eq!(first.prompt.most, 2);
+    assert_eq!(index_of(&first, Opt::Pass), None);
+    game.mode(0);
+    let second = game.next();
+    assert_eq!(second.kind, DecisionKind::Mode);
+    assert_eq!(second.prompt.count, 2);
+    assert_eq!(second.prompt.most, 1);
+    assert!(index_of(&second, Opt::Pass).is_some());
+    game.mode(2);
+    game.target(creature);
+    game.resolve();
+    assert_eq!(game.state.object(creature).zone(), Zone::Hand);
+    assert_eq!(game.life(), life + 2);
+
+    // Stop at one mode via Opt::Pass even while controlling a Wizard.
+    let mut game = Game::new();
+    let spell = game.hand(&OPTIONAL_EXTRA);
+    let _wizard = game.permanent(&WIZARD);
+    let creature = game.permanent(&CREATURE_A);
+    let life = game.life();
+    game.cast(spell);
+    game.mode(2);
+    let second = game.next();
+    assert_eq!(second.kind, DecisionKind::Mode);
+    assert!(index_of(&second, Opt::Pass).is_some());
+    game.option(DecisionKind::Mode, Opt::Pass);
+    let after = game.next();
+    assert_eq!(after.kind, DecisionKind::Priority);
+    game.resolve();
+    assert_eq!(game.life(), life + 2);
+    assert_eq!(game.state.object(creature).zone(), Zone::Battlefield);
+}
+
+#[test]
+fn conditional_optional_modal_auto_commits_when_only_one_mode_is_legal() {
+    let mut game = Game::new();
+    let opt_spell = game.hand(&OPTIONAL_LAND_EXTRA);
+    let mand_spell = game.hand(&MANDATORY_LAND_EXTRA);
+    let _land = game.permanent(&LAND);
+    let life = game.life();
+    // Condition (controls a land) holds, but no creature is on the battlefield so only
+    // mode 1 (gain 2 life) is legal. The mandatory-both spell cannot be cast, while the
+    // optional-extra spell can be cast and auto-commits after mode 1 without a Pass prompt.
+    let priority = game.next();
+    assert_eq!(index_of(&priority, cast(mand_spell)), None);
+    assert!(index_of(&priority, cast(opt_spell)).is_some());
+    game.cast(opt_spell);
+    let first = game.next();
+    assert_eq!(first.kind, DecisionKind::Mode);
+    assert_eq!(first.len(), 1);
+    assert_eq!(first.candidates.option(Choice(0)), Some(Opt::Number(1)));
+    game.mode(1);
+    // Auto-committed directly to priority without a Pass-only second mode prompt.
+    let after = game.next();
+    assert_eq!(after.kind, DecisionKind::Priority);
+    game.resolve();
+    assert_eq!(game.life(), life + 2);
+}
+
+#[test]
+fn conditional_mandatory_modal_forces_two_modes() {
+    let mut game = Game::new();
+    let spell = game.hand(&MANDATORY_EXTRA);
+    let wizard = game.permanent(&WIZARD);
+    let life = game.life();
+    game.cast(spell);
+    let first = game.next();
+    assert_eq!(first.kind, DecisionKind::Mode);
+    assert_eq!(first.prompt.count, 2);
+    assert_eq!(first.prompt.most, 2);
+    assert_eq!(index_of(&first, Opt::Pass), None);
+    game.mode(0);
+    let second = game.next();
+    assert_eq!(second.kind, DecisionKind::Mode);
+    assert_eq!(second.prompt.count, 2);
+    assert_eq!(second.prompt.most, 1);
+    assert_eq!(index_of(&second, Opt::Pass), None);
+    game.mode(1);
+    game.target(wizard);
+    game.resolve();
+    assert_eq!(game.state.object(wizard).zone(), Zone::Hand);
+    assert_eq!(game.life(), life + 2);
+}
+
+#[test]
+fn removing_wizard_in_response_does_not_undo_chosen_modes() {
+    let mut game = Game::new();
+    let (spell, bounce) = (game.hand(&OPTIONAL_EXTRA), game.hand(&BOUNCE));
+    let wizard = game.permanent(&WIZARD);
+    let creature = game.permanent(&CREATURE_A);
+    let life = game.life();
+    game.cast(spell);
+    game.mode(0);
+    game.mode(2);
+    game.target(creature);
+    // Bounce the Wizard in response before OPTIONAL_EXTRA resolves.
+    game.cast(bounce);
+    game.target(wizard);
+    game.resolve();
+    assert_eq!(game.state.object(wizard).zone(), Zone::Hand);
+    assert_eq!(game.state.object(creature).zone(), Zone::Hand);
+    assert_eq!(game.life(), life + 2);
 }

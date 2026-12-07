@@ -137,7 +137,7 @@ fn show_modes<L: Layout>(
         }
     }
     let indices = (0u8..).zip(modal.modes).map(|(index, _)| index);
-    view.subtitle = mode_subtitle(modal.choose > 1, modal.repeat, holes.most);
+    view.subtitle = mode_subtitle(holes.count > 1, modal.repeat, holes.most);
     view.body = ShapeBody::Mode {
         about: view.about.clone(),
         selection: Some(ModeSelection {

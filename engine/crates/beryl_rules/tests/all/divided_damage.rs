@@ -64,6 +64,7 @@ static SPELL: CardDef = card(
         abilities: &[Ability::modal(&Modal {
             choose: 2,
             repeat: false,
+            extra: None,
             modes: &[
                 Mode {
                     effect: &Effect::GainLife {

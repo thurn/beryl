@@ -1,8 +1,16 @@
 //! A spell ability with modes (CR 700.2).
 
-use crate::{Ability, Effect, ModeIx, SpecIx, TargetSpec};
+use crate::{Ability, Condition, Effect, ModeIx, SpecIx, TargetSpec};
 
 use super::Interface;
+
+/// Additional mode picks unlocked when a condition holds as the spell is cast (CR 700.2).
+#[derive(Clone, Copy, Debug)]
+pub struct ExtraModes {
+    pub condition: Condition,
+    pub max: u8,
+    pub optional: bool,
+}
 
 /// The instructions for choosing from the bulleted modes of a spell.
 #[derive(Clone, Copy, Debug)]
@@ -10,6 +18,7 @@ pub struct Modal {
     pub choose: u8,
     pub repeat: bool,
     pub modes: &'static [Mode],
+    pub extra: Option<&'static ExtraModes>,
 }
 
 /// One bulleted instruction, with its own instances of the word "target".

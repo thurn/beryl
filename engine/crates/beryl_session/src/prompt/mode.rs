@@ -32,6 +32,7 @@ pub(crate) struct Mode {
     /// The cards the choice is about.
     about: Vec<ObjectId>,
     buttons: Vec<PromptButton>,
+    confirm: Option<u16>,
     selection: Option<ModeSelection>,
     displays: Vec<WayDisplay>,
 }
@@ -100,7 +101,19 @@ impl Mode {
             .filter(|c| cast(&c.option))
             .count();
         let first = (decision.candidates.iter()).position(|c| c.option != Candidate::Pass);
+        let pass = (purpose == Purpose::Modes)
+            .then(|| {
+                decision
+                    .candidates
+                    .iter()
+                    .position(|c| c.option == Candidate::Pass)
+                    .map(|i| u16::try_from(i).expect("at most 64 candidates"))
+            })
+            .flatten();
         let mut buttons: Vec<_> = (decision.candidates.iter().enumerate())
+            .filter(|(_, candidate)| {
+                !(purpose == Purpose::Modes && candidate.option == Candidate::Pass)
+            })
             .map(|(i, candidate)| {
                 let label = match &candidate.option {
                     Candidate::Pass if !words.decline.is_empty() => &words.decline,
@@ -153,29 +166,16 @@ impl Mode {
         } else {
             Vec::new()
         };
-        if purpose == Purpose::Modes {
-            // The final pick answers immediately, so Done is only shown disabled.
-            if !words.confirm.is_empty() {
-                buttons.push(labelled(
-                    ButtonId::Confirm,
-                    words.confirm.clone(),
-                    false,
-                    false,
-                ));
-            }
-            if decision.cancellable {
-                buttons.push(labelled(
-                    ButtonId::Cancel,
-                    words.cancel.clone(),
-                    true,
-                    false,
-                ));
-            }
-        }
+        let confirm = if purpose == Purpose::Modes {
+            push_mode_actions(&mut buttons, pass, decision.cancellable, words)
+        } else {
+            None
+        };
         Mode {
             answers: purpose,
             about: decision.prompt.about.clone(),
             buttons,
+            confirm,
             selection,
             displays,
         }
@@ -244,6 +244,7 @@ impl Mode {
         Mode {
             answers: Purpose::Priority,
             about: vec![slot],
+            confirm: None,
             selection: None,
             displays,
             buttons: buttons
@@ -260,6 +261,7 @@ impl Mode {
         Mode {
             answers: Purpose::Improvise,
             about: vec![slot],
+            confirm: None,
             selection: None,
             displays: vec![WayDisplay {
                 button: improvise,
@@ -285,6 +287,9 @@ impl Mode {
             ButtonId::Option { index } => {
                 Chosen::Answers(Run::new(self.answers, [Step::Index(index)]))
             }
+            ButtonId::Confirm => self.confirm.map_or(Chosen::Same, |index| {
+                Chosen::Answers(Run::new(self.answers, [Step::Index(index)]))
+            }),
             ButtonId::Decline => Chosen::Closes,
             _ => Chosen::Same,
         }
@@ -321,4 +326,42 @@ impl Mode {
             displays: self.displays.clone(),
         };
     }
+}
+
+/// Appends the confirm and cancel actions for a modal spell chooser, returning the candidate
+/// index that `ButtonId::Confirm` answers when passing stops optional extra mode picks.
+fn push_mode_actions(
+    buttons: &mut Vec<PromptButton>,
+    pass: Option<u16>,
+    cancellable: bool,
+    words: &super::Words,
+) -> Option<u16> {
+    let confirm = if let Some(index) = pass {
+        let label = if words.confirm.is_empty() {
+            Msg::prompt_done()
+        } else {
+            words.confirm.clone()
+        };
+        buttons.push(labelled(ButtonId::Confirm, label, true, false));
+        Some(index)
+    } else {
+        if !words.confirm.is_empty() {
+            buttons.push(labelled(
+                ButtonId::Confirm,
+                words.confirm.clone(),
+                false,
+                false,
+            ));
+        }
+        None
+    };
+    if cancellable {
+        buttons.push(labelled(
+            ButtonId::Cancel,
+            words.cancel.clone(),
+            true,
+            false,
+        ));
+    }
+    confirm
 }

@@ -225,6 +225,9 @@ impl Ability {
             effect.walk(visit);
         }
         if let Some(modal) = self.modes() {
+            if let Some(extra) = modal.extra {
+                extra.condition.walk(visit);
+            }
             for mode in modal.modes {
                 for spec in mode.targets {
                     spec.filter.walk(visit);

@@ -450,6 +450,20 @@ pub(crate) fn condition_holds_for<L: Layout>(
     condition_holds(s, t, &of_player(s, t, slot, player), ability)
 }
 
+/// Whether `condition` holds with the object in `slot` as "this" and `player` as "you",
+/// such as a modal spell's cast-time extra-mode condition (see CR 601.2b).
+#[cold]
+#[inline(never)]
+pub(crate) fn holds_for<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    player: Seat,
+    condition: &Condition,
+) -> bool {
+    holds(s, t, &of_player(s, t, slot, player), condition)
+}
+
 /// The object in `slot` as the source of an ability with nothing triggering it, with `player`
 /// as its controller.
 fn of_player<L: Layout>(

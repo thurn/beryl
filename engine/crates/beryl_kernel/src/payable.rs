@@ -212,12 +212,18 @@ fn check_modes(
     modal: &beryl_card::Modal,
 ) -> Result<(), Unpayable> {
     use beryl_card::ModePicks;
+    let max_choose = modal.extra.map_or(modal.choose, |extra| extra.max);
     if !face.is_instant_or_sorcery()
         || ability.kind() != AbilityKind::Spell
         || !ability.targets().is_empty()
         || !(2..=ModePicks::MAX_MODES).contains(&modal.modes.len())
         || !(1..=ModePicks::MAX_PICKS).contains(&modal.choose)
         || (!modal.repeat && usize::from(modal.choose) > modal.modes.len())
+        || modal.extra.is_some_and(|extra| {
+            extra.max < modal.choose
+                || extra.max > ModePicks::MAX_PICKS
+                || (!modal.repeat && usize::from(extra.max) > modal.modes.len())
+        })
     {
         return Err(Unpayable::Modes);
     }
@@ -235,7 +241,7 @@ fn check_modes(
             .sum();
     }
     counts.sort_unstable_by(|a, b| b.cmp(a));
-    let choose = usize::from(modal.choose);
+    let choose = usize::from(max_choose);
     let max_targets = if modal.repeat {
         choose * counts[0]
     } else {

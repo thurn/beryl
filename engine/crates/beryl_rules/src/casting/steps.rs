@@ -7,7 +7,7 @@ use beryl_kernel::reference::Graveyard;
 
 use crate::bitboard::Bitboard;
 use crate::card::{
-    CastingIx, CastingOption, FaceIx, ModeIx, ObjectAbility, Part, Prompt, Purpose, SpecIx,
+    CastingIx, CastingOption, FaceIx, ObjectAbility, Part, Prompt, Purpose, SpecIx,
     TargetSpec,
 };
 use crate::decision::{Candidates, Decision, DecisionKind, OPTIONS, Opt};
@@ -677,7 +677,7 @@ pub(crate) fn perform<L: Layout>(
         }
         CastStep::Modes(picks) => {
             let x = super::costs::announces_x(t, top(s), c.free());
-            c.step = super::modal::pick(s, t, picks, ModeIx::new(num("mode")), x)?;
+            c.step = super::modal::answer(s, t, c.player, picks, option, x)?;
         }
         CastStep::TargetCount => {
             c.step = CastStep::Target {

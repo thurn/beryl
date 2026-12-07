@@ -142,6 +142,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         casting::TRIGGER_TARGETS,
     ),
     ("casting", names::TENDRILS_OF_AGONY, casting::STORM),
+    ("casting", names::SOUL_TRANSFER, casting::CONDITIONAL_MODES),
     ("choices", names::ELITE_SPELLBINDER, choices::SCENARIOS),
     ("coins", names::MANA_CRYPT, coins::SCENARIOS),
     ("combat", props::VANILLA.card, combat::DECLARATIONS),

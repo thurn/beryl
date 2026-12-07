@@ -236,3 +236,38 @@ def test_forge_keeps_forced_targets_before_the_modal_spell_resolves() -> None:
         "Target",
     ]
     assert steps[6] == {"op": "resolve", "stack": 1}
+
+
+def test_optional_extra_mode_pass_exports_for_both_oracles() -> None:
+    entry = fixture("single")
+    mode_pass = answer("Mode", {"pick": "Pass"})
+    actions = cast(list[Json], entry["actions"])
+    trace = cast(list[Json], entry["trace"])
+    # Insert a Mode Pass right after the first mode pick (as when stopping at 1 of 2 modes).
+    entry["actions"] = [*actions[:2], mode_pass, *actions[2:]]
+    entry["trace"] = [
+        *trace[:2],
+        dict(
+            position("Mode", [{"name": EDICT, "spell": True, "controller": 0}]),
+            purpose="modes",
+        ),
+        *trace[2:],
+    ]
+
+    (scenario,), skipped = forge.export([entry], card_store.STORE)
+    assert skipped == []
+    steps = cast(list[Json], scenario["steps"])
+    assert [(s["kind"], s["pick"]) for s in steps[1:3]] == [
+        ("Mode", {"pick": "Number", "n": 2}),
+        ("Mode", {"pick": "Pass"}),
+    ]
+
+    faces = xmage_java.Faces.load(card_store.STORE)
+    (export,) = xmage_export.export_all(
+        [entry], faces, {EDICT, TEFERI, LION, "Swamp", "Island"}
+    )
+    assert export.unsupported is None, export.unsupported
+    assert [line for line in export.body if line.startswith("setModeChoice(")] == [
+        'setModeChoice(playerA, "3");',
+        "setModeChoice(playerA, TestPlayer.MODE_SKIP);",
+    ]

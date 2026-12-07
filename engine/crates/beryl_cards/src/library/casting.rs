@@ -407,3 +407,72 @@ pub const STORM: &[Scenario] =
             .life(P1, 60)
             .actions(&storm_actions()),
     ];
+
+pub const CONDITIONAL_MODES: &[Scenario] = &[
+    Scenario::new("A conditional modal spell chooses both modes when its condition holds")
+        .interaction(&[names::HARDENED_SCALES])
+        .hand(P0, &[names::SOUL_TRANSFER])
+        .battlefield(
+            P0,
+            &[
+                names::SWAMP,
+                names::SWAMP,
+                names::SWAMP,
+                props::ARTIFACT.card,
+                names::HARDENED_SCALES,
+            ],
+        )
+        .graveyard(P0, &[SAMBAR])
+        .battlefield(P1, &[props::FLIER.card])
+        .actions(&[
+            ME.casts(names::SOUL_TRANSFER),
+            ME.answers(DecisionKind::Mode, Pick::Number { n: 0 }),
+            ME.answers(DecisionKind::Mode, Pick::Number { n: 1 }),
+            Resolve,
+            THEM.has(Zone::Exile, props::FLIER.card, 1),
+            ME.has(Zone::Hand, SAMBAR, 1),
+        ]),
+    Scenario::new("A conditional optional modal spell can stop after one mode")
+        .interaction(&[names::HARDENED_SCALES])
+        .hand(P0, &[names::SOUL_TRANSFER])
+        .battlefield(
+            P0,
+            &[
+                names::SWAMP,
+                names::SWAMP,
+                names::SWAMP,
+                props::ARTIFACT.card,
+                names::HARDENED_SCALES,
+            ],
+        )
+        .graveyard(P0, &[SAMBAR])
+        .battlefield(P1, &[props::FLIER.card])
+        .actions(&[
+            ME.casts(names::SOUL_TRANSFER),
+            ME.answers(DecisionKind::Mode, Pick::Number { n: 0 }),
+            ME.answers(DecisionKind::Mode, Pick::Pass),
+            Resolve,
+            THEM.has(Zone::Exile, props::FLIER.card, 1),
+            ME.has(Zone::Graveyard, SAMBAR, 1),
+        ]),
+    Scenario::new("A conditional modal spell chooses one mode when its condition is false")
+        .hand(P0, &[names::SOUL_TRANSFER])
+        .battlefield(
+            P0,
+            &[
+                names::SWAMP,
+                names::SWAMP,
+                names::SWAMP,
+                props::ARTIFACT.card,
+            ],
+        )
+        .graveyard(P0, &[SAMBAR])
+        .battlefield(P1, &[props::FLIER.card])
+        .actions(&[
+            ME.casts(names::SOUL_TRANSFER),
+            ME.answers(DecisionKind::Mode, Pick::Number { n: 0 }),
+            Resolve,
+            THEM.has(Zone::Exile, props::FLIER.card, 1),
+            ME.has(Zone::Graveyard, SAMBAR, 1),
+        ]),
+];

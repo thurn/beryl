@@ -91,7 +91,17 @@ impl Ctx {
             Condition::Not(inner) => self.negated(*inner),
             Condition::All(conditions) => {
                 let each: Vec<String> = conditions.iter().map(|&c| self.condition(c)).collect();
-                list(&each, "and")
+                if let Some(rest) = each
+                    .iter()
+                    .map(|s| s.strip_prefix("you control "))
+                    .collect::<Option<Vec<_>>>()
+                    && rest.len() >= 2
+                {
+                    let owned: Vec<String> = rest.into_iter().map(str::to_owned).collect();
+                    format!("you control {}", list(&owned, "and"))
+                } else {
+                    list(&each, "and")
+                }
             }
             Condition::Any(conditions) => {
                 let each: Vec<String> = conditions.iter().map(|&c| self.condition(c)).collect();
@@ -355,6 +365,12 @@ impl Ctx {
                         let owner = self.possessive(players);
                         return format!("{owner} {} has no cards in it", zone_name(zone));
                     }
+                    if n == 1
+                        && comparison == Comparison::AtLeast
+                        && let Some(phrase) = self.controls_one(*objects)
+                    {
+                        return phrase;
+                    }
                     if let Some((verb, noun)) = self.holding(left) {
                         return format!("you {verb} {many} {noun}");
                     }
@@ -396,6 +412,20 @@ impl Ctx {
             Comparison::LessThan => "less than",
         };
         format!("{left} is {relation} {right}")
+    }
+
+    /// "you control a Wizard", "you control an artifact": at least one permanent you control.
+    fn controls_one(&mut self, objects: Objects) -> Option<String> {
+        let Objects::All {
+            zone: Zone::Battlefield,
+            filter,
+        } = objects
+        else {
+            return None;
+        };
+        let rest = without_you(filter)?;
+        let noun = self.noun(rest, Kind::Permanent).indefinite(Kind::Permanent);
+        Some(format!("you control {noun}"))
     }
 
     /// What a player has, as "[player] [controls] [lands]" says it, for an amount about

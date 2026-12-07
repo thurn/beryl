@@ -22,7 +22,7 @@ mod zones;
 pub use behavior::{Behavior, Custom, Says};
 pub use designation::Designation;
 pub(crate) use keywords::{CASCADE, PROWESS_BONUS};
-pub use modal::{Modal, Mode, ModePicks};
+pub use modal::{ExtraModes, Modal, Mode, ModePicks};
 use of_kind::OfKind;
 pub use of_kind::{DeckCondition, OpeningHand};
 

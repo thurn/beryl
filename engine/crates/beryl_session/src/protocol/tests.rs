@@ -205,6 +205,7 @@ fn modal_spell_choices_and_stack_text_from_both_seats() {
                 choose: 3,
                 repeat: true,
                 modes: MODES,
+                extra: None,
             })],
             ..Face::EMPTY
         }],
@@ -330,6 +331,184 @@ fn modal_spell_choices_and_stack_text_from_both_seats() {
             );
         }
     }
+}
+
+#[test]
+#[expect(clippy::too_many_lines, reason = "drives both mode prompts end to end")]
+fn optional_extra_mode_enables_done_button_and_submits_pass() {
+    use beryl_card::ExtraModes;
+    use beryl_card::definition::Shape;
+    use beryl_engine::card::{
+        Ability, Amount, CardDef, Comparison, Condition, Effect, Face, Modal, Mode, Players,
+        Purpose, Types,
+    };
+    use beryl_engine::{
+        CardTable, Choice, DecisionKind, Format, GameTable, Observation, Opt, Profile, Replay,
+        Scratch, Seat, State, Step, apply, next,
+    };
+    use beryl_messages::Msg;
+    use beryl_protocol::prompt::{ButtonId, Click, ModeOption, ModeSelection, ShapeBody};
+
+    use super::{DecisionId, Moment, ObjectId, Status, StopsSetting, player_view};
+
+    const MODES: &[Mode] = &[
+        Mode {
+            effect: &Effect::GainLife {
+                player: Players::You,
+                amount: Amount::Fixed(1),
+            },
+            targets: &[],
+        },
+        Mode {
+            effect: &Effect::Draw {
+                player: Players::You,
+                count: Amount::Fixed(1),
+            },
+            targets: &[],
+        },
+    ];
+    const ALWAYS: Condition =
+        Condition::Compare(Amount::Fixed(1), Comparison::AtLeast, Amount::Fixed(1));
+    static SPELL: CardDef = CardDef {
+        name: "Test Optional Modal Spell",
+        shape: Shape::Single,
+        faces: &[Face {
+            types: Types::INSTANT,
+            abilities: &[Ability::modal(&Modal {
+                choose: 1,
+                repeat: false,
+                modes: MODES,
+                extra: Some(&ExtraModes {
+                    condition: ALWAYS,
+                    max: 2,
+                    optional: true,
+                }),
+            })],
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    static TABLE: CardTable = CardTable::new(&[&SPELL]);
+    const DECK: &[(u8, &str)] = &[(40, SPELL.name)];
+
+    let table = GameTable::new(Format::CONSTRUCTED, &TABLE, [DECK, DECK]).unwrap();
+    let mut state: State = State::new(&table, 7, Profile::EXACT).unwrap();
+    let mut scratch = Scratch::new();
+    loop {
+        let Step::Decide(d) = next(&mut state, &table, &mut scratch, &mut Replay) else {
+            panic!("the game ended in its opening");
+        };
+        if d.kind == DecisionKind::Priority {
+            break;
+        }
+        apply(&mut state, &table, &mut scratch, &mut Replay, Choice(0));
+    }
+    state.give_priority(Seat::P0);
+    let Step::Decide(d) = next(&mut state, &table, &mut scratch, &mut Replay) else {
+        panic!("the caster has priority");
+    };
+    let cast = (0..d.len())
+        .map(|i| Choice(u16::try_from(i).unwrap()))
+        .find(|&c| matches!(d.candidates.option(c), Some(Opt::Cast { .. })))
+        .expect("a cast option");
+    apply(&mut state, &table, &mut scratch, &mut Replay, cast);
+    let spell = state.stack().last().unwrap().spell().unwrap().slot;
+    let id = ObjectId::of(spell);
+
+    // First mode pick: Done is disabled, 2 options remaining.
+    let Step::Decide(first) = next(&mut state, &table, &mut scratch, &mut Replay) else {
+        panic!("first mode decision");
+    };
+    assert_eq!(first.kind, DecisionKind::Mode);
+    let first_view = player_view(
+        &table,
+        Observation::new(&state, Seat::P0),
+        Moment::Deciding(
+            DecisionId {
+                session: beryl_protocol::SessionId(1),
+                seq: 1,
+            },
+            &first,
+            None,
+        ),
+        StopsSetting::default(),
+        &[],
+    );
+    let first_prompt =
+        crate::prompt::Held::opening(&first_view, &state, &table, Some(&first)).unwrap();
+    assert!(first_prompt.view().buttons.iter().any(|button| {
+        button.id == ButtonId::Confirm && english(&button.label) == "Done" && !button.enabled
+    }));
+    apply(&mut state, &table, &mut scratch, &mut Replay, Choice(0));
+
+    // Second mode pick: Opt::Pass is offered, so Done is enabled and clicking it submits Pass.
+    let Step::Decide(second) = next(&mut state, &table, &mut scratch, &mut Replay) else {
+        panic!("second mode decision");
+    };
+    assert_eq!(second.kind, DecisionKind::Mode);
+    let pass_index = (0..second.len())
+        .find(|&i| second.candidates.option(Choice(u16::try_from(i).unwrap())) == Some(Opt::Pass))
+        .expect("Opt::Pass offered after minimum pick");
+    let second_view = player_view(
+        &table,
+        Observation::new(&state, Seat::P0),
+        Moment::Deciding(
+            DecisionId {
+                session: beryl_protocol::SessionId(1),
+                seq: 2,
+            },
+            &second,
+            None,
+        ),
+        StopsSetting::default(),
+        &[],
+    );
+    let Status::Deciding { decision } = &second_view.status else {
+        panic!("the caster sees a decision");
+    };
+    assert_eq!(decision.prompt.purpose, Purpose::Modes);
+    assert_eq!(english(&decision.prompt.title), "Choose 2");
+    assert_eq!(english(&decision.prompt.subtitle), "1 options remaining");
+    let mut second_prompt =
+        crate::prompt::Held::opening(&second_view, &state, &table, Some(&second)).unwrap();
+    assert!(second_prompt.view().buttons.iter().any(|button| {
+        button.id == ButtonId::Confirm && english(&button.label) == "Done" && button.enabled
+    }));
+    assert_eq!(
+        second_prompt.view().body,
+        ShapeBody::Mode {
+            about: vec![id],
+            selection: Some(ModeSelection {
+                remaining: 1,
+                repeat: false,
+                picked: vec![1, 0],
+                options: vec![
+                    ModeOption {
+                        label: Msg::literal("You gain 1 life."),
+                        candidate: None,
+                    },
+                    ModeOption {
+                        label: Msg::literal("Draw a card."),
+                        candidate: Some(0),
+                    },
+                ],
+            }),
+            displays: Vec::new(),
+        }
+    );
+    let clicked = second_prompt.click(
+        &state,
+        &table,
+        Some(&second),
+        Click::Button {
+            button: ButtonId::Confirm,
+        },
+    );
+    let crate::prompt::Clicked::Answers(mut run) = clicked else {
+        panic!("clicking enabled Done should answer the mode decision");
+    };
+    let expected = Choice(u16::try_from(pass_index).unwrap());
+    assert_eq!(run.answer(&state, &second), Some(expected));
 }
 
 fn game_at_surveil() -> (

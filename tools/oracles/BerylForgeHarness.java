@@ -1631,6 +1631,9 @@ public final class BerylForgeHarness {
             List<AbilitySub> chosen = new ArrayList<>();
             while (run.isAnswer(run.peekPastAsserts(), player, MODE_ANSWERS)) {
                 JsonObject pick = run.take(player, MODE_ANSWERS, "choose a mode");
+                if ("Pass".equals(pick.get("pick").getAsString())) {
+                    break;
+                }
                 int index = pick.get("n").getAsInt();
                 if (index < 0 || index >= printed.size() || !possible.contains(printed.get(index))
                         || (!allowRepeat && chosen.contains(printed.get(index)))) {

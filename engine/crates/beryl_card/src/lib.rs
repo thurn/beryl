@@ -52,8 +52,8 @@ mod walk;
 pub mod words;
 
 pub use ability::{
-    Ability, AbilityKind, Behavior, Custom, DeckCondition, Designation, Modal, Mode, ModePicks,
-    OpeningHand, Says, Timing,
+    Ability, AbilityKind, Behavior, Custom, DeckCondition, Designation, ExtraModes, Modal, Mode,
+    ModePicks, OpeningHand, Says, Timing,
 };
 pub use characteristics::{
     BasicLandTypes, Colors, DistinctTypes, Keywords, Subtype, Subtypes, Supertypes, Types,
@@ -108,8 +108,8 @@ pub mod prelude {
         AFFINITY_FOR_ARTIFACTS, Ability, Added, Amount, Army, Attacking, BasicLandTypes, CardDef,
         CastFace, CastNumber, CastTerms, CastingKind, CastingOption, Castings, ChosenKind, Colors,
         Comparison, Condition, CopyChange, CopyException, Cost, CostAction, CostPart, CounterKind,
-        DeckCondition, Duration, Effect, ExceptIx, ExileMatch, Face, FaceIx, Filter, Found,
-        Governed, GrantIx, Keywords, Kinds, LayerSpec, Lends, Lent, LentFrom, LibraryOrder,
+        DeckCondition, Duration, Effect, ExceptIx, ExileMatch, ExtraModes, Face, FaceIx, Filter,
+        Found, Governed, GrantIx, Keywords, Kinds, LayerSpec, Lends, Lent, LentFrom, LibraryOrder,
         LibraryPosition, LibraryRest, ManaChange, ManaColor, ManaCost, ManaRestriction, ManaSet,
         Modal, Mode, Modification, Named, Objects, OpeningHand, Place, PlayerDesignation,
         PlayerRules, Players, Prevention, Prompt, Protection, Purpose, PutOnto, Recipients,

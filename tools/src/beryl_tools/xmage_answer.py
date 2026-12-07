@@ -82,6 +82,14 @@ def queue_answer(
         )
     if kind == "Mode" and what == "Number":
         exporter.modes.append((who, cast(int, pick["n"])))
+        max_modes = action.get("mode_max")
+        if max_modes is None:
+            max_modes = p.mode_max
+        if isinstance(max_modes, int):
+            exporter.mode_max = max(exporter.mode_max, max_modes)
+        return
+    if kind == "Mode" and what == "Pass":
+        exporter.queue_modes(skip=True)
         return
     if action.get("purpose", p.purpose) == "surveil":
         surveil = exporter.surveil

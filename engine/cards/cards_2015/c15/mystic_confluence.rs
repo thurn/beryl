@@ -14,6 +14,7 @@ pub static CARD: CardDef = Printed::MysticConfluence
     .abilities(&[Ability::modal(&Modal {
         choose: 3,
         repeat: true,
+        extra: None,
         modes: &[
             Mode {
                 effect: &unless_its_controller_pays(&counter(target()), ManaCost::generic(3)),

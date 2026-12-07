@@ -14,6 +14,7 @@ pub static CARD: CardDef = Printed::SheoldredsEdict
     .abilities(&[Ability::modal(&Modal {
         choose: 1,
         repeat: false,
+        extra: None,
         modes: &[
             Mode {
                 effect: &sequence(&[

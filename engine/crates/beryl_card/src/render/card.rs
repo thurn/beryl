@@ -235,6 +235,39 @@ pub fn render_chosen_modes(
         .join("\n")
 }
 
+impl Ctx {
+    pub(super) fn modal(
+        &mut self,
+        modal: &crate::Modal,
+        modes: impl IntoIterator<Item = &'static crate::Mode>,
+    ) -> String {
+        let count = super::words::number(modal.choose);
+        let mut text = if let Some(extra) = modal.extra {
+            let condition = self.condition(extra.condition);
+            let max_word = if modal.modes.len() == 2 && extra.max == 2 {
+                "both".to_owned()
+            } else {
+                super::words::number(extra.max)
+            };
+            let choose = if extra.optional {
+                format!("you may choose {max_word} instead")
+            } else {
+                format!("choose {max_word} instead")
+            };
+            format!("Choose {count}. If {condition} as you cast this spell, {choose}.")
+        } else if modal.repeat {
+            format!("Choose {count}. You may choose the same mode more than once.")
+        } else {
+            format!("Choose {count} —")
+        };
+        for mode in modes {
+            text.push_str("\n• ");
+            text.push_str(&self.paragraph_here(&mode.ability()));
+        }
+        text
+    }
+}
+
 /// The keyword line of casting option `option` of a face of `def`, as [`render_face`]
 /// writes it, as "Morph {2}{W}{W}" or "Morph—Discard a card.": for a special action the
 /// option allows later, as turning a face-down permanent face up for its morph cost, which

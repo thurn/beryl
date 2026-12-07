@@ -42,7 +42,7 @@ impl Ctx {
         text
     }
 
-    fn paragraph_here(&mut self, ability: &Ability) -> String {
+    pub(super) fn paragraph_here(&mut self, ability: &Ability) -> String {
         if let Some(modal) = ability.modes() {
             return self.modal(modal, modal.modes.iter());
         }
@@ -131,24 +131,6 @@ impl Ctx {
             }
         };
         sentences(&clauses)
-    }
-
-    pub(super) fn modal(
-        &mut self,
-        modal: &crate::Modal,
-        modes: impl IntoIterator<Item = &'static crate::Mode>,
-    ) -> String {
-        let count = super::words::number(modal.choose);
-        let mut text = if modal.repeat {
-            format!("Choose {count}. You may choose the same mode more than once.")
-        } else {
-            format!("Choose {count} —")
-        };
-        for mode in modes {
-            text.push_str("\n• ");
-            text.push_str(&self.paragraph_here(&mode.ability()));
-        }
-        text
     }
 
     /// What a spell or an ability does: its effect's clauses, or a marked placeholder for a

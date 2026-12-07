@@ -4999,6 +4999,18 @@
       "covered": "Ability::evoke"
     }
   ],
+  "Soul Transfer": [
+    {
+      "published_at": "2022-02-18",
+      "hash": "6d3fcb3a67b6",
+      "covered": "Ability::modal"
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "378c705f144d",
+      "covered": "Condition::All"
+    }
+  ],
   "Soul Warden": [
     {
       "published_at": "2025-01-24",

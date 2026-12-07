@@ -98,6 +98,9 @@ pub struct Position {
     /// bottommost card left on top first, which Beryl places without asking.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub surveil_look: Vec<&'static str>,
+    /// The maximum number of modes the open modal spell allows when cast.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mode_max: Option<u8>,
     /// The number of mana colors still to choose for the resolving instruction.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mana_choices_remaining: Option<u8>,
@@ -205,6 +208,9 @@ pub struct Forced {
     /// Whether the forced answer declines an entry copy with no candidates.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub enter_as_copy: bool,
+    /// The maximum number of modes the modal spell allows when this forced pick is made.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mode_max: Option<u8>,
     /// The player the question belongs to, when the answer's player answers it for them
     /// ([`Position::decides_for`]).
     #[serde(

@@ -60,6 +60,35 @@ pub(crate) fn definition<L: Layout>(
     entry.ability_in(t)?.modes()
 }
 
+/// The minimum and maximum number of modes `player` chooses for `modal` as it is cast
+/// (see CR 601.2b, CR 700.2a).
+#[cold]
+#[inline(never)]
+fn mode_bounds<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    modal: &Modal,
+    player: crate::ids::Seat,
+    itself: Itself<L>,
+) -> (u8, u8) {
+    let Some(extra) = modal.extra else {
+        return (modal.choose, modal.choose);
+    };
+    let holds = itself
+        .spell
+        .is_some_and(|slot| crate::interpret::holds_for(s, t, slot, player, &extra.condition));
+    if holds {
+        let min = if extra.optional {
+            modal.choose
+        } else {
+            extra.max
+        };
+        (min, extra.max)
+    } else {
+        (modal.choose, modal.choose)
+    }
+}
+
 /// Whether a player can announce a complete set of legal modes (see CR 601.2b).
 #[cold]
 #[inline(never)]
@@ -71,11 +100,12 @@ pub(super) fn can_choose<L: Layout>(
     itself: Itself<L>,
     x: u8,
 ) -> bool {
+    let (min_choose, _) = mode_bounds(s, t, modal, player, itself);
     let legal = legal_modes(s, t, modal, player, itself, x).count_ones();
     if modal.repeat {
         legal > 0
     } else {
-        legal >= u32::from(modal.choose)
+        legal >= u32::from(min_choose)
     }
 }
 
@@ -120,13 +150,15 @@ pub(super) fn decision<L: Layout>(
 ) -> Result<Decision<L>, Full> {
     let entry = top(s);
     let modal = definition(t, entry).expect("a modal spell");
+    let itself = Itself::top(entry);
+    let (min_choose, max_choose) = mode_bounds(s, t, modal, c.player, itself);
     let mut list = L::Queue::default();
     let legal = legal_modes(
         s,
         t,
         modal,
         c.player,
-        Itself::top(entry),
+        itself,
         beryl_kernel::UnsignedNumber::to_u8_saturating(entry.x),
     );
     for (index, _) in (0u8..).zip(modal.modes) {
@@ -135,31 +167,89 @@ pub(super) fn decision<L: Layout>(
             list.push(Opt::Number(L::Count::from(index)))?;
         }
     }
+    if picks.len() >= min_choose && picks.len() < max_choose {
+        list.push(Opt::Pass)?;
+    }
     let prompt = Prompt::new(Purpose::Modes)
-        .count(u16::from(modal.choose))
-        .most(u16::from(modal.choose - picks.len()));
+        .count(u16::from(max_choose))
+        .most(u16::from(max_choose - picks.len()));
     Ok(
         Decision::options(c.player, DecisionKind::Mode, list, prompt)
             .about(Bitboard::single(entry.spell().expect("a spell").slot)),
     )
 }
 
+/// Applies one answer (`Opt::Number` or `Opt::Pass`) to a modal spell's mode prompt.
 #[cold]
 #[inline(never)]
-pub(super) fn pick<L: Layout>(
+pub(super) fn answer<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
+    player: crate::ids::Seat,
+    picks: ModePicks,
+    option: Option<Opt<L>>,
+    x: bool,
+) -> Result<CastStep<L>, Full> {
+    match option {
+        Some(Opt::Pass) => finish(s, picks, x),
+        Some(Opt::Number(n)) => pick(
+            s,
+            t,
+            player,
+            picks,
+            ModeIx::new(beryl_kernel::UnsignedNumber::to_u8_saturating(n)),
+            x,
+        ),
+        _ => unreachable!("mode"),
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn pick<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    player: crate::ids::Seat,
     picks: ModePicks,
     mode: ModeIx,
     x: bool,
 ) -> Result<CastStep<L>, Full> {
     let entry = top(s);
     let modal = definition(t, entry).expect("a modal spell");
+    let itself = Itself::top(entry);
+    let (min_choose, max_choose) = mode_bounds(s, t, modal, player, itself);
     let picks = picks.with(mode);
-    if picks.len() < modal.choose {
+    if picks.len() < min_choose {
         return Ok(CastStep::Modes(picks));
     }
-    let slot = entry.spell().expect("a spell").slot;
+    if picks.len() < max_choose {
+        let legal = legal_modes(
+            s,
+            t,
+            modal,
+            player,
+            itself,
+            beryl_kernel::UnsignedNumber::to_u8_saturating(entry.x),
+        );
+        let has_unpicked = (0u8..).zip(modal.modes).any(|(index, _)| {
+            legal & (1 << index) != 0 && (modal.repeat || picks.count(ModeIx::new(index)) == 0)
+        });
+        if has_unpicked {
+            return Ok(CastStep::Modes(picks));
+        }
+    }
+    finish(s, picks, x)
+}
+
+/// Locks in the chosen modes and advances to X or targets (see CR 601.2b).
+#[cold]
+#[inline(never)]
+pub(super) fn finish<L: Layout>(
+    s: &mut State<L>,
+    picks: ModePicks,
+    x: bool,
+) -> Result<CastStep<L>, Full> {
+    let slot = top(s).spell().expect("a spell").slot;
     s.remember(slot, Memo::Modes(picks))?;
     // A spell with an X to announce announces it after its modes (see CR 601.2b).
     Ok(if x {
