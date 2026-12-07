@@ -65,11 +65,10 @@ A round does these steps in order:
 3. **Run the check-backs that are due.** Each earlier decision that predicted a
    result names a date and a measure. The round reads the measure from the
    accounts and keeps, reverts or extends the decision.
-4. **Judge the standalone tickets** by [the 12-hour rule](#the-12-hour-rule).
-5. **Find the largest losses** in the accounts and act on those worth acting on:
+4. **Find the largest losses** in the accounts and act on those worth acting on:
    file a ticket, file a round of a playbook, change a build-slot setting, or
    record what it would change but may not.
-6. **Rewrite the page.**
+5. **Rewrite the page.**
 
 Rounds run on different models, so a round does not reverse the previous round's
 decision unless it has evidence the previous round lacked, and it records that
@@ -87,7 +86,7 @@ the body says what a round does.
 | ---------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | File tickets for the pool, and rounds of playbooks                     | Write or land code                                                         |
 | Order standalone tickets with their ticket allocation                  | Change an epic's weight, worker cap or parked state                        |
-| Close a standalone ticket under the 12-hour rule, and close duplicates | Move a ticket under a parked epic, or create an epic to hold tickets       |
+| Close duplicates of an open ticket                                     | Move a ticket under a parked epic, or create an epic to hold tickets       |
 | File a measured workflow ticket as an improvement ticket               | Change the General pool's weight                                           |
 | Change a machine's tree space and tree ceiling (its build slots)       | Change provider shares, usage stops, the cloud policy or a machine's state |
 | File one ticket that moves one quality dial one step                   | Switch off or delete a check, or add or remove a stage of the workflow     |
@@ -100,27 +99,14 @@ page, or makes it the subject of its proposal.
 Every setting the vizier changes is recorded on the page with the value before
 and after, the measurement it was based on, and a check-back.
 
-## The 12-hour rule
+## No age rule for standalone tickets
 
-No ticket under no epic should stay open for 12 hours. If nothing made it worth
-a worker in that time, the question is whether it is worth doing at all.
-
-- From 8 hours old, every round gives each ready standalone ticket one of two
-  verdicts. **Promote**: raise its ticket allocation so that it is next in the
-  General pool's queue. **Close**: close it with the reason. "Keep waiting" is
-  not a verdict.
-- Close is the default. A ticket the vizier cannot argue for promoting is
-  closed. A closed ticket keeps its text and anyone can reopen it.
-- The vizier may move a standalone ticket under an epic only when the ticket is
-  that epic's own work and the epic is active, so the move puts it in front of
-  workers. It never moves a ticket under a parked epic and never creates an epic
-  to hold tickets, because either would hide a stale ticket from this rule
-  without anyone deciding that it matters.
-- A ticket is outside the rule while it is blocked by another ticket, marked
-  `needs:person`, or pinned to a machine that is off or a provider whose usage
-  is held. The page lists those tickets with what each waits for.
-- An epic's children are outside the rule. The vizier reports an epic that is
-  starved or stalled under "Outside my authority".
+An earlier policy closed any standalone ticket that had waited 8 hours unless a
+round could say what delivered product work it bought. The operator removed it
+on 2026-12-07: the bar was too high, and it closed refactoring and workflow
+tickets that were worth a worker when the pool would otherwise be idle. The
+vizier still orders standalone tickets with their allocation and closes
+duplicates, but it no longer closes a ticket for its age.
 
 ## Worker share
 
@@ -200,8 +186,7 @@ one dial one step, in either direction.
 
 The scheduled ticket's notes are the vizier's **page**, rewritten every round
 and kept under 80 lines: check-backs, changes in flight, the last rounds,
-tickets closed for age, tickets waiting outside the 12-hour rule, playbooks, the
-proposal, and "Outside my authority". Only rounds write it.
+playbooks, the proposal, and "Outside my authority". Only rounds write it.
 
 The operator steers through the `/vizier` skill, an interactive session in which
 he asks questions, gives and withdraws orders, edits the policy and answers the
@@ -238,12 +223,8 @@ between claiming and closing the round, so the vizier reports nothing extra.
 
 - **The vizier is down or out of quota.** Nothing depends on a round. Tickets
   keep their order and the pools keep their weights.
-- **A ticket that mattered is closed.** The page lists every close for age, and
-  the operator reopens it from `/vizier`, with an order if the reason would
-  recur.
-- **Stale tickets are hidden instead of judged.** Parking is not a verdict.
-- **The vizier becomes a filer of noise.** Its tickets are standalone, so its
-  own 12-hour rule applies to them, and the accounts show what they cost.
+- **The vizier becomes a filer of noise.** The accounts show what its
+  tickets cost, and a check-back measures what each returned.
 - **Rounds argue with each other.** A reversal needs new evidence.
 - **A decision is never checked.** Every predicted result has a check-back that
   a later round measures from the accounts, not from the vizier's own report.
