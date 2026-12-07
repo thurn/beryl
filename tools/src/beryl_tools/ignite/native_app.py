@@ -11,6 +11,7 @@ from . import Listed, Result, listed, report
 
 CHECKS = {
     "native-app": "native-app:smoke",
+    "client-windows-smoke": "client-windows-smoke:smoke",
     "native-swap": "native-swap:swap",
     "native-ios": "native-ios:simulator-build",
     "native-android": "native-android:arm64-build",
@@ -20,6 +21,11 @@ CHECKS = {
 def desktop() -> None:
     if app.smoke() != 0:
         raise RuntimeError("native desktop smoke failed")
+
+
+def windows_smoke() -> None:
+    if app.smoke(target="windows") != 0:
+        raise RuntimeError("Windows desktop smoke under Wine failed")
 
 
 def swap() -> None:
@@ -40,6 +46,7 @@ def android() -> None:
 
 RUN: dict[str, Callable[[], None]] = {
     "native-app": desktop,
+    "client-windows-smoke": windows_smoke,
     "native-swap": swap,
     "native-ios": ios,
     "native-android": android,

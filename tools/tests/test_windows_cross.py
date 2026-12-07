@@ -218,3 +218,103 @@ def test_windows_test_runs_the_requested_crates_under_wine(
         {"check": checks[1], "outcome": "pass"},
         {"check": checks[2], "outcome": "pass"},
     ]
+
+
+def test_windows_smoke_runs_under_wine_and_converts_socket_path(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import argparse
+    import io
+    import os
+
+    from beryl_tools.client import app, live
+
+    parser = argparse.ArgumentParser()
+    app.smoke_arguments(parser)
+    assert parser.parse_args(["--target", "windows"]).target == "windows"
+    assert parser.parse_args([]).target is None
+
+    wine: Path = tmp_path / "wine" / "bin" / "wine"
+    prefix: Path = tmp_path / "prefix"
+    prefix.mkdir()
+    (prefix / "system.reg").write_text("")
+    profile_dir: Path = tmp_path / "profiles" / f"client-smoke-{os.getpid()}"
+    profile_dir.mkdir(parents=True)
+    unix_socket: Path = tmp_path / "beryl-client-32.sock"
+    win_socket: str = r"C:\users\test\AppData\Local\Temp\beryl-client-32.sock"
+    win_data: str = (
+        rf"C:\users\test\AppData\Roaming\ca.thurn.beryl\profiles\{profile_dir.name}"
+    )
+
+    monkeypatch.setattr(windows_cross, "wine_executable", lambda: wine)
+    monkeypatch.setattr(windows_cross, "wine_prefix", lambda: prefix)
+
+    class FakeProcess:
+        def __init__(self, command: list[str], env: dict[str, str]) -> None:
+            self.command = command
+            self.env = env
+            self.stdout = io.StringIO(
+                "\n".join(
+                    [
+                        "images: nowhere",
+                        f"beryl: live socket {win_socket}",
+                        f"beryl: data in {win_data}",
+                        "beryl: first frame shown at 10.0 ms",
+                        "",
+                    ]
+                )
+            )
+            self.exited = False
+
+        def poll(self) -> int | None:
+            return 0 if self.exited else None
+
+        def wait(self, timeout: float | None = None) -> int:
+            self.exited = True
+            return 0
+
+        def kill(self) -> None:
+            self.exited = True
+
+    started: list[FakeProcess] = []
+
+    def fake_popen(command: list[str], **kwargs: object) -> FakeProcess:
+        env = kwargs["env"]
+        assert isinstance(env, dict)
+        proc = FakeProcess(command, env)
+        started.append(proc)
+        return proc
+
+    def fake_check_output(command: list[str], **kwargs: object) -> str:
+        assert command[:3] == [str(wine), "winepath", "-u"]
+        if command[3] == win_socket:
+            return f"{unix_socket}\n"
+        if command[3] == win_data:
+            return f"{profile_dir}\n"
+        raise AssertionError(f"unexpected winepath argument: {command[3]}")
+
+    requests: list[tuple[Path, str]] = []
+
+    def fake_request(socket_path: Path, command: str) -> tuple[bool, str]:
+        requests.append((socket_path, command))
+        if command == "tree":
+            return True, 'region "start" #1\n'
+        return True, ""
+
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(subprocess, "check_output", fake_check_output)
+    monkeypatch.setattr(live, "request", fake_request)
+
+    shown = app.start_screen(target="windows")
+    assert shown == "beryl: first frame shown at 10.0 ms"
+    assert len(started) == 1
+    assert started[0].command[0] == str(wine)
+    assert started[0].command[1].endswith("beryl.exe")
+    assert "--window" in started[0].command
+    assert "--images" in started[0].command
+    assert started[0].env["WINEPREFIX"] == str(prefix)
+    assert started[0].env["WINEDEBUG"] == "-all"
+    assert started[0].env["BERYL_NO_DIALOG"] == "1"
+    assert started[0].env["BERYL_PROFILE"] == profile_dir.name
+    assert requests == [(unix_socket, "tree"), (unix_socket, "quit")]
+    assert not profile_dir.exists()

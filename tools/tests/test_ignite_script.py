@@ -47,6 +47,12 @@ def test_the_manifest_declares_the_families_and_their_products() -> None:
         )
         assert family["inputs"]
     assert families["native-app"]["platforms"] == ["macos", "windows", "linux"]
+    assert families["client-windows-smoke"]["platforms"] == ["linux"]
+    assert families["client-windows-smoke"]["defer_platforms"] == ["linux"]
+    assert families["client-windows-smoke"]["needs"] == [
+        "python-env",
+        "client-windows-build",
+    ]
     assert families["native-ios"]["platforms"] == ["macos"]
     assert families["native-android"]["platforms"] == ["macos", "windows", "linux"]
     # A card is its own check's input, so the family must not read every card's file.

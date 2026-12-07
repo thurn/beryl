@@ -113,6 +113,26 @@ def wine_environment(wine: Path, base: dict[str, str] | None = None) -> dict[str
     return env
 
 
+def wine_ready() -> tuple[Path | None, str | None]:
+    """The compatible Wine binary when its prefix is initialized, or an error naming setup."""
+    wine = wine_executable()
+    if wine is None or not (wine_prefix() / "system.reg").is_file():
+        return (
+            None,
+            f"Wine or its prefix is missing. Run `{SETUP_COMMAND}`.",
+        )
+    return wine, None
+
+
+def winepath_unix(wine: Path, env: dict[str, str], windows_path: str) -> Path:
+    """Convert a Windows path reported by a process under Wine to its host Unix path."""
+    return Path(
+        subprocess.check_output(
+            [str(wine), "winepath", "-u", windows_path], env=env, text=True
+        ).strip()
+    )
+
+
 def homebrew_llvm() -> Path | None:
     """Homebrew's `llvm`, which is keg-only: its tools are not on `PATH`."""
     if sys.platform != "darwin" or shutil.which("brew") is None:
@@ -266,10 +286,10 @@ def environment(base: dict[str, str] | None = None) -> dict[str, str]:
     return env
 
 
-# Cargo `--config` overrides for the `client-windows-build` check: the binary is compiled and
-# linked to catch Windows-only errors and is never executed, so debuginfo and dependency
-# optimization only waste CPU (including C++ `ctt-*` and C `zstd-sys` build scripts). The
-# card-store build-script crates stay at opt-level 1 so the per-set `cards_*` scripts stay fast.
+# Cargo `--config` overrides for the debug Windows cross-build (`client-windows-build` and
+# `just smoke --target windows`): debuginfo and dependency optimization only waste CPU
+# (including C++ `ctt-*` and C `zstd-sys` build scripts). The card-store build-script crates
+# stay at opt-level 1 so the per-set `cards_*` scripts stay fast.
 _CHECK_OPT0_PACKAGES: tuple[str, ...] = (
     '"*"',
     "app_client",
@@ -293,6 +313,28 @@ CHECK_PROFILE_CONFIG: tuple[str, ...] = tuple(
         ),
     ]
 )
+
+
+def debug_target_dir(workspace: Path) -> Path:
+    """Target directory for the debug Windows cross-build, kept separate from the native build."""
+    return workspace / "target" / "windows-build"
+
+
+def debug_binary(workspace: Path) -> Path:
+    """The debug `beryl.exe` produced by `debug_build_command`."""
+    return debug_target_dir(workspace) / TARGET / "debug" / "beryl.exe"
+
+
+def debug_build_command(workspace: Path) -> list[str]:
+    """The `cargo xwin build` invocation shared by the `client-windows-build` product, check,
+    and `just smoke --target windows`. Includes the `tools` feature so the binary accepts
+    `--images` and opens the live socket."""
+    return build_command(
+        release=False,
+        target_dir=debug_target_dir(workspace),
+        features=("--features", "tools"),
+        config=CHECK_PROFILE_CONFIG,
+    )
 
 
 def build_command(

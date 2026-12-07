@@ -26,11 +26,7 @@ TEST_CRATES = (
 
 def command(workspace: Path) -> list[str]:
     """The `cargo xwin build` invocation shared by the product build and the check run."""
-    return windows_cross.build_command(
-        release=False,
-        target_dir=workspace / "target" / "windows-build",
-        config=windows_cross.CHECK_PROFILE_CONFIG,
-    )
+    return windows_cross.debug_build_command(workspace)
 
 
 def build(workspace: Path) -> int:
@@ -102,15 +98,12 @@ def run_tests(workspace: Path, checks: list[str]) -> list[Result]:
     if not crates:
         return []
     lacking = windows_cross.missing()
-    wine = windows_cross.wine_executable()
-    if (
-        lacking is not None
-        or wine is None
-        or not (windows_cross.wine_prefix() / "system.reg").is_file()
-    ):
+    wine, wine_error = windows_cross.wine_ready()
+    if lacking is not None or wine is None:
         message = (
             lacking
-            or f"Wine or its prefix is missing. Run `{windows_cross.SETUP_COMMAND}`."
+            or wine_error
+            or f"Wine is missing. Run `{windows_cross.SETUP_COMMAND}`."
         )
         return [Result(f"{TEST_FAMILY}:{crate}", "fail", message) for crate in crates]
 

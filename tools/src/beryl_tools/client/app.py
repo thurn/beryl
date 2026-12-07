@@ -74,6 +74,17 @@ def build() -> int:
     )
 
 
+def build_windows() -> int:
+    """Cross-builds the debug `beryl.exe` for Windows using the `client-windows-build`
+    product's command."""
+    lacking = windows_cross.missing()
+    if lacking is not None:
+        print(f"smoke: {lacking}", file=sys.stderr)
+        return 1
+    command = windows_cross.debug_build_command(paths.WORKSPACE)
+    return cargo.build(command[1:], env=windows_cross.environment())
+
+
 def build_release() -> int:
     return cargo.build(
         [
@@ -364,23 +375,31 @@ def undelivered(path: Path) -> str | None:
 
 def smoke_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--no-build", action="store_true")
+    parser.add_argument(
+        "--target",
+        choices=("windows",),
+        help="smoke the cross-built Windows app under Wine on Linux (`just windows-setup` installs the tools)",
+    )
 
 
 def run_smoke(args: argparse.Namespace) -> int:
-    return smoke(no_build=args.no_build)
+    return smoke(no_build=args.no_build, target=args.target)
 
 
-def smoke(*, no_build: bool = False) -> int:
+def smoke(*, no_build: bool = False, target: str | None = None) -> int:
     """Starts the app with no window under a profile of its own, which has no game to resume,
     waits for its first shown frame and for its live socket's tree to show the start screen (a
     region named `start`), and quits it. The app ends itself after `SMOKE_LIMIT_S` if it hangs
-    before then.
+    before then. With `target="windows"`, cross-builds the debug `beryl.exe` and starts it under
+    Wine.
     """
-    if not no_build and build() != 0:
-        return deps.CANNOT_RUN
+    if not no_build:
+        built = build_windows() if target == "windows" else build()
+        if built != 0:
+            return deps.CANNOT_RUN
     started = time.monotonic()
     try:
-        shown = start_screen()
+        shown = start_screen(target=target)
     except SmokeError as error:
         print(f"smoke: FAILED: {error}")
         return 1
@@ -393,23 +412,41 @@ class SmokeError(Exception):
     """Why the smoke failed."""
 
 
-def start_screen() -> str:
+def start_screen(*, target: str | None = None) -> str:
     """Runs the app until its tree shows the start screen, then quits it and deletes its
     profile's folder. Gives the line saying the first frame was shown."""
     profile = f"client-smoke-{os.getpid()}"
-    command = [
-        str(BINARY),
-        *("--window", "none"),
-        *NO_IMAGES,
-        *("--for", f"{SMOKE_LIMIT_S}s"),
-    ]
+    wine: Path | None = None
+    if target == "windows":
+        wine, wine_error = windows_cross.wine_ready()
+        if wine is None:
+            raise SmokeError(
+                wine_error or f"Wine is missing. Run `{windows_cross.SETUP_COMMAND}`."
+            )
+        command = [
+            str(wine),
+            str(windows_cross.debug_binary(paths.WORKSPACE)),
+            *("--window", "none"),
+            *NO_IMAGES,
+            *("--for", f"{SMOKE_LIMIT_S}s"),
+        ]
+        env = windows_cross.wine_environment(wine)
+        env.update(BERYL_PROFILE=profile, BERYL_NO_DIALOG="1")
+    else:
+        command = [
+            str(BINARY),
+            *("--window", "none"),
+            *NO_IMAGES,
+            *("--for", f"{SMOKE_LIMIT_S}s"),
+        ]
+        env = {**os.environ, "BERYL_PROFILE": profile, "BERYL_NO_DIALOG": "1"}
     process = subprocess.Popen(
         command,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
-        env={**os.environ, "BERYL_PROFILE": profile, "BERYL_NO_DIALOG": "1"},
+        env=env,
     )
     output = process.stdout
     if output is None:
@@ -420,20 +457,21 @@ def start_screen() -> str:
     watchdog.start()
     drainer: threading.Thread | None = None
     seen: list[str] = []
-    socket_path, shown, data, images = None, None, None, None
+    raw_socket, shown, raw_data, images = None, None, None, None
+    data: Path | None = None
     try:
         for line in output:
             seen.append(line.rstrip("\n"))
             if line.startswith(f"{LIVE_SOCKET} "):
-                socket_path = Path(line.strip().removeprefix(f"{LIVE_SOCKET} "))
+                raw_socket = line.strip().removeprefix(f"{LIVE_SOCKET} ")
             elif line.startswith(IMAGES_STARTED):
                 images = line.strip().removeprefix(IMAGES_STARTED)
             elif line.startswith(DATA_IN):
-                data = Path(line.strip().removeprefix(DATA_IN))
+                raw_data = line.strip().removeprefix(DATA_IN)
             elif line.startswith(FIRST_SHOWN):
                 shown = line.strip()
                 break
-        if shown is None or socket_path is None:
+        if shown is None or raw_socket is None:
             raise SmokeError(
                 f"the app showed no frame (exit {process.poll()}):\n" + "\n".join(seen)
             )
@@ -445,6 +483,14 @@ def start_screen() -> str:
         # Read on, so that the app never blocks on a full pipe.
         drainer = threading.Thread(target=output.read, daemon=True)
         drainer.start()
+        if wine is not None:
+            socket_path = windows_cross.winepath_unix(wine, env, raw_socket)
+            if raw_data is not None:
+                data = windows_cross.winepath_unix(wine, env, raw_data)
+        else:
+            socket_path = Path(raw_socket)
+            if raw_data is not None:
+                data = Path(raw_data)
         wait_for_start(socket_path)
         accepted, reason = live.request(socket_path, "quit")
         if not accepted:
@@ -452,7 +498,7 @@ def start_screen() -> str:
         if code := process.wait(timeout=30):
             raise SmokeError(f"the app exited with status {code}")
         return shown
-    except OSError as error:
+    except (OSError, subprocess.CalledProcessError) as error:
         raise SmokeError(f"the live socket did not answer: {error}") from error
     except subprocess.TimeoutExpired as error:
         raise SmokeError("the app did not quit") from error
