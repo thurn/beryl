@@ -343,8 +343,8 @@
         "why": "Measured 144 with 50% headroom, rounded up."
       },
       "worst_frame_text_runs": {
-        "max": 30,
-        "why": "Measured 20 with 50% headroom, rounded up."
+        "max": 47,
+        "why": "The first frame measured 31 text runs after badge preparation added five glyphs for Saga chapter numerals and six for compact quantities. The limit adds 50% headroom, rounded up."
       },
       "total_text_runs": {
         "max": 48,
@@ -621,12 +621,12 @@
         "why": "Measured 62 with 50% headroom, rounded up."
       },
       "worst_frame_text_runs": {
-        "max": 24,
-        "why": "Measured 16 with 50% headroom, rounded up."
+        "max": 41,
+        "why": "The first frame measured 27 text runs after badge preparation added five glyphs for Saga chapter numerals and six for compact quantities. The limit adds 50% headroom, rounded up."
       },
       "total_text_runs": {
-        "max": 24,
-        "why": "Measured 16 with 50% headroom, rounded up."
+        "max": 41,
+        "why": "All 27 text runs occur on the first frame, including glyphs prepared for Saga chapter numerals and compact quantities. The limit adds 50% headroom, rounded up."
       },
       "worst_frame_placed": {
         "max": 90,
