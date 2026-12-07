@@ -346,6 +346,9 @@ fn keyword_capabilities(keywords: Keywords) -> Capabilities {
 
 fn granted_keyword_capabilities(keywords: Keywords) -> Capabilities {
     let mut found = Capabilities::NONE;
+    if keywords.contains(Keywords::SHADOW) {
+        found |= Capability::Shadow.bit();
+    }
     if keywords.contains(Keywords::MENACE) {
         found |= Capability::CombatRequirements.bit();
     }

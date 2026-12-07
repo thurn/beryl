@@ -2,12 +2,15 @@
 //! Urza, Lord High Artificer give: a spell cast for free with X at zero, a land played from
 //! exile with the turn's land play, and the permission's end with the turn.
 
-use beryl_card::effect::build::{exile, permit_cast, sequence, those, top_of_library, you};
-use beryl_card::{Amount, CastTerms, Duration, Effect};
+use beryl_card::effect::build::{choose, exile, permit_cast, sequence, those, top_of_library, you};
+use beryl_card::{
+    Amount, CastTerms, Cost, CostPart, CounterKind, Duration, Effect, Objects, Prompt, Purpose,
+};
 
 use super::LAND;
 use super::cast::{Game, cast, index_of};
 use crate::facade::card::{Ability, CardDef, Face, ManaCost, Players, Types};
+use crate::facade::filter::Filter;
 use crate::facade::ids::Slot;
 use crate::facade::state::{TurnStep, Zone};
 use crate::facade::{CardTable, Choice, Decklist, Opt, Profile};
@@ -86,13 +89,54 @@ static SURGE: CardDef = CardDef {
     }],
 };
 
-static CARDS: CardTable = CardTable::new(&[&LAND, &DESIRE, &DOUBLE_DESIRE, &GIANT, &SURGE]);
+const CHOOSE_VOID: Effect = sequence(&[
+    choose(
+        you(),
+        Objects::All {
+            zone: Zone::Exile,
+            filter: Filter::All(&[
+                Filter::Owned(&Players::EachOpponent),
+                Filter::WithCounter(CounterKind::Void),
+            ]),
+        },
+        Prompt::new(Purpose::Choose),
+    ),
+    PLAY_FREE,
+]);
+
+static EXILE_PLAYER: CardDef = CardDef {
+    name: "Test Exile Player",
+    shape: beryl_card::definition::Shape::Single,
+    tokens: &[],
+    faces: &[Face {
+        types: Types::CREATURE,
+        power: Some(3),
+        toughness: Some(2),
+        abilities: &[
+            Ability::activated(Cost::of_parts(&[CostPart::TAP, CostPart::SACRIFICE]))
+                .effect(&CHOOSE_VOID),
+        ],
+        ..Face::EMPTY
+    }],
+};
+
+static CARDS: CardTable = CardTable::new(&[
+    &LAND,
+    &DESIRE,
+    &DOUBLE_DESIRE,
+    &GIANT,
+    &SURGE,
+    &EXILE_PLAYER,
+    &super::replace::VOID,
+]);
 const DECK: &Decklist = &[
     (30, "Test Land"),
     (2, "Test Desire"),
     (2, "Test Double Desire"),
     (3, "Test Giant"),
     (3, "Test Surge"),
+    (2, "Test Exile Player"),
+    (2, "Test Void"),
 ];
 
 /// A game in `me`'s precombat main phase in which they cast `desire` with their one land,
@@ -206,4 +250,77 @@ fn one_permission_lets_each_of_several_exiled_cards_be_played() {
     g.pick(cast(giant));
     g.pass_both();
     assert_eq!(g.s.object(giant).zone(), Zone::Battlefield);
+}
+
+fn choose_exiled_card(card: Option<&str>) -> (Game, Option<Slot>) {
+    let mut g = Game::with(&CARDS, DECK, Profile::EXACT);
+    let slot = g.give(g.me, EXILE_PLAYER.name, Zone::Battlefield);
+    let eligible = card.map(|name| {
+        let card = g.give(g.them, name, Zone::Exile);
+        let current = g.s.current(g.s.object_ref(card)).unwrap();
+        g.s.add_counters(current, CounterKind::Void, 1, false)
+            .unwrap();
+        card
+    });
+    g.give(g.them, GIANT.name, Zone::Exile); // No void counter.
+    let own = g.give(g.me, GIANT.name, Zone::Exile);
+    let current = g.s.current(g.s.object_ref(own)).unwrap();
+    g.s.add_counters(current, CounterKind::Void, 1, false)
+        .unwrap();
+    g.pick(Opt::Activate {
+        slot,
+        ability: beryl_card::ObjectAbility::own(0),
+    });
+    g.pass_both();
+    assert_eq!(g.s.object(slot).zone(), Zone::Graveyard);
+    assert!(!g.offers_cast(own));
+    (g, eligible)
+}
+
+#[test]
+fn choosing_an_exiled_card_with_a_counter_and_no_candidates_does_nothing() {
+    let (g, _) = choose_exiled_card(None);
+    assert!(g.s.cast_permissions().next().is_none());
+}
+
+#[test]
+fn choosing_an_opponents_exiled_card_with_a_counter_lets_it_be_played_free() {
+    let (mut g, land) = choose_exiled_card(Some(LAND.name));
+    let land = land.unwrap();
+    g.at(g.me, TurnStep::BeginningOfCombat);
+    assert!(!offers_land(&mut g, land));
+    g.main(g.me);
+    g.pick(Opt::PlayLand(land));
+    assert_eq!(g.s.object(land).zone(), Zone::Battlefield);
+    assert_eq!(g.s.controller(land), g.me);
+
+    let (mut g, surge) = choose_exiled_card(Some(SURGE.name));
+    let surge = surge.unwrap();
+    g.at(g.me, TurnStep::BeginningOfCombat);
+    assert!(!g.offers_cast(surge));
+    g.main(g.me);
+    g.pick(cast(surge));
+    assert_eq!(g.s.stack()[0].x, 0);
+    g.pass_both();
+    assert_eq!(g.s.object(surge).zone(), Zone::Graveyard);
+}
+
+#[test]
+fn choosing_an_exiled_card_with_a_counter_renders_its_permission() {
+    let text = beryl_card::render::render(&EXILE_PLAYER);
+    assert!(text.contains("Choose an exiled card an opponent owns with a void counter on it. You may play it this turn without paying its mana cost."), "{text}");
+}
+
+#[test]
+fn exile_counters_follow_a_spell_as_it_leaves_the_stack() {
+    let mut g = Game::with(&CARDS, DECK, Profile::EXACT);
+    g.give(g.me, super::replace::VOID.name, Zone::Battlefield);
+    g.give(g.them, LAND.name, Zone::Battlefield);
+    let spell = g.give(g.them, DESIRE.name, Zone::Hand);
+    g.main(g.them);
+    g.pick(cast(spell));
+    assert_eq!(g.s.object(spell).zone(), Zone::Stack);
+    g.pass_both();
+    assert_eq!(g.s.object(spell).zone(), Zone::Exile);
+    assert_eq!(g.s.counters_of(spell, CounterKind::Void), 1);
 }

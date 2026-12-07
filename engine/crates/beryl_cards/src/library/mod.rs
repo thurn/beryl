@@ -171,6 +171,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ("combat", names::BLOODGHAST, combat::CANNOT_BLOCK),
     ("combat", names::LURE, combat::MUST_BLOCK),
     ("combat", names::ALLEY_STRANGLER, combat::MENACE),
+    ("combat", names::DAUTHI_MARAUDER, combat::SHADOW),
     ("combat", names::BLOODROCK_CYCLOPS, combat::MUST_ATTACK),
     ("combat", names::PROPAGANDA, combat::ATTACK_COST),
     (

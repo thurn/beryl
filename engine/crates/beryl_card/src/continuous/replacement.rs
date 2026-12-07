@@ -194,6 +194,19 @@ impl Replacement {
         }
     }
 
+    /// Redirects a move and puts one counter on the object in its new zone.
+    pub const fn put_into_with_counter(
+        objects: &'static Filter,
+        zone: Zone,
+        instead: Zone,
+        kind: CounterKind,
+    ) -> Replacement {
+        Replacement {
+            replaces: Replaced::PutInto(objects, zone),
+            rewrite: Rewrite::ToZoneWithCounter(instead, kind),
+        }
+    }
+
     /// "If [objects] would enter and it wasn't cast, put it into [instead] instead": "If a
     /// nontoken creature would enter and it wasn't cast, exile it instead."
     pub const fn enters_not_cast(objects: &'static Filter, instead: Zone) -> Replacement {
@@ -367,6 +380,8 @@ pub enum Rewrite {
     None,
     /// The object is put into this zone instead ("exile it instead").
     ToZone(Zone),
+    /// The object goes to this zone instead with one counter on it.
+    ToZoneWithCounter(Zone, CounterKind),
     /// It enters tapped.
     EntersTapped,
     /// It enters tapped unless its controller controls N or fewer other lands.

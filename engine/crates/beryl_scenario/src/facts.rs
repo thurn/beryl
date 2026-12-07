@@ -10,8 +10,8 @@ use std::fmt::Debug;
 use beryl_card::definition::Shape as CardShape;
 use beryl_card::{
     Ability, AbilityKind, Amount, BasicLandTypes, Behavior, CardDef, CastingOption, Condition,
-    Cost, CostAction, CostPart, Effect, Face, FaceIx, ManaColor, ManaCost, ManaSet, Measure,
-    Modification, Objects, Players, Taken, TargetSpec, Words,
+    Cost, CostAction, CostPart, Effect, Face, FaceIx, Filter, ManaColor, ManaCost, ManaSet,
+    Measure, Modification, Objects, Players, Taken, TargetSpec, Words,
 };
 use beryl_engine::CardTable;
 use serde::Serialize;
@@ -225,6 +225,9 @@ pub struct Instruction {
     /// A choice made without revealing it (CR 101.4a), which each player is asked.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub hidden: bool,
+    /// A counter a choice requires on an exiled card.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exile_counter: Option<String>,
     /// A dig's cards taken into the hand: a number, or `MayReveal` for "you may reveal one".
     #[serde(skip_serializing_if = "Option::is_none")]
     pub take: Option<Value>,
@@ -488,10 +491,27 @@ fn leaf(effect: &Effect, shape: &Shape) -> Instruction {
     };
     match *effect {
         Effect::Choose {
-            optional, hidden, ..
+            among,
+            optional,
+            hidden,
+            ..
         } => {
             out.optional = optional;
             out.hidden = hidden;
+            if let Objects::All {
+                zone: beryl_card::Zone::Exile,
+                filter,
+            } = among
+            {
+                let filters = match &filter {
+                    Filter::All(filters) => filters,
+                    filter => std::slice::from_ref(filter),
+                };
+                out.exile_counter = filters.iter().find_map(|filter| match filter {
+                    Filter::WithCounter(kind) => Some(variant(kind)),
+                    _ => None,
+                });
+            }
         }
         Effect::Dig {
             take,

@@ -119,6 +119,7 @@ mod sacrifice_mana;
 mod saga;
 mod search;
 mod search_zones;
+mod shadow;
 mod shared_zones;
 mod shroud;
 mod spell_costs;

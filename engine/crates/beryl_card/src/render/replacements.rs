@@ -71,7 +71,10 @@ impl Ctx {
             }
             (_, Rewrite::EnterAsCopy { of, except }) => vec![self.enter_as_copy(*of, except)],
             (Replaced::PutInto(&objects, zone), Rewrite::ToZone(instead)) => {
-                vec![self.replaced_put_into(objects, zone, instead)]
+                vec![self.replaced_put_into(objects, zone, instead, None)]
+            }
+            (Replaced::PutInto(&objects, zone), Rewrite::ToZoneWithCounter(instead, kind)) => {
+                vec![self.replaced_put_into(objects, zone, instead, Some(kind))]
             }
             (Replaced::Enters { objects, not_cast }, Rewrite::ToZone(instead)) => {
                 let what = with_article(
@@ -114,6 +117,7 @@ impl Ctx {
                 | Replaced::Counters { .. },
                 Rewrite::None
                 | Rewrite::ToZone(_)
+                | Rewrite::ToZoneWithCounter(..)
                 | Rewrite::MaySkipTurnToUntap
                 | Rewrite::Instead
                 | Rewrite::Dredge(_)
@@ -132,7 +136,13 @@ impl Ctx {
     }
 
     /// "If [objects] would be put into [zone] from anywhere, [instead]."
-    fn replaced_put_into(&mut self, objects: Filter, zone: Zone, instead: Zone) -> String {
+    fn replaced_put_into(
+        &mut self,
+        objects: Filter,
+        zone: Zone,
+        instead: Zone,
+        counter: Option<CounterKind>,
+    ) -> String {
         // A card (not a token) owned by an opponent is put into "an opponent's graveyard", as the Leylines say.
         let opponents_graveyard = zone == Zone::Graveyard
             && matches!(
@@ -141,6 +151,10 @@ impl Ctx {
                     | Filter::All(&[
                         Filter::Owned(&Players::EachOpponent),
                         Filter::Not(&Filter::Token)
+                    ])
+                    | Filter::All(&[
+                        Filter::Not(&Filter::Token),
+                        Filter::Owned(&Players::EachOpponent)
                     ])
             );
         let what = if objects == Filter::Any {
@@ -162,7 +176,13 @@ impl Ctx {
             | Zone::Nowhere
             | Zone::Merged) => with_article(zone_name(zone)),
         };
-        let instead = replacement_destination(instead);
+        let instead = match (instead, counter) {
+            (Zone::Exile, Some(kind)) => {
+                let counter = with_article(&format!("{} counter", kind.name()));
+                format!("instead exile it with {counter} on it")
+            }
+            (zone, _) => replacement_destination(zone),
+        };
         format!("if {what} would be put into {place} from anywhere, {instead}")
     }
 
@@ -355,6 +375,7 @@ impl Count {
             Rewrite::Plus(n) => Count::Plus(n),
             Rewrite::None
             | Rewrite::ToZone(_)
+            | Rewrite::ToZoneWithCounter(..)
             | Rewrite::EntersTapped
             | Rewrite::EntersPrepared
             | Rewrite::EntersTappedUnlessFewLands(_)

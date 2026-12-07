@@ -530,6 +530,13 @@ class Cards:
             i["kind"] in CHOICES_AS_TARGETS for i in self.instructions(card)
         ) or any(not i.get("optional") for i in self.hand_exile_choices(card))
 
+    def chooses_exiled_card_with_counter(self, card: str) -> bool:
+        """Whether an ability chooses a card whose exile counter makes it eligible."""
+        return any(
+            i["kind"] == "Choose" and i.get("exile_counter")
+            for i in self.instructions(card)
+        )
+
     def hand_exile_choices(self, card: str) -> Iterable[Json]:
         """The choices of cards from hand that the same ability exiles and links."""
         for ability in self.abilities(card):

@@ -3,8 +3,8 @@
 use std::cell::Cell;
 
 use beryl_engine::card::{
-    Ability, AbilityKind, CastingOption, Castings, CostPart, Face, FaceIx, Keywords, ObjectAbility,
-    Players, TriggerEvent, Types,
+    Ability, AbilityKind, Behavior, CastingOption, Castings, CostPart, Effect, Face, FaceIx,
+    Keywords, ObjectAbility, Objects, Players, TriggerEvent, Types,
 };
 use beryl_engine::filter::Filter;
 use beryl_engine::layout::Queue;
@@ -438,6 +438,11 @@ impl<L: Layout> Policy<'_, L> {
             };
         }
         let a = &self.t.def(card).face(o.face()).abilities[usize::from(i)];
+        if a.cost().parts().contains(&CostPart::SACRIFICE)
+            && let Some(worth) = self.exile_play_worth(slot, a)
+        {
+            return worth;
+        }
         if RESTRICTED && super::targets::return_cost_untap(a) {
             return self.untap_worth(slot, i, a);
         }
@@ -456,6 +461,57 @@ impl<L: Layout> Policy<'_, L> {
             None => 15,
         };
         self.worth_targeting(a, info.friendly(i), info.bounces(i), v, false)
+    }
+
+    /// Value the public card a self-sacrificing ability would let us play, less the
+    /// battlefield value we give up. An empty selection makes the activation worthless.
+    fn exile_play_worth(&self, source: L::Slot, ability: &Ability) -> Option<i32> {
+        let Behavior::Data(Effect::Sequence(
+            [
+                Effect::Choose {
+                    player: Players::You,
+                    among:
+                        Objects::All {
+                            zone: Zone::Exile,
+                            filter:
+                                Filter::All(
+                                    [
+                                        Filter::Owned(Players::EachOpponent),
+                                        Filter::WithCounter(kind),
+                                    ],
+                                ),
+                        },
+                    ..
+                },
+                Effect::PermitCast {
+                    player: Players::You,
+                    cards: Objects::Those,
+                    ..
+                },
+            ],
+        )) = ability.body()
+        else {
+            return None;
+        };
+        let best = self
+            .obs
+            .zone_owners(Zone::Exile)
+            .in_seat_order()
+            .filter(|&seat| seat != self.me)
+            .filter_map(|seat| {
+                self.obs
+                    .zone(ZoneKey::Of(seat, Zone::Exile))
+                    .filter(|slot| {
+                        self.obs.card(slot).is_some()
+                            && !beryl_engine::Number::is_zero(
+                                self.obs.shown().counters_of(slot, *kind),
+                            )
+                    })
+                    .max(|slot| self.value(slot))
+            })
+            .max()
+            .unwrap_or(0);
+        Some((best - self.value(source)).max(0))
     }
 
     /// How many untapped permanents of ours have a mana ability on their face up: about the
@@ -556,7 +612,9 @@ impl<L: Layout> Policy<'_, L> {
     /// flying can't be blocked except by creatures with flying and/or reach."
     pub(crate) fn evades(&self, attacker: L::Slot, blocker: L::Slot) -> bool {
         let has = |slot: L::Slot, k: Keywords| self.obs.derived(slot).keywords.intersects(k);
-        has(attacker, Keywords::FLYING) && !has(blocker, Keywords::FLYING.union(Keywords::REACH))
+        (has(attacker, Keywords::FLYING) && !has(blocker, Keywords::FLYING.union(Keywords::REACH)))
+            || (self.t.can(Capability::Shadow)
+                && has(attacker, Keywords::SHADOW) != has(blocker, Keywords::SHADOW))
     }
 
     /// Whether `by`'s power is at least the damage left to kill `slot`.

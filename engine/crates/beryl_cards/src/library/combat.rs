@@ -589,3 +589,27 @@ pub const ATTACK_COST: &[Scenario] = &[
             ME.tapped(names::ISLAND, 6),
         ]),
 ];
+
+/// Shadow prevents either creature from blocking the other if only one has shadow.
+pub const SHADOW: &[Scenario] = &[
+    Scenario::new("a shadow attacker gets past a creature without shadow")
+        .battlefield(P0, &[names::DAUTHI_MARAUDER])
+        .battlefield(P1, &[GROUND])
+        .actions(&[
+            advance_to(1, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.attacks_with(names::DAUTHI_MARAUDER),
+            advance_to(1, TurnStep::PostcombatMain),
+            THEM.life(17),
+        ]),
+    Scenario::new("a shadow creature cannot block a creature without shadow")
+        .battlefield(P0, &[GROUND])
+        .battlefield(P1, &[names::DAUTHI_MARAUDER])
+        .actions(&[
+            advance_to(1, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.attacks_with(GROUND),
+            advance_to(1, TurnStep::PostcombatMain),
+            THEM.life(18),
+        ]),
+];
