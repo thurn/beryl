@@ -21,6 +21,7 @@ mod overlay;
 pub mod pace;
 mod rollout;
 pub mod stop;
+mod trees;
 mod values;
 mod wide;
 

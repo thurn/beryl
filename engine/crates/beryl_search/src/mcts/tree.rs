@@ -1,15 +1,15 @@
 //! One tree of the search: its nodes, and growing it by iterations.
 
 use beryl_engine::rng::SplitMix64;
-use beryl_engine::state::{Affects, Duration, Payload};
 use beryl_engine::{
     Choice, Decision, GameTable, Large, Layout, Observation, Outcome, Profile, Replay, Scratch,
-    Seat, SlotId, State, Step, Stops, apply, next, observe,
+    Seat, State, Step, Stops, apply, next,
 };
 use std::sync::atomic::Ordering;
 
 use super::{EXPLORATION, ROLLOUTS, Sight};
 use crate::rollout::{RolloutPolicy, rollout};
+use crate::trees::{advance_fixed_world, deal};
 use crate::wide::{charge, ran_out, widened};
 
 /// One decision in a tree. Its children, one per candidate, are contiguous in the arena.
@@ -59,15 +59,7 @@ impl<L: Layout> Tree<L> {
         seed: u64,
     ) -> Self {
         let mut rng = SplitMix64::new(seed);
-        let state = match sight {
-            Sight::Omniscient => {
-                let mut s = obs.unmasked_root().clone();
-                s.reseed(rng.next_u64());
-                s
-            }
-            Sight::Hidden => obs.determinize(t, &mut rng),
-            Sight::Hands => obs.determinize_libraries(t, &mut rng),
-        };
+        let state = deal(t, sight, obs, &mut rng);
         let mut tree = Tree {
             nodes: vec![Node::new(d.decider)],
             root: 0,
@@ -124,16 +116,9 @@ impl<L: Layout> Tree<L> {
         d: &Decision<L>,
     ) -> bool {
         let child = self.nodes[self.root as usize].first + u32::from(c.0);
-        let mut s = self.state.clone();
-        self.x.counts.copied();
-        apply(&mut s, t, &mut self.x, &mut Replay, c);
-        smart(&mut s);
-        if next(&mut s, t, &mut self.x, &mut Replay) != Step::Decide(d.clone()) {
+        let Some(s) = advance_fixed_world(&self.state, t, &mut self.x, c, obs, d) else {
             return false;
-        }
-        if !shows_the_same(observe(&s, t, &mut self.x, d.decider), obs) {
-            return false;
-        }
+        };
         self.state = s;
         self.root = child;
         true
@@ -269,32 +254,6 @@ impl<L: Layout> Tree<L> {
         }
         best.0
     }
-}
-
-/// Whether two views of a game show the same: the turn, the players, the stack, the
-/// waiting triggers, the effects no object shows and every slot's object as far as the
-/// viewer knows it.
-pub(crate) fn shows_the_same<L: Layout>(a: Observation<'_, L>, b: Observation<'_, L>) -> bool {
-    a.turn() == b.turn()
-        && Seat::BOTH.iter().all(|&p| a.player(p) == b.player(p))
-        && a.stack() == b.stack()
-        && a.triggers() == b.triggers()
-        && unshown_effects(a).eq(unshown_effects(b))
-        && L::Slot::all()
-            .all(|slot| a.knows(slot) == b.knows(slot) && a.object(slot) == b.object(slot))
-}
-
-/// The continuous effects that show on no object: a permission to cast a card, the terms
-/// a spell was cast on, a rule changed for a player. Each as what it does to what for how
-/// long, and not when it began or what began it, which two games that show the same may
-/// differ in.
-fn unshown_effects<L: Layout>(
-    o: Observation<'_, L>,
-) -> impl Iterator<Item = (Affects<L>, Payload<L>, Duration)> {
-    o.effects()
-        .iter()
-        .filter(|e| !matches!(e.payload, Payload::Layer(_)))
-        .map(|e| (e.affected, e.payload, e.duration))
 }
 
 /// The profile below a tree's root. The root decision was offered under the game's profile;

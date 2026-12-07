@@ -31,20 +31,20 @@
 
 mod tree;
 
-use beryl_engine::{Large, Layout, SlotId, Small};
+use beryl_engine::{Large, Layout, Small};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Barrier, Mutex};
 use std::thread;
 
-use beryl_engine::rng::SplitMix64;
-use beryl_engine::{Candidates, Choice, Decision, DecisionKind, GameTable, Observation, Opt};
+use beryl_engine::{Choice, Decision, GameTable, Observation, Opt};
 
 use crate::rollout::RolloutPolicy;
+use crate::trees::{Kept, decision_seeds, passes_own_stack};
 use crate::{Agent, AgentDecision, Widen};
 
 use tree::Tree;
-pub(crate) use tree::{shows_the_same, smart};
+pub(crate) use tree::smart;
 
 /// What a search may spend on one decision. Iterations, not time, so a seed reproduces a move
 /// on any machine.
@@ -177,20 +177,8 @@ pub struct Mcts<L: Layout = Small> {
     /// The next decision's index among the agent's own.
     decision: AgentDecision,
     /// The last decision's trees, while its chosen child may root the next one's.
-    kept: Option<Kept<L>>,
+    kept: Option<Kept<L, Tree<L>>>,
     last: Option<Search>,
-}
-
-/// The trees of a decision just answered, and what reusing them for the next one requires.
-#[derive(Debug)]
-struct Kept<L: Layout> {
-    trees: Vec<Tree<L>>,
-    chain: AgentDecision,
-    choice: Choice,
-    /// Each slot's incarnation, and whether the deciding player knew its card, then.
-    seen: Vec<(u16, bool)>,
-    /// The card the choice names, which it may move: the spell cast, the land played.
-    moves: Option<L::Slot>,
 }
 
 impl<L: Layout> Mcts<L> {
@@ -235,14 +223,7 @@ impl<L: Layout> Mcts<L> {
         d: &Decision<L>,
         decision: AgentDecision,
     ) -> Vec<Tree<L>> {
-        // The `decision`th output of the agent's stream, computed directly.
-        let mut seeds = SplitMix64::new(
-            SplitMix64::new(
-                self.seed
-                    .wrapping_add(u64::from(decision.0).wrapping_mul(0x9E37_79B9_7F4A_7C15)),
-            )
-            .next_u64(),
-        );
+        let mut seeds = decision_seeds(self.seed, decision);
         (0..self.budget.trees.max(1))
             .map(|_| Tree::new(&self.table, self.sight, obs, d, seeds.next_u64()))
             .collect()
@@ -295,37 +276,13 @@ impl<L: Layout> Mcts<L> {
     /// hand.
     fn descend(
         &self,
-        kept: Kept<L>,
+        kept: Kept<L, Tree<L>>,
         obs: Observation<'_, L>,
         d: &Decision<L>,
-    ) -> Option<Vec<Tree<L>>> {
-        // CR 400.7: "An object that moves from one zone to another becomes a new object
-        // with no memory of, or relation to, its previous existence", so a new incarnation is
-        // a zone change.
-        for (slot, &(incarnation, knew)) in L::Slot::all().zip(&kept.seen) {
-            let now = obs.object(slot).incarnation();
-            if obs.knows(slot) != knew || (now != incarnation && kept.moves != Some(slot)) {
-                return None;
-            }
-        }
-        let mut trees = kept.trees;
-        for tree in &mut trees {
-            if !tree.descend(&self.table, kept.choice, obs, d) {
-                return None;
-            }
-        }
-        Some(trees)
-    }
-
-    /// Whether `d` is priority with the player's own spell or ability on top of the stack,
-    /// which they pass unsearched. Over 400 expert mirror games that was 27 of 159
-    /// decisions per seat a game, and the expert never acted there.
-    fn passes(obs: Observation<'_, L>, d: &Decision<L>) -> bool {
-        d.kind == DecisionKind::Priority
-            && obs
-                .stack()
-                .last()
-                .is_some_and(|e| e.controller() == d.player)
+    ) -> Option<(Vec<Tree<L>>, AgentDecision)> {
+        kept.descend(obs, |tree, choice| {
+            tree.descend(&self.table, choice, obs, d)
+        })
     }
 }
 
@@ -364,15 +321,13 @@ impl<L: Layout> Agent<L> for Mcts<L> {
         if d.len() < 2 || d.prompt.orders_library_bottom() {
             return Choice(0);
         }
-        if Self::passes(obs, d) {
+        if passes_own_stack(obs, d) {
             debug_assert_eq!(d.candidates.option(Choice(0)), Some(Opt::Pass));
             return Choice(0);
         }
-        let chain = kept.as_ref().map(|k| k.chain);
-        let (mut trees, chain) = match kept.and_then(|k| self.descend(k, obs, d)) {
-            Some(trees) => (trees, chain.expect("kept trees")),
-            None => (self.plant(obs, d, decision), decision),
-        };
+        let (mut trees, chain) = kept
+            .and_then(|k| self.descend(k, obs, d))
+            .unwrap_or_else(|| (self.plant(obs, d, decision), decision));
         let inherited = trees.iter().map(Tree::visits).sum();
         let before: u64 = trees.iter().map(Tree::steps).sum();
         let rollouts = self.grow(&mut trees, true);
@@ -398,15 +353,7 @@ impl<L: Layout> Agent<L> for Mcts<L> {
             turn: None,
         });
         if trees.iter().all(|tree| tree.expanded(choice)) {
-            self.kept = Some(Kept {
-                trees,
-                chain,
-                choice,
-                seen: L::Slot::all()
-                    .map(|slot| (obs.object(slot).incarnation(), obs.knows(slot)))
-                    .collect(),
-                moves: names(d, choice),
-            });
+            self.kept = Some(Kept::new(trees, chain, choice, obs, d));
         }
         choice
     }
@@ -418,7 +365,7 @@ impl<L: Layout> Agent<L> for Mcts<L> {
     /// The next decision, unless this agent keeps trees the next may reuse, then the
     /// decision whose fresh search planted them, re-searched from there.
     fn resume_point(&self) -> Option<AgentDecision> {
-        Some(self.kept.as_ref().map_or(self.decision, |k| k.chain))
+        Some(self.kept.as_ref().map_or(self.decision, Kept::chain))
     }
 }
 
@@ -562,21 +509,6 @@ where
     sums.into_iter()
         .map(|(sum, count)| (count > 0).then(|| sum / f64::from(count)))
         .collect()
-}
-
-/// The card a choice names, which answering it may move: the card cast, the land played,
-/// the source activated (a cost may sacrifice it), the object picked.
-fn names<L: Layout>(d: &Decision<L>, c: Choice) -> Option<L::Slot> {
-    match d.candidates {
-        Candidates::Objects(_) => d.candidates.object(c),
-        Candidates::Options(_) | Candidates::Catalog(_) => match d.candidates.option(c)? {
-            Opt::Cast { slot, .. }
-            | Opt::PlayLand(slot)
-            | Opt::Activate { slot, .. }
-            | Opt::Object(slot) => Some(slot),
-            _ => None,
-        },
-    }
 }
 
 #[cfg(test)]

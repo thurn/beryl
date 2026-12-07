@@ -59,8 +59,9 @@ use beryl_engine::{
 
 use crate::combat;
 use crate::eval::evaluate;
-use crate::mcts::{shows_the_same, smart};
+use crate::mcts::smart;
 use crate::rollout::{RolloutPolicy, Rules, Softmax, soft_rollout, soft_rollout_to};
+use crate::trees::{Kept, advance_fixed_world, deal, decision_seeds, passes_own_stack};
 use crate::values::Knowledge;
 use crate::{Agent, AgentDecision, ExpertAgent, Search, Sight, Widen};
 
@@ -549,20 +550,8 @@ pub struct LongSearch<L: Layout = Small> {
     seed: u64,
     /// The next decision's index among the agent's own.
     decision: AgentDecision,
-    kept: Option<Kept<L>>,
+    kept: Option<Kept<L, Tree<L>>>,
     last: Option<Search>,
-}
-
-/// The trees of a decision just answered, while the next may reuse them.
-#[derive(Debug)]
-struct Kept<L: Layout> {
-    trees: Vec<Tree<L>>,
-    chain: AgentDecision,
-    choice: Choice,
-    /// Each slot's incarnation, and whether the deciding player knew its card, then.
-    seen: Vec<(u16, bool)>,
-    /// The card the choice names, which it may move.
-    moves: Option<L::Slot>,
 }
 
 impl<L: Layout> LongSearch<L> {
@@ -601,13 +590,7 @@ impl<L: Layout> LongSearch<L> {
         d: &Decision<L>,
         decision: AgentDecision,
     ) -> Vec<Tree<L>> {
-        let mut seeds = SplitMix64::new(
-            SplitMix64::new(
-                self.seed
-                    .wrapping_add(u64::from(decision.0).wrapping_mul(0x9E37_79B9_7F4A_7C15)),
-            )
-            .next_u64(),
-        );
+        let mut seeds = decision_seeds(self.seed, decision);
         let (n, resample) = match self.settings.family.method {
             Method::Pimc { worlds } => (worlds, false),
             Method::Ismcts { trees } => (trees, true),
@@ -634,28 +617,13 @@ impl<L: Layout> LongSearch<L> {
     /// a fixed world, it reached `d` straight from that child showing what the game shows.
     fn descend(
         &self,
-        kept: Kept<L>,
+        kept: Kept<L, Tree<L>>,
         obs: Observation<'_, L>,
         d: &Decision<L>,
-    ) -> Option<Vec<Tree<L>>> {
-        // CR 400.7: "An object that moves from one zone to another becomes a new object
-        // with no memory of, or relation to, its previous existence", so a new incarnation is
-        // a zone change.
-        for (slot, &(incarnation, knew)) in L::Slot::all().zip(&kept.seen) {
-            let o = obs.object(slot);
-            if obs.knows(slot) != knew
-                || (o.incarnation() != incarnation && kept.moves != Some(slot))
-            {
-                return None;
-            }
-        }
-        let mut trees = kept.trees;
-        for tree in &mut trees {
-            if !tree.descend(&self.table, kept.choice, obs, d) {
-                return None;
-            }
-        }
-        Some(trees)
+    ) -> Option<(Vec<Tree<L>>, AgentDecision)> {
+        kept.descend(obs, |tree, choice| {
+            tree.descend(&self.table, choice, obs, d)
+        })
     }
 
     /// Grows `trees` on decision `d` to the budget, in rounds, until the leader is settled.
@@ -1069,20 +1037,6 @@ fn totals<L: Layout>(trees: &[Tree<L>]) -> (Vec<u32>, Vec<f64>) {
     (visits, rewards)
 }
 
-/// The card a choice names, which answering it may move.
-fn names<L: Layout>(d: &Decision<L>, c: Choice) -> Option<L::Slot> {
-    match d.candidates {
-        Candidates::Objects(_) => d.candidates.object(c),
-        Candidates::Options(_) | Candidates::Catalog(_) => match d.candidates.option(c)? {
-            Opt::Cast { slot, .. }
-            | Opt::PlayLand(slot)
-            | Opt::Activate { slot, .. }
-            | Opt::Object(slot) => Some(slot),
-            _ => None,
-        },
-    }
-}
-
 /// The same search in [`Large`], at the same place among its own decisions. The trees it kept
 /// hold `Small` states, so they are dropped: its next search plants fresh ones.
 impl Widen for LongSearch<Small> {
@@ -1153,12 +1107,7 @@ impl<L: Layout> LongSearch<L> {
         {
             return self.root().choose(&self.table, obs, d);
         }
-        if d.kind == DecisionKind::Priority
-            && obs
-                .stack()
-                .last()
-                .is_some_and(|e| e.controller() == d.player)
-        {
+        if passes_own_stack(obs, d) {
             return Choice(0);
         }
         let method = self.settings.family.method;
@@ -1169,11 +1118,9 @@ impl<L: Layout> LongSearch<L> {
         {
             return self.choose_turn(obs, d, decision, capture);
         }
-        let chain = kept.as_ref().map(|k| k.chain);
-        let (mut trees, chain) = match kept.and_then(|k| self.descend(k, obs, d)) {
-            Some(trees) => (trees, chain.expect("kept trees")),
-            None => (self.plant(obs, d, decision), decision),
-        };
+        let (mut trees, chain) = kept
+            .and_then(|k| self.descend(k, obs, d))
+            .unwrap_or_else(|| (self.plant(obs, d, decision), decision));
         let inherited = trees.iter().map(Tree::visits).sum();
         // The default answers from the player's observation, independently of the search trees.
         let options = self.settings.family.options;
@@ -1219,15 +1166,7 @@ impl<L: Layout> LongSearch<L> {
             turn: None,
         });
         if trees.iter().all(|tree| tree.expanded(choice)) {
-            self.kept = Some(Kept {
-                trees,
-                chain,
-                choice,
-                seen: L::Slot::all()
-                    .map(|slot| (obs.object(slot).incarnation(), obs.knows(slot)))
-                    .collect(),
-                moves: names(d, choice),
-            });
+            self.kept = Some(Kept::new(trees, chain, choice, obs, d));
         }
         choice
     }
@@ -1257,7 +1196,7 @@ impl<L: Layout> Agent<L> for LongSearch<L> {
             // Match replay must rebuild the combat plan, the expert's included.
             return Some(AgentDecision(0));
         }
-        Some(self.kept.as_ref().map_or(self.decision, |k| k.chain))
+        Some(self.kept.as_ref().map_or(self.decision, Kept::chain))
     }
 }
 
@@ -1438,16 +1377,10 @@ impl<L: Layout> Tree<L> {
             }
             self.state = obs.unmasked_root().clone();
         } else {
-            let mut s = self.state.clone();
-            self.x.counts.copied();
-            apply(&mut s, t, &mut self.x, &mut Replay, c);
-            smart(&mut s);
-            if next(&mut s, t, &mut self.x, &mut Replay) != Step::Decide(d.clone()) {
+            let Some(s) = advance_fixed_world(&self.state, t, &mut self.x, c, obs, d) else {
                 return false;
-            }
-            if !shows_the_same(observe(&s, t, &mut self.x, d.decider), obs)
-                || !self.keeps_to(&s, obs.unmasked_root())
-            {
+            };
+            if !self.keeps_to(&s, obs.unmasked_root()) {
                 return false;
             }
             self.state = s;
@@ -1786,23 +1719,6 @@ impl Scoring<'_> {
                     discounted(evaluate(s, policy.values()), turns(s), self.bonus)
                 }
             },
-        }
-    }
-}
-
-fn deal<L: Layout>(
-    t: &GameTable,
-    sight: Sight,
-    obs: Observation<'_, L>,
-    rng: &mut SplitMix64,
-) -> State<L> {
-    match sight {
-        Sight::Hidden => obs.determinize(t, rng),
-        Sight::Hands => obs.determinize_libraries(t, rng),
-        Sight::Omniscient => {
-            let mut s = obs.unmasked_root().clone();
-            s.reseed(rng.next_u64());
-            s
         }
     }
 }
