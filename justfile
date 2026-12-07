@@ -288,7 +288,7 @@ review *args:
       RUSTFLAGS="{{ search_cpu }}" {{ low }} cargo run --quiet --profile search --manifest-path "$manifest" -p beryl_cli_main -- review "$@"; \
     else \
       target="${CARGO_TARGET_DIR:-${manifest%/*}/target}"; \
-      cargo build --locked --quiet --manifest-path "$manifest" --target-dir "$target" --profile test --workspace --exclude beryl_link_iroh --lib --bin beryl_cli; \
+      cargo build --locked --quiet --manifest-path "$manifest" --target-dir "$target" --profile test -p beryl_cli_main -p beryl_cards -p beryl_workspace_hack --lib --bin beryl_cli; \
       binary="$target/debug/beryl_cli"; \
       if [ -f "$binary.exe" ]; then binary="$binary.exe"; fi; \
       exec "$binary" review "$@"; \

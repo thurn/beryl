@@ -114,8 +114,21 @@ RUN_TARGET: Path = (
 # has a check family of its own (`iroh` in ignite/checks/rest.toml).
 NIGHTLY_PACKAGE = "beryl_link_iroh"
 
-# What the Rust test and CLI builds name: the whole workspace but [`NIGHTLY_PACKAGE`].
+# What the Rust test builds name: the whole workspace but [`NIGHTLY_PACKAGE`].
 BUILD_SCOPE: list[str] = ["--workspace", "--exclude", NIGHTLY_PACKAGE]
+
+# What the CLI and scenario binary builds name: the two binary packages plus `beryl_workspace_hack`
+# so shared external dependencies resolve with the same features as [`BUILD_SCOPE`] without
+# compiling unrelated workspace libraries (`beryl_art`, `beryl_bench`, `beryl_exhaust`,
+# `beryl_net`, `beryl_shell`, `beryl_test_files`).
+CLI_SCOPE: list[str] = [
+    "-p",
+    "beryl_cli_main",
+    "-p",
+    "beryl_cards",
+    "-p",
+    "beryl_workspace_hack",
+]
 
 # The command that builds the binaries the checks run: `beryl_cli` for the script checks, the
 # fixture recordings of the browser checks and the spec pages, and `beryl_scenario` for the
@@ -125,7 +138,7 @@ BUILD_SCOPE: list[str] = ["--workspace", "--exclude", NIGHTLY_PACKAGE]
 # so `cargo build -p beryl_cli` compiled the rules, the engine, every card crate and the CLI a
 # second time, in the `dev` profile, while the other steps waited on Cargo's lock on the target
 # directory. In the old fast check on 2026-11-14 and 15, 69 of 176 rust:clippy runs were killed at
-# the 180 s limit while waiting on that lock. Built over [`BUILD_SCOPE`] in the `test` profile,
+# the 180 s limit while waiting on that lock. Built over [`CLI_SCOPE`] in the `test` profile,
 # whichever of the two runs second compiles nothing the first did: after edits to beryl_kernel
 # and beryl_table and the tests step's build, this command only linked the CLI, in 2 s. The
 # binaries land in target/debug. tools/tests/test_cli_build.py keeps the features the same.
@@ -136,7 +149,7 @@ CLI_BUILD: list[str] = [
     "--quiet",
     "--profile",
     "test",
-    *BUILD_SCOPE,
+    *CLI_SCOPE,
     # With the libraries named too, Cargo hashes them as `cargo test` does; with `--bin` alone,
     # beryl_kernel, beryl_table, beryl_rules and beryl_engine still compiled a second time.
     "--lib",

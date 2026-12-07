@@ -182,16 +182,14 @@ def test_every_crate_input_names_a_workspace_package() -> None:
     so each would be `incomplete` forever. Cargo package names may use `-` where the
     directory uses `_`."""
     packages: set[str] = set()
-    for lock in (
-        REPO / "engine" / "Cargo.lock",
-        REPO / "client" / "Cargo.lock",
-        REPO / "ignite" / "Cargo.lock",
+    for manifest_path in (
+        REPO / "engine" / "Cargo.toml",
+        REPO / "Cargo.toml",
+        REPO / "ignite" / "Cargo.toml",
     ):
-        if "target" in lock.relative_to(REPO).parts:
-            continue
         out = subprocess.run(
             ["cargo", "metadata", "--format-version", "1", "--no-deps"]
-            + ["--manifest-path", str(lock.with_name("Cargo.toml"))],
+            + ["--manifest-path", str(manifest_path)],
             capture_output=True,
             text=True,
             check=True,
@@ -202,9 +200,23 @@ def test_every_crate_input_names_a_workspace_package() -> None:
         parsed = tomllib.loads(manifest.read_text())
         for table in ("family", "product"):
             for entry in parsed.get(table, {}).values():
-                named.update(
-                    p.removeprefix("crate:")
-                    for p in entry.get("inputs", [])
-                    if p.startswith("crate:")
-                )
+                for p in entry.get("inputs", []):
+                    if p.startswith("crate:"):
+                        named.add(p.removeprefix("crate:"))
+                    elif p.startswith("crate-lib:"):
+                        named.add(p.removeprefix("crate-lib:"))
     assert named - packages == set()
+
+
+def test_engine_bins_uses_crate_lib_and_omits_non_compile_inputs() -> None:
+    """`engine-bins` compiles only libraries and binaries, never test targets or runtime-only
+    decks, so its inputs use `crate-lib:` and exclude test/runtime-only data files."""
+    manifest = tomllib.loads((REPO / "ignite" / "checks" / "rust.toml").read_text())
+    inputs = manifest["product"]["engine-bins"]["inputs"]
+    assert not [p for p in inputs if p.startswith("crate:")]
+    assert "crate-lib:beryl_cli_main" in inputs
+    assert "crate-lib:beryl_cards" in inputs
+    assert "crate-lib:beryl_workspace_hack" in inputs
+    assert "data/table-commands.json" not in inputs
+    assert "docs/sample-decks/**" not in inputs
+    assert "data/deck-printings.csv" in inputs

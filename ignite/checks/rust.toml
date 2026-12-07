@@ -292,31 +292,33 @@ outputs = ["engine/target/clippy"]
 # The command-line tool `beryl_cli`, which the script and oracle checks run, and `beryl_scenario`,
 # which dumps the oracle scenarios and renders the cards' rules text, in one Cargo invocation.
 # Two products with one command each took two build leases and two Cargo runs over the same
-# workspace and `engine/target` whenever a run needed both binaries. Built over the whole
-# workspace's libraries in the `test` profile, as the test binaries are, so that neither build
-# compiles a library the other did (tools/src/beryl_tools/paths.py, `CLI_BUILD`, says why): with
-# `--bin` alone, beryl_kernel, beryl_table, beryl_rules and beryl_engine compiled a second time.
+# workspace and `engine/target` whenever a run needed both binaries. Built over the two binary
+# packages plus `beryl_workspace_hack` in the `test` profile, as the test binaries are, so that
+# neither build compiles a library the other did (tools/src/beryl_tools/paths.py, `CLI_BUILD`,
+# says why) while skipping unrelated workspace libraries (`beryl_art`, `beryl_bench`,
+# `beryl_exhaust`, `beryl_net`, `beryl_shell`, `beryl_test_files`).
 # tools/tests/test_cli_build.py fails if a dev-dependency turns on a feature that no normal
-# dependency does, which would split the two builds again. The binaries land in
-# engine/target/debug. The `test` profile builds at opt-level 1 (engine/Cargo.toml): an
-# unoptimized `beryl_scenario` took 48 s to dump the scenarios, against 4.5 s.
+# dependency does, which would split the two builds again. Inputs use `crate-lib:` so edits to
+# integration tests, benches, examples, or dev-dependencies do not invalidate the binaries.
+# The binaries land in engine/target/debug. The `test` profile builds the hot engine and scenario
+# crates at opt-level 1 (engine/Cargo.toml): an unoptimized `beryl_scenario` took 48 s to dump
+# the scenarios, against 4.5 s.
 [product.engine-bins]
-build = "cargo build --locked --quiet --profile test --workspace --exclude beryl_link_iroh --lib --bin beryl_cli --bin beryl_scenario"
+build = "cargo build --locked --quiet --profile test -p beryl_cli_main -p beryl_cards -p beryl_workspace_hack --lib --bin beryl_cli --bin beryl_scenario"
 dir = "engine"
 inputs = [
-  "crate:beryl_cli_main",
-  "crate:beryl_cards", # Owns the dump binary and supplies the card and rules-library scenarios.
-  "crate:beryl_scenario",
-  "crate:beryl_protocol",
-  "crate:beryl_workspace_hack",
+  "crate-lib:beryl_cli_main",
+  "crate-lib:beryl_cards", # Owns the dump binary and supplies the card and rules-library scenarios.
+  "crate-lib:beryl_scenario",
+  "crate-lib:beryl_protocol",
+  "crate-lib:beryl_workspace_hack",
   "engine/Cargo.toml",
   "data/card-store.tsv",
   "data/catalogs.json",
-  "data/table-commands.json",
+  "data/deck-printings.csv",
   "data/save-breaks.json",
   "data/ui-conventions.json",
   "data/words/**",
-  "docs/sample-decks/**",
   "data/set-groups.json",
   "engine/crates/beryl_link/src/wire/envelope.rs",
 ]

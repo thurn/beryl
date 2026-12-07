@@ -64,12 +64,14 @@ def test_the_cli_builds_over_the_tests_steps_packages_in_its_profile() -> None:
         "test"
     ]
     assert profile["opt-level"] == 0
-    assert profile["build-override"]["debug"] == profile["debug"]
+    assert profile["build-override"]["opt-level"] == 0
+    assert profile["build-override"]["debug"] == 0
     packages = profile["package"]
     for name in ("*", "beryl_card_build", "beryl_card_store"):
         assert (
             packages[name]["opt-level"] == profile["build-override"]["opt-level"]
         ), name
+        assert packages[name]["debug"] == profile["build-override"]["debug"], name
     for name in (
         "beryl_card",
         "beryl_cards",
@@ -83,7 +85,7 @@ def test_the_cli_builds_over_the_tests_steps_packages_in_its_profile() -> None:
     ):
         assert packages[name]["opt-level"] == 1, name
     for label, command in cli_commands().items():
-        assert package_selection(command) == paths.BUILD_SCOPE, label
+        assert package_selection(command) == paths.CLI_SCOPE, label
         assert command[command.index("--profile") + 1] == "test", label
         assert "--lib" in command, label
         if label == "engine-bins":

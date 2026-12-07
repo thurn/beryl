@@ -52,25 +52,27 @@ panic = "abort"
 codegen-units = 1
 
 # `cargo test` (the rust lane's tests step, `just test-rust`) defaults to opt-level 0 for
-# workspace crates and test binaries, while keeping third-party dependencies, build scripts,
-# and the core engine, search, card, protocol, and scenario crates (`beryl_card`,
-# `beryl_card_build`, `beryl_card_store`, `beryl_cards`, `beryl_kernel`, `beryl_messages`,
-# `beryl_protocol`, `beryl_rules`, `beryl_scenario`, `beryl_search`, `beryl_search_frozen`)
-# at opt-level 1.
+# workspace crates, test binaries, build scripts, proc-macros, and third-party dependencies,
+# while keeping the hot engine, search, card, protocol, and scenario crates (`beryl_card`,
+# `beryl_cards`, `beryl_kernel`, `beryl_messages`, `beryl_protocol`, `beryl_rules`,
+# `beryl_scenario`, `beryl_search`, `beryl_search_frozen`) at opt-level 1.
 # Compiling all workspace test binaries at opt-level 1 spent ~385 CPU-hours/week in `rust-tests`
 # builds (74.6% in workspace test binaries, ~163 CPU-hours/week in upper-layer crates such as
 # `beryl_session`, `beryl_table_session`, `beryl_cli`, `beryl_table`, `beryl_protocol`, and
 # `beryl_bench`), while running all `rust` tests spent 43.3 CPU-hours/week.
 # Keeping the hot engine, search, protocol, and scenario crates at opt-level 1 preserves fast
 # test execution, `beryl_cli script-check`, `beryl_scenario dump`, and `oracle` runs, while
-# cutting compile CPU on upper-layer crates and their test binaries. Debug assertions and
-# overflow checks stay on, as `dev` has them.
+# cutting compile CPU on upper-layer crates, build scripts, and third-party dependencies.
+# `beryl_search_frozen` stays at opt-level 1 because it monomorphizes the same generic
+# `beryl_rules::<Small>` symbols as `beryl_search`: compiling it at opt-level 0 lets the
+# linker pick its unoptimized weak symbols for `beryl_search` tests, slowing them 5.5x.
+# Debug assertions and overflow checks stay on, as `dev` has them.
 # `lto = "off"` turns off the ThinLTO that Cargo otherwise runs across a crate's own codegen units
-# at opt-level 1. Line tables still give file and line in backtraces (matching the client
-# workspace's root `Cargo.toml` and .cargo/config.toml), while keeping engine/target/debug under
-# half the size of full DWARF so trees that build both engine and client stay under their build
-# ceiling. On Linux, Cargo's default `split-debuginfo` is `off`, which copied per-crate DWARF
-# into every test binary; with `unpacked` (and zstd debug-section compression in
+# at opt-level 1. Line tables still give file and line in backtraces for workspace crates
+# (matching the client workspace's root `Cargo.toml` and .cargo/config.toml), while build scripts
+# and third-party dependencies omit debuginfo (`debug = 0`) to cut compile CPU and shrink
+# `engine/target/debug`. On Linux, Cargo's default `split-debuginfo` is `off`, which copied
+# per-crate DWARF into every test binary; with `unpacked` (and zstd debug-section compression in
 # `.cargo/config.toml`), `engine/target/debug/deps` on cygnus dropped from 6.3 GB to 3.3 GB
 # (84 test binaries from 5.42 GB to 2.01 GB plus 0.29 GB of `.dwo` files) and a cold `rust-tests`
 # build dropped from 372 s to 300 s.
@@ -85,19 +87,21 @@ split-debuginfo = "unpacked"
 # same optimization and debug info for both roles so Cargo can reuse the libraries
 # and every crate that depends on them.
 [profile.test.build-override]
-opt-level = 1
-debug = "line-tables-only"
-split-debuginfo = "unpacked"
+opt-level = 0
+debug = 0
 
 [profile.test.package."*"]
-opt-level = 1
+opt-level = 0
+debug = 0
 
 [profile.test.package.beryl_card]
 opt-level = 1
 [profile.test.package.beryl_card_build]
-opt-level = 1
+opt-level = 0
+debug = 0
 [profile.test.package.beryl_card_store]
-opt-level = 1
+opt-level = 0
+debug = 0
 [profile.test.package.beryl_cards]
 opt-level = 1
 [profile.test.package.beryl_kernel]
