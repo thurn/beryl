@@ -531,7 +531,7 @@ def test_the_count_gate_folder_is_where_a_containers_gate_builds(
     assert outside["stamps"] == [cloud_pack.GATE_STAMP]
     folder = f"$HOME/{cloud_pack.GATE_HOME}"
     assert f"CARGO_TARGET_DIR={folder} " in script
-    assert f'$(cat {folder}/{cloud_pack.GATE_STAMP} 2>/dev/null)' in script
+    assert f"$(cat {folder}/{cloud_pack.GATE_STAMP} 2>/dev/null)" in script
 
 
 def test_the_count_gate_build_is_the_one_a_landing_runs() -> None:
