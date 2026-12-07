@@ -3,9 +3,6 @@
     "client:curate/surveil-reorders-both-kept-cards-before-drawing-ask-2/you/375x647/@150": {
       "text-fits": 2
     },
-    "client:dismember/paid-with-mana-0/you/375x647/@150": {
-      "text-fits": 2
-    },
     "client:kaito-bane-of-nightmares/ninjutsu-attacks-the-planeswalker-the-returned-creature-attacked/you/375x647/@150": {
       "text-overlap": 1
     },
@@ -32,9 +29,6 @@
     },
     "client:story/game_hud/cycling-unavailable-cast-ways-phone/you/375x647/@150": {
       "text-overlap": 6
-    },
-    "client:surgical-extraction/exiles-the-cards-in-all-three-zones-0/you/375x647/@150": {
-      "text-fits": 1
     },
     "client:table-auto-tap-preview/you/375x647/@150": {
       "text-fits": 1

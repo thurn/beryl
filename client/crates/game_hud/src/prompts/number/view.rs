@@ -154,12 +154,13 @@ fn cost_row(symbols: &[CostSymbol]) -> Controls {
             };
             let mut element = button(&shown)
                 .name(&format!("Phyrexian symbol {phyrexian}"))
-                .width(size::ICON_BUTTON)
-                .height(size::ICON_BUTTON)
+                .min_width(size::ICON_BUTTON)
+                .min_height(size::ICON_BUTTON)
                 .selected(paid.life)
                 .enabled(paid.enabled);
             element.style.text = type_style::TITLE;
-            element.style.min_width = Some(size::ICON_BUTTON);
+            element.style.width = None;
+            element.style.height = None;
             element.style.padding = [0.0; 4];
             match u16::try_from(i) {
                 Ok(index) if paid.enabled => {
