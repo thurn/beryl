@@ -107,11 +107,16 @@ fn ticket(conn: &mut Connection, title: &str, labels: &[&str], file_named: &str)
 }
 
 fn set_cloud(conn: &mut Connection, enabled: bool, max_sessions: u32) {
+    set_cloud_policy(conn, enabled, max_sessions, 0);
+}
+
+fn set_cloud_policy(conn: &mut Connection, enabled: bool, max_sessions: u32, codex_sessions: u32) {
     let mut settings = hub::fleet_settings::settings(conn).unwrap();
     let version = settings.version;
     settings.cloud = Some(CloudPolicy {
         enabled,
         max_sessions,
+        codex_sessions,
     });
     hub::fleet_settings::put(conn, version, settings, "operator", start()).unwrap();
 }
@@ -831,6 +836,8 @@ fn ordinary_cloud_dispatch_stays_claudes_when_the_launcher_offers_codex() {
     assert_eq!(codes(&conn), 0);
 }
 
+#[path = "dispatch_cloud_tests/codex.rs"]
+mod codex;
 #[path = "dispatch_cloud_tests/give_back.rs"]
 mod give_back;
 #[path = "dispatch_cloud_tests/recovery.rs"]

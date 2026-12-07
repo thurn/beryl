@@ -6,6 +6,7 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 use serde_json::json;
 
 use ignite_core::fleet::MachineState;
+use ignite_core::ids::TicketId;
 use ignite_core::protocol::hub::{
     Heartbeat, HeartbeatReply, MachineFree, MachineRegister, MachineRegistered, NextReply, Pause,
     Reservation,
@@ -131,6 +132,11 @@ enum Plan {
     },
     /// A manual cloud reservation the launcher has not launched.
     CloudManual(Box<Reservation>),
+    /// Automatic Codex Cloud dispatch picked `ticket` to reserve for `cloud` on Codex.
+    CloudCodex {
+        ticket: TicketId,
+        machine: Box<MachineFree>,
+    },
     /// The queue's choice for `free`, the asking machine (or the cloud) as dispatch sees it.
     Queue {
         free: Box<MachineFree>,
@@ -168,6 +174,9 @@ fn choose(conn: &Connection, free: &MachineFree, now: Timestamp) -> Result<Plan,
                 });
             }
             Ok(Ask::Manual(reservation)) => return Ok(Plan::CloudManual(reservation)),
+            Ok(Ask::Codex { ticket, machine }) => {
+                return Ok(Plan::CloudCodex { ticket, machine });
+            }
             Ok(Ask::Machine(machine)) => free = *machine,
         }
     } else {
@@ -215,6 +224,25 @@ fn write(conn: &Connection, plan: Plan, last: bool, now: Timestamp) -> Result<Wr
                 Written::Reply(NextReply::Reserved(*reservation))
             } else {
                 Written::Taken
+            });
+        }
+        Plan::CloudCodex { ticket, machine } => {
+            let reserved =
+                cloud::reserve_codex(conn, &ticket, now).map_err(|e| store_failure(&e))?;
+            return Ok(match reserved {
+                Some(reservation) => {
+                    machine_asks::record(conn, &machine, Ok(reservation.ticket.as_str()), now)
+                        .map_err(|e| store_failure(&e))?;
+                    Written::Reply(NextReply::Reserved(reservation))
+                }
+                None if !last => Written::Taken,
+                None => {
+                    machine_asks::record(conn, &machine, Err(TAKEN), now)
+                        .map_err(|e| store_failure(&e))?;
+                    Written::Reply(NextReply::Nothing(
+                        machine.explain.then(|| TAKEN.to_owned()),
+                    ))
+                }
             });
         }
         Plan::Queue { free, choice } => (free, choice),

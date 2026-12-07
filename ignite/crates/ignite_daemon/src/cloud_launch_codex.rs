@@ -1,6 +1,6 @@
-//! The cloud launcher's native Codex Cloud driver, which starts the session of a manual launch
-//! made for Codex (`ignite fleet cloud launch <ticket> --provider codex`). Automatic dispatch
-//! never gives the launcher a Codex reservation.
+//! The cloud launcher's native Codex Cloud driver, which starts the session for a Codex
+//! reservation, whether from a manual launch (`ignite fleet cloud launch <ticket> --provider
+//! codex`) or from automatic Codex dispatch (`codex_sessions`).
 //!
 //! A Codex launch differs from a Claude one in its order. The native client names a thread only
 //! once it has prewarmed it, and the hub binds the ticket's code to that thread when it mints

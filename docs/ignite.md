@@ -4845,10 +4845,12 @@ Linux containers, which dispatch treats as one pseudo-machine named `cloud`.
 `[pool.cloud]` names the fleet machine that launches its sessions, the cloud
 environment and repository, the check families a container cannot run (`skips`),
 the capabilities the cloud offers (exactly those listed, none by default) and
-its cores. The fleet's cloud policy, `{enabled, max_sessions}`, says whether
-sessions start and how many may be open at once; it is off with a cap of 1 until
-the operator turns it on, and a fleet write that omits it keeps the stored
-policy.
+its cores. The fleet's cloud policy, `{enabled, max_sessions, codex_sessions}`,
+governs automatic cloud dispatch: `enabled` and `max_sessions` govern Claude
+sessions only (off with a cap of 1 until the operator turns it on), while
+`codex_sessions` (default 0) independently sets how many Codex Cloud sessions
+dispatch keeps open. A fleet write that omits the cloud policy or
+`codex_sessions` keeps the stored value.
 
 The launcher's daemon asks `POST /next` with `cloud: true` on the cloud's
 behalf, and only the machine `[pool.cloud] launcher` names may. The hub then
@@ -4899,8 +4901,16 @@ submits the ticket prompt once, under a message ID saved in
 `cloud-launches.json`. When a submission fails with its outcome unknown, the
 launcher reads the thread's status by that ID before it retries, so an admitted
 prompt is never sent twice. A Codex session is named by its thread's UUID
-everywhere, as its machine `cloud-<uuid>` and in its link. Ordinary dispatch
-never starts a Codex session.
+everywhere, as its machine `cloud-<uuid>` and in its link. When `codex_sessions`
+is positive, the launcher's ask offers Codex, and fewer Codex sessions are open
+than `codex_sessions`, dispatch reserves the next ready cloud-eligible ticket in
+queue order for `cloud` with provider `codex`, independent of `enabled`,
+`max_sessions` and the `codex` provider's fleet share. Tickets pinned
+`provider:codex` come before unpinned ones, tickets pinned to another provider
+are skipped, and a ticket released by a Codex Cloud session in the last 24 hours
+goes to the back of this choice so one failing ticket cannot hold the slot.
+Manual Codex launches count as open Codex sessions, but `codex_sessions` never
+refuses a manual launch.
 
 A Codex thread runs the whole ticket in the turn its prompt started. Nothing
 wakes a thread when a command ends, and ending the turn ends every command it
@@ -6223,8 +6233,10 @@ Its edit commands are:
   relative to the fastest machine (1.0) in place of the hub's measurement, or
   goes back to the measurement. Dispatch uses it to send work that holds
   `master` back to the fastest machine.
-- `ignite fleet cloud [--on|--off] [--max-sessions <n>]` edits the cloud policy:
-  whether cloud sessions start, and the most open at once, from 0 to 100.
+- `ignite fleet cloud [--on|--off] [--max-sessions <n>] [--codex-sessions <n>]`
+  edits the cloud policy: whether Claude cloud sessions start, the most Claude
+  sessions open at once (0 to 100), and how many Codex Cloud sessions dispatch
+  keeps open (0 to 100, independent of `--on`/`--off` and `--max-sessions`).
   `ignite fleet` shows the policy, the open sessions, the latest refusal and the
   misroute rate.
 - `ignite fleet pool [--general <n>]` sets the General pool's weight, from 0 to

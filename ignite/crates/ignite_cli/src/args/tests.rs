@@ -443,6 +443,7 @@ fn fleet_cloud_launches_one_ticket_or_edits_the_policy_but_not_both() {
                 on: false,
                 off: false,
                 max_sessions: None,
+                codex_sessions: None,
             }),
     } = cli.command
     else {
@@ -479,6 +480,17 @@ fn fleet_cloud_launches_one_ticket_or_edits_the_policy_but_not_both() {
             command: Some(FleetCommand::Cloud {
                 command: None,
                 on: true,
+                ..
+            })
+        }
+    ));
+    let cli = Cli::try_parse_from(["ignite", "fleet", "cloud", "--codex-sessions", "2"]).unwrap();
+    assert!(matches!(
+        cli.command,
+        Command::Fleet {
+            command: Some(FleetCommand::Cloud {
+                command: None,
+                codex_sessions: Some(2),
                 ..
             })
         }

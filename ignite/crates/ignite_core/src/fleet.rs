@@ -32,14 +32,17 @@ pub struct FleetSettings {
     pub freeze_landings: Option<bool>,
 }
 
-/// Whether dispatch starts cloud sessions, and the most that may be open at once. A session is
-/// open from its reservation until its token is revoked. Off with a cap of 1 until the operator
-/// turns it on; on with a cap of 0 starts nothing.
+/// Whether dispatch starts cloud sessions, and how many may be open at once. A session is open
+/// from its reservation until its token is revoked. `enabled` and `max_sessions` govern Claude
+/// sessions only (off with a cap of 1 until the operator turns it on; on with a cap of 0 starts
+/// nothing). `codex_sessions` is independent and sets how many Codex Cloud sessions dispatch
+/// keeps open (0 by default).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CloudPolicy {
     pub enabled: bool,
     pub max_sessions: u32,
+    pub codex_sessions: u32,
 }
 
 impl Default for CloudPolicy {
@@ -47,6 +50,7 @@ impl Default for CloudPolicy {
         Self {
             enabled: false,
             max_sessions: 1,
+            codex_sessions: 0,
         }
     }
 }
@@ -450,6 +454,11 @@ impl FleetSettings {
                 "cloud: at most {MAX_CLOUD_SESSIONS} sessions may be open at once"
             ));
         }
+        if self.cloud().codex_sessions > MAX_CLOUD_SESSIONS {
+            return Err(format!(
+                "cloud: at most {MAX_CLOUD_SESSIONS} Codex sessions may be open at once"
+            ));
+        }
         Ok(())
     }
 }
@@ -554,8 +563,13 @@ pub fn summary(before: &FleetSettings, after: &FleetSettings) -> String {
     if before.cloud() != after.cloud() {
         let cloud = after.cloud();
         let state = if cloud.enabled { "on" } else { "off" };
+        let codex = if cloud.codex_sessions > 0 || before.cloud().codex_sessions > 0 {
+            format!(", {} codex", cloud.codex_sessions)
+        } else {
+            String::new()
+        };
         changes.push(format!(
-            "cloud: {state}, at most {} sessions",
+            "cloud: {state}, at most {} sessions{codex}",
             cloud.max_sessions
         ));
     }
@@ -727,27 +741,49 @@ mod tests {
             old.cloud(),
             CloudPolicy {
                 enabled: false,
-                max_sessions: 1
+                max_sessions: 1,
+                codex_sessions: 0,
             }
         );
         let partial: FleetSettings = serde_json::from_str(
-            r#"{"version":7,"machines":{},"providers":{},"cloud":{"enabled":true}}"#,
+            r#"{"version":7,"machines":{},"providers":{},"cloud":{"enabled":true,"max_sessions":2}}"#,
         )
         .unwrap();
-        assert_eq!(partial.cloud().max_sessions, 1);
+        assert_eq!(partial.cloud().max_sessions, 2);
+        assert_eq!(partial.cloud().codex_sessions, 0);
         assert!(partial.cloud().enabled);
         let mut on = old.clone();
         on.cloud = Some(CloudPolicy {
             enabled: true,
             max_sessions: 0,
+            codex_sessions: 0,
         });
         let json = serde_json::to_string(&on).unwrap();
         assert_eq!(serde_json::from_str::<FleetSettings>(&json).unwrap(), on);
         assert!(on.validate().is_ok());
         assert_eq!(summary(&old, &on), "cloud: on, at most 0 sessions");
         on.cloud = Some(CloudPolicy {
+            enabled: false,
+            max_sessions: 1,
+            codex_sessions: 2,
+        });
+        let json = serde_json::to_string(&on).unwrap();
+        assert_eq!(serde_json::from_str::<FleetSettings>(&json).unwrap(), on);
+        assert!(on.validate().is_ok());
+        assert_eq!(
+            summary(&old, &on),
+            "cloud: off, at most 1 sessions, 2 codex"
+        );
+        on.cloud = Some(CloudPolicy {
             enabled: true,
             max_sessions: MAX_CLOUD_SESSIONS + 1,
+            codex_sessions: 0,
+        });
+        assert!(on.validate().is_err());
+        on.cloud = Some(CloudPolicy {
+            enabled: false,
+            max_sessions: 1,
+            codex_sessions: MAX_CLOUD_SESSIONS + 1,
         });
         assert!(on.validate().is_err());
     }

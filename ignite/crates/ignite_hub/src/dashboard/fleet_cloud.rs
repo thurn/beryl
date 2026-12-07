@@ -3,7 +3,7 @@
 //! and how often cloud work turned out to need a capability the cloud lacks.
 
 use ignite_core::fleet::{CloudPolicy, FleetView, MAX_CLOUD_SESSIONS};
-use ignite_core::protocol::cloud::{CloudStatus, MISROUTE_DAYS, session_url};
+use ignite_core::protocol::cloud::{CloudProvider, CloudStatus, MISROUTE_DAYS, session_url};
 use ignite_core::time::Timestamp;
 
 use super::attention::age;
@@ -36,9 +36,10 @@ fn controls(policy: CloudPolicy, status: &CloudStatus, editable: bool) -> String
     let CloudPolicy {
         enabled,
         max_sessions,
+        codex_sessions,
     } = policy;
     let state = if enabled { "On" } else { "Off" };
-    let (state, cap) = if editable {
+    let (state, cap, codex) = if editable {
         let checked = if enabled { " checked" } else { "" };
         (
             format!(
@@ -47,16 +48,38 @@ fn controls(policy: CloudPolicy, status: &CloudStatus, editable: bool) -> String
             format!(
                 r#"<div class="c-edit-form"><input type="number" autocomplete="off" data-fleet-field="max_sessions" aria-label="Cloud session cap" min="0" max="{MAX_CLOUD_SESSIONS}" step="1" required value="{max_sessions}"></div>"#
             ),
+            format!(
+                r#"<div class="c-edit-form"><input type="number" autocomplete="off" data-fleet-field="codex_sessions" aria-label="Codex cloud sessions" min="0" max="{MAX_CLOUD_SESSIONS}" step="1" required value="{codex_sessions}"></div>"#
+            ),
         )
     } else {
-        (state.to_owned(), max_sessions.to_string())
+        (
+            state.to_owned(),
+            max_sessions.to_string(),
+            codex_sessions.to_string(),
+        )
     };
+    let open_claude = status
+        .sessions
+        .iter()
+        .filter(|session| session.provider == CloudProvider::Claude)
+        .count();
+    let open_codex = status
+        .sessions
+        .iter()
+        .filter(|session| session.provider == CloudProvider::Codex)
+        .count();
     c::meta(&[
         ("State".to_owned(), state),
         ("Session cap".to_owned(), cap),
         (
             "Open now".to_owned(),
-            format!("{} of {max_sessions}", status.sessions.len()),
+            format!("{open_claude} of {max_sessions}"),
+        ),
+        ("Codex sessions".to_owned(), codex),
+        (
+            "Codex open".to_owned(),
+            format!("{open_codex} of {codex_sessions}"),
         ),
     ])
 }

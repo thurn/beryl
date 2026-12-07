@@ -102,9 +102,13 @@ pub enum FleetCommand {
         on: bool,
         #[arg(long)]
         off: bool,
-        /// The most cloud sessions open at once. Zero starts none while the cloud is on.
+        /// The most Claude cloud sessions open at once. Zero starts none while the cloud is on.
         #[arg(long)]
         max_sessions: Option<u32>,
+        /// How many Codex Cloud sessions dispatch keeps open. Independent of --on/--off and
+        /// --max-sessions.
+        #[arg(long)]
+        codex_sessions: Option<u32>,
     },
     /// Show or switch the landings freeze on or off. Only a person's session may change it.
     Freeze {
@@ -251,9 +255,10 @@ impl FleetCommand {
                 on,
                 off,
                 max_sessions,
+                codex_sessions,
                 ..
             } => {
-                if !*on && !*off && max_sessions.is_none() {
+                if !*on && !*off && max_sessions.is_none() && codex_sessions.is_none() {
                     return;
                 }
                 let mut cloud = settings.cloud();
@@ -262,6 +267,9 @@ impl FleetCommand {
                 }
                 if let Some(max) = max_sessions {
                     cloud.max_sessions = *max;
+                }
+                if let Some(codex) = codex_sessions {
+                    cloud.codex_sessions = *codex;
                 }
                 settings.cloud = Some(cloud);
             }
@@ -559,11 +567,20 @@ fn pool_line(settings: &FleetSettings) -> String {
 
 fn cloud_lines(text: &mut String, policy: CloudPolicy, status: &CloudStatus) {
     let state = if policy.enabled { "on" } else { "off" };
+    let open_claude = status
+        .sessions
+        .iter()
+        .filter(|session| session.provider == CloudProvider::Claude)
+        .count();
+    let open_codex = status
+        .sessions
+        .iter()
+        .filter(|session| session.provider == CloudProvider::Codex)
+        .count();
     let _ = writeln!(
         text,
-        "  cloud: {state}, {} of at most {} sessions open",
-        status.sessions.len(),
-        policy.max_sessions
+        "  cloud: {state}, {open_claude} of at most {} sessions open; codex: {open_codex} of {} target",
+        policy.max_sessions, policy.codex_sessions
     );
     for session in &status.sessions {
         let _ = write!(text, "    {} since {}", session.ticket, session.since);
@@ -666,6 +683,7 @@ mod tests {
             cloud: Some(CloudPolicy {
                 enabled: true,
                 max_sessions: 3,
+                codex_sessions: 1,
             }),
             ..FleetSettings::default()
         };
@@ -674,6 +692,7 @@ mod tests {
             on: false,
             off: false,
             max_sessions: Some(0),
+            codex_sessions: None,
         };
         let mut sent = Vec::new();
         let result = edit(&command, before.clone(), operator(), |update| {
@@ -684,19 +703,34 @@ mod tests {
         let after = CloudPolicy {
             enabled: true,
             max_sessions: 0,
+            codex_sessions: 1,
         };
         assert_eq!(sent[0].cloud, Some(after));
-        assert_eq!(result.text, "cloud: on, at most 0 sessions");
-        let mut off = before;
+        assert_eq!(result.text, "cloud: on, at most 0 sessions, 1 codex");
+        let mut off = before.clone();
         FleetCommand::Cloud {
             command: None,
             on: false,
             off: true,
             max_sessions: None,
+            codex_sessions: None,
         }
         .apply(&mut off, operator());
         assert_eq!(off.cloud().max_sessions, 3);
+        assert_eq!(off.cloud().codex_sessions, 1);
         assert!(!off.cloud().enabled);
+        let mut codex = before;
+        FleetCommand::Cloud {
+            command: None,
+            on: false,
+            off: false,
+            max_sessions: None,
+            codex_sessions: Some(2),
+        }
+        .apply(&mut codex, operator());
+        assert!(codex.cloud().enabled);
+        assert_eq!(codex.cloud().max_sessions, 3);
+        assert_eq!(codex.cloud().codex_sessions, 2);
     }
 
     #[test]

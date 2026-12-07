@@ -719,6 +719,25 @@ pub(super) fn ready_one(
         .pop())
 }
 
+/// Ready, unreserved tickets in queue order as dispatch sees them for the cloud pseudo-machine,
+/// ignoring worker-share limits and provider fleet shares.
+pub(super) fn ready_for_cloud(
+    conn: &Connection,
+    machine: &str,
+    now: Timestamp,
+) -> Result<Vec<ReadyTicket>> {
+    let snapshot = Snapshot::load(conn, now)?;
+    let history = history(conn, machine)?;
+    let landed = landed_files(conn)?;
+    let mut ready = snapshot.ready_tickets(conn, &history, &landed, now, None)?;
+    let epic_order = dispatch_groups(&snapshot, &mut ready);
+    let improvements = improvements_due(conn, machine)?;
+    Ok(dispatch::order(&ready, &epic_order, improvements)
+        .into_iter()
+        .map(|(ticket, _)| ticket.clone())
+        .collect())
+}
+
 /// A ticket's expected cores ([`admission::expected_cores`]) from the planner's figure, the
 /// areas of `files`, the files it names, and the machine's `history`.
 fn expected_cores(ticket: &Ticket, files: &[String], history: &[Worked], now: Timestamp) -> f64 {

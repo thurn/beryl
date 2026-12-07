@@ -23,7 +23,7 @@ use rusqlite::{Connection, TransactionBehavior};
 use serde_json::json;
 
 use ignite_core::config::{CloudPool, Os};
-use ignite_core::dispatch::{CloudFitRefusal, TicketKind};
+use ignite_core::dispatch::{CloudFitRefusal, ReadyTicket, TicketKind};
 use ignite_core::ids::{MachineId, TicketId};
 use ignite_core::protocol::cloud::{
     CloudLaunchWait, CloudManualLaunch, CloudManualLaunched, CloudProvider, MANUAL_LAUNCH_ROUTE,
@@ -202,35 +202,48 @@ fn refusal(
             "{ticket} is not ready: it waits on another ticket, is set aside, or is an epic"
         )));
     };
+    let platforms = super::families::platforms(conn)?;
+    let families = cloud.families(platforms.iter().map(|(name, p)| (name.as_str(), p)));
+    Ok(ready_refusal(&ready, routing, cloud, &families, provider))
+}
+
+/// Why a ready ticket cannot run in the cloud on `provider`, or `None` when it can. Shared
+/// between manual cloud launches and automatic Codex Cloud dispatch.
+pub(super) fn ready_refusal(
+    ready: &ReadyTicket,
+    routing: &Routing,
+    cloud: &CloudPool,
+    families: &[String],
+    provider: CloudProvider,
+) -> Option<String> {
+    let ticket = &ready.id;
     if let Some(pin) = &ready.pins.machine
         && !ready.pins.admits_machine(CLOUD_MACHINE)
     {
-        return Ok(Some(format!("{ticket} is pinned to machine {pin}")));
+        return Some(format!("{ticket} is pinned to machine {pin}"));
     }
     if let Some(pin) = &ready.pins.provider
         && !ready.pins.admits_provider(provider.as_str())
     {
-        return Ok(Some(format!("{ticket} is pinned to provider {pin}")));
+        return Some(format!("{ticket} is pinned to provider {pin}"));
     }
     if let Some(os) = ready.needs_os
         && os != Os::Linux
     {
-        return Ok(Some(format!("{ticket} needs {}", os.as_str())));
+        return Some(format!("{ticket} needs {}", os.as_str()));
     }
     if let Some(capability) = ready.unmet_need(routing.offers(CLOUD_MACHINE).as_deref()) {
-        return Ok(Some(format!(
+        return Some(format!(
             "{ticket} needs {capability}, which [pool.cloud] does not offer"
-        )));
+        ));
     }
-    let platforms = super::families::platforms(conn)?;
-    let families = cloud.families(platforms.iter().map(|(name, p)| (name.as_str(), p)));
     // Share the cloud eligibility rule with automatic dispatch (`cloud_fit_refusal`): ordinary
     // tickets defer unavailable families and are refused only on `refuse_paths`, while
     // regressions and explicit check repairs must run their repaired families on Linux.
     if let Some(refusal) =
-        ignite_core::dispatch::cloud_fit_refusal(&ready, Os::Linux, &families, &cloud.refuse_paths)
+        ignite_core::dispatch::cloud_fit_refusal(ready, Os::Linux, families, &cloud.refuse_paths)
     {
-        return Ok(Some(match refusal {
+        return Some(match refusal {
             CloudFitRefusal::NeedsOs(os) => format!("{ticket} needs {}", os.as_str()),
             CloudFitRefusal::RefusedPath(file) => format!(
                 "{ticket} names {file}, which matches [pool.cloud] refuse_paths: the cloud skips \
@@ -251,7 +264,7 @@ fn refusal(
                     unfit.join(", ")
                 )
             }
-        }));
+        });
     }
-    Ok(None)
+    None
 }

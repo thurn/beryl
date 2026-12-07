@@ -118,6 +118,7 @@ fn the_cloud_section_shows_the_policy_sessions_refusal_and_misroutes_and_edits_t
     settings.cloud = Some(CloudPolicy {
         enabled: true,
         max_sessions: 2,
+        codex_sessions: 1,
     });
     let hub::fleet_settings::PutOutcome::Stored(settings) = hub::fleet_settings::put(
         &mut conn,
@@ -139,6 +140,8 @@ fn the_cloud_section_shows_the_policy_sessions_refusal_and_misroutes_and_edits_t
         r#"aria-label="Cloud enabled" checked>On"#,
         r#"data-fleet-field="max_sessions" aria-label="Cloud session cap" min="0" max="100" step="1" required value="2""#,
         "<dd>2 of 2</dd>",
+        r#"data-fleet-field="codex_sessions" aria-label="Codex cloud sessions" min="0" max="100" step="1" required value="1""#,
+        "<dd>0 of 1</dd>",
         "5 min old, no post yet",
         "Starting",
         r#"href="https://claude.ai/code/session_01AbCdEfGhIjKlMnOpQrStUv""#,
@@ -170,6 +173,7 @@ fn the_cloud_section_shows_the_policy_sessions_refusal_and_misroutes_and_edits_t
     desired.cloud = Some(CloudPolicy {
         enabled: true,
         max_sessions: 0,
+        codex_sessions: 2,
     });
     let body = serde_json::to_string(&FleetUpdate {
         version: settings.version,
@@ -182,18 +186,45 @@ fn the_cloud_section_shows_the_policy_sessions_refusal_and_misroutes_and_edits_t
     assert_eq!(status, 200, "{saved}");
     let view = fleet_view(private.address());
     assert_eq!(view.settings.cloud().max_sessions, 0);
-    assert_eq!(view.changes[0].summary, "cloud: on, at most 0 sessions");
+    assert_eq!(view.settings.cloud().codex_sessions, 2);
+    assert_eq!(
+        view.changes[0].summary,
+        "cloud: on, at most 0 sessions, 2 codex"
+    );
+    assert_partial_cloud_write_keeps_codex_sessions(private.address(), &view.settings);
     // The live hub reads the real clock, by which the reservation has lapsed; the claimed
     // session is still open.
+    let view = fleet_view(private.address());
     let sessions = view.cloud.unwrap().sessions;
     assert_eq!(sessions.len(), 1);
     assert_eq!(sessions[0].session.as_deref(), Some(SESSION));
     let (_, page) = browser_request(private.address(), "GET", "/fleet", "");
-    assert!(page.contains("cloud: on, at most 0 sessions"));
+    assert!(page.contains("cloud: on, at most 1 sessions, 2 codex"));
 
     private.stop();
     public.stop();
     let _ = std::fs::remove_dir_all(dir);
+}
+
+fn assert_partial_cloud_write_keeps_codex_sessions(
+    address: std::net::SocketAddr,
+    current: &ignite_core::fleet::FleetSettings,
+) {
+    let mut partial = serde_json::to_value(FleetUpdate {
+        version: current.version,
+        settings: current.clone(),
+    })
+    .unwrap();
+    partial["settings"]["cloud"]
+        .as_object_mut()
+        .unwrap()
+        .remove("codex_sessions");
+    partial["settings"]["cloud"]["max_sessions"] = serde_json::json!(1);
+    let (status, saved) = browser_request(address, "PUT", "/proj/api/fleet", &partial.to_string());
+    assert_eq!(status, 200, "{saved}");
+    let view = fleet_view(address);
+    assert_eq!(view.settings.cloud().max_sessions, 1);
+    assert_eq!(view.settings.cloud().codex_sessions, 2);
 }
 
 /// A ticket a cloud session works shows `Cloud` on its home card, where a fleet worker's card

@@ -92,10 +92,22 @@ fn update(conn: &mut Connection, request: &Request, now: Timestamp) -> Response 
             "fleet writes need a machine token or a dashboard login",
         );
     };
-    let update: FleetUpdate = match serde_json::from_slice(&request.body) {
+    let mut update: FleetUpdate = match serde_json::from_slice(&request.body) {
         Ok(update) => update,
         Err(error) => return failure(400, &error.to_string()),
     };
+    // An older fleet client sends `settings.cloud` without `codex_sessions`; keep the stored
+    // value rather than resetting it to 0.
+    let omits_codex = serde_json::from_slice::<serde_json::Value>(&request.body)
+        .ok()
+        .and_then(|value| value.get("settings")?.get("cloud")?.as_object().cloned())
+        .is_some_and(|cloud| !cloud.contains_key("codex_sessions"));
+    if omits_codex
+        && let Some(cloud) = update.settings.cloud.as_mut()
+        && let Ok(current) = fleet_settings::settings(conn)
+    {
+        cloud.codex_sessions = current.cloud().codex_sessions;
+    }
     match fleet_settings::put(conn, update.version, update.settings, &writer.actor, now) {
         Ok(PutOutcome::Stored(settings)) => Response::json(200, &json!(settings)),
         Ok(PutOutcome::Conflict(settings)) => Response::json(409, &json!(settings)),

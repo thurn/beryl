@@ -213,6 +213,7 @@ impl Rig {
     fn open(&self) {
         lock(&self.hub.status).sessions = vec![OpenCloudSession {
             ticket: TicketId::new(TICKET).unwrap(),
+            provider: CloudProvider::Codex,
             session: Some(THREAD.to_owned()),
             since: Timestamp::from_millis(START).plus_seconds(30.0),
             last_post: Some(Timestamp::from_millis(START).plus_seconds(60.0)),

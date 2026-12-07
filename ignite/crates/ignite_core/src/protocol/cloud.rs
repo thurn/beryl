@@ -577,6 +577,9 @@ pub struct WaitingCloudLaunch {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpenCloudSession {
     pub ticket: TicketId,
+    /// The cloud service running this session; defaults to Claude for older payloads.
+    #[serde(default, skip_serializing_if = "CloudProvider::is_claude")]
+    pub provider: CloudProvider,
     /// The cloud session, once it has claimed the ticket itself with `ignite start`; `None` while
     /// the ticket is only reserved, or held for a session that is still starting.
     #[serde(default, skip_serializing_if = "Option::is_none")]
