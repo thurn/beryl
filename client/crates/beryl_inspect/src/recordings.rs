@@ -8,15 +8,19 @@
 //! parsed once, on the first request for them.
 
 use std::collections::BTreeMap;
+use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use app_client::driver::{Page, Recording};
 use beryl_protocol::Seat;
-use beryl_protocol::ipc::FixtureMessage;
+use beryl_protocol::ipc::{self, FixtureMessage};
+use beryl_protocol::prompt::Purpose;
 use beryl_protocol::protocol::Side;
 use kit_base::data::profiles::SizeClass;
 use kit_ui::input::Size;
+use serde::Deserialize;
+use serde::de::{IgnoredAny, MapAccess, SeqAccess, Visitor};
 
 use crate::pack::{self, Entry, Recorder};
 use crate::stress::Board;
@@ -406,4 +410,154 @@ pub fn distance(a: &str, b: &str) -> usize {
         }
     }
     row[b.len()]
+}
+
+/// The prompt purposes a recording in the pack shows, with its name, seat, and deflated byte
+/// weight.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecordingPurposes {
+    pub name: String,
+    pub seat: Seat,
+    pub weight: usize,
+    pub purposes: Vec<Purpose>,
+}
+
+/// The prompt purposes each valid recording in the pack shows, without caching the parsed
+/// messages or deserializing full game views.
+///
+/// # Errors
+///
+/// When the pack cannot be built or read.
+pub fn prompt_purposes() -> Result<Vec<RecordingPurposes>, String> {
+    let entries = entries()?;
+    let per_entry = crate::runner::each(entries, |entry| {
+        let deflated = entry.messages.ok()?;
+        let json = miniz_oxide::inflate::decompress_to_vec(deflated).ok()?;
+        let purposes = parse_prompt_purposes(&json).ok()?;
+        Some(RecordingPurposes {
+            name: entry.name.to_owned(),
+            seat: entry.seat(),
+            weight: deflated.len(),
+            purposes,
+        })
+    });
+    Ok(per_entry.into_iter().flatten().collect())
+}
+
+#[derive(Deserialize)]
+struct RawUpdate {
+    view: RawView,
+}
+
+#[derive(Deserialize)]
+struct RawView {
+    status: RawStatus,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum RawStatus {
+    Deciding {
+        decision: RawDecision,
+    },
+    Thinking,
+    Free,
+    Playing,
+    Stopped,
+    Over {
+        #[serde(rename = "outcome")]
+        _outcome: IgnoredAny,
+    },
+}
+
+#[derive(Deserialize)]
+struct RawDecision {
+    prompt: RawPrompt,
+}
+
+#[derive(Deserialize)]
+struct RawPrompt {
+    purpose: String,
+}
+
+struct MessageList(Vec<Purpose>);
+
+impl<'de> Deserialize<'de> for MessageList {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct SeqVisitor;
+        impl<'de> Visitor<'de> for SeqVisitor {
+            type Value = MessageList;
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a sequence of fixture messages")
+            }
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+                let mut purposes = Vec::new();
+                while let Some(msg) = seq.next_element::<RawMessage>()? {
+                    if let Some(purpose) = msg.0 {
+                        purposes.push(purpose);
+                    }
+                }
+                Ok(MessageList(purposes))
+            }
+        }
+        deserializer.deserialize_seq(SeqVisitor)
+    }
+}
+
+struct RawMessage(Option<Purpose>);
+
+impl<'de> Deserialize<'de> for RawMessage {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct MapVisitor;
+        impl<'de> Visitor<'de> for MapVisitor {
+            type Value = RawMessage;
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a fixture message")
+            }
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+                let mut is_game_update = None;
+                let mut purpose = None;
+                while let Some(key) = map.next_key::<&str>()? {
+                    match key {
+                        "event" => {
+                            let event: &str = map.next_value()?;
+                            is_game_update = Some(event == ipc::GAME_UPDATE);
+                        }
+                        "payload" if is_game_update == Some(true) => {
+                            let update: RawUpdate = map.next_value()?;
+                            if let RawStatus::Deciding { decision } = update.view.status {
+                                purpose = Purpose::ALL
+                                    .iter()
+                                    .copied()
+                                    .find(|p| p.name() == decision.prompt.purpose);
+                            }
+                        }
+                        "payload" if is_game_update.is_none() => {
+                            // Fallback if `payload` ever appeared before `event`.
+                            let value: serde_json::Value = map.next_value()?;
+                            if let Ok(update) = beryl_protocol::GameUpdate::deserialize(value)
+                                && let beryl_protocol::protocol::Status::Deciding { decision } =
+                                    update.view.status
+                            {
+                                purpose = Some(decision.prompt.purpose);
+                            }
+                        }
+                        _ => {
+                            map.next_value::<IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(RawMessage(if is_game_update == Some(true) {
+                    purpose
+                } else {
+                    None
+                }))
+            }
+        }
+        deserializer.deserialize_map(MapVisitor)
+    }
+}
+
+fn parse_prompt_purposes(json: &[u8]) -> Result<Vec<Purpose>, serde_json::Error> {
+    Ok(serde_json::from_slice::<MessageList>(json)?.0)
 }

@@ -6,7 +6,7 @@
 //! replies: it stays silent, except for a prompt that takes several picks, where each reply
 //! opens the prompt again at a higher revision, so that every press is a new submit.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::str::FromStr;
 use std::sync::OnceLock;
@@ -17,9 +17,8 @@ use beryl_inspect::pages::page;
 use beryl_inspect::recordings;
 use beryl_inspect::runner;
 use beryl_protocol::Seat;
-use beryl_protocol::ipc::{FixtureMessage, GAME_UPDATE};
-use beryl_protocol::prompt::{ClickReply, PromptView, Purpose, ShapeBody};
-use beryl_protocol::protocol::Side;
+use beryl_protocol::prompt::{ClickReply, Purpose, ShapeBody};
+use beryl_protocol::protocol::{Side, Status};
 use glam::Vec2;
 use kit_base::data::profiles::SizeClass;
 use kit_frame::frame::{Role, StateBits};
@@ -70,93 +69,59 @@ struct Shown {
 fn shown() -> &'static BTreeMap<&'static str, Shown> {
     static SHOWN: OnceLock<BTreeMap<&'static str, Shown>> = OnceLock::new();
     SHOWN.get_or_init(|| {
-        struct FoundPrompt {
-            recording: String,
-            seat: Seat,
-            prompt: usize,
-            view: usize,
-            prompt_json: serde_json::Value,
-        }
         let fixtures: serde_json::Value = serde_json::from_slice(
             &beryl_test_files::read("data/client/fixtures.json").expect("fixture list"),
         )
         .expect("fixture JSON");
-        let listed: Vec<String> = fixtures["fixtures"]
+        let listed: BTreeSet<String> = fixtures["fixtures"]
             .as_array()
             .expect("fixtures")
             .iter()
             .filter_map(|fixture| fixture["name"].as_str().map(str::to_owned))
             .collect();
-        let names = recordings::names().expect("recordings");
-        let per_recording = runner::each(&names, |(name, seat)| {
-            let Ok(messages) = recordings::find(name, *seat) else {
-                return Vec::new();
-            };
-            let cost = (
-                !listed.iter().any(|entry| entry == name),
-                recordings::weight(name, *seat),
-            );
-            let mut view = 0;
-            let mut prompts = 0;
-            let mut found = Vec::new();
-            for message in messages.iter() {
-                let FixtureMessage::Event { event, payload } = message else {
-                    continue;
-                };
-                if event != GAME_UPDATE {
-                    continue;
-                }
-                let status = payload.get("view").and_then(|v| v.get("status"));
-                if status.and_then(|s| s.get("kind")).and_then(|k| k.as_str()) == Some("deciding") {
-                    prompts += 1;
-                    if let Some(prompt_json) = status
-                        .and_then(|s| s.get("decision"))
-                        .and_then(|d| d.get("prompt"))
-                        && let Some(purpose_str) =
-                            prompt_json.get("purpose").and_then(|p| p.as_str())
-                        && let Some(purpose) = Purpose::ALL.iter().find(|p| p.name() == purpose_str)
-                    {
-                        found.push((
-                            purpose.name(),
-                            cost,
-                            FoundPrompt {
-                                recording: name.clone(),
-                                seat: *seat,
-                                prompt: prompts,
-                                view,
-                                prompt_json: prompt_json.clone(),
-                            },
-                        ));
-                    }
-                }
-                view += 1;
-            }
-            found
-        });
-        let mut best: BTreeMap<&'static str, ((bool, usize), FoundPrompt)> = BTreeMap::new();
-        for found in per_recording {
-            for (purpose, cost, at) in found {
-                if best.get(purpose).is_none_or(|(held, _)| cost < *held) {
-                    best.insert(purpose, (cost, at));
+        let per_recording = recordings::prompt_purposes().expect("recordings");
+        let mut best: BTreeMap<&'static str, ((bool, usize), _)> = BTreeMap::new();
+        for entry in per_recording {
+            let cost = (!listed.contains(entry.name.as_str()), entry.weight);
+            for purpose in entry.purposes {
+                let key = purpose.name();
+                if best.get(key).is_none_or(|(held, _)| cost < *held) {
+                    best.insert(key, (cost, (entry.name.clone(), entry.seat)));
                 }
             }
         }
-        best.into_iter()
-            .map(|(k, (_, found))| {
-                let prompt_view: PromptView =
-                    serde_json::from_value(found.prompt_json).expect("valid prompt view");
-                (
-                    k,
-                    Shown {
-                        recording: found.recording,
-                        seat: found.seat,
-                        prompt: found.prompt,
-                        view: found.view,
-                        prompt_view,
-                    },
-                )
-            })
-            .collect()
+        let mut by_recording: BTreeMap<(String, Seat), Vec<&'static str>> = BTreeMap::new();
+        for (&purpose, (_, recording)) in &best {
+            by_recording
+                .entry(recording.clone())
+                .or_default()
+                .push(purpose);
+        }
+        let mut out = BTreeMap::new();
+        for ((name, seat), needed) in by_recording {
+            let messages = recordings::find(&name, seat).expect("winning recording");
+            let views = app_client::driver::Recording(messages.to_vec())
+                .views()
+                .expect("recording views");
+            let mut prompts = 0;
+            for (view, update) in views.iter().enumerate() {
+                let Status::Deciding { decision } = &update.view.status else {
+                    continue;
+                };
+                prompts += 1;
+                let purpose = decision.prompt.purpose.name();
+                if needed.contains(&purpose) {
+                    out.entry(purpose).or_insert_with(|| Shown {
+                        recording: name.clone(),
+                        seat,
+                        prompt: prompts,
+                        view,
+                        prompt_view: (*decision.prompt).clone(),
+                    });
+                }
+            }
+        }
+        out
     })
 }
 
