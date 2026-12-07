@@ -103,7 +103,7 @@ impl<L: Layout, const TARGETS: bool> Situation<L, TARGETS> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        spell: (L::Slot, FaceIx),
+        spell: L::Slot,
         face: &Face,
         x: u64,
         cost: ManaCost<u64>,
@@ -111,20 +111,6 @@ impl<L: Layout, const TARGETS: bool> Situation<L, TARGETS> {
         if t.rules_of(RuleKind::SpellCost).is_empty() {
             return Ok(cost);
         }
-        self.apply_active_spell_costs(s, t, spell, face, x, cost)
-    }
-
-    #[cold]
-    #[inline(never)]
-    fn apply_active_spell_costs(
-        &self,
-        s: &State<L>,
-        t: &GameTable,
-        spell: (L::Slot, FaceIx),
-        face: &Face,
-        x: u64,
-        cost: ManaCost<u64>,
-    ) -> Result<ManaCost<u64>, Full> {
         self.spell_costs
             .get_or_init(|| rule_change::SpellCosts::of(s, t, self.player))
             .apply(s, t, self.player, spell, face, x, cost)
@@ -325,7 +311,7 @@ fn phyrexian_cast_symbols<L: Layout, const TARGETS: bool>(
     }
     let funds = now.funds(s, t)?;
     (start..=mana::life_symbols(s, t, player, max)).find(|&life| {
-        let paid = now.apply_spell_cost(s, t, (slot, face_index), face, x, base.paying_life(life));
+        let paid = now.apply_spell_cost(s, t, slot, face, x, base.paying_life(life));
         paid.and_then(super::costs::fit_cost::<L>)
             .is_ok_and(|cost| {
                 funds.pays(s, t, cost, Bitboard::EMPTY)
@@ -385,7 +371,7 @@ fn refused<L: Layout, const TARGETS: bool>(
         let cost = now.apply_spell_cost(
             s,
             t,
-            (slot, face_index),
+            slot,
             face,
             x,
             base_spell_cost(face, costs, x, increase.into(), free),

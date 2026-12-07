@@ -4,7 +4,7 @@
 //!
 //! [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
 
-use beryl_card::{Face, FaceIx, Filter, Governed, ManaCost, SpellCost, Zone};
+use beryl_card::{Face, Filter, Governed, ManaCost, SpellCost, Zone};
 use beryl_kernel::layout::Layout;
 use beryl_kernel::rule_changes::{RuleId, RuleKind, Rules};
 
@@ -36,7 +36,7 @@ pub fn spell_cost<L: Layout>(
     if of_kind.is_empty() {
         return Ok(cost);
     }
-    changed_cost(s, t, of_kind, player, (spell, None), face, x, cost)
+    changed_cost(s, t, of_kind, player, spell, face, x, cost)
 }
 
 /// Active spell-cost rule changes for one player in one state, cached once per decision.
@@ -143,14 +143,14 @@ impl<L: Layout> SpellCosts<L> {
         s: &State<L>,
         t: &GameTable,
         player: Seat,
-        spell: (L::Slot, FaceIx),
+        spell: L::Slot,
         face: &Face,
         x: u64,
         cost: ManaCost<u64>,
     ) -> Result<ManaCost<u64>, Full> {
         if self.overflow {
             let rules = t.rules_of(RuleKind::SpellCost);
-            return changed_cost(s, t, rules, player, (spell.0, Some(spell.1)), face, x, cost);
+            return changed_cost(s, t, rules, player, spell, face, x, cost);
         }
         let (mut more, mut less, mut floor) = self.any;
         let own = t.can(Capability::SelfCostReduction);
@@ -159,7 +159,7 @@ impl<L: Layout> SpellCosts<L> {
         }
         if own {
             own_changes(
-                s, t, player, spell.0, face, x, &mut more, &mut less, &mut floor,
+                s, t, player, spell, face, x, &mut more, &mut less, &mut floor,
             )?;
         }
         for (id, source) in self.active[..usize::from(self.len)].iter().flatten() {
@@ -167,7 +167,7 @@ impl<L: Layout> SpellCosts<L> {
                 unreachable!("a rule change about what a spell costs");
             };
             let applies = if spells == Filter::HasChosenName {
-                has_chosen_name(s, t, *source, (spell.0, Some(spell.1)))
+                has_chosen_name(s, t, *source, spell, face)
             } else {
                 accepts(spells, face, x)
             };
@@ -251,17 +251,17 @@ fn has_chosen_name<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     source: L::Slot,
-    (spell, face): (L::Slot, Option<FaceIx>),
+    spell: L::Slot,
+    face: &Face,
 ) -> bool {
-    let face = face.or_else(|| {
-        let object = s.object(spell);
-        (object.zone() == Zone::Hand).then_some(object.face())
-    });
     s.chosen(source)
         .and_then(|chosen| chosen.card_name(t))
-        .is_some_and(|name| match face {
-            Some(face) => s.copiable(spell).turned(t, face).has_name(t, name),
-            None => s.has_name(t, spell, name),
+        .is_some_and(|name| {
+            if s.object(spell).zone() == Zone::Stack {
+                s.has_name(t, spell, name)
+            } else {
+                s.copiable(spell).has_name_as_spell(t, face, name)
+            }
         })
 }
 
@@ -404,7 +404,7 @@ fn changed_cost<L: Layout>(
     t: &GameTable,
     rules: Rules,
     player: Seat,
-    spell: (L::Slot, Option<FaceIx>),
+    spell: L::Slot,
     face: &Face,
     x: u64,
     cost: ManaCost<u64>,
@@ -412,7 +412,7 @@ fn changed_cost<L: Layout>(
     let (mut more, mut less, mut floor) = (0u64, 0u64, 0u8);
     if t.can(Capability::SelfCostReduction) {
         own_changes(
-            s, t, player, spell.0, face, x, &mut more, &mut less, &mut floor,
+            s, t, player, spell, face, x, &mut more, &mut less, &mut floor,
         )?;
     }
     let mut matching = Rules::NONE;
@@ -440,7 +440,7 @@ fn changed_cost<L: Layout>(
                 unreachable!("a rule change about what a spell costs");
             };
             if filter::is_for(&rule.players, player, d.controller)
-                && (spells != Filter::HasChosenName || has_chosen_name(s, t, slot, spell))
+                && (spells != Filter::HasChosenName || has_chosen_name(s, t, slot, spell, face))
                 && cost_rule_holds(s, t, slot, id, lost)
             {
                 let by = count_of(s, t, slot, d.controller, change)?;

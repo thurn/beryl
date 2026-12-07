@@ -148,6 +148,15 @@ impl<L: Layout> Copiable<L> {
             .any(|actual| actual == name)
     }
 
+    /// Whether the spell would have the name if cast with the supplied face
+    /// (see CR 709.3b and CR 709.4a). A face-down spell has no name (see CR 708.2a).
+    pub fn has_name_as_spell(self, t: &GameTable, face: &Face, name: &str) -> bool {
+        let def = t.def(self.card);
+        def.face_ixs()
+            .find(|&index| std::ptr::eq(def.face(index), face))
+            .is_some_and(|index| self.turned(t, index).has_name(t, name))
+    }
+
     pub(super) fn printed_colors(self, t: &GameTable) -> Colors {
         let colors = self.face(t).colors;
         self.other_half(t)
