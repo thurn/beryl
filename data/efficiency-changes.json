@@ -1695,5 +1695,10 @@
     "label": "Ignite's test builds use fewer codegen units, disable dependency debuginfo by default, split workspace debuginfo on Linux, skip linking the dashboard preview during Nextest builds, and keep integration-only files out of the platform build key, cutting cold macOS builds from 312.14 to 280.26 CPU-seconds for the full workspace and from 198.76 to 192.66 for the platform subset with identical test lists.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Replaced `crate-closure` with `crate:beryl_link_iroh` in `[family.iroh].inputs` (`ignite/checks/rest.toml`) and guarded it in `tools/tests/test_ignite_inputs.py`. Previously `crate-closure` expanded in `Checks::closure_packages` to every crate in both `engine/` and the root (`client/`) workspace, invalidating `[family.iroh]`'s kept listing and triggering `[product.iroh-tests]` builds on unrelated engine and client commits (338 builds / 23.29 CPU-hours in 7 days, with 35 of 39 merged-commit triggers touching neither `beryl_link_iroh` nor its 4 workspace dependencies, `engine/Cargo.toml`, `engine/Cargo.lock`, or `ignite/checks/rest.toml`; cold builds now cost 133.8 CPU-s locally and 102–144 CPU-s across fleet hosts after `[profile.test.package.\"*\"]` moved to `opt-level = 0, debug = 0`, down from 248.1 CPU-s average).",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

@@ -238,6 +238,11 @@ inputs = [
 # relay off, as the nightly did. It is a family of its own, and every other
 # Rust build product excludes the package, because a cold build of the iroh dependency alone
 # outlasted the old fast check's whole budget.
+#
+# `inputs` names `crate:beryl_link_iroh` rather than `crate-closure`: the family lists and runs
+# only `beryl_link_iroh`, whereas `crate-closure` expands in listing hashes and scope checks to
+# every package in every workspace reached by `engine/`, causing unrelated engine and client
+# edits to miss the kept listing and rebuild `iroh-tests`.
 [family.iroh]
 kind = "regression"
 adapter = "nextest"
@@ -248,7 +253,7 @@ list = "cargo nextest list --locked -p beryl_link_iroh --message-format json"
 # listing and builds nothing to list (docs/ignite.md, "Declaring a family").
 listing_ignores_comments = true
 run = "cargo nextest run --locked --cargo-quiet -p beryl_link_iroh --profile ignite --no-fail-fast --status-level=fail --final-status-level=fail --message-format libtest-json-plus"
-inputs = ["crate-closure", "engine/Cargo.toml", "engine/.config/nextest.toml"]
+inputs = ["crate:beryl_link_iroh", "engine/Cargo.toml", "engine/.config/nextest.toml"]
 
 # Every test of Ignite's own workspace, as `ignite:<binary id>::<test>`. The workspace shares
 # nothing with the game's, so only a change under `ignite/` (or to `ignite.toml`) selects these
