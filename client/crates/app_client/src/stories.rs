@@ -8,9 +8,9 @@ pub use game_probe::story::Source;
 /// The stories embedded beside the app, in the same order the inspector lists them.
 #[must_use]
 pub fn embedded() -> Arc<[Source]> {
-    let entries: &[(&str, &str, bool, Option<&str>)] =
+    const ENTRIES: &[(&str, &str, bool, Option<&str>)] =
         include!(concat!(env!("OUT_DIR"), "/stories.rs"));
-    entries
+    ENTRIES
         .iter()
         .map(|&(name, text, plays, feature)| Source {
             plays,
