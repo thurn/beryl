@@ -629,7 +629,7 @@ pub(crate) fn put_back_instruction<L: Layout>(
         let (game, resolution) = run.resolving();
         put |= put_back(game, resolution, player, count)?;
     }
-    Ok(Outcome::acted_on(put))
+    Ok(Outcome::acted_on(run.state(), put))
 }
 
 /// [`Effect::PutAnyOnBottom`](beryl_card::Effect::PutAnyOnBottom): the outcome counts
@@ -675,5 +675,5 @@ pub(crate) fn dig_instruction<L: Layout>(
             rest,
         )?;
     }
-    Ok(Outcome::acted_on(taken))
+    Ok(Outcome::acted_on(run.state(), taken))
 }

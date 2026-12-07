@@ -632,7 +632,7 @@ pub(crate) fn decision<L: Layout>(
             let spec = target_spec(s, t, entry, c.spec).expect("the pending target spec");
             // "Up to X" reads the X announced before the targets (see CR 601.2c).
             let most = spec.most(entry.x.to_u8_saturating());
-            let candidates = u8::try_from(target_options(s, t, c).count()).unwrap_or(u8::MAX);
+            let candidates = u8::try_from(target_options(s, t, c).count(s)).unwrap_or(u8::MAX);
             let most = candidates.min(most);
             let mut list: L::Queue<Opt<L>, OPTIONS> = Default::default();
             for n in spec.minimum..=most {

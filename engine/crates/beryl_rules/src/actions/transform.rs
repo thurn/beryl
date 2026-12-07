@@ -85,7 +85,7 @@ pub(crate) fn instruction<L: Layout>(
         let game = run.game();
         layers::refresh(game.state, game.table, game.sink)?;
     }
-    Ok(Outcome::acted_on(affected))
+    Ok(Outcome::acted_on(run.state(), affected))
 }
 
 /// Exiles a permanent, then returns it to the battlefield transformed under its owner's

@@ -84,5 +84,8 @@ pub(crate) fn wish<L: Layout>(
         Zone::Hand,
         Reason::Effect,
     )?;
-    Ok(Outcome::acted_on(std::iter::once(slot).collect()))
+    Ok(Outcome::acted_on(
+        game.state,
+        std::iter::once(slot).collect(),
+    ))
 }

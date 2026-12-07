@@ -141,7 +141,7 @@ impl<L: Layout> MatchSubject<'_, L> {
 
     /// How many of the event's objects the subject accepts. "One or more" triggers once,
     /// with the number of matching permanents.
-    pub(super) fn count(&self, mut objects: Bitboard<L::Slot>, words: &Words) -> u32 {
+    pub(super) fn count(&self, mut objects: Bitboard<L::Slot>, words: &Words) -> u64 {
         let filter = match self.subject {
             Subject::A(filter) => filter,
             Subject::Another(filter) => {
@@ -154,10 +154,10 @@ impl<L: Layout> MatchSubject<'_, L> {
                 unreachable!("the card table refuses a single subject for a set of objects")
             }
         };
-        self.state
-            .permanents_in(objects)
-            .slots()
-            .filter(|slot| filter.matches(self.state, self.table, slot, self.controller, words))
-            .count()
+        let matching =
+            self.state.permanents_in(objects).slots().filter(|slot| {
+                filter.matches(self.state, self.table, slot, self.controller, words)
+            });
+        self.state.count_objects(matching)
     }
 }

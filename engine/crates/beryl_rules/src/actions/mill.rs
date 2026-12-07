@@ -47,5 +47,5 @@ pub(crate) fn instruction<L: Layout>(
         let top = mill(game, player, count)?;
         milled |= top & !game.state.zone(ZoneKey::Of(player, Zone::Library));
     }
-    Ok(Outcome::acted_on(milled))
+    Ok(Outcome::acted_on(run.state(), milled))
 }

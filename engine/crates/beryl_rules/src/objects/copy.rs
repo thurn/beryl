@@ -143,7 +143,7 @@ pub(crate) fn instruction<L: Layout>(
             &mut made,
         )?;
     }
-    Ok(Outcome::acted_on(made))
+    Ok(Outcome::acted_on(run.state(), made))
 }
 
 /// How an [`instruction`] makes the copies of each spell it copies.

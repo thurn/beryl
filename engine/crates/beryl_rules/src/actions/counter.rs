@@ -106,5 +106,5 @@ pub(crate) fn into_instruction<L: Layout>(
             counter_ability(run.game(), place);
         }
     }
-    Ok(Outcome::acted_on(countered))
+    Ok(Outcome::acted_on(run.state(), countered))
 }

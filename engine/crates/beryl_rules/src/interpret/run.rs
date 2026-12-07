@@ -358,6 +358,7 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
         let s = &*self.game.state;
         // A card still under a merged or melded permanent that stayed has not moved.
         Outcome::acted_on(
+            s,
             permanents
                 .filter(|slot| !matches!(s.object(slot).zone(), Zone::Battlefield | Zone::Merged)),
         )
@@ -366,6 +367,6 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
     /// The outcome of an instruction that moved `objects` to `zone`: those that are there.
     pub(crate) fn now_in(&self, objects: Bitboard<L::Slot>, zone: Zone) -> Outcome<L> {
         let s = &*self.game.state;
-        Outcome::acted_on(objects.filter(|slot| s.object(slot).zone() == zone))
+        Outcome::acted_on(s, objects.filter(|slot| s.object(slot).zone() == zone))
     }
 }

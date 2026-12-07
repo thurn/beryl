@@ -127,10 +127,14 @@ pub(crate) fn until_instruction<L: Layout>(
         }
     };
     if let Some(found) = found {
-        run.carry_out_after(Outcome::acted_on(Bitboard::single(found)), when_found)?;
+        run.carry_out_after(
+            Outcome::acted_on(run.state(), Bitboard::single(found)),
+            when_found,
+        )?;
     }
     let s = run.state();
     Ok(Outcome::acted_on(
+        run.state(),
         cards
             .iter()
             .copied()

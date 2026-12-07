@@ -54,5 +54,5 @@ pub(crate) fn instruction<L: Layout>(
         controller,
     };
     trigger::match_event(game.state, game.table, &mutated)?;
-    Ok(Outcome::acted_on(Bitboard::single(onto.slot())))
+    Ok(Outcome::acted_on(game.state, Bitboard::single(onto.slot())))
 }

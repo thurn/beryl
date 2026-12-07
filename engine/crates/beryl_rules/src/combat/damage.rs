@@ -354,7 +354,7 @@ pub(crate) fn prevent_instruction<L: Layout>(
         let effect = Continuous::Prevent(Subject::Object(permanent.into()), shield);
         continuous::start(game, resolution, effect, Duration::EndOfTurn)?;
     }
-    Ok(Outcome::acted_on(shielded.slots()))
+    Ok(Outcome::acted_on(run.state(), shielded.slots()))
 }
 
 /// The eligible damage sources `filter` accepts, read for `you` through `words`

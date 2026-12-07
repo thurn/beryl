@@ -319,7 +319,7 @@ pub(crate) fn look_at_instruction<L: Layout>(
         let game = run.game();
         game.state.look_and_record(game.sink, player, cards);
     }
-    Outcome::acted_on(cards)
+    Outcome::acted_on(run.state(), cards)
 }
 
 /// [`Effect::ReturnToHand`](beryl_card::Effect::ReturnToHand): "Return [objects] to their
@@ -350,9 +350,8 @@ pub(crate) fn put_into_graveyard_instruction<L: Layout>(
     let mut moved = objects & !rest;
     let taker = run.taker();
     if !rest.is_empty() && (rest & !run.state().in_zone(Zone::Library)).is_empty() {
-        return Ok(Outcome::acted_on(
-            moved | library_cards_into_graveyard(run, taker, rest)?,
-        ));
+        let graveyard = moved | library_cards_into_graveyard(run, taker, rest)?;
+        return Ok(Outcome::acted_on(run.state(), graveyard));
     }
     for &slot in run.in_game_order(rest)?.iter() {
         let object = run.state().object_ref(slot);
@@ -362,7 +361,7 @@ pub(crate) fn put_into_graveyard_instruction<L: Layout>(
             moved |= pile;
         }
     }
-    Ok(Outcome::acted_on(moved))
+    Ok(Outcome::acted_on(run.state(), moved))
 }
 
 /// Cards of libraries put into their owners' graveyards by one instruction, as one move

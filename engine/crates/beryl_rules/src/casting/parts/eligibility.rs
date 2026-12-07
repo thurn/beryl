@@ -111,12 +111,15 @@ pub(in crate::casting) fn payable_through<L: Layout>(
             })
         }
         Measure::Count(n) => {
-            candidates_through(s, t, player, itself, action, chosen, words).count() >= u32::from(n)
+            s.count_objects(candidates_through(
+                s, t, player, itself, action, chosen, words,
+            )) >= u64::from(n)
         }
         Measure::TotalPower(n) => {
-            candidates_through(s, t, player, itself, action, chosen, words)
-                .sum(|slot| power_of(s, slot))
-                >= u64::from(n)
+            s.sum_objects(
+                candidates_through(s, t, player, itself, action, chosen, words),
+                |slot| power_of(s, slot),
+            ) >= u64::from(n)
         }
         Measure::CardTypes(n) => super::card_types::payable(
             s,

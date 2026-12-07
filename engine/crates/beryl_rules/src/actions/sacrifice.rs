@@ -85,7 +85,7 @@ pub(crate) fn chosen_instruction<L: Layout>(
             .in_zone(Zone::Battlefield)
             .filter(|slot| s.controller(slot) == player);
         let candidates = run.scene().passing(theirs, filter);
-        if candidates.count() <= count {
+        if s.count_objects(candidates) <= u64::from(count) {
             chosen |= candidates;
             continue;
         }

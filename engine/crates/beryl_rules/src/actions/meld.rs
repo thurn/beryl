@@ -130,5 +130,5 @@ pub(crate) fn instruction<L: Layout>(
     };
     game.state.meld_under(game.sink, permanent, other)?;
     layers::refresh(game.state, game.table, game.sink)?;
-    Ok(Outcome::acted_on(single))
+    Ok(Outcome::acted_on(game.state, single))
 }

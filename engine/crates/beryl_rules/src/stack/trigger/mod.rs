@@ -444,11 +444,11 @@ fn fires<L: Layout>(
         (TriggerEvent::PlayerAttacks, &Event::Attack { player, attackers }) if whose(player) => {
             let attacking = subject.count(attackers, &words());
             if attacking > 0 {
-                Some(info(
-                    None,
-                    player,
-                    L::Count::try_from_i64(attacking.into()).ok_or(Full::here())?,
-                ))
+                let count = i64::try_from(attacking)
+                    .ok()
+                    .and_then(L::Count::try_from_i64)
+                    .ok_or(Full::here())?;
+                Some(info(None, player, count))
             } else {
                 None
             }
@@ -497,7 +497,10 @@ fn fires<L: Layout>(
         ) if whose(player) => {
             let dealing = subject.count(sources, &words());
             if dealing > 0 {
-                let count = L::Count::try_from_i64(dealing.into()).ok_or(Full::here())?;
+                let count = i64::try_from(dealing)
+                    .ok()
+                    .and_then(L::Count::try_from_i64)
+                    .ok_or(Full::here())?;
                 Some(info(None, controller, count))
             } else {
                 None
@@ -524,11 +527,11 @@ fn fires<L: Layout>(
         {
             let matching = subject.count(tokens, &words());
             if matching > 0 {
-                Some(info(
-                    None,
-                    controller,
-                    L::Count::try_from_i64(matching.into()).ok_or(Full::here())?,
-                ))
+                let count = i64::try_from(matching)
+                    .ok()
+                    .and_then(L::Count::try_from_i64)
+                    .ok_or(Full::here())?;
+                Some(info(None, controller, count))
             } else {
                 None
             }

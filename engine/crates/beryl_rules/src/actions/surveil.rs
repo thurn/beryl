@@ -76,5 +76,5 @@ pub(crate) fn instruction<L: Layout>(
         let (game, resolution) = run.resolving();
         buried |= surveil(game, resolution, player, count)?;
     }
-    Ok(Outcome::acted_on(buried))
+    Ok(Outcome::acted_on(run.state(), buried))
 }

@@ -86,5 +86,5 @@ pub(crate) fn instruction<L: Layout>(
         let (game, resolution) = run.resolving();
         explore(game, resolution, object)?;
     }
-    Ok(Outcome::acted_on(permanents.slots()))
+    Ok(Outcome::acted_on(run.state(), permanents.slots()))
 }

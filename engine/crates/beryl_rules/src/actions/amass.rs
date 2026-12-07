@@ -80,7 +80,7 @@ pub(crate) fn instruction<L: Layout>(
     }
     Ok(Outcome {
         did,
-        ..Outcome::acted_on(amassed)
+        ..Outcome::acted_on(run.state(), amassed)
     })
 }
 

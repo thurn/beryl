@@ -9,7 +9,7 @@ use crate::bitboard::Bitboard;
 use crate::card::{Behavior, Castings, CostAction, CostPart, Face, Measure};
 use crate::fixed::Full;
 use crate::game::{Game, life};
-use crate::ids::{Seat, SlotId};
+use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
 use crate::replacement::event::{Reason, Sink};
 use crate::state::{PayingObjects, StackEntry, StackItem, State, Zone};
@@ -200,7 +200,7 @@ impl<L: Layout> Payment<'_, L> {
         picks: &PayingObjects<L>,
         tail: &[CostPartRef],
     ) -> Result<bool, Full> {
-        if able.count() < u32::from(picks.left) {
+        if s.count_objects(able) < u64::from(picks.left) {
             return Ok(false);
         }
         if tail.is_empty() {
@@ -280,34 +280,38 @@ impl<L: Layout> Payment<'_, L> {
                 }
             }
         }
-        Ok(costs_fit(counted.as_slice()))
+        Ok(costs_fit(s, counted.as_slice()))
     }
 }
 
 /// Each set of parts that take objects from one zone must have enough distinct
 /// objects in their combined candidates to cover all those parts (Hall's theorem).
-pub(super) fn costs_fit<S: SlotId>(counted: &[(Zone, u32, Bitboard<S>)]) -> bool {
+pub(super) fn costs_fit<L: Layout>(
+    s: &State<L>,
+    counted: &[(Zone, u32, Bitboard<L::Slot>)],
+) -> bool {
     counted
         .iter()
         .enumerate()
         .all(|(index, &(zone, needed, cards))| {
-            subsets_fit(&counted[index + 1..], zone, needed, cards)
+            subsets_fit(s, &counted[index + 1..], zone, needed, cards)
         })
 }
 
-fn subsets_fit<S: SlotId>(
-    tail: &[(Zone, u32, Bitboard<S>)],
+fn subsets_fit<L: Layout>(
+    s: &State<L>,
+    tail: &[(Zone, u32, Bitboard<L::Slot>)],
     zone: Zone,
     needed: u32,
-    cards: Bitboard<S>,
+    cards: Bitboard<L::Slot>,
 ) -> bool {
-    cards.count() >= needed
+    s.count_objects(cards) >= u64::from(needed)
         && tail
             .iter()
             .enumerate()
             .all(|(index, &(other_zone, more, others))| {
                 other_zone != zone
-                    || subsets_fit(&tail[index + 1..], zone, needed + more, cards | others)
+                    || subsets_fit(s, &tail[index + 1..], zone, needed + more, cards | others)
             })
 }
 
@@ -425,5 +429,5 @@ pub(super) fn parts_share_enough<L: Layout>(
             len += 1;
         }
     }
-    len < 2 || costs_fit(&counted[..len])
+    len < 2 || costs_fit(s, &counted[..len])
 }

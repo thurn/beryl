@@ -193,7 +193,7 @@ pub(crate) fn instruction<L: Layout>(
         shuffle::shuffle(game, player)?;
         all |= cards;
     }
-    Ok(Outcome::acted_on(all))
+    Ok(Outcome::acted_on(run.state(), all))
 }
 
 /// [`Effect::ChooseCards`](beryl_card::Effect::ChooseCards): "[Player] searches [zones] for
@@ -225,7 +225,7 @@ pub(crate) fn cards_instruction<L: Layout>(
         return Ok(Outcome::NOTHING);
     }
     if count >= candidates.count() {
-        return Ok(Outcome::acted_on(candidates));
+        return Ok(Outcome::acted_on(run.state(), candidates));
     }
     let (game, resolution) = run.resolving();
     let s = &*game.state;
@@ -233,7 +233,7 @@ pub(crate) fn cards_instruction<L: Layout>(
     zones::look_at(game, player, hidden);
     let prompt = prompt.most(u16::try_from(count).unwrap_or(u16::MAX));
     let found = choices::pick_up_to(game, resolution, player, candidates, count, count, prompt)?;
-    Ok(Outcome::acted_on(found))
+    Ok(Outcome::acted_on(run.state(), found))
 }
 
 /// [`Effect::SearchZones`](beryl_card::Effect::SearchZones): "[Searcher] searches [owner]'s
@@ -313,13 +313,13 @@ pub(crate) fn zones_instruction<L: Layout>(
         Found::OntoBattlefieldTapped => zones::put_onto_battlefield_tapped(game, searcher, cards)?,
         Found::OnTopAfterShuffle => {
             let placed = shuffle_then_put_on_top(game, resolution, owner, cards)?;
-            return Ok(Outcome::acted_on(placed));
+            return Ok(Outcome::acted_on(game.state, placed));
         }
     }
     if zones.contains(&Zone::Library) {
         shuffle::shuffle(game, owner)?;
     }
-    Ok(Outcome::acted_on(cards))
+    Ok(Outcome::acted_on(game.state, cards))
 }
 
 /// The selected cards stay in the library while the others are shuffled.

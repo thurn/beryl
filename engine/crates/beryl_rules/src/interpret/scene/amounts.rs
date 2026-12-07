@@ -22,8 +22,16 @@ impl<L: Layout> Scene<'_, L> {
         of: impl Fn(&Self, L::Slot) -> i64,
         known: impl Fn(&Known<L>) -> i64,
     ) -> i64 {
-        let here: i64 = self.objects(objects).sum(|slot| of(self, slot));
-        here + self.moved(objects).map(known).sum::<i64>()
+        let slots = self.objects(objects);
+        let here: i64 = if self.s.has_stacks() {
+            slots.fold(0i64, |acc, slot| {
+                let mult = i64::try_from(self.s.multiplicity(slot)).unwrap_or(i64::MAX);
+                acc.saturating_add(of(self, slot).saturating_mul(mult))
+            })
+        } else {
+            slots.sum(|slot| of(self, slot))
+        };
+        here.saturating_add(self.moved(objects).map(known).sum::<i64>())
     }
 
     /// The value of `amount` read with `player` in the place of "you" ([`Amount::Most`]):
@@ -78,9 +86,15 @@ impl<L: Layout> Scene<'_, L> {
                 let (who, those) = (self.players(players), self.registers.outcome.objects);
                 let theirs = |player: Seat| self.registers.controlled[player.index()] & those;
                 let each = who.in_seat_order();
-                each.map(|player| i64::from(theirs(player).count())).sum()
+                each.fold(0i64, |acc, player| {
+                    let count =
+                        i64::try_from(self.s.count_objects(theirs(player))).unwrap_or(i64::MAX);
+                    acc.saturating_add(count)
+                })
             }
-            Amount::Count(objects) => self.objects(*objects).count().into(),
+            Amount::Count(objects) => {
+                i64::try_from(self.s.count_objects(self.objects(*objects))).unwrap_or(i64::MAX)
+            }
             Amount::Times(n, amount) => self
                 .value(*amount)?
                 .checked_mul(n.into())
@@ -213,22 +227,25 @@ impl<L: Layout> Scene<'_, L> {
     #[inline(never)]
     fn devotion(&self, players: Players, colors: Colors) -> i64 {
         let who = self.players(players);
-        let mut n = 0;
+        let mut n: i64 = 0;
         for &slot in self.s.battlefield() {
             if !who.contains(self.s.controller(slot)) {
                 continue;
             }
+            let mult = i64::try_from(self.s.multiplicity(slot)).unwrap_or(i64::MAX);
             let cost = self.s.copiable(slot).mana_cost(self.t);
+            let mut symbols: i64 = 0;
             for (i, &count) in cost.symbols.iter().take(5).enumerate() {
                 if colors.0 & (1 << i) != 0 {
-                    n += i64::from(count);
+                    symbols += i64::from(count);
                 }
             }
             for (pair, &halves) in Hybrid::PAIRS.iter().enumerate() {
                 if halves & colors.0 != 0 {
-                    n += i64::from(cost.hybrid.count(pair));
+                    symbols += i64::from(cost.hybrid.count(pair));
                 }
             }
+            n = n.saturating_add(symbols.saturating_mul(mult));
         }
         n
     }

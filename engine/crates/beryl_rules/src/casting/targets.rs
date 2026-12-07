@@ -356,9 +356,23 @@ pub(super) fn enough_candidates<L: Layout>(
     let Some(x) = compared_with(s, t, spec, x, source) else {
         return false;
     };
-    objects.at_least(need, |slot| {
-        spec.filter.matches_x(s, t, slot, you, &words, x)
-    })
+    if !s.has_stacks() {
+        return objects.at_least(need, |slot| {
+            spec.filter.matches_x(s, t, slot, you, &words, x)
+        });
+    }
+    let mut total = 0u64;
+    let mut rest = objects;
+    while let Some(slot) = rest.min(|slot| slot) {
+        rest.remove(slot);
+        if spec.filter.matches_x(s, t, slot, you, &words, x) {
+            total = total.saturating_add(s.multiplicity(slot));
+            if total >= u64::try_from(need).unwrap_or(u64::MAX) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// The text changes of the object the target spec is printed on: the ability's source, or
@@ -374,8 +388,9 @@ pub(super) fn printed_on<L: Layout>(
 }
 
 impl<L: Layout> TargetSet<L> {
-    pub(super) fn count(self) -> u32 {
-        self.objects.count() + self.players.count() + self.abilities.count_ones()
+    pub(super) fn count(self, s: &State<L>) -> u64 {
+        s.count_objects(self.objects)
+            + u64::from(self.players.count() + self.abilities.count_ones())
     }
 
     /// Takes out `target`, already chosen for the same instance of the word "target", which

@@ -72,5 +72,5 @@ pub(crate) fn instruction<L: Layout>(
             looked |= fateseal(game, resolution, player, whose)?;
         }
     }
-    Ok(Outcome::acted_on(looked))
+    Ok(Outcome::acted_on(run.state(), looked))
 }

@@ -243,7 +243,7 @@ pub(crate) fn instruction<L: Layout>(
             start_on_set(game, resolution, permanents, changes, duration)?;
         }
     }
-    Ok(Outcome::acted_on(permanents.slots()))
+    Ok(Outcome::acted_on(run.state(), permanents.slots()))
 }
 
 /// Records the layer results of a resolving group modifier in battlefield order.
@@ -360,7 +360,7 @@ pub(crate) fn exchange_instruction<L: Layout>(
     }
     let mut exchanged = Bitboard::single(a.slot());
     exchanged.insert(b.slot());
-    Ok(Outcome::acted_on(exchanged))
+    Ok(Outcome::acted_on(game.state, exchanged))
 }
 
 /// A duration as a card says it, for an effect `you` control
@@ -451,7 +451,7 @@ pub(crate) fn change_rule_instruction<L: Layout>(
             let (game, resolution) = run.resolving();
             change_rule_about(game, resolution, rule, permanent, duration)?;
         }
-        return Ok(Outcome::acted_on(about));
+        return Ok(Outcome::acted_on(run.state(), about));
     }
     let (game, resolution) = run.resolving();
     change_rule(game, resolution, rule, duration)?;
@@ -566,5 +566,5 @@ pub(crate) fn become_copy_instruction<L: Layout>(
     }
     let game = run.game();
     layers::refresh(game.state, game.table, game.sink)?;
-    Ok(Outcome::acted_on(became))
+    Ok(Outcome::acted_on(run.state(), became))
 }

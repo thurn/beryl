@@ -485,9 +485,22 @@ fn defined<L: Layout>(
                 whole / 2
             }
         }
-        Amount::Count(&Objects::All { filter, .. }) => (0..s.battlefield().len())
-            .filter(|&i| passes(s, t, filter, i, by))
-            .count(),
+        Amount::Count(&Objects::All { filter, .. }) => {
+            if s.has_stacks() {
+                let battlefield = s.battlefield();
+                (0..battlefield.len())
+                    .filter(|&i| passes(s, t, filter, i, by))
+                    .fold(0usize, |acc, i| {
+                        let mult =
+                            usize::try_from(s.multiplicity(battlefield[i])).unwrap_or(usize::MAX);
+                        acc.saturating_add(mult)
+                    })
+            } else {
+                (0..s.battlefield().len())
+                    .filter(|&i| passes(s, t, filter, i, by))
+                    .count()
+            }
+        }
         Amount::CardTypesAmong(objects) => s.card_types_in_graveyard_scope(
             t,
             GraveyardScope::of(objects).expect("card table checks graveyard amounts"),

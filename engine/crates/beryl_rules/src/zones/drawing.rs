@@ -336,7 +336,7 @@ pub(crate) fn instruction<L: Layout>(
         draw(game, player, count)?;
         drawn |= game.state.zone(ZoneKey::Of(player, Zone::Hand)) & !hand;
     }
-    Ok(Outcome::acted_on(drawn))
+    Ok(Outcome::acted_on(run.state(), drawn))
 }
 
 /// `drawers`, two or more players in turn order, each draw `count` cards one at a time in turn,
@@ -415,9 +415,9 @@ fn deal_alternately<L: Layout, const REWRITE: bool>(
             }
             drawn |= game.state.zone(zone) & !hand;
             if game.state.outcome().is_some() {
-                return Ok(Outcome::acted_on(drawn));
+                return Ok(Outcome::acted_on(game.state, drawn));
             }
         }
     }
-    Ok(Outcome::acted_on(drawn))
+    Ok(Outcome::acted_on(run.state(), drawn))
 }

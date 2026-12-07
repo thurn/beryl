@@ -37,7 +37,7 @@ pub(crate) fn instruction<L: Layout>(
             tapped.insert(permanent.slot());
         }
     }
-    Ok(Outcome::acted_on(tapped))
+    Ok(Outcome::acted_on(run.state(), tapped))
 }
 
 /// Untaps a permanent ([CR 701.26b](https://yawgatog.com/resources/magic-rules/#R70126b)):
@@ -86,7 +86,7 @@ pub(crate) fn untap_instruction<L: Layout>(
     let (game, _) = run.resolving();
     let tapped = permanents.filter(|slot| game.state.object(slot).is_tapped());
     untap_selected(game, tapped)?;
-    Ok(Outcome::acted_on(tapped))
+    Ok(Outcome::acted_on(run.state(), tapped))
 }
 
 fn untap_selected<L: Layout>(game: &mut Game<'_, L>, slots: Bitboard<L::Slot>) -> Result<(), Full> {
@@ -117,5 +117,5 @@ pub(crate) fn untap_up_to_instruction<L: Layout>(
         let (game, resolution) = run.resolving();
         untapped |= untap_up_to(game, resolution, player, permanents, count)?;
     }
-    Ok(Outcome::acted_on(untapped))
+    Ok(Outcome::acted_on(run.state(), untapped))
 }

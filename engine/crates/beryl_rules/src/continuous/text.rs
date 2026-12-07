@@ -85,5 +85,5 @@ pub(crate) fn instruction<L: Layout>(
         (game.state).start_effect(resolution.entry.card(), effect, duration)?;
     }
     layers::refresh(game.state, game.table, game.sink)?;
-    Ok(Outcome::acted_on(named))
+    Ok(Outcome::acted_on(game.state, named))
 }

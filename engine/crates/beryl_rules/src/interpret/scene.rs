@@ -59,9 +59,17 @@ impl<L: Layout> Outcome<L> {
         last: None,
     };
 
-    /// The outcome of an instruction that acted on `objects` (every layout's slot count fits in `Count`).
-    pub(crate) fn acted_on(objects: Bitboard<L::Slot>) -> Outcome<L> {
-        Outcome::of(objects, objects.count()).expect("a layout's slot count fits in its Count")
+    /// The outcome of an instruction that acted on `objects`, counting any stacked tokens by
+    /// their multiplicity in `s`.
+    pub(crate) fn acted_on(s: &State<L>, objects: Bitboard<L::Slot>) -> Outcome<L> {
+        let count =
+            i64::try_from(s.count_objects(objects)).expect("count_objects caps at i64::MAX");
+        Outcome {
+            objects,
+            number: L::Count::try_from_i64(count).expect("a layout's slot count fits in its Count"),
+            did: count > 0,
+            ..Self::NOTHING
+        }
     }
 
     /// The outcome of an instruction that did `number` of something to `objects`.

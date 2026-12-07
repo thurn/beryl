@@ -61,5 +61,5 @@ pub(crate) fn instruction<L: Layout>(
             changed.insert(slot);
         }
     }
-    Ok(Outcome::acted_on(changed))
+    Ok(Outcome::acted_on(game.state, changed))
 }

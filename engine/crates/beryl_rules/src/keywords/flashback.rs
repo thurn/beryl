@@ -87,5 +87,5 @@ pub(crate) fn instruction<L: Layout>(
         let (game, resolution) = run.resolving();
         grant(game, resolution, card, player)?;
     }
-    Ok(Outcome::acted_on(cards))
+    Ok(Outcome::acted_on(run.state(), cards))
 }

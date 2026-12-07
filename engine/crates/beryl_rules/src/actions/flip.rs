@@ -41,5 +41,5 @@ pub(crate) fn instruction<L: Layout>(
         let game = run.game();
         layers::refresh(game.state, game.table, game.sink)?;
     }
-    Ok(Outcome::acted_on(affected))
+    Ok(Outcome::acted_on(run.state(), affected))
 }

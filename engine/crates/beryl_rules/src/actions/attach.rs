@@ -203,5 +203,5 @@ pub(crate) fn instruction<L: Layout>(
         slot: attached,
         host,
     });
-    Outcome::acted_on(crate::bitboard::Bitboard::single(attached))
+    Outcome::acted_on(game.state, crate::bitboard::Bitboard::single(attached))
 }

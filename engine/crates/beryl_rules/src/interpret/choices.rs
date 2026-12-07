@@ -739,7 +739,7 @@ pub(crate) fn choose_instruction<L: Layout>(
         })?;
         return Ok(chosen.map_or(Outcome::NOTHING, |slot| Outcome {
             hidden: true,
-            ..Outcome::acted_on(Bitboard::single(slot))
+            ..Outcome::acted_on(run.state(), Bitboard::single(slot))
         }));
     }
     if candidates.is_empty() {
@@ -765,7 +765,7 @@ pub(crate) fn choose_instruction<L: Layout>(
                 impact: None,
             });
         }
-        Outcome::acted_on(Bitboard::single(slot))
+        Outcome::acted_on(game.state, Bitboard::single(slot))
     }))
 }
 
@@ -783,5 +783,5 @@ pub(crate) fn choose_at_random_instruction<L: Layout>(
     }
     let game = run.game();
     let chosen = crate::chance::pick_at_random(game.state, game.sink, candidates);
-    Outcome::acted_on(Bitboard::single(chosen))
+    Outcome::acted_on(run.state(), Bitboard::single(chosen))
 }

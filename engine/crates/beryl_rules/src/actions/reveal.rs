@@ -32,7 +32,7 @@ pub(crate) fn instruction<L: Layout>(
     for &slot in run.in_game_order(cards)?.iter() {
         reveal(run.game(), player, slot);
     }
-    Ok(Outcome::acted_on(cards))
+    Ok(Outcome::acted_on(run.state(), cards))
 }
 
 /// [`Effect::RevealUntil`](beryl_card::Effect::RevealUntil): "[player] reveals cards from the
@@ -73,6 +73,6 @@ pub(crate) fn until_instruction<L: Layout>(
     }
     Outcome {
         last,
-        ..Outcome::acted_on(shown)
+        ..Outcome::acted_on(game.state, shown)
     }
 }

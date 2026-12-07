@@ -596,11 +596,17 @@ fn chooses(face: &crate::card::Face) -> Option<(AbilityIx, (ChosenKind, Option<&
 /// other lands, for "enters tapped unless you control [n] or fewer other lands". It is not yet
 /// on the battlefield, so every land counted is another land.
 pub(crate) fn few_other_lands<L: Layout>(s: &State<L>, controller: Seat, n: u8) -> bool {
-    let lands = s.battlefield().iter().filter(|&&p| {
+    let mut total = 0u64;
+    for &p in s.battlefield() {
         let d = s.derived(p);
-        d.controller == controller && d.types.contains(Types::LAND)
-    });
-    lands.count() <= usize::from(n)
+        if d.controller == controller && d.types.contains(Types::LAND) {
+            total = total.saturating_add(s.multiplicity(p));
+            if total > u64::from(n) {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 /// Whether `controller` controls `n` or more permanents that `filter` accepts, read for them,
@@ -619,9 +625,18 @@ pub(crate) fn controls_at_least<L: Layout>(
     n: u8,
     filter: &crate::filter::Filter,
 ) -> bool {
+    if n == 0 {
+        return true;
+    }
     let words = crate::card::Words::NONE;
-    let matching = s.battlefield().iter().filter(|&&p| {
-        s.derived(p).controller == controller && filter.matches(s, t, p, controller, &words)
-    });
-    matching.take(usize::from(n)).count() == usize::from(n)
+    let mut total = 0u64;
+    for &p in s.battlefield() {
+        if s.derived(p).controller == controller && filter.matches(s, t, p, controller, &words) {
+            total = total.saturating_add(s.multiplicity(p));
+            if total >= u64::from(n) {
+                return true;
+            }
+        }
+    }
+    false
 }

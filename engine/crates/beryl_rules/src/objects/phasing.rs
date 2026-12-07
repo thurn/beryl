@@ -38,7 +38,7 @@ pub(crate) fn instruction<L: Layout>(
     let game = run.game();
     layers::refresh(game.state, game.table, game.sink)?;
     game.state.phase_out(game.table, permanents)?;
-    Ok(Outcome::acted_on(permanents.slots()))
+    Ok(Outcome::acted_on(run.state(), permanents.slots()))
 }
 
 /// The phasing of the untap step, before anything untaps ([CR 502.1]): "First, all phased-in

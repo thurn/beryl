@@ -195,7 +195,7 @@ pub(crate) fn create_instruction<L: Layout>(
         let what = predefined(game.table, token);
         tokens |= create(game, player, what, count, TokenEntry::default())?;
     }
-    Ok(Outcome::acted_on(tokens))
+    Ok(Outcome::acted_on(run.state(), tokens))
 }
 
 /// [`Effect::CreateCopies`](beryl_card::Effect::CreateCopies): "[Player] creates [count] tokens
@@ -259,7 +259,7 @@ pub(crate) fn create_copies_instruction<L: Layout>(
     for &what in moved.as_slice() {
         copy(run.game(), what)?;
     }
-    Ok(Outcome::acted_on(created))
+    Ok(Outcome::acted_on(run.state(), created))
 }
 
 /// [`Effect::CreateAttackingTokens`](beryl_card::Effect::CreateAttackingTokens): "[Player]
@@ -283,5 +283,5 @@ pub(crate) fn create_attacking_instruction<L: Layout>(
         let what = predefined(game.table, token);
         tokens |= create_attacking(game, resolution, player, what, count, defending)?;
     }
-    Ok(Outcome::acted_on(tokens))
+    Ok(Outcome::acted_on(run.state(), tokens))
 }

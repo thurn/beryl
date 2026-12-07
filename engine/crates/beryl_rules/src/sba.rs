@@ -527,9 +527,11 @@ fn same_name<L: Layout>(s: &State<L>, t: &GameTable, a: L::Slot, b: L::Slot) -> 
 /// Whether some player controls two legendary permanents of `legendary` with the same name:
 /// whether any legend-rule group exists, kept or not.
 fn any_group<L: Layout>(s: &State<L>, t: &GameTable, legendary: &Legendary<L>) -> bool {
-    legendary
-        .iter()
-        .any(|&mine| mine.count() >= 2 && mine.any_pair(|a, b| same_name(s, t, a, b)))
+    legendary.iter().any(|&mine| {
+        s.count_objects(mine) >= 2
+            && (mine.any_pair(|a, b| same_name(s, t, a, b))
+                || (s.has_stacks() && mine.any(|slot| s.multiplicity(slot) >= 2)))
+    })
 }
 
 /// The legendary permanents with the same controller and name as the one in `slot`, of
@@ -580,7 +582,7 @@ pub(crate) fn unresolved_legends<L: Layout>(
                 continue;
             }
             let group = legend_group(s, t, legendary, slot);
-            if group.count() >= 2 && (group & kept).is_empty() {
+            if s.count_objects(group) >= 2 && (group & kept).is_empty() {
                 return Some((player, group));
             }
             seen |= group;
@@ -599,11 +601,23 @@ pub(crate) fn apply_legend_rule<L: Layout>(
 ) -> Result<(), Full> {
     let legendary = legendary(s);
     // A permanent is in its own group, so the doomed are those not kept whose group has
-    // another member.
+    // another member (or another token in the same stack).
     let legends = legendary
         .iter()
         .fold(Bitboard::EMPTY, |all, &mine| all | mine);
-    let doomed = (legends & !kept).filter(|slot| legend_group(s, t, &legendary, slot).count() >= 2);
+    let mut doomed =
+        (legends & !kept).filter(|slot| s.count_objects(legend_group(s, t, &legendary, slot)) >= 2);
+    if s.has_stacks() {
+        let mut kept_legends = legends & kept;
+        while let Some(slot) = kept_legends.min(|slot| slot) {
+            kept_legends.remove(slot);
+            let mult = s.multiplicity(slot);
+            if mult > 1 {
+                let extra = s.split_token_stack(slot, mult - 1)?;
+                doomed.insert(extra);
+            }
+        }
+    }
     s.settle_question();
     event::move_batch(
         s,

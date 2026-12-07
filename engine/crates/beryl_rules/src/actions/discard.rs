@@ -121,7 +121,7 @@ pub(crate) fn instruction<L: Layout>(
         let (s, t, sink) = (&mut *game.state, game.table, &mut *game.sink);
         let (to, reason, entry) = (Zone::Graveyard, Reason::Discard, Entry::default());
         event::move_batch_by(s, t, sink, you, cards, to, reason, entry)?;
-        return Ok(Outcome::acted_on(cards));
+        return Ok(Outcome::acted_on(run.state(), cards));
     }
     let count = run.scene().count_amount(count)?;
     let mut discarded = Bitboard::EMPTY;
@@ -129,7 +129,7 @@ pub(crate) fn instruction<L: Layout>(
         let (game, resolution) = run.resolving();
         discarded |= discard_cards(game, resolution, player, count)?;
     }
-    Ok(Outcome::acted_on(discarded))
+    Ok(Outcome::acted_on(run.state(), discarded))
 }
 
 /// The owners discard the named cards from their hands (CR 701.9a).
@@ -212,7 +212,7 @@ pub(crate) fn at_random_instruction<L: Layout>(
         let game = run.game();
         event::discard_in_order(game.state, game.table, game.sink, you, ordered.as_slice())?;
     }
-    Ok(Outcome::acted_on(discarded))
+    Ok(Outcome::acted_on(run.state(), discarded))
 }
 
 /// Moves the chosen hand cards as one discard (CR 701.9a). The shared-zone move records each
@@ -225,5 +225,5 @@ fn discard_batch<L: Layout>(
         let you = run.you();
         zones::move_all_by(run.game(), you, cards, Zone::Graveyard, Reason::Discard)?;
     }
-    Ok(Outcome::acted_on(cards))
+    Ok(Outcome::acted_on(run.state(), cards))
 }

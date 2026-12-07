@@ -75,7 +75,7 @@ pub(crate) fn instruction<L: Layout>(
             goaded.insert(permanent.slot());
         }
     }
-    Ok(Outcome::acted_on(goaded))
+    Ok(Outcome::acted_on(run.state(), goaded))
 }
 
 /// The players who goaded the creature in `slot` and whose goading lasts now. Empty, after one

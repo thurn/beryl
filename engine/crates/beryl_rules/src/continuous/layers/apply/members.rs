@@ -270,8 +270,18 @@ impl<L: Layout> LayerResults for SoFar<'_, '_, L> {
     }
 
     fn count(&self, filter: Filter) -> usize {
-        (0..self.s.battlefield().len())
+        if !self.s.has_stacks() {
+            return (0..self.s.battlefield().len())
+                .filter(|&i| self.passes_at(filter, i))
+                .count();
+        }
+        let battlefield = self.s.battlefield();
+        (0..battlefield.len())
             .filter(|&i| self.passes_at(filter, i))
-            .count()
+            .fold(0usize, |acc, i| {
+                let mult =
+                    usize::try_from(self.s.multiplicity(battlefield[i])).unwrap_or(usize::MAX);
+                acc.saturating_add(mult)
+            })
     }
 }

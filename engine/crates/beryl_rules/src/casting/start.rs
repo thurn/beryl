@@ -411,7 +411,7 @@ pub(crate) fn may_cast_instruction<L: Layout>(
     Ok(
         offer_spell(game, resolution, cards, player, free, below, copy, face)?
             .map_or(Outcome::NOTHING, |slot| {
-                Outcome::acted_on(Bitboard::single(slot))
+                Outcome::acted_on(run.state(), Bitboard::single(slot))
             }),
     )
 }
@@ -455,7 +455,7 @@ pub(crate) fn permit_instruction<L: Layout>(
         let (game, resolution) = run.resolving();
         grant(game, resolution, card, player, duration, terms)?;
     }
-    Ok(Outcome::acted_on(cards))
+    Ok(Outcome::acted_on(run.state(), cards))
 }
 
 /// The cards of `cards` "whose mana cost could be paid by some amount of, or all of, the mana

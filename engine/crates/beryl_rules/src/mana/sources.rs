@@ -363,6 +363,7 @@ impl<L: Layout> Sources<L> {
             if amount > 1 {
                 out.has_several = true;
             }
+            let mult = u8::try_from(s.multiplicity(slot)).unwrap_or(u8::MAX);
             if consumed {
                 debug_assert!(!other);
                 out.has_consumed = true;
@@ -370,7 +371,7 @@ impl<L: Layout> Sources<L> {
                     kinds,
                     amount,
                     rank: CONSUMED_RANK,
-                    count: 1,
+                    count: mult,
                     members: Bitboard::single(slot),
                     least: s.definition(slot).key(),
                     flags: CLASS_CONSUMED,
@@ -392,7 +393,7 @@ impl<L: Layout> Sources<L> {
                 if let Some(i) = classes.iter().position(same) {
                     let c = &mut classes.as_mut_slice()[i];
                     c.members.insert(slot);
-                    c.count += 1;
+                    c.count = c.count.saturating_add(mult);
                 } else {
                     classes.push(class)?;
                 }
@@ -413,7 +414,7 @@ impl<L: Layout> Sources<L> {
                     kinds,
                     amount,
                     rank: CONSUMED_RANK,
-                    count: 1,
+                    count: mult,
                     members: Bitboard::single(slot),
                     least: s.definition(slot).key(),
                     flags: CLASS_CONSUMED,
@@ -441,7 +442,7 @@ impl<L: Layout> Sources<L> {
             }) {
                 let c = &mut classes.as_mut_slice()[i];
                 c.members.insert(slot);
-                c.count += 1;
+                c.count = c.count.saturating_add(mult);
                 c.least = c.least.min(s.definition(slot).key());
             } else {
                 let mut members = Bitboard::EMPTY;
@@ -450,7 +451,7 @@ impl<L: Layout> Sources<L> {
                     kinds,
                     amount,
                     rank,
-                    count: 1,
+                    count: mult,
                     members,
                     least: s.definition(slot).key(),
                     flags: if costly { CLASS_COSTLY } else { 0 },
@@ -745,11 +746,12 @@ fn restricted_classes<L: Layout>(
             continue;
         }
         let rider = u8::from(t.restriction(r.restriction).rider.is_some()) * CLASS_RIDER;
+        let mult = u8::try_from(s.multiplicity(r.slot)).unwrap_or(u8::MAX);
         classes.push(Class {
             kinds: r.kinds,
             amount: r.amount,
             rank: RESTRICTED_RANK,
-            count: 1,
+            count: mult,
             members: Bitboard::single(r.slot),
             least: s.definition(r.slot).key(),
             flags: CLASS_RESTRICTED | rider,
