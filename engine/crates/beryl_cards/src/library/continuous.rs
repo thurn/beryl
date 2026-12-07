@@ -407,15 +407,13 @@ pub const GRAVEYARD_GROUPS: &[Scenario] =
 pub const COUNTER_PROTECTION: &[Scenario] =
     &[
         Scenario::new("Gaea's Herald lets a creature resolve through Counterspell")
-            .interaction(&[names::COUNTERSPELL, props::VANILLA.card])
-            .battlefield(P0, &[names::GAEAS_HERALD, names::PLAINS, names::PLAINS])
+            .battlefield(P0, &[names::GAEAS_HERALD, names::ISLAND, names::ISLAND])
             .hand(P0, &[props::VANILLA.card])
             .battlefield(P1, &[names::ISLAND, names::ISLAND])
             .hand(P1, &[names::COUNTERSPELL])
             .actions(&[
                 ME.casts(props::VANILLA.card),
                 THEM.casts(names::COUNTERSPELL),
-                Resolve,
                 Resolve,
                 ME.controls(props::VANILLA.card, 1),
                 THEM.has(Zone::Graveyard, names::COUNTERSPELL, 1),
