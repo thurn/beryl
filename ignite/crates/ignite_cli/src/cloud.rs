@@ -73,7 +73,12 @@ pub(crate) fn wake_notice(verb: &str, provider: CloudProvider) -> Option<String>
             "cloud    Running ignite {verb}; the result will wake this session — end your turn now (no Monitor or sleep)."
         ),
         CloudProvider::Codex => format!(
-            "cloud    Running ignite {verb}; wait for it to exit in this turn — ending the turn ends it."
+            "cloud    Running ignite {verb}. Wait for it to exit in this turn. Ending the turn ends it.\n\
+             cloud    Keep waiting after two hours from turn start while this attached verb reports progress.\n\
+             cloud    The shell invocation has its own two-hour timeout. If the shell tool \
+             returns while the verb runs, keep reading the same command.\n\
+             cloud    Other commands have a two-hour allowance from turn start. \
+             The work token expires 24 hours after claim."
         ),
     })
 }

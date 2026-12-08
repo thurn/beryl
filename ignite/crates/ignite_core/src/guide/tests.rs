@@ -192,19 +192,18 @@ fn a_codex_thread_reads_attached_command_rules_in_the_cloud_worker_topic() {
     let codex = reply_for(Some("cloud-worker"), CloudProvider::Codex).text;
     assert!(claude.contains("run_in_background: true"), "{claude}");
     assert!(codex.contains("attached shell"), "{codex}");
-    assert!(
-        codex.contains("keep reading that same running command"),
-        "{codex}"
-    );
     assert!(!codex.contains("run_in_background"), "{codex}");
-    // When to release: an attached ignite command keeps the ticket while it runs, any other
-    // command only for two hours of the turn, and nothing past the work token's 24 hours.
     let flat = codex.split_whitespace().collect::<Vec<_>>().join(" ");
     for phrase in [
-        "An attached ignite command tells Ignite every five minutes that it runs",
-        "keeps your ticket as long as it runs",
-        "two hours from your turn's start: release with a note",
-        "Nothing keeps a ticket past 24 hours",
+        "Give each shell invocation a timeout of two hours (7200000 ms)",
+        "keep reading that same running command until it exits",
+        "Never end the turn while it runs",
+        "Keep waiting for an attached ignite check or land after two hours from the start of your turn while Ignite records progress",
+        "report progress every five minutes, which keeps your claim active",
+        "Other commands have a two-hour allowance from the start of your turn",
+        "Release with a note before starting one that would exceed it",
+        "The work token expires 24 hours after claim, even with progress",
+        "A stalled command's last line names what it waits for",
     ] {
         assert!(flat.contains(phrase), "missing {phrase}: {codex}");
     }

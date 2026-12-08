@@ -265,10 +265,17 @@ fn wake_notice_warns_cloud_sessions_before_long_verbs_block() {
         assert!(notice.contains("Monitor"), "{notice}");
         // A Codex thread's shell stays attached, so it is told to wait instead.
         let codex = super::wake_notice(verb, CloudProvider::Codex).unwrap();
-        assert!(
-            codex.contains("wait for it to exit in this turn"),
-            "{codex}"
-        );
+        assert!(codex.contains(&format!("ignite {verb}")), "{codex}");
+        for phrase in [
+            "Wait for it to exit in this turn",
+            "Keep waiting after two hours from turn start while this attached verb reports progress",
+            "The shell invocation has its own two-hour timeout",
+            "If the shell tool returns while the verb runs, keep reading the same command",
+            "Other commands have a two-hour allowance from turn start",
+            "The work token expires 24 hours after claim",
+        ] {
+            assert!(codex.contains(phrase), "missing {phrase}: {codex}");
+        }
         assert!(!codex.contains("end your turn now"), "{codex}");
     }
     assert!(super::wake_notice("status", CloudProvider::Claude).is_none());

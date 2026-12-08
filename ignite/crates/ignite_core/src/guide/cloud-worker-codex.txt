@@ -5,17 +5,18 @@ container, with no Arena recordings or iOS Simulator. Nothing wakes you when a
 command finishes, and ending your turn ends every command you started.
 
 Rules, and why:
-- Run ignite check, land, test and every long build as an attached shell
-  command, and wait for it to exit in the same turn. Give the shell tool a
-  timeout of two hours (7200000 ms) where it takes one. If the tool returns
-  while the command still runs, keep reading that same running command until
-  it exits. Never end the turn while one runs.
-- Never use nohup, setsid, & or a sleep loop: a detached command dies with the
-  turn, and nothing reports its result to you.
-- An attached ignite command tells Ignite every five minutes that it runs,
-  which keeps your ticket as long as it runs. Another command counts only for
-  two hours from your turn's start: release with a note rather than start one
-  that would run past that. Nothing keeps a ticket past 24 hours from claim.
+- Run ignite check, land, test and long builds as attached shell commands.
+  Give each shell invocation a timeout of two hours (7200000 ms) where
+  supported. If the tool returns while the command still runs, keep reading
+  that same running command until it exits. Never end the turn while it runs.
+- Keep waiting for an attached ignite check or land after two hours from the
+  start of your turn while Ignite records progress. Attached long Ignite
+  verbs report progress every five minutes, which keeps your claim active.
+  The work token expires 24 hours after claim, even with progress.
+- Other commands have a two-hour allowance from the start of your turn.
+  Release with a note before starting one that would exceed it.
+- Never use nohup, setsid, & or a sleep loop. Detached commands die with the
+  turn and nothing reports their results.
 - A stalled command's last line names what it waits for: comment it on your
   ticket.
 - Never ask a person. Decide, act, and record the choice and why on the ticket.
@@ -25,8 +26,7 @@ Rules, and why:
 - Pass ignite check before ignite land, following each failure's next line and
   passing ignite test on it. The container keeps finished checks' results, so
   land, or a rerun of a stopped command, redoes only the rest.
-- When a tool is missing, comment on your ticket the lines that start with
-  setup_codex: in the environment's setup log, which name each step.
+- If a tool is missing, comment on your ticket with the setup_codex: log lines.
 
 ignite tell and ignite ticket show, comment, create and attachment work on any
 ticket, as on a fleet machine; other ticket verbs do not.

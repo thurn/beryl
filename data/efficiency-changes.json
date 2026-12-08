@@ -1,5 +1,10 @@
 [
   {
+    "label": "Codex Cloud workers keep waiting on progress-reporting Ignite gates past two hours",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
+  },
+  {
     "label": "Cloud gates keep their daemon connection after the socket owner's command finishes",
     "metric": "bead.agent-minutes",
     "expect": "down"
