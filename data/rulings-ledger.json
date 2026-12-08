@@ -2563,7 +2563,10 @@
     {
       "published_at": "2023-06-16",
       "hash": "53fc0b548b99",
-      "covered": "PlayerDesignation::Monarch"
+      "scenario": [
+        "Two hasty Knights trigger once and the monarch draws at end step",
+        "A Knight stolen with Control Magic takes the monarch for its controller"
+      ]
     }
   ],
   "Furnace of Rath": [

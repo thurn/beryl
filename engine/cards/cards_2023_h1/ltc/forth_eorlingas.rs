@@ -122,6 +122,50 @@ pub mod scenarios {
                 Resolve,
             ]),
         setup()
+            .titled("A Knight stolen with Control Magic takes the monarch for its controller")
+            .interaction(&[Card::ControlMagic])
+            .hand(P1, &[Card::ControlMagic])
+            .battlefield(
+                P0,
+                &[Card::Mountain, Card::Plains, Card::Plains, Prop::Vanilla],
+            )
+            .battlefield(P1, &[Card::Island; 4])
+            .actions(&[
+                ME.casts(FORTH),
+                ME.x(1),
+                Resolve,
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(Prop::Vanilla),
+                ME.done_attacking(),
+                advance_to(1, TurnStep::CombatDamage),
+                Resolve,
+                advance_to(1, TurnStep::End),
+                Resolve,
+                advance_to(2, TurnStep::PrecombatMain),
+                THEM.casts(Card::ControlMagic),
+                THEM.targets(KNIGHT),
+                Resolve,
+                advance_to(2, TurnStep::BeginningOfCombat),
+                THEM.passes(),
+                THEM.attacks_with(KNIGHT),
+                advance_to(2, TurnStep::CombatDamage),
+                stack(1),
+                Resolve,
+                advance_to(2, TurnStep::End),
+                Resolve,
+                THEM.has_cards(Zone::Hand, 2),
+                advance_to(3, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(Prop::Vanilla),
+                advance_to(3, TurnStep::CombatDamage),
+                stack(1),
+                Resolve,
+                advance_to(3, TurnStep::End),
+                Resolve,
+                ME.has_cards(Zone::Hand, 3),
+            ]),
+        setup()
             .titled("A double striker triggers in both combat damage steps")
             .battlefield(P0, &[Card::Mountain, Card::Plains, Card::FencingAce])
             .actions(&[

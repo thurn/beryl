@@ -119,6 +119,11 @@ const UNREACHED: &[(&str, &str)] = &[
          generated scenarios stop before combat; the card's hand-written scenarios activate it",
     ),
     (
+        "Forth Eorlingas!: ability 1 (Triggered)",
+        "generated cast scenarios do not play combat after the spell resolves; the card's \
+         hand-written scenarios exercise the delayed combat damage trigger",
+    ),
+    (
         "Leyline of Abundance: ability 0 (Static)",
         "the opening-hand action is taken between the mulligans and the first turn, which generated \
          scenarios begin after; the card's hand-written scenarios exercise it",

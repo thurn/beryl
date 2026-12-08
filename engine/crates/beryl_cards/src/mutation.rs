@@ -88,6 +88,13 @@ const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
          under its thief's control, so owner and controller are the same player there",
     ),
     (
+        "Forth Eorlingas!",
+        "ability 1, trigger duration",
+        "UntilYourNextTurn",
+        "between cleanup and the start of your next turn, only other players can attack; \
+         your creatures cannot deal combat damage to a player as blockers",
+    ),
+    (
         "Terminus",
         "ability 1",
         "free: true",
