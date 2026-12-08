@@ -43,6 +43,9 @@ pub struct ViewKey {
     bar: Option<Element>,
     details: Details,
     recording: bool,
+    /// The interface font scale. Headings size and place themselves from it (`bar::heading`), so
+    /// a change in Settings while a prompt is open must build the view again.
+    font_scale: f32,
 }
 
 #[derive(Default, PartialEq)]
@@ -121,6 +124,7 @@ impl ViewKey {
             bar: inputs.bar.cloned(),
             details,
             recording: hud.placement_scene.is_some_and(PlacementScene::recording),
+            font_scale: hud.font_scale,
         }
     }
 }
