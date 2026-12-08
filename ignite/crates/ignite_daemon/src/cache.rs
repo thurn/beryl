@@ -286,6 +286,14 @@ impl ResultCache {
                 ..record.clone()
             });
         }
+        for refusal in &waited.disk_refusals {
+            self.record(&Record {
+                verb: "disk-refusal".to_owned(),
+                family: Some(waited.verb.clone()),
+                disk: Some(refusal.clone()),
+                ..record.clone()
+            });
+        }
         if let Some(min_free_bytes) = waited.disk_minimum {
             self.record(&Record {
                 verb: "disk-sample".to_owned(),
@@ -585,6 +593,7 @@ mod tests {
                 by: Vec::new(),
                 disk_minimum: None,
                 disk_admissions: Vec::new(),
+                disk_refusals: Vec::new(),
             },
             "version",
         );

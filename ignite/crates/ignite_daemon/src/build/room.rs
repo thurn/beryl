@@ -1,6 +1,6 @@
 //! Waiting for a build slot and for free space on the volume holding the trees.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{File, TryLockError};
 use std::path::Path;
 #[cfg(test)]
@@ -10,18 +10,24 @@ use std::time::Duration;
 use ignite_core::capacity::BYTES_PER_GB;
 use ignite_core::fleet::DEFAULT_TREE_CEILING_GB;
 use ignite_core::ids::TreeId;
+use ignite_core::protocol::cloud::is_cloud_gate;
 use ignite_core::protocol::host::ExpressBuildStage;
+use ignite_core::protocol::hub::{DiskAdmission, DiskObservation};
 use ignite_core::traits::{BuildResult, Error, Result};
 
 use super::flight::{FlightGuard, STOP_RECHECK};
 use super::growth::{Estimate, FlightKey, gb};
-use super::{BuildManager, NOT_STARTED, Plan};
+use super::{BuildManager, DISK_ADMISSION_PREFIX, NOT_STARTED, Plan};
 use crate::trees::{
-    BuildSlot, CommandOwner, SharedCommandLock, Trees, ceiling_bytes, command_lock, volume_space,
+    BuildSlot, CommandOwner, RoomReclaim, SharedCommandLock, Trees, ceiling_bytes, command_lock,
+    room_candidate_bytes, volume_space,
 };
 
 const DISK_WAIT: &str = "disk space:";
 pub(super) const RECHECK: Duration = Duration::from_secs(10);
+/// A mixed cloud gate can be running a check as a different family asks to build. Give that
+/// check time to drop its shared lock, while bounding the wait for a persistent tree occupant.
+const CLEANUP_RECHECKS: u8 = 3;
 
 /// The available bytes on the tree volume and a way to wait.
 pub trait DiskRoom: Send + Sync {
@@ -321,8 +327,8 @@ impl BuildManager {
         let product = own.map_or("the express build", |(request, _)| request.product.as_str());
         let cold = own.is_some_and(|(request, _)| !self.outputs_present(&request.tree, product));
         let mut waiting = None;
-        let mut reclaimed = false;
-        let mut discarded = false;
+        let mut retries = cleanup_retries(self.room_outputs.contains_key(product));
+        let mut cleanup_attempt = None;
         let result = loop {
             if stopped() {
                 break Err(Error::Conflict(format!(
@@ -351,37 +357,48 @@ impl BuildManager {
                 admit(&mut state);
                 break Ok(());
             }
-            let source = estimate.measured.map_or_else(
-                || "half the tree ceiling".to_owned(),
-                |_| format!("what {product} has recently needed"),
-            );
             if !state.others_running(own) {
-                if !reclaimed && let Some((trees, _)) = cleanup {
-                    reclaimed = true;
-                    let deficit = needed.saturating_sub(free);
+                if cleanup_attempt.is_none()
+                    && let Some((trees, requested)) = cleanup
+                {
                     drop(state);
-                    if let Err(error) = trees.reclaim_for_room(tree, deficit) {
-                        eprintln!("ignite: could not reclaim outputs in {tree}: {error}");
-                    }
+                    let may_discard = || {
+                        !stopped()
+                            && estimate.measured.is_some_and(|measured| {
+                                probe.available(&root).is_some_and(|free| free < measured)
+                            })
+                    };
+                    cleanup_attempt = Some(self.reclaim(
+                        (trees, requested),
+                        tree,
+                        own,
+                        needed - free,
+                        may_discard,
+                    ));
                     continue;
                 }
                 if let Some(measured) = estimate.measured.filter(|measured| free < *measured) {
-                    if !discarded
-                        && let Some((trees, requested)) = cleanup
-                        && let Some(outputs) = self.room_outputs.get(product)
+                    drop(state);
+                    if let Some(reason) = cleanup_attempt.as_ref().and_then(CleanupAttempt::blocker)
+                        && retries > 0
                     {
-                        discarded = true;
-                        drop(state);
-                        let enough = || probe.available(&root).is_none_or(|free| free >= needed);
-                        if let Err(error) =
-                            trees.discard_for_room(tree, outputs, requested, enough, stopped)
-                        {
-                            eprintln!("ignite: could not discard outputs in {tree}: {error}");
-                        }
+                        retries -= 1;
+                        let _waiting = crate::steps::waiting(reason);
+                        pause_for_room(probe, stopped);
+                        cleanup_attempt = None;
                         continue;
                     }
-                    break Err(shortfall(tree, product, &root, free, measured));
+                    break Err(shortfall(
+                        tree,
+                        product,
+                        &root,
+                        free,
+                        reserved,
+                        (estimate.bytes, measured),
+                        cleanup_attempt,
+                    ));
                 }
+                let source = estimate_source(estimate, product);
                 eprintln!(
                     "ignite: {tree} builds {product} with {} GB free, under the {} GB it may \
                      need ({source}), because no other build on this machine could free space",
@@ -395,13 +412,8 @@ impl BuildManager {
                 state.waiting_for_room.insert(own.clone());
             }
             drop(state);
-            waiting
-                .get_or_insert_with(|| disk_wait(tree, product, free, estimate, reserved, &source));
-            let mut paused = Duration::ZERO;
-            while paused < RECHECK && !stopped() {
-                probe.pause(STOP_RECHECK);
-                paused += STOP_RECHECK;
-            }
+            waiting.get_or_insert_with(|| disk_wait(tree, product, free, estimate, reserved));
+            pause_for_room(probe, stopped);
         };
         if result.is_err()
             && let Some(own) = own
@@ -410,19 +422,136 @@ impl BuildManager {
         }
         result
     }
+
+    fn reclaim(
+        &self,
+        (trees, requested): (&Trees, &[String]),
+        tree: &TreeId,
+        own: Option<&FlightKey>,
+        deficit: u64,
+        may_discard: impl Fn() -> bool,
+    ) -> CleanupAttempt {
+        let configured = own.and_then(|(request, _)| self.room_outputs.get(&request.product));
+        let candidates = configured.map_or_else(BTreeSet::new, |outputs| {
+            let state = super::lock(&self.state);
+            let other_requests: Vec<_> = state
+                .flights
+                .iter()
+                .filter(|(key, _)| Some(*key) != own && key.0.tree == *tree)
+                .flat_map(|(_, flight)| flight.outputs.iter().cloned())
+                .collect();
+            trees.room_candidates(outputs, requested, &other_requests)
+        });
+        let result = trees.reclaim_for_room(tree, deficit, &candidates, may_discard);
+        CleanupAttempt { candidates, result }
+    }
 }
 
-fn shortfall(tree: &TreeId, product: &str, volume: &Path, free: u64, measured: u64) -> Error {
+fn cleanup_retries(configured: bool) -> u8 {
+    let cloud_gate = crate::steps::current().is_some_and(
+        |activity| matches!(activity.kind(), crate::steps::Kind::Verb(verb) if is_cloud_gate(verb)),
+    );
+    if configured && cloud_gate {
+        CLEANUP_RECHECKS
+    } else {
+        0
+    }
+}
+
+fn pause_for_room(probe: &dyn DiskRoom, stopped: &dyn Fn() -> bool) {
+    let mut paused = Duration::ZERO;
+    while paused < RECHECK && !stopped() {
+        probe.pause(STOP_RECHECK);
+        paused += STOP_RECHECK;
+    }
+}
+
+struct CleanupAttempt {
+    candidates: BTreeSet<String>,
+    result: Result<RoomReclaim>,
+}
+
+impl CleanupAttempt {
+    fn blocker(&self) -> Option<&str> {
+        match &self.result {
+            Ok(RoomReclaim::Blocked(reason)) => Some(reason),
+            _ => None,
+        }
+    }
+
+    fn report(self, volume: &Path) -> (u64, Option<u64>, String) {
+        let (reclaimed, reason) = match self.result {
+            Ok(RoomReclaim::Cleaned(bytes)) => {
+                (bytes, "safe cleanup left insufficient space".to_owned())
+            }
+            Ok(RoomReclaim::Blocked(reason)) => (0, reason),
+            Err(error) => (0, format!("cleanup failed: {error}")),
+        };
+        match room_candidate_bytes(volume, &self.candidates) {
+            Ok(0) => (
+                reclaimed,
+                Some(0),
+                format!("{reason}; no eligible configured outputs remain"),
+            ),
+            Ok(bytes) => (reclaimed, Some(bytes), reason),
+            Err(error) => (
+                reclaimed,
+                None,
+                format!("{reason}; could not measure configured outputs: {error}"),
+            ),
+        }
+    }
+}
+
+fn shortfall(
+    tree: &TreeId,
+    product: &str,
+    volume: &Path,
+    free: u64,
+    reserved: u64,
+    (predicted, measured): (u64, u64),
+    cleanup: Option<CleanupAttempt>,
+) -> Error {
+    let (reclaimed, reclaimable, reason) = cleanup.map_or_else(
+        || (0, Some(0), "no tree cleanup is available".to_owned()),
+        |attempt| attempt.report(volume),
+    );
+    crate::steps::waited::disk_refusal(|at| DiskObservation::Refused {
+        admission: DiskAdmission {
+            at,
+            product: product.to_owned(),
+            free_bytes: free,
+            predicted_growth_bytes: predicted,
+            reserved_bytes: reserved,
+            measured_growth_bytes: Some(measured),
+        },
+        reclaimable_bytes: reclaimable,
+        reclaimed_bytes: reclaimed,
+        reason: reason.clone(),
+    });
+    let reclaimable = reclaimable.map_or_else(|| "unknown".to_owned(), |bytes| bytes.to_string());
+    let detail = format!(
+        "{DISK_ADMISSION_PREFIX}{free} free bytes, {predicted} estimated bytes ({measured} measured), \
+         {reserved} reserved bytes, {reclaimable} reclaimable bytes in configured outputs, \
+         {reclaimed} bytes reclaimed; {reason}",
+    );
     Error::Conflict(format!(
         "{product} in {tree} needs {} GB free, the most its recent builds on \
          this machine added to the volume at {}, but only {} GB is free and no \
          other build here could free space: free {} GB more on that volume or \
-         give the machine a larger disk",
+         give the machine a larger disk\n{detail}",
         gb(measured),
         volume.display(),
         gb(free),
         gb(measured - free),
     ))
+}
+
+fn estimate_source(estimate: Estimate, product: &str) -> String {
+    estimate.measured.map_or_else(
+        || "half the tree ceiling".to_owned(),
+        |_| format!("what {product} has recently needed"),
+    )
 }
 
 fn disk_wait(
@@ -431,7 +560,6 @@ fn disk_wait(
     free: u64,
     estimate: Estimate,
     reserved: u64,
-    source: &str,
 ) -> crate::steps::Waiting {
     crate::steps::waited::disk_admission(
         product,
@@ -440,6 +568,7 @@ fn disk_wait(
         reserved,
         estimate.measured,
     );
+    let source = estimate_source(estimate, product);
     let reason = format!(
         "{DISK_WAIT} {} GB free, under the {} GB {product} may need ({source}) \
          plus {} GB that running builds may still write",

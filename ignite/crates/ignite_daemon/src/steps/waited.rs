@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
 use ignite_core::ids::Handle;
-use ignite_core::protocol::hub::DiskAdmission;
+use ignite_core::protocol::hub::{DiskAdmission, DiskObservation};
 use ignite_core::time::Timestamp;
 
 use super::{Activity, Kind, State, Stop, Wait, Work, current, lock};
@@ -29,6 +29,7 @@ pub(super) struct Tally {
     by: BTreeMap<&'static str, f64>,
     min_free_bytes: Option<u64>,
     disk_admissions: Vec<DiskAdmission>,
+    disk_refusals: Vec<DiskObservation>,
 }
 
 impl Tally {
@@ -101,6 +102,7 @@ pub struct FinishedVerb {
     /// Outer None means disk sampling was disabled, inner None means every probe failed.
     pub disk_minimum: Option<Option<u64>>,
     pub disk_admissions: Vec<DiskAdmission>,
+    pub disk_refusals: Vec<DiskObservation>,
 }
 
 type Sink = Box<dyn Fn(FinishedVerb) + Send + Sync>;
@@ -143,6 +145,7 @@ fn snapshot(activity: &Activity, state: &mut State, verb: &str) -> FinishedVerb 
             .as_ref()
             .map(|_| state.waited.min_free_bytes),
         disk_admissions: std::mem::take(&mut state.waited.disk_admissions),
+        disk_refusals: std::mem::take(&mut state.waited.disk_refusals),
     }
 }
 
@@ -200,6 +203,15 @@ pub(crate) fn disk_admission(
                 reserved_bytes,
                 measured_growth_bytes,
             });
+    }
+}
+
+pub(crate) fn disk_refusal(observation: impl FnOnce(Timestamp) -> DiskObservation) {
+    if let Some(activity) = current().filter(|activity| activity.disk_probe.is_some()) {
+        lock(&activity.state)
+            .waited
+            .disk_refusals
+            .push(observation(activity.clock.now()));
     }
 }
 

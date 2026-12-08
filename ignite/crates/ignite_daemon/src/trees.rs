@@ -67,6 +67,7 @@ use ignite_store::local::{handles as handle_store, rows, trees as store};
 use rusqlite::Connection;
 use serde::Serialize;
 
+pub(crate) use disk::{RoomReclaim, room_candidate_bytes};
 pub(crate) use elastic::ticket_tree_number;
 pub use seed::{Seeded, Seeding, wait_for_seed_on_disk, wait_until_seeded, wait_until_seeded_or};
 pub(crate) use seed_pack::pack_cargo_home;

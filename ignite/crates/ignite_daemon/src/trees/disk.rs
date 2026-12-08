@@ -73,13 +73,15 @@ impl Trees {
         result.map_err(|error| store_error(&error))
     }
 
-    /// Reclaims non-destructive outputs (replaced objects/builds and incremental caches) from
-    /// `tree` when the volume is short of disk and no other build is running to free space.
-    /// Returns the bytes freed, or `0` if another command currently holds the tree's cleanup lock.
-    pub(crate) fn reclaim_for_room(&self, tree: &TreeId, needed: u64) -> Result<u64> {
-        if needed == 0 {
-            return Ok(0);
-        }
+    /// Trims replaced builds and incremental caches, then discards configured outputs if the
+    /// build still cannot fit. Both passes require the exclusive command lock.
+    pub(crate) fn reclaim_for_room(
+        &self,
+        tree: &TreeId,
+        needed: u64,
+        candidates: &BTreeSet<String>,
+        may_discard: impl Fn() -> bool,
+    ) -> Result<RoomReclaim> {
         let (row, dirs) = {
             let locked = self.lock();
             let row = store::get(&locked.db, tree.as_str())
@@ -88,72 +90,40 @@ impl Trees {
             let dirs = self.directories(&locked, &row);
             (row, dirs)
         };
-        let _guard = match self.probe_cleanup_lock(tree, &row, "")? {
+        let mut guard = match self.probe_cleanup_lock(tree, &row, "")? {
             super::slots::CleanupLock::Acquired(guard) => guard,
-            super::slots::CleanupLock::Busy { .. } => return Ok(0),
+            super::slots::CleanupLock::Busy { reason, .. } => {
+                return Ok(RoomReclaim::Blocked(reason));
+            }
         };
         let _step = crate::steps::during(format!("reclaiming outputs in {tree} for disk space"));
         let mut passes = Vec::new();
-        let mut released = 0_u64;
-        let freed = reclaim(
+        let mut released = reclaim(
             &dirs,
             needed,
             &BTreeSet::new(),
             Size::Logical,
             |stage, bytes| {
                 passes.push(stage);
-                released = released.saturating_add(bytes);
                 self.report_cleanup(format!(
                     "cleaned {stage} in {tree} to make room for the build ({bytes} bytes)"
                 ));
             },
         )?;
         if released > 0 {
-            let family = (!passes.is_empty()).then(|| passes.join(","));
-            self.record_tree_event(&self.lock(), tree, "clean", family, Some(released), None);
+            self.record_tree_event(
+                &self.lock(),
+                tree,
+                "clean",
+                Some(passes.join(",")),
+                Some(released),
+                None,
+            );
         }
-        Ok(freed)
-    }
-
-    /// Clears separately managed compiler outputs when normal pressure cleanup could not admit a
-    /// build. The exclusive command lock protects checks and builds that already use the outputs.
-    pub(crate) fn discard_for_room(
-        &self,
-        tree: &TreeId,
-        outputs: &[String],
-        requested: &[String],
-        enough: impl Fn() -> bool,
-        stopped: &dyn Fn() -> bool,
-    ) -> Result<()> {
-        let row = self.row(tree)?;
         let path = Path::new(&row.path);
-        let super::slots::CleanupLock::Acquired(mut guard) =
-            self.probe_cleanup_lock(tree, &row, "")?
-        else {
-            return Ok(());
-        };
-        let _step = crate::steps::during(format!("discarding idle compiler outputs in {tree}"));
-        let compiled = self.config().compiled_outputs.get();
-        let requested: Vec<_> = requested
-            .iter()
-            .map(|dir| dir.to_ascii_lowercase())
-            .collect();
-        let outputs = outputs
-            .iter()
-            .filter(|dir| {
-                // An explicitly configured child may be a separate Cargo target directory.
-                // Its parent and the incoming product's own directories must stay in place.
-                let candidate = dir.to_ascii_lowercase();
-                compiled.contains(*dir)
-                    && !requested
-                        .iter()
-                        .any(|dir| Path::new(dir).starts_with(&candidate))
-            })
-            .cloned()
-            .collect();
         let mut invalidated = false;
-        for dir in directories(path, &outputs) {
-            if stopped() || enough() {
+        for dir in directories(path, candidates) {
+            if !may_discard() {
                 break;
             }
             if !fs::symlink_metadata(&dir).is_ok_and(|meta| meta.is_dir()) {
@@ -165,6 +135,7 @@ impl Trees {
                 invalidated = true;
             }
             remove_output(&dir)?;
+            released = released.saturating_add(bytes);
             self.report_cleanup(format!(
                 "discarded {} in {tree} to make room for the build ({bytes} bytes)",
                 dir.strip_prefix(path).unwrap_or(&dir).display()
@@ -178,8 +149,49 @@ impl Trees {
                 None,
             );
         }
-        Ok(())
+        Ok(RoomReclaim::Cleaned(released))
     }
+
+    /// Configured compiler targets that may be discarded for this request. A requested target
+    /// and its ancestors must stay in place. A configured child can be a separate Cargo target.
+    pub(crate) fn room_candidates(
+        &self,
+        outputs: &[String],
+        requested: &[String],
+        other_requests: &[String],
+    ) -> BTreeSet<String> {
+        let compiled = self.config().compiled_outputs.get();
+        let requested: Vec<_> = requested
+            .iter()
+            .chain(other_requests)
+            .map(|dir| dir.to_ascii_lowercase())
+            .collect();
+        outputs
+            .iter()
+            .filter(|dir| {
+                let candidate = dir.to_ascii_lowercase();
+                compiled.contains(*dir)
+                    && !requested
+                        .iter()
+                        .any(|dir| Path::new(dir).starts_with(&candidate))
+                    && !other_requests
+                        .iter()
+                        .any(|dir| Path::new(&candidate).starts_with(dir.to_ascii_lowercase()))
+            })
+            .cloned()
+            .collect()
+    }
+}
+
+pub(crate) enum RoomReclaim {
+    Cleaned(u64),
+    Blocked(String),
+}
+
+pub(crate) fn room_candidate_bytes(path: &Path, candidates: &BTreeSet<String>) -> io::Result<u64> {
+    let mut dirs = directories(path, candidates);
+    dirs.retain(|dir| fs::symlink_metadata(dir).is_ok_and(|meta| meta.is_dir()));
+    Size::Logical.measure(&dirs)
 }
 
 pub(super) fn id_of(row: &rows::Tree) -> Result<TreeId> {

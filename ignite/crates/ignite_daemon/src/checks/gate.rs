@@ -12,6 +12,7 @@
 //! verification. The output lists building and running checks on separate lines.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::{BufRead as _, Read as _};
 use std::sync::atomic::AtomicBool;
 
 use ignite_core::budget::billions_text;
@@ -588,6 +589,17 @@ pub(crate) fn gate_lines(gated: &GateRun) -> Vec<(String, String)> {
     lines.extend(slow_line(run));
     lines.extend(took_line(run, gated.seconds));
     lines.extend(failure_lines(run));
+    lines.extend(run.build_failures.iter().filter_map(|(product, output)| {
+        let log = std::fs::File::open(output).ok()?;
+        let mut log = std::io::BufReader::new(log.take(4096)).lines();
+        if !log.next()?.ok()?.starts_with(crate::build::NOT_STARTED) {
+            return None;
+        }
+        let detail = log.next()?.ok()?;
+        detail
+            .starts_with(crate::build::DISK_ADMISSION_PREFIX)
+            .then(|| ("disk".to_owned(), format!("{product}: {detail}")))
+    }));
     lines.extend(gated.base.clone().map(|base| ("base".to_owned(), base)));
     lines.extend(stopped_line(run));
     lines.extend(scope_line(run));

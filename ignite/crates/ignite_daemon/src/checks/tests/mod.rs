@@ -2,6 +2,7 @@
 //! builds and git, and a tree in a temporary directory.
 
 mod budget;
+mod cloud_room;
 mod compile;
 mod concurrency;
 mod costs;

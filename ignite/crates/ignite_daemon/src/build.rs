@@ -93,6 +93,7 @@ const PACKAGES: &str = "{packages}";
 /// could not be opened, for one), not because the change is wrong. The landing reads it to
 /// say so instead of blaming the change.
 pub const NOT_STARTED: &str = "the build did not start, and the change is not at fault: ";
+pub(crate) const DISK_ADMISSION_PREFIX: &str = "disk admission: ";
 
 /// How long a build command may run before it is ended as hung, in seconds (two hours). Builds
 /// vary far more than checks do (a cold build of a large workspace takes tens of minutes), so

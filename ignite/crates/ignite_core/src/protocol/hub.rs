@@ -623,13 +623,20 @@ pub enum DiskObservation {
     Wait {
         admissions: Vec<DiskAdmission>,
     },
+    Refused {
+        admission: DiskAdmission,
+        /// Logical size of eligible configured outputs still on disk.
+        reclaimable_bytes: Option<u64>,
+        reclaimed_bytes: u64,
+        reason: String,
+    },
     /// A null minimum means none of the probes produced a reading.
     Progress {
         min_free_bytes: Option<u64>,
     },
 }
 
-/// The inputs at the start of one wait to admit a build.
+/// The inputs when a build starts waiting for disk space or is refused.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiskAdmission {
     pub at: Timestamp,
