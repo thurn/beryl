@@ -1,0 +1,44 @@
+cards = [
+    "Celestial Purge",
+    "Consign to Memory",
+    "Fire Magic",
+    "Flame of Anor",
+    "Flooded Strand",
+    "Flow State",
+    "Flusterstorm",
+    "Force of Negation",
+    "Forth Eorlingas!",
+    "Hydroblast",
+    "Karakas",
+    "Lavinia, Azorius Renegade",
+    "Magus of the Moon",
+    "Plateau",
+    "Prismatic Vista",
+    "Pyroblast",
+    "Red Elemental Blast",
+    "Scalding Tarn",
+    "Swords to Plowshares",
+    "Tamiyo, Inquisitive Student",
+    "Thundertrap Trainer",
+    "Volcanic Island",
+    "Wrath of the Skies",
+]
+
+# Fetches supply the red splash for the modal spells and Magus.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Fire Magic", "Damn"],
+    [1, "Flame of Anor", "Thirst for Discovery"],
+    [1, "Lavinia, Azorius Renegade", "Snapcaster Mage"],
+    [1, "Wrath of the Skies", "Winds of Abandon"],
+    [1, "Magus of the Moon", "Trinket Mage"],
+    [1, "Forth Eorlingas!", "Staff of the Storyteller"],
+    [1, "Swords to Plowshares", "Oust"],
+    [1, "Pyroblast", "Reprieve"],
+    [1, "Flooded Strand", "Seachrome Coast"],
+    [1, "Prismatic Vista", "Floodfarm Verge"],
+    [1, "Volcanic Island", "Spara's Headquarters"],
+    [1, "Plateau", "Plains"],
+    [1, "Mountain", "Island"],
+]
