@@ -281,7 +281,7 @@ pub unsafe extern "C" fn Java_ca_thurn_beryl_Native_create(
             data_dir: Some(PathBuf::from(data_dir)),
             version_dir: None,
             computer: false,
-            start_monitor: false,
+            watch_crashes: false,
             language: None,
             stand_in,
             display_hz,

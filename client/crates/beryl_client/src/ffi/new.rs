@@ -37,7 +37,7 @@ pub(super) struct Start {
     /// has the player's saved settings and audio at their levels in a live game a person plays.
     pub(super) computer: bool,
     /// The host executable can start a separate process to serve the native crash monitor.
-    pub(super) start_monitor: bool,
+    pub(super) watch_crashes: bool,
     pub(super) language: Option<String>,
     /// The agent that answers the person's decisions, in a debug build.
     pub(super) stand_in: Option<StandIn>,
@@ -85,7 +85,7 @@ impl BerylClient {
             data_dir,
             version_dir,
             computer,
-            start_monitor,
+            watch_crashes,
             language,
             stand_in,
             display_hz,
@@ -126,7 +126,7 @@ impl BerylClient {
         }
         let monitor_version = version_dir
             .as_ref()
-            .filter(|_| start_monitor && computer && !data_dir.as_os_str().is_empty())
+            .filter(|_| watch_crashes && computer && !data_dir.as_os_str().is_empty())
             .map(|version| (data_dir.clone(), version.clone()));
         // The desktop updater starts with the saved locale already applied.
         let locale = client.locale();
@@ -397,7 +397,7 @@ pub unsafe extern "C" fn beryl_client_new_with_language(
 unsafe fn start_from_config(
     config: *const BerylConfig,
     language: *const std::ffi::c_char,
-    start_monitor: bool,
+    watch_crashes: bool,
 ) -> *mut BerylClient {
     shielded(std::ptr::null_mut(), || {
         super::services::start_error(None);
@@ -457,7 +457,7 @@ unsafe fn start_from_config(
             data_dir: data_dir.map(PathBuf::from),
             version_dir: version_dir.map(PathBuf::from),
             computer: config.mode == BERYL_MODE_COMPUTER,
-            start_monitor,
+            watch_crashes,
             // SAFETY: the host's language string lives for the call.
             language: unsafe { optional(language) },
             stand_in,
