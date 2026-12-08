@@ -1458,6 +1458,11 @@
       "where": ["emblems a side"]
     },
     {
+      "name": "choose-venture-dungeon",
+      "board": "choose-venture-dungeon",
+      "until": "first mode decision for seat 0"
+    },
+    {
       "name": "undercity-room",
       "board": "undercity-room",
       "until": "first mode decision for seat 0"

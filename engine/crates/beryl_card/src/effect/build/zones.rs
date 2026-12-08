@@ -82,6 +82,10 @@ pub const fn sacrifice_chosen(player: Players, filter: Filter, count: u8) -> Eff
 }
 
 /// Sacrifice one permanent of each listed type, assigning a different permanent to each type.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a u16 has at most sixteen set bits"
+)]
 pub const fn sacrifice_one_of_each_type(player: Players, types: Types) -> Effect {
     Effect::SacrificeChosen {
         player,

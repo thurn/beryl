@@ -60,11 +60,16 @@ impl GameTable {
     /// the initiative.
     #[cold]
     pub fn dungeon_of(&self, quality: Subtype) -> Option<u8> {
-        let position = self
-            .defs
+        self.defs
             .iter()
             .filter(|def| is_dungeon(def))
-            .position(|def| def.faces[0].subtypes.read(&Words::NONE).contains(quality))?;
-        (position < 7).then(|| (position + 1) as u8)
+            .zip(1..=7)
+            .find_map(|(def, number)| {
+                def.faces[0]
+                    .subtypes
+                    .read(&Words::NONE)
+                    .contains(quality)
+                    .then_some(number)
+            })
     }
 }

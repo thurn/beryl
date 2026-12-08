@@ -571,7 +571,7 @@ pub(crate) fn attack_refusal<L: Layout>(
     reason
 }
 
-/// A resolving effect can restrict the creature it targeted under CR 508.1c.
+/// A resolving effect can restrict the creature it targeted (see CR 508.1c).
 fn cant_attack_until_effect_ends<L: Layout>(s: &State<L>, slot: L::Slot, rules: Rules) -> bool {
     !rules.is_empty()
         && !s

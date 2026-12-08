@@ -43,12 +43,12 @@
     {
       "published_at": "2021-07-23",
       "hash": "f45bad5204ff",
-      "covered": "Effect::Sequence and Effect::Venture"
+      "covered": "Effect::Sequence"
     },
     {
       "published_at": "2021-07-23",
       "hash": "149301c7280b",
-      "covered": "Ability::only_if and Condition::CompletedDungeonNamed"
+      "covered": "Condition::CompletedDungeonNamed"
     }
   ],
   "Acidic Sliver": [
@@ -1990,7 +1990,7 @@
     {
       "published_at": "2021-07-23",
       "hash": "f31417347a4d",
-      "covered": "GameTable::venture_dungeons and Effect::Venture"
+      "covered": "Effect::Venture"
     }
   ],
   "Eldrazi Linebreaker": [
@@ -3541,7 +3541,7 @@
     {
       "published_at": "2021-07-23",
       "hash": "f31417347a4d",
-      "covered": "GameTable::venture_dungeons and Effect::Venture"
+      "covered": "Effect::Venture"
     },
     {
       "published_at": "2021-07-23",
@@ -6987,7 +6987,7 @@
     {
       "published_at": "2021-07-23",
       "hash": "f31417347a4d",
-      "covered": "GameTable::venture_dungeons and Effect::Venture"
+      "covered": "Effect::Venture"
     },
     {
       "published_at": "2021-07-23",

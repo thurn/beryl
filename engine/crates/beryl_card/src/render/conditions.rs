@@ -19,6 +19,16 @@ impl Ctx {
         format!("{} monstrous", be(&what, self.is_plural(objects), is))
     }
 
+    fn completed_dungeon(&mut self, players: Players, name: &str, negated: bool) -> String {
+        let have = match (players == Players::You, negated) {
+            (true, false) => "'ve",
+            (false, false) => " has",
+            (true, true) => " haven't",
+            (false, true) => " hasn't",
+        };
+        format!("{}{have} completed {name}", self.player(players))
+    }
+
     /// A condition, as it follows "if" or "as long as": "you do", "it was kicked", "an
     /// opponent controls more lands than you", "there are five or more cards in your
     /// graveyard".
@@ -82,17 +92,11 @@ impl Ctx {
                 let you = players == Players::You;
                 holding(&self.player(players), designation, you, true)
             }
-            Condition::CompletedDungeon(players) | Condition::CompletedDungeonNamed(players, _) => {
-                let dungeon = match condition {
-                    Condition::CompletedDungeonNamed(_, name) => name,
-                    _ => "a dungeon",
-                };
-                let have = if players == Players::You {
-                    "'ve"
-                } else {
-                    " has"
-                };
-                format!("{}{have} completed {dungeon}", self.player(players))
+            Condition::CompletedDungeon(players) => {
+                self.completed_dungeon(players, "a dungeon", false)
+            }
+            Condition::CompletedDungeonNamed(players, name) => {
+                self.completed_dungeon(players, name, false)
             }
             Condition::AttackedThisTurn(players) => {
                 format!("{} attacked this turn", self.player(players))
@@ -318,17 +322,11 @@ impl Ctx {
                 let you = players == Players::You;
                 holding(&self.player(players), designation, you, false)
             }
-            Condition::CompletedDungeon(players) | Condition::CompletedDungeonNamed(players, _) => {
-                let dungeon = match condition {
-                    Condition::CompletedDungeonNamed(_, name) => name,
-                    _ => "a dungeon",
-                };
-                let have = if players == Players::You {
-                    "haven't"
-                } else {
-                    "hasn't"
-                };
-                format!("{} {have} completed {dungeon}", self.player(players))
+            Condition::CompletedDungeon(players) => {
+                self.completed_dungeon(players, "a dungeon", true)
+            }
+            Condition::CompletedDungeonNamed(players, name) => {
+                self.completed_dungeon(players, name, true)
             }
             Condition::AttackedThisTurn(players) => {
                 format!("{} didn't attack this turn", self.player(players))

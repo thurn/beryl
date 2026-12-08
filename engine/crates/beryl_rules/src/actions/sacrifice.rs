@@ -115,7 +115,7 @@ pub(crate) fn chosen_instruction<L: Layout>(
 }
 
 /// Selects the largest payable number of distinct types before moving any permanents.
-/// A permanent may satisfy any one of its types ([CR 205.2b]): "Some objects have more
+/// A permanent may satisfy any one of its types (see [CR 205.2b]): "Some objects have more
 /// than one card type (for example, an artifact creature)."
 ///
 /// [CR 205.2b]: https://yawgatog.com/resources/magic-rules/#R2052b

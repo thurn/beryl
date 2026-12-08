@@ -4,8 +4,8 @@ use super::Ctx;
 use super::abilities::sentences;
 use super::words::{capitalized, keywords};
 use crate::{
-    Ability, Amount, Behavior, CastFace, CastTerms, Condition, Designation, Duration, Effect, Filter,
-    Modification, Objects, Players, Regeneration, Room,
+    Ability, Amount, Behavior, CastFace, CastTerms, Condition, Designation, Duration, Effect,
+    Filter, Modification, Objects, Players, Regeneration, Room,
 };
 
 impl Ctx {
@@ -155,7 +155,8 @@ impl Ctx {
             ] if !distinct_types.is_empty() => {
                 let mut clauses = self.effect(discard);
                 let sacrifice = self.effect(sacrifice);
-                clauses[0].push_str(&format!(" and {}", sacrifice[0]));
+                clauses[0].push_str(" and ");
+                clauses[0].push_str(&sacrifice[0]);
                 return clauses;
             }
             _ => {}

@@ -45,9 +45,8 @@ pub enum Effect {
     /// "[Effect] unless [player] pays [cost]", or "unless [player] [does something else]"
     /// ([CR 118.12a](https://yawgatog.com/resources/magic-rules/#R11812a)): "This means the same
     /// thing as '[A player may do something else]. If [that player doesn't], [do something].'" What
-    /// the player may do is a cost paid as it resolves (see CR 118.12), and a player who cannot pay
-    /// is not asked (see CR 118.3). The engine takes mana alone, life alone, or the discard of one
-    /// card from the player's hand that a filter accepts ([`crate::Malformed::Cost`]).
+    /// the player may do is a cost paid as it resolves (see CR 118.12). Only a player who can
+    /// pay is asked (see CR 118.3).
     Unless {
         effect: &'static Effect,
         player: Players,

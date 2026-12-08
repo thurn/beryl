@@ -172,7 +172,7 @@ pub(crate) fn value_name<L: Layout>(
         return def.faces[0]
             .abilities
             .iter()
-            .filter_map(|ability| ability.room_of())
+            .filter_map(beryl_engine::card::Ability::room_of)
             .nth(usize::from(n))
             .map(|room| room.name);
     }

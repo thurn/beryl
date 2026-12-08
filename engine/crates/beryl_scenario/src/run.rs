@@ -587,20 +587,6 @@ impl<L: Layout> Runner<L> {
         (flips, taps, mana)
     }
 
-    fn creature_counts(&self, step: &Step<L>) -> [u8; 2] {
-        let mut creatures = [0u8; 2];
-        if let Step::Decide(_) = step {
-            for &slot in self.s.battlefield() {
-                if self.s.derived(slot).types.contains(Types::CREATURE) {
-                    let count = &mut creatures[self.s.controller(slot).index()];
-                    let mult = u8::try_from(self.s.multiplicity(slot)).unwrap_or(u8::MAX);
-                    *count = count.saturating_add(mult);
-                }
-            }
-        }
-        creatures
-    }
-
     /// The position an action begins from, for [`trace`]. It takes the coin flips, taps and
     /// mana since the last position from the recorded events.
     fn describe_position(&mut self, step: &Step<L>) -> Position {
@@ -658,11 +644,12 @@ impl<L: Layout> Runner<L> {
             .filter(|&&slot| self.s.object(slot).face() == FaceIx::DOWN && self.s.morphed(slot))
             .map(|&slot| self.name(slot))
             .collect();
+        let creatures = self.creature_counts(step);
         Position {
             subgame_depth: self.s.subgame_depth(),
             damage_choice: self.damage_choice(step),
             forced: std::mem::take(&mut self.forced),
-            creatures: self.creature_counts(step),
+            creatures,
             flashback,
             face_down,
             morphed,
@@ -673,12 +660,7 @@ impl<L: Layout> Runner<L> {
             decides_for,
             kind,
             purpose: prompt.map(|p| p.purpose),
-            sole_unless_candidate: match step {
-                Step::Decide(d) if d.prompt.purpose == Purpose::UnlessPays => {
-                    d.about.sole().map(|slot| self.name(slot))
-                }
-                _ => None,
-            },
+            sole_unless_candidate: self.sole_unless_candidate(step),
             take_by_type_limit: prompt
                 .filter(|p| p.purpose == Purpose::TakeByType)
                 .map(|p| u8::try_from(p.most).unwrap_or(u8::MAX)),
@@ -704,6 +686,29 @@ impl<L: Layout> Runner<L> {
             flips,
             taps,
             mana,
+        }
+    }
+
+    fn creature_counts(&self, step: &Step<L>) -> [u8; 2] {
+        let mut creatures = [0u8; 2];
+        if let Step::Decide(_) = step {
+            for &slot in self.s.battlefield() {
+                if self.s.derived(slot).types.contains(Types::CREATURE) {
+                    let count = &mut creatures[self.s.controller(slot).index()];
+                    let mult = u8::try_from(self.s.multiplicity(slot)).unwrap_or(u8::MAX);
+                    *count = count.saturating_add(mult);
+                }
+            }
+        }
+        creatures
+    }
+
+    fn sole_unless_candidate(&self, step: &Step<L>) -> Option<&'static str> {
+        match step {
+            Step::Decide(d) if d.prompt.purpose == Purpose::UnlessPays => {
+                d.about.sole().map(|slot| self.name(slot))
+            }
+            _ => None,
         }
     }
 

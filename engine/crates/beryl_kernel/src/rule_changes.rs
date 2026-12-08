@@ -322,8 +322,8 @@ impl RuleKind {
                     ..
                 },
                 When::Never,
-            ) => for_controller(RuleKind::CantAttack),
-            (
+            )
+            | (
                 Governed::Attack {
                     attackers: Objects::Target(_),
                     unless_defender_controls: None,

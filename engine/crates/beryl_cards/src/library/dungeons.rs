@@ -1,12 +1,19 @@
 //! A generic venture chooses the dungeon it enters (CR 701.49a).
 
+use beryl_engine::card::CounterKind;
 use beryl_engine::{DecisionKind, TurnStep, Zone};
-use beryl_scenario::{P0, P1, Pick, Scenario};
+use beryl_scenario::{Action, P0, P1, Pick, Scenario};
 use beryl_scenario_types::{ME, Resolve, THEM, advance_to};
 
 use crate::{names, props};
 
 const ACERERAK: &str = names::ACERERAK_THE_ARCHLICH;
+
+const CAST: Action = ME.casts(ACERERAK);
+
+const fn choose(name: &'static str) -> Action {
+    ME.answers(DecisionKind::Mode, Pick::Named { name })
+}
 
 const TOMB_ENTRY: Scenario =
     Scenario::new("Acererak returns to hand and chooses to enter Tomb of Annihilation")
@@ -88,49 +95,256 @@ pub const TOMB: &[Scenario] = &[
             ME.has(Zone::Graveyard, props::ARTIFACT.card, 1),
             ME.has(Zone::Graveyard, names::FOREST, 1),
         ]),
+    Scenario::new("Veils of Fear and Sandfall Cell lead to the Atropal and let Acererak stay")
+        .battlefield(P0, &[names::OMNISCIENCE, names::SWAMP])
+        .battlefield(P1, &[props::VANILLA.card])
+        .hand(P0, &[ACERERAK, names::ISLAND])
+        .library(P0, &[names::ISLAND; 3])
+        .interaction(&[ACERERAK, names::OMNISCIENCE])
+        .actions(&[
+            CAST,
+            Resolve,
+            Resolve,
+            choose(names::TOMB_OF_ANNIHILATION),
+            Resolve,
+            CAST,
+            Resolve,
+            Resolve,
+            choose("Veils of Fear"),
+            Resolve,
+            ME.no(),
+            CAST,
+            Resolve,
+            Resolve,
+            Resolve,
+            ME.no(),
+            THEM.no(),
+            CAST,
+            Resolve,
+            Resolve,
+            Resolve,
+            CAST,
+            Resolve,
+            ME.controls("The Atropal", 1),
+            ME.controls(ACERERAK, 1),
+            ME.life(15),
+            THEM.life(15),
+        ]),
 ];
 
-pub const MINE: &[Scenario] =
-    &[
-        Scenario::new("Cave Entrance scries the top card after entering Lost Mine of Phandelver")
-            .battlefield(P0, &[names::SWAMP; 3])
-            .library(P0, &[names::PLAINS, names::ISLAND])
-            .hand(P0, &[ACERERAK])
-            .interaction(&[ACERERAK])
-            .actions(&[
-                ME.casts(ACERERAK),
-                Resolve,
-                Resolve,
-                ME.answers(
-                    DecisionKind::Mode,
-                    Pick::Named {
-                        name: names::LOST_MINE_OF_PHANDELVER,
-                    },
-                ),
-                Resolve,
-                ME.picks_up_to(names::PLAINS),
-                ME.library_top(&[names::ISLAND]),
-            ]),
-    ];
+pub const MINE: &[Scenario] = &[
+    Scenario::new("Cave Entrance scries the top card after entering Lost Mine of Phandelver")
+        .battlefield(P0, &[names::SWAMP; 3])
+        .library(P0, &[names::PLAINS, names::ISLAND])
+        .hand(P0, &[ACERERAK])
+        .interaction(&[ACERERAK])
+        .actions(&[
+            ME.casts(ACERERAK),
+            Resolve,
+            Resolve,
+            ME.answers(
+                DecisionKind::Mode,
+                Pick::Named {
+                    name: names::LOST_MINE_OF_PHANDELVER,
+                },
+            ),
+            Resolve,
+            ME.picks_up_to(names::PLAINS),
+            ME.library_top(&[names::ISLAND]),
+        ]),
+    Scenario::new("Goblin Lair and Storeroom leave a Goblin and put a counter on a creature")
+        .battlefield(P0, &[names::OMNISCIENCE, names::SWAMP])
+        .battlefield(P1, &[props::VANILLA.card])
+        .hand(P0, &[ACERERAK])
+        .library(P0, &[names::ISLAND; 4])
+        .interaction(&[ACERERAK, names::OMNISCIENCE])
+        .actions(&[
+            CAST,
+            Resolve,
+            Resolve,
+            choose(names::LOST_MINE_OF_PHANDELVER),
+            Resolve,
+            ME.done_picking(),
+            CAST,
+            Resolve,
+            Resolve,
+            choose("Goblin Lair"),
+            Resolve,
+            CAST,
+            Resolve,
+            Resolve,
+            choose("Storeroom"),
+            ME.targets(props::VANILLA.card),
+            Resolve,
+            CAST,
+            Resolve,
+            Resolve,
+            Resolve,
+            ME.controls("Goblin Token", 1),
+            THEM.counters(props::VANILLA.card, CounterKind::PlusOne, 1),
+            ME.has(Zone::Hand, names::ISLAND, 1),
+        ]),
+    Scenario::new("Mine Tunnels and Fungi Cavern make a Treasure and shrink a creature")
+        .battlefield(P0, &[names::OMNISCIENCE, names::SWAMP])
+        .battlefield(P1, &[props::VANILLA.card])
+        .hand(P0, &[ACERERAK])
+        .library(P0, &[names::ISLAND; 4])
+        .interaction(&[ACERERAK, names::OMNISCIENCE])
+        .actions(&[
+            CAST,
+            Resolve,
+            Resolve,
+            choose(names::LOST_MINE_OF_PHANDELVER),
+            Resolve,
+            ME.done_picking(),
+            CAST,
+            Resolve,
+            Resolve,
+            choose("Mine Tunnels"),
+            Resolve,
+            CAST,
+            Resolve,
+            Resolve,
+            choose("Fungi Cavern"),
+            ME.targets(props::VANILLA.card),
+            Resolve,
+            ME.controls("Treasure Token", 1),
+            THEM.pt(props::VANILLA.card, -2, 1),
+        ]),
+    Scenario::new("Dark Pool drains the opponent before Temple of Dumathoin draws a card")
+        .battlefield(P0, &[names::OMNISCIENCE, names::SWAMP])
+        .battlefield(P1, &[props::VANILLA.card])
+        .hand(P0, &[ACERERAK])
+        .library(P0, &[names::ISLAND; 4])
+        .interaction(&[ACERERAK, names::OMNISCIENCE])
+        .actions(&[
+            CAST,
+            Resolve,
+            Resolve,
+            choose(names::LOST_MINE_OF_PHANDELVER),
+            Resolve,
+            ME.done_picking(),
+            CAST,
+            Resolve,
+            Resolve,
+            choose("Mine Tunnels"),
+            Resolve,
+            CAST,
+            Resolve,
+            Resolve,
+            choose("Dark Pool"),
+            Resolve,
+            CAST,
+            Resolve,
+            Resolve,
+            Resolve,
+            ME.life(21),
+            THEM.life(19),
+            ME.has(Zone::Hand, names::ISLAND, 1),
+        ]),
+];
 
-pub const MAD_MAGE: &[Scenario] =
-    &[
-        Scenario::new("Yawning Portal gains one life after entering Dungeon of the Mad Mage")
-            .battlefield(P0, &[names::SWAMP; 3])
-            .hand(P0, &[ACERERAK])
-            .interaction(&[ACERERAK])
-            .actions(&[
-                ME.casts(ACERERAK),
-                Resolve,
-                Resolve,
-                ME.answers(
-                    DecisionKind::Mode,
-                    Pick::Named {
-                        name: names::DUNGEON_OF_THE_MAD_MAGE,
-                    },
-                ),
-                Resolve,
-                ME.life(21),
-                THEM.life(20),
-            ]),
-    ];
+pub const MAD_MAGE: &[Scenario] = &[
+    Scenario::new("Yawning Portal gains one life after entering Dungeon of the Mad Mage")
+        .battlefield(P0, &[names::SWAMP; 3])
+        .hand(P0, &[ACERERAK])
+        .interaction(&[ACERERAK])
+        .actions(&[
+            ME.casts(ACERERAK),
+            Resolve,
+            Resolve,
+            ME.answers(
+                DecisionKind::Mode,
+                Pick::Named {
+                    name: names::DUNGEON_OF_THE_MAD_MAGE,
+                },
+            ),
+            Resolve,
+            ME.life(21),
+            THEM.life(20),
+        ]),
+    Scenario::new("Goblin Bazaar and Runestone Caverns make a Treasure and exile two cards")
+        .battlefield(P0, &[names::OMNISCIENCE, names::SWAMP])
+        .battlefield(P1, &[props::VANILLA.card])
+        .hand(P0, &[ACERERAK])
+        .library(
+            P0,
+            &[names::PLAINS, names::FOREST, names::ISLAND, names::ISLAND],
+        )
+        .interaction(&[ACERERAK, names::OMNISCIENCE])
+        .actions(&[
+            CAST,
+            Resolve,
+            Resolve,
+            choose(names::DUNGEON_OF_THE_MAD_MAGE),
+            Resolve,
+            CAST,
+            Resolve,
+            Resolve,
+            Resolve,
+            ME.done_picking(),
+            CAST,
+            Resolve,
+            Resolve,
+            choose("Goblin Bazaar"),
+            Resolve,
+            CAST,
+            Resolve,
+            Resolve,
+            Resolve,
+            ME.done_picking(),
+            CAST,
+            Resolve,
+            Resolve,
+            choose("Runestone Caverns"),
+            Resolve,
+            ME.controls("Treasure Token", 1),
+            ME.has(Zone::Exile, names::PLAINS, 1),
+            ME.has(Zone::Exile, names::FOREST, 1),
+        ]),
+    Scenario::new("Twisted Caverns and Muiral's Graveyard lead to the Mad Wizard's Lair")
+        .battlefield(P0, &[names::OMNISCIENCE, names::SWAMP])
+        .battlefield(P1, &[props::VANILLA.card])
+        .hand(P0, &[ACERERAK])
+        .library(P0, &[names::ISLAND; 6])
+        .interaction(&[ACERERAK, names::OMNISCIENCE])
+        .actions(&[
+            CAST,
+            Resolve,
+            Resolve,
+            choose(names::DUNGEON_OF_THE_MAD_MAGE),
+            Resolve,
+            CAST,
+            Resolve,
+            Resolve,
+            Resolve,
+            ME.done_picking(),
+            CAST,
+            Resolve,
+            Resolve,
+            choose("Twisted Caverns"),
+            ME.targets(props::VANILLA.card),
+            Resolve,
+            CAST,
+            Resolve,
+            Resolve,
+            Resolve,
+            ME.done_picking(),
+            CAST,
+            Resolve,
+            Resolve,
+            choose("Muiral's Graveyard"),
+            Resolve,
+            CAST,
+            Resolve,
+            Resolve,
+            Resolve,
+            ME.done_picking(),
+            CAST,
+            Resolve,
+            Resolve,
+            Resolve,
+            ME.controls("Skeleton Token", 2),
+            ME.has(Zone::Hand, names::ISLAND, 3),
+        ]),
+];
