@@ -1750,5 +1750,10 @@
     "label": "Client test results key `data/client/corpus.txt` and `data/client/conventions/**` only for the packages that read them at run time, so a corpus edit no longer reruns the other client test packages. Before the change, client-test checks used 370.1 CPU-hours in the seven days ending Dec 8 UTC.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Ignite gives new and reopened build-failure tickets an hour before worker dispatch. Upkeep can close them during that hour if checks report again, a family lists again, or a tip verifies. Workers had claimed three such tickets in a row and found that the build failure had already cleared.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

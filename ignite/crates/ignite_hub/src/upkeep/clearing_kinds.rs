@@ -23,14 +23,15 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::Value;
 
 use ignite_core::fleet::{FleetSettings, MachineState};
-use ignite_core::protocol::tickets::{Status, Ticket, TicketFields};
+use ignite_core::protocol::tickets::{Status, Ticket};
 use ignite_core::time::Timestamp;
 use ignite_core::tipround::{OVERHEAD_SHARE, TipRound};
 use ignite_store::Result;
 use ignite_store::hub::{fleet, fleet_settings, machine_replacement, rows, tickets, tip_rounds};
 
 use super::filing::{
-    BLOCKED_TIPS_KEY, CHECKS_KEY, FAULT_KEY, Filing, SETTLE_SECONDS, SIGHTED_KEY, strings,
+    BLOCKED_TIPS_KEY, CHECKS_KEY, FAULT_KEY, Filing, SETTLE_SECONDS, SETTLE_UNTIL_KEY, SIGHTED_KEY,
+    strings,
 };
 use super::platform_wait::{PlatformWait, WAIT_SCOPE_KEY};
 use super::stuck::{self, StuckNow, TIP_WAIT_SECONDS};
@@ -44,13 +45,15 @@ pub const QUICK_ROUNDS: u32 = 3;
 /// How many of a cleared fault's checks its close reason names.
 const NAMED_CHECKS: usize = 5;
 
+pub(super) const BUILD_FAILED_CATEGORY: &str = "build-failed";
+
 /// The categories of the faults that hold checks back without a result
 /// (`stuck_incomplete.rs`).
 const INCOMPLETE: [&str; 6] = [
     "incomplete",
     "cannot-run",
     "hung",
-    "build-failed",
+    BUILD_FAILED_CATEGORY,
     "invalid-entry",
     "incomplete-overflow",
 ];
@@ -249,14 +252,12 @@ pub fn verdict(
     }
 }
 
-/// When a new ticket for this fault may first be claimed, if it should wait
-/// [`SETTLE_SECONDS`] for upkeep to see the fault clear and close it with no worker sent. A
-/// ticket waits when [`verdict`] can show its kind of fault clearing, it is not a priority 0
-/// emergency, and its filing set no wait of its own.
+/// Records when upkeep stops closing a ticket immediately on recovery and returns when a
+/// worker may first claim it. Most watched faults wait [`SETTLE_SECONDS`]. A failed build gets
+/// [`TIP_WAIT_SECONDS`] so a later tip has time to build the product and report its checks.
 pub fn settle_until(
     filing: &Filing,
-    fields: &TicketFields,
-    metadata: &BTreeMap<String, Value>,
+    metadata: &mut BTreeMap<String, Value>,
     now: Timestamp,
 ) -> Option<Timestamp> {
     let signature = &filing.signature;
@@ -265,22 +266,30 @@ pub fn settle_until(
         category: signature.category.clone(),
         platform: signature.platform.clone(),
     };
-    (fields.priority != Some(0) && fields.defer_until.is_none() && settles(&fault, metadata))
-        .then(|| now.plus_seconds(SETTLE_SECONDS))
+    let fields = &filing.fields;
+    let seconds = if fault.category == BUILD_FAILED_CATEGORY {
+        TIP_WAIT_SECONDS
+    } else {
+        SETTLE_SECONDS
+    };
+    let until =
+        (fields.priority != Some(0) && fields.defer_until.is_none() && settles(&fault, metadata))
+            .then(|| now.plus_seconds(seconds))?;
+    metadata.insert(SETTLE_UNTIL_KEY.to_owned(), Value::from(until.to_string()));
+    Some(until)
 }
 
 /// Whether [`verdict`] can show a fault of this kind clearing, for a ticket filed with
 /// `metadata`. It must agree with [`verdict`] on which faults are watched. Faults it leaves out:
 ///
-/// - The incomplete-check kinds ([`INCOMPLETE`]): `stuck_incomplete` sets their wait itself, an
-///   hour for checks left unreported and none for a cause that does not go away by itself, such
-///   as a failed build that holds `master` back.
+/// - The other incomplete-check kinds ([`INCOMPLETE`]): `stuck_incomplete` sets their wait,
+///   an hour for checks left unreported and none for the remaining causes.
 /// - Regression tickets, settled from verified results by `regressions::settle`, and the
 ///   filing-limit and filing-loop tickets: [`verdict`] does not watch them.
 pub fn settles(fault: &Fault, metadata: &BTreeMap<String, Value>) -> bool {
     let subject = fault.subject.as_str();
     match fault.category.as_str() {
-        "stuck-epic" | "stuck-cycle" | "held" | "unreachable" => true,
+        "stuck-epic" | "stuck-cycle" | "held" | "unreachable" | BUILD_FAILED_CATEGORY => true,
         category
             if category == super::silent::CATEGORY
                 || category == rounds_route::CATEGORY

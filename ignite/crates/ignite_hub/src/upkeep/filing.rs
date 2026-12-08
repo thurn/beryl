@@ -410,9 +410,10 @@ fn file_with(
                 Change::Commented,
             ),
             None => match matches.first().filter(|m| m.closed) {
-                Some(newest) if closed_within(newest, now) => {
-                    (reopen(newest, filing, author, now), Change::Reopened)
-                }
+                Some(newest) if closed_within(newest, now) => (
+                    matches::reopen(newest, filing, author, now),
+                    Change::Reopened,
+                ),
                 previous => (
                     vec![create(
                         filing,
@@ -612,9 +613,8 @@ fn create(
         fields.fallback = Some(true);
     }
     let mut metadata = fields.metadata.take().unwrap_or_default();
-    if let Some(until) = super::clearing_kinds::settle_until(filing, &fields, &metadata, now) {
+    if let Some(until) = super::clearing_kinds::settle_until(filing, &mut metadata, now) {
         fields.defer_until = Some(Some(until));
-        metadata.insert(SETTLE_UNTIL_KEY.to_owned(), Value::from(until.to_string()));
     }
     metadata.insert(SIGNATURE_KEY.to_owned(), Value::from(key));
     metadata.insert(FAULT_KEY.to_owned(), fault_value(&filing.signature));
@@ -774,62 +774,6 @@ fn closed_within(ticket: &Match, now: Timestamp) -> bool {
             .closed_at
             .or_else(auto_closed)
             .is_some_and(|at| now.seconds_since(at) < REOPEN_SECONDS)
-}
-
-/// Reopens a recently closed ticket with the new sighting as a comment. A ticket that upkeep
-/// closed when its fault cleared goes back to the status it had. Any other ticket reopens
-/// `open` for a released report and `pending_approval` for one that is not.
-fn reopen(ticket: &Match, filing: &Filing, author: Author, now: Timestamp) -> Vec<Operation> {
-    let body = filing.fields.body.clone().unwrap_or_default();
-    let why = if ticket.metadata.contains_key(AUTO_CLOSED_KEY) {
-        "The fault came back after Ignite closed this ticket as cleared, so Ignite reopened it."
-    } else {
-        "The fault came back with new evidence within a week of this ticket being closed, so \
-         Ignite reopened it."
-    };
-    let mut meta = sighting_meta(ticket, filing, author, now);
-    let returns = ticket
-        .metadata
-        .get(RETURNS_KEY)
-        .and_then(Value::as_u64)
-        .unwrap_or(0);
-    meta.insert(RETURNS_KEY.to_owned(), Value::from(returns + 1));
-    // Reopening makes a ticket `open`; one closed before a person released it goes back to
-    // waiting for that release, unless the fault now holds `master` back. A ticket a person or
-    // worker closed has no recorded status, and a report that is not released waits for a
-    // person's release as a new ticket would.
-    let status = match ticket.metadata.get(STATUS_BEFORE_KEY) {
-        Some(value) => serde_json::from_value::<Status>(value.clone()).ok(),
-        None => Some(Status::PendingApproval),
-    }
-    .filter(|status| *status != Status::Open)
-    .filter(|status| !(filing.released && *status == Status::PendingApproval));
-    vec![
-        Operation::Reopen {
-            id: ticket.id.clone(),
-        },
-        Operation::Update {
-            id: ticket.id.clone(),
-            set: Some(TicketFields {
-                status,
-                title: filing.fields.title.clone(),
-                body: filing.fields.body.clone(),
-                ..TicketFields::default()
-            }),
-            add_labels: Vec::new(),
-            remove_labels: Vec::new(),
-            set_meta: meta,
-            unset_meta: vec![
-                AUTO_CLOSED_KEY.to_owned(),
-                STATUS_BEFORE_KEY.to_owned(),
-                CLEARED_SINCE_KEY.to_owned(),
-            ],
-        },
-        Operation::Comment {
-            id: ticket.id.clone(),
-            text: format!("{why}\n\n{body}"),
-        },
-    ]
 }
 
 fn sightings_meta(mut sightings: Vec<String>) -> BTreeMap<String, Value> {

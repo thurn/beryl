@@ -2048,19 +2048,21 @@ Some runs produce no verdict, and Ignite never guesses one:
   tickets for incomplete checks one per cause, never one per check. Each ticket
   opens with the cause and says how many checks wait on it, naming the first 20.
   A build that failed or was refused is one ticket per product, "Build fails:
-  <product>", with the build's output. An invalid manifest entry is one ticket
-  per family and message. A command that ended without reporting some of its
-  checks is one ticket per family. Such a cause is often gone at the next tip,
-  so its ticket waits an hour (`defer_until`) before a worker may claim it. The
-  hub closes any of these tickets once its checks report again: each check has a
-  new result, a family that could not be listed has a new listing, or a tip the
-  cause held back, or a later tip, verifies. A ticket's signature is its cause,
-  so a later sighting comments on the open ticket. One run of a family on one
-  machine at one commit files at most five tickets; further causes are comments
-  on a single "Too many causes" ticket. Only tip verification files these
-  tickets: the landing gate tells the landing session, and a fault the change
-  did not cause is filed when the tip shows it. A landing or a tip that needs
-  the checks waits for them.
+  <product>", with the build's output. New and reopened build tickets wait an
+  hour before a worker may claim them. The hub closes them if upkeep sees the
+  build recover during that hour. An invalid manifest entry is one ticket per
+  family and message. A command that ended without reporting some of its checks
+  is one ticket per family. Such a cause is often gone at the next tip, so its
+  new ticket also waits an hour (`defer_until`) before a worker may claim it.
+  The hub closes any of these tickets once its checks report again: each check
+  has a new result, a family that could not be listed has a new listing, or a
+  tip the cause held back, or a later tip, verifies. A ticket's signature is its
+  cause, so a later sighting comments on the open ticket. One run of a family on
+  one machine at one commit files at most five tickets; further causes are
+  comments on a single "Too many causes" ticket. Only tip verification files
+  these tickets: the landing gate tells the landing session, and a fault the
+  change did not cause is filed when the tip shows it. A landing or a tip that
+  needs the checks waits for them.
 - A command that says it cannot run on this machine, because a tool, a virtual
   machine or a download is missing, is `incomplete` with that reason and is not
   run again there. The ticket, one per family, names the machine. A command that
@@ -4050,9 +4052,10 @@ The rules for the faults listed above:
 - A new ticket waits 15 minutes (its settle window, set as `defer_until`) before
   a worker may claim it, and closes as soon as its fault clears in that time.
   Workers used to claim these tickets within a minute or two and find the fault
-  already gone. A priority 0 ticket, a ticket for incomplete checks (whose filer
-  sets its own wait) and a regression ticket get no window. A sighting that
-  comments on or reopens a ticket does not extend its window.
+  already gone. Build-failure tickets get an hour, including when reopened. A
+  priority 0 ticket, a regression ticket, and other tickets for incomplete
+  checks get no settle window. A sighting on an open ticket does not extend its
+  window.
 - After the window, the fault must stay clear for an hour, or a day once it has
   come back after an automatic close. A pass that sees it again restarts the
   hour.

@@ -10,7 +10,7 @@ use ignite_core::ids::{CheckName, Commit, MachineId};
 use ignite_core::protocol::hub::{IncompleteReason, IncompleteReport, TipState, TipVerified};
 use ignite_core::protocol::tickets::Status;
 use ignite_core::traits::Clock;
-use ignite_store::hub::{self, listings, tips};
+use ignite_store::hub::{self, listings, tickets, tips};
 
 use super::super::super::Upkeep;
 use super::super::super::clearing::HOLD_SECONDS;
@@ -64,6 +64,10 @@ fn an_older_daemons_report_per_check_of_one_failed_build_files_one_ticket() {
     assert_eq!(tickets.len(), 1, "{tickets:?}");
     let filed = ticket(&conn, tickets.first().unwrap());
     assert!(filed.title.starts_with("Build fails: "), "{}", filed.title);
+    assert_eq!(
+        filed.defer_until,
+        Some(clock.now().plus_seconds(SETTLE_SECONDS))
+    );
     assert!(
         filed.body.starts_with("The build of "),
         "the first sentence states the cause: {}",
@@ -255,6 +259,7 @@ fn a_failed_build_is_filed_open_only_when_the_tip_waits_on_it() {
     build.holds_tip = true;
     let held = incomplete(&mut conn, UPKEEP, &build, clock.now()).unwrap();
     assert_eq!(ticket(&conn, &held.ticket).status, Status::Open);
+    assert!(tickets::ready(&conn, clock.now()).unwrap().is_empty());
 
     let mut after = report("rust:build", IncompleteReason::BuildFailed, "link failed");
     after.product = Some("rust-tests".to_owned());
@@ -262,7 +267,8 @@ fn a_failed_build_is_filed_open_only_when_the_tip_waits_on_it() {
     assert_ne!(waits.ticket, held.ticket);
     assert_eq!(ticket(&conn, &waits.ticket).status, Status::PendingApproval);
 
-    // A later tip that waits on the same build releases its ticket.
+    // A later tip that waits on the same build releases its ticket without resetting the wait.
+    clock.advance(600.0);
     after.commit = Commit::new("1963793e7").unwrap();
     after.holds_tip = true;
     let again = incomplete(&mut conn, UPKEEP, &after, clock.now()).unwrap();
@@ -271,6 +277,16 @@ fn a_failed_build_is_filed_open_only_when_the_tip_waits_on_it() {
         (waits.ticket.as_str(), Change::Commented)
     );
     assert_eq!(ticket(&conn, &waits.ticket).status, Status::Open);
+    assert!(passes(&mut conn, &clock, SETTLE_SECONDS - 1_200.0).is_empty());
+    assert!(tickets::ready(&conn, clock.now()).unwrap().is_empty());
+
+    // Neither build has recovered. Both tickets are claimable once the original wait expires.
+    assert!(passes(&mut conn, &clock, 600.0).is_empty());
+    clock.advance(1.0);
+    let ready = tickets::ready(&conn, clock.now()).unwrap();
+    assert_eq!(ready.len(), 2);
+    assert!(ready.iter().any(|id| id.as_str() == held.ticket));
+    assert!(ready.iter().any(|id| id.as_str() == waits.ticket));
 }
 
 /// Runs upkeep passes ten minutes apart for `seconds` and returns the tickets they closed.
@@ -301,7 +317,7 @@ fn unlisted_family() -> IncompleteReport {
 }
 
 #[test]
-fn a_cause_with_no_reason_waits_before_a_worker_may_claim_it_and_others_do_not() {
+fn a_cause_with_no_reason_waits_before_a_worker_may_claim_it() {
     let clock = start();
     let mut conn = hub::open_in_memory().unwrap();
     let filed = incomplete(&mut conn, UPKEEP, &unlisted_family(), clock.now()).unwrap();
@@ -311,12 +327,60 @@ fn a_cause_with_no_reason_waits_before_a_worker_may_claim_it_and_others_do_not()
         waiting.defer_until,
         Some(clock.now().plus_seconds(SETTLE_SECONDS))
     );
+}
 
-    let mut build = report("b3d:build", IncompleteReason::BuildFailed, "link failed");
-    build.product = Some("b3d".to_owned());
+/// Each failed build blocked a family's listing. The family could list again by the time
+/// workers investigated, including after the same product's ticket had been closed before.
+#[test]
+fn a_build_failure_that_clears_closes_its_new_or_reopened_ticket_before_dispatch() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let mut build = report(
+        "rust:listing",
+        IncompleteReason::BuildFailed,
+        "The build of rust-tests failed, so rust could not be listed.",
+    );
+    build.product = Some("rust-tests".to_owned());
     build.holds_tip = true;
-    let build_ticket = incomplete(&mut conn, UPKEEP, &build, clock.now()).unwrap();
-    assert_eq!(ticket(&conn, &build_ticket.ticket).defer_until, None);
+    let filed = incomplete(&mut conn, UPKEEP, &build, clock.now()).unwrap();
+    assert_eq!(filed.change, Change::Created);
+    assert!(tickets::ready(&conn, clock.now()).unwrap().is_empty());
+
+    assert!(passes(&mut conn, &clock, 600.0).is_empty());
+    listings::put(
+        &conn,
+        "rust",
+        "h1",
+        "[]",
+        "m-cf83bfb6",
+        &clock.now().to_string(),
+    )
+    .unwrap();
+    assert_eq!(passes(&mut conn, &clock, 600.0), vec![filed.ticket.clone()]);
+
+    // A later failure reopens the same ticket after its original wait has expired.
+    clock.advance(SETTLE_SECONDS);
+    build.commit = Commit::new("1963793e7").unwrap();
+    let again = incomplete(&mut conn, UPKEEP, &build, clock.now()).unwrap();
+    assert_eq!(
+        (again.ticket.as_str(), again.change),
+        (filed.ticket.as_str(), Change::Reopened)
+    );
+    assert!(tickets::ready(&conn, clock.now()).unwrap().is_empty());
+    assert!(passes(&mut conn, &clock, 600.0).is_empty());
+
+    listings::put(
+        &conn,
+        "rust",
+        "h2",
+        "[]",
+        "m-cf83bfb6",
+        &clock.now().to_string(),
+    )
+    .unwrap();
+    assert_eq!(passes(&mut conn, &clock, 600.0), vec![filed.ticket.clone()]);
+    let reason = ticket(&conn, &filed.ticket).close_reason.unwrap();
+    assert!(reason.contains("rust:listing"), "{reason}");
 }
 
 #[test]

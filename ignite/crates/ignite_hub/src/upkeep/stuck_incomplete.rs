@@ -24,8 +24,12 @@
 //! tip, and a `client-interface` family that could not be listed at one commit because of a
 //! stale corpus file that the next landing corrected. So its new ticket waits
 //! [`SETTLE_SECONDS`] (`defer_until`) before a worker may claim it, and [`crate::upkeep::clearing`] closes
-//! it meanwhile if the checks report again. The other reasons name a cause that does not go away
-//! by itself, so their tickets can be claimed at once.
+//! it meanwhile if the checks report again.
+//!
+//! Build failures have the same problem. Workers took tickets after a later landing fixed the
+//! build, a clean tree built successfully, or the family listed again. New and reopened build
+//! tickets give upkeep an hour to see a new result, listing, or verified tip before workers
+//! can claim them. Other incomplete causes can be worked as soon as their tickets are open.
 //!
 //! As a second guard, one run (one family's command, on one machine, at one commit) files at
 //! most [`ROUND_LIMIT`] tickets. Each cause past that is a comment on one more ticket, which says
@@ -44,6 +48,7 @@ use ignite_core::time::Timestamp;
 use ignite_store::Result;
 use ignite_store::hub::tips;
 
+use super::super::clearing_kinds::BUILD_FAILED_CATEGORY;
 use super::super::filing::{self, Author, Filed, Filing};
 use super::super::regressions::OUTPUT_LINES;
 use super::super::signature::Signature;
@@ -238,7 +243,7 @@ fn cause(report: &IncompleteReport, checks: &[&CheckName]) -> Cause {
                 ),
                 signature: Signature {
                     platform: platform.to_owned(),
-                    ..Signature::of_subject(&product, "build-failed")
+                    ..Signature::of_subject(&product, BUILD_FAILED_CATEGORY)
                 },
             }
         }

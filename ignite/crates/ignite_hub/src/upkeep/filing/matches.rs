@@ -1,15 +1,20 @@
 //! Loading the tickets a report may match: every ticket with its signature, or the open
-//! exploration tickets.
+//! exploration tickets, and reopening a matching ticket for a returning fault.
 
 use std::collections::BTreeMap;
 
 use rusqlite::{Connection, params};
 use serde_json::Value;
 
+use ignite_core::protocol::tickets::{Operation, Status, TicketFields};
 use ignite_core::time::Timestamp;
 use ignite_store::{Result, StoreError};
 
-use super::{PENDING_EXPLORATION_LIMIT, SIGHTINGS_KEY, SIGNATURE_KEY, strings};
+use super::{
+    AUTO_CLOSED_KEY, Author, CLEARED_SINCE_KEY, Filing, PENDING_EXPLORATION_LIMIT, RETURNS_KEY,
+    SIGHTINGS_KEY, SIGNATURE_KEY, STATUS_BEFORE_KEY, sighting_meta, strings,
+};
+use crate::upkeep::clearing_kinds::{BUILD_FAILED_CATEGORY, settle_until};
 
 /// A ticket a report may land on, with the sightings it already holds.
 pub(in crate::upkeep) struct Match {
@@ -160,4 +165,72 @@ fn parse_match(
         sightings: strings(&metadata, SIGHTINGS_KEY),
         metadata,
     })
+}
+
+/// Reopens a recently closed ticket with the new sighting as a comment. A ticket that upkeep
+/// closed when its fault cleared goes back to the status it had. Any other ticket reopens
+/// `open` for a released report and `pending_approval` for one that is not.
+pub(super) fn reopen(
+    ticket: &Match,
+    filing: &Filing,
+    author: Author,
+    now: Timestamp,
+) -> Vec<Operation> {
+    let body = filing.fields.body.clone().unwrap_or_default();
+    let why = if ticket.metadata.contains_key(AUTO_CLOSED_KEY) {
+        "The fault came back after Ignite closed this ticket as cleared, so Ignite reopened it."
+    } else {
+        "The fault came back with new evidence within a week of this ticket being closed, so \
+         Ignite reopened it."
+    };
+    let mut meta = sighting_meta(ticket, filing, author, now);
+    // A returning build failure can clear on the next tip again.
+    let defer_until = if filing.signature.category == BUILD_FAILED_CATEGORY {
+        settle_until(filing, &mut meta, now).map(Some)
+    } else {
+        None
+    };
+    let returns = ticket
+        .metadata
+        .get(RETURNS_KEY)
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    meta.insert(RETURNS_KEY.to_owned(), Value::from(returns + 1));
+    // Reopening makes a ticket `open`; one closed before a person released it goes back to
+    // waiting for that release, unless the fault now holds `master` back. A ticket a person or
+    // worker closed has no recorded status, and a report that is not released waits for a
+    // person's release as a new ticket would.
+    let status = match ticket.metadata.get(STATUS_BEFORE_KEY) {
+        Some(value) => serde_json::from_value::<Status>(value.clone()).ok(),
+        None => Some(Status::PendingApproval),
+    }
+    .filter(|status| *status != Status::Open)
+    .filter(|status| !(filing.released && *status == Status::PendingApproval));
+    vec![
+        Operation::Reopen {
+            id: ticket.id.clone(),
+        },
+        Operation::Update {
+            id: ticket.id.clone(),
+            set: Some(TicketFields {
+                status,
+                defer_until,
+                title: filing.fields.title.clone(),
+                body: filing.fields.body.clone(),
+                ..TicketFields::default()
+            }),
+            add_labels: Vec::new(),
+            remove_labels: Vec::new(),
+            set_meta: meta,
+            unset_meta: vec![
+                AUTO_CLOSED_KEY.to_owned(),
+                STATUS_BEFORE_KEY.to_owned(),
+                CLEARED_SINCE_KEY.to_owned(),
+            ],
+        },
+        Operation::Comment {
+            id: ticket.id.clone(),
+            text: format!("{why}\n\n{body}"),
+        },
+    ]
 }
