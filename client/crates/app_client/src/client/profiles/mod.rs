@@ -6,6 +6,7 @@ use beryl_protocol::protocol::{Side, ZoneName};
 use game_hud::art::orb;
 use game_hud::hud::phase::{middle_band, phase_box};
 use game_hud::hud::placement_scene::{Group, PlacementScene};
+use game_hud::prompts::Piles;
 use game_table::table::labels::ABILITY_ROLE;
 use game_table::table::{Camera, Objects, PILE_IDS, PILE_SLOTS, PileShown};
 use kit_base::data::profiles::{Piece, SlotName};
@@ -63,7 +64,12 @@ impl super::Client {
             width: half_width + left,
             height: 2.0 * half_height,
         });
-        project(&mut layout, &update.view, latest, camera, 0);
+        let tray = self
+            .features
+            .prompts
+            .answerable_prompt()
+            .and_then(Piles::of);
+        project(&mut layout, &update.view, latest, camera, 0, tray);
         if self.features.screen == Screen::Table
             && let Some(shown) = self
                 .show
@@ -78,6 +84,7 @@ impl super::Client {
                 table.objects(),
                 camera,
                 SHOWN_BOARD_IDS,
+                None,
             );
         }
         if self.features.screen == Screen::Game {
@@ -111,6 +118,7 @@ fn project(
     objects: &Objects,
     camera: &Camera,
     id_offset: u32,
+    tray: Option<Piles<'_>>,
 ) {
     for object in &view.objects {
         let group = match object.zone {
@@ -121,6 +129,12 @@ fn project(
             _ if game_table::table::in_hand_fan(object) => Group::Hand,
             _ => continue,
         };
+        // A raised card keeps its zone in the view, but its tray pose is not a hand or row
+        // obstacle. In particular, treating a tray card as part of the hand raises the dock
+        // above the tray, where it can cover the browser toggle or leave the safe area.
+        if tray.is_some_and(|piles| piles.contains(object.slot)) {
+            continue;
+        }
         if let Some(pose) = objects.card_pose(usize::from(object.slot.0)) {
             layout.object(
                 ElementId(id_offset + u32::from(object.slot.0)),

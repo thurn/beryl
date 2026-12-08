@@ -28,6 +28,8 @@
 use beryl_messages::Msg;
 use beryl_protocol::protocol::{DungeonView, PlayerDesignation, PlayerView, Side};
 use glam::Vec2;
+use kit_base::data::profiles::SlotName;
+use kit_base::geometry::Rect;
 use kit_base::pose::Curve;
 use kit_base::tokens::{badge as badge_tokens, color, size, space, type_style};
 use kit_frame::frame::Role;
@@ -177,17 +179,39 @@ enum Shows<'a> {
     Dungeon(&'a DungeonView),
 }
 
-/// The badge of what `shows`, which `side` holds, `along` badges along from the designation
-/// slot toward the middle of the table, and the tip that shows its card.
-fn badge(input: &HudIn<'_>, shows: Shows<'_>, side: Side, along: usize) -> Option<[Element; 2]> {
+/// The badge's place in the row and whether it had to move clear of the browser toggle.
+fn badge_area(input: &HudIn<'_>, side: Side, along: usize) -> Option<(Rect, bool)> {
     let mut area = input.profile.designation(side)?;
-    // From a slot at the window's left the badges run right, and from one at its right, left.
     let step = (area.width + space::S) * along as f32;
-    if area.x + area.width / 2.0 < input.window.size.width / 2.0 {
+    let compact = input.profile.data().hud.floating_prompt.is_some();
+    // The phone's browser toggle occupies the opponent's usual badge slot. While the toggle
+    // is present, start on the other side of their life total and continue away from it.
+    let beside_browser = compact
+        && side == Side::Opponent
+        && input.prompt.is_some_and(crate::prompts::has_browser)
+        && input
+            .profile
+            .slot(SlotName::PromptBrowser)
+            .is_some_and(|slot| kit_scene::hit::intersection(area, slot.rect).is_some());
+    if beside_browser {
+        let life = super::players::face_centre(side, input.profile);
+        area.x = life.x - size::ICON_BUTTON / 2.0 - space::M - area.width - step;
+    } else if area.x + area.width / 2.0 < input.window.size.width / 2.0 {
         area.x += step;
     } else {
         area.x -= step;
     }
+    if compact && side == Side::You && along == 0 {
+        // Life loss can drift below the life orb into the strip where the first badge sits.
+        let life = super::players::face_centre(side, input.profile);
+        area.x = area.x.max(life.x + size::ICON_BUTTON / 2.0 + space::S);
+    }
+    Some((area, beside_browser))
+}
+
+/// The badge of what `shows`, which `side` holds, and the tip that shows its card.
+fn badge(input: &HudIn<'_>, shows: Shows<'_>, side: Side, along: usize) -> Option<[Element; 2]> {
+    let (area, beside_browser) = badge_area(input, side, along)?;
     let tuning = input.data.flat.badge;
     let title = match shows {
         Shows::Designation(designation) => designation.title(),
@@ -238,10 +262,12 @@ fn badge(input: &HudIn<'_>, shows: Shows<'_>, side: Side, along: usize) -> Optio
         }
     };
     plate.layer_depth = LayerDepth::AboveCards;
-    slides(
-        &mut plate,
-        Timing::new(tuning.glide_ms, 0.0, Curve::EASE_IN_OUT),
-    );
+    if !beside_browser {
+        slides(
+            &mut plate,
+            Timing::new(tuning.glide_ms, 0.0, Curve::EASE_IN_OUT),
+        );
+    }
     let tip = hover_tip(
         String::new(),
         &name,

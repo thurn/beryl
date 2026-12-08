@@ -184,6 +184,14 @@ impl<'a> Piles<'a> {
         &self.indices[..self.count]
     }
 
+    /// Whether the prompt lifts this card into the tray.
+    #[must_use]
+    pub fn contains(&self, card: ObjectId) -> bool {
+        self.cards[..self.count]
+            .iter()
+            .any(|pile| pile.contains(&card))
+    }
+
     /// The piles as the table holds them up. A fan keeps the order of `up`, the tray held up
     /// until now, for the cards still in it, so that a card clicked stays where it lies; the
     /// cards new to it follow, those left in the library first, as they were dealt.
