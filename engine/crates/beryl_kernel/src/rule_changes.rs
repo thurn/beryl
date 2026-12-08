@@ -241,6 +241,8 @@ pub enum RuleKind {
     CantEnterFromZone,
     /// Per-turn spell limits for affected players.
     SpellCap,
+    /// The subset of spell costs paid once per spell the caster already cast this turn.
+    SpellCountTax,
 }
 
 impl RuleKind {
@@ -248,7 +250,7 @@ impl RuleKind {
         self as usize
     }
 
-    const COUNT: usize = Self::SpellCap as usize + 1;
+    const COUNT: usize = Self::SpellCountTax as usize + 1;
 
     /// The kind of change `rule` is, or the part of it no code reads.
     #[allow(
@@ -594,6 +596,18 @@ impl RuleChanges {
         self.list.push(rule);
         self.conditions.push(None);
         self.of_kind[kind.index()] = self.of_kind[kind.index()].with(id);
+        if matches!(
+            rule.what,
+            Governed::SpellCosts {
+                spells: Filter::Any,
+                change: beryl_card::SpellCost::MoreBy(&beryl_card::Amount::SpellsCast(
+                    Players::You
+                )),
+            }
+        ) {
+            let taxes = &mut self.of_kind[RuleKind::SpellCountTax.index()];
+            *taxes = taxes.with(id);
+        }
         if kind == RuleKind::SpellCap {
             let cant_cast = &mut self.of_kind[RuleKind::CantCast.index()];
             *cant_cast = cant_cast.with(id);

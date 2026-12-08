@@ -56,7 +56,7 @@ impl<L: Layout> SpellCosts<L> {
     pub(crate) fn of(s: &State<L>, t: &GameTable, player: Seat) -> Self {
         let rules = t.rules_of(RuleKind::SpellCost);
         let (mut any, mut active, mut len) = ((0u64, 0u64, 0u8), [None; 8], 0usize);
-        if rules.is_empty() {
+        if rules.is_empty() || first_spell_has_no_tax(s, t, player, rules) {
             return SpellCosts {
                 any,
                 active,
@@ -311,6 +311,9 @@ fn count_of<L: Layout>(
 ) -> Result<u32, Full> {
     match change {
         SpellCost::LessBy(amount) => interpret::amount_for(s, t, slot, controller, *amount),
+        SpellCost::MoreBy(&Amount::SpellsCast(Players::You)) => {
+            Ok(s.counted(Count::SpellsCast, caster).to_u32_saturating())
+        }
         SpellCost::MoreBy(amount) => interpret::amount_for(s, t, slot, caster, *amount),
         SpellCost::More(_) | SpellCost::Less(_) | SpellCost::AtLeast(_) => Ok(0),
     }
@@ -399,6 +402,19 @@ fn cost_rule_holds<L: Layout>(
     holds
 }
 
+/// A tax for earlier spells adds zero to the caster's first spell; no source of that tax
+/// needs to be inspected when it is the only kind of spell cost rule in the table.
+#[inline]
+fn first_spell_has_no_tax<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    rules: Rules,
+) -> bool {
+    rules == t.rules_of(RuleKind::SpellCountTax)
+        && s.counted(Count::SpellsCast, player).to_u32_saturating() == 0
+}
+
 /// [`spell_cost`] while the game's cards make a change of what a spell costs: each
 /// permanent whose static ability makes one of `rules` for `player`, whose condition holds
 /// and whose filter accepts the spell changes it. "Each opponent" and "you" are read for
@@ -435,6 +451,9 @@ fn changed_cost<L: Layout>(
         own_changes(
             s, t, player, spell, face, x, &mut more, &mut less, &mut floor,
         )?;
+    }
+    if first_spell_has_no_tax(s, t, player, rules) {
+        return Ok(apply_cost_changes(cost, more, less, floor));
     }
     let mut matching = Rules::NONE;
     for id in rules.iter() {

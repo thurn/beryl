@@ -40,16 +40,16 @@ pub(in crate::mana) fn needs_change_scan<L: Layout>(
     mana: ManaFace,
 ) -> bool {
     t.can(Capability::ManaChangesOne)
-        || !matches!(
-            mana,
-            ManaFace::Plain {
-                amount: 1,
-                other: false,
-                ..
-            }
-        )
-        || !d.supertypes.contains(beryl_card::Supertypes::BASIC)
-        || !s.makes_card_mana_with(slot, d)
+        || (d.types.intersects(beryl_card::Types::LAND)
+            && !(matches!(
+                mana,
+                ManaFace::Plain {
+                    amount: 1,
+                    other: false,
+                    ..
+                }
+            ) && d.supertypes.contains(beryl_card::Supertypes::BASIC)
+                && s.makes_card_mana_with(slot, d)))
 }
 
 /// Lets the payment's source scan reuse the changes it found when it collects rich activations.
