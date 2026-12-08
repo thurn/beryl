@@ -350,6 +350,11 @@ def queue_answer(
     elif action.get("purpose", p.purpose) == "card-name":
         # XMage asks for a name (`ChooseACardNameEffect`); Beryl numbers the game's names.
         exporter.emit(f"setChoice({who}, {java_string(card or ANOTHER_CARD)});")
+    elif action.get("purpose", p.purpose) == "mana-color" and kind == "ChooseUpTo":
+        # XMage asks whether to add mana before it asks for the color.
+        exporter.emit(f"setChoice({who}, {'false' if what == 'Done' else 'true'});")
+        if what == "Number":
+            exporter.emit(f"setManaColorChoice({who}, {cast(int, pick['n'])});")
     elif (
         action.get("purpose", p.purpose) in ("color", "mana-color") and what == "Number"
     ):

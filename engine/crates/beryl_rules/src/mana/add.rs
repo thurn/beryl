@@ -201,6 +201,7 @@ pub(crate) fn add_of_one_color_instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
     players: Players,
     amount: Amount,
+    optional: bool,
 ) -> Result<Outcome<L>, Stop> {
     let count = run.scene().amount(amount)?;
     if count.is_zero() {
@@ -220,16 +221,25 @@ pub(crate) fn add_of_one_color_instruction<L: Layout>(
     let mut added = L::Count::ZERO;
     for player in run.in_turn_order(players) {
         let (game, resolution) = run.resolving();
-        let ChosenValue::Color(color) = choices::catalog_among(
-            game,
-            resolution,
-            player,
-            ChosenKind::Color,
-            prompt,
-            about,
-            |_| true,
-        )?
-        else {
+        let chosen = if optional {
+            let Some(chosen) =
+                choices::optional_mana_color(game, resolution, player, prompt, about)?
+            else {
+                continue;
+            };
+            chosen
+        } else {
+            choices::catalog_among(
+                game,
+                resolution,
+                player,
+                ChosenKind::Color,
+                prompt,
+                about,
+                |_| true,
+            )?
+        };
+        let ChosenValue::Color(color) = chosen else {
             unreachable!("an answer among the five colors");
         };
         picks.push((player, color.0.trailing_zeros() as usize))?;

@@ -201,6 +201,30 @@ pub fn catalog_among<L: Layout>(
     }
 }
 
+/// Asks for a mana color or lets the player decline in the same catalog.
+pub(crate) fn optional_mana_color<L: Layout>(
+    game: &mut Game<'_, L>,
+    resolution: &mut Resolution<'_, L>,
+    player: Seat,
+    prompt: Prompt,
+    about: Bitboard<L::Slot>,
+) -> Result<Option<ChosenValue<L>>, Stop> {
+    let kind = ChosenKind::Color;
+    let options = ChosenValue::<L>::candidates(game.table, kind)
+        .map(|number| Opt::Number(L::Count::from(number)))
+        .chain([Opt::Done]);
+    let answer = option(
+        game,
+        resolution,
+        player,
+        DecisionKind::ChooseUpTo,
+        options,
+        prompt,
+        about,
+    )?;
+    Ok((answer != Opt::Done).then(|| crate::interpret::catalog::value(kind, Some(answer))))
+}
+
 /// Asks `player` yes or no, as `prompt` says, about the objects `about`: the cards the
 /// question concerns, or what a yes goes on to pick among ([`beryl_card::prompt`], "The
 /// object set"). The whole of a [`Shape::YesNo`], and the yes or no that opens another

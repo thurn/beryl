@@ -37,6 +37,15 @@ pub mod scenarios {
         .battlefield(P0, &[Card::CarpetOfFlowers, Card::Island])
         .battlefield(P1, &[Card::Island, Card::Island, Card::Mountain]);
 
+    const fn choose_mana(color: Colors) -> Action {
+        ME.answers(
+            DecisionKind::ChooseUpTo,
+            Pick::Number {
+                n: color.0.trailing_zeros() as u8,
+            },
+        )
+    }
+
     pub const SCENARIOS: &[Scenario] = &[
         CARPET
             .titled("Carpet of Flowers uses the stack and adds one color only once per turn")
@@ -45,8 +54,7 @@ pub mod scenarios {
                 stack(1),
                 ME.mana(ManaColor::Red, 0),
                 Resolve,
-                ME.yes(),
-                ME.chooses_color(Colors::RED),
+                choose_mana(Colors::RED),
                 advance_to(1, TurnStep::PrecombatMain),
                 ME.mana(ManaColor::Red, 2),
                 ME.mana(ManaColor::Blue, 0),
@@ -56,8 +64,7 @@ pub mod scenarios {
                 advance_to(3, TurnStep::PrecombatMain),
                 stack(1),
                 Resolve,
-                ME.yes(),
-                ME.chooses_color(Colors::GREEN),
+                choose_mana(Colors::GREEN),
                 advance_to(3, TurnStep::PrecombatMain),
                 ME.mana(ManaColor::Green, 2),
             ]),
@@ -66,13 +73,12 @@ pub mod scenarios {
             .actions(&[
                 advance_to(1, TurnStep::PrecombatMain),
                 Resolve,
-                ME.no(),
+                ME.done_picking(),
                 ME.mana(ManaColor::White, 0),
                 advance_to(1, TurnStep::PostcombatMain),
                 stack(1),
                 Resolve,
-                ME.yes(),
-                ME.chooses_color(Colors::WHITE),
+                choose_mana(Colors::WHITE),
                 advance_to(1, TurnStep::PostcombatMain),
                 ME.mana(ManaColor::White, 2),
             ]),

@@ -741,6 +741,22 @@ def export(
                         and converted.get("kind") == "Target"
                     ):
                         setup_target = len(steps)
+                    if (
+                        purpose == "resolving-mana-color"
+                        and converted.get("kind") == "ChooseUpTo"
+                    ):
+                        # Forge asks whether to add mana before it asks for the color.
+                        declined = cast(JsonObject, converted["pick"])["pick"] == "Done"
+                        steps.append(
+                            converted
+                            | {
+                                "kind": "YesNo",
+                                "purpose": "may",
+                                "pick": {"pick": "No" if declined else "Yes"},
+                            }
+                        )
+                        if declined:
+                            continue
                     steps.append(converted)
             scenario: JsonObject = {
                 "card": entry["card"],
