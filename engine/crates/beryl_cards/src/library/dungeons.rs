@@ -61,7 +61,6 @@ pub const VENTURE: &[Scenario] = &[
             Resolve,
             ME.passes(),
             THEM.casts(props::REMOVAL.card),
-            THEM.targets(ACERERAK),
             Resolve,
             ME.has(Zone::Hand, ACERERAK, 1),
             Resolve,
@@ -562,7 +561,6 @@ pub const CAVES: &[Scenario] = &[Scenario::new(
     ME.has(Zone::Exile, props::SORCERY.card, 1),
     advance_to(3, TurnStep::PostcombatMain),
     ME.casts(props::SORCERY.card),
-    ME.targets(ADVENTURER),
     Resolve,
     ME.life(24),
 ])];
