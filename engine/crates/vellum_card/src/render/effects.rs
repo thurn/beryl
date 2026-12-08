@@ -17,7 +17,7 @@ use crate::characteristics::Types;
 use crate::continuous::Duration;
 use crate::cost::{Cost, CostAction, CostPart};
 use crate::counter::CounterKind;
-use crate::effect::{Amount, Condition, Effect, Objects, Players, Recipients, Stop};
+use crate::effect::{Amount, Condition, Effect, Objects, Players, Stop};
 use crate::filter::Filter;
 
 impl Ctx {
@@ -736,32 +736,6 @@ impl Ctx {
         });
         self.plural = false;
         vec![clause]
-    }
-
-    /// "This creature deals 3 damage to any target", or "deals 2 damage divided as you choose
-    /// among one or two targets".
-    fn deal_damage(&mut self, to: Recipients, amount: crate::Amount) -> Vec<String> {
-        let damage = if let crate::Amount::Count(objects) = amount {
-            format!(
-                "damage equal to the number of {}",
-                self.counted_objects(*objects)
-            )
-        } else {
-            self.quantity(amount, "damage")
-        };
-        if let Recipients::Divided { spec, total } = to {
-            let recipients = self.divided_recipients(spec, total);
-            return vec![format!(
-                "{} deals {damage} divided as you choose among {recipients}",
-                self.this_word()
-            )];
-        }
-        let to = if let Recipients::Permanents(objects @ Objects::All { .. }) = to {
-            self.each_of(objects)
-        } else {
-            self.recipients(to)
-        };
-        vec![format!("{} deals {damage} to {to}", self.this_word())]
     }
 }
 
