@@ -196,6 +196,7 @@ fn the_repository_configuration_parses() {
                 "source",
                 "oracle",
                 "oracle-generated",
+                "recording-references",
                 "client-clippy",
                 "ignite-lint",
                 "ignite-clippy",
