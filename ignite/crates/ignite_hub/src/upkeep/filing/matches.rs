@@ -12,7 +12,8 @@ use ignite_store::{Result, StoreError};
 
 use super::{
     AUTO_CLOSED_KEY, Author, CLEARED_SINCE_KEY, Filing, PENDING_EXPLORATION_LIMIT, RETURNS_KEY,
-    SIGHTINGS_KEY, SIGNATURE_KEY, STATUS_BEFORE_KEY, sighting_meta, strings,
+    SIGHTINGS_KEY, SIGNATURE_KEY, STATUS_BEFORE_KEY, new_blocked_tips, new_wait_scope,
+    sighting_meta, strings,
 };
 use crate::upkeep::clearing_kinds::{BUILD_FAILED_CATEGORY, settle_until};
 
@@ -26,6 +27,51 @@ pub(in crate::upkeep) struct Match {
     pub(super) labels: Vec<String>,
     pub(super) sightings: Vec<String>,
     pub(super) metadata: BTreeMap<String, Value>,
+}
+
+impl Match {
+    /// Upkeep must carry forward a declared fleet requirement when it reuses a repair.
+    pub(super) fn new_fleet_need(&self, filing: &Filing) -> Option<String> {
+        let label = "needs:fleet";
+        let labels = filing.fields.labels.as_deref().unwrap_or_default();
+        (labels.iter().any(|item| item == label) && !self.labels.iter().any(|item| item == label))
+            .then(|| label.to_owned())
+    }
+
+    /// Updates routing for an already recorded sighting without adding another comment.
+    pub(super) fn refresh_fleet_need(&self, filing: &Filing) -> Option<Operation> {
+        Some(Operation::Update {
+            id: self.id.clone(),
+            set: None,
+            add_labels: vec![self.new_fleet_need(filing)?],
+            remove_labels: Vec::new(),
+            set_meta: BTreeMap::new(),
+            unset_meta: Vec::new(),
+        })
+    }
+}
+
+/// The ticket that already holds this evidence, when the report changes nothing. A ticket that
+/// upkeep closed after its fault cleared does not count. Reports can use the same evidence
+/// when a lasting fault returns, such as an epic becoming stuck again. New routing or wait
+/// requirements on the open ticket still need to be recorded for dispatch.
+pub(super) fn known<'a>(
+    matches: &'a [Match],
+    live: Option<&'a Match>,
+    filing: &Filing,
+) -> Option<&'a Match> {
+    if live.is_some_and(|open| {
+        new_blocked_tips(open, filing).is_some()
+            || new_wait_scope(open, filing).is_some()
+            || open.new_fleet_need(filing).is_some()
+    }) {
+        return None;
+    }
+    let holds = |ticket: &&Match| {
+        ticket.sightings.contains(&filing.evidence)
+            && !(ticket.closed && ticket.metadata.contains_key(AUTO_CLOSED_KEY))
+    };
+    live.filter(holds).or_else(|| matches.iter().find(holds))
 }
 
 /// Every ticket with this signature, open or closed, newest first. Closed tickets are loaded
@@ -219,7 +265,7 @@ pub(super) fn reopen(
                 body: filing.fields.body.clone(),
                 ..TicketFields::default()
             }),
-            add_labels: Vec::new(),
+            add_labels: ticket.new_fleet_need(filing).into_iter().collect(),
             remove_labels: Vec::new(),
             set_meta: meta,
             unset_meta: vec![

@@ -2,6 +2,8 @@
 //! loops under no epic, and claims held too long, which are given back or left to the
 //! dashboard rather than reported.
 
+use std::collections::BTreeMap;
+
 use ignite_core::config::Os;
 use ignite_core::protocol::hub::stop::StopOrder;
 use ignite_core::protocol::hub::{Heartbeat, MachineRegister, WorkerRole, WorkerState};
@@ -12,7 +14,7 @@ use ignite_store::hub::{self, edges};
 
 use super::Upkeep;
 use super::stuck::{STOPPED_SECONDS, active_held, release_held};
-use super::tests::{all_tickets, apply, create, start, ticket};
+use super::tests::{all_tickets, apply, comment_count, create, start, ticket};
 
 fn label(id: &str, label: &str) -> Operation {
     Operation::Update {
@@ -20,7 +22,7 @@ fn label(id: &str, label: &str) -> Operation {
         set: None,
         add_labels: vec![label.to_owned()],
         remove_labels: Vec::new(),
-        set_meta: std::collections::BTreeMap::default(),
+        set_meta: BTreeMap::new(),
         unset_meta: Vec::new(),
     }
 }
@@ -60,6 +62,40 @@ fn an_epic_waiting_only_on_a_person_or_an_absent_machine_is_stuck() {
     assert!(filed.body.contains("needs:person"), "{}", filed.body);
     assert!(filed.labels.contains(&"graph-repair".to_owned()));
     assert!(filed.labels.contains(&"hub".to_owned()));
+    assert!(filed.labels.contains(&"needs:fleet".to_owned()));
+
+    // An open repair filed by an older hub already holds this sighting.
+    let id = filed.id.as_str();
+    apply(
+        &mut conn,
+        vec![Operation::Update {
+            id: id.to_owned(),
+            set: None,
+            add_labels: vec!["tier:light".to_owned()],
+            remove_labels: vec!["needs:fleet".to_owned()],
+            set_meta: BTreeMap::new(),
+            unset_meta: Vec::new(),
+        }],
+        clock.now(),
+    );
+    let comments = comment_count(&conn, id);
+    clock.advance(600.0);
+    let report = upkeep.pass(&mut conn, clock.now()).unwrap();
+    assert_eq!(report.tickets_filed, [id]);
+    let refreshed = ticket(&conn, id);
+    assert_eq!(refreshed.status, Status::Open);
+    for label in ["graph-repair", "hub", "tier:light", "needs:fleet"] {
+        assert!(refreshed.labels.iter().any(|item| item == label));
+    }
+    assert_eq!(comment_count(&conn, id), comments);
+    clock.advance(600.0);
+    assert!(
+        upkeep
+            .pass(&mut conn, clock.now())
+            .unwrap()
+            .tickets_filed
+            .is_empty()
+    );
 }
 
 #[test]
@@ -108,6 +144,7 @@ fn a_loop_of_tickets_under_no_epic_is_reported_once() {
     assert_eq!(report.tickets_filed.len(), 1);
     let filed = ticket(&conn, &report.tickets_filed[0]);
     assert!(filed.labels.contains(&"graph-repair".to_owned()));
+    assert!(filed.labels.contains(&"needs:fleet".to_owned()));
     assert!(filed.title.contains(&ids[0]) && filed.title.contains(&ids[1]));
     // C waits on the loop but is not in it.
     assert!(!filed.title.contains(&ids[2]));

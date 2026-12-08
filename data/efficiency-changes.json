@@ -1790,5 +1790,10 @@
     "label": "Mana source discovery skips threshold scans for lands that can only tap for one mana. Payment skips the same scan when the chosen ability can only produce one mana, and checks the per-spell tax only when the caster has cast another spell this turn.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "Ignite routes automatic graph repairs to fleet workers with private hub access so cloud workers do not spend a session discovering they cannot edit the graph.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

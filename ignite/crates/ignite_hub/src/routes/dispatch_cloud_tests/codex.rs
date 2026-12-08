@@ -1,6 +1,40 @@
 use super::*;
 
 #[test]
+fn graph_repairs_are_reserved_by_the_fleet_while_both_cloud_providers_take_ordinary_work() {
+    let mut conn = hub_with_cloud();
+    add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    set_cloud_policy(&mut conn, true, 1, 1);
+    file(&mut conn, &[("needs sign-off", &["needs:person"], &[])]);
+    let filed = crate::upkeep::Upkeep::new(None)
+        .unwrap()
+        .pass(&mut conn, start())
+        .unwrap()
+        .tickets_filed;
+    let [repair] = filed.as_slice() else {
+        panic!("expected one graph repair, got {filed:?}");
+    };
+    let after_settle = crate::upkeep::filing::SETTLE_SECONDS + 1.0;
+
+    let claude = ask_offering(&mut conn, &["claude"], at(after_settle));
+    assert_eq!(refusal(&claude), format!("{repair} needs fleet"));
+    let codex = ask_offering(&mut conn, &["codex"], at(after_settle + 1.0));
+    assert!(codex["ticket"].is_null(), "{codex}");
+    assert!(hub::fleet::reservation_of(&conn, repair).unwrap().is_none());
+
+    for (offset, provider) in [(2.0, "claude"), (3.0, "codex")] {
+        let ordinary = ticket(&mut conn, "rules update", &[], "engine/src/rules.rs");
+        let offered = ask_offering(&mut conn, &[provider], at(after_settle + offset));
+        assert_eq!(offered["ticket"], ordinary.as_str(), "{offered}");
+        assert_eq!(offered["machine"], "cloud");
+        assert_eq!(offered["provider"], provider);
+    }
+    let fleet = ask(&mut conn, "m-2", false, at(after_settle + 4.0));
+    assert_eq!(fleet["ticket"], repair.as_str(), "{fleet}");
+    assert_eq!(fleet["machine"], "m-2");
+}
+
+#[test]
 fn codex_sessions_reserves_an_eligible_ticket_independently_of_claude_policy_and_provider_share() {
     let mut conn = hub_with_cloud();
     add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);

@@ -39,6 +39,9 @@ use super::regressions::OUTPUT_LINES;
 use super::signature::Signature;
 use super::tail;
 
+// Reading epic children and editing dependencies require private hub access.
+const GRAPH_REPAIR_LABELS: [&str; 2] = ["graph-repair", "needs:fleet"];
+
 #[path = "stuck_held.rs"]
 mod held;
 #[path = "stuck_incomplete.rs"]
@@ -418,7 +421,7 @@ fn epic_filing(epic: &str, lines: &[String]) -> Filing {
             )),
             ticket_type: Some(TicketType::Task),
             priority: Some(1),
-            labels: Some(vec!["graph-repair".to_owned()]),
+            labels: Some(GRAPH_REPAIR_LABELS.map(str::to_owned).into()),
             ..TicketFields::default()
         },
         deps: Vec::new(),
@@ -530,7 +533,7 @@ fn cycle_filing(cycle: &[String]) -> Filing {
             )),
             ticket_type: Some(TicketType::Task),
             priority: Some(1),
-            labels: Some(vec!["graph-repair".to_owned()]),
+            labels: Some(GRAPH_REPAIR_LABELS.map(str::to_owned).into()),
             ..TicketFields::default()
         },
         deps: Vec::new(),

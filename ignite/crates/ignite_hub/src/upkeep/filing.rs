@@ -42,7 +42,9 @@ use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 use serde_json::Value;
 
 pub(super) use matches::{Match, open_with_label};
-use matches::{exploration_matches, load_matches, matching, pending_exploration, saw_exploration};
+use matches::{
+    exploration_matches, known, load_matches, matching, pending_exploration, saw_exploration,
+};
 
 use ignite_core::config::Os;
 use ignite_core::pins::{from_labels, machine_label};
@@ -400,10 +402,13 @@ fn file_with(
                     && new_blocked_tips(open, filing).is_none()
                     && new_wait_scope(open, filing).is_none() =>
             {
-                return Ok(Some(Filed {
-                    ticket: open.id.clone(),
-                    change: Change::Unchanged,
-                }));
+                let Some(update) = open.refresh_fleet_need(filing) else {
+                    return Ok(Some(Filed {
+                        ticket: open.id.clone(),
+                        change: Change::Unchanged,
+                    }));
+                };
+                (vec![update], Change::Updated)
             }
             Some(open) => (
                 comment(open, filing, family_label.as_ref(), author, now),
@@ -481,7 +486,11 @@ fn comment(
                 title: added_family.map(|_| "Investigate exploration findings".to_owned()),
                 ..TicketFields::default()
             }),
-            add_labels: added_family.into_iter().cloned().collect(),
+            add_labels: added_family
+                .into_iter()
+                .cloned()
+                .chain(open.new_fleet_need(filing))
+                .collect(),
             remove_labels: Vec::new(),
             set_meta: sighting_meta(open, filing, author, now),
             // The fault is seen again, so any clear spell upkeep was timing ends.
@@ -736,27 +745,6 @@ fn sighting_meta(
         meta.insert(WAIT_SCOPE_KEY.to_owned(), scope.clone());
     }
     meta
-}
-
-/// The ticket that already holds this report's evidence, when the report changes nothing. Any
-/// ticket with the signature counts, open or closed by a person or worker, so a sighting
-/// someone has already dealt with is not filed again. A ticket that upkeep closed because it
-/// saw the fault clear ([`AUTO_CLOSED_KEY`]) does not count: some filers name a lasting state
-/// rather than an occurrence (a stuck epic's evidence is always `stuck`), and upkeep has seen
-/// that state end, so the same evidence now means the fault came back. A report that adds a
-/// blocked tip or a wait scope to the open ticket is not known either: dispatch needs to learn
-/// what the fault now holds back.
-fn known<'a>(matches: &'a [Match], live: Option<&'a Match>, filing: &Filing) -> Option<&'a Match> {
-    if live.is_some_and(|open| {
-        new_blocked_tips(open, filing).is_some() || new_wait_scope(open, filing).is_some()
-    }) {
-        return None;
-    }
-    let holds = |ticket: &&Match| {
-        ticket.sightings.contains(&filing.evidence)
-            && !(ticket.closed && ticket.metadata.contains_key(AUTO_CLOSED_KEY))
-    };
-    live.filter(holds).or_else(|| matches.iter().find(holds))
 }
 
 /// Whether `ticket` was closed, by anyone, within [`REOPEN_SECONDS`] of `now`. A ticket closed
