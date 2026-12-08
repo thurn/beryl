@@ -130,6 +130,17 @@ impl Ctx {
         format!("all {}{place}", noun.every(kind, true))
     }
 
+    /// The objects affected individually, as in "to each creature" and
+    /// "on each creature you control".
+    pub(super) fn each_of(&mut self, objects: Objects) -> String {
+        if let Objects::All { zone, filter } = objects {
+            let kind = Kind::of_zone(zone);
+            format!("each {}", self.noun(filter, kind).singular(kind))
+        } else {
+            self.objects(objects)
+        }
+    }
+
     /// Objects as the object of a verb: "target creature" the first time and "it" after,
     /// "this creature", "all creatures", "the cards exiled with this artifact".
     pub(super) fn objects(&mut self, objects: Objects) -> String {

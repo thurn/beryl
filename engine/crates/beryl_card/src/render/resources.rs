@@ -2,7 +2,6 @@
 //! life, mana, counters, tokens, and permanents untapped.
 
 use super::Ctx;
-use super::filters::Kind;
 use super::words::{mana_set, number, symbol, with_article};
 use crate::characteristics::{Keywords, Types};
 use crate::counter::CounterKind;
@@ -112,17 +111,6 @@ impl Ctx {
         };
         let rest = format!("{counters} {word} {}", self.each_of(objects));
         vec![self.clause(Players::You, verb, |_| rest.clone())]
-    }
-
-    /// The objects counters go on or come off, or are doubled on: Oracle text puts them "on
-    /// each creature you control" rather than "on all creatures you control".
-    fn each_of(&mut self, objects: Objects) -> String {
-        if let Objects::All { zone, filter } = objects {
-            let kind = Kind::of_zone(zone);
-            format!("each {}", self.noun(filter, kind).singular(kind))
-        } else {
-            self.objects(objects)
-        }
     }
 
     /// "Remove all counters from it".
