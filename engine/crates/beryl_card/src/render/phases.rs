@@ -43,10 +43,10 @@ impl Ctx {
         };
         let lead = match (trigger.until, trigger.event) {
             // The combat damage condition already includes "this turn".
-            (Some(Duration::EndOfTurn), TriggerEvent::CombatDamageBatch) => return clauses,
+            (Some(Duration::EndOfTurn), TriggerEvent::CombatDamageBatch)
+            | (Some(Duration::Indefinite) | None, _) => return clauses,
             (Some(Duration::EndOfTurn), _) => "until end of turn",
             (Some(Duration::UntilYourNextTurn), _) => "until your next turn",
-            (Some(Duration::Indefinite) | None, _) => return clauses,
         };
         match clauses.first_mut() {
             Some(first) => *first = format!("{lead}, {}", super::words::uncapitalized(first)),
