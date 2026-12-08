@@ -213,7 +213,7 @@ pub struct DeckChoice {
 
 /// The decks the start screen offers, in the order it lists them. The first is
 /// [`default_deck`].
-pub const DECKS: [DeckChoice; 5] = [
+pub const DECKS: [DeckChoice; 6] = [
     DeckChoice {
         key: "wu-control",
         title: "WU Control",
@@ -242,6 +242,12 @@ pub const DECKS: [DeckChoice; 5] = [
         key: "legacy-jeskai-control",
         title: "Jeskai Control",
         subtitle: "Jeskai Control mirror",
+        shared: false,
+    },
+    DeckChoice {
+        key: "legacy-eldrazi-aggro",
+        title: "Eldrazi Aggro",
+        subtitle: "Eldrazi Aggro mirror",
         shared: false,
     },
 ];

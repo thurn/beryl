@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvError, RecvTimeoutError, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use beryl_card_names::decks::{FORGETFUL_FISH, WU_CONTROL};
+use beryl_card_names::decks::{FORGETFUL_FISH, named};
 use beryl_engine::two_player::TwoPlayerSeat as _;
 use beryl_search::GameAgent;
 use beryl_session::ipc::{Fixture, FixtureMessage};
@@ -618,9 +618,10 @@ fn owned_deck(list: &[(u8, &str)]) -> Vec<(u8, String)> {
 }
 
 fn deck(catalog: &'static Catalog, name: &str) -> Result<Vec<(u8, String)>, String> {
-    let list = if name == "wu-control" {
-        WU_CONTROL.to_vec()
-    } else if let Some(seed) = name.strip_prefix("fuzz:") {
+    if let Some(deck) = named(name).filter(|deck| !deck.shared) {
+        return Ok(owned_deck(deck.list));
+    }
+    let list = if let Some(seed) = name.strip_prefix("fuzz:") {
         catalog.fuzz_deck(
             seed.parse()
                 .map_err(|_| format!("bad fuzz seed {seed:?}"))?,

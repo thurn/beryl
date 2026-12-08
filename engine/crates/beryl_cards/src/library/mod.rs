@@ -16,6 +16,7 @@ pub mod costs;
 pub mod damage;
 pub mod delayed_triggers;
 pub mod dungeons;
+mod eldrazi_aggro;
 pub mod emblems;
 pub mod keywords;
 #[expect(
@@ -35,6 +36,36 @@ pub mod zones;
 /// Every entry's scenarios: the library module, the card that has the effect, and the
 /// scenarios, which the oracles play as that card's.
 pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
+    (
+        "eldrazi_aggro",
+        names::CHALICE_OF_THE_VOID,
+        eldrazi_aggro::CHALICE_DISCOUNTS,
+    ),
+    (
+        "eldrazi_aggro",
+        names::WASTESCAPE_BATTLEMAGE,
+        eldrazi_aggro::COUNTERED_KICKERS,
+    ),
+    (
+        "eldrazi_aggro",
+        names::THOUGHT_KNOT_SEER,
+        eldrazi_aggro::SEER_DISMEMBER,
+    ),
+    (
+        "eldrazi_aggro",
+        names::NULL_ROD,
+        eldrazi_aggro::ROD_FLUTE_CHALICE,
+    ),
+    (
+        "eldrazi_aggro",
+        names::IT_THAT_HERALDS_THE_END,
+        eldrazi_aggro::HERALD_TOKENS,
+    ),
+    (
+        "eldrazi_aggro",
+        names::ELDRAZI_OBLIGATOR,
+        eldrazi_aggro::OBLIGATOR_PAYMENT,
+    ),
     ("library", names::UNDERCITY_SEWERS, library::SURVEIL),
     ("library", names::CURATE, library::SURVEIL_AND_DRAW),
     (
