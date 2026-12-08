@@ -2064,6 +2064,15 @@
       "covered": "Effect::Venture"
     }
   ],
+  "Edge of Autumn": [
+    {
+      "published_at": "2021-03-19",
+      "hash": "ad1470036444",
+      "scenario": [
+        "Edge of Autumn leaves the library alone with five lands"
+      ]
+    }
+  ],
   "Eldrazi Linebreaker": [
     {
       "published_at": "2024-06-07",
@@ -5243,6 +5252,15 @@
       "hash": "4e8ad4a082ae",
       "scenario": [
         "Parallel Lives doubles a token created tapped and attacking"
+      ]
+    }
+  ],
+  "Personal Tutor": [
+    {
+      "published_at": "2004-10-04",
+      "hash": "f38bfc9e2527",
+      "scenario": [
+        "Personal Tutor can leave an available sorcery unfound"
       ]
     }
   ],
