@@ -18,7 +18,7 @@
 #[cfg(test)]
 use std::collections::BTreeSet;
 
-use beryl_engine::card::CardDef;
+use beryl_engine::card::{CardDef, Types};
 use beryl_engine::state::{Derived, Flag, StackEntry};
 use std::cell::RefCell;
 
@@ -445,10 +445,7 @@ fn killed_as(
     expected: &[(&Scenario, ScenarioResult)],
     seen: Seen,
 ) -> bool {
-    let table: &'static CardTable = Box::leak(Box::new(CardTable::overriding(
-        &CARDS,
-        Vec::leak(vec![mutant]),
-    )));
+    let table = cards_with_mutant(mutant);
     expected.iter().any(|(s, r)| {
         std::panic::catch_unwind(|| result(table, s)).map_or(true, |mutated| {
             mutated.map_or(true, |result| match seen {
@@ -458,6 +455,28 @@ fn killed_as(
             })
         })
     })
+}
+
+/// A dungeon usually reaches the game through the card that brings it in.
+fn cards_with_mutant(mutant: &'static CardDef) -> &'static CardTable {
+    let mut overrides = vec![mutant];
+    if mutant.faces[0].types.contains(Types::DUNGEON)
+        && let Some(original) = CARDS.get(mutant.name)
+    {
+        for &maker in CARDS.cards() {
+            if let Some(index) = maker
+                .tokens
+                .iter()
+                .position(|&made| std::ptr::eq(made, original))
+            {
+                overrides.push(neighbours::making(maker, index, mutant));
+            }
+        }
+    }
+    Box::leak(Box::new(CardTable::overriding(
+        &CARDS,
+        Vec::leak(overrides),
+    )))
 }
 
 /// Plays every mutant of `def` against its scenarios.

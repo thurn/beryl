@@ -64,7 +64,7 @@ pub(super) fn mutants(def: &'static CardDef) -> Vec<Mutant> {
 /// table holds it, and in every instruction that creates the old one, which names it by
 /// pointer ([`Effect::CreateTokens`], [`Effect::CreateAttackingTokens`],
 /// [`Effect::GetEmblem`]).
-fn making(def: &'static CardDef, k: usize, made: &'static CardDef) -> &'static CardDef {
+pub(super) fn making(def: &'static CardDef, k: usize, made: &'static CardDef) -> &'static CardDef {
     let old = def.tokens[k];
     let mut tokens = def.tokens.to_vec();
     tokens[k] = made;

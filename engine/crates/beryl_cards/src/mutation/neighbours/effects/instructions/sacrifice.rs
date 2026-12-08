@@ -3,7 +3,7 @@
 use beryl_card::Effect;
 
 use super::super::super::Kind;
-use super::super::super::operands::player_count;
+use super::super::super::operands::{player_count, players};
 
 pub(super) fn neighbours(effect: Effect, add: &mut impl FnMut(Kind, String, Effect)) {
     if let Effect::SacrificeChosen {
@@ -19,6 +19,13 @@ pub(super) fn neighbours(effect: Effect, add: &mut impl FnMut(Kind, String, Effe
             count,
             distinct_types,
         };
-        player_count(player, count, build, add);
+        if distinct_types.is_empty() {
+            player_count(player, count, build, add);
+        } else {
+            // The count is fixed by the number of distinct types.
+            for (name, player) in players(player) {
+                add(Kind::EffectPlayers, name, build(player, count));
+            }
+        }
     }
 }
