@@ -6,8 +6,9 @@ use std::cell::RefCell;
 use beryl_card::mana::Kinds;
 use beryl_card::{
     Ability, AbilityKind, Amount, Behavior, CardDef, CastNumber, ChosenKind, Comparison, Condition,
-    CounterKind, Designation, Draws, Effect, Filter, Governed, Modification, Node, Objects,
-    Players, Replaced, Rewrite, Seat, SpellCost, Subject, TargetKind, Trigger, TriggerEvent,
+    CounterKind, Designation, Draws, Effect, Filter, Governed, ManaChange, Modification, Node,
+    Objects, Players, Replaced, Rewrite, Seat, SpellCost, Subject, TargetKind, Trigger,
+    TriggerEvent,
 };
 use beryl_engine::{TurnStep, Zone, filter::is_for};
 use beryl_scenario::{Counters, Live, P0, P1};
@@ -47,6 +48,7 @@ enum Recipe {
         named: bool,
     },
     PlayLand(Seat, Filter),
+    TapLandForMana(Filter, u8),
     Draw(Seat),
     DrawFromShortLibrary(Seat),
     DrawWithSmallHand(Seat, u8),
@@ -456,6 +458,13 @@ fn recipes(def: &'static CardDef, place: Place) -> Vec<Recipe> {
                 (target.kind == TargetKind::GraveyardCard)
                     .then_some(Recipe::ActivateWithGraveyardTarget(index, target.filter))
             }));
+        }
+        if let Some(ManaChange::ReplaceIfAtLeast {
+            tapped, min_amount, ..
+        }) = ability.changes_mana()
+            && matches!(place, Place::Battlefield(_))
+        {
+            recipes.push(Recipe::TapLandForMana(*tapped, *min_amount));
         }
         rule_and_layer_recipes(ability, place, &mut recipes);
     }

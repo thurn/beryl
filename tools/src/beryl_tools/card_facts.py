@@ -323,37 +323,24 @@ class Cards:
         mana = [a for a in self.abilities(source) if a["kind"] == "Mana"]
         return len(mana) > 1 or (bool(mana) and source in self.modal_back)
 
-    def replaces_land_mana(self) -> bool:
-        """Whether the scenario names an ability that can replace a land's mana."""
-        return any(
-            a.get("replaces_land_mana")
-            for faces in self.faces.values()
-            for face in faces
-            for a in cast(list[Json], face.get("abilities", []))
-        )
+    def _has_ability_fact(self, fact: str) -> bool:
+        return any(a.get(fact) for name in self.faces for a in self.abilities(name))
 
     def replaced_mana_source_text(self, source: str) -> str | None:
         """Find the printed tap ability when the trace describes its replaced product."""
         abilities = [
             (i, a) for i, a in enumerate(self.abilities(source)) if a["kind"] == "Mana"
         ]
-        if len(abilities) != 1 or not self.replaces_land_mana():
+        if len(abilities) != 1 or not self._has_ability_fact("replaces_land_mana"):
             return None
         index, ability = abilities[0]
         product = cast(Json, ability["produces"])
-        if product["amount"] == 1:
-            return None
-        return self.tap_mana_text(source, "Own", index)
+        return self.tap_mana_text(source, "Own", index) if product["amount"] != 1 else None
 
     def change_land_types(self) -> bool:
         """Whether a card changes land types, so a land may tap for mana its text does not
         name and a payment's mana ability cannot be named from its text."""
-        return any(
-            a.get("changes_land_types")
-            for faces in self.faces.values()
-            for f in faces
-            for a in cast(list[Json], f.get("abilities", []))
-        )
+        return self._has_ability_fact("changes_land_types")
 
     def sacrificed_for_mana_of_any_color(self, source: str) -> bool:
         """Whether `source` sacrifices itself for a color the trace does not record."""
