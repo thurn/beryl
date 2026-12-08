@@ -3,16 +3,18 @@
 //! not drawn and takes no press, whatever later steps do to the cards around it.
 
 use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{CardType, ObjectId, PlayerView, Side, StackItem, Why, ZoneName};
+use beryl_protocol::protocol::{
+    CardType, ObjectId, PlayerView, RowName, Side, StackItem, Why, ZoneName,
+};
 use beryl_protocol::script::{Act, Arrow, Span as Edge, Subject, Table as Played, time_script};
 use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, object};
 use game_play::play::Show;
 use game_probe::agent::steps::{no_jumps, rest_equals_placement};
-use game_table::table::{Place, Table};
+use game_table::table::{Place, Scroller, Table};
 use kit_frame::frame::{Frame, Resolved, Role, StateBits};
 use kit_probe::agent::checks::reachable;
 
-use crate::common::{MS, empty_frame, frame};
+use crate::common::{MS, empty_frame, frame, window};
 use crate::table_compact::{bounds, card_faults, compact_window};
 
 /// Every frame, one every 10 ms, that a show in a `width` by `height` window draws while
@@ -154,6 +156,131 @@ fn a_stack_item_pushed_out_of_view_stays_undrawn_as_more_copies_arrive() {
         }
         assert_eq!(card_faults(&frame, window, reachable), Vec::<String>::new());
     }
+}
+
+fn tucked_exile_case() -> (GameUpdate, GameUpdate, GameUpdate) {
+    let mut view = ViewBuilder::new();
+    let host = view.card(ZoneName::Battlefield, Side::Opponent, "Currency Converter");
+    host.tapped = true;
+    host.types = vec![CardType::Artifact];
+    let host = host.slot;
+    for name in [
+        "Reprieve",
+        "Island",
+        "Plains",
+        "Opt",
+        "Counterspell",
+        "Oust",
+    ] {
+        view.card(ZoneName::Exile, Side::Opponent, name).exiled_with = Some(host);
+    }
+    for name in [
+        "Jace, the Mind Sculptor",
+        "The Wandering Emperor",
+        "Teferi, Time Raveler",
+        "Jace, Wielder of Mysteries",
+    ] {
+        view.card(ZoneName::Battlefield, Side::Opponent, name).types = vec![CardType::Planeswalker];
+    }
+    let extra = view.card(ZoneName::Battlefield, Side::Opponent, "Portable Hole");
+    extra.types = vec![CardType::Artifact];
+    let extra = extra.clone();
+    view.script(ScriptBuilder::reset().build());
+    let full = view.update();
+    let short = scripted(
+        &full,
+        vec![Act::Vanish {
+            subject: Subject::Object { slot: extra.slot },
+            from: ZoneName::Battlefield,
+            why: Why::Exile,
+            object: None,
+            at: None,
+        }],
+        |view| {
+            view.battlefield.retain(|&slot| slot != extra.slot);
+            view.objects.retain(|object| object.slot != extra.slot);
+        },
+    );
+    let after = scripted(
+        &short,
+        vec![
+            Act::Appear {
+                from: ZoneName::Nowhere,
+                why: Why::Created,
+                object: extra.clone(),
+                at: None,
+                item: None,
+            },
+            Act::Dwell {
+                subject: Subject::Object { slot: extra.slot },
+                loss: None,
+            },
+        ],
+        |view| {
+            view.battlefield.push(extra.slot);
+            view.objects.push(extra);
+        },
+    );
+    (full, short, after)
+}
+
+#[test]
+fn tucked_exile_leaves_view_with_its_host_when_the_row_fills() {
+    let (full, short, after) = tucked_exile_case();
+    // The saved scroll position only takes effect when the row overflows. A recording of
+    // session updates alone cannot set up that scroll position before the script runs.
+    let window = window(1440.0, 900.0);
+    let mut show = Show::new(Table::new(crate::test_data::data(), window));
+    let mut scratch = empty_frame();
+    show.push(Box::new(full.clone()), Vec::new());
+    frame(&mut show, &mut scratch, 0);
+    assert!(show.scroll_row(Scroller::Row(Side::Opponent, RowName::Others), 1));
+    show.advance_slide(0);
+    let play = |show: &mut Show, update: &GameUpdate, before: &GameUpdate| {
+        let script = update.view.script.as_ref().expect("a script");
+        show.push(
+            Box::new(update.clone()),
+            time_script(script, &Played::of(&before.view)),
+        );
+    };
+    play(&mut show, &short, &full);
+    frame(&mut show, &mut scratch, 200 * MS);
+    let before = frame(&mut show, &mut scratch, 2000 * MS);
+    let tucks = Place::Card {
+        zone: ZoneName::Exile,
+        side: Side::Opponent,
+        row: Some(RowName::Others),
+    };
+    assert_eq!(drawn_at(&before, tucks).len(), 6);
+    play(&mut show, &after, &short);
+    let mut checked = false;
+    for at in (2010..3000).step_by(10) {
+        let frame = frame(&mut show, &mut scratch, at * MS);
+        if show.settled()
+            || frame
+                .resolved
+                .iter()
+                .any(|e| e.state.has(StateBits::MOVING))
+        {
+            continue;
+        }
+        if drawn_at(
+            &frame,
+            Place::Card {
+                zone: ZoneName::Battlefield,
+                side: Side::Opponent,
+                row: Some(RowName::Others),
+            },
+        )
+        .iter()
+        .any(|card| frame.name(card.name) == "Portable Hole")
+        {
+            checked = true;
+            assert!(card_faults(&frame, window, reachable).is_empty());
+            assert!(drawn_at(&frame, tucks).is_empty());
+        }
+    }
+    assert!(checked, "the filled row was drawn during the dwell");
 }
 
 fn lands_case() -> (GameUpdate, GameUpdate) {
