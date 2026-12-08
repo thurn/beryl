@@ -472,18 +472,8 @@ pub(super) fn finish<L: Layout>(
     }
     // The spell is counted as it becomes cast, before its cast triggers anything (CR 601.2i),
     // so an ability that triggers on the cast and counts the spells cast this turn counts it.
-    if t.can_any([
-        Capability::SpellsCast,
-        Capability::SpellsCastThisGame,
-        Capability::NoncreatureSpellsCast,
-    ]) && let StackItem::Spell {
-        controller,
-        card,
-        face,
-        ..
-    } = top(s).item
-    {
-        count_spell(s, t, controller, card, face)?;
+    if t.can(Capability::TracksSpellCasts) {
+        count_spell(s, t)?;
     }
     if c.from_graveyard_permission
         && let StackItem::Spell { card, face, .. } = top(s).item

@@ -391,9 +391,12 @@ pub enum Capability {
     ManaLocks,
     /// An ability depends on its permanent's Class level or solved designation.
     DesignatedAbilities,
+    /// Any card reads how many spells were cast this turn or whether a spell was cast.
+    TracksSpellCasts,
 }
 
-const _: () = assert!((Capability::DesignatedAbilities as u32) < Capabilities::BITS);
+const _: () = assert!((Capability::TracksSpellCasts as u32) < Capabilities::BITS);
+
 
 impl super::GameTable {
     /// Whether a card of the game has any of these capabilities, in one AND.

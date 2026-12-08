@@ -64,6 +64,13 @@ impl Capability {
         if defs.iter().any(|def| gives_static_emblem(def)) {
             capabilities |= Self::EmblemStatics.bit();
         }
+        if capabilities.intersects(
+            Self::SpellsCast.bit()
+                | Self::SpellsCastThisGame.bit()
+                | Self::NoncreatureSpellsCast.bit(),
+        ) {
+            capabilities |= Self::TracksSpellCasts.bit();
+        }
         capabilities
     }
 
