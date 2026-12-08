@@ -1631,14 +1631,14 @@
       "published_at": "2022-12-08",
       "hash": "7be58d4c4a03",
       "scenario": [
-        "A sphere taxes the fourth spell without changing its mana value"
+        "A sphere counts itself as the third spell"
       ]
     },
     {
       "published_at": "2022-12-08",
       "hash": "4312c755685d",
       "scenario": [
-        "A sphere taxes the fourth spell without changing its mana value"
+        "A sphere's tax leaves the spell's mana value unchanged"
       ]
     },
     {
