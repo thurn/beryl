@@ -418,5 +418,12 @@
     "scenario": "Sylvan Library can't draw extra cards under Narset",
     "cr": "CR 101.2 (https://yawgatog.com/resources/magic-rules/#R1012): \"When a rule or effect allows or directs something to happen, and another effect states that it can't happen, the 'can't' effect takes precedence.\"",
     "reason": "XMage asks whether to draw two additional cards although Narset, Parter of Veils stops the controller from drawing more than one card this turn, so the choice can have no effect; a player can't choose to draw cards they can't draw."
+  },
+  {
+    "oracle": "forge",
+    "card": "Fire Magic",
+    "scenario": "Fork copies Firaga without choosing or paying for a tier",
+    "cr": "CR 707.10 (https://yawgatog.com/resources/magic-rules/#R70710): \"To copy a spell, activated ability, or triggered ability means to put a copy of it onto the stack; a copy of a spell isn't cast and a copy of an activated ability isn't activated. A copy of a spell or ability copies both the characteristics of the spell or ability and all decisions made for it, including modes, targets, the value of X, and additional or alternative costs. (See rule 601, 'Casting Spells.') Choices that are normally made on resolution are not copied. If an effect of the copy refers to objects used to pay its costs, it uses the objects used to pay the costs of the original spell or ability. A copy of a spell is owned by the player under whose control it was put on the stack. A copy of a spell or ability is controlled by the player under whose control it was put on the stack. A copy of a spell is itself a spell, even though it has no spell card associated with it. A copy of an ability is itself an ability.\"",
+    "reason": "The copy resolves without dealing Firaga's three damage to Watchwolf. A spell copy retains the mode chosen for the original spell."
   }
 ]
