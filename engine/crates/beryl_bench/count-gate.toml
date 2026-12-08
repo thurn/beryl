@@ -23,9 +23,15 @@
 #    moved the count with no engine change.
 # 4. A change to how the benchmark is built (such as switching to static musl
 #    binaries) moved the count with no engine change.
+# 5. A change still costs these decks something after three real attempts to
+#    remove it (profiling, gating behind a capability bit, moving work out of
+#    line), and its best attempt adds under 1% to the count measured against
+#    its base on the same verifier. Raise the bar by that increase and put all
+#    three attempts' counts in the commit body. The owner approved this
+#    allowance for every change, so it needs no one's sign-off.
 #
-# Never a reason: a mechanic absent from these decks costs anything at all;
-# "it's under 2%"; room for work to come. Never raise `tolerance_percent` to
+# Never a reason: a cost of 1% or more that a mechanic absent from these decks
+# adds; fewer than three attempts; "it's under 2%"; room for work to come. Never raise `tolerance_percent` to
 # pass a change.
 #
 # Lower a bar whenever the count is more than 0.5% below it, so the slack is

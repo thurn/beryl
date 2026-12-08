@@ -171,16 +171,17 @@ each command prints. `ignite guide <topic>` holds the rules for one situation.
   Where his judgement might be wanted, go ahead with a sensible default and
   record the choice on your ticket. Never file a ticket asking him to look at
   something.
-- Ask the user in chat, and go ahead only after a clear yes, in three cases: the
-  count gate (K1 in `docs/engine-architecture.md`), adding a UI exception (see
-  UI), and filing a ticket whose work includes more than 30 minutes of anything
-  other than writing code, such as simulations, tournaments, collecting logs,
-  manual QA or monitoring. That covers a ticket filed as part of an epic.
-  Running a check or test suite while writing code does not count. The question
-  comes before the work is filed: a ticket that says to raise a count-gate bar,
-  add an exception or run that work already has his yes, so the worker on it
-  goes ahead without asking. Ask only for one that no ticket or request of his
-  calls for.
+- Ask the user in chat, and go ahead only after a clear yes, in three cases: a
+  count-gate rise of 1% or more after three attempts (smaller rises land without
+  asking, as `count-gate.toml` says; K1 in `docs/engine-architecture.md`),
+  adding a UI exception (see UI), and filing a ticket whose work includes more
+  than 30 minutes of anything other than writing code, such as simulations,
+  tournaments, collecting logs, manual QA or monitoring. That covers a ticket
+  filed as part of an epic. Running a check or test suite while writing code
+  does not count. The question comes before the work is filed: a ticket that
+  says to raise a count-gate bar, add an exception or run that work already has
+  his yes, so the worker on it goes ahead without asking. Ask only for one that
+  no ticket or request of his calls for.
 - **No Fable without an explicit ask**: never label a ticket `tier:fable`, and
   never start a session or subagent on a Fable model, unless the user has
   explicitly asked for it. When launching more than one subagent at a time,
