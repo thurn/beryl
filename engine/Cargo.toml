@@ -68,7 +68,7 @@ codegen-units = 1
 # linker pick its unoptimized weak symbols for `beryl_search` tests, slowing them 5.5x.
 # Debug assertions and overflow checks stay on, as `dev` has them.
 # `lto = "off"` turns off the ThinLTO that Cargo otherwise runs across a crate's own codegen units
-# at opt-level 1. Line tables still give file and line in backtraces for workspace crates
+# at opt-level 1. Workspace crates normally keep line tables for file and line in backtraces
 # (matching the client workspace's root `Cargo.toml` and .cargo/config.toml), while build scripts
 # and third-party dependencies omit debuginfo (`debug = 0`) to cut compile CPU and shrink
 # `engine/target/debug`. On Linux, Cargo's default `split-debuginfo` is `off`, which copied
@@ -110,8 +110,11 @@ opt-level = 1
 opt-level = 1
 [profile.test.package.beryl_protocol]
 opt-level = 1
+# Omitting line tables cut cold build CPU for the rules tests from 180 to 161 seconds on
+# arm64 macOS. Keep opt-level 1 for fast test execution.
 [profile.test.package.beryl_rules]
 opt-level = 1
+debug = 0
 [profile.test.package.beryl_scenario]
 opt-level = 1
 [profile.test.package.beryl_search]
