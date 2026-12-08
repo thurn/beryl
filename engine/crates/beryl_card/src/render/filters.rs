@@ -3,6 +3,7 @@
 //! and what a [`TargetSpec`] says: "up to one other target nonland permanent".
 
 use super::Ctx;
+pub(super) use super::words::zone_name;
 use super::words::{article, colors, keywords, list, plural, supertypes, types, with_article};
 use crate::effect::{Objects, Players};
 use crate::filter::Filter;
@@ -624,21 +625,6 @@ impl Ctx {
             | Players::SubgameNonwinners
             | Players::EachOther(_)) => self.possessive(other),
         }
-    }
-}
-
-/// The name of a zone each player has one of: "library", "hand"
-/// ([CR 400.1](https://yawgatog.com/resources/magic-rules/#R4001)).
-pub(super) fn zone_name(zone: Zone) -> &'static str {
-    match zone {
-        Zone::Library => "library",
-        Zone::Hand => "hand",
-        // A card of a merged permanent is on the battlefield as part of it.
-        Zone::Battlefield | Zone::Merged => "battlefield",
-        Zone::Graveyard => "graveyard",
-        Zone::Exile => "exile",
-        Zone::Stack => "stack",
-        Zone::Nowhere => "nowhere",
     }
 }
 

@@ -35,7 +35,7 @@ impl Opening {
         }
     }
 
-    fn hand(&mut self, player: Seat, card: &'static str) {
+    pub(super) fn hand(&mut self, player: Seat, card: &'static str) {
         let setup = &mut self.start.setup.players[player.index()];
         if !setup.hand.contains(&card) {
             setup.hand = Vec::leak([setup.hand, &[card]].concat());
@@ -178,7 +178,7 @@ fn lands_for_mana_spent(price: ManaCost, required: ManaCost) -> Option<Vec<Perma
 
 /// Match printed characteristics in the zone where the planned event will happen. The engine
 /// still makes the real trigger and replacement checks after continuous effects.
-fn matches(filter: Filter, def: &CardDef, owner: Seat, zone: Zone) -> bool {
+pub(super) fn matches(filter: Filter, def: &CardDef, owner: Seat, zone: Zone) -> bool {
     match filter {
         Filter::Whose(whose) | Filter::Owned(whose) => players(*whose).contains(&owner),
         Filter::Not(inner) => !matches(*inner, def, owner, zone),

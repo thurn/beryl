@@ -195,7 +195,7 @@ impl Ctx {
         found: Found,
     ) -> Vec<String> {
         let several = !matches!(count, Amount::Fixed(1));
-        let may = self.may;
+        let optional = self.may;
         vec![self.clause(player, ("search", "searches"), |c| {
             let noun = c.noun(filter, Kind::Card(None));
             let (one, many) = (
@@ -206,7 +206,7 @@ impl Ctx {
             let library = c.possessive(player);
             let it = if several { "them" } else { "it" };
             let that = if several { "those cards" } else { "that card" };
-            let verb = |base, third| if may { base } else { c.verb(base, third) };
+            let verb = |base, third| if optional { base } else { c.verb(base, third) };
             let shuffle = verb("shuffle", "shuffles");
             let put = verb("put", "puts");
             let found = match found {

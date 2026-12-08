@@ -3,9 +3,24 @@
 
 use crate::characteristics::{Colors, Keywords, Supertypes, Types};
 use crate::continuous::{Protection, SourceClass};
-use crate::ids::TurnStep;
+use crate::ids::{TurnStep, Zone};
 use crate::mana::{ManaColor, ManaCost, ManaSet};
 use crate::words::Words;
+
+/// The name of a zone each player has one of: "library", "hand"
+/// ([CR 400.1](https://yawgatog.com/resources/magic-rules/#R4001)).
+pub(super) fn zone_name(zone: Zone) -> &'static str {
+    match zone {
+        Zone::Library => "library",
+        Zone::Hand => "hand",
+        // A card of a merged permanent is on the battlefield as part of it.
+        Zone::Battlefield | Zone::Merged => "battlefield",
+        Zone::Graveyard => "graveyard",
+        Zone::Exile => "exile",
+        Zone::Stack => "stack",
+        Zone::Nowhere => "nowhere",
+    }
+}
 
 /// A number of things as Oracle text spells it: "a card", "two cards", up to ten, then
 /// digits ("11 cards").
