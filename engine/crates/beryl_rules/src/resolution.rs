@@ -8,6 +8,7 @@ use crate::card::{Ability, AbilityKind, CastingIx, FilterIx, ManaColor, Stop, Wo
 use crate::casting;
 use crate::decision::{Answers, Choice, Decision, DecisionKind, Opt, Outcome, StallReason};
 use crate::filter::Filter;
+use crate::fixed::Full;
 use crate::game::Game;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue, Small, index};
@@ -343,6 +344,40 @@ impl<'a, L: Layout> Resolution<'a, L> {
         self.question = Some(d.clone().described_by(self.filter));
         Err(Stop::Pause)
     }
+}
+
+/// Appends the answer in the representation its question uses.
+pub(crate) fn record_choice<L: Layout>(
+    record: &mut L::Queue<L::Index, 32>,
+    question: &Decision<L>,
+    choice: Choice,
+    hidden: bool,
+) -> Result<(), Full> {
+    if matches!(
+        question.candidates,
+        crate::decision::Candidates::NumberRange(_)
+    ) {
+        let Some(Opt::Number(number)) = question.candidates.option(choice) else {
+            return Err(Full::here());
+        };
+        let number = crate::layout::UnsignedNumber::to_u64(number);
+        if size_of::<L::Index>() == 1 {
+            return record.push(index::<L>(
+                usize::try_from(number).map_err(|_| Full::here())?,
+            ));
+        }
+        for shift in [0, 16, 32, 48] {
+            let word = u16::try_from((number >> shift) & u64::from(u16::MAX))
+                .expect("the mask leaves one word");
+            record.push(index::<L>(usize::from(word)))?;
+        }
+        return Ok(());
+    }
+    record.push(crate::stack::resolve::recorded(
+        question,
+        index::<L>(usize::from(choice.index())),
+        hidden,
+    ))
 }
 
 /// The object a hidden pick's answer `c` picked, or none ([`Resolution::answer_hidden`]).

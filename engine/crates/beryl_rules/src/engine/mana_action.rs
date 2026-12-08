@@ -74,7 +74,7 @@ pub(super) fn perform<L: Layout>(
                 let Some(answer) = resolve::answer_inline(s, &projected, a, &question) else {
                     return Ok(());
                 };
-                resolve::record_choice(&mut action.record, &question, answer, false)?;
+                crate::resolution::record_choice(&mut action.record, &question, answer, false)?;
             }
             Err(full) => {
                 x.events.truncate(mark);

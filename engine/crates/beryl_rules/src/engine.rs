@@ -640,7 +640,7 @@ fn perform<L: Layout>(
     if t.can(crate::table::Capability::ManaReplacementOrder) {
         if let Pending::ManaAction(action) = s.pending() {
             let mut action = action.clone();
-            crate::stack::resolve::record_choice(&mut action.record, d, c, false)?;
+            crate::resolution::record_choice(&mut action.record, d, c, false)?;
             return mana_action::perform(s, t, x, a, action);
         }
         if s.has_mana_changes()

@@ -403,7 +403,7 @@ fn resolve_range<L: Layout>(
     c: Choice,
 ) -> Result<(), Full> {
     let mut record = L::Queue::default();
-    resolve::record_choice(&mut record, d, c, false)?;
+    crate::resolution::record_choice(&mut record, d, c, false)?;
     for &word in record.as_slice() {
         s.record_answer(word)?;
     }
