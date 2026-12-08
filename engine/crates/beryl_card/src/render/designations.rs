@@ -1,4 +1,4 @@
-//! Class level bars, Case keywords, Saga chapter numerals and the rooms of a dungeon.
+//! Ability words, Class level bars, Case keywords, Saga chapter numerals and dungeon rooms.
 
 use super::Ctx;
 use super::abilities::sentences;
@@ -9,8 +9,22 @@ use crate::{
 };
 
 impl Ctx {
+    pub(super) fn apply_designation(&mut self, ability: &Ability, text: String) -> String {
+        match ability.designation() {
+            Designation::Solved => format!("Solved — {text}"),
+            Designation::Imprint => format!("Imprint — {text}"),
+            Designation::Revolt => self
+                .revolt_alternative(ability)
+                .unwrap_or_else(|| format!("Revolt — {text}")),
+            Designation::None
+            | Designation::LevelUp(_)
+            | Designation::AtLevel(_)
+            | Designation::ToSolve => text,
+        }
+    }
+
     /// A resolution threshold that revolt replaces uses a second sentence with "instead".
-    pub(super) fn revolt_alternative(&mut self, ability: &Ability) -> Option<String> {
+    fn revolt_alternative(&mut self, ability: &Ability) -> Option<String> {
         let Behavior::Data(Effect::If {
             condition: revolt @ Condition::PermanentLeftBattlefield(_),
             then:
