@@ -13,6 +13,12 @@ core's crate boundaries, arrangement, layout profiles and checks.
   script playback, the HUD, the manual table and game probes.
 - App crates supply the other screens and assemble the client. The host supplies
   time, input and assets. The renderer consumes the finished frame.
+- `crates/beryl_desktop/` is the installed desktop host. It loads and swaps the
+  `beryl_client` library.
+- `crates/beryl_update/` verifies and stages releases, and
+  `crates/beryl_telemetry/` queues and sends diagnostics.
+- `crates/beryl_client/tests/folders/` holds frozen installations checked
+  against the current client and session.
 
 `just client map` lists the inventories. Give it a kind such as `crates`,
 `features` or `containers` for names and source paths.

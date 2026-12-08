@@ -208,12 +208,13 @@ each command prints. `ignite guide <topic>` holds the rules for one situation.
   card is one file, `engine/cards/<crate>/<set>/<card>.rs`. Adding a card means
   adding a file: build scripts generate every list of cards, and each card's
   mana cost, type line and header comment, from the card store.
-- `client/`: the native client's Cargo workspace, with the desktop entry point
-  and the Swift and Kotlin hosts. Its layout and fixture data are in
-  `data/client/`.
-- `data/`: data files, each described in `data/AGENTS.md`. The card store,
-  `card-store.tsv`, is built by `just cards` and embedded in the app.
-- `tools/`: `by`, the Python CLI behind the justfile. `just` lists the commands.
+- `client/` contains the native app, including the installed host in
+  `client/crates/beryl_desktop/` and the Swift and Kotlin hosts.
+- `data/` holds client fixtures, input bindings in `data/client/input.json`,
+  Fluent messages in `data/words/` and the embedded card store from
+  `just cards`.
+- `tools/` contains `by`, the Python CLI behind the justfile, and the report
+  intake Worker in `tools/worker/intake/`.
 - `efficiency/`: the efficiency dashboard, a standalone Python project.
 - `ignite/`: Ignite's own Cargo workspace. `ignite.toml` and `ignite/checks/`
   say what it knows about this repository.

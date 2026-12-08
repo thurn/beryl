@@ -3,6 +3,8 @@
 This adds to the root `AGENTS.md`, whose rules all apply here.
 
 - The [client data guide](client/AGENTS.md) describes the files in `client/`.
+- `client/input.json` declares the default keyboard and controller bindings and
+  stick timing.
 - `audio/manifest.json` selects the sources and variants for the client's music
   and sound effects. `just audio` writes the media under `audio/assets/` and the
   exact music loop lengths to `audio/loops.json`.

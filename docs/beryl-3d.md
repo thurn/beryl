@@ -20,8 +20,7 @@ The requirements, in priority order:
 6. Layout and text APIs that work across window sizes.
 7. Spatial motion, shadows and lighting within the frame budget.
 
-The performance floor is a 2015-class device, such as an iPhone 6s or a
-mid-range Android phone with OpenGL ES 3.0. The floor is a design target.
+See [supported hardware](#supported-hardware) for the desktop floor.
 [Performance gates](#performance-gates) use work counts as proxies for device
 performance.
 
@@ -969,6 +968,123 @@ Ignite declares source, replay, interface, corpus and frame checks in
 `ignite/checks/client.toml`. The shared script checks, windowless desktop
 startup, iOS Simulator build and Android APK build are in
 `ignite/checks/script.toml`. The gate uses automated checks.
+
+## Production readiness
+
+These are the questions to ask before shipping. The commands select focused
+checks. Wildcards are quoted so Ignite expands them.
+
+| Question                                                                                                      | What checks it and how to run it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | What the player sees                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What happens if the player kills the application at any arbitrary moment?                                     | The client starts on representative interrupted-write states with `ignite test 'client-test:beryl_client::*::live_begin_on_stopped_write_states_reaches_start_screen_with_notice'`. The host's interrupted update trial is covered by `ignite test 'client-test:beryl_desktop::*::a_pending_version_at_launch_is_marked_bad_and_current_runs'`.                                                                                                                                                                                                                                                                                                                                           | On reopening, Beryl resumes from a usable save if one exists, otherwise opens Start and shows a notice if it could not restore committed data.                                                                         |
+| What happens if the disk is full or a save file is corrupted?                                                 | A read-only data folder stands in for failed writes in `ignite test 'client-test:beryl_client::*::read_only_data_folder_plays_with_one_save_failed_notice_and_retries_when_writable'`. Corrupt-save recovery is covered by `ignite test 'client-test:beryl_client::*::launch_moves_bad_save_aside_notifies_and_resumes_older_game'`.                                                                                                                                                                                                                                                                                                                                                      | Play continues with a save-failed notice and retries when writes work again, or on launch Beryl moves the unreadable save aside, gives a notice and resumes an older usable game if one exists.                        |
+| What happens if the game runs continuously for 24 hours?                                                      | There is no 24-hour soak check. The journal rotates at 16 MiB and the upload spool caps its queue at 64 MiB and 500 items. Run `ignite test 'client-test:beryl_assets::*::trims_oldest_first_until_strictly_below_the_target' 'client-test:beryl_telemetry::*::the_byte_cap_drops_the_oldest_analytics_first' 'client-test:beryl_update::*::keeps_current_previous_and_pending_and_what_they_list' client-test:beryl_client::peak_allocation::recorded_game_peak_bytes_stay_within_budget client-test:beryl_inspect_tests::recorded_allocation::frames_allocate_nothing_across_recorded_games` for cache and spool caps, version cleanup, peak game memory and allocation-free animation. | Play continues while old cache entries, queued telemetry and versions are reclaimed in the background.                                                                                                                 |
+| What happens if the player repeatedly presses every available button?                                         | The repeat-press test checks recorded prompts with `ignite test 'client-test:beryl_inspect_tests::*::a_press_delivered_twice_or_ten_times_sends_one_command_on_every_prompt'`. The `client-autoplay` family plays seeded live games, for example with `ignite test client-autoplay:1/wu-control/0`.                                                                                                                                                                                                                                                                                                                                                                                       | Repeating a press on the same prompt sends one command, so the next prompt still waits for its own answer.                                                                                                             |
+| What happens if the player disconnects their input device mid-action?                                         | The controller and client tests run with `ignite test 'client-test:beryl_host::*::disconnect_releases_held_buttons_and_directions_for_that_pad' 'client-test:app_client_tests::*::a_disconnect_ends_the_hold_and_keeps_the_picked_up_card'`.                                                                                                                                                                                                                                                                                                                                                                                                                                              | Held inputs are released and a picked-up card stays picked up, so the player can continue with keyboard or mouse.                                                                                                      |
+| What happens if the player upgrades from the oldest released version?                                         | The frozen installations, manifest serial guard and publisher's save-format guard run with `ignite test 'client-test:beryl_client::*::every_frozen_folder_still_opens' 'client-test:beryl_update::*::a_lower_serial_never_replaces_an_accepted_release_even_after_a_restart' pytest:tools/tests/test_publish_rollback.py::test_a_rollback_across_a_save_format_is_refused_and_writes_nothing`.                                                                                                                                                                                                                                                                                            | The oldest represented installation's settings, games and decks still open, and the publisher refuses a rollback to a build that cannot read the newer saves.                                                          |
+| What happens if every translated string is twice as long?                                                     | The `client-interface` family runs the `/doubled` locale on narrow desktop and phone windows. Run one case with `ignite test client-interface:aangs-iceberg/ability-1/you/375x647/doubled`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Longer labels fit, wrap or scroll in the checked layouts while controls stay reachable.                                                                                                                                |
+| What happens on the weakest supported hardware?                                                               | The [hardware floor](#supported-hardware) uses calibrated work budgets as a proxy for a physical device test. Run `ignite test 'client-test:beryl_client::*::a_fresh_profile_calibrates_once_after_the_start_screen_is_ready'`. Opted-in frame and decision timings give field measurements when analytics is configured.                                                                                                                                                                                                                                                                                                                                                                 | The player sees Start while Beryl calibrates the default AI effort for a long decision of about four seconds, and Automatic graphics can fall back to Baseline.                                                        |
+| What happens if every external service becomes unavailable?                                                   | `ignite test 'client-test:beryl_client::*::registered_services_report_connection_failure'` sends each registered network client to a closed loopback port and checks its time limits.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Local play can continue with fallback card faces and the installed version, the remote table reports a relay failure, and the uploader retries in the background.                                                      |
+| Can a developer reproduce a gameplay bug without manually playing through an entire game?                     | `ignite test 'client-test:beryl_telemetry::*::a_finished_game_is_put_gzipped_under_its_install_and_game' 'client-test:beryl_telemetry::*::report_is_scrubbed_bundled_and_posted_with_headers'` covers game and report uploads. Use `just review <replay>` to replay the decisions and print a transcript.                                                                                                                                                                                                                                                                                                                                                                                 | With gameplay logs enabled, a finished game can send its replay, and the in-game report sheet can send one with a report and the build commit.                                                                         |
+| Can an automated agent play thousands of games without encountering a softlock or invalid state?              | `just fuzz` runs the engine and session searches that Ignite schedules as `fuzz`. The pinned `client-autoplay` checks run with `ignite test client-autoplay:1/wu-control/0`, and `client-autoplay-explore` reserves new seeds on idle cores. Run the client soft-lock test with `ignite test 'client-test:beryl_client::*::a_session_that_never_offers_a_decision_fails_as_a_soft_lock'`.                                                                                                                                                                                                                                                                                                 | Play should keep advancing or offer a reachable action, so a game remains playable through its final decision.                                                                                                         |
+| Can a serious production bug be diagnosed using only information collected from an affected player's machine? | `ignite test 'client-test:beryl_telemetry::*::a_panic_attaches_scrubbed_replay_journal_and_frame_log_tail' 'client-test:beryl_client::*::a_fault_spools_and_uploads_a_minidump_with_only_symbolication_fields' 'client-test:beryl_telemetry::*::report_is_scrubbed_bundled_and_posted_with_headers'` checks the evidence sent to Sentry and the intake Worker.                                                                                                                                                                                                                                                                                                                            | After opting in, a player's panic report can carry the current replay, journal and frame-log tail, while a native crash sends a reduced minidump and a report the player submits can send a screenshot and game state. |
+
+## Releasing
+
+The owner follows `canary` on their installs, and the download page and default
+desktop update channel use `public`. Newly built releases go to canary first.
+Each night at 01:30 in the Ignite hub's local time, Jarvis builds the Apple
+silicon macOS release, signs it and notarizes its disk image. Cygnus builds the
+Windows x64 release and signs its library and `BerylSetup.exe` with Azure
+Artifact Signing.
+
+Each job takes the newest `master` commit and skips commits already published on
+its platform's canary. Before a fresh build it requires `ignite candidate` to
+pass and reserves a release serial. It checks artifact sizes, signs the manifest
+and uploads the files and seeded installer to R2. It uploads debug symbols to
+Sentry when configured, writes the canary manifest last, and reports artifact
+sizes to Ignite. A retry can finish publishing an archived signed build. The
+logs are under `$BERYL_CACHE/publish/log/`. Use `just publish nightly --dry-run`
+to see the stored candidate verdict and inspect the build without uploading.
+
+Jarvis runs `just publish promote --due` every 30 minutes. With public enabled
+and the hold cleared, the job takes each platform's newest pending canary that
+has aged at least 12 hours. It skips revoked commits and commits with a recorded
+crash. It advances public only after Sentry confirms no crash for the commit.
+
+| Command                                               | When to use it and what it changes                                                                                                                                                                                                                                                                                         |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `just publish status`                                 | Check current channel commits, serials, canary ages, the hold reason and public switch before acting. Add `--verify-key` to verify the local manifest signing key instead.                                                                                                                                                 |
+| `just publish hold "<reason>"`                        | Pause automatic promotion while investigating a release. The hold also stops manual promotion unless forced. The nightly continues publishing to canary.                                                                                                                                                                   |
+| `just publish unhold`                                 | Clear the hold when the investigation is resolved so the next scheduled promotion can apply the usual eligibility rules.                                                                                                                                                                                                   |
+| `just publish promote <sha>`                          | Publish a selected commit to public now on platforms whose canary history holds it. Manual promotion bypasses age, the Sentry check and the public switch. Use `--force` to override a hold. A revoked commit is refused.                                                                                                  |
+| `just publish rollback <sha>`                         | Restore a retained older release after a bad release. Each affected channel gets a higher serial that names the older build and adds the commits being replaced to the revocation list. Supply the full commit hash. The command refuses a target whose save format cannot read saves written by the build being replaced. |
+| `just publish public on` or `just publish public off` | Enable or disable scheduled public promotion. Use `on` when ready to start serving new public releases and `off` to stop automatic promotion. Already published manifests and downloads stay available.                                                                                                                    |
+
+`$BERYL_SECRETS` overrides the secrets file location. The default is
+`~/.config/beryl/secrets.toml` on macOS and other Unix hosts, and
+`%APPDATA%\beryl\secrets.toml` on Windows. `just publish check-secrets` prints
+which keys are present without printing their values.
+
+| Purpose                              | TOML keys                                                                                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Release storage and signing          | `r2_account_id`, `r2_bucket`, `r2_access_key_id`, `r2_secret_access_key`, `manifest_key_path`                                               |
+| macOS signing and notarization       | `apple_identity`, `apple_notary_profile`                                                                                                    |
+| Windows signing                      | `azure_endpoint`, `azure_account`, `azure_profile`                                                                                          |
+| Report intake and Worker deployment  | `r2_reports_bucket`, `r2_reports_access_key_id`, `r2_reports_secret_access_key`, `cloudflare_api_token`, `worker_salt`, `owner_install_ids` |
+| Sentry symbols and crash queries     | `sentry_org`, `sentry_project`, `sentry_token`                                                                                              |
+| PostHog dashboard                    | `posthog_app_host`, `posthog_project`, `posthog_key`                                                                                        |
+| Values used to set up a client build | `manifest_public_key`, `sentry_dsn`, `posthog_project_key`, `public_host`                                                                   |
+
+## Telemetry and consent
+
+With a configured destination, Beryl asks the Analytics question. Yes turns on
+both Collect crash reports and Collect gameplay logs. The player can change
+either switch in Settings. A crash report spooled before the answer stays on the
+machine until allowed and is deleted if the player declines. A report sent from
+the bug report sheet is a separate, deliberate submission. The checked-in client
+destinations are disabled until configured.
+
+Collect gameplay logs allows PostHog analytics and gzipped completed-game
+replays to the intake Worker. Each event uses a random installation ID as
+`distinct_id`. The common properties, when known, are `commit`, `channel`,
+`platform`, `os_version`, `cpu_brand`, `cores`, `memory_gb`, `adapter_name`,
+`adapter_backend`, `display_width`, `display_height`, `display_scale`,
+`display_hz`, `tier`, `locale` and `input_kind`. The table lists each event's
+additional properties from `beryl_telemetry::Event`.
+
+| Event              | Properties                                                                                                                                 | When collected                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `app_started`      | `first_frame_ms`, `last_run_clean`                                                                                                         | At the first frame                                         |
+| `consent_answered` | Common properties only                                                                                                                     | When the answer is Yes, in the first hour of matches       |
+| `tier_chosen`      | `setting`, `median_ms`, `slowest_ms`, `tier`                                                                                               | When startup chooses a graphics tier                       |
+| `tier_changed`     | `from`, `to`, `reason`                                                                                                                     | When tier or rate changes, in the first hour of matches    |
+| `calibration_done` | `steps_per_second`, `effort`                                                                                                               | When AI calibration finishes, in the first hour of matches |
+| `match_started`    | `decks` (built-in names), `effort`, `game`                                                                                                 | In the first hour of matches                               |
+| `game_finished`    | `result`, `turns`, `duration_s`, `frame_ms`, `late_frames`, `decision_thinking_ms`, `decision_wall_ms`, `peak_memory_mb`, `errors`, `game` | At game end                                                |
+| `prompt_answered`  | `purpose`, `answer_ms`, `input_kind`                                                                                                       | In the first hour of matches                               |
+| `error`            | `kind`, `code`                                                                                                                             | On a reported failure                                      |
+| `update_applied`   | `from`, `to`                                                                                                                               | After a successful swap                                    |
+| `update_failed`    | `from`, `to`, `reason`                                                                                                                     | After an update failure                                    |
+
+When present, `game` is the replay file's identifier without its extension or
+directory. `frame_ms` reports the 50th, 95th and 99th percentiles. Each decision
+timing array adds the slowest decision to those percentiles.
+
+Collect crash reports allows Sentry reports. A Rust panic sends its stack trace,
+build and channel, and can attach the current replay, recent journal and
+frame-log tail. A stall can send a warning with the affected replay. On macOS
+and Windows, a native crash can send a minidump reduced to the fields needed for
+symbolication. A player-submitted bug bundle can include report text, pictures,
+the replay, a view, the element tree and logs. See [Bug reports](#bug-reports).
+
+Beryl never asks for a hardware serial number or MAC address. Analytics events
+exclude free text, local paths, custom deck names and typed card names. Beryl
+sends a null IP property and disables PostHog's IP-based geolocation. It omits
+Sentry's user and server identity fields and scrubs recognized home paths, user
+names and host names from diagnostic text. Native minidumps omit stack memory.
+Screenshots and game state in a submitted bug bundle retain what the player
+reported.
 
 ## Sound
 

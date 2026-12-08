@@ -13,6 +13,10 @@ parsers and runners in `src/beryl_tools/client/`. Look in `app.py` for desktop
 build, packaging and smoke, `phone_launch.py` for phone build and launch, and
 `phone.py` and `ios_smoke.py` for headless replays.
 
+- `src/beryl_tools/publish/` builds, signs and publishes the desktop releases.
+- `tools/worker/intake/` receives telemetry replays and bug reports for R2.
+  `src/beryl_tools/intake/` files reports and Sentry crashes in Ignite.
+
 The adapters in `src/beryl_tools/ignite/` list each check family's checks and
 report their results to Ignite (`ignite/checks/*.toml` names the adapter of each
 family). An adapter imports only domain modules, never a command's own
