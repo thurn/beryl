@@ -18,7 +18,6 @@ use crate::effect::{
 
 /// One or more instructions ([CR 609.1](https://yawgatog.com/resources/magic-rules/#R6091)):
 /// "An effect is something that happens in the game as a result of a spell or ability."
-///
 /// [CR 609.3](https://yawgatog.com/resources/magic-rules/#R6093): "If an effect attempts to do
 /// something impossible, it does only as much as possible." [`Objects::Target`] names nothing
 /// when that target becomes illegal (CR 608.2b).
@@ -27,9 +26,7 @@ pub enum Effect {
     /// Each instruction in order ([CR 608.2c](https://yawgatog.com/resources/magic-rules/#R6082c)):
     /// "The controller of the spell or ability follows its instructions in the order written."
     Sequence(&'static [Effect]),
-    /// "If [condition], [then]. Otherwise, [otherwise]." See [CR 608.2h](https://yawgatog.com/resources/magic-rules/#R6082h):
-    /// "If an effect requires information from the game ..., the answer is determined only
-    /// once, when the effect is applied."
+    /// "If [condition], [then]. Otherwise, [otherwise]." Read the condition when applied (see CR 608.2h).
     If {
         condition: Condition,
         then: &'static Effect,
