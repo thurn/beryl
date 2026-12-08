@@ -446,5 +446,12 @@
     "scenario": "Grafdigger's Cage prevents manifesting the only card in the library",
     "cr": "CR 701.62a (https://yawgatog.com/resources/magic-rules/#R70162a): \"'Manifest dread' means 'Look at the top two cards of your library. Manifest one of them, then put the cards you looked at that were not manifested this way into your graveyard.' See rule 701.40, 'Manifest.'\"",
     "reason": "Grafdigger’s Cage prohibits the only looked-at card from entering as a face-down creature under CR 701.40f. XMage does not put that unmanifested Plains into its owner’s graveyard as manifest dread requires."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Ajani, Nacatl Pariah",
+    "scenario": "Doubling Season makes two Cats and two reflexive triggers",
+    "cr": "CR 603.2c (https://yawgatog.com/resources/magic-rules/#R6032c): \"An ability triggers only once each time its trigger event occurs. However, it can trigger repeatedly if one event contains multiple occurrences.\"",
+    "reason": "XMage creates both Cat Warrior tokens but queues a single reflexive ability. The creation of each Cat Warrior is a separate occurrence of the trigger event, even though the tokens are created simultaneously."
   }
 ]
