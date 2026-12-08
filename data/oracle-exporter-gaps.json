@@ -902,12 +902,6 @@
   {
     "oracle": "xmage",
     "card": "Generated",
-    "scenario": "Generated 9",
-    "gap": "The random scenario casts Beza, the Bounding Spring, whose {W}{W} needs Mystic Gate's filter ability; the exporter cannot select Mystic Gate's priced mana ability because the land has two mana abilities, and XMage cannot find the payment on its own."
-  },
-  {
-    "oracle": "xmage",
-    "card": "Generated",
     "scenario": "Generated 27",
     "gap": "The random scenario pays with Ugin's Labyrinth; the exporter finds a mana ability by the text of its cost and effect, and finds none for a mana ability whose text has a second sentence, \"If a card is exiled with this land, add {C}{C} instead\"."
   },
