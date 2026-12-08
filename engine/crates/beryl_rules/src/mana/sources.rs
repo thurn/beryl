@@ -206,11 +206,11 @@ pub(super) fn controlled<L: Layout>(
         .filter(move |(_, d)| d.controller == player)
 }
 
-pub(super) use crate::continuous::rule_change::mana_locked as locked;
+pub(super) use crate::continuous::rule_change::{Lock, mana_locked as locked};
 
 /// For [`Sources::of`] in a game with a mana ability that works in a hand or a card that stops
 /// mana abilities: adds the classes of the cards in `player`'s hand that make mana there to
-/// `out`, and gives `exclude` with the permanents whose mana abilities `player` can't activate.
+/// `out`, and combines the mana locks with the existing exclusions.
 #[cold]
 #[inline(never)]
 fn hand_and_locked<L: Layout>(
@@ -219,11 +219,11 @@ fn hand_and_locked<L: Layout>(
     player: Seat,
     exclude: Bitboard<L::Slot>,
     out: &mut Sources<L>,
-) -> Result<Bitboard<L::Slot>, Full> {
+) -> Result<Lock<L>, Full> {
     if t.can(Capability::HandMana) {
         super::hand::classes(s, t, player, exclude, out)?;
     }
-    Ok(exclude | locked(s, t, player))
+    Ok(locked(s, t, player).excluding(exclude))
 }
 
 /// The second way a source `player` controls makes mana, the permanent in `slot`,
@@ -344,13 +344,14 @@ impl<L: Layout> Sources<L> {
         // classes after every source that costs nothing to use.
         // The permanents whose mana abilities a rule change stops, once for the search, are
         // excluded with them: tested together, a game with neither card asks one AND.
-        let mut exclude = exclude;
-        if t.can_either(Capability::HandMana, Capability::ManaLocks) {
-            exclude = hand_and_locked(s, t, player, exclude, &mut out)?;
-        }
+        let exclude = if t.can_either(Capability::HandMana, Capability::ManaLocks) {
+            hand_and_locked(s, t, player, exclude, &mut out)?
+        } else {
+            Lock::NONE.excluding(exclude)
+        };
         let classes = &mut out.classes;
         for (slot, d) in controlled(s, player) {
-            if exclude.contains(slot) {
+            if exclude.stops(slot, d) {
                 continue;
             }
             if reads_restrictions

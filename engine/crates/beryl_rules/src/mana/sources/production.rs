@@ -47,7 +47,11 @@ pub(in crate::mana) fn needs_change_scan<L: Layout>(
 }
 
 /// Lets the payment's source scan reuse the changes it found when it collects rich activations.
-#[inline]
+#[allow(
+    clippy::inline_always,
+    reason = "shares the candidate checks with the source scan"
+)]
+#[inline(always)]
 #[allow(
     clippy::disallowed_methods,
     reason = "reads a permanent's face up, which the table's facts describe"

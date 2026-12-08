@@ -77,7 +77,16 @@ pub(crate) fn outlets<L: Layout>(
     exclude: Bitboard<L::Slot>,
 ) -> Vec<Outlet<L>> {
     let mut out = Vec::new();
-    let exclude = exclude | super::super::sources::locked(s, t, player);
+    let locked = super::super::sources::locked(s, t, player);
+    let exclude = if locked.is_empty() {
+        exclude
+    } else {
+        exclude
+            | controlled(s, player)
+                .filter(|&(slot, d)| locked.stops(slot, d))
+                .map(|(slot, _)| slot)
+                .collect()
+    };
     for (slot, d) in controlled(s, player) {
         if exclude.contains(slot) {
             continue;

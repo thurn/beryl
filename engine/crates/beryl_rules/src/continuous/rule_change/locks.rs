@@ -61,9 +61,9 @@ pub(crate) fn unprohibited<L: Layout>(
             .union(t.rules_of(RuleKind::CantActivateMana)),
     );
     if !filtered.is_empty() {
+        let permanents = allowed & s.in_zone(Zone::Battlefield);
         let lock = lock(s, t, filtered, player);
-        allowed = allowed
-            .filter(|slot| !(s.object(slot).on_battlefield() && lock.stops(slot, s.derived(slot))));
+        allowed &= !permanents.filter(|slot| lock.stops(slot, s.derived(slot)));
     }
     allowed
 }
@@ -71,7 +71,7 @@ pub(crate) fn unprohibited<L: Layout>(
 /// What the rule changes that stop activating the abilities of the permanents a filter accepts
 /// stop for one player: the permanents of some card types, and others found one by one.
 #[derive(Clone, Copy, Debug)]
-struct Lock<L: Layout> {
+pub(crate) struct Lock<L: Layout> {
     /// Each permanent with one of these card types, after continuous effects.
     types: Types,
     /// And each of these permanents.
@@ -79,14 +79,31 @@ struct Lock<L: Layout> {
 }
 
 impl<L: Layout> Lock<L> {
+    pub(crate) const NONE: Self = Self {
+        types: Types::NONE,
+        slots: Bitboard::EMPTY,
+    };
+
+    /// Puts bitmap restrictions into an existing set of exclusions.
+    pub(crate) fn excluding(self, excluded: Bitboard<L::Slot>) -> Self {
+        Self {
+            slots: self.slots | excluded,
+            ..self
+        }
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.types == Types::NONE && self.slots.is_empty()
+    }
+
     /// Whether it stops the permanent in `slot`, whose derived characteristics are `d`.
     #[inline]
-    fn stops(&self, slot: L::Slot, d: &Derived<L>) -> bool {
+    pub(crate) fn stops(&self, slot: L::Slot, d: &Derived<L>) -> bool {
         d.types.intersects(self.types) || self.slots.contains(slot)
     }
 }
 
-/// The permanents `player` controls whose mana abilities they can't activate, as "Activated abilities of
+/// Restrictions on the permanents whose mana abilities `player` can't activate, as "Activated abilities of
 /// artifacts can't be activated." stops those of artifacts (see [CR 602.5], see [CR 605.3a]): "A
 /// player may activate an activated mana ability whenever they have priority, whenever they are
 /// casting a spell or activating an ability that requires a mana payment, or whenever a rule or
@@ -96,13 +113,9 @@ impl<L: Layout> Lock<L> {
 /// [CR 602.5]: https://yawgatog.com/resources/magic-rules/#R6025
 /// [CR 605.3a]: https://yawgatog.com/resources/magic-rules/#R6053a
 #[inline]
-pub(crate) fn mana_locked<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    player: Seat,
-) -> Bitboard<L::Slot> {
+pub(crate) fn mana_locked<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Lock<L> {
     if !t.can(Capability::ManaLocks) {
-        return Bitboard::EMPTY;
+        return Lock::NONE;
     }
     mana_locked_now(s, t, player)
 }
@@ -110,27 +123,23 @@ pub(crate) fn mana_locked<L: Layout>(
 /// [`mana_locked`] in a game whose cards stop some mana abilities. Out of line.
 #[cold]
 #[inline(never)]
-fn mana_locked_now<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Bitboard<L::Slot> {
+fn mana_locked_now<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Lock<L> {
     let in_force = s
         .rules_for(player)
         .common(t.rules_of(RuleKind::CantActivateMana));
     if in_force.is_empty() {
-        return Bitboard::EMPTY;
+        return Lock::NONE;
     }
     // A lock on card types for each player, as most are, is the table's to read.
     let of_types = in_force.common(t.rules_locking_types());
-    let lock = if of_types == in_force {
+    if of_types == in_force {
         Lock {
             types: types_of(t, of_types),
             slots: Bitboard::EMPTY,
         }
     } else {
         lock(s, t, in_force, player)
-    };
-    s.permanents_with_derived()
-        .filter(|&(slot, d)| d.controller == player && lock.stops(slot, d))
-        .map(|(slot, _)| slot)
-        .collect()
+    }
 }
 
 /// The card types the rule changes `rules`, each of [`GameTable::rules_locking_types`], stop

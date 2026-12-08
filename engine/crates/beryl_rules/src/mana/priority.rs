@@ -530,7 +530,11 @@ fn unlocked<L: Layout>(
     sources: Bitboard<L::Slot>,
 ) -> Bitboard<L::Slot> {
     if t.can(Capability::ManaLocks) {
-        sources & !super::sources::locked(s, t, player)
+        let locked = super::sources::locked(s, t, player);
+        if locked.is_empty() {
+            return sources;
+        }
+        sources.filter(|slot| !locked.stops(slot, s.derived(slot)))
     } else {
         sources
     }

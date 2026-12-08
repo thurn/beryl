@@ -289,7 +289,7 @@ pub(crate) fn restricted_sources<L: Layout>(
     }
     let locked = super::sources::locked(s, t, player);
     for (slot, d) in super::sources::controlled(s, player) {
-        if !s.definition(slot).facts(t).has_restricted_mana || locked.contains(slot) {
+        if !s.definition(slot).facts(t).has_restricted_mana || locked.stops(slot, d) {
             continue;
         }
         if let Some(r) = restricted_of_slot(s, t, player, slot, d) {

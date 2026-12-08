@@ -1880,5 +1880,10 @@
     "label": "Cloud landings can resume after the fleet confirms a staging failure, avoiding repeated attempts to use the fleet-only regression filing route.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Mana source scans check activation locks against each candidate's derived types within the existing battlefield scan.",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]

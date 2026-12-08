@@ -12,7 +12,7 @@ use crate::card::ManaCost;
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue, Small, Table};
-use crate::state::State;
+use crate::state::{Derived, State};
 use crate::table::{Capability, GameTable};
 
 use super::changes::ChangeScan;
@@ -127,7 +127,7 @@ impl<L: Layout> Funds<L> {
         if t.can(Capability::ManaLocks) {
             return Self::of_locked(s, t, player);
         }
-        Self::gather(s, t, player, Bitboard::EMPTY)
+        Self::gather(s, t, player, |_, _| false)
     }
 
     /// [`Funds::of`] in a game whose cards stop some mana abilities: the permanents whose mana
@@ -135,11 +135,14 @@ impl<L: Layout> Funds<L> {
     #[cold]
     #[inline(never)]
     fn of_locked(s: &State<L>, t: &GameTable, player: Seat) -> Result<Funds<L>, Full> {
-        Self::gather(s, t, player, super::sources::locked(s, t, player))
+        let locked = super::sources::locked(s, t, player);
+        if locked.is_empty() {
+            return Self::gather(s, t, player, |_, _| false);
+        }
+        Self::gather(s, t, player, |slot, d| locked.stops(slot, d))
     }
 
-    /// [`Funds::of`], leaving out the permanents in `locked`, which is empty but in a game whose
-    /// cards stop some mana abilities.
+    /// [`Funds::of`], leaving out the permanents whose mana abilities are locked.
     #[allow(
         clippy::inline_always,
         reason = "two copies, the common one testing no lock"
@@ -149,7 +152,7 @@ impl<L: Layout> Funds<L> {
         s: &State<L>,
         t: &GameTable,
         player: Seat,
-        locked: Bitboard<L::Slot>,
+        locked: impl Fn(L::Slot, &Derived<L>) -> bool,
     ) -> Result<Funds<L>, Full> {
         let mut units = Supply::<L>::from_pool::<L>(&s.player(player).mana().amounts());
         let mut slots = Bitboard::EMPTY;
@@ -162,7 +165,7 @@ impl<L: Layout> Funds<L> {
         let live_changes = mana_changes && s.has_mana_changes();
         let changes = ChangeScan::new();
         for (slot, d) in controlled(s, player) {
-            if !locked.is_empty() && locked.contains(slot) {
+            if locked(slot, d) {
                 continue;
             }
             if let Some((kinds, amount, other, consumed)) =
