@@ -401,7 +401,6 @@ pub enum Capability {
 
 const _: () = assert!((Capability::ManaChangesOne as u32) < Capabilities::BITS);
 
-
 impl super::GameTable {
     /// Whether a card of the game has any of these capabilities, in one AND.
     #[inline]
