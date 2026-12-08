@@ -1131,13 +1131,14 @@ recordings do not show them.
   dungeon's card and, beside it, the number of the room their venture marker is
   on, from the top, as a Roman numeral on the gold plate a Saga's current
   chapter wears. The plate's tip shows that room's name on the same gold over
-  the card at full size. A venture into a room that leads to more than one asks
-  "Choose a room", each option a room's name and text. A room's ability goes on
-  the stack as the dungeon's card wearing a plate with the room's name and text.
-  A completed dungeon's plate fades out as the dungeon leaves, and the
-  inspection of its owner's life total then lists how many dungeons they have
-  completed. No recording shows a dungeon, a venture or Caves of Chaos
-  Adventurer.
+  the card at full size. A venture that can enter several dungeons opens "Choose
+  a dungeon" in the existing modes chooser, with an option named for each
+  dungeon. A venture into a room that leads to more than one asks "Choose a
+  room", each option a room's name and text. A room's ability goes on the stack
+  as the dungeon's card wearing a plate with the room's name and text. A
+  completed dungeon's plate fades out as the dungeon leaves, and the inspection
+  of its owner's life total then lists how many dungeons they have completed. No
+  recording shows a dungeon, a venture or Caves of Chaos Adventurer.
 - **A free mulligan.** In a shared-deck game, when a player's opening hand
   qualifies before a regular mulligan, the mode mulligan prompt shows "Free
   Mulligan" in place of "Mulligan" above the primary "Keep 7" button. Taking it

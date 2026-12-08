@@ -18,25 +18,50 @@ static ATROPAL: CardDef = Token::TheAtropal.keywords(Keywords::DEATHTOUCH).card(
 
 pub static CARD: CardDef = Printed::TombOfAnnihilation
     .abilities(&[
-        Ability::room(&Trigger::room(&Room::new("Trapped Entry", &["Veils of Fear", "Oubliette"])))
-            .effect(&lose_life(each_player(), 1)),
-        Ability::room(&Trigger::room(&Room::new("Veils of Fear", &["Sandfall Cell"])))
-            .effect(&for_each_player(each_player(), &unless(
-                &lose_life(that_player(), 2), that_player(),
+        Ability::room(&Trigger::room(&Room::new(
+            "Trapped Entry",
+            &["Veils of Fear", "Oubliette"],
+        )))
+        .effect(&lose_life(each_player(), 1)),
+        Ability::room(&Trigger::room(&Room::new(
+            "Veils of Fear",
+            &["Sandfall Cell"],
+        )))
+        .effect(&for_each_player(
+            each_player(),
+            &unless(
+                &lose_life(that_player(), 2),
+                that_player(),
                 Cost::of_parts(&[CostPart::discard(Filter::Any)]),
-            ))),
-        Ability::room(&Trigger::room(&Room::new("Sandfall Cell", &["Cradle of the Death God"])))
-            .effect(&for_each_player(each_player(), &unless(
-                &lose_life(that_player(), 2), that_player(),
+            ),
+        )),
+        Ability::room(&Trigger::room(&Room::new(
+            "Sandfall Cell",
+            &["Cradle of the Death God"],
+        )))
+        .effect(&for_each_player(
+            each_player(),
+            &unless(
+                &lose_life(that_player(), 2),
+                that_player(),
                 Cost::of_parts(&[CostPart::sacrifice(Filter::AnyOf(&[
-                    creature(), Filter::Types(Types::ARTIFACT), land(),
+                    creature(),
+                    Filter::Types(Types::ARTIFACT),
+                    land(),
                 ]))]),
-            ))),
-        Ability::room(&Trigger::room(&Room::new("Oubliette", &["Cradle of the Death God"])))
-            .effect(&sequence(&[
-                discard(you(), 1),
-                sacrifice_one_of_each_type(you(), Types::CREATURE.union(Types::ARTIFACT).union(Types::LAND)),
-            ])),
+            ),
+        )),
+        Ability::room(&Trigger::room(&Room::new(
+            "Oubliette",
+            &["Cradle of the Death God"],
+        )))
+        .effect(&sequence(&[
+            discard(you(), 1),
+            sacrifice_one_of_each_type(
+                you(),
+                Types::CREATURE.union(Types::ARTIFACT).union(Types::LAND),
+            ),
+        ])),
         Ability::room(&Trigger::room(&Room::new("Cradle of the Death God", &[])))
             .effect(&create_tokens(you(), &ATROPAL, 1)),
     ])

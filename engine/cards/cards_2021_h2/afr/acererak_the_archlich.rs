@@ -15,12 +15,16 @@ static ZOMBIE: CardDef = Token::ZombieToken.card();
 
 pub static CARD: CardDef = Printed::AcererakTheArchlich
     .abilities(&[
-        when_enters(&sequence(&[return_to_hand(this()), venture(you())]))
-            .only_if(&Condition::Not(&Condition::CompletedDungeonNamed(you(), "Tomb of Annihilation"))),
+        when_enters(&sequence(&[return_to_hand(this()), venture(you())])).only_if(&Condition::Not(
+            &Condition::CompletedDungeonNamed(you(), "Tomb of Annihilation"),
+        )),
         Ability::triggered(&Trigger::ATTACKS).effect(&for_each_player(
             each_opponent(),
-            &unless(&create_tokens(you(), &ZOMBIE, 1), that_player(),
-                Cost::of_parts(&[CostPart::sacrifice(creature())])),
+            &unless(
+                &create_tokens(you(), &ZOMBIE, 1),
+                that_player(),
+                Cost::of_parts(&[CostPart::sacrifice(creature())]),
+            ),
         )),
     ])
     .card()
