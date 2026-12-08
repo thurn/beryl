@@ -228,8 +228,11 @@ pub(super) fn for_card_with(cards: &'static CardTable, def: &'static CardDef) ->
         }
     }
     // Oracle exporter gaps refer to existing generated scenarios by number.
-    for opening in &recipe::stack_openings(def) {
-        generator.play_recipe(opening);
+    for opening in recipe::stack_openings(def)
+        .into_iter()
+        .chain(recipe::spent_mana_openings(def))
+    {
+        generator.play_recipe(&opening);
     }
     generated
 }

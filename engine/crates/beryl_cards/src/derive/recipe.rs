@@ -18,8 +18,8 @@ mod designation;
 mod opening;
 mod stack;
 
-pub(super) use opening::Opening;
 use opening::open_recipe;
+pub(super) use opening::{Opening, spent_mana_openings};
 pub(super) use stack::openings as stack_openings;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
