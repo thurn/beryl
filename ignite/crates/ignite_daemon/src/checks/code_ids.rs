@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::sync::{LazyLock, Mutex, PoisonError};
 
-use ignite_core::ids::Oid;
+use ignite_core::ids::{Commit, Oid};
 use ignite_core::manifest::Family;
 use ignite_core::rust_source;
 
@@ -40,17 +40,58 @@ impl Checks {
         if !family.listing_ignores_comments {
             return ids;
         }
-        let tracked: HashSet<&str> = tree.tracked.iter().map(String::as_str).collect();
+        Self::listing_code_ids(
+            &tree.tracked,
+            ids,
+            |paths| ctx.git.object_ids(&tree.path, paths).unwrap_or_default(),
+            |path, oid| code_id(oid, || fs::read_to_string(tree.path.join(path)).ok()),
+        )
+    }
+
+    /// Normalizes the base's listing inputs using the base's Rust sources. Unchanged files
+    /// can be read straight from the worktree.
+    pub(crate) fn listing_ids_at(
+        ctx: &Context,
+        tree: &OpenTree,
+        tracked: &[String],
+        ids: Vec<(String, Oid)>,
+        base: &Commit,
+        changed: &[String],
+    ) -> Vec<(String, Oid)> {
+        let changed: HashSet<&str> = changed.iter().map(String::as_str).collect();
+        Self::listing_code_ids(
+            tracked,
+            ids,
+            |paths| {
+                ctx.git
+                    .object_ids_at(&tree.path, base, paths)
+                    .unwrap_or_default()
+            },
+            |path, oid| {
+                code_id(oid, || {
+                    if changed.contains(path) {
+                        ctx.git.read_file(base, path).ok().flatten()
+                    } else {
+                        fs::read_to_string(tree.path.join(path)).ok()
+                    }
+                })
+            },
+        )
+    }
+
+    fn listing_code_ids(
+        tracked: &[String],
+        ids: Vec<(String, Oid)>,
+        object_ids: impl FnOnce(&[String]) -> Vec<(String, Oid)>,
+        rust_code_id: impl Fn(&str, &Oid) -> Oid,
+    ) -> Vec<(String, Oid)> {
+        let files: HashSet<&str> = tracked.iter().map(String::as_str).collect();
         let mut under: HashMap<String, Vec<&String>> = HashMap::new();
         for (path, _) in &ids {
-            if tracked.contains(path.as_str()) {
+            if files.contains(path.as_str()) {
                 continue;
             }
-            let files: Vec<&String> = tree
-                .tracked
-                .iter()
-                .filter(|file| within(file, path))
-                .collect();
+            let files: Vec<&String> = tracked.iter().filter(|file| within(file, path)).collect();
             if files.iter().any(|file| is_rust(file)) {
                 under.insert(path.clone(), files);
             }
@@ -61,21 +102,18 @@ impl Checks {
         let inner: HashMap<String, Oid> = if wanted.is_empty() {
             HashMap::new()
         } else {
-            ctx.git
-                .object_ids(&tree.path, &wanted)
-                .map(|found| found.into_iter().collect())
-                .unwrap_or_default()
+            object_ids(&wanted).into_iter().collect()
         };
         let code = |path: &str, oid: &Oid| -> Oid {
             if is_rust(path) {
-                code_id(tree, path, oid)
+                rust_code_id(path, oid)
             } else {
                 oid.clone()
             }
         };
         ids.into_iter()
             .map(|(path, oid)| {
-                if tracked.contains(path.as_str()) {
+                if files.contains(path.as_str()) {
                     let id = code(&path, &oid);
                     return (path, id);
                 }
@@ -98,9 +136,8 @@ impl Checks {
     }
 }
 
-/// The code ID of the tracked Rust file `path`, whose git blob ID is `blob`; `blob` itself
-/// when the file cannot be read as text.
-fn code_id(tree: &OpenTree, path: &str, blob: &Oid) -> Oid {
+/// The code ID of a Rust file, or its blob ID when its contents cannot be read.
+fn code_id(blob: &Oid, read: impl FnOnce() -> Option<String>) -> Oid {
     if let Some(known) = CODE_IDS
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -108,7 +145,7 @@ fn code_id(tree: &OpenTree, path: &str, blob: &Oid) -> Oid {
     {
         return known.clone();
     }
-    let Ok(text) = fs::read_to_string(tree.path.join(path)) else {
+    let Some(text) = read() else {
         return blob.clone();
     };
     let id = rust_source::code_id(&text);

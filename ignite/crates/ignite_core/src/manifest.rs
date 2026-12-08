@@ -190,6 +190,10 @@ pub struct Family {
     /// family. Requires `adapter = "jsonl"` and non-empty `digest_inputs`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub digest_changes_run_in_gate: bool,
+    /// Check-name globs mapped to paths that trigger digest comparison for those checks.
+    /// When set, these replace the default trigger from `digest_inputs`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub digest_gate_inputs: BTreeMap<String, Vec<String>>,
     /// Blocks every landing its inputs touch.
     #[serde(default)]
     pub always: bool,
@@ -263,17 +267,32 @@ impl Family {
             .map_or(&[], Vec::as_slice)
     }
 
-    /// Whether `digest_changes_run_in_gate` is set and `changed` touches one of `digest_inputs`.
-    pub fn digest_inputs_touched(&self, changed: &[String]) -> bool {
-        self.digest_changes_run_in_gate
-            && self.digest_inputs.iter().any(|pattern| match pattern {
-                InputPattern::Path(glob) => changed
-                    .iter()
-                    .any(|path| crate::inputs::path_matches(glob, path)),
-                InputPattern::Crate(_) | InputPattern::CrateLib(_) | InputPattern::CrateClosure => {
-                    false
-                }
-            })
+    /// Check-name globs for the digest comparison triggered by `changed`.
+    pub fn digest_gate_patterns(&self, changed: &[String]) -> Vec<&str> {
+        if !self.digest_changes_run_in_gate {
+            return Vec::new();
+        }
+        let touched = |pattern: &str| {
+            changed
+                .iter()
+                .any(|path| crate::inputs::path_matches(pattern, path))
+        };
+        if !self.digest_gate_inputs.is_empty() {
+            return self
+                .digest_gate_inputs
+                .iter()
+                .filter(|(_, paths)| paths.iter().any(|path| touched(path)))
+                .map(|(check, _)| check.as_str())
+                .collect();
+        }
+        if self
+            .digest_inputs
+            .iter()
+            .any(|pattern| matches!(pattern, InputPattern::Path(glob) if touched(glob)))
+        {
+            return vec!["**"];
+        }
+        Vec::new()
     }
 
     /// The platforms on which this family's checks must pass: its named `platforms` minus
@@ -605,6 +624,20 @@ fn check_family(family: &Family) -> Result<(), (String, String)> {
             return fail(
                 "digest_changes_run_in_gate",
                 "requires digest_inputs to name the files that determine check digests",
+            );
+        }
+    }
+    if !family.digest_gate_inputs.is_empty() && !family.digest_changes_run_in_gate {
+        return fail(
+            "digest_gate_inputs",
+            "requires digest_changes_run_in_gate = true",
+        );
+    }
+    for (check, paths) in &family.digest_gate_inputs {
+        if check.is_empty() || paths.is_empty() {
+            return fail(
+                "digest_gate_inputs",
+                "requires a check glob and at least one path",
             );
         }
     }

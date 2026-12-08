@@ -56,6 +56,12 @@ listing_ignores_comments = true
 # which held master back about 1 h 40 min. A card's own and card-definition scenarios list no
 # inputs of their own, so this changes nothing for them.
 own_inputs_run_in_gate = true
+# A Forge breakpoint change once passed its landing gate and failed a generated cast replay
+# during tip verification. Each scenario's digest covers both engines, and even that single
+# exporter change affected about a thousand scenarios. Gate the generated cast-with-options
+# replays in Forge when its exporter or payment encoder changes.
+digest_changes_run_in_gate = true
+digest_gate_inputs = { "oracle:*/generated+*:+cast+with+options+*/forge" = ["tools/src/beryl_tools/forge.py", "tools/src/beryl_tools/forge_payment.py"] }
 digest_inputs = [
   "tools/oracles/**",
   "tools/src/beryl_tools/BerylScenarioTest.java",

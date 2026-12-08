@@ -1985,6 +1985,10 @@ The fields:
   family's required platforms (named `platforms` minus `defer_platforms`)
   include an OS other than the landing machine's, the gate requires a cached
   pass on each such platform and blocks on a reproduction or missing pass.
+- `digest_gate_inputs` narrows that comparison to check-name globs mapped to
+  the path patterns that trigger them. A scoped gate runs its matching checks
+  when the base listing is unavailable, so a retry cannot compare the
+  candidate with its own listing.
 - `always = true` marks a family that blocks every landing its inputs touch. See
   [Where regression checks run](#where-regression-checks-run).
 - `always_when` narrows `always` to changes that touch one of its path patterns.

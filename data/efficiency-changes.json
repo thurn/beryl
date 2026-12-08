@@ -1,5 +1,10 @@
 [
   {
+    "label": "Forge exporter edits gate changed generated cast-with-options replays before tip verification",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
+  },
+  {
     "label": "Codex Cloud workers keep waiting on progress-reporting Ignite gates past two hours",
     "metric": "bead.agent-minutes",
     "expect": "down"

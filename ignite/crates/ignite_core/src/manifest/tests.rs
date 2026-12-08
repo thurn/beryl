@@ -369,8 +369,15 @@ fn digest_changes_run_in_gate_requires_jsonl_and_digest_inputs() {
     let family = &manifest.families["shots"].family;
     assert!(family.digest_changes_run_in_gate);
     assert_eq!(family.required_platforms(), [Os::Macos]);
-    assert!(family.digest_inputs_touched(&["data/faults.json".to_owned()]));
-    assert!(!family.digest_inputs_touched(&["src/lib.rs".to_owned()]));
+    assert_eq!(
+        family.digest_gate_patterns(&["data/faults.json".to_owned()]),
+        ["**"]
+    );
+    assert!(
+        family
+            .digest_gate_patterns(&["src/lib.rs".to_owned()])
+            .is_empty()
+    );
 
     let missing_inputs = SHOTS.replace(
         "platforms = [\"macos\"]",
@@ -392,6 +399,36 @@ fn digest_changes_run_in_gate_requires_jsonl_and_digest_inputs() {
             .unwrap_err()
             .key,
         "family.rust.digest_changes_run_in_gate"
+    );
+}
+
+#[test]
+fn explicit_paths_narrow_the_digest_gate_trigger() {
+    let paths = "digest_gate_inputs = { \"replay:*/forge\" = [\"src/export.py\"] }";
+    let gated = SHOTS.replace(
+        "platforms = [\"macos\"]",
+        &format!(
+            "platforms = [\"macos\"]\ndigest_changes_run_in_gate = true\n\
+             digest_inputs = [\"data/**\"]\n{paths}"
+        ),
+    );
+    let load =
+        |text: &str| Manifest::from_files_with_unknown(&files(&[("checks/test.toml", text)]));
+    let (manifest, unknown) = load(&gated).unwrap();
+    assert!(unknown.is_empty(), "{unknown:?}");
+    let family = &manifest.families["shots"].family;
+    assert_eq!(
+        family.digest_gate_patterns(&["src/export.py".to_owned()]),
+        ["replay:*/forge"]
+    );
+    for path in ["data/faults.json", "src/reader.py"] {
+        assert!(family.digest_gate_patterns(&[path.to_owned()]).is_empty());
+    }
+
+    let disabled = gated.replace("digest_changes_run_in_gate = true\n", "");
+    assert_eq!(
+        load(&disabled).unwrap_err().key,
+        "family.shots.digest_gate_inputs"
     );
 }
 

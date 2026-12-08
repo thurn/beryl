@@ -209,6 +209,166 @@ fn linux_origin_landing_requires_macos_pass_for_changed_scene_only() {
     assert_eq!(passed.left, 1);
 }
 
+const EXPORT_MANIFEST: &str = r#"
+[family.replay]
+kind = "regression"
+adapter = "jsonl"
+platforms = "any"
+listing_ignores_comments = true
+digest_inputs = ["cards/**"]
+digest_changes_run_in_gate = true
+digest_gate_inputs = { "replay:*/forge" = ["src/export.py"] }
+list = "lister"
+run = "runner {checks}"
+inputs = ["src/export.py", "src/other.py"]
+"#;
+
+fn exporter_gate(changed: &[&str], keep_base: bool) -> World {
+    let mut w = world(EXPORT_MANIFEST, changed, FakeHistory::default());
+    w.ctx.config.gate.seconds = 0.0;
+    w.ctx.config.gate.threshold = 0.5;
+    let base = Commit::new("ba5e123").unwrap();
+    let old_exporter = Oid::new("1".repeat(40)).unwrap();
+    let other = Oid::new("2".repeat(40)).unwrap();
+    let candidate_exporter = if changed.contains(&"src/export.py") {
+        Oid::new("3".repeat(40)).unwrap()
+    } else {
+        old_exporter.clone()
+    };
+    w.git.set_object("src/export.py", candidate_exporter);
+    w.git.set_object("src/other.py", other.clone());
+    w.git
+        .set_object_at(&base, "src/export.py", old_exporter.clone());
+    w.git.set_object_at(&base, "src/other.py", other.clone());
+
+    let card = "cards/card.rs";
+    let card_before = "const OPTIONS: u8 = 1;";
+    let card_after = if changed.contains(&card) {
+        "const OPTIONS: u8 = 2;"
+    } else {
+        card_before
+    };
+    fs::create_dir(w.dir.join("cards")).unwrap();
+    fs::write(w.dir.join(card), card_after).unwrap();
+    let base_card = Oid::new("4".repeat(40)).unwrap();
+    let candidate_card = if card_before == card_after {
+        base_card.clone()
+    } else {
+        Oid::new("5".repeat(40)).unwrap()
+    };
+    w.git.set_object(card, candidate_card);
+    w.git.set_object_at(&base, card, base_card);
+    w.git.set_file(&base, card, card_before);
+    w.git.set_object("cards", Oid::new("6".repeat(40)).unwrap());
+    w.git
+        .set_object_at(&base, "cards", Oid::new("7".repeat(40)).unwrap());
+    let mut trees = FakeTrees::new(&w.dir, changed);
+    trees.tracked = [card, "src/export.py", "src/other.py"]
+        .map(str::to_owned)
+        .to_vec();
+    w.checks = daemon(&w, ignite_store::local::open_in_memory().unwrap(), trees);
+
+    let cards_code = Checks::sources_hash(&[(
+        card.to_owned(),
+        ignite_core::rust_source::code_id(card_before),
+    )]);
+    let family = &w.checks.settings.manifest.families["replay"].family;
+    let ids = [
+        ("cards".to_owned(), Oid::new(cards_code.as_str()).unwrap()),
+        ("src/export.py".to_owned(), old_exporter),
+        ("src/other.py".to_owned(), other),
+    ];
+    let base_listing = serde_json::json!({
+        "checks": [
+            {"check": "replay:affected/forge", "digest": "before"},
+            {"check": "replay:stable/forge", "digest": "same"},
+            {"check": "replay:affected/xmage", "digest": "before"}
+        ],
+        "sources": "0".repeat(64),
+    });
+    if keep_base {
+        w.hub
+            .store_listing(&StoredListing {
+                key: ListingKey {
+                    family: "replay".to_owned(),
+                    hash: w.checks.hash_for(family, &ids, None, None),
+                },
+                listing: base_listing.to_string(),
+            })
+            .unwrap();
+    }
+    *w.launcher.listing.lock().unwrap() = [
+        r#"{"check": "replay:affected/forge", "digest": "after"}"#,
+        r#"{"check": "replay:stable/forge", "digest": "same"}"#,
+        r#"{"check": "replay:affected/xmage", "digest": "after"}"#,
+    ]
+    .join("\n");
+    w
+}
+
+#[test]
+fn exporter_edit_selects_only_changed_digests_and_reuses_exact_results() {
+    let tree = TreeId::new("tree-01").unwrap();
+    let affected = name("replay:affected/forge");
+    for outcome in [Outcome::Pass, Outcome::Fail] {
+        let w = exporter_gate(&["src/export.py"], true);
+        if outcome == Outcome::Fail {
+            w.launcher
+                .script(affected.as_str(), &[Some("fail"), Some("fail")]);
+        }
+
+        let first = w.checks.gate(&w.ctx, &tree, &options(false));
+        assert_eq!(first.run.outcomes, [(affected.clone(), outcome)]);
+        assert_eq!((first.run.ran, first.run.from_cache, first.left), (1, 0, 2));
+
+        let second = w.checks.gate(&w.ctx, &tree, &options(false));
+        assert_eq!(second.run.outcomes, [(affected.clone(), outcome)]);
+        assert_eq!(second.run.passed(), outcome == Outcome::Pass);
+        assert_eq!(
+            (second.run.ran, second.run.from_cache, second.left),
+            (0, 1, 2)
+        );
+    }
+}
+
+#[test]
+fn a_card_or_unrelated_edit_leaves_digest_changes_to_normal_selection() {
+    let tree = TreeId::new("tree-01").unwrap();
+    for changed in ["cards/card.rs", "src/other.py"] {
+        let w = exporter_gate(&[changed], true);
+        let gated = w.checks.gate(&w.ctx, &tree, &options(false));
+        assert!(gated.run.outcomes.is_empty(), "{:?}", gated.run.outcomes);
+        assert_eq!(gated.left, 3);
+    }
+}
+
+#[test]
+fn the_base_listing_uses_base_sources_when_the_exporter_and_card_both_change() {
+    let w = exporter_gate(&["src/export.py", "cards/card.rs"], true);
+    let tree = TreeId::new("tree-01").unwrap();
+    let gated = w.checks.gate(&w.ctx, &tree, &options(false));
+    assert_eq!(
+        gated.run.outcomes,
+        [(name("replay:affected/forge"), Outcome::Pass)]
+    );
+    assert_eq!(gated.left, 2);
+}
+
+#[test]
+fn without_a_base_listing_a_retry_still_gates_the_exporter_scope() {
+    let w = exporter_gate(&["src/export.py"], false);
+    let tree = TreeId::new("tree-01").unwrap();
+    let expected = [
+        (name("replay:affected/forge"), Outcome::Pass),
+        (name("replay:stable/forge"), Outcome::Pass),
+    ];
+    let first = w.checks.gate(&w.ctx, &tree, &options(false));
+    assert_eq!(first.run.outcomes, expected);
+    let second = w.checks.gate(&w.ctx, &tree, &options(false));
+    assert_eq!(second.run.outcomes, expected);
+    assert_eq!(second.run.from_cache, 2);
+}
+
 /// Two scenes whose digests come from their own profile files, a client build that embeds the
 /// whole profile directory, and a layout file beside the profiles that every scene reads.
 const PROFILE_MANIFEST: &str = r#"

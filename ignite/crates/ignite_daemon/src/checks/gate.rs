@@ -246,7 +246,7 @@ impl Checks {
         let cold = |name: &str, family: &Family| {
             let needs = family.list_needs.as_ref().unwrap_or(&family.needs);
             let required = family.always_for(changes.paths)
-                || family.digest_inputs_touched(changes.paths)
+                || !family.digest_gate_patterns(changes.paths).is_empty()
                 || required.contains(name)
                 || changes.deleted_input_families.contains(name);
             !required && needs.iter().any(|need| unbuilt.contains(need))
