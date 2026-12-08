@@ -74,6 +74,11 @@ pub(super) fn joined_by_and(before: &Effect, after: &Effect) -> bool {
             },
             Effect::Exile(_)
         ) | (
+            Effect::ReturnToHand(Objects::This),
+            Effect::Venture {
+                player: Players::You
+            }
+        ) | (
             // "You gain 3 life and draw a card".
             Effect::GainLife {
                 player: Players::You,

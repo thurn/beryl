@@ -6,7 +6,6 @@ use super::Ctx;
 use super::filters::Kind;
 use super::joins::{joined_by_and, joined_by_then};
 use super::words::{colors, list};
-use crate::cost::Cost;
 use crate::effect::{
     Amount, Condition, Effect, ExileMatch, LibraryPosition, Objects, Players, Regeneration,
 };
@@ -626,26 +625,6 @@ impl Ctx {
         self.plural = !matches!(count, Amount::Fixed(1));
         clause
     }
-
-    /// What follows "unless" in "[effect] unless [player] pays [cost]", such as "you discard
-    /// a basic land card" or "its controller pays {3}" (CR 118.12a).
-    pub(super) fn unless(&mut self, player: Players, who: &str, cost: Cost) -> String {
-        let you = player == Players::You;
-        if cost.parts().is_empty() {
-            let pays = if you { "pay" } else { "pays" };
-            return format!("{who} {pays} {}", super::words::mana_text(cost.mana));
-        }
-        let actions = self.cost_actions(cost);
-        let actions = if you {
-            actions
-        } else {
-            actions
-                .iter()
-                .map(|action| third_person(action))
-                .collect::<Vec<_>>()
-        };
-        format!("{who} {}", super::words::list(&actions, "and"))
-    }
 }
 
 /// Puts `words` before the first clause.
@@ -656,7 +635,7 @@ pub(super) fn prefix(clauses: &mut [String], words: &str) {
 }
 
 /// An action said of another player: "discard a card" becomes "discards a card".
-fn third_person(action: &str) -> String {
+pub(super) fn third_person(action: &str) -> String {
     match action.split_once(' ') {
         Some((verb, rest)) => format!("{verb}s {rest}"),
         None => format!("{action}s"),
