@@ -588,7 +588,10 @@ impl Snapshot {
                 continue;
             }
             let saved = allocation::saved_work(conn, &ticket)?;
-            if self.parked(&ticket, &self.group(id), saved).is_some() {
+            if self
+                .parked(conn, &ticket, &self.group(id), saved, now)?
+                .is_some()
+            {
                 continue;
             }
             let mut pins = pins::effective(conn, &ticket, &self.heard, now)?;

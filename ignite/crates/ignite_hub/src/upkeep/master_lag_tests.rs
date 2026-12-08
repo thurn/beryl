@@ -1,5 +1,5 @@
 //! Tests for six-hour master-lag escalation during regression chains and keeping master-lag
-//! tickets open across landings until `master` catches up.
+//! tickets open until `master` catches up.
 
 use rusqlite::params;
 
@@ -235,4 +235,59 @@ fn held_open_master_lag_ticket_closes_once_master_holds_its_landing() {
         "{:?}",
         loaded.close_reason
     );
+}
+
+#[test]
+fn diagnosed_master_lag_ticket_closes_after_catch_up_without_a_fix_of_its_own() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let stuck_landing = landing(&mut conn, &clock);
+    clock.advance(MASTER_LAG_SECONDS + 60.0);
+    let lag = justiciar::master_lag(&mut conn, clock.now())
+        .unwrap()
+        .remove(0)
+        .ticket;
+    let ticket = tickets::load(&conn, &lag).unwrap().unwrap();
+    let metadata = serde_json::json!({
+        justiciar::DIAGNOSIS_KEY: justiciar::diagnose_release(&conn, &ticket, clock.now())
+            .unwrap()
+            .unwrap(),
+    });
+    conn.execute(
+        "UPDATE tickets SET metadata = json_patch(metadata, ?1) WHERE id = ?2",
+        params![metadata.to_string(), lag],
+    )
+    .unwrap();
+    let ticket = tickets::load(&conn, &lag).unwrap().unwrap();
+    assert!(!justiciar::parked_master_lag(&conn, &ticket, clock.now()).unwrap());
+    assert!(
+        clearing::close_cleared(&mut conn, clock.now())
+            .unwrap()
+            .is_empty()
+    );
+
+    clock.advance(60.0);
+    tips::verified(
+        &conn,
+        &TipVerified {
+            commit: "dddd444".parse().unwrap(),
+            machine: "m-1".parse().unwrap(),
+            state: TipState::Verified,
+            regression_passes: None,
+            regression_absences: None,
+            failed_descendant: None,
+            failure: None,
+        },
+        clock.now(),
+    )
+    .unwrap();
+    assert!(justiciar::parked_master_lag(&conn, &ticket, clock.now()).unwrap());
+    assert_eq!(
+        clearing::close_cleared(&mut conn, clock.now()).unwrap(),
+        vec![lag.clone()]
+    );
+    let closed = tickets::load(&conn, &lag).unwrap().unwrap();
+    assert_eq!(closed.status, Status::Closed);
+    assert!(closed.landed_at.is_none());
+    assert!(closed.close_reason.unwrap().contains(&stuck_landing));
 }

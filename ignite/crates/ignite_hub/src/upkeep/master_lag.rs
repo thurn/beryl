@@ -19,6 +19,7 @@ use std::fmt::Write as _;
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::Value;
 
+use ignite_core::ids::Commit;
 use ignite_core::protocol::hub::ResultKey;
 use ignite_core::protocol::tickets::{BatchRequest, Operation, Precondition, Status, Ticket};
 use ignite_core::time::Timestamp;
@@ -31,6 +32,10 @@ use super::filing::{self, Change, Filed, Filing, SIGHTINGS_KEY, UPKEEP};
 use super::justiciar::{self, LABEL};
 use super::signature::Signature;
 use super::{parse_time, regression_stalls};
+
+#[path = "master_lag_wait.rs"]
+mod wait;
+pub(crate) use wait::{DIAGNOSIS_KEY, diagnose_release, parked};
 
 /// The subject of the signature [`master_lag`] files under.
 pub const MASTER_LAG_SUBJECT: &str = "master-lag";
@@ -294,20 +299,13 @@ fn regression_fix_awaiting_verification(
     Ok(false)
 }
 
-/// Whether an online, active machine is making progress on the selected tip candidate, so the
-/// round should be allowed to finish and either promote `master` or file its regression ticket.
-fn tip_round_progressing(conn: &Connection, waited: f64, now: Timestamp) -> Result<bool> {
-    if waited >= PROGRESSING_LAG_CAP_SECONDS {
-        return Ok(false);
-    }
-    let Some(tip) = tips::candidate(conn)? else {
-        return Ok(false);
-    };
+/// Whether a live round on this candidate can still promote `master` or file its regression.
+fn tip_can_finish_round(conn: &Connection, commit: &Commit, now: Timestamp) -> Result<bool> {
     let row: Option<(String, String, bool, bool)> = conn
         .query_row(
             "SELECT state, seen, observed_failures IS NOT NULL, failure IS NOT NULL
              FROM tips WHERE commit_sha = ?1",
-            [tip.commit.as_str()],
+            [commit.as_str()],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
         )
         .optional()?;
@@ -322,7 +320,7 @@ fn tip_round_progressing(conn: &Connection, waited: f64, now: Timestamp) -> Resu
     {
         return Ok(false);
     }
-    super::freeze::candidate_has_active_round(conn, &tip.commit, now)
+    Ok(true)
 }
 
 fn tip_failure_note(conn: &Connection, landed_at: Timestamp) -> Result<String> {
@@ -470,7 +468,13 @@ pub fn master_lag(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
     if super::freeze::covers_master_lag(conn, now)?
         || recently_closed_for(conn, &ticket, now)?
         || (!past_freeze && regression_fix_awaiting_verification(conn, landed_at, now)?)
-        || tip_round_progressing(conn, waited, now)?
+    {
+        return Ok(filed);
+    }
+    if waited < PROGRESSING_LAG_CAP_SECONDS
+        && let Some(tip) = tips::candidate(conn)?
+        && tip_can_finish_round(conn, &tip.commit, now)?
+        && super::freeze::candidate_has_active_round(conn, &tip.commit, now)?
     {
         return Ok(filed);
     }
@@ -616,8 +620,8 @@ pub fn holds_open(conn: &Connection, ticket: &str) -> Result<bool> {
     Ok(held_open_landing(conn, ticket)?.is_some())
 }
 
-/// Closes any open, unassigned master-lag ticket that was kept open across a landing once
-/// `master` holds the landing it names.
+/// Closes an unassigned master-lag alert whose worker landed a fix or released it after
+/// diagnosing the lag, once `master` holds the landing it names.
 pub(super) fn close_held_open_caught_up(
     conn: &mut Connection,
     now: Timestamp,
@@ -628,12 +632,12 @@ pub(super) fn close_held_open_caught_up(
             "SELECT id FROM tickets
              WHERE status != 'closed'
                AND assignee IS NULL
-               AND landed_at IS NOT NULL
+               AND (landed_at IS NOT NULL OR json_type(metadata, '$.' || ?2) = 'object')
                AND json_extract(metadata, '$.ignite_signature') = ?1
              ORDER BY id",
         )?;
         select
-            .query_map([key], |row| row.get::<_, String>(0))?
+            .query_map([key.as_str(), DIAGNOSIS_KEY], |row| row.get::<_, String>(0))?
             .collect::<rusqlite::Result<Vec<_>>>()?
     };
     let mut closed = Vec::new();
@@ -647,11 +651,18 @@ pub(super) fn close_held_open_caught_up(
         let Some(landing) = named_landing(&ticket) else {
             continue;
         };
+        if ticket.landed_at.is_none() && wait::diagnosed_landing(&ticket) != Some(landing.as_str())
+        {
+            continue;
+        }
         if landing_unverified(conn, &landing)? {
             continue;
         }
         let request = BatchRequest {
-            preconditions: Vec::new(),
+            preconditions: vec![Precondition::Version {
+                id: ticket.id,
+                version: ticket.version,
+            }],
             ops: vec![
                 Operation::Comment {
                     id: id.clone(),
@@ -667,8 +678,11 @@ pub(super) fn close_held_open_caught_up(
                 },
             ],
         };
-        batch::apply(conn, &request, UPKEEP.actor, UPKEEP.machine, now)?;
-        closed.push(id);
+        if let BatchOutcome::Applied(_) =
+            batch::apply(conn, &request, UPKEEP.actor, UPKEEP.machine, now)?
+        {
+            closed.push(id);
+        }
     }
     Ok(closed)
 }

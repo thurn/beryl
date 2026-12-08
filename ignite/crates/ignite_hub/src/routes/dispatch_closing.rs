@@ -73,6 +73,7 @@ fn forgetting(ticket: &Ticket) -> Vec<Operation> {
         REVERTED_KEY,
         super::releasing::LANDING_RETRY,
         super::landing_move::LANDING_MOVED,
+        crate::upkeep::justiciar::DIAGNOSIS_KEY,
     ]
     .into_iter()
     .chain(reverted.then_some(CULPRIT_AFFINITY_KEY))

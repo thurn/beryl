@@ -51,6 +51,7 @@ use super::{
     regression_stalls::{self, Stall},
 };
 
+pub(crate) use super::master_lag::{DIAGNOSIS_KEY, diagnose_release, parked as parked_master_lag};
 pub use super::master_lag::{
     MASTER_LAG_SECONDS, MASTER_LAG_SUBJECT, TOLD_KEY, held_open_landing, holds_open, master_lag,
 };

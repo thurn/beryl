@@ -16,6 +16,9 @@ use super::tests::{
 #[path = "dispatch_freeze_wait_tests.rs"]
 mod freeze_wait_tests;
 
+#[path = "dispatch_master_lag_tests.rs"]
+mod master_lag_tests;
+
 fn declare(ticket: &str, session: &str) -> Value {
     json!({"change": "declare", "ticket": ticket, "session": session, "machine": "m-1"})
 }

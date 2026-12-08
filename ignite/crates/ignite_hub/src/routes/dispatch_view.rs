@@ -701,10 +701,12 @@ fn held_back(
         } else if !offerable.contains(&id) {
             "released by two sessions, so it waits for a justiciar"
         } else if let Some(reason) = snapshot.parked(
+            conn,
             &ticket,
             &snapshot.group(&id),
             super::allocation::saved_work(conn, &ticket)?,
-        ) {
+            now,
+        )? {
             reason
         } else {
             continue;

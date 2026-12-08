@@ -1,12 +1,12 @@
 //! Leave freeze recovery with upkeep only while the selected tip can advance by itself.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
 use ignite_core::config::Os;
-use ignite_core::ids::{Commit, TicketId};
+use ignite_core::ids::{Commit, Handle, TicketId};
 use ignite_core::protocol::emergency::EmergencyScope;
 use ignite_core::protocol::hub::{ResultKey, TipFailure};
 use ignite_core::time::Timestamp;
@@ -104,9 +104,20 @@ pub(crate) fn candidate_has_active_round(
     commit: &Commit,
     now: Timestamp,
 ) -> Result<bool> {
+    Ok(!candidate_active_rounds(conn, commit, now)?.is_empty())
+}
+
+/// The advancing round on each reporting machine. Handles distinguish a replacement round on
+/// the same commit from the verification a worker already investigated.
+pub(crate) fn candidate_active_rounds(
+    conn: &Connection,
+    commit: &Commit,
+    now: Timestamp,
+) -> Result<BTreeMap<String, Handle>> {
     let settings = fleet_settings::settings(conn)?;
     let stuck = fleet_settings::storage_stuck_map(conn)?;
     let cutoff = now.plus_seconds(-ROUND_REPORT_SECONDS).to_string();
+    let mut rounds = BTreeMap::new();
     for machine in fleet::machines(conn)? {
         if machine.last_seen <= cutoff
             || !fleet_settings::machine_online_and_active(&machine, &settings, &stuck, now)
@@ -117,10 +128,10 @@ pub(crate) fn candidate_has_active_round(
             && &activity.commit == commit
             && now.seconds_since(activity.progress_at) < TIP_STALL_SECONDS as f64
         {
-            return Ok(true);
+            rounds.insert(machine.id, activity.handle);
         }
     }
-    Ok(false)
+    Ok(rounds)
 }
 
 fn progressing(conn: &Connection, now: Timestamp) -> Result<bool> {

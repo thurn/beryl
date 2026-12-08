@@ -82,7 +82,7 @@ use super::stuck::TIP_WAIT_SECONDS;
 
 #[path = "freeze_wait.rs"]
 mod wait;
-pub(super) use wait::candidate_has_active_round;
+pub(super) use wait::{candidate_active_rounds, candidate_has_active_round};
 pub(crate) use wait::{parked_recovery, release_recovery};
 
 /// Default delay before landings freeze: six hours. Of the five stalls past six hours in

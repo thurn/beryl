@@ -47,7 +47,7 @@ use super::{
 };
 use super::{CLOUD_MACHINE, CLOUD_MACHINE_PREFIX};
 use crate::upkeep::freeze_holds::{self, Held};
-use crate::upkeep::{freeze, regressions};
+use crate::upkeep::{freeze, justiciar, regressions};
 
 /// The ticket's saved work was released after the daemon refused its landing.
 pub(super) const LANDING_RETRY: &str = "landing_retry";
@@ -146,7 +146,7 @@ pub(super) fn release(conn: &mut Connection, release: &Release, now: Timestamp) 
         text = format!("{text}\n\n{hold}");
     }
     let ops = vec![
-        release_update(&ticket, release, held)?,
+        release_update(&tx, &ticket, release, held, now)?,
         Operation::Comment {
             id: id.to_owned(),
             text,
@@ -181,9 +181,11 @@ pub(super) fn release(conn: &mut Connection, release: &Release, now: Timestamp) 
 
 /// Returns the ticket to the queue with the saved work, any requested pin and any hold.
 fn release_update(
+    conn: &Connection,
     ticket: &Ticket,
     release: &Release,
     held: Option<Held>,
+    now: Timestamp,
 ) -> Result<Operation, super::Response> {
     let mut set = TicketFields {
         status: Some(Status::Open),
@@ -230,6 +232,21 @@ fn release_update(
     let (mark, unmark) = freeze_holds::metadata(ticket, held);
     set_meta.extend(mark);
     unset_meta.extend(unmark);
+    let diagnosis = if release.cause == ReleaseCause::GaveUp
+        && release.needs.is_none()
+        && release.branch.is_none()
+        && !ticket.metadata.contains_key(SAVED_BRANCH)
+        && !release.reason.trim().is_empty()
+    {
+        justiciar::diagnose_release(conn, ticket, now).map_err(|e| store_failure(&e))?
+    } else {
+        None
+    };
+    if let Some(diagnosis) = diagnosis {
+        set_meta.insert(justiciar::DIAGNOSIS_KEY.to_owned(), diagnosis);
+    } else if ticket.metadata.contains_key(justiciar::DIAGNOSIS_KEY) {
+        unset_meta.push(justiciar::DIAGNOSIS_KEY.to_owned());
+    }
     Ok(Operation::Update {
         id: ticket.id.to_string(),
         set: Some(set),

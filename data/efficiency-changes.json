@@ -1,5 +1,10 @@
 [
   {
+    "label": "Ignite defers duplicate master-lag claims during the same verification round, targeting three immediate reclaims in a six-claim incident that occupied 12 minutes and 39 seconds",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
+  },
+  {
     "label": "Forge exporter edits gate changed generated cast-with-options replays before tip verification",
     "metric": "bead.agent-minutes",
     "expect": "down"

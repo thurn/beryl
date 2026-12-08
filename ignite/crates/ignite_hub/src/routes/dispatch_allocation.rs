@@ -8,10 +8,12 @@ use ignite_core::dispatch::{self, ReadyTicket, SavedWork};
 use ignite_core::ids::TicketId;
 use ignite_core::protocol::tickets::{REVERTED_KEY, Ticket};
 use ignite_core::shares::{self, EpicDemand, Group};
+use ignite_core::time::Timestamp;
 use ignite_store::Result;
 
 use super::super::releasing::is_landing_retry;
 use super::Snapshot;
+use crate::upkeep::justiciar;
 
 /// The labels of tickets the hub files itself, which are offered whether or not an epic is
 /// active. `hub` is on everything the hub files today (`upkeep::filing::HUB_LABEL`); the other
@@ -96,18 +98,25 @@ impl Snapshot {
     /// new work, but finished work only needs landing and goes stale while it waits.
     pub(super) fn parked(
         &self,
+        conn: &Connection,
         ticket: &Ticket,
         group: &Group,
         saved: SavedWork,
-    ) -> Option<&'static str> {
+        now: Timestamp,
+    ) -> Result<Option<&'static str>> {
         if ticket.labels.iter().any(|label| label == NEEDS_PERSON) {
-            return Some("set aside for a person (needs:person)");
+            return Ok(Some("set aside for a person (needs:person)"));
         }
         if super::super::releasing::landing_retry_blocked(ticket, self.landing_freeze.as_ref()) {
-            return Some("its saved landing is paused by the landings freeze");
+            return Ok(Some("its saved landing is paused by the landings freeze"));
         }
         if self.parked_recovery.as_ref() == Some(&ticket.id) {
-            return Some("upkeep is waiting for tip verification to move master");
+            return Ok(Some(
+                "upkeep is waiting for tip verification to move master",
+            ));
+        }
+        if justiciar::parked_master_lag(conn, ticket, now)? {
+            return Ok(Some("upkeep is handling the diagnosed master-lag alert"));
         }
         let regression = self.requirements.is_regression(ticket.id.as_str());
         if regression
@@ -117,33 +126,35 @@ impl Snapshot {
                 .iter()
                 .any(|label| label == dispatch::JUSTICIAR)
         {
-            return None;
+            return Ok(None);
         }
         if ticket.allocation == Some(0) {
-            return Some("its allocation is zero");
+            return Ok(Some("its allocation is zero"));
         }
         let source = self.nodes.get(&ticket.id).and_then(|node| node.source);
         if source.is_some_and(|source| self.allocations.sources.get(&source) == Some(&0)) {
-            return Some("its automated source has allocation zero");
+            return Ok(Some("its automated source has allocation zero"));
         }
         let allocation = self.allocation(group);
         if saved == SavedWork::Finished {
-            return None;
+            return Ok(None);
         }
         if allocation == Some(0) {
-            return Some(match group {
+            return Ok(Some(match group {
                 Group::General => "the general pool has allocation zero",
                 Group::Epic(_) => "its epic has allocation zero",
                 Group::Source(_) => "its automated source has allocation zero",
-            });
+            }));
         }
         let filed_by_hub = ticket.metadata.contains_key(REVERTED_KEY)
             || ticket
                 .labels
                 .iter()
                 .any(|label| HUB_FILED.contains(&label.as_str()));
-        (matches!(group, Group::Epic(_)) && allocation.is_none() && !filed_by_hub)
-            .then_some("its epic has no allocation, so the pool is never offered it")
+        Ok(
+            (matches!(group, Group::Epic(_)) && allocation.is_none() && !filed_by_hub)
+                .then_some("its epic has no allocation, so the pool is never offered it"),
+        )
     }
 
     /// Each group's share, cap, ready tickets and tickets in progress or reserved, across every

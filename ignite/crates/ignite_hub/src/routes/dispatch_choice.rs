@@ -16,8 +16,10 @@ use ignite_core::dispatch_pressure::HandoffWait;
 use ignite_core::ids::{MachineId, SessionId, TicketId};
 use ignite_core::protocol::hub::Reservation;
 use ignite_core::time::Timestamp;
-use ignite_store::hub::{fleet, placement_deferrals};
+use ignite_store::hub::{fleet, placement_deferrals, tickets};
 use ignite_store::{Result, StoreError};
+
+use crate::upkeep::justiciar;
 
 /// What the read half of `/next` chose, with the writes it needs.
 pub struct Choice {
@@ -117,7 +119,7 @@ pub fn commit(conn: &Connection, choice: Choice, now: Timestamp) -> Result<Commi
             candidate,
             cap,
         } => {
-            if free(conn, &candidate, cap.as_ref())? {
+            if free(conn, &candidate, cap.as_ref(), now)? {
                 Committed::Answer(Ok(reserve(conn, &machine, candidate, now)?))
             } else {
                 Committed::Taken
@@ -154,17 +156,30 @@ fn release(conn: &Connection, blocked: &[Reservation]) -> Result<()> {
 
 /// Whether the candidate can still be reserved: its ticket is open, unassigned and unreserved,
 /// its worker holds no reservation, and its epic is still under its cap.
-fn free(conn: &Connection, candidate: &Candidate, cap: Option<&Cap>) -> Result<bool> {
-    let ticket_free: Option<bool> = conn
+fn free(
+    conn: &Connection,
+    candidate: &Candidate,
+    cap: Option<&Cap>,
+    now: Timestamp,
+) -> Result<bool> {
+    let id = candidate.ticket.as_str();
+    let ticket_free: Option<(bool, bool)> = conn
         .query_row(
             "SELECT t.status = 'open' AND t.assignee IS NULL
-                AND NOT EXISTS (SELECT 1 FROM reservations r WHERE r.ticket = t.id)
+                AND NOT EXISTS (SELECT 1 FROM reservations r WHERE r.ticket = t.id),
+                coalesce(json_type(t.metadata, '$.' || ?2) = 'object', 0)
              FROM tickets t WHERE t.id = ?1",
-            [candidate.ticket.as_str()],
-            |row| row.get(0),
+            [id, justiciar::DIAGNOSIS_KEY],
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()?;
-    if ticket_free != Some(true) {
+    let Some((true, diagnosed)) = ticket_free else {
+        return Ok(false);
+    };
+    if diagnosed
+        && let Some(ticket) = tickets::load(conn, id)?
+        && justiciar::parked_master_lag(conn, &ticket, now)?
+    {
         return Ok(false);
     }
     if let Some(session) = &candidate.session {
