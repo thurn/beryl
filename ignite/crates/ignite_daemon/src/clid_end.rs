@@ -23,12 +23,13 @@
 //! - `Park`: the slot is parked with its ticket held, and the report goes to
 //!   [`super::Effects::report`].
 //!
-//! One end skips `decide`: the first turn of a slot that resumed a culprit's transcript, if it
-//! ends as anything but `Clean`. The resume failed (the transcript is gone, or the CLI refused
-//! it), so the slot starts the ticket again at once on a new transcript with its fallback
-//! prompt. The fresh turn still waits if the end puts its provider on a CLI hold.
+//! A failed first turn on a culprit's transcript normally skips `decide` and starts fresh with
+//! its fallback prompt. A provider that ran out of API credits cannot start a fresh turn and
+//! the ticket is handed back after its verbs finish.
 
-use ignite_core::cli::{Action, Facts, PreviousAnswer, SlotState, TurnEnd, TurnEvents, Verb};
+use ignite_core::cli::{
+    Action, Facts, HoldReason, PreviousAnswer, SlotState, TurnEnd, TurnEvents, Verb,
+};
 use ignite_core::ids::{Handle, SessionId};
 use ignite_core::protocol::hub::ReleaseCause;
 use ignite_core::time::Timestamp;
@@ -85,8 +86,16 @@ impl CliDaemon {
             .as_deref()
             .and_then(|at| Timestamp::parse(at).ok())
             .or(slot.since);
+        let credit_failure = matches!(
+            end,
+            TurnEnd::Hold {
+                reason: HoldReason::InsufficientCredits,
+                ..
+            }
+        );
         if let Some(fallback) = &row.fallback_prompt
             && end != TurnEnd::Clean
+            && !credit_failure
         {
             self.effects.ended(&slot, &end, events);
             let now = self.now().to_string();
@@ -101,6 +110,9 @@ impl CliDaemon {
             return self.start_next(&next);
         }
         let facts = self.facts(row, turn, &end, events)?;
+        if credit_failure && (facts.ending_ticket || !facts.running_verbs.is_empty()) {
+            return Ok(());
+        }
         let action = (self.rules.decide)(&slot_of(row), &end, &facts);
         self.effects.ended(&slot, &end, events);
         self.apply(row, turn, &end, exit, &facts, &action, events)
@@ -222,10 +234,10 @@ impl CliDaemon {
             }
             Action::Release { note } => {
                 if let (Some(session), Some(ticket)) = (&slot.session, &slot.ticket) {
-                    let cause = if matches!(end, TurnEnd::PlanLimit { .. }) {
-                        ReleaseCause::PlanLimit
-                    } else {
-                        ReleaseCause::TakenBack
+                    let cause = match end {
+                        TurnEnd::PlanLimit { .. } => ReleaseCause::PlanLimit,
+                        TurnEnd::Hold { .. } => ReleaseCause::CliHold,
+                        _ => ReleaseCause::TakenBack,
                     };
                     self.host.release(session, ticket, note, cause)?;
                 }

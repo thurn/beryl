@@ -2,19 +2,14 @@
 //! cannot list processes, so a silent turn without a result reaches the longer hang limit.
 
 use super::*;
-use program::Step::{Init, Result as Done, Say, Shell, Wait};
+use program::Step::{Emit, Exit as ExitWith, Init, Result as Done, Say, Shell, Wait};
+use serde_json::json;
 
 use super::read::{HANG_ANYWAY_S, HANG_S};
 
-#[test]
-fn cli_e2e_a_turn_that_reports_success_but_stays_alive_releases_and_saves_its_ticket() {
+fn claim_with_unfinished_work(rig: &Rig, session: &SessionId) {
     use crate::claim::{StartVerb, fakes::ticket};
     use crate::server::Verb;
-
-    let rig = Rig::new("result-with-live-child");
-    rig.script(1, &[Init, Done, Shell]);
-    let session = rig.begin();
-    rig.wait_started(1);
 
     let world = World::new();
     let ticket = ticket(TICKET, "Worker recovery", "");
@@ -32,9 +27,16 @@ fn cli_e2e_a_turn_that_reports_success_but_stays_alive_releases_and_saves_its_ti
     );
     assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
     world.trees.touch("tree-01", "unfinished.rs");
-    let tree = world.trees.clone();
-    let desk = world.desk.clone();
     *lock(&rig.host.claims) = Some(world);
+}
+
+#[test]
+fn cli_e2e_a_turn_that_reports_success_but_stays_alive_releases_and_saves_its_ticket() {
+    let rig = Rig::new("result-with-live-child");
+    rig.script(1, &[Init, Done, Shell]);
+    let session = rig.begin();
+    rig.wait_started(1);
+    claim_with_unfinished_work(&rig, &session);
 
     rig.daemon.step().unwrap();
     assert_eq!(rig.daemon.check(&session), SessionCheck::Running);
@@ -50,9 +52,12 @@ fn cli_e2e_a_turn_that_reports_success_but_stays_alive_releases_and_saves_its_ti
 
     assert_eq!(rig.ends(), [TurnEnd::Interrupted]);
     assert!(!rig.host.holders().contains_key(&session));
-    assert!(!lock(&desk.holders).contains_key(&ticket_id));
-    assert_eq!(lock(&tree.saved)[&ticket_id], ["unfinished.rs"]);
-    let releases = lock(&desk.releases);
+    let claims = lock(&rig.host.claims);
+    let world = claims.as_ref().unwrap();
+    let ticket = TicketId::new(TICKET).unwrap();
+    assert!(!lock(&world.desk.holders).contains_key(&ticket));
+    assert_eq!(lock(&world.trees.saved)[&ticket], ["unfinished.rs"]);
+    let releases = lock(&world.desk.releases);
     assert!(matches!(releases.as_slice(), [release]
         if release.cause == ReleaseCause::TakenBack
             && release.saved.branch == format!("ignite/{TICKET}")
@@ -169,6 +174,83 @@ fn finish_verb(rig: &Rig) {
     let command = command.as_mut().unwrap();
     command.since = rig.clock.now();
     command.running = false;
+}
+
+#[test]
+fn cli_e2e_api_credit_failure_holds_its_provider_and_saves_work_after_the_verb() {
+    for (name, last) in [
+        ("credit-cli-exits", ExitWith(1)),
+        ("credit-cli-lingers", Shell),
+    ] {
+        let lingering = matches!(last, Shell);
+        let mut rig = Rig::new(name);
+        rig.script(
+            1,
+            &[
+                Init,
+                Emit(json!({
+                    "type": "result", "subtype": "success", "is_error": true,
+                    "api_error_status": 400, "api_error_origin": "first_party",
+                    "api_error_type": "invalid_request_error", "terminal_reason": "api_error",
+                    "result": "Credit balance is too low",
+                })),
+                last,
+            ],
+        );
+        let session = rig.begin_on("claude-api", MODEL);
+        if lingering {
+            rig.wait_started(1);
+        } else {
+            rig.wait_turn(&session, 1);
+        }
+        claim_with_unfinished_work(&rig, &session);
+        *lock(&rig.host.command) = Some(SessionCommand {
+            command: "run cargo check".to_owned(),
+            since: rig.clock.now(),
+            running: true,
+        });
+
+        rig.daemon.step().unwrap();
+        let hold = rig.daemon.held("claude-api").unwrap();
+        assert_eq!(hold.reason, HoldReason::InsufficientCredits);
+        assert_eq!(hold.message, "Credit balance is too low");
+        assert!(rig.daemon.held("claude").is_none());
+        assert!(rig.releases().is_empty());
+
+        rig.clock.advance(73.0);
+        rig.restart();
+        rig.daemon.step().unwrap();
+        assert!(rig.releases().is_empty());
+        finish_verb(&rig);
+        rig.daemon.step().unwrap();
+        if lingering {
+            assert_eq!(rig.daemon.check(&session), SessionCheck::Running);
+            assert!(rig.releases().is_empty());
+            rig.clock.advance(60.0);
+            rig.daemon.step().unwrap();
+            rig.wait_gate_closed(1);
+            rig.wait_turn(&session, 1);
+        }
+
+        assert_eq!(
+            rig.ends(),
+            [TurnEnd::Hold {
+                reason: HoldReason::InsufficientCredits,
+                message: hold.message,
+            }]
+        );
+        assert_eq!(rig.daemon.check(&session), SessionCheck::Gone);
+        assert_eq!(rig.invocations(), 1);
+        let ticket = TicketId::new(TICKET).unwrap();
+        let claims = lock(&rig.host.claims);
+        let world = claims.as_ref().unwrap();
+        assert_eq!(lock(&world.trees.saved)[&ticket], ["unfinished.rs"]);
+        let releases = lock(&world.desk.releases);
+        assert!(matches!(releases.as_slice(), [release]
+            if release.cause == ReleaseCause::CliHold
+                && release.saved.branch == format!("ignite/{TICKET}")
+                && release.note.contains("Credit balance is too low")));
+    }
 }
 
 #[test]

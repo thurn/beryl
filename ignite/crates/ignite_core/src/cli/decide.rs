@@ -10,8 +10,9 @@
 //! 2. An [`TurnEnd::Unknown`] end parks the slot. An end the daemon cannot place proves nothing,
 //!    so it never releases a ticket and never starts a turn.
 //! 3. A [`TurnEnd::Hold`] end is not the session's fault. A single API error first backs off for
-//!    [`BACK_OFF_SECONDS`]; a second one in a row, an API error while the app is already on a
-//!    hold, and every other reason put the app on a CLI hold with the slot parked.
+//!    [`BACK_OFF_SECONDS`]. For insufficient API credits, the daemon holds the provider before
+//!    deciding the turn, then releases the ticket once its commands finish. Other holds park
+//!    the slot with its ticket.
 //! 4. A clean, interrupted or plan-limit end after which the session no longer holds its ticket
 //!    frees the slot: the ticket was landed, released or closed.
 //! 5. A clean end with the ticket held waits for the session's running `ignite` verb, else
@@ -82,6 +83,18 @@ fn by_the_rules(slot: &Slot, end: &TurnEnd, facts: &Facts) -> Action {
                 slot_name(slot)
             ),
         },
+        TurnEnd::Hold {
+            reason: HoldReason::InsufficientCredits,
+            message,
+        } => {
+            if facts.ticket_held {
+                Action::Release {
+                    note: format!("The provider rejected the worker's request: {message}."),
+                }
+            } else {
+                Action::Free
+            }
+        }
         TurnEnd::Hold { reason, message } => hold(*reason, message, facts),
         _ if !facts.ticket_held => Action::Free,
         TurnEnd::Clean => clean(slot, facts),

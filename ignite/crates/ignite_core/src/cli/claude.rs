@@ -27,6 +27,7 @@ pub struct Claude;
 
 /// The `status` of a usage window that has reached its limit.
 const REJECTED: &str = "rejected";
+const CREDIT_ERROR: &str = "Credit balance is too low";
 
 impl CliApp for Claude {
     fn name(&self) -> &'static str {
@@ -113,6 +114,13 @@ impl CliApp for Claude {
             );
         }
 
+        let status = error_status(error);
+        // Claude emits this billing failure as a `success` result with `is_error: true`.
+        // The HTTP status comes from the result event, never from the worker's message.
+        if status == Some(400) && error.splitn(3, ": ").nth(2) == Some(CREDIT_ERROR) {
+            return hold(HoldReason::InsufficientCredits, CREDIT_ERROR.to_owned());
+        }
+
         if !clean_result {
             if let Some(rejected) = events
                 .usage
@@ -136,7 +144,6 @@ impl CliApp for Claude {
             return TurnEnd::Clean;
         }
 
-        let status = error_status(error);
         let message = error.lines().next().unwrap_or("").to_string();
         if status == Some(401) || mentions_any(error, AUTH_MARKERS) {
             hold(HoldReason::NotLoggedIn, message)
@@ -536,6 +543,18 @@ mod tests {
                 ),
                 "{text}: {end:?}"
             );
+        }
+    }
+
+    #[test]
+    fn a_successful_turn_can_discuss_api_credits() {
+        let text = format!("The last worker saw HTTP 400: {CREDIT_ERROR}");
+        let assistant = serde_json::json!({
+            "type": "assistant", "message": {"content": [{"type": "text", "text": text}]}
+        });
+        for reply in [text.as_str(), CREDIT_ERROR] {
+            let output = format!("{assistant}\n{}", result("success", false, None, reply));
+            assert_eq!(classify(&output, Some(0)), TurnEnd::Clean);
         }
     }
 

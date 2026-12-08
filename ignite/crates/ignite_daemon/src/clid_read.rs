@@ -28,18 +28,20 @@
 //!   another model request when that command ends. When the command is an `ignite` verb, the
 //!   process is waiting for real work: the grace period starts again when the verb ends, so the
 //!   worker reads the verb's result instead of losing its turn to the moment the verb finished.
+//! - A terminal API credit failure puts the provider on hold as soon as the result arrives.
+//!   The ticket is saved and released once its verbs finish and the CLI exits or uses its grace.
 
 use std::fs;
 use std::path::Path;
 
-use ignite_core::cli::{CliApp, SlotState, TurnEnd, TurnEvents};
+use ignite_core::cli::{CliApp, HoldReason, SlotState, TurnEnd, TurnEvents};
 use ignite_core::ids::SessionId;
 use ignite_core::protocol::hub::ReleaseCause;
 use ignite_core::traits::{Error, Result};
 use ignite_store::local::cli_slots as store;
 use ignite_store::local::rows::{CliSlot, CliTurn};
 
-use super::{CliDaemon, Recovery, slot_of};
+use super::{CliDaemon, CliPool, Recovery, slot_of};
 
 /// Seconds without growth of `output.log` after which a turn with nothing else running is hung.
 pub const HANG_S: f64 = 1800.0;
@@ -47,7 +49,7 @@ pub const HANG_S: f64 = 1800.0;
 /// hung even if the CLI program has live children. A foreground tool call is cut off by the CLI
 /// long before this, so a child silent this long is not doing the worker's work.
 pub const HANG_ANYWAY_S: f64 = 3600.0;
-/// Seconds a CLI has to exit after reporting a successful turn and falling quiet.
+/// Seconds a CLI has to exit after reporting success or a terminal billing failure and falling quiet.
 const TURN_EXIT_GRACE_S: f64 = 60.0;
 
 /// `text` cut after its last newline: the lines the CLI has finished writing.
@@ -115,6 +117,38 @@ impl CliDaemon {
         let row = &row;
         if wrong_model(row.model.as_deref(), events.model.as_deref()) {
             return self.refuse_model(row, &turn, &events);
+        }
+        let failure = events.result_error.then(|| app.classify(&events, None));
+        if let Some(TurnEnd::Hold {
+            reason: HoldReason::InsufficientCredits,
+            message,
+        }) = &failure
+        {
+            if self.held(&row.app).is_none() {
+                self.effects.hold(
+                    &row.app,
+                    HoldReason::InsufficientCredits,
+                    message,
+                    events.cli_version.as_deref(),
+                );
+            }
+            // A supervised CLI can exit before a detached verb. Keep the turn pending so
+            // a restart re-reads the billing failure and still waits before saving the tree.
+            if !self.verbs_of(&session).is_empty() || self.host.ending_ticket(&session) {
+                return Ok(());
+            }
+            let exit = match recovery {
+                Recovery::Running if self.hung(&session, slot.turn, true).is_none() => {
+                    return Ok(());
+                }
+                Recovery::Running => {
+                    self.turns.end(&session, slot.turn)?;
+                    None
+                }
+                Recovery::Ended { exit, .. } => exit,
+                Recovery::Interrupted | Recovery::NotStarted => None,
+            };
+            return self.finish(row, &turn, &events, exit, false, failure);
         }
         match recovery {
             Recovery::Running => {
@@ -192,11 +226,11 @@ impl CliDaemon {
         Ok(turn)
     }
 
-    /// How long a hung turn has been silent. A turn that reported success gets a short grace
+    /// How long a hung turn has been silent. A turn that reported a terminal result gets a short grace
     /// period to exit. Otherwise, live or unknown children get the longer silence limit.
     /// A running `ignite` verb or a command ending the ticket keeps the turn alive at any age,
     /// and silence counts only from the end of the session's last `ignite` command.
-    fn hung(&self, session: &SessionId, turn: u32, reported_success: bool) -> Option<f64> {
+    fn hung(&self, session: &SessionId, turn: u32, exit_expected: bool) -> Option<f64> {
         // A verb's activity can leave the live list a moment before its caller sees the reply,
         // so a verb that ran through the whole grace period and ended just before this look
         // would otherwise read as an idle process. `quiet_since` is saved across restarts,
@@ -210,7 +244,7 @@ impl CliDaemon {
         let quiet_s = self
             .now()
             .seconds_since(last_command.map_or(grew_at, |at| at.max(grew_at)));
-        let limit = if reported_success {
+        let limit = if exit_expected {
             TURN_EXIT_GRACE_S
         } else {
             HANG_S
@@ -219,7 +253,7 @@ impl CliDaemon {
         {
             return None;
         }
-        if reported_success || quiet_s >= HANG_ANYWAY_S {
+        if exit_expected || quiet_s >= HANG_ANYWAY_S {
             return Some(quiet_s);
         }
         // A process list that cannot be read counts as a live child until the longer limit.

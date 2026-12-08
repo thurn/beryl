@@ -409,6 +409,11 @@ fn config(program: &Path) -> Config {
         program = {program}
         [pool.models.claude]
         light = "{MODEL}"
+        [pool.cli.claude-api]
+        dialect = "claude"
+        program = {program}
+        [pool.models.claude-api]
+        light = "{MODEL}"
         [pool.cli.fake]
         dialect = "codex"
         program = {program}

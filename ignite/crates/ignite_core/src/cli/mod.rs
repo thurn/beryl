@@ -182,6 +182,8 @@ pub enum HoldReason {
     ModelRefused,
     /// The worker reached the plan's limit.
     PlanLimit,
+    /// The provider rejected the request because its API credit balance was too low.
+    InsufficientCredits,
     /// The program could not be started.
     ProgramMissing,
     /// The program exited before printing its first line.
@@ -199,6 +201,7 @@ impl HoldReason {
             HoldReason::NotLoggedIn => "not_logged_in",
             HoldReason::ModelRefused => "model_refused",
             HoldReason::PlanLimit => "plan_limit",
+            HoldReason::InsufficientCredits => "insufficient_credits",
             HoldReason::ProgramMissing => "program_missing",
             HoldReason::NoFirstLine => "no_first_line",
             HoldReason::ApiError => "api_error",
@@ -211,6 +214,7 @@ impl HoldReason {
             HoldReason::NotLoggedIn,
             HoldReason::ModelRefused,
             HoldReason::PlanLimit,
+            HoldReason::InsufficientCredits,
             HoldReason::ProgramMissing,
             HoldReason::NoFirstLine,
             HoldReason::ApiError,
@@ -430,6 +434,7 @@ mod tests {
             HoldReason::NotLoggedIn,
             HoldReason::ModelRefused,
             HoldReason::PlanLimit,
+            HoldReason::InsufficientCredits,
             HoldReason::ProgramMissing,
             HoldReason::NoFirstLine,
             HoldReason::ApiError,
