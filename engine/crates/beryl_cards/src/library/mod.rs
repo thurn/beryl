@@ -259,6 +259,13 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ("costs", names::DAMPING_SPHERE, costs::SPELL_TAX),
     ("costs", names::DEAFENING_SILENCE, costs::SPELL_CAP),
     ("dungeons", names::ACERERAK_THE_ARCHLICH, dungeons::VENTURE),
+    (
+        "dungeons",
+        names::DUNGEON_OF_THE_MAD_MAGE,
+        dungeons::MAD_MAGE,
+    ),
+    ("dungeons", names::LOST_MINE_OF_PHANDELVER, dungeons::MINE),
+    ("dungeons", names::TOMB_OF_ANNIHILATION, dungeons::TOMB),
     ("damage", names::MANA_CRYPT, damage::SCENARIOS),
     ("damage", names::LIGHTNING_BOLT, damage::ANY_TARGET),
     ("damage", names::MAZE_OF_ITH, damage::COMBAT_PREVENTION),
