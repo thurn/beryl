@@ -370,3 +370,81 @@ fn a_dragon_exiling_more_than_small_holds_plays_on_in_large() {
     assert_ne!(played.outcome, Outcome::Stalled(StallReason::Capacity));
     assert_eq!(played.filled, Some("the memos"), "{:?}", played.outcome);
 }
+
+pub(super) fn play_legacy_lands_fixture(
+    seed: u64,
+    decks: [&Decklist; 2],
+    sideboards: [&Decklist; 2],
+) -> Outcome {
+    use beryl_engine::{Large, Scratch, Seat};
+    use beryl_search::GreedyAgent;
+
+    let table = GameTable::with_sideboards(Format::CONSTRUCTED, &CARDS, decks, sideboards)
+        .expect("registered fixture cards");
+    let mut state = State::<Large>::deal(&table, seed, Profile::SMART).unwrap();
+    let mut players = Seat::BOTH.map(|_| GreedyAgent::new(&table));
+    let outcome = crate::common::play(
+        &table,
+        &mut state,
+        &mut Scratch::new(),
+        &mut players,
+        |state, decision| {
+            assert!(!decision.is_empty(), "seed {seed}: empty decision");
+            state.check_invariants(&table).unwrap();
+        },
+    );
+    assert!(
+        matches!(outcome, Outcome::Win(_) | Outcome::Draw),
+        "seed {seed}: {outcome:?}"
+    );
+    outcome
+}
+
+#[test]
+fn legacy_lands_sideboarded_matches_finish() {
+    use beryl_card_names::{decks, names};
+
+    let lands = decks::named("legacy-lands").unwrap();
+    let mut main = lands.list.to_vec();
+    let mut side = lands.sideboard.to_vec();
+    let out = main
+        .iter()
+        .position(|&entry| entry == (3, names::MALEVOLENT_RUMBLE))
+        .unwrap();
+    let incoming = side
+        .iter()
+        .position(|&entry| entry == (3, names::ENDURANCE))
+        .unwrap();
+    std::mem::swap(&mut main[out], &mut side[incoming]);
+
+    for (match_index, opponent_key) in ["legacy-lands", "dimir-hogaak", "wu-control"]
+        .into_iter()
+        .enumerate()
+    {
+        let opponent = decks::named(opponent_key).unwrap();
+        let mut wins = [0; 2];
+        for round in 0..3 {
+            let (list, sideboard): (&Decklist, &Decklist) = if round == 0 {
+                (lands.list, lands.sideboard)
+            } else {
+                (&main, &side)
+            };
+            let (other_list, other_sideboard) = if opponent == lands {
+                (list, sideboard)
+            } else {
+                (opponent.list, opponent.sideboard)
+            };
+            let outcome = play_legacy_lands_fixture(
+                140 + match_index as u64 * 3 + round,
+                [list, other_list],
+                [sideboard, other_sideboard],
+            );
+            if let Outcome::Win(seat) = outcome {
+                wins[seat.index()] += 1;
+                if wins[seat.index()] == 2 {
+                    break;
+                }
+            }
+        }
+    }
+}

@@ -913,3 +913,26 @@ fn a_board_of_identical_creatures_attacks_in_one_pick() {
     assert_eq!(outcome, Outcome::Win(Seat::P0));
     assert!(taken > 0, "no attack with every Memnite in one pick");
 }
+
+#[test]
+fn legacy_lands_seeded_rollout_games_finish() {
+    use beryl_card_names::decks::named;
+
+    let lands = named("legacy-lands").unwrap();
+    let size = |deck: &[(u8, &str)]| deck.iter().map(|&(n, _)| usize::from(n)).sum::<usize>();
+    assert_eq!(size(lands.list), 61);
+    assert_eq!(size(lands.sideboard), 15);
+
+    for (seed, opponent_key) in [
+        (120, "legacy-lands"),
+        (121, "dimir-hogaak"),
+        (122, "wu-control"),
+    ] {
+        let opponent = named(opponent_key).unwrap();
+        crate::families::play_legacy_lands_fixture(
+            seed,
+            [lands.list, opponent.list],
+            [lands.sideboard, opponent.sideboard],
+        );
+    }
+}
