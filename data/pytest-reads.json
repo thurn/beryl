@@ -317,6 +317,7 @@
       "engine/crates/beryl_bench/count-gate.toml",
       "ignite.toml",
       "ignite/checks",
+      "tools/cloud/r2_put.sh",
       "tools/cloud/session_start.sh",
       "tools/cloud/setup.sh",
       "tools/cloud/setup_codex.sh"

@@ -407,6 +407,114 @@ def test_setup_codex_uses_the_pack_cargo_home() -> None:
     assert not str(cloud_pack.PACK_CARGO_HOME).startswith("/tmp/")
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the mirror runs on a Unix hub")
+def test_mirror_publishes_recent_cloud_packs_after_public_verification(
+    tmp_path: Path,
+) -> None:
+    script = tmp_path / "r2_put.sh"
+    script.write_bytes((REPO / "tools/cloud/r2_put.sh").read_bytes())
+    mirror_url = tomllib.loads((REPO / "ignite.toml").read_text())["hub"]["mirror"]["url"]
+    bucket = tmp_path / "bucket"
+    bucket.mkdir()
+    recent = bucket / "cloud-target-recent-v1.txt"
+    artifact = tmp_path / "artifact"
+    artifact.write_bytes(b"pack")
+    commands = tmp_path / "bin"
+    commands.mkdir()
+
+    wrangler = commands / "npx"
+    wrangler.write_text(
+        """#!/bin/sh
+set -eu
+key=${6#beryl-build-cache/}
+[ "$key" != "$R2_TEST_FAILED_PUT" ] || exit 1
+file=$8
+if [ "$key" = cloud-target-recent-v1.txt ]; then
+  shift 9
+  [ "$1" = --content-type ] && [ "$2" = text/plain ] || exit 2
+fi
+cp "$file" "$R2_TEST_BUCKET/$key"
+"""
+    )
+    wrangler.chmod(0o755)
+    curl = commands / "curl"
+    curl.write_text(
+        """#!/bin/sh
+set -eu
+while [ "$#" -gt 1 ]; do
+  case "$1" in
+    --output) output=$2; shift 2 ;;
+    --header|--max-time|--write-out) shift 2 ;;
+    --silent|--show-error) shift ;;
+    *) exit 2 ;;
+  esac
+done
+case "$1" in
+  "$R2_TEST_URL/"*) key=${1#"$R2_TEST_URL/"} ;;
+  *) exit 2 ;;
+esac
+case "$R2_TEST_READ:$key" in
+  missing:*.parts) printf 404; exit 0 ;;
+  stale:*.parts) printf 'stale part list\\n' > "$output"; printf 200; exit 0 ;;
+  unavailable:cloud-target-recent-v1.txt) printf 503; exit 0 ;;
+esac
+if [ -f "$R2_TEST_BUCKET/$key" ]; then
+  cp "$R2_TEST_BUCKET/$key" "$output"
+  printf 200
+else
+  printf 404
+fi
+"""
+    )
+    curl.chmod(0o755)
+
+    def upload(
+        name: str, *, read: str = "", failed_put: str = "", succeeds: bool = True
+    ) -> None:
+        result = subprocess.run(
+            ["bash", str(script), str(artifact), name],
+            env={
+                **os.environ,
+                "PATH": f"{commands}{os.pathsep}{os.environ['PATH']}",
+                "R2_TEST_BUCKET": str(bucket),
+                "R2_TEST_URL": mirror_url,
+                "R2_TEST_FAILED_PUT": failed_put,
+                "R2_TEST_READ": read,
+            },
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        assert (result.returncode == 0) == succeeds, result.stdout + result.stderr
+
+    commits = [f"{number:040x}" for number in range(17)]
+    first = cloud_pack.pack_name(commits[0])
+    second = cloud_pack.pack_name(commits[1])
+    upload(first)
+    assert (bucket / f"{first}.parts").read_text() == f"{first}.part-00 4\n"
+    assert recent.read_text() == f"{commits[0]}\n"
+
+    for read in ("missing", "stale", "unavailable"):
+        upload(second, read=read, succeeds=False)
+        assert recent.read_text() == f"{commits[0]}\n"
+    for key in (f"{second}.part-00", f"{second}.parts", recent.name):
+        upload(second, failed_put=key, succeeds=False)
+        assert recent.read_text() == f"{commits[0]}\n"
+
+    for commit in commits[1:]:
+        upload(cloud_pack.pack_name(commit))
+    assert recent.read_text().splitlines() == list(reversed(commits[1:]))
+
+    upload(second)
+    expected = [commits[1], *reversed(commits[2:])]
+    assert recent.read_text().splitlines() == expected
+
+    other = cloud_pack.ignite_name(commits[0])
+    upload(other, read="missing", failed_put=recent.name)
+    assert (bucket / f"{other}.parts").read_text() == f"{other}.part-00 4\n"
+    assert recent.read_text().splitlines() == expected
+
+
 def test_builds_run_as_batch_class_runs() -> None:
     assert cloud_pack.batch(["cargo", "build"]) == [
         "ignite", "run", "--class", "batch", "--", "cargo", "build",
