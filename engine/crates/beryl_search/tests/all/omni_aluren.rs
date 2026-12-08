@@ -328,7 +328,7 @@ fn carpet_of_flowers_adds_mana_postcombat_after_declining_precombat() {
                 ME.answers(
                     DecisionKind::ChooseUpTo,
                     Pick::Number {
-                        n: ManaColor::Green as u8,
+                        n: ManaColor::Green as u64,
                     },
                 ),
                 advance_to(1, TurnStep::PostcombatMain),
@@ -338,7 +338,7 @@ fn carpet_of_flowers_adds_mana_postcombat_after_declining_precombat() {
                 ME.answers(
                     DecisionKind::ChooseUpTo,
                     Pick::Number {
-                        n: ManaColor::Green as u8,
+                        n: ManaColor::Green as u64,
                     },
                 ),
                 advance_to(3, TurnStep::PostcombatMain),
