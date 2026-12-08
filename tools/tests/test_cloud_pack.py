@@ -413,7 +413,9 @@ def test_mirror_publishes_recent_cloud_packs_after_public_verification(
 ) -> None:
     script = tmp_path / "r2_put.sh"
     script.write_bytes((REPO / "tools/cloud/r2_put.sh").read_bytes())
-    mirror_url = tomllib.loads((REPO / "ignite.toml").read_text())["hub"]["mirror"]["url"]
+    mirror_url = tomllib.loads((REPO / "ignite.toml").read_text())["hub"]["mirror"][
+        "url"
+    ]
     bucket = tmp_path / "bucket"
     bucket.mkdir()
     recent = bucket / "cloud-target-recent-v1.txt"
@@ -423,8 +425,7 @@ def test_mirror_publishes_recent_cloud_packs_after_public_verification(
     commands.mkdir()
 
     wrangler = commands / "npx"
-    wrangler.write_text(
-        """#!/bin/sh
+    wrangler.write_text("""#!/bin/sh
 set -eu
 key=${6#beryl-build-cache/}
 [ "$key" != "$R2_TEST_FAILED_PUT" ] || exit 1
@@ -434,12 +435,10 @@ if [ "$key" = cloud-target-recent-v1.txt ]; then
   [ "$1" = --content-type ] && [ "$2" = text/plain ] || exit 2
 fi
 cp "$file" "$R2_TEST_BUCKET/$key"
-"""
-    )
+""")
     wrangler.chmod(0o755)
     curl = commands / "curl"
-    curl.write_text(
-        """#!/bin/sh
+    curl.write_text("""#!/bin/sh
 set -eu
 while [ "$#" -gt 1 ]; do
   case "$1" in
@@ -464,8 +463,7 @@ if [ -f "$R2_TEST_BUCKET/$key" ]; then
 else
   printf 404
 fi
-"""
-    )
+""")
     curl.chmod(0o755)
 
     def upload(
