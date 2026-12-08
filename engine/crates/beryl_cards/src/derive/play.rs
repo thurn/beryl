@@ -7,7 +7,7 @@ use beryl_engine::card::{
     Ability, AbilityKind, CardDef, FaceIx, ObjectAbility, TargetKind, TriggerEvent, Types,
 };
 
-use beryl_card::{Players, Seat};
+use beryl_card::{Kinds, Players, Seat, Term};
 use beryl_engine::{CardTable, Decision, DecisionKind, Opt, Outcome, Step, TurnStep, Zone};
 use beryl_scenario::{Action, Assertion, Ending, Live, P0, Pick, Scenario};
 
@@ -245,18 +245,21 @@ pub(super) fn openings(
     out
 }
 
-/// The openings for the events the triggered abilities of face `f` of `def` wait for, on the
-/// battlefield: an attack, each step, a spell cast.
-/// Each mana ability of face `f` that makes one kind of mana, activated at player 0's
-/// priority with nothing left to pay, so that the run stops with its mana in their pool. The
-/// snapshot shows the pool, where the oracles compare the kind and amount of mana it made:
-/// a mana ability that only ever pays for a spell shows neither once the spell is paid.
+/// Activate each ability of face `f` that produces one kind of mana on its own, including
+/// abilities whose amount counts objects on the battlefield. The snapshot shows the mana
+/// pool, where the oracles can compare the kind and amount before it is spent.
 fn mana_taps(def: &'static CardDef, f: FaceIx) -> Vec<(String, Vec<Stimulus>)> {
     def.face(f)
         .abilities
         .iter()
         .enumerate()
-        .filter(|(_, a)| a.kind() == AbilityKind::Mana && a.produces().colors.is_power_of_two())
+        .filter(|(_, a)| {
+            a.kind() == AbilityKind::Mana
+                && matches!(
+                    a.product(),
+                    [Term { kinds: Kinds::Fixed(colors), .. }] if colors.is_power_of_two()
+                )
+        })
         .map(|(i, _)| {
             let index = u8::try_from(i).expect("a face has fewer than 256 abilities");
             let action = Action::activate(P0, def.name, index);
@@ -268,6 +271,7 @@ fn mana_taps(def: &'static CardDef, f: FaceIx) -> Vec<(String, Vec<Stimulus>)> {
         .collect()
 }
 
+/// The battlefield openings for events this face's triggered abilities wait for.
 fn awaited(def: &'static CardDef, f: FaceIx) -> Vec<(String, Vec<Stimulus>)> {
     let face = def.face(f);
     let mut events: Vec<TriggerEvent> = face
