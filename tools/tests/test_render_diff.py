@@ -47,6 +47,14 @@ def test_unify_self_reference_covers_the_name_its_short_form_and_this_type() -> 
     ) == ("~'s power and ~'s toughness")
 
 
+def test_legendary_epithet_can_be_omitted_from_self_reference() -> None:
+    name = "Kara the Smith"
+    oracle = [Face(name, "When Kara enters, draw a card.", legendary=True)]
+    rendered = [Face(name, "When Kara the Smith enters, draw a card.")]
+    assert render_diff.compare(name, oracle, rendered).matches
+    assert not render_diff.compare(name, [Face(name, oracle[0].text)], rendered).matches
+
+
 def test_unify_punctuation_writes_minus_signs_quotes_and_em_dashes_plainly() -> None:
     text = "−3: You get an emblem with “Draw.”\nEvoke — Exile"
     assert render_diff.unify_punctuation(text, PLAIN) == (

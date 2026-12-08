@@ -42,6 +42,7 @@ class Face:
     text: str
     # Whether it is an instant or a sorcery, by its Oracle type line.
     spell: bool = False
+    legendary: bool = False
 
 
 @dataclass(frozen=True)
@@ -54,15 +55,23 @@ class Context:
     spell: bool = False
 
 
-def context_of(card_name: str, faces: Iterable[str], spell: bool = False) -> Context:
-    """The names `card_name` and its `faces` refer to themselves by: each in full and, for a
-    legendary name with a comma, the part before it ("Ana" for "Ana, the Sky Sage").
-    """
+def context_of(
+    card_name: str,
+    faces: Iterable[str],
+    spell: bool = False,
+    *,
+    legendary: bool = False,
+) -> Context:
+    """Collect the full names and abbreviated self-references used in Oracle text."""
     names: set[str] = set()
     for name in [card_name, *faces, *card_name.split(" // ")]:
         names.add(name)
         if ", " in name:
             names.add(name.split(", ")[0])
+        elif legendary:
+            first, epithet, _ = name.partition(" the ")
+            if epithet and first and " " not in first:
+                names.add(first)
     return Context(tuple(sorted(names, key=len, reverse=True)), spell)
 
 
@@ -361,7 +370,9 @@ def compare(card_name: str, oracle: list[Face], rendered: list[Face]) -> Diff:
             lines.append(f"{face.name}: no rendered face")
             causes.append("no rendered face")
             continue
-        context = context_of(card_name, [f.name for f in oracle], face.spell)
+        context = context_of(
+            card_name, [f.name for f in oracle], face.spell, legendary=face.legendary
+        )
         a = normalize(face.text, context).split("\n")
         b = normalize(by_name[face.name], context).split("\n")
         a, b = [p for p in a if p], [p for p in b if p]
@@ -388,6 +399,7 @@ def oracle_faces(record: Json) -> list[Face]:
             str(f["name"]),
             str(f.get("oracle_text", "")),
             bool(re.search(r"\b(?:Instant|Sorcery)\b", str(f.get("type_line", "")))),
+            legendary=bool(re.search(r"\bLegendary\b", str(f.get("type_line", "")))),
         )
         for f in cast(list[Json], record["faces"])
     ]
