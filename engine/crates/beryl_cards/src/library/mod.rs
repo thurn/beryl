@@ -266,6 +266,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ("dungeons", names::ACERERAK_THE_ARCHLICH, dungeons::VENTURE),
     (
         "dungeons",
+        names::CAVES_OF_CHAOS_ADVENTURER,
+        dungeons::CAVES,
+    ),
+    (
+        "dungeons",
         names::DUNGEON_OF_THE_MAD_MAGE,
         dungeons::MAD_MAGE,
     ),

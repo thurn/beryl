@@ -51,6 +51,84 @@ pub const VENTURE: &[Scenario] = &[
             THEM.has(Zone::Graveyard, props::VANILLA.card, 1),
             ME.controls("Zombie Token", 0),
         ]),
+    Scenario::new("Acererak ventures even if it leaves before its enters trigger resolves")
+        .battlefield(P0, &[names::SWAMP; 3])
+        .battlefield(P1, &[names::ISLAND; 3])
+        .hand(P0, &[ACERERAK])
+        .hand(P1, &[props::REMOVAL.card])
+        .actions(&[
+            CAST,
+            Resolve,
+            ME.passes(),
+            THEM.casts(props::REMOVAL.card),
+            THEM.targets(ACERERAK),
+            Resolve,
+            ME.has(Zone::Hand, ACERERAK, 1),
+            Resolve,
+            choose(names::TOMB_OF_ANNIHILATION),
+            Resolve,
+            ME.life(19),
+            THEM.life(19),
+        ]),
+    Scenario::new("Acererak makes a Zombie when the defending player has no creature")
+        .battlefield(P0, &[ACERERAK])
+        .actions(&[
+            advance_to(1, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.attacks_with(ACERERAK),
+            Resolve,
+            ME.token_pt("Zombie Token", 2, 2),
+        ]),
+    Scenario::new("Acererak keeps venturing after Lost Mine but stays after Tomb")
+        .battlefield(P0, &[names::SWAMP; 24])
+        .hand(P0, &[ACERERAK])
+        .library(P0, &[names::ISLAND; 5])
+        .actions(&[
+            CAST,
+            Resolve,
+            Resolve,
+            choose(names::LOST_MINE_OF_PHANDELVER),
+            Resolve,
+            ME.done_picking(),
+            CAST,
+            Resolve,
+            Resolve,
+            choose("Mine Tunnels"),
+            Resolve,
+            CAST,
+            Resolve,
+            Resolve,
+            choose("Dark Pool"),
+            Resolve,
+            CAST,
+            Resolve,
+            Resolve,
+            Resolve,
+            ME.has(Zone::Hand, names::ISLAND, 1),
+            CAST,
+            Resolve,
+            Resolve,
+            choose(names::TOMB_OF_ANNIHILATION),
+            Resolve,
+            ME.has(Zone::Hand, ACERERAK, 1),
+            CAST,
+            Resolve,
+            Resolve,
+            choose("Oubliette"),
+            Resolve,
+            ME.picks(names::ISLAND),
+            ME.picks("Treasure Token"),
+            ME.picks(names::SWAMP),
+            CAST,
+            Resolve,
+            Resolve,
+            Resolve,
+            CAST,
+            Resolve,
+            ME.controls(ACERERAK, 1),
+            ME.controls("The Atropal", 1),
+            beryl_scenario_types::stack(0),
+        ]),
 ];
 
 pub const TOMB: &[Scenario] = &[
@@ -59,6 +137,9 @@ pub const TOMB: &[Scenario] = &[
         .battlefield(
             P0,
             &[
+                names::SWAMP,
+                names::SWAMP,
+                names::SWAMP,
                 names::SWAMP,
                 names::SWAMP,
                 names::SWAMP,
@@ -90,24 +171,29 @@ pub const TOMB: &[Scenario] = &[
             Resolve,
             ME.answers(DecisionKind::Mode, Pick::Named { name: "Oubliette" }),
             Resolve,
-            ME.picks(ACERERAK),
+            ME.picks(names::ISLAND),
             ME.picks(props::VANILLA.card),
             ME.picks(props::ARTIFACT.card),
             ME.picks(names::FOREST),
-            ME.has(Zone::Graveyard, ACERERAK, 1),
+            ME.has(Zone::Graveyard, names::ISLAND, 1),
             ME.has(Zone::Graveyard, props::VANILLA.card, 1),
             ME.has(Zone::Graveyard, props::ARTIFACT.card, 1),
             ME.has(Zone::Graveyard, names::FOREST, 1),
             THEM.has(Zone::Hand, names::ISLAND, 1),
             THEM.controls(props::FLIER.card, 1),
+            CAST,
+            Resolve,
+            Resolve,
+            Resolve,
+            ME.token_pt("The Atropal", 4, 4),
         ]),
-    Scenario::new("Veils of Fear and Sandfall Cell lead to the Atropal and let Acererak stay")
+    Scenario::new("Veils of Fear and Sandfall Cell let each player pay or lose life")
         .battlefield(P0, &[names::SWAMP; 15])
-        .battlefield(P1, &[props::VANILLA.card, names::BLOOD_ARTIST])
+        .battlefield(P1, &[props::VANILLA.card, props::FLIER.card])
         .hand(P0, &[ACERERAK, names::ISLAND])
         .hand(P1, &[names::ISLAND])
         .library(P0, &[names::ISLAND; 3])
-        .interaction(&[ACERERAK, names::BLOOD_ARTIST])
+        .interaction(&[ACERERAK])
         .actions(&[
             CAST,
             Resolve,
@@ -119,14 +205,17 @@ pub const TOMB: &[Scenario] = &[
             Resolve,
             choose("Veils of Fear"),
             Resolve,
-            ME.no(),
+            ME.yes(),
+            ME.picks(names::ISLAND),
             THEM.no(),
             CAST,
             Resolve,
             Resolve,
             Resolve,
             ME.no(),
-            THEM.no(),
+            THEM.yes(),
+            THEM.picks(props::VANILLA.card),
+            THEM.has(Zone::Graveyard, props::VANILLA.card, 1),
             CAST,
             Resolve,
             Resolve,
@@ -135,8 +224,8 @@ pub const TOMB: &[Scenario] = &[
             Resolve,
             ME.controls("The Atropal", 1),
             ME.controls(ACERERAK, 1),
-            ME.life(15),
-            THEM.life(15),
+            ME.life(17),
+            THEM.life(17),
         ]),
 ];
 
@@ -197,6 +286,7 @@ pub const MINE: &[Scenario] = &[
         .battlefield(P1, &[props::VANILLA.card, props::FLIER.card])
         .hand(P0, &[ACERERAK, names::MOTHER_OF_RUNES])
         .library(P0, &[names::ISLAND; 4])
+        .library(P1, &[names::ISLAND; 3])
         .interaction(&[ACERERAK, names::MOTHER_OF_RUNES])
         .actions(&[
             CAST,
@@ -221,6 +311,13 @@ pub const MINE: &[Scenario] = &[
             ME.casts(names::MOTHER_OF_RUNES),
             Resolve,
             ME.controls(names::MOTHER_OF_RUNES, 1),
+            advance_to(2, TurnStep::PrecombatMain),
+            THEM.pt(props::VANILLA.card, -2, 1),
+            advance_to(2, TurnStep::BeginningOfCombat),
+            THEM.passes(),
+            THEM.done_attacking(),
+            advance_to(3, TurnStep::PrecombatMain),
+            THEM.pt(props::VANILLA.card, 2, 1),
         ]),
     Scenario::new("Dark Pool drains the opponent before Temple of Dumathoin draws a card")
         .battlefield(P0, &[names::SWAMP; 12])
@@ -279,6 +376,7 @@ pub const MAD_MAGE: &[Scenario] = &[
         .battlefield(P1, &[props::VANILLA.card])
         .hand(P0, &[ACERERAK, names::MOTHER_OF_RUNES])
         .library(P0, &[names::PLAINS; 4])
+        .library(P1, &[names::ISLAND; 3])
         .interaction(&[ACERERAK, names::MOTHER_OF_RUNES])
         .actions(&[
             CAST,
@@ -311,6 +409,10 @@ pub const MAD_MAGE: &[Scenario] = &[
             ME.casts(names::MOTHER_OF_RUNES),
             Resolve,
             ME.controls(names::MOTHER_OF_RUNES, 1),
+            advance_to(2, TurnStep::BeginningOfCombat),
+            THEM.passes(),
+            THEM.done_attacking(),
+            advance_to(3, TurnStep::PrecombatMain),
             ME.plays(names::PLAINS),
             ME.controls(names::PLAINS, 1),
         ]),
@@ -321,6 +423,7 @@ pub const MAD_MAGE: &[Scenario] = &[
         .library(
             P0,
             &[
+                names::ISLAND,
                 names::PLAINS,
                 names::ISLAND,
                 props::VANILLA.card,
@@ -328,6 +431,7 @@ pub const MAD_MAGE: &[Scenario] = &[
                 names::ISLAND,
             ],
         )
+        .library(P1, &[names::ISLAND; 3])
         .interaction(&[ACERERAK])
         .actions(&[
             CAST,
@@ -346,6 +450,11 @@ pub const MAD_MAGE: &[Scenario] = &[
             choose("Twisted Caverns"),
             ME.targets(props::VANILLA.card),
             Resolve,
+            advance_to(2, TurnStep::BeginningOfCombat),
+            THEM.passes(),
+            THEM.deciding(DecisionKind::Attacker, 2),
+            THEM.done_attacking(),
+            advance_to(3, TurnStep::PrecombatMain),
             CAST,
             Resolve,
             Resolve,
@@ -379,6 +488,81 @@ pub const MAD_MAGE: &[Scenario] = &[
             Resolve,
             ME.controls("Skeleton Token", 2),
             ME.controls(props::VANILLA.card, 1),
-            ME.has(Zone::Hand, names::ISLAND, 2),
+            ME.has(Zone::Hand, names::ISLAND, 3),
         ]),
 ];
+
+const ADVENTURER: &str = names::CAVES_OF_CHAOS_ADVENTURER;
+
+pub const CAVES: &[Scenario] = &[Scenario::new(
+    "Taking the initiative finishes Lost Mine and lets Caves of Chaos Adventurer cast for free",
+)
+.interaction(&[ACERERAK])
+.battlefield(
+    P0,
+    &[
+        names::SWAMP,
+        names::SWAMP,
+        names::SWAMP,
+        names::SWAMP,
+        names::SWAMP,
+        names::SWAMP,
+        names::SWAMP,
+        names::SWAMP,
+        names::SWAMP,
+        names::MOUNTAIN,
+        names::MOUNTAIN,
+        names::MOUNTAIN,
+        names::MOUNTAIN,
+    ],
+)
+.hand(P0, &[ACERERAK, ADVENTURER])
+.library(
+    P0,
+    &[
+        names::ISLAND,
+        names::FOREST,
+        props::SORCERY.card,
+        props::SORCERY.card,
+        props::SORCERY.card,
+    ],
+)
+.library(P1, &[names::ISLAND; 4])
+.actions(&[
+    CAST,
+    Resolve,
+    Resolve,
+    choose(names::LOST_MINE_OF_PHANDELVER),
+    Resolve,
+    ME.done_picking(),
+    CAST,
+    Resolve,
+    Resolve,
+    choose("Mine Tunnels"),
+    Resolve,
+    CAST,
+    Resolve,
+    Resolve,
+    choose("Dark Pool"),
+    Resolve,
+    ME.casts(ADVENTURER),
+    Resolve,
+    Resolve,
+    Resolve,
+    Resolve,
+    ME.has(Zone::Hand, names::ISLAND, 1),
+    advance_to(3, TurnStep::Upkeep),
+    Resolve,
+    Resolve,
+    ME.picks_up_to(names::FOREST),
+    advance_to(3, TurnStep::BeginningOfCombat),
+    ME.passes(),
+    ME.attacks_with(ADVENTURER),
+    Resolve,
+    ME.has(Zone::Exile, props::SORCERY.card, 1),
+    advance_to(3, TurnStep::PostcombatMain),
+    ME.casts(props::SORCERY.card),
+    ME.targets(ADVENTURER),
+    Resolve,
+    ME.life(24),
+])];
