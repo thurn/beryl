@@ -2178,6 +2178,7 @@ shared-verbs-scry
 shared-verbs-scry-theirs
 shatter/allows-its-target-to-regenerate
 shatter/allows-its-target-to-regenerate-0
+shattering-spree/replicate-pays-the-replicate-cost-and-retargets-its-copy-0
 sheoldreds-edict/nontoken-mode-against-phantasmal-image
 sheoldreds-edict/opponent-chooses-a-nontoken-creature-to-sacrifice
 sheoldreds-edict/opponent-chooses-a-nontoken-creature-to-sacrifice-0
@@ -3082,3 +3083,4 @@ worldgorger-dragon/leaves-before-it-can-exile-anything
 worldgorger-dragon/permanents-with-static-abilities-come-back-together
 worldgorger-dragon/permanents-with-static-abilities-come-back-together-ask-2
 worldgorger-dragon/returns-an-aura-attached-to-a-creature-already-there
+wrath-of-the-skies/paying-all-the-energy-from-x-2-sweeps-up-to-mana-value-2-ask-2
