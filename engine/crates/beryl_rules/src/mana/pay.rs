@@ -6,23 +6,25 @@ use beryl_kernel::{Number as _, UnsignedNumber};
 
 use crate::bitboard::Bitboard;
 use crate::card::{
-    Ability, AbilityIx, CostAction, FaceAbility, FaceIx, Hybrid, INTRINSIC_MANA, ManaColor,
-    ManaCost, ObjectAbility, Types,
+    AbilityIx, CostAction, Hybrid, INTRINSIC_MANA, ManaColor, ManaCost, ObjectAbility, Types,
 };
 use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
 use crate::layout::{Layout, Queue, Table};
 use crate::replacement::event::{self, Sink};
 use crate::state::{AbilityRef, PendingTrigger, State, TriggeredAbility, Zone, ZoneKey};
-use crate::table::{Capability, GameTable, is_instant_mana, is_sacrificed, is_simple};
+use crate::table::{Capability, GameTable, is_sacrificed};
 use beryl_kernel::reference::Permanent;
 
 use super::KINDS;
 use super::colors;
 use super::remembered::{self, Paying};
 use super::solver::{Plan, PlanRef, lowest_kind, spent_by_class};
-use super::sources::{Class, Sources, allowed};
+use super::sources::{Class, Sources};
 use super::units::fixed_units;
+
+mod printed;
+use printed::{granted_mana, lent_mana, makes_now, merged_mana};
 
 /// Pays `cost` by `plan`: activates the mana abilities of its sources and spends their mana.
 ///
@@ -676,11 +678,17 @@ fn activate_as<L: Layout, const RESTRICTED: bool>(
         .map(|ability| s.ability_words(slot, ability));
     let tapped = ability.cost().does(CostAction::Tap);
     let has_changes = tapped && t.can(Capability::ManaChanges) && s.has_mana_changes();
-    let (multiplier, extra) = if has_changes {
+    let (multiplier, extra, replacement) = if has_changes {
         let changes = super::changes::matching(s, t, slot)?;
-        (changes.multiplier, changes.add_for_single_color(color)?)
+        let replacement = changes.replacement(u64::from(ability.produces().amount));
+        let produced = replacement.map_or(color, |mana| ManaColor::ALL[lowest_kind(mana.colors)]);
+        (
+            changes.multiplier,
+            changes.add_for_single_color(produced)?,
+            replacement,
+        )
     } else {
-        (1, [0; KINDS])
+        (1, [0; KINDS], None)
     };
     if tapped {
         event::set_tapped(s, t, sink, permanent, true)?;
@@ -706,7 +714,17 @@ fn activate_as<L: Layout, const RESTRICTED: bool>(
         },
         ..PendingTrigger::default()
     };
-    if multiplier > 1 {
+    if let Some(mana) = replacement {
+        crate::coverage::hit(ability);
+        let added = s.add_mana(
+            controller,
+            Some(source),
+            ManaColor::ALL[lowest_kind(mana.colors)],
+            L::Mana::from(mana.amount),
+        )?;
+        sink.note_from(Some(source), added);
+        crate::interpret::after_mana(s, t, sink, activation(), ability, words)?;
+    } else if multiplier > 1 {
         crate::interpret::mana_ability_multiplied(
             s, t, sink, activation, ability, color, multiplier, words,
         )?;
@@ -717,83 +735,4 @@ fn activate_as<L: Layout, const RESTRICTED: bool>(
         super::changes::add_extra(s, sink, permanent, controller, extra)?;
     }
     Ok(())
-}
-
-/// The card, face, index and ability of `ability`, an ability of a card under the merged
-/// permanent in `slot` ([`ObjectAbility::Merged`]), if it is a mana ability that makes
-/// `color` now. Out of line: only a game with a card that merges has one.
-#[cold]
-#[inline(never)]
-fn merged_mana<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    slot: L::Slot,
-    ability: ObjectAbility,
-    color: ManaColor,
-) -> Option<(L::Card, FaceIx, TriggeredAbility, &'static Ability)> {
-    let (card, face, i, a) = s.merged_ability(t, slot, ability)?;
-    makes_now(s, t, slot, ability, a, color).then_some((card, face, TriggeredAbility::own(i), a))
-}
-
-/// The card, face, ability reference and ability of a granted mana ability that makes `color`.
-#[cold]
-#[inline(never)]
-fn granted_mana<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    slot: L::Slot,
-    ability: ObjectAbility,
-    k: u8,
-    a: &'static Ability,
-    color: ManaColor,
-) -> Option<(L::Card, FaceIx, TriggeredAbility, &'static Ability)> {
-    makes_now(s, t, slot, ability, a, color).then(|| {
-        let (_, row) = s.granted_row(slot, k)?;
-        Some((
-            row.card,
-            FaceIx::FRONT,
-            TriggeredAbility::of(FaceAbility::Grant(row.grant)),
-            a,
-        ))
-    })?
-}
-
-/// The card, face, ability reference and ability of a mana ability lent to the permanent in
-/// `slot` from another card ([`ObjectAbility::Lent`]) that makes `color`. Its activation names
-/// the lending card's own ability, as a merged permanent's does.
-#[cold]
-#[inline(never)]
-fn lent_mana<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    slot: L::Slot,
-    ability: ObjectAbility,
-    color: ManaColor,
-) -> Option<(L::Card, FaceIx, TriggeredAbility, &'static Ability)> {
-    let (card, face, i, a) = s.lent_ability(t, slot, ability)?;
-    makes_now(s, t, slot, ability, a, color).then_some((card, face, TriggeredAbility::own(i), a))
-}
-
-/// Whether `a`, an unrestricted mana ability of the permanent in `slot`, makes `color` and its
-/// controller may activate it now ([`allowed`]).
-fn makes_now<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    slot: L::Slot,
-    ability: ObjectAbility,
-    a: &Ability,
-    color: ManaColor,
-) -> bool {
-    if !(is_simple(a) || is_sacrificed(a) || is_instant_mana(a)) {
-        return false;
-    }
-    let made = a.produces();
-    let words = || s.ability_words(slot, ability);
-    let makes_color = made.includes(color)
-        || (made == crate::card::ManaSet::NONE
-            && crate::table::has_dynamic_kinds(a)
-            && super::changes::dynamic_kinds(s, t, slot, a, &words()) & (1 << color.index()) != 0);
-    makes_color
-        && ((a.only_if_you_control().is_none() && a.condition().is_none())
-            || allowed(s, t, slot, a, s.controller(slot), words))
 }

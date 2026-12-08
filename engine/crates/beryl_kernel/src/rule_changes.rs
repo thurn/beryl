@@ -239,6 +239,8 @@ pub enum RuleKind {
     CantCastFromZone,
     /// Matching cards can't enter the battlefield from particular zones (see CR 101.2).
     CantEnterFromZone,
+    /// Per-turn spell limits for affected players.
+    SpellCap,
 }
 
 impl RuleKind {
@@ -246,7 +248,7 @@ impl RuleKind {
         self as usize
     }
 
-    const COUNT: usize = Self::CantEnterFromZone as usize + 1;
+    const COUNT: usize = Self::SpellCap as usize + 1;
 
     /// The kind of change `rule` is, or the part of it no code reads.
     #[allow(
@@ -282,6 +284,15 @@ impl RuleKind {
             (Governed::EnterFromZone { from, .. }, When::Never) if !from.is_empty() => {
                 for_players(RuleKind::CantEnterFromZone)
             }
+            (Governed::SpellCap { spells, limit }, When::Never) => match spells {
+                Filter::Any => for_players(RuleKind::SpellCap),
+                Filter::Not(&Filter::Types(types))
+                    if types == beryl_card::Types::CREATURE && limit <= 1 =>
+                {
+                    for_players(RuleKind::SpellCap)
+                }
+                _ => Err(Unchecked::Filter),
+            },
             (Governed::CastSpells(filter), when) => of_casting(filter, when, supported_players),
             (
                 Governed::SpellCosts { spells, .. } | Governed::AlternativeCost { spells, .. },
@@ -418,6 +429,7 @@ impl RuleKind {
                 | Governed::CastNamed(_)
                 | Governed::CastFromZone { .. }
                 | Governed::EnterFromZone { .. }
+                | Governed::SpellCap { .. }
                 | Governed::Counter(_)
                 | Governed::SpellCosts { .. }
                 | Governed::AlternativeCost { .. }
@@ -445,6 +457,7 @@ impl RuleKind {
                 | RuleKind::CantActivateFiltered
                 | RuleKind::CantActivateMana
                 | RuleKind::CantCastNamed
+                | RuleKind::SpellCap
                 | RuleKind::SpellsCantBeCountered
                 | RuleKind::CantCastFromZone
                 | RuleKind::CantEnterFromZone
@@ -580,6 +593,10 @@ impl RuleChanges {
         self.list.push(rule);
         self.conditions.push(None);
         self.of_kind[kind.index()] = self.of_kind[kind.index()].with(id);
+        if kind == RuleKind::SpellCap {
+            let cant_cast = &mut self.of_kind[RuleKind::CantCast.index()];
+            *cant_cast = cant_cast.with(id);
+        }
         if kind == RuleKind::SpellsCantBeCountered {
             let counter = &mut self.of_kind[RuleKind::CantBeCountered.index()];
             *counter = counter.with(id);

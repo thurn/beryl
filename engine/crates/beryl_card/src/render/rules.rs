@@ -25,6 +25,18 @@ impl Ctx {
             "they"
         };
         let what = match rule.what {
+            Governed::SpellCap { spells, limit } => {
+                let noun = self.noun(spells, Kind::Spell);
+                let name = if limit == 1 {
+                    noun.singular(Kind::Spell)
+                } else {
+                    noun.plural(Kind::Spell)
+                };
+                return format!(
+                    "{who} can't cast more than {} {name} each turn",
+                    number(limit)
+                );
+            }
             Governed::CastSpells(filter) => {
                 let spells = self.noun(filter, Kind::Spell).plural(Kind::Spell);
                 if rule.players == Players::EachPlayer
@@ -284,7 +296,8 @@ impl Ctx {
                     super::words::mana_text(cost)
                 )
             }
-            Governed::CastSpells(_)
+            Governed::SpellCap { .. }
+            | Governed::CastSpells(_)
             | Governed::CastNamed(_)
             | Governed::CastFromZone { .. }
             | Governed::EnterFromZone { .. }
@@ -314,6 +327,12 @@ impl Ctx {
         players: Players,
         who: &str,
     ) -> String {
+        if matches!(change, SpellCost::MoreBy(&Amount::SpellsCast(Players::You)))
+            && spells == Filter::Any
+            && players == Players::EachPlayer
+        {
+            return "each spell a player casts costs {1} more to cast for each other spell that player has cast this turn".to_owned();
+        }
         let cast = match players {
             Players::EachPlayer => String::new(),
             Players::You => "you cast".to_owned(),
@@ -343,6 +362,13 @@ impl Ctx {
             }
             SpellCost::Less(n) => {
                 format!("{} cost {{{n}}} less to cast", noun.plural(Kind::Spell))
+            }
+            SpellCost::MoreBy(amount) => {
+                let amount = self.amount(*amount);
+                format!(
+                    "{} cost {{X}} more to cast, where X is {amount}",
+                    noun.plural(Kind::Spell)
+                )
             }
             SpellCost::LessBy(amount) => {
                 let less = self.less_by(*amount, "cast");
@@ -406,6 +432,10 @@ impl Ctx {
         match change {
             SpellCost::More(n) => format!("this spell costs {{{n}}} more to cast"),
             SpellCost::Less(n) => format!("this spell costs {{{n}}} less to cast"),
+            SpellCost::MoreBy(amount) => {
+                let amount = self.amount(*amount);
+                format!("this spell costs {{X}} more to cast, where X is {amount}")
+            }
             SpellCost::LessBy(amount) => {
                 format!("this spell costs {}", self.less_by(*amount, "cast"))
             }

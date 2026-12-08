@@ -102,6 +102,9 @@ pub struct AbilityFacts {
     /// mana ability a payment taps from a land's text.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub changes_land_types: bool,
+    /// Mana that replaces the original product of a land's tap ability.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replaces_land_mana: Option<ManaFacts>,
     /// A replacement effect that may have its permanent enter as a copy of a permanent its
     /// controller chooses (`Rewrite::EnterAsCopy`): Beryl asks one pick of the permanent, or
     /// none, where an oracle may ask whether to copy first.
@@ -402,6 +405,12 @@ fn ability_facts(index: String, ability: &Ability) -> AbilityFacts {
                 _ => false,
             })
         }),
+        replaces_land_mana: match ability.changes_mana() {
+            Some(beryl_card::ManaChange::ReplaceIfAtLeast { replacement, .. }) => {
+                Some(mana_facts(*replacement))
+            }
+            _ => None,
+        },
         enters_as_copy: ability
             .replacement()
             .is_some_and(|r| matches!(r.rewrite, beryl_card::Rewrite::EnterAsCopy { .. })),

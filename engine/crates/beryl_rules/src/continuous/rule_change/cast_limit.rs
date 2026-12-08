@@ -4,13 +4,13 @@
 
 use std::cell::Cell;
 
-use beryl_card::{Amount, Types};
+use beryl_card::{Amount, Governed, Types};
 
 use crate::card::Face;
 use crate::filter::Filter;
 use crate::ids::Seat;
-use crate::layout::Layout;
-use crate::state::{RuleKind, State};
+use crate::layout::{Layout, UnsignedNumber as _};
+use crate::state::{Count, RuleKind, State, TurnFlag};
 use crate::table::GameTable;
 
 use super::{accepts, spells_of};
@@ -77,9 +77,20 @@ pub(crate) fn prohibits_cast_at_x<L: Layout>(
         return true;
     }
     let lands = || probe.lands(s, player);
-    rules
-        .iter()
-        .any(|id| prohibits_face(spells_of(t.rule(id)), face, x, &lands))
+    rules.iter().any(|id| {
+        let rule = t.rule(id);
+        if let Governed::SpellCap { spells, limit } = rule.what {
+            // See CR 601.3: a rule can prohibit beginning to cast the spell.
+            accepts(spells, face, 0)
+                && if spells == Filter::Any {
+                    s.counted(Count::SpellsCast, player).to_u32_saturating() >= u32::from(limit)
+                } else {
+                    limit == 0 || s.turn_flagged(TurnFlag::NoncreatureSpellCast, player)
+                }
+        } else {
+            prohibits_face(spells_of(rule), face, x, &lands)
+        }
+    })
 }
 
 /// A cast restriction combines printed characteristics with the proposed mana value.

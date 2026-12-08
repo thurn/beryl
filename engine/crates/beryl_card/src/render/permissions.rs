@@ -107,6 +107,20 @@ impl Ctx {
                     }
                 }
             },
+            ManaChange::ReplaceIfAtLeast {
+                tapped,
+                min_amount,
+                replacement,
+            } => {
+                let what = self
+                    .noun(tapped, Kind::Permanent)
+                    .indefinite(Kind::Permanent);
+                let quantity = super::words::number(min_amount);
+                let mana = super::words::mana_set(replacement);
+                format!(
+                    "if {what} is tapped for {quantity} or more mana, it produces {mana} instead of any other type and amount"
+                )
+            }
             ManaChange::Multiplies { tapped, by } => {
                 let what = self
                     .noun(tapped, Kind::Permanent)

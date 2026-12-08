@@ -42,6 +42,8 @@ pub static GOADED: RuleChange = RuleChange {
 pub enum Governed {
     /// Casting the spells a filter accepts, read of each spell's own characteristics.
     CastSpells(Filter),
+    /// Each affected player may cast at most `limit` matching spells per turn.
+    SpellCap { spells: Filter, limit: u8 },
     /// Casting the spells with the card name the permanent with the ability chose as it
     /// entered, as Meddling Mage's "Spells with the chosen name can't be cast." and
     /// Nevermore's say ([CR 601.3]): "A player can begin to cast a spell only if a rule or
@@ -285,6 +287,7 @@ impl Governed {
                 creatures: objects, ..
             } => Some(objects),
             Governed::CastSpells(_)
+            | Governed::SpellCap { .. }
             | Governed::CastNamed(_)
             | Governed::CastFromZone { .. }
             | Governed::EnterFromZone { .. }
@@ -311,6 +314,8 @@ impl Governed {
 pub enum SpellCost {
     /// "Cost {N} more to cast": a cost increase of N generic mana.
     More(u8),
+    /// Raises the generic cost by the amount evaluated as the total cost is determined.
+    MoreBy(&'static Amount),
     /// "Cost {N} less to cast": a cost reduction, which reduces only generic mana and never
     /// below none ([CR 601.2f]): "If the mana component of the total cost is reduced to
     /// nothing by cost reduction effects, it is considered to be {0}. It can't be reduced to
@@ -500,6 +505,15 @@ impl RuleChange {
     #[allow(clippy::too_many_lines)] // One arm per rule a card may change.
     pub fn words(&self) -> String {
         match (self.what, self.when) {
+            (
+                Governed::SpellCap {
+                    spells: filter,
+                    limit,
+                },
+                _,
+            ) => {
+                format!("casting at most {limit} {} each turn", spells(filter))
+            }
             (Governed::CastSpells(filter), When::OnlyAsSorcery) => {
                 format!(
                     "casting {} only when they could cast a sorcery",
@@ -605,6 +619,7 @@ fn cost_words(spells: &str, change: SpellCost) -> String {
     match change {
         SpellCost::More(n) => format!("paying {n} more for {spells}"),
         SpellCost::Less(n) => format!("paying {n} less for {spells}"),
+        SpellCost::MoreBy(_) => format!("paying more for {spells} by a count"),
         SpellCost::LessBy(_) => format!("paying less for {spells} by a count"),
         SpellCost::AtLeast(n) => format!("paying at least {n} for {spells}"),
     }
@@ -658,6 +673,7 @@ fn combat_words(what: Governed) -> String {
             format!("attacked only by creatures whose controller pays {cost:?} for each")
         }
         Governed::CastSpells(_)
+        | Governed::SpellCap { .. }
         | Governed::CastNamed(_)
         | Governed::CastFromZone { .. }
         | Governed::EnterFromZone { .. }

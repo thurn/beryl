@@ -26,7 +26,7 @@ pub(super) fn of_combat(rule: &RuleChange) -> Result<RuleKind, Unchecked> {
             for_controller(rule, RuleKind::MustBlock)
         }
         // Of the creature with the ability, or of the creature an effect names as it
-        // resolves: the card table refuses a static ability about another ([`super::named_by`]).
+        // resolves: the card table refuses a static ability about another ([`super::registration::named_by`]).
         Governed::MustBeBlocked(_) => for_controller(rule, RuleKind::MustBeBlocked),
         Governed::BlockedByAtLeast { .. } => for_controller(rule, RuleKind::BlockedByAtLeast),
         Governed::BlocksOnly { attackers, .. } => {
@@ -36,7 +36,7 @@ pub(super) fn of_combat(rule: &RuleChange) -> Result<RuleKind, Unchecked> {
             for_controller(rule, RuleKind::BlocksOnly)
         }
         Governed::MustAttack(Objects::This) => for_controller(rule, RuleKind::MustAttack),
-        // Of the creature an effect goads, never of a static ability's ([`super::named_by`]).
+        // Of the creature an effect goads, never of a static ability's ([`super::registration::named_by`]).
         Governed::Goaded => for_controller(rule, RuleKind::Goaded),
         Governed::Alone {
             attack,
@@ -61,6 +61,7 @@ pub(super) fn of_combat(rule: &RuleChange) -> Result<RuleKind, Unchecked> {
         | Governed::CastSpells(_)
         | Governed::CastFromZone { .. }
         | Governed::EnterFromZone { .. }
+        | Governed::SpellCap { .. }
         | Governed::CastNamed(_)
         | Governed::TakeStep(_)
         | Governed::ActivateLoyaltyAbilities(_)

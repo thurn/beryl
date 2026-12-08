@@ -1829,8 +1829,16 @@ public final class BerylForgeHarness {
             for (Card card : sources) {
                 List<Map.Entry<SpellAbility, String>> options = manaOptions(card);
                 Map.Entry<SpellAbility, String> pick = options.get(0);
-                if (made.containsKey(card)) {
-                    pick = recorded(card, options, made.get(card));
+                JsonObject recorded = made.get(card);
+                boolean printedTap = recorded != null && recorded.has("printed_tap");
+                if (printedTap) {
+                    // Replay the printed ability. Forge applies the live mana replacement.
+                    pick = options.stream()
+                            .filter(option -> option.getKey().getPayCosts().hasSpecificCostType(CostTap.class))
+                            .findFirst()
+                            .orElseThrow(() -> new StepFailed("Forge has no printed tap ability on " + card));
+                } else if (recorded != null) {
+                    pick = recorded(card, options, recorded);
                 } else {
                     for (Map.Entry<SpellAbility, String> option : options) {
                         if (needs(paying, option.getValue(), modeMana)) {
@@ -1843,7 +1851,7 @@ public final class BerylForgeHarness {
                 // The ability keeps the player last offered it, who gets its mana.
                 mana.setActivatingPlayer(player);
                 forge.game.spellability.AbilityManaPart part = mana.getManaPart();
-                if (part.isComboMana() || made.containsKey(card) && part.isAnyMana()) {
+                if (part.isComboMana() || recorded != null && !printedTap && part.isAnyMana()) {
                     // Forge offers mana of any color only in the colors of the express choice.
                     part.setExpressChoice(pick.getValue());
                 }

@@ -98,7 +98,8 @@ impl Ability {
                         crate::continuous::Tapped::A(filter) | crate::continuous::Tapped::Your(filter),
                     ..
                 }
-                | crate::continuous::ManaChange::Multiplies { tapped: filter, .. } => {
+                | crate::continuous::ManaChange::Multiplies { tapped: filter, .. }
+                | crate::continuous::ManaChange::ReplaceIfAtLeast { tapped: filter, .. } => {
                     filter.walk(visit);
                 }
                 crate::continuous::ManaChange::Adds {
@@ -162,7 +163,9 @@ impl Ability {
             match &rule.what {
                 Governed::SpellCosts { spells, change } => {
                     spells.walk(visit);
-                    if let crate::SpellCost::LessBy(amount) = change {
+                    if let crate::SpellCost::LessBy(amount) | crate::SpellCost::MoreBy(amount) =
+                        change
+                    {
                         amount.walk(visit);
                     }
                 }
@@ -171,6 +174,7 @@ impl Ability {
                 | Governed::EnterFromZone {
                     objects: filter, ..
                 }
+                | Governed::SpellCap { spells: filter, .. }
                 | Governed::SpendAsAnyColor(filter)
                 | Governed::AlternativeCost { spells: filter, .. } => {
                     filter.walk(visit);

@@ -17,7 +17,7 @@ use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
 use crate::state::{Payload, State};
 use crate::table::{Capability, GameTable, is_hand_mana};
-use beryl_card::{Added, Behavior, ManaChange, Tapped, Words};
+use beryl_card::{Added, Behavior, ManaChange, ManaSet, Tapped, Words};
 
 use super::{UNITS, controls, reference_pays, spendable};
 use crate::mana::Paying;
@@ -193,10 +193,10 @@ fn activations<L: Layout>(
             || (d.types.intersects(Types::CREATURE)
                 && o.is_summoning_sick()
                 && !d.keywords.contains(Keywords::HASTE)));
-        let (extra_terms, type_produced, multiplier) = if can_tap {
+        let (extra_terms, type_produced, multiplier, replacements) = if can_tap {
             live_mana_changes(s, t, slot)?
         } else {
-            (Vec::new(), 0, 1)
+            (Vec::new(), 0, 1, Vec::new())
         };
         let intrinsic = if can_tap {
             s.intrinsic_mana(t, slot)
@@ -236,6 +236,7 @@ fn activations<L: Layout>(
                 &extra_terms,
                 type_produced,
                 multiplier,
+                &replacements,
                 words,
             )?);
         }
@@ -246,13 +247,10 @@ fn activations<L: Layout>(
     Some(permanents)
 }
 
-pub(super) type ReferenceChanges = (Vec<(u8, u8, bool)>, u8, u8);
+pub(super) type ReferenceChanges = (Vec<(u8, u8, bool)>, u8, u8, Vec<(u8, ManaSet)>);
 
-/// Reads live mana-changing continuous effects from the Effects store and permanent
-/// `AbilityKind::ManaChange` abilities from the battlefield (independent of `mana::changes` and
-/// `mana::rich`), returning `(fixed_extra_terms, type_produced_count, multiplier)` when `slot`
-/// is tapped for mana. Returns `None` if the count of same-type additions or the product of
-/// multipliers exceeds the reference's byte representation.
+/// Reads fixed additions, same-type additions, multipliers, and replacements independently
+/// of the engine's solver. Counts beyond the reference's byte representation are skipped.
 #[allow(
     clippy::disallowed_methods,
     reason = "reads the source card's printed face to look up the ChangeMana instruction data"
@@ -265,6 +263,8 @@ pub(super) fn live_mana_changes<L: Layout>(
     let mut terms = Vec::new();
     let mut type_produced = 0u8;
     let mut multiplier = 1u8;
+    let mut replacements = Vec::new();
+    let is_land = s.derived(slot).types.intersects(Types::LAND);
     let tapped_controller = s.controller(slot);
     let mut record = |added: Added| {
         match added {
@@ -305,7 +305,16 @@ pub(super) fn live_mana_changes<L: Layout>(
             {
                 multiplier = multiplier.checked_mul(by)?;
             }
-            ManaChange::Adds { .. } | ManaChange::Multiplies { .. } => {}
+            ManaChange::ReplaceIfAtLeast {
+                tapped,
+                min_amount,
+                replacement,
+            } if is_land && tapped.matches(s, t, slot, effect.controller, &words) => {
+                replacements.push((min_amount, replacement));
+            }
+            ManaChange::Adds { .. }
+            | ManaChange::Multiplies { .. }
+            | ManaChange::ReplaceIfAtLeast { .. } => {}
         }
     }
     for &source_slot in s.battlefield() {
@@ -333,6 +342,16 @@ pub(super) fn live_mana_changes<L: Layout>(
                         record(added)?;
                     }
                 }
+                ManaChange::ReplaceIfAtLeast {
+                    tapped,
+                    min_amount,
+                    replacement,
+                } => {
+                    let words = s.words_of(source_slot);
+                    if is_land && tapped.matches(s, t, slot, source_controller, &words) {
+                        replacements.push((min_amount, replacement));
+                    }
+                }
                 ManaChange::Multiplies { tapped, by } => {
                     let words = s.words_of(source_slot);
                     if tapped_controller == source_controller
@@ -344,11 +363,10 @@ pub(super) fn live_mana_changes<L: Layout>(
             }
         }
     }
-    Some((terms, type_produced, multiplier))
+    Some((terms, type_produced, multiplier, replacements))
 }
 
-/// The activation of a mana ability on `slot`, read from its cost and product: `None` for a cost
-/// with a part besides {T} and sacrificing its source.
+/// Reads an activation with only a tap or self-sacrifice cost.
 #[allow(clippy::too_many_lines, clippy::too_many_arguments)]
 pub(super) fn activation_on<L: Layout>(
     s: &State<L>,
@@ -358,6 +376,7 @@ pub(super) fn activation_on<L: Layout>(
     extra_terms: &[(u8, u8, bool)],
     type_produced: u8,
     multiplier: u8,
+    replacements: &[(u8, ManaSet)],
     words: Words,
 ) -> Option<Activation> {
     let tapped = a.cost().does(CostAction::Tap);
@@ -378,6 +397,7 @@ pub(super) fn activation_on<L: Layout>(
         (&[][..], 0, 1)
     };
     let mut own_terms = Vec::new();
+    let mut base_amount = 0u64;
     for term in a.product() {
         let n = if let Amount::Fixed(n) = term.amount {
             n
@@ -397,6 +417,7 @@ pub(super) fn activation_on<L: Layout>(
         if kinds == 0 {
             continue;
         }
+        base_amount += u64::from(n);
         if multiplier > 1 && !term.uniform && !kinds.is_power_of_two() && n > 1 {
             for _ in 0..n {
                 own_terms.push((kinds, multiplier, true));
@@ -406,6 +427,14 @@ pub(super) fn activation_on<L: Layout>(
             let uniform = term.uniform || (multiplier > 1 && !kinds.is_power_of_two());
             own_terms.push((kinds, scaled, uniform));
         }
+    }
+    if tapped
+        && let Some((_, mana)) = replacements
+            .iter()
+            .find(|(min, _)| base_amount >= u64::from(*min))
+    {
+        own_terms.clear();
+        own_terms.push((mana.colors, mana.amount, false));
     }
     let mut price = a.cost().mana;
     if super::reference_spends_as_any_color(s, t, s.controller(slot), slot) {
@@ -424,9 +453,7 @@ pub(super) fn activation_on<L: Layout>(
             restricted,
         ));
     }
-    // Expand each own-term choice down to concrete single-color units so we know the exact set
-    // of mana types the tapped ability itself produced, then append fixed extras and
-    // `type_produced` units of `produced_mask`.
+    // Expand the product to concrete colors before adding triggered mana.
     let mut makes: Vec<Vec<u8>> = vec![Vec::new()];
     for &(kinds, amount, uniform) in &own_terms {
         let single_kinds: Vec<u8> = (0..6)

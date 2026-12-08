@@ -5,7 +5,7 @@
 
 use beryl_kernel::{Number, UnsignedNumber};
 
-use crate::card::{AbilityIx, INTRINSIC_MANA, ManaColor};
+use crate::card::{AbilityIx, INTRINSIC_MANA, ManaColor, ObjectAbility};
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
@@ -224,6 +224,24 @@ pub(in crate::mana) fn activate_extra_step<L: Layout>(
             .expect("activated mana ability")
     });
     let (card, face) = s.definition(slot).record(t);
+    let follow_up = ability.filter(|a| !a.after_mana().is_empty()).map(|a| {
+        let id = act.ability.expect("a printed mana ability");
+        let index = match id {
+            ObjectAbility::Own(i) | ObjectAbility::Merged(_, i) => i,
+            ObjectAbility::Granted(_) | ObjectAbility::Lent(..) => AbilityIx::new(0),
+        };
+        let trigger = PendingTrigger {
+            of: AbilityRef {
+                source: Some(permanent.into()),
+                controller: player.into(),
+                ability: TriggeredAbility::own(index),
+                card,
+                face,
+            },
+            ..PendingTrigger::default()
+        };
+        (trigger, a, s.ability_words(slot, id))
+    });
     if ability.is_none_or(|a| a.cost().does(crate::card::CostAction::Tap)) {
         event::set_tapped(s, t, sink, permanent, true)?;
     }
@@ -295,7 +313,11 @@ pub(in crate::mana) fn activate_extra_step<L: Layout>(
                     sink.note_from(Some(source), added);
                 }
             }
-            crate::continuous::layers::refresh(s, t, sink)
+            if let Some((trigger, ability, words)) = follow_up {
+                crate::interpret::after_mana(s, t, sink, trigger, ability, Some(words))
+            } else {
+                crate::continuous::layers::refresh(s, t, sink)
+            }
         }
     }
 }

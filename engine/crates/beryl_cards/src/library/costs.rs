@@ -601,3 +601,81 @@ pub const CHANNEL_REDUCTION: &[Scenario] =
                 THEM.has(Zone::Hand, props::VANILLA.card, 1),
             ]),
     ];
+
+/// The first spell costs its printed cost. Two spheres each tax the next spell.
+pub const SPELL_TAX: &[Scenario] =
+    &[
+        Scenario::new("Two spheres each count the caster's earlier spell")
+            .battlefield(P0, &[names::ISLAND; 6])
+            .battlefield(P1, &[names::DAMPING_SPHERE; 2])
+            .hand(P0, &[props::VANILLA.card; 2])
+            .actions(&[
+                ME.casts(props::VANILLA.card),
+                Resolve,
+                ME.tapped(names::ISLAND, 2),
+                ME.casts(props::VANILLA.card),
+                Resolve,
+                ME.tapped(names::ISLAND, 6),
+                ME.controls(props::VANILLA.card, 2),
+            ]),
+    ];
+
+/// The spell cap counts noncreature spells without limiting creature spells.
+pub const SPELL_CAP: &[Scenario] = &[
+    Scenario::new("One noncreature spell does not stop two creature spells")
+        .battlefield(
+            P0,
+            &[
+                names::DEAFENING_SILENCE,
+                names::PLAINS,
+                names::ISLAND,
+                names::ISLAND,
+                names::ISLAND,
+                names::ISLAND,
+            ],
+        )
+        .hand(
+            P0,
+            &[
+                props::ARTIFACT.card,
+                props::VANILLA.card,
+                props::VANILLA.card,
+            ],
+        )
+        .actions(&[
+            ME.casts(props::ARTIFACT.card),
+            Resolve,
+            ME.casts(props::VANILLA.card),
+            Resolve,
+            ME.casts(props::VANILLA.card),
+            Resolve,
+            ME.controls(props::VANILLA.card, 2),
+        ]),
+    Scenario::new("The controller is limited to one noncreature spell")
+        .battlefield(
+            P0,
+            &[names::DEAFENING_SILENCE, names::PLAINS, names::PLAINS],
+        )
+        .hand(
+            P0,
+            &[props::EQUIPMENT.card, props::EQUIPMENT.card, names::ISLAND],
+        )
+        .actions(&[
+            ME.casts(props::EQUIPMENT.card),
+            Resolve,
+            ME.deciding(DecisionKind::Priority, 2),
+        ]),
+    Scenario::new("The controller's opponent is also limited to one noncreature spell")
+        .at(2, P1, TurnStep::PrecombatMain)
+        .battlefield(P0, &[names::DEAFENING_SILENCE])
+        .battlefield(P1, &[names::PLAINS; 2])
+        .hand(
+            P1,
+            &[props::EQUIPMENT.card, props::EQUIPMENT.card, names::ISLAND],
+        )
+        .actions(&[
+            THEM.casts(props::EQUIPMENT.card),
+            Resolve,
+            THEM.deciding(DecisionKind::Priority, 2),
+        ]),
+];

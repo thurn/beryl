@@ -291,6 +291,13 @@ fixed in the same session. Newest first.
   `just card check`; the solver then pays at most one mana from such a land,
   which is safe but not exact.
 
+- **Replacing Ancient Tomb's mana also removed its damage.** The mana solver
+  added the replacement product directly and skipped the rest of the mana
+  ability. The solver and manual activation now resolve the remaining
+  instructions after adding the replacement mana. The Damping Sphere and Wild
+  Growth scenario checks the mana payment and the life total against both
+  oracles.
+
 - **A delayed "whenever a creature enters" ability could trigger on a discarded
   creature card.** The delayed-trigger store is offered every event that has a
   kind, and the trigger matcher's arms for "enters" and "discards"

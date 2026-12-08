@@ -4,9 +4,11 @@
 //!
 //! [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
 
-use beryl_card::{Face, Filter, Governed, ManaCost, SpellCost, Zone};
+use beryl_card::{Amount, Face, Filter, Governed, ManaCost, Players, SpellCost, Zone};
 use beryl_kernel::layout::Layout;
+use beryl_kernel::layout::UnsignedNumber as _;
 use beryl_kernel::rule_changes::{RuleId, RuleKind, Rules};
+use beryl_kernel::trackers::Count;
 
 use super::rule_change::{accepts, in_a_scene, maker_of, merged_rules};
 use crate::filter;
@@ -62,6 +64,7 @@ impl<L: Layout> SpellCosts<L> {
                 overflow: false,
             };
         }
+        let mut spells_cast = None;
         let (merges, lost) = (t.can(Capability::Merges), s.any_abilities_lost());
         for (slot, d) in s.permanents_with_derived() {
             let mut own = s.definition(slot).rules(t);
@@ -78,6 +81,15 @@ impl<L: Layout> SpellCosts<L> {
                 let Governed::SpellCosts { spells, change } = rule.what else {
                     unreachable!("a rule change about what a spell costs");
                 };
+                if spells == Filter::Any
+                    && matches!(change, SpellCost::MoreBy(&Amount::SpellsCast(Players::You)))
+                {
+                    // See CR 601.2f and CR 601.2i: the new spell has yet to become cast.
+                    any.0 += *spells_cast.get_or_insert_with(|| {
+                        u64::from(s.counted(Count::SpellsCast, player).to_u32_saturating())
+                    });
+                    continue;
+                }
                 if len == active.len() {
                     return SpellCosts {
                         any,
@@ -86,8 +98,10 @@ impl<L: Layout> SpellCosts<L> {
                         overflow: true,
                     };
                 }
-                // A reduction by a count still needs the permanent that makes it.
-                if matches!(spells, Filter::Any) && !matches!(change, SpellCost::LessBy(_)) {
+                // Other dynamic amounts still need the permanent that makes the rule.
+                if matches!(spells, Filter::Any)
+                    && !matches!(change, SpellCost::LessBy(_) | SpellCost::MoreBy(_))
+                {
                     add_cost_change(change, 0, &mut any.0, &mut any.1, &mut any.2);
                 } else {
                     active[len] = Some((id, slot));
@@ -172,10 +186,11 @@ impl<L: Layout> SpellCosts<L> {
                 accepts(spells, face, x)
             };
             if applies {
-                let by = if matches!(change, SpellCost::LessBy(_)) {
-                    count_of(s, t, *source, s.derived(*source).controller, change)?
-                } else {
-                    0
+                let by = match change {
+                    SpellCost::LessBy(_) | SpellCost::MoreBy(_) => {
+                        count_of(s, t, *source, s.derived(*source).controller, player, change)?
+                    }
+                    _ => 0,
                 };
                 add_cost_change(change, by, &mut more, &mut less, &mut floor);
             }
@@ -199,7 +214,9 @@ fn last_drop_in_filter(
             let after = accepts(whole, face, x);
             match change {
                 SpellCost::Less(_) | SpellCost::LessBy(_) => (!before && after).then_some(x),
-                SpellCost::More(_) | SpellCost::AtLeast(_) => (before && !after).then_some(x),
+                SpellCost::More(_) | SpellCost::MoreBy(_) | SpellCost::AtLeast(_) => {
+                    (before && !after).then_some(x)
+                }
             }
         }
         Filter::Not(inner) => last_drop_in_filter(*inner, whole, face, change),
@@ -267,31 +284,34 @@ fn has_chosen_name<L: Layout>(
 }
 
 /// Adds a change to the totals of increases, reductions and the greatest floor. `by` is the
-/// value of a [`SpellCost::LessBy`]'s amount, found by the caller.
+/// evaluated dynamic amount, found by the caller.
 #[inline]
 fn add_cost_change(change: SpellCost, by: u32, more: &mut u64, less: &mut u64, floor: &mut u8) {
     // At most one byte per rule per permanent, of which the slot pool has at most 512, and
     // a count of at most `u32::MAX` for each.
     match change {
         SpellCost::More(n) => *more += u64::from(n),
+        SpellCost::MoreBy(_) => *more += u64::from(by),
         SpellCost::Less(n) => *less += u64::from(n),
         SpellCost::LessBy(_) => *less += u64::from(by),
         SpellCost::AtLeast(n) => *floor = (*floor).max(n),
     }
 }
 
-/// The value of a [`SpellCost::LessBy`]'s amount, read for the object in `slot` as "this" and
-/// `player` as "you", or none for any other change.
+/// The dynamic amount, with the object in `slot` as "this". A reduction reads the source's
+/// controller as "you", and a tax reads the spell's caster.
 #[inline]
 fn count_of<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     slot: L::Slot,
-    player: Seat,
+    controller: Seat,
+    caster: Seat,
     change: SpellCost,
 ) -> Result<u32, Full> {
     match change {
-        SpellCost::LessBy(amount) => interpret::amount_for(s, t, slot, player, *amount),
+        SpellCost::LessBy(amount) => interpret::amount_for(s, t, slot, controller, *amount),
+        SpellCost::MoreBy(amount) => interpret::amount_for(s, t, slot, caster, *amount),
         SpellCost::More(_) | SpellCost::Less(_) | SpellCost::AtLeast(_) => Ok(0),
     }
 }
@@ -338,7 +358,7 @@ fn own_changes<L: Layout>(
         }
         #[cfg(debug_assertions)]
         crate::coverage::hit(ability);
-        let by = count_of(s, t, spell, player, change)?;
+        let by = count_of(s, t, spell, player, player, change)?;
         add_cost_change(change, by, more, less, floor);
     }
     Ok(())
@@ -444,7 +464,7 @@ fn changed_cost<L: Layout>(
                 && (spells != Filter::HasChosenName || has_chosen_name(s, t, slot, spell, face))
                 && cost_rule_holds(s, t, slot, id, lost)
             {
-                let by = count_of(s, t, slot, d.controller, change)?;
+                let by = count_of(s, t, slot, d.controller, player, change)?;
                 add_cost_change(change, by, &mut more, &mut less, &mut floor);
             }
         }

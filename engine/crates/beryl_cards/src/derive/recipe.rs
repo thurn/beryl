@@ -488,7 +488,7 @@ fn named_cost_recipes(abilities: &[Ability], recipes: &mut Vec<Recipe>) {
         {
             let extra = match change {
                 SpellCost::More(n) | SpellCost::AtLeast(n) => n,
-                SpellCost::Less(_) | SpellCost::LessBy(_) => 0,
+                SpellCost::Less(_) | SpellCost::LessBy(_) | SpellCost::MoreBy(_) => 0,
             };
             for &player in players(rule.players) {
                 for named in [true, false] {

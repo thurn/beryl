@@ -286,7 +286,7 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
         } else {
             (false, false)
         };
-        let Some(act) = eval_activation(s, t, slot, obj_ability, a, changes, restricted, rider)?
+        let Some(act) = eval_activation(s, t, slot, obj_ability, a, &changes, restricted, rider)?
         else {
             continue;
         };
@@ -337,7 +337,7 @@ fn eval_activation<L: Layout>(
     slot: L::Slot,
     obj_ability: ObjectAbility,
     a: &Ability,
-    changes: super::super::changes::MatchingChanges,
+    changes: &MatchingChanges,
     restricted: bool,
     rider: bool,
 ) -> Result<Option<RichActivation<L::Mana>>, Full> {
@@ -347,7 +347,9 @@ fn eval_activation<L: Layout>(
     let mut terms = [EvaluatedTerm::default(); 8];
     let mut count = 0usize;
     let tapped = a.cost().does(CostAction::Tap);
+    let replaceable = tapped && changes.can_replace();
     let multiplier = if tapped { changes.multiplier } else { 1 };
+    let mut base_amount = 0u64;
     // Read only for an amount or kinds that depend on the game: most mana abilities make fixed
     // mana.
     let words = || s.ability_words(slot, obj_ability);
@@ -369,6 +371,9 @@ fn eval_activation<L: Layout>(
         };
         if kinds == 0 {
             continue;
+        }
+        if replaceable {
+            base_amount = base_amount.saturating_add(amount);
         }
         if multiplier > 1 && !term.uniform && !kinds.is_power_of_two() && amount > 1 {
             for _ in 0..amount {
@@ -399,6 +404,14 @@ fn eval_activation<L: Layout>(
     // An activation that makes no mana contributes no triggered additions (see CR 106.12a).
     if count == 0 {
         return Ok(None);
+    }
+    if replaceable && let Some(mana) = changes.replacement(base_amount) {
+        terms[0] = EvaluatedTerm {
+            kinds: mana.colors,
+            amount: L::Mana::from(mana.amount),
+            uniform: false,
+        };
+        count = 1;
     }
     let own_term_count = count;
     let type_produced = if tapped {

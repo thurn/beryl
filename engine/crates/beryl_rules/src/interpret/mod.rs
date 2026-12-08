@@ -138,15 +138,54 @@ pub(crate) fn mana_ability<L: Layout>(
         return layers::refresh(s, t, sink);
     }
     // A mana ability has no targets (see CR 605.1a). Its body may ask a choice.
-    let activation = activation();
+    resolve_mana(s, t, sink, activation(), ability, words, Some(color))
+}
+
+/// Resolves the remaining instructions after the caller adds the ability's mana.
+#[cold]
+#[inline(never)]
+pub(crate) fn after_mana<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    activation: PendingTrigger<L>,
+    ability: &'static Ability,
+    words: Option<Words>,
+) -> Result<(), Full> {
+    if ability.after_mana().is_empty() {
+        return layers::refresh(s, t, sink);
+    }
+    resolve_mana(s, t, sink, activation, ability, words, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn resolve_mana<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    activation: PendingTrigger<L>,
+    ability: &'static Ability,
+    words: Option<Words>,
+    color: Option<ManaColor>,
+) -> Result<(), Full> {
     let mut resolution = Resolution::of_trigger(&activation, ability);
-    resolution.mana = color;
+    if let Some(color) = color {
+        resolution.mana = color;
+    }
     resolution.direct_words = words;
     if let Some(source) = activation.of.source {
         sink.enter_source(|| source);
     }
     let mut game = Game::new(s, t, sink);
-    let flow = resolve(&mut game, &mut resolution);
+    let flow = if color.is_some() {
+        resolve(&mut game, &mut resolution)
+    } else {
+        let mut run = Run::new(&mut game, &mut resolution);
+        ability
+            .after_mana()
+            .iter()
+            .try_for_each(|effect| run.carry_out(effect))
+    };
     let done = if let Some(question) = resolution.question.take() {
         // An answer is needed by the enclosing transaction, which shares the sink's record
         // with this ability. Unwind back to it the same way a replacement choice does.

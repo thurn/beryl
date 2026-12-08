@@ -738,3 +738,26 @@ pub const OUTLET_MANA: &[Scenario] = &[
             ME.mana(ManaColor::Colorless, 1),
         ]),
 ];
+
+/// Two mana from a land become one, and an Aura can still add mana to the result.
+pub const LAND_MANA_REPLACEMENT: &[Scenario] =
+    &[
+        Scenario::new("Wild Growth adds green after the land makes one colorless")
+            .interaction(&[names::ANCIENT_TOMB, names::WILD_GROWTH])
+            .battlefield(P0, &[names::FOREST, names::ANCIENT_TOMB])
+            .battlefield(P1, &[names::DAMPING_SPHERE])
+            .hand(P0, &[names::WILD_GROWTH, props::GREEN_CREATURE.card])
+            .actions(&[
+                ME.casts(names::WILD_GROWTH),
+                ME.targets(names::ANCIENT_TOMB),
+                Resolve,
+                advance_to(3, TurnStep::PrecombatMain),
+                ME.casts(props::GREEN_CREATURE.card),
+                Resolve,
+                ME.controls(props::GREEN_CREATURE.card, 1),
+                ME.tapped(names::ANCIENT_TOMB, 1),
+                ME.tapped(names::FOREST, 0),
+                ME.mana(ManaColor::Colorless, 0),
+                ME.life(18),
+            ]),
+    ];

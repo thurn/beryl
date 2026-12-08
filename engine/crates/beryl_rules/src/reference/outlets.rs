@@ -128,7 +128,7 @@ fn permanent<L: Layout>(
     let can_tap = !(d.types.intersects(Types::CREATURE)
         && o.is_summoning_sick()
         && !d.keywords.contains(Keywords::HASTE));
-    let (extra_terms, type_produced, multiplier) = live_mana_changes(s, t, slot)?;
+    let (extra_terms, type_produced, multiplier, replacements) = live_mana_changes(s, t, slot)?;
     let mut own_mana = Vec::new();
     let intrinsic = s.intrinsic_mana(t, slot);
     for k in (0..6).map(|k| 1u8 << k).filter(|k| intrinsic & k != 0) {
@@ -163,6 +163,7 @@ fn permanent<L: Layout>(
             &extra_terms,
             type_produced,
             multiplier,
+            &replacements,
             words,
         )?;
         own_mana.push((activation, a.cost().does(CostAction::Tap), sacrifices));

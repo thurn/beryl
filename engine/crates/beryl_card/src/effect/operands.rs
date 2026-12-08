@@ -134,7 +134,8 @@ impl Effect {
                     tapped: crate::Tapped::A(filter) | crate::Tapped::Your(filter),
                     ..
                 }
-                | crate::ManaChange::Multiplies { tapped: filter, .. } => {
+                | crate::ManaChange::Multiplies { tapped: filter, .. }
+                | crate::ManaChange::ReplaceIfAtLeast { tapped: filter, .. } => {
                     Operands::NONE.filter(Some(filter))
                 }
                 crate::ManaChange::Adds {

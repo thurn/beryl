@@ -131,6 +131,7 @@ mod stack_creation;
 mod stacks;
 mod stall;
 mod static_abilities;
+mod stax;
 mod subgames;
 mod surveil;
 mod trackers;

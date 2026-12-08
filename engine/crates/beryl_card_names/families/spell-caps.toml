@@ -1,0 +1,13 @@
+cards = [
+    "Damping Sphere",
+    "Deafening Silence",
+]
+
+# Casting reads the player's spell count. Tap-for-mana replacements route
+# affected sources through the solver's mana product evaluation.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Damping Sphere", "Currency Converter"],
+    [1, "Deafening Silence", "Oust"],
+]

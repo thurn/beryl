@@ -208,6 +208,8 @@ def taps(
             )
         elif cards.mana_choice(name) and (tap := recorded_tap(cards, name, mana)):
             tapped.append(tap)
+        elif name in lands and cards.replaced_mana_source_text(name) is not None:
+            tapped.append({"card": name, "printed_tap": True})
         elif cards.taps_for_one_mana(name) or (
             land_types_change
             and name in lands

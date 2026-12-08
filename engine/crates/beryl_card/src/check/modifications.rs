@@ -2,7 +2,7 @@
 //! effect, and those every continuous effect checks.
 
 use super::{Checked, Malformed, Scope, both};
-use crate::continuous::{Governed, MODIFY_PARTS, Modification, RuleChange, When};
+use crate::continuous::{Governed, MODIFY_PARTS, ManaChange, Modification, RuleChange, SpellCost, When};
 use crate::effect::Objects;
 use crate::filter::Filter;
 use crate::ids::Zone;
@@ -10,6 +10,9 @@ use crate::ids::Zone;
 impl Scope<'_> {
     /// Filters for rules that read a spell on the stack or as a player proposes casting it.
     pub(super) const fn rule_filter(self) -> Checked {
+        if let Some(ManaChange::ReplaceIfAtLeast { tapped, .. }) = self.ability.changes_mana() {
+            return self.filter(tapped);
+        }
         match self.ability.rule() {
             Some(rule) => self.rule(rule),
             None => Ok(()),
@@ -17,18 +20,20 @@ impl Scope<'_> {
     }
 
     pub(super) const fn rule(self, rule: &RuleChange) -> Checked {
-        if let Governed::Counter(Objects::All {
-            zone: Zone::Stack,
-            filter,
-        }) = rule.what
-        {
-            self.filter(&filter)
-        } else if let Governed::CastSpells(filter) = rule.what
-            && matches!(rule.when, When::Never)
-        {
-            self.check_cast_limits(&filter)
-        } else {
-            Ok(())
+        match rule.what {
+            Governed::Counter(Objects::All {
+                zone: Zone::Stack,
+                filter,
+            })
+            | Governed::SpellCap { spells: filter, .. } => self.filter(&filter),
+            Governed::SpellCosts {
+                spells,
+                change: SpellCost::MoreBy(amount),
+            } => both(self.filter(&spells), self.amount(amount)),
+            Governed::CastSpells(filter) if matches!(rule.when, When::Never) => {
+                self.check_cast_limits(&filter)
+            }
+            _ => Ok(()),
         }
     }
 

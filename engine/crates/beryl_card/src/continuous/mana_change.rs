@@ -23,6 +23,12 @@ pub enum ManaChange {
     /// Replaces the tapped ability's own product; does not multiply mana an [`Adds`](Self::Adds)
     /// change contributes.
     Multiplies { tapped: Filter, by: u8 },
+    /// A matching land tapped for at least `min_amount` mana produces `replacement` instead.
+    ReplaceIfAtLeast {
+        tapped: Filter,
+        min_amount: u8,
+        replacement: ManaSet,
+    },
 }
 
 /// Which permanent being tapped for mana triggers a [`ManaChange::Adds`].

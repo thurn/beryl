@@ -17,6 +17,15 @@ pub(super) fn facts_read_by(ability: &Ability) -> Capabilities {
     if ability.cost_reduction().is_some() {
         found |= Capability::AbilityCostReduction.bit();
     }
+    if let Some(rule) = ability.rule()
+        && let beryl_card::Governed::SpellCap { spells, .. } = rule.what
+    {
+        found |= if spells == beryl_card::Filter::Any {
+            Capability::SpellsCast.bit()
+        } else {
+            Capability::NoncreatureSpellsCast.bit()
+        };
+    }
     if ability.is_once_each_turn() {
         found |= Capability::AbilityUsedThisTurn.bit();
     }

@@ -229,6 +229,8 @@ class Payments:
             text = self.cards.made_text(
                 name, made, grants_first=self.cards.change_land_types()
             )
+            if text is None:
+                text = self.cards.replaced_mana_source_text(name)
             if text is None and _any_type_mana(self.cards, name):
                 text = "{T}: Add one mana of any type"
             if text is None:

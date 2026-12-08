@@ -148,6 +148,10 @@ pub(super) fn check_mana_changes(def: &CardDef) -> Result<(), super::TableError>
         Added::Of(mana) => mana.amount > 0 && mana.colors.is_power_of_two(),
         Added::TypeProduced => true,
     };
+    let supported_replacement = |change: ManaChange| {
+        matches!(change, ManaChange::ReplaceIfAtLeast { min_amount, replacement, .. }
+            if min_amount >= 2 && supported_added(Added::Of(replacement)))
+    };
     for face in def.faces {
         for ability in face.abilities.iter().chain(face.grants) {
             if let Some(change) = ability.changes_mana() {
@@ -157,7 +161,8 @@ pub(super) fn check_mana_changes(def: &CardDef) -> Result<(), super::TableError>
                         tapped: Tapped::A(_) | Tapped::Your(_) | Tapped::AttachedTo,
                         added,
                     } if supported_added(added)
-                ) || matches!(*change, ManaChange::Multiplies { by, .. } if by >= 2);
+                ) || matches!(*change, ManaChange::Multiplies { by, .. } if by >= 2)
+                    || supported_replacement(*change);
                 if !ok {
                     return Err(super::TableError::ManaChange { card: def.name });
                 }
@@ -173,7 +178,8 @@ pub(super) fn check_mana_changes(def: &CardDef) -> Result<(), super::TableError>
                                     tapped: Tapped::A(_) | Tapped::Your(_),
                                     added,
                                 } if supported_added(added)
-                            ) || matches!(**change, ManaChange::Multiplies { by, .. } if by >= 2))
+                            ) || matches!(**change, ManaChange::Multiplies { by, .. } if by >= 2)
+                                || supported_replacement(**change))
                     )
                 })
             {

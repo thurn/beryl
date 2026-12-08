@@ -244,10 +244,13 @@ fn activate_outlet_whole<L: Layout>(
     let (action, chosen) = outlet_part(printed).expect("an outlet mana ability");
     let tapped = printed.cost().does(CostAction::Tap);
     let has_changes = tapped && t.can(Capability::ManaChanges) && s.has_mana_changes();
-    let extra = if has_changes {
-        super::changes::matching(s, t, slot)?.add_for_single_color(color)?
+    let (extra, replacement) = if has_changes {
+        let changes = super::changes::matching(s, t, slot)?;
+        let replacement = changes.replacement(u64::from(printed.produces().amount));
+        let produced = replacement.map_or(color, |mana| ManaColor::ALL[lowest_kind(mana.colors)]);
+        (changes.add_for_single_color(produced)?, replacement)
     } else {
-        [0; KINDS]
+        ([0; KINDS], None)
     };
     if tapped {
         event::set_tapped(s, t, sink, permanent, true)?;
@@ -291,7 +294,19 @@ fn activate_outlet_whole<L: Layout>(
         },
         ..PendingTrigger::default()
     };
-    crate::interpret::mana_ability(s, t, sink, activation, printed, color, Some(words))?;
+    if let Some(mana) = replacement {
+        crate::coverage::hit(printed);
+        let added = s.add_mana(
+            controller,
+            Some(source),
+            ManaColor::ALL[lowest_kind(mana.colors)],
+            L::Mana::from(mana.amount),
+        )?;
+        sink.note_from(Some(source), added);
+        crate::interpret::after_mana(s, t, sink, activation(), printed, Some(words))?;
+    } else {
+        crate::interpret::mana_ability(s, t, sink, activation, printed, color, Some(words))?;
+    }
     if has_changes {
         super::changes::add_extra(s, sink, permanent, controller, extra)?;
     }

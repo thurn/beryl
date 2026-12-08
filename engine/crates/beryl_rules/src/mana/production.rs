@@ -2,14 +2,17 @@
 //!
 //! Implements: none. Resolves the products of the mana abilities that `mana::pay` implements.
 
-use crate::card::{Ability, Amount, ChosenKind, CostAction, ManaColor, ObjectAbility};
+use crate::card::{Ability, AbilityIx, Amount, ChosenKind, CostAction, ManaColor, ObjectAbility};
 use crate::decision::Opt;
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::objects::linked::exiled_colors;
 use crate::replacement::event::{self, Sink};
-use crate::state::{ManaProduction, ManaType, ObjectRef, Pending, State, Zone};
+use crate::state::{
+    AbilityRef, ManaProduction, ManaType, ObjectRef, Pending, PendingTrigger, State,
+    TriggeredAbility, Zone,
+};
 use crate::table::{Capability, GameTable};
 use beryl_card::Kinds;
 use beryl_kernel::chosen::ChosenValue;
@@ -38,6 +41,7 @@ pub(super) fn activate_product<L: Layout>(
     let player = s.controller(slot);
     let source = permanent.into();
     let terms = printed.product();
+    let (card, face) = s.definition(slot).record(t);
     let changes = if t.can(Capability::ManaChanges) && s.has_mana_changes() {
         changes::matching(s, t, slot)?
     } else {
@@ -69,6 +73,60 @@ pub(super) fn activate_product<L: Layout>(
     for (dst, &n) in fixed.iter_mut().zip(&changes.fixed) {
         *dst = L::Mana::try_from_u64(n).ok_or(Full::here())?;
     }
+    let replacement = if changes.can_replace() {
+        let mut total = 0u64;
+        for term in terms {
+            let kinds = match term.kinds {
+                Kinds::Fixed(bits) => bits,
+                Kinds::CouldProduce(filter) => changes::could_produce(s, t, player, filter, &words),
+                Kinds::ColorsOfExiledWithThis => linked_colors,
+            };
+            if kinds != 0 {
+                let amount = crate::interpret::mana_product_amount(
+                    s,
+                    t,
+                    source,
+                    player,
+                    term.amount,
+                    words,
+                )?;
+                total = total.saturating_add(amount.to_u64());
+            }
+        }
+        changes.replacement(total)
+    } else {
+        None
+    };
+    let (terms, produced) = if let Some(mana) = replacement {
+        add(
+            s,
+            sink,
+            source,
+            player,
+            ManaColor::ALL[lowest_kind(mana.colors)],
+            L::Mana::from(mana.amount),
+        )?;
+        if !printed.after_mana().is_empty() {
+            let index = match ability {
+                ObjectAbility::Own(i) | ObjectAbility::Merged(_, i) => i,
+                ObjectAbility::Granted(_) | ObjectAbility::Lent(..) => AbilityIx::new(0),
+            };
+            let activation = PendingTrigger {
+                of: AbilityRef {
+                    source: Some(source),
+                    controller: player.into(),
+                    ability: TriggeredAbility::own(index),
+                    card,
+                    face,
+                },
+                ..PendingTrigger::default()
+            };
+            crate::interpret::after_mana(s, t, sink, activation, printed, Some(words))?;
+        }
+        (&[][..], mana.colors)
+    } else {
+        (terms, 0)
+    };
     continue_product(
         s,
         t,
@@ -82,7 +140,7 @@ pub(super) fn activate_product<L: Layout>(
             multiplier: L::Mana::try_from_u64(changes.multiplier).ok_or(Full::here())?,
             fixed,
             type_produced: L::Mana::try_from_u64(changes.type_produced).ok_or(Full::here())?,
-            produced: 0,
+            produced,
         },
     )
 }

@@ -18,7 +18,7 @@ use crate::replacement::event::{self, Event, EventKind, Reason, Sink};
 use crate::stack::trigger;
 use crate::state::{
     AbilityRef, CastKind, CastStep, Casting, Count, Pending, StackEntry, StackItem, State, Target,
-    Tracker, Zone,
+    Tracker, TurnFlag, Zone,
 };
 use crate::table::{Capability, GameTable};
 
@@ -448,7 +448,22 @@ pub(super) fn after_mana<L: Layout>(
 
 #[cold]
 #[inline(never)]
-fn count_spell<L: Layout>(s: &mut State<L>, t: &GameTable, controller: Seat) -> Result<(), Full> {
+fn count_spell<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    controller: Seat,
+    card: L::Card,
+    face: FaceIx,
+) -> Result<(), Full> {
+    if t.can(Capability::NoncreatureSpellsCast)
+        && !t
+            .def(card)
+            .face(face)
+            .types
+            .intersects(beryl_card::Types::CREATURE)
+    {
+        s.flag_turn(t, TurnFlag::NoncreatureSpellCast, controller);
+    }
     s.count(t, Count::SpellsCast, controller)?;
     s.record_spell_cast_game(t, controller)
 }
@@ -476,10 +491,18 @@ pub(super) fn finish<L: Layout>(
     }
     // The spell is counted as it becomes cast, before its cast triggers anything (CR 601.2i),
     // so an ability that triggers on the cast and counts the spells cast this turn counts it.
-    if t.can_either(Capability::SpellsCast, Capability::SpellsCastThisGame)
-        && let StackItem::Spell { controller, .. } = top(s).item
+    if t.can_any([
+        Capability::SpellsCast,
+        Capability::SpellsCastThisGame,
+        Capability::NoncreatureSpellsCast,
+    ]) && let StackItem::Spell {
+        controller,
+        card,
+        face,
+        ..
+    } = top(s).item
     {
-        count_spell(s, t, controller)?;
+        count_spell(s, t, controller, card, face)?;
     }
     if c.from_graveyard_permission
         && let StackItem::Spell { card, face, .. } = top(s).item

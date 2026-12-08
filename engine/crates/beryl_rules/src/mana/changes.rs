@@ -14,10 +14,10 @@ use crate::layout::Layout;
 use crate::objects::linked::exiled_colors;
 use crate::replacement::event::Sink;
 use crate::state::{ManaEffect, ObjectRef, State};
-use crate::table::{Capability, GameTable, has_dynamic_kinds};
+use crate::table::{Capability, GameTable, ManaFace, has_dynamic_kinds};
 use beryl_card::{
-    Ability, AbilityKind, Added, Amount, Behavior, Filter, Kinds, ManaChange, ManaColor, Tapped,
-    Words,
+    Ability, AbilityKind, Added, Amount, Behavior, Filter, Kinds, ManaChange, ManaColor, ManaSet,
+    Tapped, Types, Words,
 };
 use beryl_kernel::Number as _;
 use beryl_kernel::event::Replaces;
@@ -30,7 +30,7 @@ const MAX_CHANGE_AMOUNT: u64 = i64::MAX as u64;
 
 /// Additional mana and multipliers contributed by all live mana-changing effects and permanent
 /// abilities when a permanent is tapped for mana.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub(super) struct MatchingChanges {
     /// Fixed additional mana of each kind ([`Added::Of`]).
     pub(super) fixed: [u64; KINDS],
@@ -39,6 +39,7 @@ pub(super) struct MatchingChanges {
     pub(super) type_produced: u64,
     /// Product of all matching [`ManaChange::Multiplies`] replacement effects (1 when none).
     pub(super) multiplier: u64,
+    replacements: Vec<(u8, ManaSet)>,
 }
 
 impl Default for MatchingChanges {
@@ -47,21 +48,37 @@ impl Default for MatchingChanges {
             fixed: [0; KINDS],
             type_produced: 0,
             multiplier: 1,
+            replacements: Vec::new(),
         }
     }
 }
 
 impl MatchingChanges {
+    /// The replacement for the ability's own product, before triggered mana is added.
+    /// [CR 106.12b](https://yawgatog.com/resources/magic-rules/#R10612b): these effects
+    /// modify "the mana production event while that ability is resolving."
+    pub(super) fn replacement(&self, amount: u64) -> Option<ManaSet> {
+        self.replacements
+            .iter()
+            .find(|(minimum, _)| amount >= u64::from(*minimum))
+            .map(|&(_, mana)| mana)
+    }
+
+    pub(super) fn can_replace(&self) -> bool {
+        !self.replacements.is_empty()
+    }
+
     /// Total extra mana when the tapped ability produced only `color`.
-    pub(super) fn add_for_single_color(mut self, color: ManaColor) -> Result<[u64; KINDS], Full> {
+    pub(super) fn add_for_single_color(&self, color: ManaColor) -> Result<[u64; KINDS], Full> {
+        let mut fixed = self.fixed;
         if self.type_produced > 0 {
             let k = color.index();
-            self.fixed[k] = self.fixed[k]
+            fixed[k] = fixed[k]
                 .checked_add(self.type_produced)
                 .filter(|&n| n <= MAX_CHANGE_AMOUNT)
                 .ok_or(Full::here())?;
         }
-        Ok(self.fixed)
+        Ok(fixed)
     }
 }
 
@@ -152,6 +169,18 @@ impl<L: Layout> ActiveChange<L> {
         if yours && self.controller != controller {
             return false;
         }
+        if let ManaChange::ReplaceIfAtLeast { min_amount, .. } = self.change {
+            let d = s.derived(slot);
+            if !d.types.intersects(Types::LAND)
+                || (matches!(
+                    s.definition(slot).facts(t).mana,
+                    ManaFace::Plain { amount, other: false, .. } if amount < *min_amount
+                ) && d.supertypes.contains(beryl_card::Supertypes::BASIC)
+                    && s.makes_card_mana_with(slot, d))
+            {
+                return false;
+            }
+        }
         match &self.matcher {
             TapMatcher::Filter(filter, words) => filter.matches(s, t, slot, self.controller, words),
             TapMatcher::AttachedTo(attached) => *attached == slot,
@@ -170,7 +199,8 @@ fn active<'a, L: Layout>(
                 tapped: Tapped::A(filter) | Tapped::Your(filter),
                 ..
             }
-            | ManaChange::Multiplies { tapped: filter, .. } => filter,
+            | ManaChange::Multiplies { tapped: filter, .. }
+            | ManaChange::ReplaceIfAtLeast { tapped: filter, .. } => filter,
             ManaChange::Adds {
                 tapped: Tapped::AttachedTo,
                 ..
@@ -201,7 +231,8 @@ fn active<'a, L: Layout>(
                     tapped: Tapped::A(filter) | Tapped::Your(filter),
                     ..
                 }
-                | ManaChange::Multiplies { tapped: filter, .. } => {
+                | ManaChange::Multiplies { tapped: filter, .. }
+                | ManaChange::ReplaceIfAtLeast { tapped: filter, .. } => {
                     TapMatcher::Filter(filter, s.words_of(slot))
                 }
                 ManaChange::Adds {
@@ -256,6 +287,15 @@ fn apply<L: Layout>(
         }
         match *change.change {
             ManaChange::Adds { added, .. } => record_added(&mut out, added)?,
+            ManaChange::ReplaceIfAtLeast {
+                min_amount,
+                replacement,
+                ..
+            } => {
+                if !out.replacements.contains(&(min_amount, replacement)) {
+                    out.replacements.push((min_amount, replacement));
+                }
+            }
             ManaChange::Multiplies { by, .. } => {
                 out.multiplier = out
                     .multiplier
