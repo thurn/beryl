@@ -2558,17 +2558,12 @@
     {
       "published_at": "2023-06-16",
       "hash": "9d9d4b029272",
-      "scenario": [
-        "An opponent's creature that damages the Jailer's controller returns the exiled creature"
-      ]
+      "covered": "PlayerDesignation::Monarch"
     },
     {
       "published_at": "2023-06-16",
       "hash": "53fc0b548b99",
-      "scenario": [
-        "Palace Jailer exiles a creature and its controller draws at each of their end steps",
-        "An opponent's creature that damages the Jailer's controller returns the exiled creature"
-      ]
+      "covered": "PlayerDesignation::Monarch"
     }
   ],
   "Furnace of Rath": [
