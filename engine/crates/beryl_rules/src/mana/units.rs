@@ -55,6 +55,18 @@ impl<N: Number> Units<N> {
         some: 0,
     };
 
+    /// A supply containing only the player's floating mana, which has one kind per bucket.
+    #[inline]
+    pub(super) fn from_pool<L: Layout<ManaSupply = N>>(pool: &[L::Mana; KINDS]) -> Self {
+        let mut units = Self::NONE;
+        for (index, &amount) in pool.iter().enumerate() {
+            let kinds = 1 << index;
+            units.by_kinds[kinds] = L::mana_supply(amount);
+            units.some |= u64::from(!amount.is_zero()) << kinds;
+        }
+        units
+    }
+
     /// Adds `n` units, saturating at `N::MAX` when a `Large` mana pool approaches `i64::MAX`.
     pub fn add(&mut self, kinds: u8, n: N) {
         let k = &mut self.by_kinds[usize::from(kinds)];

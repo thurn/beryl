@@ -178,7 +178,9 @@ fn refused<L: Layout, const TARGETS: bool>(
     increase: u8,
 ) -> Option<Refusal<L>> {
     let face = s.copiable(slot).turned(t, face_index).face(t);
-    refused_on_face(s, t, now, slot, face_index, face, costs, from, increase)
+    refused_on_face(
+        s, t, now, slot, face_index, face, costs, from, increase, false,
+    )
 }
 
 /// Why `player` may not cast the card in `slot` with this face and these casting options:
@@ -209,12 +211,13 @@ fn refused_on_face<L: Layout, const TARGETS: bool>(
     costs: Castings,
     from: From,
     increase: u8,
+    timing_checked: bool,
 ) -> Option<Refusal<L>> {
     let player = now.player;
     // A rule change that prohibits the cast (CR 601.3 above) is told as a timing refusal.
     let spell = || s.copiable(slot).turned(t, face_index);
     let min_x = || u64::from(x_range_start(face, costs, from.free()).unwrap_or(0));
-    if !in_time(s, t, now, face, from)
+    if (!timing_checked && !in_time(s, t, now, face, from))
         || prohibits_cast(s, t, player, slot, spell, face, min_x, &now.probe)
     {
         return Some(Refusal::Timing { by: None });
@@ -387,11 +390,14 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
     let free_rule = t.can(Capability::AlternativeCostRule);
     // Each card cast during a search leaves its own place in the library.
     let cards = if SEARCH { cards } else { collapse(s, cards) };
+    let shared_ways = Ways::shared(s, t, from);
     Candidates::<L>::extend_options(out, cards, |out, slot| {
         let Some(def) = copies::castable_def(s, t, slot, from) else {
             return Ok(());
         };
-        let ways = Ways::of(s, t, player, slot, from);
+        let ways = shared_ways.unwrap_or_else(|| Ways::of(s, t, player, slot, from));
+        // With one face and no special casts, the filter already checked this face's timing.
+        let timing_checked = !special && def.faces.len() == 1;
         let from = ways.from(from);
         let in_own_hand = || {
             let object = s.object(slot);
@@ -415,8 +421,19 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
                     })
                 {
                     if ways.permitted(s, t, player, slot, face, costs)
-                        && refused_on_face(s, t, now, slot, f, face, costs, from, ways.increase)
-                            .is_none()
+                        && refused_on_face(
+                            s,
+                            t,
+                            now,
+                            slot,
+                            f,
+                            face,
+                            costs,
+                            from,
+                            ways.increase,
+                            timing_checked,
+                        )
+                        .is_none()
                     {
                         out.push(Opt::Cast {
                             slot,

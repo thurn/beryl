@@ -410,15 +410,6 @@ fn activation_options_for<L: Layout, const TARGETS: bool, const CHECK_EXTRAS: bo
     // Activations that would do nothing, left out for the player the profile hides them from,
     // where a card of the game has one.
     let prunes = TARGETS && s.profile().hides_pointless[player.index()] && t.needy();
-    // CR 602.2: "Only an object's controller (or its owner, if it doesn't have a controller)
-    // can activate its activated ability unless the object specifically says otherwise."
-    let mut objects = s
-        .in_zone(Zone::Battlefield)
-        .filter(|slot| s.controller(slot) == player)
-        | s.zone(ZoneKey::Of(player, Zone::Hand));
-    if t.can(Capability::ActivatesFromGraveyardOrExile) {
-        objects |= graveyard_and_exile(s, player);
-    }
     // Most objects have no activated ability; leaving them out before collapsing saves
     // comparing them. Whether one has is part of what collapsing compares (its card, face
     // and granted abilities), so the result is the same.
@@ -432,7 +423,21 @@ fn activation_options_for<L: Layout, const TARGETS: bool, const CHECK_EXTRAS: bo
         ActivationRows::default()
     };
     let extra = |slot| others && has_others(s, t, slot, rows);
-    let objects = objects.filter(|slot| facts(slot).activates() || extra(slot));
+    let activates = |slot| facts(slot).activates() || extra(slot);
+    // CR 602.2: "Only an object's controller (or its owner, if it doesn't have a controller)
+    // can activate its activated ability unless the object specifically says otherwise."
+    // Read controllers from the layer results in battlefield order to avoid looking up each
+    // permanent's position before checking whether it has an activation.
+    let permanents: Bitboard<L::Slot> = s
+        .permanents_with_derived()
+        .filter(|&(slot, derived)| derived.controller == player && activates(slot))
+        .map(|(slot, _)| slot)
+        .collect();
+    let mut other_zones = s.zone(ZoneKey::Of(player, Zone::Hand));
+    if t.can(Capability::ActivatesFromGraveyardOrExile) {
+        other_zones |= graveyard_and_exile(s, player);
+    }
+    let objects = permanents | other_zones.filter(activates);
     // CR 602.5: "A player can't begin to activate an ability that's prohibited from being
     // activated." Asked once of the player, and of the objects only while such a rule change
     // is in force for them.

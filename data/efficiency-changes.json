@@ -1780,5 +1780,10 @@
     "label": "Client interface replays inherit library inputs from the client build, so a beryl_rules integration-test edit on Cygnus reused 24 of 24 desktop and phone replay passes, up from 0 of 24, and replay CPU fell from 5.11 seconds to zero.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Priority decisions share casting permissions and reuse the timing check for single-face spells. Activation scans read controllers directly from the layer results, and mana availability initializes floating mana directly. On Multivac, the frozen WU Control rollouts dropped from 343,346,989 to 334,657,359 instructions.",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]

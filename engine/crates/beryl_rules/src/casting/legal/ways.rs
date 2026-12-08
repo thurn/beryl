@@ -59,6 +59,32 @@ pub(super) struct Ways {
 }
 
 impl Ways {
+    /// All candidates can share these ways when a cast is part of a resolving effect, or
+    /// when priority has no permission or extra way to cast from a graveyard.
+    pub(super) fn shared<L: Layout>(s: &State<L>, t: &GameTable, from: From) -> Option<Self> {
+        match from {
+            From::Resolution { free, miracle } => Some(Self::plain(free, miracle)),
+            From::Priority | From::PriorityFree => (!s.reaches_elsewhere()
+                && !t.can_either(Capability::CastsFromGraveyard, Capability::GraveyardCasts)
+                && s.cast_permissions().next().is_none())
+            .then(|| Self::plain(false, false)),
+        }
+    }
+
+    const fn plain(alternative: bool, miracle: bool) -> Self {
+        Self {
+            plain: !miracle,
+            alternative,
+            increase: 0,
+            free: false,
+            granted_escape: false,
+            printed_graveyard: false,
+            graveyard: false,
+            on_adventure: false,
+            miracle,
+        }
+    }
+
     pub(super) fn of<L: Layout>(
         s: &State<L>,
         t: &GameTable,
@@ -67,17 +93,7 @@ impl Ways {
         from: From,
     ) -> Ways {
         match from {
-            From::Resolution { free, miracle } => Ways {
-                plain: !miracle,
-                alternative: free,
-                increase: 0,
-                free: false,
-                granted_escape: false,
-                printed_graveyard: false,
-                graveyard: false,
-                on_adventure: false,
-                miracle,
-            },
+            From::Resolution { free, miracle } => Self::plain(free, miracle),
             From::Priority | From::PriorityFree => {
                 let permission = start::permission(s, player, slot, FaceIx::FRONT);
                 // CR 702.138a: escape "functions while the card with escape is in a player's
