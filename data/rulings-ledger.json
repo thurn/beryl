@@ -1396,6 +1396,16 @@
       ]
     }
   ],
+  "Consider": [
+    {
+      "published_at": "2024-01-12",
+      "hash": "aa3a28aab312",
+      "scenario": [
+        "Consider draws the next card after putting the top card into the graveyard",
+        "Consider draws the card kept on top"
+      ]
+    }
+  ],
   "Consign to Memory": [
     {
       "published_at": "2024-06-07",
@@ -2064,6 +2074,7 @@
       "covered": "Effect::Venture"
     }
   ],
+  "Duress": [],
   "Edge of Autumn": [
     {
       "published_at": "2021-03-19",
@@ -2563,6 +2574,37 @@
       "scenario": [
         "Underworld Breach returns after Flickerwisp dies and misses the end step trigger"
       ]
+    }
+  ],
+  "Flusterstorm": [
+    {
+      "published_at": "2022-12-08",
+      "hash": "98d21bbc0042",
+      "covered": "Effect::CopySpell"
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "2d30f76e5188",
+      "scenario": [
+        "Flusterstorm copies can target different spells"
+      ]
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "cb4eeb38b6a7",
+      "scenario": [
+        "Flusterstorm's original taxes a sorcery after the storm trigger is countered"
+      ]
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "a632d71be081",
+      "covered": "Effect::CopySpell"
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "dd6a93784907",
+      "covered": "Amount::SpellsCastBefore"
     }
   ],
   "Force of Will": [
@@ -4148,6 +4190,7 @@
       ]
     }
   ],
+  "Marsh Flats": [],
   "Master of the Hunt": [
     {
       "published_at": "2004-10-04",
@@ -5942,6 +5985,7 @@
       ]
     }
   ],
+  "Scalding Tarn": [],
   "Scrubland": [
     {
       "published_at": "2008-10-01",
