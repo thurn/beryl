@@ -179,6 +179,13 @@ impl Ctx {
                     self.possessive(players)
                 )
             }
+            Objects::Carried
+                if self
+                    .trigger
+                    .is_some_and(|trigger| matches!(trigger.subject, Subject::Carried(_))) =>
+            {
+                "it".to_owned()
+            }
             Objects::Carried | Objects::CarriedYouControl => match self.carried_tokens_plural {
                 Some(false) => "it",
                 Some(true) => "them",
@@ -485,7 +492,8 @@ impl Ctx {
             TriggerEvent::Discards
             | TriggerEvent::Draws(_)
             | TriggerEvent::PutIntoGraveyard { .. }
-            | TriggerEvent::LeavesGraveyard => "that card",
+            | TriggerEvent::LeavesGraveyard
+            | TriggerEvent::DiesOrExiled => "that card",
             TriggerEvent::Casts
             | TriggerEvent::CastsFrom(_)
             | TriggerEvent::BecomesTargetOfSpell => "that spell",

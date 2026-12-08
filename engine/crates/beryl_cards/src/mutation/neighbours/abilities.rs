@@ -235,6 +235,7 @@ fn trigger_subject(trigger: &Trigger, ability: &Ability) -> Subject {
         Subject::This | Subject::AttackingYouOrYourPlaneswalkers => Subject::A(Filter::Any),
         Subject::A(_) | Subject::AttachedTo => Subject::This,
         Subject::Another(filter) => Subject::A(filter),
+        Subject::Carried(_) => trigger.subject,
     }
 }
 
@@ -323,7 +324,7 @@ fn neighbour_event(trigger: &Trigger) -> Option<TriggerEvent> {
         // its own card as it is drawn: no other event makes it trigger. A room's ability
         // triggers as the venture marker moves into its room, and no other room's event is
         // one this room could have.
-        Event::Reflexive | Event::Miracle | Event::Room(_) => return None,
+        Event::Reflexive | Event::Miracle | Event::Room(_) | Event::DiesOrExiled => return None,
     })
 }
 

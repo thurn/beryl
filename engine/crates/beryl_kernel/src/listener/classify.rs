@@ -56,13 +56,13 @@ pub enum TargetedTrigger {
     BecomesTargetOfSpell,
 }
 
-/// A [`TriggerEvent`] that waits for no game event and is invoked directly instead of through
-/// a listener table.
+/// A [`TriggerEvent`] that is matched outside the listener table or invoked directly.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EventlessTrigger {
     Miracle,
     Reflexive,
     Room,
+    DiesOrExiled,
 }
 
 /// A [`TriggerEvent`] grouped under the single [`EventKind`] that indexes it.
@@ -105,6 +105,7 @@ impl ClassifiedTrigger {
             TriggerEvent::EntersUntapped => Self::Enters(EntersTrigger::EntersUntapped),
             TriggerEvent::PlaysLand => Self::Enters(EntersTrigger::PlaysLand),
             TriggerEvent::Dies => Self::Dies,
+            TriggerEvent::DiesOrExiled => return Err(EventlessTrigger::DiesOrExiled),
             TriggerEvent::Leaves => Self::Leaves,
             TriggerEvent::Attacks => Self::Attack(AttackTrigger::Attacks),
             TriggerEvent::Blocks => Self::Block,

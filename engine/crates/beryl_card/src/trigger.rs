@@ -257,6 +257,10 @@ pub enum TriggerEvent {
     ///
     /// [CR 603.10a]: https://yawgatog.com/resources/magic-rules/#R60310a
     LeavesGraveyard,
+    /// "When [subject] dies or is put into exile." A synthetic delayed ability matches
+    /// the departure of the object it carries (see CR 701.66a). A printed ability such as
+    /// Kaya's Ghostform would need to look back at the source and its attachment.
+    DiesOrExiled,
 }
 
 impl TriggerEvent {
@@ -311,6 +315,7 @@ impl PartialEq for TriggerEvent {
             | TriggerEvent::PlaysLand
             | TriggerEvent::EntersUntapped
             | TriggerEvent::Dies
+            | TriggerEvent::DiesOrExiled
             | TriggerEvent::Leaves
             | TriggerEvent::Attacks
             | TriggerEvent::Blocks
@@ -356,6 +361,7 @@ impl std::hash::Hash for TriggerEvent {
             | TriggerEvent::PlaysLand
             | TriggerEvent::EntersUntapped
             | TriggerEvent::Dies
+            | TriggerEvent::DiesOrExiled
             | TriggerEvent::Leaves
             | TriggerEvent::Attacks
             | TriggerEvent::Blocks
@@ -401,6 +407,9 @@ pub enum Subject {
     /// an enchantment's triggered ability, and a delayed trigger can have it for a time
     /// ([`Trigger::until`]).
     AttackingYouOrYourPlaneswalkers,
+    /// The specific object stored by a synthetic delayed ability. The filter supplies
+    /// its name in the trigger text, such as "that land".
+    Carried(Filter),
 }
 
 impl Trigger {
