@@ -5017,17 +5017,23 @@
     {
       "published_at": "2021-06-18",
       "hash": "e8f00e250233",
-      "covered": "TargetSpec::creature"
+      "scenario": [
+        "Quirion Ranger returns Dryad Arbor before untapping a creature"
+      ]
     },
     {
       "published_at": "2021-06-18",
       "hash": "7fadb97f48f5",
-      "covered": "CostPart::return_to_hand"
+      "scenario": [
+        "Quirion Ranger returns Dryad Arbor before untapping a creature"
+      ]
     },
     {
       "published_at": "2021-06-18",
       "hash": "a3b26afb7e7b",
-      "covered": "CostPart::return_to_hand"
+      "scenario": [
+        "Quirion Ranger returns Dryad Arbor before untapping a creature"
+      ]
     }
   ],
   "Ragavan, Nimble Pilferer": [
@@ -7129,6 +7135,44 @@
       ]
     }
   ],
+  "Vibrance": [
+    {
+      "published_at": "2025-11-17",
+      "hash": "3d10a8a815d6",
+      "scenario": [
+        "Four mana with Helm of Awakening gives Vibrance both enters triggers",
+        "Vibrance can search and gain life before evoke sacrifices it"
+      ]
+    },
+    {
+      "published_at": "2025-11-17",
+      "hash": "de99ff1d22e0",
+      "scenario": [
+        "Three red mana give Vibrance one three-damage trigger"
+      ]
+    },
+    {
+      "published_at": "2025-11-17",
+      "hash": "32a12c96d7c2",
+      "scenario": [
+        "Four mana with Helm of Awakening gives Vibrance both enters triggers"
+      ]
+    },
+    {
+      "published_at": "2025-11-17",
+      "hash": "4710be5ade5f",
+      "scenario": [
+        "Double Major's copy of an evoked Vibrance cannot search or gain life"
+      ]
+    },
+    {
+      "published_at": "2025-11-17",
+      "hash": "2ce392c06ec5",
+      "scenario": [
+        "Vibrance can search and gain life before evoke sacrifices it"
+      ]
+    }
+  ],
   "Vigilance": [],
   "Wasteland": [],
   "Wear // Tear": [
@@ -7209,6 +7253,22 @@
       "hash": "bdfcb0dc5e92",
       "scenario": [
         "Reflecting Pool cannot make the {G} that Wild Growth adds"
+      ]
+    }
+  ],
+  "Wirewood Symbiote": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "272d760fb97c",
+      "scenario": [
+        "Wirewood Symbiote returns an Elf to target an untapped creature"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "1bb7ec354f62",
+      "scenario": [
+        "Wirewood Symbiote returns an Elf to target an untapped creature"
       ]
     }
   ],

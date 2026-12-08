@@ -41,6 +41,7 @@ import forge.game.cost.CostPartWithList;
 import forge.game.cost.CostReturn;
 import forge.game.cost.CostSacrifice;
 import forge.game.cost.CostTap;
+import forge.game.cost.ICostVisitor;
 import forge.game.cost.PaymentDecision;
 import forge.game.keyword.Keyword;
 import forge.game.phase.PhaseHandler;
@@ -969,6 +970,17 @@ public final class BerylForgeHarness {
             ScriptedReturn(CostReturn cost, ArrayDeque<JsonObject> picks) {
                 super(cost.getAmount(), cost.getType(), cost.getTypeDescription());
                 this.picks = picks;
+            }
+
+            @Override
+            @SuppressWarnings("unchecked")
+            public <T> T accept(ICostVisitor<T> visitor) {
+                if ((ICostVisitor<?>) visitor instanceof AiCostDecision) {
+                    // Forge's AI skips targets when choosing what to return. The script can
+                    // legally return a target and validates its choice when the cost is paid.
+                    return (T) PaymentDecision.number(0);
+                }
+                return super.accept(visitor);
             }
 
             @Override
