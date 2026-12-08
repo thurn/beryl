@@ -16,7 +16,11 @@ static FIRST_FRAME_TAKEN: AtomicBool = AtomicBool::new(false);
 /// the phone library's entry points call first) to now, the first time it is called, and `None`
 /// every time after. The feed calls it when the first frame is presented.
 pub fn first_frame_ms() -> Option<u64> {
-    if FIRST_FRAME_TAKEN.swap(true, Ordering::Relaxed) {
+    take_first_frame_ms(&FIRST_FRAME_TAKEN)
+}
+
+fn take_first_frame_ms(taken: &AtomicBool) -> Option<u64> {
+    if taken.swap(true, Ordering::Relaxed) {
         return None;
     }
     let ms = process_started().elapsed().as_millis();
@@ -93,8 +97,10 @@ mod tests {
     fn first_frame_is_returned_once_from_the_first_start() {
         let first = process_started();
         assert_eq!(process_started(), first);
-        assert!(first_frame_ms().is_some());
-        assert_eq!(first_frame_ms(), None);
+        // Tests that present a frame can take the process-wide measurement in parallel.
+        let taken = AtomicBool::new(false);
+        assert!(take_first_frame_ms(&taken).is_some());
+        assert_eq!(take_first_frame_ms(&taken), None);
     }
 
     #[test]
