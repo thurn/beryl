@@ -38,7 +38,8 @@ use std::hint::black_box;
 use beryl_cards::CARDS;
 use beryl_cards::decks::WU_CONTROL;
 use beryl_engine::card::{
-    Ability, AbilityIx, AbilityKind, CardDef, CastingOption, Face, Keywords, ObjectAbility,
+    Ability, AbilityIx, AbilityKind, Behavior, CardDef, CastingOption, Effect, Face, Keywords,
+    ObjectAbility,
 };
 use beryl_engine::state::{Affects, CastStep, Payload, Pending};
 use beryl_engine::{
@@ -292,9 +293,10 @@ impl InTable {
 /// normally counts as out because it keeps its card's spell and activated abilities (Time
 /// Stop's stand-in still ends the turn).
 ///
-/// A stand-in or token that has a mana ability or a modal ability stays in the capability scan,
-/// because the control can still use that ability and the engine needs the capability that
-/// selects its path. A token stays because the control state turns only cards into stand-ins,
+/// A stand-in or token with a mana ability, a modal ability or an effect that uses player
+/// counters stays in the capability scan.
+/// The control can still use that ability and the engine needs the capability that selects
+/// its path. A token stays because the control state turns only cards into stand-ins,
 /// so a token the family made before the position is still on the battlefield. Without the
 /// capability the engine's checks disagree with each other: an Eldrazi Spawn that Malevolent
 /// Rumble made sacrifices itself for mana without {T}, which the mana solver plans only under
@@ -305,9 +307,18 @@ impl InTable {
 pub fn control_table(t: &GameTable, family: &InTable) -> GameTable {
     let needs_capability = |card: CardIx| {
         t.def(card).faces.iter().any(|face| {
-            face.abilities
-                .iter()
-                .any(|ability| ability.kind() == AbilityKind::Mana || ability.modes().is_some())
+            face.abilities.iter().any(|ability| {
+                ability.kind() == AbilityKind::Mana
+                    || ability.modes().is_some()
+                    || matches!(ability.body(), Behavior::Data(effect) if effect.any(&|node| {
+                        matches!(
+                            node,
+                            Effect::AddPlayerCounters { .. }
+                                | Effect::MayPayCounters { .. }
+                                | Effect::MayPayAnyCounters { .. }
+                        )
+                    }))
+            })
         })
     };
     let mut without: Vec<CardIx> = family

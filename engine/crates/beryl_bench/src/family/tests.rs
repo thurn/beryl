@@ -186,11 +186,17 @@ fn the_control_table_lacks_the_family_capabilities() {
     }
 }
 
-/// The control retains Reflecting Pool's mana ability and must use the payment path it needs.
+/// The control can still pay with Reflecting Pool and resolve Wrath of the Skies, so it
+/// needs the capabilities those abilities use.
 #[test]
-fn the_control_table_keeps_capabilities_of_retained_mana_abilities() {
-    let (table, in_table) = InTable::table(family("mana-changes").expect("a family"));
-    assert!(control_table(&table, &in_table).can(Capability::ManaChanges));
+fn the_control_table_keeps_capabilities_of_retained_abilities() {
+    for (name, capability) in [
+        ("mana-changes", Capability::ManaChanges),
+        ("dynamic-cast-limit", Capability::PlayerCounters),
+    ] {
+        let (table, in_table) = InTable::table(family(name).expect("a family"));
+        assert!(control_table(&table, &in_table).can(capability), "{name}");
+    }
 }
 
 /// Every convoke position has the requested board and a spell in hand. The
