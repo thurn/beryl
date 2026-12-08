@@ -183,7 +183,7 @@ pub struct StartRequest {
     /// Deal the game the AI judges fairest of many, searched from the seed ([`crate::fair`]).
     #[serde(default)]
     pub fair: bool,
-    /// The deck both players play, by key: `wu-control` or `forgetful-fish`. A request from
+    /// The deck both players play, by key from [`DECKS`]. A request from
     /// before this field existed names no deck and gets `wu-control`.
     #[serde(default = "default_deck")]
     pub deck: String,
@@ -213,7 +213,7 @@ pub struct DeckChoice {
 
 /// The decks the start screen offers, in the order it lists them. The first is
 /// [`default_deck`].
-pub const DECKS: [DeckChoice; 2] = [
+pub const DECKS: [DeckChoice; 3] = [
     DeckChoice {
         key: "wu-control",
         title: "WU Control",
@@ -225,5 +225,11 @@ pub const DECKS: [DeckChoice; 2] = [
         title: "Dandân",
         subtitle: "Dandân · shared deck",
         shared: true,
+    },
+    DeckChoice {
+        key: "dimir-hogaak",
+        title: "Dimir Hogaak",
+        subtitle: "Dimir Hogaak mirror",
+        shared: false,
     },
 ];
