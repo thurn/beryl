@@ -172,10 +172,8 @@ pub struct Casting<L: Layout = Small> {
     pub paid_hybrid: beryl_card::Hybrid,
     /// Where a spell was before it moved to the stack (see CR 601.2a).
     pub from: Zone,
-    /// The spell is cast from its owner's graveyard under a permanent's permission to cast
-    /// from there once each turn ([`beryl_card::Ability::cast_from_graveyard_each_turn`]):
-    /// the value of X is limited to what that permission accepts, and the permission is used
-    /// as the spell becomes cast.
+    /// The spell uses [`beryl_card::Ability::cast_from_graveyard_each_turn`]. The permission
+    /// limits the value of X and is used as the spell becomes cast.
     pub from_graveyard_permission: bool,
     /// How many of the cost's Phyrexian symbols are paid with 2 life each, as
     /// [`CastStep::Phyrexian`] chose (see CR 107.4f). The cost's other Phyrexian symbols

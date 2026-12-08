@@ -456,7 +456,7 @@ pub(super) fn total_cost<L: Layout>(
     })
 }
 
-/// The generic mana reduction before payment (see [CR 601.2f] and [CR 118.7a]):
+/// The generic mana reduction before payment (see [CR 601.2f]). See [CR 118.7a]:
 /// "Effects that reduce a cost by an amount of generic mana affect only the generic mana
 /// component of that cost."
 ///

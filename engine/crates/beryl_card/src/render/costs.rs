@@ -4,6 +4,7 @@
 use super::Ctx;
 use super::filters::{Kind, zone_name};
 use super::words::{capitalized, counted, list, mana_text, number, with_article};
+use crate::ability::{Ability, Timing};
 use crate::cost::{Chosen, Cost, CostAction, CostPart, Measure};
 use crate::effect::{Amount, Comparison, Condition, Players};
 use crate::ids::Zone;
@@ -24,6 +25,23 @@ pub fn counter_payment(kind: CounterKind, count: u8) -> String {
 }
 
 impl Ctx {
+    /// Timing, limits and cost changes printed after an activated ability's effect.
+    pub(super) fn activation_instructions(&mut self, ability: &Ability, text: &mut String) {
+        match ability.timing() {
+            Timing::Sorcery => text.push_str(" Activate only as a sorcery."),
+            Timing::YourTurn => text.push_str(" Activate only during your turn."),
+            Timing::Instant | Timing::AsInstant => {}
+        }
+        if ability.is_once_each_turn() {
+            text.push_str(" Activate only once each turn.");
+        }
+        if let Some(amount) = ability.cost_reduction() {
+            use std::fmt::Write as _;
+            let reduction = self.less_by(*amount, "activate");
+            let _ = write!(text, " This ability costs {reduction}.");
+        }
+    }
+
     /// The sentence offering a spell's alternative cost, with its condition when printed.
     pub(super) fn alternative_casting(
         &mut self,

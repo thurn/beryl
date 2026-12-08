@@ -4136,7 +4136,7 @@
     {
       "published_at": "2022-02-18",
       "hash": "3db9a82c9190",
-      "covered": "TargetSpec::permanent requires a legal target before activation can begin."
+      "covered": "TargetSpec::permanent"
     }
   ],
   "Overlord of the Balemurk": [

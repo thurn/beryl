@@ -177,10 +177,14 @@ impl Ability {
     #[must_use]
     pub const fn costs_less_by(self, amount: &'static Amount) -> Ability {
         assert!(matches!(self.kind, AbilityKind::Activated));
-        let of_kind = match self.of_kind {
-            OfKind::Channel(_) => OfKind::Channel(Some(amount)),
-            OfKind::None | OfKind::CostLessBy(_) => OfKind::CostLessBy(amount),
-            _ => panic!("this ability already uses its kind-specific data"),
+        let of_kind = if self.is_channel() {
+            OfKind::Channel(Some(amount))
+        } else {
+            assert!(
+                matches!(self.of_kind, OfKind::None | OfKind::CostLessBy(_)),
+                "this ability already uses its kind-specific data"
+            );
+            OfKind::CostLessBy(amount)
         };
         Ability { of_kind, ..self }
     }
@@ -190,7 +194,22 @@ impl Ability {
         match self.of_kind {
             OfKind::CostLessBy(amount) => Some(amount),
             OfKind::Channel(amount) => amount,
-            _ => None,
+            OfKind::None
+            | OfKind::Cycling
+            | OfKind::Trigger(_)
+            | OfKind::Layer(_)
+            | OfKind::CastWhileSearching
+            | OfKind::Escape
+            | OfKind::CantSpendMana
+            | OfKind::CastSelfFrom(_)
+            | OfKind::Affinity
+            | OfKind::Companion(_)
+            | OfKind::OpeningHand
+            | OfKind::CastFromGraveyard(_)
+            | OfKind::BandsWithOther(_)
+            | OfKind::Replacement(_)
+            | OfKind::ManaChange(_)
+            | OfKind::Mana(..) => None,
         }
     }
 

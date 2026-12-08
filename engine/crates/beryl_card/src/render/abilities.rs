@@ -96,19 +96,7 @@ impl Ctx {
                     ""
                 };
                 let mut text = format!("{prefix}{cost}: {}", sentences(&body));
-                match ability.timing() {
-                    Timing::Sorcery => text.push_str(" Activate only as a sorcery."),
-                    Timing::YourTurn => text.push_str(" Activate only during your turn."),
-                    Timing::Instant | Timing::AsInstant => {}
-                }
-                if ability.is_once_each_turn() {
-                    text.push_str(" Activate only once each turn.");
-                }
-                if let Some(amount) = ability.cost_reduction() {
-                    use std::fmt::Write as _;
-                    let reduction = self.less_by(*amount, "activate");
-                    let _ = write!(text, " This ability costs {reduction}.");
-                }
+                self.activation_instructions(ability, &mut text);
                 return text;
             }
             AbilityKind::Mana => {
