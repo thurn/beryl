@@ -278,6 +278,61 @@ install_nextest() {
   rm -f "$archive"
 }
 
+# Express runs nextest directly, outside Ignite's command supervisor. A timed-out
+# action can kill a shell and its children at once. Adopt and reap those children
+# while nextest is still running, since Codex Cloud's PID 1 leaves them as zombies.
+install_nextest_reaper() {
+  [ "$(uname -s)" = Linux ] || return 0
+  need python3
+  local wrapper=$BIN/nextest-reaper/cargo-nextest
+  mkdir -p "$(dirname "$wrapper")"
+  cat > "$wrapper.new" <<'PYTHON'
+#!/usr/bin/env python3
+import ctypes
+import os
+from pathlib import Path
+import signal
+import sys
+
+PR_SET_CHILD_SUBREAPER = 36
+libc = ctypes.CDLL(None, use_errno=True)
+if libc.prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) != 0:
+    sys.exit(f"cargo-nextest: cannot become a child subreaper: {os.strerror(ctypes.get_errno())}")
+
+program = str(Path(__file__).resolve().parents[1] / "cargo-nextest")
+leader = os.posix_spawn(program, [program, *sys.argv[1:]], os.environ)
+
+
+def forward(signum, _frame):
+    try:
+        os.kill(leader, signum)
+    except ProcessLookupError:
+        pass
+
+
+for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+    signal.signal(signum, forward)
+
+while True:
+    pid, status = os.waitpid(-1, 0)
+    if pid == leader:
+        break
+
+# Collect exits already pending when nextest finishes. A running descendant must
+# not delay the nextest result.
+try:
+    while os.waitpid(-1, os.WNOHANG)[0]:
+        pass
+except ChildProcessError:
+    pass
+
+code = os.waitstatus_to_exitcode(status)
+sys.exit(code if code >= 0 else 128 - code)
+PYTHON
+  chmod +x "$wrapper.new"
+  if cmp -s "$wrapper.new" "$wrapper"; then rm -f "$wrapper.new"; else mv -f "$wrapper.new" "$wrapper"; fi
+}
+
 # The address the hub's public listener serves artifacts at, and the R2 mirror (`[hub.mirror] url`),
 # which holds each artifact as parts and an index.
 artifacts_url() {
@@ -786,7 +841,7 @@ EOF
     fi
     # Maven reads the current proxy at invocation, so env.sh never stores its credentials.
     echo 'export BERYL_CODEX_MAVEN_TRUST_STORE=${BERYL_CODEX_MAVEN_TRUST_STORE:-/etc/ssl/certs/java/cacerts}'
-    echo "export PATH='$BIN':'$CARGO_HOME/bin':'$STATE/maven/bin':\"\$PATH\""
+    echo "export PATH='$BIN/nextest-reaper':'$BIN':'$CARGO_HOME/bin':'$STATE/maven/bin':\"\$PATH\""
     echo 'export CARGO_PROFILE_DEV_DEBUG=${CARGO_PROFILE_DEV_DEBUG:-line-tables-only}'
     echo 'export CARGO_PROFILE_TEST_DEBUG=${CARGO_PROFILE_TEST_DEBUG:-line-tables-only}'
     echo 'export CARGO_PROFILE_TEST_BUILD_OVERRIDE_DEBUG=${CARGO_PROFILE_TEST_BUILD_OVERRIDE_DEBUG:-line-tables-only}'
@@ -802,6 +857,7 @@ fetch_cargo
 install_just
 install_uv
 install_nextest
+install_nextest_reaper
 export PATH="$BIN:$PATH"
 # Only Debian-family images have `apt-get`; the image's other packages are its own concern.
 if command -v apt-get > /dev/null 2>&1; then

@@ -1,5 +1,10 @@
 [
   {
+    "label": "Codex Cloud express checks reap timed-out action children automatically",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
+  },
+  {
     "label": "Ignite check reports all selected check failures before landing",
     "metric": "bead.agent-minutes",
     "expect": "down"

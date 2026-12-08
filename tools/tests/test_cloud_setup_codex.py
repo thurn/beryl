@@ -189,6 +189,7 @@ class Fixture:
             "cat",
             "uname",
             "sh",
+            "sleep",
             "bash",
             "env",
             "date",
@@ -203,6 +204,7 @@ class Fixture:
             if found:
                 self.shims.mkdir(parents=True, exist_ok=True)
                 (self.shims / name).symlink_to(found)
+        executable(self.shims / "python3", f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
         executable(self.shims / "cc", "#!/bin/sh\n")
         executable(self.shims / "pkg-config", FAKE_PKG_CONFIG)
         executable(self.shims / "apt-get", FAKE_APT_GET)
@@ -403,6 +405,64 @@ def test_fresh_setup_then_repeat(fixture: Fixture) -> None:
     second = fixture.run()
     assert second.returncode == 0, second.stderr + second.stdout
     assert snapshot(state) == before
+
+
+def test_nextest_reaps_timed_out_action_children(fixture: Fixture) -> None:
+    if sys.platform != "linux":
+        pytest.skip("Linux child subreapers")
+    setup = fixture.run()
+    assert setup.returncode == 0, setup.stderr + setup.stdout
+    executable(
+        fixture.state / "bin/cargo-nextest",
+        """#!/usr/bin/env python3
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import time
+
+assert sys.argv[1:] == ["nextest", "run"]
+script = subprocess.Popen(
+    ["sh", "-c", "sleep 30 & echo $!; wait"],
+    stdout=subprocess.PIPE,
+    text=True,
+    start_new_session=True,
+)
+child = int(script.stdout.readline())
+script.kill()
+try:
+    assert script.wait() == -signal.SIGKILL
+    status = Path(f"/proc/{child}/status").read_text().splitlines()
+    assert f"PPid:\t{os.getppid()}" in status, "the nextest wrapper must adopt the child"
+finally:
+    os.killpg(script.pid, signal.SIGKILL)
+# The reaper runs concurrently, and must collect the child before nextest exits.
+deadline = time.monotonic() + 5
+while True:
+    try:
+        os.kill(child, 0)
+    except ProcessLookupError:
+        break
+    assert time.monotonic() < deadline, f"action child {child} was left behind"
+    time.sleep(0.01)
+sys.exit(7)
+""",
+    )
+    result = subprocess.run(
+        [
+            "bash",
+            "-c",
+            '. "$1/env.sh" && cargo-nextest nextest run',
+            "bash",
+            fixture.state,
+        ],
+        env=fixture.env(),
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert result.returncode == 7, result.stderr + result.stdout
 
 
 def test_worker_environment_configures_gungraun_on_reuse(fixture: Fixture) -> None:

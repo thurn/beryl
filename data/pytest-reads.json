@@ -321,6 +321,9 @@
       "tools/cloud/setup.sh",
       "tools/cloud/setup_codex.sh"
     ],
+    "tools/tests/test_cloud_setup_codex.py": [
+      "tools/cloud/setup_codex.sh"
+    ],
     "tools/tests/test_cloud_report.py": [
       "tools/tests/fixtures/cloud-session-transcript.jsonl"
     ],
