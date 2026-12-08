@@ -449,20 +449,15 @@ fn a_free_venture_loop_drains_or_completes_tomb_before_decking() {
         let t = GameTable::new(Format::CONSTRUCTED, &WITH_OMNI, [deck, deck]).unwrap();
         let mut s: State = State::new(&t, 0, Profile::SMART).unwrap();
         s.board().begin_at(3, Seat::P0, TurnStep::PrecombatMain);
-        let mut acererak = None;
         for slot in s.library(Seat::P0).to_vec() {
             let zone = match s.definition_name(&t, slot) {
                 name if name == OMNI.name => Zone::Battlefield,
-                names::ACERERAK_THE_ARCHLICH => {
-                    acererak = Some(slot);
-                    Zone::Hand
-                }
+                names::ACERERAK_THE_ARCHLICH => Zone::Hand,
                 _ => continue,
             };
             s.board().place(slot, zone).unwrap();
         }
 
-        let acererak = acererak.unwrap();
         let tomb = t.dungeon_named(names::TOMB_OF_ANNIHILATION).unwrap();
         let mut x = Scratch::new();
         let policy = RolloutPolicy::new(&t);
@@ -471,11 +466,14 @@ fn a_free_venture_loop_drains_or_completes_tomb_before_decking() {
             let step = next(&mut s, &t, &mut x, &mut Replay);
             if s.player(Seat::P1).life() <= 0 {
                 assert!(drains);
+                assert!(s.dungeon_place(Seat::P0).completed() > 0);
                 finished = true;
                 break;
             }
-            if s.permanent_at(acererak).is_some()
-                && s.stack().is_empty()
+            if s.battlefield().iter().any(|&slot| {
+                s.controller(slot) == Seat::P0
+                    && s.definition_name(&t, slot) == names::ACERERAK_THE_ARCHLICH
+            }) && s.stack().is_empty()
                 && s.triggers().is_empty()
                 && s.dungeon_place(Seat::P0).has_completed(tomb)
             {
@@ -484,7 +482,13 @@ fn a_free_venture_loop_drains_or_completes_tomb_before_decking() {
                 break;
             }
             let Step::Decide(d) = step else {
-                panic!("the game ended before the dungeon policy finished");
+                panic!(
+                    "the game ended before the dungeon policy finished: {step:?},                      starting lands {lands}, turn {}, life {:?}, library {}, dungeon {:?}",
+                    s.turn().number(),
+                    Seat::BOTH.map(|p| s.player(p).life()),
+                    s.library(Seat::P0).len(),
+                    s.dungeon_place(Seat::P0),
+                );
             };
             let choice = policy.choose(&t, observe(&s, &t, &mut x, d.decider), &d);
             apply(&mut s, &t, &mut x, &mut Replay, choice);

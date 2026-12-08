@@ -14,6 +14,8 @@ use super::{LIBRARY_LOW, Pick, Policy};
 const CAST_SLACK: u64 = 12;
 const VENTURES_PER_DRAIN: u64 = 4;
 const CAST_LIMIT: u64 = 96;
+/// Leave room for combat and the other decisions needed to finish the turn.
+const TURN_DECISION_RESERVE: u16 = 100;
 
 #[cold]
 #[inline(never)]
@@ -21,7 +23,14 @@ pub(super) fn repeated_venture<L: Layout>(p: &Policy<'_, L>, slot: L::Slot) -> b
     let shown = p.obs.shown();
     let lost = shown.counted(Count::LifeLost, p.me.opponent()).to_u64();
     let limit = CAST_LIMIT.min(CAST_SLACK + VENTURES_PER_DRAIN * lost);
-    shown.counted(Count::SpellsCast, p.me).to_u64() >= limit && ventures(p.t, p.obs, slot)
+    let decisions_left = shown
+        .profile()
+        .limits
+        .decisions_per_turn
+        .saturating_sub(shown.budgets().decisions);
+    (decisions_left <= TURN_DECISION_RESERVE
+        || shown.counted(Count::SpellsCast, p.me).to_u64() >= limit)
+        && ventures(p.t, p.obs, slot)
 }
 
 fn ventures<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot) -> bool {
