@@ -275,6 +275,10 @@ impl Client {
             }
             Input::Stories(sources) => self.set_stories(sources),
             Input::Telemetry(destination) => self.set_telemetry_destination(destination),
+            Input::ReportReceipts(receipts) => {
+                self.update_start(&start::Message::Receipts(receipts));
+                self.show_screen();
+            }
             Input::BugSaved(result) => {
                 if self.update_bug(&bug_report::Message::Saved(result)) {
                     self.show_screen();

@@ -742,3 +742,68 @@ fn a_played_game_sends_its_events_with_common_properties_only_after_yes() {
             .is_empty()
     );
 }
+
+/// Answers one request with 201 and the Worker id `wrk-9`, then stops listening.
+fn worker_that_accepts() -> String {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        // The request is a header and a ZIP body; read until the stream goes quiet.
+        stream
+            .set_read_timeout(Some(std::time::Duration::from_millis(300)))
+            .unwrap();
+        let mut sink = [0u8; 4096];
+        while stream.read(&mut sink).is_ok_and(|n| n > 0) {}
+        let body = r#"{"id":"wrk-9"}"#;
+        let _ = write!(
+            stream,
+            "HTTP/1.1 201 Created\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+            body.len()
+        );
+    });
+    origin
+}
+
+#[test]
+fn an_accepted_report_reaches_the_report_list_with_its_time_and_worker_id() {
+    let data = data_dir("report-list");
+    let bugs = data.0.join("bugs");
+    let report = bugs.join("20260401-120000-list");
+    std::fs::create_dir_all(&report).unwrap();
+    std::fs::write(report.join("report.md"), "# Bug\nSomething broke.\n").unwrap();
+    let urls = Urls {
+        worker_base: worker_that_accepts(),
+        ..Urls::none()
+    };
+    let mut hooks = Hooks::start(data.0.clone(), Some(&Settings::default()), urls);
+    // Nothing has been answered yet, so the list has nothing to show.
+    assert_eq!(hooks.report_receipts(), None);
+
+    hooks.queue_reports(&bugs);
+    let start = std::time::Instant::now();
+    let input = loop {
+        if let Some(input) = hooks.report_receipts() {
+            break input;
+        }
+        assert!(
+            start.elapsed().as_secs() < 30,
+            "no receipt reached the list"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    };
+    let Input::ReportReceipts(receipts) = input else {
+        panic!("expected the receipts");
+    };
+    assert_eq!(receipts.len(), 1);
+    assert!(receipts[0].accepted);
+    assert_eq!(receipts[0].worker_id, "wrk-9");
+    // `YYYY-MM-DD HH:MM`.
+    assert_eq!(receipts[0].when.len(), 16, "{}", receipts[0].when);
+    assert_eq!(
+        hooks.report_receipts(),
+        None,
+        "the same receipts are not sent twice"
+    );
+}

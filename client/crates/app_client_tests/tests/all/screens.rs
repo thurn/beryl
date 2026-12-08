@@ -8,6 +8,7 @@ use app_client::Input;
 use app_client::command::{Reply, Request};
 use app_client::driver::{Duration, OPEN, Page, Recording};
 use app_client::{Client, Config};
+use app_screens::screens::start::ReportReceipt;
 use beryl_protocol::ipc::{
     CONCEDE, ConcedeRequest, FixtureMessage, LIST_AGENTS, START_GAME, TABLE_HOST,
     TABLE_LOBBY_COMMAND, TableHostReply, TableHostRequest, TableHostSettings, TableLink,
@@ -356,6 +357,30 @@ fn the_export_button_asks_the_host_to_export_bug_reports() {
     page.press("button \"Export Bug Reports\"");
     let requests: Vec<Request> = std::iter::from_fn(|| page.next_request()).collect();
     assert_eq!(requests, vec![Request::ExportBugs]);
+}
+
+#[test]
+fn the_report_list_shows_when_each_report_was_answered_and_the_workers_id() {
+    let mut page = no_game("random");
+    assert!(
+        page.try_find("text \"Sent 2026-12-07 15:33 · ID wrk-9\"")
+            .is_err()
+    );
+    page.give_input(Input::ReportReceipts(vec![
+        ReportReceipt {
+            when: "2026-12-06 09:00".to_owned(),
+            worker_id: String::new(),
+            accepted: false,
+        },
+        ReportReceipt {
+            when: "2026-12-07 15:33".to_owned(),
+            worker_id: "wrk-9".to_owned(),
+            accepted: true,
+        },
+    ]));
+    page.still();
+    page.find("text \"Sent 2026-12-07 15:33 · ID wrk-9\"");
+    page.find("text \"Not accepted 2026-12-06 09:00\"");
 }
 
 #[test]

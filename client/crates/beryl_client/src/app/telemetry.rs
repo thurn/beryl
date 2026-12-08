@@ -57,6 +57,7 @@ use crate::tier::Tiered;
 
 mod errors;
 mod matches;
+mod receipts;
 mod timing;
 mod update;
 pub use errors::{ErrorCounts, Kind, write_code, write_failed};
@@ -116,6 +117,8 @@ pub struct Hooks {
     native: Option<Native>,
     consent: Consent,
     told: bool,
+    /// The receipt counter value the start screen's report list was last given.
+    receipts_shown: Option<u64>,
     /// Whether the run before this one ended cleanly, read at start.
     last_run_clean: bool,
     /// Whether `app_started` has been sent.
@@ -144,6 +147,7 @@ impl Hooks {
             native: None,
             consent: Consent::default(),
             told: false,
+            receipts_shown: None,
             last_run_clean: true,
             started: false,
             tier: None,
@@ -365,10 +369,20 @@ impl Hooks {
         self.last_run_clean
     }
 
+    /// The receipts for the start screen's report list, when a bug report has been answered
+    /// finally since they were last handed over, or when an earlier run left any and they have
+    /// not been handed over yet.
+    pub fn report_receipts(&mut self) -> Option<Input> {
+        receipts::due(self.telemetry.as_ref()?, &mut self.receipts_shown)
+    }
+
     /// Tells `client`, once, that this run's telemetry has somewhere to send to, which lets it
     /// ask the Analytics question. A run with no telemetry, or one whose build has no
     /// destinations, says nothing, and the client never asks.
     pub fn tell(&mut self, client: &mut Client) {
+        if let Some(input) = self.report_receipts() {
+            client.handle(input);
+        }
         if self.told {
             return;
         }

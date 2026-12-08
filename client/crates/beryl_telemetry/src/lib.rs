@@ -99,6 +99,9 @@ struct Inner {
     facts: Mutex<Facts>,
     /// Tenths of a minute of matches played on this install, for the first-hour rule.
     match_tenths: AtomicU64,
+    /// How many receipts this run has kept, so the app can notice a new one without reading
+    /// the receipts folder every frame.
+    receipts_kept: AtomicU64,
     clock: Arc<dyn Clock>,
     senders: Senders,
     journal: Journal,
@@ -217,6 +220,12 @@ impl Telemetry {
     /// kind.
     pub fn update_facts(&self, change: impl FnOnce(&mut Facts)) {
         change(&mut lock(&self.inner.facts));
+    }
+
+    /// How many receipts the uploader has kept since this handle started.
+    #[must_use]
+    pub fn receipts_kept(&self) -> u64 {
+        self.inner.receipts_kept.load(Ordering::Acquire)
     }
 
     /// The tenths of a minute of matches played on this install, read from [`State`] at start.
@@ -445,6 +454,7 @@ impl Inner {
             urls,
             facts: Mutex::new(Facts::machine()),
             match_tenths: AtomicU64::new(match_tenths),
+            receipts_kept: AtomicU64::new(0),
             clock: options.clock,
             senders: options.senders,
             journal: options.journal,
@@ -705,6 +715,7 @@ impl Inner {
                 json!({ "error": error.to_string() }),
             );
         }
+        self.receipts_kept.fetch_add(1, Ordering::Release);
     }
 
     fn keep_rejected_receipt(&self, item: &Item, status: u16) {
@@ -723,6 +734,7 @@ impl Inner {
                 json!({ "error": error.to_string() }),
             );
         }
+        self.receipts_kept.fetch_add(1, Ordering::Release);
     }
 }
 

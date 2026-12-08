@@ -279,3 +279,84 @@ fn report_is_sent_with_both_switches_off() {
     assert_eq!(kept[0].status, ReceiptStatus::Accepted);
     assert_eq!(kept[0].id, "wrk-303");
 }
+
+/// Queues the report `id` in a fresh `bugs` folder under `data`.
+fn queue(telemetry: &beryl_telemetry::Telemetry, data: &Path, id: &str) {
+    let bugs = data.join("bugs");
+    write_report(&bugs, id);
+    let scrubber = planted_scrubber(data);
+    assert_eq!(telemetry.queue_reports_with(&bugs, COMMIT, &scrubber), 1);
+}
+
+#[test]
+fn a_report_waits_through_every_retryable_answer_up_to_an_hour_and_is_then_accepted() {
+    let data = data_dir();
+    let id = "20260401-120004-cap";
+    // 408, 425 and 429 retry like a 5xx; the wait then doubles from five seconds to an hour.
+    let mut answers = vec![answer(408, ""), answer(425, ""), answer(429, "")];
+    answers.extend((0..9).map(|_| answer(503, "")));
+    answers.push(answer(201, r#"{"id":"wrk-404"}"#));
+    let (origin, requests) = stub(answers);
+    let (telemetry, clock) = start(&data.0, Consent::NO, &origin);
+    queue(&telemetry, &data.0, id);
+
+    let mut total = Duration::ZERO;
+    let waits = [5, 10, 20, 40, 80, 160, 320, 640, 1280, 2560, 3600, 3600];
+    for (attempt, seconds) in waits.into_iter().enumerate() {
+        settle(&telemetry);
+        assert_eq!(telemetry.status().attempts, attempt as u64 + 1);
+        let wait = Duration::from_secs(seconds);
+        assert_eq!(telemetry.status().waits[Kind::Bundle.index()], Some(wait));
+        // Retryable answers keep the report waiting and record nothing.
+        assert!(receipts(&data.0).is_empty());
+        assert_eq!(spooled(&telemetry), 1);
+        // One second short of the wait sends nothing.
+        clock.advance(Duration::from_secs(seconds - 1));
+        settle(&telemetry);
+        assert_eq!(telemetry.status().attempts, attempt as u64 + 1);
+        clock.advance(Duration::from_secs(1));
+        total += wait;
+    }
+    settle(&telemetry);
+    assert_eq!(telemetry.status().attempts, 13);
+    assert_eq!(requests.try_iter().count(), 13);
+    assert_eq!(spooled(&telemetry), 0);
+
+    let kept = receipts(&data.0);
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].status, ReceiptStatus::Accepted);
+    assert_eq!(kept[0].id, "wrk-404");
+    // The receipt is stamped with the moment of the accepting answer.
+    let start_ms = 1_767_225_600_000;
+    assert_eq!(
+        kept[0].accepted_unix_ms,
+        start_ms + u64::try_from(total.as_millis()).unwrap()
+    );
+}
+
+#[test]
+fn a_report_is_recorded_as_rejected_only_when_the_refusal_is_final() {
+    let data = data_dir();
+    let id = "20260401-120005-final";
+    let (origin, _requests) = stub(vec![answer(408, ""), answer(429, ""), answer(403, "")]);
+    let (telemetry, clock) = start(&data.0, Consent::NO, &origin);
+    queue(&telemetry, &data.0, id);
+
+    settle(&telemetry);
+    clock.advance(Duration::from_secs(5));
+    settle(&telemetry);
+    assert_eq!(telemetry.status().attempts, 2);
+    assert!(
+        receipts(&data.0).is_empty(),
+        "a retryable answer is not final"
+    );
+
+    clock.advance(Duration::from_secs(10));
+    settle(&telemetry);
+    assert_eq!(telemetry.status().attempts, 3);
+    let kept = receipts(&data.0);
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].status, ReceiptStatus::Rejected);
+    assert_eq!(kept[0].code, Some(403));
+    assert_eq!(spooled(&telemetry), 0);
+}
