@@ -33,10 +33,20 @@ pub enum Step<L: Layout = Small> {
 impl Copy for Step<Small> {}
 
 /// An answer to a decision.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Choice {
     Index(u16),
     Number(u64),
+}
+
+impl std::hash::Hash for Choice {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        // Existing rollout corpora pin hashes of indexed answers.
+        match self {
+            Self::Index(index) => index.hash(h),
+            Self::Number(number) => (u16::MAX, number).hash(h),
+        }
+    }
 }
 
 // Keep the constructor for the common indexed answer.
