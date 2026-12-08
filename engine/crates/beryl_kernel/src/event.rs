@@ -327,8 +327,11 @@ pub enum Event<L: Layout = Small> {
         object: ObjectRef<L>,
         level: u8,
     },
-    /// The permanent became monstrous, with `count` +1/+1 counters put on it as it did: the
-    /// X of an ability that triggers on it (see CR 701.37c).
+    /// The permanent became monstrous. `count` is the amount before counter replacement
+    /// effects (see [CR 701.37c]): "The value of X in those abilities is equal to the
+    /// value of X as that permanent became monstrous."
+    ///
+    /// [CR 701.37c]: https://yawgatog.com/resources/magic-rules/#R70137c
     BecomesMonstrous {
         object: ObjectRef<L>,
         count: L::Count,

@@ -418,6 +418,12 @@ enum AssertionDef {
         card: &'static str,
         creature: bool,
     },
+    Monstrous {
+        #[serde(serialize_with = "seat")]
+        player: Seat,
+        card: &'static str,
+        monstrous: bool,
+    },
     Subtype {
         #[serde(serialize_with = "seat")]
         player: Seat,

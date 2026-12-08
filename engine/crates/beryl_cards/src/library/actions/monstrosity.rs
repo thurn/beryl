@@ -40,9 +40,11 @@ pub const SCENARIOS: &[Scenario] =
             )
             .battlefield(P1, &[FLIER, VANILLA])
             .actions(&[
+                ME.monstrous(COLOSSUS, false),
                 ME.activates(COLOSSUS, 0),
                 Resolve,
                 Resolve,
+                ME.monstrous(COLOSSUS, true),
                 ME.counters(COLOSSUS, CounterKind::PlusOne, 3),
                 ME.pt(COLOSSUS, 9, 9),
                 THEM.controls(FLIER, 0),

@@ -87,3 +87,27 @@ fn holding_a_designation_renders_as_a_condition() {
         "If you're the monarch, draw a card."
     );
 }
+
+#[test]
+fn entering_and_becoming_monstrous_share_one_trigger_paragraph() {
+    use crate::prelude::{CardDef, Effect, Face, TargetKind, TargetSpec, card, destroy, target};
+
+    static DESTROY: Effect = destroy(target());
+    static PERMANENT: TargetSpec = TargetSpec::one(TargetKind::Permanent, Filter::Any);
+    static CREATURE: CardDef = card(
+        "Test Creature",
+        &[Face::EMPTY.types(Types::CREATURE).abilities(&[
+            Ability::triggered(&Trigger::ENTERS)
+                .target(&PERMANENT)
+                .effect(&DESTROY),
+            Ability::triggered(&Trigger::BECOMES_MONSTROUS)
+                .target(&PERMANENT)
+                .effect(&DESTROY)
+                .in_paragraph_before(),
+        ])],
+    );
+    assert_eq!(
+        crate::render::render(&CREATURE),
+        "When this creature enters or becomes monstrous, destroy target permanent."
+    );
+}

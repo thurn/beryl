@@ -1537,6 +1537,10 @@ public final class BerylForgeHarness {
                         expected = a.get("creature").getAsBoolean();
                         actual = first(player(a), a.get("card").getAsString(), null).isCreature();
                     }
+                    case "Monstrous" -> {
+                        expected = a.get("monstrous").getAsBoolean();
+                        actual = first(player(a), a.get("card").getAsString(), null).isMonstrous();
+                    }
                     case "Subtype" -> {
                         expected = a.get("has").getAsBoolean();
                         first(player(a), a.get("card").getAsString(), null);

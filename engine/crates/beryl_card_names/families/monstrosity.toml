@@ -1,0 +1,10 @@
+# The Lion's abilities depend on the designation. The Colossus makes a triggered ability
+# when it gains the designation. Forests let players cast both creatures and activate them.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [3, "Fleecemane Lion", "No More Lies"],
+    [3, "Arbor Colossus", "Reprieve"],
+    [4, "Forest", "Island"],
+    [2, "Forest", "Plains"],
+]

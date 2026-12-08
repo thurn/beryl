@@ -344,6 +344,12 @@ pub enum Assertion {
         card: &'static str,
         creature: bool,
     },
+    /// Whether the first permanent named `card` that `player` controls is monstrous.
+    Monstrous {
+        player: Seat,
+        card: &'static str,
+        monstrous: bool,
+    },
     /// Whether some permanent named `card` that `player` controls has `subtype`. A copy has
     /// its original's name, so a scenario about a copy can only ask about the pair.
     Subtype {

@@ -340,6 +340,15 @@ impl Player {
         })
     }
 
+    /// Whether the first permanent named `card` they control is monstrous.
+    pub const fn monstrous(self, card: &'static str, monstrous: bool) -> Action {
+        Action::assert(Assertion::Monstrous {
+            player: self.0,
+            card,
+            monstrous,
+        })
+    }
+
     /// Whether some permanent named `card` they control has `subtype`.
     pub const fn has_subtype(self, card: &'static str, subtype: Subtype, has: bool) -> Action {
         Action::assert(Assertion::Subtype {

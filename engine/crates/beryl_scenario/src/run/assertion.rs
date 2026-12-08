@@ -94,6 +94,14 @@ impl<L: Layout> Runner<L> {
                 let is = d.types.contains(Types::CREATURE);
                 (is.to_string(), creature.to_string())
             }
+            Assertion::Monstrous {
+                player,
+                card,
+                monstrous,
+            } => {
+                let slot = self.permanent(player, card)?;
+                (s.is_monstrous(slot).to_string(), monstrous.to_string())
+            }
             Assertion::Subtype {
                 player,
                 card,
@@ -280,6 +288,7 @@ impl<L: Layout> Runner<L> {
             | Assertion::Attacking { .. }
             | Assertion::Pt { .. }
             | Assertion::Creature { .. }
+            | Assertion::Monstrous { .. }
             | Assertion::Subtype { .. }
             | Assertion::Counters { .. }
             | Assertion::PermanentState { .. }

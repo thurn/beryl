@@ -696,3 +696,49 @@ fn a_save_tells_two_classes_apart_by_level() {
     .unwrap_or_else(|e| panic!("{e}"));
     assert!(compared, "the opponent targeted a Class");
 }
+
+#[test]
+fn a_saved_activation_records_which_permanent_is_monstrous() {
+    use beryl_engine::{Choice, Opt};
+    use beryl_scenario::prelude::{ME, Resolve};
+    use beryl_scenario::{P0, Scenario};
+    use beryl_session::save::Act;
+
+    const COLOSSUS: &str = names::ARBOR_COLOSSUS;
+    const FOREST: &str = names::FOREST;
+    const SCENARIO: Scenario = Scenario::new("Activate one of two Arbor Colossi")
+        .battlefield(
+            P0,
+            &[
+                COLOSSUS, COLOSSUS, FOREST, FOREST, FOREST, FOREST, FOREST, FOREST, FOREST, FOREST,
+                FOREST, FOREST, FOREST, FOREST,
+            ],
+        )
+        .actions(&[
+            ME.activates(COLOSSUS, 0),
+            Resolve,
+            ME.activates(COLOSSUS, 0),
+        ]);
+
+    let mut checked = false;
+    beryl_scenario::visit(&CARDS, &SCENARIO, |t, s, d| {
+        for choice in (0..u16::try_from(d.len()).unwrap()).map(Choice) {
+            let Some(Opt::Activate { slot, .. }) = d.candidates.option(choice) else {
+                continue;
+            };
+            if !s.is_monstrous(slot) {
+                continue;
+            }
+            let action = Act::of(t, s, d, choice);
+            let json = serde_json::to_value(&action).unwrap();
+            assert_eq!(
+                json["card"]["designations"],
+                serde_json::json!(["monstrous"])
+            );
+            assert_eq!(serde_json::from_value::<Act>(json).unwrap(), action);
+            checked = true;
+        }
+    })
+    .unwrap_or_else(|e| panic!("{e}"));
+    assert!(checked, "the monstrous Colossus could activate again");
+}

@@ -347,6 +347,9 @@ def assertion_code(a: Json, player: Callable[[object], str], cards: Cards) -> st
     if what == "Creature":
         creature = "true" if a["creature"] else "false"
         return f"assertCreature({who}, {name}, {creature})"
+    if what == "Monstrous":
+        monstrous = "true" if a["monstrous"] else "false"
+        return f"assertMonstrous({who}, {name}, {monstrous})"
     if what == "Subtype":
         has = "true" if a["has"] else "false"
         subtype = cast(str, a["subtype"]).upper()

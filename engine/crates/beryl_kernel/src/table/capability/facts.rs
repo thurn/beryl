@@ -58,6 +58,13 @@ pub(super) fn facts_read_by(ability: &Ability) -> Capabilities {
     if ability.cost().parts().iter().any(is_counter_payment) {
         found |= Capability::PlayerCounters.bit();
     }
+    if let Some(condition) = ability.layer().and_then(|layer| layer.condition.as_ref()) {
+        condition.walk(&mut |node| {
+            if matches!(node, Node::Condition(Condition::Monstrous(_))) {
+                found |= Capability::DesignatedAbilities.bit();
+            }
+        });
+    }
     let works_on_stack =
         ability.kind() == AbilityKind::Triggered && ability.zones().contains(Zone::Stack);
     ability.walk(&mut |node| found |= facts_read_by_node(node, works_on_stack));

@@ -1289,6 +1289,10 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
         Assert.assertEquals(name + " has subtype " + subtype, has, found);
     }
 
+    protected void assertMonstrous(Player controller, String name, boolean monstrous) {
+        Assert.assertEquals(name + " is monstrous", monstrous, first(controller, name).isMonstrous());
+    }
+
     protected void assertCountersOn(Player controller, String name, CounterType type, int count) {
         int found = first(controller, name).getCounters(currentGame).getCount(type);
         Assert.assertEquals(type.getName() + " counters on " + name, count, found);
