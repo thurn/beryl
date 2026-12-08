@@ -1,4 +1,4 @@
-"""The mana sources and cost choices the Forge exporter hands to the harness."""
+"""Replay casting choices and mana payments in the Forge harness."""
 
 from __future__ import annotations
 
@@ -53,6 +53,23 @@ def replays_plan(action: JsonObject, paid_as_made: bool) -> bool:
         and action["action"] == "Answer"
         and action["kind"] == "PaymentPlan"
     )
+
+
+def resolve_after_choice(before: JsonObject, after: JsonObject) -> JsonObject | None:
+    """Replay what Beryl resolved after its last casting choice (paying counters is none)."""
+    if before.get("purpose") == "pay-any-counters":
+        return None
+    if after.get("kind") != "Priority" or (before.get("turn"), before.get("step")) != (
+        after.get("turn"),
+        after.get("step"),
+    ):
+        return None
+    pending = cast(list[JsonObject], before.get("stack", []))
+    remaining = cast(list[JsonObject], after.get("stack", []))
+    if len(pending) <= len(remaining) or pending[: len(remaining)] != remaining:
+        return None
+    # Forge still holds the spell or ability: resolve it before the next assertion.
+    return {"op": "resolve", "stack": len(remaining) + 1}
 
 
 def record_payment_pick(

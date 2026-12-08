@@ -25,6 +25,7 @@ from .forge_payment import (
     record_payment_pick,
     refuse_unexported_pick,
     replays_plan,
+    resolve_after_choice,
     taps,
 )
 from .outlets import refuse_outlet_payments
@@ -451,23 +452,6 @@ def resolved_in_cast(trace: Sequence[JsonObject], index: int) -> int:
     if len(after) < cast_onto and before[: len(after)] == after:
         return cast_onto - len(after)
     return 0
-
-
-def resolve_after_choice(before: JsonObject, after: JsonObject) -> JsonObject | None:
-    """Replay what Beryl resolved after its last casting choice (paying counters is none)."""
-    if before.get("purpose") == "pay-any-counters":
-        return None
-    if after.get("kind") != "Priority" or (before.get("turn"), before.get("step")) != (
-        after.get("turn"),
-        after.get("step"),
-    ):
-        return None
-    pending = cast(list[JsonObject], before.get("stack", []))
-    remaining = cast(list[JsonObject], after.get("stack", []))
-    if len(pending) <= len(remaining) or pending[: len(remaining)] != remaining:
-        return None
-    # Forge still holds the spell or ability: resolve it before the next assertion.
-    return {"op": "resolve", "stack": len(remaining) + 1}
 
 
 def advance_to_snapshot(
