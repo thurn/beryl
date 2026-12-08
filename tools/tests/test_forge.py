@@ -280,12 +280,48 @@ def test_forge_stops_at_the_recorded_stack_depth_after_a_resolution_choice(
         },
         {**phase, "kind": "Priority", "stack": remaining},
     ]
-    assert forge.advance_to_snapshot(phase, actions, trace, 1) == {
-        "op": "advance",
-        "turn": 3,
-        "phase": "MAIN1",
-        "stack": len(remaining),
+    assert forge.advance_to_snapshot(phase, actions, trace, 1) == (
+        1,
+        {"op": "advance", "turn": 3, "phase": "MAIN1", "stack": len(remaining)},
+    )
+
+
+def test_forge_waits_for_resolution_before_explicit_snapshot_assertions() -> None:
+    entry = next(e for e in dumped() if e["card"] == "Jace, Vryn's Prodigy")
+    activation = cast(list[Json], entry["actions"])[0]
+    target_count = {
+        "action": "Answer",
+        "kind": "TargetCount",
+        "player": 0,
+        "pick": {"pick": "Number", "n": 1},
     }
+    target = {
+        "action": "Answer",
+        "kind": "Target",
+        "player": 0,
+        "pick": {"pick": "Card", "card": "Ornithopter"},
+        "purpose": "target",
+    }
+    life = {"assert": "Life", "player": 0, "life": 20}
+    assert_life = {"action": "Assert", "assertion": life}
+    phase = {"turn": 1, "step": "PrecombatMain", "flips": []}
+    priority = {**phase, "kind": "Priority", "stack": []}
+    entry["actions"] = [activation, target_count, assert_life, assert_life]
+    entry["trace"] = [
+        priority,
+        {**phase, "kind": "TargetCount", "stack": [{"name": "Jace, Telepath Unbound"}]},
+        {**priority, "forced": [target]},
+        priority,
+    ]
+    entry["snapshot"] = 3
+
+    scenarios, skipped = forge.export([entry], card_store.STORE)
+    assert skipped == []
+    replay = steps(scenarios[0])
+    assert replay[0]["op"] == "activate"
+    assert [step.get("kind") for step in replay[1:3]] == ["TargetCount", "Target"]
+    assert replay[3] == {"op": "advance", "turn": 1, "phase": "MAIN1", "stack": 0}
+    assert [step["op"] for step in replay[4:]] == ["assert", "assert"]
 
 
 @pytest.mark.parametrize("stack", [[], [{"name": "Dark Depths"}]])

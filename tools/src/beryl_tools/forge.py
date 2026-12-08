@@ -461,14 +461,15 @@ def advance_to_snapshot(
     actions: Sequence[JsonObject],
     trace: Sequence[JsonObject],
     snapshot: int | None,
-) -> JsonObject | None:
-    """The priority at which Forge should read a snapshot after a phase change or choice."""
+) -> tuple[int, JsonObject] | None:
+    """Where to stop Forge before checking assertions at the final priority."""
     if snapshot is None or snapshot >= len(trace):
         return None
     position = trace[snapshot]
     if position["kind"] != "Priority":
         return None
     previous = setup
+    advance_index = snapshot
     stack_size = len(cast(list[JsonObject], position.get("stack", [])))
     for i in reversed(range(snapshot)):
         action = actions[i]
@@ -480,10 +481,14 @@ def advance_to_snapshot(
                 and previous.get("kind") != "Priority"
                 and len(cast(list[JsonObject], previous.get("stack", []))) > stack_size
             ):
-                return advance_step(position) | {"stack": stack_size}
+                return advance_index, advance_step(position) | {"stack": stack_size}
             break
+        # Explicit assertions at this priority must wait for the same phase and
+        # stack as the generated snapshot. Choices earlier in the trace stay put.
+        if i + 1 == advance_index and trace[i].get("kind") == "Priority":
+            advance_index = i
     if (previous["turn"], previous["step"]) != (position["turn"], position["step"]):
-        return advance_step(position)
+        return snapshot, advance_step(position)
     return None
 
 
@@ -705,8 +710,8 @@ def export(
                     ) == len(payment(action, actions, trace, i))
                     # Mana of several colors leaves the rest of the payment to Forge's AI.
                     mixed_pool = mixed_mana(actions, trace, i)
-                if i == snapshot and snapshot_advance is not None:
-                    steps.append(snapshot_advance)
+                if snapshot_advance is not None and i == snapshot_advance[0]:
+                    steps.append(snapshot_advance[1])
                 if converted is None:
                     unchecked += 1
                 else:
