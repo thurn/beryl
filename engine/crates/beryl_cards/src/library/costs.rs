@@ -617,25 +617,33 @@ pub const SPELL_TAX: &[Scenario] = &[
             ME.tapped(names::ISLAND, 6),
             ME.controls(props::VANILLA.card, 2),
         ]),
-    Scenario::new("A sphere counts earlier spells by its controller")
-        .battlefield(P0, &[names::ISLAND; 7])
+    Scenario::new("A sphere taxes the fourth spell without changing its mana value")
+        .interaction(&[names::SPELL_SNARE])
+        .battlefield(P0, &[names::ISLAND; 11])
+        .battlefield(P1, &[names::ISLAND])
         .hand(
             P0,
             &[
                 props::VANILLA.card,
+                props::VANILLA.card,
                 names::DAMPING_SPHERE,
-                props::EQUIPMENT.card,
+                props::VANILLA.card,
             ],
         )
+        .hand(P1, &[names::SPELL_SNARE])
         .actions(&[
+            ME.casts(props::VANILLA.card),
+            Resolve,
             ME.casts(props::VANILLA.card),
             Resolve,
             ME.casts(names::DAMPING_SPHERE),
             Resolve,
-            ME.tapped(names::ISLAND, 4),
-            ME.casts(props::EQUIPMENT.card),
+            ME.tapped(names::ISLAND, 6),
+            ME.casts(props::VANILLA.card),
+            ME.tapped(names::ISLAND, 11),
+            THEM.casts(names::SPELL_SNARE),
             Resolve,
-            ME.tapped(names::ISLAND, 7),
+            ME.has(Zone::Graveyard, props::VANILLA.card, 1),
         ]),
 ];
 
@@ -669,6 +677,65 @@ pub const SPELL_CAP: &[Scenario] = &[
             ME.casts(props::VANILLA.card),
             Resolve,
             ME.controls(props::VANILLA.card, 2),
+        ]),
+    Scenario::new("Casting Deafening Silence uses the noncreature spell for the turn")
+        .battlefield(P0, &[names::PLAINS; 2])
+        .hand(
+            P0,
+            &[
+                names::DEAFENING_SILENCE,
+                props::EQUIPMENT.card,
+                names::ISLAND,
+            ],
+        )
+        .actions(&[
+            ME.casts(names::DEAFENING_SILENCE),
+            Resolve,
+            ME.deciding(DecisionKind::Priority, 2),
+        ]),
+    Scenario::new("Deafening Silence allows an evoked creature after a noncreature spell")
+        .interaction(&[names::SOLITUDE])
+        .battlefield(P0, &[names::PLAINS])
+        .battlefield(P1, &[props::VANILLA.card])
+        .hand(
+            P0,
+            &[names::DEAFENING_SILENCE, names::SOLITUDE, props::FLIER.card],
+        )
+        .actions(&[
+            ME.casts(names::DEAFENING_SILENCE),
+            Resolve,
+            Action::Cast {
+                player: P0,
+                card: names::SOLITUDE,
+                face: FaceIx::FRONT,
+                costs: Castings::only(0),
+            },
+            ME.has(Zone::Exile, props::FLIER.card, 1),
+            Resolve,
+            ME.chooses(DecisionKind::TriggerOrder, names::SOLITUDE),
+            ME.target_count(1),
+            Resolve,
+            Resolve,
+            ME.has(Zone::Graveyard, names::SOLITUDE, 1),
+        ]),
+    Scenario::new("A countered noncreature spell still counts against the cap")
+        .interaction(&[names::COUNTERSPELL])
+        .battlefield(
+            P0,
+            &[names::DEAFENING_SILENCE, names::PLAINS, names::PLAINS],
+        )
+        .battlefield(P1, &[names::ISLAND; 2])
+        .hand(
+            P0,
+            &[props::EQUIPMENT.card, props::EQUIPMENT.card, names::ISLAND],
+        )
+        .hand(P1, &[names::COUNTERSPELL])
+        .actions(&[
+            ME.casts(props::EQUIPMENT.card),
+            THEM.casts(names::COUNTERSPELL),
+            Resolve,
+            ME.has(Zone::Graveyard, props::EQUIPMENT.card, 1),
+            ME.deciding(DecisionKind::Priority, 2),
         ]),
     Scenario::new("The controller is limited to one noncreature spell")
         .battlefield(

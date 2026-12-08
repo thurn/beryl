@@ -1621,13 +1621,15 @@
       "published_at": "2022-12-08",
       "hash": "7be58d4c4a03",
       "scenario": [
-        "A sphere counts earlier spells by its controller"
+        "A sphere taxes the fourth spell without changing its mana value"
       ]
     },
     {
       "published_at": "2022-12-08",
       "hash": "4312c755685d",
-      "covered": "SpellCost::MoreBy"
+      "scenario": [
+        "A sphere taxes the fourth spell without changing its mana value"
+      ]
     },
     {
       "published_at": "2022-12-08",
@@ -1759,19 +1761,24 @@
     {
       "published_at": "2019-10-04",
       "hash": "d92b2ef8cfd0",
-      "covered": "Governed::SpellCap"
+      "scenario": [
+        "Casting Deafening Silence uses the noncreature spell for the turn"
+      ]
     },
     {
       "published_at": "2019-10-04",
       "hash": "1cf0a463b691",
       "scenario": [
-        "One noncreature spell does not stop two creature spells"
+        "One noncreature spell does not stop two creature spells",
+        "Deafening Silence allows an evoked creature after a noncreature spell"
       ]
     },
     {
       "published_at": "2019-10-04",
       "hash": "4852dfaf3f40",
-      "covered": "Governed::SpellCap"
+      "scenario": [
+        "A countered noncreature spell still counts against the cap"
+      ]
     }
   ],
   "Deathrite Shaman": [
