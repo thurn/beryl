@@ -67,6 +67,8 @@ pub mod scenarios {
 
     pub const SCENARIOS: &[Scenario] = &[
         setup("Two Confluence boosts kill a six-toughness creature")
+            .interaction(&[Card::StripMine, Card::WarpingWail])
+            .hand(P0, &[SPELL, Card::WarpingWail, Card::Island])
             .permanents(
                 P1,
                 &[Permanent::new(Prop::GreenCreature).counters(CounterKind::PlusOne, 4)],
@@ -79,10 +81,13 @@ pub mod scenarios {
                 Resolve,
                 THEM.has(Zone::Graveyard, Prop::GreenCreature, 1),
                 ME.token_pt(SCION, 1, 1),
+                ME.plays(Card::Island),
+                ME.casts(Card::WarpingWail),
+                mode(2),
+                ME.controls(SCION, 0),
             ]),
         setup("Confluence returns a stolen permanent tapped to its owner")
-            .interaction(&[Card::StripMine, Card::ControlMagic, Card::SpatialContortion])
-            .hand(P0, &[SPELL, Card::SpatialContortion])
+            .interaction(&[Card::StripMine, Card::ControlMagic])
             .hand(P1, &[Card::ControlMagic])
             .battlefield(P1, &[Card::Island; 4])
             .battlefield(
@@ -92,7 +97,6 @@ pub mod scenarios {
                     Card::StripMine,
                     Card::StripMine,
                     Card::StripMine,
-                    Card::Island,
                     Prop::GreenCreature,
                 ],
             )
@@ -111,10 +115,6 @@ pub mod scenarios {
                 ME.controls(Prop::GreenCreature, 1),
                 ME.tapped(Prop::GreenCreature, 1),
                 ME.controls(SCION, 2),
-                THEM.passes(),
-                ME.casts(Card::SpatialContortion),
-                ME.targets(Prop::GreenCreature),
-                ME.controls(SCION, 1),
             ]),
         setup("Confluence resolves its legal modes after a target leaves")
             .hand(P1, &[Prop::Removal])
