@@ -1785,5 +1785,10 @@
     "label": "Priority decisions share casting permissions and reuse the timing check for single-face spells. Activation scans read controllers directly from the layer results, and mana availability initializes floating mana directly. On Multivac, the frozen WU Control rollouts dropped from 343,346,989 to 334,657,359 instructions.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "Mana source discovery skips threshold scans for lands that can only tap for one mana. Payment skips the same scan when the chosen ability can only produce one mana, and checks the per-spell tax only when the caster has cast another spell this turn.",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]

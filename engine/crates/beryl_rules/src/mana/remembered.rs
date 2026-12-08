@@ -343,18 +343,17 @@ pub(super) fn makes<L: Layout>(
         .filter(|(_, a)| a.produces().includes(color))
 }
 
-/// Adds the mana a restricted mana ability of `source` makes, of the kind
-/// `color`, as mana that remembers its restriction and what the restriction reads of the
-/// source now (CR 106.6), its costs paid. The ability's whole effect is to add the mana. Each
-/// unit it makes is an entry of its own: "{T}: Add {C}{C}." adds two, and the one a payment
-/// leaves unspent floats with its restriction.
-pub(super) fn add<L: Layout>(
+/// Adds mana in the amount left after replacements. Each unit has its own entry in the
+/// pool and remembers the ability's spending restriction and what it reads from its
+/// source (see CR 106.6).
+pub(super) fn add_amount<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
     source: Permanent<L>,
     ability: &'static beryl_card::Ability,
     color: ManaColor,
+    amount: u64,
 ) -> Result<(), Full> {
     crate::coverage::hit(ability);
     debug_assert!(
@@ -376,7 +375,7 @@ pub(super) fn add<L: Layout>(
     };
     let player = s.controller(source.slot());
     let source = Some(source.into());
-    for _ in 0..ability.produces().amount {
+    for _ in 0..amount {
         let added = s.add_remembered_mana(player, source, mana)?;
         sink.note_from(source, added);
     }

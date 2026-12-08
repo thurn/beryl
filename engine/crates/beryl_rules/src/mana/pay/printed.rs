@@ -8,7 +8,7 @@ use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::replacement::event::Sink;
 use crate::state::{State, TriggeredAbility};
-use crate::table::{GameTable, is_instant_mana, is_sacrificed, is_simple};
+use crate::table::{Capability, GameTable, is_instant_mana, is_sacrificed, is_simple};
 use beryl_kernel::Number as _;
 
 use super::super::{changes, sources::allowed};
@@ -90,6 +90,21 @@ pub(super) fn makes_now<L: Layout>(
     makes_color
         && ((a.only_if_you_control().is_none() && a.condition().is_none())
             || allowed(s, t, slot, a, s.controller(slot), words))
+}
+
+/// Whether live effects might change this ability's fixed mana production.
+#[inline]
+pub(super) fn tap_has_changes<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    ability: &Ability,
+) -> bool {
+    t.can(Capability::ManaChanges)
+        && s.has_mana_changes()
+        && (t.can(Capability::ManaChangesOne)
+            || (ability.produces().amount > 1
+                && s.derived(slot).types.intersects(crate::card::Types::LAND)))
 }
 
 /// Resolves the product of an ability whose original kind was already chosen.

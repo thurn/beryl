@@ -2,7 +2,7 @@
 //!
 //! Implements: none. Indexes facts from the card vocabulary.
 
-use beryl_card::{AbilityIx, AbilityKind, CardDef, Designation, Face, FaceIx, Words};
+use beryl_card::{AbilityIx, AbilityKind, Amount, CardDef, Designation, Face, FaceIx, Words};
 
 use crate::ids::CardId;
 use crate::static_ability::Inputs;
@@ -11,6 +11,7 @@ use super::{Capabilities, Capability, GameTable, ManaFace, is_costly, is_tap_for
 
 const MANA_CHANGE: u8 = 1;
 const OFF_BATTLEFIELD_STATIC: u8 = 2;
+const TAPS_FOR_MULTIPLE: u8 = 4;
 
 /// What the engine's scans over every permanent read of a face, found once per game rather
 /// than from its abilities each time.
@@ -23,8 +24,8 @@ pub struct FaceFacts {
     pub land_mana: u8,
     /// Whether the face has a `{T}` mana ability whose mana is restricted (`Ability::spend`).
     pub has_restricted_mana: bool,
-    /// Two static ability flags share a byte to keep each face's facts in 16 bytes.
-    static_flags: u8,
+    /// The face flags share a byte to keep each face's facts in 16 bytes.
+    flags: u8,
     /// Whether the face has a mana ability that does more than add its mana ([`is_costly`]).
     pub has_costly_mana: bool,
     /// What its static abilities read as the layers apply that no layer writes.
@@ -41,7 +42,7 @@ impl FaceFacts {
         mana: ManaFace::Read { other: false },
         land_mana: 0,
         has_restricted_mana: false,
-        static_flags: 0,
+        flags: 0,
         has_costly_mana: false,
         inputs: Inputs::NONE,
         activated: 0,
@@ -50,13 +51,19 @@ impl FaceFacts {
     /// Whether the face has a mana-changing ability ([`AbilityKind::ManaChange`]).
     #[inline]
     pub fn has_mana_change(self) -> bool {
-        self.static_flags & MANA_CHANGE != 0
+        self.flags & MANA_CHANGE != 0
     }
 
     /// Whether the face changes its own characteristics only outside the battlefield.
     #[inline]
     pub fn has_off_battlefield_static(self) -> bool {
-        self.static_flags & OFF_BATTLEFIELD_STATIC != 0
+        self.flags & OFF_BATTLEFIELD_STATIC != 0
+    }
+
+    /// Whether a printed tap ability can produce more than one mana before replacements.
+    #[inline]
+    pub fn taps_for_multiple(self) -> bool {
+        self.flags & TAPS_FOR_MULTIPLE != 0
     }
 
     /// Whether it has an activated ability (see [CR 602.1]): "Activated abilities have a cost and an
@@ -98,7 +105,7 @@ impl FaceFacts {
                 .abilities
                 .iter()
                 .any(|a| is_tap_for_mana(a) && a.spend().is_some()),
-            static_flags: 0,
+            flags: 0,
             has_costly_mana: face.abilities.iter().any(is_costly),
             inputs: Inputs::of(face),
             activated: 0,
@@ -108,12 +115,23 @@ impl FaceFacts {
                 facts.activated |= 1 << i;
             }
             if a.kind() == AbilityKind::ManaChange {
-                facts.static_flags |= MANA_CHANGE;
+                facts.flags |= MANA_CHANGE;
+            }
+            if a.kind() == AbilityKind::Mana
+                && a.cost().does(beryl_card::CostAction::Tap)
+                && (a.produces().amount > 1
+                    || match a.product() {
+                        [] => false,
+                        [term] => !matches!(term.amount, Amount::Fixed(0 | 1)),
+                        [_, _, ..] => true,
+                    })
+            {
+                facts.flags |= TAPS_FOR_MULTIPLE;
             }
             if a.layer()
                 .is_some_and(beryl_card::LayerSpec::is_off_battlefield_self_static)
             {
-                facts.static_flags |= OFF_BATTLEFIELD_STATIC;
+                facts.flags |= OFF_BATTLEFIELD_STATIC;
             }
         }
         facts

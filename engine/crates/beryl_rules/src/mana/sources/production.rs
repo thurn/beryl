@@ -6,7 +6,9 @@ use crate::card::{AbilityIx, CostAction, Face, ManaSet, ObjectAbility, Timing};
 use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::state::{AbilityMask as _, Derived, State};
-use crate::table::{Capability, GameTable, ManaFace, has_other_ability, is_sacrificed, is_simple};
+use crate::table::{
+    Capability, FaceFacts, GameTable, ManaFace, has_other_ability, is_sacrificed, is_simple,
+};
 
 use super::super::changes;
 use super::{allowed, can_tap};
@@ -29,27 +31,19 @@ pub(in crate::mana) fn source<L: Layout>(
     })
 }
 
-/// A threshold greater than one cannot affect the printed single-mana ability of a basic
-/// land unless the game also has another kind of change to mana production.
+/// A threshold greater than one cannot affect printed single-mana abilities when the game
+/// has no other way to change how much mana their tap produces.
 #[inline]
 pub(in crate::mana) fn needs_change_scan<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     slot: L::Slot,
     d: &Derived<L>,
-    mana: ManaFace,
+    facts: FaceFacts,
 ) -> bool {
     t.can(Capability::ManaChangesOne)
         || (d.types.intersects(beryl_card::Types::LAND)
-            && !(matches!(
-                mana,
-                ManaFace::Plain {
-                    amount: 1,
-                    other: false,
-                    ..
-                }
-            ) && d.supertypes.contains(beryl_card::Supertypes::BASIC)
-                && s.makes_card_mana_with(slot, d)))
+            && (facts.taps_for_multiple() || !s.makes_card_mana_with(slot, d)))
 }
 
 /// Lets the payment's source scan reuse the changes it found when it collects rich activations.
@@ -64,11 +58,12 @@ pub(in crate::mana) fn source_unless_changed<L: Layout>(
     player: Seat,
     slot: L::Slot,
     d: &Derived<L>,
-    changes_mana: impl FnOnce(ManaFace) -> bool,
+    changes_mana: impl FnOnce(FaceFacts) -> bool,
 ) -> Option<(u8, u8, bool, bool)> {
     // Looked up only past the table's facts, which most permanents stop at.
     let face = || s.definition(slot).face(t);
-    let mana = s.definition(slot).facts(t).mana;
+    let facts = s.definition(slot).facts(t);
+    let mana = facts.mana;
     // The table's facts stand in for reading the face, for a permanent that makes its card's
     // mana: they must say what reading it would. One that lost an ability, or whose land
     // types an effect changed, is read ability by ability (see CR 613.1f, see CR 305.7), as is a
@@ -91,7 +86,7 @@ pub(in crate::mana) fn source_unless_changed<L: Layout>(
             None
         };
     }
-    if changes_mana(mana) {
+    if changes_mana(facts) {
         return None;
     }
     if mana == ManaFace::Not

@@ -629,12 +629,13 @@ fn activate_as<L: Layout, const RESTRICTED: bool>(
         && let Some((_, ability)) = remembered::makes(s, t, permanent, color)
     {
         // Its only cost is {T} (see CR 602.2b, see CR 601.2h).
-        let has_changes = t.can(Capability::ManaChanges) && s.has_mana_changes();
+        let has_changes = printed::tap_has_changes(s, t, slot, ability);
         let controller = s.controller(slot);
+        let base_amount = u64::from(ability.produces().amount);
         let (color, amount, extra) = if has_changes {
             let changes = super::changes::matching(s, t, slot)?;
             let product = printed::choose_product(s, sink, controller, ability, &changes)?;
-            let (color, base) = product.mana.map_or((color, 1), |mana| {
+            let (color, base) = product.mana.map_or((color, base_amount), |mana| {
                 (
                     ManaColor::ALL[lowest_kind(mana.colors)],
                     u64::from(mana.amount),
@@ -643,12 +644,10 @@ fn activate_as<L: Layout, const RESTRICTED: bool>(
             let amount = base.checked_mul(product.multiplier).ok_or(Full::here())?;
             (color, amount, changes.add_for_single_color(color)?)
         } else {
-            (color, 1, [0; KINDS])
+            (color, base_amount, [0; KINDS])
         };
         event::set_tapped(s, t, sink, permanent, true)?;
-        for _ in 0..amount {
-            remembered::add(s, t, sink, permanent, ability, color)?;
-        }
+        remembered::add_amount(s, t, sink, permanent, ability, color, amount)?;
         if has_changes {
             super::changes::add_extra(s, sink, permanent, controller, extra)?;
         }
@@ -685,7 +684,7 @@ fn activate_as<L: Layout, const RESTRICTED: bool>(
         .filter(|ability| s.changes_text() || matches!(ability, ObjectAbility::Granted(_)))
         .map(|ability| s.ability_words(slot, ability));
     let tapped = ability.cost().does(CostAction::Tap);
-    let has_changes = tapped && t.can(Capability::ManaChanges) && s.has_mana_changes();
+    let has_changes = tapped && printed::tap_has_changes(s, t, slot, ability);
     let changed = if has_changes {
         let changes = super::changes::matching(s, t, slot)?;
         let product = printed::choose_product(s, sink, controller, ability, &changes)?;

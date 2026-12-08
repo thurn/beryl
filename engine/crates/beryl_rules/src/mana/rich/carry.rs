@@ -252,8 +252,16 @@ pub(in crate::mana) fn activate_extra_step<L: Layout>(
         crate::coverage::hit(ability);
         if act.restricted {
             for (k, &n) in restricted_made.iter().enumerate() {
-                for _ in 0..n.to_u64() {
-                    remembered::add(s, t, sink, permanent, ability, ManaColor::ALL[k])?;
+                if !n.is_zero() {
+                    remembered::add_amount(
+                        s,
+                        t,
+                        sink,
+                        permanent,
+                        ability,
+                        ManaColor::ALL[k],
+                        n.to_u64(),
+                    )?;
                 }
             }
         }
