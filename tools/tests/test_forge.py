@@ -266,6 +266,20 @@ def test_forge_advances_to_the_snapshot_after_a_silent_turn_change() -> None:
     ]
 
 
+def test_forge_stops_in_the_same_phase_after_a_resolution_choice() -> None:
+    phase: Json = {"turn": 3, "step": "PrecombatMain"}
+    actions: list[Json] = [{"action": "Answer"}, {"action": "Assert"}]
+    trace: list[Json] = [
+        {**phase, "kind": "ChooseUpTo", "stack": [{"name": "Flooded Strand"}]},
+        {**phase, "kind": "Priority", "stack": []},
+    ]
+    assert forge.advance_to_snapshot(phase, actions, trace, 1) == {
+        "op": "advance",
+        "turn": 3,
+        "phase": "MAIN1",
+    }
+
+
 @pytest.mark.parametrize("stack", [[], [{"name": "Dark Depths"}]])
 def test_first_priority_action_records_whether_setup_stack_should_be_empty(
     stack: list[Json],
