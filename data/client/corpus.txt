@@ -3790,6 +3790,7 @@ worldgorger-dragon/leaves-before-it-can-exile-anything
 worldgorger-dragon/permanents-with-static-abilities-come-back-together
 worldgorger-dragon/permanents-with-static-abilities-come-back-together-ask-2
 worldgorger-dragon/returns-an-aura-attached-to-a-creature-already-there
+wrath-of-the-skies/can-pay-33-of-129-energy
 wrath-of-the-skies/energy-from-before-adds-to-the-energy-from-x
 wrath-of-the-skies/paying-all-the-energy-from-x-2-sweeps-up-to-mana-value-2
 wrath-of-the-skies/paying-all-the-energy-from-x-2-sweeps-up-to-mana-value-2-0
