@@ -795,4 +795,6 @@ pub enum Effect {
     AddManaInAnyCombination { player: Players, amount: Amount },
     /// Records this ability's use for the turn if the preceding instruction did anything.
     MarkAbilityUsed,
+    /// Adds [amount] mana of one color the player chooses on resolution (CR 608.2d).
+    AddManaOfOneColor { player: Players, amount: Amount },
 }

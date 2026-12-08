@@ -370,6 +370,7 @@ impl Scope<'_> {
             | Effect::AddMana { .. }
             | Effect::AddManaOfKind { .. }
             | Effect::AddManaInAnyCombination { .. }
+            | Effect::AddManaOfOneColor { .. }
             | Effect::AddProduct { .. }
             | Effect::ChangeText { .. }
             | Effect::ExchangeControl(..)

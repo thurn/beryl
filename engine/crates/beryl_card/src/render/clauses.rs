@@ -683,6 +683,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::AddMana { player, .. }
         | Effect::AddManaOfKind { player, .. }
         | Effect::AddManaInAnyCombination { player, .. }
+        | Effect::AddManaOfOneColor { player, .. }
         | Effect::AddProduct { player, .. }
         | Effect::PermitCast { player, .. }
         | Effect::MayCast { player, .. }

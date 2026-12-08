@@ -149,6 +149,7 @@ pub(super) fn instruction<L: Layout>(
         | Effect::AddMana { .. }
         | Effect::AddManaOfKind { .. }
         | Effect::AddManaInAnyCombination { .. }
+        | Effect::AddManaOfOneColor { .. }
         | Effect::AddProduct { .. }
         | Effect::Modify { .. }
         | Effect::ChangeText { .. }

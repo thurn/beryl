@@ -56,6 +56,11 @@ pub const fn add_mana_in_any_combination(player: Players, amount: Amount) -> Eff
     Effect::AddManaInAnyCombination { player, amount }
 }
 
+/// [`Effect::AddManaOfOneColor`]: "[player] adds [amount] mana of any one color".
+pub const fn add_mana_of_one_color(player: Players, amount: Amount) -> Effect {
+    Effect::AddManaOfOneColor { player, amount }
+}
+
 /// [`Effect::AddPlayerCounters`]: "[player] gets [count] [kind] counters".
 pub const fn add_player_counters(player: Players, kind: CounterKind, count: u8) -> Effect {
     Effect::AddPlayerCounters {

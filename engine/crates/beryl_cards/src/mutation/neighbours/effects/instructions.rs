@@ -573,13 +573,16 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                 );
             }
         }
+        Effect::AddManaOfOneColor { player, amount } => {
+            for (name, amount) in amounts(amount) {
+                let changed = Effect::AddManaOfOneColor { player, amount };
+                add(Kind::Amount, name, changed);
+            }
+        }
         Effect::AddManaInAnyCombination { player, amount } => {
             for (name, amount) in amounts(amount) {
-                add(
-                    Kind::Amount,
-                    name,
-                    Effect::AddManaInAnyCombination { player, amount },
-                );
+                let changed = Effect::AddManaInAnyCombination { player, amount };
+                add(Kind::Amount, name, changed);
             }
         }
         Effect::Modify { .. } => modify::modify(effect, &mut add),
