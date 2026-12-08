@@ -340,6 +340,7 @@ def test_interface_tests_run_the_shared_builds_b3d(
     """`test` builds nothing beyond the shared build, which `cargo-test` and `record` also
     start with (`cli.run_shared_b3d`)."""
     ran: list[list[str]] = []
+    monkeypatch.delenv(cli.PACK_ENV, raising=False)
     monkeypatch.setattr(
         cli.cargo, "run", lambda arguments, env=None: ran.append(arguments) or 0
     )
@@ -355,6 +356,71 @@ def test_interface_tests_run_the_shared_builds_b3d(
     monkeypatch.setattr(cli, "program", lambda name: Path("/built") / name)
     assert cli.main(["test"]) == 0
     assert ran == [cli.SHARED_BUILD, [str(Path("/built/client")), "test"]]
+
+
+@pytest.mark.parametrize(
+    ("command", "binary", "options"),
+    [
+        ("check", "client", ["--profile", "phone"]),
+        ("test", "client", []),
+        ("film", "client-render", ["--frame-width", "512", "--frames=2"]),
+    ],
+)
+def test_a_named_fixture_builds_only_its_tool_and_records_a_current_pack(
+    command: str,
+    binary: str,
+    options: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    name = "verbs-zones"
+    stale = tmp_path / "recordings-old.bin"
+    stale.write_text("old messages")
+    current: Path = tmp_path / "recordings-current.bin"
+    ran: list[list[str]] = []
+    args = [command, *options, name]
+
+    def run(
+        line: list[str], env: dict[str, str] | None = None, **_kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        ran.append(line)
+        if line[0] == str(Path("/built/record")):
+            assert not current.exists()
+            current.write_text("current messages")
+            return subprocess.CompletedProcess(line, 0, f"{current}\n")
+        assert env is not None
+        assert Path(env[cli.PACK_ENV]).read_text() == "current messages"
+        return subprocess.CompletedProcess(line, 0)
+
+    monkeypatch.delenv(cli.PACK_ENV, raising=False)
+    monkeypatch.setattr(
+        cli.cargo, "run", lambda arguments, env=None: ran.append(arguments) or 0
+    )
+    monkeypatch.setattr(cli, "program", lambda name: Path("/built") / name)
+    monkeypatch.setattr(cli.subprocess, "run", run)
+
+    assert cli.main(args) == 0
+    assert ran == [
+        [
+            "build",
+            "-q",
+            "--workspace",
+            "--profile",
+            "test",
+            "--features",
+            "game_play/driver,beryl_host/drive,tools,windows-sys/Win32_Graphics_Gdi",
+            "--bin",
+            binary,
+            "--bin",
+            "record",
+        ],
+        [
+            str(Path("/built/record")),
+            "--prefix",
+            name if command == "test" else f"{name}/",
+        ],
+        [str(Path("/built") / binary), *args],
+    ]
 
 
 def test_a_missing_pack_is_recorded_and_the_command_run_again(
@@ -669,20 +735,26 @@ def test_a_named_spec_uses_a_cached_local_pack(
         return selected
 
     monkeypatch.delenv(cli.PACK_ENV, raising=False)
-    monkeypatch.setattr(cli, "shared_build", lambda: 0)
-    monkeypatch.setattr(cli, "linked", lambda name: Path("/linked") / name)
+    monkeypatch.setattr(cli, "scoped_build", lambda _name: 0)
+    monkeypatch.setattr(cli, "program", lambda name: Path("/built") / name)
     monkeypatch.setattr(cli.pack, "record", record)
     monkeypatch.setattr(cli.paths, "DATA", tmp_path)
     (tmp_path / "corpus.txt").write_text("counterspell/other-moment\n")
     monkeypatch.setattr(cli.subprocess, "run", program)
     name = "counterspell/cast"
     args = ["tree", "--seat", "opponent", name]
-    assert cli.run_program("client", args) == 0
-    assert launched == [[str(Path("/linked/client")), *args]]
+    assert cli.main(args) == 0
+    assert launched == [[str(Path("/built/client")), *args]]
     assert recorded == [("--prefix", f"{name}/")]
     assert cli.pack_selection(["tree", f"client:{name}/you/1440x900/japanese"]) == (
         "--prefix",
         f"{name}/",
+    )
+    assert cli.pack_selection(
+        ["film", "client:verbs-zones/opponent/852x393@3/@150"]
+    ) == (
+        "--prefix",
+        "verbs-zones/",
     )
     assert cli.pack_selection(["test", "client:counterspell/"]) == (
         "--prefix",
@@ -697,7 +769,7 @@ def test_a_named_spec_uses_a_cached_local_pack(
 
     single_file = tmp_path / "single.txt"
     single_file.write_text(
-        f"client:{name}/you/1440x900\nclient:{name}/opponent/375x647/japanese\n"
+        f"client:{name}/you/1440x900\nclient:{name}/opponent/375x647/japanese/@130\n"
     )
     assert cli.pack_selection(
         ["test", "--tests-file", str(single_file), "--update"]

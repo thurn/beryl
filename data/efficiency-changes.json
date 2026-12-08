@@ -1855,5 +1855,10 @@
     "label": "Compiling beryl_table_session with 16 codegen units in the engine test profile kept line tables and all 86 checks. On Cygnus, median package-only cold build plus test execution fell from 96.19 to 84.10 CPU-seconds, and median warm edit build plus execution fell from 32.09 to 29.43 CPU-seconds.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Named client reviews build the recorder and the requested replay tool with the workspace test features. On Cygnus, a cold build for six scenes using both tools took 2774.83 CPU-seconds instead of 3380.74 for the shared build, a 17.9% reduction. The six fresh recording packs, 24 check results and 24 film images matched across both seats and layouts after excluding check timings. On a second cold build, CPU fell from 3486.89 to 2796.71 seconds and sampled peak disk use fell from 10.94 to 6.62 GiB.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

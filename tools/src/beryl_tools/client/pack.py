@@ -193,6 +193,7 @@ def check_corpus(data: Path, current: Path) -> list[str]:
 RECORDING_OPTIONS = {
     "--seat",
     "--layout",
+    "--profile",
     "--size",
     "--scale",
     "--tier",
@@ -205,12 +206,24 @@ RECORDING_OPTIONS = {
     "--within",
     "--role",
     "--crop",
+    "--region",
+    "--beside",
+    "--floor",
     "--frames",
     "--every",
+    "--rate",
+    "--frame-width",
     "--stop-after",
     "--only",
     "--tests-file",
 }
+
+
+def _test_recording(name: str) -> str:
+    """Remove the seat, window, locale and font scale from an interface test name."""
+    name = re.sub(r"/@(?:115|130|150)$", "", name.removeprefix("client:"))
+    name = re.sub(r"/(?:doubled|japanese)$", "", name)
+    return name.rsplit("/", 2)[0] if name.count("/") >= 2 else name
 
 
 def _tests_file_pack_selection(tests_file: str) -> tuple[str, ...]:
@@ -220,15 +233,11 @@ def _tests_file_pack_selection(tests_file: str) -> tuple[str, ...]:
     file_path = Path(tests_file)
     if not file_path.is_file():
         return ()
-    recordings: set[str] = set()
-    for raw in file_path.read_text(encoding="utf-8", errors="replace").splitlines():
-        line = raw.strip()
-        if not line:
-            continue
-        base = re.sub(r"/(?:doubled|japanese)$", "", line.removeprefix("client:"))
-        if base.count("/") >= 2:
-            base = base.rsplit("/", 2)[0]
-        recordings.add(base)
+    recordings = {
+        _test_recording(line)
+        for raw in file_path.read_text(encoding="utf-8", errors="replace").splitlines()
+        if (line := raw.strip())
+    }
     if not recordings:
         return ()
     if len(recordings) == 1:
@@ -299,14 +308,17 @@ def pack_selection(arguments: list[str]) -> tuple[str, ...]:
         "moment",
         "export",
     }:
+        if name.startswith("client:"):
+            name = _test_recording(name)
         # A story file or a fixture file, such as a bug report's `fixture.json`, holds its
         # own messages and needs no recording from the pack.
         if Path(name).suffix.lower() in {".story", ".json"}:
             return ()
-        if name.startswith("client:"):
-            base = re.sub(r"/(?:doubled|japanese)$", "", name.removeprefix("client:"))
-            name = base.rsplit("/", 2)[0]
-        if "/" in name and not name.startswith("story/"):
+        if not name or name.startswith("story/"):
+            return ()
+        if command in {"check", "film"}:
+            return ("--prefix", f"{name}/")
+        if "/" in name:
             names = (paths.DATA / "corpus.txt").read_text().splitlines()
             if name not in names:
                 return ("--prefix", f"{name}/")

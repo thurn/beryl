@@ -139,8 +139,30 @@ def shared_build() -> int:
     return cargo.build(SHARED_BUILD)
 
 
+def scoped_build(name: str) -> int:
+    """Build one replay tool and the recorder with the shared test build's features."""
+    # Selecting the whole workspace includes client_workspace_hack in feature resolution.
+    # A binary-only build omits dev-dependencies, so enable the workspace's test features here.
+    # beryl_client's Windows tests enable the GDI feature on windows-sys.
+    return cargo.build(
+        [
+            "build",
+            "-q",
+            "--workspace",
+            "--profile",
+            "test",
+            "--features",
+            "game_play/driver,beryl_host/drive,tools,windows-sys/Win32_Graphics_Gdi",
+            "--bin",
+            name,
+            "--bin",
+            "record",
+        ]
+    )
+
+
 def program(name: str) -> Path:
-    """The program `name` that `shared_build` built. The `test` profile builds into
+    """The program `name` built in the test profile. The `test` profile builds into
     `target/debug`, as `dev` does."""
     return system.exe(paths.WORKSPACE / "target" / "debug" / name)
 
@@ -216,20 +238,6 @@ def linked(name: str) -> Path:
     return max(program or found, key=lambda p: p.stat().st_mtime)
 
 
-def run_program(
-    name: str,
-    arguments: list[str],
-    binary: Path | None = None,
-    want: int = 0,
-) -> int:
-    """Runs the built program `name` (the file `binary`, or else `linked(name)`) with
-    `arguments`. Its checks spread over as many threads as `IGNITE_CORES` allows, or over every
-    CPU when that is not set (`beryl_inspect::runner::threads`), and a `want` of 1 limits it
-    to one thread. When it says the recordings pack is missing, builds the pack and runs it
-    again."""
-    return launch_program(name, arguments, binary, want=want).returncode
-
-
 def launch_program(
     name: str,
     arguments: list[str],
@@ -238,15 +246,38 @@ def launch_program(
     want: int = 0,
     capture: bool = False,
     recorder: Path | None = None,
+    package: str | None = None,
+    shared: bool = False,
 ) -> subprocess.CompletedProcess[str]:
-    """Run an inspector command against its local selection, if it requests one."""
-    line: list[str] = [str(binary or linked(name)), *arguments]
+    """Build and run a replay tool, recording the pack for its selected scenes when needed.
+
+    Pass a package for a quick build or `shared` for workspace tests. A named recording
+    uses the test profile so the tool and recorder share their dependencies. `want=1`
+    limits the tool to one thread (`beryl_inspect::runner::threads`).
+    """
     env: dict[str, str] = (
         {**os.environ, CORES_ENV: str(want)} if want else dict(os.environ)
     )
     if name == "client" and arguments[:1] == ["map"]:
         env["BERYL_CLIENT_LAUNCHER_COMMANDS"] = json.dumps(command_entries())
     selection = () if PACK_ENV in env else pack_selection(arguments)
+    built = 0
+    if (
+        selection[:1] == ("--prefix",)
+        and arguments[:1] != ["corpus"]
+        and binary is None
+        and recorder is None
+    ):
+        built = scoped_build(name)
+        binary, recorder = program(name), program("record")
+    elif shared:
+        built = shared_build()
+        binary, recorder = program(name), program("record")
+    elif package is not None:
+        built = quick_build(["build", "-q", "-p", package, "--bin", name])
+    line: list[str] = [str(binary or linked(name)), *arguments]
+    if built:
+        return subprocess.CompletedProcess[str](line, built, "", "")
     if selection:
         if recorder is None:
             built = shared_build()
@@ -286,33 +317,29 @@ def run_client(
     starting a dozen threads for it only adds start-up time."""
 
     def run(args: argparse.Namespace) -> int:
-        built = quick_build(["build", "-q", "-p", "beryl_inspect", "--bin", "client"])
-        if built != 0:
-            return built
-        return run_program(
-            "client", [command, *args.arguments], want=1 if single else 0
-        )
+        return launch_program(
+            "client",
+            [command, *args.arguments],
+            want=1 if single else 0,
+            package="beryl_inspect",
+        ).returncode
 
     return run
 
 
 def run_shared_client(command: str) -> Callable[[argparse.Namespace], int]:
-    """Runs the `client` program that `shared_build` built with its `command` and the arguments.
-    Building `client` alone (`run_client`) is a `dev` build with other features than the shared
-    `test` build, so it compiles eight crates again; `test` uses the shared build so that it
-    compiles nothing beyond what `cargo-test` and `record` already built."""
+    """Run the corpus commands in the test profile so they can reuse `cargo-test` artifacts."""
 
     def run(args: argparse.Namespace) -> int:
-        built = shared_build()
-        if built != 0:
-            return built
         if command == "corpus" and "--sweep" in args.arguments:
+            built = shared_build()
+            if built:
+                return built
             return corpus.run(args.arguments, program("client"), program("record"))
         return launch_program(
             "client",
             [command, *args.arguments],
-            program("client"),
-            recorder=program("record"),
+            shared=True,
         ).returncode
 
     return run
@@ -322,9 +349,8 @@ def client_command(
     name: str, summary: str, shared: bool = False, single: bool = False
 ) -> Command:
     """A text command of the `client` program, which reads its own options and prints its own
-    `--help` (`cli` in `beryl_inspect`). It runs the `client` that `shared_build` built when
-    `shared` is set, and otherwise builds `client` alone, which relinks fastest after an edit.
-    A `single` command does its work on one thread (`run_client`).
+    `--help` (`cli` in `beryl_inspect`). Use `shared` for corpus commands and `single` for
+    commands that do their work on one thread.
     """
     run = run_shared_client(name) if shared else run_client(name, single)
     return Command(name, summary, (), run, passthrough=True)
@@ -336,13 +362,14 @@ def run_render(command: str) -> Callable[[argparse.Namespace], int]:
     (docs/beryl-3d.md, 'Edit-to-output time')."""
 
     def run(args: argparse.Namespace) -> int:
-        arguments = ["build", "-q", "-p", "beryl_pictures", "--bin", "client-render"]
-        built = quick_build(arguments)
-        if built != 0:
-            return built
         # `png` took 0.38 s on one thread and on four, and 0.73 s and 0.77 s with every face
         # drawn, so it runs on one thread.
-        return run_program("client-render", [command, *args.arguments], want=1)
+        return launch_program(
+            "client-render",
+            [command, *args.arguments],
+            want=1,
+            package="beryl_pictures",
+        ).returncode
 
     return run
 
