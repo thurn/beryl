@@ -98,9 +98,8 @@ class Payments:
         """The commands that replay `who`'s payment at `at` (XMage's turn and step), which
         tapped `taps` and made `mana`, by each source's name and mana ability, excluding
         `source`, an activated ability's own tap. XMage pays when the stack is occupied
-        (`stack`) or a source can produce several kinds of mana. Sacrificing a source for
-        mana of any color needs a choice the trace doesn't record. A payment with a source
-        of restricted mana names each source's ability and color (`as_made_taps`).
+        (`stack`) or the exporter cannot replay how a source made its mana. Sacrificing a
+        source for mana of any color needs a choice the trace doesn't record.
         """
         self.as_made = False
         if any(map(self.cards.sacrificed_for_mana_of_any_color, taps)):
@@ -124,23 +123,20 @@ class Payments:
             return []
         if restricted:
             return self.as_made_taps(who, at, taps, mana)
+        land_types_change = self.cards.change_land_types()
         grants_mana = any(
             g["kind"] == "Mana" for _, gs in self.cards.grants for g in gs
         )
-        if (
-            (not self.cards.change_land_types() or grants_mana)
-            and who not in self.left_to_xmage
-            and (
-                any(
-                    self.cards.mana_choice(t) or _any_type_mana(self.cards, t)
-                    for t in taps
-                )
-                or grants_mana
+        if who not in self.left_to_xmage and (
+            land_types_change
+            or grants_mana
+            or any(
+                self.cards.mana_choice(t) or _any_type_mana(self.cards, t) for t in taps
             )
         ):
             try:
                 return self.as_made_taps(
-                    who, at, taps, list(mana), allow_changed_types=grants_mana
+                    who, at, taps, list(mana), grants_mana=grants_mana
                 )
             except Unsupported:
                 pass
@@ -154,7 +150,7 @@ class Payments:
             raise Unsupported(
                 "a payment chaining several priced mana abilities, which XMage cannot solve"
             )
-        if self.cards.change_land_types() or any(map(self.cards.mana_choice, taps)):
+        if land_types_change or any(map(self.cards.mana_choice, taps)):
             if who in self.left_to_xmage:
                 raise Unsupported("a payment after one XMage chose the sources of")
             self.require_no_mana_type_prompt(who)
@@ -209,33 +205,35 @@ class Payments:
         taps: list[str],
         mana: list[Json],
         *,
-        allow_changed_types: bool = False,
+        grants_mana: bool = False,
     ) -> list[str]:
         """The commands that tap each of `taps` for the mana the trace records it made, among
         `mana`: its mana ability by text, and the color of mana of any color, which XMage
         asks. Left to XMage, a payment could tap Cavern of Souls for colorless mana where
         Beryl spent its restricted mana, and the spell could be countered."""
-        if who in self.left_to_xmage or (
-            self.cards.change_land_types() and not allow_changed_types
-        ):
+        if who in self.left_to_xmage:
             raise Unsupported(
                 "a payment with restricted mana after one XMage chose the sources of"
             )
+        land_types_change = self.cards.change_land_types()
         lines: list[str] = []
         for name in taps:
             made = made_by(name, mana)
             # A type change may have removed a land's printed ability, so prefer a
             # matching granted ability when replaying such a payment.
-            text = self.cards.made_text(
-                name, made, grants_first=self.cards.change_land_types()
-            )
-            if text is None:
+            text = self.cards.made_text(name, made, grants_first=land_types_change)
+            if land_types_change and not grants_mana:
+                # The type changer could be in another zone. Replay a fixed tap ability
+                # that accounts for the trace. Other matches may depend on the active type.
+                if text != self.cards.mana_text(name):
+                    text = None
+            elif text is None:
                 text = self.cards.replaced_mana_source_text(name)
-            if text is None and _any_type_mana(self.cards, name):
-                text = "{T}: Add one mana of any type"
+                if text is None and _any_type_mana(self.cards, name):
+                    text = "{T}: Add one mana of any type"
             if text is None:
                 raise Unsupported(f"tapping {name} for mana no ability text names")
-            if self.cards.change_land_types() and text.endswith("any color"):
+            if land_types_change and text.endswith("any color"):
                 color = cast(str, made["color"])
                 priced = priced_mana_text(
                     self.cards.abilities(name), self.cards.paragraphs(name)

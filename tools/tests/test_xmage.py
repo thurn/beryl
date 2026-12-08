@@ -234,6 +234,10 @@ def test_payments_are_left_to_xmage_where_land_types_change() -> None:
     entry["cards"]["Plains"]["faces"][0]["abilities"].append(
         {"index": "Own 1", "kind": "Static", "changes_land_types": True}
     )
+    entry["trace"][2]["mana"] = [
+        {"source": "Plains", "color": color, "amount": 1, "restricted": False}
+        for color in ("White", "Black")
+    ]
     faces = xmage_java.Faces.load(card_store.STORE)
     export = xmage_export.export_one(entry, 1, faces, XMAGE_CARDS)
     assert export.unsupported is None, export.unsupported
@@ -245,6 +249,97 @@ def test_payments_are_left_to_xmage_where_land_types_change() -> None:
     entry["trace"][5:] = entry["trace"][1:3]
     repeated = xmage_export.export_one(entry, 1, faces, XMAGE_CARDS)
     assert repeated.unsupported == "a payment after one XMage chose the sources of"
+
+
+def test_activation_replays_recorded_mana_with_land_type_changer_in_hand() -> None:
+    sanctuary, tomb = "Mystic Sanctuary", "Ancient Tomb"
+    mutavault, yavimaya = "Mutavault", "Yavimaya, Cradle of Growth"
+    abilities: dict[str, card_facts.Json] = {
+        mutavault: {"kind": "Activated", "cost": {"mana": "{1}", "parts": []}},
+        yavimaya: {"kind": "Static", "changes_land_types": True},
+    }
+    for name, color, amount in ((sanctuary, "Blue", 1), (tomb, "Colorless", 2)):
+        abilities[name] = {
+            "kind": "Mana",
+            "cost": {"parts": [{"action": "Tap", "of": "This"}]},
+            "produces": {"colors": [color], "amount": amount},
+        }
+    cards = {
+        name: {"faces": [{"name": name, "abilities": [{"index": "Own 0", **ability}]}]}
+        for name, ability in abilities.items()
+    }
+    player: card_facts.Json = {"life": 20, "library": [], "graveyard": [], "exile": []}
+    position: card_facts.Json = {
+        "turn": 1,
+        "step": "PrecombatMain",
+        "decider": 0,
+        "kind": "Priority",
+        "stack": [],
+        "flips": [],
+        "taps": [],
+        "forced": [],
+    }
+    entry: card_facts.Json = {
+        "card": mutavault,
+        "name": "Mutavault paid for with Mystic Sanctuary",
+        "cards": cards,
+        "setup": {
+            "seed": 0,
+            "turn": 1,
+            "step": "PrecombatMain",
+            "active": 0,
+            "players": [
+                {
+                    **player,
+                    "hand": [],
+                    "battlefield": [
+                        {"card": name, "tapped": False, "face": 0, "counters": None}
+                        for name in (sanctuary, tomb, mutavault)
+                    ],
+                },
+                {**player, "hand": [yavimaya], "battlefield": []},
+            ],
+        },
+        "actions": [
+            {
+                "action": "Activate",
+                "player": 0,
+                "card": mutavault,
+                "ability": {"Own": 0},
+            },
+            {
+                "action": "Assert",
+                "assertion": {"assert": "Life", "player": 0, "life": 20},
+            },
+        ],
+        "trace": [
+            position,
+            {
+                **position,
+                "taps": [sanctuary],
+                "mana": [
+                    {
+                        "source": sanctuary,
+                        "color": "Blue",
+                        "amount": 1,
+                        "restricted": False,
+                    }
+                ],
+            },
+        ],
+    }
+    faces = xmage_java.Faces.load(card_store.STORE, also=cards)
+    export = xmage_export.export_one(entry, 1, faces, set(cards))
+    assert export.unsupported is None, export.unsupported
+    assert [
+        line
+        for line in export.body
+        if line.startswith(("tapSource(", "activateAbility(")) or "assertLife(" in line
+    ] == [
+        'tapSource(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Mystic Sanctuary", "{T}: Add {U}");',
+        'activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{1}:");',
+        'runCode("Life", 1, PhaseStep.PRECOMBAT_MAIN, playerA, (info, player, game) -> assertLife(playerA, 20));',
+    ]
 
 
 def test_a_payment_xmage_chooses_is_unsupported_beside_a_source_that_asks_a_mana_type() -> (
