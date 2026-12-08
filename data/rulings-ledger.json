@@ -1997,7 +1997,7 @@
     {
       "published_at": "2024-06-07",
       "hash": "276803401450",
-      "covered": "Ability::modal with Modal::repeat"
+      "covered": "Ability::modal"
     },
     {
       "published_at": "2024-06-07",
@@ -2026,7 +2026,7 @@
     {
       "published_at": "2024-06-07",
       "hash": "2b94e0b204f6",
-      "covered": "Mystic Confluence copied by Fork"
+      "covered": "Effect::CopySpell"
     },
     {
       "published_at": "2024-06-07",
@@ -7680,12 +7680,12 @@
     {
       "published_at": "2024-11-08",
       "hash": "4d1e2ee049b0",
-      "covered": "CastingOption::Kicker is an additional casting cost"
+      "covered": "CastingOption::Kicker"
     },
     {
       "published_at": "2024-11-08",
       "hash": "38de6db38f34",
-      "covered": "CastingKind::Kicker is preserved when copying the spell"
+      "covered": "Effect::CopySpell"
     },
     {
       "published_at": "2024-11-08",
@@ -7699,12 +7699,12 @@
     {
       "published_at": "2024-11-08",
       "hash": "6727223542e2",
-      "covered": "CastingKind::Kicker is tracked on casting, independently of copied characteristics"
+      "covered": "CastingOption::Kicker"
     },
     {
       "published_at": "2024-11-08",
       "hash": "b44a1a964282",
-      "covered": "Castings stores each distinct CastingOption::Kicker once"
+      "covered": "CastingOption::Kicker"
     }
   ],
   "Wear // Tear": [

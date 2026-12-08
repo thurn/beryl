@@ -156,15 +156,12 @@ fn render_face_with(def: &CardDef, face: FaceIx, words: &Words, costs: Option<Ca
             lines.push(line);
         }
     }
-    if combined {
+    if combined || trailing_haste {
         push_keywords(
             &mut lines,
             ctx.words
                 .landwalk(face.keywords.minus(object_keywords).minus(Keywords::DEVOID)),
         );
-    }
-    if trailing_haste {
-        push_keywords(&mut lines, Keywords::HASTE);
     }
     if fuse {
         lines.push("Fuse".to_owned());

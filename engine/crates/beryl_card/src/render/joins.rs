@@ -1,6 +1,39 @@
 //! Which instructions Oracle text joins into one sentence: with ", then" or with "and".
 
+use super::Ctx;
 use crate::effect::{Effect, Objects, Players};
+use crate::{Keywords, Modification, TargetSpec};
+
+impl Ctx {
+    /// Joins a control change, untap and haste grant for one target creature.
+    pub(super) fn control_and_haste(&mut self, effects: &[Effect]) -> Option<String> {
+        let [
+            gain @ Effect::Modify {
+                objects: Objects::Target(spec),
+                modifications: [Modification::Control],
+                ..
+            },
+            Effect::Untap(untapped),
+            grant @ Effect::Modify {
+                objects: granted,
+                modifications: [Modification::AddKeywords(Keywords::HASTE)],
+                ..
+            },
+        ] = effects
+        else {
+            return None;
+        };
+        if *untapped != Objects::Target(*spec)
+            || *untapped != *granted
+            || self.targets.get(spec.index()) != Some(&TargetSpec::creature())
+        {
+            return None;
+        }
+        let gain = self.effect(gain).join(" ");
+        let grant = self.effect(grant).join(" ");
+        Some(format!("{gain}, untap that creature, and {grant}"))
+    }
+}
 
 /// Whether Oracle text joins two instructions with ", then": "draw a card, then discard a
 /// card", "shuffles ... into their library, then draws seven cards".

@@ -620,8 +620,17 @@ fn more_lands(def: &'static CardDef, place: Place) -> Vec<&'static str> {
             .filter(|option| place == Place::Graveyard && option.from_graveyard())
             .map(|option| option.cost());
         let printed = def.faces.iter().map(|face| {
-            u16::from(face.cost.symbols[color.index()])
-                + most_mode_mana(face, |cost| u16::from(cost.symbols[color.index()]))
+            let symbols = |cost: ManaCost| u16::from(cost.symbols[color.index()]);
+            // A spell can pay both kickers in the same cast.
+            let kicker: u16 = face
+                .casting
+                .iter()
+                .filter_map(|option| match *option {
+                    CastingOption::Kicker { cost, .. } => Some(symbols(cost)),
+                    _ => None,
+                })
+                .sum();
+            symbols(face.cost) + kicker + most_mode_mana(face, symbols)
         });
         printed
             .chain(escape.map(|cost| u16::from(cost.symbols[color.index()])))
