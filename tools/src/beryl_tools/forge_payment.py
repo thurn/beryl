@@ -13,7 +13,7 @@ from .card_facts import (
     SYMBOLS,
     Unsupported,
 )
-from .mana_symbols import made_for_taps
+from .mana_symbols import SELF_REFERENCE, made_for_taps
 
 JsonObject = dict[str, object]
 
@@ -217,7 +217,11 @@ def taps(
                 for m in produced
                 for _ in range(cast(int, m.get("amount", 1)))
             )
-            replay: JsonObject = {"card": name, "ability": selector, "colors": colors}
+            replay: JsonObject = {
+                "card": name,
+                "ability": SELF_REFERENCE.sub(lambda _: f" {name}", selector),
+                "colors": colors,
+            }
             if tap_index in recorded_prices:
                 replay["spent"] = recorded_prices[tap_index]
             tapped.append(replay)

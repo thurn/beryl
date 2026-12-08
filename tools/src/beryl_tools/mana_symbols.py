@@ -68,20 +68,25 @@ def priced_ability_text(ability: Json, paragraphs: list[str]) -> str | None:
     if not cost.get("mana"):
         return None
     parts = cast(list[Json], cost.get("parts", []))
-    if parts != [{"action": "Tap", "of": "This"}]:
+    tap = {"action": "Tap", "of": "This"}
+    sacrifice = {"action": "Sacrifice", "of": "This"}
+    if parts not in ([tap], [tap, sacrifice]):
         return None
     prefix = cost_text(ability, cost, parts)
     if prefix is None:
         return None
+    pattern = re.escape(prefix)
+    if sacrifice in parts:
+        pattern += r" this \w+:"
     produces = cast(Json, ability["produces"])
     colors = cast(list[str], produces["colors"])
     amount = cast(int, produces["amount"])
-    start = prefix + " Add "
+    start = " Add "
     if amount and len(colors) == 1:
         start += SYMBOLS[colors[0]] * amount
     elif amount == 1 and set(colors) == set(SYMBOLS) - {"Colorless"}:
         start += "one mana of any color"
-    matches = [p for p in paragraphs if p.startswith(start)]
+    matches = [p for p in paragraphs if re.match(pattern + re.escape(start), p)]
     if len(matches) != 1:
         return None
     return matches[0].split(".")[0]

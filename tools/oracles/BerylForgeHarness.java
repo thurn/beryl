@@ -617,11 +617,11 @@ public final class BerylForgeHarness {
                 }
                 case "activate" -> {
                     if (step.has("mana") && step.get("mana").getAsBoolean()) {
-                        activateMana(player, step);
-                        // A mana ability does not use the stack (CR 605.3b): the player keeps
-                        // priority.
+                        taps = step.has("priced_mana") ? step.getAsJsonArray("taps") : null;
+                        // Forge gives the player priority again after putting any triggers
+                        // from the activation onto the stack (CR 117.5).
                         stopped = true;
-                        yield priority(player);
+                        yield List.of(manaAbility(player, step));
                     }
                     taps = step.getAsJsonArray("taps");
                     yield List.of(withCostPayments(activate(player, step), step));
@@ -1058,11 +1058,9 @@ public final class BerylForgeHarness {
         }
 
         /**
-         * Plays a mana ability activated at priority (CR 605.3b), as Lion's Eye Diamond's. The
-         * color of its mana is asked of the controller (`chooseColor`), which reads the script's
-         * next answer for the purpose "mana-color".
+         * Selects a mana ability activated at priority (CR 605.3b), as Lion's Eye Diamond's.
          */
-        void activateMana(Player player, JsonObject step) {
+        SpellAbility manaAbility(Player player, JsonObject step) {
             String name = step.get("card").getAsString();
             String selector = step.get("ability").getAsString();
             Card card = find(player, name, ZoneType.Battlefield);
@@ -1073,14 +1071,7 @@ public final class BerylForgeHarness {
                     continue;
                 }
                 sa.setActivatingPlayer(player);
-                if (step.has("priced_mana")) {
-                    ((ScriptedController) player.getController())
-                            .floatTaps(sa, step.getAsJsonArray("taps"), true);
-                }
-                if (!ComputerUtil.playNoStack(player, sa, game, true)) {
-                    throw new StepFailed("Forge could not activate " + sa);
-                }
-                return;
+                return sa;
             }
             throw new StepFailed("Forge offers no mana ability of " + name + " matching " + selector + "; it offers " + seen);
         }
@@ -1759,6 +1750,15 @@ public final class BerylForgeHarness {
 
         @Override
         public boolean playChosenSpellAbility(SpellAbility sa) {
+            if (sa.isManaAbility()) {
+                JsonArray taps = run.taps;
+                run.taps = null;
+                floatTaps(sa, taps, true);
+                if (!ComputerUtil.playNoStack(player, sa, getGame(), true)) {
+                    throw new StepFailed("Forge could not activate " + sa);
+                }
+                return true;
+            }
             if (sa.isLandAbility()) {
                 if (!sa.canPlay()) {
                     throw new StepFailed("Forge does not allow " + sa);

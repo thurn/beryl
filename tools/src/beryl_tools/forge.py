@@ -25,7 +25,7 @@ from .forge_payment import (
     taps,
 )
 from .outlets import refuse_outlet_payments
-from .mana_symbols import cost_text, keyword_cost
+from .mana_symbols import SELF_REFERENCE, cost_text, keyword_cost
 from .card_facts import (
     as_their_own,
     Cards,
@@ -336,16 +336,18 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
         card = cast(str, action["card"])
         written, source, index = cards.ability_card(card, action["ability"])
         described = cards.ability(written, source, index)
+        selector = ability_selector(cards, written, source, index)
         out = {
             "op": "activate",
             "player": action["player"],
             "card": action["card"],
-            "ability": ability_selector(cards, written, source, index),
+            "ability": selector,
         }
         if described is not None and described["kind"] == "Mana":
             out["mana"] = True
             if cards.priced_activation_text(written, source, index) is not None:
                 out["priced_mana"] = True
+                out["ability"] = SELF_REFERENCE.sub(lambda _: f" {card}", selector)
         elif described is not None and described.get("once_each_turn"):
             out["once_each_turn"] = True
         return out

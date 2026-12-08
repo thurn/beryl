@@ -173,8 +173,8 @@ class Cards:
 
     @staticmethod
     def tap_source(at: str, who: str, card: str, text: str) -> str:
-        """The XMage statement that has `who` activate the mana ability of the permanent
-        `card` whose text starts with `text` (`BerylScenarioTest.tapSource`)."""
+        """Tell XMage to activate the mana ability on `card` that starts with `text`."""
+        text = SELF_REFERENCE.sub(lambda _: f" {card}", text)
         quoted = [json.dumps(t, ensure_ascii=False) for t in (card, text)]
         return f"tapSource({at}, {who}, {quoted[0]}, {quoted[1]});"
 
