@@ -7904,7 +7904,9 @@
     {
       "published_at": "2024-06-07",
       "hash": "d6e868b6fd77",
-      "untestable": "Wrath of the Skies adds no mana; energy staying between steps is the player counter store's, which no step clears."
+      "scenario": [
+        "Paying one of three energy leaves two for the next turn"
+      ]
     },
     {
       "published_at": "2024-06-07",
@@ -7914,9 +7916,7 @@
     {
       "published_at": "2024-06-07",
       "hash": "9fd713ef9564",
-      "scenario": [
-        "Paying all the energy from X = 2 sweeps up to mana value 2"
-      ]
+      "untestable": "Wrath of the Skies is a spell with a variable payment rather than a triggered ability that asks for a fixed amount."
     },
     {
       "published_at": "2024-06-07",
@@ -7931,7 +7931,9 @@
     {
       "published_at": "2024-06-07",
       "hash": "ce646ae5681d",
-      "untestable": "None of the permanents in Wrath of the Skies's scenarios has {X} in its mana cost; mana value on the battlefield is the kernel's, shared by every mana-value filter."
+      "scenario": [
+        "Paying zero energy destroys a Chalice of the Void with a charge counter"
+      ]
     },
     {
       "published_at": "2024-06-07",
@@ -7943,7 +7945,7 @@
       "hash": "041670b51ab3",
       "scenario": [
         "Energy from before adds to the energy from X",
-        "Paying one of two energy sweeps up to mana value 1"
+        "Paying one of three energy leaves two for the next turn"
       ]
     },
     {
@@ -7951,7 +7953,7 @@
       "hash": "240e95247c6a",
       "scenario": [
         "Paying no energy still destroys mana value 0 permanents",
-        "With X = 0 and no energy nothing is asked"
+        "With X = 0 and no energy, cards and tokens with mana value 0 are destroyed"
       ]
     },
     {

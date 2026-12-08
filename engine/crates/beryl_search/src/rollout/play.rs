@@ -1,5 +1,6 @@
 //! The rollout loop and the answer sources it plays with.
 
+use beryl_engine::card::Ability;
 use beryl_engine::{
     AdvanceUntil, Answers, Choice, Decision, GameTable, Layout, Observation, Outcome, Replay,
     Scratch, State, Step, apply, apply_decided, next, next_within,
@@ -23,6 +24,15 @@ impl<L: Layout> Answers<L> for Inline<'_> {
 
     fn answer(&mut self, obs: Observation<'_, L>, d: &Decision<L>) -> Option<Choice> {
         Some(self.policy.choose(self.t, obs, d))
+    }
+
+    fn answer_for_ability(
+        &mut self,
+        obs: Observation<'_, L>,
+        d: &Decision<L>,
+        ability: &'static Ability,
+    ) -> Option<Choice> {
+        Some(self.policy.inline_counter_payment(self.t, obs, d, ability))
     }
 }
 
@@ -237,5 +247,16 @@ impl<L: Layout, R: FnMut(Observation<'_, L>, &Decision<L>, Choice)> Answers<L>
 
     fn answer(&mut self, obs: Observation<'_, L>, d: &Decision<L>) -> Option<Choice> {
         Some(self.choose(obs, d))
+    }
+
+    fn answer_for_ability(
+        &mut self,
+        obs: Observation<'_, L>,
+        d: &Decision<L>,
+        ability: &'static Ability,
+    ) -> Option<Choice> {
+        let choice = self.policy.inline_counter_payment(self.t, obs, d, ability);
+        (self.record)(obs, d, choice);
+        Some(choice)
     }
 }

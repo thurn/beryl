@@ -55,6 +55,15 @@ impl<'a, L: Layout> Observation<'a, L> {
         }
     }
 
+    /// The ability of the stack entry resolving for a choice that was asked on a scratch
+    /// copy. The preview has removed the entry, but it is still on the committed stack.
+    pub fn resolving_ability(&self, t: &GameTable) -> Option<&'static Ability> {
+        if std::ptr::eq(self.state, self.root) {
+            return None;
+        }
+        self.root.stack().last()?.ability_in(t)
+    }
+
     /// The position shown, for the engine's own reads of public facts about it.
     pub fn shown(&self) -> &'a State<L> {
         self.state

@@ -453,7 +453,7 @@ impl RolloutPolicy {
                 p.replicate_mode(d, pick)
             }
             DecisionKind::Mode if d.prompt.purpose == Purpose::PayAnyCounters => {
-                p.pay_any_counters(d, pick)
+                p.pay_any_counters(d, obs.resolving_ability(t), pick)
             }
             DecisionKind::Mode
                 if matches!(d.prompt.purpose, Purpose::Dungeon | Purpose::Room)

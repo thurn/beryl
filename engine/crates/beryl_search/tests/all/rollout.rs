@@ -93,6 +93,82 @@ fn rollout_policy_takes_free_mulligan_when_offered_for_a_mulligan_hand() {
     assert_eq!(d.candidates.option(c), Some(Opt::FreeMulligan));
 }
 
+/// The rollout spends only the energy that improves its sweep and finishes resolving it.
+#[test]
+fn rollout_pays_for_wrath_of_the_skies_once() {
+    use beryl_engine::card::Purpose;
+    use beryl_scenario::Live;
+    use beryl_scenario::prelude::*;
+    use beryl_search::rollout_to;
+
+    const WRATH: &str = names::WRATH_OF_THE_SKIES;
+    const BEARS: &str = names::GRIZZLY_BEARS;
+    const BLADE: &str = names::HIRED_BLADE;
+    const BEARS_ON_BOARD: &[Permanent] = &[Permanent::new(BEARS)];
+    const SETUP: Scenario = Scenario::new("The rollout chooses how much energy to spend")
+        .hand(P0, &[WRATH])
+        .battlefield(
+            P0,
+            &[
+                names::PLAINS,
+                names::PLAINS,
+                names::PLAINS,
+                names::PLAINS,
+                names::PLAINS,
+                BLADE,
+            ],
+        )
+        .battlefield(P1, &[names::ORNITHOPTER]);
+    for (bears_controller, payment) in [(P0, 0), (P1, 2)] {
+        let scenario = SETUP.permanents(bears_controller, BEARS_ON_BOARD);
+        let mut live = Live::new(&CARDS, &scenario).unwrap();
+        live.act(ME.casts(WRATH)).unwrap();
+        live.act(ME.x(3)).unwrap();
+        let mut inline_state = *live.state();
+        live.act(Resolve).unwrap();
+
+        let Step::Decide(decision) = live.position(ME.passes()).unwrap() else {
+            panic!("the spell ended the game before asking for energy");
+        };
+        assert_eq!(decision.prompt.purpose, Purpose::PayAnyCounters);
+        let table = live.table();
+        let mut scratch = Scratch::new();
+        let obs = observe(live.state(), table, &mut scratch, decision.decider);
+        let policy = RolloutPolicy::new(table);
+        let choice = policy.choose(table, obs, &decision);
+        assert_eq!(
+            decision.candidates.option(choice),
+            Some(Opt::Number(payment))
+        );
+        let (_, answer) = live
+            .picks(&decision)
+            .into_iter()
+            .find(|&(c, _)| c == choice)
+            .unwrap();
+        assert_eq!(
+            rollout_to(&mut inline_state, table, &mut scratch, &policy, 2),
+            None
+        );
+        assert_eq!(
+            inline_state.player_counters_of(P0, CounterKind::Energy),
+            3 - payment
+        );
+        assert!(inline_state.stack().is_empty());
+        live.act(answer).unwrap();
+
+        live.act(stack(0)).unwrap();
+        live.act(ME.player_counters(CounterKind::Energy, 3 - u32::from(payment)))
+            .unwrap();
+        live.act(ME.controls(BLADE, 1)).unwrap();
+        live.act(THEM.controls(names::ORNITHOPTER, 0)).unwrap();
+        if bears_controller == P0 {
+            live.act(ME.controls(BEARS, 1)).unwrap();
+        } else {
+            live.act(THEM.controls(BEARS, 0)).unwrap();
+        }
+    }
+}
+
 /// The default answer to each payment prompt must complete a spell that cannot spend mana.
 #[test]
 fn rollout_completes_a_delve_and_hybrid_convoke_payment() {

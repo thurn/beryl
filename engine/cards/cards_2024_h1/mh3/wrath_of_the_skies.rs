@@ -36,9 +36,14 @@ pub mod scenarios {
 
     const LIONS: &str = Card::SavannahLions;
     const PLAINS: &str = Card::Plains;
+    const CHALICE: &str = Card::ChaliceOfTheVoid;
+    const SAGA: &str = Card::UrzasSaga;
+    const CONSTRUCT: &str = "Construct Token";
+    const TEFERI: &str = Card::TeferiTimeRaveler;
     const TWO: &[&str] = &[PLAINS, PLAINS, LIONS];
     const THREE: &[&str] = &[PLAINS, PLAINS, PLAINS, LIONS];
     const FOUR: &[&str] = &[PLAINS, PLAINS, PLAINS, PLAINS, LIONS];
+    const FIVE: &[&str] = &[PLAINS, PLAINS, PLAINS, PLAINS, PLAINS, LIONS];
 
     /// P0's Wrath of the Skies with `mine`, Plains and Savannah Lions (mana value 1), against
     /// Ornithopter (0), Grizzly Bears (2) and Hired Blade (3).
@@ -58,6 +63,25 @@ pub mod scenarios {
             "Paying all the energy from X = 2 sweeps up to mana value 2",
             FOUR,
         )
+        .interaction(&[
+            LIONS,
+            Card::TamiyoInquisitiveStudent,
+            Card::ThundertrapTrainer,
+            Card::RestInPeace,
+            TEFERI,
+        ])
+        .battlefield(
+            P1,
+            &[
+                Card::Ornithopter,
+                Card::TamiyoInquisitiveStudent,
+                Card::ThundertrapTrainer,
+                Card::PortableHole,
+                Card::RestInPeace,
+                Card::HiredBlade,
+                TEFERI,
+            ],
+        )
         .actions(&[
             ME.casts(WRATH),
             ME.answers(DecisionKind::X, Pick::Number { n: 2 }),
@@ -65,20 +89,30 @@ pub mod scenarios {
             ME.answers(DecisionKind::Mode, Pick::Number { n: 2 }),
             ME.player_counters(ENERGY, 0),
             THEM.controls(Card::Ornithopter, 0),
-            THEM.controls(Card::GrizzlyBears, 0),
+            THEM.controls(Card::TamiyoInquisitiveStudent, 0),
+            THEM.controls(Card::ThundertrapTrainer, 0),
+            THEM.controls(Card::PortableHole, 0),
+            THEM.controls(Card::RestInPeace, 0),
             THEM.controls(Card::HiredBlade, 1),
+            THEM.controls(TEFERI, 1),
             ME.controls(Card::SavannahLions, 0),
             ME.controls(Card::Plains, 4),
         ]),
-        board("Paying one of two energy sweeps up to mana value 1", FOUR).actions(&[
+        board(
+            "Paying one of three energy leaves two for the next turn",
+            FIVE,
+        )
+        .actions(&[
             ME.casts(WRATH),
-            ME.answers(DecisionKind::X, Pick::Number { n: 2 }),
+            ME.answers(DecisionKind::X, Pick::Number { n: 3 }),
             Resolve,
             ME.answers(DecisionKind::Mode, Pick::Number { n: 1 }),
-            ME.player_counters(ENERGY, 1),
+            ME.player_counters(ENERGY, 2),
             THEM.controls(Card::Ornithopter, 0),
             THEM.controls(Card::GrizzlyBears, 1),
             ME.controls(Card::SavannahLions, 0),
+            advance_to(2, TurnStep::PrecombatMain),
+            ME.player_counters(ENERGY, 2),
         ]),
         // Choosing to pay no energy destroys each permanent of mana value 0 all the same
         // (ruling of 2024-06-07).
@@ -96,17 +130,56 @@ pub mod scenarios {
             THEM.controls(Card::GrizzlyBears, 1),
             ME.controls(Card::SavannahLions, 1),
         ]),
-        board("With X = 0 and no energy nothing is asked", TWO).actions(&[
-            // Two Plains pay for X = 0 alone, so X is not asked either.
+        // The enchantment land itself has mana value 0 and matches the sweep.
+        Scenario::new("With X = 0 and no energy, cards and tokens with mana value 0 are destroyed")
+            .interaction(&[Card::MoxDiamond, SAGA])
+            .battlefield(P0, &[PLAINS; 4])
+            .battlefield(P1, &[Card::MoxDiamond, PLAINS])
+            .hand(P0, &[SAGA, Card::Ornithopter, WRATH])
+            .actions(&[
+                ME.plays(SAGA),
+                Resolve,
+                advance_to(3, TurnStep::Draw),
+                ME.passes(),
+                ME.counters(SAGA, CounterKind::Lore, 2),
+                Action::activate_granted(P0, SAGA, 1),
+                Resolve,
+                ME.controls(CONSTRUCT, 1),
+                ME.casts(Card::Ornithopter),
+                Resolve,
+                // Only two Plains are untapped, so X is 0 without a choice.
+                ME.casts(WRATH),
+                Resolve,
+                ME.player_counters(ENERGY, 0),
+                ME.controls(Card::Ornithopter, 0),
+                THEM.controls(Card::MoxDiamond, 0),
+                ME.controls(CONSTRUCT, 0),
+                ME.controls(SAGA, 0),
+                ME.controls(PLAINS, 4),
+                THEM.controls(PLAINS, 1),
+                ME.passes(),
+            ]),
+        // The 2024-06-07 ruling treats X as 0 on the battlefield. The charge counter also
+        // keeps Chalice from triggering on Wrath, which has mana value 2 on the stack here.
+        board(
+            "Paying zero energy destroys a Chalice of the Void with a charge counter",
+            TWO,
+        )
+        .interaction(&[LIONS, CHALICE])
+        .permanents(
+            P1,
+            &[Permanent::new(CHALICE).counters(CounterKind::Charge, 1)],
+        )
+        .actions(&[
             ME.casts(WRATH),
             Resolve,
-            ME.player_counters(ENERGY, 0),
-            THEM.controls(Card::Ornithopter, 0),
+            THEM.has(Zone::Graveyard, CHALICE, 1),
             THEM.controls(Card::GrizzlyBears, 1),
-            ME.controls(Card::SavannahLions, 1),
-            ME.passes(),
+            ME.controls(Card::Plains, 2),
         ]),
         board("Energy from before adds to the energy from X", THREE)
+            .interaction(&[LIONS, TEFERI])
+            .battlefield(P1, &[Card::HiredBlade, TEFERI])
             .player_counters(
                 P0,
                 &[Counters {
@@ -121,6 +194,7 @@ pub mod scenarios {
                 ME.answers(DecisionKind::Mode, Pick::Number { n: 3 }),
                 ME.player_counters(ENERGY, 0),
                 THEM.controls(Card::HiredBlade, 0),
+                THEM.controls(TEFERI, 1),
                 ME.controls(Card::Plains, 3),
             ]),
     ];

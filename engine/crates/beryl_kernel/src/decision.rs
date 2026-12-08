@@ -528,6 +528,18 @@ pub trait Answers<L: Layout = Small> {
     /// Answers `d`, observed by `d.decider`. Asked only of an inline source, which must
     /// answer.
     fn answer(&mut self, obs: Observation<'_, L>, d: &Decision<L>) -> Option<Choice>;
+
+    /// Answers `d` with the public ability that asks it. The interpreter holds that ability
+    /// after removing the resolving entry from the stack. Used for choices whose payoff is
+    /// described by the ability's instructions.
+    fn answer_for_ability(
+        &mut self,
+        obs: Observation<'_, L>,
+        d: &Decision<L>,
+        _ability: &'static beryl_card::Ability,
+    ) -> Option<Choice> {
+        self.answer(obs, d)
+    }
 }
 
 /// The answer source for tree nodes and the UI: the engine answers from the choice record in

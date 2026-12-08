@@ -204,11 +204,20 @@ impl<'a, L: Layout> Resolution<'a, L> {
             && d.kind == DecisionKind::PaymentPlan
             && d.prompt.purpose == crate::card::Purpose::Mana
             && crate::turn::stops::asks_payment(game.state, d.player);
-        self.answer_with_stop(game, d, ask_lone)
+        self.answer_with_stop::<false>(game, d, ask_lone)
+    }
+
+    /// Answers a choice whose rollout policy also reads the resolving ability's instructions.
+    pub(crate) fn answer_with_ability(
+        &mut self,
+        game: &mut Game<'_, L>,
+        d: &Decision<L>,
+    ) -> Result<Choice, Stop> {
+        self.answer_with_stop::<true>(game, d, false)
     }
 
     #[inline]
-    fn answer_with_stop(
+    fn answer_with_stop<const WITH_ABILITY: bool>(
         &mut self,
         game: &mut Game<'_, L>,
         d: &Decision<L>,
@@ -228,7 +237,7 @@ impl<'a, L: Layout> Resolution<'a, L> {
         if let Some(c) = game.sink.asking.recorded() {
             return Ok(c);
         }
-        self.ask(game, d)
+        self.ask::<WITH_ABILITY>(game, d)
     }
 
     /// Answers one casting step, using the same stop settings as a cast at priority.
@@ -238,7 +247,7 @@ impl<'a, L: Layout> Resolution<'a, L> {
         d: &Decision<L>,
     ) -> Result<Choice, Stop> {
         let ask_lone = crate::profile::asks_lone(game.state.profile(), game.state, d);
-        let answer = self.answer_with_stop(game, d, ask_lone)?;
+        let answer = self.answer_with_stop::<false>(game, d, ask_lone)?;
         if d.len() > 1 {
             game.state.note_choice();
         }
@@ -264,7 +273,7 @@ impl<'a, L: Layout> Resolution<'a, L> {
         if let Some(c) = game.sink.asking.recorded() {
             return Ok(hidden_pick_of::<L>(index::<L>(usize::from(c.0))));
         }
-        match self.ask(game, d) {
+        match self.ask::<false>(game, d) {
             Ok(c) => Ok(picked(d, c)),
             Err(stop) => {
                 game.sink.asking.stop_hidden();
@@ -274,7 +283,11 @@ impl<'a, L: Layout> Resolution<'a, L> {
     }
 
     /// `d` asked of an inline source, or the pause at it.
-    fn ask(&mut self, game: &mut Game<'_, L>, d: &Decision<L>) -> Result<Choice, Stop> {
+    fn ask<const WITH_ABILITY: bool>(
+        &mut self,
+        game: &mut Game<'_, L>,
+        d: &Decision<L>,
+    ) -> Result<Choice, Stop> {
         if let Some(answers) = self.answers.as_deref_mut()
             && answers.inline()
         {
@@ -288,7 +301,14 @@ impl<'a, L: Layout> Resolution<'a, L> {
             game.state.count_decision();
             // A body builds its questions for the player each belongs to; the player
             // controlling them answers (see CR 724.5, `engine::controlled`).
-            let answer = if game.state.turn().controller().is_some() {
+            let answer = if WITH_ABILITY {
+                let asked = crate::engine::controlled(game.state, d.clone());
+                answers.answer_for_ability(
+                    Observation::new(game.state, asked.decider),
+                    &asked,
+                    self.ability,
+                )
+            } else if game.state.turn().controller().is_some() {
                 crate::stack::resolve::answer_controlled(game.state, game.state, answers, d)
             } else {
                 answers.answer(Observation::new(game.state, d.player), d)

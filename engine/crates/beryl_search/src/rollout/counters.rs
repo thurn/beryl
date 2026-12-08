@@ -1,7 +1,6 @@
 //! The rollout policy's answer to how many of a player's counters to pay
-//! ([`Purpose::PayAnyCounters`]), as Wrath of the Skies asks: "you may pay any amount of {E}.
-//! Destroy each artifact, creature, and enchantment with mana value less than or equal to the
-//! amount of {E} paid this way."
+//! ([`Purpose::PayAnyCounters`]) when the next instruction uses the payment as a mana-value
+//! threshold.
 //!
 //! The default answer, the first option, would pay 0 and still destroy every permanent of
 //! mana value 0, and paying everything would destroy the deciding player's own board too. So
@@ -12,21 +11,48 @@
 //!
 //! [`Purpose::PayAnyCounters`]: beryl_engine::card::Purpose::PayAnyCounters
 
-use beryl_engine::card::{Amount, Node, Words};
+use beryl_engine::card::{Ability, Amount, Node, Purpose, Words};
 use beryl_engine::filter::{Evaluate as _, Filter};
-use beryl_engine::state::StackEntry;
-use beryl_engine::{Choice, Decision, Layout, Number as _, Opt};
+use beryl_engine::{Choice, Decision, GameTable, Layout, Number as _, Observation, Opt};
 
-use super::Pick;
 use super::policy::Policy;
+use super::{Pick, RolloutPolicy};
+
+impl RolloutPolicy {
+    /// Chooses the payment during inline resolution, where the interpreter supplies the
+    /// ability directly because it has already removed the stack entry.
+    pub(super) fn inline_counter_payment<L: Layout>(
+        &self,
+        t: &GameTable,
+        obs: Observation<'_, L>,
+        d: &Decision<L>,
+        ability: &'static Ability,
+    ) -> Choice {
+        debug_assert_eq!(d.prompt.purpose, Purpose::PayAnyCounters);
+        let policy = self.view(t, obs, d.player, false);
+        let chosen = policy.pay_any_counters(d, Some(ability), &mut Pick::Best);
+        if d.decider == d.player || d.len() == 1 {
+            chosen
+        } else {
+            // As in `RolloutPolicy::worst`, a controller takes the first answer other than
+            // the one the policy marked as best.
+            Choice(u16::from(chosen == Choice(0)))
+        }
+    }
+}
 
 impl<L: Layout> Policy<'_, L> {
     /// The answer to a [`Purpose::PayAnyCounters`] choice: the least amount with the best
     /// score ([`Policy::counter_payment_score`]).
     ///
     /// [`Purpose::PayAnyCounters`]: beryl_engine::card::Purpose::PayAnyCounters
-    pub(super) fn pay_any_counters(&self, d: &Decision<L>, pick: &mut Pick<'_, '_>) -> Choice {
-        let stakes = self.counter_payment_stakes();
+    pub(super) fn pay_any_counters(
+        &self,
+        d: &Decision<L>,
+        ability: Option<&'static Ability>,
+        pick: &mut Pick<'_, '_>,
+    ) -> Choice {
+        let stakes = self.counter_payment_stakes(ability);
         pick.choose_fixed(d, |c| match c.option() {
             Some(Opt::Number(n)) => Some(Self::counter_payment_score(&stakes, n)),
             _ => None,
@@ -39,8 +65,8 @@ impl<L: Layout> Policy<'_, L> {
     /// through no mana-value filter, so that paying more scores nothing.
     #[cold]
     #[inline(never)]
-    fn counter_payment_stakes(&self) -> Vec<(u64, i64)> {
-        let Some(filter) = self.paid_amount_filter() else {
+    fn counter_payment_stakes(&self, ability: Option<&'static Ability>) -> Vec<(u64, i64)> {
+        let Some(filter) = ability.and_then(Self::paid_amount_filter) else {
             return Vec::new();
         };
         let s = self.obs.shown();
@@ -77,16 +103,10 @@ impl<L: Layout> Policy<'_, L> {
         i32::try_from(total.clamp(i64::from(i32::MIN), i64::from(i32::MAX))).unwrap_or(0)
     }
 
-    /// The filter of the spell or ability on top of the stack, the one resolving, that compares
-    /// mana value with the amount just paid ([`Amount::ThatMany`]): the whole filter, with its
-    /// card types, as a walk meets it before the parts inside it.
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "reads the ability of the top stack entry"
-    )]
-    fn paid_amount_filter(&self) -> Option<Filter> {
-        let e: &StackEntry<L> = self.obs.stack().last()?;
-        let ability: &'static beryl_engine::card::Ability = e.ability_in(self.t)?;
+    /// The resolving spell or ability's filter that compares mana value with the amount just
+    /// paid ([`Amount::ThatMany`]). The walk sees the whole filter, including its card types,
+    /// before the parts inside it.
+    fn paid_amount_filter(ability: &Ability) -> Option<Filter> {
         let mut found: Option<Filter> = None;
         ability.walk(&mut |node| {
             if found.is_none()

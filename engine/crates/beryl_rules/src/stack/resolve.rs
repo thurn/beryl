@@ -261,7 +261,7 @@ pub(crate) fn answer_inline<L: Layout>(
     let c = if s.turn().controller().is_some() {
         answer_controlled(s, paused, a, question)
     } else {
-        a.answer(Observation::new(paused, question.player), question)
+        a.answer(Observation::paused(paused, s, question.player), question)
     };
     debug_assert!(c.is_some(), "an inline answer source declined to answer");
     Some(index::<L>(usize::from(c.unwrap_or(Choice(0)).0)))
@@ -287,7 +287,7 @@ pub(crate) fn answer_controlled<L: Layout>(
     question: &Decision<L>,
 ) -> Option<Choice> {
     let asked = crate::engine::controlled(s, question.clone());
-    a.answer(Observation::new(paused, asked.decider), &asked)
+    a.answer(Observation::paused(paused, s, asked.decider), &asked)
 }
 
 /// The answers a [`run`] starts from, and whether a question past them stops it

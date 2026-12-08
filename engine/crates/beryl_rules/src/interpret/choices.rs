@@ -94,13 +94,20 @@ fn option<L: Layout>(
     prompt: Prompt,
     about: Bitboard<L::Slot>,
 ) -> Result<Opt<L>, Stop> {
+    let d = Decision::options(player, kind, option_list::<L>(opts)?, prompt).about(about);
+    let c = resolution.answer(game, &d)?;
+    Ok(d.candidates.option(c).expect("an answer among the options"))
+}
+
+#[inline]
+fn option_list<L: Layout>(
+    opts: impl IntoIterator<Item = Opt<L>>,
+) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
     let mut list: L::Queue<Opt<L>, OPTIONS> = Default::default();
     for o in opts {
         list.push(o)?;
     }
-    let d = Decision::options(player, kind, list, prompt).about(about);
-    let c = resolution.answer(game, &d)?;
-    Ok(d.candidates.option(c).expect("an answer among the options"))
+    Ok(list)
 }
 
 /// Asks `player` to take one of `numbers`, the options of a [`Shape::Mode`] whose purpose
@@ -142,17 +149,10 @@ pub(crate) fn number<L: Layout>(
     prompt: Prompt,
 ) -> Result<L::Count, Stop> {
     debug_assert_eq!(prompt.purpose.shape(), Shape::Number);
-    let opts = numbers.into_iter().map(Opt::Number);
-    let chosen = option(
-        game,
-        resolution,
-        player,
-        DecisionKind::Mode,
-        opts,
-        prompt,
-        Bitboard::EMPTY,
-    )?;
-    let Opt::Number(number) = chosen else {
+    let list = option_list::<L>(numbers.into_iter().map(Opt::Number))?;
+    let d = Decision::options(player, DecisionKind::Mode, list, prompt);
+    let c = resolution.answer_with_ability(game, &d)?;
+    let Some(Opt::Number(number)) = d.candidates.option(c) else {
         unreachable!("a number is answered with one of its numbers")
     };
     Ok(number)
