@@ -5,10 +5,9 @@
 //! [`MONITOR_FLAG`] and the path of a local socket, and connects to it. The monitor runs
 //! [`serve`], and the app attaches a crash handler with [`Telemetry::watch_native_crashes`].
 //! When the app faults, its handler asks the monitor to write the crashed process's minidump.
-//! On macOS the monitor rebuilds the dump from symbolication fields before spooling it, through
-//! the same daily limit as the panic reports, and exits. It also exits when the app's connection
-//! closes or when no app connects within [`CONNECT_DEADLINE`]. Only macOS enables native capture
-//! and upload.
+//! On macOS and Windows AMD64, the monitor rebuilds the dump from symbolication fields before
+//! spooling it through the same daily limit as panic reports. It exits after writing the dump,
+//! when the app's connection closes, or when no app connects within [`CONNECT_DEADLINE`].
 //!
 //! The monitor learns what to write from a message the app sends at start and again whenever it
 //! changes ([`Watch::update`]): the data folder, the consent, the Sentry DSN and the item's
@@ -21,7 +20,7 @@
 
 #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 mod native;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", all(windows, target_arch = "x86_64")))]
 mod sanitize;
 
 use std::path::PathBuf;
@@ -32,8 +31,16 @@ use serde::{Deserialize, Serialize};
 
 #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 pub use self::native::{Watch, serve};
-#[cfg(target_os = "macos")]
-use self::sanitize::macos as sanitized;
+#[cfg(all(windows, target_arch = "x86_64"))]
+use self::sanitize::captured;
+#[cfg(any(target_os = "macos", all(windows, target_arch = "x86_64")))]
+use self::sanitize::sanitized;
+#[cfg(any(
+    target_os = "macos",
+    target_os = "linux",
+    all(windows, not(target_arch = "x86_64"))
+))]
+use self::sanitized as captured;
 #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 use crate::consent::Consent;
 use crate::spool::{Headers, Item};
@@ -51,9 +58,12 @@ pub const FILE_FIELD: &str = "upload_file_minidump";
 pub const CONNECT_DEADLINE: Duration = Duration::from_secs(10);
 
 /// The platforms whose native dump format we can reduce to symbolication fields.
-pub(crate) const CAPTURE_SUPPORTED: bool = cfg!(target_os = "macos");
+pub(crate) const CAPTURE_SUPPORTED: bool = cfg!(any(
+    target_os = "macos",
+    all(windows, target_arch = "x86_64")
+));
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", all(windows, target_arch = "x86_64"))))]
 fn sanitized(_dump: &[u8]) -> Option<Vec<u8>> {
     None
 }

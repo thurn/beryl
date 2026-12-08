@@ -58,15 +58,23 @@ minidumper = "0.11.0"
 # `sysctl` as a subprocess. The release already in Cargo.lock.
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2.191"
+
+[target.'cfg(any(target_os = "macos", all(windows, target_arch = "x86_64")))'.dependencies]
 # Reuse the writer's binary record layouts and endian codec to rebuild a minidump with
 # only the fields needed for symbolication, in place of maintaining byte offsets by hand.
 minidump-common = "0.26.1"
 scroll = "0.12.0"
+# Look up Windows exception codes in the format crate's enum instead of duplicating its list.
+num-traits = "0.2"
 
 # Reads system facts in place of running `wmic` and configures the crash monitor and its
 # handler's stack reserve in place of handwritten Win32 declarations.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Diagnostics_Debug", "Win32_System_Kernel", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading"] }
+
+[target.'cfg(all(windows, target_arch = "x86_64"))'.dependencies]
+# Read a missing CodeView record from the monitor's own PE headers instead of parsing PE by hand.
+object = { version = "0.40.0", default-features = false, features = ["pe", "read_core", "std"] }
 
 [dev-dependencies]
 # Matches the workspace's embedded card store in standalone tests.

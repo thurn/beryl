@@ -1,23 +1,40 @@
-//! Rebuilds an Apple minidump from an allowlist. The input can contain arbitrary process
-//! memory, paths and other strings, including in records a stream directory never points to.
+//! Rebuilds a macOS or Windows AMD64 minidump from an allowlist. The input can contain arbitrary
+//! process memory and paths, including in records a stream directory never points to.
 
 use minidump_common::errors::{
     ExceptionCodeMac, ExceptionCodeMacBadAccessKernType, ExceptionCodeMacSoftwareType,
+    ExceptionCodeWindows, NtStatusWindows,
 };
 use minidump_common::format::{
-    CONTEXT_AMD64, CONTEXT_ARM64_OLD, CONTEXT_CPU_MASK, CPU_INFORMATION, CV_INFO_PDB70,
-    ContextFlagsAmd64, ContextFlagsArm64Old, ContextFlagsCpu, CvSignature, MINIDUMP_DIRECTORY,
-    MINIDUMP_EXCEPTION, MINIDUMP_EXCEPTION_STREAM, MINIDUMP_HEADER, MINIDUMP_LOCATION_DESCRIPTOR,
-    MINIDUMP_MEMORY_DESCRIPTOR, MINIDUMP_MODULE, MINIDUMP_SIGNATURE, MINIDUMP_STREAM_TYPE,
-    MINIDUMP_SYSTEM_INFO, MINIDUMP_THREAD, MINIDUMP_VERSION, PlatformId, ProcessorArchitecture,
+    CONTEXT_AMD64, CONTEXT_ARM64_OLD, CONTEXT_CPU_MASK, CPU_INFORMATION, CV_INFO_PDB20,
+    CV_INFO_PDB70, ContextFlagsAmd64, ContextFlagsArm64Old, ContextFlagsCpu, CvSignature,
+    MINIDUMP_DIRECTORY, MINIDUMP_EXCEPTION, MINIDUMP_EXCEPTION_STREAM, MINIDUMP_HEADER,
+    MINIDUMP_LOCATION_DESCRIPTOR, MINIDUMP_MEMORY_DESCRIPTOR, MINIDUMP_MODULE, MINIDUMP_SIGNATURE,
+    MINIDUMP_STREAM_TYPE, MINIDUMP_SYSTEM_INFO, MINIDUMP_THREAD, MINIDUMP_VERSION, PlatformId,
+    ProcessorArchitecture,
 };
+use num_traits::FromPrimitive;
 use scroll::ctx::{SizeWith, TryIntoCtx};
 use scroll::{Endian, LE, Pread, Pwrite};
 
+// Win32 defines VER_PLATFORM_WIN32_NT as 2. The similarly named minidump-common variant is 3.
+const WINDOWS_NT: u32 = 2;
+
+type ExecutablePdb = fn(&MINIDUMP_MODULE) -> Option<CV_INFO_PDB70>;
+
 /// Keeps the CPU architecture, OS version, exception kind, and the faulting instruction
-/// and its module mapping. Sentry looks up Mach-O debug symbols by UUID. Stack memory,
-/// general registers, and exception parameters can all contain player data.
-pub(super) fn macos(raw: &[u8]) -> Option<Vec<u8>> {
+/// and its module mapping. Sentry uses the Mach-O UUID on macOS and the PE and PDB identifiers on
+/// Windows. Stack memory, general registers, and exception parameters can contain player data.
+pub(super) fn sanitized(raw: &[u8]) -> Option<Vec<u8>> {
+    rebuild(raw, None)
+}
+
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub(super) fn captured(raw: &[u8]) -> Option<Vec<u8>> {
+    rebuild(raw, Some(main_executable_pdb))
+}
+
+fn rebuild(raw: &[u8], executable_pdb: Option<ExecutablePdb>) -> Option<Vec<u8>> {
     let header: MINIDUMP_HEADER = raw.pread_with(0, LE).ok()?;
     if header.signature != MINIDUMP_SIGNATURE || header.version & 0xffff != MINIDUMP_VERSION {
         return None;
@@ -31,9 +48,18 @@ pub(super) fn macos(raw: &[u8]) -> Option<Vec<u8>> {
         stream(raw, directory, MINIDUMP_STREAM_TYPE::SystemInfoStream)?
             .pread_with(0, LE)
             .ok()?;
-    if system.platform_id != PlatformId::MacOs as u32 {
-        return None;
-    }
+    let windows = match (
+        system.platform_id,
+        ProcessorArchitecture::from_u16(system.processor_architecture)?,
+    ) {
+        (
+            platform,
+            ProcessorArchitecture::PROCESSOR_ARCHITECTURE_AMD64
+            | ProcessorArchitecture::PROCESSOR_ARCHITECTURE_ARM64_OLD,
+        ) if platform == PlatformId::MacOs as u32 => false,
+        (WINDOWS_NT, ProcessorArchitecture::PROCESSOR_ARCHITECTURE_AMD64) => true,
+        _ => return None,
+    };
     let exception: MINIDUMP_EXCEPTION_STREAM =
         stream(raw, directory, MINIDUMP_STREAM_TYPE::ExceptionStream)?
             .pread_with(0, LE)
@@ -51,14 +77,14 @@ pub(super) fn macos(raw: &[u8]) -> Option<Vec<u8>> {
             major_version: system.major_version,
             minor_version: system.minor_version,
             build_number: system.build_number,
-            platform_id: PlatformId::MacOs as u32,
+            platform_id: system.platform_id,
             csd_version_rva: 0,
             suite_mask: 0,
             reserved2: 0,
             cpu: CPU_INFORMATION { data: [0; 24] },
         },
     )?;
-    let modules = modules(raw, directory, &mut dump)?;
+    let modules = modules(raw, directory, windows, executable_pdb, &mut dump)?;
     let module_start = dump.len();
     append(&mut dump, u32::try_from(modules.len()).ok()?)?;
     for module in &modules {
@@ -94,7 +120,11 @@ pub(super) fn macos(raw: &[u8]) -> Option<Vec<u8>> {
         MINIDUMP_EXCEPTION_STREAM {
             thread_id: 1,
             __align: 0,
-            exception_record: exception_record(&exception.exception_record, pc),
+            exception_record: if windows {
+                windows_exception(exception.exception_record.exception_code, pc)
+            } else {
+                macos_exception(&exception.exception_record, pc)
+            },
             thread_context: context,
         },
     )?;
@@ -140,7 +170,25 @@ fn finish(
     Some(dump)
 }
 
-fn exception_record(raw: &MINIDUMP_EXCEPTION, pc: u64) -> MINIDUMP_EXCEPTION {
+fn windows_exception(code: u32, pc: u64) -> MINIDUMP_EXCEPTION {
+    // Windows applications can supply their own exception codes. Keep only known kinds.
+    let known = ExceptionCodeWindows::from_u32(code).is_some()
+        || [
+            NtStatusWindows::STATUS_FATAL_APP_EXIT,
+            NtStatusWindows::STATUS_HEAP_CORRUPTION,
+            NtStatusWindows::STATUS_INVALID_PARAMETER,
+            NtStatusWindows::STATUS_STACK_BUFFER_OVERRUN,
+        ]
+        .iter()
+        .any(|status| *status as u32 == code);
+    MINIDUMP_EXCEPTION {
+        exception_code: if known { code } else { 0 },
+        exception_address: pc,
+        ..MINIDUMP_EXCEPTION::default()
+    }
+}
+
+fn macos_exception(raw: &MINIDUMP_EXCEPTION, pc: u64) -> MINIDUMP_EXCEPTION {
     let code = raw.exception_code;
     let flags = raw.exception_flags;
     let bad_access = code == ExceptionCodeMac::EXC_BAD_ACCESS as u32;
@@ -165,7 +213,13 @@ fn exception_record(raw: &MINIDUMP_EXCEPTION, pc: u64) -> MINIDUMP_EXCEPTION {
     }
 }
 
-fn modules(raw: &[u8], directory: &[u8], dump: &mut Vec<u8>) -> Option<Vec<MINIDUMP_MODULE>> {
+fn modules(
+    raw: &[u8],
+    directory: &[u8],
+    windows: bool,
+    executable_pdb: Option<ExecutablePdb>,
+    dump: &mut Vec<u8>,
+) -> Option<Vec<MINIDUMP_MODULE>> {
     let list = stream(raw, directory, MINIDUMP_STREAM_TYPE::ModuleListStream)?;
     let count: u32 = list.pread_with(0, LE).ok()?;
     let records = list.get(size_of::<u32>()..)?;
@@ -176,39 +230,139 @@ fn modules(raw: &[u8], directory: &[u8], dump: &mut Vec<u8>) -> Option<Vec<MINID
     let mut modules = Vec::with_capacity(count as usize);
     for (index, bytes) in records.chunks_exact(size).enumerate() {
         let module: MINIDUMP_MODULE = bytes.pread_with(0, LE).ok()?;
-        // The macOS writer encodes its Mach-O UUID in a CodeView RSDS record with age 0.
-        let cv: CV_INFO_PDB70 = data(raw, module.cv_record)?.pread_with(0, LE).ok()?;
-        if cv.cv_signature != CvSignature::Pdb70 as u32 || cv.age != 0 {
-            return None;
-        }
-        // A user can rename or install modules under any name. Write only fixed names,
-        // even for the CodeView filename, which the writer stores separately.
-        let name = match cv.pdb_file_name.strip_suffix(&[0])? {
-            b"Beryl" | b"beryl_desktop" if index == 0 => "beryl_desktop",
-            _ if index == 0 => "beryl",
-            b"libberyl_game.dylib" => "libberyl_game.dylib",
-            _ => "module",
+        let main = index == 0;
+        let codeview = data(raw, module.cv_record)?;
+        let recovered_pdb = if windows && main && codeview.is_empty() {
+            executable_pdb.and_then(|read| read(&module))
+        } else {
+            None
+        };
+        let (name, cv_record) = match recovered_pdb {
+            Some(cv) => write_pdb70(&cv, main, windows, dump)?,
+            None => module_symbols(codeview, main, windows, dump)?,
         };
         let module_name_rva = u32::try_from(dump.len()).ok()?;
         append(dump, (name.len() * size_of::<u16>()) as u32)?;
         for word in name.encode_utf16().chain([0]) {
             append(dump, word)?;
         }
-        let cv_start = dump.len();
-        append(dump, CvSignature::Pdb70 as u32)?;
-        append(dump, cv.signature)?;
-        append(dump, 0u32)?;
-        dump.extend_from_slice(name.as_bytes());
-        dump.push(0);
         modules.push(MINIDUMP_MODULE {
             base_of_image: module.base_of_image,
             size_of_image: module.size_of_image,
+            checksum: if windows { module.checksum } else { 0 },
+            time_date_stamp: if windows { module.time_date_stamp } else { 0 },
             module_name_rva,
-            cv_record: span(dump, cv_start)?,
+            cv_record,
             ..MINIDUMP_MODULE::default()
         });
     }
     Some(modules)
+}
+
+fn module_symbols(
+    raw: &[u8],
+    main: bool,
+    windows: bool,
+    dump: &mut Vec<u8>,
+) -> Option<(&'static str, MINIDUMP_LOCATION_DESCRIPTOR)> {
+    if windows && raw.is_empty() {
+        // A PE image can have no CodeView record. The PE fields still identify the image.
+        return Some((
+            windows_names(main, b"").0,
+            MINIDUMP_LOCATION_DESCRIPTOR::default(),
+        ));
+    }
+    let signature = CvSignature::from_u32(raw.pread_with(0, LE).ok()?)?;
+    match signature {
+        CvSignature::Pdb70 => write_pdb70(&raw.pread_with(0, LE).ok()?, main, windows, dump),
+        CvSignature::Pdb20 if windows => {
+            let cv: CV_INFO_PDB20 = raw.pread_with(0, LE).ok()?;
+            let (module_name, debug_name) = windows_names(main, nul_terminated(&cv.pdb_file_name)?);
+            let start = dump.len();
+            append(dump, signature as u32)?;
+            append(dump, 0u32)?;
+            append(dump, cv.signature)?;
+            append(dump, cv.age)?;
+            dump.extend_from_slice(debug_name.as_bytes());
+            dump.push(0);
+            Some((module_name, span(dump, start)?))
+        }
+        _ => None,
+    }
+}
+
+fn write_pdb70(
+    cv: &CV_INFO_PDB70,
+    main: bool,
+    windows: bool,
+    dump: &mut Vec<u8>,
+) -> Option<(&'static str, MINIDUMP_LOCATION_DESCRIPTOR)> {
+    // The macOS writer encodes the Mach-O UUID in a CodeView RSDS record with age 0.
+    if !windows && cv.age != 0 {
+        return None;
+    }
+    let filename = nul_terminated(&cv.pdb_file_name)?;
+    let (module_name, debug_name) = if windows {
+        windows_names(main, filename)
+    } else {
+        let name = match filename {
+            b"Beryl" | b"beryl_desktop" if main => "beryl_desktop",
+            _ if main => "beryl",
+            b"libberyl_game.dylib" => "libberyl_game.dylib",
+            _ => "module",
+        };
+        (name, name)
+    };
+    let cv_start = dump.len();
+    append(dump, CvSignature::Pdb70 as u32)?;
+    append(dump, cv.signature)?;
+    append(dump, cv.age)?;
+    dump.extend_from_slice(debug_name.as_bytes());
+    dump.push(0);
+    Some((module_name, span(dump, cv_start)?))
+}
+
+#[cfg(all(windows, target_arch = "x86_64"))]
+fn main_executable_pdb(module: &MINIDUMP_MODULE) -> Option<CV_INFO_PDB70> {
+    use object::{LittleEndian, Object, read::ReadCache, read::pe::PeFile64};
+
+    // Some writers, including Wine's, omit CodeView records. The crash monitor is a second
+    // instance of the crashed executable. Read its own PE header after matching the image
+    // identifiers, so a path from the dump can never cause a file to be opened.
+    let executable = ReadCache::new(std::fs::File::open(std::env::current_exe().ok()?).ok()?);
+    let pe = PeFile64::parse(&executable).ok()?;
+    let headers = pe.nt_headers();
+    if module.size_of_image != headers.optional_header.size_of_image.get(LittleEndian)
+        || module.checksum != headers.optional_header.check_sum.get(LittleEndian)
+        || module.time_date_stamp != headers.file_header.time_date_stamp.get(LittleEndian)
+    {
+        return None;
+    }
+    let pdb = pe.pdb_info().ok()??;
+    Some(CV_INFO_PDB70 {
+        cv_signature: CvSignature::Pdb70 as u32,
+        signature: pdb.guid().pread_with(0, LE).ok()?,
+        age: pdb.age(),
+        pdb_file_name: pdb.path().iter().copied().chain([0]).collect(),
+    })
+}
+
+fn nul_terminated(bytes: &[u8]) -> Option<&[u8]> {
+    bytes.get(..bytes.iter().position(|&byte| byte == 0)?)
+}
+
+fn windows_names(main: bool, pdb_path: &[u8]) -> (&'static str, &'static str) {
+    // The executable and PDB paths can both contain player data. Use fixed names even when
+    // the module has been installed under a different filename.
+    let basename = pdb_path.rsplit(|&byte| matches!(byte, b'\\' | b'/')).next();
+    match (main, basename) {
+        (true, Some(b"beryl_desktop.pdb")) => ("beryl_desktop.exe", "beryl_desktop.pdb"),
+        (true, _) => ("beryl.exe", "beryl.pdb"),
+        (false, Some(b"beryl_game.pdb" | b"beryl_client.pdb")) => {
+            ("beryl_game.dll", "beryl_game.pdb")
+        }
+        (false, _) => ("module.dll", "module.pdb"),
+    }
 }
 
 fn crash_context(

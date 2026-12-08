@@ -17,7 +17,7 @@ use crash_handler::{CrashEventResult, CrashHandler, make_crash_event};
 use minidumper::{Client, LoopAction, MinidumpBinary, Server, ServerHandler, SocketName};
 use serde_json::json;
 
-use super::{CONNECT_DEADLINE, MONITOR_FLAG, MonitorState, STATE_MESSAGE, sanitized, socket_path};
+use super::{CONNECT_DEADLINE, MONITOR_FLAG, MonitorState, STATE_MESSAGE, captured, socket_path};
 use crate::journal::{self, Journal, Level};
 use crate::spool::Kind;
 use crate::{Inner, Options, Telemetry, destination_on, lock};
@@ -338,7 +338,7 @@ impl ServerHandler for Monitor {
                 drop(binary.file);
                 let _ = std::fs::remove_file(&binary.path);
                 bytes.map_err(|error| error.to_string()).and_then(|raw| {
-                    sanitized(&raw).ok_or_else(|| "the minidump could not be sanitized".to_owned())
+                    captured(&raw).ok_or_else(|| "the minidump could not be sanitized".to_owned())
                 })
             }
             Err(error) => {

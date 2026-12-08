@@ -1,4 +1,4 @@
-//! The macOS app starts its monitor, faults, and spools a minidump restricted to symbolication
+//! The desktop app starts its monitor, faults, and spools a minidump restricted to symbolication
 //! fields. The uploader applies that restriction even to a dump left by an earlier build.
 
 use std::io::{BufRead, BufReader, Read, Write};
@@ -11,12 +11,16 @@ use std::time::{Duration, Instant};
 use app_client::settings::Settings;
 use beryl_telemetry::constants::platform;
 use beryl_telemetry::{Caps, Consent, Item, Kind, Spool, Telemetry, Urls};
+#[cfg(windows)]
+use minidump_common::errors::{ExceptionCodeWindows, NtStatusWindows};
 use minidump_common::format::{
     CONTEXT_AMD64, CONTEXT_ARM64_OLD, CV_INFO_PDB70, CvSignature, MINIDUMP_DIRECTORY,
     MINIDUMP_EXCEPTION_STREAM, MINIDUMP_HEADER, MINIDUMP_LOCATION_DESCRIPTOR, MINIDUMP_MODULE,
     MINIDUMP_SIGNATURE, MINIDUMP_STREAM_TYPE, MINIDUMP_SYSTEM_INFO, MINIDUMP_THREAD, PlatformId,
     ProcessorArchitecture,
 };
+#[cfg(windows)]
+use scroll::Pwrite;
 use scroll::ctx::SizeWith;
 use scroll::{LE, Pread};
 
@@ -79,13 +83,17 @@ fn stub() -> (String, mpsc::Receiver<Request>) {
 
 /// The data folder of an app whose home folder is `home`.
 fn data_of(home: &Path) -> PathBuf {
-    home.join("Library")
-        .join("Application Support")
-        .join("ca.thurn.beryl")
+    if cfg!(windows) {
+        home.join("ca.thurn.beryl")
+    } else {
+        home.join("Library")
+            .join("Application Support")
+            .join("ca.thurn.beryl")
+    }
 }
 
-/// Runs the app with `--crash-test fault` over a fresh home folder whose settings have crash
-/// reports on, waits for it to end, and gives its data folder and its spool's one item.
+/// Runs the app with `--crash-test fault` over a fresh home folder with crash reports enabled,
+/// waits for it to end, and reads the report from its spool.
 fn crash(home: &Path, fault: &str, dsn: &str) -> Item {
     let data = data_of(home);
     let settings = Settings {
@@ -95,10 +103,24 @@ fn crash(home: &Path, fault: &str, dsn: &str) -> Item {
     };
     beryl_client::settings::save(&data, settings, &beryl_client::settings::Unknown::new()).unwrap();
     let executable = home.join(EXECUTABLE_NAME);
+    #[cfg(windows)]
+    let executable = executable.with_extension("exe");
     if std::fs::hard_link(BUILT, &executable).is_err() {
         std::fs::copy(BUILT, &executable).unwrap();
     }
-    let output = Command::new(executable)
+    let mut command = Command::new(executable);
+    #[cfg(windows)]
+    let sockets = tempfile::Builder::new().prefix("sock ").tempdir().unwrap();
+    #[cfg(windows)]
+    {
+        // Exercise spaces in the socket path within the AF_UNIX path length limit.
+        command
+            .env("APPDATA", home)
+            .env("LOCALAPPDATA", home)
+            .env("TMP", sockets.path())
+            .env("TEMP", sockets.path());
+    }
+    let output = command
         .args(["--crash-test", fault])
         .env("HOME", home)
         .env("BERYL_CRASH_TEST_STACK", STACK_TEXT)
@@ -120,20 +142,13 @@ fn crash(home: &Path, fault: &str, dsn: &str) -> Item {
 }
 
 #[test]
-fn a_fault_spools_and_uploads_a_minidump_with_only_symbolication_fields() {
+fn a_null_fault_spools_and_uploads_a_minidump_with_only_symbolication_fields() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join(HOME_NAME);
+    let home = temp.path().join(format!("{HOME_NAME} with spaces"));
     let (origin, requests) = stub();
     let dsn = format!("{}/1", origin.replacen("http://", "http://key@", 1));
     let item = crash(&home, "null", &dsn);
-    let module = assert_private_dump(&item.body);
-    let cv: CV_INFO_PDB70 = located(&item.body, module.cv_record)
-        .pread_with(0, LE)
-        .unwrap();
-    assert_eq!(cv.cv_signature, CvSignature::Pdb70 as u32);
-    assert_eq!(cv.age, 0);
-    assert_eq!(cv.pdb_file_name, b"beryl\0");
-    assert_main_executable_uuid(&format!("{:#}", cv.signature));
+    assert_private_dump(&item.body, "null");
     assert_eq!(item.headers["commit"], env!("BERYL_COMMIT"));
     assert_eq!(item.headers["platform"], platform());
     let install = &item.headers["install"];
@@ -143,10 +158,12 @@ fn a_fault_spools_and_uploads_a_minidump_with_only_symbolication_fields() {
         sentry_dsn: dsn,
         ..Urls::none()
     };
-    // Simulate an older dump that still has bytes from the process in an unreferenced region.
+    // Simulate an older dump with private data in process bytes and in its module records.
     let spool = Spool::new(&data_of(&home), Caps::default());
     let mut legacy = item.body.clone();
     legacy.extend_from_slice(STACK_TEXT.as_bytes());
+    #[cfg(windows)]
+    plant_module_paths(&mut legacy);
     spool.remove(&item.path);
     spool
         .write(Kind::Minidump, item.unix_ms, &item.headers, &legacy)
@@ -189,6 +206,7 @@ fn a_fault_spools_and_uploads_a_minidump_with_only_symbolication_fields() {
         + file_header.len();
     let end = format!("\r\n--{boundary}--\r\n");
     let transmitted = request.body[start..].strip_suffix(end.as_bytes()).unwrap();
+    // Byte equality also checks that upload preserved the verified PE and CodeView identifiers.
     assert_eq!(transmitted, item.body);
     assert_no_identifiers(&request.body);
     assert!(
@@ -218,6 +236,14 @@ fn an_abort_leaves_a_minidump() {
 
 #[test]
 fn a_stack_overflow_leaves_a_minidump() {
+    #[cfg(windows)]
+    if beryl_net::under_wine() {
+        println!(
+            "skipping a_stack_overflow_leaves_a_minidump: Wine does not reserve \
+             SetThreadStackGuarantee space for a STATUS_STACK_OVERFLOW vectored exception handler"
+        );
+        return;
+    }
     assert_minidump("stack-overflow");
 }
 
@@ -225,11 +251,11 @@ fn assert_minidump(fault: &str) {
     let temp = tempfile::tempdir().unwrap();
     // Nothing listens, so the item stays in the spool.
     let item = crash(
-        &temp.path().join(HOME_NAME),
+        &temp.path().join(format!("{HOME_NAME} with spaces")),
         fault,
         "http://key@127.0.0.1:9/1",
     );
-    assert_private_dump(&item.body);
+    assert_private_dump(&item.body, fault);
 }
 
 fn assert_no_identifiers(bytes: &[u8]) {
@@ -244,27 +270,35 @@ fn assert_no_identifiers(bytes: &[u8]) {
     }
 }
 
-/// Checks the structured streams and returns the main executable's module record.
-fn assert_private_dump(bytes: &[u8]) -> MINIDUMP_MODULE {
-    assert_no_identifiers(bytes);
+fn stream_location(bytes: &[u8], kind: MINIDUMP_STREAM_TYPE) -> MINIDUMP_LOCATION_DESCRIPTOR {
     let header: MINIDUMP_HEADER = bytes.pread_with(0, LE).unwrap();
     assert_eq!(header.signature, MINIDUMP_SIGNATURE);
     assert_eq!(header.stream_count, 4, "only the symbolication streams");
     let mut offset = header.stream_directory_rva as usize;
-    let streams: Vec<MINIDUMP_DIRECTORY> = (0..header.stream_count)
-        .map(|_| bytes.gread_with(&mut offset, LE).unwrap())
-        .collect();
-    let stream = |kind: MINIDUMP_STREAM_TYPE| {
-        let entry = streams
-            .iter()
-            .find(|entry| entry.stream_type == kind as u32)
-            .unwrap();
-        located(bytes, entry.location)
-    };
+    (0..header.stream_count)
+        .map(|_| {
+            bytes
+                .gread_with::<MINIDUMP_DIRECTORY>(&mut offset, LE)
+                .unwrap()
+        })
+        .find(|entry| entry.stream_type == kind as u32)
+        .unwrap()
+        .location
+}
+
+/// Checks the exception, module records, and symbols in the captured report.
+fn assert_private_dump(bytes: &[u8], fault: &str) {
+    assert_no_identifiers(bytes);
+    let stream = |kind| located(bytes, stream_location(bytes, kind));
     let system: MINIDUMP_SYSTEM_INFO = stream(MINIDUMP_STREAM_TYPE::SystemInfoStream)
         .pread_with(0, LE)
         .unwrap();
-    assert_eq!(system.platform_id, PlatformId::MacOs as u32);
+    let platform = if cfg!(windows) {
+        2 // Win32 VER_PLATFORM_WIN32_NT.
+    } else {
+        PlatformId::MacOs as u32
+    };
+    assert_eq!(system.platform_id, platform);
     assert_eq!(system.csd_version_rva, 0);
     assert_eq!(system.cpu.data, [0; 24]);
 
@@ -280,6 +314,16 @@ fn assert_private_dump(bytes: &[u8]) -> MINIDUMP_MODULE {
     assert_eq!(exception.thread_context.rva, thread.thread_context.rva);
     assert_eq!(exception.exception_record.number_parameters, 0);
     assert_eq!(exception.exception_record.exception_information, [0; 15]);
+    #[cfg(windows)]
+    {
+        let expected = match fault {
+            "null" => ExceptionCodeWindows::EXCEPTION_ACCESS_VIOLATION as u32,
+            "abort" => NtStatusWindows::STATUS_FATAL_APP_EXIT as u32,
+            "stack-overflow" => ExceptionCodeWindows::EXCEPTION_STACK_OVERFLOW as u32,
+            _ => unreachable!(),
+        };
+        assert_eq!(exception.exception_record.exception_code, expected);
+    }
     let context = located(bytes, exception.thread_context);
     let pc = if system.processor_architecture
         == ProcessorArchitecture::PROCESSOR_ARCHITECTURE_ARM64_OLD as u16
@@ -296,6 +340,9 @@ fn assert_private_dump(bytes: &[u8]) -> MINIDUMP_MODULE {
         let context: CONTEXT_AMD64 = context.pread_with(0, LE).unwrap();
         assert_eq!(context.rax, 0);
         assert_eq!(context.rsp, 0);
+        assert_eq!(context.rbx, 0);
+        #[cfg(windows)]
+        assert_eq!(exception.exception_record.exception_address, context.rip);
         context.rip
     };
     let list = stream(MINIDUMP_STREAM_TYPE::ModuleListStream);
@@ -308,15 +355,26 @@ fn assert_private_dump(bytes: &[u8]) -> MINIDUMP_MODULE {
     let contains_pc = |m: &MINIDUMP_MODULE| {
         (m.base_of_image..m.base_of_image + u64::from(m.size_of_image)).contains(&pc)
     };
+    assert_ne!(pc, 0, "{fault}: the dump keeps the faulting instruction");
     assert!(contains_pc(&main) || modules.any(|m| contains_pc(&m)));
-    main
+    #[cfg(windows)]
+    if fault == "null" {
+        assert!(contains_pc(&main), "the null write is in the executable");
+    }
+    assert_main_symbols(bytes, &main);
 }
 
 fn located(bytes: &[u8], location: MINIDUMP_LOCATION_DESCRIPTOR) -> &[u8] {
     &bytes[location.rva as usize..][..location.data_size as usize]
 }
 
-fn assert_main_executable_uuid(dump_uuid: &str) {
+#[cfg(target_os = "macos")]
+fn assert_main_symbols(bytes: &[u8], main: &MINIDUMP_MODULE) {
+    let cv: CV_INFO_PDB70 = located(bytes, main.cv_record).pread_with(0, LE).unwrap();
+    assert_eq!(cv.cv_signature, CvSignature::Pdb70 as u32);
+    assert_eq!(cv.age, 0);
+    assert_eq!(cv.pdb_file_name, b"beryl\0");
+    let dump_uuid = format!("{:#}", cv.signature);
     let output = Command::new("dwarfdump")
         .args(["--uuid", BUILT])
         .output()
@@ -327,7 +385,70 @@ fn assert_main_executable_uuid(dump_uuid: &str) {
         uuids
             .lines()
             .filter_map(|line| line.split_whitespace().nth(1))
-            .any(|uuid| uuid.replace('-', "").eq_ignore_ascii_case(dump_uuid)),
+            .any(|uuid| uuid.replace('-', "").eq_ignore_ascii_case(&dump_uuid)),
         "the dump's UUID {dump_uuid} must match a Mach-O UUID in {uuids}"
     );
+}
+
+#[cfg(windows)]
+fn assert_main_symbols(bytes: &[u8], main: &MINIDUMP_MODULE) {
+    use object::{LittleEndian, Object, read::ReadCache, read::pe::PeFile64};
+
+    let executable = ReadCache::new(std::fs::File::open(BUILT).unwrap());
+    let pe = PeFile64::parse(&executable).unwrap();
+    let headers = pe.nt_headers();
+    assert_eq!(
+        main.size_of_image,
+        headers.optional_header.size_of_image.get(LittleEndian)
+    );
+    assert_eq!(
+        main.checksum,
+        headers.optional_header.check_sum.get(LittleEndian)
+    );
+    assert_eq!(
+        main.time_date_stamp,
+        headers.file_header.time_date_stamp.get(LittleEndian)
+    );
+
+    let pdb = pe
+        .pdb_info()
+        .unwrap()
+        .expect("the developer executable has a PDB");
+    let codeview = located(bytes, main.cv_record);
+    let cv: CV_INFO_PDB70 = codeview.pread_with(0, LE).unwrap();
+    assert_eq!(cv.cv_signature, CvSignature::Pdb70 as u32);
+    assert_eq!(codeview[size_of::<u32>()..][..pdb.guid().len()], pdb.guid());
+    assert_eq!(cv.age, pdb.age());
+    assert_eq!(cv.pdb_file_name, b"beryl.pdb\0");
+    let name = &bytes[main.module_name_rva as usize..];
+    let utf16: Vec<_> = "beryl.exe"
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    assert_eq!(name.pread_with::<u32>(0, LE).unwrap() as usize, utf16.len());
+    assert_eq!(&name[size_of::<u32>()..][..utf16.len()], utf16);
+}
+
+/// Raw Windows dumps have paths in two referenced records, including the PDB's own path.
+#[cfg(windows)]
+fn plant_module_paths(dump: &mut Vec<u8>) {
+    let location = stream_location(dump, MINIDUMP_STREAM_TYPE::ModuleListStream);
+    let offset = location.rva as usize + size_of::<u32>();
+    let mut main: MINIDUMP_MODULE = dump.pread_with(offset, LE).unwrap();
+    main.module_name_rva = u32::try_from(dump.len()).unwrap();
+    let path = format!(r"C:\{HOME_NAME}\{EXECUTABLE_NAME}.exe");
+    let wide: Vec<_> = path.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    dump.extend_from_slice(&u32::try_from(wide.len()).unwrap().to_le_bytes());
+    dump.extend_from_slice(&wide);
+    dump.extend_from_slice(&[0, 0]);
+
+    let codeview = located(dump, main.cv_record);
+    let mut record = codeview.strip_suffix(b"beryl.pdb\0").unwrap().to_vec();
+    record.extend_from_slice(format!("C:\\{HOME_NAME}\\beryl.pdb\0").as_bytes());
+    main.cv_record = MINIDUMP_LOCATION_DESCRIPTOR {
+        rva: u32::try_from(dump.len()).unwrap(),
+        data_size: u32::try_from(record.len()).unwrap(),
+    };
+    dump.extend_from_slice(&record);
+    dump.pwrite_with(main, offset, LE).unwrap();
 }
