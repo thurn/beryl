@@ -3879,6 +3879,45 @@
       ]
     }
   ],
+  "Magus of the Moon": [
+    {
+      "published_at": "2021-03-19",
+      "hash": "81916f2150c8",
+      "scenario": [
+        "Magus still changes land types when it enters under Humility",
+        "Magus still changes land types when Humility enters after it"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "e0cf87b23b31",
+      "scenario": [
+        "Karakas keeps its name and legendary supertype under Magus"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "3d23d4b68885",
+      "scenario": [
+        "Bojuka Bog enters untapped and exiles nothing under Magus"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "a1b062b96b5b",
+      "scenario": [
+        "Bojuka Bog enters untapped and exiles nothing under Magus"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "8ed57f9686e5",
+      "scenario": [
+        "Magus gives nonbasic lands only Mountain abilities",
+        "The lands regain their abilities as soon as Magus leaves"
+      ]
+    }
+  ],
   "Mana Crypt": [
     {
       "published_at": "2020-08-07",
@@ -5199,6 +5238,24 @@
         "naming a planeswalker stops its loyalty abilities",
         "Pithing Needle can name a card with only a triggered ability",
         "Pithing Needle leaves Thalia's spell tax in effect"
+      ]
+    }
+  ],
+  "Plateau": [
+    {
+      "published_at": "2008-10-01",
+      "hash": "f8000a72163a",
+      "scenario": [
+        "Plateau pays for white and red spells"
+      ]
+    },
+    {
+      "published_at": "2008-10-01",
+      "hash": "d958e0641957",
+      "scenario": [
+        "Plateau pays for white and red spells",
+        "Wasteland can destroy Plateau",
+        "Blood Moon takes away Plateau's Plains subtype"
       ]
     }
   ],
@@ -7698,6 +7755,24 @@
     }
   ],
   "Vigilance": [],
+  "Volcanic Island": [
+    {
+      "published_at": "2008-10-01",
+      "hash": "d958e0641957",
+      "scenario": [
+        "Volcanic Island pays for blue and red spells",
+        "Wasteland can destroy Volcanic Island",
+        "Blood Moon takes away Volcanic Island's Island subtype"
+      ]
+    },
+    {
+      "published_at": "2008-10-01",
+      "hash": "f8000a72163a",
+      "scenario": [
+        "Volcanic Island pays for blue and red spells"
+      ]
+    }
+  ],
   "Wasteland": [],
   "Wastescape Battlemage": [
     {

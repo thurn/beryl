@@ -223,9 +223,14 @@ class Payments:
             # matching granted ability when replaying such a payment.
             text = self.cards.made_text(name, made, grants_first=land_types_change)
             if land_types_change and not grants_mana:
-                # The type changer could be in another zone. Replay a fixed tap ability
-                # that accounts for the trace. Other matches may depend on the active type.
-                if text != self.cards.mana_text(name):
+                # The type changer could be in another zone. A fixed tap can match
+                # the trace even when the source has several printed mana abilities.
+                color = cast(str, made["color"])
+                fixed_one_mana = (
+                    self.cards.taps_for_one_mana(name)
+                    and text == "{T}: Add " + SYMBOLS[color]
+                )
+                if not fixed_one_mana and text != self.cards.mana_text(name):
                     text = None
             elif text is None:
                 text = self.cards.replaced_mana_source_text(name)

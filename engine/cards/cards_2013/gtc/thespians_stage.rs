@@ -124,15 +124,18 @@ pub mod scenarios {
                     STAGE,
                     Card::Mountain,
                     Card::Plains,
-                    Card::Island,
-                    Card::Island,
-                    Card::Island,
-                    Card::Island,
-                    Card::Island,
+                    Card::Forest,
+                    Card::Forest,
+                    Card::Forest,
+                    Card::Forest,
+                    Card::Forest,
                 ],
             )
             .hand(P0, &[Card::BloodMoon, Card::GetLost])
             .library(P0, &[Card::Island, Card::Island])
+            // Use the opponent's Island so the copied Stage is the only Island P0 controls.
+            // XMage replays mana taps by name before activating the copy ability.
+            .battlefield(P1, &[Card::Island])
             .permanents(P1, DEPTHS_ICED)
             .actions(&[
                 ME.activates(STAGE, 1),

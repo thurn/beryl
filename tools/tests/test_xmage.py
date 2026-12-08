@@ -225,6 +225,68 @@ def test_payments_replay_the_lands_beryl_tapped() -> None:
     assert lines.index(tap) < lines.index(cast)
 
 
+def test_recorded_mana_sources_are_replayed_with_a_land_type_changer_in_hand() -> None:
+    # Get Lost can be paid for with a Plains and a Volcanic Island even though Ancient Tomb
+    # can also pay the generic cost. Blood Moon in hand does not change the recorded sources.
+    name = "Get Lost on a creature gives two Maps; one explores a land into hand"
+    entry = next(e for e in json.loads(FIXTURE.read_text()) if e["name"] == name)
+    player = entry["setup"]["players"][0]
+    player["hand"].append("Blood Moon")
+    player["battlefield"][1]["card"] = "Volcanic Island"
+    player["battlefield"][2]["card"] = "Ancient Tomb"
+    mana_ability = entry["cards"]["Plains"]["faces"][0]["abilities"][0]
+    for land, colors, amount in (
+        ("Volcanic Island", ["Blue", "Red"], 1),
+        ("Ancient Tomb", ["Colorless"], 2),
+    ):
+        entry["cards"][land] = {
+            "faces": [
+                {
+                    "name": land,
+                    "abilities": [
+                        {
+                            **mana_ability,
+                            "index": f"Own {i}",
+                            "produces": {"colors": [color], "amount": amount},
+                        }
+                        for i, color in enumerate(colors)
+                    ],
+                }
+            ],
+        }
+    entry["cards"]["Blood Moon"] = {
+        "faces": [
+            {
+                "name": "Blood Moon",
+                "abilities": [
+                    {"index": "Own 0", "kind": "Static", "changes_land_types": True}
+                ],
+            }
+        ],
+    }
+    entry["trace"][2].update(
+        taps=["Plains", "Volcanic Island"],
+        mana=[
+            {"source": "Plains", "color": "White", "amount": 1, "restricted": False},
+            {
+                "source": "Volcanic Island",
+                "color": "Red",
+                "amount": 1,
+                "restricted": False,
+            },
+        ],
+    )
+    faces = xmage_java.Faces.load(card_store.STORE)
+    known = XMAGE_CARDS | {"Ancient Tomb", "Blood Moon", "Volcanic Island"}
+
+    export = xmage_export.export_one(entry, 1, faces, known)
+    assert export.unsupported is None, export.unsupported
+    assert [line for line in export.body if line.startswith("tapSource(")] == [
+        'tapSource(1, PhaseStep.PRECOMBAT_MAIN, playerB, "Plains", "{T}: Add {W}");',
+        'tapSource(1, PhaseStep.PRECOMBAT_MAIN, playerB, "Volcanic Island", "{T}: Add {R}");',
+    ]
+
+
 def test_payments_are_left_to_xmage_where_land_types_change() -> None:
     # With a card that sets or adds land types, as Urborg, a Plains may tap for {B}, which
     # its own text doesn't write: XMage pays from its own choice of sources.
