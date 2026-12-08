@@ -12,12 +12,10 @@
 //! Implements: none. Classifies and indexes rule changes described by card definitions.
 
 use beryl_card::{
-    Ability, AbilityKind, AbilitySources, CardDef, Condition, Face, Filter, Governed, Named,
-    Objects, Players, RuleChange, When,
+    AbilityKind, AbilitySources, CardDef, Condition, Face, Filter, Governed, Named, Objects,
+    Players, RuleChange, When,
 };
 use beryl_card::{TurnStep, Zone};
-
-use crate::event::Replaces;
 
 mod number;
 mod set;
@@ -522,7 +520,7 @@ impl RuleKind {
 }
 
 /// The rule changes the cards of one game name, numbered, and the set of each kind.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub(crate) struct RuleChanges {
     list: Vec<&'static RuleChange>,
     of_kind: [Rules; RuleKind::COUNT],
@@ -548,6 +546,23 @@ pub(crate) struct RuleChanges {
     /// For each, the condition of the static ability that makes it for its own permanent,
     /// if it has one ([`RuleChanges::keep_condition`]).
     conditions: Vec<Option<&'static Condition>>,
+}
+
+impl Default for RuleChanges {
+    fn default() -> Self {
+        Self {
+            list: Vec::new(),
+            of_kind: [Rules::NONE; RuleKind::COUNT],
+            of_every_spell: Rules::NONE,
+            of_players: Rules::NONE,
+            restricting_attacks: Rules::NONE,
+            changes_land_plays: false,
+            prohibiting_activation: Rules::NONE,
+            locking_types: Rules::NONE,
+            locked_types: Vec::new(),
+            conditions: Vec::new(),
+        }
+    }
 }
 
 impl RuleChanges {
@@ -718,69 +733,10 @@ impl RuleChanges {
     }
 }
 
-/// Numbers the rule change `ability` names, if it names one, and gives
-/// [`Replaces::PLAYER_RULE_CHANGE`] if it is a static ability's for players.
-fn named_by(ability: &Ability, rules: &mut RuleChanges) -> Result<Replaces, Unchecked> {
-    let Some(rule) = ability.rule() else {
-        return Ok(Replaces::NONE);
-    };
-    let first = rules.id(rule).is_none();
-    let id = rules.number(rule)?;
-    let kind = RuleKind::of(rule)?;
-    let of_players = kind.of_players();
-    let is_static = ability.kind() == AbilityKind::Static;
-    // Only the static ability of the blocker itself keeps its reader on the blocker.
-    if let Governed::BlocksOnly {
-        blockers,
-        attackers,
-    } = rule.what
-        && !(is_static && blockers == Objects::This)
-        && reads_block_rule_source(*attackers)
-    {
-        return Err(Unchecked::Filter);
-    }
-    match (is_static, of_players) {
-        (true, true) if ability.condition().is_some() => Err(Unchecked::Condition),
-        // A resolved effect has no permanent whose chosen value it could read.
-        (false, _)
-            if kind.reads_its_maker()
-                || matches!(
-                    rule.what,
-                    Governed::SpellCosts {
-                        spells: Filter::HasChosenName,
-                        ..
-                    }
-                ) =>
-        {
-            Err(Unchecked::Rule)
-        }
-        // A static ability's combat rule is found on the creature with it or the one it is
-        // attached to, never on a creature another object names.
-        (true, false)
-            if kind.started_on_a_permanent()
-                && !matches!(rule.what.about(), Some(Objects::This | Objects::AttachedTo)) =>
-        {
-            Err(Unchecked::Rule)
-        }
-        (true, true) => Ok(Replaces::PLAYER_RULE_CHANGE),
-        // Asked of the permanent, with its condition, as the rule is applied.
-        (true, false) => {
-            rules.keep_condition(id, ability.condition(), first)?;
-            Ok(Replaces::NONE)
-        }
-        // Started by the ability's effect, on the players it names as it resolves.
-        (false, true) => Ok(Replaces::NONE),
-        // Started by the ability's effect, as an Effects entry on each creature it is about,
-        // which the combat declarations find (the rules' `combat_rules_on`).
-        (false, false) if kind.started_on_a_permanent() => Ok(Replaces::NONE),
-        (false, false) => Err(Unchecked::Rule),
-    }
-}
-
 mod combat;
 mod filters;
 use combat::of_combat;
-use filters::{of_a_permanent, reads_block_rule_source};
+use filters::of_a_permanent;
 
 #[cfg(test)]
 pub(crate) mod fixtures;

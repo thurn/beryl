@@ -1,6 +1,11 @@
 //! The numbering and classing of rule changes.
 
+use beryl_card::Ability;
+
+use crate::event::Replaces;
+
 use super::fixtures::{FLASH, LIMIT, LOYALTY, table};
+use super::number::named_by;
 use super::*;
 
 #[test]
