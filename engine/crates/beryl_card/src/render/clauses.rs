@@ -5,8 +5,12 @@
 use super::Ctx;
 use super::filters::Kind;
 use super::joins::{joined_by_and, joined_by_then};
+use super::words::{colors, list};
 use crate::cost::Cost;
-use crate::effect::{Amount, Condition, Effect, ExileMatch, LibraryPosition, Objects, Players};
+use crate::effect::{
+    Amount, Condition, Effect, ExileMatch, LibraryPosition, Objects, Players, Regeneration,
+};
+use crate::filter::Filter;
 use crate::ids::{TurnStep, Zone};
 use crate::target::TargetKind;
 use crate::trigger::{Subject, Trigger, TriggerEvent};
@@ -157,6 +161,25 @@ impl Ctx {
                 }
                 None => clauses.push(format!("unless {unless}")),
             }
+            return clauses;
+        }
+        // When the effect acts on the same target it checks, introduce the target first:
+        // "Counter target spell if it's blue."
+        if otherwise.is_none()
+            && let Condition::Is(target @ Objects::Target(spec), Filter::ColorWords(color_words)) =
+                condition
+            && !self.target_is_plural(spec)
+            && let Effect::Counter(affected)
+            | Effect::Destroy {
+                objects: affected,
+                regeneration: Regeneration::Allowed,
+            } = *then
+            && affected == target
+        {
+            let color = list(&colors(color_words.read(&self.words)), "or");
+            let mut clauses = self.effect(then);
+            clauses[0].push_str(" if it's ");
+            clauses[0].push_str(&color);
             return clauses;
         }
         let cast_trigger = self.trigger.is_some_and(|trigger| trigger.event.is_cast());

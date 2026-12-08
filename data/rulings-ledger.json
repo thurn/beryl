@@ -1033,6 +1033,15 @@
       "untestable": "It is about the player with the initiative leaving the game, which a two-player scenario cannot show without the game ending."
     }
   ],
+  "Celestial Purge": [
+    {
+      "published_at": "2009-10-01",
+      "hash": "f28aea2751a4",
+      "scenario": [
+        "Celestial Purge cannot target other colors or basic lands that make black or red mana"
+      ]
+    }
+  ],
   "Chains of Mephistopheles": [
     {
       "published_at": "2004-10-04",
@@ -5045,6 +5054,23 @@
     }
   ],
   "Psychic Frog": [],
+  "Pyroblast": [
+    {
+      "published_at": "2004-10-04",
+      "hash": "9546b2627a7b",
+      "scenario": [
+        "Pyroblast can target Lightning Bolt and resolves without countering it"
+      ]
+    },
+    {
+      "published_at": "2016-06-08",
+      "hash": "4237a9485dd5",
+      "scenario": [
+        "Pyroblast can target Lightning Bolt and resolves without countering it",
+        "Pyroblast can target a Plains and resolves without destroying it"
+      ]
+    }
+  ],
   "Quantum Riddler": [
     {
       "published_at": "2025-07-25",
@@ -6038,6 +6064,16 @@
       "published_at": "2011-06-01",
       "hash": "94cef7841c87",
       "untestable": "It is about a card's colors, which a scenario cannot read for a card in the graveyard or on the stack."
+    }
+  ],
+  "Swords to Plowshares": [
+    {
+      "published_at": "2022-12-08",
+      "hash": "5bcee956c6c6",
+      "scenario": [
+        "Swords to Plowshares uses the creature's power including Giant Growth",
+        "Swords to Plowshares gives zero life for a creature with negative power"
+      ]
     }
   ],
   "Sylvan Library": [
