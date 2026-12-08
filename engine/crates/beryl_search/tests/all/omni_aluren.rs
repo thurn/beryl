@@ -23,10 +23,10 @@ const fn free(card: &'static str) -> Action {
 }
 
 const fn room(name: &'static str) -> Action {
-    ME.chooses(DecisionKind::Mode, name)
+    ME.answers(DecisionKind::Mode, Pick::Named { name })
 }
 
-const ENTER_AND_DRAIN: [Action; 16] = [
+const ENTER_AND_DRAIN: [Action; 17] = [
     free(ACERERAK_THE_ARCHLICH),
     Resolve,
     Resolve,
@@ -38,6 +38,7 @@ const ENTER_AND_DRAIN: [Action; 16] = [
     Resolve,
     room("Mine Tunnels"),
     Resolve,
+    THEM.passes(),
     free(ACERERAK_THE_ARCHLICH),
     Resolve,
     Resolve,
@@ -46,9 +47,29 @@ const ENTER_AND_DRAIN: [Action; 16] = [
 ];
 
 const OPPONENT_STARTING_LIFE: usize = 20;
-const DRAW_AND_RESTART: [Action; 4] = [free(ACERERAK_THE_ARCHLICH), Resolve, Resolve, Resolve];
+const DRAINS_PER_UPKEEP: usize = 10;
+const NEXT_UPKEEP: [Action; 10] = [
+    THEM.life(DRAINS_PER_UPKEEP as i16),
+    advance_to(3, TurnStep::End),
+    ME.passes(),
+    ME.picks(ISLAND),
+    ME.picks(ISLAND),
+    ME.picks(ISLAND),
+    ME.picks(ISLAND),
+    ME.picks(ISLAND),
+    advance_to(4, TurnStep::Upkeep),
+    THEM.passes(),
+];
+const DRAW_AND_RESTART: [Action; 5] = [
+    THEM.passes(),
+    free(ACERERAK_THE_ARCHLICH),
+    Resolve,
+    Resolve,
+    THEM.passes(),
+];
 const MINE_LOOP_LENGTH: usize = ENTER_AND_DRAIN.len() * OPPONENT_STARTING_LIFE
     + DRAW_AND_RESTART.len() * (OPPONENT_STARTING_LIFE - 1)
+    + NEXT_UPKEEP.len()
     + 1;
 
 const fn lethal_mine_loop() -> [Action; MINE_LOOP_LENGTH] {
@@ -71,6 +92,15 @@ const fn lethal_mine_loop() -> [Action; MINE_LOOP_LENGTH] {
                 index += 1;
             }
         }
+        // Split the loop across upkeeps to keep the scenario runner's default decision budget.
+        if cycle == DRAINS_PER_UPKEEP {
+            let mut index = 0;
+            while index < NEXT_UPKEEP.len() {
+                actions[next] = NEXT_UPKEEP[index];
+                next += 1;
+                index += 1;
+            }
+        }
     }
     actions
 }
@@ -81,11 +111,11 @@ const LETHAL_MINE_LOOP: [Action; MINE_LOOP_LENGTH] = lethal_mine_loop();
 fn aluren_and_acererak_drain_the_opponent_during_their_upkeep() {
     beryl_scenario::run(
         &CARDS,
-        &Scenario::new("Dark Pool drains the opponent from 20 life during their upkeep")
+        &Scenario::new("Dark Pool drains the opponent over two of their upkeeps")
             .at(2, P1, TurnStep::Upkeep)
             .battlefield(P0, &[ALUREN])
             .hand(P0, &[ACERERAK_THE_ARCHLICH])
-            .library(P0, &[ISLAND; OPPONENT_STARTING_LIFE - 1])
+            .library(P0, &[ISLAND; OPPONENT_STARTING_LIFE + 1])
             .actions(&LETHAL_MINE_LOOP),
     )
     .unwrap();
@@ -95,7 +125,7 @@ const SHOW_SETUP: Scenario = Scenario::setup().battlefield(P0, &[ISLAND; 3]);
 
 #[test]
 fn show_and_tell_puts_in_atraxa_or_unlocks_free_spells() {
-    let scenarios = [
+    const SCENARIOS: [Scenario; 2] = [
         SHOW_SETUP
             .titled("Show and Tell puts Atraxa directly onto the battlefield")
             .hand(P0, &[SHOW_AND_TELL, ATRAXA_GRAND_UNIFIER])
@@ -145,14 +175,14 @@ fn show_and_tell_puts_in_atraxa_or_unlocks_free_spells() {
                 ME.has(Zone::Hand, ACERERAK_THE_ARCHLICH, 1),
             ]),
     ];
-    for scenario in scenarios {
+    for scenario in SCENARIOS {
         beryl_scenario::run(&CARDS, &scenario).unwrap();
     }
 }
 
 #[test]
 fn veil_of_summer_protects_combo_spells_against_both_forces() {
-    let scenarios = [
+    const SCENARIOS: [Scenario; 2] = [
         Scenario::new("Veil draws after Force of Will and saves Show and Tell")
             .battlefield(P0, &[ISLAND, ISLAND, ISLAND, FOREST])
             .hand(P0, &[SHOW_AND_TELL, VEIL_OF_SUMMER, OMNISCIENCE])
@@ -161,11 +191,13 @@ fn veil_of_summer_protects_combo_spells_against_both_forces() {
             .hand(P1, &[FORCE_OF_WILL])
             .actions(&[
                 ME.casts(SHOW_AND_TELL),
+                ME.passes(),
                 THEM.casts(FORCE_OF_WILL),
                 ME.casts(VEIL_OF_SUMMER),
                 Resolve,
                 ME.has(Zone::Hand, LOTUS_PETAL, 1),
                 Resolve,
+                ME.passes(),
                 ME.picks_up_to(OMNISCIENCE),
                 ME.controls(OMNISCIENCE, 1),
             ]),
@@ -176,6 +208,7 @@ fn veil_of_summer_protects_combo_spells_against_both_forces() {
             .hand(P1, &[FORCE_OF_NEGATION, BRAINSTORM])
             .actions(&[
                 ME.casts(ALUREN),
+                ME.passes(),
                 Action::Cast {
                     player: P1,
                     card: FORCE_OF_NEGATION,
@@ -191,14 +224,14 @@ fn veil_of_summer_protects_combo_spells_against_both_forces() {
                 THEM.has(Zone::Exile, BRAINSTORM, 1),
             ]),
     ];
-    for scenario in scenarios {
+    for scenario in SCENARIOS {
         beryl_scenario::run(&CARDS, &scenario).unwrap();
     }
 }
 
 #[test]
 fn veil_of_summer_protects_the_player_and_creature_from_black_spells() {
-    let scenarios = [
+    const SCENARIOS: [Scenario; 2] = [
         Scenario::new("Veil makes the targeted player illegal for Thoughtseize")
             .at(2, P1, TurnStep::PrecombatMain)
             .battlefield(P0, &[FOREST])
@@ -233,18 +266,18 @@ fn veil_of_summer_protects_the_player_and_creature_from_black_spells() {
                 ME.pt(ACERERAK_THE_ARCHLICH, 5, 5),
             ]),
     ];
-    for scenario in scenarios {
+    for scenario in SCENARIOS {
         beryl_scenario::run(&CARDS, &scenario).unwrap();
     }
 }
 
 #[test]
 fn boseiju_channels_for_one_green_with_atraxa_or_acererak() {
-    let setup = Scenario::setup()
+    const SETUP: Scenario = Scenario::setup()
         .hand(P0, &[BOSEIJU_WHO_ENDURES])
         .library(P1, &[ISLAND, TROPICAL_ISLAND]);
-    let scenarios = [
-        setup
+    const SCENARIOS: [Scenario; 2] = [
+        SETUP
             .titled("Atraxa reduces Channel and the opponent finds a dual land")
             .battlefield(P0, &[FOREST, ATRAXA_GRAND_UNIFIER])
             .battlefield(P1, &[ANCIENT_TOMB])
@@ -257,7 +290,7 @@ fn boseiju_channels_for_one_green_with_atraxa_or_acererak() {
                 THEM.controls(TROPICAL_ISLAND, 1),
                 THEM.has(Zone::Graveyard, ANCIENT_TOMB, 1),
             ]),
-        setup
+        SETUP
             .titled("Acererak reduces Channel and the opponent declines to search")
             .battlefield(P0, &[FOREST, ACERERAK_THE_ARCHLICH])
             .battlefield(P1, &[LOTUS_PETAL])
@@ -270,16 +303,15 @@ fn boseiju_channels_for_one_green_with_atraxa_or_acererak() {
                 THEM.controls(ISLAND, 0),
             ]),
     ];
-    for scenario in scenarios {
+    for scenario in SCENARIOS {
         beryl_scenario::run(&CARDS, &scenario).unwrap();
     }
 }
 
 #[test]
 fn carpet_of_flowers_adds_mana_postcombat_after_declining_precombat() {
-    beryl_scenario::run(
-        &CARDS,
-        &Scenario::new("Postboard Carpet counts both Island types and adds mana once per turn")
+    const SCENARIO: Scenario =
+        Scenario::new("Postboard Carpet counts both Island types and adds mana once per turn")
             .at(1, P0, TurnStep::Upkeep)
             .battlefield(P0, &[CARPET_OF_FLOWERS])
             .battlefield(P1, &[ISLAND, TROPICAL_ISLAND, BAYOU])
@@ -310,9 +342,8 @@ fn carpet_of_flowers_adds_mana_postcombat_after_declining_precombat() {
                 advance_to(3, TurnStep::PostcombatMain),
                 stack(0),
                 ME.mana(ManaColor::Green, 0),
-            ]),
-    )
-    .unwrap();
+            ]);
+    beryl_scenario::run(&CARDS, &SCENARIO).unwrap();
 }
 
 fn play_seeded_game(table: &GameTable, seed: u64, agents: &mut [impl Agent; 2]) -> Outcome {
@@ -336,15 +367,33 @@ fn play_seeded_game(table: &GameTable, seed: u64, agents: &mut [impl Agent; 2]) 
 
 #[test]
 fn seeded_mirror_and_wu_control_games_finish() {
+    let deck = beryl_card_names::decks::named("legacy-omni-aluren").unwrap();
+    assert!(!deck.shared);
+    assert_eq!(deck.list, LEGACY_OMNI_ALUREN);
+    assert_eq!(deck.sideboard, LEGACY_OMNI_ALUREN_SIDEBOARD);
+    assert_eq!(
+        deck.list
+            .iter()
+            .map(|&(count, _)| u32::from(count))
+            .sum::<u32>(),
+        60
+    );
+    assert_eq!(
+        deck.sideboard
+            .iter()
+            .map(|&(count, _)| u32::from(count))
+            .sum::<u32>(),
+        15
+    );
     for (seed, opponent, sideboard) in [
-        (41, LEGACY_OMNI_ALUREN, LEGACY_OMNI_ALUREN_SIDEBOARD),
+        (41, deck.list, deck.sideboard),
         (42, WU_CONTROL, &[] as &Decklist),
     ] {
         let table = GameTable::with_sideboards(
             Format::CONSTRUCTED,
             &CARDS,
-            [LEGACY_OMNI_ALUREN, opponent],
-            [LEGACY_OMNI_ALUREN_SIDEBOARD, sideboard],
+            [deck.list, opponent],
+            [deck.sideboard, sideboard],
         )
         .unwrap();
         play_seeded_game(
