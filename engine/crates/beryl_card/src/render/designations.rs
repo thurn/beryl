@@ -90,7 +90,12 @@ impl Ctx {
         }
     }
 
-    pub(super) fn completed_dungeon(&mut self, players: Players, name: &str, negated: bool) -> String {
+    pub(super) fn completed_dungeon(
+        &mut self,
+        players: Players,
+        name: &str,
+        negated: bool,
+    ) -> String {
         let have = match (players == Players::You, negated) {
             (true, false) => "'ve",
             (false, false) => " has",
