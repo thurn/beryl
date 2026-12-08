@@ -158,6 +158,7 @@ pub struct Activity {
     admission: Mutex<Vec<Weak<crate::sched::Admission>>>,
     changed: Condvar,
     keeper: std::sync::OnceLock<Arc<dyn StopKeeper>>,
+    gate_stage: std::sync::OnceLock<std::path::PathBuf>,
     disk_probe: Option<Arc<waited::DiskProbe>>,
 }
 
@@ -194,6 +195,7 @@ impl Activity {
             admission: Mutex::default(),
             changed: Condvar::new(),
             keeper: std::sync::OnceLock::new(),
+            gate_stage: std::sync::OnceLock::new(),
             disk_probe,
         }
     }
@@ -383,9 +385,20 @@ impl Activity {
         lock(&self.state).observers.clear();
     }
 
+    pub(crate) fn keep_gate_stage_at(&self, path: std::path::PathBuf) {
+        let _ = self.gate_stage.set(path);
+    }
+
+    fn record_gate_stage(&self, text: &str) {
+        if let Some(path) = self.gate_stage.get() {
+            crate::cloud_progress::save_stage(path, text);
+        }
+    }
+
     pub fn set_step(&self, text: &str) {
         let mut state = lock(&self.state);
         self.sample_disk(&mut state);
+        self.record_gate_stage(text);
         state.step = Some((text.to_owned(), self.clock.now()));
         state.observers.retain(|o| o.send(text.to_owned()).is_ok());
     }
@@ -394,6 +407,7 @@ impl Activity {
         let mut state = lock(&self.state);
         self.sample_disk(&mut state);
         if let Some((text, _)) = &step {
+            self.record_gate_stage(text);
             state.observers.retain(|o| o.send(text.clone()).is_ok());
         }
         std::mem::replace(&mut state.step, step)
@@ -457,6 +471,7 @@ impl Activity {
     ) {
         let now = self.clock.now();
         let mut state = lock(&self.state);
+        self.sample_disk(&mut state);
         let state = &mut *state;
         let mut heard = Vec::new();
         match step {
@@ -575,6 +590,11 @@ impl Drop for During {
     fn drop(&mut self) {
         if let Some((activity, previous)) = self.held.take() {
             let mut state = lock(&activity.state);
+            if !std::thread::panicking()
+                && let Some((text, _)) = &previous
+            {
+                activity.record_gate_stage(text);
+            }
             state.step = previous;
         }
     }

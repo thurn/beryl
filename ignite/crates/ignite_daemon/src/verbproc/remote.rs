@@ -255,12 +255,13 @@ impl Builds for RemoteBuilds {
 /// [`LandTrees`] for a verb process: landing trees are leased and freed through the daemon
 /// (`host-lease-landing`, `host-release-landing`), owned by the verb's handle; everything else
 /// reads and acts on the machine's trees as the daemon would.
-pub struct RemoteLandTrees {
+pub struct RemoteLandTrees<T = MachineTrees> {
     pub remote: Arc<Remote>,
-    pub local: MachineTrees,
+    pub local: T,
+    pub cloud: bool,
 }
 
-impl RemoteLandTrees {
+impl<T> RemoteLandTrees<T> {
     /// Leases a landing tree through the daemon (`host-lease-landing`).
     fn lease_remote(
         &self,
@@ -283,10 +284,13 @@ impl RemoteLandTrees {
     }
 }
 
-impl LandTrees for RemoteLandTrees {
+impl<T: LandTrees> LandTrees for RemoteLandTrees<T> {
     fn dispatch_pressure(
         &self,
     ) -> Result<Option<ignite_core::dispatch_pressure::DispatchPressure>> {
+        if self.cloud {
+            return Ok(None);
+        }
         self.remote
             .link
             .dispatch_pressure()
@@ -359,6 +363,13 @@ impl LandTrees for RemoteLandTrees {
             built: built_at.cloned(),
         };
         self.remote.link.release_landing(&call).map(|_| ())
+    }
+
+    fn seed_for_gate(&self, tree: &TreeId, built: &Commit, at: &Commit) -> Option<String> {
+        if self.cloud {
+            return self.local.seed_for_gate(tree, built, at);
+        }
+        None
     }
 
     fn ticket_builds_less(

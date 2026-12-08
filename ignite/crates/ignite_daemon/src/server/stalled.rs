@@ -100,7 +100,8 @@ impl Stall {
         limit: Duration,
         ender: Option<Arc<dyn EndVerbProcess>>,
     ) -> Option<Stall> {
-        if resumable {
+        // Cloud gates use the cloud worker's and their commands' existing hang limits.
+        if resumable || shared.cloud_failures.is_some() {
             return None;
         }
         let folder = crate::verbproc::folder(&shared.home, handle);

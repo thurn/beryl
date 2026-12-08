@@ -9,8 +9,8 @@
 //! needs: `start`, `brief`, `release`, `tell`, the long verbs (`test`, `check`, `land`, `run`
 //! and the rest), `why`, `sync` and `turn-ended`, which the repository's `Stop` hook calls at
 //! the end of each turn (`cloud_turn`).
-//! The long verbs run inside the daemon rather than in verb processes, since the daemon lasts
-//! only as long as the command that started it. `check`, and a `land` that did not land, send
+//! The daemon supervises a separate process for each `check` and `land`, so it can report if
+//! the process dies before writing a verdict. `check`, and a `land` that did not land, send
 //! the ticket's committed work to the hub when they end (`crate::cloud_save`). Both refuse a
 //! change that touches a path `[pool.cloud] refuse_paths` names (`crate::checks::deferred`).
 //! Every long verb reports its progress to the hub while it runs (`crate::cloud_progress`).
@@ -22,10 +22,12 @@ use ignite_core::capacity::derive_for;
 use ignite_core::config::Os;
 use ignite_core::ids::MachineId;
 use ignite_core::protocol::Class;
-use ignite_core::protocol::cloud::{CLOUD_PREFIX, CloudSessionFile};
+use ignite_core::protocol::client::Request;
+use ignite_core::protocol::cloud::{CLOUD_PREFIX, CloudSessionFile, is_cloud_gate};
 use ignite_core::time::SystemClock;
-use ignite_core::traits::{Clock, Error, Git, Hub, Launcher, Result};
+use ignite_core::traits::{Builds, Clock, Error, Git, Hub, Result};
 use ignite_git::GitCli;
+use rusqlite::Connection;
 
 use super::assemble::{self, Base};
 use super::{Daemon, DaemonOptions, desk};
@@ -39,13 +41,17 @@ use crate::cloud_progress::ProgressVerb;
 use crate::cloud_save::{CloudSaver, SavingVerb};
 use crate::cloud_trees::{CloudLandTrees, CloudTreeDesk, Repack};
 use crate::doctor::{self, NativeHost};
+use crate::host::{Host, HostParts, SupervisedStarter};
 use crate::hubclient::HubClient;
 use crate::land::SyncVerb;
 use crate::land::env::MachineTrees;
 use crate::sched::{Limits, Scheduler};
-use crate::server::{Context, Registry, Server};
+use crate::server::{Context, NativeStarter, Processes, Registry, Server};
 use crate::supervise::SupervisedLauncher;
 use crate::trees::{TreeConfig, Trees};
+use crate::verbproc::{
+    Assembled, Remote, RemoteBuilds, RemoteLandTrees, RemoteLauncher, RemoteLender,
+};
 
 /// A cloud session's daemon, ready to serve its socket.
 pub struct CloudDaemon {
@@ -68,11 +74,12 @@ impl Daemon {
     pub fn start_cloud(options: DaemonOptions, session: &CloudSessionFile) -> Result<CloudDaemon> {
         let (base, cloud) = read(options, session)?;
         let (scheduler, launcher, builds, trees) = machinery(&base)?;
+        let landing_trees = Arc::new(CloudLandTrees::new(MachineTrees {
+            trees: trees.clone(),
+        }));
         let (checks, landing, idle) = assemble::checking_with(
             &base,
-            Arc::new(CloudLandTrees::new(MachineTrees {
-                trees: trees.clone(),
-            })),
+            landing_trees.clone(),
             &trees,
             Arc::new(crate::land::express::SchedulerLender(scheduler.clone())),
             |live| Box::new(live),
@@ -80,18 +87,7 @@ impl Daemon {
         if let Some(mirror) = &base.config.hub.mirror {
             Repack::attach_outside(&checks, &trees, mirror.url.clone());
         }
-        // The timing of each verb, and the waits of a landing, go to the hub as records, as a
-        // fleet daemon's do. Without them the hub had no record of when a cloud landing's gate
-        // started, as with one that reached `staging` during the emergency of 2026-12-04.
-        crate::steps::waited::send_to(
-            crate::cache::ResultCache::new(
-                base.open()?,
-                base.hub.clone(),
-                base.machine.clone(),
-                base.clock.clone(),
-            )
-            .verb_records(base.options.version.clone()),
-        );
+        record_verb_timing(&base)?;
         let ctx = Context {
             config: base.config.clone(),
             repo: base.options.repo.clone(),
@@ -99,31 +95,24 @@ impl Daemon {
             clock: base.clock.clone(),
             hub: base.hub.clone(),
             git: base.git.clone(),
-            launcher,
+            launcher: launcher.clone(),
             builds,
             session: None,
             tree: None,
         };
-        let staging = base.config.repository.staging.clone();
-        let tree_desk = Arc::new(desk::TreeDeskOver::new(trees.clone(), &staging));
+        let staging = &base.config.repository.staging;
+        let tree_desk = Arc::new(desk::TreeDeskOver::new(trees.clone(), staging));
         let inner: Arc<dyn TreeDesk> = tree_desk.clone();
         let tell = CloudTellVerb(cloud.clone());
-        let scratch = base.options.home.root.join("bundles");
-        let saver = Arc::new(CloudSaver {
-            trees: trees.clone(),
-            hub: cloud.clone(),
-            staging: staging.clone(),
-            scratch: scratch.clone(),
-        });
         let claims = Claims::new(
             base.clock.clone(),
             cloud.clone(),
             Arc::new(CloudTreeDesk {
                 inner,
                 trees: trees.clone(),
-                hub: cloud,
-                staging,
-                scratch,
+                hub: cloud.clone(),
+                staging: staging.clone(),
+                scratch: base.options.home.root.join("bundles"),
             }),
             base.open()?,
         )?;
@@ -138,8 +127,8 @@ impl Daemon {
         registry.register(Box::new(CloseVerb(claims.clone())));
         registry.register(Box::new(tell));
         for (verb, _) in assemble::long_verbs(&checks, &landing, &idle) {
-            let verb = SavingVerb::wrap(RefusedPathsVerb::wrap(verb, &checks), &saver);
-            registry.register(ProgressVerb::wrap(verb, saver.hub.clone()));
+            let verb = RefusedPathsVerb::wrap(verb, &checks);
+            registry.register(ProgressVerb::wrap(verb, cloud.clone()));
         }
         registry.register(Box::new(WhyVerb { checks }));
         registry.register(Box::new(SyncVerb { landing }));
@@ -156,7 +145,18 @@ impl Daemon {
         let checkout = base.options.repo.clone();
         steps
             .measure_disk(move || crate::trees::volume_space(&checkout).map(|disk| disk.available));
-        let mut server = Server::with_processes(ctx.clone(), registry, Some(local), steps, None)?;
+        let host = HostParts {
+            headless_dispatch: None,
+            starter: Arc::new(SupervisedStarter::new(launcher, Some(scheduler))),
+            builds: ctx.builds.clone(),
+            landing: landing_trees,
+            db: local.clone(),
+            steps: steps.clone(),
+            clock: base.clock.clone(),
+        };
+        let processes = gate_processes(&base, host, cloud, &mut registry);
+        let mut server =
+            Server::with_processes(ctx.clone(), registry, Some(local), steps, Some(processes))?;
         server.add_hook(Box::new(ClaimHook(claims.clone())));
         let server = Arc::new(server);
         claims.watch_commands(server.clone());
@@ -170,8 +170,128 @@ impl Daemon {
     }
 }
 
+fn record_verb_timing(base: &Base) -> Result<()> {
+    // The timing of each verb, and the waits of a landing, go to the hub as records, as a
+    // fleet daemon's do. Without them the hub had no record of when a cloud landing's gate
+    // started, as with one that reached `staging` during the emergency of 2026-12-04.
+    crate::steps::waited::send_to(
+        crate::cache::ResultCache::new(
+            base.open()?,
+            base.hub.clone(),
+            base.machine.clone(),
+            base.clock.clone(),
+        )
+        .verb_records(base.options.version.clone()),
+    );
+    Ok(())
+}
+
+fn gate_processes(
+    base: &Base,
+    host: HostParts,
+    cloud: Arc<CloudHub>,
+    registry: &mut Registry,
+) -> Processes {
+    let host = Host::new(host);
+    host.register(registry);
+    let home = base.options.home.root.clone();
+    let mut processes = Processes::new(
+        host,
+        Arc::new(NativeStarter {
+            executable: base.options.ignite.clone(),
+            repo: base.options.repo.clone(),
+            home: home.clone(),
+            hostname: base.options.hostname.clone(),
+            cloud: true,
+        }),
+        home,
+    );
+    processes.verbs.retain(|verb| is_cloud_gate(verb));
+    processes.cloud_failures = Some(cloud);
+    processes
+}
+
+/// Assembles the child using the same cloud configuration as the daemon. Commands, builds and
+/// temporary landing tree loans go through the parent so it can clean up on interruption.
+pub(crate) fn gate_process(
+    options: DaemonOptions,
+    db: &Arc<Mutex<Connection>>,
+    remote: &Arc<Remote>,
+    name: &str,
+    req: &Request,
+) -> Result<Assembled> {
+    let env = |name: &str| std::env::var(name).ok();
+    let session = crate::cloud::CloudDir::from_env(env)
+        .load()?
+        .ok_or_else(|| Error::Invalid("no saved cloud session for this gate".to_owned()))?;
+    let (base, cloud) = read(options, &session)?;
+    let builds: Arc<dyn Builds> = Arc::new(RemoteBuilds {
+        remote: remote.clone(),
+        has_built: crate::verbproc::has_built(&base, db.clone()),
+    });
+    let trees = Trees::new(
+        TreeConfig::checkout_only(&base.options.repo, &base.config, &base.manifest),
+        base.open()?,
+        base.clock.clone(),
+        builds.clone(),
+    );
+    let landing_trees = Arc::new(RemoteLandTrees {
+        remote: remote.clone(),
+        local: CloudLandTrees::new(MachineTrees {
+            trees: trees.clone(),
+        }),
+        cloud: true,
+    });
+    let (checks, landing, idle) = assemble::checking_with(
+        &base,
+        landing_trees,
+        &trees,
+        Arc::new(RemoteLender(remote.clone())),
+        |live| Box::new(live),
+    )?;
+    if let Some(mirror) = &base.config.hub.mirror {
+        Repack::attach_outside(&checks, &trees, mirror.url.clone());
+    }
+    let saver = Arc::new(CloudSaver {
+        trees,
+        hub: cloud.clone(),
+        staging: base.config.repository.staging.clone(),
+        scratch: base.options.home.root.join("bundles"),
+    });
+    let verb = assemble::long_verbs(&checks, &landing, &idle)
+        .into_iter()
+        .map(|(verb, _)| verb)
+        .find(|verb| verb.name() == name && is_cloud_gate(name))
+        .ok_or_else(|| Error::Invalid(format!("unknown cloud gate `{name}`")))?;
+    let verb = RefusedPathsVerb::wrap(verb, &checks);
+    let verb = SavingVerb::wrap(verb, &saver);
+    let verb = ProgressVerb::wrap(verb, cloud);
+    let mut ctx = Context {
+        config: base.config,
+        repo: base.options.repo,
+        machine: base.machine,
+        clock: base.clock,
+        hub: base.hub,
+        git: base.git,
+        launcher: Arc::new(RemoteLauncher(remote.clone())),
+        builds,
+        session: req.session.clone(),
+        tree: None,
+    };
+    ctx.tree = ctx.tree_of_in(&req.cwd, Some(&crate::handles::lock(db)));
+    Ok(Assembled {
+        verb: Arc::from(verb),
+        ctx,
+    })
+}
+
 /// The scheduler, the supervisor's launcher, builds, and the trees.
-type Machinery = (Arc<Scheduler>, Arc<dyn Launcher>, Arc<BuildManager>, Trees);
+type Machinery = (
+    Arc<Scheduler>,
+    Arc<SupervisedLauncher>,
+    Arc<BuildManager>,
+    Trees,
+);
 
 /// The [`Machinery`] of a cloud session, whose one tree is the checkout.
 fn machinery(base: &Base) -> Result<Machinery> {
@@ -185,7 +305,6 @@ fn machinery(base: &Base) -> Result<Machinery> {
         SupervisedLauncher::new(&base.options.ignite, base.options.home.root.join("runs"))
             .with_scheduler(scheduler.clone()),
     );
-    let launcher: Arc<dyn Launcher> = supervised.clone();
     let builds = Arc::new(
         BuildManager::new(
             BuildSettings {
@@ -197,7 +316,7 @@ fn machinery(base: &Base) -> Result<Machinery> {
                 ignite: base.options.ignite.clone(),
                 shims: base.options.home.root.join("shims"),
             },
-            launcher.clone(),
+            supervised.clone(),
             base.git.clone(),
             Arc::new(crate::build::DirectoryTrees {
                 db: Arc::new(Mutex::new(base.open()?)),
@@ -241,7 +360,7 @@ fn machinery(base: &Base) -> Result<Machinery> {
             repack_paths(&base.config),
         );
     }
-    Ok((scheduler, launcher, builds, trees))
+    Ok((scheduler, supervised, builds, trees))
 }
 
 /// Writes `ceiling` as the cloud session's tree ceiling in the local database's fleet notice.

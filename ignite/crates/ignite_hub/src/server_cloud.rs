@@ -124,6 +124,8 @@ pub(super) fn respond(
     let limit = match route.kind {
         CloudRouteKind::Transcript => MAX_TRANSCRIPT_BYTES,
         CloudRouteKind::Exchange => MAX_EXCHANGE_BODY,
+        // Two short evidence fields, even when JSON escapes each byte.
+        CloudRouteKind::GateFailure => 16 * 1024,
         _ => MAX_CLOUD_BODY,
     };
     if http

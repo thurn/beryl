@@ -40,6 +40,10 @@ use crate::supervise::{ResultFile, SpecFile};
 use crate::trees::TreeLease;
 use crate::verbproc::{Assembled, Outcome, Process, RemoteLauncher, Timing as ProcessTiming};
 
+#[cfg(unix)]
+#[path = "cloud_gate_tests.rs"]
+mod cloud_gate_tests;
+
 const T0: Timestamp = Timestamp::from_millis(1_800_000_000_000);
 
 /// A folder of the test's own: the Ignite home, with the runs inside.
@@ -369,6 +373,7 @@ impl VerbStarter for Threads {
             host: self.switch.clone(),
             executable: "87631b5".to_owned(),
             clock: Arc::new(FakeClock::new(T0)),
+            cloud_gate: false,
             timing: ProcessTiming {
                 retry_for: Duration::from_secs(20),
                 pause: Duration::from_millis(5),
@@ -467,6 +472,15 @@ impl Machine {
     /// [`Machine::daemon`], whose new verb processes would start from the Ignite commit
     /// `version`, as a daemon restarted into that release.
     fn daemon_at(&self, version: Option<&str>) -> Arc<Server> {
+        self.daemon_over(version, self.threads.clone(), None)
+    }
+
+    fn daemon_over(
+        &self,
+        version: Option<&str>,
+        starter: Arc<dyn VerbStarter>,
+        cloud_failures: Option<Arc<dyn crate::cloud_progress::GateFailureSink>>,
+    ) -> Arc<Server> {
         let steps = Arc::new(Steps::new(Arc::new(FakeClock::new(T0))));
         let host = Host::with_timing(
             HostParts {
@@ -502,7 +516,7 @@ impl Machine {
         let (ender, stop_wait) = lock(&self.ender).clone();
         let processes = Processes {
             host,
-            starter: self.threads.clone(),
+            starter,
             home: self.scratch.home.clone(),
             verbs: VERBS
                 .iter()
@@ -516,6 +530,7 @@ impl Machine {
             ender: Some(ender),
             stop_wait,
             stall_limit: super::STALL_LIMIT,
+            cloud_failures,
         };
         let server = Server::with_processes(
             context(),

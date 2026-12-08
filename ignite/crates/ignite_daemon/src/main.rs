@@ -17,7 +17,7 @@
 
 pub(crate) mod assemble;
 mod cli;
-mod cloud;
+pub(crate) mod cloud;
 mod cloud_turn;
 pub use cloud::{CloudDaemon, cloud_options};
 mod db_upkeep;

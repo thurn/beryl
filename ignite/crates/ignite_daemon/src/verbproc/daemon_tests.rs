@@ -161,6 +161,7 @@ fn a_verb_process_finishes_through_the_daemon_over_the_socket() {
         executable: "1a2b3c4".to_owned(),
         clock: Arc::new(FakeClock::new(T0)),
         timing: timing(),
+        cloud_gate: false,
     };
     let watched = steps.clone();
     let named = handle.clone();

@@ -21,7 +21,8 @@
 //! has ended and its handle is still `running` in the local database, it died (a crash, a kill,
 //! a reboot): the daemon ends the commands it left and runs the verb again on a thread of its
 //! own under the same handle, as a restarted daemon runs a verb it was cut off in (see
-//! `server/resume.rs`). A verb that cannot be run again safely ends `incomplete`.
+//! `server/resume.rs`). A verb that cannot be run again safely ends `incomplete`. A cloud gate
+//! that dies ends `incomplete` and its exit and last stage go to the hub.
 //!
 //! Before restarting into a new build, the daemon stops taking new requests (each is answered
 //! with [`restarting_reply`], which the client sends again) and waits up to [`DRAIN_WAIT`] for
@@ -30,7 +31,7 @@
 use std::collections::BTreeSet;
 use std::io;
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
@@ -45,6 +46,7 @@ use ignite_os::proc::Processes as _;
 use ignite_store::local::handles as handle_store;
 
 use super::{CallerProbe, Context, Server, SharedSlot, Slot, Verb};
+use crate::cloud_progress::GateFailureSink;
 use crate::handles::{Handles, StepFeed, lock};
 use crate::host::Host;
 use crate::steps::Steps;
@@ -54,6 +56,10 @@ use crate::stop::{EndVerbProcess, StopVerb};
 pub(super) mod stalled;
 pub use stalled::STALL_LIMIT;
 use stalled::Stall;
+
+#[path = "process_watch.rs"]
+mod process_watch;
+pub(super) use process_watch::watch;
 
 /// The verbs that run in verb processes, the internal ones included: `idle-job` runs one idle
 /// job (see `crate::idle`) and `tip-round` one round of tip verification (see
@@ -94,6 +100,10 @@ pub trait VerbStarter: Send + Sync {
 pub trait VerbChild: Send {
     /// Whether it has exited. Reaps it on the first call that finds it so.
     fn exited(&mut self) -> bool;
+    /// The native exit status, when the daemon reaped the process.
+    fn status(&self) -> Option<ExitStatus> {
+        None
+    }
 }
 
 /// A verb process that is waited for even when nobody looks at it again. The watcher thread
@@ -101,25 +111,48 @@ pub trait VerbChild: Send {
 /// exited, and a `Child` dropped without `wait` stays a zombie (a `<defunct>` entry that holds a
 /// process table slot) until the daemon exits. Dropping this waits for the process on a thread
 /// of its own, so a process that is slow to exit never blocks the watcher.
-struct ReapedChild(Option<Child>);
+struct ReapedChild {
+    child: Option<Child>,
+    status: Option<ExitStatus>,
+}
 
 impl ReapedChild {
     fn new(child: Child) -> ReapedChild {
-        ReapedChild(Some(child))
+        ReapedChild {
+            child: Some(child),
+            status: None,
+        }
     }
 }
 
 impl VerbChild for ReapedChild {
     fn exited(&mut self) -> bool {
-        self.0
-            .as_mut()
-            .is_none_or(|child| !matches!(child.try_wait(), Ok(None)))
+        let Some(child) = self.child.as_mut() else {
+            return true;
+        };
+        match child.try_wait() {
+            Ok(None) => false,
+            Ok(Some(status)) => {
+                self.status = Some(status);
+                self.child.take();
+                true
+            }
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => false,
+            Err(error) => {
+                eprintln!("ignite: cannot read the verb process status: {error}");
+                true
+            }
+        }
+    }
+
+    fn status(&self) -> Option<ExitStatus> {
+        self.status
     }
 }
 
 impl Drop for ReapedChild {
     fn drop(&mut self) {
-        if let Some(child) = self.0.take() {
+        if let Some(child) = self.child.take() {
             reap_in_background(child);
         }
     }
@@ -149,7 +182,8 @@ fn reap_in_background(child: Child) -> Option<std::thread::JoinHandle<()>> {
 
 /// Starts `<executable> internal verb <handle>` from the repository's main checkout, never from
 /// a build tree (a request from a tree counts as its session's activity) or the Ignite home.
-/// Its standard error goes to `verbs/<handle>/verb.log` in the Ignite home.
+/// Standard error goes to `verbs/<handle>/verb.log` on fleet machines. An attached cloud
+/// command inherits the caller's standard error.
 pub struct NativeStarter {
     /// The daemon's own executable, `bin/<commit>/ignite`.
     pub executable: PathBuf,
@@ -160,23 +194,49 @@ pub struct NativeStarter {
     /// The machine's name in `ignite.toml`, as the daemon read it, which the verb process
     /// uses too (`IGNITE_HOSTNAME`, see [`crate::verbproc::HOSTNAME_VARIABLE`]).
     pub hostname: String,
+    /// Reads the saved cloud session when assembling the child.
+    pub cloud: bool,
+}
+
+impl NativeStarter {
+    pub fn for_machine(
+        executable: PathBuf,
+        home: PathBuf,
+        repo: PathBuf,
+        hostname: String,
+    ) -> Self {
+        Self {
+            executable,
+            home,
+            repo,
+            hostname,
+            cloud: false,
+        }
+    }
 }
 
 impl VerbStarter for NativeStarter {
     fn start(&self, handle: &Handle) -> io::Result<Box<dyn VerbChild>> {
         let folder = crate::verbproc::folder(&self.home, handle);
         std::fs::create_dir_all(&folder)?;
-        let log = std::fs::File::create(folder.join("verb.log"))?;
+        let stderr = if self.cloud {
+            Stdio::inherit()
+        } else {
+            Stdio::from(std::fs::File::create(folder.join("verb.log"))?)
+        };
         let mut command = Command::new(&self.executable);
         Native.detach(&mut command);
+        command.args(["internal", "verb", handle.as_str()]);
+        if self.cloud {
+            command.arg("--cloud");
+        }
         let child = command
-            .args(["internal", "verb", handle.as_str()])
             .current_dir(&self.repo)
             .env("IGNITE_HOME", &self.home)
             .env(crate::verbproc::HOSTNAME_VARIABLE, &self.hostname)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(log)
+            .stderr(stderr)
             .spawn()?;
         Ok(Box::new(ReapedChild::new(child)))
     }
@@ -210,6 +270,8 @@ pub struct Processes {
     /// How long a non-resumable verb process may go without progress before it is ended
     /// ([`STALL_LIMIT`], see `server/stalled.rs`).
     pub stall_limit: Duration,
+    /// The cloud daemon reports an interrupted gate before answering its waiting client.
+    pub cloud_failures: Option<Arc<dyn GateFailureSink>>,
 }
 
 impl Processes {
@@ -225,6 +287,7 @@ impl Processes {
             ender: None,
             stop_wait: crate::stop::STOP_WAIT,
             stall_limit: STALL_LIMIT,
+            cloud_failures: None,
         }
     }
 
@@ -263,6 +326,7 @@ pub(super) struct Shared {
     /// Starts verb processes, and the verbs that run in them; `None` for a server without
     /// verb processes.
     pub(super) starter: Option<(Arc<dyn VerbStarter>, BTreeSet<String>)>,
+    pub(super) cloud_failures: Option<Arc<dyn GateFailureSink>>,
 }
 
 /// The reply to a request sent while the daemon is about to restart: nothing was started, and
@@ -317,6 +381,10 @@ impl Server {
                 .processes
                 .as_ref()
                 .map(|p| (p.starter.clone(), p.verbs.clone())),
+            cloud_failures: self
+                .processes
+                .as_ref()
+                .and_then(|p| p.cloud_failures.clone()),
         }
     }
 
@@ -346,6 +414,9 @@ impl Server {
         }
         let child = match self.start_process(&handle) {
             Ok(child) => child,
+            Err(error) if processes.cloud_failures.is_some() => {
+                return self.fail_process_start(&handle, &req.verb, &error);
+            }
             Err(error) => {
                 eprintln!(
                     "ignite: cannot start the verb process of {handle}, so `ignite {}` runs in \
@@ -424,6 +495,16 @@ impl Server {
             .by_handle(&handle)
             .map(|activity| activity.view());
         super::still_running_at(&req.verb, &handle, doing.as_ref())
+    }
+
+    fn fail_process_start(&self, handle: &Handle, verb: &str, error: &io::Error) -> Reply {
+        let reply = Reply::text(
+            Exit::Usage,
+            format!("failed   cannot start the verb process of `ignite {verb}`: {error}"),
+        );
+        self.handles.finish(handle, reply.clone());
+        self.handles.delivered(handle);
+        reply
     }
 
     /// Starts `handle`'s verb process and waits until it holds its lock, or has exited, or
@@ -694,108 +775,9 @@ impl Shared {
     }
 }
 
-/// Watches `handle`'s verb process until its handle finishes; runs the verb again with `rerun`,
-/// or ends it `incomplete` without one, if the process ends first. With `stall`, ends the
-/// process once it makes no progress for the stall's limit (see `server/stalled.rs`).
-pub(super) fn watch(
-    shared: Shared,
-    handle: &Handle,
-    mut child: Option<Box<dyn VerbChild>>,
-    rerun: Option<Arc<dyn Verb>>,
-    mut stall: Option<Stall>,
-) {
-    let name = format!("ignite-watch-{handle}");
-    let watched = handle.clone();
-    let spawned = std::thread::Builder::new().name(name).spawn(move || {
-        let handle = watched;
-        loop {
-            std::thread::sleep(shared.watch);
-            if shared.server.upgrade().is_none() {
-                return;
-            }
-            if shared.deliver_if_finished(&handle) {
-                return;
-            }
-            let ended = match child.as_mut() {
-                Some(child) => child.exited(),
-                None => !crate::verbproc::alive(&shared.home, &handle),
-            };
-            if !ended {
-                if let Some(stall) = stall.as_mut() {
-                    stall.look(&shared, &handle);
-                }
-                continue;
-            }
-            // The process writes its reply before it exits.
-            if shared.deliver_if_finished(&handle) {
-                return;
-            }
-            died(&shared, &handle, rerun);
-            return;
-        }
-    });
-    if let Err(error) = spawned {
-        eprintln!("ignite: cannot watch the verb process of {handle}: {error}");
-    }
-}
-
-/// The verb process of `handle` ended without writing its reply.
-fn died(shared: &Shared, handle: &Handle, rerun: Option<Arc<dyn Verb>>) {
-    let Some(db) = &shared.db else {
-        return;
-    };
-    let found = crate::handles::running_request(&lock(db), handle);
-    let Ok(Some((verb, request))) = found else {
-        return;
-    };
-    eprintln!("ignite: the verb process of `ignite {verb}` ({handle}) ended without a reply");
-    shared.bury(handle);
-    let rerun = rerun.ok_or("it cannot be run again safely");
-    // On a thread of the daemon: a verb process that died under a running daemon may die again
-    // the same way, and starting another each time would never end.
-    super::resume::run_again(
-        shared,
-        handle,
-        &verb,
-        rerun.map(|verb| (verb, request)),
-        false,
-    );
-}
-
-// These tests inspect Unix zombie processes, which remain until a parent waits.
 #[cfg(all(test, unix))]
-mod reap_tests {
-    use super::*;
-
-    /// The process table's state letters for `pid`, empty once it is gone.
-    fn state(pid: u32) -> String {
-        let out = Command::new("ps")
-            .args(["-o", "stat=", "-p", &pid.to_string()])
-            .output()
-            .unwrap();
-        String::from_utf8_lossy(&out.stdout).trim().to_owned()
-    }
-
-    #[test]
-    fn a_dropped_verb_process_is_reaped() {
-        let child = Command::new("sh").args(["-c", "exit 0"]).spawn().unwrap();
-        let pid = child.id();
-        reap_in_background(child).unwrap().join().unwrap();
-        assert_eq!(state(pid), "", "the process is still in the process table");
-    }
-
-    #[test]
-    fn an_unreaped_process_stays_a_zombie() {
-        // Guards the test above: without a wait, the state is `Z`.
-        let child = Command::new("sh").args(["-c", "exit 0"]).spawn().unwrap();
-        let pid = child.id();
-        while !state(pid).starts_with('Z') {
-            std::thread::yield_now();
-        }
-        drop(child);
-        assert!(state(pid).starts_with('Z'));
-    }
-}
+#[path = "process_reap_tests.rs"]
+mod reap_tests;
 
 #[cfg(test)]
 #[path = "process_tests.rs"]

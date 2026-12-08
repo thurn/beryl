@@ -66,3 +66,22 @@ fn the_gate_asking_for_the_commit_the_checkout_holds_gates_in_the_ticket_tree() 
     );
     assert!(land.lent().is_none());
 }
+
+#[test]
+fn an_interrupted_verb_can_only_restore_its_own_borrowed_checkout() {
+    use crate::host::LandingTrees;
+
+    let (f, lease, land) = container();
+    let older = refs::first_parents(&lease.path, &f.tip(), 2).unwrap()[1].clone();
+    let owner = Handle::new("L-33").unwrap();
+    let other = Handle::new("L-34").unwrap();
+
+    assert!(land.lease("L:base", &owner, &older, 0).unwrap().is_some());
+    assert!(land.lease("L:base", &other, &older, 0).unwrap().is_none());
+    land.abandon(&other).unwrap();
+    assert_eq!(refs::branch(&lease.path).unwrap(), None);
+
+    land.abandon(&owner).unwrap();
+    assert_eq!(refs::branch(&lease.path).unwrap(), Some(lease.branch));
+    assert_eq!(refs::head(&lease.path).unwrap(), lease.at);
+}

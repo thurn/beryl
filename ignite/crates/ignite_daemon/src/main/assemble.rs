@@ -608,12 +608,12 @@ pub fn server(
     let home = base.options.home.root.clone();
     let processes = Processes::new(
         host.clone(),
-        Arc::new(NativeStarter {
-            executable: base.options.ignite.clone(),
-            home: home.clone(),
-            repo: base.options.repo.clone(),
-            hostname: base.options.hostname.clone(),
-        }),
+        Arc::new(NativeStarter::for_machine(
+            base.options.ignite.clone(),
+            home.clone(),
+            base.options.repo.clone(),
+            base.options.hostname.clone(),
+        )),
         home,
     )
     .with_version(&base.options.version)

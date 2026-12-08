@@ -26,7 +26,8 @@
 //! as if the first attempt had been. Calls are sent from the Ignite home, outside every build
 //! tree, so the daemon does not count them as a session's activity in a tree.
 //!
-//! A panic in the verb writes a crash record (see [`crate::crash`]) and a failed reply.
+//! A panic in the verb writes a crash record (see [`crate::crash`]). A fleet process writes a
+//! failed reply. A cloud gate leaves its error and stage for the parent that reaps it.
 
 #[cfg(test)]
 mod daemon_tests;
@@ -57,7 +58,7 @@ use crate::steps::{self, Kind, Work};
 
 pub use link::{Link, SocketHost};
 pub use mirror::HostStop;
-pub use remote::{HasBuilt, Remote, RemoteBuilds, RemoteLandTrees, RemoteLauncher};
+pub use remote::{HasBuilt, Remote, RemoteBuilds, RemoteLandTrees, RemoteLauncher, RemoteLender};
 
 /// How long a verb process keeps trying an unreachable daemon, and how often it asks.
 #[derive(Clone, Copy, Debug)]
@@ -179,6 +180,8 @@ pub struct Process {
     pub executable: String,
     pub clock: Arc<dyn Clock>,
     pub timing: Timing,
+    /// The cloud parent must see a panic as a process exit before any reply is written.
+    pub cloud_gate: bool,
 }
 
 impl Process {
@@ -263,17 +266,31 @@ impl Process {
         let Assembled { verb, ctx } = assembled;
         let activity = steps::global().begin(Kind::Verb(name.to_owned()), self.work(&ctx, req.pid));
         activity.attach_handle(&self.handle);
+        if self.cloud_gate {
+            activity
+                .keep_gate_stage_at(crate::cloud_progress::stage_file(&self.home, &self.handle));
+        }
         activity.keep_stop_with(Arc::new(HostStop(link.clone())));
         link.attach(&activity);
         let mirror = mirror::Mirror::start(link.clone(), activity.clone(), self.timing);
         let entered = activity.enter();
-        let reply = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| verb.run(&ctx, req)))
-            .unwrap_or_else(|_| {
-                Reply::text(
+        let reply =
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| verb.run(&ctx, req))) {
+                Ok(reply) => reply,
+                Err(payload) if self.cloud_gate => {
+                    let message = payload
+                        .downcast_ref::<String>()
+                        .map(String::as_str)
+                        .or_else(|| payload.downcast_ref::<&str>().copied())
+                        .unwrap_or("the gate panicked with a non-text payload");
+                    crate::cloud_progress::save_gate_error(&self.home, &self.handle, message);
+                    std::panic::resume_unwind(payload);
+                }
+                Err(_) => Reply::text(
                     Exit::Usage,
                     format!("failed   `{name}` panicked in its verb process"),
-                )
-            });
+                ),
+            };
         drop(entered);
         mirror.stop();
         let stopped = activity.stop_requested();
@@ -329,7 +346,11 @@ impl Process {
                 ));
             }
         }
-        if let Err(error) = link.finished() {
+        // The cloud daemon can deliver the saved reply and exit before reading this call.
+        // A cloud child makes one attempt so it releases the caller's stderr when that happens.
+        if let Err(error) = link.finished(!self.cloud_gate)
+            && !self.cloud_gate
+        {
             // The daemon notices the finished row on its own within a second of coming back.
             eprintln!(
                 "ignite: cannot tell the daemon that {} finished: {error}",
@@ -343,7 +364,7 @@ impl Process {
 /// The hidden `ignite internal verb <handle>` subcommand: runs the handle's verb in this process
 /// for the main checkout of the repository at `cwd`, or the one `ignite install` recorded.
 /// Returns the exit code: 0 once the reply is in the handle's row, else 1.
-pub fn run(handle: &str, cwd: &Path) -> i32 {
+pub fn run(handle: &str, cwd: &Path, cloud_gate: bool) -> i32 {
     let Ok(handle) = Handle::new(handle) else {
         eprintln!("ignite: {handle} is not a handle");
         return 1;
@@ -361,7 +382,11 @@ pub fn run(handle: &str, cwd: &Path) -> i32 {
     let db = match ignite_store::local::open(&home.root.join("daemon.db")) {
         Ok(db) => Arc::new(Mutex::new(db)),
         Err(error) => {
-            eprintln!("ignite: cannot open daemon.db: {error}");
+            let reason = format!("cannot open daemon.db: {error}");
+            if cloud_gate {
+                crate::cloud_progress::save_gate_error(&home.root, &handle, &reason);
+            }
+            eprintln!("ignite: {reason}");
             return 1;
         }
     };
@@ -375,7 +400,7 @@ pub fn run(handle: &str, cwd: &Path) -> i32 {
         feed_wait_s: 60,
     };
     let process = Process {
-        handle,
+        handle: handle.clone(),
         home: home.root.clone(),
         db: db.clone(),
         host: Arc::new(SocketHost {
@@ -387,8 +412,15 @@ pub fn run(handle: &str, cwd: &Path) -> i32 {
         executable: version,
         clock: Arc::new(ignite_core::time::SystemClock),
         timing: Timing::default(),
+        cloud_gate,
     };
-    let outcome = process.run(|remote, verb, req| assemble(options, &db, remote, verb, req));
+    let outcome = process.run(|remote, verb, req| {
+        if cloud_gate {
+            crate::main::cloud::gate_process(options, &db, remote, verb, req)
+        } else {
+            assemble(options, &db, remote, verb, req)
+        }
+    });
     match outcome {
         Outcome::Finished(_) => 0,
         Outcome::AlreadyRunning => {
@@ -400,6 +432,9 @@ pub fn run(handle: &str, cwd: &Path) -> i32 {
             0
         }
         Outcome::Failed(reason) => {
+            if cloud_gate {
+                crate::cloud_progress::save_gate_error(&home.root, &handle, &reason);
+            }
             eprintln!("ignite: {reason}");
             1
         }
@@ -424,7 +459,11 @@ fn assemble(
     let landing = {
         let remote = remote.clone();
         move |local| -> Arc<dyn crate::land::env::LandTrees> {
-            Arc::new(RemoteLandTrees { remote, local })
+            Arc::new(RemoteLandTrees {
+                remote,
+                local,
+                cloud: false,
+            })
         }
     };
     let idle_host = {
@@ -460,7 +499,10 @@ fn assemble(
 /// Whether a tree has built a product, answered as the daemon's build manager answers it: the
 /// daemon recorded the tree holding it (for any packages), or every directory the product
 /// writes is in the tree and not empty.
-fn has_built(base: &crate::main::assemble::Base, db: Arc<Mutex<Connection>>) -> HasBuilt {
+pub(crate) fn has_built(
+    base: &crate::main::assemble::Base,
+    db: Arc<Mutex<Connection>>,
+) -> HasBuilt {
     let manifest = base.manifest.clone();
 
     Arc::new(move |tree, product| {

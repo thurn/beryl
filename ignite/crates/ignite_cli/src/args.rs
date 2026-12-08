@@ -411,7 +411,12 @@ pub enum InternalCommand {
     Selftest,
     /// Run the verb of a running handle in this process, from start to finish (a verb process),
     /// and write its reply into the handle's row.
-    Verb { handle: String },
+    Verb {
+        handle: String,
+        /// Assemble the saved cloud session's gate.
+        #[arg(long)]
+        cloud: bool,
+    },
     /// Take the turn lock of the CLI session `IGNITE_CLI_TURN` names, then become the CLI
     /// program given after `--`: one turn of a worker in CLI mode, run by its supervisor.
     CliTurn {

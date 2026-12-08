@@ -15,16 +15,104 @@
 //! activity (`ignite_core::cli::cloud::watch`). A verb whose command hangs is still ended by
 //! that command's hang limit, and the work token's 24-hour life still ends every report.
 
+use std::fs::{self, File};
+use std::io::Read as _;
+use std::path::{Path, PathBuf};
+use std::process::ExitStatus;
 use std::sync::Arc;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use ignite_core::ids::Handle;
 use ignite_core::protocol::client::{Reply, Request};
-use ignite_core::protocol::cloud::PROGRESS_INTERVAL_S;
+use ignite_core::protocol::cloud::{
+    CloudGateExit, CloudGateFailure, MAX_GATE_EVIDENCE_BYTES, PROGRESS_INTERVAL_S,
+};
 use ignite_core::traits::Result;
+use ignite_hub::routes::cloud::redact_text;
 
 use crate::server::{Context, Verb};
+
+/// Where the daemon reports a gate that exited before finishing.
+pub trait GateFailureSink: Send + Sync {
+    fn failure(&self, report: &CloudGateFailure) -> Result<()>;
+}
+
+impl GateFailureSink for crate::cloud_hub::CloudHub {
+    fn failure(&self, report: &CloudGateFailure) -> Result<()> {
+        self.report_gate_failure(report)
+    }
+}
+
+/// The last stage survives even if the process dies before the mirror sends it to the daemon.
+pub(crate) fn stage_file(home: &Path, handle: &Handle) -> PathBuf {
+    crate::verbproc::folder(home, handle).join("gate-stage")
+}
+
+pub(crate) fn save_stage(path: &Path, stage: &str) {
+    let partial = path.with_extension("partial");
+    if fs::write(&partial, evidence(stage)).is_ok() {
+        let _ = fs::rename(partial, path);
+    }
+}
+
+pub(crate) fn save_gate_error(home: &Path, handle: &Handle, error: &str) {
+    let _ = fs::write(
+        crate::verbproc::folder(home, handle).join("gate-error"),
+        evidence(error),
+    );
+}
+
+pub(crate) fn gate_failure(
+    home: &Path,
+    handle: &Handle,
+    verb: &str,
+    status: Option<ExitStatus>,
+    mirrored_stage: Option<&str>,
+) -> CloudGateFailure {
+    let stage = read_evidence(&stage_file(home, handle))
+        .filter(|stage| !stage.trim().is_empty())
+        .unwrap_or_else(|| evidence(mirrored_stage.unwrap_or("starting")));
+    let error = read_evidence(&crate::verbproc::folder(home, handle).join("gate-error"))
+        .unwrap_or_default();
+    CloudGateFailure {
+        handle: handle.clone(),
+        verb: verb.to_owned(),
+        exit: status.map_or(CloudGateExit::Unknown, exit_of),
+        stage,
+        error,
+    }
+}
+
+fn read_evidence(path: &Path) -> Option<String> {
+    let file = File::open(path).ok()?;
+    let mut bytes = Vec::new();
+    file.take(2 * MAX_GATE_EVIDENCE_BYTES as u64)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    Some(evidence(&String::from_utf8_lossy(&bytes)))
+}
+
+fn exit_of(status: ExitStatus) -> CloudGateExit {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::ExitStatusExt as _;
+        if let Some(signal) = status.signal() {
+            return CloudGateExit::Signal(signal);
+        }
+    }
+    status
+        .code()
+        .map_or(CloudGateExit::Unknown, CloudGateExit::Code)
+}
+
+fn evidence(text: &str) -> String {
+    let end = text.floor_char_boundary(2 * MAX_GATE_EVIDENCE_BYTES);
+    let mut text = redact_text(&text[..end]);
+    text.truncate(text.floor_char_boundary(MAX_GATE_EVIDENCE_BYTES));
+    text
+}
 
 /// Where a running verb's progress goes: the session's hub.
 pub trait ProgressSink: Send + Sync {

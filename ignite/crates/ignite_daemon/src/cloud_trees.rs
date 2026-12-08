@@ -22,14 +22,14 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use ignite_core::ids::{Commit, SessionId, TicketId, TreeId};
+use ignite_core::ids::{Commit, Handle, SessionId, TicketId, TreeId};
 use ignite_core::protocol::client::Request;
 use ignite_core::traits::{Error, Result};
 
 use crate::claim::{Lease, Saved, TreeDesk};
 use crate::cloud_hub::{BundleFailure, CloudHub};
 use crate::land::env::{GateTree, LandTrees, MachineTrees, TicketTree};
-use crate::trees::{self, Trees};
+use crate::trees::{self, TreeLease, Trees};
 
 /// [`TreeDesk`] of a cloud session: the machine's tree desk, saving through the hub.
 pub struct CloudTreeDesk {
@@ -302,6 +302,7 @@ pub struct Lent {
     pub tree: TreeId,
     pub path: std::path::PathBuf,
     pub branch: String,
+    owner: Option<Handle>,
 }
 
 impl CloudLandTrees {
@@ -324,14 +325,16 @@ impl CloudLandTrees {
     /// it already holds `at` on its branch. A landing's gate asks for a landing tree at the
     /// rebased commit, which the checkout holds, so the gate keeps running in the ticket tree
     /// and only the rechecks at other commits borrow it.
-    fn lend(&self, at: &Commit) -> Result<Option<GateTree>> {
+    fn lend(&self, at: &Commit, owner: Option<&Handle>) -> Result<Option<TreeLease>> {
         let mut lent = self.lent();
         if let Some(held) = lent.as_ref() {
-            ignite_git::worktree::checkout_detached(&held.path, at)?;
-            return Ok(Some(GateTree {
-                tree: held.tree.clone(),
-                path: held.path.clone(),
-            }));
+            if held.owner.as_ref() != owner {
+                return Ok(None);
+            }
+            if self.inner.head(&held.path)? != *at {
+                ignite_git::worktree::checkout_detached(&held.path, at)?;
+            }
+            return Ok(Some(held.lease(at)));
         }
         let status = self.inner.trees.status()?;
         let Some(row) = status
@@ -348,15 +351,62 @@ impl CloudLandTrees {
             return Ok(None);
         }
         ignite_git::worktree::checkout_detached(&row.path, at)?;
-        *lent = Some(Lent {
-            tree: row.tree.clone(),
-            path: row.path.clone(),
-            branch,
-        });
-        Ok(Some(GateTree {
+        let held = Lent {
             tree: row.tree,
             path: row.path,
-        }))
+            branch,
+            owner: owner.cloned(),
+        };
+        let lease = held.lease(at);
+        *lent = Some(held);
+        Ok(Some(lease))
+    }
+
+    /// Puts the checkout back on its branch at the branch's current tip.
+    fn restore(&self, owner: Option<&Handle>, tree: Option<&TreeId>) -> Result<()> {
+        let mut lent = self.lent();
+        let Some(held) = lent.as_ref().filter(|held| {
+            held.owner.as_ref() == owner && tree.is_none_or(|tree| tree == &held.tree)
+        }) else {
+            return Ok(());
+        };
+        let name = format!("refs/heads/{}", held.branch);
+        let tip = ignite_git::refs::local_ref(&held.path, &name)?
+            .ok_or_else(|| Error::NotFound(format!("branch {} of {}", held.branch, held.tree)))?;
+        ignite_git::worktree::check_out_keeping(&held.path, &held.branch, &tip)?;
+        *lent = None;
+        Ok(())
+    }
+}
+
+impl Lent {
+    fn lease(&self, at: &Commit) -> TreeLease {
+        TreeLease {
+            tree: self.tree.clone(),
+            path: self.path.clone(),
+            branch: self.branch.clone(),
+            at: at.clone(),
+        }
+    }
+}
+
+impl crate::host::LandingTrees for CloudLandTrees {
+    fn lease(
+        &self,
+        _holder: &str,
+        owner: &Handle,
+        at: &Commit,
+        _keep_free: usize,
+    ) -> Result<Option<TreeLease>> {
+        self.lend(at, Some(owner))
+    }
+
+    fn release(&self, owner: &Handle, tree: &TreeId, _built: Option<&Commit>) -> Result<()> {
+        self.restore(Some(owner), Some(tree))
+    }
+
+    fn abandon(&self, owner: &Handle) -> Result<()> {
+        self.restore(Some(owner), None)
     }
 }
 
@@ -401,33 +451,25 @@ impl LandTrees for CloudLandTrees {
         at: &Commit,
         _keep_free: usize,
     ) -> Result<Option<GateTree>> {
-        self.lend(at)
+        self.lend(at, None).map(|lease| {
+            lease.map(|lease| GateTree {
+                tree: lease.tree,
+                path: lease.path,
+            })
+        })
     }
 
     fn lease_landing_for_products(
         &self,
-        _holder: &str,
+        holder: &str,
         at: &Commit,
         _products: &[String],
     ) -> Result<Option<GateTree>> {
-        self.lend(at)
+        self.lease_landing_keeping(holder, at, 0)
     }
 
-    /// Puts a lent checkout back on its branch at the branch's current tip, which the landing
-    /// may have moved while it was lent.
-    fn release_landing(&self, tree: &TreeId, built_at: Option<&Commit>) -> Result<()> {
-        let mut lent = self.lent();
-        let Some(held) = lent.as_ref().filter(|held| held.tree == *tree).cloned() else {
-            // Only a lent checkout is ever leased as a landing tree here.
-            let _ = built_at;
-            return Ok(());
-        };
-        let name = format!("refs/heads/{}", held.branch);
-        let tip = ignite_git::refs::local_ref(&held.path, &name)?
-            .ok_or_else(|| Error::NotFound(format!("branch {} of {tree}", held.branch)))?;
-        ignite_git::worktree::check_out_keeping(&held.path, &held.branch, &tip)?;
-        *lent = None;
-        Ok(())
+    fn release_landing(&self, tree: &TreeId, _built_at: Option<&Commit>) -> Result<()> {
+        self.restore(None, Some(tree))
     }
 
     fn release_ticket(&self, tree: &TreeId, _park_at: &Commit, _caller: Option<u32>) -> Result<()> {

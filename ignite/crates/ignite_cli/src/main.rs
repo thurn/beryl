@@ -187,8 +187,8 @@ fn answer(cli: &Cli, raw: &[String]) -> Reply {
             command: InternalCommand::Selftest,
         } => exit_reply(ignite_daemon::update::selftest::command(&current_dir())),
         Command::Internal {
-            command: InternalCommand::Verb { handle },
-        } => exit_reply(ignite_daemon::verbproc::run(handle, &current_dir())),
+            command: InternalCommand::Verb { handle, cloud },
+        } => exit_reply(ignite_daemon::verbproc::run(handle, &current_dir(), *cloud)),
         Command::Internal {
             command: InternalCommand::Restart,
         } => restart(current_dir()),

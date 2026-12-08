@@ -6,24 +6,31 @@
 //!   them. Each line must name the token's session; up to [`MAX_DIGEST_BYTES`] per token.
 //! - `POST /cloud/v1/usage`: each model request's tokens, once per request, in `cloud_usage`,
 //!   up to [`MAX_SESSION_USAGE_ROWS`] per session.
+//! - `POST /cloud/v1/gate-failure`: why a gate process exited before writing a verdict, in a
+//!   comment on the session's ticket.
 //! - `PUT /cloud/v1/transcript`: the session's whole transcript, once per token, streamed to
 //!   `<session>.jsonl` in the hub's cloud transcript directory, up to [`MAX_TRANSCRIPT_BYTES`].
 
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, BufWriter, Read, Write};
 
-use rusqlite::Connection;
+use rusqlite::{Connection, TransactionBehavior, params};
 use serde_json::json;
 
 use ignite_core::ids::SessionId;
 use ignite_core::protocol::cli::TranscriptAppendReply;
 use ignite_core::protocol::cli::TranscriptSession;
-use ignite_core::protocol::cloud::{CloudDigest, CloudUsage, TranscriptStored, UsageStored};
+use ignite_core::protocol::cloud::{
+    CloudDigest, CloudGateFailure, CloudUsage, TranscriptStored, UsageStored,
+};
+use ignite_core::protocol::tickets::{BatchRequest, Operation};
 use ignite_core::time::Timestamp;
 use ignite_store::hub::cloud_tokens::{self, Grant};
-use ignite_store::hub::transcripts;
+use ignite_store::hub::{batch, transcripts};
 
-use super::{CloudFiles, MAX_DIGEST_BYTES, MAX_TRANSCRIPT_BYTES, cloud_writer, failure, redact};
+use super::{
+    CloudFiles, MAX_DIGEST_BYTES, MAX_TRANSCRIPT_BYTES, cloud_writer, failure, redact, redact_text,
+};
 use crate::routes::Response;
 
 /// The most requests one usage post may hold.
@@ -34,6 +41,86 @@ const MAX_SESSION_USAGE_ROWS: u64 = 100_000;
 
 /// The longest name the report routes store: a request's id or a model's.
 const MAX_NAME_BYTES: usize = 256;
+
+/// A report token may write at most this many gate failure comments.
+const MAX_GATE_REPORTS: i64 = 200;
+
+/// `POST /cloud/v1/gate-failure`: records the daemon's evidence on the token's own ticket,
+/// including after the ticket is released. A repeated report for the same handle is harmless.
+pub(super) fn gate_failure(
+    conn: &mut Connection,
+    grant: &Grant,
+    body: &[u8],
+    now: Timestamp,
+) -> Response {
+    let Ok(report) = serde_json::from_slice::<CloudGateFailure>(body) else {
+        return failure(400, "the body must be a gate failure");
+    };
+    if !report.is_valid() {
+        return failure(
+            400,
+            "a gate failure names check or land and has bounded evidence",
+        );
+    }
+    match store_gate_failure(conn, grant, &report, now) {
+        Ok(true) => Response::json(200, &json!({})),
+        Ok(false) => failure(507, "the session has reported all the gate failures it may"),
+        Err(error) if error.is_busy() => Response::busy(&error),
+        Err(error) => failure(500, &error.to_string()),
+    }
+}
+
+fn store_gate_failure(
+    conn: &mut Connection,
+    grant: &Grant,
+    report: &CloudGateFailure,
+    now: Timestamp,
+) -> ignite_store::Result<bool> {
+    let writer = cloud_writer(grant);
+    let mut tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let prefix = format!("Cloud gate {} (", report.handle);
+    let (total, already_recorded): (i64, bool) = tx.query_row(
+        "SELECT count(*), coalesce(max(instr(text, ?3) = 1), 0)
+         FROM comments WHERE ticket = ?1 AND author = ?2 AND instr(text, 'Cloud gate ') = 1",
+        params![grant.ticket.as_str(), writer.actor, prefix],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    if already_recorded {
+        return Ok(true);
+    }
+    if total >= MAX_GATE_REPORTS {
+        return Ok(false);
+    }
+    let text = redact_text(&format!(
+        "{prefix}ignite {}) {} before writing a verdict ({}).\nLast stage: {}\n{}",
+        report.verb,
+        report.verdict(),
+        report.exit,
+        report.stage,
+        report.error,
+    ));
+    let request = BatchRequest {
+        preconditions: Vec::new(),
+        ops: vec![Operation::Comment {
+            id: grant.ticket.to_string(),
+            text: text.trim_end().to_owned(),
+        }],
+    };
+    let outcome = batch::apply_in(
+        &mut tx,
+        &request,
+        &writer.actor,
+        writer.machine.as_str(),
+        now,
+    )?;
+    if !matches!(outcome, batch::BatchOutcome::Applied(_)) {
+        return Err(ignite_store::StoreError::Invalid(
+            "gate failure comment conflicted".to_owned(),
+        ));
+    }
+    tx.commit()?;
+    Ok(true)
+}
 
 /// `POST /cloud/v1/digest`.
 pub(super) fn digest(conn: &Connection, grant: &Grant, body: &[u8], now: Timestamp) -> Response {

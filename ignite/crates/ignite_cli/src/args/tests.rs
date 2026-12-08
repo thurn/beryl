@@ -397,7 +397,15 @@ fn parses_the_verb_process_command() {
     assert!(matches!(
         Cli::try_parse_from(line).unwrap().command,
         Command::Internal {
-            command: InternalCommand::Verb { handle }
+            command: InternalCommand::Verb { handle, cloud: false }
+        } if handle == "L-6"
+    ));
+    assert!(matches!(
+        Cli::try_parse_from(["ignite", "internal", "verb", "L-6", "--cloud"])
+            .unwrap()
+            .command,
+        Command::Internal {
+            command: InternalCommand::Verb { handle, cloud: true }
         } if handle == "L-6"
     ));
     assert!(matches!(

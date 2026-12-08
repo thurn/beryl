@@ -314,10 +314,13 @@ impl Link {
         self.call(|host| host.allow_stop(&call))
     }
 
-    pub fn finished(&self) -> Result<Ack> {
+    pub fn finished(&self, retry: bool) -> Result<Ack> {
         let call = Finished {
             handle: self.handle().clone(),
         };
-        self.call(|host| host.finished(&call))
+        if retry {
+            return self.call(|host| host.finished(&call));
+        }
+        self.host.finished(&call)
     }
 }

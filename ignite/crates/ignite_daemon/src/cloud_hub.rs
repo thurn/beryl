@@ -8,8 +8,8 @@
 //! already run on the same inputs is not run again and the gate scores checks by their record.
 //! It sends the records of its own commands, which the hub stores under the session's machine.
 //! It keeps everything else to itself: its own results, metrics, flaky reports, transcripts and
-//! verdicts stay in the container's local database (a store sends nothing),
-//! because the fleet does not trust what an unwatched container reports. It is offered no
+//! verdicts stay in the container's local database (a store sends nothing).
+//! The daemon reports an interrupted gate on its own ticket. It is offered no
 //! other work and takes no part in tip verification. The landing
 //! lease is always granted, since the session has one landing tree, and a push that loses a
 //! race for `staging` is refused by the remote as it would be anyway.
@@ -23,8 +23,8 @@ use ignite_core::admission::Worked;
 use ignite_core::ids::{MachineId, RecordId, SessionId, TicketId};
 use ignite_core::protocol::client::{Exit, Reply, Request};
 use ignite_core::protocol::cloud::{
-    BundleStored, CloudClaim, CloudFailure, CloudProgress, CloudRelease, CloudSessionFile,
-    RETRYABLE_STATUS,
+    BundleStored, CloudClaim, CloudFailure, CloudGateFailure, CloudProgress, CloudRelease,
+    CloudSessionFile, RETRYABLE_STATUS,
 };
 use ignite_core::protocol::hub::{
     AuditReport, CachedResult, CheckFix, CheckStatsReply, Claim, ExplorationFind, FlakyReport,
@@ -214,6 +214,33 @@ impl CloudHub {
         Ok(())
     }
 
+    /// Reports a gate's exit even if the session's work token has already been revoked.
+    pub fn report_gate_failure(&self, report: &CloudGateFailure) -> Result<()> {
+        let agent = crate::cloud::agent(&self.session.listener, Some(Duration::from_secs(5)));
+        let path = "/gate-failure";
+        let body = serde_json::to_vec(report).map_err(|error| Error::Invalid(error.to_string()))?;
+        let mut attempt = 1;
+        loop {
+            let sent = self.send_with(
+                &agent,
+                &self.session.tokens.report_token,
+                "POST",
+                path,
+                Some(("application/json", &body)),
+            );
+            let retry = match &sent {
+                Sent::Lost(_) => true,
+                Sent::Answered { status, .. } => *status >= 500 && *status != 507,
+            };
+            if !retry || attempt == 3 {
+                let _: serde::de::IgnoredAny = sent.decode("POST", path)?;
+                return Ok(());
+            }
+            std::thread::sleep(self.retry_pause * attempt);
+            attempt += 1;
+        }
+    }
+
     fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
         self.request("GET", path, None)
     }
@@ -268,16 +295,33 @@ impl CloudHub {
     }
 
     fn send(&self, method: &str, path: &str, body: Option<(&str, &[u8])>) -> Sent {
+        self.send_with(
+            &self.agent,
+            &self.session.tokens.work_token,
+            method,
+            path,
+            body,
+        )
+    }
+
+    fn send_with(
+        &self,
+        agent: &ureq::Agent,
+        token: &str,
+        method: &str,
+        path: &str,
+        body: Option<(&str, &[u8])>,
+    ) -> Sent {
         let url = self.session.url(path);
-        let bearer = format!("Bearer {}", self.session.tokens.work_token);
+        let bearer = format!("Bearer {token}");
         let sent = match (method, body) {
-            ("GET", _) => self.agent.get(&url).header("Authorization", &bearer).call(),
+            ("GET", _) => agent.get(&url).header("Authorization", &bearer).call(),
             (_, body) => {
                 let (kind, bytes) = body.unwrap_or(("application/json", b"{}"));
                 let request = if method == "PUT" {
-                    self.agent.put(&url)
+                    agent.put(&url)
                 } else {
-                    self.agent.post(&url)
+                    agent.post(&url)
                 };
                 request
                     .header("Authorization", &bearer)

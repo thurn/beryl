@@ -174,6 +174,7 @@ impl VerbStarter for RoundThreads {
             host: self.switch.clone(),
             executable: "87631b5".to_owned(),
             clock: Arc::new(FakeClock::new(T0)),
+            cloud_gate: false,
             timing: ProcessTiming {
                 retry_for: Duration::from_secs(20),
                 pause: Duration::from_millis(5),
@@ -368,6 +369,7 @@ impl TipMachine {
             ender: Some(ender),
             stop_wait: crate::stop::STOP_WAIT,
             stall_limit: crate::server::process::STALL_LIMIT,
+            cloud_failures: None,
         };
         let server = Arc::new(
             Server::with_processes(

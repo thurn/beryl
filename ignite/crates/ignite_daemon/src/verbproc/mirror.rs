@@ -83,6 +83,12 @@ impl Mirror {
     }
 }
 
+impl Drop for Mirror {
+    fn drop(&mut self) {
+        self.done.store(true, Ordering::SeqCst);
+    }
+}
+
 fn mirror(
     link: &Link,
     activity: &Activity,

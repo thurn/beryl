@@ -135,6 +135,10 @@ pub trait LandingTrees: Send + Sync {
     }
     /// Frees `tree` if `owner` still holds it; a tree already freed is left alone.
     fn release(&self, owner: &Handle, tree: &TreeId, built: Option<&Commit>) -> Result<()>;
+    /// Restores a temporarily detached cloud checkout after its verb process exits.
+    fn abandon(&self, _owner: &Handle) -> Result<()> {
+        Ok(())
+    }
 }
 
 /// What the host is built from.
@@ -270,6 +274,14 @@ impl Host {
     pub fn end_runs_of(&self, handle: &Handle) {
         for run in self.starter.runs_of(handle) {
             self.starter.end(&run);
+        }
+    }
+
+    pub(crate) fn abandon_cloud_gate(&self, handle: &Handle) {
+        self.return_all_cores(handle);
+        crate::handles::lock(&self.remotes).remove(handle);
+        if let Err(error) = self.landing.abandon(handle) {
+            eprintln!("ignite: cannot restore the checkout after {handle}: {error}");
         }
     }
 

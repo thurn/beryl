@@ -12,8 +12,8 @@
 //!   reads the fleet's result cache and check history and sends its own commands' records; it
 //!   is revoked when the ticket lands, is released or closes, and 24 hours after it was minted
 //!   at the latest;
-//! - the [`TokenScope::Report`] token only posts the transcript digest, the usage and one whole
-//!   transcript, and expires 2 hours after the work token ends.
+//! - the [`TokenScope::Report`] token posts the transcript digest, usage, one whole transcript
+//!   and terminal gate failures. It expires 2 hours after the work token ends.
 //!
 //! The launcher's own calls go to the private listener with its machine token: it registers each
 //! session it starts ([`CloudSessionRegister`]) and keeps the id of the routine each model tier
@@ -27,7 +27,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::ids::{CloudSessionId, TicketId, TreeId};
+use crate::ids::{CloudSessionId, Handle, TicketId, TreeId};
 use crate::protocol::cli::TranscriptLine;
 use crate::time::Timestamp;
 
@@ -41,7 +41,7 @@ pub enum TokenScope {
     /// Reading and writing tickets as a fleet worker does, and claiming, landing, releasing and
     /// sending the work of the session's own ticket.
     Work,
-    /// Posting the session's digest, usage and transcript, and nothing else.
+    /// Posting the session's digest, usage, transcript and terminal gate failures.
     Report,
 }
 
@@ -135,6 +135,8 @@ cloud_routes! {
     // A `CloudProgress` from an attached long verb of the session, answered with `{}`. The hub
     // keeps the latest on the work token, so it describes only the token's session and ticket.
     Progress => ("POST", "/progress", Some(TokenScope::Work)),
+    // A `CloudGateFailure` for the report token's own ticket and session.
+    GateFailure => ("POST", "/gate-failure", Some(TokenScope::Report)),
 }
 
 /// The route in [`CLOUD_ROUTES`] that `method` and the full request path `path` name.
@@ -318,6 +320,65 @@ impl CloudProgress {
                 .verb
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+    }
+}
+
+/// The process exit that the daemon observed before a cloud gate wrote its verdict.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CloudGateExit {
+    Code(i32),
+    Signal(i32),
+    Unknown,
+}
+
+impl std::fmt::Display for CloudGateExit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Code(code) => write!(f, "exit status {code}"),
+            Self::Signal(signal) => write!(f, "signal {signal}"),
+            Self::Unknown => f.write_str("exit status unavailable"),
+        }
+    }
+}
+
+/// The most bytes of stage or error text in a gate failure.
+pub const MAX_GATE_EVIDENCE_BYTES: usize = 1024;
+
+/// Whether the cloud daemon runs this gate in a supervised verb process.
+pub fn is_cloud_gate(verb: &str) -> bool {
+    matches!(verb, "check" | "land")
+}
+
+/// `POST /cloud/v1/gate-failure`: one gate that ended without writing its reply.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudGateFailure {
+    pub handle: Handle,
+    pub verb: String,
+    pub exit: CloudGateExit,
+    pub stage: String,
+    pub error: String,
+}
+
+impl CloudGateFailure {
+    pub fn is_valid(&self) -> bool {
+        is_cloud_gate(&self.verb)
+            && self.handle.as_str().len() <= 32
+            && self
+                .handle
+                .as_str()
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+            && !self.stage.is_empty()
+            && self.stage.len() <= MAX_GATE_EVIDENCE_BYTES
+            && self.error.len() <= MAX_GATE_EVIDENCE_BYTES
+    }
+
+    pub fn verdict(&self) -> &'static str {
+        match self.exit {
+            CloudGateExit::Code(code) if code != 0 => "failed",
+            _ => "interrupted",
+        }
     }
 }
 

@@ -160,6 +160,7 @@ fn process(
         executable: "1a2b3c4".to_owned(),
         clock: Arc::new(FakeClock::new(T0)),
         timing: timing(),
+        cloud_gate: false,
     }
 }
 
@@ -612,4 +613,75 @@ fn the_lock_lives_in_the_handle_folder() {
         super::folder(Path::new("/home"), &handle),
         Path::new("/home/verbs/L-6")
     );
+}
+
+#[test]
+fn a_cloud_gate_panic_leaves_the_last_stage_and_no_reply() {
+    let scratch = Scratch::new("cloud-panic");
+    let db = Arc::new(Mutex::new(ignite_store::local::open_in_memory().unwrap()));
+    let handles = Handles::open(Arc::new(FakeClock::new(T0)), db.clone()).unwrap();
+    let request = Request {
+        verb: "land".to_owned(),
+        ..request()
+    };
+    let handle = handles.create_for("land", None, None, Some(&request));
+    let host = Arc::new(FakeHost::default());
+    let process = Process {
+        cloud_gate: true,
+        ..process(&scratch, &db, &handle, &host)
+    };
+
+    let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        process.run(|remote, _, _| {
+            Ok(assembled(
+                remote,
+                FakeVerb(Box::new(|_| {
+                    steps::step("checking the landing");
+                    let _stage = steps::during("running the last family");
+                    panic!("failed with igcw_abc0123");
+                })),
+            ))
+        })
+    }));
+    assert!(panic.is_err());
+    let row = handle_store::get(&lock(&db), handle.as_str())
+        .unwrap()
+        .unwrap();
+    assert_eq!(row.state, "running");
+    assert_eq!(row.exit, None);
+    assert_eq!(row.finished_at, None);
+    let report = crate::cloud_progress::gate_failure(&scratch.home, &handle, "land", None, None);
+    assert_eq!(report.stage, "running the last family");
+    assert_eq!(report.error, "failed with igcw_[redacted]");
+}
+
+#[test]
+fn a_finished_cloud_gate_leaves_its_reply_when_the_daemon_exits() {
+    let scratch = Scratch::new("cloud-finished");
+    let (db, handle) = running_test();
+    let host = Arc::new(FakeHost::default());
+    host.drop_each_once(true);
+    let process = Process {
+        cloud_gate: true,
+        ..process(&scratch, &db, &handle, &host)
+    };
+    let outcome = process.run(|remote, _, _| {
+        Ok(assembled(
+            remote,
+            FakeVerb(Box::new(|_| Reply::text(Exit::Success, "gate passed"))),
+        ))
+    });
+    assert_eq!(reply_of(outcome).exit, Exit::Success);
+    let row = handle_store::get(&lock(&db), handle.as_str())
+        .unwrap()
+        .unwrap();
+    assert_eq!(row.state, "done");
+    assert_eq!(
+        host.verbs()
+            .iter()
+            .filter(|verb| *verb == "host-finished")
+            .count(),
+        1
+    );
+    assert!(host.finished().is_empty(), "the daemon received no retry");
 }
