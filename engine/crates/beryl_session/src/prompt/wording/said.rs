@@ -238,7 +238,15 @@ impl Holes<'_> {
                     Msg::prompt_exile_cost_unnamed(),
                 ))
             }
-            Purpose::Choose => Said::picks(Msg::prompt_choose_title(one)),
+            Purpose::Choose => Said {
+                subtitle: match (zone, self.source, what) {
+                    (Some(Zone::Exile), Some(source), Some(what)) if most <= 1 => {
+                        Msg::prompt_choose_from_exile(source, what)
+                    }
+                    _ => Msg::default(),
+                },
+                ..Said::picks(Msg::prompt_choose_title(one))
+            },
             Purpose::EnterAsCopy => Said::picks(self.source.map_or_else(
                 Msg::prompt_enter_as_copy_unnamed,
                 Msg::prompt_enter_as_copy_title,

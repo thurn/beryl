@@ -15,6 +15,9 @@ hud-inspector-chosen = Chosen: { $value }
 hud-inspector-copy = Copy. Card: { $card }
 # Composed: as `hud-inspector-level`.
 hud-inspector-phased-out = Phased out
+
+# Arena: RwKoGGUmw2k 32:07.0 (Shadow reminder beside the inspected card).
+hud-inspector-shadow = This creature can block or be blocked by only creatures with shadow.
 # Composed: as `hud-inspector-level`.
 hud-inspector-entered-exile = Entered Exile this turn.
 # Composed: as `hud-inspector-level`.

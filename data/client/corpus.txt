@@ -1318,6 +1318,7 @@ grafdiggers-cage/generated-2-cast-from-hand-with-filter-partners
 grafdiggers-cage/keeps-dryad-arbor-in-the-library-and-zenith-still-shuffles
 grafdiggers-cage/keeps-reanimates-target-in-its-graveyard
 grafdiggers-cage/overrides-snapcaster-mages-flashback-grant
+graveyard-delve-convoke
 greedy-turn-9
 green-suns-zenith/a-countered-green-suns-zenith-goes-to-the-graveyard
 green-suns-zenith/a-countered-green-suns-zenith-goes-to-the-graveyard-0
@@ -2589,6 +2590,7 @@ scute-swarm/landfall-copies-a-departed-images-exceptions
 scute-swarm/two-scute-swarms-count-lands-separately-as-their-triggers-resolve
 seachrome-coast/with-three-other-lands-enters-tapped
 seachrome-coast/with-two-other-lands-enters-untapped
+shadow-blockers
 shahrazad/a-nested-subgame-concession-affects-only-its-own-parent-game
 shahrazad/a-nested-subgame-concession-affects-only-its-own-parent-game-0
 shahrazad/a-player-with-fewer-than-seven-library-cards-loses-the-subgame
@@ -3614,6 +3616,7 @@ vigilance/dress-down-after-the-aura-takes-vigilance-away
 vigilance/dress-down-after-the-aura-takes-vigilance-away-0
 village-rites/generated-1-cast-from-hand-with-filter-partners
 village-rites/sacrificing-a-creature-pays-for-drawing-two-cards
+void-counter-exile
 walker-low
 walkers
 wasteland/ability-1

@@ -1,5 +1,16 @@
 {
   "entries": {
+    "Delve and convoke when mana cannot be spent": {
+      "recording": "graveyard-delve-convoke",
+      "at": "prompt:2",
+      "shows": "Tap creatures to Convoke"
+    },
+    "Shadow in combat": {
+      "recording": "shadow-blockers",
+      "seat": "opponent",
+      "at": "end",
+      "shows": "mark \"eligible\""
+    },
     "A payment for each creature at upkeep": {
       "recording": "upkeep-tabernacle-pay",
       "at": "end",

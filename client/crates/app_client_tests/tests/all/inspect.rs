@@ -333,6 +333,7 @@ fn exiled_card_inspector_shows_turn_and_duration_and_hand_orders_castable_zones(
     gy.castable_from_graveyard = true;
     let exiled = view.card(ZoneName::Exile, Side::Opponent, "Portable Hole");
     exiled.castable_from_exile = true;
+    exiled.exile_permission = Some(CastDuration::EndOfTurn);
     let later = view.card(ZoneName::Exile, Side::You, "Quantum Riddler");
     later.castable_from_exile_later = true;
     let theirs = view.card(ZoneName::Exile, Side::You, "Lightning Bolt");
@@ -350,6 +351,10 @@ fn exiled_card_inspector_shows_turn_and_duration_and_hand_orders_castable_zones(
         "hand ({hand_x}) < graveyard ({gy_x}) < exile ({exile_x})"
     );
     assert!(later_x > gy_x, "the later permission is in the hand fan");
+
+    hover(&mut page, "card \"Portable Hole\"");
+    page.find("text \"May Play Until End of Turn\"");
+    assert!(inspector(&mut page).is_none());
 
     // An exiled card that the opponent may cast stays on the exile pile; opening the exile
     // browser and hovering it shows Arena's turn and duration lines in the inspector.

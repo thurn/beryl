@@ -1,10 +1,11 @@
 //! Building the open decision, its refusals and what passing leads to.
 
 use beryl_card::render::{
-    render_card_filter, render_card_filter_with_x, render_cast_choice, render_cost_permanents,
-    render_divided_recipients,
+    opponents_exiled_counter_card, render_card_filter, render_card_filter_with_x,
+    render_cast_choice, render_cost_permanents, render_divided_recipients,
 };
-use beryl_engine::card::{CostAction, Measure, Part, Purpose, TargetKind};
+use beryl_card::{Behavior, Effect, Filter, Objects};
+use beryl_engine::card::{CostAction, Measure, Part, Players, Purpose, TargetKind};
 use beryl_engine::layout::Queue;
 use beryl_engine::state::{CastStep, Pending, StackEntry, TurnStep};
 use beryl_engine::{
@@ -17,7 +18,8 @@ use beryl_messages::Msg;
 use super::ObjectId;
 use super::{
     Candidate, CandidateView, CastingName, DecisionId, DecisionView, Kind, PassTo, RefusalView,
-    Refused, StackItem, StopsSetting, candidate, card_label, catalog_label, name, side, stack_item,
+    Refused, StackItem, StopsSetting, candidate, card_label, catalog_label, name, shown, side,
+    stack_item,
 };
 use crate::prompt::{halt_prompt, prompt_view};
 
@@ -429,6 +431,14 @@ fn decision_what<L: Layout>(
             &obs.shown().entry_words(e),
         ));
     }
+    // A choice from exile can name a filter over the entire zone, rather than filtering
+    // one player's pile. In that case the decision carries no filter index.
+    if d.prompt.purpose == Purpose::Choose
+        && shown(d).is_some_and(|slot| obs.object(slot).zone() == Zone::Exile)
+        && let Some(subject) = resolving.and_then(|entry| exiled_counter_choice(t, entry))
+    {
+        return Some(subject);
+    }
     d.filter.zip(resolving).and_then(|(ix, e)| {
         let filter = e.ability_in(t)?.filter_at(ix)?;
         let words = obs.shown().entry_words(e);
@@ -450,4 +460,33 @@ fn decision_what<L: Layout>(
             ))
         }
     })
+}
+
+/// Names the subject of an exile choice at the beginning of a resolving ability.
+fn exiled_counter_choice<L: Layout>(t: &GameTable, entry: &StackEntry<L>) -> Option<String> {
+    let Behavior::Data(effect) = entry.ability_in(t)?.body() else {
+        return None;
+    };
+    let first = match effect {
+        Effect::Sequence(effects) => effects.first()?,
+        effect => effect,
+    };
+    let Effect::Choose {
+        among:
+            Objects::All {
+                zone: Zone::Exile,
+                filter:
+                    Filter::All(
+                        [
+                            Filter::Owned(Players::EachOpponent),
+                            Filter::WithCounter(kind),
+                        ],
+                    ),
+            },
+        ..
+    } = first
+    else {
+        return None;
+    };
+    Some(opponents_exiled_counter_card(*kind))
 }

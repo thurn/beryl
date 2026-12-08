@@ -133,21 +133,22 @@ restore the old behavior.
   exiled land, stays in the exile pile. The opponent's castable cards stay on
   their pile. Hovering an exiled card shows "Entered Exile this turn." when it
   entered exile on the current turn, and "May Play Until End of Turn" when an
-  until-end-of-turn permission applies. When Past in Flames or Emry grants
-  permission from the graveyard, the cards fly into the right end of the hand
-  fan wrapped in drifting violet smoke over the cyan playable outline. When
-  Ragavan exiles a nonland card, it flies from the opponent's library directly
-  to the right end of the hand row with dark wisps and the cyan outline; an
-  exiled land stays in the opponent's exile pile; hovering a card exiled by the
-  opponent's Ragavan shows "Entered Exile this turn." and "May Play Until End of
-  Turn". After Expressive Iteration, Inti sits at the right of the hand with
-  dark wisps before being cast. A warped Quantum Riddler waits at the right end
-  of the hand row in purple wisps until a later turn, and Brazen Borrower waits
-  there after Petty Theft resolves with a yellow open-book badge at its top-left
-  until its creature half is cast (tovCPHl-gOM 9:07.75, tovCPHl-gOM 15:02.5,
-  IT6nwh6HtYk 6:07.0, 3sEoP_s4DQE 35:47.5, IHPV6yRaFlk 28:03.8, mO8wiR8IHXU
-  25:12.5, Q-Hlet3WXig 13:15.7, T83EnnSBzLA 8:50.0, EyXrltZ1IBE 6:12,
-  SN9QFe2kM4Y 42:50, SN9QFe2kM4Y 51:31.9).
+  until-end-of-turn permission applies. Hovering a playable exiled card in your
+  hand fan shows the permission in a tooltip above the raised card. When Past in
+  Flames or Emry grants permission from the graveyard, the cards fly into the
+  right end of the hand fan wrapped in drifting violet smoke over the cyan
+  playable outline. When Ragavan exiles a nonland card, it flies from the
+  opponent's library directly to the right end of the hand row with dark wisps
+  and the cyan outline; an exiled land stays in the opponent's exile pile;
+  hovering a card exiled by the opponent's Ragavan shows "Entered Exile this
+  turn." and "May Play Until End of Turn". After Expressive Iteration, Inti sits
+  at the right of the hand with dark wisps before being cast. A warped Quantum
+  Riddler waits at the right end of the hand row in purple wisps until a later
+  turn, and Brazen Borrower waits there after Petty Theft resolves with a yellow
+  open-book badge at its top-left until its creature half is cast (tovCPHl-gOM
+  9:07.75, tovCPHl-gOM 15:02.5, IT6nwh6HtYk 6:07.0, 3sEoP_s4DQE 35:47.5,
+  IHPV6yRaFlk 28:03.8, mO8wiR8IHXU 25:12.5, Q-Hlet3WXig 13:15.7, T83EnnSBzLA
+  8:50.0, EyXrltZ1IBE 6:12, SN9QFe2kM4Y 42:50, SN9QFe2kM4Y 51:31.9).
 - **A Class's level.** A Class shows which levels it has reached. On the table
   its numbered badges brighten from the first level through the current one, and
   its inspector names the current level. The level changes when the level
@@ -622,6 +623,16 @@ restore the old behavior.
   names the count and kind: "1 Burden Counter", "2 Charge Counters" (uzg_P976qhc
   42:19.0, FHDdnadkX70 7:31.0, G-0349Izc0U 13:52.0, 6aai5sMxV1o 25:00.17,
   6aai5sMxV1o 25:06.90).
+- **Counters on cards in exile.** The top card of the exile pile and each card
+  in its browser keep their counter discs. An effect that chooses among exiled
+  cards opens a browser of eligible cards, with their counter discs and a
+  counting Submit button. Inspecting an exiled card names its counters. When a
+  player is permitted to cast the card they chose, it moves to the right end of
+  their hand fan and gets the castable exile effect. Dauthi Voidwalker's
+  activation opens Choose One with Submit 0 and a counter disc on the eligible
+  exiled cards. The hovered candidate's inspector names the Void counter. The
+  chosen card moves to the hand fan (RwKoGGUmw2k 32:13.5, bJQDi6NIrZA 31:03.5,
+  bJQDi6NIrZA 42:14.5, bJQDi6NIrZA 61:07.5).
 - **Dividing among targets.** Each target wears its share on its card, between a
   step that raises it and a step that lowers it, under the arrow to it; "Submit"
   answers once everything is given out. The prompt says after what it asks how
@@ -1496,6 +1507,12 @@ recordings do not show them.
   up while the session judges candidate deals, which takes a few seconds. The
   start button is disabled and reads "Dealing…" until the new game's first view
   arrives, and then the game screen opens. Arena has no fair deal.
+- **Delve and convoke when mana cannot be spent.** Hogaak, Arisen Necropolis
+  appears at the right end of the hand fan with the castable graveyard effect.
+  Casting it opens Delve for the generic cost, then Tap creatures to Convoke for
+  any remaining cost. The player selects eligible creatures and the last
+  required pick completes payment. The prompt has no Auto Pay button because the
+  spell cannot be paid with mana.
 - **Flashback with a cost that is not mana.** A card with flashback in the
   graveyard lies at the right end of the hand fan as a castable graveyard card.
   When a cast chooser opens, its caption says "Cast With" over "Flashback" and
@@ -1642,6 +1659,11 @@ recordings do not show them.
   (Full screen, Windowed), Resolution, Font Scale, Reduce Motion, Colourblind
   indicators and FPS monitor on Graphics; Master, Music, Effects, Mute and Mute
   in background on Audio.
+- **Shadow in combat.** When a creature with shadow attacks, the blocker prompt
+  highlights eligible creatures with shadow. Inspecting a creature with shadow
+  shows its reminder text in the card inspector. Arena shows the Shadow reminder
+  when inspecting Dauthi Voidwalker. The recorded hover does not show a blocker
+  declaration (RwKoGGUmw2k 32:07.0).
 - **Shared piles.** A shared-deck table draws one shared library, one shared
   graveyard and one shared exile pile with the same card look, tilt and scale as
   per-player piles, placed from each profile's `shared_piles` data in one column

@@ -2,8 +2,8 @@
 
 use beryl_card_names::names::{
     ABHORRENT_OCULUS, ADELINE_RESPLENDENT_CATHAR, BEZA_THE_BOUNDING_SPRING, COUNTERSPELL,
-    CURRENCY_CONVERTER, ELITE_SPELLBINDER, GEIST_OF_THE_MOORS, GRIZZLY_BEARS, ISLAND,
-    JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, JACE_WIELDER_OF_MYSTERIES,
+    CURRENCY_CONVERTER, DAUTHI_VOIDWALKER, ELITE_SPELLBINDER, GEIST_OF_THE_MOORS, GRIZZLY_BEARS,
+    ISLAND, JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, JACE_WIELDER_OF_MYSTERIES,
     KAITO_BANE_OF_NIGHTMARES, MALCOLM_ALLURING_SCOUNDREL, MUTAVAULT, ORNITHOPTER,
     OVERLORD_OF_THE_MISTMOORS, PLAINS, POLLUTED_DELTA, SEACHROME_COAST, SNAPCASTER_MAGE,
     STAFF_OF_THE_STORYTELLER, STOCK_UP, SUBTLETY, SWAMP, SWIFT_RECONFIGURATION,
@@ -21,6 +21,13 @@ const SWAMP_: Permanent = Permanent::new(SWAMP);
 
 /// Boards of attacks and blocks, and the games they end.
 pub(super) const COMBAT: &[Scenario] = &[
+    Scenario::new("shadow-blockers")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .battlefield(P0, &[DAUTHI_VOIDWALKER, SWAMP])
+        .battlefield(P1, &[DAUTHI_VOIDWALKER, GRIZZLY_BEARS, ISLAND])
+        .library(P0, LANDS)
+        .library(P1, LANDS)
+        .actions(&[choose(P0, DecisionKind::Attacker, DAUTHI_VOIDWALKER)]),
     // The human attacks with three creatures and the opponent blocks one, so that after
     // blockers either of the two unblocked attackers can pay the ninjutsu cost of Kaito, Bane
     // of Nightmares in hand, and the blocked one cannot.

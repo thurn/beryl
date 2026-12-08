@@ -1,5 +1,10 @@
 {
   "entries": {
+    "Counters on cards in exile": {
+      "recording": "void-counter-exile",
+      "at": "prompt:5",
+      "shows": "Choose One"
+    },
     "A cost to enter": {
       "recording": "mox-diamond/discarding-a-land-puts-mox-diamond-onto-the-battlefield-0",
       "at": "prompt:1",

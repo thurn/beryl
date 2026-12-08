@@ -44,6 +44,7 @@ mod moves;
 mod opening;
 mod paid;
 mod permissions;
+pub use permissions::opponents_exiled_counter_card;
 mod phases;
 mod prevention;
 mod references;

@@ -61,6 +61,8 @@ pub(super) struct Due {
     /// Mana pays what the picks leave, by the engine's payment plan. Otherwise permanents
     /// alone pay.
     mana_pays: bool,
+    /// The spell requires the player to pay the remaining cost with creatures.
+    manual_convoke: bool,
 }
 
 /// Whether the engine offers the permanent in `offered` for the one in `wanted` too: of
@@ -107,12 +109,20 @@ impl Due {
     /// The cost `first`, the open decision in `before`, begins to pay.
     pub(super) fn of<L: Layout>(before: &State<L>, t: &GameTable, first: &Decision<L>) -> Due {
         let offered = options(first);
+        let manual_convoke = first.prompt.purpose == Purpose::Convoke
+            && before.stack().last().is_some_and(|entry| {
+                entry.spell().is_some() && t.def(entry.card()).face(entry.face()).cant_spend_mana()
+            });
         let taps = offered.iter().any(|o| matches!(o, Opt::Object(_)));
         let cost = first.prompt.cost;
-        let units = left(before, first);
+        let units = if manual_convoke {
+            u16::try_from(cost.total(0)).unwrap_or(u16::MAX)
+        } else {
+            left(before, first)
+        };
         // A permanent tapped in place of mana pays generic mana alone.
         let colored = u16::try_from(cost.symbol_count()).unwrap_or(u16::MAX);
-        let need = if taps && of_mana(cost) {
+        let need = if taps && of_mana(cost) && !manual_convoke {
             units.saturating_sub(colored)
         } else {
             units
@@ -160,6 +170,7 @@ impl Due {
             purpose: first.prompt.purpose,
             need,
             sources,
+            manual_convoke,
             mana_pays: offered
                 .iter()
                 .any(|o| matches!(o, Opt::Done | Opt::Mana { .. } | Opt::Pool(_))),
@@ -180,6 +191,11 @@ impl Due {
             &mana_text(mana),
             role.consumed,
         ))
+    }
+
+    /// Whether the spell can only be paid by picking creatures.
+    pub(super) fn manual_convoke(&self) -> bool {
+        self.manual_convoke
     }
 
     /// Whether any permanent could pay toward the cost.
@@ -364,10 +380,10 @@ pub(super) fn outlook<L: Layout>(
         let taps: Vec<_> = (picked.iter().zip(&roles))
             .filter_map(|(pick, role)| role.mana.is_none().then_some(pick.slot))
             .collect();
-        line(before, t, first, &taps, &activations, None)?;
-        Some((roles, activations, taps))
+        let line = line(before, t, first, &taps, &activations, None)?;
+        Some((roles, activations, taps, line))
     };
-    let (roles, activations, mut taps) = taken(picked)?;
+    let (roles, activations, mut taps, selected) = taken(picked)?;
     let slots: Vec<_> = picked.iter().map(|pick| pick.slot).collect();
     let mut eligible = Vec::new();
     let mut extra = picked.to_vec();
@@ -377,6 +393,16 @@ pub(super) fn outlook<L: Layout>(
             eligible.push(slot);
         }
         extra.pop();
+    }
+    if due.manual_convoke {
+        let paid = selected.convoke_left.is_none();
+        return Some(Outlook {
+            eligible,
+            suggested: Vec::new(),
+            left: mana_text(selected.convoke_left.unwrap_or_default()),
+            paid,
+            run: paid.then(|| selected.run(due.purpose)),
+        });
     }
     let remaining = (roles.iter()).fold(due.need, |left, role| left.saturating_sub(role.amount));
     let line = if due.mana_pays {
@@ -456,6 +482,8 @@ struct Line {
     stood: Vec<ObjectId>,
     /// Everything the payment taps or sacrifices for mana.
     tapped: Vec<ObjectId>,
+    /// The next decision's cost if the line stopped partway through convoke.
+    convoke_left: Option<ManaCost>,
 }
 
 impl Line {
@@ -590,6 +618,7 @@ fn line<L: Layout>(
         tappers: Vec::new(),
         stood: Vec::new(),
         tapped: Vec::new(),
+        convoke_left: None,
     };
     let mut made = 0;
     loop {
@@ -621,6 +650,9 @@ fn line<L: Layout>(
         } else {
             // The picks are made: the rest is the default's, where it is wanted.
             let Some(spare) = &mut spare else {
+                if purpose == Purpose::Convoke {
+                    line.convoke_left = Some(decision.prompt.cost);
+                }
                 break;
             };
             let spared = |o: Opt<L>| {

@@ -4,10 +4,18 @@
 
 use super::Ctx;
 use super::filters::Kind;
+use crate::CounterKind;
 use crate::continuous::{Added, Duration, Governed, ManaChange, RuleChange, Tapped};
 use crate::effect::{Amount, CastFace, CastTerms, Effect, Objects, Players};
 use crate::filter::Filter;
 use crate::ids::Zone;
+
+/// What a choice from exile takes when restricted by owner and counter.
+#[must_use]
+pub fn opponents_exiled_counter_card(kind: CounterKind) -> String {
+    let name = super::words::with_article(kind.name());
+    format!("an exiled card an opponent owns with {name} counter on it")
+}
 
 impl Ctx {
     /// Wording for choosing an opponent-owned card with a counter and then playing it.
@@ -39,9 +47,8 @@ impl Ctx {
         ] = effects
             && *terms == crate::CastTerms::PLAIN.played().free()
         {
-            let name = super::words::with_article(kind.name());
             return Some(vec![
-                format!("choose an exiled card an opponent owns with {name} counter on it"),
+                format!("choose {}", opponents_exiled_counter_card(*kind)),
                 "you may play it this turn without paying its mana cost".to_owned(),
             ]);
         }

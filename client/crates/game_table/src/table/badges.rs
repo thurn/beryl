@@ -367,6 +367,10 @@ impl Badges {
             if object.zone == ZoneName::Stack && copies > 1 {
                 self.write_copies_badge(copies, corner, (card, on), &mut left, builder);
             }
+            // Exiled cards keep their counters when the pile or a chooser shows them.
+            if object.zone == ZoneName::Exile && !object.counters.is_empty() {
+                self.write_discs(object, copies, corner, (card, on), &mut left, builder);
+            }
             return None;
         }
         // Copies beneath the top card peek out of the pile but share its plaque.

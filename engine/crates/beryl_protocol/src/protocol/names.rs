@@ -200,14 +200,16 @@ pub enum Keyword {
     Flying,
     Reach,
     Vigilance,
+    Shadow,
 }
 
 impl Keyword {
-    pub const ALL: [(Keywords, Keyword); 4] = [
+    pub const ALL: [(Keywords, Keyword); 5] = [
         (Keywords::FIRST_STRIKE, Keyword::FirstStrike),
         (Keywords::FLYING, Keyword::Flying),
         (Keywords::REACH, Keyword::Reach),
         (Keywords::VIGILANCE, Keyword::Vigilance),
+        (Keywords::SHADOW, Keyword::Shadow),
     ];
 }
 

@@ -89,6 +89,10 @@ prompt-choose =
            *[other] Choose { $most }
         }
 
+# Arena: RwKoGGUmw2k 32:13.5, bJQDi6NIrZA 31:03.5, 42:14.5, 61:07.5.
+# The ability names the eligible exiled cards below Choose One.
+prompt-choose-from-exile = ({ $source }) Choose { $what }.
+
 # Arena: _IBqPx0gcag 20:12.0, 26:31.0 ("(Mockingbird) Select object to copy.").
 # Composed: the same instruction when the entering card's name is unavailable.
 prompt-enter-as-copy =

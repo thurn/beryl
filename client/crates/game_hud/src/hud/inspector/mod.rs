@@ -2,7 +2,9 @@
 
 use beryl_protocol::DecisionId;
 use beryl_protocol::prompt::{PromptView, Purpose};
-use beryl_protocol::protocol::{ObjectId, PlayerView, RefusalView, Refused, Side, ZoneName};
+use beryl_protocol::protocol::{
+    CastDuration, ObjectId, PlayerView, RefusalView, Refused, Side, ZoneName,
+};
 use game_table::table::Place;
 use game_table::words::Words;
 use game_table::{faces::FaceList, profiles::Profile};
@@ -141,7 +143,9 @@ impl StateUpdate<Inspector> for Draw<'_> {
         let mut inspected = self.view.and_then(|view| {
             state.inspected_now(self.frame, (view, self.faces), self.prompt, self.decision)
         });
-        if let Some(inspected) = &mut inspected {
+        if let Some(inspected) = &mut inspected
+            && !inspected.permission_tip
+        {
             inspected.controls = gather_controls(&mut state.controls, self.frame, self.layer);
         }
         let player = self.protected_player.filter(|_| inspected.is_none());
@@ -149,6 +153,10 @@ impl StateUpdate<Inspector> for Draw<'_> {
         state.player = player;
         if !state.refresh(inspected) && !player_changed {
             return (false, [None, None]);
+        }
+        if let Some(inspected) = state.shown().filter(|shown| shown.permission_tip) {
+            view::show_permission_tip(self.layer, self.profile, inspected, self.words);
+            return (true, [None, None]);
         }
         if let Some((inspected, mut inputs)) =
             state.shown().zip(self.view).and_then(|(inspected, view)| {
@@ -387,7 +395,8 @@ impl Inspector {
     /// (`Inspector::pinned`), or else the hovered card, at rest and not held, on the game screen
     /// or the manual table's with no sheet open, when it is one the web interface's `Controls`
     /// inspects. A card in the viewer's hand rises in the fan to be read instead, unless it is
-    /// face down or its click was just refused; a finger, which raises no card, sees it whole. A
+    /// face down or its click was just refused; a finger, which raises no card, sees it whole. An
+    /// exiled card in the fan can show a permission tip beside its raised face. A
     /// face-down card shows its face only to a viewer who knows it, whose view names it (UI
     /// Conventions, "Inspecting a face-down manual card"): one with no name has no face to find.
     fn inspected_now(
@@ -411,10 +420,20 @@ impl Inspector {
         };
         let face_down = element.state.has(StateBits::FACE_DOWN);
         let refusal = self.refusal_of(slot, decision).cloned();
+        let object = view.objects.iter().find(|object| object.slot == slot);
+        let permission_tip = zone == ZoneName::Hand
+            && pinned.is_none()
+            && refusal.is_none()
+            && !face_down
+            && object.is_some_and(|object| {
+                object.zone == ZoneName::Exile
+                    && object.exile_permission == Some(CastDuration::EndOfTurn)
+            });
         let read = match zone {
             ZoneName::Battlefield | ZoneName::Stack => true,
             ZoneName::Hand => {
-                side == Some(Side::You) && (face_down || pinned.is_some() || refusal.is_some())
+                side == Some(Side::You)
+                    && (face_down || pinned.is_some() || refusal.is_some() || permission_tip)
             }
             ZoneName::Graveyard | ZoneName::Exile | ZoneName::Library => {
                 element.state.has(StateBits::SHOWN) && !face_down
@@ -426,20 +445,37 @@ impl Inspector {
         }
         let name = frame.name(element.name);
         // The card's printing, when its object has one, has the art the table drew it with.
-        let face = (view.objects.iter())
-            .find(|object| object.slot == slot)
+        let face = object
             .and_then(|object| faces.find_object(object))
             .or_else(|| faces.find(name))?;
-        let x = element.corners.iter().map(|corner| corner.x).sum::<f32>() / f32::from(4_u8);
-        let bounds = kit_scene::hit::bounds(element);
+        let card_x =
+            || element.corners.iter().map(|corner| corner.x).sum::<f32>() / f32::from(4_u8);
+        let (x, origin, targets) = if permission_tip {
+            // Keep the side chosen when hover began. The anchor follows the card's rise
+            // without laying out the tooltip again.
+            let x = self
+                .shown
+                .as_ref()
+                .filter(|shown| shown.permission_tip && shown.slot == slot)
+                .map_or_else(card_x, |shown| shown.x);
+            (x, glam::Vec2::ZERO, Vec::new())
+        } else {
+            let bounds = kit_scene::hit::bounds(element);
+            (
+                card_x(),
+                glam::Vec2::new(bounds.x, bounds.y),
+                marked(prompt, frame),
+            )
+        };
         Some(Inspected {
             slot,
             face,
             x,
-            origin: glam::Vec2::new(bounds.x, bounds.y),
-            targets: marked(prompt, frame),
+            origin,
+            targets,
             controls: 0,
             refusal,
+            permission_tip,
         })
     }
 }

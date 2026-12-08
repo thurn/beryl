@@ -14,7 +14,7 @@
 mod taps;
 
 use beryl_engine::card::{ManaCost, Part, Purpose};
-use beryl_engine::{Decision, GameTable, Layout, SlotId as _, State};
+use beryl_engine::{Decision, GameTable, Layout, Opt, SlotId as _, State};
 use beryl_messages::Msg;
 
 use self::taps::Due;
@@ -97,6 +97,15 @@ impl Pay {
     ) -> Option<Pay> {
         let prompt = &decision.prompt;
         let d = table.d?;
+        // When a creature can pay for more than one symbol, keep the engine's separate
+        // candidate buttons so the player can choose the symbol as well as the creature.
+        if purpose == Purpose::Convoke
+            && super::held::options(d)
+                .iter()
+                .any(|opt| matches!(opt, Opt::Mana { .. } | Opt::ConvokeHybrid { .. }))
+        {
+            return None;
+        }
         let mana = table.cost();
         let (how, now) = if prompt.part == PartName::Plan {
             let plans = Plans::of(purpose, decision, mana.clone().unwrap_or_default())?;
@@ -110,6 +119,7 @@ impl Pay {
             let now = taps::outlook(table.s, table.t, d, &due, &[])?;
             (How::Taps(due), now)
         };
+        let manual_convoke = matches!(&how, How::Taps(due) if due.manual_convoke());
         Some(Pay {
             how,
             picked: Vec::new(),
@@ -117,8 +127,12 @@ impl Pay {
             now,
             cost: mana.unwrap_or_else(|| table.record.count.to_string()),
             confirm: prompt.words.confirm.clone(),
-            auto: prompt.words.auto.clone(),
-            cancel: (purpose == Purpose::Crew && decision.cancellable)
+            auto: if manual_convoke {
+                Msg::default()
+            } else {
+                prompt.words.auto.clone()
+            },
+            cancel: ((purpose == Purpose::Crew || manual_convoke) && decision.cancellable)
                 .then(|| prompt.words.cancel.clone()),
             base: (**prompt).clone(),
             choosing: None,
@@ -210,7 +224,9 @@ impl Pay {
             }
             Click::Button {
                 button: ButtonId::Auto,
-            } => (self.now.run.clone()).map_or(Clicked::Same, Clicked::Answers),
+            } if !self.auto.is_empty() => {
+                (self.now.run.clone()).map_or(Clicked::Same, Clicked::Answers)
+            }
             Click::Button {
                 button: ButtonId::Confirm,
             } if !self.confirm.is_empty() && self.now.paid => {
@@ -280,7 +296,8 @@ impl Pay {
         let confirms = !self.confirm.is_empty();
         let paid = confirms && self.now.paid;
         let ready = self.now.run.is_some();
-        let auto = labelled(ButtonId::Auto, self.auto.clone(), ready, ready && !paid);
+        let auto = (!self.auto.is_empty())
+            .then(|| labelled(ButtonId::Auto, self.auto.clone(), ready, ready && !paid));
         let confirm = confirms.then(|| {
             let selected = if view.is(Purpose::Crew) {
                 usize::try_from(self.picked_power).unwrap_or(usize::MAX)
@@ -298,7 +315,7 @@ impl Pay {
             .cancel
             .as_ref()
             .map(|label| labelled(ButtonId::Cancel, label.clone(), true, false));
-        view.buttons = [auto].into_iter().chain(cancel).chain(confirm).collect();
+        view.buttons = auto.into_iter().chain(cancel).chain(confirm).collect();
         view.body = ShapeBody::Pay {
             cost: Msg::literal(self.cost.clone()),
             left: Msg::literal(self.now.left.clone()),

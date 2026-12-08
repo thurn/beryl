@@ -1042,6 +1042,34 @@
       "clicks": ["Teferi, Hero of Dominaria"]
     },
     {
+      "name": "shadow-blockers",
+      "board": "shadow-blockers",
+      "until": "first blocker decision for seat 1"
+    },
+    {
+      "name": "void-counter-exile",
+      "board": "void-counter-exile",
+      "until": "first priority decision for seat 0 from turn 3",
+      "clicks": ["Dauthi Voidwalker", "Thundertrap Trainer", "press confirm"]
+    },
+    {
+      "name": "graveyard-delve-convoke",
+      "board": "graveyard-delve-convoke",
+      "until": "first priority decision for seat 0",
+      "where": ["castable Hogaak, Arisen Necropolis"],
+      "clicks": [
+        "Hogaak, Arisen Necropolis",
+        "Island",
+        "Plains",
+        "Swamp",
+        "Oust",
+        "Stock Up",
+        "press confirm",
+        "Blood Artist",
+        "Grizzly Bears"
+      ]
+    },
+    {
       "name": "exile-cast",
       "board": "exile-cast",
       "until": "first priority decision for seat 0",
