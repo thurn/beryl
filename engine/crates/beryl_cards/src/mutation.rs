@@ -467,10 +467,16 @@ fn check(def: &'static CardDef) -> Report {
     let written = crate::written_scenarios_for(def.name);
     let shared = crate::library::by_card();
     let generated = crate::derive::all().iter().copied();
+    // A shared scenario for a created card can exercise its creator's copy of the
+    // definition. The scenario must name the creator as part of the interaction.
     let scenarios = shared
         .chain(generated)
-        .filter(|&(card, _)| card == def.name)
-        .flat_map(|(_, cases)| cases);
+        .filter(|&(card, _)| card == def.name || def.tokens.iter().any(|token| token.name == card))
+        .flat_map(|(card, cases)| {
+            cases
+                .iter()
+                .filter(move |case| card == def.name || case.interaction.contains(&def.name))
+        });
     let mut expected = expected(written.iter().chain(scenarios).collect());
     expected.extend(witnesses.iter().map(|scenario| {
         let result = result(&CARDS, scenario)

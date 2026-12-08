@@ -1,5 +1,6 @@
 //! A generic venture chooses the dungeon it enters (CR 701.49a).
 
+use beryl_card::{Castings, FaceIx};
 use beryl_engine::state::CounterKind;
 use beryl_engine::{DecisionKind, TurnStep, Zone};
 use beryl_scenario::{Action, P0, P1, Pick, Scenario};
@@ -9,7 +10,12 @@ use crate::{names, props};
 
 const ACERERAK: &str = names::ACERERAK_THE_ARCHLICH;
 
-const CAST: Action = ME.casts(ACERERAK);
+const CAST: Action = Action::Cast {
+    player: P0,
+    card: ACERERAK,
+    face: FaceIx::FRONT,
+    costs: Castings::FREE,
+};
 
 const fn choose(name: &'static str) -> Action {
     ME.answers(DecisionKind::Mode, Pick::Named { name })
