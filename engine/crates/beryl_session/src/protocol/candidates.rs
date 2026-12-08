@@ -627,8 +627,10 @@ fn activated_cost<L: Layout>(
     let (card, face, ability) = face_ability(t, obs, slot, ability)?;
     let ability = t.def(card).face(face).ability(ability);
     let mut cost = *ability.cost();
-    cost.mana = beryl_engine::activation_mana(obs.shown(), t, obs.controller(slot), slot, ability)
-        .unwrap_or(cost.mana);
+    if let Some(player) = obs.controller_or_owner(slot) {
+        cost.mana = beryl_engine::activation_mana(obs.shown(), t, player, slot, ability)
+            .unwrap_or(cost.mana);
+    }
     Some(cost_text(&cost))
 }
 
