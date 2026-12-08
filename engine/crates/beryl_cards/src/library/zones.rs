@@ -199,23 +199,22 @@ pub const ENTERS_TAPPED: &[Scenario] = &[Scenario::new("Spara's Headquarters ent
 /// next turn begins with nothing left. Only the permanent with the ability entering triggers it.
 pub const REVOLT: &[Scenario] = &[
     Scenario::new("A fetchland sacrificed this turn turns revolt on")
-        .interaction(&[names::POLLUTED_DELTA])
+        .interaction(&[names::MISTY_RAINFOREST])
         .permanents(
             P0,
             &[
-                Permanent::new(names::POLLUTED_DELTA),
-                Permanent::new(names::FOREST),
+                Permanent::new(names::MISTY_RAINFOREST),
                 Permanent::new(names::FOREST),
                 Permanent::new(names::FOREST),
             ],
         )
         .hand(P0, &[names::SILKWEAVER_ELITE, names::FOREST])
-        .library(P0, &[names::ISLAND, names::SWAMP, names::PLAINS])
+        .library(P0, &[names::FOREST, names::ISLAND, names::PLAINS])
         .library(P1, &[names::PLAINS])
         .actions(&[
-            ME.activates(names::POLLUTED_DELTA, 0),
+            ME.activates(names::MISTY_RAINFOREST, 0),
             Resolve,
-            ME.picks_up_to(names::ISLAND),
+            ME.picks_up_to(names::FOREST),
             ME.casts(names::SILKWEAVER_ELITE),
             Resolve,
             Resolve,
@@ -238,6 +237,31 @@ pub const REVOLT: &[Scenario] = &[
             stack(0),
             ME.controls(names::SILKWEAVER_ELITE, 1),
             ME.has_cards(Zone::Hand, 0),
+        ]),
+    Scenario::new("Returning your own creature to hand turns revolt on")
+        .interaction(&[names::UNSUMMON, names::SNAPCASTER_MAGE])
+        .battlefield(
+            P0,
+            &[
+                names::ISLAND,
+                names::FOREST,
+                names::FOREST,
+                names::FOREST,
+                names::SNAPCASTER_MAGE,
+            ],
+        )
+        .battlefield(P1, &[crate::props::VANILLA.card])
+        .hand(P0, &[names::UNSUMMON, names::SILKWEAVER_ELITE])
+        .library(P0, &[names::ISLAND, names::PLAINS])
+        .actions(&[
+            ME.casts(names::UNSUMMON),
+            ME.targets(names::SNAPCASTER_MAGE),
+            Resolve,
+            ME.casts(names::SILKWEAVER_ELITE),
+            Resolve,
+            Resolve,
+            ME.has(Zone::Hand, names::SNAPCASTER_MAGE, 1),
+            ME.has_cards(Zone::Hand, 2),
         ]),
     Scenario::new("An opponent's permanent leaving does not turn on your revolt")
         .interaction(&[names::UNSUMMON])

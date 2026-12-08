@@ -594,6 +594,17 @@ pub const CONDITIONAL_MODES: &[Scenario] = &[
 /// X = 1 spends 2 mana ({1}{U}) and may enter as a copy of a mana-value-2 creature, while
 /// Mockingbird cast with X = 0 spends 1 mana ({U}) and cannot.
 pub const MANA_SPENT: &[Scenario] = &[
+    Scenario::new("Mockingbird cast for one mana can copy Elite Vanguard")
+        .interaction(&[names::ELITE_VANGUARD])
+        .hand(P0, &[names::MOCKINGBIRD])
+        .battlefield(P0, &[names::ISLAND])
+        .battlefield(P1, &[names::ELITE_VANGUARD, props::VANILLA.card])
+        .actions(&[
+            ME.casts(names::MOCKINGBIRD),
+            Resolve,
+            ME.picks_up_to(names::ELITE_VANGUARD),
+            ME.controls(names::ELITE_VANGUARD, 1),
+        ]),
     Scenario::new("Mockingbird cast for 2 mana enters as a copy of a mana-value-2 creature")
         .hand(P0, &[names::MOCKINGBIRD])
         .battlefield(P0, &[names::ISLAND, names::ISLAND])

@@ -75,3 +75,37 @@ fn an_outgrown_family_rollout_pairs_the_full_large_replay() {
     assert_eq!(measured as u64, p.paired * 4);
     assert_eq!(roll_paired(&w), p);
 }
+
+/// A full corpus can still miss the mechanic if Mockingbird has nothing to copy or
+/// Silkweaver Elite always enters with revolt off. Check coverage inside the counted steps.
+#[cfg(debug_assertions)]
+#[test]
+fn paired_transitions_exercise_mana_spent_and_revolt() {
+    use beryl_engine::{coverage, table::Capability};
+
+    for (family, card, capability) in [
+        ("mana-spent", names::MOCKINGBIRD, Capability::ManaSpent),
+        (
+            "revolt",
+            names::SILKWEAVER_ELITE,
+            Capability::LeftBattlefield,
+        ),
+    ] {
+        let workload = FamilyWorkload::new(family);
+        assert!(workload.table.can(capability), "{family}");
+        assert!(!workload.control_table.can(capability), "{family}");
+        let ability =
+            coverage::address(&beryl_cards::CARDS.get(card).unwrap().front().abilities[0]);
+        let mut exercised = 0;
+        roll_paired_with_measurement(&workload, |side, collecting| {
+            if collecting {
+                coverage::start();
+            } else if coverage::take().contains(&ability) {
+                assert_eq!(side, TransitionSide::Present, "control exercised {card}");
+                exercised += 1;
+            }
+        });
+        assert!(exercised > 0, "no paired transition exercised {card}");
+        eprintln!("{family}: {exercised} paired transitions exercised {card}");
+    }
+}
