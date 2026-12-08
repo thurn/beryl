@@ -1160,8 +1160,18 @@ def test_shared_scenario_is_unsupported() -> None:
     assert skipped[0]["reason"] == "no oracle plays a shared library"
 
 
-def test_filter_payment_keeps_prerequisite_taps_in_trace_order() -> None:
+@pytest.mark.parametrize(
+    ("cost", "production", "made", "symbols"),
+    [
+        ("{W/U}", "{W}{W}, {W}{U}, or {U}{U}", (("White", 1), ("Blue", 1)), "W U"),
+        ("{1}", "{B} for each Swamp you control", (("Black", 4),), "B B B B"),
+    ],
+)
+def test_priced_payment_keeps_prerequisite_taps_in_trace_order(
+    cost: str, production: str, made: tuple[tuple[str, int], ...], symbols: str
+) -> None:
     tap = [{"action": "Tap", "of": "This"}]
+    selector = f"{cost}, {{T}}: Add {production}"
     cards = Cards(
         {
             "Filter": {
@@ -1176,7 +1186,7 @@ def test_filter_payment_keeps_prerequisite_taps_in_trace_order() -> None:
                             },
                             {
                                 "kind": "Mana",
-                                "cost": {"mana": "{W/U}", "parts": tap},
+                                "cost": {"mana": cost, "parts": tap},
                                 "produces": {"colors": [], "amount": 0},
                             },
                         ],
@@ -1198,7 +1208,7 @@ def test_filter_payment_keeps_prerequisite_taps_in_trace_order() -> None:
                 ],
             },
         },
-        {"Filter": "{T}: Add {C}.\n{W/U}, {T}: Add {W}{W}, {W}{U}, or {U}{U}."},
+        {"Filter": f"{{T}}: Add {{C}}.\n{selector}."},
     )
     cast: Json = {"action": "Cast", "player": 0, "card": "Spell", "costs": 0}
     actions: list[Json] = [cast, {"action": "Resolve"}]
@@ -1215,20 +1225,16 @@ def test_filter_payment_keeps_prerequisite_taps_in_trace_order() -> None:
                     "amount": 1,
                     "restricted": False,
                 },
-                {
-                    "source": "Filter",
-                    "tap": 1,
-                    "color": "White",
-                    "amount": 1,
-                    "restricted": False,
-                },
-                {
-                    "source": "Filter",
-                    "tap": 1,
-                    "color": "Blue",
-                    "amount": 1,
-                    "restricted": False,
-                },
+                *[
+                    {
+                        "source": "Filter",
+                        "tap": 1,
+                        "color": color,
+                        "amount": amount,
+                        "restricted": False,
+                    }
+                    for color, amount in made
+                ],
                 {
                     "source": "Filter",
                     "tap": 2,
@@ -1243,8 +1249,8 @@ def test_filter_payment_keeps_prerequisite_taps_in_trace_order() -> None:
         {"card": "Prerequisite", "color": "W", "restricted": False},
         {
             "card": "Filter",
-            "ability": "{W/U}, {T}: Add {W}{W}, {W}{U}, or {U}{U}",
-            "colors": "W U",
+            "ability": selector,
+            "colors": symbols,
             "spent": [1, 0, 0, 0, 0, 0],
         },
         {"card": "Filter", "color": "C", "restricted": False},

@@ -20,6 +20,8 @@ SYMBOLS: dict[str, str] = {
     "Colorless": "{C}",
 }
 
+COUNTED_MANA: re.Pattern[str] = re.compile(r"(\{[WUBRGC]\}) for each .+")
+
 
 def tap_text(ability: Json) -> str | None:
     """The text of a mana ability that costs only tapping its source and makes one kind of
@@ -102,7 +104,12 @@ def priced_made_text(
         if text is None:
             continue
         production = text.partition(": Add ")[2]
-        if production == "one mana of any color":
+        counted = COUNTED_MANA.fullmatch(production)
+        if counted:
+            # The oracle calculates the amount when the ability resolves.
+            if set(symbols) == {counted[1]}:
+                matches.append(text)
+        elif production == "one mana of any color":
             if len(symbols) == 1 and symbols[0] != "{C}":
                 matches.append(text)
         else:
