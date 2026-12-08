@@ -143,22 +143,25 @@ active finger at a time.
 
 ## Hosts
 
-`beryl_host` supplies window, input, asset and timing support. The `beryl_3d`
-app connects it to the session and platform services.
-
-- **Desktop.** `winit` translates window events. On macOS a display link
-  schedules drawing, and the app's fullscreen mode uses a composed window that
-  covers the display. Display changes update the surface and the client's
-  logical size and scale.
-- **Controllers (desktop only).** On macOS and Windows, `beryl_host::gamepad`
-  reads controllers on a dedicated thread via `gilrs` (Linux has no controller
-  source, and phone hosts do not read controllers). It translates d-pad presses
-  and left-stick deflections—using the dead zone, hysteresis, and repeat timing
-  from `data/client/input.json`—into direction events, turns right-stick
-  deflections into scroll events, and forwards raw button events (`PadEvent`) to
-  the client, which maps them through the player's bindings. Disconnecting a
-  controller or losing window focus releases any held inputs while leaving a
-  picked-up object picked up so play can continue with keyboard or mouse.
+- **Installed desktop.** `beryl_desktop` owns the `winit` window, input, frame
+  scheduling and platform requests such as clipboard access. It loads
+  `beryl_client` as a dynamic library. The library owns the session, renderer,
+  settings, audio and updater. It reads the card store and audio from the loaded
+  version's folder. On macOS the host passes its `CAMetalLayer` to each library
+  so the same layer can survive a swap.
+- **Developer desktop.** `just client app` uses the statically linked `beryl`
+  binary, which uses `beryl_host`'s winit host when windowed. Both desktop hosts
+  use a display link on macOS and a composed window for fullscreen. Display
+  changes update the rendering surface and the client's logical size and scale.
+- **Controllers (desktop only).** On macOS and Windows, each desktop host reads
+  controllers on a dedicated thread via `gilrs`. The host translates d-pad
+  presses and left-stick deflections into direction events using the dead zone,
+  hysteresis and repeat timing from `data/client/input.json`. It turns
+  right-stick deflections into scroll events, and forwards raw button events
+  (`PadEvent`) to the client, which maps them through the player's bindings.
+  Disconnecting a controller or losing window focus releases any held inputs
+  while leaving a picked-up object picked up so play can continue with keyboard
+  or mouse.
 - **iOS.** The Swift host owns its Metal view, `CADisplayLink`, touches and
   native platform requests.
 - **Android.** The Kotlin host owns the `SurfaceView`, `Choreographer`, touches
@@ -167,25 +170,24 @@ app connects it to the session and platform services.
 - **Windowless.** Text inspection can drive the client without a GPU. Offscreen
   capture uses the renderer and the asset path used by the app.
 
-`just dev`, `just bundle` and `just smoke` build the desktop client. The bundle
-includes the icon and audio on macOS and an `audio/` directory beside the
-executable on Windows. The macOS icon lives under `beryl_3d/macos/`.
+`just dev` runs the developer app. `just bundle` packages the installed app, and
+`just smoke` checks desktop startup without opening a window.
 
-The phone projects live under `beryl_3d/ios/` and `beryl_3d/android/`. Both use
-the app identifier `ca.thurn.beryl3d`. The Android project includes the Gradle
-wrapper. Use `just ios` and `just android` to launch in a simulator or emulator.
-`just b3d ios-build` and `just b3d android-build` build packages without
-launching them. For Android builds on Windows, set `JAVA_HOME` to JDK 21 and
-install the Android command-line tools under
-`%LOCALAPPDATA%\Android\sdk\cmdline-tools\latest` or the equivalent under
-`ANDROID_HOME` before running `just mobile-setup`.
+The phone projects live in `ios/` and `android/` under
+`client/crates/beryl_client/`. Both use the app identifier `ca.thurn.beryl`. The
+Android project includes the Gradle wrapper. Use `just ios` and `just android`
+to launch in a simulator or emulator. `just client ios-build` and
+`just client android-build` build packages without launching them. For Android
+builds on Windows, set `JAVA_HOME` to JDK 21 and install the Android
+command-line tools under `%LOCALAPPDATA%\Android\sdk\cmdline-tools\latest` or
+the equivalent under `ANDROID_HOME` before running `just mobile-setup`.
 
-The phone hosts call the Rust app through the C ABI in `beryl_3d/src/ffi`. The
-boundary carries surface state, logical size and safe insets, time, gestures and
-lifecycle events. The hosts poll for requests such as text input, haptics,
-opening links and sharing files. A phone uses a native text field over the
-position of the focused element so the platform can supply the keyboard and text
-editing.
+The installed desktop host and phone hosts use the C interface in
+[`beryl_client.h`](../client/crates/beryl_client/include/beryl_client.h). It
+carries surfaces, logical size and safe insets, time, input and lifecycle
+events. Hosts poll for platform requests. On phones these include text input,
+haptics, opening links and sharing files. A phone uses a native text field over
+the focused element so the platform can supply the keyboard and text editing.
 
 Frame pacing compares presentation gaps with the rate the host asked for
 (`client/crates/beryl_host/src/rate.rs`). A late frame counts toward a step down
@@ -209,6 +211,89 @@ gaps.
 **Low memory.** The client drops the full-size face cache and the renderer
 releases its full-size texture array. Board-size faces can still be drawn, and
 the array is recreated when a full-size face is uploaded again.
+
+## Updates
+
+### Host interface
+
+The installed desktop host calls `beryl_interface_version` before resolving the
+rest of the library's functions. It returns the major in the upper 16 bits and
+the minor in the lower 16 bits. The host requires a matching major and accepts
+higher or lower minors. Each minor can add functions, and the host checks
+whether those symbols are present before using them. Changing fixed structure
+layouts or existing function signatures, or removing functions, requires a new
+major. `BerylConfig` can grow at the end in the same version. Its `size` tells
+the library how much it can read, and absent trailing fields read as zero. Only
+the C interface crosses between host and library. Each side owns its Rust
+values, allocations and statics. The library catches panics at the boundary and
+marks the client as failed.
+
+### Versions on disk
+
+The per-user data folder holds `update/`. Each `versions/<sha>/` directory holds
+a library, its assets, `manifest.json` and `manifest.sig`. The updater assembles
+it from files in `store/<sha256>` and can resume partial downloads in
+`staging/<sha256>.part`. The host and library share `beryl_update` for the disk
+format and verification. The host uses it with the downloader disabled.
+
+`current.json` records `current`, `previous`, the `pending` trial, the `bad`
+list, the release `serial` and the update `channel`. It also records the latest
+`accepted` manifest so the updater can resume its download and refuse older
+releases even after a fallback. Writers take a shared writer lock, replace the
+file atomically and preserve fields they do not recognize. The installed app
+carries a seed version for a fresh install or recovery. The host also selects
+the seed when the current version is missing or incompatible, or the seed has a
+newer serial.
+
+### Signed manifests
+
+The library polls at startup and every 30 minutes when built with an update
+origin and verification keys. It fetches `/channel/<channel>/<platform>.json`
+and its detached `.sig` over HTTPS, and fetches each file from
+`/files/<sha256>`. The default channel is `public`, and `current.json` can
+select `canary`. The manifest gives the build commit, release serial, platform,
+interface and save format, revoked commits, and each file's relative path, size,
+SHA-256 and group. The updater verifies the Ed25519 minisign signature with its
+compiled public keys and checks the file sizes and hashes. Base files must be
+ready before a swap. Optional language assets can arrive later. A rollback uses
+a higher release serial naming an older commit. Before loading any downloaded
+library, the host independently verifies the signature, platform, interface
+major, directory commit, base files and path containment.
+
+### Swapping and recovery
+
+The library checks for a ready version when a match returns to Start and every
+ten seconds while Start is idle. It requests `SWAP` only with no open sheet,
+game in progress, connected manual table or pending quit. A ready replacement
+for a revoked version can swap at the first safe frame. A manual-table version
+mismatch triggers an immediate update check and also allows a swap from the
+disconnected lobby under the same conditions.
+
+Between frames, the host captures the handoff and writes `pending`. Once that
+write succeeds, it closes the old client, advances the wake generation, loads
+the replacement from its own path and attaches it to the same window. The last
+frame stays on screen until the replacement draws. After ten seconds of drawing
+without failure, it makes the trial version `current`, records the old version
+as `previous` if eligible, and clears `pending`. The host keeps every library it
+has used mapped until the process exits. `RELOAD` after GPU loss restarts the
+running library so the game can resume from its saved replay.
+
+The handoff is a UTF-8 JSON object from `beryl_client_handoff`. The host passes
+the bytes unchanged to the new library in `BerylConfig`. It carries screen and
+Start form state, keyboard focus, graphics tier, and the music track and
+position. After a manual-table version mismatch it can also carry the invite
+and, for a guest, the player name so the replacement can reopen or rejoin the
+table. Readers ignore unknown fields and use defaults for absent fields.
+
+If a trial fails to load, start or draw, the host adds the target to `bad`,
+clears `pending` and tries the prior running version, then the recorded
+`previous` version, then the seed. The next launch treats a leftover `pending`
+as a failed trial. The launch guard separately records early unclean exits in
+`launches.json`. After three consecutive unclean exits in the first minute of
+launch, it tries `previous` if usable, and after six it uses the seed. A clean
+quit or surviving the first minute resets this count. Locally bad or revoked
+commits are skipped, with the installed seed available as the last resort. Older
+libraries leave saves from newer formats on disk.
 
 ## The table
 
@@ -543,6 +628,13 @@ Search threads can use every core at default priority, with the frame thread at
 a higher priority where supported. Asset, audio and frame-log work use separate
 threads so their I/O and decoding stay off the presentation path.
 `beryl_host::threads` maps the scheduling classes to the platform's APIs.
+
+The installed host calls the C interface on the main thread. Worker threads can
+call the wake callback, which schedules main-thread work. During a swap,
+`beryl_client_close` disables callbacks, stops and joins the library's workers
+and updater, and releases the old client and rendering resources. The host
+ignores wake events tagged with an earlier generation. `beryl_threads_running`
+counts the library's registered threads.
 
 A test that must repeat a run exactly uses `beryl_client::sync::SyncSession` in
 place of the session thread. It handles every session command as the app does,
