@@ -107,8 +107,8 @@ impl<L: Layout> Scene<'_, L> {
             Condition::AttackedThisTurn(players) => self.every(players, |s, p| {
                 !s.counted(Count::AttackersDeclared, p).is_zero()
             }),
-            // See CR 119.3: whether each of the players lost life this turn, counted in a game
-            // with a card that asks (`vellum_kernel`'s `Capability::LifeLost`).
+            // See CR 119.3: whether each player gained or lost life this turn, tracked in a
+            // game with a card that asks (`Capability::LifeGained` or `Capability::LifeLost`).
             Condition::GainedLifeThisTurn(players) => {
                 self.every(players, |s, p| s.turn_flagged(TurnFlag::LifeGained, p))
             }

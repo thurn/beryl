@@ -180,7 +180,7 @@ fn refresh_before_triggers<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
 ) -> Result<(), Full> {
-    layers::refresh(s, t, sink)?;
+    layers::refresh_stale(s, t, sink)?;
     crate::game::designations::check_permanents(s, t, sink)
 }
 
@@ -533,7 +533,8 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
     if arrived.len() > 1 {
         layers::refresh(s, t, sink)?;
         crate::continuous::arrival_timestamps::order(s, t, arrived.as_slice())?;
-        refresh_before_triggers(s, t, sink)?;
+        layers::refresh(s, t, sink)?;
+        crate::game::designations::check_permanents(s, t, sink)?;
     } else if s.is_derived_stale() {
         refresh_before_triggers(s, t, sink)?;
     }

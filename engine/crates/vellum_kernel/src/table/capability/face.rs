@@ -214,7 +214,10 @@ impl Capability {
             }
             if matches!(
                 a.designation(),
-                Designation::LevelUp(_) | Designation::AtLevel(_) | Designation::Solved
+                Designation::LevelUp(_)
+                    | Designation::AtLevel(_)
+                    | Designation::ToSolve
+                    | Designation::Solved
             ) {
                 found |= Capability::DesignatedAbilities.bit();
             }

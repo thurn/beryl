@@ -389,7 +389,7 @@ pub enum Capability {
     /// so each search for mana sources asks which permanents it stops. Its test is folded into
     /// the one a search makes already, so a game without such a card asks nothing more.
     ManaLocks,
-    /// An ability depends on its permanent's Class level or solved designation.
+    /// An ability changes or reads a permanent's Class level or solved designation.
     DesignatedAbilities,
     /// Any card reads how many spells were cast this turn or whether a spell was cast.
     TracksSpellCasts,

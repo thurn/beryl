@@ -14,7 +14,7 @@
 //! Implements: CR 608.2b, CR 608.2m, CR 608.2n, CR 608.3, CR 702.102d, CR 702.109
 
 use crate::bitboard::Bitboard;
-use vellum_card::{Keywords, definition::Shape};
+use vellum_card::definition::Shape;
 
 use crate::card::{Ability, AbilityKind, CastingOption, Face, FaceIx, Stop};
 use crate::casting;
@@ -36,6 +36,8 @@ use crate::state::{
 use crate::table::{Capability, GameTable};
 use crate::{interpret, replacement};
 use vellum_kernel::stacks::TriggerBatch as _;
+
+mod designations;
 
 /// Resolves the top of the stack, or continues a paused resolution with its record.
 ///
@@ -583,21 +585,10 @@ fn body<L: Layout>(
     } else if ability.is_some_and(|b| condition_fails(s, t, &entry, b)) {
         // Removed from the stack; it does nothing.
     } else {
-        if let Some(spell) = spell
-            && t.can(Capability::Ascend)
-            && face.is_instant_or_sorcery()
-            && s.keywords(t, spell.slot).contains(Keywords::ASCEND)
-        {
-            crate::game::designations::check_spell_ascend(s, t, sink, entry.controller())?;
+        if t.can_either(Capability::Ascend, Capability::DesignatedAbilities) {
+            designations::before_instructions(s, t, sink, &entry, face, ability)?;
         }
         if let Some(ability) = ability {
-            let designation = ability.designation();
-            if matches!(
-                designation,
-                vellum_card::Designation::LevelUp(_) | vellum_card::Designation::ToSolve
-            ) {
-                crate::objects::designation::resolve(s, t, sink, entry.source(), designation)?;
-            }
             let answers = answers.as_mut().map(|a| &mut **a as &mut dyn Answers<L>);
             let mut resolution = Resolution::new(entry, ability, legal, answers);
             resolution.damage_shares = shares;

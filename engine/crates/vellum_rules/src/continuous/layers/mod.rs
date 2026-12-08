@@ -175,10 +175,21 @@ struct Begun<L: Layout> {
 /// must.
 pub fn refresh<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) -> Result<(), Full> {
     if s.is_derived_stale() {
-        sink.work.layer_recomputes += 1;
-        return recompute(s, t, &mut sink.work.dependency_trials);
+        return refresh_stale(s, t, sink);
     }
     Ok(())
+}
+
+/// Refreshes the layers after the caller has checked that the results are stale.
+#[inline]
+pub(crate) fn refresh_stale<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+) -> Result<(), Full> {
+    debug_assert!(s.is_derived_stale());
+    sink.work.layer_recomputes += 1;
+    recompute(s, t, &mut sink.work.dependency_trials)
 }
 
 /// [`refresh`], for a tool that changed a state through the board door
