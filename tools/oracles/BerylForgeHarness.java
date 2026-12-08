@@ -1062,6 +1062,10 @@ public final class BerylForgeHarness {
                     continue;
                 }
                 sa.setActivatingPlayer(player);
+                if (step.has("priced_mana")) {
+                    ((ScriptedController) player.getController())
+                            .floatTaps(sa, step.getAsJsonArray("taps"), true);
+                }
                 if (!ComputerUtil.playNoStack(player, sa, game, true)) {
                     throw new StepFailed("Forge could not activate " + sa);
                 }
@@ -1828,6 +1832,10 @@ public final class BerylForgeHarness {
         void floatTaps(SpellAbility paying) {
             JsonArray names = run.taps;
             run.taps = null;
+            floatTaps(paying, names, false);
+        }
+
+        void floatTaps(SpellAbility paying, JsonArray names, boolean ordered) {
             if (names == null) {
                 return;
             }
@@ -1853,11 +1861,20 @@ public final class BerylForgeHarness {
                 }
             }
             String modeMana = run.modeMana(player, paying);
-            sources.sort(java.util.Comparator.comparingInt(card -> manaOptions(card).size()));
+            if (!ordered && made.values().stream().noneMatch(tap -> tap.has("ability"))) {
+                sources.sort(java.util.Comparator.comparingInt(card -> manaOptions(card).size()));
+            }
             for (Card card : sources) {
-                List<Map.Entry<SpellAbility, String>> options = manaOptions(card);
-                Map.Entry<SpellAbility, String> pick = options.get(0);
                 JsonObject recorded = made.get(card);
+                if (recorded != null && recorded.has("ability")) {
+                    floatPricedTap(card, recorded);
+                    continue;
+                }
+                List<Map.Entry<SpellAbility, String>> options = manaOptions(card);
+                if (options.isEmpty()) {
+                    throw new StepFailed("Forge has no free mana ability on " + card);
+                }
+                Map.Entry<SpellAbility, String> pick = options.get(0);
                 boolean printedTap = recorded != null && recorded.has("printed_tap");
                 if (printedTap) {
                     // Replay the printed ability. Forge applies the live mana replacement.
@@ -1922,10 +1939,30 @@ public final class BerylForgeHarness {
             throw new StepFailed("Forge's " + card + " has no mana ability that makes " + made);
         }
 
+        /** Activates a filter using mana floated by the preceding taps in the trace. */
+        void floatPricedTap(Card card, JsonObject recorded) {
+            String selector = recorded.get("ability").getAsString();
+            SpellAbility mana = card.getManaAbilities().stream()
+                    .filter(ability -> ability.toString().contains(selector))
+                    .findFirst()
+                    .orElseThrow(() -> new StepFailed("Forge has no " + selector + " on " + card));
+            mana.setActivatingPlayer(player);
+            forge.game.spellability.AbilityManaPart part = mana.getManaPart();
+            if (part.isComboMana() || part.isAnyMana()) {
+                part.setExpressChoice(recorded.get("colors").getAsString());
+            }
+            if (!ComputerUtil.playNoStack(player, mana, getGame(), true)) {
+                throw new StepFailed("Forge could not activate " + mana + " after its prerequisite taps");
+            }
+        }
+
         /** Each mana ability of `card` with each color it can make, as a short color name. */
         static List<Map.Entry<SpellAbility, String>> manaOptions(Card card) {
             List<Map.Entry<SpellAbility, String>> options = new ArrayList<>();
             for (SpellAbility mana : card.getManaAbilities()) {
+                if (!mana.getPayCosts().getTotalMana().isZero()) {
+                    continue;
+                }
                 forge.game.spellability.AbilityManaPart part = mana.getManaPart();
                 if (part.isComboMana()) {
                     for (String color : part.getComboColors(mana).split(" ")) {

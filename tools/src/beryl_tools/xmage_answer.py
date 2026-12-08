@@ -25,10 +25,32 @@ from .xmage_java import (
     return_cost_choice,
     trigger_order_choice,
 )
+from .xmage_payment import split_mana_ability
 from .xmage_trace import ObjectPayment, Position, TAPPED_FOR_A_SPELL
 
 if TYPE_CHECKING:
     from .xmage import Exporter
+
+
+def split_mana_choice(exporter: Exporter, text: str) -> str:
+    """Use explicit color answers to select XMage's corresponding fixed ability."""
+    colors: list[str] = []
+    for action, position in zip(
+        exporter.actions[exporter.index + 1 :],
+        exporter.trace[exporter.index + 1 :],
+    ):
+        if position.purpose == "payment-plan":
+            continue
+        if position.purpose != "mana-color" or action["action"] != "Answer":
+            break
+        pick = cast(Json, action["pick"])
+        if pick["pick"] != "Number":
+            raise Unsupported("a mana color choice without a color number")
+        colors.append(COLORS[cast(int, pick["n"])])
+        exporter.taken.add(id(action))
+    if not colors:
+        raise Unsupported("a split mana ability without recorded color choices")
+    return split_mana_ability(text, colors)
 
 
 @dataclass
@@ -333,7 +355,9 @@ def queue_answer(
         action.get("purpose", p.purpose) in ("color", "mana-color") and what == "Number"
     ):
         color = cast(int, pick["n"])
-        if p.mana_choices_remaining is None:
+        if p.purpose == "mana-color" and p.mana_choices_remaining is None:
+            exporter.emit(f"setManaColorChoice({who}, {color});")
+        elif p.mana_choices_remaining is None:
             # XMage names an ordinary color choice; Beryl numbers it as CR 105.1 does.
             exporter.emit(f"setChoice({who}, {java_string(COLORS[color])});")
         elif p.mana_choices_remaining == 1 and not exporter.mana_distribution:

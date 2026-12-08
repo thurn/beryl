@@ -8,6 +8,7 @@ from typing import cast
 from .card_facts import (
     Cards,
     made_by,
+    made_for_taps,
     payment_position,
     printed_mode,
     SYMBOLS,
@@ -184,29 +185,26 @@ def taps(
         name = pick.get("card")
         if isinstance(name, str) and name in found:
             found.remove(name)
-    if any(
-        name not in cards.modal_back
-        and any(
-            a["kind"] == "Mana"
-            and bool(cast(JsonObject, a.get("cost", {})).get("mana"))
-            for a in cards.abilities(name)
-        )
-        for name in found
-    ):
-        raise Unsupported(
-            "a payment activating a priced mana ability, which Forge's auto-tapper cannot solve"
-        )
-    mana = cast(list[JsonObject], trace[at].get("mana", []))[:]
+    mana = cast(list[JsonObject], trace[at].get("mana", []))
     land_types_change = cards.change_land_types()
     tapped: list[str | JsonObject] = []
-    for name in found:
+    for name, produced in zip(found, made_for_taps(found, mana), strict=True):
+        selector = cards.priced_made_text(name, produced)
+        if selector is not None:
+            colors = " ".join(
+                SYMBOLS[cast(str, m["color"])].strip("{}")
+                for m in produced
+                for _ in range(cast(int, m.get("amount", 1)))
+            )
+            tapped.append({"card": name, "ability": selector, "colors": colors})
+            continue
         if cards.restricted_mana(name):
-            made = made_by(name, mana)
+            made = made_by(name, produced)
             color = SYMBOLS[cast(str, made["color"])].strip("{}")
             tapped.append(
                 {"card": name, "color": color, "restricted": made["restricted"]}
             )
-        elif cards.mana_choice(name) and (tap := recorded_tap(cards, name, mana)):
+        elif cards.mana_choice(name) and (tap := recorded_tap(cards, name, produced)):
             tapped.append(tap)
         elif name in lands and cards.replaced_mana_source_text(name) is not None:
             tapped.append({"card": name, "printed_tap": True})
