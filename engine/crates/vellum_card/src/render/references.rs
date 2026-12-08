@@ -183,19 +183,7 @@ impl Ctx {
                 zone,
                 players,
                 filter,
-            } => {
-                let owner = self.possessive(*players);
-                if filter == Filter::Any {
-                    format!("{owner} {}", zone_name(zone))
-                } else {
-                    let noun = self.noun(filter, Kind::Card(None));
-                    format!(
-                        "{} in {owner} {}",
-                        noun.plural(Kind::Card(None)),
-                        zone_name(zone)
-                    )
-                }
-            }
+            } => self.objects_in_zone(zone, *players, filter),
             Objects::CardsIn { players, zones } => {
                 let owner = self.possessive(*players);
                 let names: Vec<String> = zones.iter().map(|&z| zone_name(z).to_owned()).collect();
@@ -223,6 +211,18 @@ impl Ctx {
                 format!("{} other than {}", self.objects(*objects), self.this)
             }
         }
+    }
+
+    /// A player's whole zone or the matching cards in it.
+    fn objects_in_zone(&mut self, zone: Zone, players: Players, filter: Filter) -> String {
+        let owner = self.possessive(players);
+        let zone = zone_name(zone);
+        if filter == Filter::Any {
+            return format!("{owner} {zone}");
+        }
+        let kind = Kind::Card(None);
+        let cards = self.noun(filter, kind).plural(kind);
+        format!("{cards} in {owner} {zone}")
     }
 
     /// One of the objects, with its article: "a card exiled with this artifact".
