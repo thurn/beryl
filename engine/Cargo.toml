@@ -125,6 +125,11 @@ opt-level = 1
 [profile.test.package.beryl_search_frozen]
 opt-level = 1
 
+# Fewer codegen units cut compile CPU across the table session's test binaries and
+# keep line tables for backtraces.
+[profile.test.package.beryl_table_session]
+codegen-units = 16
+
 [patch.crates-io]
 # iOS needs netwatch's fix for the routing constants libc exposes only on
 # macOS. Remove this patch once a published netwatch release includes it.

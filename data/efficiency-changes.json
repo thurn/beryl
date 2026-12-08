@@ -1850,5 +1850,10 @@
     "label": "Ignite stops historical culprit searches when the hub retires their assignment. One macOS autoplay search kept a landing tree and queued six tip cores after its repair had landed, alongside verification of a tip that already contained the fix.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Compiling beryl_table_session with 16 codegen units in the engine test profile kept line tables and all 86 checks. On Cygnus, median package-only cold build plus test execution fell from 96.19 to 84.10 CPU-seconds, and median warm edit build plus execution fell from 32.09 to 29.43 CPU-seconds.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]
