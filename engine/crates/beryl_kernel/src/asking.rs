@@ -77,9 +77,10 @@ impl<L: Layout> Asking<L> {
         Some(Choice(answer.into()))
     }
 
-    /// Reads one range answer. A Small count fits a single record entry.
-    pub fn recorded_number(&mut self) -> Option<Choice> {
-        if size_of::<L::Index>() == 1 {
+    /// Reads one range answer. Its maximum selects the encoding, so a paused run
+    /// reads the same record after the state widens.
+    pub fn recorded_number(&mut self, max: L::Count) -> Option<Choice> {
+        if max <= L::Count::from(u8::MAX) {
             return self
                 .recorded()
                 .map(|choice| Choice::Number(u64::from(choice.index())));

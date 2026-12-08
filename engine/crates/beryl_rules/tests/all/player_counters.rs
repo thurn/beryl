@@ -213,6 +213,10 @@ static ENERGY_FIELD: CardDef = CardDef {
                 may_pay_any_counters(Players::You, ENERGY),
                 SWEEP,
             ])),
+            Ability::activated(Cost::NONE).effect(&sequence(&[
+                may_pay_any_counters(Players::You, ENERGY),
+                may_pay_any_counters(Players::You, ENERGY),
+            ])),
         ],
         ..Face::EMPTY
     }],
@@ -378,6 +382,30 @@ fn variable_energy_payment_uses_the_exact_balance_and_answer() {
         apply(&mut state, &game.t, &mut scratch, &mut Replay, answer);
         assert_eq!(state.player_counters_of(game.me, ENERGY), balance - paid);
     }
+}
+
+#[test]
+fn a_recorded_range_answer_survives_widening_during_resolution() {
+    use crate::facade::{Replay, Scratch, apply};
+
+    let (mut game, field, _) = sweep_game();
+    game.s.add_player_counters(game.me, ENERGY, 129).unwrap();
+    activate(&mut game, field, 3);
+    game.choose(Choice::Number(70));
+
+    let payment = game.current();
+    assert_eq!(payment.prompt.purpose, Purpose::PayAnyCounters);
+    assert_eq!(payment.prompt.count, 59);
+    let mut state = game.s.widen();
+    apply(
+        &mut state,
+        &game.t,
+        &mut Scratch::new(),
+        &mut Replay,
+        Choice(3),
+    );
+    assert_eq!(state.player_counters_of(game.me, ENERGY), 56);
+    assert!(state.stack().is_empty());
 }
 
 const ALL_LEFT: [bool; 5] = [true; 5];

@@ -6,7 +6,9 @@
 
 use crate::card::{Ability, AbilityKind, CastingIx, FilterIx, ManaColor, Stop, Words};
 use crate::casting;
-use crate::decision::{Answers, Choice, Decision, DecisionKind, Opt, Outcome, StallReason};
+use crate::decision::{
+    Answers, Candidates, Choice, Decision, DecisionKind, Opt, Outcome, StallReason,
+};
 use crate::filter::Filter;
 use crate::fixed::Full;
 use crate::game::Game;
@@ -225,7 +227,10 @@ impl<'a, L: Layout> Resolution<'a, L> {
         if game.state.outcome().is_some() {
             return Err(Stop::Pause);
         }
-        if let Some(choice) = game.sink.asking.recorded_number() {
+        let Candidates::NumberRange(max) = d.candidates else {
+            unreachable!("a range answer belongs to a numeric range");
+        };
+        if let Some(choice) = game.sink.asking.recorded_number(max) {
             return Ok(choice);
         }
         self.ask::<true>(game, d)
@@ -353,15 +358,12 @@ pub(crate) fn record_choice<L: Layout>(
     choice: Choice,
     hidden: bool,
 ) -> Result<(), Full> {
-    if matches!(
-        question.candidates,
-        crate::decision::Candidates::NumberRange(_)
-    ) {
+    if let Candidates::NumberRange(max) = question.candidates {
         let Some(Opt::Number(number)) = question.candidates.option(choice) else {
             return Err(Full::here());
         };
         let number = crate::layout::UnsignedNumber::to_u64(number);
-        if size_of::<L::Index>() == 1 {
+        if max <= L::Count::from(u8::MAX) {
             return record.push(index::<L>(
                 usize::try_from(number).map_err(|_| Full::here())?,
             ));
