@@ -2,7 +2,7 @@
 //!
 //! Implements: CR 701.21
 
-use beryl_card::{Amount, DistinctTypes, Filter, Objects, Players, Prompt, Purpose, Types};
+use beryl_card::{Amount, DistinctTypes, Filter, Objects, Players, Prompt, Purpose, Seat, Types};
 use beryl_kernel::reference::{Permanent, Permanents};
 
 use crate::bitboard::Bitboard;
@@ -54,6 +54,19 @@ pub(crate) fn instruction<L: Layout>(
     Ok(run.left_the_battlefield(found))
 }
 
+/// Permanents the named player can choose to sacrifice (CR 701.21a).
+pub(crate) fn candidates<L: Layout>(
+    run: &Run<'_, '_, L>,
+    player: Seat,
+    filter: Filter,
+) -> Bitboard<L::Slot> {
+    let state = run.state();
+    let theirs = state
+        .in_zone(Zone::Battlefield)
+        .filter(|slot| state.controller(slot) == player);
+    run.scene().passing(theirs, filter)
+}
+
 /// [`Effect::SacrificeChosen`](beryl_card::Effect::SacrificeChosen): "[Players] sacrifices
 /// [count] [permanents] of their choice", as annihilator's "defending player sacrifices N
 /// permanents" (see [CR 702.86a](https://yawgatog.com/resources/magic-rules/#R70286a)). Each
@@ -82,16 +95,12 @@ pub(crate) fn chosen_instruction<L: Layout>(
     }
     let mut chosen = Bitboard::EMPTY;
     for player in run.in_turn_order(players) {
-        let s = run.state();
-        let theirs = s
-            .in_zone(Zone::Battlefield)
-            .filter(|slot| s.controller(slot) == player);
-        let candidates = run.scene().passing(theirs, filter);
+        let candidates = candidates(run, player, filter);
         if !distinct_types.is_empty() {
             chosen |= choose_by_type(run, player, candidates, distinct_types, count)?;
             continue;
         }
-        if s.count_objects(candidates) <= u64::from(count) {
+        if run.state().count_objects(candidates) <= u64::from(count) {
             chosen |= candidates;
             continue;
         }

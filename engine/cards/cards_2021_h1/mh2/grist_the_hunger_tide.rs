@@ -136,44 +136,36 @@ pub mod scenarios {
                 ME.library_top(&[Card::Island]),
             ]),
         Scenario::new("Grist targets a planeswalker only after the sacrifice even if Grist left")
-            .battlefield(P0, &[GRIST, BEAR])
-            .battlefield(
-                P1,
-                &[
-                    Prop::Planeswalker,
-                    Prop::Vanilla,
-                    Card::Island,
-                    Card::Island,
-                    Card::Island,
-                ],
+            .battlefield(P0, &[BEAR])
+            .permanents(
+                P0,
+                &[Permanent::new(GRIST).counters(CounterKind::Loyalty, 2)],
             )
-            .hand(P1, &[BOUNCE])
+            .battlefield(P1, &[Prop::Planeswalker, Prop::Vanilla])
             .actions(&[
                 ME.activates(GRIST, 2),
-                THEM.casts(BOUNCE),
-                THEM.targets(GRIST),
-                Resolve,
+                ME.has(Zone::Graveyard, GRIST, 1),
                 Resolve,
                 ME.yes(),
-                ME.has(Zone::Graveyard, BEAR, 1),
                 ME.deciding(DecisionKind::Target, 2),
                 ME.targets(Prop::Planeswalker),
                 Resolve,
-                ME.has(Zone::Hand, GRIST, 1),
+                ME.has(Zone::Graveyard, BEAR, 1),
                 THEM.has(Zone::Graveyard, Prop::Planeswalker, 1),
                 THEM.controls(Prop::Vanilla, 1),
             ]),
         Scenario::new("A regeneration shield saves the creature Grist targets")
-            .battlefield(P0, &[GRIST, BEAR])
-            .battlefield(P1, &[Prop::Vanilla, Prop::Flier, Card::Plains])
-            .hand(P1, &[Prop::Regeneration])
+            .battlefield(P0, &[GRIST, BEAR, Card::Plains])
+            .battlefield(P1, &[Prop::Vanilla])
+            .hand(P0, &[Prop::Regeneration])
             .actions(&[
+                ME.casts(Prop::Regeneration),
+                ME.targets(Prop::Vanilla),
+                Resolve,
                 ME.activates(GRIST, 2),
                 Resolve,
                 ME.yes(),
                 ME.targets(Prop::Vanilla),
-                THEM.casts(Prop::Regeneration),
-                THEM.targets(Prop::Vanilla),
                 Resolve,
                 THEM.controls(Prop::Vanilla, 1),
                 THEM.tapped(Prop::Vanilla, 1),
@@ -187,6 +179,17 @@ pub mod scenarios {
                 ME.no(),
                 stack(0),
                 ME.controls(BEAR, 1),
+                THEM.controls(Prop::Vanilla, 1),
+            ]),
+        Scenario::new("Grist skips the sacrifice when only the opponent controls a creature")
+            .battlefield(P0, &[GRIST])
+            .battlefield(P1, &[Prop::Vanilla])
+            .hand(P0, &[Card::Island])
+            .actions(&[
+                ME.activates(GRIST, 2),
+                Resolve,
+                ME.deciding(DecisionKind::Priority, 2),
+                stack(0),
                 THEM.controls(Prop::Vanilla, 1),
             ]),
         Scenario::new("Grist counts itself after paying its last five loyalty counters")

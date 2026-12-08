@@ -2451,6 +2451,23 @@ public final class BerylForgeHarness {
                             discard.getType().split(";"), player, sa.getHostCard(), sa);
                     return PaymentDecision.card((Card) run.resolvePick(chosen, List.copyOf(candidates)));
                 }
+
+                @Override
+                public PaymentDecision visit(CostSacrifice sacrifice) {
+                    // The AI picks what to sacrifice while paying this cost. Follow the script
+                    // when the scenario chose which permanent to sacrifice.
+                    if (sacrifice.payCostFromSource() || !Integer.valueOf(1).equals(sacrifice.getAbilityAmount(sa))) {
+                        return super.visit(sacrifice);
+                    }
+                    JsonObject chosen = run.takeFor(player, "sacrifice");
+                    if (chosen == null) {
+                        return super.visit(sacrifice);
+                    }
+                    CardCollection candidates = CardLists.getValidCards(player.getCardsIn(ZoneType.Battlefield),
+                            sacrifice.getType().split(";"), player, sa.getHostCard(), sa);
+                    candidates = CardLists.filter(candidates, CardPredicates.canBeSacrificedBy(sa, true));
+                    return PaymentDecision.card((Card) run.resolvePick(chosen, List.copyOf(candidates)));
+                }
             });
         }
 

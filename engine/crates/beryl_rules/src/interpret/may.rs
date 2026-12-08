@@ -1,11 +1,12 @@
 //! Optional effects ([`Effect::May`]). The effect determines what the question describes,
-//! and the interpreter skips a draw, exile, or reveal question when that instruction
+//! and the interpreter skips a draw, exile, reveal, or sacrifice question when that instruction
 //! would do nothing. [`yes_no`] records the player's answer.
 //!
 //! Implements: none. The resolution choice rule belongs to the choices module.
 
 use beryl_card::{Amount, Effect, Place, Players, Zone};
 
+use crate::actions::sacrifice;
 use crate::bitboard::Bitboard;
 use crate::card::{Flow, Prompt, Purpose};
 use crate::filter::Filter;
@@ -27,7 +28,9 @@ const MAY_SEARCH: Prompt = Prompt::new(Purpose::MaySearch);
 /// "the player announces these while applying the effect." An exile question names the
 /// cards to exile ([`Purpose::Move`]), and a search question names what it may find
 /// ([`Purpose::MaySearch`]). The result is the chosen effect's outcome, or nothing when
-/// no player was named, the question was skipped, or the player declined.
+/// no player was named, the question was skipped, or the player declined. An optional choice
+/// of a permanent to sacrifice skips its question when no permanent qualifies
+/// (see [CR 608.2d]): "The player can’t choose an option that’s illegal or impossible".
 ///
 /// [CR 608.2d]: https://yawgatog.com/resources/magic-rules/#R6082d
 #[allow(clippy::too_many_lines)] // One exhaustive match, a line per instruction.
@@ -73,6 +76,15 @@ pub(super) fn instruction<L: Layout>(
             }
             (MAY, cards)
         }
+        Effect::SacrificeChosen { player, filter, .. } => {
+            if run
+                .in_turn_order(player)
+                .all(|who| sacrifice::candidates(run, who, filter).is_empty())
+            {
+                return run.carry_out_or_nothing(None);
+            }
+            (MAY, Bitboard::EMPTY)
+        }
         Effect::Sequence(_)
         | Effect::If { .. }
         | Effect::May { .. }
@@ -83,7 +95,6 @@ pub(super) fn instruction<L: Layout>(
         | Effect::Choose { .. }
         | Effect::ChooseCards { .. }
         | Effect::KeepByTypeSacrificeRest { .. }
-        | Effect::SacrificeChosen { .. }
         | Effect::ChooseAtRandom(_)
         | Effect::LookAt { .. }
         | Effect::ChooseValue { .. }

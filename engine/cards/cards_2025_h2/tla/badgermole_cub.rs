@@ -44,8 +44,8 @@ pub mod scenarios {
             "Badgermole Cub makes an earthbent Forest tap for two green mana immediately",
         )
         .battlefield(P0, &[FOREST, Card::Swamp])
-        .hand(P0, &[CUB])
-        .library(P0, &[Card::Island])
+        .hand(P0, &[CUB, Prop::GreenCreature])
+        .library(P0, &[Card::Island; 2])
         .actions(&[
             ME.casts(CUB),
             Resolve,
@@ -56,10 +56,11 @@ pub mod scenarios {
             ME.pt(FOREST, 1, 1),
             ME.colored(Zone::Battlefield, FOREST, Colors::NONE),
             advance_to(3, TurnStep::PrecombatMain),
-            ME.plays(Card::Island),
-            ME.activates(FOREST, 0),
+            ME.casts(Prop::GreenCreature),
             stack(0),
-            ME.mana(ManaColor::Green, 2),
+            ME.tapped(FOREST, 1),
+            ME.tapped(Card::Swamp, 0),
+            ME.controls(Prop::GreenCreature, 1),
         ]),
         ready_to_earthbend(
             "Earthbending an animated Mutavault sets its base power and toughness to zero",
@@ -124,6 +125,7 @@ pub mod scenarios {
             MOUNTAIN_LANDS,
         )
         .interaction(&[UNMAKE])
+        .hand(P0, &[CUB, Card::Island])
         .battlefield(P1, &[Card::Plains; 3])
         .hand(P1, &[UNMAKE])
         .actions(&[
@@ -135,6 +137,7 @@ pub mod scenarios {
             THEM.casts(UNMAKE),
             THEM.targets(Card::Mountain),
             Resolve,
+            advance_to(1, TurnStep::BeginningOfCombat),
             ME.has(Zone::Exile, Card::Mountain, 0),
             ME.controls(Card::Mountain, 1),
             ME.tapped(Card::Mountain, 1),
