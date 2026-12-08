@@ -432,5 +432,12 @@
     "scenario": "Exploration and Icetill Explorer allow three land plays",
     "cr": "CR 305.2a (https://yawgatog.com/resources/magic-rules/#R3052a): \"To determine whether a player can play a land, compare the number of lands the player can play this turn with the number of lands they have already played this turn (including lands played as special actions and lands played during the resolution of spells and abilities). If the number of lands the player can play is greater, the play is legal.\"",
     "reason": "Forge offers only two land plays when the active player controls both Exploration and Icetill Explorer. Each permanent increases the number of lands that player can play by one, so the usual land play and both additional plays are available. Beryl and XMage allow the third play."
+  },
+  {
+    "oracle": "forge",
+    "card": "Caves of Chaos Adventurer",
+    "scenario": "Taking the initiative finishes Lost Mine and lets Caves of Chaos Adventurer cast for free",
+    "cr": "CR 309.7 (https://yawgatog.com/resources/magic-rules/#R3097): \"A player completes a dungeon as that dungeon card is removed from the game.\"",
+    "reason": "After the last Lost Mine room resolves, the dungeon is complete. Caves of Chaos Adventurer therefore allows the exiled Wetland Sambar to be cast without paying its mana cost. Beryl and XMage cast it, but Forge leaves it in exile and offers no cast action."
   }
 ]

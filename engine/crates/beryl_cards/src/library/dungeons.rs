@@ -493,6 +493,7 @@ pub const MAD_MAGE: &[Scenario] = &[
 
 const ADVENTURER: &str = names::CAVES_OF_CHAOS_ADVENTURER;
 
+// The Adventurer already on the battlefield can attack the turn the second one enters.
 pub const CAVES: &[Scenario] = &[Scenario::new(
     "Taking the initiative finishes Lost Mine and lets Caves of Chaos Adventurer cast for free",
 )
@@ -500,6 +501,7 @@ pub const CAVES: &[Scenario] = &[Scenario::new(
 .battlefield(
     P0,
     &[
+        ADVENTURER,
         names::SWAMP,
         names::SWAMP,
         names::SWAMP,
@@ -516,17 +518,7 @@ pub const CAVES: &[Scenario] = &[Scenario::new(
     ],
 )
 .hand(P0, &[ACERERAK, ADVENTURER])
-.library(
-    P0,
-    &[
-        names::ISLAND,
-        names::FOREST,
-        props::SORCERY.card,
-        props::SORCERY.card,
-        props::SORCERY.card,
-    ],
-)
-.library(P1, &[names::ISLAND; 4])
+.library(P0, &[names::ISLAND, props::VANILLA.card])
 .actions(&[
     CAST,
     Resolve,
@@ -537,7 +529,7 @@ pub const CAVES: &[Scenario] = &[Scenario::new(
     CAST,
     Resolve,
     Resolve,
-    choose("Mine Tunnels"),
+    choose("Goblin Lair"),
     Resolve,
     CAST,
     Resolve,
@@ -550,17 +542,13 @@ pub const CAVES: &[Scenario] = &[Scenario::new(
     Resolve,
     Resolve,
     ME.has(Zone::Hand, names::ISLAND, 1),
-    advance_to(3, TurnStep::Upkeep),
-    Resolve,
-    Resolve,
-    ME.picks_up_to(names::FOREST),
-    advance_to(3, TurnStep::BeginningOfCombat),
+    advance_to(1, TurnStep::BeginningOfCombat),
     ME.passes(),
     ME.attacks_with(ADVENTURER),
     Resolve,
-    ME.has(Zone::Exile, props::SORCERY.card, 1),
-    advance_to(3, TurnStep::PostcombatMain),
-    ME.casts(props::SORCERY.card),
+    ME.has(Zone::Exile, props::VANILLA.card, 1),
+    advance_to(1, TurnStep::PostcombatMain),
+    ME.casts(props::VANILLA.card),
     Resolve,
-    ME.life(24),
+    ME.controls(props::VANILLA.card, 1),
 ])];
