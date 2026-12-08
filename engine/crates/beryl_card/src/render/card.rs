@@ -74,7 +74,14 @@ fn render_face_with(def: &CardDef, face: FaceIx, words: &Words, costs: Option<Ca
     ctx.meld = def.shape.meld_pair();
     let object_keywords = Keywords::CONVOKE.union(Keywords::DELVE);
     let combined = face.keywords.contains(object_keywords);
-    let mut lines = opening_paragraphs(&mut ctx, face, costs, combined);
+    // Oracle places haste after the cast trigger on creatures whose other keyword is devoid.
+    let trailing_haste = face.keywords == Keywords::DEVOID.union(Keywords::HASTE)
+        && face.abilities.iter().any(|ability| {
+            ability.trigger().is_some_and(|trigger| {
+                trigger.event.is_cast() && matches!(trigger.subject, Subject::This)
+            })
+        });
+    let mut lines = opening_paragraphs(&mut ctx, face, costs, combined, trailing_haste);
     let overloaded: Vec<usize> = face
         .casting
         .iter()
@@ -149,7 +156,7 @@ fn render_face_with(def: &CardDef, face: FaceIx, words: &Words, costs: Option<Ca
             lines.push(line);
         }
     }
-    if combined {
+    if combined || trailing_haste {
         push_keywords(
             &mut lines,
             ctx.words
@@ -168,6 +175,7 @@ fn opening_paragraphs(
     face: &Face,
     costs: Option<Castings>,
     combined: bool,
+    trailing_haste: bool,
 ) -> Vec<String> {
     let mut lines = Vec::new();
     if face.keywords.contains(Keywords::DEVOID) {
@@ -220,7 +228,7 @@ fn opening_paragraphs(
                 .map(|a| ctx.paragraph(a)),
         );
         lines.push("Convoke, delve".to_owned());
-    } else {
+    } else if !trailing_haste {
         push_keywords(
             &mut lines,
             ctx.words.landwalk(face.keywords.minus(Keywords::DEVOID)),
