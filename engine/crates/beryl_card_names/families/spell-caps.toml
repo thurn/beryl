@@ -9,5 +9,5 @@ cards = [
 ratio = 1.25
 swaps = [
     [1, "Damping Sphere", "Staff of the Storyteller"],
-    [1, "Deafening Silence", "Portable Hole"],
+    [1, "Deafening Silence", "Oust"],
 ]
