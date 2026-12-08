@@ -21,7 +21,6 @@ from .xmage_java import (
     creature_type,
     dungeon_choice,
     java_string,
-    keep_by_type_choice,
     offered_cast_choices,
     return_cost_choice,
     trigger_order_choice,
@@ -369,13 +368,10 @@ def queue_answer(
     ):
         exporter.emit(f"setChoice({who}, {java_string(p.object_name(card))});")
     elif action.get("purpose", p.purpose) == KEEP_BY_TYPE and card is not None:
-        exporter.emit(
-            keep_by_type_choice(
-                who,
-                p.object_name(card),
-                targets=exporter.cards.keep_by_type_as_targets(source or ""),
-            )
-        )
+        # Queue the permanent for the callback the resolving effect uses.
+        targets = exporter.cards.keep_by_type_as_targets(source or "")
+        command = "addTarget" if targets else "setChoice"
+        exporter.emit(f"{command}({who}, {java_string(p.object_name(card))});")
     elif (kind in CHOICE_KINDS or bending) and card is not None:
         name = java_string(p.object_name(card))
         purpose = action.get("purpose", p.purpose)

@@ -1,22 +1,18 @@
 """Export Beryl's scenarios for the Forge oracle (architecture §17.2).
 
 `export` turns scenario dumps into Forge game states and scripted steps. It gives
-a reason for unsupported scenarios. `play` runs the Java harness against the
-cached Forge build and returns one result per scenario.
+a reason for unsupported scenarios.
 """
 
 from __future__ import annotations
 
-import json
-import os
 import re
-import subprocess
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
-from . import card_store, cards, paths
+from . import card_store, cards
 from .forge_payment import (
     add_mode_mana,
     add_payment_details,
@@ -44,9 +40,6 @@ from .card_facts import (
     named_cards,
 )
 from .trigger_facts import forge_trigger_pick
-
-HARNESS: Path = paths.TOOLS / "oracles" / "BerylForgeHarness.java"
-HARNESS_CLASS = "beryl.BerylForgeHarness"
 
 JsonObject = dict[str, object]
 
@@ -752,42 +745,3 @@ def export(
                 {"card": entry["card"], "name": entry["name"], "reason": str(e)}
             )
     return exported, skipped
-
-
-def compile_harness(java_home: Path, jar: Path, out: Path) -> None:
-    from . import oracle_runner
-
-    oracle_runner.compile_forge_harness(java_home, jar, HARNESS, out)
-
-
-def play(
-    java_home: Path,
-    jar: Path,
-    classes: Path,
-    cwd: Path,
-    scenarios: Path,
-    results: Path,
-    log: Path,
-) -> list[JsonObject]:
-    """Plays the exported scenarios in Forge; returns the harness's result per scenario."""
-    with log.open("w") as f:
-        code = subprocess.run(
-            [
-                str(java_home / "bin" / "java"),
-                "-Djava.awt.headless=true",
-                "-cp",
-                os.pathsep.join([str(jar), str(classes)]),
-                HARNESS_CLASS,
-                str(scenarios),
-                str(results),
-            ],
-            cwd=cwd,
-            stdin=subprocess.DEVNULL,
-            stdout=f,
-            stderr=subprocess.STDOUT,
-            check=False,
-        ).returncode
-    if code != 0:
-        tail = "\n".join(log.read_text().splitlines()[-30:])
-        raise RuntimeError(f"the Forge harness exited {code}; see {log}\n{tail}")
-    return cast(list[JsonObject], json.loads(results.read_text()))

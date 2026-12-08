@@ -622,12 +622,6 @@ def spell_cast(cards: Cards, card: str, face: int, costs: int) -> SpellCast:
     return SpellCast(command, name, face, costs)
 
 
-def keep_by_type_choice(who: str, card: str, *, targets: bool) -> str:
-    """Queue a permanent for the callback the resolving effect uses."""
-    command = "addTarget" if targets else "setChoice"
-    return f"{command}({who}, {java_string(card)});"
-
-
 def return_cost_choice(who: str, card: str) -> str:
     """XMage's return cost uses the choice queue because paying it does not target."""
     return f"setChoice({who}, {java_string(card)});"

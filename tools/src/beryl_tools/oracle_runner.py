@@ -28,6 +28,8 @@ from urllib.parse import unquote, urlsplit
 
 from . import paths, xmage_java
 
+_FORGE_HARNESS_SRC: Path = paths.TOOLS / "oracles" / "BerylForgeHarness.java"
+
 XMAGE_RUNNER_SRC: Path = paths.TOOLS / "oracles" / "BerylXmageRunner.java"
 XMAGE_RUNNER_CLASS = f"{xmage_java.PACKAGE}.BerylXmageRunner"
 
@@ -85,6 +87,40 @@ def compile_forge_harness(java_home: Path, jar: Path, harness: Path, out: Path) 
         text=True,
     )
     stamp_file.write_text(expected + "\n")
+
+
+def run_forge_harness(
+    java_home: Path,
+    jar: Path,
+    classes: Path,
+    cwd: Path,
+    scenarios: Path,
+    results: Path,
+    log: Path,
+) -> list[dict[str, object]]:
+    """Play exported scenarios in Forge and return one result per scenario."""
+    compile_forge_harness(java_home, jar, _FORGE_HARNESS_SRC, classes)
+    with log.open("w") as f:
+        code = subprocess.run(
+            [
+                str(java_home / "bin" / "java"),
+                "-Djava.awt.headless=true",
+                "-cp",
+                os.pathsep.join([str(jar), str(classes)]),
+                "beryl.BerylForgeHarness",
+                str(scenarios),
+                str(results),
+            ],
+            cwd=cwd,
+            stdin=subprocess.DEVNULL,
+            stdout=f,
+            stderr=subprocess.STDOUT,
+            check=False,
+        ).returncode
+    if code != 0:
+        tail = "\n".join(log.read_text().splitlines()[-30:])
+        raise RuntimeError(f"the Forge harness exited {code}; see {log}\n{tail}")
+    return cast(list[dict[str, object]], json.loads(results.read_text()))
 
 
 def _maven_settings(path: Path) -> ET.Element:

@@ -13,7 +13,7 @@ deck against itself.
 
 `oracle` dumps every card scenario (`beryl_scenario dump`), plays them in XMage, as the JUnit
 classes `xmage.py` exports into its checkout and runs with Maven, and in Forge, through the
-exporter and harness of `forge.py`, and prints a JSON summary per oracle: each scenario passes,
+exporter in `forge.py`, and prints a JSON summary per oracle: each scenario passes,
 fails, is on the divergence allowlist (data/oracle-divergences.json: where the oracle is wrong,
 with the Comprehensive Rules citation that says so) or is unsupported (outside the exporter's
 vocabulary, with the reason). It fails on any failure the allowlist does not explain. Logs and
@@ -41,7 +41,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
-from . import card_store, cards, deps, forge, oracle_summary, paths, system
+from . import card_store, cards, deps, oracle_summary, paths, system
 from . import (
     oracle_exports,
     oracle_linux,
@@ -574,8 +574,7 @@ def check_forge(exports: oracle_exports.Exports, work: Path) -> dict[str, object
     scenarios = work / "forge-scenarios.json"
     scenarios.write_text(json.dumps(exports.forge, indent=1))
     classes = root() / "forge-harness"
-    forge.compile_harness(java_home(), forge_jar(), classes)
-    results = forge.play(
+    results = oracle_runner.run_forge_harness(
         java_home(),
         forge_jar(),
         classes,
