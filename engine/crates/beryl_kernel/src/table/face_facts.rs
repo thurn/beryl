@@ -2,7 +2,9 @@
 //!
 //! Implements: none. Indexes facts from the card vocabulary.
 
-use beryl_card::{AbilityIx, AbilityKind, Amount, CardDef, Designation, Face, FaceIx, Words};
+use beryl_card::{
+    AbilityIx, AbilityKind, Amount, CardDef, Designation, Face, FaceIx, Players, Words,
+};
 
 use crate::ids::CardId;
 use crate::static_ability::Inputs;
@@ -13,6 +15,7 @@ const MANA_CHANGE: u8 = 1;
 const OFF_BATTLEFIELD_STATIC: u8 = 2;
 const TAPS_FOR_MULTIPLE: u8 = 4;
 const LAYER_EFFECT: u8 = 8;
+const UNCONDITIONAL_RULES_FOR_ALL: u8 = 16;
 
 /// What the engine's scans over every permanent read of a face, found once per game rather
 /// than from its abilities each time.
@@ -59,6 +62,12 @@ impl FaceFacts {
     #[inline]
     pub fn has_layer_effect(self) -> bool {
         self.flags & LAYER_EFFECT != 0
+    }
+
+    /// Whether every printed static rule applies unconditionally to all players.
+    #[inline]
+    pub fn unconditional_rules_for_all(self) -> bool {
+        self.flags & UNCONDITIONAL_RULES_FOR_ALL != 0
     }
 
     /// Whether the face changes its own characteristics only outside the battlefield.
@@ -112,7 +121,7 @@ impl FaceFacts {
                 .abilities
                 .iter()
                 .any(|a| is_tap_for_mana(a) && a.spend().is_some()),
-            flags: 0,
+            flags: UNCONDITIONAL_RULES_FOR_ALL,
             has_costly_mana: face.abilities.iter().any(is_costly),
             inputs: Inputs::of(face),
             activated: 0,
@@ -134,6 +143,15 @@ impl FaceFacts {
                     })
             {
                 facts.flags |= TAPS_FOR_MULTIPLE;
+            }
+            if a.kind() == AbilityKind::Static
+                && a.rule().is_some_and(|rule| {
+                    rule.players != Players::EachPlayer
+                        || a.condition().is_some()
+                        || a.designation() != Designation::None
+                })
+            {
+                facts.flags &= !UNCONDITIONAL_RULES_FOR_ALL;
             }
             if let Some(layer) = a.layer() {
                 facts.flags |= LAYER_EFFECT;

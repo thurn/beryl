@@ -570,11 +570,10 @@ impl<L: Layout> Copiable<L> {
         t.facts(self.card, self.face)
     }
 
-    /// Whether the face that is up has a printed layer effect. A face-down object has none
-    /// (see CR 708.2a).
+    /// The face facts for scans of printed abilities.
     #[inline]
-    pub fn has_printed_layer_effect(self, t: &GameTable) -> bool {
-        self.face != FaceIx::DOWN && self.facts(t).has_layer_effect()
+    pub fn printed_facts(self, t: &GameTable) -> Option<FaceFacts> {
+        (self.face != FaceIx::DOWN).then(|| self.facts(t))
     }
 
     /// The rule changes the static abilities of the face that is up make, by their numbers

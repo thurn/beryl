@@ -1900,5 +1900,10 @@
     "label": "Skipping printed faces without layer effects reduced activation-lock instructions from 56,722,824 to 56,548,980 with the family and from 44,341,876 to 44,255,081 on the control under Cygnus calibration. The ratio fell from 1.279 to 1.278.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "Initializing each printed layer row from one object read and collecting unconditional player rules in the battlefield scan lowered the Cygnus activation-lock ratio to 1.268 with 56,482,868 present and 44,530,963 control instructions. WU Control rose from 364,822,059 to 366,193,768 instructions.",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]
