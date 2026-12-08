@@ -22,6 +22,8 @@ pub enum Designation {
     /// The revolt ability word (see CR 207.2c). Its abilities ask
     /// [`Condition::PermanentLeftBattlefield`], which says what revolt means.
     Revolt,
+    /// The landfall ability word (see CR 207.2c). The trigger defines when the ability triggers.
+    Landfall,
 }
 
 const YOUR_END_STEP: Trigger = Trigger::step(TurnStep::End, Players::You);
@@ -120,6 +122,21 @@ impl Ability {
         assert!(matches!(self.designation, Designation::None));
         Self {
             designation: Designation::Revolt,
+            ..self
+        }
+    }
+
+    /// Marks a triggered ability with the landfall ability word (see CR 207.2c).
+    ///
+    /// # Panics
+    ///
+    /// If this is not a triggered ability or already has a designation.
+    #[must_use]
+    pub const fn landfall(self) -> Self {
+        assert!(matches!(self.kind, AbilityKind::Triggered));
+        assert!(matches!(self.designation, Designation::None));
+        Self {
+            designation: Designation::Landfall,
             ..self
         }
     }

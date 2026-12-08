@@ -492,13 +492,6 @@
       "Blood Moon: {+all+} nonbasic lands are Mountains ."
     ]
   },
-  "Urborg, Tomb of Yawgmoth": {
-    "reason": "wording",
-    "note": "\"Each land is a Swamp\" and \"all lands are a Swamp\" say the same thing of every land on the battlefield; the renderer names a static ability's set over all permanents with \"all\" and a plural verb.",
-    "diff": [
-      "Urborg, Tomb of Yawgmoth: [-each land is-] {+all lands are+} a Swamp in addition to its other land types ."
-    ]
-  },
   "Chains of Mephistopheles": {
     "reason": "wording",
     "note": "\"If you do\" is the renderer's wording for a condition on whether the instruction before it did anything, here the drawing player's discard: the same as \"if the player discards a card this way\". \"Otherwise\" is \"if the player doesn't discard a card this way\", and \"that player\" is \"they\".",

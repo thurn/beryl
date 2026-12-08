@@ -333,6 +333,11 @@ impl Ctx {
             && super::references::mentions_owner(filter)
         {
             (self.counted_objects(layer.affected), true)
+        } else if layer.affected == crate::effect::build::permanents(crate::effect::build::land())
+            && let [Modification::AddSubtypeWord(word)] = layer.modifications
+            && word.read(&self.words).card_type() == crate::Types::LAND
+        {
+            ("each land".to_owned(), false)
         } else {
             (self.objects(layer.affected), self.is_plural(layer.affected))
         };

@@ -13,6 +13,7 @@ impl Ctx {
         match ability.designation() {
             Designation::Solved => format!("Solved — {text}"),
             Designation::Imprint => format!("Imprint — {text}"),
+            Designation::Landfall => format!("Landfall — {text}"),
             Designation::Revolt => self
                 .revolt_alternative(ability)
                 .unwrap_or_else(|| format!("Revolt — {text}")),
@@ -86,7 +87,8 @@ impl Ctx {
             | Designation::AtLevel(_)
             | Designation::Solved
             | Designation::Imprint
-            | Designation::Revolt => None,
+            | Designation::Revolt
+            | Designation::Landfall => None,
         }
     }
 
