@@ -62,12 +62,14 @@ pub mod scenarios {
 
     pub const SCENARIOS: &[Scenario] = &[
         Scenario::new("Boseiju can be played as a land and tapped for green")
-            .hand(P0, &[BOSEIJU])
+            .hand(P0, &[BOSEIJU, Prop::GreenCreature])
+            .battlefield(P0, &[Card::Plains])
             .actions(&[
                 ME.plays(BOSEIJU),
-                ME.activates(BOSEIJU, 0),
+                ME.casts(Prop::GreenCreature),
+                Resolve,
+                ME.controls(Prop::GreenCreature, 1),
                 ME.tapped(BOSEIJU, 1),
-                ME.mana(ManaColor::Green, 1),
             ]),
         Scenario::new("Channel discards Boseiju before the opponent searches for a dual land")
             .hand(P0, &[BOSEIJU])
@@ -114,6 +116,38 @@ pub mod scenarios {
                 THEM.picks_up_to(Card::Forest),
                 THEM.controls(Card::Forest, 1),
                 THEM.has(Zone::Graveyard, Card::SylvanLibrary, 1),
+            ]),
+        Scenario::new("The opponent who controls a regenerated target may still search")
+            .at(2, P1, TurnStep::PrecombatMain)
+            .interaction(&[Card::ControlMagic])
+            .hand(P0, &[BOSEIJU])
+            .battlefield(P0, &[Card::Forest, Card::Forest, Card::Ornithopter])
+            .hand(P1, &[Card::ControlMagic, Prop::Regeneration])
+            .battlefield(
+                P1,
+                &[
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Card::Plains,
+                ],
+            )
+            .library(P1, &[Card::Forest, Card::Forest])
+            .actions(&[
+                THEM.casts(Card::ControlMagic),
+                Resolve,
+                THEM.controls(Card::Ornithopter, 1),
+                THEM.passes(),
+                ME.activates(BOSEIJU, 1),
+                ME.targets(Card::Ornithopter),
+                THEM.casts(Prop::Regeneration),
+                Resolve,
+                Resolve,
+                THEM.yes(),
+                THEM.picks_up_to(Card::Forest),
+                THEM.controls(Card::Forest, 1),
+                THEM.controls(Card::Ornithopter, 1),
             ]),
         Scenario::new("Boseiju cannot channel without a legal target")
             .hand(P0, &[BOSEIJU, Prop::Artifact])
