@@ -4,13 +4,13 @@
 
 use std::path::{Path, PathBuf};
 
-use beryl_telemetry::{Event, Telemetry};
+use beryl_telemetry::{Consent, Event, Telemetry};
 use beryl_update::{Current, Layout};
 use serde::{Deserialize, Serialize};
 
 /// What the last start saw of the install: the version it ran and the versions marked bad.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
-struct Seen {
+pub(super) struct Seen {
     running: String,
     bad: Vec<String>,
 }
@@ -36,16 +36,14 @@ fn outcomes(seen: &Seen, current: &Current, running: &str) -> Vec<Event> {
     events
 }
 
-/// Sends the update events this start owes, and remembers what it saw. A first start, which has
-/// nothing to compare with, and a build that no updater installed send nothing. With gameplay
-/// logs off it also writes nothing, so that a run with both switches off leaves no file.
-pub(super) fn record_outcomes(telemetry: &Telemetry, data: &Path, running: &str, logs: bool) {
-    if !logs {
-        return;
+/// Records the update outcomes observed at launch and saves the new checkpoint. While the
+/// Analytics answer is pending, the caller holds the checkpoint and saves it on Yes.
+pub(super) fn observe(telemetry: &Telemetry, running: &str, consent: Consent) -> Option<Seen> {
+    if !telemetry.urls().analytics_on() || (consent.asked && !consent.gameplay_logs) {
+        return None;
     }
-    let Ok(Some(current)) = Current::read(&Layout::new(data).current_file()) else {
-        return;
-    };
+    let data = telemetry.data();
+    let current = Current::read(&Layout::new(data).current_file()).ok()??;
     let file = seen_file(data);
     let seen: Option<Seen> = std::fs::read(&file)
         .ok()
@@ -59,11 +57,23 @@ pub(super) fn record_outcomes(telemetry: &Telemetry, data: &Path, running: &str,
         running: running.to_owned(),
         bad: current.bad,
     };
-    if seen.as_ref() != Some(&now)
-        && let Ok(bytes) = serde_json::to_vec(&now)
-    {
-        let _ = std::fs::create_dir_all(file.parent().unwrap_or(data));
-        let _ = beryl_update::write_atomic(&file, &bytes);
+    if seen.as_ref() == Some(&now) {
+        return None;
+    }
+    if consent.asked {
+        now.save(data);
+        return None;
+    }
+    Some(now)
+}
+
+impl Seen {
+    pub(super) fn save(&self, data: &Path) {
+        let file = seen_file(data);
+        if let Ok(bytes) = serde_json::to_vec(self) {
+            let _ = std::fs::create_dir_all(file.parent().unwrap_or(data));
+            let _ = beryl_update::write_atomic(&file, &bytes);
+        }
     }
 }
 

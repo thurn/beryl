@@ -631,7 +631,13 @@ fn a_start_after_a_swap_sends_update_applied_and_after_a_fallback_update_failed(
     // The host swapped to another version: the saved last-seen one differs from this build.
     let seen = data.0.join("telemetry").join("update_seen");
     std::fs::write(&seen, json!({ "running": "old", "bad": [] }).to_string()).unwrap();
-    let second = Hooks::start(data.0.clone(), Some(&settings), unreachable());
+    let mut second = Hooks::start(data.0.clone(), None, unreachable());
+    assert!(events_named(&second, "update_applied").is_empty());
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&std::fs::read(&seen).unwrap()).unwrap()["running"],
+        "old",
+    );
+    second.request(&Request::SaveSettings(settings.clone()));
     let applied = events_named(&second, "update_applied");
     assert_eq!(applied.len(), 1);
     assert_eq!(applied[0]["from"], "old");
@@ -681,66 +687,6 @@ fn opening_with_the_renderers_adapter_label_sets_the_backend_property() {
     let started = events_named(&hooks, "match_started");
     assert_eq!(started[0]["adapter_name"], "Apple M2");
     assert_eq!(started[0]["adapter_backend"], "metal");
-}
-
-/// Real match telemetry, from a fresh data folder: the install ID and spool appear only after
-/// the Analytics prompt is answered Yes, and the match's events carry the common properties
-/// through game over.
-#[test]
-fn a_played_game_sends_its_events_with_common_properties_only_after_yes() {
-    let data = data_dir("played");
-    let mut hooks = Hooks::start(data.0.clone(), Some(&Settings::default()), unreachable());
-    hooks.opened(
-        &beryl_host::Opened {
-            display_hz: 60.0,
-            adapter: "Test GPU (Vulkan)".to_owned(),
-        },
-        None,
-        None,
-    );
-    // Unanswered: nothing is written and there is no install ID.
-    assert!(hooks.telemetry().unwrap().install_id().is_none());
-    assert!(!identity::path(&data.0).exists());
-
-    hooks.request(&Request::SaveSettings(logs_on()));
-    assert!(identity::path(&data.0).exists());
-    hooks.command(&SessionCommand::Start(StartRequest {
-        agent: beryl_search::CHAMPION.to_owned(),
-        seed: Some(1),
-        fair: false,
-        deck: "forgetful-fish".to_owned(),
-        work: None,
-    }));
-    hooks.input(&Input::GameStarted {
-        session: SessionId(1),
-        game: Some("300.000000001-1".to_owned()),
-        resumed: false,
-    });
-    hooks.game_over(
-        SessionId(1),
-        &OutcomeView::Win {
-            winner: Side::You,
-            reason: LossReason::Life,
-            by: None,
-        },
-        7,
-        None,
-        0,
-    );
-    for name in ["consent_answered", "match_started", "game_finished"] {
-        let events = events_named(&hooks, name);
-        assert_eq!(events.len(), 1, "{name}");
-        assert_eq!(events[0]["adapter_backend"], "vulkan", "{name}");
-        assert_eq!(events[0]["adapter_name"], "Test GPU", "{name}");
-    }
-    assert!(
-        !hooks
-            .telemetry()
-            .unwrap()
-            .spool_folder()
-            .entries()
-            .is_empty()
-    );
 }
 
 /// Answers one request with 201 and the Worker id `wrk-9`, then stops listening.

@@ -28,8 +28,7 @@
 //! card), and `stall` for a game that ends stalled. [`Hooks::errors_seen`] counts every
 //! occurrence for `game_finished`.
 //!
-//! A run nobody plays (`--agent`, `--replay`, `--table`, `--fixture`, a phone's stand-in game
-//! or a replayed recording) starts none, so it writes and sends nothing.
+//! Unattended runs, manual tables and recordings start no telemetry.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock, PoisonError, Weak};
@@ -117,6 +116,7 @@ pub struct Hooks {
     native: Option<Native>,
     consent: Consent,
     told: bool,
+    update_seen: Option<update::Seen>,
     /// The receipt counter value the start screen's report list was last given.
     receipts_shown: Option<u64>,
     /// Whether the run before this one ended cleanly, read at start.
@@ -147,6 +147,7 @@ impl Hooks {
             native: None,
             consent: Consent::default(),
             told: false,
+            update_seen: None,
             receipts_shown: None,
             last_run_clean: true,
             started: false,
@@ -211,7 +212,6 @@ impl Hooks {
             .unwrap_or(DEVELOPMENT_CHANNEL);
         let consent = settings.map(consent).unwrap_or_default();
         let last_run_clean = !marker(&data).exists();
-        let data_folder = data.clone();
         let scrubber = beryl_shell::Scrubber::for_machine(&data);
         let telemetry = Telemetry::start_with(
             data,
@@ -241,11 +241,11 @@ impl Hooks {
         telemetry.update_facts(|facts| {
             facts.set_build(commit, channel);
             facts.set_input_kind("mouse");
-            if let Some(settings) = settings {
-                facts.set_locale(settings.locale.unwrap_or_default().word());
+            if let Some(locale) = settings.and_then(|saved| saved.locale) {
+                facts.set_locale(locale.word());
             }
         });
-        update::record_outcomes(&telemetry, &data_folder, commit, consent.gameplay_logs);
+        let update_seen = update::observe(&telemetry, commit, consent);
         let writes = Writes::default();
         *WRITES.lock().unwrap_or_else(PoisonError::into_inner) = Some(writes.clone());
         let hooks = Self {
@@ -253,6 +253,7 @@ impl Hooks {
             telemetry: Some(Arc::new(telemetry)),
             _reporter: reporter,
             consent,
+            update_seen,
             last_run_clean,
             timing,
             ..Self::off()
@@ -387,12 +388,11 @@ impl Hooks {
             return;
         }
         self.told = true;
-        if self
-            .telemetry
-            .as_ref()
-            .is_some_and(|telemetry| telemetry.urls().any_destination())
-        {
-            client.handle(Input::Telemetry(true));
+        if let Some(telemetry) = &self.telemetry {
+            telemetry.update_facts(|facts| facts.set_locale(client.locale().word()));
+            if telemetry.urls().any_destination() {
+                client.handle(Input::Telemetry(true));
+            }
         }
     }
 
@@ -402,13 +402,20 @@ impl Hooks {
         let (Some(telemetry), Request::SaveSettings(settings)) = (&self.telemetry, request) else {
             return;
         };
-        telemetry
-            .update_facts(|facts| facts.set_locale(settings.locale.unwrap_or_default().word()));
+        if let Some(locale) = settings.locale {
+            telemetry.update_facts(|facts| facts.set_locale(locale.word()));
+        }
         let consent = consent(settings);
         if consent != self.consent {
             let answered_yes = !self.consent.asked && consent.asked && consent.gameplay_logs;
             self.consent = consent;
             telemetry.set_consent(consent);
+            if consent.asked
+                && let Some(seen) = self.update_seen.take()
+                && answered_yes
+            {
+                seen.save(telemetry.data());
+            }
             self.mark_running(consent.gameplay_logs);
             if answered_yes {
                 telemetry.record(&Event::ConsentAnswered);
@@ -565,6 +572,10 @@ impl Hooks {
         };
         self.timing
             .tick(Some(telemetry), self.consent.gameplay_logs);
+        let was = self.tier.replace(tier);
+        if was != Some(tier) {
+            telemetry.update_facts(|facts| facts.set_tier(tier_word(tier)));
+        }
         if !self.started && ticked.shown.is_some() {
             self.started = true;
             let ms = process_started().elapsed().as_millis();
@@ -573,7 +584,7 @@ impl Hooks {
                 last_run_clean: self.last_run_clean,
             });
         }
-        if let Some(was) = self.tier.replace(tier)
+        if let Some(was) = was
             && was != tier
         {
             let reason = if ticked.step == Some(Step::Baseline) {
@@ -583,7 +594,6 @@ impl Hooks {
             } else {
                 "setting"
             };
-            telemetry.update_facts(|facts| facts.set_tier(tier_word(tier)));
             telemetry.record(&changed(tier_word(was), tier_word(tier), reason));
         }
         if let Some(Step::Rate(hz)) = ticked.step {

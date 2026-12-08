@@ -75,3 +75,14 @@ impl Clock for FakeClock {
         Duration::from_millis(1)
     }
 }
+
+/// The UTC timestamp for an event in a `PostHog` batch.
+pub(crate) fn timestamp(unix_ms: u64) -> String {
+    let day = crate::state::day(unix_ms);
+    let seconds = unix_ms / 1000 % 86_400;
+    let hours = seconds / 3600;
+    let minutes = seconds / 60 % 60;
+    let seconds = seconds % 60;
+    let millis = unix_ms % 1000;
+    format!("{day}T{hours:02}:{minutes:02}:{seconds:02}.{millis:03}Z")
+}

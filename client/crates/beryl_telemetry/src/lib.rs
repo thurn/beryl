@@ -14,6 +14,7 @@
 //! [`Telemetry`]'s methods return at once, so no frame waits on the disk or the network, except
 //! [`Telemetry::flush`], which waits as long as it is told to.
 
+mod analytics;
 pub mod bugs;
 pub mod clock;
 pub mod consent;
@@ -36,6 +37,8 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
+
+use analytics::RecordedEvent;
 
 pub use crate::clock::{Clock, FakeClock, SystemClock};
 pub use crate::consent::Consent;
@@ -121,6 +124,8 @@ struct Inner {
 /// What the app has handed over that is not on disk yet.
 #[derive(Default)]
 struct Pending {
+    /// Bounded measurements held in memory until the Analytics prompt is answered.
+    before_answer: Vec<RecordedEvent>,
     batch: Vec<Value>,
     /// When the batch's first event arrived.
     batch_started: Option<Duration>,
@@ -260,57 +265,6 @@ impl Telemetry {
     pub fn set_replay(&self, path: Option<PathBuf>) {
         *lock(&self.inner.replay) = path;
     }
-    /// Queues `event` with the common properties, the install id as its `distinct_id`, and the
-    /// properties that tell `PostHog` to store no IP address and look up no location. Nothing
-    /// happens while gameplay logs are off, when analytics has no destination, when there is no
-    /// install id, or after the first hour of matches for an event that is not
-    /// [`Event::always_sent`].
-    pub fn record(&self, event: &Event) {
-        if !event.always_sent() && self.match_tenths() >= FIRST_HOUR_TENTHS {
-            return;
-        }
-        let Some(install_id) = self.install_id() else {
-            return;
-        };
-        let mut properties = lock(&self.inner.facts).properties();
-        properties.extend(event.properties());
-        for key in ["game", "cpu_brand", "adapter_name"] {
-            if let Some(Value::String(text)) = properties.get_mut(key) {
-                *text = self.inner.scrubber.scrub(text);
-            }
-        }
-        properties.insert("$ip".to_owned(), Value::Null);
-        properties.insert("$geoip_disable".to_owned(), Value::Bool(true));
-        self.record_analytics(json!({
-            "event": event.name(),
-            "distinct_id": install_id.as_str(),
-            "properties": properties,
-        }));
-    }
-
-    /// Queues one `PostHog` event, a JSON object with `event`, `distinct_id` and `properties`.
-    /// Events are written as one item every 30 seconds, at 50 events, or at a flush. Nothing
-    /// happens while gameplay logs are off or analytics has no destination.
-    pub fn record_analytics(&self, event: Value) {
-        let inner = &*self.inner;
-        if !inner.consent.get().may_write(Kind::Analytics)
-            || !destination_on(&inner.urls, Kind::Analytics)
-        {
-            return;
-        }
-        let wake = {
-            let mut pending = lock(&inner.pending);
-            if pending.batch.is_empty() {
-                pending.batch_started = Some(inner.clock.now());
-            }
-            pending.batch.push(event);
-            pending.batch.len() == 1 || pending.batch.len() >= BATCH_EVENTS
-        };
-        if wake {
-            inner.wake();
-        }
-    }
-
     /// Queues an item to be written to the spool and sent, and says whether it was queued: not
     /// when consent forbids its kind or its kind has no destination.
     pub fn spool(&self, kind: Kind, headers: Headers, body: Vec<u8>) -> bool {
@@ -362,14 +316,11 @@ impl Telemetry {
     /// The install id is made when either switch is on and deleted when both are off.
     pub fn set_consent(&self, consent: Consent) {
         let inner = &*self.inner;
-        inner.consent.set(consent);
-        inner.apply_identity(consent);
         {
             let mut pending = lock(&inner.pending);
-            if !consent.may_write(Kind::Analytics) {
-                pending.batch.clear();
-                pending.batch_started = None;
-            }
+            inner.consent.set(consent);
+            inner.apply_identity(consent);
+            pending.apply_analytics_consent(inner, consent);
             pending
                 .items
                 .retain(|(kind, _, _)| consent.may_write(*kind));

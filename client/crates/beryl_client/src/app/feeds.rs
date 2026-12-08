@@ -286,3 +286,6 @@ fn surface_app_feed(
         live: None,
     })
 }
+
+#[cfg(test)]
+mod telemetry_test;

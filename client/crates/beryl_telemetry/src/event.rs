@@ -170,6 +170,24 @@ impl Event {
         }
     }
 
+    /// How many occurrences can wait in memory while the Analytics answer is pending.
+    /// Startup measurements and the first game's measurements each get a slot. The app
+    /// sends up to five different errors once per run, and an update may mark several
+    /// versions bad between launches.
+    pub(crate) const fn held_limit(&self) -> usize {
+        match self {
+            Self::AppStarted { .. }
+            | Self::TierChosen { .. }
+            | Self::CalibrationDone { .. }
+            | Self::MatchStarted { .. }
+            | Self::GameFinished { .. }
+            | Self::UpdateApplied { .. } => 1,
+            Self::Error { .. } => 5,
+            Self::UpdateFailed { .. } => 8,
+            Self::ConsentAnswered | Self::TierChanged { .. } | Self::PromptAnswered { .. } => 0,
+        }
+    }
+
     /// Whether the event is still sent after the first hour of matches.
     #[must_use]
     pub const fn always_sent(&self) -> bool {
