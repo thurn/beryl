@@ -1103,11 +1103,13 @@ def test_client_test_keys_hash_runtime_only_data_in_its_readers_alone() -> None:
     one declares it in `package_inputs`, and the family's own `inputs` leave both out.
     """
     family = manifest()["family"]["client-test"]
-    assert "data/client/corpus.txt" not in family["inputs"]
-    assert "data/client/conventions/**" not in family["inputs"]
+    inputs = cast(list[str], family["inputs"])
+    package_inputs = cast(dict[str, list[str]], family["package_inputs"])
+    assert "data/client/corpus.txt" not in inputs
+    assert "data/client/conventions/**" not in inputs
     readers = {
         package
-        for package, extra in family["package_inputs"].items()
+        for package, extra in package_inputs.items()
         if "data/client/corpus.txt" in extra
     }
     assert readers == {
@@ -1116,7 +1118,7 @@ def test_client_test_keys_hash_runtime_only_data_in_its_readers_alone() -> None:
         "beryl_inspect_tests",
         "beryl_pictures",
     }
-    for package, extra in family["package_inputs"].items():
+    for package, extra in package_inputs.items():
         assert ("data/client/conventions/**" in extra) == (
             package == "beryl_inspect_tests"
         )
