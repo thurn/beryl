@@ -10,7 +10,7 @@
 //!
 //! Implements: CR 608.2f
 
-use beryl_card::Effect;
+use beryl_card::{Amount, Effect};
 
 use crate::actions::{
     amass, attach, coins, counter, destroy, discard, earthbend, exile, explore, fateseal,
@@ -62,8 +62,19 @@ impl<L: Layout> Run<'_, '_, L> {
             // See CR 608.2d: "If an effect of a spell or ability offers any choices ..., the
             // player announces these while applying the effect."
             Effect::May { player, effect } => {
-                may::instruction(self, player, effect)?;
-                self.registers.outcome
+                if let Effect::Discard {
+                    player: discarder,
+                    count: Amount::Fixed(1),
+                } = *effect
+                    && let Some(chooser) = self.one(player)
+                    && self.in_turn_order(discarder).eq([chooser])
+                {
+                    crate::coverage::hit(effect);
+                    discard::optional_one(self, chooser)?
+                } else {
+                    may::instruction(self, player, effect)?;
+                    self.registers.outcome
+                }
             }
             Effect::Unless {
                 effect,

@@ -6,6 +6,12 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **The interpreter offered optional discard with an empty hand.** It asked
+  whether to discard before checking which cards the player could choose.
+  An optional single-card discard now opens the chooser with a way to
+  decline, and an empty hand skips the choice. Formidable Speaker's
+  scenarios exercise the paths through the card and prompt checks.
+
 - **A mana-value casting restriction could omit lands represented by stacked
   tokens.** Large games can store several identical land tokens in one
   battlefield slot. Counting slots would lower the allowed mana value when a

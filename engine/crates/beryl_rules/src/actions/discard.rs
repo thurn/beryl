@@ -91,12 +91,33 @@ fn discard_of<L: Layout>(
     }
     let prompt = Prompt::new(Purpose::Discard).most(left);
     let slot = choices::pick(game, resolution, player, cards, prompt)?;
+    discard_picked(game, slot)?;
+    Ok(Some(slot))
+}
+
+fn discard_picked<L: Layout>(game: &mut Game<'_, L>, slot: L::Slot) -> Result<(), Full> {
     // A token that has left the battlefield can't move to another zone (see CR 111.8), so one
     // picked from a hand stays there.
     if let Some(card) = game.state.card_in(game.state.object_ref(slot), Hand) {
         discard(game, card)?;
     }
-    Ok(Some(slot))
+    Ok(())
+}
+
+/// The player may discard a card of their choice (CR 701.9b). Both decisions name the
+/// same hand so the client can offer the card choices and Decline on one screen.
+pub(crate) fn optional_one<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    player: Seat,
+) -> Result<Outcome<L>, Stop> {
+    let (game, resolution) = run.resolving();
+    let hand = game.state.zone(ZoneKey::Of(player, Zone::Hand));
+    let prompt = Prompt::new(Purpose::Discard).most(1);
+    let Some(slot) = choices::may_pick(game, resolution, player, hand, prompt)? else {
+        return Ok(Outcome::NOTHING);
+    };
+    discard_picked(game, slot)?;
+    Ok(Outcome::acted_on(game.state, [slot].into_iter().collect()))
 }
 
 /// [`Effect::Discard`](beryl_card::Effect::Discard): "[Player] discards [count] cards", each

@@ -58,6 +58,17 @@ pub mod scenarios {
                 ME.has(Zone::Hand, Card::Island, 1),
                 ME.has(Zone::Library, Prop::Vanilla, 1),
             ]),
+        Scenario::new("Formidable Speaker skips the discard with an empty hand")
+            .battlefield(P0, &[Card::Forest; 3])
+            .hand(P0, &[SPEAKER])
+            .library(P0, &[Prop::Vanilla])
+            .actions(&[
+                ME.casts(SPEAKER),
+                Resolve,
+                Resolve,
+                ME.has_cards(Zone::Hand, 0),
+                ME.library_top(&[Prop::Vanilla]),
+            ]),
         Scenario::new("Formidable Speaker untaps another land")
             .permanents(
                 P0,
