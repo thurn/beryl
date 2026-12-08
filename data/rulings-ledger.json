@@ -1297,6 +1297,22 @@
       ]
     }
   ],
+  "Craterhoof Behemoth": [
+    {
+      "published_at": "2025-04-04",
+      "hash": "2e27c7092538",
+      "scenario": [
+        "Craterhoof Behemoth fixes the count and affected creatures on resolution"
+      ]
+    },
+    {
+      "published_at": "2025-04-04",
+      "hash": "e90855095b0e",
+      "scenario": [
+        "Craterhoof Behemoth fixes the count and affected creatures on resolution"
+      ]
+    }
+  ],
   "Crop Rotation": [
     {
       "published_at": "2022-12-08",

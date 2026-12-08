@@ -115,6 +115,29 @@ impl Ctx {
     /// What a resolving spell's continuous effect does, its parts in one sentence with its
     /// subject once ([CR 611.2a](https://yawgatog.com/resources/magic-rules/#R6112a)).
     pub(super) fn modify(&mut self, objects: Objects, modifications: &[Modification]) -> String {
+        // A group gaining keywords and a bonus based on its own size names the group twice.
+        if let [
+            Modification::AddKeywords(gained),
+            Modification::ModifyPtBy(power, toughness),
+        ] = modifications
+            && power == toughness
+            && let Amount::Count(counted) = **power
+            && objects == *counted
+            && matches!(
+                objects,
+                Objects::All {
+                    zone: Zone::Battlefield,
+                    ..
+                }
+            )
+        {
+            let group = self.counted_objects(objects);
+            let gained = list(&keywords(*gained), "and");
+            self.plural = true;
+            return format!(
+                "{group} gain {gained} and get +X/+X, where X is the number of {group}"
+            );
+        }
         // "Gain control of target artifact" names its objects once, after the player: naming
         // them first as a subject would make the clause say "it".
         if let [Modification::Control] = modifications {
