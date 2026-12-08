@@ -257,6 +257,8 @@ fn worker_reply(worker: &TcpListener, status: &str, body: &str) -> Vec<u8> {
         Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => None,
         Err(error) => panic!("the Worker cannot accept a connection: {error}"),
     });
+    // Winsock inherits the listener's nonblocking mode, so reads can fail before bytes arrive.
+    stream.set_nonblocking(false).expect("enable bounded reads");
     stream.set_read_timeout(Some(PATIENCE)).unwrap();
     let mut reader = BufReader::new(&mut stream);
     let mut line = String::new();
