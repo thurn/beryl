@@ -105,14 +105,16 @@ impl TicketDesk for HubDesk {
     }
 
     fn release(&self, release: &ReleaseRequest) -> Result<()> {
+        let branch = Some(release.saved.branch.clone()).filter(|branch| !branch.is_empty());
         let request = Release {
             ticket: release.ticket.clone(),
             machine: release.machine.clone(),
             session: release.session.clone(),
             reason: release.note.clone(),
             needs: release.needs.clone(),
-            branch: Some(release.saved.branch.clone()).filter(|branch| !branch.is_empty()),
             files: release.saved.files.clone(),
+            saved_commits: branch.as_ref().map(|_| release.saved.commits),
+            branch,
             cause: release.cause,
             recovery: release.recovery.clone(),
             hold: release.hold,
@@ -192,12 +194,16 @@ impl TreeDeskOver {
         let base = ignite_core::refname::tracking_ref(self.remote(), &self.staging);
         let range = format!("{base}..{}", saved.commit);
         let count = git(path, &["rev-list", "--count", &range])?;
+        let commits = count
+            .trim()
+            .parse()
+            .map_err(|error| Error::Io(format!("invalid saved commit count: {error}")))?;
         // The work is already pushed, so a failed diff must not fail the release: the ticket
         // then goes back with no saved files, as it did before they were recorded.
         let files = changed::since_fork(path, &base, &saved.commit).unwrap_or_default();
         Ok(Saved {
             branch: saved.branch,
-            commits: count.trim().parse().unwrap_or(0),
+            commits,
             uncommitted: saved.uncommitted,
             files,
         })
@@ -752,5 +758,38 @@ mod tests {
     fn a_waiting_start_is_given_up_only_after_its_client_has_been_away_a_while() {
         assert!(!abandoned(Duration::from_secs(60)));
         assert!(abandoned(WAITER_ABANDONED_AFTER));
+    }
+
+    #[test]
+    fn fleet_release_reports_the_commit_count_even_without_changed_files() {
+        let hub = crate::hubclient::tests::FakeHttpHub::start(|_, _, _| (200, "{}".to_owned()));
+        let desk = HubDesk {
+            hub: Arc::new(hub.client()),
+            machine: "m-1".parse().unwrap(),
+        };
+        for commits in [0, 1] {
+            desk.release(&ReleaseRequest {
+                ticket: "work.1".parse().unwrap(),
+                machine: desk.machine.clone(),
+                session: "local_j".parse().unwrap(),
+                note: "Checked the selected candidate.".to_owned(),
+                needs: None,
+                saved: Saved {
+                    branch: "refs/ignite/tickets/work.1".to_owned(),
+                    commits,
+                    ..Saved::default()
+                },
+                cause: ReleaseCause::GaveUp,
+                recovery: None,
+                hold: None,
+            })
+            .unwrap();
+            let request = hub.seen().pop().unwrap();
+            assert_eq!(request.url, "/test/api/release");
+            let body: Release = serde_json::from_str(&request.body).unwrap();
+            assert_eq!(body.branch.as_deref(), Some("refs/ignite/tickets/work.1"));
+            assert_eq!(body.saved_commits, Some(commits));
+            assert!(body.files.is_empty());
+        }
     }
 }

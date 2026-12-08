@@ -232,10 +232,15 @@ fn release_update(
     let (mark, unmark) = freeze_holds::metadata(ticket, held);
     set_meta.extend(mark);
     unset_meta.extend(unmark);
+    // A fleet release refreshes the ref even when its snapshot contributes no commits.
+    // Without a commit count, the old and new ref metadata are the only evidence we have.
+    let no_work = release.saved_commits.map_or_else(
+        || release.branch.is_none() && !ticket.metadata.contains_key(SAVED_BRANCH),
+        |commits| commits == 0,
+    );
     let diagnosis = if release.cause == ReleaseCause::GaveUp
         && release.needs.is_none()
-        && release.branch.is_none()
-        && !ticket.metadata.contains_key(SAVED_BRANCH)
+        && no_work
         && !release.reason.trim().is_empty()
     {
         justiciar::diagnose_release(conn, ticket, now).map_err(|e| store_failure(&e))?

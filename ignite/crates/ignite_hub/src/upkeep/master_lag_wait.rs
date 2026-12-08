@@ -1,13 +1,13 @@
-//! Keep an investigated master-lag alert available to upkeep while the same tip makes progress.
+//! Keep an investigated master-lag alert available to upkeep while verification or repairs progress.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use ignite_core::ids::Handle;
-use ignite_core::protocol::hub::TipCheckFailures;
+use ignite_core::ids::{Commit, Handle};
+use ignite_core::protocol::hub::{ResultKey, TipCheckFailures};
 use ignite_core::protocol::tickets::Ticket;
 use ignite_core::time::Timestamp;
 use ignite_core::tipround::{TIP_STALL_SECONDS, TipCandidate};
@@ -40,6 +40,7 @@ struct Verification {
 struct Evidence {
     candidate: TipCandidate,
     candidate_failures: Option<TipCheckFailures>,
+    completed_checks: Option<Vec<ResultKey>>,
     latest_failure: Option<(TipCheckFailures, bool)>,
     regressions: Vec<(String, String)>,
     repairs: BTreeMap<String, bool>,
@@ -97,10 +98,11 @@ pub(crate) fn parked(conn: &Connection, ticket: &Ticket, now: Timestamp) -> Resu
     Ok(
         verification(conn, &diagnosis.landing, now)?.is_some_and(|current| {
             current.evidence == previous.evidence
-                && current
-                    .rounds
-                    .iter()
-                    .any(|(machine, handle)| previous.rounds.get(machine) == Some(handle))
+                && (current.evidence.completed_checks.is_some()
+                    || current
+                        .rounds
+                        .iter()
+                        .any(|(machine, handle)| previous.rounds.get(machine) == Some(handle)))
         }),
     )
 }
@@ -115,13 +117,24 @@ fn verification(conn: &Connection, landing: &str, now: Timestamp) -> Result<Opti
     let Some(candidate) = tips::candidate(conn)? else {
         return Ok(None);
     };
-    if !tip_can_finish_round(conn, &candidate.commit, now)? {
-        return Ok(None);
-    }
-    let rounds = candidate_active_rounds(conn, &candidate.commit, now)?;
-    if rounds.is_empty() {
-        return Ok(None);
-    }
+    // A completed failure has no round left to make progress. Its required repairs must
+    // all have progressing owners for the alert to wait.
+    let completed_checks = completed_checks(conn, &candidate.commit)?;
+    let rounds = if let Some(checks) = &completed_checks {
+        if checks.is_empty() {
+            return Ok(None);
+        }
+        BTreeMap::new()
+    } else {
+        if !tip_can_finish_round(conn, &candidate.commit, now)? {
+            return Ok(None);
+        }
+        let rounds = candidate_active_rounds(conn, &candidate.commit, now)?;
+        if rounds.is_empty() {
+            return Ok(None);
+        }
+        rounds
+    };
     let blocked_platform: bool = conn.query_row(
         "SELECT EXISTS (SELECT 1 FROM tickets WHERE status != 'closed'
                          AND json_extract(metadata, '$.' || ?1 || '.commit') = ?2)",
@@ -137,17 +150,19 @@ fn verification(conn: &Connection, landing: &str, now: Timestamp) -> Result<Opti
     }
     let regressions = tips::open_regressions(conn)?;
     let candidate_failures = tips::candidate_failures(conn)?;
-    if let Some(failures) = &candidate_failures {
-        for key in &failures.checks {
-            let Some((_, repair)) = regressions
-                .iter()
-                .find(|(check, _)| check == key.check.as_str())
-            else {
-                return Ok(None);
-            };
-            if !regression_stalls::is_owned_and_progressing(conn, repair, now)? {
-                return Ok(None);
-            }
+    let observed_checks = candidate_failures.iter().flat_map(|report| &report.checks);
+    let failed_checks: BTreeSet<_> = completed_checks
+        .iter()
+        .flatten()
+        .chain(observed_checks)
+        .map(|key| key.check.as_str())
+        .collect();
+    for check in failed_checks {
+        let Some((_, repair)) = regressions.iter().find(|(name, _)| name == check) else {
+            return Ok(None);
+        };
+        if !regression_stalls::is_owned_and_progressing(conn, repair, now)? {
+            return Ok(None);
         }
     }
     Ok(Some(Verification {
@@ -155,6 +170,7 @@ fn verification(conn: &Connection, landing: &str, now: Timestamp) -> Result<Opti
         evidence: Evidence {
             candidate,
             candidate_failures,
+            completed_checks,
             latest_failure: tips::latest_failure(conn, landed_at)?,
             regressions,
             repairs: repairs
@@ -163,4 +179,23 @@ fn verification(conn: &Connection, landing: &str, now: Timestamp) -> Result<Opti
                 .collect(),
         },
     }))
+}
+
+/// Read the selected commit's completed failures even if another tip reported more recently.
+fn completed_checks(conn: &Connection, commit: &Commit) -> Result<Option<Vec<ResultKey>>> {
+    let checks: Option<String> = conn
+        .query_row(
+            "SELECT json_extract(failure, '$.checks') FROM tips
+             WHERE commit_sha = ?1 AND state IN ('seen', 'verifying', 'failed')
+               AND failure IS NOT NULL",
+            [commit.as_str()],
+            |row| row.get(0),
+        )
+        .optional()?;
+    checks
+        .map(|checks| {
+            serde_json::from_str(&checks)
+                .map_err(|error| StoreError::Invalid(format!("stored tip failures: {error}")))
+        })
+        .transpose()
 }

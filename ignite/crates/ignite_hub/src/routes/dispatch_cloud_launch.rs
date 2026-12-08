@@ -282,6 +282,7 @@ fn release(
                 // The hub did not diff the bundle it pushed, so the ticket keeps whatever saved
                 // files an earlier release recorded.
                 files: Vec::new(),
+                saved_commits: None,
                 // The hub claimed the ticket when the session launched. A session that never
                 // ran `ignite start` failed to start, which says nothing about the ticket.
                 cause: if started {
@@ -351,6 +352,7 @@ fn release_unstarted(
         needs: None,
         branch: None,
         files: Vec::new(),
+        saved_commits: None,
         cause: ReleaseCause::NotStarted,
         recovery: None,
         hold: None,

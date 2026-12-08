@@ -101,6 +101,7 @@ impl HeadlessDispatch {
                     needs: None,
                     branch: None,
                     files: Vec::new(),
+                    saved_commits: None,
                     cause: ReleaseCause::Stopped,
                     recovery: Some(claim.clone()),
                     hold: None,

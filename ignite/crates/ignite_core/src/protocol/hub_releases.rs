@@ -26,6 +26,10 @@ pub struct Release {
     /// against `[pool.cloud] refuse_paths`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<String>,
+    /// The number of commits on the saved branch beyond the integration branch. Zero confirms
+    /// that refreshing the ref saved no work, even if the ticket already had a saved ref.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saved_commits: Option<u32>,
     /// Why the ticket was given back, which decides whether the hub counts the release.
     #[serde(default)]
     pub cause: ReleaseCause,

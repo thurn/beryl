@@ -3,7 +3,7 @@
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
-use ignite_core::protocol::hub::{ResultKey, TipCheckFailures};
+use ignite_core::protocol::hub::{ResultKey, TipCheckFailures, TipFailure, TipState, TipVerified};
 use ignite_core::protocol::tickets::Status;
 use ignite_core::time::Timestamp;
 use ignite_core::tipround::{TIP_STALL_SECONDS, TipCandidate, TipCandidateUpdate};
@@ -14,7 +14,7 @@ use super::super::tests::{
     Parent, at, claim, claim_reserved, file_under, free, open, post, register, release,
 };
 use crate::upkeep::freeze::FREEZE_SECONDS;
-use crate::upkeep::justiciar::{MASTER_LAG_SECONDS, master_lag};
+use crate::upkeep::justiciar::{DIAGNOSIS_KEY, MASTER_LAG_SECONDS, master_lag};
 
 const LAG: f64 = MASTER_LAG_SECONDS + 60.0;
 const CANDIDATE: &str = "aaaa111";
@@ -62,7 +62,7 @@ fn offer(conn: &mut Connection, now: Timestamp) -> Value {
     reply
 }
 
-fn diagnosed(lag: f64, initial_progress: f64) -> (Connection, String) {
+fn alert(lag: f64) -> (Connection, String) {
     let mut conn = open();
     register(&mut conn);
     let (_, ids) = file_under(&mut conn, Parent::Loose, &[("Stuck landing", &[], &[])]);
@@ -72,14 +72,23 @@ fn diagnosed(lag: f64, initial_progress: f64) -> (Connection, String) {
     )
     .unwrap();
     let ticket = master_lag(&mut conn, at(lag)).unwrap().remove(0).ticket;
-
     select(&mut conn, CANDIDATE, at(lag));
+    (conn, ticket)
+}
+
+fn diagnosed(lag: f64, initial_progress: f64) -> (Connection, String) {
+    let (mut conn, ticket) = alert(lag);
     beat(&mut conn, CANDIDATE, Some(at(initial_progress)), at(lag));
     diagnose(&mut conn, &ticket, lag + 1.0);
     (conn, ticket)
 }
 
 fn diagnose(conn: &mut Connection, ticket: &str, at_seconds: f64) {
+    claim_alert(conn, ticket, at_seconds);
+    release_alert(conn, ticket, at_seconds + 2.0, None);
+}
+
+fn claim_alert(conn: &mut Connection, ticket: &str, at_seconds: f64) {
     let reservation = offer(conn, at(at_seconds));
     assert_eq!(reservation["ticket"], ticket);
     let (status, reply) = post(
@@ -89,10 +98,172 @@ fn diagnose(conn: &mut Connection, ticket: &str, at_seconds: f64) {
         at(at_seconds + 1.0),
     );
     assert_eq!(status, 200, "{reply}");
+}
+
+fn release_alert(conn: &mut Connection, ticket: &str, seconds: f64, saved_commits: Option<u32>) {
     let mut release = release(ticket, "local_j");
     release["reason"] = json!("The selected candidate is making progress.");
-    let (status, reply) = post(conn, "/release", &release, at(at_seconds + 2.0));
+    if let Some(commits) = saved_commits {
+        release["branch"] = json!(format!("refs/ignite/tickets/{ticket}"));
+        release["saved_commits"] = json!(commits);
+    }
+    let (status, reply) = post(conn, "/release", &release, at(seconds));
     assert_eq!(status, 200, "{reply}");
+}
+
+fn result_key(check: &str) -> ResultKey {
+    ResultKey {
+        check: check.parse().unwrap(),
+        hash: "a".repeat(64).parse().unwrap(),
+        platform: None,
+    }
+}
+
+fn finish_tip(conn: &Connection, seconds: f64, failure: Option<Vec<ResultKey>>) {
+    tips::verified(
+        conn,
+        &TipVerified {
+            commit: CANDIDATE.parse().unwrap(),
+            machine: "m-1".parse().unwrap(),
+            state: if failure.is_some() {
+                TipState::Failed
+            } else {
+                TipState::Verified
+            },
+            regression_passes: None,
+            regression_absences: None,
+            failure: failure.map(|checks| TipFailure {
+                checks,
+                unverified_commits: vec![CANDIDATE.parse().unwrap()],
+            }),
+            failed_descendant: None,
+        },
+        at(seconds),
+    )
+    .unwrap();
+}
+
+fn claim_repair(conn: &mut Connection, seconds: f64) -> String {
+    let (_, repairs) = file_under(conn, Parent::Loose, &[("Repair a check", &[], &[])]);
+    let repair = repairs[0].as_str();
+    conn.execute(
+        "UPDATE tickets SET created_at = ?1 WHERE id = ?2",
+        [at(seconds).to_string().as_str(), repair],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO regressions (check_name, ticket, first_bad, last_good, state)
+         VALUES ('tests:failed', ?1, ?2, '0000001', 'open')",
+        [repair, CANDIDATE],
+    )
+    .unwrap();
+    assert_eq!(
+        post(conn, "/claims", &claim(repair, "local_r"), at(seconds)).0,
+        200,
+    );
+    repair.to_owned()
+}
+
+fn completed_failure(lag: f64) -> (Connection, String, String) {
+    let (mut conn, ticket) = alert(lag);
+    beat(&mut conn, CANDIDATE, None, at(lag));
+    claim_alert(&mut conn, &ticket, lag + 1.0);
+    let repair = claim_repair(&mut conn, lag + 2.0);
+    let checks = vec![result_key("tests:failed")];
+    tips::note_check_failures(
+        &mut conn,
+        &TipCheckFailures {
+            commit: CANDIDATE.parse().unwrap(),
+            checks: checks.clone(),
+        },
+    )
+    .unwrap();
+    finish_tip(&conn, lag + 3.0, Some(checks));
+    release_alert(&mut conn, &ticket, lag + 4.0, Some(0));
+    (conn, ticket, repair)
+}
+
+#[test]
+fn a_clean_fleet_release_refreshes_the_saved_ref_and_upkeep_closes_the_alert_after_catch_up() {
+    let (mut conn, ticket) = alert(LAG);
+    conn.execute(
+        "UPDATE tickets SET metadata = json_set(metadata, '$.saved_branch', ?1) WHERE id = ?2",
+        [format!("refs/ignite/tickets/{ticket}"), ticket.clone()],
+    )
+    .unwrap();
+    beat(&mut conn, CANDIDATE, Some(at(LAG)), at(LAG));
+    claim_alert(&mut conn, &ticket, LAG + 1.0);
+    release_alert(&mut conn, &ticket, LAG + 3.0, Some(0));
+    let row = tickets::load(&conn, &ticket).unwrap().unwrap();
+    assert!(row.metadata.contains_key(DIAGNOSIS_KEY));
+    assert_eq!(offer(&mut conn, at(LAG + 4.0)), Value::Null);
+
+    finish_tip(&conn, LAG + 5.0, None);
+    assert_eq!(offer(&mut conn, at(LAG + 6.0)), Value::Null);
+    assert!(
+        crate::upkeep::clearing::close_cleared(&mut conn, at(LAG + 7.0))
+            .unwrap()
+            .contains(&ticket)
+    );
+    assert_eq!(
+        tickets::load(&conn, &ticket).unwrap().unwrap().status,
+        Status::Closed
+    );
+}
+
+#[test]
+fn a_fleet_release_with_a_saved_commit_is_offered_even_without_file_paths() {
+    let (mut conn, ticket) = alert(LAG);
+    beat(&mut conn, CANDIDATE, Some(at(LAG)), at(LAG));
+    claim_alert(&mut conn, &ticket, LAG + 1.0);
+    release_alert(&mut conn, &ticket, LAG + 3.0, Some(1));
+    assert_eq!(offer(&mut conn, at(LAG + 4.0))["ticket"], ticket);
+}
+
+#[test]
+fn the_same_completed_failure_waits_for_its_repair_for_at_most_twenty_minutes() {
+    let (mut conn, ticket, _) = completed_failure(LAG);
+    assert_eq!(offer(&mut conn, at(LAG + 5.0)), Value::Null);
+    let expiry = at(LAG + 4.0 + TIP_STALL_SECONDS as f64);
+    beat(&mut conn, CANDIDATE, None, expiry);
+    assert_eq!(offer(&mut conn, expiry)["ticket"], ticket);
+}
+
+#[test]
+fn a_completed_failure_is_offered_when_its_repair_loses_its_owner() {
+    let (mut conn, ticket, repair) = completed_failure(LAG);
+    assert_eq!(offer(&mut conn, at(LAG + 5.0)), Value::Null);
+    assert_eq!(
+        post(
+            &mut conn,
+            "/release",
+            &release(&repair, "local_r"),
+            at(LAG + 6.0)
+        )
+        .0,
+        200
+    );
+    assert_eq!(offer(&mut conn, at(LAG + 7.0))["ticket"], ticket);
+}
+
+#[test]
+fn a_new_required_failure_in_the_completed_verdict_is_offered() {
+    let (mut conn, ticket, _) = completed_failure(LAG);
+    finish_tip(
+        &conn,
+        LAG + 6.0,
+        Some(vec![result_key("tests:failed"), result_key("tests:new")]),
+    );
+    claim_alert(&mut conn, &ticket, LAG + 7.0);
+    release_alert(&mut conn, &ticket, LAG + 9.0, Some(0));
+    assert_eq!(offer(&mut conn, at(LAG + 10.0))["ticket"], ticket);
+}
+
+#[test]
+fn six_hours_of_lag_dispatches_the_alert_even_with_a_progressing_repair() {
+    let (mut conn, ticket, _) = completed_failure(FREEZE_SECONDS - 60.0);
+    assert_eq!(offer(&mut conn, at(FREEZE_SECONDS - 50.0)), Value::Null);
+    assert_eq!(offer(&mut conn, at(FREEZE_SECONDS))["ticket"], ticket);
 }
 
 #[test]
@@ -125,11 +296,7 @@ fn a_new_required_failure_dispatches_the_alert_while_the_candidate_is_still_runn
         &mut conn,
         &TipCheckFailures {
             commit: CANDIDATE.parse().unwrap(),
-            checks: vec![ResultKey {
-                check: "tests:failed".parse().unwrap(),
-                hash: "a".repeat(64).parse().unwrap(),
-                platform: None,
-            }],
+            checks: vec![result_key("tests:failed")],
         },
     )
     .unwrap();
@@ -139,33 +306,12 @@ fn a_new_required_failure_dispatches_the_alert_while_the_candidate_is_still_runn
 #[test]
 fn a_known_candidate_failure_can_wait_while_its_regression_owner_makes_progress() {
     let (mut conn, ticket) = diagnosed(LAG, LAG);
-    let (_, repairs) = file_under(&mut conn, Parent::Loose, &[("Repair a check", &[], &[])]);
-    let repair = repairs[0].as_str();
-    conn.execute(
-        "INSERT INTO regressions (check_name, ticket, first_bad, last_good, state)
-         VALUES ('tests:failed', ?1, ?2, '0000001', 'open')",
-        [repair, CANDIDATE],
-    )
-    .unwrap();
-    assert_eq!(
-        post(
-            &mut conn,
-            "/claims",
-            &claim(repair, "local_r"),
-            at(LAG + 4.0)
-        )
-        .0,
-        200,
-    );
+    let repair = claim_repair(&mut conn, LAG + 4.0);
     tips::note_check_failures(
         &mut conn,
         &TipCheckFailures {
             commit: CANDIDATE.parse().unwrap(),
-            checks: vec![ResultKey {
-                check: "tests:failed".parse().unwrap(),
-                hash: "a".repeat(64).parse().unwrap(),
-                platform: None,
-            }],
+            checks: vec![result_key("tests:failed")],
         },
     )
     .unwrap();
@@ -176,7 +322,7 @@ fn a_known_candidate_failure_can_wait_while_its_regression_owner_makes_progress(
         post(
             &mut conn,
             "/release",
-            &release(repair, "local_r"),
+            &release(&repair, "local_r"),
             at(LAG + 9.0)
         )
         .0,

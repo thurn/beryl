@@ -131,6 +131,7 @@ pub fn release_for_cloud(
         needs,
         branch: saved,
         files,
+        saved_commits: None,
         cause: ReleaseCause::GaveUp,
         recovery: None,
         hold: None,
