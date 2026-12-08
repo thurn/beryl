@@ -865,11 +865,15 @@ def test_what_pays_a_cost_is_told_by_the_prompts_purpose() -> None:
     forced |= {"step": "PrecombatMain", "pick": {"pick": "Card", "card": "Island"}}
     writer.forced(forced | {"purpose": "crew"}, position)
     writer.forced(forced | {"purpose": "discard"}, position)
+    writer.answer(
+        forced, replace(position, kind="ChooseObject", purpose="return-to-hand-cost")
+    )
     assert export.body == [
         'setChoice(playerA, "Mana Crypt");',
         "setChoice(playerA, TestPlayer.CHOICE_SKIP);",
         'setChoice(playerA, "Island");',
         'setOptionalChoice(playerA, 1, PhaseStep.PRECOMBAT_MAIN, "Island");',
+        'setChoice(playerA, "Island");',
     ]
 
 

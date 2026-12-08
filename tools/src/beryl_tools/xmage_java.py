@@ -607,8 +607,8 @@ def spell_cast(cards: Cards, card: str, face: int, costs: int) -> SpellCast:
 
 
 def return_cost_choice(who: str, card: str) -> str:
-    """XMage's return cost chooses the permanent through its target queue."""
-    return f"addTarget({who}, {java_string(card)});"
+    """XMage's return cost uses the choice queue because paying it does not target."""
+    return f"setChoice({who}, {java_string(card)});"
 
 
 def activate_on_stack(at: str, who: str, text: str, spell: str | None) -> str:
