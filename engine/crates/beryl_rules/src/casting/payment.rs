@@ -444,12 +444,13 @@ fn unless_sacrifices<L: Layout>(
     player: Seat,
     filter: crate::filter::Filter,
 ) -> Result<bool, Stop> {
-    let s = run.state();
-    let controlled = s
-        .in_zone(Zone::Battlefield)
-        .filter(|slot| s.controller(slot) == player);
-    let candidates = run.scene().passing(controlled, filter);
     let (game, resolution) = run.resolving();
+    let controlled = game
+        .state
+        .in_zone(Zone::Battlefield)
+        .filter(|slot| game.state.controller(slot) == player);
+    let words = resolution.words(game);
+    let candidates = filter.select(game.state, game.table, controlled, player, &words);
     if candidates.is_empty() || !choices::yes_no(game, resolution, player, UNLESS, candidates)? {
         return Ok(false);
     }
