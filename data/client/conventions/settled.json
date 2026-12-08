@@ -327,6 +327,7 @@
     },
     "Choosing an energy payment": {
       "recording": "choice-energy-payment",
+      "layout": "phone",
       "at": "prompt:3",
       "do": ["press button \"More\""],
       "shows": "button \"Pay 1\""

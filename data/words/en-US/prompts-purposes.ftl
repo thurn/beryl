@@ -108,7 +108,7 @@ prompt-x =
     .title = Select a value for X.
     .confirm = Pay
 
-# Arena: Ho50lkx10Zc 14:48.0, 40:48.5 ("Choose amount of {E} to pay.", "Pay 0", "Pay 1",
+# Arena: Ho50lkx10Zc 14:48.0, 40:49.5 ("Choose amount of {E} to pay.", "Pay 0", "Pay 1",
 # "Pay 2"). `$cost` is one counter of the kind paid. Composed: `.unnamed` omits the kind.
 prompt-pay-any-counters =
     .title = Choose amount of { $cost } to pay.

@@ -1287,9 +1287,9 @@
     {
       "kind": "settled",
       "name": "Choosing an energy payment",
-      "rule": "Choose amount of {E} to pay. appears across the table. The stepper has single steps and starts at Pay 0. The confirm button shows the selected amount. The other player sees the spell and energy feedback.",
+      "rule": "Choose amount of {E} to pay. appears across the table. The stepper has single steps and starts at Pay 0. Its buttons have at least 40-point targets on phones. The confirm button shows the selected amount. The other player sees the spell and energy feedback.",
       "arena": {
-        "does": "Wrath of the Skies asks for an energy payment under the spell as it resolves. The energy badge and spell flash during the exchange. From the other seat, the spell resolves with the energy badge visible.",
+        "does": "Wrath of the Skies asks for an energy payment under the spell as it resolves. Energy gained from the spell reaches the badge before the payment. The paid energy streak returns toward the spell before the affected permanents leave together. From the other seat, the spell resolves with the energy badge visible.",
         "evidence": [
           {
             "recording": "Ho50lkx10Zc",
@@ -4066,9 +4066,9 @@
     },
     {
       "name": "vanish",
-      "shows": "A card or an ability goes from where it is with no flight, and a card is at its new place as it is gone: destroyed, exiled, sacrificed, countered, returned to a hand, or done resolving. Its step is its going alone; what it left room for closes up after, as one move even where the going is a cut, and where nothing does the next thing follows at once. A permanent that a resolving spell or ability destroys is first struck by a bolt in that spell's colors, which flashes as it leaves the spell, flies to the permanent on a low arc with a trail of sparks, and flashes on it as it lands; the permanent then goes as a destroyed one does.",
+      "shows": "A card or an ability goes from where it is with no flight, and a card is at its new place as it is gone: destroyed, exiled, sacrificed, countered, returned to a hand, or done resolving. Its step is its going alone; what it left room for closes up after, as one move even where the going is a cut, and where nothing does the next thing follows at once. A permanent that a resolving spell or ability targets and destroys is first struck by a bolt in that spell's colors, which flashes as it leaves the spell, flies to the permanent on a low arc with a trail of sparks, and flashes on it as it lands; the permanent then goes as a destroyed one does. A sweep dissolves the affected permanents in place together.",
       "arena": {
-        "does": "A destroyed permanent falls to ash in about 1 s, an exiled one becomes a vortex, a sacrificed one flashes, and a returned one glows and is gone; none flies to a pile or a hand. A countered spell crumbles on the stack. A resolved instant darkens and dissolves there, or shrinks into its graveyard. A finished ability is gone between two frames. A spell that destroys a permanent first fires a bolt in its colors from the stack: a flash on the spell, about 0.28 s of flight, and a white flash with sparks and licks of light on the permanent, which then breaks up.",
+        "does": "A destroyed permanent falls to ash in about 1 s, an exiled one becomes a vortex, a sacrificed one flashes, and a returned one glows and is gone; none flies to a pile or a hand. A countered spell crumbles on the stack. A resolved instant darkens and dissolves there, or shrinks into its graveyard. A finished ability is gone between two frames. A spell that targets and destroys a permanent first fires a bolt in its colors from the stack: a flash on the spell, about 0.28 s of flight, and a white flash with sparks and licks of light on the permanent, which then breaks up. Wrath of the Skies clears the affected cards together after the energy payment.",
         "evidence": [
           {
             "recording": "RwKoGGUmw2k",
@@ -4109,6 +4109,10 @@
           {
             "recording": "TbrYIs2juCw",
             "time": "20:07.67"
+          },
+          {
+            "recording": "Ho50lkx10Zc",
+            "time": "40:50.3"
           }
         ]
       },

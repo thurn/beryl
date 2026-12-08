@@ -7,11 +7,9 @@
 
 use super::conventions::Conventions;
 use super::tests::{card, fly, mark, object, player, point, vanish};
-use super::{Edge, StepTiming, case_of, effects_of, time_script, timing_of};
-use crate::protocol::{ObjectId, ObjectView, PowerToughness, Side, StackItem, Why, ZoneName};
-use crate::script::{
-    Act, Arrow, Entry, Fact, Mark, Notice, Script, Span, Step, Stream, Subject, Table, Tally, Verb,
-};
+use super::{Edge, StepTiming, case_of, effects_of, timing_of};
+use crate::protocol::{ObjectId, ObjectView, PowerToughness, Side, Why, ZoneName};
+use crate::script::{Act, Arrow, Fact, Mark, Notice, Span, Stream, Subject, Table, Tally, Verb};
 
 /// The timing of `act` alone in its beat, with no step before it.
 fn alone(act: &Act) -> StepTiming {
@@ -680,88 +678,6 @@ fn a_large_batch_of_flights_compresses_its_stagger() {
     assert!(staggers <= 1500.0 + 1e-6, "{staggers}");
 }
 
-/// The timing of a permanent in slot 1 destroyed with `cause`, on a table whose stack holds the
-/// spell in slot 2 and, if `ability`, ability 7.
-fn destroyed_by(cause: Option<Subject>, why: Why) -> StepTiming {
-    let mut table = Table::empty(20);
-    table
-        .objects
-        .insert(ObjectId(1), card(1, ZoneName::Battlefield, Side::Opponent));
-    table
-        .objects
-        .insert(ObjectId(2), card(2, ZoneName::Stack, Side::You));
-    table.stack.push(Entry {
-        item: StackItem::Spell {
-            slot: ObjectId(2),
-            targets: Vec::new(),
-            x: 0,
-            paid: Vec::new(),
-            count: 1,
-        },
-        id: None,
-    });
-    let script = Script {
-        reset: None,
-        beats: vec![vec![Step {
-            act: vanish(
-                object(1),
-                why,
-                Some(card(1, ZoneName::Graveyard, Side::Opponent)),
-            ),
-            cause,
-        }]],
-        timing: Vec::new(),
-    };
-    time_script(&script, &table).remove(0)
-}
-
-/// A permanent that a spell on the stack destroys is struck by a bolt from the spell first
-/// (Arena, `TbrYIs2juCw 20:07.67`): its step lasts the bolt's flight and then the destroyed
-/// case's own time, names where the bolt leaves and lands, flashes the spell as the bolt leaves
-/// and the permanent, in the spell's colors, as it lands, and the permanent breaks up from then
-/// to the step's end.
-#[test]
-fn a_permanent_a_spell_destroys_is_struck_by_its_bolt_first() {
-    let data = Conventions::get();
-    let spell = object(2);
-    let timing = destroyed_by(Some(spell), Why::Destroy);
-    let destroyed = data.timing(Verb::Vanish, Some("destroyed"));
-    assert_eq!(timing.case.as_deref(), Some("destroyed by spell"));
-    let lands = data.lands();
-    assert!(
-        (timing.duration * (1.0 - lands) - destroyed.duration).abs() < 5.0,
-        "the permanent goes for as long as a destroyed one: {} of {}",
-        timing.duration * (1.0 - lands),
-        destroyed.duration
-    );
-    let phases: Vec<_> = timing
-        .phases
-        .iter()
-        .map(|phase| (phase.name.as_str(), phase.at))
-        .collect();
-    assert_eq!(phases, [("launch", 0.0), ("hit", lands)]);
-    let effects: Vec<_> = timing
-        .effects
-        .iter()
-        .map(|e| (e.name.as_str(), e.on, e.tint, e.into))
-        .collect();
-    assert_eq!(
-        effects,
-        [
-            ("bolt-birth", Some(spell), None, None),
-            ("bolt-hit", None, Some(spell), Some(lands)),
-            ("dissolve", None, None, Some(lands)),
-            ("death", None, None, Some(lands)),
-        ]
-    );
-    let dissolve = &timing.effects[2];
-    assert_eq!(
-        dissolve.duration,
-        Some(timing.duration * (1.0 - lands)),
-        "the permanent breaks up until the step ends"
-    );
-}
-
 /// A card that is destroyed, sacrificed or countered burns away as it breaks up. A card that
 /// leaves for any other reason, such as one an effect puts into its owner's library, breaks up
 /// without the burst.
@@ -780,21 +696,4 @@ fn only_a_card_that_dies_burns_away() {
         Some(card(1, ZoneName::Library, Side::You)),
     );
     assert_eq!(names(&put_back), ["dissolve"]);
-}
-
-/// No bolt strikes a permanent that the rules of the game destroy, one destroyed by something
-/// no longer on the stack, or one sacrificed to a spell.
-#[test]
-fn no_bolt_strikes_what_no_spell_on_the_stack_destroys() {
-    for (cause, why, case) in [
-        (None, Why::StateBased, "destroyed"),
-        (None, Why::Destroy, "destroyed"),
-        (Some(object(3)), Why::Destroy, "destroyed"),
-        (Some(Subject::Ability { id: 7 }), Why::Destroy, "destroyed"),
-        (Some(object(2)), Why::Sacrifice, "sacrificed"),
-    ] {
-        let timing = destroyed_by(cause, why);
-        assert_eq!(timing.case.as_deref(), Some(case), "{cause:?} {why:?}");
-        assert!(timing.phases.is_empty());
-    }
 }

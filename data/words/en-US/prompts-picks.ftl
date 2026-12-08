@@ -241,8 +241,9 @@ prompt-take-by-type =
 
 # Arena: SswBO8aOOgc 42:37.0, pE4XSNi-nZc 34:00.5 ("Search for an artifact card with mana value
 # 1 or less."); 0VsYGs88NXA 26:43.0, TbrYIs2juCw 33:40.5 ("Search for a card.", `.unnamed`).
-# AhTcvQ-lQQQ 12:31.5, 2VW6ZzmS8U4 9:38.5 and s8bAMcK1U9c 21:01.0 show "Choose Up To One"
-# over the instruction headed by the source's name. Decline is available before picking.
+# s8bAMcK1U9c 6:48.0 (Prismatic Vista) and 9-iWvWANENU 6:41.0 (Flooded Strand) show
+# "Choose Up To One" over the instruction headed by the source's name. Decline is available
+# before picking, as in AhTcvQ-lQQQ 12:31.5 and 2VW6ZzmS8U4 9:38.5.
 prompt-search =
     .title = Search for { $what }.
     .unnamed = Search for a card.

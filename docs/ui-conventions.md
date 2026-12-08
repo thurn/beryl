@@ -490,12 +490,14 @@ restore the old behavior.
   card reading Replicate {U} (yvNZVakbnrQ 54:31.5, sMpAJ0HKDdg 30:21.0,
   yvNZVakbnrQ 46:04.5).
 - **Choosing an energy payment.** Choose amount of {E} to pay. appears across
-  the table. The stepper has single steps and starts at Pay 0. The confirm
-  button shows the selected amount. The other player sees the spell and energy
-  feedback. Wrath of the Skies asks for an energy payment under the spell as it
-  resolves. The energy badge and spell flash during the exchange. From the other
-  seat, the spell resolves with the energy badge visible (Ho50lkx10Zc 14:48.0,
-  Ho50lkx10Zc 40:49.5, vh8OpGnYC1U 22:21.5).
+  the table. The stepper has single steps and starts at Pay 0. Its buttons have
+  at least 40-point targets on phones. The confirm button shows the selected
+  amount. The other player sees the spell and energy feedback. Wrath of the
+  Skies asks for an energy payment under the spell as it resolves. Energy gained
+  from the spell reaches the badge before the payment. The paid energy streak
+  returns toward the spell before the affected permanents leave together. From
+  the other seat, the spell resolves with the energy badge visible (Ho50lkx10Zc
+  14:48.0, Ho50lkx10Zc 40:49.5, vh8OpGnYC1U 22:21.5).
 - **Choosing cards from two zones.** A search of a library and a graveyard
   together opens one browser headed "Choose Cards" over "Click a zone name on
   the left to view that zone. Choose a card by clicking it.", with a tab for
@@ -2048,32 +2050,34 @@ plays that timing. `just client check` checks the motion in a recording, and
   countered, returned to a hand, or done resolving. Its step is its going alone;
   what it left room for closes up after, as one move even where the going is a
   cut, and where nothing does the next thing follows at once. A permanent that a
-  resolving spell or ability destroys is first struck by a bolt in that spell's
-  colors, which flashes as it leaves the spell, flies to the permanent on a low
-  arc with a trail of sparks, and flashes on it as it lands; the permanent then
-  goes as a destroyed one does. A destroyed permanent falls to ash in about 1 s,
-  an exiled one becomes a vortex, a sacrificed one flashes, and a returned one
-  glows and is gone; none flies to a pile or a hand. A countered spell crumbles
-  on the stack. A resolved instant darkens and dissolves there, or shrinks into
-  its graveyard. A finished ability is gone between two frames. A spell that
-  destroys a permanent first fires a bolt in its colors from the stack: a flash
-  on the spell, about 0.28 s of flight, and a white flash with sparks and licks
-  of light on the permanent, which then breaks up (RwKoGGUmw2k 27:36.4,
-  IEXcjBn3BXk 22:25.4, 5UHzpVvUkfI 26:06.7, UrGalw_f35w 19:28.5, 3sEoP_s4DQE
-  24:49.4, I3Te0m1bBFw 39:50.0, WQiYBv23buw 29:15.67, pE4XSNi-nZc 22:01.3,
-  IHPV6yRaFlk 39:46.9, TbrYIs2juCw 20:07.67). Beryl: 395 ms, 260 ms after its
-  cause, in place. Effects: dissolve as it begins, dissolve as it begins
-  (countered), death as it begins (countered), dissolve as it begins
-  (destroyed), death as it begins (destroyed), dissolve as it begins
-  (sacrificed), death as it begins (sacrificed), dim as it begins (resolved
-  instant or sorcery), blanch as it begins (exiled), warp as it begins (warped),
-  glow as it begins (bounced), bounce as it begins (bounced), stack-exit as it
-  begins (countered), stack-exit as it begins (resolved instant or sorcery),
-  crew as it begins (crew resolves), bolt-birth as it begins (destroyed by
-  spell) (on the spell or ability it comes from), bolt-hit as its bolt lands
-  (destroyed by spell) (in the colors of the spell or ability it comes from),
-  dissolve as its bolt lands (destroyed by spell), death as its bolt lands
-  (destroyed by spell).
+  resolving spell or ability targets and destroys is first struck by a bolt in
+  that spell's colors, which flashes as it leaves the spell, flies to the
+  permanent on a low arc with a trail of sparks, and flashes on it as it lands;
+  the permanent then goes as a destroyed one does. A sweep dissolves the
+  affected permanents in place together. A destroyed permanent falls to ash in
+  about 1 s, an exiled one becomes a vortex, a sacrificed one flashes, and a
+  returned one glows and is gone; none flies to a pile or a hand. A countered
+  spell crumbles on the stack. A resolved instant darkens and dissolves there,
+  or shrinks into its graveyard. A finished ability is gone between two frames.
+  A spell that targets and destroys a permanent first fires a bolt in its colors
+  from the stack: a flash on the spell, about 0.28 s of flight, and a white
+  flash with sparks and licks of light on the permanent, which then breaks up.
+  Wrath of the Skies clears the affected cards together after the energy payment
+  (RwKoGGUmw2k 27:36.4, IEXcjBn3BXk 22:25.4, 5UHzpVvUkfI 26:06.7, UrGalw_f35w
+  19:28.5, 3sEoP_s4DQE 24:49.4, I3Te0m1bBFw 39:50.0, WQiYBv23buw 29:15.67,
+  pE4XSNi-nZc 22:01.3, IHPV6yRaFlk 39:46.9, TbrYIs2juCw 20:07.67, Ho50lkx10Zc
+  40:50.3). Beryl: 395 ms, 260 ms after its cause, in place. Effects: dissolve
+  as it begins, dissolve as it begins (countered), death as it begins
+  (countered), dissolve as it begins (destroyed), death as it begins
+  (destroyed), dissolve as it begins (sacrificed), death as it begins
+  (sacrificed), dim as it begins (resolved instant or sorcery), blanch as it
+  begins (exiled), warp as it begins (warped), glow as it begins (bounced),
+  bounce as it begins (bounced), stack-exit as it begins (countered), stack-exit
+  as it begins (resolved instant or sorcery), crew as it begins (crew resolves),
+  bolt-birth as it begins (destroyed by spell) (on the spell or ability it comes
+  from), bolt-hit as its bolt lands (destroyed by spell) (in the colors of the
+  spell or ability it comes from), dissolve as its bolt lands (destroyed by
+  spell), death as its bolt lands (destroyed by spell).
 - **emerge.** An ability lifts out of its source and goes on the stack: a small
   copy appears in the middle of its source and travels all but straight to the
   stack, sagging a little toward the middle of the table, and grows as it goes.

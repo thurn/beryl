@@ -8,7 +8,7 @@ use super::conventions::DATA;
 use super::{case_of, time_script, timing_of};
 use crate::protocol::{
     CardHandling, Counter, Mana, ObjectId, ObjectView, PaidCost, Side, StackItem, Step as TurnStep,
-    Why, ZoneName,
+    TargetRef, Why, ZoneName,
 };
 use crate::script::{
     Act, AffectTone, Arrow, Entry, Fact, Mark, Notice, Script, Span, Step, Stream, Subject, Table,
@@ -142,7 +142,7 @@ fn each_case_of_the_data_is_found_on_one_act() {
     stack.stack.push(Entry {
         item: StackItem::Spell {
             slot: ObjectId(2),
-            targets: Vec::new(),
+            targets: vec![TargetRef::Object { slot: ObjectId(1) }],
             x: 0,
             paid: Vec::new(),
             count: 1,
@@ -780,7 +780,7 @@ fn each_case_of_the_data_is_found_on_one_act() {
         assert_eq!(case_of(act, table, &beside), Some(*case), "{act:?}");
         found.insert(format!("{}/{case}", act.verb().name()));
     }
-    // A permanent destroyed by a spell on the stack is struck by its bolt first, which the
+    // A permanent destroyed by a spell targeting it is struck by its bolt first, which the
     // step's cause says and its act alone does not.
     let mut destroying = stack.clone();
     destroying
