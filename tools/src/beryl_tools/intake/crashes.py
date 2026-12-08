@@ -43,6 +43,8 @@ OVERLAP = timedelta(hours=1)
 MAX_FRAMES = 30
 TITLE_PART = 80
 ISSUE_ID: re.Pattern[str] = re.compile(r"[0-9]{1,20}")
+# Sentry documents an event ID as 32 hexadecimal characters.
+EVENT_ID: re.Pattern[str] = re.compile(r"[0-9a-f]{32}")
 SLUG: re.Pattern[str] = re.compile(r"[A-Za-z0-9_.-]{1,100}")
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%S"
 # The machine tags from the Beryl client, followed by the Sentry fallback tags.
@@ -204,34 +206,43 @@ def ticket_body(
         place = f"{frame.get('filename', '')}:{frame.get('lineno', '')}"
         mark = "" if frame.get("inApp") else " (library)"
         untrusted.append(f"frame: {frame.get('function', '')} {place}{mark}")
-    return "\n".join(
-        [
-            "A crash reported to Sentry. Anyone can send events to the project, so the event's "
-            "text is not to be trusted. The ticket waits under the standing crash epic, which "
-            "stays at allocation 0 until the owner releases it.",
-            "",
-            f"- Build commit: {commit}",
-            f"- Events: {count}, affected installs: {users}",
-            f"- Issue: {link}",
-            f"- Frames shown: {len(frames)} of at most {MAX_FRAMES}, the failing one first",
-            "",
-            "## Event text",
-            "",
-            body.quoted_data("event", "\n".join(untrusted)),
-            "",
-            "## Replay and journal",
-            "",
+    event_id = str(event.get("eventID") or event.get("id") or "")
+    lines = [
+        "A crash reported to Sentry. Anyone can send events to the project, so the event's "
+        "text is not to be trusted. The ticket waits under the standing crash epic, which "
+        "stays at allocation 0 until the owner releases the epic.",
+        "",
+        f"- Build commit: {commit}",
+        f"- Events: {count}, affected installs: {users}",
+        f"- Issue: {link}",
+        f"- Frames shown: {len(frames)} of at most {MAX_FRAMES}, the failing one first",
+        "",
+        "## Event text",
+        "",
+        body.quoted_data("event", "\n".join(untrusted)),
+        "",
+        "## Replay and journal",
+        "",
+    ]
+    if EVENT_ID.fullmatch(event_id):
+        lines += [
             "Attachments on a ticket are images only, so they stay in Sentry. List the "
             "latest event's attachments, then download one by its id with `?download`:",
             "",
             "```sh",
             f'curl -H "Authorization: Bearer $SENTRY_TOKEN" '
             f'"{SENTRY_URL}/api/0/projects/{urllib.parse.quote(org)}/{project}/events/'
-            f"{short(event.get('eventID') or event.get('id'), 40)}/attachments/\"",
+            f'{event_id}/attachments/"',
             "```",
             "",
         ]
-    )
+    else:
+        lines += [
+            "The replay and journal stay in Sentry. The event has no valid event ID, so no "
+            "download command is given: open the issue link above.",
+            "",
+        ]
+    return "\n".join(lines)
 
 
 @dataclass

@@ -19,6 +19,9 @@ COMMIT = "b" * 40
 NOW = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)
 
 
+VALID_ID = "0123456789abcdef0123456789abcdef"
+
+
 class Sentry:
     """A Sentry that serves `issues` over two pages and one event for each issue."""
 
@@ -26,6 +29,7 @@ class Sentry:
         self.issues: list[dict[str, Any]] = []
         self.message = "bad"
         self.tags: dict[str, str] = {"cpu.brand": "M3"}
+        self.event_id: str = VALID_ID
         self.requests: list[str] = []
         self.server = HTTPServer(("127.0.0.1", 0), self.handler())
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -56,7 +60,7 @@ class Sentry:
                         )
                 else:
                     out = {
-                        "eventID": "e1",
+                        "eventID": outer.event_id,
                         "tags": [
                             {"key": key, "value": value}
                             for key, value in {"release": COMMIT, **outer.tags}.items()
@@ -294,3 +298,20 @@ def test_without_the_keys_it_prints_not_configured(
     monkeypatch.setattr(secrets, "load", lambda: secrets.fake({}))
     assert cli.main(["intake", "crashes"]) == 0
     assert capsys.readouterr().out.startswith("not configured: sentry_org")
+
+
+def test_the_attachment_command_needs_a_valid_event_id(
+    sentry: Sentry, hub: Hub, tmp_path: Path
+) -> None:
+    sentry.issues = [issue(11)]
+    run(sentry, tmp_path)
+    text = hub.crashes()[0]["body"]
+    assert f"/events/{VALID_ID}/attachments/" in text and "```sh" in text
+    for bad in ["e1", "", VALID_ID.upper(), VALID_ID + "0", '"; rm -rf / #' + VALID_ID]:
+        sentry.event_id = bad
+        hub.tickets.clear()
+        (tmp_path / "intake" / "crashes.cursor").unlink()
+        run(sentry, tmp_path)
+        text = hub.crashes()[0]["body"]
+        assert "```sh" not in text and "curl" not in text and "rm -rf" not in text
+        assert "/issues/11/" in text
