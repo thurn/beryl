@@ -276,10 +276,12 @@ fn delayed(trigger: &Trigger, kind: EventKind) -> Result<Option<EventKind>, Unma
     }
 }
 
-/// The listeners of a card's faces, in the order the faces list their abilities, and the
-/// first trigger of it the engine cannot match.
-pub(crate) fn of(def: &CardDef) -> Result<Vec<Listener>, Unmatched> {
+/// The listeners of a card's faces, and the events the game must produce for its
+/// delayed triggers. Delayed abilities wait in state (see CR 603.7); they do not
+/// belong in the index of abilities that work in a zone.
+pub(crate) fn of(def: &CardDef) -> Result<(Vec<Listener>, Listens), Unmatched> {
     let mut listeners = Vec::new();
+    let mut delayed_events = Listens::NONE;
     for (face, at) in def.face_ixs().zip(def.faces) {
         for (index, ability) in at.abilities.iter().enumerate() {
             let Some(trigger) = ability.trigger() else {
@@ -294,10 +296,13 @@ pub(crate) fn of(def: &CardDef) -> Result<Vec<Listener>, Unmatched> {
                     trigger,
                     zones: ability.zones(),
                 });
+            } else if trigger.delayed && trigger.event == TriggerEvent::CombatDamageBatch {
+                // Combat only emits damage batches in games with a subscriber.
+                delayed_events |= Listens::event(EventKind::CombatDamageBatch);
             }
         }
     }
-    Ok(listeners)
+    Ok((listeners, delayed_events))
 }
 
 /// The grants of `face` that a copy exception of it gives ([`CopyChange::Has`]): read as part of

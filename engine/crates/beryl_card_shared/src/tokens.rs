@@ -13,6 +13,7 @@ use beryl_card::{
 /// ([CR 111.4](https://yawgatog.com/resources/magic-rules/#R1114)): "If the spell or ability
 /// doesn't specify the name of the token, its name is the same as its subtype(s) plus the word
 /// 'Token.'"
+pub const HUMAN_KNIGHT_TOKEN: &str = "Human Knight Token";
 pub const HUMAN_TOKEN: &str = "Human Token";
 pub const INSECT_TOKEN: &str = "Insect Token";
 pub const MAP_TOKEN: &str = "Map Token";

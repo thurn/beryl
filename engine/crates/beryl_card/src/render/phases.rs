@@ -38,10 +38,15 @@ impl Ctx {
             return vec!["[delayed ability]".to_owned()];
         };
         let mut clauses = self.delayed(granted);
-        let lead = match granted.trigger().and_then(|trigger| trigger.until) {
-            Some(Duration::EndOfTurn) => "until end of turn",
-            Some(Duration::UntilYourNextTurn) => "until your next turn",
-            Some(Duration::Indefinite) | None => return clauses,
+        let Some(trigger) = granted.trigger() else {
+            return clauses;
+        };
+        let lead = match (trigger.until, trigger.event) {
+            // The combat damage condition already includes "this turn".
+            (Some(Duration::EndOfTurn), TriggerEvent::CombatDamageBatch) => return clauses,
+            (Some(Duration::EndOfTurn), _) => "until end of turn",
+            (Some(Duration::UntilYourNextTurn), _) => "until your next turn",
+            (Some(Duration::Indefinite) | None, _) => return clauses,
         };
         match clauses.first_mut() {
             Some(first) => *first = format!("{lead}, {}", super::words::uncapitalized(first)),
