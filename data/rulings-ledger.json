@@ -2338,7 +2338,7 @@
     {
       "published_at": "2025-06-06",
       "hash": "019944614f74",
-      "covered": "Target eligibility for all modal spells is checked by legal_modes (CR 700.2a). Fire Magic has no targets."
+      "untestable": "None of Fire Magic’s modes has a target, so target availability cannot affect which tiers it offers."
     },
     {
       "published_at": "2025-06-06",
