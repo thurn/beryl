@@ -1,8 +1,8 @@
 //! Setup and legal game actions for each event recipe.
 
 use beryl_card::{
-    Amount, Behavior, CardDef, CastingOption, Castings, Comparison, Condition, CounterKind, Effect,
-    FaceIx, Filter, ManaColor, ManaCost, Objects, Players, Seat, TargetKind, Types,
+    Behavior, CardDef, CastingOption, Castings, Condition, CounterKind, Effect, FaceIx, Filter,
+    ManaColor, ManaCost, Seat, TargetKind, Types,
 };
 use beryl_engine::{DecisionKind, TurnStep, Zone};
 use beryl_scenario::{Action, P0, P1, Permanent, Scenario};
@@ -13,6 +13,7 @@ use crate::derive::play::Stimulus;
 use crate::derive::position::{LAST_TURN, Place, TURN, preamble, printed, start};
 use crate::{CARDS, names, props};
 
+mod graveyard;
 mod mana;
 
 pub(in crate::derive) struct Opening {
@@ -72,80 +73,6 @@ impl Opening {
             }
         }
         false
-    }
-
-    /// Add props of different types until the controller's graveyard meets the threshold.
-    fn graveyard_types(&mut self, def: &CardDef, count: u8) -> bool {
-        let mut graveyard = self.start.setup.players[P0.index()].graveyard.to_vec();
-        let mut types = graveyard
-            .iter()
-            .filter_map(|card| CARDS.get(card))
-            .fold(Types::NONE, |types, card| types.union(card.front().types));
-        for card in props::ALL.iter().filter_map(|prop| CARDS.get(prop.card)) {
-            if types.0.count_ones() >= u32::from(count) {
-                break;
-            }
-            let added = card.front().types;
-            if card.name != def.name && !types.contains(added) {
-                types = types.union(added);
-                graveyard.push(card.name);
-            }
-        }
-        if types.0.count_ones() < u32::from(count) {
-            return false;
-        }
-        self.start.setup.players[P0.index()].graveyard = Vec::leak(graveyard);
-        true
-    }
-
-    /// Add one qualifying card for each count-at-least-one check of your graveyard.
-    fn dig_graveyard(&mut self, def: &CardDef, condition: &Condition) -> Option<()> {
-        let checks = match condition {
-            Condition::All(checks) => *checks,
-            check => std::slice::from_ref(check),
-        };
-        let setup = &mut self.start.setup.players[P0.index()];
-        let mut graveyard = setup.graveyard.to_vec();
-        for check in checks {
-            let Condition::Compare(Amount::Count(objects), Comparison::AtLeast, Amount::Fixed(1)) =
-                *check
-            else {
-                return None;
-            };
-            let (Objects::InZoneOf {
-                zone: Zone::Graveyard,
-                players: Players::You,
-                filter,
-            }
-            | Objects::Matching(
-                Objects::InZoneOf {
-                    zone: Zone::Graveyard,
-                    players: Players::You,
-                    filter: Filter::Any,
-                },
-                filter,
-            )) = *objects
-            else {
-                return None;
-            };
-            let eligible = |card: &CardDef| matches(filter, card, P0, Zone::Graveyard);
-            if !graveyard
-                .iter()
-                .filter_map(|name| CARDS.get(name))
-                .any(eligible)
-            {
-                let card = props::ALL
-                    .iter()
-                    .filter_map(|prop| CARDS.get(prop.card))
-                    .find(|card| card.name != def.name && eligible(card))?;
-                graveyard.push(card.name);
-            }
-        }
-        if graveyard.len() == setup.graveyard.len() {
-            return None;
-        }
-        setup.graveyard = Vec::leak(graveyard);
-        Some(())
     }
 
     fn permanent(&mut self, player: Seat, card: &'static str) {
