@@ -28,8 +28,8 @@ pub mod scenarios {
 
     const CONSIGN: &str = Card::ConsignToMemory;
 
-    const fn chalice_response(title: &'static str, islands: &'static [&'static str]) -> Scenario {
-        Scenario::new(title)
+    const fn chalice_response(name: &'static str, islands: &'static [&'static str]) -> Scenario {
+        Scenario::new(name)
             .interaction(&[Card::ChaliceOfTheVoid])
             .hand(P0, &[CONSIGN])
             .battlefield(P0, islands)

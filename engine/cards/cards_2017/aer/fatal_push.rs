@@ -33,8 +33,8 @@ pub mod scenarios {
     const GOBLIN: &str = "Goblin Shaman Token";
     const PUSH: &str = Card::FatalPush;
 
-    const fn removal(title: &'static str) -> Scenario {
-        Scenario::new(title)
+    const fn removal(name: &'static str) -> Scenario {
+        Scenario::new(name)
             .hand(P0, &[PUSH])
             .battlefield(P0, &[Card::Swamp])
     }
