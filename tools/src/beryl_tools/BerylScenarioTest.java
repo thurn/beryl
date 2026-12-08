@@ -48,6 +48,7 @@ import mage.abilities.keyword.IslandwalkAbility;
 import mage.abilities.keyword.LifelinkAbility;
 import mage.abilities.keyword.DeathtouchAbility;
 import mage.abilities.keyword.MenaceAbility;
+import mage.abilities.keyword.ShadowAbility;
 import mage.abilities.keyword.MountainwalkAbility;
 import mage.abilities.keyword.PlainswalkAbility;
 import mage.abilities.keyword.ProwessAbility;
@@ -1177,6 +1178,7 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
         SNAPSHOT_KEYWORDS.put("BANDING", BandingAbility.class);
         SNAPSHOT_KEYWORDS.put("MENACE", MenaceAbility.class);
         SNAPSHOT_KEYWORDS.put("FLYING", FlyingAbility.class);
+        SNAPSHOT_KEYWORDS.put("SHADOW", ShadowAbility.class);
         SNAPSHOT_KEYWORDS.put("REACH", ReachAbility.class);
         SNAPSHOT_KEYWORDS.put("VIGILANCE", VigilanceAbility.class);
         SNAPSHOT_KEYWORDS.put("FLASH", FlashAbility.class);
