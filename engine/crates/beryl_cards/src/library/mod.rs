@@ -112,6 +112,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         actions::manifest_dread::SCENARIOS,
     ),
     (
+        "actions::monstrosity",
+        names::ARBOR_COLOSSUS,
+        actions::monstrosity::SCENARIOS,
+    ),
+    (
         "actions::transform",
         names::JACE_VRYNS_PRODIGY,
         actions::transform::SCENARIOS,

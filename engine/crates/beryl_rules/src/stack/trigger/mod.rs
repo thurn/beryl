@@ -389,6 +389,15 @@ fn fires<L: Layout>(
             (wanted == level && subject.matches(object, words))
                 .then(|| info(Some(object), you, level.into()))
         }
+        // The amount is the monstrosity's N, the X of the ability (see CR 701.37c).
+        MatchedEvent::BecomesMonstrous { object, count } => {
+            let ClassifiedTrigger::BecomesMonstrous = classified else {
+                return Ok(None);
+            };
+            subject
+                .matches(object, words)
+                .then(|| info(Some(object), you, count))
+        }
         MatchedEvent::Enters { object, reason, .. } => {
             let ClassifiedTrigger::Enters(kind) = classified else {
                 return Ok(None);

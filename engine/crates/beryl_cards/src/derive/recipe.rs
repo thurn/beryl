@@ -290,8 +290,10 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         // own card is revealed while it is drawn, which no recipe of another object reaches.
         // A room's ability triggers as its owner ventures, which the recipes of the
         // instruction that makes them venture reach.
-        // No recipe yet takes a card out of a graveyard.
+        // No recipe yet takes a card out of a graveyard. A permanent becomes monstrous as its
+        // own monstrosity ability resolves, which the recipes of that ability reach.
         TriggerEvent::LeavesGraveyard
+        | TriggerEvent::BecomesMonstrous
         | TriggerEvent::TurnedFaceUp
         | TriggerEvent::CastsFrom(_)
         | TriggerEvent::Reflexive

@@ -626,6 +626,9 @@ fn designations<L: Layout>(
     if memos.iter().any(|memo| memo == Memo::Solved) {
         out.push(DesignationView::Solved);
     }
+    if memos.iter().any(|memo| memo == Memo::Monstrous) {
+        out.push(DesignationView::Monstrous);
+    }
     if memos.iter().any(|memo| matches!(memo, Memo::Prepared(_))) {
         out.push(DesignationView::Prepared);
     }

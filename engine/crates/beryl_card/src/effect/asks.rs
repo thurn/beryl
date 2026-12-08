@@ -140,6 +140,7 @@ impl Effect {
             | Effect::RemoveCounters { .. }
             | Effect::RemoveAllCounters(_)
             | Effect::DoubleCounters { .. }
+            | Effect::Monstrosity(_)
             | Effect::MarkAbilityUsed
             | Effect::AddMana { .. }
             | Effect::AddManaOfKind { .. }
@@ -282,6 +283,7 @@ impl Effect {
             | Effect::RemoveCounters { .. }
             | Effect::RemoveAllCounters(_)
             | Effect::DoubleCounters { .. }
+            | Effect::Monstrosity(_)
             | Effect::MarkAbilityUsed
             | Effect::AddMana { .. }
             | Effect::AddManaOfKind { .. }

@@ -25,7 +25,7 @@ impl<L: Layout> Memo<L> {
             Memo::TurnsUpWhenUsed => Kinds::TURNS_UP,
             Memo::Cast => Kinds::CAST,
             Memo::ClassLevel(_) => Kinds::CLASS_LEVEL,
-            Memo::Solved => Kinds::SOLVED,
+            Memo::Solved | Memo::Monstrous => Kinds::SOLVED,
             Memo::CombatBand(_) => Kinds::COMBAT_BAND,
             Memo::Prepared(_) => Kinds::PREPARED,
             Memo::CastFromGraveyard | Memo::AbilityUsedThisTurn(_) => Kinds::USED_THIS_TURN,
@@ -59,6 +59,7 @@ impl<L: Layout> Memo<L> {
             | Memo::ClassLevel(_)
             | Memo::CombatBand(_)
             | Memo::Solved
+            | Memo::Monstrous
             | Memo::Prepared(_)
             | Memo::Convoked(_)
             | Memo::ManaSpent(_)
@@ -88,7 +89,10 @@ impl<L: Layout> Memo<L> {
     /// (see [CR 702.176a](https://yawgatog.com/resources/magic-rules/#R702176a)).
     #[inline]
     pub(super) fn layer_input(self) -> bool {
-        matches!(self, Memo::Paid(_) | Memo::ClassLevel(_) | Memo::Solved)
+        matches!(
+            self,
+            Memo::Paid(_) | Memo::ClassLevel(_) | Memo::Solved | Memo::Monstrous
+        )
     }
 
     /// The slot it names beside the object that remembers it: what exiled the card. A
@@ -112,6 +116,7 @@ impl<L: Layout> Memo<L> {
             | Memo::ClassLevel(_)
             | Memo::CombatBand(_)
             | Memo::Solved
+            | Memo::Monstrous
             | Memo::Modes(_)
             | Memo::ColorsSpent(_)
             | Memo::ManaSpent(_)
@@ -157,6 +162,7 @@ impl<L: Layout> Memo<L> {
             | Memo::CastFromGraveyard
             | Memo::Cast
             | Memo::Solved
+            | Memo::Monstrous
             | Memo::Drawn
             | Memo::CombatBand(_)
             // The planeswalker may have left since: the creature then attacks nothing.
@@ -196,6 +202,7 @@ impl<L: Layout> Memo<L> {
             Memo::Cast => Memo::Cast,
             Memo::ClassLevel(level) => Memo::ClassLevel(level),
             Memo::Solved => Memo::Solved,
+            Memo::Monstrous => Memo::Monstrous,
             Memo::CombatBand(band) => Memo::CombatBand(slot(band)),
             Memo::Prepared(copy) => Memo::Prepared(copy.map(slot)),
             Memo::CastFromGraveyard => Memo::CastFromGraveyard,

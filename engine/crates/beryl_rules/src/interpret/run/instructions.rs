@@ -304,6 +304,7 @@ impl<L: Layout> Run<'_, '_, L> {
             } => counters::remove_instruction(self, objects, kind, count)?,
             Effect::RemoveAllCounters(objects) => counters::remove_all_instruction(self, objects)?,
             Effect::DoubleCounters { objects, kind } => counters::double(self, objects, kind)?,
+            Effect::Monstrosity(count) => crate::actions::monstrosity::instruction(self, count)?,
             Effect::MarkAbilityUsed => self.mark_ability_used()?,
             Effect::AddMana { player, mana } => mana::add_instruction(self, player, mana)?,
             Effect::AddProduct { player } => mana::add_product_instruction(self, player)?,

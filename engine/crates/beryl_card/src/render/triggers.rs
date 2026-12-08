@@ -42,6 +42,7 @@ impl Ctx {
             | TriggerEvent::Mutates
             | TriggerEvent::DealsDamage
             | TriggerEvent::TurnedFaceUp
+            | TriggerEvent::BecomesMonstrous
             | TriggerEvent::DealsCombatDamageToPlayer(_) => self.object_trigger_text(trigger),
             TriggerEvent::PlayerAttacks => match trigger.subject {
                 Subject::A(crate::Filter::Any)
@@ -256,6 +257,7 @@ impl Ctx {
             TriggerEvent::Room(_) => "is entered".to_owned(),
             TriggerEvent::DealsDamage => "deals damage".to_owned(),
             TriggerEvent::TurnedFaceUp => "is turned face up".to_owned(),
+            TriggerEvent::BecomesMonstrous => "becomes monstrous".to_owned(),
             TriggerEvent::DealsCombatDamageToPlayer(recipient) => {
                 let (whom, _) = self.trigger_player(trigger.whose);
                 let planeswalker = match recipient {

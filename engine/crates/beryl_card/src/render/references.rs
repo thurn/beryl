@@ -504,6 +504,7 @@ impl Ctx {
             | TriggerEvent::PlayerAttacks
             | TriggerEvent::DealsDamage
             | TriggerEvent::TurnedFaceUp
+            | TriggerEvent::BecomesMonstrous
             | TriggerEvent::DealsCombatDamageToPlayer(_) => "that creature",
             TriggerEvent::Step(_)
             | TriggerEvent::FirstStep(_)

@@ -224,6 +224,8 @@ impl Effect {
                 to: Some(to),
                 ..Operands::of_objects(objects)
             },
+            // The source is the permanent it acts on, which no operand names.
+            Effect::Monstrosity(count) => Operands::NONE.amount(count),
             Effect::Draw { player, count }
             | Effect::Discard { player, count }
             | Effect::DiscardUpTo { player, count }

@@ -196,8 +196,8 @@ fn a_lingering_effect_refuses_a_rebuild() {
 }
 
 #[test]
-fn class_levels_and_solved_cases_survive_checkpoint_recovery() {
-    use beryl_cards::names::{CASE_OF_THE_CRIMSON_PULSE, ISLAND, WIZARD_CLASS};
+fn class_levels_solved_cases_and_monstrous_creatures_survive_checkpoint_recovery() {
+    use beryl_cards::names::{CASE_OF_THE_CRIMSON_PULSE, FLEECEMANE_LION, ISLAND, WIZARD_CLASS};
     use beryl_engine::event::Sink;
     use beryl_engine::profile::Profile;
     use beryl_engine::state::{Memo, Zone, ZoneKey};
@@ -208,6 +208,7 @@ fn class_levels_and_solved_cases_survive_checkpoint_recovery() {
         &[
             (1, WIZARD_CLASS),
             (1, CASE_OF_THE_CRIMSON_PULSE),
+            (1, FLEECEMANE_LION),
             (8, ISLAND),
         ],
         &[(10, ISLAND)],
@@ -219,6 +220,7 @@ fn class_levels_and_solved_cases_survive_checkpoint_recovery() {
     for (name, memo) in [
         (WIZARD_CLASS, Memo::ClassLevel(3)),
         (CASE_OF_THE_CRIMSON_PULSE, Memo::Solved),
+        (FLEECEMANE_LION, Memo::Monstrous),
     ] {
         let library = initial.zone(ZoneKey::Of(Seat::P0, Zone::Library));
         let slot = Slot::all()
@@ -240,6 +242,7 @@ fn class_levels_and_solved_cases_survive_checkpoint_recovery() {
     assert_eq!(captured.battlefield, saved.battlefield);
     assert_eq!(captured.battlefield[0].class_level, Some(3));
     assert!(captured.battlefield[1].solved);
+    assert!(captured.battlefield[2].monstrous);
 }
 
 #[test]

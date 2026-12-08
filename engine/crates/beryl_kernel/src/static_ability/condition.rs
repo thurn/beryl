@@ -41,6 +41,7 @@ pub fn watched(condition: &Condition) -> bool {
         | Condition::EnteredThisTurn(_)
         | Condition::OnBattlefield(_)
         | Condition::Cast(_)
+        | Condition::Monstrous(_)
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
         | Condition::StartingPlayer(_)
@@ -76,6 +77,7 @@ fn condition_reads_filter(condition: &Condition, mentions: fn(Filter) -> bool) -
         | Condition::EnteredThisTurn(_)
         | Condition::OnBattlefield(_)
         | Condition::Cast(_)
+        | Condition::Monstrous(_)
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
         | Condition::StartingPlayer(_)
@@ -108,6 +110,7 @@ fn compares(condition: &Condition, read: &dyn Fn(&Counted) -> bool) -> bool {
         | Condition::EnteredThisTurn(_)
         | Condition::OnBattlefield(_)
         | Condition::Cast(_)
+        | Condition::Monstrous(_)
         | Condition::HasChosenName(_)
         | Condition::MeldPair(_)
         | Condition::Token(_)
@@ -197,7 +200,9 @@ fn asks_turn(condition: &Condition) -> bool {
 /// Whether [`holds`] reads `condition`.
 pub(crate) fn supported(condition: &Condition) -> bool {
     match condition {
-        Condition::Paid(_) | Condition::OnBattlefield(Objects::This) => true,
+        Condition::Paid(_)
+        | Condition::OnBattlefield(Objects::This)
+        | Condition::Monstrous(Objects::This) => true,
         Condition::Compare(left, _, right) => counted(left).is_some() && counted(right).is_some(),
         Condition::Is(Objects::This, filter) => read_by_the_layers(*filter),
         Condition::Not(condition) => supported(condition),
@@ -210,6 +215,7 @@ pub(crate) fn supported(condition: &Condition) -> bool {
         | Condition::EnteredThisTurn(_)
         | Condition::OnBattlefield(_)
         | Condition::Cast(_)
+        | Condition::Monstrous(_)
         | Condition::SpentMana(_)
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
@@ -260,6 +266,7 @@ pub fn reads_results(condition: &Condition) -> bool {
         | Condition::EnteredThisTurn(_)
         | Condition::OnBattlefield(_)
         | Condition::Cast(_)
+        | Condition::Monstrous(_)
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
         | Condition::StartingPlayer(_)
@@ -394,6 +401,8 @@ pub fn holds<L: Layout>(
     match condition {
         // See CR 702.33d: a permanent remembers each kind of cost its spell paid.
         Condition::Paid(kind) => s.paid(s.battlefield()[at], *kind),
+        // See CR 701.37b: a permanent stays monstrous until it leaves the battlefield.
+        Condition::Monstrous(Objects::This) => s.is_monstrous(s.battlefield()[at]),
         Condition::Compare(
             Amount::Count(Objects::All {
                 zone: Zone::Battlefield,
@@ -429,6 +438,7 @@ pub fn holds<L: Layout>(
         | Condition::EnteredThisTurn(_)
         | Condition::OnBattlefield(_)
         | Condition::Cast(_)
+        | Condition::Monstrous(_)
         | Condition::SpentMana(_)
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)

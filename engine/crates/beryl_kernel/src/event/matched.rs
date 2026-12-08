@@ -86,6 +86,10 @@ pub enum MatchedEvent<L: Layout> {
         object: ObjectRef<L>,
         level: u8,
     },
+    BecomesMonstrous {
+        object: ObjectRef<L>,
+        count: L::Count,
+    },
     DesignationTaken {
         player: Seat,
         designation: PlayerDesignation,
@@ -117,6 +121,7 @@ impl<L: Layout> MatchedEvent<L> {
             Self::Mutated { .. } => EventKind::Mutated,
             Self::TurnedFaceUp { .. } => EventKind::TurnedFaceUp,
             Self::ClassLevel { .. } => EventKind::ClassLevel,
+            Self::BecomesMonstrous { .. } => EventKind::BecomesMonstrous,
             Self::DesignationTaken { .. } => EventKind::DesignationTaken,
             Self::CombatDamageBatch { .. } => EventKind::CombatDamageBatch,
         }
@@ -208,6 +213,9 @@ impl<L: Layout> Event<L> {
             &Event::Mutated { object, controller } => MatchedEvent::Mutated { object, controller },
             &Event::TurnedFaceUp { object } => MatchedEvent::TurnedFaceUp { object },
             &Event::ClassLevel { object, level } => MatchedEvent::ClassLevel { object, level },
+            &Event::BecomesMonstrous { object, count } => {
+                MatchedEvent::BecomesMonstrous { object, count }
+            }
             &Event::DesignationTaken {
                 player,
                 designation,

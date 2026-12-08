@@ -163,11 +163,13 @@ pub struct Permanent {
     /// Was a spell its controller cast, which "if you cast it" asks.
     #[serde(default, skip_serializing_if = "is_default")]
     pub cast: bool,
-    /// The persistent designations of a Class or Case.
+    /// The persistent designations of a Class, a Case or a monstrous permanent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub class_level: Option<u8>,
     #[serde(default, skip_serializing_if = "is_default")]
     pub solved: bool,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub monstrous: bool,
     /// Who knows a face-down permanent's card.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub known: Vec<u8>,
@@ -430,6 +432,9 @@ impl Checkpoint {
             if b.solved {
                 s.remember(slot, Memo::Solved).map_err(full)?;
             }
+            if b.monstrous {
+                s.make_monstrous(slot).map_err(full)?;
+            }
             if b.face == Face::Down {
                 for p in Seat::BOTH {
                     s.board().set_known(p, slot, b.known.contains(&p.get()));
@@ -675,6 +680,7 @@ fn permanent<L: Layout>(
         cast: s.was_cast(slot),
         class_level: (class_level > 1).then_some(class_level),
         solved: s.is_solved(slot),
+        monstrous: s.is_monstrous(slot),
         known: if face == Face::Down {
             knowers(s, slot)
         } else {

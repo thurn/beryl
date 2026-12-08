@@ -191,6 +191,7 @@ impl<L: Layout> crate::state::State<L> {
             | Memo::ColorSpent(_, _)
             | Memo::Drawn
             | Memo::Solved
+            | Memo::Monstrous
             | Memo::CombatBand(_)
             | Memo::Prepared(_)
             | Memo::CostAttackedPlayer(_)

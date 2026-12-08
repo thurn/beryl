@@ -95,6 +95,7 @@ mod may_pay;
 mod miracle;
 mod mobilize;
 mod modal;
+mod monstrosity;
 mod mulligan;
 mod named;
 mod named_entering;

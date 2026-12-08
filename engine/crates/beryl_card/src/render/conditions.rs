@@ -48,6 +48,10 @@ impl Ctx {
             Condition::Cast(objects) => {
                 format!("you cast {}", self.condition_subject(objects))
             }
+            Condition::Monstrous(objects) => {
+                let what = self.objects(objects);
+                format!("{} monstrous", be(&what, self.is_plural(objects), true))
+            }
             Condition::WonFlip => "you win the flip".to_owned(),
             Condition::HasChosenName(Objects::Those) if self.done_this_way.is_some() => format!(
                 "a card with the chosen name was {} this way",
@@ -288,6 +292,10 @@ impl Ctx {
             }
             Condition::Cast(objects) => {
                 format!("you didn't cast {}", self.condition_subject(objects))
+            }
+            Condition::Monstrous(objects) => {
+                let what = self.objects(objects);
+                format!("{} monstrous", be(&what, self.is_plural(objects), false))
             }
             Condition::WonFlip => "you lose the flip".to_owned(),
             Condition::DrewInDrawStep(players) => format!(

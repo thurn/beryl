@@ -321,6 +321,7 @@ EFFECT_KINDS: set[str] = (
         "Pump",
         "PutCounter",
         "ChangeZone",
+        "Monstrosity",
     }
 )
 
@@ -340,6 +341,14 @@ def effect(
         raise Unsupported(f"effect.type: unsupported {kind}", node_kind("effect", kind))
     if up_to and kind != "Pump":
         raise Unsupported(f"ability.multi_target: unsupported on {kind}")
+    if kind == "Monstrosity":
+        # Monstrosity acts on the permanent with the ability, which no target names.
+        if duration is not None or all_players:
+            raise Unsupported("effect.type: unsupported Monstrosity with this duration")
+        code.expect("target", None)
+        result = f"monstrosity({fixed(code.take('count'))})"
+        code.finish()
+        return result, ""
     if all_players:
         code.expect("target", None)
         affected = Target(players="each_player()")

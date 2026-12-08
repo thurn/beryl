@@ -184,6 +184,7 @@ impl Condition {
             | Condition::Token(objects)
             | Condition::OnBattlefield(objects)
             | Condition::Cast(objects)
+            | Condition::Monstrous(objects)
             | Condition::HasChosenName(objects) => {
                 objects.walk(visit);
             }

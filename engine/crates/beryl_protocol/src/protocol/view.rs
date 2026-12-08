@@ -638,6 +638,8 @@ pub enum DesignationView {
     Level { level: u8 },
     /// A Case that is solved ([CR 720.3b](https://yawgatog.com/resources/magic-rules/#R7203b)).
     Solved,
+    /// A monstrous permanent ([CR 701.37b](https://yawgatog.com/resources/magic-rules/#R70137b)).
+    Monstrous,
     /// A prepared creature ([CR 723.1](https://yawgatog.com/resources/magic-rules/#R7231)),
     /// whose controller may cast the copy of its prepare spell in exile.
     Prepared,

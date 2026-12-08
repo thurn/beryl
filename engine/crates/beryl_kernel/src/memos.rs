@@ -169,8 +169,7 @@ pub enum Memo<L: Layout = Small> {
     /// damage, be dealt damage, or become tapped, instead it's turned face up and assigns or
     /// deals damage, is dealt damage, or becomes tapped." A replacement effect of the
     /// permanent's own, which outlasts the effect that made it (`beryl_card`'s
-    /// `CastFace::DownTurnedUpWhenUsed`). The spell remembers it on the stack, and the
-    /// permanent as it enters.
+    /// `CastFace::DownTurnedUpWhenUsed`), kept by the spell and then by the permanent.
     TurnsUpWhenUsed,
     /// This permanent was a spell that its controller cast, which became it as it resolved:
     /// what "if you cast it" asks ([`beryl_card::Condition::Cast`]). A copy of a spell was
@@ -189,6 +188,8 @@ pub enum Memo<L: Layout = Small> {
     ///
     /// [CR 720.3b]: https://yawgatog.com/resources/magic-rules/#R7203b
     Solved,
+    /// The monstrous designation (see CR 701.37b): neither an ability nor a copiable value.
+    Monstrous,
     /// This attacker is in the band identified by the first member's slot number at
     /// declaration. The number still identifies the band if that creature leaves combat. A
     /// bare slot: the number is only compared between members' memos, never read as an
@@ -251,9 +252,7 @@ pub enum Memo<L: Layout = Small> {
 }
 
 /// The kinds of memo among a store's entries: its index by kind, so that a reader of a kind
-/// with nothing live stops at one AND. One bit for the value of X, one for each kind of
-/// cost the vocabulary's list has, one for each way a card remembers what exiled it, and one
-/// for a chosen value.
+/// with nothing live stops at one AND.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Kinds(u32);
 
@@ -269,6 +268,7 @@ impl Kinds {
     const FACE_DOWN_UNDER: u32 = 1 << 16;
     const MORPHED: u32 = 1 << 17;
     const CLASS_LEVEL: u32 = 1 << 18;
+    /// Shared by [`Memo::Solved`] and [`Memo::Monstrous`], two designations.
     const SOLVED: u32 = 1 << 19;
     const COMBAT_BAND: u32 = 1 << 20;
     const PREPARED: u32 = 1 << 21;

@@ -115,7 +115,7 @@ pub struct Obj {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub face: Option<u8>,
     /// A permanent's designations that change what it does, since version 14: a Class's
-    /// level above 1, solved and prepared.
+    /// level above 1, solved, prepared and monstrous.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub designations: Vec<Designated>,
     /// Named by a version 13 save or older, which names neither the face up nor the
@@ -137,6 +137,8 @@ pub enum Designated {
     Solved,
     /// A prepared creature, whose prepare spell's copy its controller may cast.
     Prepared,
+    /// A monstrous permanent ([CR 701.37b](https://yawgatog.com/resources/magic-rules/#R70137b)).
+    Monstrous,
 }
 
 impl Designated {
@@ -155,7 +157,14 @@ impl Designated {
             .iter()
             .any(|memo| matches!(memo, Memo::Prepared(_)))
             .then_some(Designated::Prepared);
-        [level, solved, prepared].into_iter().flatten().collect()
+        let monstrous = memos
+            .iter()
+            .any(|memo| memo == Memo::Monstrous)
+            .then_some(Designated::Monstrous);
+        [level, solved, prepared, monstrous]
+            .into_iter()
+            .flatten()
+            .collect()
     }
 }
 

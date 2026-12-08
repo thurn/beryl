@@ -134,7 +134,7 @@ pub fn mana_text(cost: ManaCost<impl Into<u64>>) -> String {
 }
 
 /// Prints a two-color cost in the same color order as the corresponding hybrid symbol.
-pub(super) fn mana_text_in_pair_order(cost: ManaCost) -> String {
+pub fn mana_text_in_pair_order(cost: ManaCost) -> String {
     use ManaColor::{Blue, Green, Red, White};
 
     let mut order = ManaColor::ALL;
@@ -294,9 +294,12 @@ pub(super) fn protection(protection: Protection, words: &Words) -> String {
 /// ([CR 702.1](https://yawgatog.com/resources/magic-rules/#R7021)).
 pub(super) fn keywords(keywords: Keywords) -> Vec<String> {
     let mut names = named(keywords, Keywords::NAMED, Keywords::contains);
+    // Oracle text lists indestructible after the other keywords: "hexproof and
+    // indestructible", "deathtouch and indestructible".
     let rank = |name: &String| match name.as_str() {
         "flash" => 0,
         "flying" => 1,
+        "indestructible" => 3,
         _ => 2,
     };
     names.sort_by_key(rank);

@@ -37,6 +37,7 @@ pub(super) fn times<L: Layout>(s: &State<L>, trigger: &Trigger, e: &MatchedEvent
         | MatchedEvent::Mutated { .. }
         | MatchedEvent::TurnedFaceUp { .. }
         | MatchedEvent::ClassLevel { .. }
+        | MatchedEvent::BecomesMonstrous { .. }
         | MatchedEvent::DesignationTaken { .. }
         | MatchedEvent::CombatDamageBatch { .. } => 1,
     }
@@ -105,6 +106,7 @@ pub(super) fn batch<L: Layout>(
         | MatchedEvent::Mutated { .. }
         | MatchedEvent::TurnedFaceUp { .. }
         | MatchedEvent::ClassLevel { .. }
+        | MatchedEvent::BecomesMonstrous { .. }
         | MatchedEvent::DesignationTaken { .. }
         | MatchedEvent::CombatDamageBatch { .. } => ms.saturating_mul(base),
     };

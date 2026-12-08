@@ -1,4 +1,4 @@
-//! Class and Case designations in the memo store.
+//! Class, Case and monstrous designations in the memo store.
 //! Implements: none. Stores designations for rules to read.
 
 use super::{Full, Kinds, Layout, Memo, Queue, State};
@@ -47,5 +47,24 @@ impl<L: Layout> State<L> {
     /// Whether the object in this slot has the solved designation (see CR 720.3b).
     pub fn is_solved(&self, slot: L::Slot) -> bool {
         self.memos.has(Kinds::SOLVED, slot, Memo::Solved)
+    }
+
+    /// Whether the permanent in this slot is monstrous (see [CR 701.37b]): "Once a permanent
+    /// becomes monstrous, it stays monstrous until it leaves the battlefield." The memo ends
+    /// with the object, and a copy effect never copies it (see CR 707.2).
+    ///
+    /// [CR 701.37b]: https://yawgatog.com/resources/magic-rules/#R70137b
+    pub fn is_monstrous(&self, slot: L::Slot) -> bool {
+        self.memos.has(Kinds::SOLVED, slot, Memo::Monstrous)
+    }
+
+    /// Makes the permanent in this slot monstrous, which it must not be yet.
+    ///
+    /// # Errors
+    ///
+    /// If the memo store has no room.
+    pub fn make_monstrous(&mut self, slot: L::Slot) -> Result<(), Full> {
+        debug_assert!(!self.is_monstrous(slot));
+        self.remember(slot, Memo::Monstrous)
     }
 }

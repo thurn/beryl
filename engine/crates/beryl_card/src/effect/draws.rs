@@ -101,6 +101,7 @@ impl Effect {
             | Effect::DiscardCards(_)
             | Effect::DiscardUpTo { .. }
             | Effect::DoubleCounters { .. }
+            | Effect::Monstrosity(_)
             | Effect::EndTurn
             | Effect::ExchangeControl(..)
             | Effect::Exile(_)

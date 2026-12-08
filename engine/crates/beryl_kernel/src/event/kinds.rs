@@ -84,6 +84,8 @@ pub enum EventKind {
     /// Lore added to the source of a chapter ability, matched by the lore placement procedure.
     Chapter,
     ClassLevel,
+    /// A permanent becoming monstrous ([`crate::event::Event::BecomesMonstrous`]).
+    BecomesMonstrous,
     Block,
     /// A player taking a designation ([`crate::event::Event::DesignationTaken`]).
     DesignationTaken,

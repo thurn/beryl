@@ -110,6 +110,12 @@ pub enum Condition {
     /// [CR 707.10]: https://yawgatog.com/resources/magic-rules/#R70710
     /// [CR 400.7]: https://yawgatog.com/resources/magic-rules/#R4007
     Cast(Objects),
+    /// "As long as this is monstrous", "if it isn't monstrous" with [`Condition::Not`]: there
+    /// is such an object, and every one is a monstrous permanent ([CR 701.37b]): "Once a
+    /// permanent becomes monstrous, it stays monstrous until it leaves the battlefield."
+    ///
+    /// [CR 701.37b]: https://yawgatog.com/resources/magic-rules/#R70137b
+    Monstrous(Objects),
     /// "If you both own and control this and a [filter] named [its partner]": the ability's
     /// controller owns and controls this permanent and a permanent the filter accepts that has
     /// the name of the other card of this card's meld pair
@@ -191,7 +197,8 @@ impl Condition {
             Condition::EnteredThisTurn(objects)
             | Condition::Token(objects)
             | Condition::OnBattlefield(objects)
-            | Condition::Cast(objects) => objects.needs_a_resolution(),
+            | Condition::Cast(objects)
+            | Condition::Monstrous(objects) => objects.needs_a_resolution(),
             Condition::Not(condition) => condition.needs_a_resolution(),
             Condition::All(conditions) | Condition::Any(conditions) => {
                 let mut i = 0;
@@ -231,6 +238,7 @@ impl Condition {
             | Condition::Token(objects)
             | Condition::OnBattlefield(objects)
             | Condition::Cast(objects)
+            | Condition::Monstrous(objects)
             | Condition::HasChosenName(objects) => objects.names_paid(),
             Condition::Not(condition) => condition.names_paid(),
             Condition::All(conditions) | Condition::Any(conditions) => {
@@ -266,6 +274,7 @@ impl Condition {
                 | Condition::OnBattlefield(_)
                 | Condition::Token(_)
                 | Condition::Cast(_)
+                | Condition::Monstrous(_)
                 | Condition::HasChosenName(_)
                 | Condition::WonFlip
                 | Condition::MeldPair(_)

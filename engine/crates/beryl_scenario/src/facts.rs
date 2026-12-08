@@ -623,7 +623,9 @@ fn amount_value(amount: &Amount) -> Value {
 
 /// `None` for a cost of nothing.
 fn cost_facts(cost: &Cost) -> Option<CostFacts> {
-    let mana = mana_text(cost.mana);
+    // As Oracle text writes an ability's cost, a two-color one in its pair's order ("{3}{G}{W}").
+    let mana =
+        (!cost.mana.is_zero()).then(|| beryl_card::render::mana_text_in_pair_order(cost.mana));
     let parts: Vec<PartFacts> = cost.parts().iter().map(part_facts).collect();
     (mana.is_some() || !parts.is_empty()).then_some(CostFacts { mana, parts })
 }

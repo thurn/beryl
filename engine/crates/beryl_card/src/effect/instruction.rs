@@ -509,6 +509,9 @@ pub enum Effect {
     /// number of a kind of counters on a player or permanent, give that player or permanent as
     /// many of those counters as that player or permanent already has."
     DoubleCounters { objects: Objects, kind: CounterKind },
+    /// "Monstrosity [count]": if the source isn't monstrous, put that many +1/+1 counters on it
+    /// and it becomes monstrous (CR 701.37a).
+    Monstrosity(Amount),
     /// "[Player] adds [mana]" ([CR 106.3](https://yawgatog.com/resources/magic-rules/#R1063)): "A
     /// spell or ability that produces mana instructs a player to add that mana." Where the set has
     /// several kinds, the player chooses one of them.

@@ -327,6 +327,12 @@ pub enum Event<L: Layout = Small> {
         object: ObjectRef<L>,
         level: u8,
     },
+    /// The permanent became monstrous, with `count` +1/+1 counters put on it as it did: the
+    /// X of an ability that triggers on it (see CR 701.37c).
+    BecomesMonstrous {
+        object: ObjectRef<L>,
+        count: L::Count,
+    },
     /// `player` became the monarch or took the initiative, even if they already held it (see
     /// CR 727.5): [`crate::State::take_designation`].
     DesignationTaken {

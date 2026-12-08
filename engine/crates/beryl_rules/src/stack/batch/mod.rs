@@ -157,6 +157,7 @@ fn resolve_per_member_self<L: Layout>(
                         | TriggerEvent::Attacks
                         | TriggerEvent::TurnedFaceUp
                         | TriggerEvent::ClassLevel(_)
+                        | TriggerEvent::BecomesMonstrous
                 )
             })
         {

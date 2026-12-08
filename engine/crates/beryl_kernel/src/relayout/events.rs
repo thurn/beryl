@@ -315,6 +315,10 @@ impl<L: Layout> Relayout for Event<L> {
                 object: object.relayout(),
                 level,
             },
+            &Event::BecomesMonstrous { object, count } => Event::BecomesMonstrous {
+                object: object.relayout(),
+                count: number(count),
+            },
             &Event::DesignationTaken {
                 player,
                 designation,

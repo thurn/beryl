@@ -714,7 +714,8 @@ impl Scope<'_> {
             Condition::EnteredThisTurn(objects)
             | Condition::Token(objects)
             | Condition::OnBattlefield(objects)
-            | Condition::Cast(objects) => both(self.unmoved(objects), self.objects(objects)),
+            | Condition::Cast(objects)
+            | Condition::Monstrous(objects) => both(self.unmoved(objects), self.objects(objects)),
             // What a resolution moved is read where it went (CR 701.17c).
             Condition::HasChosenName(objects) => self.objects(objects),
             Condition::MeldPair(partner) => self.filter(partner),

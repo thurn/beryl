@@ -569,6 +569,7 @@ pub(crate) fn without_a_scene<L: Layout>(
             Some(s.tracked(Tracker::EnteredThisTurn, slot))
         }
         Condition::Is(Objects::This, Filter::Tapped) => Some(s.object(slot).is_tapped()),
+        Condition::Monstrous(Objects::This) => Some(s.is_monstrous(slot)),
         Condition::Is(Objects::This, Filter::Not(&Filter::Tapped)) => {
             Some(!s.object(slot).is_tapped())
         }
@@ -586,6 +587,7 @@ pub(crate) fn without_a_scene<L: Layout>(
         | Condition::OnBattlefield(_)
         | Condition::Token(_)
         | Condition::Cast(_)
+        | Condition::Monstrous(_)
         | Condition::HasChosenName(_)
         | Condition::WonFlip
         | Condition::DrewInDrawStep(_)

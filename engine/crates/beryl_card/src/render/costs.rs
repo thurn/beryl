@@ -3,7 +3,9 @@
 
 use super::Ctx;
 use super::filters::{Kind, zone_name};
-use super::words::{capitalized, counted, list, mana_text, number, with_article};
+use super::words::{
+    capitalized, counted, list, mana_text, mana_text_in_pair_order, number, with_article,
+};
 use crate::ability::{Ability, Timing};
 use crate::cost::{Chosen, Cost, CostAction, CostPart, Measure};
 use crate::effect::{Amount, Comparison, Condition, Players};
@@ -92,7 +94,8 @@ impl Ctx {
         if matches!(cost.measure(), Some(Measure::ForGeneric(_))) {
             parts.push(format!("Waterbend {}", mana_text(cost.mana)));
         } else if !cost.mana.is_zero() {
-            parts.push(mana_text(cost.mana));
+            // A two-color cost reads in its pair's order, "{3}{G}{W}", as a mana cost does.
+            parts.push(mana_text_in_pair_order(cost.mana));
         }
         parts.extend(self.cost_actions(*cost).iter().map(|a| capitalized(a)));
         if parts.is_empty() {

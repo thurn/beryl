@@ -40,6 +40,7 @@ pub mod manifest;
 pub mod manifest_dread;
 pub mod meld;
 pub mod mill;
+pub mod monstrosity;
 pub mod regenerate;
 pub mod reveal;
 pub mod sacrifice;

@@ -119,6 +119,7 @@ impl<L: Layout> State<L> {
                 | Memo::Cast
                 | Memo::ClassLevel(_)
                 | Memo::Solved
+                | Memo::Monstrous
                 | Memo::CombatBand(_)
                 | Memo::Prepared(_)
                 | Memo::AbilityUsedThisTurn(_)

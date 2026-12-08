@@ -55,6 +55,7 @@ impl<L: Layout> State<L> {
                 | Memo::ColorSpent(_, _)
                 | Memo::Drawn
                 | Memo::Solved
+                | Memo::Monstrous
                 | Memo::CombatBand(_)
                 | Memo::Prepared(_)
                 | Memo::Cast

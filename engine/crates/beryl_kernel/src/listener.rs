@@ -137,7 +137,8 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         ClassifiedTrigger::Attack(AttackTrigger::Attacks)
         | ClassifiedTrigger::Block
         | ClassifiedTrigger::Damage(DamageTrigger::DealsDamage)
-        | ClassifiedTrigger::ClassLevel(_) => (About::This, false),
+        | ClassifiedTrigger::ClassLevel(_)
+        | ClassifiedTrigger::BecomesMonstrous => (About::This, false),
         // A land played enters the battlefield (see CR 305.1): the matcher reads why it moved.
         ClassifiedTrigger::Enters(EntersTrigger::PlaysLand)
         | ClassifiedTrigger::Attack(AttackTrigger::PlayerAttacks)
@@ -173,7 +174,10 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         ) if trigger.delayed && kind == EventKind::Attack => Ok(()),
         (About::Filtered, Subject::This) if cast_on_the_stack => Ok(()),
         (About::This | About::Either, Subject::AttachedTo)
-            if !matches!(kind, EventKind::Chapter | EventKind::ClassLevel) =>
+            if !matches!(
+                kind,
+                EventKind::Chapter | EventKind::ClassLevel | EventKind::BecomesMonstrous
+            ) =>
         {
             Ok(())
         }
@@ -266,6 +270,7 @@ fn delayed(trigger: &Trigger, kind: EventKind) -> Result<Option<EventKind>, Unma
         | EventKind::Mutated
         | EventKind::Chapter
         | EventKind::ClassLevel
+        | EventKind::BecomesMonstrous
         | EventKind::PutIntoGraveyard
         | EventKind::LeavesGraveyard => Err(Unmatched::Delayed),
     }
@@ -418,6 +423,7 @@ pub fn granted_kind(ability: &Ability) -> Option<EventKind> {
                 | EventKind::Mutated
                 | EventKind::Chapter
                 | EventKind::ClassLevel
+                | EventKind::BecomesMonstrous
                 | EventKind::DesignationTaken
                 | EventKind::CombatDamageBatch
                 | EventKind::PutIntoGraveyard

@@ -180,6 +180,11 @@ pub enum TriggerEvent {
     DealsDamage,
     /// When a face-down permanent turns face up (see CR 708.8).
     TurnedFaceUp,
+    /// "When [subject] becomes monstrous" ([CR 701.37a]): the monstrosity action made it
+    /// monstrous. One that was monstrous already does not become so again.
+    ///
+    /// [CR 701.37a]: https://yawgatog.com/resources/magic-rules/#R70137a
+    BecomesMonstrous,
     /// A single chapter threshold or a consecutive range of thresholds for the same effect.
     /// Each threshold crossed upward by putting lore counters on the source triggers separately.
     Chapter { first: u8, last: u8 },
@@ -319,6 +324,7 @@ impl PartialEq for TriggerEvent {
             | TriggerEvent::Mutates
             | TriggerEvent::DealsDamage
             | TriggerEvent::TurnedFaceUp
+            | TriggerEvent::BecomesMonstrous
             | TriggerEvent::CombatDamageBatch
             | TriggerEvent::Reflexive
             | TriggerEvent::Miracle
@@ -363,6 +369,7 @@ impl std::hash::Hash for TriggerEvent {
             | TriggerEvent::Mutates
             | TriggerEvent::DealsDamage
             | TriggerEvent::TurnedFaceUp
+            | TriggerEvent::BecomesMonstrous
             | TriggerEvent::Reflexive
             | TriggerEvent::CombatDamageBatch
             | TriggerEvent::Miracle
@@ -432,6 +439,9 @@ impl Trigger {
     /// "Whenever this deals damage."
     pub const DEALS_DAMAGE: Trigger = Trigger::of(TriggerEvent::DealsDamage, Subject::This);
     pub const TURNED_FACE_UP: Trigger = Trigger::of(TriggerEvent::TurnedFaceUp, Subject::This);
+    /// "When this becomes monstrous."
+    pub const BECOMES_MONSTROUS: Trigger =
+        Trigger::of(TriggerEvent::BecomesMonstrous, Subject::This);
 
     /// "Whenever this deals combat damage to a player."
     pub const DEALS_COMBAT_DAMAGE_TO_A_PLAYER: Trigger = Trigger::of(

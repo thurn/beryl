@@ -86,6 +86,7 @@ pub enum ClassifiedTrigger {
     Mutated,
     TurnedFaceUp,
     ClassLevel(u8),
+    BecomesMonstrous,
     DesignationTaken(PlayerDesignation),
     CombatDamageBatch,
     Dies,
@@ -129,6 +130,7 @@ impl ClassifiedTrigger {
                 Self::Targeted(TargetedTrigger::BecomesTargetOfSpell)
             }
             TriggerEvent::ClassLevel(level) => Self::ClassLevel(level),
+            TriggerEvent::BecomesMonstrous => Self::BecomesMonstrous,
             TriggerEvent::Chapter { first, last } => Self::Chapter { first, last },
             TriggerEvent::Mutates => Self::Mutated,
             TriggerEvent::Takes(designation) => Self::DesignationTaken(designation),
@@ -158,6 +160,7 @@ impl ClassifiedTrigger {
             Self::Mutated => EventKind::Mutated,
             Self::TurnedFaceUp => EventKind::TurnedFaceUp,
             Self::ClassLevel(_) => EventKind::ClassLevel,
+            Self::BecomesMonstrous => EventKind::BecomesMonstrous,
             Self::DesignationTaken(_) => EventKind::DesignationTaken,
             Self::CombatDamageBatch => EventKind::CombatDamageBatch,
             Self::Dies => EventKind::Dies,

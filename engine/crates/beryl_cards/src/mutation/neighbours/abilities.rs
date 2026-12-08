@@ -279,6 +279,7 @@ fn neighbour_event(trigger: &Trigger) -> Option<TriggerEvent> {
         | Event::DealsCombatDamageToPlayer(_)
         | Event::DealsDamage
         | Event::Mutates
+        | Event::BecomesMonstrous
         | Event::TurnedFaceUp => Event::BecomesTarget,
         // From one zone or from anywhere, and arriving in a graveyard or leaving it.
         Event::PutIntoGraveyard { from: Some(_) } | Event::LeavesGraveyard => {
