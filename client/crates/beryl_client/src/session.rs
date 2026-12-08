@@ -148,6 +148,14 @@ impl Commands {
         self.finish_within(wait);
     }
 
+    /// Closes the command channel and joins the session before the host replaces the client.
+    pub(crate) fn close_and_join(mut self) {
+        drop(self.sender.take());
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+
     fn finish_within(&mut self, wait: Duration) {
         drop(self.sender.take());
         let Some(thread) = self.thread.take() else {

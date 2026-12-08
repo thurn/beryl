@@ -98,6 +98,9 @@ pub trait Feed {
     /// `applicationWillTerminate:`, and the process then ends without returning from the event
     /// loop, so a feed writes here whatever must outlast the run.
     fn exiting(&mut self) {}
+
+    /// Waits for workers that need an explicit join before the native host drops this feed.
+    fn shutdown_workers(&mut self) {}
 }
 
 /// A feed that adds nothing.

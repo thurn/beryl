@@ -529,6 +529,12 @@ impl Feed for AppFeed {
         self.telemetry.exiting();
     }
 
+    fn shutdown_workers(&mut self) {
+        if let Some(Source::Live(commands)) = self.source.take() {
+            commands.close_and_join();
+        }
+    }
+
     fn ended(&self) -> bool {
         #[cfg(all(feature = "tools", any(unix, windows)))]
         if self.live.as_ref().is_some_and(crate::live::Live::quit) {

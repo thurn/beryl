@@ -347,7 +347,7 @@ impl NativeSurface {
         match std::mem::replace(&mut self.state, State::Moving) {
             State::Waiting(waiting) => {
                 let (client, feed) = *waiting;
-                crate::frames::drop_contained(feed);
+                crate::frames::shutdown_feed(feed);
                 crate::frames::drop_contained(client);
             }
             State::Running(running) => {

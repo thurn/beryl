@@ -664,21 +664,31 @@ impl<T: Ticks> FrameLoop<T> {
             readbacks,
             ..
         } = self;
-        drop_contained(feed);
+        shutdown_feed(feed);
         drop_contained(assets);
         drop_contained(readbacks);
         drop_contained(client);
     }
 }
 
-/// Drops `value` inside a panic guard, and drops any caught panic payload inside a second guard
-/// so a panicking `Drop` cannot unwind.
+/// Joins the feed's workers before dropping it, even if ordinary drop has a deadline.
+pub(crate) fn shutdown_feed(mut feed: Box<dyn Feed>) {
+    contain(|| feed.shutdown_workers());
+    drop_contained(feed);
+}
+
+/// Drops `value` inside a panic guard.
 pub(crate) fn drop_contained<T>(value: T) {
-    if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
-        drop(value);
-    })) && let Err(nested) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
-        drop(payload);
-    })) {
+    contain(|| drop(value));
+}
+
+/// Drops a caught panic payload inside a second guard so a panicking `Drop` cannot unwind.
+fn contain(body: impl FnOnce()) {
+    if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(body))
+        && let Err(nested) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+            drop(payload);
+        }))
+    {
         std::mem::forget(nested);
     }
 }
