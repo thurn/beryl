@@ -120,8 +120,11 @@ def queue_answer(
             exporter.emit(f"setChoice({who}, true);")
         exporter.emit(f"setChoice({who}, false);")
         return
-    if action.get("purpose", p.purpose) in ("dungeon", "room") and what == "Named":
-        exporter.emit(dungeon_choice(who, cast(str, pick["name"])))
+    purpose = action.get("purpose", p.purpose)
+    if purpose in ("dungeon", "room") and what == "Named":
+        exporter.emit(
+            dungeon_choice(who, cast(str, pick["name"]), room=purpose == "room")
+        )
         return
     mode = printed_mode(action)
     if mode is not None:

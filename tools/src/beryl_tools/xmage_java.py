@@ -134,9 +134,10 @@ def entering_counters(oracle: str, kind: str) -> int:
     return NUMBER_WORDS.get(found.group(1), 0) if found else 0
 
 
-def dungeon_choice(who: str, name: str) -> str:
-    """XMage's dungeon and room choices use their printed names."""
-    return f"setChoice({who}, {java_string(name)});"
+def dungeon_choice(who: str, name: str, *, room: bool = False) -> str:
+    """XMage chooses the dungeon by name and presents two rooms as a yes/no question."""
+    command = "setDungeonRoomChoice" if room else "setChoice"
+    return f"{command}({who}, {java_string(name)});"
 
 
 def mode_choice(who: str, printed_index: int) -> str:

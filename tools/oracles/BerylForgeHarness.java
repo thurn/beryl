@@ -486,6 +486,17 @@ public final class BerylForgeHarness {
             return null;
         }
 
+        /** Forge can settle a type with one legal permanent before asking for the other types. */
+        void takeForcedSacrifice(Player player, Card permanent) {
+            for (int i = next; i < steps.size() && isAnswerFor(steps.get(i), player, "sacrifice"); i++) {
+                JsonObject pick = steps.get(i).getAsJsonObject("pick");
+                if (pick.has("card") && named(permanent, pick.get("card").getAsString())) {
+                    steps.remove(i);
+                    return;
+                }
+            }
+        }
+
         void finishTypeSelection() {
             if (typeSelection != null && !typeSelection.byType().isEmpty()) {
                 throw new StepFailed("Forge did not offer the remaining choices " + typeSelection.byType());
@@ -2485,6 +2496,9 @@ public final class BerylForgeHarness {
 
         @Override
         public CardCollectionView choosePermanentsToSacrifice(SpellAbility sa, int min, int max, CardCollectionView valid, String message) {
+            if (min == 1 && max == 1 && valid.size() == 1) {
+                run.takeForcedSacrifice(player, valid.get(0));
+            }
             List<Card> picked = pickMany(List.copyOf(valid), min, max, "sacrifice");
             return picked != null ? new CardCollection(picked) : super.choosePermanentsToSacrifice(sa, min, max, valid, message);
         }

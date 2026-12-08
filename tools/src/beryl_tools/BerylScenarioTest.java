@@ -116,9 +116,14 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
     private static final String STACK = "beryl:stack:";
     private static final String OPTIONAL = "beryl:optional:";
     private static final String MANA_COLOR = "beryl:manaColor:";
+    private static final String DUNGEON_ROOM = "beryl:dungeonRoom:";
     private static final String TAP = "beryl:tap:";
     private static final String TAP_CHANGED_MANA = "beryl:tapChangedMana:";
     private static final String NORMAL_COST = "Cast with no";
+
+    protected void setDungeonRoomChoice(TestPlayer player, String room) {
+        setChoice(player, DUNGEON_ROOM + room);
+    }
 
     protected void setManaColorChoice(TestPlayer player, int color) {
         setChoice(player, MANA_COLOR + color);
@@ -517,6 +522,13 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
         @Override
         public boolean chooseUse(Outcome outcome, String message, String secondMessage, String trueText,
                 String falseText, Ability source, Game game) {
+            if (message.startsWith("Choose which room to go to in") && !getChoices().isEmpty()
+                    && getChoices().get(0).startsWith(DUNGEON_ROOM)) {
+                String room = getChoices().remove(0).substring(DUNGEON_ROOM.length());
+                Assert.assertTrue("room " + room + " among " + trueText + " and " + falseText,
+                        room.equals(trueText) || room.equals(falseText));
+                return room.equals(trueText);
+            }
             if (INFINITE_LOOP.equals(message)) {
                 return true;
             }
