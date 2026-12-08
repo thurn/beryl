@@ -751,9 +751,13 @@ def cast_choices(
     questions = cast_answers(cards, card, face)
     free = bool(costs & FREE)
     costs &= ~FREE
-    if costs >> len(questions) or free and any(
-        costs & (1 << bit) and option["alternative"]
-        for bit, option in enumerate(cards.casting(card, face))
+    if (
+        costs >> len(questions)
+        or free
+        and any(
+            costs & (1 << bit) and option["alternative"]
+            for bit, option in enumerate(cards.casting(card, face))
+        )
     ):
         raise Unsupported(f"casting option {costs:#b} of {card}")
     alternative = "Cast without paying its mana cost" if free else None
