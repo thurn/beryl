@@ -354,7 +354,7 @@ impl<L: Layout> Candidates<L> {
         };
         let bounds = match self {
             Candidates::NumberRange(max) => Some([Opt::Number(L::Count::ZERO), Opt::Number(*max)]),
-            _ => None,
+            Candidates::Objects(_) | Candidates::Options(_) | Candidates::Catalog(_) => None,
         };
         listed
             .iter()

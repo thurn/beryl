@@ -7,10 +7,12 @@
 
 pub use beryl_protocol::protocol::CastingName;
 
-use beryl_engine::card::{AbilityKind, ChosenKind, FaceAbility, ManaColor};
+use beryl_engine::card::{AbilityKind, ChosenKind, FaceAbility, ManaColor, Purpose};
 use beryl_engine::chosen::ChosenValue;
 use beryl_engine::state::StackItem;
-use beryl_engine::{Choice, Decision, GameTable, Layout, Opt, Seat, State, TurnStep, Zone};
+use beryl_engine::{
+    Choice, Decision, GameTable, Layout, Opt, Seat, State, TurnStep, UnsignedNumber, Zone,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::perturb;
@@ -618,6 +620,21 @@ impl Act {
         })
     }
 
+    fn number<L: Layout>(t: &GameTable, purpose: Purpose, n: L::Count) -> Act {
+        if purpose == Purpose::PayAnyCounters {
+            return Act::Number { n: n.to_u64() };
+        }
+        let n = n.to_u8_saturating();
+        let chosen =
+            ChosenKind::of_purpose(purpose).and_then(|kind| ChosenValue::<L>::of_number(kind, n));
+        match chosen {
+            Some(value) => Act::Chosen {
+                value: value.name(t),
+            },
+            None => Act::Number { n: u64::from(n) },
+        }
+    }
+
     /// Older saves named face-down cards by the card behind them.
     fn of_named<L: Layout>(
         t: &GameTable,
@@ -701,20 +718,7 @@ impl Act {
             Opt::Pool(color) => Act::Pool {
                 color: color.into(),
             },
-            Opt::Number(n) => match ChosenKind::of_purpose(d.prompt.purpose).and_then(|kind| {
-                ChosenValue::<L>::of_number(kind, beryl_engine::UnsignedNumber::to_u8_saturating(n))
-            }) {
-                Some(value) => Act::Chosen {
-                    value: value.name(t),
-                },
-                None => Act::Number {
-                    n: if d.prompt.purpose == beryl_engine::card::Purpose::PayAnyCounters {
-                        beryl_engine::UnsignedNumber::to_u64(n)
-                    } else {
-                        u64::from(beryl_engine::UnsignedNumber::to_u8_saturating(n))
-                    },
-                },
-            },
+            Opt::Number(n) => Self::number::<L>(t, d.prompt.purpose, n),
             Opt::Plan(i) => Act::Plan {
                 i: u16::try_from(Into::<usize>::into(i)).expect("a plan's index fits"),
             },
