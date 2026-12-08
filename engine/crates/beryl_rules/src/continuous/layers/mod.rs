@@ -405,11 +405,14 @@ fn apply_layers<L: Layout>(
             listed = listed.and(full);
             continue;
         }
+        if !what.has_printed_layer_effect(t) {
+            continue;
+        }
+        let (source, face) = what.record(t);
         for (ability, n) in f.abilities.iter().zip(0..) {
             let Some(spec) = ability.layer() else {
                 continue;
             };
-            let (source, face) = what.record(t);
             let on = Listed {
                 at: i,
                 order: n,

@@ -1895,5 +1895,10 @@
     "label": "Cloud gates can reclaim an idle count build before refusing their Rust tests or Clippy builds for insufficient scratch",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Skipping printed faces without layer effects reduced activation-lock instructions from 56,722,824 to 56,548,980 with the family and from 44,341,876 to 44,255,081 on the control under Cygnus calibration. The ratio fell from 1.279 to 1.278.",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]

@@ -12,6 +12,7 @@ use super::{Capabilities, Capability, GameTable, ManaFace, is_costly, is_tap_for
 const MANA_CHANGE: u8 = 1;
 const OFF_BATTLEFIELD_STATIC: u8 = 2;
 const TAPS_FOR_MULTIPLE: u8 = 4;
+const LAYER_EFFECT: u8 = 8;
 
 /// What the engine's scans over every permanent read of a face, found once per game rather
 /// than from its abilities each time.
@@ -52,6 +53,12 @@ impl FaceFacts {
     #[inline]
     pub fn has_mana_change(self) -> bool {
         self.flags & MANA_CHANGE != 0
+    }
+
+    /// Whether a printed ability on this face supplies a layer effect.
+    #[inline]
+    pub fn has_layer_effect(self) -> bool {
+        self.flags & LAYER_EFFECT != 0
     }
 
     /// Whether the face changes its own characteristics only outside the battlefield.
@@ -128,10 +135,11 @@ impl FaceFacts {
             {
                 facts.flags |= TAPS_FOR_MULTIPLE;
             }
-            if a.layer()
-                .is_some_and(beryl_card::LayerSpec::is_off_battlefield_self_static)
-            {
-                facts.flags |= OFF_BATTLEFIELD_STATIC;
+            if let Some(layer) = a.layer() {
+                facts.flags |= LAYER_EFFECT;
+                if layer.is_off_battlefield_self_static() {
+                    facts.flags |= OFF_BATTLEFIELD_STATIC;
+                }
             }
         }
         facts
