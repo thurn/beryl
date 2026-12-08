@@ -19,10 +19,10 @@ fixed in the same session. Newest first.
   an empty hand skips the choice. Formidable Speaker's scenarios exercise the
   paths through the card and prompt checks.
 
-- **A creature admitted by a free casting rule could be offered at instant
-  speed for a different cost.** The casting scan could reuse its timing result
-  for a paid cast, and the timing check treated any waived mana cost as the
-  rule's cost. The scan now reuses only ordinary timing, and the flash permission
+- **A creature admitted by a free casting rule could be offered at instant speed
+  for a different cost.** The casting scan could reuse its timing result for a
+  paid cast, and the timing check treated any waived mana cost as the rule's
+  cost. The scan now reuses only ordinary timing, and the flash permission
   requires `Castings::FREE` from the rule. The alternative-cost tests cover paid
   casts, printed alternative costs and free casts granted by another effect.
 
