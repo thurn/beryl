@@ -1,19 +1,20 @@
-//! Making sure an automatic revert still builds, and finding the later landings that have to
+//! Checking a proposed automatic revert and finding the later landings that have to
 //! be undone with it (see "A broken build is reverted" in `docs/ignite.md`).
 //!
 //! A revert undoes one landing on a tip that holds every landing since. A later landing can
 //! use a function the reverted landing added: then the revert lets the failing check pass, but
 //! the tree no longer compiles, and `green` and every tip round stop until someone reverts the
 //! later landing by hand. So before a revert is pushed, the round runs the build checks whose
-//! inputs the revert changes at the revert commit.
+//! inputs the revert changes at the revert commit. A repository can also name checks for
+//! inputs needed to list required families. A revert can compile and still leave those
+//! inputs invalid.
 //!
 //! When one of them fails, the round looks for the later landings that depend on the reverted
-//! one, undoes them in the same commit, and builds again. A later landing depends on it when
+//! one, undoes them in the same commit, and checks again. A later landing depends on it when
 //! its added lines use a word the reverted landing introduced (a word in its added lines that
 //! no text file held before it), or when it removed a line the reverted landing added. The
 //! search for words reads git, not the language, so it names no tool of the repository. A
-//! revert that still does not build is not pushed: the regression is reported, naming the
-//! landings involved.
+//! revert that still fails preflight is reported with the landings involved.
 
 use std::collections::{BTreeSet, HashSet};
 
@@ -32,14 +33,12 @@ const MIN_WORD: usize = 3;
 /// the reverted landing added. Shorter lines (`}`, `None,`) are shared by unrelated code.
 const MIN_LINE: usize = 12;
 
-/// Whether the build checks pass at a revert.
+/// Why the revert preflight could not pass.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Built {
-    /// Every build check whose inputs the revert changes passes there, or none does.
-    Yes,
-    /// These build checks fail at the revert.
+pub(super) enum PreflightFailure {
+    /// These checks fail at the revert.
     Fails(Vec<CheckName>),
-    /// These build checks gave no verdict at the revert, so it is not known to build.
+    /// These checks gave no verdict at the revert.
     Unknown(Vec<CheckName>),
 }
 
@@ -68,41 +67,69 @@ fn depends_on(later: &LineChanges, introduced: &BTreeSet<String>, added: &HashSe
 }
 
 impl TipVerifier {
-    /// Runs the round's build checks whose inputs `paths` touch at `revert`, all but `failing`,
-    /// which has passed there already. A cached result counts.
-    pub(super) fn builds_at(
+    /// Checks the revert's affected builds and configured checks. The original `failing`
+    /// check already passed there. A cached result counts.
+    pub(super) fn revert_preflight(
         &self,
         ctx: &Context,
         revert: &Commit,
         paths: &[String],
         failing: &CheckName,
-    ) -> Built {
-        let names: Vec<CheckName> = self
+    ) -> Result<(), PreflightFailure> {
+        let builds: Vec<CheckName> = self
             .round_builds
             .iter()
             .filter(|check| check.check != *failing && touches(paths, &check.inputs))
             .map(|check| check.check.clone())
             .collect();
-        if names.is_empty() {
-            return Built::Yes;
+        // A validator may need a product whose build failed. Check builds first so
+        // the missing validator verdict does not hide a failure the retry can fix.
+        self.check_revert(ctx, revert, &builds)?;
+        let mut names = Vec::new();
+        for name in &ctx.config.revert.preflight_checks {
+            if name == failing || builds.contains(name) || names.contains(name) {
+                continue;
+            }
+            let mut listed = self
+                .round_preflight
+                .iter()
+                .filter(|c| c.check == *name)
+                .peekable();
+            // Without the input list, the round cannot rule out overlap. Probe the name
+            // directly so a missing listing cannot silently drop a configured check.
+            if listed.peek().is_none() || listed.any(|check| touches(paths, &check.inputs)) {
+                names.push(name.clone());
+            }
         }
-        let runs = self.probe(ctx, revert, &names, false);
+        self.check_revert(ctx, revert, &names)
+    }
+
+    fn check_revert(
+        &self,
+        ctx: &Context,
+        revert: &Commit,
+        names: &[CheckName],
+    ) -> Result<(), PreflightFailure> {
+        if names.is_empty() {
+            return Ok(());
+        }
+        let runs = self.probe(ctx, revert, names, false);
         let outcome = |name: &CheckName| runs.iter().find(|r| r.check == *name).map(|r| r.outcome);
         let mut fails = Vec::new();
         let mut unknown = Vec::new();
         for name in names {
-            match outcome(&name) {
+            match outcome(name) {
                 Some(Outcome::Pass | Outcome::Flaky) => {}
-                Some(Outcome::Fail) => fails.push(name),
-                Some(Outcome::Incomplete) | None => unknown.push(name),
+                Some(Outcome::Fail) => fails.push(name.clone()),
+                Some(Outcome::Incomplete) | None => unknown.push(name.clone()),
             }
         }
         if !unknown.is_empty() {
-            Built::Unknown(unknown)
+            Err(PreflightFailure::Unknown(unknown))
         } else if !fails.is_empty() {
-            Built::Fails(fails)
+            Err(PreflightFailure::Fails(fails))
         } else {
-            Built::Yes
+            Ok(())
         }
     }
 

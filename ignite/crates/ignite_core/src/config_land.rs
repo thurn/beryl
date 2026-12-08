@@ -50,7 +50,7 @@ fn default_max_base_age_hours() -> f64 {
 }
 
 /// `[revert]`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Revert {
     /// A tip round reverts the landing that made a build check fail (a check of a family
     /// declared `builds = true`), instead of only reporting a regression.
@@ -66,6 +66,10 @@ pub struct Revert {
     /// what the check reads. The reopened ticket lands again through a gate on the tip.
     #[serde(default)]
     pub replayed: bool,
+    /// Checks that validate inputs needed to list required families. An automatic
+    /// revert must pass these checks when it changes what they read.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub preflight_checks: Vec<CheckName>,
 }
 
 #[cfg(test)]
@@ -96,6 +100,7 @@ threshold = 0.004
         assert!((config.land.max_base_age_hours - 12.0).abs() < f64::EPSILON);
         assert!(config.land.recheck_on_overlap.is_empty());
         assert!(!config.revert.broken_build);
+        assert!(config.revert.preflight_checks.is_empty());
         assert_eq!(config.repository.green, None);
     }
 
@@ -105,7 +110,7 @@ threshold = 0.004
             "checks = \"checks\"",
             "checks = \"checks\"\ngreen = \"green\"",
         ) + "\n[land]\nmode = \"verdict\"\nmax_base_age_hours = 6\nrecheck_on_overlap = [\"lint:size\"]\n\n\
-             [revert]\nbroken_build = true\n";
+             [revert]\nbroken_build = true\npreflight_checks = [\"catalog:references\"]\n";
         let (config, unknown) = Config::parse_with_unknown("ignite.toml", &text).unwrap();
         assert!(unknown.is_empty(), "{unknown:?}");
         assert_eq!(config.repository.green.as_deref(), Some("green"));
@@ -116,6 +121,10 @@ threshold = 0.004
             ["lint:size".parse().unwrap()]
         );
         assert!(config.revert.broken_build);
+        assert_eq!(
+            config.revert.preflight_checks,
+            ["catalog:references".parse().unwrap()]
+        );
     }
 
     #[test]

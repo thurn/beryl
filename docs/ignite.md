@@ -3594,25 +3594,28 @@ gets a regression ticket:
   the result cache;
 - the tree at that commit still builds: each build check (a check of a family
   declared `builds = true`) that this machine can run, that passed at the tip,
-  and whose inputs the revert changes passes at the revert commit too.
+  and whose inputs the revert changes passes at the revert commit too;
+- each check named in `[revert] preflight_checks` whose inputs the revert
+  changes passes at the revert commit. These checks validate inputs needed to
+  list required families. A revert can compile while leaving a recording catalog
+  that names recordings no longer provided by the tree. The preflight uses the
+  check's listed inputs and probes it if the inputs are unavailable. It also
+  runs checks switched off for ordinary tip verification. Cached results count.
 
-The last condition exists because a test suite can pass at a revert that does
-not compile. Once a commit that added a function was reverted for a failing
-pytest check while a later commit already called the function, and `staging`
-stopped compiling until someone reverted the caller by hand. So when a build
-check fails at the revert, or the revert conflicts, the round looks for the
-later landings up to the tip that depend on the culprit, undoes them in the same
-commit and builds again, once. A later landing depends on the culprit when a
-line it added uses a word the culprit introduced (a word of three or more
-letters, digits and underscores in the culprit's added lines that no text file
-held before the culprit, which `Git::words_before` finds by reading every blob
-of that tree once), or when it removed a line of 12 or more characters that the
-culprit added (`Git::line_changes` reads both). A later landing that changed
-Ignite's own source, or is a round's own revert, is never undone. If the revert
-still does not build, nothing is pushed, and the round reports the failing check
-as a regression, even one reported before, with a note before its output that
-names the culprit, the later landings undone with it and the build checks that
-failed.
+When a build or configured preflight check fails at the revert, or the revert
+conflicts, the round looks for later landings up to the tip that depend on the
+culprit. It undoes them in the same commit and checks again, once. A later
+landing depends on the culprit when a line it added uses a word the culprit
+introduced (a word of three or more letters, digits and underscores in the
+culprit's added lines that no text file held before the culprit, which
+`Git::words_before` finds by reading every blob of that tree once), or when it
+removed a line of 12 or more characters that the culprit added
+(`Git::line_changes` reads both). A later landing that changed Ignite's own
+source, or is a round's own revert, is never undone. A failed check on the final
+attempt or an unavailable verdict blocks the push. The round reports the
+original regression, even if it was reported before, with a note naming the
+culprit, the later landings undone with it and the checks that blocked the
+revert.
 
 The revert commit's subject is `revert: <the landing's first subject>`, cut to
 60 characters, and its body names the check and the commits it undoes, with the

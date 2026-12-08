@@ -26,13 +26,12 @@
 //! - the round has reverted fewer than [`MAX_REVERTS`] landings;
 //! - one commit on the tip undoes all the landing's commits without a conflict, and the failing
 //!   check passes at that commit (a cached pass for its inputs counts);
-//! - the build checks this machine can run whose inputs the revert changes pass at that commit
-//!   too. A failing check that is not a build (a test suite, say) can pass at a revert that does
-//!   not compile, when a later landing uses something the reverted landing added. When a build
-//!   fails there, or the revert conflicts, the later landings that use what the landing added
-//!   are undone in the same commit and the revert is built again (see `dependents`). A revert
-//!   that still does not build is not pushed, and the regression is reported, even if it was
-//!   reported before, with a note naming the landings involved.
+//! - the affected build checks this machine can run and the configured preflight checks pass
+//!   at that commit too. A later landing might use a function or refer to data the culprit
+//!   added. If a preflight check fails or the revert conflicts, the later landings that use
+//!   what the culprit added are undone in the same commit and checked again (see
+//!   `dependents`). If a preflight check still fails or gives no verdict, the regression is
+//!   reported with a note naming the landings and checks involved.
 //!
 //! The revert commit is pushed to `staging` under the hub's lease, as a landing pushes. When the
 //! tip moved meanwhile, the revert is built again on the new tip, [`MAX_ATTEMPTS`] times at most.
@@ -56,7 +55,7 @@ use ignite_core::time::Timestamp;
 use ignite_core::tipround::CulpritSearch;
 use ignite_core::traits::{Push, RevertOutcome};
 
-use super::dependents::Built;
+use super::dependents::PreflightFailure;
 use super::{Culprit, TipCheck, TipLanding, TipVerifier, tail, touches};
 use crate::land::lease::{self, HeldLease};
 use crate::server::Context;
@@ -94,24 +93,22 @@ pub(super) enum Handled {
     NextRound,
     /// The regression is reported, as for any failing check.
     Report,
-    /// The check passes at the revert, but the tree there does not build, even with the later
-    /// landings that use what the landing added undone too. Nothing is pushed. The regression
-    /// is reported with this text, which names the landings, even when the failure was
-    /// reported before.
-    Unbuildable(String),
+    /// Preflight could not confirm the revert was safe to push. The regression is reported
+    /// with this text, which names the landings and checks, even if reported before.
+    PreflightBlocked(String),
 }
 
 /// How [`TipVerifier::push_revert`] ended when it did not fail.
 enum Pushed {
     /// The revert commit is on `staging`. It undoes these landings, oldest first: the culprit,
-    /// then any later landings that had to go with it for the tree to build.
+    /// then any later landings that had to be undone with it.
     Done(Commit, Vec<TipLanding>),
     /// The tip moved with a change to what the check reads, and the check does not fail there
     /// (carrying that tip when known, so the shared candidate can jump to it); the next round
     /// runs it there.
     NextRound(Option<Commit>),
-    /// The revert does not build; the text says what was tried (see [`Handled::Unbuildable`]).
-    Unbuildable(String),
+    /// Preflight blocked the push. The text says what was tried.
+    PreflightBlocked(String),
 }
 
 /// How the round waits between tries for a busy lease, in seconds.
@@ -243,7 +240,7 @@ impl TipVerifier {
                 }
                 return Ok(Handled::NextRound);
             }
-            Pushed::Unbuildable(note) => return Ok(Handled::Unbuildable(note)),
+            Pushed::PreflightBlocked(note) => return Ok(Handled::PreflightBlocked(note)),
         };
         // Advance the shared candidate past any pre-revert commit so rounds verify the revert
         // immediately instead of spending a round on an ancestor that still has the culprit.
@@ -267,9 +264,8 @@ impl TipVerifier {
                 }
             } else {
                 format!(
-                    "This landing was undone together with {}, which {} blamed: it uses what \
-                     that landing added, so the tree did not build with only that landing \
-                     undone.\n\n{output}",
+                    "This landing was undone together with {}, which {} blamed. It uses what \
+                     that landing added and had to be undone for the revert to pass.\n\n{output}",
                     landing_name(landing),
                     check.check
                 )
@@ -311,13 +307,12 @@ impl TipVerifier {
             .map(|r| r.outcome)
     }
 
-    /// Builds the revert of `landing` on the `staging` tip, checks that `check` passes there and
-    /// that the tree there builds, and pushes it under the lease. Builds it again when the tip
-    /// moved, [`MAX_ATTEMPTS`] times at most.
+    /// Creates a revert of `landing` on the `staging` tip, runs `check` and preflight there,
+    /// and pushes it under the lease. Retries when the tip moved, [`MAX_ATTEMPTS`] times at most.
     ///
-    /// When the revert conflicts or does not build, the later landings that use what `landing`
-    /// added are undone in the same commit, once (see `dependents`). A revert that still does
-    /// not build is not pushed ([`Pushed::Unbuildable`]). The round gives up with
+    /// When the revert conflicts or fails preflight, the later landings that use what
+    /// `landing` added are undone in the same commit, once (see `dependents`). The push
+    /// requires a passing preflight. The round gives up with
     /// [`Pushed::NextRound`] when the tip moved past `tip` with a change to the check's inputs
     /// and the check does not fail at the new tip: a fix, or another machine's revert, landed,
     /// and the next round runs the check there, as `blame` leaves such a check.
@@ -385,30 +380,23 @@ impl TipVerifier {
                 return Err(format!("the check does not pass at the revert {revert}"));
             }
             let paths: Vec<String> = undone.iter().flat_map(|l| l.paths.clone()).collect();
-            match self.builds_at(ctx, &revert, &paths, &check.check) {
-                Built::Yes => {}
-                Built::Unknown(names) => {
-                    return Err(format!(
-                        "{} gave no verdict at the revert {revert}",
-                        join(&names)
-                    ));
-                }
-                Built::Fails(names) => {
-                    if !widened {
-                        widened = true;
-                        if let Some(more) = self.widen(ctx, landing, &base, &mut undone)? {
-                            eprintln!(
-                                "ignite: {} fails at the revert {revert}; undoing {more} too",
-                                join(&names)
-                            );
-                            attempts -= 1;
-                            continue;
-                        }
+            if let Err(failure) = self.revert_preflight(ctx, &revert, &paths, &check.check) {
+                if let PreflightFailure::Fails(names) = &failure
+                    && !widened
+                {
+                    widened = true;
+                    if let Some(more) = self.widen(ctx, landing, &base, &mut undone)? {
+                        eprintln!(
+                            "ignite: {} fails at the revert {revert}; undoing {more} too",
+                            join(names)
+                        );
+                        attempts -= 1;
+                        continue;
                     }
-                    return Ok(Pushed::Unbuildable(unbuildable(
-                        check, landing, &undone, &names, &revert,
-                    )));
                 }
+                return Ok(Pushed::PreflightBlocked(preflight_report(
+                    check, landing, &undone, &failure, &revert,
+                )));
             }
             let held = self.take_lease(ctx, &holder, landing)?;
             if !held.still_held() {
@@ -613,8 +601,8 @@ fn message(
             lines.extend(commit_lines(ctx, landing)?);
         }
         text.push_str(
-            "\nThe tree did not build with only those undone, so it also undoes these later \
-             commits, which use what they added:\n\n",
+            "\nTo make the revert safe to push, this commit also undoes these later \
+             landings, which use what the culprit added:\n\n",
         );
         text.push_str(&lines.join("\n"));
         text.push('\n');
@@ -622,24 +610,27 @@ fn message(
     Ok(text)
 }
 
-/// The report's text for a revert that does not build: what was undone, and which build
-/// checks failed at the revert.
-fn unbuildable(
+/// The report for a blocked revert names what was undone and which checks failed or gave
+/// no verdict.
+fn preflight_report(
     check: &TipCheck,
     landing: &TipLanding,
     undone: &[TipLanding],
-    fails: &[CheckName],
+    failure: &PreflightFailure,
     revert: &Commit,
 ) -> String {
     let commits =
         |l: &TipLanding| -> Vec<String> { l.commits.iter().map(ToString::to_string).collect() };
+    let reason = match failure {
+        PreflightFailure::Fails(names) => format!("{} then fails", join(names)),
+        PreflightFailure::Unknown(names) => format!("{} gave no verdict", join(names)),
+    };
     let mut text = format!(
         "Ignite did not revert {} ({}) automatically. The check {} passes with it undone, but \
-         {} then fails at the revert {revert}.",
+         {reason} at the revert {revert}.",
         landing_name(landing),
         commits(landing).join(", "),
         check.check,
-        join(fails)
     );
     match undone.get(1..) {
         Some(later) if !later.is_empty() => {
@@ -653,11 +644,12 @@ fn unbuildable(
             text.push_str(&names.join("; "));
             text.push('.');
         }
-        _ => {
+        _ if matches!(failure, PreflightFailure::Fails(_)) => {
             text.push_str(
                 " No later landing uses a word it introduced or removes a line it added.",
             );
         }
+        _ => {}
     }
     text
 }

@@ -573,7 +573,7 @@ impl TipVerifier {
                 Handled::NextRound if self.deferred.insert(check.check.clone()) => {
                     return Ok(true);
                 }
-                Handled::Unbuildable(text) => note = Some(text),
+                Handled::PreflightBlocked(text) => note = Some(text),
                 Handled::NextRound | Handled::Report => {}
             }
         }

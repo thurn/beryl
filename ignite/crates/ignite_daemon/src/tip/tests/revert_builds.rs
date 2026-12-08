@@ -1,7 +1,5 @@
-//! An automatic revert must leave a tree that builds. Tip verification once blamed a commit
-//! that added a function for a failing test suite and reverted only that commit, while a later
-//! commit already called the function: the revert passed the tests, but `staging` no longer
-//! compiled, and `master` stayed stuck until someone reverted the later commit by hand.
+//! An automatic revert must leave a tree that builds and whose required families can list.
+//! A later landing can call a function or refer to data the reverted landing added.
 //!
 //! Each test here has three landings on `staging`: `tk.40` adds a function, `tk.41` calls it,
 //! and `tk.42` changes something unrelated. The test suite `unit:a` fails at the tip and is
@@ -26,10 +24,9 @@ fn build() -> TipCheck {
     check
 }
 
-/// The world described at the top of this file, with `master` stalled long enough for a revert
-/// of a check outside the build group, and the reverts scripted as [`ALONE`] then
-/// [`WITH_CALLER`]. `calls` says whether `tk.41`'s added lines call the function `tk.40` added.
-fn three_landings(calls: bool) -> (World, Context, Commit, TipCheck) {
+/// The three landings with `master` stalled long enough for a non-build revert. The first
+/// revert undoes the culprit and the second also undoes the landing with `later_line`.
+fn stalled_landings(later_path: &str, later_line: &str) -> (World, Context, Commit, TipCheck) {
     let world = World::new();
     let tip = commit("dddd000");
     world.land(&tip);
@@ -44,13 +41,9 @@ fn three_landings(calls: bool) -> (World, Context, Commit, TipCheck) {
         (
             "tk.41",
             "cccc000",
-            "src/b/card.rs",
-            "feat: a card that uses the builders",
-            if calls {
-                "    .filter(nonland())"
-            } else {
-                "    .filter(land())"
-            },
+            later_path,
+            "feat: add a dependent entry",
+            later_line,
         ),
         (
             "tk.42",
@@ -72,10 +65,6 @@ fn three_landings(calls: bool) -> (World, Context, Commit, TipCheck) {
     world.work.set_proven(&failing.check);
     world.work.set_checks(&tip, vec![failing.clone(), build()]);
     world.work.set_outcome(&tip, &failing.check, Outcome::Fail);
-    // Without `tk.40`, `tk.41`'s call does not compile.
-    world
-        .work
-        .set_outcome(&commit(ALONE), &build().check, Outcome::Fail);
     for sha in [ALONE, WITH_CALLER] {
         world.git.script_revert(RevertOutcome::Clean {
             commit: commit(sha),
@@ -85,6 +74,39 @@ fn three_landings(calls: bool) -> (World, Context, Commit, TipCheck) {
     ctx.config.repository.green = Some("green".to_owned());
     ctx.config.revert.stall_minutes = Some(120);
     world.clock.advance(121.0 * 60.0);
+    (world, ctx, tip, failing)
+}
+
+fn three_landings(calls: bool) -> (World, Context, Commit, TipCheck) {
+    let call = if calls {
+        "    .filter(nonland())"
+    } else {
+        "    .filter(land())"
+    };
+    let fixture = stalled_landings("src/b/card.rs", call);
+    fixture
+        .0
+        .work
+        .set_outcome(&commit(ALONE), &build().check, Outcome::Fail);
+    fixture
+}
+
+const REFERENCES: &str = "catalog:references";
+
+/// The dependent landing adds a recording name to a plain text catalog. The catalog still
+/// parses and both reverts build. The configured validator checks whether the names resolve.
+fn catalog_landings(recording: &str) -> (World, Context, Commit, TipCheck) {
+    let (world, mut ctx, tip, failing) = stalled_landings("data/recordings.txt", recording);
+    let mut catalog = check("references", 'c');
+    catalog.check = name(REFERENCES);
+    catalog.key.check = catalog.check.clone();
+    catalog.family = "catalog".to_owned();
+    catalog.inputs = vec!["src/a/lib.rs".to_owned(), "data/recordings.txt".to_owned()].into();
+    ctx.config.revert.preflight_checks = vec![catalog.check.clone()];
+    world
+        .work
+        .set_checks(&tip, vec![failing.clone(), build(), catalog.clone()]);
+    world.work.switch_off(&tip, &catalog.check);
     (world, ctx, tip, failing)
 }
 
@@ -187,6 +209,105 @@ fn a_revert_that_does_not_build_with_no_later_caller_is_reported() {
             .contains("vet:all then fails at the revert eeee000. No later landing uses"),
         "{}",
         regressions[0].output
+    );
+}
+
+#[test]
+fn a_revert_that_leaves_an_unlistable_family_is_blocked_even_though_it_builds() {
+    // The catalog resolves names case-insensitively. The dependency search cannot infer
+    // that NONLAND names the function the culprit added, so it cannot widen this revert.
+    let (world, ctx, tip, failing) = catalog_landings("NONLAND/example");
+    world
+        .work
+        .set_outcome(&commit(ALONE), &name(REFERENCES), Outcome::Fail);
+    world
+        .work
+        .set_outcome(&commit(ALONE), &build().check, Outcome::Pass);
+
+    verify(&world, &ctx, &tip);
+
+    assert!(staging_pushes(&world).is_empty());
+    assert!(world.hub.reverted_landings().is_empty());
+    let reports = world.hub.regressions();
+    assert_eq!(reports.len(), 1);
+    assert_eq!(reports[0].check, failing.check);
+    assert_eq!(reports[0].caused_by, Some(ticket("tk.40")));
+    assert!(
+        reports[0].output.contains(
+            "unit:a passes with it undone, but catalog:references then fails at the revert eeee000"
+        ),
+        "{}",
+        reports[0].output
+    );
+}
+
+#[test]
+fn a_clean_revert_can_push_after_the_disabled_validator_passes() {
+    let (world, ctx, tip, _) = catalog_landings("land/example");
+
+    verify(&world, &ctx, &tip);
+
+    assert_eq!(staging_pushes(&world), [commit(ALONE)]);
+    let catalog_runs: Vec<_> = world
+        .work
+        .runs()
+        .into_iter()
+        .filter(|run| run.2.contains(&name(REFERENCES)))
+        .map(|(_, at, _, rerun)| (at, rerun))
+        .collect();
+    assert_eq!(catalog_runs, [(commit(ALONE), false)]);
+}
+
+#[test]
+fn a_revert_can_also_undo_the_landing_that_added_the_stale_recording_name() {
+    let (world, ctx, tip, _) = catalog_landings("nonland/example");
+    world
+        .work
+        .set_outcome(&commit(ALONE), &name(REFERENCES), Outcome::Fail);
+
+    verify(&world, &ctx, &tip);
+
+    assert_eq!(staging_pushes(&world), [commit(WITH_CALLER)]);
+    let reverted = world.hub.reverted_landings();
+    assert_eq!(reverted.len(), 2);
+    assert_eq!(reverted[1].ticket, Some(ticket("tk.41")));
+}
+
+#[test]
+fn a_build_failure_can_widen_the_revert_before_the_validator_can_run() {
+    let (world, ctx, tip, _) = catalog_landings("nonland/example");
+    world
+        .work
+        .set_outcome(&commit(ALONE), &build().check, Outcome::Fail);
+    world
+        .work
+        .set_outcome(&commit(ALONE), &name(REFERENCES), Outcome::Incomplete);
+
+    verify(&world, &ctx, &tip);
+
+    assert_eq!(staging_pushes(&world), [commit(WITH_CALLER)]);
+}
+
+#[test]
+fn a_revert_with_no_validator_verdict_reports_the_check_and_the_culprit() {
+    let (world, ctx, tip, failing) = catalog_landings("nonland/example");
+    world
+        .work
+        .set_outcome(&commit(ALONE), &name(REFERENCES), Outcome::Incomplete);
+
+    verify(&world, &ctx, &tip);
+
+    assert!(staging_pushes(&world).is_empty());
+    let reports = world.hub.regressions();
+    assert_eq!(reports.len(), 1);
+    assert_eq!(reports[0].check, failing.check);
+    assert_eq!(reports[0].caused_by, Some(ticket("tk.40")));
+    assert!(
+        reports[0]
+            .output
+            .contains("catalog:references gave no verdict at the revert eeee000"),
+        "{}",
+        reports[0].output
     );
 }
 

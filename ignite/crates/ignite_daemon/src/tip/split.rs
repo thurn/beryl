@@ -42,7 +42,7 @@ use ignite_core::traits::Result;
 use super::coverage::Scope;
 use super::families::{Elsewhere, RunPhase};
 use super::meter::Tally;
-use super::verify::RunPlan;
+use super::run_plan::RunPlan;
 use super::{TipCheck, TipRun, TipVerifier, Unlisted, candidate, settle_runs};
 use crate::checks::plan::class_rates;
 use crate::server::Context;

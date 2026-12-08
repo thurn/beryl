@@ -25,7 +25,7 @@ use ignite_core::traits::{Push, Result};
 
 use super::families::RunPhase;
 use super::meter::Tally;
-use super::verify::RunPlan;
+use super::run_plan::RunPlan;
 use super::{TipCheck, TipRun, TipVerifier, Unlisted};
 use crate::server::Context;
 
