@@ -82,9 +82,10 @@ pub(super) fn choose<L: Layout>(
         let must_discard = matches!(room.body(), Behavior::Data(Effect::Sequence(effects))
             if effects.iter().any(|effect| matches!(effect, Effect::Discard { .. })));
         let costs_venturer = must_discard && hand.sole().is_some_and(|slot| ventures(t, obs, slot));
+        let makes_tokens = matches!(room.body(), Behavior::Data(Effect::CreateTokens { .. }));
         Some(
-            i32::from(drains_opponents(room)) * 64
-                - i32::from(length)
+            i32::from(drains_opponents(room)) * 64 + i32::from(makes_tokens)
+                - 2 * i32::from(length)
                 - 32 * i32::from(costs_venturer),
         )
     })

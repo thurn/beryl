@@ -1,19 +1,22 @@
 cards = [
     "Palace Jailer",
+    "Acererak the Archlich",
     "Caves of Chaos Adventurer",
     "Flickerwisp",
     "Ragavan, Nimble Pilferer",
     "Mother of Runes",
 ]
 
-# The monarch, the initiative and a dungeon: Palace Jailer, Caves of Chaos Adventurer, Ragavan,
-# Nimble Pilferer and Mother of Runes. Mountains stand in for Plains so the red cards can be cast.
+# The monarch, the initiative, and both kinds of venture. Mountains and Swamps give the
+# red and black cards mana sources in the WU Control deck.
 [present-cost]
 ratio = 1.25
 swaps = [
     [1, "Palace Jailer", "Reprieve"],
+    [1, "Acererak the Archlich", "Thirst for Discovery"],
     [1, "Caves of Chaos Adventurer", "Currency Converter"],
     [1, "Ragavan, Nimble Pilferer", "Oust"],
     [1, "Mother of Runes", "Portable Hole"],
     [2, "Mountain", "Plains"],
+    [2, "Swamp", "Plains"],
 ]
