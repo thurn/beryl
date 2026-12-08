@@ -199,7 +199,7 @@ pub mod decks {
         (1, names::MAGUS_OF_THE_MOON),
     ];
 
-    /// Vadbs's Legacy Lands main deck from Eternal Weekend 2026 Europe (MTGTop8 #920915).
+    /// Vadbs's Legacy Lands main deck from Eternal Weekend 2026 Europe (`MTGTop8` #920915).
     pub const LEGACY_LANDS: &[(u8, &str)] = &[
         (4, names::URZAS_SAGA),
         (4, names::WASTELAND),
