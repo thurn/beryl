@@ -23,6 +23,19 @@ SYMBOLS: dict[str, str] = {
 COUNTED_MANA: re.Pattern[str] = re.compile(r"(\{[WUBRGC]\}) for each .+")
 
 
+def activation_paragraphs(
+    paragraphs: list[str], ability: Json, prefix: str
+) -> list[str]:
+    """Oracle paragraphs matching the cost prefix and recorded ability kind."""
+    mana_prefix = f"{prefix.rstrip()} Add "
+    return [
+        p
+        for p in paragraphs
+        if p.startswith(prefix)
+        and not (ability["kind"] == "Activated" and p.startswith(mana_prefix))
+    ]
+
+
 def tap_text(ability: Json) -> str | None:
     """The text of a mana ability that costs only tapping its source and makes one kind of
     mana, `{T}: Add` and what it makes, as XMage writes it; None for any other."""

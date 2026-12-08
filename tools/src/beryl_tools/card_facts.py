@@ -18,6 +18,7 @@ from typing import cast
 from .mana_symbols import (
     SELF_REFERENCE,
     SYMBOLS,
+    activation_paragraphs,
     cost_text,
     priced_ability_text,
     priced_made_text,
@@ -235,17 +236,6 @@ class Cards:
             return self.grants[0][0]
         return card
 
-    def activation_paragraphs(
-        self, card: str, how: str, ability: Json, cost: str
-    ) -> list[str]:
-        """Oracle paragraphs matching the cost and recorded ability kind."""
-        return [
-            p
-            for p in self.paragraphs(self.written_on(card, how))
-            if p.startswith(cost)
-            and not (ability["kind"] == "Activated" and p.startswith(f"{cost} Add "))
-        ]
-
     def ability_text(self, card: str, how: str, index: int) -> str | None:
         """The start of an activated or loyalty ability's text in XMage, which its
         `activateAbility` matches, or None where the exporter cannot say it."""
@@ -274,7 +264,9 @@ class Cards:
         # would match too, as a land's "{T}: Add" does an ability "{T}: Draw", or Teferi's
         # "+1:" does Jace's. XMage's rule text goes on as the ability's Oracle text does:
         # its first words tell them apart.
-        written = self.activation_paragraphs(card, how, ability, oracle)
+        written = activation_paragraphs(
+            self.paragraphs(self.written_on(card, how)), ability, f"{oracle} "
+        )
         if len(written) != 1:
             return None
         effect = SELF_REFERENCE.split(written[0][len(oracle) :], maxsplit=1)[0]
