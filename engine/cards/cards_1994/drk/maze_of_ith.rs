@@ -19,3 +19,31 @@ pub static CARD: CardDef = Printed::MazeOfIth
             prevent_all_combat_damage(target(), PreventSide::ToAndBy),
         ]))])
     .card();
+
+#[cfg(feature = "scenarios")]
+pub mod scenarios {
+    use crate::prelude::*;
+
+    pub const SCENARIOS: &[Scenario] =
+        &[
+            Scenario::new("Maze untaps an opposing creature without removing it from combat")
+                .at(2, P1, TurnStep::BeginningOfCombat)
+                .battlefield(P0, &[Card::MazeOfIth])
+                .battlefield(
+                    P1,
+                    &[Prop::GreenCreature, Card::Swamp, Card::Swamp, Card::Swamp],
+                )
+                .hand(P1, &[Prop::FlashCreature])
+                .actions(&[
+                    THEM.passes(),
+                    THEM.attacks_with(Prop::GreenCreature),
+                    THEM.passes(),
+                    ME.activates(Card::MazeOfIth, 0),
+                    Resolve,
+                    THEM.tapped(Prop::GreenCreature, 0),
+                    THEM.attacking(Prop::GreenCreature, 1),
+                    advance_to(2, TurnStep::EndOfCombat),
+                    ME.life(20),
+                ]),
+        ];
+}

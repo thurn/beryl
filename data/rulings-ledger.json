@@ -2961,6 +2961,29 @@
       ]
     }
   ],
+  "Icetill Explorer": [
+    {
+      "published_at": "2025-07-25",
+      "hash": "38d1abfb4222",
+      "scenario": [
+        "Exploration and Icetill Explorer allow three land plays"
+      ]
+    },
+    {
+      "published_at": "2025-07-25",
+      "hash": "c66e23694241",
+      "scenario": [
+        "A land in the graveyard can be played but cannot be cycled"
+      ]
+    },
+    {
+      "published_at": "2025-07-25",
+      "hash": "5bb27d9a1018",
+      "scenario": [
+        "Graveyard lands cannot be played while a landfall trigger is on the stack"
+      ]
+    }
+  ],
   "Illusionary Mask": [
     {
       "published_at": "2004-10-04",
@@ -3887,7 +3910,8 @@
       "published_at": "2022-12-08",
       "hash": "dc162cddcdf5",
       "scenario": [
-        "An untapped attacker and its blocker both survive both damage steps"
+        "An untapped attacker and its blocker both survive both damage steps",
+        "Maze untaps an opposing creature without removing it from combat"
       ]
     }
   ],
@@ -6306,6 +6330,81 @@
     }
   ],
   "Sylvan Scrying": [],
+  "Taiga": [
+    {
+      "published_at": "2008-10-01",
+      "hash": "d958e0641957",
+      "scenario": [
+        "Misty Rainforest can find Taiga as a Forest",
+        "Wooded Foothills can find Taiga and Prismatic Vista cannot"
+      ]
+    },
+    {
+      "published_at": "2008-10-01",
+      "hash": "f8000a72163a",
+      "scenario": [
+        "Taiga pays for red and green spells"
+      ]
+    }
+  ],
+  "Talon Gates of Madara": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "421f1cb28640",
+      "scenario": [
+        "Phasing Thought-Knot Seer triggers neither of its abilities"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "ee9090fc0220",
+      "scenario": [
+        "An Aura and an Equipment phase out and back in with the creature"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "4eb00dd659cd",
+      "scenario": [
+        "Putting the Gates onto the battlefield from hand stops an attacker"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "24c8bab3c8ce",
+      "scenario": [
+        "Painter's Servant remembers its color when it phases back in"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "611bad30b7d8",
+      "scenario": [
+        "Painter's Servant remembers its color when it phases back in",
+        "Putting the Gates onto the battlefield from hand stops an attacker"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "0fa8944fd48b",
+      "scenario": [
+        "Putting the Gates onto the battlefield from hand stops an attacker"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "f323230d3763",
+      "untestable": "The duration vocabulary cannot express a continuous effect that lasts for as long as a condition stays true."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "86f54b48f609",
+      "scenario": [
+        "The hand ability leaves the normal land play available",
+        "Discarding the Gates in response leaves it in the graveyard"
+      ]
+    }
+  ],
   "Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar": [
     {
       "published_at": "2024-06-07",
@@ -7747,6 +7846,30 @@
       "published_at": "2024-06-07",
       "hash": "24129044d8e7",
       "covered": "build::add_player_counters"
+    }
+  ],
+  "Yavimaya, Cradle of Growth": [
+    {
+      "published_at": "2021-06-18",
+      "hash": "da6c1ee97c83",
+      "scenario": [
+        "Misty Rainforest cannot find Yavimaya or a Plains in the library"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "041988b82a64",
+      "scenario": [
+        "Misty Rainforest cannot find Yavimaya or a Plains in the library"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "f8da10912928",
+      "scenario": [
+        "Yavimaya lets Dark Depths and Maze of Ith pay green mana",
+        "The opponent's Tabernacle pays green and still grants its upkeep ability"
+      ]
     }
   ],
   "Young Pyromancer": [

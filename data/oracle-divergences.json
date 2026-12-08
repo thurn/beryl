@@ -418,5 +418,12 @@
     "scenario": "Sylvan Library can't draw extra cards under Narset",
     "cr": "CR 101.2 (https://yawgatog.com/resources/magic-rules/#R1012): \"When a rule or effect allows or directs something to happen, and another effect states that it can't happen, the 'can't' effect takes precedence.\"",
     "reason": "XMage asks whether to draw two additional cards although Narset, Parter of Veils stops the controller from drawing more than one card this turn, so the choice can have no effect; a player can't choose to draw cards they can't draw."
+  },
+  {
+    "oracle": "forge",
+    "card": "Icetill Explorer",
+    "scenario": "Exploration and Icetill Explorer allow three land plays",
+    "cr": "CR 305.2a (https://yawgatog.com/resources/magic-rules/#R3052a): \"To determine whether a player can play a land, compare the number of lands the player can play this turn with the number of lands they have already played this turn (including lands played as special actions and lands played during the resolution of spells and abilities). If the number of lands the player can play is greater, the play is legal.\"",
+    "reason": "Forge offers only two land plays when the active player controls both Exploration and Icetill Explorer. Each permanent increases the number of lands that player can play by one, so the usual land play and both additional plays are available. Beryl and XMage allow the third play."
   }
 ]

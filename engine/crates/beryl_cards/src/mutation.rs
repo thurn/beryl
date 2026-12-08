@@ -237,6 +237,12 @@ const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
          a prototyped face and no game reads it",
     ),
     (
+        "Talon Gates of Madara",
+        "ability 3",
+        "under Players::You",
+        "only the card's owner activates the ability from their hand, and the engine does not copy activated abilities, so the card enters under its owner's control either way",
+    ),
+    (
         "Mister Immortal",
         "ability 0",
         "under Players::You",
