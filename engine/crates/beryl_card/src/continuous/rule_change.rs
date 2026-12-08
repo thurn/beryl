@@ -130,9 +130,9 @@ pub enum Governed {
     /// it from another effect, that its controller may pay rather than paying the spell's mana
     /// cost." So X is 0 (see CR 107.3b), and it is never paid with another alternative cost
     /// (see CR 118.9a). Additional costs and cost increases are still paid. Made with
-    /// [`When::AsUsual`]: the spells are cast when they always may be. Omniscience says it;
-    /// Rooftop Storm ("You may pay {0} rather than pay the mana cost for Zombie creature spells
-    /// you cast.") and Aluren would too.
+    /// [`When::AsUsual`] for normal timing, as with Omniscience and Rooftop Storm.
+    /// [`When::AsInstant`] allows the cast as though the spell had flash when this
+    /// alternative cost is used, as with Aluren.
     ///
     /// [CR 118.9]: https://yawgatog.com/resources/magic-rules/#R1189
     AlternativeCost {
@@ -488,6 +488,19 @@ impl RuleChange {
                 cost: ManaCost::NONE,
             },
             when: When::AsUsual,
+        }
+    }
+
+    /// Lets players cast matching spells as though they had flash when they use this
+    /// rule's free alternative cost.
+    pub const fn cast_without_paying_as_instant(
+        players: Players,
+        spells: Filter,
+        from: Option<crate::ids::Zone>,
+    ) -> RuleChange {
+        RuleChange {
+            when: When::AsInstant,
+            ..Self::cast_without_paying(players, spells, from)
         }
     }
 

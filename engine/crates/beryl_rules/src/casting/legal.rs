@@ -139,6 +139,7 @@ fn in_time<L: Layout, const TARGETS: bool>(
     s: &State<L>,
     t: &GameTable,
     now: &Situation<L, TARGETS>,
+    slot: L::Slot,
     face: &Face,
     from: From,
 ) -> bool {
@@ -153,7 +154,9 @@ fn in_time<L: Layout, const TARGETS: bool>(
         // most spells are, so the rule changes are read only outside it.
         From::Priority | From::PriorityFree => {
             sorcery_timing(s, now.player)
-                || (instant_speed(s, t, face, now.player)
+                || ((instant_speed(s, t, face, now.player)
+                    || (from == From::PriorityFree
+                        && ways::free_as_instant(s, t, now.player, slot, face)))
                     && !rule_change::cast_only_as_sorcery(s, t, now.player, face))
         }
         // During a resolution the stack is never empty, so a sorcery-speed limit forbids it.
@@ -217,7 +220,7 @@ fn refused_on_face<L: Layout, const TARGETS: bool>(
     // A rule change that prohibits the cast (CR 601.3 above) is told as a timing refusal.
     let spell = || s.copiable(slot).turned(t, face_index);
     let min_x = || u64::from(x_range_start(face, costs, from.free()).unwrap_or(0));
-    if (!timing_checked && !in_time(s, t, now, face, from))
+    if (!timing_checked && !in_time(s, t, now, slot, face, from))
         || prohibits_cast(s, t, player, slot, spell, face, min_x, &now.probe)
     {
         return Some(Refusal::Timing { by: None });
@@ -376,18 +379,21 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
     // comparing them: whether one may depends only on its card, which interchangeable cards
     // share, so the cards kept are the same.
     let special = !SEARCH && t.can_either(Capability::Morph, Capability::Split);
+    // Only a game with a rule that lets spells be cast free looks for that way.
+    let free_rule = t.can(Capability::AlternativeCostRule);
     let cards = cards.filter(|slot| {
         copies::castable_def(s, t, slot, from).is_some_and(|def| {
             def.face_ixs().any(|f| {
                 let face = def.face(f);
                 face.playable()
                     && (!SEARCH || face.permits_cast_while_searching())
-                    && in_time(s, t, now, face, from)
+                    && (in_time(s, t, now, slot, face, from)
+                        || (free_rule
+                            && from == From::Priority
+                            && ways::free_as_instant(s, t, player, slot, face)))
             }) || (special && special::in_time(s, t, now, slot, def, from))
         })
     });
-    // Only a game with a rule that lets spells be cast free looks for that way.
-    let free_rule = t.can(Capability::AlternativeCostRule);
     // Each card cast during a search leaves its own place in the library.
     let cards = if SEARCH { cards } else { collapse(s, cards) };
     let shared_ways = Ways::shared(s, t, from);

@@ -17,7 +17,7 @@ use super::super::costs::{From, option_sets};
 use super::super::start;
 use super::super::timing::instant_speed;
 use super::activation::activatable;
-use super::ways::{Ways, free_by_rule};
+use super::ways::{Ways, free_as_instant, free_by_rule};
 use super::{Situation, preparation, refused, special};
 
 /// Keeps in `most` whichever of it and `r` got further through [`refused`]'s checks, which
@@ -125,8 +125,11 @@ pub(crate) fn refusal<L: Layout>(
     }
     // Only sorcery speed, where a face could be cast at instant speed but for the limit.
     if most == Some(Refusal::Timing { by: None }) {
-        let instant = (def.face_ixs().map(|f| def.face(f)))
-            .find(|face| face.playable() && instant_speed(s, t, face, player));
+        let instant = (def.face_ixs().map(|f| def.face(f))).find(|face| {
+            face.playable()
+                && (instant_speed(s, t, face, player)
+                    || (ways.may_be_free() && free_as_instant(s, t, player, slot, face)))
+        });
         if let Some(face) = instant {
             let limit = RuleKind::CastOnlyAsSorcery;
             most = Some(Refusal::Timing {

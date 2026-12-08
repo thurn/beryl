@@ -418,6 +418,15 @@ fn an_alternative_cost_rule_renders_as_oracle_text_says_it() {
         render_ability(&Ability::rule_change(&ANYWHERE)),
         "Each player may cast creature spells without paying their mana costs."
     );
+    static AS_INSTANT: RuleChange = RuleChange::cast_without_paying_as_instant(
+        Players::EachPlayer,
+        Filter::All(&[Filter::Types(Types::CREATURE), Filter::ManaValueAtMost(3)]),
+        None,
+    );
+    assert_eq!(
+        render_ability(&Ability::rule_change(&AS_INSTANT)),
+        "Any player may cast creature spells with mana value 3 or less without paying their mana costs and as though they had flash."
+    );
 }
 
 /// A counter total across a set of permanents, as in Chronicler of Heroes' "When this creature

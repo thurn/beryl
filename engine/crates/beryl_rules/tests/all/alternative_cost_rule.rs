@@ -8,7 +8,7 @@
 //! [CR 118.9]: https://yawgatog.com/resources/magic-rules/#R1189
 
 use beryl_card::effect::build::{exile, permit_cast, sequence, those, top_of_library, you};
-use beryl_card::{Amount, CastTerms, Duration, Effect, RuleChange, SpellCost};
+use beryl_card::{Amount, CastTerms, Duration, Effect, Governed, RuleChange, SpellCost, When};
 
 use super::LAND;
 use super::cast::{Game, cast, index_of};
@@ -17,9 +17,10 @@ use crate::facade::card::{
 };
 use crate::facade::filter::Filter;
 use crate::facade::ids::Slot;
-use crate::facade::state::Zone;
+use crate::facade::observation::Observation;
+use crate::facade::state::{TurnStep, Zone};
 use crate::facade::table::Capability;
-use crate::facade::{CardTable, Decklist, Opt, Profile};
+use crate::facade::{CardTable, Choice, Decklist, Opt, Profile};
 
 /// "You may cast spells from your hand without paying their mana costs."
 static FROM_HAND: RuleChange =
@@ -117,14 +118,14 @@ static KICKED: CardDef = CardDef {
     }],
 };
 
-/// A creature of {6} with "You may pay {W} rather than pay this spell's mana cost.", an
+/// A creature of {3} with "You may pay {W} rather than pay this spell's mana cost.", an
 /// alternative cost of its own.
 static AMBUSHER: CardDef = CardDef {
     name: "Test Ambusher",
     shape: beryl_card::definition::Shape::Single,
     tokens: &[],
     faces: &[Face {
-        cost: ManaCost::generic(6),
+        cost: ManaCost::generic(3),
         types: Types::CREATURE,
         power: Some(4),
         toughness: Some(4),
@@ -156,8 +157,65 @@ static LOOKOUT: CardDef = CardDef {
     }],
 };
 
+/// Any player may cast creature spells with mana value 3 or less for free and with flash.
+static FREE_FLASH: RuleChange = RuleChange::cast_without_paying_as_instant(
+    Players::EachPlayer,
+    Filter::All(&[Filter::Types(Types::CREATURE), Filter::ManaValueAtMost(3)]),
+    None,
+);
+
+static FLASH_GRANT: CardDef = CardDef {
+    name: "Test Flash Grant",
+    faces: &[Face {
+        types: Types::ENCHANTMENT,
+        abilities: &[Ability::rule_change(&FREE_FLASH)],
+        ..Face::EMPTY
+    }],
+    ..OMNI
+};
+
+static SORCERY_LIMIT: CardDef = CardDef {
+    name: "Test Sorcery Limit",
+    faces: &[Face {
+        types: Types::ENCHANTMENT,
+        abilities: &[Ability::rule_change(&RuleChange {
+            players: Players::EachOpponent,
+            what: Governed::CastSpells(Filter::Any),
+            when: When::OnlyAsSorcery,
+        })],
+        ..Face::EMPTY
+    }],
+    ..OMNI
+};
+
+static X_CREATURE: CardDef = CardDef {
+    name: "Test X Creature",
+    faces: &[Face {
+        types: Types::CREATURE,
+        cost: ManaCost {
+            x: 1,
+            ..ManaCost::new(3, [0; 6])
+        },
+        power: Some(2),
+        toughness: Some(2),
+        ..Face::EMPTY
+    }],
+    ..BEAR
+};
+
 static CARDS: CardTable = CardTable::new(&[
-    &LAND, &OMNI, &TAX, &BEAR, &GIANT, &SURGE, &KICKED, &AMBUSHER, &LOOKOUT,
+    &LAND,
+    &OMNI,
+    &TAX,
+    &BEAR,
+    &GIANT,
+    &SURGE,
+    &KICKED,
+    &AMBUSHER,
+    &LOOKOUT,
+    &FLASH_GRANT,
+    &SORCERY_LIMIT,
+    &X_CREATURE,
 ]);
 const DECK: &Decklist = &[
     (20, "Test Land"),
@@ -169,6 +227,9 @@ const DECK: &Decklist = &[
     (3, "Test Kicked"),
     (3, "Test Ambusher"),
     (2, "Test Lookout"),
+    (2, "Test Flash Grant"),
+    (2, "Test Sorcery Limit"),
+    (2, "Test X Creature"),
 ];
 
 /// Casting `slot`'s front face with `costs`.
@@ -308,4 +369,91 @@ fn the_free_way_is_not_combined_with_another_alternative_cost() {
         &mut g,
         cast_with(ambusher, alternative.with_free())
     ));
+}
+
+/// The controller and their opponent can both cast creatures for free with flash.
+#[test]
+fn either_player_can_cast_free_on_the_other_players_turn() {
+    for controller_casts in [true, false] {
+        let mut g = Game::with(&CARDS, DECK, Profile::EXACT);
+        g.give(g.me, FLASH_GRANT.name, Zone::Battlefield);
+        let (player, active) = if controller_casts {
+            (g.me, g.them)
+        } else {
+            (g.them, g.me)
+        };
+        let land = g.give(player, LAND.name, Zone::Battlefield);
+        let bear = g.give(player, BEAR.name, Zone::Hand);
+        g.main(active);
+        g.current();
+        g.choose(Choice(0));
+
+        assert!(offered(&mut g, free(bear)));
+        assert!(!offered(&mut g, cast(bear)));
+        assert_eq!(
+            crate::facade::engine::refusal(Observation::new(&g.s, player), &g.t, bear),
+            None
+        );
+        g.pick(free(bear));
+        assert!(g.s.stack()[0].costs().is_free());
+        assert!(!g.s.object(land).is_tapped());
+    }
+}
+
+/// A free cast at instant speed uses exactly one alternative cost (see CR 118.9a).
+#[test]
+fn free_flash_applies_to_matching_creatures_and_only_the_free_cost() {
+    let mut g = Game::with(&CARDS, DECK, Profile::EXACT);
+    g.give(g.me, FLASH_GRANT.name, Zone::Battlefield);
+    g.give(g.me, LAND.name, Zone::Battlefield);
+    let ambusher = g.give(g.me, AMBUSHER.name, Zone::Hand);
+    let giant = g.give(g.me, GIANT.name, Zone::Hand);
+    let surge = g.give(g.me, SURGE.name, Zone::Hand);
+    let alternative = Castings::only(0);
+
+    assert!(offered(&mut g, cast_with(ambusher, alternative)));
+    g.at(g.me, TurnStep::Upkeep);
+    assert!(!offered(&mut g, cast_with(ambusher, alternative)));
+    assert!(!offered(
+        &mut g,
+        cast_with(ambusher, alternative.with_free())
+    ));
+    assert!(!g.offers_cast(giant));
+    assert!(!g.offers_cast(surge));
+    g.pick(free(ambusher));
+    assert_eq!(g.s.stack()[0].costs(), Castings::FREE);
+}
+
+/// X is 0 when filtering the face and when casting it for free (see CR 107.3b).
+#[test]
+fn a_free_creature_with_flash_has_x_zero() {
+    let mut g = Game::with(&CARDS, DECK, Profile::EXACT);
+    g.give(g.me, FLASH_GRANT.name, Zone::Battlefield);
+    let creature = g.give(g.me, X_CREATURE.name, Zone::Hand);
+    g.at(g.me, TurnStep::Upkeep);
+    g.pick(free(creature));
+    assert_eq!(g.s.stack()[0].x, 0);
+}
+
+/// A prohibition overrides the permission to cast at instant speed (see CR 101.2).
+#[test]
+fn a_sorcery_timing_restriction_overrides_free_flash() {
+    use crate::facade::decision::Refusal;
+
+    let mut g = Game::with(&CARDS, DECK, Profile::EXACT);
+    g.give(g.me, FLASH_GRANT.name, Zone::Battlefield);
+    let limit = g.give(g.them, SORCERY_LIMIT.name, Zone::Battlefield);
+    let bear = g.give(g.me, BEAR.name, Zone::Hand);
+
+    g.at(g.me, TurnStep::Upkeep);
+    assert!(!g.offers_cast(bear));
+    assert_eq!(
+        crate::facade::engine::refusal(Observation::new(&g.s, g.me), &g.t, bear),
+        Some(Refusal::Timing {
+            by: g.s.permanent_at(limit)
+        }),
+    );
+
+    g.main(g.me);
+    assert!(offered(&mut g, free(bear)));
 }

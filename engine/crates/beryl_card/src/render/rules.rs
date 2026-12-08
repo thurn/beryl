@@ -423,7 +423,17 @@ impl Ctx {
                 format!(" from {whose} {zone}")
             }
         };
-        format!("{who} may cast {noun}{place} without paying their mana costs")
+        let timing = if rule.when == When::AsInstant {
+            " and as though they had flash"
+        } else {
+            ""
+        };
+        let who = if rule.when == When::AsInstant && players == Players::EachPlayer {
+            "any player"
+        } else {
+            who
+        };
+        format!("{who} may cast {noun}{place} without paying their mana costs{timing}")
     }
 
     /// What a spell's own static ability makes it cost: "this spell costs {1} less to cast for

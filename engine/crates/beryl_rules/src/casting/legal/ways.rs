@@ -2,7 +2,7 @@
 //!
 //! Implements: CR 702.102a, CR 702.138a
 
-use beryl_card::Governed;
+use beryl_card::{Governed, When};
 use beryl_kernel::reference::Graveyard;
 
 use crate::bitboard::Bitboard;
@@ -234,6 +234,29 @@ pub(super) fn free_by_rule<L: Layout>(
     slot: L::Slot,
     face: &Face,
 ) -> bool {
+    free_by_rule_mode::<L, false>(s, t, player, slot, face)
+}
+
+/// Whether an applicable rule gives both the free cost and permission to cast as an instant.
+#[cold]
+#[inline(never)]
+pub(super) fn free_as_instant<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    face: &Face,
+) -> bool {
+    t.can(Capability::AlternativeCostRule) && free_by_rule_mode::<L, true>(s, t, player, slot, face)
+}
+
+fn free_by_rule_mode<L: Layout, const AS_INSTANT: bool>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    face: &Face,
+) -> bool {
     let object = s.object(slot);
     let zone = object.zone();
     let own = zone != Zone::Hand || object.owner() == Some(player);
@@ -241,10 +264,13 @@ pub(super) fn free_by_rule<L: Layout>(
         .rules_for(player)
         .common(t.rules_of(RuleKind::AlternativeCost));
     own && in_force.iter().any(|id| {
-        let Governed::AlternativeCost { spells, from, .. } = t.rule(id).what else {
+        let rule = t.rule(id);
+        let Governed::AlternativeCost { spells, from, .. } = rule.what else {
             unreachable!("a rule of kind AlternativeCost");
         };
-        from.is_none_or(|from| from == zone) && rule_change::accepts(spells, face, 0)
+        (!AS_INSTANT || rule.when == When::AsInstant)
+            && from.is_none_or(|from| from == zone)
+            && rule_change::accepts(spells, face, 0)
     })
 }
 

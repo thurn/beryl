@@ -297,10 +297,10 @@ impl RuleKind {
                 }
             }
             (Governed::CastSpells(filter), when) => of_casting(filter, when, supported_players),
-            (
-                Governed::SpellCosts { spells, .. } | Governed::AlternativeCost { spells, .. },
-                When::AsUsual,
-            ) => of_cost(rule.what, spells).and_then(for_players),
+            (Governed::SpellCosts { spells, .. }, When::AsUsual)
+            | (Governed::AlternativeCost { spells, .. }, When::AsUsual | When::AsInstant) => {
+                of_cost(rule.what, spells).and_then(for_players)
+            }
             // Only its controller activates a permanent's abilities (see CR 606.3), so the
             // change is asked of the permanent, and is for "you" or for nobody.
             (Governed::ActivateLoyaltyAbilities(Objects::This), When::AsInstant) => {
