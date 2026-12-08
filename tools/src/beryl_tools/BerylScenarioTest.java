@@ -522,8 +522,8 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
         @Override
         public boolean chooseUse(Outcome outcome, String message, String secondMessage, String trueText,
                 String falseText, Ability source, Game game) {
-            if (message.startsWith("Choose which room to go to in") && !getChoices().isEmpty()
-                    && getChoices().get(0).startsWith(DUNGEON_ROOM)) {
+            if (!getChoices().isEmpty() && getChoices().get(0).startsWith(DUNGEON_ROOM)
+                    && message != null && message.startsWith("Choose which room to go to in")) {
                 String room = getChoices().remove(0).substring(DUNGEON_ROOM.length());
                 Assert.assertTrue("room " + room + " among " + trueText + " and " + falseText,
                         room.equals(trueText) || room.equals(falseText));
