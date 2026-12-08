@@ -59,7 +59,8 @@ impl Ctx {
                 let clause = if condition.starts_with("any player controls ") {
                     format!("{text} as long as {condition}")
                 } else {
-                    let names_source = ability.layer().is_some() && condition.starts_with(&self.this);
+                    let names_source =
+                        ability.layer().is_some() && condition.starts_with(&self.this);
                     let rest = text
                         .strip_prefix(&self.this)
                         .filter(|rest| names_source && rest.starts_with(' '));

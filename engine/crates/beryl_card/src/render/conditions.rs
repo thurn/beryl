@@ -9,6 +9,7 @@ use crate::filter::Filter;
 use crate::ids::Zone;
 use crate::target::TargetKind;
 
+mod controls;
 mod turn_history;
 
 impl Ctx {
@@ -518,28 +519,6 @@ impl Ctx {
             | Amount::SpellsCastBefore
             | Amount::TimesReplicated
             | Amount::ColorsSpent => None,
-        }
-    }
-
-    /// "you control a Wizard", "you control an artifact": at least one permanent you control.
-    fn controls_one(&mut self, objects: Objects) -> Option<String> {
-        let Objects::All {
-            zone: Zone::Battlefield,
-            filter,
-        } = objects
-        else {
-            return None;
-        };
-        if let Some(rest) = without_you(filter) {
-            let noun = self.noun(rest, Kind::Permanent).indefinite(Kind::Permanent);
-            Some(format!("you control {noun}"))
-        } else if matches!(filter, Filter::ColorWords(_)) {
-            let noun = self
-                .noun(filter, Kind::Permanent)
-                .indefinite(Kind::Permanent);
-            Some(format!("any player controls {noun}"))
-        } else {
-            None
         }
     }
 
