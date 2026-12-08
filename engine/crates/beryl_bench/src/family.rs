@@ -24,8 +24,8 @@
 //!
 //! The control runs on a table of its own ([`control_table`]): the same cards under the same
 //! indices, with the capabilities ([`beryl_engine::table::Capability`]) the game would have if
-//! no card of the family, no stand-in and no token only they make were in it, except that
-//! stand-ins and tokens with mana or modal abilities retain their capabilities. The engine
+//! no card of the family, no stand-in and no token only they make were in it. Stand-ins and
+//! tokens can retain capabilities for choices they still offer. The engine
 //! switches a path on for every game whose cards can use it (banding's combat, a turn plan, a
 //! split card's characteristics), so a control on the present table would pay for every path
 //! the family switches on, and the ratio would see only what its permanents' abilities do.
@@ -129,7 +129,8 @@ impl Family {
 /// of the same name, cost, types and size that does nothing while it is a permanent. Its spell,
 /// activated and mana abilities stay, so a spell of it resolves as one of `def` would, and an
 /// activation of it is the same choice in a save's terms (an activated ability is named by its
-/// place among those, `beryl_session::save`). Leaked: a game table holds `'static` cards.
+/// place among those, `beryl_session::save`). Flashback and other casting options stay unless
+/// they implement a keyword being removed. Leaked: a game table holds `'static` cards.
 pub fn stand_in(def: &'static CardDef) -> &'static CardDef {
     let faces: Vec<Face> = def
         .faces
@@ -293,10 +294,10 @@ impl InTable {
 /// normally counts as out because it keeps its card's spell and activated abilities (Time
 /// Stop's stand-in still ends the turn).
 ///
-/// A stand-in or token with a mana ability, a modal ability or an effect that uses player
-/// counters stays in the capability scan.
-/// The control can still use that ability and the engine needs the capability that selects
-/// its path. A token stays because the control state turns only cards into stand-ins,
+/// A stand-in or token with a mana ability, a modal ability, an effect that uses player
+/// counters or a graveyard casting option stays in the capability scan.
+/// The control can still use those abilities and options and needs the capabilities that
+/// select their paths. A token stays because the control state turns only cards into stand-ins,
 /// so a token the family made before the position is still on the battlefield. Without the
 /// capability the engine's checks disagree with each other: an Eldrazi Spawn that Malevolent
 /// Rumble made sacrifices itself for mana without {T}, which the mana solver plans only under
@@ -307,7 +308,12 @@ impl InTable {
 pub fn control_table(t: &GameTable, family: &InTable) -> GameTable {
     let needs_capability = |card: CardIx| {
         t.def(card).faces.iter().any(|face| {
-            face.abilities.iter().any(|ability| {
+            face.casting.iter().any(|option| {
+                matches!(
+                    option,
+                    CastingOption::Flashback { .. } | CastingOption::Escape { .. }
+                )
+            }) || face.abilities.iter().any(|ability| {
                 ability.kind() == AbilityKind::Mana
                     || ability.modes().is_some()
                     || matches!(ability.body(), Behavior::Data(effect) if effect.any(&|node| {

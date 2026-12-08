@@ -186,13 +186,15 @@ fn the_control_table_lacks_the_family_capabilities() {
     }
 }
 
-/// The control can still pay with Reflecting Pool and resolve Wrath of the Skies, so it
-/// needs the capabilities those abilities use.
+/// The control can still pay with Reflecting Pool, resolve Wrath of the Skies and cast
+/// Cabal Therapy for flashback, so it needs the capabilities those choices use.
 #[test]
 fn the_control_table_keeps_capabilities_of_retained_abilities() {
     for (name, capability) in [
         ("mana-changes", Capability::ManaChanges),
         ("dynamic-cast-limit", Capability::PlayerCounters),
+        ("source-zone-restrictions", Capability::GraveyardCasts),
+        ("source-zone-restrictions", Capability::MovesPermanentToCast),
     ] {
         let (table, in_table) = InTable::table(family(name).expect("a family"));
         assert!(control_table(&table, &in_table).can(capability), "{name}");
