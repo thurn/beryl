@@ -90,7 +90,6 @@ pub mod scenarios {
                 ME.target_count(1),
                 THEM.casts(Prop::Regeneration),
                 Resolve,
-                Resolve,
                 THEM.controls(Card::Ornithopter, 1),
                 THEM.tapped(Card::Ornithopter, 1),
             ]),
