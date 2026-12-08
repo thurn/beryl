@@ -15,14 +15,12 @@ use crate::effect::{
     Objects, Players, PreventSide, Prevention, PutOnto, Recipients, Regeneration, Stop, Taken,
 };
 
-/// One instruction, or several composed
-/// ([CR 609.1](https://yawgatog.com/resources/magic-rules/#R6091)): "An effect is something
-/// that happens in the game as a result of a spell or ability."
+/// One or more instructions ([CR 609.1](https://yawgatog.com/resources/magic-rules/#R6091)):
+/// "An effect is something that happens in the game as a result of a spell or ability."
 ///
-/// An instruction that cannot be done in full does what it can
-/// ([CR 609.3](https://yawgatog.com/resources/magic-rules/#R6093)): "If an effect attempts to do
-/// something impossible, it does only as much as possible." One whose target has become illegal
-/// does nothing to that target (CR 608.2b), so [`Objects::Target`] then names nothing.
+/// [CR 609.3](https://yawgatog.com/resources/magic-rules/#R6093): "If an effect attempts to do
+/// something impossible, it does only as much as possible." [`Objects::Target`] names nothing
+/// when that target becomes illegal (CR 608.2b).
 #[derive(Clone, Copy, Debug)]
 pub enum Effect {
     /// Each instruction in order ([CR 608.2c](https://yawgatog.com/resources/magic-rules/#R6082c)):
@@ -509,8 +507,7 @@ pub enum Effect {
     /// number of a kind of counters on a player or permanent, give that player or permanent as
     /// many of those counters as that player or permanent already has."
     DoubleCounters { objects: Objects, kind: CounterKind },
-    /// "Monstrosity [count]": if the source isn't monstrous, put that many +1/+1 counters on it
-    /// and it becomes monstrous (CR 701.37a).
+    /// Put +1/+1 counters on a source that isn't monstrous and make it monstrous (CR 701.37a).
     Monstrosity(Amount),
     /// "[Player] adds [mana]" ([CR 106.3](https://yawgatog.com/resources/magic-rules/#R1063)): "A
     /// spell or ability that produces mana instructs a player to add that mana." Where the set has

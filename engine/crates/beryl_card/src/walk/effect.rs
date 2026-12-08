@@ -156,9 +156,8 @@ impl Effect {
             Effect::AddCounters { kind, .. } | Effect::AddPlayerCounters { kind, .. } => {
                 Some(*kind)
             }
-            Effect::Earthbend { .. } => Some(CounterKind::PlusOne),
+            Effect::Earthbend { .. } | Effect::Monstrosity(_) => Some(CounterKind::PlusOne),
             Effect::PutOntoBattlefield(put) => put.counters.map(|(kind, _)| kind),
-            Effect::Monstrosity(_) => Some(CounterKind::PlusOne),
             // Doubling counters only adds counters of a kind already present; removing or paying
             // counters places none.
             Effect::DoubleCounters { .. }
