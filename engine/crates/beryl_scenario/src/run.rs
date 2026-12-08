@@ -673,6 +673,12 @@ impl<L: Layout> Runner<L> {
             decides_for,
             kind,
             purpose: prompt.map(|p| p.purpose),
+            sole_unless_candidate: match step {
+                Step::Decide(d) if d.prompt.purpose == Purpose::UnlessPays => {
+                    d.about.sole().map(|slot| self.name(slot))
+                }
+                _ => None,
+            },
             take_by_type_limit: prompt
                 .filter(|p| p.purpose == Purpose::TakeByType)
                 .map(|p| u8::try_from(p.most).unwrap_or(u8::MAX)),

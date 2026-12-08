@@ -69,6 +69,7 @@ class Position:
     convoke_color: str | None = None
     convoke_pair: int | None = None
     paying_objects: bool = False
+    sole_unless_candidate: str | None = None
     mana_choices_remaining: int | None = None
     mode_max: int | None = None
     hand_picks_remaining: int | None = None
@@ -164,6 +165,7 @@ class Position:
             convoke_color=cast(str | None, t.get("convoke_color")),
             convoke_pair=cast(int | None, t.get("convoke_pair")),
             paying_objects=cast(bool, t.get("paying_objects", False)),
+            sole_unless_candidate=cast(str | None, t.get("sole_unless_candidate")),
             mana_choices_remaining=cast("int | None", t.get("mana_choices_remaining")),
             mode_max=cast("int | None", t.get("mode_max")),
             hand_picks_remaining=cast("int | None", t.get("hand_picks_remaining")),

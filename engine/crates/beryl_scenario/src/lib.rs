@@ -90,6 +90,9 @@ pub struct Position {
     /// effect's.
     #[serde(serialize_with = "json::optional_purpose")]
     pub purpose: Option<Purpose>,
+    /// The only object offered for a payment that an affirmative answer takes automatically.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sole_unless_candidate: Option<&'static str>,
     /// The maximum number of cards in a distinct-type pick. Reaching it ends the pick
     /// without a Done answer, even if another prompt of the same purpose follows.
     #[serde(skip_serializing_if = "Option::is_none")]
