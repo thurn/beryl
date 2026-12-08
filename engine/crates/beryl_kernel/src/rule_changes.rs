@@ -494,8 +494,7 @@ impl RuleKind {
     pub const fn is_combat(self) -> bool {
         matches!(
             self,
-            RuleKind::CantAttack
-                | RuleKind::MustBlock
+            RuleKind::MustBlock
                 | RuleKind::MustBeBlocked
                 | RuleKind::BlockedByAtLeast
                 | RuleKind::BlocksOnly
@@ -508,10 +507,9 @@ impl RuleKind {
     }
 
     /// The combat kinds asked of the creature they are about ([`RuleKind::is_combat`]): the
-    /// only kinds asked of a permanent that a resolving effect may start about one, as an
-    /// Effects entry on it.
-    pub const OF_A_CREATURE_IN_COMBAT: [RuleKind; 8] = [
-        RuleKind::CantAttack,
+    /// kinds read by the combat requirements and restrictions walker. A ban on attacking
+    /// uses its own rule set, shared by static and temporary prohibitions.
+    pub const OF_A_CREATURE_IN_COMBAT: [RuleKind; 7] = [
         RuleKind::MustBlock,
         RuleKind::MustBeBlocked,
         RuleKind::BlockedByAtLeast,
@@ -522,10 +520,10 @@ impl RuleKind {
     ];
 
     /// Whether a resolving effect may start a change of this kind about a permanent
-    /// ([`RuleKind::OF_A_CREATURE_IN_COMBAT`]).
+    /// ([`RuleKind::OF_A_CREATURE_IN_COMBAT`] and [`RuleKind::CantAttack`]).
     #[inline]
     const fn started_on_a_permanent(self) -> bool {
-        self.is_combat() && !self.of_players()
+        matches!(self, RuleKind::CantAttack) || (self.is_combat() && !self.of_players())
     }
 
     /// Whether a change of this kind reads the permanent that makes it: a value it chose as it

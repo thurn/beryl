@@ -97,6 +97,19 @@ pub(super) fn named_by(ability: &Ability, rules: &mut RuleChanges) -> Result<Rep
         (false, true) => Ok(Replaces::NONE),
         // Started by the ability's effect, as an Effects entry on each creature it is about,
         // which the combat declarations find (the rules' `combat_rules_on`).
+        (false, false) if matches!(kind, RuleKind::CantAttack) => {
+            if matches!(
+                rule.what,
+                Governed::Attack {
+                    attackers: Objects::Target(_),
+                    unless_defender_controls: None
+                }
+            ) {
+                Ok(Replaces::NONE)
+            } else {
+                Err(Unchecked::Rule)
+            }
+        }
         (false, false) if kind.started_on_a_permanent() => Ok(Replaces::NONE),
         (false, false) => Err(Unchecked::Rule),
     }
