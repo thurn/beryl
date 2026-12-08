@@ -50,8 +50,10 @@ fn dimir_hogaak_greedy_games_finish() {
     }
 }
 
+type OwnedDeck = Vec<(u8, &'static str)>;
+
 /// Bring in all four Fatal Pushes for the games after game one.
-fn sideboarded() -> (Vec<(u8, &'static str)>, Vec<(u8, &'static str)>) {
+fn sideboarded() -> (OwnedDeck, OwnedDeck) {
     let mut main = DIMIR_HOGAAK.to_vec();
     let mut side = DIMIR_HOGAAK_SIDEBOARD.to_vec();
     let main_slot = main
