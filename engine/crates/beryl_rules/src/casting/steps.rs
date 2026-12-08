@@ -11,7 +11,7 @@ use crate::decision::{Candidates, Decision, DecisionKind, OPTIONS, Opt};
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::keywords::flashback;
-use crate::layout::{Layout, Number as _, Queue, UnsignedNumber as _, index};
+use crate::layout::{Layout, Queue, UnsignedNumber as _, index};
 use crate::mana;
 use crate::profile::Payment;
 use crate::replacement::event::{self, Event, EventKind, Reason, Sink};
@@ -22,7 +22,7 @@ use crate::state::{
 };
 use crate::table::{Capability, GameTable};
 
-use super::costs::{spent_by_entry, total_cost, x_range_start};
+use super::costs::{locked_activation_reduction, spent_by_entry, total_cost, x_range_start};
 use super::divide;
 use super::graveyard;
 use super::mana_payment;
@@ -223,11 +223,7 @@ pub(crate) fn begin_activate<L: Layout>(
     };
     let mut c = Casting::new(player, CastKind::Activation, step);
     if t.can(Capability::AbilityCostReduction) {
-        let mut reduction = super::costs::activation_reduction(s, t, player, slot, a)?;
-        if a.cost().mana.x == 0 {
-            reduction = reduction.min(u32::from(a.cost().mana.generic));
-        }
-        c.activation_reduction = L::Mana::try_from_u64(u64::from(reduction)).ok_or(Full::here())?;
+        c.activation_reduction = locked_activation_reduction(s, t, player, slot, a)?;
     }
     if matches!(c.step, CastStep::Phyrexian) {
         phyrexian::settle(s, t, &mut c)?;

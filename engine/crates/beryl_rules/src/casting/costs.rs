@@ -464,7 +464,7 @@ pub(super) fn total_cost<L: Layout>(
 /// [CR 118.7a]: https://yawgatog.com/resources/magic-rules/#R1187a
 #[cold]
 #[inline(never)]
-pub(super) fn activation_reduction<L: Layout>(
+fn activation_reduction<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
@@ -475,6 +475,27 @@ pub(super) fn activation_reduction<L: Layout>(
         Some(amount) => crate::interpret::amount_for(s, t, slot, player, *amount),
         None => Ok(0),
     }
+}
+
+/// The reduction to keep through payment. A fixed cost can use only the generic mana
+/// printed on it. A cost with X can also use the reduction against the mana added by X.
+#[cold]
+#[inline(never)]
+pub(super) fn locked_activation_reduction<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    ability: &Ability,
+) -> Result<L::Mana, Full> {
+    let reduction = activation_reduction(s, t, player, slot, ability)?;
+    let mana = ability.cost().mana;
+    let reduction = if mana.x == 0 {
+        reduction.min(u32::from(mana.generic))
+    } else {
+        reduction
+    };
+    L::Mana::try_from_u64(u64::from(reduction)).ok_or(Full::here())
 }
 
 /// The effective mana cost of an activation before a value for X has been chosen.
