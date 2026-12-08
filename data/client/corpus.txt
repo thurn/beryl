@@ -999,6 +999,7 @@ dungeon-of-the-mad-mage/goblin-bazaar-and-runestone-caverns-make-a-treasure-and-
 dungeon-of-the-mad-mage/twisted-caverns-and-muirals-graveyard-lead-to-the-mad-wizards-lair
 dungeon-of-the-mad-mage/twisted-caverns-and-muirals-graveyard-lead-to-the-mad-wizards-lair-ask-20
 dungeon-of-the-mad-mage/yawning-portal-gains-one-life-after-entering-dungeon-of-the-mad-mage
+duress-revealed-hand
 duress/can-choose-a-planeswalker
 duress/can-choose-a-sorcery
 duress/can-choose-an-artifact
@@ -1232,6 +1233,7 @@ flow-state/takes-the-last-card-with-both-types
 flow-state/takes-the-last-two-cards-with-both-types
 flow-state/takes-two-with-an-instant-and-a-sorcery
 flow-state/takes-two-with-an-instant-and-a-sorcery-0
+flusterstorm-retarget
 flusterstorm/cannot-target-a-creature-spell
 flusterstorm/each-flusterstorm-copy-asks-for-its-own-payment
 flusterstorm/each-flusterstorm-copy-asks-for-its-own-payment-ask-5

@@ -3,7 +3,7 @@
 use beryl_card_names::names::{
     AANGS_ICEBERG, ABHORRENT_OCULUS, ACCUMULATED_KNOWLEDGE, ACERERAK_THE_ARCHLICH,
     BRUNA_THE_FADING_LIGHT, CAVES_OF_CHAOS_ADVENTURER, COUNTERSPELL, CURRENCY_CONVERTER, DAMN,
-    DARK_MATTER_MANIPULATOR, DAUTHI_VOIDWALKER, DEMONIC_TUTOR, DOOMSDAY, ELITE_SPELLBINDER,
+    DARK_MATTER_MANIPULATOR, DAUTHI_VOIDWALKER, DEMONIC_TUTOR, DOOMSDAY, DURESS, ELITE_SPELLBINDER,
     FLOODFARM_VERGE, FOREST, GET_LOST, GISELA_THE_BROKEN_BLADE, ISLAND, JACE_THE_MIND_SCULPTOR,
     JACE_VRYNS_PRODIGY, LIFE_AND_LIMB, MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN,
     MANA_TITHE, MIND_TWIST, MOUNTAIN, OUST, PAINTERS_SERVANT, PLAINS, PREDICT, REPRIEVE,
@@ -16,6 +16,22 @@ use beryl_engine::{DecisionKind, TurnStep};
 use beryl_scenario::{Action, P0, P1, Permanent, Pick, Scenario};
 
 use super::shorthand::{ISLAND_, LANDS, MAP_TOKEN, PLAINS_};
+
+const fn revealed_hand(
+    name: &'static str,
+    spells: &'static [&'static str],
+    actions: &'static [Action],
+    hand: &'static [&'static str],
+) -> Scenario {
+    Scenario::new(name)
+        .at(3, P0, TurnStep::PrecombatMain)
+        .hand(P0, spells)
+        .battlefield(P0, &[SWAMP])
+        .hand(P1, hand)
+        .library(P0, LANDS)
+        .library(P1, LANDS)
+        .actions(actions)
+}
 
 /// Boards that put a choice to the human.
 pub(super) const CHOICES: &[Scenario] = &[
@@ -64,28 +80,32 @@ pub(super) const CHOICES: &[Scenario] = &[
         .battlefield(P1, &[THUNDERTRAP_TRAINER, ISLAND, PLAINS])
         .library(P1, LANDS)
         .actions(&[Action::cast(P0, DEMONIC_TUTOR)]),
-    Scenario::new("revealed-hand")
-        .at(3, P0, TurnStep::PrecombatMain)
-        .hand(P0, &[THOUGHTSEIZE])
-        .battlefield(P0, &[SWAMP])
-        .hand(
-            P1,
-            &[
-                ISLAND,
-                PLAINS,
-                MOUNTAIN,
-                OUST,
-                REPRIEVE,
-                COUNTERSPELL,
-                MANA_DRAIN,
-            ],
-        )
-        .library(P0, LANDS)
-        .library(P1, LANDS)
-        .actions(&[
+    revealed_hand(
+        "revealed-hand",
+        &[THOUGHTSEIZE],
+        &[
             Action::cast(P0, THOUGHTSEIZE),
             Action::answer(P0, DecisionKind::Target, Pick::Player { player: P1 }),
-        ]),
+        ],
+        &[
+            ISLAND,
+            PLAINS,
+            MOUNTAIN,
+            OUST,
+            REPRIEVE,
+            COUNTERSPELL,
+            MANA_DRAIN,
+        ],
+    ),
+    revealed_hand(
+        "duress-revealed-hand",
+        &[DURESS],
+        &[
+            Action::cast(P0, DURESS),
+            Action::answer(P0, DecisionKind::Target, Pick::Player { player: P1 }),
+        ],
+        &[FOREST, ISLAND, THUNDERTRAP_TRAINER, OUST, COUNTERSPELL],
+    ),
     Scenario::new("choice-x-wide")
         .at(3, P0, TurnStep::PrecombatMain)
         .hand(P0, &[MIND_TWIST])

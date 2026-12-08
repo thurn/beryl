@@ -1265,6 +1265,12 @@
       "where": ["not castable Fork", "not stack Fork"]
     },
     {
+      "name": "flusterstorm-retarget",
+      "board": "flusterstorm-retarget",
+      "until": "first target decision for seat 0",
+      "where": ["prompt retarget"]
+    },
+    {
       "name": "storm-nine",
       "board": "storm-nine",
       "until": "first target decision for seat 0",
@@ -1428,6 +1434,13 @@
       "board": "revealed-hand",
       "until": "first chooseObject decision for seat 0",
       "where": ["resolving Thoughtseize"],
+      "clicks": ["Oust", "press confirm"]
+    },
+    {
+      "name": "duress-revealed-hand",
+      "board": "duress-revealed-hand",
+      "until": "first chooseObject decision for seat 0",
+      "where": ["resolving Duress"],
       "clicks": ["Oust", "press confirm"]
     },
     {
