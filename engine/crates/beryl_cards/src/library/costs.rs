@@ -617,20 +617,17 @@ pub const SPELL_TAX: &[Scenario] = &[
             ME.tapped(names::ISLAND, 6),
             ME.controls(props::VANILLA.card, 2),
         ]),
-    Scenario::new("A sphere taxes the fourth spell without changing its mana value")
-        .interaction(&[names::SPELL_SNARE])
-        .battlefield(P0, &[names::ISLAND; 11])
-        .battlefield(P1, &[names::ISLAND])
+    Scenario::new("A sphere counts itself as the third spell")
+        .battlefield(P0, &[names::ISLAND; 10])
         .hand(
             P0,
             &[
                 props::VANILLA.card,
                 props::VANILLA.card,
                 names::DAMPING_SPHERE,
-                props::VANILLA.card,
+                props::EQUIPMENT.card,
             ],
         )
-        .hand(P1, &[names::SPELL_SNARE])
         .actions(&[
             ME.casts(props::VANILLA.card),
             Resolve,
@@ -639,8 +636,29 @@ pub const SPELL_TAX: &[Scenario] = &[
             ME.casts(names::DAMPING_SPHERE),
             Resolve,
             ME.tapped(names::ISLAND, 6),
+            ME.casts(props::EQUIPMENT.card),
+            Resolve,
+            ME.tapped(names::ISLAND, 10),
+        ]),
+    Scenario::new("A sphere's tax leaves the spell's mana value unchanged")
+        .interaction(&[names::SPELL_SNARE])
+        .battlefield(
+            P0,
+            &[
+                names::DAMPING_SPHERE,
+                names::ISLAND,
+                names::ISLAND,
+                names::ISLAND,
+                names::ISLAND,
+            ],
+        )
+        .battlefield(P1, &[names::ISLAND])
+        .hand(P0, &[props::EQUIPMENT.card, props::VANILLA.card])
+        .hand(P1, &[names::SPELL_SNARE])
+        .actions(&[
+            ME.casts(props::EQUIPMENT.card),
+            Resolve,
             ME.casts(props::VANILLA.card),
-            ME.tapped(names::ISLAND, 11),
             THEM.casts(names::SPELL_SNARE),
             ME.has(Zone::Graveyard, props::VANILLA.card, 1),
         ]),
