@@ -2231,6 +2231,28 @@
     },
     {
       "kind": "settled",
+      "name": "Taking cards from a private look",
+      "rule": "A private look that puts cards into the hand and the rest on the bottom of the library shows Choose One or Choose Two over the instruction to put that many into the hand. The cards share one tray and Submit counts the selected cards.",
+      "arena": {
+        "does": "Flow State shows three cards and says Choose One over Put one of them into your hand. or Choose Two over Put two of them into your hand. The Submit button counts the selection.",
+        "evidence": [
+          {
+            "recording": "SN9QFe2kM4Y",
+            "time": "54:07.5"
+          },
+          {
+            "recording": "y1U1ASq94mY",
+            "time": "18:59.0"
+          },
+          {
+            "recording": "y1U1ASq94mY",
+            "time": "19:00.5"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "Targeting a permanent",
       "rule": "A spell or ability that asks for one permanent names the kind of permanent in its targeting instruction. Only the eligible permanents are marked to pick. The confirmed arrow connects the stack item to the chosen permanent.",
       "arena": {
@@ -3248,6 +3270,16 @@
     },
     {
       "kind": "not-seen",
+      "name": "Cycling by sacrificing a land",
+      "rule": "Edge of Autumn cycles from the hand. When several lands can pay the cycling cost, the sacrifice prompt highlights the eligible lands. The land and the discarded card go to the graveyard as the cycling ability goes onto the stack. The draw follows when the ability resolves."
+    },
+    {
+      "kind": "not-seen",
+      "name": "Cycling for life and Swampwalk",
+      "rule": "Cycling Street Wraith from the hand pays 2 life and discards it before the ability resolves and draws a card. On the battlefield its inspector shows Swampwalk. If the defender controls a Swamp, creatures are ineligible to block Street Wraith."
+    },
+    {
+      "kind": "not-seen",
       "name": "Cycling while a land play is available",
       "rule": "A land that can either be played or cycled opens \"Choose One\". In the recordings Triomes cycle straight to the stack. Whether the land could still be played is unknown.",
       "reports": [
@@ -3482,6 +3514,11 @@
       "kind": "not-seen",
       "name": "Restricted mana",
       "rule": "Mana that may be spent only on some things, such as Eldrazi Temple's second ability, shows nothing apart from other mana: the land bursts and streaks as any land does, and Auto Pay and the payment never offer it for a spell it may not pay for. No recording shows restricted mana in a pool or a payment."
+    },
+    {
+      "kind": "not-seen",
+      "name": "Revealing a search result put on top",
+      "rule": "Personal Tutor uses the filtered library browser. The chosen sorcery is revealed to the opponent and becomes the known top card after the library is shuffled."
     },
     {
       "kind": "not-seen",

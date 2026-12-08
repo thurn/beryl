@@ -1,5 +1,21 @@
 {
   "entries": {
+    "Cycling by sacrificing a land": {
+      "recording": "edge-of-autumn/sacrifices-a-land-to-cycle-during-upkeep-0",
+      "at": "end",
+      "shows": "The sacrifice prompt highlights the Forest and Plains available to pay the cycling cost."
+    },
+    "Cycling for life and Swampwalk": {
+      "recording": "street-wraith/pays-two-life-to-cycle-during-upkeep",
+      "at": "end",
+      "shows": "The cycling card is in the graveyard and its controller has paid 2 life and drawn a card."
+    },
+    "Revealing a search result put on top": {
+      "recording": "personal-tutor/puts-the-revealed-sorcery-on-top",
+      "seat": "opponent",
+      "at": "end",
+      "shows": "Oust is the known top card of the opponent's library after being revealed and put on top."
+    },
     "Delve and convoke when mana cannot be spent": {
       "recording": "graveyard-delve-convoke",
       "at": "prompt:2",

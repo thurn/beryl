@@ -67,6 +67,7 @@ pub use card::{
 pub use filters::{
     render_card_filter, render_card_filter_with_x, render_divided_recipients, render_target_subject,
 };
+pub use mobilize::mobilize_trigger_label;
 pub use words::{mana_text, mana_text_in_pair_order};
 
 use crate::ability::AbilityKind;

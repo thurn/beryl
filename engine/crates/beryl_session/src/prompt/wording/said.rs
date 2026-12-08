@@ -382,6 +382,12 @@ impl Holes<'_> {
                 },
                 ..Said::arranges(Msg::prompt_arrange_title())
             },
+            // Picking cards to keep from a look has a counted heading and the instruction
+            // underneath it (SN9QFe2kM4Y 54:07.5, y1U1ASq94mY 18:59.0).
+            Purpose::Arrange if to == Place::Hand && rest == Place::Bottom => Said {
+                subtitle: Msg::prompt_look_hand_title(most),
+                ..Said::picks(Msg::prompt_choose_title(one))
+            },
             Purpose::Arrange => Said::picks(of_them(to, false, most)),
             // Arena asks a "may" in its card's words, which the record does not carry: the
             // title is the asker's name.

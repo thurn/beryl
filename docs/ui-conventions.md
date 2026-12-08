@@ -850,6 +850,13 @@ restore the old behavior.
   creature loses summoning sickness. The opponent's Magus of the Moon has dark
   smoke circling over its art after it lands. The smoke continues after the turn
   passes to the other player (AhTcvQ-lQQQ 15:35.0).
+- **Taking cards from a private look.** A private look that puts cards into the
+  hand and the rest on the bottom of the library shows Choose One or Choose Two
+  over the instruction to put that many into the hand. The cards share one tray
+  and Submit counts the selected cards. Flow State shows three cards and says
+  Choose One over Put one of them into your hand. or Choose Two over Put two of
+  them into your hand. The Submit button counts the selection (SN9QFe2kM4Y
+  54:07.5, y1U1ASq94mY 18:59.0, y1U1ASq94mY 19:00.5).
 - **Targeting a permanent.** A spell or ability that asks for one permanent
   names the kind of permanent in its targeting instruction. Only the eligible
   permanents are marked to pick. The confirmed arrow connects the stack item to
@@ -1541,6 +1548,15 @@ recordings do not show them.
   The count is the cost multiplied by the age counters, so a second upkeep of
   Glacial Chasm asks for 4 life. A decline sacrifices the permanent with the
   sacrifice animation. Arena's recordings have no cumulative upkeep.
+- **Cycling by sacrificing a land.** Edge of Autumn cycles from the hand. When
+  several lands can pay the cycling cost, the sacrifice prompt highlights the
+  eligible lands. The land and the discarded card go to the graveyard as the
+  cycling ability goes onto the stack. The draw follows when the ability
+  resolves.
+- **Cycling for life and Swampwalk.** Cycling Street Wraith from the hand pays 2
+  life and discards it before the ability resolves and draws a card. On the
+  battlefield its inspector shows Swampwalk. If the defender controls a Swamp,
+  creatures are ineligible to block Street Wraith.
 - **Cycling while a land play is available.** A land that can either be played
   or cycled opens "Choose One". In the recordings Triomes cycle straight to the
   stack. Whether the land could still be played is unknown (by-lzl, by-9fb).
@@ -1700,6 +1716,9 @@ recordings do not show them.
   bursts and streaks as any land does, and Auto Pay and the payment never offer
   it for a spell it may not pay for. No recording shows restricted mana in a
   pool or a payment.
+- **Revealing a search result put on top.** Personal Tutor uses the filtered
+  library browser. The chosen sorcery is revealed to the opponent and becomes
+  the known top card after the library is shuffled.
 - **Settings explanations.** A settings row with an explanation has an
   information button. Pressing it shows or hides a short line beneath the row;
   the button accepts pointer, touch and keyboard input.

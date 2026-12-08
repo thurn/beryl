@@ -1,5 +1,10 @@
 {
   "entries": {
+    "Taking cards from a private look": {
+      "recording": "flow-state/takes-one-with-an-empty-graveyard-0",
+      "at": "end",
+      "shows": "The three cards and the Choose One heading above Put one of them into your hand."
+    },
     "Counters on cards in exile": {
       "recording": "void-counter-exile",
       "at": "prompt:5",

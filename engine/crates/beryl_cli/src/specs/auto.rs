@@ -22,6 +22,8 @@ use beryl_card_names::names::ISLAND;
 use beryl_engine::TurnStep;
 use beryl_engine::card::CardDef;
 use beryl_scenario::{Action, P0, Permanent, Scenario};
+use beryl_session::prompt::ShapeBody;
+use beryl_session::protocol::{PlayerView, Status};
 
 use super::{Moment, Unreached, View, reach};
 use crate::Catalog;
@@ -171,10 +173,10 @@ pub fn generate(
         .filter_map(|(c, r)| {
             let r = r.as_ref().ok()?;
             let title = match c.kind {
-                Kind::Ask => format!("{}{}", c.title, question(&r[0])),
+                Kind::Ask => format!("{}{}", c.title, question(&r.conditions[0])),
                 _ => c.title.clone(),
             };
-            Some(moment(c, title, Some(r)))
+            Some(moment(c, title, Some(&r.conditions)))
         })
         .collect();
     Generated {
@@ -184,7 +186,29 @@ pub fn generate(
     }
 }
 
-type Recorded = Result<[Vec<String>; 2], String>;
+struct Recorded {
+    conditions: [Vec<String>; 2],
+    /// Two looks can ask the same question and offer the same cards but require different
+    /// numbers of them, so keep a live picker for each required count.
+    split_pick_count: Option<u16>,
+}
+
+impl Recorded {
+    fn same_question(&self, other: &Self) -> bool {
+        self.split_pick_count == other.split_pick_count
+            && question_of(&self.conditions[0]) == question_of(&other.conditions[0])
+    }
+}
+
+fn split_pick_count(view: &PlayerView) -> Option<u16> {
+    let Status::Deciding { decision } = &view.status else {
+        return None;
+    };
+    let ShapeBody::Split { piles } = &decision.prompt.body else {
+        return None;
+    };
+    piles.first().and_then(|pile| pile.exactly)
+}
 
 /// Each candidate played from both seats to its first live decision, and what held there; each
 /// seat's play goes to `played`.
@@ -193,7 +217,7 @@ fn record(
     def: &'static CardDef,
     candidates: &[Candidate],
     played: &mut Vec<Played>,
-) -> Vec<Recorded> {
+) -> Vec<Result<Recorded, String>> {
     candidates
         .iter()
         .map(|c| {
@@ -210,9 +234,13 @@ fn record(
                         _ => None,
                     },
                 });
-                reached.map(|v| snapshot(&v, def)).map_err(String::from)
+                reached.map_err(String::from)
             });
-            Ok([yours?, theirs?])
+            let yours = yours?;
+            Ok(Recorded {
+                split_pick_count: split_pick_count(&yours),
+                conditions: [snapshot(&yours, def), snapshot(&theirs?, def)],
+            })
         })
         .collect()
 }
@@ -222,7 +250,7 @@ fn record(
 fn select(
     def: &'static CardDef,
     candidates: &[Candidate],
-    recorded: &[Recorded],
+    recorded: &[Result<Recorded, String>],
     dropped: &mut Vec<(String, String)>,
 ) -> Vec<bool> {
     // A question asked before the first turn that is not a mulligan's is an action from an
@@ -235,13 +263,14 @@ fn select(
                 .iter()
                 .any(|c| c.starts_with("prompt mulligan") || c.starts_with("prompt put-on-bottom"))
     };
-    let asks = |r: &[Vec<String>; 2]| {
+    let asks = |r: &Recorded| {
         let mine = [
             format!("resolving {}", def.name),
             format!("casting {}", def.name),
             format!("asking about {}", def.name),
         ];
-        r.iter().flatten().any(|c| mine.contains(c)) || r.iter().any(|seat| before_the_game(seat))
+        r.conditions.iter().flatten().any(|c| mine.contains(c))
+            || r.conditions.iter().any(|seat| before_the_game(seat))
     };
     let label = |c: &Candidate| c.title.rsplit(" · ").next().map(str::to_owned);
     let mut kept = vec![false; candidates.len()];
@@ -253,7 +282,7 @@ fn select(
                 continue;
             }
         };
-        let earlier = |same: &dyn Fn(&Candidate, &[Vec<String>; 2]) -> bool| {
+        let earlier = |same: &dyn Fn(&Candidate, &Recorded) -> bool| {
             (0..i).any(|j| {
                 kept[j]
                     && recorded[j]
@@ -261,11 +290,12 @@ fn select(
                         .is_ok_and(|rj| same(&candidates[j], rj))
             })
         };
-        let same_question = |cj: &Candidate, rj: &[Vec<String>; 2]| {
-            cj.cause == c.cause && question_of(&rj[0]) == question_of(&r[0])
-        };
-        let ended_alike = |_: &Candidate, rj: &[Vec<String>; 2]| {
-            timeless(&rj[0]) == timeless(&r[0]) && timeless(&rj[1]) == timeless(&r[1])
+        let same_question =
+            |cj: &Candidate, rj: &Recorded| cj.cause == c.cause && rj.same_question(r);
+        let ended_alike = |_: &Candidate, rj: &Recorded| {
+            timeless(&rj.conditions[0]) == timeless(&r.conditions[0])
+                && timeless(&rj.conditions[1]) == timeless(&r.conditions[1])
+                && rj.split_pick_count == r.split_pick_count
         };
         kept[i] = match c.kind {
             Kind::Probe | Kind::Whole => true,
@@ -273,7 +303,7 @@ fn select(
             Kind::Play | Kind::Bounced => !earlier(&|cj, rj| {
                 (cj.kind == c.kind || cj.kind == Kind::Probe)
                     && label(cj) == label(c)
-                    && question_of(&rj[0]) == question_of(&r[0])
+                    && rj.same_question(r)
                     || cj.kind == Kind::Whole && cj.group == c.group && ended_alike(cj, rj)
             }),
             Kind::Ask => {
@@ -293,7 +323,7 @@ fn select(
                             && candidates[k].cause == c.cause
                             && matches!(candidates[k].kind, Kind::Flip(p)
                             if recorded[p].as_ref().is_ok_and(|rp| {
-                                question_of(&rp[0]) == question_of(&rj[0])
+                                rp.same_question(rj)
                             }))
                     })
             }),
@@ -303,8 +333,8 @@ fn select(
             Kind::Ways => {
                 let hand_way = definition::hand_activated(def.front())
                     .iter()
-                    .any(|k| r[0].contains(&format!("offers {} ability {k}", def.name)));
-                (r[0].contains(&format!("ways to play {}", def.name)) || hand_way)
+                    .any(|k| r.conditions[0].contains(&format!("offers {} ability {k}", def.name)));
+                (r.conditions[0].contains(&format!("ways to play {}", def.name)) || hand_way)
                     && !earlier(&|cj, _| cj.kind == Kind::Ways)
             }
         };
@@ -315,11 +345,11 @@ fn select(
 /// What follows a scenario's moment where the human holds priority on their turn with the
 /// stack empty: they pass (where does the card stop them next?), and the game goes on to their
 /// next turn (what does it offer once their permanents untap?).
-fn follow_ons(c: &Candidate, r: &[Vec<String>; 2]) -> Vec<Candidate> {
+fn follow_ons(c: &Candidate, r: &Recorded) -> Vec<Candidate> {
     if !matches!(c.kind, Kind::Whole | Kind::Flip(_)) {
         return Vec::new();
     }
-    let yours = &r[0];
+    let yours = &r.conditions[0];
     let holds = |c: &str| yours.iter().any(|y| y == c);
     if !holds("decision priority")
         || !holds("your turn")

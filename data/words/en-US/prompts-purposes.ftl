@@ -19,8 +19,8 @@ prompt-trigger-order =
 prompt-scry =
     .title = Scry
 
-# Arena: 3SEgIYXJgdQ 7:04.7, 2VW6ZzmS8U4 12:47.0 ("Surveil", Undercity Sewers and Raucous
-# Theater).
+# Arena: 3SEgIYXJgdQ 7:04.7, 2VW6ZzmS8U4 12:47.0 (Undercity Sewers and Raucous Theater),
+# iRr-GeSF0lI 1:01:36.5 and jD7VqaT8VC8 16:49.0 (Consider).
 prompt-surveil =
     .title = Surveil
     .subtitle = Drag cards to put them on the top of your library or into your graveyard.
@@ -75,8 +75,9 @@ prompt-explore =
     .yes = Graveyard
     .no = Library
 
-# Arena: 0VsYGs88NXA 56:48.5, 3sEoP_s4DQE 25:15.0, SswBO8aOOgc 23:48.5 ("Pay {2}{U}.", with
-# Decline and Auto Pay). Composed: `.yes`, and `.unnamed`, the title of a cost with no mana.
+# Arena: G-0349Izc0U 12:04.5 ("Pay {1}.") and 0VsYGs88NXA 56:48.5, 3sEoP_s4DQE 25:15.0,
+# SswBO8aOOgc 23:48.5 ("Pay {2}{U}."). Decline and Auto Pay are shown in both cases.
+# Composed: `.yes`, and `.unnamed`, the title of a cost with no mana.
 # Counter payment is composed: 3SEgIYXJgdQ 10:57.0 shows the opponent's ability.
 # The optional mana payment is composed from the same buttons and the life payment's question.
 prompt-pay-cost =

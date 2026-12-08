@@ -137,7 +137,15 @@ pub(super) fn stack_item_cast<L: Layout>(
         let number = u8::try_from(e.info()?.amount.to_u64()).ok()?;
         (first..=last).contains(&number).then_some(number)
     });
-    let text = if chapter.is_some() || ability.room_of().is_some() {
+    // Both Mobilize triggers use the keyword and count
+    // (G-0349Izc0U 3:24.0 and 3:32.5).
+    let mobilize = match id {
+        Some(FaceAbility::Own(index)) => beryl_card::render::mobilize_trigger_label(face, index),
+        _ => None,
+    };
+    let text = if mobilize.is_some() {
+        mobilize
+    } else if chapter.is_some() || ability.room_of().is_some() {
         // A chapter's badge has its number, so its plate drops it; a room keeps its name.
         let mut text = beryl_card::render::render_ability_of_read(def, e.face(), ability, &words);
         let symbols = chapter
@@ -161,7 +169,7 @@ pub(super) fn stack_item_cast<L: Layout>(
         text
     };
     // Arena gives the storm trigger a plate that says only "Storm"
-    // (`3SEgIYXJgdQ 44:47.5`, `G-0349Izc0U 10:59.5`).
+    // (`3SEgIYXJgdQ 44:47.5`, `G-0349Izc0U 11:59.0`).
     let text = if matches!(
         ability.body(),
         Behavior::Data(Effect::CopySpell {

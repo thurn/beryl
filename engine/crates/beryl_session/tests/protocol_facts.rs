@@ -219,6 +219,42 @@ fn a_saga_says_its_chapters_and_its_chapter_on_the_stack() {
     }
 }
 
+/// The attack and end-step triggers both show the Mobilize keyword and its printed count.
+#[test]
+fn both_mobilize_triggers_show_the_same_label() {
+    const VOICE: &str = names::VOICE_OF_VICTORY;
+    const SCENARIO: Scenario = Scenario::new("Voice of Victory attacks")
+        .battlefield(P0, &[VOICE])
+        .actions(&[
+            advance_to(1, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.attacks_with(VOICE),
+            Resolve,
+            advance_to(1, TurnStep::End),
+            Resolve,
+        ]);
+    let views = common::views(&SCENARIO, |_, _, _| {});
+    for seat in [0, 1] {
+        for index in [0, 2] {
+            let trigger = views
+                .iter()
+                .flat_map(|pair| &pair[seat].events)
+                .filter_map(|event| match event {
+                    GameEvent::Ability { item, .. } => Some(item),
+                    _ => None,
+                })
+                .find(|item| {
+                    matches!(item, StackItem::Ability { name, ability, .. }
+                    if name == VOICE && *ability == index)
+                });
+            let Some(StackItem::Ability { text, .. }) = trigger else {
+                panic!("seat {seat} never saw ability {index}");
+            };
+            assert_eq!(text.as_deref(), Some("Mobilize 2"));
+        }
+    }
+}
+
 /// Crewing Smuggler's Copter: when the ability resolves, the script's crew effect is on the
 /// Vehicle, and the one step that makes the Vehicle a creature, the change of its row, also
 /// changes its types and its power and toughness.

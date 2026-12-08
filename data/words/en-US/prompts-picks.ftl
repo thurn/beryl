@@ -177,8 +177,9 @@ prompt-look-reveal =
     .subtitle = Put { $what } into your hand?
     .reveal = Reveal { $what }?
 
-# Arena: 3SEgIYXJgdQ 6:33.0, 8:39.0 ("Choose a nonland card.", under "Choose One" on an
-# opponent's hand).
+# Arena: 3SEgIYXJgdQ 6:33.0, 8:39.0 ("Choose a nonland card."); WCknTZNbraE 26:03.5,
+# 46:59.5 ("Choose a noncreature, nonland card."). Both appear under "Choose One" on an
+# opponent's hand.
 prompt-choose-from-hand = Choose { $what }.
 
 # Arena: 5UHzpVvUkfI 25:17.0, IHPV6yRaFlk 28:19.5 ("Choose One"), a look that sends its cards
@@ -186,9 +187,10 @@ prompt-choose-from-hand = Choose { $what }.
 prompt-look-none =
     .title = Choose One
 
-# Arena: 3sEoP_s4DQE 56:54.0, qF4GF-vfc8Y 18:56.0, SN9QFe2kM4Y 27:05.0 ("Put two of them into
-# your hand."). Composed: the question form `.whether`, and the forms that name what the
-# decision's filter describes, `.named` and `.named-whether`.
+# Arena: SN9QFe2kM4Y 54:07.5 ("Put one of them into your hand."), 27:05.0 and
+# y1U1ASq94mY 18:59.0 ("Put two of them into your hand."). Composed: the question form
+# `.whether` and the forms that name what the decision's filter describes, `.named` and
+# `.named-whether`.
 prompt-look-hand =
     .title = Put { prompt-number-word } of them into your hand.
     .whether = Put { prompt-number-word } of them into your hand?
@@ -244,6 +246,9 @@ prompt-take-by-type =
 # s8bAMcK1U9c 6:48.0 (Prismatic Vista) and 9-iWvWANENU 6:41.0 (Flooded Strand) show
 # "Choose Up To One" over the instruction headed by the source's name. Decline is available
 # before picking, as in AhTcvQ-lQQQ 12:31.5 and 2VW6ZzmS8U4 9:38.5.
+# 1y3mXeCC8tw 17:47.0 and 3SEgIYXJgdQ 29:19.0 show "Choose Up To One" over
+# "(Marsh Flats) Search for a Plains or Swamp card." 4NAmeM3Eoj4 4:14.0 shows the same
+# heading over "(Scalding Tarn) Search for an Island or Mountain card." Both offer Decline.
 prompt-search =
     .title = Search for { $what }.
     .unnamed = Search for a card.

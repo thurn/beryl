@@ -217,6 +217,10 @@ fn to_the_look(play: &mut Play) {
 fn a_look_takes_its_cards_for_the_hand_and_orders_the_rest_on_the_bottom() {
     let mut play = Play::scenario(&STOCK);
     to_the_look(&mut play);
+    assert_eq!(
+        crate::common::english(&play.decision().prompt.subtitle),
+        "Put two of them into your hand."
+    );
     let [island, plains, crypt, counterspell, reprieve] =
         [ISLAND, PLAINS, MANA_CRYPT, COUNTERSPELL, REPRIEVE].map(|name| in_library(&play, name));
     let all = cards(&[island, plains, crypt, counterspell, reprieve]);
@@ -230,7 +234,7 @@ fn a_look_takes_its_cards_for_the_hand_and_orders_the_rest_on_the_bottom() {
     assert_eq!(
         play.prompt(),
         format!(
-            "split arrange: Put two of them into your hand.\n\
+            "split arrange: Choose Two\n\
              pile hand \"Hand\" exactly 2:\n\
              pile bottom \"Bottom\": #{island} #{plains} #{crypt} #{counterspell} #{reprieve}\n\
              eligible {all}\n\
@@ -238,7 +242,7 @@ fn a_look_takes_its_cards_for_the_hand_and_orders_the_rest_on_the_bottom() {
         )
     );
     let one = format!(
-        "split arrange: Put two of them into your hand.\n\
+        "split arrange: Choose Two\n\
          pile hand \"Hand\" exactly 2: #{crypt}\n\
          pile bottom \"Bottom\": #{island} #{plains} #{counterspell} #{reprieve}\n\
          eligible {}\n\
@@ -251,7 +255,7 @@ fn a_look_takes_its_cards_for_the_hand_and_orders_the_rest_on_the_bottom() {
     assert_eq!(
         play.on(crypt).unwrap(),
         format!(
-            "split arrange: Put two of them into your hand.\n\
+            "split arrange: Choose Two\n\
              pile hand \"Hand\" exactly 2:\n\
              pile bottom \"Bottom\": #{island} #{plains} #{crypt} #{counterspell} #{reprieve}\n\
              eligible {all}\n\
@@ -260,7 +264,7 @@ fn a_look_takes_its_cards_for_the_hand_and_orders_the_rest_on_the_bottom() {
     );
     assert_eq!(play.on(crypt).unwrap(), one);
     let taken = format!(
-        "split arrange: Put two of them into your hand.\n\
+        "split arrange: Choose Two\n\
          pile hand \"Hand\" exactly 2: #{crypt} #{counterspell}\n\
          pile bottom \"Bottom\": #{island} #{plains} #{reprieve}\n\
          eligible {}\n\
@@ -278,7 +282,7 @@ fn a_look_takes_its_cards_for_the_hand_and_orders_the_rest_on_the_bottom() {
     assert_eq!(
         play.click(drop(island, 1, 3)).unwrap(),
         format!(
-            "split arrange: Put two of them into your hand.\n\
+            "split arrange: Choose Two\n\
              pile hand \"Hand\" exactly 2: #{crypt} #{counterspell}\n\
              pile bottom \"Bottom\": #{reprieve} #{plains} #{island}\n\
              eligible {}\n\
