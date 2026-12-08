@@ -27,6 +27,8 @@ pub struct LookedAt<L: Layout> {
     pub card: L::Card,
     pub face: FaceIx,
     pub first: bool,
+    /// The look's entire set is moving to hand without a pick.
+    pub automatic: bool,
 }
 
 impl Copy for LookedAt<crate::Small> {}
@@ -82,12 +84,31 @@ impl<L: Layout> State<L> {
     pub fn look_and_record(&mut self, sink: &mut Sink<L>, player: Seat, cards: Bitboard<L::Slot>) {
         self.look(sink, player, cards);
         if sink.records() {
-            self.record_look(sink, player, cards);
+            self.record_look(sink, player, cards, false);
+        }
+    }
+
+    /// Records faces from a completed look for a sink that asks for automatic looks.
+    #[inline]
+    pub fn record_automatic_look(
+        &self,
+        sink: &mut Sink<L>,
+        player: Seat,
+        cards: Bitboard<L::Slot>,
+    ) {
+        if sink.records_automatic_looks() {
+            self.record_look(sink, player, cards, true);
         }
     }
 
     #[cold]
-    fn record_look(&self, sink: &mut Sink<L>, viewer: Seat, cards: Bitboard<L::Slot>) {
+    fn record_look(
+        &self,
+        sink: &mut Sink<L>,
+        viewer: Seat,
+        cards: Bitboard<L::Slot>,
+        automatic: bool,
+    ) {
         let sharer = self.sharer(viewer);
         for (i, slot) in cards.iter().enumerate() {
             let object = self.object(slot);
@@ -102,6 +123,7 @@ impl<L: Layout> State<L> {
                     object.face()
                 },
                 first: i == 0,
+                automatic,
             }));
         }
     }

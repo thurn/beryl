@@ -1704,3 +1704,80 @@ def test_conditional_dig_groups_the_number_of_hand_picks_asked_at_resolution(
         f'addTarget(playerA, "{"^".join(hand)}");',
         'setChoice(playerA, "Swamp");',
     ]
+
+
+@pytest.mark.parametrize("take", [2, {"base": 1, "instead": 2}])
+def test_automatic_dig_queues_each_complete_look_in_resolution_order(
+    take: int | dict[str, int],
+) -> None:
+    source = "Dig Spell"
+    instruction = {"kind": "Dig", "take": take, "rest": "Any"}
+    ability = {"index": "Own 0", "kind": "Spell", "instructions": [instruction]}
+    player = {
+        "life": 20,
+        "hand": [],
+        "battlefield": [],
+        "graveyard": [],
+        "exile": [],
+        "library": [],
+    }
+    entry: card_facts.Json = {
+        "setup": {
+            "turn": 1,
+            "active": 1,
+            "step": "PrecombatMain",
+            "seed": 0,
+            "players": [player, player],
+        },
+        "actions": [{"action": "AdvanceTo", "turn": 1, "step": "PrecombatMain"}],
+        "cards": {source: {"faces": [{"name": source, "abilities": [ability]}]}},
+        "trace": [
+            {
+                "turn": 1,
+                "step": "PrecombatMain",
+                "decider": 1,
+                "kind": "Priority",
+                "stack": [],
+                "flips": [],
+                "taps": [],
+                "forced": [
+                    {
+                        "kind": "ChooseObject",
+                        "purpose": "put-back",
+                        "player": 0,
+                        "pick": {"pick": "Card", "card": "Swamp"},
+                    }
+                ],
+                "automatic_takes": [
+                    {
+                        "source": source,
+                        "player": 0,
+                        "cards": ["Island", "Island"],
+                        "after_forced": 0,
+                    },
+                    {
+                        "source": source,
+                        "player": 1,
+                        "cards": ["Plains"],
+                        "after_forced": 1,
+                    },
+                    {
+                        "source": "Unrecognized Effect",
+                        "player": 0,
+                        "cards": ["Mountain"],
+                        "after_forced": 1,
+                    },
+                ],
+            }
+        ],
+    }
+    export = xmage_java.Export(card=source, scenario="dig", method="dig")
+    writer = xmage.Exporter(entry, xmage_java.Faces.load(card_store.STORE), export)
+    if isinstance(take, int):
+        writer.take_pending = source
+    writer.run()
+    assert [line for line in export.body if line.startswith("addTarget(")] == [
+        'addTarget(playerB, "Island^Island");',
+        'addTarget(playerB, "Swamp");',
+        'addTarget(playerA, "Plains");',
+    ]

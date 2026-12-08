@@ -1,11 +1,11 @@
 //! The strict runner: plays a scenario through the public engine API (architecture §17.1).
 
 use beryl_engine::card::{AbilityKind, ManaColor, Purpose};
-use beryl_engine::event::{Event, Tag};
+use beryl_engine::event::{Cause, Event, Reason, Sink, StackIx, Tag};
 use beryl_engine::state::{ObjectRef, Pending};
 use beryl_engine::{
-    Breakpoint, CardTable, Choice, Decision, DecisionKind, GameTable, Layout, Opt, Profile, Replay,
-    Scratch, Seat, State, Step, Stops, Zone, ZoneKey, apply, concede, next,
+    Bitboard, Breakpoint, CardTable, Choice, Decision, DecisionKind, GameTable, Layout, Opt,
+    Profile, Replay, Scratch, Seat, State, Step, Stops, Zone, ZoneKey, apply, concede, next,
 };
 
 pub(crate) mod answer;
@@ -16,7 +16,7 @@ mod snapshot;
 mod trace_position;
 
 use crate::setup::{Slots, setup, with_layout};
-use crate::{Action, Failure, Forced, Pick, Position, Scenario};
+use crate::{Action, AutomaticTake, Failure, Forced, Pick, Position, Scenario};
 pub use answer::{answer, describe};
 use answer::{option_index, pick_in, takes, taking};
 pub use layouts::{LayoutComparison, plays_alike_in_both_layouts};
@@ -59,12 +59,10 @@ fn trace_from<L: Layout>(
     s: State<L>,
     scenario: &Scenario,
 ) -> Result<Vec<Position>, Failure> {
-    walk(
-        Runner::from_position(t, s),
-        scenario,
-        &mut |_, _, _| {},
-        &mut |_, _, _| {},
-    )
+    let mut runner = Runner::from_position(t, s);
+    runner.x.events = Sink::recording_with_automatic_looks();
+    runner.trace_stack = Some(runner.stack_items().map(|entry| entry.name).collect());
+    walk(runner, scenario, &mut |_, _, _| {}, &mut |_, _, _| {})
 }
 
 /// Runs a scenario in Small, showing `visit` the table, the state and the open decision
@@ -248,8 +246,10 @@ struct Runner<L: Layout = beryl_engine::Small> {
     position: Option<Step<L>>,
     /// Whether the open decision is an entry copy choice, for [`trace`].
     enter_as_copy: bool,
-    /// The forced answers since the last position, for [`trace`].
-    forced: Vec<Forced>,
+    /// The forced answers since the last position, each with the event count at its question.
+    forced: Vec<(usize, Forced)>,
+    /// The stack before the recorded events, by source name, when exporting a trace.
+    trace_stack: Option<Vec<&'static str>>,
     /// The permanents on the battlefield at the last position, by name: a tapped one that
     /// has since left, as a Treasure sacrificed for mana, is named as it was.
     permanents: Vec<(ObjectRef<L>, &'static str)>,
@@ -279,12 +279,21 @@ impl<L: Layout> Clone for Runner<L> {
             position: self.position.clone(),
             enter_as_copy: self.enter_as_copy,
             forced: self.forced.clone(),
+            trace_stack: self.trace_stack.clone(),
             permanents: self.permanents.clone(),
             made_mana: self.made_mana.clone(),
             copy_tapped: self.copy_tapped,
             events_read: 0,
         }
     }
+}
+
+struct LibraryLook<L: Layout> {
+    entry: StackIx,
+    source: &'static str,
+    player: Seat,
+    remaining: Bitboard<L::Slot>,
+    cards: Vec<&'static str>,
 }
 
 impl Runner {
@@ -311,6 +320,7 @@ impl<L: Layout> Runner<L> {
             position: None,
             enter_as_copy: false,
             forced: Vec::new(),
+            trace_stack: None,
             permanents: Vec::new(),
             made_mana: Vec::new(),
             copy_tapped: false,
@@ -376,6 +386,85 @@ impl<L: Layout> Runner<L> {
                 }
             }
         }
+    }
+
+    /// Follow the causes through stack changes so a move can only complete a look by the
+    /// same resolving spell or ability.
+    fn automatic_takes(&mut self) -> Vec<AutomaticTake> {
+        let mut result = Vec::new();
+        let Some(stack) = &mut self.trace_stack else {
+            return result;
+        };
+        let mut look: Option<LibraryLook<L>> = None;
+        let events = &self.x.events;
+        for (i, (event, tag)) in events.events().iter().zip(events.tags()).enumerate() {
+            match event {
+                Event::StackArrival { entry } => {
+                    stack.push(self.t.def(entry.card()).face_name(entry.face()));
+                }
+                Event::StackDeparture { entry } => {
+                    if entry.index() < stack.len() {
+                        stack.remove(entry.index());
+                    }
+                    look = None;
+                }
+                Event::GameRestarted => {
+                    stack.clear();
+                    look = None;
+                }
+                Event::LookedAt(seen) if seen.automatic => {
+                    let Cause::Effect { entry } = tag.cause else {
+                        look = None;
+                        continue;
+                    };
+                    if seen.first {
+                        look = stack.get(entry.index()).map(|&source| LibraryLook {
+                            entry,
+                            source,
+                            player: seen.viewer,
+                            remaining: Bitboard::EMPTY,
+                            cards: Vec::new(),
+                        });
+                    }
+                    if let Some(look) = &mut look
+                        && look.entry == entry
+                        && look.player == seen.viewer
+                    {
+                        look.remaining.insert(seen.slot);
+                        look.cards.push(self.t.def(seen.card).face_name(seen.face));
+                    }
+                }
+                Event::ZoneChange {
+                    object,
+                    from: Zone::Library,
+                    to,
+                    reason,
+                    ..
+                } if let Some(pending) = &mut look
+                    && pending.remaining.contains(object.slot) =>
+                {
+                    if !matches!(tag.cause, Cause::Effect { entry } if entry == pending.entry)
+                        || *to != Zone::Hand
+                        || *reason != Reason::Effect
+                    {
+                        look = None;
+                        continue;
+                    }
+                    pending.remaining.remove(object.slot);
+                    if pending.remaining.is_empty() {
+                        result.push(AutomaticTake {
+                            source: pending.source,
+                            player: pending.player,
+                            cards: std::mem::take(&mut pending.cards),
+                            after_forced: self.forced.partition_point(|(at, _)| *at <= i),
+                        });
+                        look = None;
+                    }
+                }
+                _ => {}
+            }
+        }
+        result
     }
 
     fn set_profile(&mut self, profile: Profile) {

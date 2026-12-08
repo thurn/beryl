@@ -219,7 +219,13 @@ class Exporter:
             if p.kind == "Priority":
                 self.payments.resolve_at = None
             self.unasked(p)
-            for answer in p.forced:
+            forced = 0
+            for take in p.automatic_takes:
+                for answer in p.forced[forced : take.after_forced]:
+                    self.forced(answer, p)
+                forced = take.after_forced
+                xmage_answer.automatic_take(self, take)
+            for answer in p.forced[forced:]:
                 self.forced(answer, p)
             if p.kind != "Mode":
                 self.queue_modes()

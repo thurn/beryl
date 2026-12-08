@@ -158,6 +158,7 @@ impl<L: Layout> Relayout for Event<L> {
                 card: card(look.card),
                 face: look.face,
                 first: look.first,
+                automatic: look.automatic,
             }),
             &Event::Reveal {
                 player,

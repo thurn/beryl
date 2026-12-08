@@ -305,7 +305,7 @@ impl<L: Layout> Runner<L> {
         } else {
             None
         };
-        self.forced.push(Forced {
+        let answer = Forced {
             turn: turn.number(),
             step: turn.step(),
             purpose: d.prompt.purpose,
@@ -318,7 +318,8 @@ impl<L: Layout> Runner<L> {
             keep_by_type_source,
             decides_for: (d.player != d.decider).then_some(d.player),
             answer: Action::answer(d.decider, d.kind, pick),
-        });
+        };
+        self.forced.push((self.x.events.len(), answer));
     }
 }
 

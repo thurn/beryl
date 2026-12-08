@@ -26,7 +26,7 @@ from .xmage_java import (
     trigger_order_choice,
 )
 from .xmage_payment import split_mana_ability
-from .xmage_trace import ObjectPayment, Position, TAPPED_FOR_A_SPELL
+from .xmage_trace import AutomaticTake, ObjectPayment, Position, TAPPED_FOR_A_SPELL
 
 if TYPE_CHECKING:
     from .xmage import Exporter
@@ -440,6 +440,22 @@ def conditionally_takes(exporter: Exporter, source: str) -> bool:
     )
 
 
+def automatic_take(exporter: Exporter, take: AutomaticTake) -> None:
+    """Queues the hand pick XMage asks for even when every card looked at goes to hand."""
+    source = take.source
+    if exporter.cards.takes(source) is None and not conditionally_takes(
+        exporter, source
+    ):
+        return
+    if exporter.take_pending == source:
+        exporter.take_pending = None
+    queue_take(exporter, exporter.player(take.player), take.cards)
+
+
+def queue_take(exporter: Exporter, who: str, cards: list[str]) -> None:
+    exporter.emit(f"addTarget({who}, {java_string('^'.join(cards))});")
+
+
 def take(
     exporter: Exporter, who: str, source: str, card: str, remaining: int | None = None
 ) -> None:
@@ -461,7 +477,7 @@ def take(
         else len(taking) == exporter.cards.takes(source)
     )
     if complete:
-        exporter.emit(f"addTarget({who}, {java_string('^'.join(taking))});")
+        queue_take(exporter, who, taking)
         exporter.taking = None
 
 

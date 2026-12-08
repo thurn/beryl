@@ -275,6 +275,7 @@ pub fn dig<L: Layout>(
         Taken::PutIf { .. } => unreachable!("dig_instruction resolves the conditional count"),
         Taken::Put(k) => {
             if cards(looked) <= u16::from(k) {
+                game.state.record_automatic_look(game.sink, player, looked);
                 taken = looked;
             } else {
                 let hand = if top_count == 0 {

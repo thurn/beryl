@@ -163,6 +163,9 @@ pub struct Position {
     /// The questions with one answer since the previous action began, which Beryl answers
     /// without asking and an oracle may ask.
     pub forced: Vec<Forced>,
+    /// Complete looks put into hand without a choice since the previous action began.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub automatic_takes: Vec<AutomaticTake>,
     /// The cards that have flashback here, by name, as a Snapcaster Mage grants it: an oracle
     /// casts them with their flashback ability, which a permission to cast a card from its
     /// graveyard is not.
@@ -260,6 +263,17 @@ pub struct CoinFlip {
     #[serde(serialize_with = "json::seat")]
     pub player: Seat,
     pub won: bool,
+}
+
+/// A resolving effect put every card it looked at into the player's hand without a pick.
+#[derive(Clone, Debug, Serialize)]
+pub struct AutomaticTake {
+    pub source: &'static str,
+    #[serde(serialize_with = "json::seat")]
+    pub player: Seat,
+    pub cards: Vec<&'static str>,
+    /// How many of the position's forced answers preceded the take.
+    pub after_forced: usize,
 }
 
 /// A spell or ability on the stack.

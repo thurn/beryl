@@ -1288,17 +1288,5 @@
     "card": "Fire Magic",
     "scenario": "Omniscience leaves Firaga's five mana cost",
     "gap": "The exporter cannot select the free casting option granted by another permanent because that option is absent from the spell’s printed casting options."
-  },
-  {
-    "oracle": "xmage",
-    "card": "Flow State",
-    "scenario": "Flow State takes the last two cards with both types",
-    "gap": "XMage asks which cards to put into hand even when all the cards looked at must go there. Beryl moves them without a choice, so the exporter has no answer to XMage's pick."
-  },
-  {
-    "oracle": "xmage",
-    "card": "Flow State",
-    "scenario": "Flow State takes the last card with both types",
-    "gap": "XMage asks which cards to put into hand even when all the cards looked at must go there. Beryl moves them without a choice, so the exporter has no answer to XMage's pick."
   }
 ]

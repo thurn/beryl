@@ -23,6 +23,7 @@ use crate::stack::{StackEntry, TARGETS, Target};
 mod kinds;
 mod loss;
 mod matched;
+mod recording;
 pub use crate::knowledge::LookedAt;
 pub use kinds::{EventKind, Impact, Listens, Reason, ReplacementKind, Replaces};
 pub use loss::LossCause;
@@ -384,6 +385,7 @@ pub struct Sink<L: Layout = Small> {
     /// Where in `events` the first event of the batch being kept is ([`Sink::push_joined`]).
     batch: usize,
     on: bool,
+    automatic_looks: bool,
     /// The work done since the scratch last took the counts: the sink goes everywhere the
     /// engine does it.
     pub work: Work,
@@ -446,19 +448,6 @@ pub struct Work {
 }
 
 impl<L: Layout> Sink<L> {
-    /// A sink that drops every event.
-    pub fn off() -> Self {
-        Self::default()
-    }
-
-    /// A sink that keeps every event until drained.
-    pub fn recording() -> Self {
-        Self {
-            on: true,
-            ..Self::default()
-        }
-    }
-
     /// Lends the sink the game's chance, or with none takes it back: from then on the calls
     /// given this sink record each random event's outcome, or replay a record
     /// ([`crate::chance`]).
@@ -526,6 +515,7 @@ impl<L: Layout> Sink<L> {
             scopes: Scopes::default(),
             batch: self.batch,
             on: self.on,
+            automatic_looks: self.automatic_looks,
             work: self.work,
             chance: self.chance.clone(),
             revealed: crate::relayout::bits(self.revealed),
@@ -648,19 +638,6 @@ impl<L: Layout> Sink<L> {
     #[inline(never)]
     fn part(&mut self) {
         self.scopes.apart();
-    }
-
-    /// Whether it keeps events: what only a recording sink is told may be left unread
-    /// otherwise.
-    #[inline]
-    pub fn records(&self) -> bool {
-        self.on
-    }
-
-    /// Whether a note would be recorded as the direct effect of a spell or ability on the stack.
-    #[inline]
-    pub fn records_resolution(&self) -> bool {
-        self.records() && matches!(self.scopes.cause(), Cause::Effect { .. })
     }
 
     /// Whether no scope or group is open, as between the engine's calls.

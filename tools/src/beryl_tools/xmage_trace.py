@@ -38,6 +38,23 @@ FORCED_TARGETS = ("put-back",)
 TAPPED_FOR_A_SPELL = ("convoke", "improvise")
 
 
+@dataclass(frozen=True)
+class AutomaticTake:
+    source: str
+    player: int
+    cards: list[str]
+    after_forced: int
+
+    @staticmethod
+    def of(record: Json) -> AutomaticTake:
+        return AutomaticTake(
+            source=cast(str, record["source"]),
+            player=cast(int, record["player"]),
+            cards=cast(list[str], record["cards"]),
+            after_forced=cast(int, record["after_forced"]),
+        )
+
+
 @dataclass
 class Position:
     turn: int
@@ -74,6 +91,7 @@ class Position:
     mode_max: int | None = None
     hand_picks_remaining: int | None = None
     surveil_look: list[str] = field(default_factory=list)
+    automatic_takes: list[AutomaticTake] = field(default_factory=list)
 
     def supported_castings(self, action: Json) -> int:
         """The casting options, if XMage can offer the cast before payment."""
@@ -170,6 +188,10 @@ class Position:
             mode_max=cast("int | None", t.get("mode_max")),
             hand_picks_remaining=cast("int | None", t.get("hand_picks_remaining")),
             surveil_look=cast(list[str], t.get("surveil_look", [])),
+            automatic_takes=[
+                AutomaticTake.of(record)
+                for record in cast(list[Json], t.get("automatic_takes", []))
+            ],
             turn=cast(int, t["turn"]),
             step=cast(str, t["step"]),
             decider=cast("int | None", t.get("decides_for", t["decider"])),

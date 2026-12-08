@@ -56,6 +56,7 @@ impl<L: Layout> Runner<L> {
     /// The position an action begins from, for [`super::trace`]. It takes the coin flips, taps and
     /// mana since the last position from the recorded events.
     pub(super) fn describe_position(&mut self, step: &Step<L>) -> Position {
+        let automatic_takes = self.automatic_takes();
         let (flips, taps, mana) = self.take_events();
         self.permanents = self
             .s
@@ -114,7 +115,8 @@ impl<L: Layout> Runner<L> {
         Position {
             subgame_depth: self.s.subgame_depth(),
             damage_choice: self.damage_choice(step),
-            forced: std::mem::take(&mut self.forced),
+            forced: self.forced.drain(..).map(|(_, answer)| answer).collect(),
+            automatic_takes,
             creatures,
             flashback,
             face_down,
