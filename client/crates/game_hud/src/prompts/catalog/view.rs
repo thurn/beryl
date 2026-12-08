@@ -29,7 +29,11 @@ pub(super) fn view(state: &State, prompt: &PromptView, input: &HudIn, bar: Eleme
     } = &prompt.body
     {
         if let Some(mana) = mana {
-            bar.children.push(super::wheel::view(mana, input));
+            bar.children.push(super::wheel::view(
+                mana,
+                super::inline_decline(prompt),
+                input,
+            ));
             return bar;
         }
         let entries: Vec<String> = entries

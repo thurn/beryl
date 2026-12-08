@@ -12,7 +12,7 @@ use std::convert::Infallible;
 
 use game_table::words::Words;
 
-use beryl_protocol::prompt::{Click, PromptView, Purpose, ShapeBody};
+use beryl_protocol::prompt::{ButtonId, Click, PromptButton, PromptView, Purpose, ShapeBody};
 use kit_scene::{Context, Feature};
 use kit_ui::element::Element;
 use kit_ui::widgets::FieldState;
@@ -34,6 +34,17 @@ pub fn is_searchable(prompt: &PromptView) -> bool {
             prompt.purpose,
             Purpose::CardName | Purpose::CardNameOfKind | Purpose::CreatureType
         )
+}
+
+/// The mana wheel places its decline below the colors so the choices stay reachable.
+pub(super) fn inline_decline(prompt: &PromptView) -> Option<&PromptButton> {
+    if !matches!(prompt.body, ShapeBody::Catalog { mana: Some(_), .. }) {
+        return None;
+    }
+    prompt
+        .buttons
+        .iter()
+        .find(|button| button.id == ButtonId::Decline)
 }
 
 /// The search and keyboard-highlight state of an open catalog prompt.

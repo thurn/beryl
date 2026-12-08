@@ -1,6 +1,6 @@
 //! The mana catalog presents its entries in a ring of color buttons.
 
-use beryl_protocol::prompt::{Click, ManaSelection};
+use beryl_protocol::prompt::{Click, ManaSelection, PromptButton};
 use beryl_protocol::protocol::Mana;
 use glam::Vec2;
 use kit_base::data::profiles::SlotName;
@@ -8,14 +8,14 @@ use kit_base::paint::Filter;
 use kit_base::tokens::{color, ratio, size, space, type_style};
 use kit_frame::frame::Role;
 use kit_ui::element::{Align, Anchor, Element, Justify, LayerDepth, TextAlign, column, row, text};
-use kit_ui::widgets::choice_wheel;
+use kit_ui::widgets::{self, choice_wheel};
 
 use super::Catalog;
 use crate::hud::HudIn;
 
 const COLORS: [Mana; 5] = [Mana::White, Mana::Blue, Mana::Black, Mana::Red, Mana::Green];
 
-pub(super) fn view(mana: &ManaSelection, input: &HudIn) -> Element {
+pub(super) fn view(mana: &ManaSelection, decline: Option<&PromptButton>, input: &HudIn) -> Element {
     let slot = input
         .profile
         .slot(SlotName::PromptWheel)
@@ -63,6 +63,13 @@ pub(super) fn view(mana: &ManaSelection, input: &HudIn) -> Element {
         panel.children.push(progress(&mana.picked, remaining));
     }
     panel.children.push(ring);
+    if let Some(decline) = decline {
+        panel.children.push(
+            widgets::button(&input.words.format(&decline.label))
+                .enabled(decline.enabled)
+                .on_press(Catalog::message(Click::Button { button: decline.id })),
+        );
+    }
     panel.anchor = Some(Anchor::Point(
         Vec2::new(slot.x + slot.width / 2.0, slot.y + slot.height / 2.0),
         Vec2::splat(0.5),

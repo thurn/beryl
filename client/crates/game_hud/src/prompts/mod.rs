@@ -217,14 +217,16 @@ pub fn ways(prompt: &PromptView) -> impl Iterator<Item = &PromptButton> {
 }
 
 /// The buttons of `prompt` that belong in the action dock. Ways and zone tabs have their
-/// own controls. A regular mulligan is hidden when a free mulligan is offered, told apart by
-/// each button's `kind` rather than its words.
+/// own controls, as does the mana wheel's decline. A regular mulligan is hidden when a
+/// free mulligan is offered, told apart by each button's `kind` rather than its words.
 pub fn bar_buttons(prompt: &PromptView) -> impl Iterator<Item = &PromptButton> {
     let has_free_mulligan = prompt.is(Purpose::Mulligan)
         && (prompt.buttons.iter()).any(|button| button.kind == ButtonKind::FreeMulligan);
+    let inline_decline = catalog::inline_decline(prompt).map(|button| button.id);
     (prompt.buttons.iter())
         .filter(|button| !ways(prompt).any(|way| way.id == button.id))
         .filter(|button| !matches!(button.id, ButtonId::ShowZone { .. }))
+        .filter(move |button| Some(button.id) != inline_decline)
         .filter(move |button| !(has_free_mulligan && button.kind == ButtonKind::Mulligan))
 }
 
