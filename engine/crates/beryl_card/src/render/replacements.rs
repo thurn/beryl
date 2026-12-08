@@ -77,14 +77,7 @@ impl Ctx {
                 vec![self.replaced_put_into(objects, zone, instead, Some(kind))]
             }
             (Replaced::Enters { objects, not_cast }, Rewrite::ToZone(instead)) => {
-                let what = with_article(
-                    &self
-                        .noun(*objects, Kind::Permanent)
-                        .singular(Kind::Permanent),
-                );
-                let cast = if not_cast { " and it wasn't cast" } else { "" };
-                let instead = replacement_destination(instead);
-                vec![format!("if {what} would enter{cast}, {instead}")]
+                vec![self.replaced_enter(*objects, not_cast, instead)]
             }
             (Replaced::Draw(players, draws), Rewrite::Instead) => {
                 return self.replaced_draw(ability, players, draws);
@@ -135,6 +128,14 @@ impl Ctx {
         clauses
     }
 
+    fn replaced_enter(&mut self, objects: Filter, not_cast: bool, instead: Zone) -> String {
+        let kind = Kind::Permanent;
+        let what = with_article(&self.noun(objects, kind).singular(kind));
+        let cast = if not_cast { " and it wasn't cast" } else { "" };
+        let instead = replacement_destination(instead);
+        format!("if {what} would enter{cast}, {instead}")
+    }
+
     /// "If [objects] would be put into [zone] from anywhere, [instead]."
     fn replaced_put_into(
         &mut self,
@@ -148,14 +149,15 @@ impl Ctx {
             && matches!(
                 objects,
                 Filter::Owned(&Players::EachOpponent)
-                    | Filter::All(&[
-                        Filter::Owned(&Players::EachOpponent),
-                        Filter::Not(&Filter::Token)
-                    ])
-                    | Filter::All(&[
-                        Filter::Not(&Filter::Token),
-                        Filter::Owned(&Players::EachOpponent)
-                    ])
+                    | Filter::All(
+                        &[
+                            Filter::Owned(&Players::EachOpponent),
+                            Filter::Not(&Filter::Token)
+                        ] | &[
+                            Filter::Not(&Filter::Token),
+                            Filter::Owned(&Players::EachOpponent)
+                        ]
+                    )
             );
         let what = if objects == Filter::Any {
             "a card or token".to_owned()

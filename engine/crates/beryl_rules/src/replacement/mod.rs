@@ -146,6 +146,8 @@ impl From<Zone> for Destination {
 /// The most replacements one move can meet: [`moving_with_replacements`] holds this many.
 const MOST: usize = 16;
 
+type Destinations<S> = Fixed<Option<(Source<S>, Destination)>, MOST>;
+
 /// Applies the replacements that can redirect the move while the layer results are current.
 ///
 /// Applying them follows [CR 616.1]: "If two or more replacement and/or prevention effects are
@@ -193,7 +195,7 @@ fn moving_with_replacements<L: Layout>(
             copied = entering_copy(s, t, sink, &proposal)?;
             checked_copy = true;
         }
-        let mut found: Fixed<Option<(Source<L::Slot>, Destination)>, MOST> = Fixed::new();
+        let mut found: Destinations<L::Slot> = Fixed::new();
         let mut add = |source, instead| {
             if applied.as_slice().contains(&Some(source)) {
                 Ok(())
@@ -243,7 +245,7 @@ fn choose_destination<L: Layout>(
     s: &State<L>,
     sink: &mut Sink<L>,
     slot: L::Slot,
-    found: &Fixed<Option<(Source<L::Slot>, Destination)>, MOST>,
+    found: &Destinations<L::Slot>,
 ) -> Result<Destination, Full> {
     let mut destinations = Fixed::<Option<Destination>, MOST>::new();
     let mut options = <L::Queue<Opt<L>, OPTIONS>>::default();

@@ -5,10 +5,49 @@
 use super::Ctx;
 use super::filters::Kind;
 use crate::continuous::{Added, Duration, Governed, ManaChange, RuleChange, Tapped};
-use crate::effect::{Amount, CastFace, CastTerms, Objects, Players};
+use crate::effect::{Amount, CastFace, CastTerms, Effect, Objects, Players};
+use crate::filter::Filter;
 use crate::ids::Zone;
 
 impl Ctx {
+    /// Wording for choosing an opponent-owned card with a counter and then playing it.
+    pub(super) fn choose_exiled_to_play(effects: &[Effect]) -> Option<Vec<String>> {
+        if let [
+            Effect::Choose {
+                player: Players::You,
+                among:
+                    Objects::All {
+                        zone: Zone::Exile,
+                        filter:
+                            Filter::All(
+                                [
+                                    Filter::Owned(Players::EachOpponent),
+                                    Filter::WithCounter(kind),
+                                ],
+                            ),
+                    },
+                optional: false,
+                hidden: false,
+                ..
+            },
+            Effect::PermitCast {
+                player: Players::You,
+                cards: Objects::Those,
+                duration: crate::Duration::EndOfTurn,
+                terms,
+            },
+        ] = effects
+            && *terms == crate::CastTerms::PLAIN.played().free()
+        {
+            let name = super::words::with_article(kind.name());
+            return Some(vec![
+                format!("choose an exiled card an opponent owns with {name} counter on it"),
+                "you may play it this turn without paying its mana cost".to_owned(),
+            ]);
+        }
+        None
+    }
+
     /// A rule change from a resolving spell or ability, with how long it lasts: "until end of
     /// turn, ..." ahead of it, or "this turn" after a prevention of all damage.
     pub(super) fn change_rule(&mut self, rule: &RuleChange, duration: Duration) -> Vec<String> {
