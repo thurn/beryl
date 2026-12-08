@@ -1,0 +1,28 @@
+{
+  "rules": [
+    {
+      "id": "abort-multipart-7-days",
+      "enabled": true,
+      "conditions": { "prefix": "" },
+      "abortMultipartUploadsTransition": {
+        "condition": { "type": "Age", "maxAge": 604800 }
+      }
+    },
+    {
+      "id": "expire-cloud-target-1-day",
+      "enabled": true,
+      "conditions": { "prefix": "cloud-target-" },
+      "deleteObjectsTransition": {
+        "condition": { "type": "Age", "maxAge": 86400 }
+      }
+    },
+    {
+      "id": "expire-ignite-linux-7-days",
+      "enabled": true,
+      "conditions": { "prefix": "ignite-linux-" },
+      "deleteObjectsTransition": {
+        "condition": { "type": "Age", "maxAge": 604800 }
+      }
+    }
+  ]
+}

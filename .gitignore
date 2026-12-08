@@ -33,3 +33,6 @@ __pycache__/
 /.worktrees/
 
 .playwright-mcp/
+
+# Wrangler (tools/cloud/r2_put.sh, the R2 lifecycle command) writes its account cache here.
+.wrangler/

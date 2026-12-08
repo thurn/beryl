@@ -8,6 +8,7 @@
 # `<part object name> <bytes>`. The index is written last and only when every part succeeded, so
 # a reader that finds the index finds every part. A reader downloads the parts in parallel and
 # concatenates them in order (`fetch_oracles` in `tools/cloud/setup.sh`).
+# The bucket's lifecycle rules (`tools/cloud/r2_lifecycle.json`) delete old copies.
 set -u -o pipefail
 
 BUCKET=beryl-build-cache

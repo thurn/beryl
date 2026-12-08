@@ -4370,8 +4370,26 @@ setup script, can download them.
   of 256 MiB, then an index `<name>.parts` with one line per part,
   `<part object name> <bytes>`, written last. A reader fetches
   `<url>/<name>.parts`, downloads the parts in parallel and joins them in order;
-  a missing index means the artifact is not mirrored. R2's lifecycle rule
-  deletes the R2 copies.
+  a missing index means the artifact is not mirrored.
+- **Mirror expiry.** Nothing in Ignite deletes an R2 copy. The bucket's
+  lifecycle rules do, and they are kept in `tools/cloud/r2_lifecycle.json`.
+  After editing that file, apply it from jarvis, where wrangler is logged in:
+  `npx wrangler r2 bucket lifecycle set beryl-build-cache --file
+  tools/cloud/r2_lifecycle.json --force`. The call replaces every rule on the
+  bucket. The rules are:
+  - `cloud-target-` objects are deleted after 1 day. One pack of about 2.7 GB
+    is made per green commit, about 50 a day, and a reader only looks for a pack
+    among the 30 first-parent commits before its checkout, which is less than a
+    day of commits. A 3-day rule held about 460 GB.
+  - `ignite-linux-` objects are deleted after 7 days. They are made per green
+    commit too and found the same way, but each is only about 13 MiB, so a
+    longer window costs little.
+  - Incomplete multipart uploads are aborted after 7 days, Cloudflare's default.
+  - Other kinds, such as `oracles-`, never expire. Their newest artifact can be
+    months old and still in use, and the hub never uploads an artifact again
+    once its marker file exists, so an expired copy would leave every cloud
+    container downloading it from the hub's slower public address. They are
+    made only when their key changes.
 - **Commands.** `ignite artifact put <file> [--name <name>]` uploads a file
   (under its own name by default) and `ignite artifact list` lists the
   artifacts.

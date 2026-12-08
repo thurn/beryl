@@ -203,8 +203,9 @@ wordmark = "ignite/wordmark.html"
 public_url = "https://jarvis.tail4b0774.ts.net"
 # Cloud packs (`cloud-target-<commit>.tar.zst`) are over 2.6 GiB each and one is built per
 # green commit, so only the newest one stays on the hub; cloud workers fetch from the R2 mirror,
-# which keeps older packs until its lifecycle rule deletes them, and keeping one on the hub
-# leaves room for the next upload's temporary file on jarvis's disk. The release `ignite`
+# which keeps older packs until its lifecycle rules (`tools/cloud/r2_lifecycle.json`) delete
+# them, and keeping one on the hub leaves room for the next upload's temporary file on jarvis's
+# disk. The release `ignite`
 # binaries (`ignite-linux-<commit>.tar.zst`) are ~13 MiB, so the newest two stay.
 artifact_keep = { cloud-target = 1, ignite-linux = 2 }
 # The hub keeps one pack (~2,700 MiB, plus a second temporarily during upload) beside about
