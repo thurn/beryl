@@ -457,21 +457,29 @@ def advance_to_snapshot(
     trace: Sequence[JsonObject],
     snapshot: int | None,
 ) -> JsonObject | None:
-    """The advance Forge needs when Beryl found its next priority in a later phase."""
+    """The priority at which Forge should read a snapshot after a phase change or choice."""
     if snapshot is None or snapshot >= len(trace):
         return None
     position = trace[snapshot]
     if position["kind"] != "Priority":
         return None
     previous = setup
+    stack_size = len(cast(list[JsonObject], position.get("stack", [])))
     for i in reversed(range(snapshot)):
         action = actions[i]
         if action["action"] != "Assert":
             previous = action if action["action"] == "AdvanceTo" else trace[i]
+            # Beryl can resolve triggers after the answer before it offers priority.
+            if (
+                action["action"] == "Answer"
+                and previous.get("kind") != "Priority"
+                and len(cast(list[JsonObject], previous.get("stack", []))) > stack_size
+            ):
+                return advance_step(position) | {"stack": stack_size}
             break
-    if (previous["turn"], previous["step"]) == (position["turn"], position["step"]):
-        return None
-    return advance_step(position)
+    if (previous["turn"], previous["step"]) != (position["turn"], position["step"]):
+        return advance_step(position)
+    return None
 
 
 def export(

@@ -233,9 +233,10 @@ public final class BerylForgeHarness {
         Mode mode = Mode.PLAY;
         // While resolving: the stack entry that has to leave the stack.
         SpellAbilityStackInstance resolving;
-        // While advancing: the turn and phase to reach.
+        // While advancing: the turn, phase, and maximum stack size to reach.
         int advanceTurn;
         PhaseType advancePhase;
+        int advanceStackLimit;
         // Whether the game has stopped at a priority decision a step asked for (after a Resolve
         // or an AdvanceTo), where asserts apply even if passing is all the player can do.
         boolean stopped;
@@ -529,10 +530,7 @@ public final class BerylForgeHarness {
                 settleSetupStack = false;
             }
             if (mode == Mode.ADVANCE) {
-                if (!reached()) {
-                    return null;
-                }
-                if (!active) {
+                if (!reached() || !active || game.getStack().size() > advanceStackLimit) {
                     return null;
                 }
                 mode = Mode.PLAY;
@@ -590,13 +588,9 @@ public final class BerylForgeHarness {
                     stopped = false;
                     advanceTurn = step.get("turn").getAsInt();
                     advancePhase = PhaseType.valueOf(step.get("phase").getAsString());
+                    advanceStackLimit = step.has("stack") ? step.get("stack").getAsInt() : Integer.MAX_VALUE;
                     mode = Mode.ADVANCE;
-                    if (at(step) && active) {
-                        mode = Mode.PLAY;
-                        stopped = true;
-                        return priority(player);
-                    }
-                    return null;
+                    return at(step) && active ? priority(player) : null;
                 }
                 default -> {
                 }
