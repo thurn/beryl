@@ -42,7 +42,7 @@ use payment::{pays_fallback, pays_without_itself, phyrexian_cast_symbols};
 use refusal::keep_furthest;
 pub(crate) use refusal::refusal;
 pub use ways::castable_from_graveyard;
-pub(super) use ways::self_graveyard_permission;
+pub(super) use ways::use_self_graveyard_permission;
 use ways::{Ways, cast_sources};
 
 // Only a face with one of these keywords can pay with objects, even when another card
@@ -219,8 +219,8 @@ fn refused<L: Layout, const TARGETS: bool>(
             return Some(Refusal::Mana);
         };
         if no_mana {
-            if !delve::pays_without_mana(s, t, player, slot, face, costs, cost)
-                && !(cost.phyrexian() > 0
+            let pays = delve::pays_without_mana(s, t, player, slot, face, costs, cost)
+                || (cost.phyrexian() > 0
                     && phyrexian_cast_symbols(
                         s,
                         t,
@@ -233,8 +233,8 @@ fn refused<L: Layout, const TARGETS: bool>(
                         Some(x),
                         1,
                     )
-                    .is_some())
-            {
+                    .is_some());
+            if !pays {
                 return Some(Refusal::Mana);
             }
         } else {

@@ -354,7 +354,7 @@ pub(super) fn options<L: Layout>(
 }
 
 /// The colored and hybrid symbols this creature can pay for (see CR 107.4e).
-fn matching_symbols<N>(cost: ManaCost<N>, colors: u8) -> impl Iterator<Item = Symbol> {
+fn matching_symbols<N>(cost: &ManaCost<N>, colors: u8) -> impl Iterator<Item = Symbol> {
     (0..5)
         .filter(move |&c| cost.symbols[c] > 0 && colors & (1 << c) != 0)
         .map(Symbol::Color)
@@ -367,7 +367,7 @@ fn matching_symbols<N>(cost: ManaCost<N>, colors: u8) -> impl Iterator<Item = Sy
 }
 
 #[derive(Clone, Copy)]
-enum Symbol {
+pub(super) enum Symbol {
     Color(usize),
     Hybrid(u8),
 }
@@ -379,7 +379,7 @@ fn hybrid_picks<L: Layout>(
     cost: ManaCost<L::Mana>,
     rest_pays: impl Fn(L::Slot, ManaCost<L::Mana>) -> bool,
 ) -> Result<(), Full> {
-    let mut symbols = matching_symbols(cost, colors).peekable();
+    let mut symbols = matching_symbols(&cost, colors).peekable();
     let Some(first) = symbols.next() else {
         let mut fewer = cost;
         if fewer.generic != L::Mana::default() {
@@ -413,27 +413,22 @@ fn hybrid_picks<L: Layout>(
     Ok(())
 }
 
-/// Taps the creature in `slot` for convoke and records what it paid of `c`'s cost: a symbol
-/// of `color` when it was offered for that color ([`Opt::Mana`]), else a symbol of its one
-/// color with a symbol left, else one generic mana ([`options`] says why).
+/// Taps the creature in `slot` and records the chosen colored or hybrid symbol it paid.
+/// If there was no separate symbol choice, it pays its one matching symbol or one generic
+/// mana ([`options`] says why).
 pub(super) fn pay_with<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
     c: &mut Casting<L>,
-    option: Opt<L>,
+    slot: L::Slot,
+    symbol: Option<Symbol>,
 ) -> Result<(), Full> {
-    let (slot, symbol) = match option {
-        Opt::Mana { slot, color } => (slot, Some(Symbol::Color(color.index()))),
-        Opt::ConvokeHybrid { slot, pair } => (slot, Some(Symbol::Hybrid(pair))),
-        Opt::Object(slot) => (slot, None),
-        _ => unreachable!("a convoke payment"),
-    };
     let entry = super::steps::top(s);
     let spell = entry.spell();
     let cost = super::costs::total_cost(s, t, entry, c)?;
-    let paid = symbol.or_else(|| matching_symbols(cost, kinds(s, CONVOKE_PART, slot)).next());
-    match paid {
+    let symbol = symbol.or_else(|| matching_symbols(&cost, kinds(s, CONVOKE_PART, slot)).next());
+    match symbol {
         Some(Symbol::Color(color)) => c.pay_color(color)?,
         Some(Symbol::Hybrid(pair)) => {
             let pair = Hybrid::pair(pair).expect("an offered hybrid pair");

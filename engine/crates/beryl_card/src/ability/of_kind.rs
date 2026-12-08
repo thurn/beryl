@@ -134,7 +134,21 @@ impl Ability {
     pub const fn self_cast_zone(&self) -> Option<Zone> {
         match self.of_kind {
             OfKind::CastSelfFrom(zone) => Some(zone),
-            _ => None,
+            OfKind::None
+            | OfKind::Cycling
+            | OfKind::Trigger(_)
+            | OfKind::Layer(_)
+            | OfKind::CastWhileSearching
+            | OfKind::Escape
+            | OfKind::CantSpendMana
+            | OfKind::Affinity
+            | OfKind::Companion(_)
+            | OfKind::OpeningHand
+            | OfKind::CastFromGraveyard(_)
+            | OfKind::BandsWithOther(_)
+            | OfKind::Replacement(_)
+            | OfKind::ManaChange(_)
+            | OfKind::Mana(..) => None,
         }
     }
 

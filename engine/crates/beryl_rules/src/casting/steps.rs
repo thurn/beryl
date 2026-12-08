@@ -73,17 +73,6 @@ pub(crate) fn begin_cast<L: Layout>(
     } else {
         (false, false)
     };
-    let self_cast = if from == Zone::Graveyard && t.can(Capability::GraveyardCasts) {
-        super::legal::self_graveyard_permission(
-            s,
-            t,
-            player,
-            slot,
-            s.copiable(slot).turned(t, face).face(t),
-        )
-    } else {
-        None
-    };
     // An immediate cast uses the resolving effect's permission (see CR 608.2g).
     // A cast for escape or a printed flashback cost uses its own alternative cost (see
     // CR 118.9a), so a flashback permission the card also has does nothing to it.
@@ -93,14 +82,12 @@ pub(crate) fn begin_cast<L: Layout>(
     } else {
         None
     };
-    if cfg!(debug_assertions)
+    let from_graveyard_permission = from == Zone::Graveyard
         && resolving.is_none()
         && permission.is_none()
         && !own_cost
-        && let Some(ability) = self_cast
-    {
-        crate::coverage::hit(ability);
-    }
+        && !super::legal::use_self_graveyard_permission(s, t, player, slot, face)
+        && t.can(Capability::CastsFromGraveyard);
     if cfg!(debug_assertions) && escaped {
         if costs.escapes() {
             hit_escape(s, t, slot);
@@ -173,12 +160,7 @@ pub(crate) fn begin_cast<L: Layout>(
     };
     let mut c = Casting {
         from,
-        from_graveyard_permission: resolving.is_none()
-            && permission.is_none()
-            && !own_cost
-            && self_cast.is_none()
-            && from == Zone::Graveyard
-            && t.can(Capability::CastsFromGraveyard),
+        from_graveyard_permission,
         ..Casting::new(player, kind, step)
     };
     settle_optional_payment(s, t, &mut c)?;

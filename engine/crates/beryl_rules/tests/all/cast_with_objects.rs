@@ -179,14 +179,11 @@ fn a_self_cast_delves_then_convokes_and_leaves_the_permanent_permission_availabl
     assert_eq!(g.s.object(delve).zone(), Zone::Exile);
     assert!(g.s.object(green).is_tapped());
     assert!(g.s.object(black_green).is_tapped());
-    if g.s.object(other).zone() == Zone::Graveyard {
-        assert!(g.s.object(generic).is_tapped());
-    }
+    assert_eq!(g.s.object(other).zone(), Zone::Graveyard);
+    assert!(g.s.object(generic).is_tapped());
     assert!(!g.s.object(forest).is_tapped());
     g.pass_both();
-    // Leave a second card for the permanent's permission even if the first delve used both.
-    let another = put(&mut g, &COLORLESS, Zone::Graveyard);
-    assert!(g.offers_cast(another));
+    assert!(g.offers_cast(other));
 }
 
 #[test]

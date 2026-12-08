@@ -7,9 +7,9 @@ similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
 - **The card table rejected hybrid convoke and spells that combine delve with
-  convoke.** The casting steps could track generic and ordinary colored
-  payments but had no record of the hybrid symbols creatures paid. They
-  also checked delve and convoke independently. The guard
+  convoke.** The casting steps could track generic and ordinary colored payments
+  but had no record of the hybrid symbols creatures paid. They also checked
+  delve and convoke independently. The guard
   `only_hybrid_choices_that_leave_the_spell_payable_are_offered` covers a
   payment in which an early tap can strand a later symbol.
 

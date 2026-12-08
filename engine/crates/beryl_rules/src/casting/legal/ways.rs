@@ -303,11 +303,35 @@ fn printed_graveyard_ways<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot)
     (cost, self_cast)
 }
 
+/// Uses a face's printed graveyard permission before falling back to a permanent's permission.
+#[cold]
+#[inline(never)]
+#[allow(clippy::disallowed_methods, reason = "reads the face being cast")]
+pub(in crate::casting) fn use_self_graveyard_permission<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    face: FaceIx,
+) -> bool {
+    if !t.can(Capability::GraveyardCasts) {
+        return false;
+    }
+    let face = s.copiable(slot).turned(t, face).face(t);
+    let Some(ability) = self_graveyard_permission(s, t, player, slot, face) else {
+        return false;
+    };
+    if cfg!(debug_assertions) {
+        crate::coverage::hit(ability);
+    }
+    true
+}
+
 /// The face's permission to cast its own card from this graveyard. See [CR 113.6b]:
 /// "An ability that states which zones it functions in functions only from those zones."
 ///
 /// [CR 113.6b]: https://yawgatog.com/resources/magic-rules/#R1136b
-pub(in crate::casting) fn self_graveyard_permission<'a, L: Layout>(
+fn self_graveyard_permission<'a, L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,

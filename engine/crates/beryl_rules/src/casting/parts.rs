@@ -629,10 +629,30 @@ pub(super) fn perform<L: Layout>(
             match option {
                 // See CR 702.51a: "you may tap an untapped creature of that color you control
                 // rather than pay that mana."
-                Some(option @ (Opt::Mana { .. } | Opt::Object(_) | Opt::ConvokeHybrid { .. }))
-                    if convokes =>
-                {
-                    convoke::pay_with(s, t, sink, &mut c, option)?;
+                Some(Opt::Mana { slot, color }) if convokes => {
+                    convoke::pay_with(
+                        s,
+                        t,
+                        sink,
+                        &mut c,
+                        slot,
+                        Some(convoke::Symbol::Color(color.index())),
+                    )?;
+                    paying.left -= 1;
+                }
+                Some(Opt::ConvokeHybrid { slot, pair }) if convokes => {
+                    convoke::pay_with(
+                        s,
+                        t,
+                        sink,
+                        &mut c,
+                        slot,
+                        Some(convoke::Symbol::Hybrid(pair)),
+                    )?;
+                    paying.left -= 1;
+                }
+                Some(Opt::Object(slot)) if convokes => {
+                    convoke::pay_with(s, t, sink, &mut c, slot, None)?;
                     paying.left -= 1;
                 }
                 Some(Opt::Mana { slot, color }) => {

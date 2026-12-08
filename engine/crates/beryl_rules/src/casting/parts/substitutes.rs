@@ -28,7 +28,6 @@ pub(super) fn substitute_options<L: Layout>(
     let entry = top(s);
     let cost = total_cost(s, t, entry, c)?;
     let activation = ActivationPayment::of_entry(t, entry, cost);
-    let mut objects: L::Queue<Opt<L>, OPTIONS> = Default::default();
     let paying_objects = step(c);
     let left = paying_objects.left;
     let delving = paying_objects.part == DELVE_PART;
@@ -42,82 +41,11 @@ pub(super) fn substitute_options<L: Layout>(
     } else {
         Some(Funds::of(s, t, c.player)?)
     };
-    if left > 0 {
-        let able = candidates_through(
-            s,
-            t,
-            c.player,
-            itself(entry),
-            action,
-            chosen,
-            s.entry_words(entry),
-        ) & !paying_objects.chosen;
-        let mut fewer = cost;
-        fewer.generic -= L::Mana::from(1);
-        // Cards from a graveyard are chosen from the bottom up (see `choices`): each set is
-        // one sequence of answers, and a card leaves only those above it to choose after.
-        let graveyard = s.graveyard(c.player);
-        let from = graveyard_start(graveyard, &paying_objects);
-        let (offered, above) = if chosen.zone == Zone::Graveyard {
-            let order = graveyard.get(from..).unwrap_or_default();
-            let offered = collapse_in_order(s, order.iter().copied().filter(|&g| able.contains(g)));
-            (offered, Some(order))
-        } else {
-            (collapse(s, able), None)
-        };
-        Candidates::<L>::extend_options(&mut objects, offered, |out, slot| {
-            let rest = Bitboard::single(slot);
-            let later = match above {
-                Some(order) => {
-                    let i = order
-                        .iter()
-                        .position(|&g| g == slot)
-                        .expect("in the graveyard");
-                    order[i + 1..]
-                        .iter()
-                        .copied()
-                        .filter(|&g| able.contains(g))
-                        .collect()
-                }
-                None => able,
-            };
-            let paying = mana::Paying::entry(s, t, entry);
-            let keeps = if delving {
-                let most = (left - 1).min(u8::try_from(later.count()).unwrap_or(u8::MAX));
-                delve::after_delve_pays(
-                    s,
-                    t,
-                    entry,
-                    funds.as_ref(),
-                    delve::after_delving::<L>(fewer, most),
-                )
-            } else if let Some(activation) = &activation {
-                let funds = funds.as_ref().expect("activation costs can spend mana");
-                let after =
-                    outlets::simulate(s, t, |after, sink| pay_with(after, t, sink, action, slot))?;
-                let reduced = after_free_substitutes(
-                    &after,
-                    t,
-                    funds,
-                    fewer,
-                    left - 1,
-                    later,
-                    activation.exclude | rest,
-                    paying,
-                )?;
-                activation.payable(&after, t, reduced)?
-            } else if let Some(funds) = &funds {
-                payable_with_substitutes(s, t, funds, fewer, left - 1, later, rest, paying)
-            } else {
-                let most = (left - 1).min(u8::try_from((later & !rest).count()).unwrap_or(u8::MAX));
-                delve::after_delving::<L>(fewer, most).is_zero()
-            };
-            if keeps {
-                out.push(Opt::Object(slot))?;
-            }
-            Ok(())
-        })?;
-    }
+    let objects = if left > 0 {
+        object_options(s, t, c, cost, funds.as_ref(), activation.as_ref())?
+    } else {
+        Default::default()
+    };
     // Delve chooses cards before making mana. With only generic symbols, tapping a source
     // for mana preserves at least as much payment as leaving it untapped.
     let may_activate = !no_mana
@@ -152,6 +80,92 @@ pub(super) fn substitute_options<L: Layout>(
         return Ok(Default::default());
     }
     Ok(out)
+}
+
+/// Objects that can make one more payment while leaving the remainder payable.
+fn object_options<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    c: &Casting<L>,
+    cost: ManaCost<L::Mana>,
+    funds: Option<&Funds<L>>,
+    activation: Option<&ActivationPayment<L>>,
+) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
+    let entry = top(s);
+    let paying_objects = step(c);
+    let left = paying_objects.left;
+    let delving = paying_objects.part == DELVE_PART;
+    let (action, chosen) = part_being_paid(t, entry, c);
+    let mut objects: L::Queue<Opt<L>, OPTIONS> = Default::default();
+    let able = candidates_through(
+        s,
+        t,
+        c.player,
+        itself(entry),
+        action,
+        chosen,
+        s.entry_words(entry),
+    ) & !paying_objects.chosen;
+    let mut fewer = cost;
+    fewer.generic -= L::Mana::from(1);
+    // Cards from a graveyard are chosen from the bottom up (see `choices`): each set is
+    // one sequence of answers, and a card leaves only those above it to choose after.
+    let graveyard = s.graveyard(c.player);
+    let from = graveyard_start(graveyard, &paying_objects);
+    let (offered, above) = if chosen.zone == Zone::Graveyard {
+        let order = graveyard.get(from..).unwrap_or_default();
+        let offered = collapse_in_order(s, order.iter().copied().filter(|&g| able.contains(g)));
+        (offered, Some(order))
+    } else {
+        (collapse(s, able), None)
+    };
+    Candidates::<L>::extend_options(&mut objects, offered, |out, slot| {
+        let rest = Bitboard::single(slot);
+        let later = match above {
+            Some(order) => {
+                let i = order
+                    .iter()
+                    .position(|&g| g == slot)
+                    .expect("in the graveyard");
+                order[i + 1..]
+                    .iter()
+                    .copied()
+                    .filter(|&g| able.contains(g))
+                    .collect()
+            }
+            None => able,
+        };
+        let paying = mana::Paying::entry(s, t, entry);
+        let keeps = if delving {
+            let most = (left - 1).min(u8::try_from(later.count()).unwrap_or(u8::MAX));
+            delve::after_delve_pays(s, t, entry, funds, delve::after_delving::<L>(fewer, most))
+        } else if let Some(activation) = activation {
+            let funds = funds.expect("activation costs can spend mana");
+            let after =
+                outlets::simulate(s, t, |after, sink| pay_with(after, t, sink, action, slot))?;
+            let reduced = after_free_substitutes(
+                &after,
+                t,
+                funds,
+                fewer,
+                left - 1,
+                later,
+                activation.exclude | rest,
+                paying,
+            )?;
+            activation.payable(&after, t, reduced)?
+        } else if let Some(funds) = funds {
+            payable_with_substitutes(s, t, funds, fewer, left - 1, later, rest, paying)
+        } else {
+            let most = (left - 1).min(u8::try_from((later & !rest).count()).unwrap_or(u8::MAX));
+            delve::after_delving::<L>(fewer, most).is_zero()
+        };
+        if keeps {
+            out.push(Opt::Object(slot))?;
+        }
+        Ok(())
+    })?;
+    Ok(objects)
 }
 
 fn substitute_mana_payable<L: Layout>(

@@ -138,7 +138,6 @@ pub(super) fn candidate<L: Layout>(
 ) -> CandidateView {
     let id = |slot: L::Slot| ObjectId::of(slot);
     let named = |slot: L::Slot| card_arg(name(t, obs, slot));
-    let mana = |color: ManaColor| (Mana::from(color), MANA_SYMBOLS[color.index()]);
     let (label, option) = match o {
         Opt::Pass => (Msg::prompt_pass(), Candidate::Pass),
         Opt::PlayLand(slot) => (
@@ -192,26 +191,13 @@ pub(super) fn candidate<L: Layout>(
             activate(slot, ability),
         ),
         Opt::Mana { slot, color } => mana_candidate(t, obs, slot, color, named(slot)),
-        Opt::ConvokeHybrid { slot, pair } => {
-            let cost = beryl_engine::card::ManaCost {
-                hybrid: beryl_engine::card::Hybrid::NONE.with_count(
-                    beryl_engine::card::Hybrid::pair(pair).expect("a hybrid convoke symbol"),
-                    1,
-                ),
-                ..ManaCost::NONE
-            };
-            (
-                Msg::prompt_candidate_tap_for(named(slot), mana_text(cost)),
-                Candidate::Object { slot: id(slot) },
-            )
-        }
-        Opt::Pool(color) => {
-            let (color, symbol) = mana(color);
-            (
-                Msg::prompt_candidate_spend(symbol),
-                Candidate::Pool { color },
-            )
-        }
+        Opt::ConvokeHybrid { slot, pair } => hybrid_convoke_candidate(id(slot), pair, named(slot)),
+        Opt::Pool(color) => (
+            Msg::prompt_candidate_spend(MANA_SYMBOLS[color.index()]),
+            Candidate::Pool {
+                color: color.into(),
+            },
+        ),
         Opt::Number(n) => (
             Msg::prompt_candidate_number(Arg::Number(beryl_engine::Number::to_i64(n))),
             Candidate::Number {
@@ -315,6 +301,18 @@ fn ability_candidate<L: Layout>(
         None => Msg::prompt_candidate_ability(),
     };
     (label, Candidate::Ability { place })
+}
+
+fn hybrid_convoke_candidate(slot: ObjectId, pair: u8, name: Arg) -> (Msg, Candidate) {
+    use beryl_engine::card::Hybrid;
+    let cost = ManaCost {
+        hybrid: Hybrid::NONE.with_count(Hybrid::pair(pair).expect("a hybrid convoke symbol"), 1),
+        ..ManaCost::NONE
+    };
+    (
+        Msg::prompt_candidate_tap_for(name, mana_text(cost)),
+        Candidate::Object { slot },
+    )
 }
 
 fn mana_candidate<L: Layout>(

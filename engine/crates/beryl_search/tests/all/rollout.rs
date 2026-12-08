@@ -96,37 +96,46 @@ fn rollout_policy_takes_free_mulligan_when_offered_for_a_mulligan_hand() {
 /// The default answer to each payment prompt must complete a spell that cannot spend mana.
 #[test]
 fn rollout_completes_a_delve_and_hybrid_convoke_payment() {
+    use beryl_engine::card::Purpose::{Convoke, Delve};
     use beryl_engine::state::Pending;
     let scenario = beryl_cards::library::by_card()
         .find(|(name, _)| *name == names::HOGAAK_ARISEN_NECROPOLIS)
         .and_then(|(_, cases)| cases.first())
         .expect("a rules-library scenario for combined delve and convoke");
     let (t, mut s) = beryl_scenario::position(&CARDS, scenario).unwrap();
+    s.set_profile(beryl_scenario::TRACED);
     let policy = RolloutPolicy::new(&t);
     let mut scratch = Scratch::new();
-    let mut cast = false;
-    for _ in 0..10 {
-        let Step::Decide(d) = next(&mut s, &t, &mut scratch, &mut Replay) else {
-            panic!("the game ended during payment");
-        };
-        let answer = if cast {
-            let obs = observe(&s, &t, &mut scratch, d.decider);
-            policy.choose(&t, obs, &d)
-        } else {
-            cast = true;
-            (0..d.len())
-                .map(|i| Choice(u16::try_from(i).unwrap()))
-                .find(|&i| matches!(d.candidates.option(i), Some(Opt::Cast { .. })))
-                .expect("the spell can be cast from its graveyard")
-        };
-        apply(&mut s, &t, &mut scratch, &mut Replay, answer);
+    let Step::Decide(d) = next(&mut s, &t, &mut scratch, &mut Replay) else {
+        panic!("the game ended before the spell could be cast");
+    };
+    let answer = (0..d.len())
+        .map(|i| Choice(u16::try_from(i).unwrap()))
+        .find(|&i| {
+            matches!(d.candidates.option(i), Some(Opt::Cast { slot, .. })
+            if s.definition_name(&t, slot) == names::HOGAAK_ARISEN_NECROPOLIS)
+        })
+        .expect("the spell can be cast from its graveyard");
+    apply(&mut s, &t, &mut scratch, &mut Replay, answer);
+
+    let mut asked = Vec::new();
+    for _ in 0..8 {
         if !matches!(s.pending(), Pending::Casting(_)) {
             assert_eq!(
                 s.stack().last().map(|entry| t.def(entry.card()).name),
                 Some(names::HOGAAK_ARISEN_NECROPOLIS),
             );
+            assert_eq!(asked.first(), Some(&Delve));
+            assert_eq!(asked.last(), Some(&Convoke));
             return;
         }
+        let Step::Decide(d) = next(&mut s, &t, &mut scratch, &mut Replay) else {
+            panic!("the game ended during payment");
+        };
+        asked.push(d.prompt.purpose);
+        let obs = observe(&s, &t, &mut scratch, d.decider);
+        let answer = policy.choose(&t, obs, &d);
+        apply(&mut s, &t, &mut scratch, &mut Replay, answer);
     }
     panic!("rollout choices did not finish paying a fixed cost");
 }

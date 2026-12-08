@@ -74,16 +74,7 @@ fn render_face_with(def: &CardDef, face: FaceIx, words: &Words, costs: Option<Ca
     ctx.meld = def.shape.meld_pair();
     let object_keywords = Keywords::CONVOKE.union(Keywords::DELVE);
     let combined = face.keywords.contains(object_keywords);
-    let mut lines = opening_paragraphs(&mut ctx, face, costs, !combined);
-    if combined {
-        lines.extend(
-            face.abilities
-                .iter()
-                .filter(|a| a.forbids_spending_mana())
-                .map(|a| ctx.paragraph(a)),
-        );
-        lines.push("Convoke, delve".to_owned());
-    }
+    let mut lines = opening_paragraphs(&mut ctx, face, costs, combined);
     let overloaded: Vec<usize> = face
         .casting
         .iter()
@@ -176,7 +167,7 @@ fn opening_paragraphs(
     ctx: &mut Ctx,
     face: &Face,
     costs: Option<Castings>,
-    opening_keywords: bool,
+    combined: bool,
 ) -> Vec<String> {
     let mut lines = Vec::new();
     if face.keywords.contains(Keywords::DEVOID) {
@@ -221,7 +212,15 @@ fn opening_paragraphs(
             lines.push(line);
         }
     }
-    if opening_keywords {
+    if combined {
+        lines.extend(
+            face.abilities
+                .iter()
+                .filter(|a| a.forbids_spending_mana())
+                .map(|a| ctx.paragraph(a)),
+        );
+        lines.push("Convoke, delve".to_owned());
+    } else {
         push_keywords(
             &mut lines,
             ctx.words.landwalk(face.keywords.minus(Keywords::DEVOID)),
