@@ -216,6 +216,20 @@ impl<'a, L: Layout> Resolution<'a, L> {
         self.answer_with_stop::<true>(game, d, false)
     }
 
+    pub(crate) fn answer_range(
+        &mut self,
+        game: &mut Game<'_, L>,
+        d: &Decision<L>,
+    ) -> Result<Choice, Stop> {
+        if game.state.outcome().is_some() {
+            return Err(Stop::Pause);
+        }
+        if let Some(choice) = game.sink.asking.recorded_number() {
+            return Ok(choice);
+        }
+        self.ask::<true>(game, d)
+    }
+
     #[inline]
     fn answer_with_stop<const WITH_ABILITY: bool>(
         &mut self,
@@ -271,7 +285,7 @@ impl<'a, L: Layout> Resolution<'a, L> {
             return Err(Stop::Pause);
         }
         if let Some(c) = game.sink.asking.recorded() {
-            return Ok(hidden_pick_of::<L>(index::<L>(usize::from(c.0))));
+            return Ok(hidden_pick_of::<L>(index::<L>(usize::from(c.index()))));
         }
         match self.ask::<false>(game, d) {
             Ok(c) => Ok(picked(d, c)),

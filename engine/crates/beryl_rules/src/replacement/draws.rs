@@ -250,7 +250,7 @@ fn choose_draw_replacement<L: Layout>(
         candidates,
         Prompt::new(Purpose::Replace),
     );
-    let chosen = usize::from(answer(game.state, game.sink, &d)?.0);
+    let chosen = usize::from(answer(game.state, game.sink, &d)?.index());
     Ok(firsts.as_slice()[chosen].expect("a candidate"))
 }
 

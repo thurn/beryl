@@ -194,15 +194,23 @@ impl Chosen {
     /// Candidate `c` of `d`, described in the position `s` it is asked in.
     pub fn new<L: Layout>(t: &GameTable, s: &State<L>, d: &Decision<L>, c: Choice) -> Chosen {
         let act = Act::of(t, s, d, c);
-        let alike: Vec<Choice> = (0..d.len() as u16)
-            .map(Choice)
-            .filter(|&other| Act::of(t, s, d, other) == act)
-            .collect();
+        let index = match c {
+            Choice::Index(i) => i,
+            Choice::Number(_) => 0,
+        };
+        let alike: Vec<Choice> = if matches!(c, Choice::Number(_)) {
+            Vec::new()
+        } else {
+            (0..d.len() as u16)
+                .map(Choice)
+                .filter(|&other| Act::of(t, s, d, other) == act)
+                .collect()
+        };
         let nth = in_order(s, d, alike)
             .and_then(|alike| alike.iter().position(|&other| other == c))
             .map(|i| u16::try_from(i).expect("a decision has under 65536 candidates"));
         Chosen {
-            index: c.0,
+            index,
             continuation: false,
             what: Some(Described {
                 player: d.player.get(),
@@ -234,6 +242,12 @@ impl Chosen {
             || what.kind != Kind::from(d.kind)
         {
             return None;
+        }
+        if let Act::Number { n } = what.act
+            && matches!(d.candidates, beryl_engine::Candidates::NumberRange(_))
+        {
+            let choice = Choice::Number(n);
+            return d.candidates.option(choice).map(|_| choice);
         }
         // Each candidate is compared as the recorded answer's version would have named it,
         // whatever else the file says of it (a version 1 or 2 file is recorded again on this
@@ -474,7 +488,7 @@ pub enum Act {
         pair: u8,
     },
     Number {
-        n: u8,
+        n: u64,
     },
     /// A value of a catalog, by its name: "Red", "Goblin", "Counterspell", or "Another
     /// creature type" or "Another card" for a value no card of the game has. A game numbers its
@@ -694,7 +708,11 @@ impl Act {
                     value: value.name(t),
                 },
                 None => Act::Number {
-                    n: beryl_engine::UnsignedNumber::to_u8_saturating(n),
+                    n: if d.prompt.purpose == beryl_engine::card::Purpose::PayAnyCounters {
+                        beryl_engine::UnsignedNumber::to_u64(n)
+                    } else {
+                        u64::from(beryl_engine::UnsignedNumber::to_u8_saturating(n))
+                    },
                 },
             },
             Opt::Plan(i) => Act::Plan {

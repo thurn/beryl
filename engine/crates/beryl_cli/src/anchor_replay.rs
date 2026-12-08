@@ -257,19 +257,21 @@ fn replay(
             let greedy = policy.choose(&t, obs, d);
             let counted = !only_guarded
                 || guarded(&t, &policy, obs, d, greedy, Choice(choice), family.options);
-            if greedy.0 != choice && counted {
+            if greedy.index() != choice && counted {
                 let mean = |c: u16| {
                     let v = f64::from(search.visits[usize::from(c)]);
                     (v > 0.0).then(|| (search.rewards[usize::from(c)] / v, v))
                 };
                 let pair = search.anchor.filter(|a| {
-                    a.pairs.is_some_and(|n| n >= 2) && a.search == choice && a.greedy == greedy.0
+                    a.pairs.is_some_and(|n| n >= 2)
+                        && a.search == choice
+                        && a.greedy == greedy.index()
                 });
                 let lead = if let Some(pair) = pair {
                     Some((pair.lead, PAIRED_ERRORS * pair.error))
                 } else {
                     mean(choice)
-                        .zip(mean(greedy.0))
+                        .zip(mean(greedy.index()))
                         .map(|((mc, vc), (mg, vg))| {
                             let var = |m: f64, v: f64| m * (1.0 - m) / v;
                             (mc - mg, ANCHOR_ERRORS * (var(mc, vc) + var(mg, vg)).sqrt())
@@ -291,8 +293,8 @@ fn replay(
                         "{:?}: {shown}  search [{choice}] {}  greedy [{}] {}",
                         d.kind,
                         label(choice),
-                        greedy.0,
-                        label(greedy.0)
+                        greedy.index(),
+                        label(greedy.index())
                     ),
                 });
             }

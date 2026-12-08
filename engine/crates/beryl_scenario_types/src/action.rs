@@ -167,7 +167,7 @@ pub enum Pick {
     },
     /// A number: X, or how many targets.
     Number {
-        n: u8,
+        n: u64,
     },
     Yes,
     No,

@@ -44,7 +44,7 @@ pub(super) fn start<L: Layout>(
     };
     Some(ManaAction {
         start,
-        choice,
+        choice: choice.index(),
         record: Default::default(),
     })
 }
@@ -74,7 +74,7 @@ pub(super) fn perform<L: Layout>(
                 let Some(answer) = resolve::answer_inline(s, &projected, a, &question) else {
                     return Ok(());
                 };
-                action.record.push(answer)?;
+                resolve::record_choice(&mut action.record, &question, answer, false)?;
             }
             Err(full) => {
                 x.events.truncate(mark);
@@ -102,8 +102,16 @@ fn run<L: Layout>(
     let done = if let ManaActionStart::Priority(player, option) = action.start {
         perform_priority(s, t, x, &mut external, player, option)
     } else {
-        questions::decision(s, t, &mut x.events)
-            .and_then(|d| perform_unpaused(s, t, x, &mut external, &d, action.choice))
+        questions::decision(s, t, &mut x.events).and_then(|d| {
+            perform_unpaused(
+                s,
+                t,
+                x,
+                &mut external,
+                &d,
+                crate::decision::Choice(action.choice),
+            )
+        })
     };
     let stopped = x.events.asking.end();
     let _ = x.events.asking.take_hidden();

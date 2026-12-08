@@ -21,7 +21,7 @@ use crate::save::{self, Chosen, KindBeforeV10};
 use crate::{journal, perturb};
 
 use super::playing::{only_nonland_mana, without_floating};
-use super::{At, Boards, ChoiceOrigin, Game, Open, OpenDecision, on_board};
+use super::{Answer, At, Boards, ChoiceOrigin, Game, Open, OpenDecision, on_board};
 
 /// Where a replay and its record parted ([`Game::from_replay`]): answers found away from
 /// their recorded index, and places it went on where the rules left nothing to choose.
@@ -548,9 +548,11 @@ impl Game {
                 let Some(c) = self.found(d, chosen, drift) else {
                     return self.lenient(d, chosen, drift);
                 };
-                let answer = OpenDecision::new(id, &open, false, false)
-                    .answer(id, CandidateIndex(c.0))
-                    .expect("a found candidate is in range");
+                let answer = Answer {
+                    id,
+                    choice: c,
+                    continuation: false,
+                };
                 // The record says whether it joined the answer before it: a later pick of a
                 // prompt's run did, in a cast or out of one.
                 self.answer_as(answer, chosen.continuation);
@@ -600,7 +602,9 @@ impl Game {
             view(&b.state, &self.table, &mut b.peek),
             &d.relayout(),
         ))?;
-        if c.0 != chosen.index {
+        if let Choice::Index(index) = c
+            && index != chosen.index
+        {
             drift.moved += 1;
         }
         Some(c)

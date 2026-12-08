@@ -286,6 +286,7 @@ impl Display for ShapeBody {
 fn number(f: &mut Formatter<'_>, body: &ShapeBody) -> fmt::Result {
     let ShapeBody::Number {
         values,
+        range_max,
         value,
         detail,
         symbols,
@@ -293,7 +294,11 @@ fn number(f: &mut Formatter<'_>, body: &ShapeBody) -> fmt::Result {
     else {
         return Ok(());
     };
-    write!(f, "number {value} of{}", Each(values.iter()))?;
+    if let Some(max) = range_max {
+        write!(f, "number {value} of 0..={max}")?;
+    } else {
+        write!(f, "number {value} of{}", Each(values.iter()))?;
+    }
     if let Some(detail) = detail {
         write!(f, " ({})", MsgText(detail))?;
     }

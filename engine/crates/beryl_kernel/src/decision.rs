@@ -11,7 +11,7 @@ use crate::bitboard::{Bitboard, Slots};
 use crate::chosen::ANOTHER;
 use crate::fixed::Full;
 use crate::ids::Seat;
-use crate::layout::{Layout, Queue, Small};
+use crate::layout::{Layout, Number, Queue, Small};
 use crate::observation::Observation;
 use crate::reference::Permanent;
 use crate::state::{StackEntry, State};
@@ -32,9 +32,28 @@ pub enum Step<L: Layout = Small> {
 
 impl Copy for Step<Small> {}
 
-/// An answer: an index into the decision's candidates.
+/// An answer to a decision.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Choice(pub u16);
+pub enum Choice {
+    Index(u16),
+    Number(u64),
+}
+
+// Keep the constructor for the common indexed answer.
+#[allow(non_snake_case)]
+pub const fn Choice(index: u16) -> Choice {
+    Choice::Index(index)
+}
+
+impl Choice {
+    /// The index of an enumerated answer.
+    pub fn index(self) -> u16 {
+        match self {
+            Self::Index(index) => index,
+            Self::Number(_) => panic!("a numeric answer has no candidate index"),
+        }
+    }
+}
 
 /// One factored single pick for one player.
 ///
@@ -150,6 +169,19 @@ impl<L: Layout> Decision<L> {
         }
     }
 
+    /// Any whole number from zero through `max`, inclusive.
+    pub fn number_range(player: Seat, prompt: Prompt, max: L::Count) -> Decision<L> {
+        Decision {
+            player,
+            decider: player,
+            kind: DecisionKind::Mode,
+            candidates: Candidates::NumberRange(max),
+            prompt,
+            about: Bitboard::EMPTY,
+            filter: None,
+        }
+    }
+
     /// A catalog page whose last choice opens another page.
     pub fn catalog_page(player: Seat, prompt: Prompt, page: CatalogPage) -> Decision<L> {
         Decision {
@@ -194,6 +226,14 @@ impl<L: Layout> Decision<L> {
         self
     }
 
+    /// Whether this answer selects an offered candidate or a value in the numeric range.
+    pub fn accepts(&self, choice: Choice) -> bool {
+        match choice {
+            Choice::Index(i) => usize::from(i) < self.len(),
+            Choice::Number(_) => self.candidates.option(choice).is_some(),
+        }
+    }
+
     pub fn len(&self) -> usize {
         self.candidates.len()
     }
@@ -212,6 +252,8 @@ pub enum Candidates<L: Layout = Small> {
     Options(L::Queue<Opt<L>, OPTIONS>),
     /// A page of numeric choices with more values after it.
     Catalog(CatalogPage),
+    /// A contiguous numeric range with zero as the default indexed answer.
+    NumberRange(L::Count),
 }
 
 impl Copy for Candidates<Small> {}
@@ -235,6 +277,7 @@ impl<L: Layout> Candidates<L> {
             }
             Candidates::Options(o) => o.len(),
             Candidates::Catalog(_) => OPTIONS,
+            Candidates::NumberRange(_) => 2,
         }
     }
 
@@ -250,26 +293,39 @@ impl<L: Layout> Candidates<L> {
     pub(crate) fn objects(&self) -> Slots<L::Slot> {
         match self {
             Candidates::Objects(b) => b.iter(),
-            Candidates::Options(_) | Candidates::Catalog(_) => Bitboard::EMPTY.iter(),
+            Candidates::Options(_) | Candidates::Catalog(_) | Candidates::NumberRange(_) => {
+                Bitboard::EMPTY.iter()
+            }
         }
     }
 
     /// The object a choice names, for object candidates.
     pub fn object(&self, c: Choice) -> Option<L::Slot> {
+        let Choice::Index(i) = c else { return None };
         match self {
-            Candidates::Objects(b) => b.nth(usize::from(c.0)),
-            Candidates::Options(_) | Candidates::Catalog(_) => None,
+            Candidates::Objects(b) => b.nth(usize::from(i)),
+            Candidates::Options(_) | Candidates::Catalog(_) | Candidates::NumberRange(_) => None,
         }
     }
 
     /// The option a choice names, for option candidates.
     pub fn option(&self, c: Choice) -> Option<Opt<L>> {
+        if let Candidates::NumberRange(max) = self {
+            let number = match c {
+                Choice::Number(n) => L::Count::try_from_u64(n)?,
+                Choice::Index(0) => L::Count::ZERO,
+                Choice::Index(1) => *max,
+                Choice::Index(_) => return None,
+            };
+            return (number <= *max).then_some(Opt::Number(number));
+        }
+        let Choice::Index(i) = c else { return None };
         match self {
-            Candidates::Objects(_) => None,
-            Candidates::Options(o) => o.as_slice().get(usize::from(c.0)).copied(),
+            Candidates::Objects(_) | Candidates::NumberRange(_) => None,
+            Candidates::Options(o) => o.as_slice().get(usize::from(i)).copied(),
             Candidates::Catalog(page) => page
                 .numbers()
-                .nth(usize::from(c.0))
+                .nth(usize::from(i))
                 .map(|n| Opt::Number(L::Count::from(n))),
         }
     }
@@ -278,15 +334,23 @@ impl<L: Layout> Candidates<L> {
     pub fn options(&self) -> impl Iterator<Item = Opt<L>> + '_ {
         let listed = match self {
             Candidates::Options(options) => options.as_slice(),
-            Candidates::Objects(_) | Candidates::Catalog(_) => &[],
+            Candidates::Objects(_) | Candidates::Catalog(_) | Candidates::NumberRange(_) => &[],
         };
         let catalog = match self {
             Candidates::Catalog(page) => {
                 Some(page.numbers().map(|n| Opt::Number(L::Count::from(n))))
             }
-            Candidates::Objects(_) | Candidates::Options(_) => None,
+            Candidates::Objects(_) | Candidates::Options(_) | Candidates::NumberRange(_) => None,
         };
-        listed.iter().copied().chain(catalog.into_iter().flatten())
+        let bounds = match self {
+            Candidates::NumberRange(max) => Some([Opt::Number(L::Count::ZERO), Opt::Number(*max)]),
+            _ => None,
+        };
+        listed
+            .iter()
+            .copied()
+            .chain(catalog.into_iter().flatten())
+            .chain(bounds.into_iter().flatten())
     }
 }
 

@@ -132,7 +132,10 @@ def queue_answer(
     if action.get("purpose", p.purpose) == "pay-any-counters":
         # XMage asks how many counters to pay with `getAmount`, which its test player answers
         # from an "X=" choice, and asks nothing when the player has none.
-        exporter.emit(f'setChoice({who}, "X={cast(int, pick["n"])}");')
+        n = cast(int, pick["n"])
+        if not 0 <= n <= 2**31 - 1:
+            raise Unsupported(f"counter payment {n} outside XMage's integer range")
+        exporter.emit(f'setChoice({who}, "X={n}");')
         return
     if action.get("purpose", p.purpose) == "replicate":
         # XMage's ReplicateAbility loops `chooseUse` until the player says false.

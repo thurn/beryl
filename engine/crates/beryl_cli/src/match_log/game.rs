@@ -159,7 +159,7 @@ impl Seated {
         }
         Line {
             seat: self.seat,
-            choice: c.0,
+            choice: c.index(),
             resume: self.agent.resume_point(),
             search: self.agent.last_search().map(searched),
             ms,
@@ -366,8 +366,8 @@ fn searched(s: &Search) -> Searched {
         means: s.means.clone(),
         turn: s.turn,
         anchor: s.anchor.map(|a| AnchorRecord {
-            greedy: a.greedy.0,
-            search: a.search.0,
+            greedy: a.greedy.index(),
+            search: a.search.index(),
             lead: a.lead,
             error: a.error,
             trees: a.trees,

@@ -170,7 +170,11 @@ pub(super) fn pick_in<L: Layout>(
             });
         }
         Pick::Pass => Opt::Pass,
-        Pick::Number { n } => Opt::Number(L::Count::from(n)),
+        Pick::Number { n } if matches!(d.candidates, beryl_engine::Candidates::NumberRange(_)) => {
+            let choice = Choice::Number(n);
+            return d.candidates.option(choice).map(|_| choice);
+        }
+        Pick::Number { n } => Opt::Number(<L::Count as beryl_engine::Number>::try_from_u64(n)?),
         Pick::Yes => Opt::Yes,
         Pick::No => Opt::No,
         Pick::Keep => Opt::Keep,
@@ -297,7 +301,7 @@ impl<L: Layout> Runner<L> {
                 &self.t,
                 Some(d.prompt.purpose),
             )
-            .nth(usize::from(n)),
+            .nth(usize::try_from(n).unwrap_or(usize::MAX)),
             _ => None,
         };
         let keep_by_type_source = if d.prompt.purpose == Purpose::KeepByType {

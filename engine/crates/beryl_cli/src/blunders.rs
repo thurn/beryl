@@ -126,7 +126,7 @@ pub fn reach(catalog: &'static Catalog, e: &Entry) -> Result<Reached, String> {
                 if turn == e.turn {
                     if index == e.index {
                         let shown = labels(&walk.t, view(&walk.s, &walk.t, &mut walk.x), &d);
-                        let played = &shown[usize::from(c.0)];
+                        let played = &shown[usize::from(c.index())];
                         if d.player.get() != e.seat || *played != e.played {
                             return Err(drift(format!(
                                 "player {} played {played:?} there, not player {} {:?} (of {})",
@@ -164,7 +164,7 @@ pub fn play(e: &Entry, at: &Reached, agent: &mut dyn Agent) -> Vec<String> {
     loop {
         let shown = labels(t, view(&s, t, &mut x), &d);
         let c = agent.choose(observe(&s, t, &mut x, d.decider), &d, own.take());
-        chosen.push(shown[usize::from(c.0)].clone());
+        chosen.push(shown[usize::from(c.index())].clone());
         apply(&mut s, t, &mut x, &mut Replay, c);
         match next(&mut s, t, &mut x, &mut Replay) {
             Step::Decide(n)

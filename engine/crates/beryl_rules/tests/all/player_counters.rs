@@ -324,6 +324,62 @@ fn pay_any(ability: u8, before: u8, paid: Option<u8>) -> (Option<Vec<u8>>, u32, 
     (offered, energy, left(&game, &each))
 }
 
+#[test]
+fn variable_energy_payment_uses_the_exact_balance_and_answer() {
+    use crate::facade::decision::{Candidates, Replay, Step};
+    use crate::facade::{Scratch, apply, next};
+
+    for (balance, paid) in [
+        (128, 33),
+        (129, 33),
+        (70_003, 66_001),
+        (u64::MAX, u64::MAX - 7),
+    ] {
+        let (game, field, _) = sweep_game();
+        let mut state = game.s.widen();
+        let mut scratch = Scratch::new();
+        state.add_player_counters(game.me, ENERGY, balance).unwrap();
+
+        let Step::Decide(priority) = next(&mut state, &game.t, &mut scratch, &mut Replay) else {
+            panic!("expected priority");
+        };
+        let activation: Opt = Opt::Activate {
+            slot: field,
+            ability: ObjectAbility::own(2),
+        };
+        let activation = beryl_kernel::relayout::Relayout::relayout(&activation);
+        let activate = (0..u16::try_from(priority.len()).unwrap())
+            .map(Choice)
+            .find(|&c| priority.candidates.option(c) == Some(activation))
+            .expect("the field's payment ability");
+        apply(&mut state, &game.t, &mut scratch, &mut Replay, activate);
+        for _ in 0..2 {
+            apply(&mut state, &game.t, &mut scratch, &mut Replay, Choice(0));
+        }
+
+        let Step::Decide(payment) = next(&mut state, &game.t, &mut scratch, &mut Replay) else {
+            panic!("expected a payment");
+        };
+        assert_eq!(payment.prompt.purpose, Purpose::PayAnyCounters);
+        let answer = if balance == 128 {
+            assert_eq!(
+                payment.candidates.options().collect::<Vec<_>>(),
+                (0..=balance).map(Opt::Number).collect::<Vec<_>>(),
+            );
+            Choice(33)
+        } else {
+            assert_eq!(payment.candidates, Candidates::NumberRange(balance));
+            if let Some(over) = balance.checked_add(1) {
+                assert_eq!(payment.candidates.option(Choice::Number(over)), None);
+            }
+            Choice::Number(paid)
+        };
+        assert_eq!(payment.candidates.option(answer), Some(Opt::Number(paid)));
+        apply(&mut state, &game.t, &mut scratch, &mut Replay, answer);
+        assert_eq!(state.player_counters_of(game.me, ENERGY), balance - paid);
+    }
+}
+
 const ALL_LEFT: [bool; 5] = [true; 5];
 
 #[test]

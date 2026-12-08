@@ -136,7 +136,7 @@ pub(super) fn attacking<L: Layout>(s: &State<L>, me: Seat) -> Vec<L::Slot> {
 /// The choice naming `want` among a decision's candidates.
 pub(super) fn option<L: Layout>(d: &Decision<L>, want: Opt<L>) -> Option<Choice> {
     match &d.candidates {
-        Candidates::Options(_) | Candidates::Catalog(_) => {
+        Candidates::Options(_) | Candidates::Catalog(_) | Candidates::NumberRange(_) => {
             d.candidates.options().position(|o| o == want)
         }
         Candidates::Objects(_) => match want {

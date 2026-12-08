@@ -249,7 +249,7 @@ fn write_tree(
         choices,
         labels,
     );
-    let chosen = &candidates[usize::from(report.choice.0)];
+    let chosen = &candidates[usize::from(report.choice.index())];
     let _ = writeln!(
         out,
         "\nTree ({work} steps, suite seed {seed}, chose {chosen:?})"
@@ -265,8 +265,8 @@ fn write_tree(
         let _ = writeln!(
             out,
             "Paired check of {:?} against {:?}  {pairs} pairs, lead {:+.4}, SE {error}",
-            candidates[usize::from(anchor.search.0)],
-            candidates[usize::from(anchor.greedy.0)],
+            candidates[usize::from(anchor.search.index())],
+            candidates[usize::from(anchor.greedy.index())],
             anchor.lead,
         );
     }
@@ -289,7 +289,7 @@ fn write_tree(
         );
     }
     for ((side, choice), branch) in ["A", "B"].into_iter().zip(choices).zip(report.branches) {
-        let name = &candidates[usize::from(choice.0)];
+        let name = &candidates[usize::from(choice.index())];
         let _ = writeln!(out, "{side} {name:?}  {}", stats(branch.visits));
         for (depth, level) in branch.levels.into_iter().enumerate() {
             for (g, decision) in level.decisions.into_iter().enumerate() {

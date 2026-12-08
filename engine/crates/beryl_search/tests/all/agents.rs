@@ -139,7 +139,10 @@ fn play_seeded(
                 }
                 let i = d.decider.index();
                 let c = agents[i].choose(observe(&s, t, &mut x, d.decider), &d, asked[i].take());
-                assert!(usize::from(c.0) < d.len(), "seed {seed}: {c:?} for {d:?}");
+                assert!(
+                    usize::from(c.index()) < d.len(),
+                    "seed {seed}: {c:?} for {d:?}"
+                );
                 apply(&mut s, t, &mut x, &mut Replay, c);
             }
         }

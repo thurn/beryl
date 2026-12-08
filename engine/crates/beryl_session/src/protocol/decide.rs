@@ -45,7 +45,7 @@ pub(super) fn decision_view<L: Layout>(
                 targets: Vec::new(),
             })
             .collect(),
-        Candidates::Options(_) | Candidates::Catalog(_) => {
+        Candidates::Options(_) | Candidates::Catalog(_) | Candidates::NumberRange(_) => {
             let mut candidates: Vec<_> = d
                 .candidates
                 .options()

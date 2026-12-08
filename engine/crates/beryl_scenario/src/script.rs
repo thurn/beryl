@@ -138,12 +138,15 @@ pub(crate) fn pick<L: Layout>(
                 .and_then(|value| value.card_name(t))
             {
                 Some(card) => Pick::Card { card },
-                None => Pick::Number { n },
+                None => Pick::Number { n: u64::from(n) },
             }
         }
         Opt::Number(n) => {
-            let n = beryl_engine::UnsignedNumber::to_u8_saturating(n);
-            value_name(t, s, d, n).map_or(Pick::Number { n }, |name| Pick::Named { name })
+            let number = beryl_engine::UnsignedNumber::to_u64(n);
+            u8::try_from(number)
+                .ok()
+                .and_then(|small| value_name(t, s, d, small))
+                .map_or(Pick::Number { n: number }, |name| Pick::Named { name })
         }
         Opt::Plan(i) => Pick::Plan {
             i: u16::try_from(Into::<usize>::into(i)).ok()?,

@@ -330,7 +330,7 @@ fn estimates(
             && d.len() > 1
             && let Some(search) = Agent::last_search(&searches[seat])
         {
-            found[seat] = search.means.get(usize::from(c.0)).copied().flatten();
+            found[seat] = search.means.get(usize::from(c.index())).copied().flatten();
         }
         if let [Some(a), Some(b)] = found {
             return Ok(Some([a, b]));

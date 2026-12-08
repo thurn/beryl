@@ -412,6 +412,7 @@ fn a_numbers_steps_send_the_values_beside_it() {
         "Choose X.",
         vec![button(ButtonId::Confirm, "Done", true, true)],
         ShapeBody::Number {
+            range_max: None,
             values: vec![0, 1, 2, 4],
             value: 2,
             detail: Some(Msg::literal("{2}{U}")),
@@ -444,6 +445,7 @@ fn a_number_at_its_highest_value_cannot_step_up() {
         "Choose X.",
         vec![button(ButtonId::Confirm, "Done", true, true)],
         ShapeBody::Number {
+            range_max: None,
             values: vec![0, 1],
             value: 1,
             detail: None,
@@ -457,6 +459,35 @@ fn a_number_at_its_highest_value_cannot_step_up() {
     assert!(frame.resolved[more].state.has(StateBits::DISABLED));
     let at = centre(frame, more);
     assert_eq!(press(&mut client, at), None);
+}
+
+#[test]
+fn a_counter_payment_steps_above_the_candidate_index_limit() {
+    let mut builder = ViewBuilder::sample();
+    builder.script(ScriptBuilder::reset().build());
+    let number = prompt(
+        Purpose::PayAnyCounters,
+        "Choose amount of {E} to pay.",
+        vec![button(ButtonId::Confirm, "Pay 65536", true, true)],
+        ShapeBody::Number {
+            range_max: Some(70_003),
+            values: Vec::new(),
+            value: 65_536,
+            detail: None,
+            symbols: Vec::new(),
+        },
+    );
+    let mut client = client();
+    client.handle(deciding(&builder, number, Vec::new()));
+    let frame = client.frame(0);
+    let more = centre(frame, find(frame, Role::Button, "More"));
+    assert_eq!(
+        press(&mut client, more),
+        Some(Click::Number {
+            n: 65_537,
+            on: None
+        })
+    );
 }
 
 /// "Select Cost" draws each Phyrexian symbol of the cost as a button: a press on one sends
@@ -474,6 +505,7 @@ fn a_phyrexian_symbol_is_a_button_that_sends_its_place_in_the_cost() {
         "Select Cost",
         vec![button(ButtonId::Confirm, "Done", true, true)],
         ShapeBody::Number {
+            range_max: None,
             values: vec![0, 1],
             value: 1,
             detail: None,

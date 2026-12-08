@@ -111,7 +111,7 @@ fn tree_report_counts_the_ordinary_search_visits() {
         );
         let search = ordinary.last_search().unwrap();
         for (branch, choice) in report.branches.into_iter().zip(choices) {
-            let i = usize::from(choice.0);
+            let i = usize::from(choice.index());
             let mut parent = branch.visits.count;
             assert_eq!(parent, u64::from(search.visits[i]));
             let expected = search.rewards[i] / f64::from(search.visits[i]);

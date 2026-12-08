@@ -240,6 +240,11 @@ pub(crate) fn best(d: &Decision, mut score: impl FnMut(Candidate) -> Option<i32>
             .iter()
             .enumerate()
             .for_each(|(i, &opt)| consider(i, Candidate::Option(opt))),
+        Candidates::NumberRange(_) => d
+            .candidates
+            .options()
+            .enumerate()
+            .for_each(|(i, opt)| consider(i, Candidate::Option(opt))),
         Candidates::Catalog(page) => page
             .numbers()
             .enumerate()

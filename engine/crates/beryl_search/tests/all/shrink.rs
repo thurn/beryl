@@ -121,7 +121,7 @@ impl Game {
     /// The game with each choice as the index it took, up to where it stops.
     fn taken(&self, check: Check) -> Game {
         let mut choices = Vec::new();
-        let _ = self.play(check, |_, _, _, c| choices.push(c.0));
+        let _ = self.play(check, |_, _, _, c| choices.push(c.index()));
         Game {
             seed: self.seed,
             deck: self.deck,

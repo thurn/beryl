@@ -77,6 +77,21 @@ impl<L: Layout> Asking<L> {
         Some(Choice(answer.into()))
     }
 
+    /// Reads one range answer. A Small count fits a single record entry.
+    pub fn recorded_number(&mut self) -> Option<Choice> {
+        if size_of::<L::Index>() == 1 {
+            return self
+                .recorded()
+                .map(|choice| Choice::Number(u64::from(choice.index())));
+        }
+        let words = self.record.as_slice().get(self.used..self.used + 4)?;
+        self.used += 4;
+        let number = words.iter().rev().fold(0, |high, &word| {
+            (high << 16) | u64::from(Into::<u16>::into(word))
+        });
+        Some(Choice::Number(number))
+    }
+
     /// Whether a question with no recorded answer stops the run.
     #[inline]
     pub fn is_open(&self) -> bool {

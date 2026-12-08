@@ -30,7 +30,7 @@ pub mod scenarios {
 
     /// The Phyrexian question of the cast: how many of the two symbols are paid with life.
     const fn paying_life_for(symbols: u8) -> Action {
-        ME.answers(DecisionKind::Mode, Pick::Number { n: symbols })
+        ME.answers(DecisionKind::Mode, Pick::Number { n: symbols as u64 })
     }
 
     /// With `lands`, `ME` can cast Dismember on the opposing Djinn, the only creature, which is

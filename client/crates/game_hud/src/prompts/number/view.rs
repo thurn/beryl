@@ -32,6 +32,7 @@ pub(in crate::prompts) fn inline_confirm(prompt: &PromptView) -> Option<&PromptB
 pub(in crate::prompts) fn stepper(prompt: &PromptView, input: &HudIn) -> Option<Controls> {
     let ShapeBody::Number {
         values,
+        range_max,
         value,
         detail,
         symbols,
@@ -47,16 +48,24 @@ pub(in crate::prompts) fn stepper(prompt: &PromptView, input: &HudIn) -> Option<
     let at = values.iter().position(|n| n == value);
     let below = at.and_then(|at| at.checked_sub(1)).map(|at| values[at]);
     let above = at.and_then(|at| values.get(at + 1).copied());
+    let (below, above) = range_max.map_or((below, above), |max| {
+        (
+            value.checked_sub(1),
+            value.checked_add(1).filter(|&next| next <= max),
+        )
+    });
     let span = values
         .first()
         .zip(values.last())
         .map_or(0, |(first, last)| last.saturating_sub(*first));
     let large_steps = match prompt.purpose {
         Purpose::Replicate => true,
-        Purpose::PayAnyCounters => false,
+        Purpose::PayAnyCounters => range_max.is_some(),
         _ => span >= 10,
     };
-    let offset = |n: Option<u64>| n.filter(|n| values.contains(n));
+    let offset = |n: Option<u64>| {
+        n.filter(|n| range_max.map_or_else(|| values.contains(n), |max| *n <= max))
+    };
     let step = |element: Element, to: Option<u64>| {
         let element = element.enabled(to.is_some());
         match to {

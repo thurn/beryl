@@ -1643,6 +1643,9 @@ recordings do not show them.
   the fourth face in the casting chooser puts both Kicker captions and their own
   mana costs under one Cast With heading. On the stack the spell has one Kicker
   marker.
+- **Paying from a large counter balance.** Above 128 counters, the counter
+  payment stepper also offers five-counter steps. The single steps can reach
+  every amount up to the balance.
 - **Paying with permanents.** For crew, the question is "Tap any number of other
   creatures you control with total power {count} or more." Cancel takes back the
   activation. Submit counts the selected creatures' power. Waterbend, convoke

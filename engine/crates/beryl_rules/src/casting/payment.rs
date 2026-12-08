@@ -9,15 +9,16 @@
 //! player pays or declines in the middle of a resolution: mana ([`may_pay`]), life
 //! ([`may_pay_life`]), or the discard of a card ([`may_discard`]).
 
+use crate::fixed::Full;
 use beryl_card::{
     Chosen, Cost, CostAction, CostPart, CounterKind, Effect, LibraryPosition, Measure, Place,
 };
-use beryl_kernel::Number as _;
+use beryl_kernel::{Number as _, UnsignedNumber as _};
 
 use crate::actions::discard;
 use crate::bitboard::Bitboard;
 use crate::card::{Flow, ManaCost, Part, Players, Prompt, Purpose, Stop};
-use crate::decision::{OPTIONS, Opt};
+use crate::decision::{Decision, OPTIONS, Opt};
 use crate::filter::Evaluate;
 use crate::game::{Game, life};
 use crate::ids::Seat;
@@ -159,15 +160,30 @@ pub(crate) fn may_pay_any_counters<L: Layout>(
     if available.is_zero() {
         return Ok(Outcome::NOTHING);
     }
-    let most = u16::try_from(available.to_i64()).unwrap_or(u16::MAX);
-    let prompt = Prompt::pay_any_counters(kind, most);
-    let paid = choices::number(
-        game,
-        resolution,
-        player,
-        super::parts::counter_amounts::<L>(available),
-        prompt,
-    )?;
+    let max = available.to_u64();
+    let paid = if let Ok(most) = u8::try_from(max)
+        && most <= 128
+    {
+        let prompt = Prompt::pay_any_counters(kind, u16::from(most));
+        choices::number(
+            game,
+            resolution,
+            player,
+            (0..=most).map(L::Count::from),
+            prompt,
+        )?
+    } else {
+        let prompt = Prompt::pay_any_counters(kind, 0);
+        let d = Decision::number_range(player, prompt, available);
+        let answer = resolution.answer_range(game, &d)?;
+        let Some(Opt::Number(paid)) = d.candidates.option(answer) else {
+            return Err(Full::here().into());
+        };
+        paid
+    };
+    if paid > game.state.player_counters_of(player, kind) {
+        return Err(Full::here().into());
+    }
     super::parts::pay_player_counter_count(game.state, game.sink, player, kind, paid);
     Ok(Outcome::of_count(Bitboard::EMPTY, paid))
 }

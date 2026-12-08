@@ -89,24 +89,3 @@ pub(crate) fn pay_player_counter_count<L: Layout>(
         });
     }
 }
-
-/// The amounts a player with `available` counters may choose to pay: every number from 0 to
-/// `available` while there are at most [`EVERY_AMOUNT_UP_TO`] of them (more than `Small`'s
-/// option list holds, so `Small` moves to `Large` first). Beyond that, a `Large` game offers
-/// 0 to 32, each power of two below `available`, and `available` itself, so that an
-/// enormous supply does not list every number.
-pub(crate) fn counter_amounts<L: Layout>(available: L::Count) -> impl Iterator<Item = L::Count> {
-    let top = u64::try_from(available.to_i64()).unwrap_or(0);
-    let every = top <= EVERY_AMOUNT_UP_TO;
-    let low = if every { 0..=top } else { 0..=32 };
-    let powers = (6..64)
-        .map(|bit| 1u64 << bit)
-        .take_while(move |&n| !every && n < top);
-    let last = (!every).then_some(top);
-    low.chain(powers)
-        .chain(last)
-        .filter_map(L::Count::try_from_u64)
-}
-
-/// The most counters [`counter_amounts`] lists one by one.
-const EVERY_AMOUNT_UP_TO: u64 = 128;

@@ -264,7 +264,7 @@ fn pool_game(seed: u64, bounds: Bounds) -> Result<Pooled, String> {
                     });
             }
             let c = Choice(u16::try_from(rng.below(d.len() as u64)).expect("a candidate"));
-            choices.push(c.0);
+            choices.push(c.index());
             comparison.apply(&t, c);
             apply(&mut s, &t, &mut x, &mut Replay, c);
         }

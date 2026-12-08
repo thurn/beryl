@@ -40,7 +40,7 @@ pub mod scenarios {
     const FORK: &str = Card::Fork;
 
     const fn mode(n: u8) -> Action {
-        ME.answers(DecisionKind::Mode, Pick::Number { n })
+        ME.answers(DecisionKind::Mode, Pick::Number { n: n as u64 })
     }
 
     const FREE: Action = Action::Cast {

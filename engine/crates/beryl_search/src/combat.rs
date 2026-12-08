@@ -498,7 +498,9 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
     /// What the creature just declared attacks, or blocks, with no plan to follow.
     fn follow_up(&mut self, start: &State<L>, d: &Decision<L>) -> Option<Choice> {
         let candidates: Vec<Opt<L>> = match &d.candidates {
-            Candidates::Options(_) | Candidates::Catalog(_) => d.candidates.options().collect(),
+            Candidates::Options(_) | Candidates::Catalog(_) | Candidates::NumberRange(_) => {
+                d.candidates.options().collect()
+            }
             Candidates::Objects(_) => d.object_candidates().map(Opt::Object).collect(),
         };
         let mut top = (0, i32::MIN);

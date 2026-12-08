@@ -34,7 +34,10 @@ fn moves() -> u64 {
                 Step::Decide(d) => {
                     let i = d.decider.index();
                     let c = agents[i].choose(observe(&s, &t, x, d.decider), &d, asked[i].take());
-                    h = fnv(h, u8::try_from(c.0).expect("a choice of a Small game"));
+                    h = fnv(
+                        h,
+                        u8::try_from(c.index()).expect("a choice of a Small game"),
+                    );
                     apply(&mut s, &t, x, &mut Replay, c);
                 }
             }

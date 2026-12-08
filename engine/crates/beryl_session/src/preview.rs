@@ -116,7 +116,9 @@ fn targets<L: Layout>(s: &State<L>, t: &GameTable, d: &Decision<L>) -> Vec<Vec<T
                             slot: ObjectId(slot.num()),
                         })
                         .collect(),
-                    Candidates::Options(_) | Candidates::Catalog(_) => next
+                    Candidates::Options(_)
+                    | Candidates::Catalog(_)
+                    | Candidates::NumberRange(_) => next
                         .candidates
                         .options()
                         .filter_map(|o| match o {

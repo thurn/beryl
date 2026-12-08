@@ -659,7 +659,7 @@ impl<L: Layout> LongSearch<L> {
         match anchor {
             None => self.rounds(trees, &plan, 1..=ROUNDS, Stop::Settled),
             Some(g) => {
-                let g = usize::from(g.0);
+                let g = usize::from(g.index());
                 let cede = self.settings.family.options.cede;
                 let stop = if cede { Stop::Ceded(g) } else { Stop::Settled };
                 self.rounds(trees, &plan, 1..=FREE_ROUNDS, stop);
@@ -729,7 +729,7 @@ impl<L: Layout> LongSearch<L> {
         let credit = vec![0; trees.len()];
         let start: Vec<(u64, u64)> = trees.iter().map(|t| (t.work, t.iterations)).collect();
         for tree in &mut trees {
-            tree.allowed = Some([usize::from(a.0), usize::from(b.0)]);
+            tree.allowed = Some([usize::from(a.index()), usize::from(b.index())]);
         }
         let plan = Plan {
             shares: &shares,
@@ -856,7 +856,7 @@ fn check<L: Layout>(trees: &[Tree<L>], search: Choice, default: Choice) -> Ancho
         .iter()
         .filter_map(|tree| {
             let mean = |c: Choice| {
-                let n = tree.child(tree.root, tree.root_keys[usize::from(c.0)])?;
+                let n = tree.child(tree.root, tree.root_keys[usize::from(c.index())])?;
                 let n = &tree.nodes[n as usize];
                 (n.visits > 0).then(|| n.reward / f64::from(n.visits))
             };
@@ -1352,7 +1352,7 @@ impl<L: Layout> Tree<L> {
 
     /// Whether the root's child for `c` has children of its own, so it can root a search.
     fn expanded(&self, c: Choice) -> bool {
-        self.child(self.root, self.root_keys[usize::from(c.0)])
+        self.child(self.root, self.root_keys[usize::from(c.index())])
             .is_some_and(|n| self.nodes[n as usize].first != NONE)
     }
 
@@ -1364,7 +1364,7 @@ impl<L: Layout> Tree<L> {
         obs: Observation<'_, L>,
         d: &Decision<L>,
     ) -> bool {
-        let Some(child) = self.child(self.root, self.root_keys[usize::from(c.0)]) else {
+        let Some(child) = self.child(self.root, self.root_keys[usize::from(c.index())]) else {
             return false;
         };
         if self.resample {
@@ -1496,10 +1496,10 @@ impl<L: Layout> Tree<L> {
                     &mut plans[d.decider.index()],
                 )
                 .choose(&s, &d);
-                (self.only(node, keys[usize::from(c.0)], d.decider), c)
+                (self.only(node, keys[usize::from(c.index())], d.decider), c)
             } else if policy_only {
                 let c = policy.choose(t, Observation::new(&s, d.decider), &d);
-                (self.only(node, keys[usize::from(c.0)], d.decider), c)
+                (self.only(node, keys[usize::from(c.index())], d.decider), c)
             } else {
                 self.select(node, &keys, d.decider, |x| {
                     policy.scores(t, observe(&s, t, x, d.decider), &d)
@@ -1903,7 +1903,7 @@ fn keys<L: Layout>(
                 0u8.hash(&mut h);
                 named(d.candidates.object(c).expect("an object"), false).hash(&mut h);
             }
-            Candidates::Options(_) | Candidates::Catalog(_) => {
+            Candidates::Options(_) | Candidates::Catalog(_) | Candidates::NumberRange(_) => {
                 let opt = d.candidates.option(c).expect("an option");
                 1u8.hash(&mut h);
                 match names_slot(opt) {

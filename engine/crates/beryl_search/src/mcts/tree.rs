@@ -91,7 +91,7 @@ impl<L: Layout> Tree<L> {
 
     /// Whether the root's child for `c` has children of its own, so it can root a search.
     pub(super) fn expanded(&self, c: Choice) -> bool {
-        self.children()[usize::from(c.0)].children > 0
+        self.children()[usize::from(c.index())].children > 0
     }
 
     pub(super) fn grow(&mut self, t: &GameTable, policy: &RolloutPolicy, iterations: u32) {
@@ -115,7 +115,7 @@ impl<L: Layout> Tree<L> {
         obs: Observation<'_, L>,
         d: &Decision<L>,
     ) -> bool {
-        let child = self.nodes[self.root as usize].first + u32::from(c.0);
+        let child = self.nodes[self.root as usize].first + u32::from(c.index());
         let Some(s) = advance_fixed_world(&self.state, t, &mut self.x, c, obs, d) else {
             return false;
         };

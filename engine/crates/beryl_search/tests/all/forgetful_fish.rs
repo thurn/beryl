@@ -98,7 +98,7 @@ fn legal_game(t: &GameTable, mut agents: [Box<dyn GameAgent + Send>; 2], seed: u
                 s.check_invariants(t).unwrap_or_else(|v| panic!("{v:?}"));
                 let i = d.decider.index();
                 let c = agents[i].choose(observe(&s, t, &mut x, d.decider), &d, asked[i].take());
-                assert!(usize::from(c.0) < d.len(), "{c:?} for {d:?}");
+                assert!(usize::from(c.index()) < d.len(), "{c:?} for {d:?}");
                 apply(&mut s, t, &mut x, &mut Replay, c);
             }
         }
@@ -116,10 +116,10 @@ fn answers(live: &mut Live, next: Action) -> (Decision<Small>, Choice) {
     for (i, agent) in AGENTS.iter().enumerate() {
         let mut agent = cheap(t, agent.name, agent.new, i as u64);
         let c = agent.choose(observe(s, t, &mut x, d.decider), &d, AgentDecision(0));
-        assert!(usize::from(c.0) < d.len(), "{c:?} for {d:?}");
+        assert!(usize::from(c.index()) < d.len(), "{c:?} for {d:?}");
     }
     let c = RolloutPolicy::new(t).choose(t, observe(s, t, &mut x, d.decider), &d);
-    assert!(usize::from(c.0) < d.len(), "{c:?} for {d:?}");
+    assert!(usize::from(c.index()) < d.len(), "{c:?} for {d:?}");
     (d, c)
 }
 

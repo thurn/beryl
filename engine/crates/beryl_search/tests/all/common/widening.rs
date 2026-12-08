@@ -212,9 +212,9 @@ fn watched<L: Layout>(s: &State<L>, t: &GameTable, watch: &mut Option<Watch<'_>>
 /// Fails game `seed` if `choice` is not one of decision `d`'s candidates.
 fn legal<L: Layout>(d: &Decision<L>, choice: Choice, seed: u64) {
     assert!(
-        usize::from(choice.0) < d.len(),
+        usize::from(choice.index()) < d.len(),
         "seed {seed}: choice {} of a decision with {} candidates: {d:?}",
-        choice.0,
+        choice.index(),
         d.len()
     );
 }

@@ -269,7 +269,7 @@ fn choose_destination<L: Layout>(
         options,
         Prompt::new(Purpose::Replace),
     );
-    let Choice(index) = answer(s, sink, &decision)?;
+    let index = answer(s, sink, &decision)?.index();
     Ok(destinations.as_slice()[usize::from(index)].expect("a chosen replacement"))
 }
 

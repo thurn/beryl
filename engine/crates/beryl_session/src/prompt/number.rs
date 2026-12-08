@@ -33,6 +33,8 @@ use crate::script::{Mark, Subject};
 #[derive(Clone, Debug)]
 pub(crate) struct Number {
     purpose: Purpose,
+    /// Current value and inclusive maximum for a contiguous range.
+    range: Option<(u64, u64)>,
     /// The numbers offered, ascending.
     values: Vec<Value>,
     /// The one set, by its place among `values`.
@@ -80,8 +82,16 @@ impl Number {
             .collect();
         values.sort_by_key(|value| value.n);
         let phyrexian = purpose == Purpose::PhyrexianCost;
-        let mut number = (!values.is_empty()).then(|| Number {
+        let range = match decision.prompt.body {
+            ShapeBody::Number {
+                range_max: Some(max),
+                ..
+            } => Some((0, max)),
+            _ => None,
+        };
+        let mut number = (range.is_some() || !values.is_empty()).then(|| Number {
             purpose,
+            range,
             values,
             at: 0,
             confirm: decision.prompt.words.confirm.clone(),
@@ -93,7 +103,9 @@ impl Number {
                 Vec::new()
             },
         })?;
-        number.pay_first_with_life(number.values[0].n);
+        if let Some(value) = number.values.first() {
+            number.pay_first_with_life(value.n);
+        }
         Some(number)
     }
 
@@ -123,6 +135,18 @@ impl Number {
     }
 
     pub(crate) fn click(&mut self, click: Click) -> Clicked {
+        if let Some((value, max)) = &mut self.range {
+            return match click {
+                Click::Number { n, on: None } if n <= *max && n != *value => {
+                    *value = n;
+                    Clicked::Changed
+                }
+                Click::Button {
+                    button: ButtonId::Confirm,
+                } => Clicked::Answers(Run::new(self.purpose, [Step::Number(*value)]).continuing()),
+                _ => Clicked::Same,
+            };
+        }
         match click {
             Click::Number { n, on: None } => {
                 match self.values.iter().position(|value| value.n == n) {
@@ -154,7 +178,18 @@ impl Number {
     }
 
     pub(crate) fn show(&self, view: &mut PromptView) {
-        let value = &self.values[self.at];
+        let range_value;
+        let value = if let Some((n, _)) = self.range {
+            range_value = Value {
+                n,
+                index: 0,
+                detail: None,
+                taps: Vec::new(),
+            };
+            &range_value
+        } else {
+            &self.values[self.at]
+        };
         let marked = if self.purpose == Purpose::CombatDamage {
             &view.about
         } else {
@@ -195,7 +230,12 @@ impl Number {
                 .push(labelled(ButtonId::Cancel, cancel.clone(), true, false));
         }
         view.body = ShapeBody::Number {
-            values: self.values.iter().map(|value| value.n).collect(),
+            values: if self.range.is_some() {
+                Vec::new()
+            } else {
+                self.values.iter().map(|value| value.n).collect()
+            },
+            range_max: self.range.map(|(_, max)| max),
             value: value.n,
             detail: value.detail.clone().map(Msg::Literal),
             symbols: (self.symbols.iter().enumerate())

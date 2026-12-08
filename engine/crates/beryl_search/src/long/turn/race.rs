@@ -21,13 +21,16 @@ pub(super) fn best(
     means: &[Option<f64>],
     default: Choice,
 ) -> Choice {
-    let raced = rewards[usize::from(default.0)].len();
+    let raced = rewards[usize::from(default.index())].len();
     roots
         .iter()
         .copied()
-        .filter(|c| means[usize::from(c.0)].is_some() && rewards[usize::from(c.0)].len() == raced)
+        .filter(|c| {
+            means[usize::from(c.index())].is_some()
+                && rewards[usize::from(c.index())].len() == raced
+        })
         .reduce(|a, b| {
-            if means[usize::from(a.0)] >= means[usize::from(b.0)] {
+            if means[usize::from(a.index())] >= means[usize::from(b.index())] {
                 a
             } else {
                 b
@@ -43,7 +46,7 @@ pub(super) fn best(
 /// Every root in `racing` was scored in every world so far with that world's seed, so the
 /// rewards pair up world by world.
 pub(super) fn race_out(racing: &mut Vec<Choice>, rewards: &[Vec<f64>], default: Choice) -> u64 {
-    let scores = |c: Choice| &rewards[usize::from(c.0)];
+    let scores = |c: Choice| &rewards[usize::from(c.index())];
     let mean = |c: Choice| scores(c).iter().sum::<f64>() / scores(c).len() as f64;
     let Some(leader) = racing
         .iter()

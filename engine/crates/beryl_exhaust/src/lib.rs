@@ -227,7 +227,7 @@ pub fn exhaust_position<L: Layout>(
             let lines = path_lines(t, root, first, &search.path).0;
             Err(Box::new(PositionFound {
                 why,
-                choices: search.full.iter().map(|c| c.0).collect(),
+                choices: search.full.iter().map(|c| c.index()).collect(),
                 text: lines.join("\n"),
             }))
         }
@@ -403,7 +403,7 @@ fn path_lines<L: Layout>(
                 lines.push(format!(
                     "        // not scriptable: {}, choice {}",
                     describe(t, &s, &d),
-                    c.0
+                    c.index()
                 ));
                 actions = None;
             }

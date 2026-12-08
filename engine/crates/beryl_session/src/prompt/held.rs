@@ -377,6 +377,8 @@ pub struct Run {
 pub(crate) enum Step {
     /// The candidate at this index of the decision that is open when the run begins.
     Index(u16),
+    /// The exact answer to a contiguous numeric range.
+    Number(u64),
     /// One answer to a pick of this part.
     One(Part, Want),
     /// Each of these as a pick of this part, in whatever order the engine offers them.
@@ -520,6 +522,11 @@ impl Run {
             *self = *waiting;
             return self.answer(s, d);
         }
+        if let Some(Step::Number(n)) = self.steps.front() {
+            let choice = Choice::Number(*n);
+            self.steps.pop_front();
+            return d.candidates.option(choice).map(|_| choice);
+        }
         let options = options(d);
         while let Some(step) = self.steps.front_mut() {
             let found = step.answer(s, d, &options);
@@ -538,7 +545,9 @@ impl Run {
 pub(crate) fn options<L: Layout>(d: &Decision<L>) -> Vec<Opt<L>> {
     match &d.candidates {
         Candidates::Objects(_) => d.object_candidates().map(Opt::Object).collect(),
-        Candidates::Options(_) | Candidates::Catalog(_) => d.candidates.options().collect(),
+        Candidates::Options(_) | Candidates::Catalog(_) | Candidates::NumberRange(_) => {
+            d.candidates.options().collect()
+        }
     }
 }
 
@@ -553,6 +562,7 @@ impl Step {
     ) -> Option<usize> {
         let position = |wanted: Opt<L>| options.iter().position(|&o| o == wanted);
         match self {
+            Step::Number(_) => None,
             Step::Index(i) => Some(usize::from(*i)).filter(|&i| i < options.len()),
             Step::One(part, _) | Step::Among(part, _) | Step::InTurn(part, _)
                 if *part != d.prompt.part =>
@@ -604,7 +614,7 @@ impl Step {
     /// Whether the step has no pick left to make.
     fn is_spent(&self) -> bool {
         match self {
-            Step::Index(_) | Step::One(..) => true,
+            Step::Number(_) | Step::Index(_) | Step::One(..) => true,
             Step::Among(_, wanted) => wanted.is_empty(),
             Step::InTurn(_, wanted) => wanted.is_empty(),
             Step::Aimed(aims) => aims.is_spent(),

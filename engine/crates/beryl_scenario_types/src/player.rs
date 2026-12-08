@@ -159,14 +159,14 @@ impl Player {
 
     /// Chooses how many targets.
     pub const fn target_count(self, n: u8) -> Action {
-        self.answers(DecisionKind::TargetCount, Pick::Number { n })
+        self.answers(DecisionKind::TargetCount, Pick::Number { n: n as u64 })
     }
 
     /// Chooses one color, as "the color of your choice" asks. The engine offers the colors as
     /// numbers in the order of [`Colors::EACH`], white first.
     pub const fn chooses_color(self, color: Colors) -> Action {
         let n = color.0.trailing_zeros() as u8;
-        self.answers(DecisionKind::ChooseObject, Pick::Number { n })
+        self.answers(DecisionKind::ChooseObject, Pick::Number { n: n as u64 })
     }
 
     /// Chooses a color word or a basic land type, as a text-changing effect asks first for the
@@ -175,7 +175,9 @@ impl Player {
     pub const fn chooses_word(self, word: TextWord) -> Action {
         self.answers(
             DecisionKind::ChooseObject,
-            Pick::Number { n: word.number() },
+            Pick::Number {
+                n: word.number() as u64,
+            },
         )
     }
 
@@ -187,7 +189,10 @@ impl Player {
     /// Chooses a card name no card of the game has: "another card", the last candidate,
     /// numbered 255.
     pub const fn names_another_card(self) -> Action {
-        self.answers(DecisionKind::ChooseObject, Pick::Number { n: u8::MAX })
+        self.answers(
+            DecisionKind::ChooseObject,
+            Pick::Number { n: u8::MAX as u64 },
+        )
     }
 
     /// Chooses the value named `name`, as "choose a creature type" asks: "Human", or
@@ -198,7 +203,7 @@ impl Player {
 
     /// Chooses the value of X.
     pub const fn x(self, n: u8) -> Action {
-        self.answers(DecisionKind::X, Pick::Number { n })
+        self.answers(DecisionKind::X, Pick::Number { n: n as u64 })
     }
 
     /// Declares the creature named `card` as an attacker.

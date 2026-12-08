@@ -4,7 +4,7 @@
 use beryl_engine::state::CounterKind;
 use beryl_engine::{DecisionKind, Zone};
 use beryl_scenario::{Action, Assertion, P0, P1, Permanent, Pick, Scenario};
-use beryl_scenario_types::{ME, Resolve, THEM};
+use beryl_scenario_types::{Counters, ME, Resolve, THEM};
 
 use crate::{names, props};
 
@@ -45,11 +45,8 @@ pub const SCENARIOS: &[Scenario] = &[Scenario::new("A player who may choose a ca
 /// instructs a player to choose “any number,” that player may choose any positive number or
 /// zero." What follows reads the amount paid: Wrath of the Skies with X = 3 and 2 of the 3
 /// energy paid destroys the mana value 0 and 2 permanents and keeps the mana value 3 one.
-pub const PAY_ANY_COUNTERS: &[Scenario] =
-    &[
-        Scenario::new(
-            "Wrath of the Skies pays part of its energy and sweeps up to that mana value",
-        )
+pub const PAY_ANY_COUNTERS: &[Scenario] = &[
+    Scenario::new("Wrath of the Skies pays part of its energy and sweeps up to that mana value")
         .hand(P0, &[names::WRATH_OF_THE_SKIES])
         .permanents(P0, &[Permanent::new(names::PLAINS); 5])
         .battlefield(
@@ -66,4 +63,23 @@ pub const PAY_ANY_COUNTERS: &[Scenario] =
             THEM.controls(names::GRIZZLY_BEARS, 0),
             THEM.controls(names::HIRED_BLADE, 1),
         ]),
-    ];
+    Scenario::new("Wrath of the Skies can pay 33 of 129 energy")
+        .hand(P0, &[names::WRATH_OF_THE_SKIES])
+        .permanents(P0, &[Permanent::new(names::PLAINS); 3])
+        .player_counters(
+            P0,
+            &[Counters {
+                kind: CounterKind::Energy,
+                count: 128,
+            }],
+        )
+        .battlefield(P1, &[names::GRIZZLY_BEARS])
+        .actions(&[
+            ME.casts(names::WRATH_OF_THE_SKIES),
+            ME.answers(DecisionKind::X, Pick::Number { n: 1 }),
+            Resolve,
+            ME.answers(DecisionKind::Mode, Pick::Number { n: 33 }),
+            ME.player_counters(CounterKind::Energy, 96),
+            THEM.controls(names::GRIZZLY_BEARS, 0),
+        ]),
+];

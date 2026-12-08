@@ -47,7 +47,7 @@ pub mod scenarios {
     const SCION: &str = "Eldrazi Scion Token";
 
     const fn mode(n: u8) -> Action {
-        ME.answers(DecisionKind::Mode, Pick::Number { n })
+        ME.answers(DecisionKind::Mode, Pick::Number { n: n as u64 })
     }
 
     pub const SCENARIOS: &[Scenario] = &[

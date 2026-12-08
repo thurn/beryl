@@ -113,7 +113,7 @@ pub fn agreement(
                 );
                 let visits = search.last_search().map_or(0.0, |s| {
                     let total: u32 = s.visits.iter().sum();
-                    f64::from(s.visits[usize::from(c.0)]) / f64::from(total.max(1))
+                    f64::from(s.visits[usize::from(c.index())]) / f64::from(total.max(1))
                 });
                 (c, visits)
             });
@@ -125,8 +125,8 @@ pub fn agreement(
                 "{} {}: {} {}",
                 if decided { "decided" } else { "contested" },
                 p.decision.len(),
-                picks[0].0.0,
-                picks[1].0.0
+                picks[0].0.index(),
+                picks[1].0.index()
             );
         }
         let m = chosen.len().max(1) as f64;

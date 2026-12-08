@@ -115,8 +115,8 @@ fn search<L: Layout>(
     search.report.proposal_work = search.spent();
 
     let mut rewards = vec![Vec::new(); d.len()];
-    if learned[usize::from(default.0)].is_some() {
-        roots.retain(|c| learned[usize::from(c.0)].is_some());
+    if learned[usize::from(default.index())].is_some() {
+        roots.retain(|c| learned[usize::from(c.index())].is_some());
         if roots.len() > 1 {
             search.score_worlds(
                 agent,
@@ -134,11 +134,11 @@ fn search<L: Layout>(
     let mean = |xs: &Vec<f64>| (!xs.is_empty()).then(|| xs.iter().sum::<f64>() / xs.len() as f64);
     let means: Vec<_> = rewards.iter().map(mean).collect();
     let best = best(&roots, &rewards, &means, default);
-    let comparable = rewards[usize::from(default.0)].len() >= usize::from(MIN_SCORING_WORLDS);
+    let comparable = rewards[usize::from(default.index())].len() >= usize::from(MIN_SCORING_WORLDS);
     let anchor = (comparable && guarded(best)).then(|| {
-        let leads: Vec<_> = rewards[usize::from(best.0)]
+        let leads: Vec<_> = rewards[usize::from(best.index())]
             .iter()
-            .zip(&rewards[usize::from(default.0)])
+            .zip(&rewards[usize::from(default.index())])
             .map(|(best, base)| best - base)
             .collect();
         let (lead, error) = mean_and_error(&leads);
@@ -300,7 +300,7 @@ impl<L: Layout> TurnSearch<'_, L> {
             }
             let world = self.deal(obs, sight, rng);
             for &first in roots {
-                let i = usize::from(first.0);
+                let i = usize::from(first.index());
                 let cap = limit.min(self.spent() + allowance);
                 let prefer_reserve = d.candidates.option(first) == Some(Opt::Pass);
                 if wide_roots[i] {
@@ -663,7 +663,7 @@ impl<L: Layout> TurnSearch<'_, L> {
                 return false;
             };
             if let Some((obs, actions, Some(scores))) = seen {
-                let i = usize::from(choice.0);
+                let i = usize::from(choice.index());
                 let best = scores.iter().copied().flatten().max().unwrap_or(0);
                 line.regret += scores[i].map_or(10_000, |s| i64::from(best) - i64::from(s));
                 line.path.push((obs, actions[i]));
@@ -731,7 +731,7 @@ impl<L: Layout> TurnSearch<'_, L> {
             let seed = rng.next_u64();
             let mut round = Vec::with_capacity(racing.len());
             for &first in &racing {
-                let i = usize::from(first.0);
+                let i = usize::from(first.index());
                 let reward = if wide_roots[i] {
                     self.score_wide(&world, first, learned[i].as_ref(), None, leaf, seed, limit)
                 } else {

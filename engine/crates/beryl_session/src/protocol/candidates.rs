@@ -63,7 +63,7 @@ pub(crate) fn candidate_labels<L: Layout>(
         Candidates::Objects(_) => (d.object_candidates())
             .map(|slot| card_label(name(t, obs, slot)))
             .collect(),
-        Candidates::Options(_) | Candidates::Catalog(_) => d
+        Candidates::Options(_) | Candidates::Catalog(_) | Candidates::NumberRange(_) => d
             .candidates
             .options()
             .map(|o| {

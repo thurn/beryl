@@ -19,7 +19,7 @@ use beryl_card::definition::Shape;
 use crate::card::{Ability, AbilityKind, CastingOption, Face, FaceIx, Stop};
 use crate::casting;
 use crate::chance;
-use crate::decision::{Answers, Choice, Decision, Outcome, StallReason};
+use crate::decision::{Answers, Choice, Decision, Opt, Outcome, StallReason};
 use crate::fixed::Full;
 use crate::game::Game;
 use crate::ids::Seat;
@@ -225,7 +225,7 @@ fn resolve_on_copy<L: Layout>(
         }
         if inline {
             match answer_inline(s, spare, a, &question) {
-                Some(c) => record.push(recorded(&question, c, hidden))?,
+                Some(c) => record_choice(&mut record, &question, c, hidden)?,
                 None => return Ok(()),
             }
             continue;
@@ -247,7 +247,7 @@ pub(crate) fn answer_inline<L: Layout>(
     paused: &State<L>,
     a: &mut dyn Answers<L>,
     question: &Decision<L>,
-) -> Option<L::Index> {
+) -> Option<Choice> {
     if s.budgets().decisions >= s.profile().limits.decisions_per_turn {
         s.end_game(Outcome::Stalled(StallReason::DecisionsPerTurn));
         return None;
@@ -264,7 +264,41 @@ pub(crate) fn answer_inline<L: Layout>(
         a.answer(Observation::paused(paused, s, question.player), question)
     };
     debug_assert!(c.is_some(), "an inline answer source declined to answer");
-    Some(index::<L>(usize::from(c.unwrap_or(Choice(0)).0)))
+    Some(c.unwrap_or(Choice(0)))
+}
+
+/// Appends the answer in the representation its question uses.
+pub(crate) fn record_choice<L: Layout>(
+    record: &mut L::Queue<L::Index, 32>,
+    question: &Decision<L>,
+    choice: Choice,
+    hidden: bool,
+) -> Result<(), Full> {
+    if matches!(
+        question.candidates,
+        crate::decision::Candidates::NumberRange(_)
+    ) {
+        let Some(Opt::Number(number)) = question.candidates.option(choice) else {
+            return Err(Full::here());
+        };
+        let number = crate::layout::UnsignedNumber::to_u64(number);
+        if size_of::<L::Index>() == 1 {
+            return record.push(index::<L>(
+                usize::try_from(number).map_err(|_| Full::here())?,
+            ));
+        }
+        for shift in [0, 16, 32, 48] {
+            let word = u16::try_from((number >> shift) & u64::from(u16::MAX))
+                .expect("the mask leaves one word");
+            record.push(index::<L>(usize::from(word)))?;
+        }
+        return Ok(());
+    }
+    record.push(recorded(
+        question,
+        index::<L>(usize::from(choice.index())),
+        hidden,
+    ))
 }
 
 /// The record's entry for the answer at index `c` to `question`: the index itself, or for a

@@ -10,7 +10,7 @@ use crate::decision::{Answers, Choice, Decision, DecisionKind, Opt, Outcome, Sta
 use crate::fixed::Full;
 use crate::game::start;
 use crate::ids::Seat;
-use crate::layout::{Layout, Queue};
+use crate::layout::Layout;
 use crate::observation::Observation;
 use crate::profile::{self, Stops};
 use crate::replacement::event::{Cause, Sink, StackIx, Tagged};
@@ -411,7 +411,7 @@ pub fn apply<L: Layout>(
     assert_sound(s, t, x);
     match decision(s, t, &mut x.events) {
         Ok(d) => {
-            debug_assert!(usize::from(c.0) < d.len(), "choice out of range");
+            debug_assert!(d.accepts(c), "choice out of range");
             stall_if_full(perform(s, t, x, a, &d, c), s, x);
         }
         Err(full) => stall_full(s, x, full),
@@ -442,7 +442,7 @@ pub fn apply_decided<L: Layout>(
         x.events.work = work;
         debug_assert_eq!(built.as_ref(), Ok(d), "a decision other than the open one");
     }
-    debug_assert!(usize::from(c.0) < d.len(), "choice out of range");
+    debug_assert!(d.accepts(c), "choice out of range");
     stall_if_full(perform(s, t, x, a, d, c), s, x);
     x.settle_counts();
 }
@@ -640,9 +640,7 @@ fn perform<L: Layout>(
     if t.can(crate::table::Capability::ManaReplacementOrder) {
         if let Pending::ManaAction(action) = s.pending() {
             let mut action = action.clone();
-            action
-                .record
-                .push(crate::layout::index::<L>(usize::from(c.0)))?;
+            crate::stack::resolve::record_choice(&mut action.record, d, c, false)?;
             return mana_action::perform(s, t, x, a, action);
         }
         if s.has_mana_changes()

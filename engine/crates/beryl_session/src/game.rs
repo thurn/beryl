@@ -552,13 +552,17 @@ impl Game {
         .map(SearchView::of);
         let turn = self.board.turn();
         let (ms, wall_ms) = ai::times(started);
+        let (candidates, chosen) = match c {
+            Choice::Index(index) => (candidates, index),
+            Choice::Number(n) => (vec![n.to_string()], 0),
+        };
         let m = AgentMove {
             log: self.replay.log.len(),
             turn: turn.number(),
             step: turn.step().into(),
             kind,
             candidates,
-            chosen: c.0,
+            chosen,
             ms,
             wall_ms,
             search,
@@ -566,7 +570,7 @@ impl Game {
         journal::debug(
             "ai",
             m.candidates
-                .get(usize::from(c.0))
+                .get(usize::from(chosen))
                 .cloned()
                 .unwrap_or_default(),
             json!({
@@ -651,25 +655,26 @@ impl Game {
         else {
             return false;
         };
-        let c = match &open {
+        let choice = match &open {
             Open::Decision(d) => on_board!(&mut self.board, b => {
                 let d = without_floating(d.relayout());
                 // These confirmations are for the human. A stand-in has only the one
                 // ordinary payment choice and is not asked.
                 if d.prompt.purpose == Purpose::Waterbend && d.len() == 1 {
-                    0
+                    Choice(0)
                 } else {
                     crate::fault::before_decision();
                     let obs = observe(&b.state, &self.table, &mut b.scratch, self.human);
-                    stand_in.choose(obs, &d, self.stand_in_next.take()).0
+                    stand_in.choose(obs, &d, self.stand_in_next.take())
                 }
             }),
-            Open::Halt => 0,
+            Open::Halt => Choice(0),
         };
-        let answer = OpenDecision::new(id, &open, false, false)
-            .answer(id, CandidateIndex(c))
-            .expect("an agent chooses a candidate");
-        self.choose(answer);
+        self.choose(Answer {
+            id,
+            choice,
+            continuation: false,
+        });
         true
     }
 

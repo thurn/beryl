@@ -453,6 +453,7 @@ impl<L: Layout> Relayout for Candidates<L> {
             &Candidates::Objects(b) => Candidates::Objects(bits(b)),
             Candidates::Options(o) => Candidates::Options(queue(o.as_slice(), Opt::relayout)),
             &Candidates::Catalog(page) => Candidates::Catalog(page),
+            &Candidates::NumberRange(max) => Candidates::NumberRange(number(max)),
         }
     }
 }

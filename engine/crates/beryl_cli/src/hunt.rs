@@ -449,8 +449,8 @@ fn proposals(
     ] {
         if proposal != chosen {
             reasons.push(name.to_owned());
-            if !alternatives.contains(&proposal.0) {
-                alternatives.push(proposal.0);
+            if !alternatives.contains(&proposal.index()) {
+                alternatives.push(proposal.index());
             }
         }
     }
@@ -462,10 +462,10 @@ fn proposals(
             .filter_map(|(i, m)| m.map(|v| (i as u16, v)))
             .max_by(|a, b| a.1.total_cmp(&b.1));
         if let Some((best, value)) = best
-            && best != chosen.0
+            && best != chosen.index()
             && search
                 .means
-                .get(usize::from(chosen.0))
+                .get(usize::from(chosen.index()))
                 .copied()
                 .flatten()
                 .is_some_and(|v| value > v + 0.01)
@@ -536,7 +536,7 @@ fn collect(
                 reasons.push("random audit".into());
                 // Uniform alternative excluding the chosen move, explicitly not a recommendation.
                 let a = (rng.next_u64() % (d.len() - 1) as u64) as u16;
-                alternatives.push(if a >= chosen.0 { a + 1 } else { a });
+                alternatives.push(if a >= chosen.index() { a + 1 } else { a });
             }
             let mut context = Transcript::new(["champion", "champion"]);
             context.decision(t, &state, &d, chosen, &[]);
@@ -555,7 +555,7 @@ fn collect(
                     reasons,
                     history: history.clone(),
                     labels: labels(t, &state, &d),
-                    chosen: chosen.0,
+                    chosen: chosen.index(),
                     alternatives,
                     visits: search.map_or_else(Vec::new, |s| s.visits.clone()),
                     means: search.map_or_else(Vec::new, |s| s.means.clone()),

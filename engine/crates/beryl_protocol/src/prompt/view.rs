@@ -331,9 +331,11 @@ pub enum ShapeBody {
         /// question sends no card anywhere.
         places: Option<[PlaceName; 2]>,
     },
-    /// A number among `values`, ascending.
+    /// A number among `values`, ascending, or from zero through `range_max`.
     Number {
         values: Vec<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        range_max: Option<u64>,
         value: u64,
         /// What the value means, where it means more than itself: the total cost an X makes.
         detail: Option<Msg>,

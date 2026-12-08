@@ -269,13 +269,15 @@ fn searched_game(t: &GameTable, seed: u64, from_end: usize) -> (Vec<Asked>, Vec<
 fn named(d: &Decision, c: Choice) -> Option<Slot> {
     match d.candidates {
         Candidates::Objects(_) => d.candidates.object(c),
-        Candidates::Options(_) | Candidates::Catalog(_) => match d.candidates.option(c)? {
-            Opt::Cast { slot, .. }
-            | Opt::PlayLand(slot)
-            | Opt::Activate { slot, .. }
-            | Opt::Object(slot) => Some(slot),
-            _ => None,
-        },
+        Candidates::Options(_) | Candidates::Catalog(_) | Candidates::NumberRange(_) => {
+            match d.candidates.option(c)? {
+                Opt::Cast { slot, .. }
+                | Opt::PlayLand(slot)
+                | Opt::Activate { slot, .. }
+                | Opt::Object(slot) => Some(slot),
+                _ => None,
+            }
+        }
     }
 }
 

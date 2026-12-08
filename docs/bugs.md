@@ -6,6 +6,12 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A player with 129 energy could not pay 33.** Variable counter payments
+  sampled larger balances and truncated the maximum. The decision carries the
+  whole range and the resolution checks the amount against the current balance.
+  Rules tests exercise the boundary and full-width balances, and the Wrath of
+  the Skies scenario verifies that spending 33 of 129 leaves 96 energy.
+
 - **Veil of Summer could not express both of its temporary game rules.** The
   card table gave each ability only one rule number. It now numbers each rule
   the ability can start. Veil's scenarios check that opposing counterspells and

@@ -646,7 +646,7 @@ impl Pick<'_, '_> {
     fn fixed<L: Layout>(&mut self, d: &Decision<L>, choice: Choice) -> Choice {
         if let Pick::Scores(scores) = self {
             for i in 0..d.len() {
-                scores.push(Some(i32::from(i == usize::from(choice.0))));
+                scores.push(Some(i32::from(i == usize::from(choice.index()))));
             }
         }
         choice
@@ -735,6 +735,11 @@ fn for_each<L: Layout>(d: &Decision<L>, mut f: impl FnMut(usize, Candidate<L>)) 
             .iter()
             .enumerate()
             .for_each(|(i, &opt)| f(i, Candidate::Option(opt))),
+        Candidates::NumberRange(_) => d
+            .candidates
+            .options()
+            .enumerate()
+            .for_each(|(i, opt)| f(i, Candidate::Option(opt))),
         Candidates::Catalog(p) => p
             .numbers()
             .enumerate()

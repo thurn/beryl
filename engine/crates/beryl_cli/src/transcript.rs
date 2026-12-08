@@ -31,7 +31,7 @@ pub fn labels(t: &GameTable, s: &State, d: &Decision) -> Vec<String> {
         Candidates::Objects(_) => (d.object_candidates())
             .map(|slot| candidate(t, s, slot))
             .collect(),
-        Candidates::Options(_) | Candidates::Catalog(_) => {
+        Candidates::Options(_) | Candidates::Catalog(_) | Candidates::NumberRange(_) => {
             d.candidates.options().map(|o| option(t, s, o)).collect()
         }
     }
@@ -39,10 +39,9 @@ pub fn labels(t: &GameTable, s: &State, d: &Decision) -> Vec<String> {
 
 /// The same label for just the chosen candidate.
 pub fn label(t: &GameTable, s: &State, d: &Decision, c: Choice) -> String {
-    let index = usize::from(c.0);
     match &d.candidates {
-        Candidates::Objects(_) => candidate(t, s, d.object_candidates().nth(index).unwrap()),
-        Candidates::Options(_) | Candidates::Catalog(_) => {
+        Candidates::Objects(_) => candidate(t, s, d.candidates.object(c).unwrap()),
+        Candidates::Options(_) | Candidates::Catalog(_) | Candidates::NumberRange(_) => {
             option(t, s, d.candidates.option(c).unwrap())
         }
     }
@@ -95,16 +94,17 @@ impl Transcript {
         }
         self.events(t, s, &happened[split..]);
         self.remember(t, s);
-        let mut labels = labels(t, s, d);
+        let labels = labels(t, s, d);
+        let chosen = label(t, s, d, c);
         let _ = writeln!(
             self.text,
             "  {:<9} {:<14} {}  -> {}",
             self.who(d.player),
             format!("{:?}", d.kind),
             labels.join(" | "),
-            labels[usize::from(c.0)],
+            chosen,
         );
-        labels.swap_remove(usize::from(c.0))
+        chosen
     }
 
     /// Both players at the start of a turn.

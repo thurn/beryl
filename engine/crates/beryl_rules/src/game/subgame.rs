@@ -45,10 +45,10 @@ impl<L: Layout> Resolution<'_, L> {
             for player in game.state.zone_owners(Zone::Library).in_seat_order() {
                 shuffle::shuffle(game, player)?;
             }
-            return Ok(if answer.0 == 0 {
+            return Ok(if answer.index() == 0 {
                 Outcome::Draw
             } else {
-                let seat = u8::try_from(answer.0 - 1).expect("a recorded seat");
+                let seat = u8::try_from(answer.index() - 1).expect("a recorded seat");
                 Outcome::Win(Seat::new(seat))
             });
         }

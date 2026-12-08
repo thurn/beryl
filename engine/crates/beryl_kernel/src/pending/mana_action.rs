@@ -4,7 +4,7 @@
 
 use beryl_card::{Cost, ManaCost, ObjectAbility};
 
-use crate::decision::{Choice, Opt};
+use crate::decision::Opt;
 use crate::ids::Seat;
 use crate::layout::{Layout, Small};
 use crate::object::ObjectRef;
@@ -100,7 +100,7 @@ impl<L: Layout> ManaActionStart<L> {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ManaAction<L: Layout> {
     pub start: ManaActionStart<L>,
-    pub choice: Choice,
+    pub choice: u16,
     pub record: L::Queue<L::Index, 32>,
 }
 

@@ -185,7 +185,7 @@ impl<S: SlotId> MatchingChanges<S> {
                     Prompt::new(Purpose::Replace),
                 );
                 let choice = crate::replacement::answer(s, sink, &d)?;
-                candidates[usize::from(choice.0)]
+                candidates[usize::from(choice.index())]
             };
             unused.remove(i);
             product = next;

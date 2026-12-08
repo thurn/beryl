@@ -342,7 +342,7 @@ fn combat_planner_holds_back_at_the_two_blocker_positions() {
         let mut planner = beryl_search::LongSearch::new(&at.t, settings(0), seed);
         let choice = planner.choose(obs, &at.d, AgentDecision(0));
         assert_eq!(planner.last_search().unwrap().rollouts, 0);
-        assert_eq!(shown[usize::from(choice.0)], "done", "{name}");
+        assert_eq!(shown[usize::from(choice.index())], "done", "{name}");
         let mut policy = build(&at.t, "greedy+combat", seed).unwrap();
         assert_eq!(
             policy.choose(obs, &at.d, AgentDecision(0)),

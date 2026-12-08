@@ -86,6 +86,15 @@ pub(crate) fn prompt_view<L: Layout>(
         }),
         ..words
     };
+    if let beryl_engine::Candidates::NumberRange(max) = d.candidates {
+        view.body = ShapeBody::Number {
+            values: Vec::new(),
+            range_max: Some(beryl_engine::UnsignedNumber::to_u64(max)),
+            value: 0,
+            detail: None,
+            symbols: Vec::new(),
+        };
+    }
     word_revealed_pick(&mut view, &holes, worded_as, obs, d.player);
     word_hand_pick(&mut view, &holes);
     if matches!(d.prompt.purpose, Purpose::Room | Purpose::Dungeon) {

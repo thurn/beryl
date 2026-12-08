@@ -2389,8 +2389,12 @@ public final class BerylForgeHarness {
                 return super.chooseNumber(sa, title, min, max);
             }
             // With nothing to choose between, Beryl asks nothing.
+            long amount = pick == null ? min : pick.get("n").getAsLong();
+            if (amount < min || amount > max) {
+                throw new StepFailed("counter payment " + amount + " outside " + min + ".." + max);
+            }
             payingChosenEnergy = true;
-            return pick == null ? min : pick.get("n").getAsInt();
+            return (int) amount;
         }
 
         @Override

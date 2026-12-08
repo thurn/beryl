@@ -332,7 +332,7 @@ pub(super) fn only_idle<L: Layout>(s: &State<L>, t: &GameTable, d: &Decision<L>)
             | Opt::TurnFaceUp(_)
             | Opt::Companion => false,
         }),
-        Candidates::Objects(_) | Candidates::Catalog(_) => false,
+        Candidates::Objects(_) | Candidates::Catalog(_) | Candidates::NumberRange(_) => false,
     }
 }
 
@@ -393,6 +393,23 @@ pub(crate) fn controlled<L: Layout>(s: &State<L>, mut d: Decision<L>) -> Decisio
     d
 }
 
+#[cold]
+fn resolve_range<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    x: &mut Scratch<L>,
+    a: &mut dyn Answers<L>,
+    d: &Decision<L>,
+    c: Choice,
+) -> Result<(), Full> {
+    let mut record = L::Queue::default();
+    resolve::record_choice(&mut record, d, c, false)?;
+    for &word in record.as_slice() {
+        s.record_answer(word)?;
+    }
+    resolve::resolve(s, t, x, a)
+}
+
 /// Answers a question of the casting machine, a paused resolution, if one is open, or one of the rules' own questions that a general kind asks: the
 /// pending state says which question it is, where the kind says only the form of its answer.
 #[allow(clippy::too_many_lines)]
@@ -408,12 +425,15 @@ pub(super) fn perform_machine<L: Layout>(
     Some(match *s.pending() {
         Pending::ManaAction(_) => unreachable!("mana actions are replayed before the machine"),
         Pending::Resolving(ref r) => {
-            let answer = resolve::recorded(d, index::<L>(usize::from(c.0)), r.asks_hidden());
+            if matches!(d.candidates, Candidates::NumberRange(_)) {
+                return Some(resolve_range(s, t, x, a, d, c));
+            }
+            let answer = resolve::recorded(d, index::<L>(usize::from(c.index())), r.asks_hidden());
             s.record_answer(answer)
                 .and_then(|()| resolve::resolve(s, t, x, a))
         }
         Pending::StepActions(_) | Pending::TurnStart(_) => s
-            .record_answer(index::<L>(usize::from(c.0)))
+            .record_answer(index::<L>(usize::from(c.index())))
             .and_then(|()| paused_step::step_actions(s, t, x, a)),
         Pending::Casting(casting) => {
             let (option, object) = (d.candidates.option(c), d.candidates.object(c));
@@ -556,7 +576,7 @@ pub(super) fn perform_machine<L: Layout>(
             let pages = usize::from(page);
             let done = match record.get_mut(pages) {
                 Some(last) => {
-                    *last = index::<L>(c.0.into());
+                    *last = index::<L>(c.index().into());
                     x.events.asking.begin(&record[..=pages], false)
                 }
                 None => Err(Full::here()),

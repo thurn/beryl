@@ -166,7 +166,7 @@ fn search_line(search: &Search, chose: Choice, logged: Choice) -> String {
         let _ = write!(
             line,
             "  greedy [{}] lead {:+.3} ± {:.3}{}",
-            a.greedy.0,
+            a.greedy.index(),
             a.lead,
             a.error,
             if a.overrides() { " overridden" } else { "" }
@@ -179,7 +179,7 @@ fn search_line(search: &Search, chose: Choice, logged: Choice) -> String {
         search.work as f64 / 1e6
     );
     if chose != logged {
-        let _ = write!(line, "  REPLAY CHOSE [{}]", chose.0);
+        let _ = write!(line, "  REPLAY CHOSE [{}]", chose.index());
     }
     line
 }

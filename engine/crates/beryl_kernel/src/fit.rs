@@ -558,7 +558,7 @@ impl<L: Layout> State<L> {
         };
         let listed = capacity(|c: &Candidates<M>| match c {
             Candidates::Options(options) => options,
-            Candidates::Objects(_) | Candidates::Catalog(_) => {
+            Candidates::Objects(_) | Candidates::Catalog(_) | Candidates::NumberRange(_) => {
                 unreachable!("asked for its type alone")
             }
         });

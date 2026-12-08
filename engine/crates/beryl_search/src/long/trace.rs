@@ -94,7 +94,7 @@ impl<L: Layout> LongSearch<L> {
 impl<L: Layout> Capture<L> {
     pub(super) fn finish_turn(&mut self, search: &crate::Search) {
         for (choice, branch) in self.choices.into_iter().zip(&mut self.branches) {
-            let i = usize::from(choice.0);
+            let i = usize::from(choice.index());
             branch.visits = Visits {
                 count: u64::from(search.visits[i]),
                 reward: search.rewards[i],
@@ -184,7 +184,7 @@ impl<L: Layout> Trace<L> {
             decisions.len() - 1
         });
         for (i, label) in (self.labels)(table, state, d).into_iter().enumerate() {
-            let selected = i == usize::from(choice.0);
+            let selected = i == usize::from(choice.index());
             if !policy_only || selected {
                 let child = *decisions[group].children.entry(label).or_insert_with(|| {
                     let index = next;

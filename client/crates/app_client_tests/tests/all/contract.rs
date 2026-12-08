@@ -386,6 +386,7 @@ mod milestone_three {
                 places: None,
             },
             ShapeBody::Number {
+                range_max: None,
                 values: vec![0, 1],
                 value: 0,
                 detail: None,

@@ -249,7 +249,7 @@ enum PickDef {
         costs: Castings,
     },
     Number {
-        n: u8,
+        n: u64,
     },
     Yes,
     No,
