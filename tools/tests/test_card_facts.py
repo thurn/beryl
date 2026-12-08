@@ -397,3 +397,16 @@ def test_trigger_order_keeps_the_plural_subject_of_a_batched_trigger() -> None:
         "Whenever one or more creatures die, draw",
         False,
     )
+
+
+def test_non_mana_cycling_uses_the_keyword_selector() -> None:
+    discard = {"action": "Discard", "of": "This"}
+    for part in [
+        {"action": "Life", "amount": 2},
+        {"action": "Sacrifice", "of": "Chosen", "zone": "Battlefield", "count": 1},
+    ]:
+        cycling = ability(
+            0, "Activated", does("Draw", count=1), cost={"parts": [part, discard]}
+        )
+        cycling["cycling"] = True
+        assert gadget(cycling).ability_text("Gadget", "Own", 0) == "Cycling"

@@ -114,6 +114,9 @@ pub struct AbilityFacts {
     /// a cost and effect its Oracle text does not write out.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub level_up: bool,
+    /// A cycling ability that draws a card (CR 702.29a).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub cycling: bool,
 }
 
 /// A cost: its mana in Scryfall's notation, then its other parts in the order printed.
@@ -415,6 +418,7 @@ fn ability_facts(index: String, ability: &Ability) -> AbilityFacts {
             .replacement()
             .is_some_and(|r| matches!(r.rewrite, beryl_card::Rewrite::EnterAsCopy { .. })),
         level_up: ability.is_level_up(),
+        cycling: ability.is_cycling() && ability.typecycling_filter().is_none(),
     }
 }
 
@@ -547,6 +551,9 @@ fn leaf(effect: &Effect, shape: &Shape) -> Instruction {
             out.take = Some(match take {
                 Taken::None => Value::from(0),
                 Taken::Put(n) => Value::from(n),
+                Taken::PutIf { base, instead, .. } => {
+                    serde_json::json!({ "base": base, "instead": instead })
+                }
                 Taken::MayReveal(_) => Value::from("MayReveal"),
                 Taken::MayTakeRevealed(_) => Value::from("MayTakeRevealed"),
                 Taken::OneOfEachType => Value::from("OneOfEachType"),

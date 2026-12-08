@@ -205,7 +205,20 @@ def queue_answer(
         exporter.emit(f"setChoice({who}, TestPlayer.CHOICE_SKIP);")
         return
     may_choose = optional_pick(exporter, resolving)
-    if exporter.cards.takes(resolving) and kind == "ChooseObject" and card is not None:
+    if (
+        kind == "ChooseObject"
+        and card is not None
+        and p.purpose == "arrange"
+        and exporter.cards.conditionally_takes(resolving)
+    ):
+        remaining = p.hand_picks_remaining
+        if remaining is None:
+            exporter.emit(f"setChoice({who}, {java_string(card)});")
+        else:
+            take(exporter, who, resolving, card, remaining)
+    elif (
+        exporter.cards.takes(resolving) and kind == "ChooseObject" and card is not None
+    ):
         take(exporter, who, resolving, card)
     elif (
         kind == "ChooseObject"
@@ -359,10 +372,14 @@ def queue_answer(
         raise Unsupported(f"answering {kind} with {what}")
 
 
-def take(exporter: Exporter, who: str, source: str, card: str) -> None:
+def take(
+    exporter: Exporter, who: str, source: str, card: str, remaining: int | None = None
+) -> None:
     """One pick of a `Cards.takes` card: for the hand, queued as one target list once all are
     chosen, then for the bottom, from the choice queue."""
-    if exporter.take_pending == source:
+    if exporter.take_pending == source or (
+        remaining is not None and exporter.taking is None
+    ):
         exporter.take_pending = None
         exporter.taking = []
     taking = exporter.taking
@@ -370,7 +387,12 @@ def take(exporter: Exporter, who: str, source: str, card: str) -> None:
         exporter.emit(f"setChoice({who}, {java_string(card)});")
         return
     taking.append(card)
-    if len(taking) == exporter.cards.takes(source):
+    complete = (
+        remaining == 1
+        if remaining is not None
+        else len(taking) == exporter.cards.takes(source)
+    )
+    if complete:
         exporter.emit(f"addTarget({who}, {java_string('^'.join(taking))});")
         exporter.taking = None
 

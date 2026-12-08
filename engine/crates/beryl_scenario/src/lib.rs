@@ -94,6 +94,9 @@ pub struct Position {
     /// without a Done answer, even if another prompt of the same purpose follows.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub take_by_type_limit: Option<u8>,
+    /// How many cards still go to hand in the first half of a library arrangement.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hand_picks_remaining: Option<u16>,
     /// The cards looked at by surveil, with duplicates. `XMage` asks for the
     /// bottommost card left on top first, which Beryl places without asking.
     #[serde(skip_serializing_if = "Vec::is_empty")]

@@ -17,7 +17,7 @@ use crate::filter::Filter;
 use crate::ids::{Zone, ZoneSet};
 use crate::index::GrantIx;
 use crate::trigger::{Subject, TriggerEvent};
-use crate::words::Words;
+mod cycling;
 
 impl Ctx {
     /// One ability as its paragraph of rules text, each clause a sentence.
@@ -286,23 +286,7 @@ impl Ctx {
                 format!("Ninjutsu {mana}")
             });
         }
-        if !ability.is_cycling() {
-            return None;
-        }
-        let mana = mana_text(cost.mana);
-        let Some(filter) = ability.typecycling_filter() else {
-            return Some(format!("Cycling {mana}"));
-        };
-        let quality = typecycling_type(filter, &self.words);
-        let name = capitalized(&quality);
-        if !reminder {
-            return Some(format!("{name}cycling {mana}"));
-        }
-        let card = with_article(&format!("{quality} card"));
-        Some(format!(
-            "{name}cycling {mana} ({mana}, Discard this card: Search your library for {card}, \
-             reveal it, put it into your hand, then shuffle.)"
-        ))
+        self.cycling_line(ability, reminder)
     }
 
     /// "Affinity for artifacts (This spell costs {1} less to cast for each artifact you
@@ -550,51 +534,6 @@ impl Ctx {
         let text = self.paragraph(ability);
         (self.targets, self.mentioned, self.trigger, self.ability) = saved;
         format!("\"{text}\"")
-    }
-}
-
-/// The type named in a typecycling keyword and its reminder text, in keyword order.
-/// The search reads each subtype through the same text changes ([CR 612.1]).
-///
-/// [CR 612.1]: https://yawgatog.com/resources/magic-rules/#R6121
-fn typecycling_type(filter: Filter, words: &Words) -> String {
-    match filter {
-        Filter::SubtypeWord(word) => word.read(words).name().to_owned(),
-        Filter::Types(card_type) => types(card_type).join(" "),
-        Filter::Supertypes(supertype) => supertypes(supertype).join(" "),
-        Filter::All(parts) => parts
-            .iter()
-            .map(|&part| typecycling_type(part, words))
-            .collect::<Vec<_>>()
-            .join(" "),
-        Filter::Any
-        | Filter::Keywords(_)
-        | Filter::ColorWords(_)
-        | Filter::Colorless
-        | Filter::Colored
-        | Filter::Whose(_)
-        | Filter::Owned(_)
-        | Filter::Tapped
-        | Filter::AttackedThisTurn
-        | Filter::WithCounter(_)
-        | Filter::Token
-        | Filter::Named(_)
-        | Filter::SameNameAs(_)
-        | Filter::HasChosenName
-        | Filter::ManaValueAtMost(_)
-        | Filter::ManaCostIs(_)
-        | Filter::PowerAtMost(_)
-        | Filter::ToughnessAtMost(_)
-        | Filter::ManaValueAtMostX
-        | Filter::ManaValueAtMostPower
-        | Filter::ManaValueIs(_)
-        | Filter::ManaValueGreaterThan(_)
-        | Filter::ManaValueAtMostOf(_)
-        | Filter::Not(_)
-        | Filter::AnyOf(_)
-        | Filter::InZone(_)
-        | Filter::Attacking
-        | Filter::Unblocked => unreachable!("a typecycling filter names only types"),
     }
 }
 

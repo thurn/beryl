@@ -271,6 +271,17 @@ pub fn heard<L: Layout>(
             ) => {}
             (Event::LookedAt(look), _) if !look.visible_to(obs.viewer()) => {}
             _ => {
+                if let Event::Reveal {
+                    slot, card, face, ..
+                } = *event
+                {
+                    let def = t.def(card);
+                    heard.revealed.push((
+                        ObjectId(slot.num()),
+                        def.face_name(face).to_owned(),
+                        def.other_face_name(face).map(str::to_owned),
+                    ));
+                }
                 if let Event::StepBegins { turn, .. } = *event {
                     heard.step_turns.push((before, turn));
                 }
@@ -362,7 +373,7 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
         | Event::LibraryShuffled { .. }
         | Event::LibraryCardPlacedOnTop { .. } => library_event(obs, e),
         Event::DrawCard { .. } => unreachable!("draw slots are grouped with their draw"),
-        Event::Reveal { player, slot } => GameEvent::Reveal {
+        Event::Reveal { player, slot, .. } => GameEvent::Reveal {
             player: side(player),
             slot: ObjectId(slot.num()),
         },

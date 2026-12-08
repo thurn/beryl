@@ -162,9 +162,13 @@ impl<L: Layout> Relayout for Event<L> {
             &Event::Reveal {
                 player,
                 slot: shown,
+                card: shown_card,
+                face,
             } => Event::Reveal {
                 player,
                 slot: slot(shown),
+                card: card(shown_card),
+                face,
             },
             &Event::LifeGain { player, amount } => Event::LifeGain {
                 player,

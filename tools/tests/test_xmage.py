@@ -1529,3 +1529,52 @@ def test_priced_mana_text_stops_before_a_reference_to_the_card_itself() -> None:
         ],
     )
     assert text == "{T}: Add {C}. If a card is exiled with"
+
+
+@pytest.mark.parametrize("count", [1, 2])
+def test_conditional_dig_groups_the_number_of_hand_picks_asked_at_resolution(
+    count: int,
+) -> None:
+    source = "Dig Spell"
+    instruction = {"kind": "Dig", "take": {"base": 1, "instead": 2}, "rest": "Any"}
+    ability = {"index": "Own 0", "kind": "Spell", "instructions": [instruction]}
+    entry: card_facts.Json = {
+        "setup": {"turn": 1, "active": 0, "step": "PrecombatMain"},
+        "actions": [],
+        "cards": {source: {"faces": [{"name": source, "abilities": [ability]}]}},
+    }
+    export = xmage_java.Export(card=source, scenario="dig", method="dig")
+    writer = xmage.Exporter(entry, xmage_java.Faces.load(card_store.STORE), export)
+    trace: card_facts.Json = {
+        "turn": 1,
+        "step": "PrecombatMain",
+        "decider": 0,
+        "kind": "ChooseObject",
+        "purpose": "arrange",
+        "stack": [{"name": source}],
+        "flips": [],
+        "taps": [],
+        "forced": [],
+    }
+    hand = ["Island", "Plains"][:count]
+    for remaining, name in zip(range(count, 0, -1), hand, strict=True):
+        writer.answer(
+            {
+                "player": 0,
+                "kind": "ChooseObject",
+                "pick": {"pick": "Card", "card": name},
+            },
+            xmage.Position.of({**trace, "hand_picks_remaining": remaining}),
+        )
+    writer.answer(
+        {
+            "player": 0,
+            "kind": "ChooseObject",
+            "pick": {"pick": "Card", "card": "Swamp"},
+        },
+        xmage.Position.of(trace),
+    )
+    assert export.body == [
+        f'addTarget(playerA, "{"^".join(hand)}");',
+        'setChoice(playerA, "Swamp");',
+    ]

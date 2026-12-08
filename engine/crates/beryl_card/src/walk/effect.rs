@@ -285,6 +285,9 @@ impl Effect {
         if let Some(filter) = operands.filter {
             filter.walk(visit);
         }
+        if let Some(condition) = operands.condition {
+            condition.walk(visit);
+        }
         match self.branches() {
             Branches::Sequence(effects) => {
                 for effect in effects {

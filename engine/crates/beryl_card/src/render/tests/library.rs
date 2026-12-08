@@ -251,3 +251,64 @@ fn putting_a_players_graveyard_on_the_bottom_names_the_player_as_the_subject() {
          graveyard on the bottom of their library in a random order."
     );
 }
+
+#[test]
+fn a_search_can_reveal_the_card_before_shuffling_it_to_the_top() {
+    use crate::effect::Found;
+    use crate::effect::build::search;
+
+    const SEARCH: Effect = search(
+        you(),
+        Filter::Types(Types::SORCERY),
+        Found::RevealOnTopAfterShuffle,
+    );
+    assert_eq!(
+        render_ability(&Ability::spell().effect(&SEARCH)),
+        "Search your library for a sorcery card, reveal it, then shuffle and put that card on top."
+    );
+}
+
+#[test]
+fn conditional_dig_names_the_shared_graveyard_once_and_renders_both_counts() {
+    use crate::effect::build::{cards_in, dig, graveyard_of, matching};
+    use crate::effect::{Comparison, Condition};
+
+    const INSTANTS: Objects = cards_in(
+        Zone::Graveyard,
+        &Players::You,
+        Filter::Types(Types::INSTANT),
+    );
+    const SORCERIES: Objects =
+        matching(&graveyard_of(&Players::You), Filter::Types(Types::SORCERY));
+    const BOTH: Condition = Condition::All(&[
+        Condition::Compare(
+            Amount::Count(&INSTANTS),
+            Comparison::AtLeast,
+            Amount::Fixed(1),
+        ),
+        Condition::Compare(
+            Amount::Count(&SORCERIES),
+            Comparison::AtLeast,
+            Amount::Fixed(1),
+        ),
+    ]);
+    const DIG: Effect = dig(
+        you(),
+        3,
+        Taken::PutIf {
+            base: 1,
+            condition: &BOTH,
+            instead: 2,
+        },
+        LibraryOrder::Any,
+    );
+    assert_eq!(
+        render_ability(&Ability::spell().effect(&DIG)),
+        concat!(
+            "Look at the top three cards of your library. Put one of them into your hand and the ",
+            "rest on the bottom of your library in any order. If there is an instant card and a ",
+            "sorcery card in your graveyard, instead put two of them into your hand and the rest ",
+            "on the bottom of your library in any order."
+        )
+    );
+}

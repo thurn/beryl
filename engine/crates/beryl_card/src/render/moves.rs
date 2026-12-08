@@ -213,6 +213,12 @@ impl Ctx {
                         "{library} library for {cards}, then {shuffle} and {put} {that} on top"
                     );
                 }
+                Found::RevealOnTopAfterShuffle => {
+                    let reveal = c.verb("reveal", "reveals");
+                    return format!(
+                        "{library} library for {cards}, {reveal} {it}, then {shuffle} and {put} {that} on top"
+                    );
+                }
                 Found::IntoGraveyard => format!("{put} {that} into {library} graveyard"),
                 Found::ToHand => format!("{put} {that} into {library} hand"),
                 Found::RevealToHand => format!(
@@ -275,7 +281,25 @@ impl Ctx {
                 Found::IntoGraveyard => {
                     format!("{} {it} into {whose} graveyard", c.verb("put", "puts"))
                 }
-                Found::OnTopAfterShuffle => format!("{} {it} on top", c.verb("put", "puts")),
+                Found::OnTopAfterShuffle | Found::RevealOnTopAfterShuffle => {
+                    let zones = list(&names, "and");
+                    let search = format!("{whose} {zones} for {cards}");
+                    let search = if found == Found::RevealOnTopAfterShuffle {
+                        format!("{search}, {} {it}", c.verb("reveal", "reveals"))
+                    } else {
+                        search
+                    };
+                    let put = c.verb("put", "puts");
+                    let that = if several { "those cards" } else { "that card" };
+                    return if own {
+                        let shuffle = c.verb("shuffle", "shuffles");
+                        format!("{search}, then {shuffle} and {put} {that} on top")
+                    } else {
+                        format!(
+                            "{search}, then {whose} library is shuffled and {that} placed on top"
+                        )
+                    };
+                }
             };
             let zones = list(&names, "and");
             if own && library {
@@ -288,7 +312,13 @@ impl Ctx {
         // "Exile them, then cast those cards": later instructions name what was found.
         self.plural = several;
         let mut clauses = vec![search];
-        if library && !own {
+        if library
+            && !own
+            && !matches!(
+                found,
+                Found::OnTopAfterShuffle | Found::RevealOnTopAfterShuffle
+            )
+        {
             // The owner was named in the search, so the shuffle refers back to them.
             clauses.push("then that player shuffles".to_owned());
         }

@@ -1,8 +1,8 @@
 //! Setup and legal game actions for each event recipe.
 
 use beryl_card::{
-    Behavior, CardDef, CastingOption, Castings, Condition, CounterKind, Effect, FaceIx, Filter,
-    ManaColor, ManaCost, Seat, TargetKind, Types,
+    Amount, Behavior, CardDef, CastingOption, Castings, Comparison, Condition, CounterKind, Effect,
+    FaceIx, Filter, ManaColor, ManaCost, Objects, Players, Seat, TargetKind, Types,
 };
 use beryl_engine::{DecisionKind, TurnStep, Zone};
 use beryl_scenario::{Action, P0, P1, Permanent, Scenario};
@@ -96,6 +96,56 @@ impl Opening {
         }
         self.start.setup.players[P0.index()].graveyard = Vec::leak(graveyard);
         true
+    }
+
+    /// Add one qualifying card for each count-at-least-one check of your graveyard.
+    fn dig_graveyard(&mut self, def: &CardDef, condition: &Condition) -> Option<()> {
+        let checks = match condition {
+            Condition::All(checks) => *checks,
+            check => std::slice::from_ref(check),
+        };
+        let setup = &mut self.start.setup.players[P0.index()];
+        let mut graveyard = setup.graveyard.to_vec();
+        for check in checks {
+            let Condition::Compare(Amount::Count(objects), Comparison::AtLeast, Amount::Fixed(1)) =
+                *check
+            else {
+                return None;
+            };
+            let filter = match *objects {
+                Objects::InZoneOf {
+                    zone: Zone::Graveyard,
+                    players: Players::You,
+                    filter,
+                } => filter,
+                Objects::Matching(
+                    Objects::InZoneOf {
+                        zone: Zone::Graveyard,
+                        players: Players::You,
+                        filter: Filter::Any,
+                    },
+                    filter,
+                ) => filter,
+                _ => return None,
+            };
+            let eligible = |card: &CardDef| matches(filter, card, P0, Zone::Graveyard);
+            if !graveyard
+                .iter()
+                .filter_map(|name| CARDS.get(name))
+                .any(eligible)
+            {
+                let card = props::ALL
+                    .iter()
+                    .filter_map(|prop| CARDS.get(prop.card))
+                    .find(|card| card.name != def.name && eligible(card))?;
+                graveyard.push(card.name);
+            }
+        }
+        if graveyard.len() == setup.graveyard.len() {
+            return None;
+        }
+        setup.graveyard = Vec::leak(graveyard);
+        Some(())
     }
 
     fn permanent(&mut self, player: Seat, card: &'static str) {
@@ -310,6 +360,12 @@ pub(super) fn open_recipe(def: &'static CardDef, place: Place, recipe: Recipe) -
                 Stimulus::PassUntil(TURN, TurnStep::EndOfCombat),
                 Stimulus::Keep,
             ]);
+            out
+        }
+        Recipe::DigWithGraveyard(condition) => {
+            let mut out = new("dig with the required cards in your graveyard");
+            out.dig_graveyard(def, condition)?;
+            out.cast(def, P0, source);
             out
         }
         Recipe::TargetAttacker {

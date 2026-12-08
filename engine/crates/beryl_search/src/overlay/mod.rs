@@ -13,7 +13,7 @@
 //! and the abilities the decks were tuned as though they did not draw.
 
 use beryl_card_names::names;
-use beryl_engine::card::{Ability, AbilityKind, Behavior, CardDef, CostAction, Effect, Supertypes};
+use beryl_engine::card::{Ability, AbilityKind, CardDef, Supertypes};
 use beryl_engine::{GameTable, LargeCardIx};
 
 use crate::values::CardInfo;
@@ -81,11 +81,7 @@ impl Shape {
         let cost = a.cost();
         match self {
             Shape::Loyalty(n) => cost.loyalty_change() == Some(n),
-            Shape::Cycling => {
-                a.kind() == AbilityKind::Activated
-                    && cost.does(CostAction::Discard)
-                    && matches!(a.body(), Behavior::Data(Effect::Draw { .. }))
-            }
+            Shape::Cycling => a.is_cycling() && a.typecycling_filter().is_none(),
             Shape::Activated => {
                 a.kind() == AbilityKind::Activated && cost.loyalty_change().is_none()
             }

@@ -49,7 +49,15 @@ impl<L: Layout> State<L> {
         for k in self.knowledge.as_mut_slice() {
             k.insert(slot);
         }
-        sink.note(Event::Reveal { player, slot });
+        if sink.records() {
+            let object = self.object(slot);
+            sink.note(Event::Reveal {
+                player,
+                slot,
+                card: object.card,
+                face: object.face(),
+            });
+        }
     }
 
     /// `player` looks at the cards and remembers them. [CR 701.20e]: "the card is shown only

@@ -200,8 +200,18 @@ impl Ability {
     /// is an activated ability that functions only while the card with cycling is in a
     /// player's hand. 'Cycling [cost]' means '[Cost], Discard this card: Draw a card.'"
     pub const fn cycling(mana: ManaCost) -> Ability {
+        Self::cycling_cost(Cost::of(mana, &[CostPart::DISCARD]))
+    }
+
+    /// Cycling with a complete activation cost (CR 702.29a). Include
+    /// [`CostPart::DISCARD`] as its final part after any other payments.
+    pub const fn cycling_cost(cost: Cost) -> Ability {
+        assert!(
+            matches!(cost.parts().last(), Some(&CostPart::DISCARD)),
+            "cycling costs end with discarding this card"
+        );
         Self::cycling_ability(
-            mana,
+            cost,
             &Effect::Draw {
                 player: Players::You,
                 count: Amount::Fixed(1),
@@ -214,13 +224,13 @@ impl Ability {
     ///
     /// [CR 702.29e]: https://yawgatog.com/resources/magic-rules/#R70229e
     pub const fn typecycling(mana: ManaCost, search: &'static TypecyclingSearch) -> Ability {
-        Self::cycling_ability(mana, &search.0)
+        Self::cycling_ability(Cost::of(mana, &[CostPart::DISCARD]), &search.0)
     }
 
-    const fn cycling_ability(mana: ManaCost, effect: &'static Effect) -> Ability {
+    const fn cycling_ability(cost: Cost, effect: &'static Effect) -> Ability {
         Ability {
             of_kind: OfKind::Cycling,
-            ..Ability::activated(Cost::of(mana, &[CostPart::DISCARD]))
+            ..Ability::activated(cost)
                 .in_zones(ZoneSet::of(Zone::Hand))
                 .effect(effect)
         }
@@ -247,7 +257,7 @@ impl Ability {
     }
 
     /// The printed type of a typecycling ability that has passed [`Ability::is_cycling`].
-    pub(crate) const fn typecycling_filter(&self) -> Option<Filter> {
+    pub const fn typecycling_filter(&self) -> Option<Filter> {
         match self.body() {
             Behavior::Data(Effect::Search {
                 player: Players::You,

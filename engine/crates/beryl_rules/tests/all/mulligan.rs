@@ -323,7 +323,7 @@ fn two_free_mulligans_in_a_row_cost_no_cards_and_reveal_the_hand() {
         .events
         .drain()
         .filter_map(|e| match e {
-            Event::Reveal { player, slot } if player == starting => Some(slot),
+            Event::Reveal { player, slot, .. } if player == starting => Some(slot),
             _ => None,
         })
         .collect();

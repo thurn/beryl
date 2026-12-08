@@ -272,6 +272,7 @@ pub fn dig<L: Layout>(
     let mut taken = Bitboard::EMPTY;
     match take {
         Taken::None => {}
+        Taken::PutIf { .. } => unreachable!("dig_instruction resolves the conditional count"),
         Taken::Put(k) => {
             if cards(looked) <= u16::from(k) {
                 taken = looked;
@@ -661,6 +662,20 @@ pub(crate) fn dig_instruction<L: Layout>(
     rest: LibraryRest,
 ) -> Result<Outcome<L>, Stop> {
     let look = run.scene().count_amount(look)?;
+    // See CR 608.2c: "The controller of the spell or ability follows its instructions in
+    // the order written." Determine which instruction to follow before any cards move.
+    let take = match take {
+        Taken::PutIf {
+            base,
+            condition,
+            instead,
+        } => Taken::Put(if run.scene().try_holds(condition)? {
+            instead
+        } else {
+            base
+        }),
+        take => take,
+    };
     let mut taken = Bitboard::EMPTY;
     for player in run.in_turn_order(players) {
         let (game, resolution) = run.resolving();

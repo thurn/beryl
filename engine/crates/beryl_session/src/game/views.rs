@@ -241,7 +241,7 @@ impl Game {
                 names.remove(view.stack.len());
             }
             let mut heard = heard(&self.table, obs, &events, &self.said, names);
-            heard.revealed.clone_from(&self.revealed);
+            heard.revealed.extend(self.revealed.iter().cloned());
             if let Some(d) = &decision
                 && d.decider == viewer
             {

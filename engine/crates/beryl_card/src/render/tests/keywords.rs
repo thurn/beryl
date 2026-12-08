@@ -182,3 +182,25 @@ fn a_reduction_by_a_count_renders_its_count() {
         "Creature spells you cast cost {1} less to cast for each +1/+1 counter on this creature."
     );
 }
+
+#[test]
+fn non_mana_cycling_renders_its_keyword_cost_and_reminder() {
+    use crate::{Ability, Cost, CostPart, Filter, render::render_ability};
+
+    const PAY_LIFE: Cost = Cost::of_parts(&[CostPart::Life(2), CostPart::DISCARD]);
+    const SACRIFICE_LAND: Cost = Cost::of_parts(&[
+        CostPart::sacrifice(Filter::Types(Types::LAND)),
+        CostPart::DISCARD,
+    ]);
+    for (cost, payment) in [
+        (PAY_LIFE, "Pay 2 life"),
+        (SACRIFICE_LAND, "Sacrifice a land"),
+    ] {
+        let ability = Ability::cycling_cost(cost);
+        assert!(ability.is_cycling());
+        assert_eq!(
+            render_ability(&ability),
+            format!("Cycling—{payment}. ({payment}, Discard this card: Draw a card.)")
+        );
+    }
+}

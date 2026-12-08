@@ -672,6 +672,13 @@ impl<L: Layout> Runner<L> {
             take_by_type_limit: prompt
                 .filter(|p| p.purpose == Purpose::TakeByType)
                 .map(|p| u8::try_from(p.most).unwrap_or(u8::MAX)),
+            hand_picks_remaining: prompt
+                .filter(|p| {
+                    p.purpose == Purpose::Arrange
+                        && p.part == beryl_engine::card::Part::First
+                        && p.places[0] == beryl_card::prompt::Place::Hand
+                })
+                .map(|p| p.most),
             surveil_look,
             mode_max: prompt
                 .filter(|p| p.purpose == Purpose::Modes)

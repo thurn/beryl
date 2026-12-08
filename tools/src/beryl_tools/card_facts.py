@@ -624,6 +624,16 @@ class Cards:
         take = None if dig is None or dig.get("top") else dig.get("take")
         return take if isinstance(take, int) and take > 0 else None
 
+    def conditionally_takes(self, card: str) -> bool:
+        """Whether a dig takes a number decided during resolution, then bottoms the rest."""
+        dig = self.instruction(card, "Dig")
+        return (
+            dig is not None
+            and not dig.get("top")
+            and dig.get("rest") == "Any"
+            and isinstance(dig.get("take"), dict)
+        )
+
     def flips_a_coin_each_turn(self, card: str) -> bool:
         """Whether `card` has a triggered ability at a step of each turn that flips a coin."""
         return any(
@@ -777,6 +787,8 @@ def keyword_cost(ability: Json, cost: Json, parts: list[Json]) -> str | None:
         # CR 702.87a: "Level up [cost]" means "[Cost]: Put a level counter on this permanent.
         # Activate only as a sorcery."
         return f"Level up {cost.get('mana', '')}"
+    if ability.get("cycling"):
+        return "Cycling"
     actions = [p["action"] for p in parts]
     instructions = cast(list[Json], ability.get("instructions", []))
     if actions == ["Discard"] and parts[0].get("of") == "This":

@@ -442,7 +442,8 @@ impl<L: Layout> Policy<'_, L> {
             return self.bounce_protection_worth(slot);
         }
         let a = &self.t.def(card).face(o.face()).abilities[usize::from(i)];
-        if a.cost().parts().contains(&CostPart::SACRIFICE)
+        let cost = a.cost();
+        if cost.parts().contains(&CostPart::SACRIFICE)
             && let Some(worth) = self.exile_play_worth(slot, a)
         {
             return worth;
@@ -461,10 +462,36 @@ impl<L: Layout> Policy<'_, L> {
             Some(l) if l >= 0 => 20,
             Some(l) if l <= -8 => 200,
             Some(l) => 20 + 5 * i32::from(-l),
-            None if a.cost().does(beryl_engine::card::CostAction::Discard) => 3,
+            None if cost.does(beryl_engine::card::CostAction::Discard) => {
+                if cost.parts().len() > 1 && a.is_cycling() && !self.can_spare_cycling_cost(a) {
+                    return 0;
+                }
+                3
+            }
             None => 15,
         };
         self.worth_targeting(a, info.friendly(i), info.bounces(i), v, false)
+    }
+
+    /// Cycle for life only while staying above five. Keep permanents that cycling would cost.
+    #[cold]
+    #[inline(never)]
+    fn can_spare_cycling_cost(&self, ability: &Ability) -> bool {
+        use beryl_engine::Number as _;
+        use beryl_engine::card::CostAction;
+        let mut life_cost = 0;
+        for part in ability.cost().parts() {
+            match part {
+                CostPart::Life(n) => life_cost += i64::from(*n),
+                CostPart::Chosen(CostAction::Sacrifice, _) => {
+                    // The small benefit of replacing a card in hand does not justify
+                    // spending a permanent this policy would otherwise keep in play.
+                    return false;
+                }
+                _ => {}
+            }
+        }
+        self.obs.player(self.me).life().to_i64() - life_cost > 5
     }
 
     /// Value the public card a self-sacrificing ability would let us play, less the

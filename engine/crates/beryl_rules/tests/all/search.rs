@@ -2,11 +2,13 @@
 
 use beryl_card::definition::Shape;
 use beryl_card::effect::build::{
-    draw, gain_life, if_then, if_you_do, may, search, sequence, shuffle, typecycling_search, you,
+    cards_in, dig, draw, gain_life, if_then, if_you_do, may, search, sequence, shuffle,
+    typecycling_search, you,
 };
 use beryl_card::{
-    Ability, CardDef, Cost, Face, Filter, Found, ManaCost, ObjectAbility, Purpose, Subtype,
-    TextWord, Types, Words,
+    Ability, Amount, CardDef, Comparison, Condition, Cost, CostPart, Face, Filter, Found,
+    LibraryOrder, ManaCost, ObjectAbility, Players, Purpose, Subtype, Taken, TextWord, Types,
+    Words,
 };
 
 use super::LAND;
@@ -42,6 +44,32 @@ static DEVICE: CardDef = CardDef {
                 if_then(if_you_do(), &gain_life(you(), 1)),
             ])),
             Ability::activated(Cost::NONE).effect(&draw(you(), 1)),
+            Ability::activated(Cost::NONE).effect(&search(
+                you(),
+                Filter::Types(Types::SORCERY),
+                Found::RevealOnTopAfterShuffle,
+            )),
+            Ability::activated(Cost::NONE).effect(&dig(
+                you(),
+                3,
+                Taken::PutIf {
+                    base: 1,
+                    condition: &Condition::All(&[
+                        in_graveyard(&cards_in(
+                            Zone::Graveyard,
+                            &Players::You,
+                            Filter::Types(Types::INSTANT),
+                        )),
+                        in_graveyard(&cards_in(
+                            Zone::Graveyard,
+                            &Players::You,
+                            Filter::Types(Types::SORCERY),
+                        )),
+                    ]),
+                    instead: 2,
+                },
+                LibraryOrder::Any,
+            )),
         ],
         ..Face::EMPTY
     }],
@@ -61,15 +89,64 @@ static CYCLER: CardDef = CardDef {
     ..DEVICE
 };
 
-static CARDS: CardTable = CardTable::new(&[&LAND, &ISLAND, &DEVICE, &CYCLER]);
+const fn in_graveyard(cards: &'static beryl_card::Objects) -> Condition {
+    Condition::Compare(Amount::Count(cards), Comparison::AtLeast, Amount::Fixed(1))
+}
+
+static LIFE_CYCLER: CardDef = CardDef {
+    name: "Test Life Cycler",
+    faces: &[Face::EMPTY
+        .types(Types::CREATURE)
+        .abilities(&[Ability::cycling_cost(Cost::of_parts(&[
+            CostPart::Life(2),
+            CostPart::DISCARD,
+        ]))])],
+    ..DEVICE
+};
+static LAND_CYCLER: CardDef = CardDef {
+    name: "Test Land Cycler",
+    faces: &[Face::EMPTY
+        .types(Types::SORCERY)
+        .abilities(&[Ability::cycling_cost(Cost::of_parts(&[
+            CostPart::sacrifice(Filter::Types(Types::LAND)),
+            CostPart::DISCARD,
+        ]))])],
+    ..DEVICE
+};
+static INSTANT: CardDef = CardDef {
+    name: "Test Instant",
+    faces: &[Face::EMPTY.types(Types::INSTANT)],
+    ..DEVICE
+};
+static CARDS: CardTable = CardTable::new(&[
+    &LAND,
+    &ISLAND,
+    &DEVICE,
+    &CYCLER,
+    &LIFE_CYCLER,
+    &LAND_CYCLER,
+    &INSTANT,
+]);
 const DECK: &Decklist = &[
     (39, "Test Land"),
     (1, "Test Island"),
     (2, "Test Library Device"),
 ];
+const VOCABULARY_DECK: &Decklist = &[
+    (39, "Test Land"),
+    (1, "Test Island"),
+    (2, "Test Library Device"),
+    (1, "Test Life Cycler"),
+    (1, "Test Land Cycler"),
+    (1, "Test Instant"),
+];
 
 fn game() -> (Game, Slot) {
-    let mut game = Game::with(&CARDS, DECK, Profile::EXACT);
+    game_with(DECK)
+}
+
+fn game_with(deck: &Decklist) -> (Game, Slot) {
+    let mut game = Game::with(&CARDS, deck, Profile::EXACT);
     let source = game.give(game.me, DEVICE.name, Zone::Battlefield);
     game.x = Scratch::recording();
     (game, source)
@@ -195,6 +272,170 @@ fn search_that_declines_to_find_a_card_still_shuffles() {
 }
 
 #[test]
+fn revealed_search_shows_the_found_card_then_shuffles_it_onto_the_top() {
+    let (mut game, source) = game_with(VOCABULARY_DECK);
+    let selected = game.on_top(game.me, LAND_CYCLER.name);
+    let hidden = game.on_top(game.me, ISLAND.name);
+    let old = game.s.object_ref(hidden);
+    activate(&mut game, source, 5);
+    assert_eq!(game.current().prompt.purpose, Purpose::Search);
+    assert!(!game.s.knows(game.them, selected));
+    game.pick_object(selected);
+
+    let library = game.s.library(game.me);
+    let &top = library.last().unwrap();
+    assert_eq!(game.s.definition_name(&game.t, top), LAND_CYCLER.name);
+    assert!(game.s.knows(game.me, top));
+    assert!(game.s.knows(game.them, top));
+    assert!(!game.s.is_current(old));
+    assert!(
+        library[..library.len() - 1]
+            .iter()
+            .all(|&slot| !game.s.knows(game.them, slot))
+    );
+    let events: Vec<_> = game
+        .x
+        .events
+        .drain()
+        .filter(|event| {
+            matches!(
+                event,
+                Event::Reveal { .. }
+                    | Event::LibraryShuffled { .. }
+                    | Event::LibraryCardPlacedOnTop { .. }
+            )
+        })
+        .collect();
+    assert!(matches!(
+        events.as_slice(),
+        [
+            Event::Reveal { player, slot, card, .. },
+            Event::LibraryShuffled { player: shuffler },
+            Event::LibraryCardPlacedOnTop { slot: placed, .. },
+        ] if *player == game.me && *slot == selected
+            && game.t.def(*card).name == LAND_CYCLER.name && *shuffler == game.me && *placed == top
+    ));
+}
+
+#[test]
+fn revealed_search_can_fail_to_find_without_showing_any_card() {
+    let (mut game, source) = game_with(VOCABULARY_DECK);
+    let available = game.on_top(game.me, LAND_CYCLER.name);
+    let old = game.s.object_ref(available);
+    activate(&mut game, source, 5);
+    assert!(index_of(&game.current(), Opt::Object(available)).is_some());
+    game.pick(Opt::Done);
+    assert!(!game.s.is_current(old));
+    let events: Vec<_> = game
+        .x
+        .events
+        .drain()
+        .filter(|event| {
+            matches!(
+                event,
+                Event::Reveal { .. }
+                    | Event::LibraryShuffled { .. }
+                    | Event::LibraryCardPlacedOnTop { .. }
+            )
+        })
+        .collect();
+    assert_eq!(events, [Event::LibraryShuffled { player: game.me }]);
+}
+
+#[test]
+fn non_mana_cycling_pays_life_and_discards_before_drawing() {
+    let (mut game, _) = game_with(VOCABULARY_DECK);
+    let cycler = game.give(game.me, LIFE_CYCLER.name, Zone::Hand);
+    let top = game.on_top(game.me, ISLAND.name);
+    let cycle = Opt::Activate {
+        slot: cycler,
+        ability: ObjectAbility::own(0),
+    };
+    game.s.board().set_life(game.me, 1);
+    assert!(index_of(&game.current(), cycle).is_none());
+    game.s.board().set_life(game.me, 20);
+    game.pick(cycle);
+    assert_eq!(game.s.player(game.me).life(), 18);
+    assert_eq!(game.s.graveyard(game.me), &[cycler]);
+    assert_eq!(game.s.object(top).zone(), Zone::Library);
+    game.pass_both();
+    assert_eq!(game.s.object(top).zone(), Zone::Hand);
+}
+
+#[test]
+fn non_mana_cycling_requires_and_sacrifices_a_land_its_player_controls() {
+    let (mut game, _) = game_with(VOCABULARY_DECK);
+    let cycler = game.give(game.me, LAND_CYCLER.name, Zone::Hand);
+    let opponent_land = game.give(game.them, ISLAND.name, Zone::Battlefield);
+    let cycle = Opt::Activate {
+        slot: cycler,
+        ability: ObjectAbility::own(0),
+    };
+    assert!(index_of(&game.current(), cycle).is_none());
+    let land = game.give(game.me, LAND.name, Zone::Battlefield);
+    let other = game.give(game.me, ISLAND.name, Zone::Battlefield);
+    let top = game.on_top(game.me, LAND.name);
+    game.pick(cycle);
+    let decision = game.current();
+    assert_eq!(decision.prompt.purpose, Purpose::Sacrifice);
+    assert!(index_of(&decision, Opt::Object(opponent_land)).is_none());
+    game.pick_object(land);
+    assert_eq!(game.s.graveyard(game.me), &[land, cycler]);
+    assert_eq!(game.s.object(other).zone(), Zone::Battlefield);
+    assert_eq!(game.s.object(top).zone(), Zone::Library);
+    game.pass_both();
+    assert_eq!(game.s.object(top).zone(), Zone::Hand);
+}
+
+#[test]
+fn conditional_dig_takes_two_only_with_both_types_in_its_players_graveyard() {
+    for (instant, sorcery) in [(false, false), (true, false), (false, true), (true, true)] {
+        let (mut game, source) = game_with(VOCABULARY_DECK);
+        for (present, card) in [(instant, INSTANT.name), (sorcery, LAND_CYCLER.name)] {
+            let seat = if present { game.me } else { game.them };
+            game.give(seat, card, Zone::Graveyard);
+        }
+        let first = game.on_top(game.me, ISLAND.name);
+        let second = game.on_top(game.me, LAND.name);
+        activate(&mut game, source, 6);
+        let expected = if instant && sorcery { 2 } else { 1 };
+        assert_eq!(game.current().prompt.most, expected);
+        game.pick_object(first);
+        // With two cards to take this is a hand pick. Otherwise it orders the bottom.
+        game.pick_object(second);
+        let hand = game.s.zone(ZoneKey::Of(game.me, Zone::Hand));
+        assert_eq!(hand.count(), u32::from(expected));
+        assert!(hand.contains(first));
+        assert_eq!(hand.contains(second), instant && sorcery);
+        if expected == 1 {
+            assert_eq!(game.s.library(game.me)[1], second);
+        }
+    }
+}
+
+#[test]
+fn boosted_dig_takes_every_card_of_a_short_library_without_a_pick() {
+    use crate::facade::replacement::event::Sink;
+    use crate::facade::zone::Place;
+    for count in 0..=2 {
+        let (mut game, source) = game_with(VOCABULARY_DECK);
+        game.give(game.me, INSTANT.name, Zone::Graveyard);
+        game.give(game.me, LAND_CYCLER.name, Zone::Graveyard);
+        let library = game.s.library(game.me).to_vec();
+        for &slot in &library[count..] {
+            game.s
+                .move_object(&mut Sink::off(), slot, Zone::Exile, Place::Top)
+                .unwrap();
+        }
+        activate(&mut game, source, 6);
+        assert!(game.s.library(game.me).is_empty());
+        let hand = game.s.zone(ZoneKey::Of(game.me, Zone::Hand));
+        assert_eq!(hand.count() as usize, count);
+        assert!(library[..count].iter().all(|&slot| hand.contains(slot)));
+    }
+}
+
+#[test]
 fn plain_shuffle_is_applied_only_when_the_player_accepts() {
     for (answer, shuffled) in [(Opt::No, false), (Opt::Yes, true)] {
         let (mut game, source) = game();
@@ -292,13 +533,10 @@ fn typecycling_discards_from_hand_and_searches_for_the_type_it_reads() {
             .drain()
             .filter(|event| matches!(event, Event::Reveal { .. } | Event::LibraryShuffled { .. }))
             .collect();
-        assert_eq!(
-            activation_events,
-            [Event::Reveal {
-                player: game.me,
-                slot: source,
-            }]
-        );
+        assert!(matches!(
+            activation_events.as_slice(),
+            [Event::Reveal { player, slot, .. }] if *player == game.me && *slot == source
+        ));
         assert_eq!(game.s.graveyard(game.me), &[source]);
         assert_eq!(game.s.stack().len(), 1);
         game.pass_both();
@@ -322,16 +560,11 @@ fn typecycling_discards_from_hand_and_searches_for_the_type_it_reads() {
             .drain()
             .filter(|event| matches!(event, Event::Reveal { .. } | Event::LibraryShuffled { .. }))
             .collect();
-        assert_eq!(
-            events,
-            [
-                Event::Reveal {
-                    player: game.me,
-                    slot: matching
-                },
-                Event::LibraryShuffled { player: game.me },
-            ]
-        );
+        assert!(matches!(
+            events.as_slice(),
+            [Event::Reveal { player, slot, .. }, Event::LibraryShuffled { player: shuffler }]
+                if *player == game.me && *slot == matching && *shuffler == game.me
+        ));
     }
 }
 

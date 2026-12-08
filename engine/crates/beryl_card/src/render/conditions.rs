@@ -103,6 +103,9 @@ impl Ctx {
             }
             Condition::Not(inner) => self.negated(*inner),
             Condition::All(conditions) => {
+                if let Some(clause) = self.same_graveyard(conditions) {
+                    return clause;
+                }
                 let each: Vec<String> = conditions.iter().map(|&c| self.condition(c)).collect();
                 if let Some(rest) = each
                     .iter()
@@ -121,6 +124,49 @@ impl Ctx {
                 list(&each, "or")
             }
         }
+    }
+
+    /// "There is an instant card and a sorcery card in your graveyard."
+    fn same_graveyard(&mut self, conditions: &[Condition]) -> Option<String> {
+        if conditions.len() < 2 {
+            return None;
+        }
+        let mut filters = Vec::with_capacity(conditions.len());
+        let mut owner = None;
+        for condition in conditions {
+            let Condition::Compare(Amount::Count(objects), Comparison::AtLeast, Amount::Fixed(1)) =
+                *condition
+            else {
+                return None;
+            };
+            let (players, filter) = match *objects {
+                Objects::InZoneOf {
+                    zone: Zone::Graveyard,
+                    players,
+                    filter,
+                } => (*players, filter),
+                Objects::Matching(zone, filter) => match whole_zone(*zone) {
+                    Some((players, Zone::Graveyard)) => (players, filter),
+                    _ => return None,
+                },
+                _ => return None,
+            };
+            if owner.is_some_and(|previous| previous != players) {
+                return None;
+            }
+            owner = Some(players);
+            filters.push(filter);
+        }
+        let kind = Kind::Card(None);
+        let cards: Vec<_> = filters
+            .into_iter()
+            .map(|filter| self.noun(filter, kind).indefinite(kind))
+            .collect();
+        let whose = self.possessive(owner?);
+        Some(format!(
+            "there is {} in {whose} graveyard",
+            list(&cards, "and")
+        ))
     }
 
     /// "If that artifact is an Equipment", "if it's a land card": a permanent target said

@@ -7,7 +7,7 @@ use beryl_card::mana::Kinds;
 use beryl_card::{
     Ability, AbilityKind, Amount, Behavior, CardDef, CastNumber, ChosenKind, Comparison, Condition,
     CounterKind, Designation, Draws, Effect, Filter, Governed, ManaChange, Modification, Node,
-    Objects, Players, Replaced, Rewrite, Seat, SpellCost, Subject, TargetKind, Trigger,
+    Objects, Players, Replaced, Rewrite, Seat, SpellCost, Subject, Taken, TargetKind, Trigger,
     TriggerEvent,
 };
 use beryl_engine::{TurnStep, Zone, filter::is_for};
@@ -36,6 +36,7 @@ enum Recipe {
     },
     ActivateWithGraveyardTarget(u8, Filter),
     WithGraveyardTypes(u8),
+    DigWithGraveyard(&'static Condition),
     Step(Seat, TurnStep),
     BeginTurnWithTappedSource,
     Chapter(u8),
@@ -445,6 +446,24 @@ fn recipes(def: &'static CardDef, place: Place) -> Vec<Recipe> {
                     );
                 }
             }
+        }
+        if place == Place::Hand
+            && ability.kind() == AbilityKind::Spell
+            && let Behavior::Data(effect) = ability.body()
+        {
+            let extra_digs = RefCell::new(&mut recipes);
+            effect.any(&|instruction| {
+                if let Effect::Dig {
+                    take: Taken::PutIf { condition, .. },
+                    ..
+                } = *instruction
+                {
+                    extra_digs
+                        .borrow_mut()
+                        .push(Recipe::DigWithGraveyard(condition));
+                }
+                false
+            });
         }
         if let Some(recipe) = casting_permission(ability, place, face.abilities) {
             recipes.push(recipe);

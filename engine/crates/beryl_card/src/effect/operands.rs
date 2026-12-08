@@ -7,7 +7,7 @@
 
 use crate::PutOnto;
 use crate::cost::{Chosen, Cost, CostPart};
-use crate::effect::{Amount, Branches, Effect, Objects, Players, Recipients, Taken};
+use crate::effect::{Amount, Branches, Condition, Effect, Objects, Players, Recipients, Taken};
 use crate::filter::Filter;
 
 /// The expressions one instruction holds. An instruction that holds other instructions
@@ -24,6 +24,7 @@ pub struct Operands<'a> {
     pub to: Option<&'a Objects>,
     pub amount: Option<&'a Amount>,
     pub filter: Option<&'a Filter>,
+    pub condition: Option<&'a Condition>,
 }
 
 impl<'a> Operands<'a> {
@@ -34,6 +35,7 @@ impl<'a> Operands<'a> {
         to: None,
         amount: None,
         filter: None,
+        condition: None,
     };
 
     const fn of_players(players: &'a Players) -> Self {
@@ -89,7 +91,11 @@ impl<'a> Operands<'a> {
             Some(amount) => amount.names_paid(),
             None => false,
         };
-        players || others || objects || amount
+        let condition = match self.condition {
+            Some(condition) => condition.names_paid(),
+            None => false,
+        };
+        players || others || objects || amount || condition
     }
 }
 
@@ -105,7 +111,7 @@ const fn chosen_for(cost: &Cost) -> Option<&Filter> {
 /// The filter of the cards an [`Effect::Dig`] may take, where it has one.
 const fn taken_of(take: &Taken) -> Option<&Filter> {
     match take {
-        Taken::None | Taken::Put(_) | Taken::OneOfEachType => None,
+        Taken::None | Taken::Put(_) | Taken::PutIf { .. } | Taken::OneOfEachType => None,
         Taken::MayReveal(filter) | Taken::MayTakeRevealed(filter) => Some(filter),
     }
 }
@@ -311,9 +317,15 @@ impl Effect {
             },
             Effect::Dig {
                 player, look, take, ..
-            } => Operands::of_players(player)
-                .amount(look)
-                .filter(taken_of(take)),
+            } => Operands {
+                condition: match take {
+                    Taken::PutIf { condition, .. } => Some(condition),
+                    _ => None,
+                },
+                ..Operands::of_players(player)
+                    .amount(look)
+                    .filter(taken_of(take))
+            },
             Effect::Fateseal {
                 player,
                 library,

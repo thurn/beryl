@@ -67,6 +67,23 @@ impl Ctx {
                 let both = self.dig_puts(player, look, n, (top, top_optional), rest);
                 return vec![looks, both];
             }
+            Taken::PutIf {
+                base,
+                condition,
+                instead,
+            } => {
+                let base = self.dig_puts(player, look, base, (top, top_optional), rest);
+                let condition = self.condition(*condition);
+                let instead = self.dig_placement(
+                    player,
+                    look,
+                    instead,
+                    (top, top_optional),
+                    rest,
+                    ("instead put", "instead puts"),
+                );
+                return vec![looks, base, format!("if {condition}, {instead}")];
+            }
             Taken::OneOfEachType => {
                 self.may = true;
                 let pick = self.clause(player, ("put", "puts"), |c| {
@@ -169,7 +186,19 @@ impl Ctx {
         (top, top_optional): (u8, bool),
         rest: LibraryRest,
     ) -> String {
-        self.clause(player, ("put", "puts"), |c| {
+        self.dig_placement(player, look, n, (top, top_optional), rest, ("put", "puts"))
+    }
+
+    fn dig_placement(
+        &mut self,
+        player: Players,
+        look: Amount,
+        n: u8,
+        (top, top_optional): (u8, bool),
+        rest: LibraryRest,
+        verb: (&str, &str),
+    ) -> String {
+        self.clause(player, verb, |c| {
             let library = c.possessive(player);
             if top > 0 {
                 if let Amount::Fixed(total) = look

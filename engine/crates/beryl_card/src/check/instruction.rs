@@ -419,9 +419,13 @@ impl Scope<'_> {
             Some(filter) => self.filter(filter),
             None => Ok(()),
         };
+        let condition = match operands.condition {
+            Some(condition) => self.condition(condition),
+            None => Ok(()),
+        };
         both(
             both(players, others),
-            both(both(objects, to), both(amount, filter)),
+            both(both(objects, to), both(both(amount, filter), condition)),
         )
     }
 }

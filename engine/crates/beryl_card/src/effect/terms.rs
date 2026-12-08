@@ -250,6 +250,12 @@ pub enum Taken {
     /// "Put [n] of them into your hand": that many, of the player's choice, or all of them
     /// if there are no more (CR 609.3).
     Put(u8),
+    /// Put `base` cards into hand, or `instead` if the condition holds before taking any.
+    PutIf {
+        base: u8,
+        condition: &'static Condition,
+        instead: u8,
+    },
     /// "You may reveal a [filter] card from among them and put it into your hand": one the
     /// filter accepts, or none
     /// ([CR 701.20a](https://yawgatog.com/resources/magic-rules/#R70120a)): "To reveal a
@@ -310,6 +316,8 @@ pub enum Found {
     /// "Then shuffle and put that card on top." The card stays hidden and is set
     /// aside from the shuffle (see CR 701.24b).
     OnTopAfterShuffle,
+    /// "Reveal it, then shuffle and put that card on top" (see CR 701.23e and CR 701.24b).
+    RevealOnTopAfterShuffle,
     /// "Exile them", face up, as Ugin, Eye of the Storms' "Search your library for any
     /// number of colorless nonland cards, exile them, then shuffle" and Surgical Extraction's
     /// search.

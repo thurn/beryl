@@ -71,6 +71,7 @@ class Position:
     paying_objects: bool = False
     mana_choices_remaining: int | None = None
     mode_max: int | None = None
+    hand_picks_remaining: int | None = None
     surveil_look: list[str] = field(default_factory=list)
 
     def supported_castings(self, action: Json) -> int:
@@ -165,6 +166,7 @@ class Position:
             paying_objects=cast(bool, t.get("paying_objects", False)),
             mana_choices_remaining=cast("int | None", t.get("mana_choices_remaining")),
             mode_max=cast("int | None", t.get("mode_max")),
+            hand_picks_remaining=cast("int | None", t.get("hand_picks_remaining")),
             surveil_look=cast(list[str], t.get("surveil_look", [])),
             turn=cast(int, t["turn"]),
             step=cast(str, t["step"]),

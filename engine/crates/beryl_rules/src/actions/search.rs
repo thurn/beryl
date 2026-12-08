@@ -185,8 +185,9 @@ pub(crate) fn instruction<L: Layout>(
             Found::Exile => {
                 zones::move_all_by(game, player, cards, Zone::Exile, Reason::Effect)?;
             }
-            Found::OnTopAfterShuffle => {
-                all |= shuffle_then_put_on_top(game, resolution, player, cards)?;
+            Found::OnTopAfterShuffle | Found::RevealOnTopAfterShuffle => {
+                let show = (found == Found::RevealOnTopAfterShuffle).then_some(player);
+                all |= shuffle_then_put_on_top(game, resolution, player, cards, show)?;
                 continue;
             }
         }
@@ -287,7 +288,8 @@ pub(crate) fn zones_instruction<L: Layout>(
         | Found::OntoBattlefield
         | Found::OntoBattlefieldTapped
         | Found::IntoGraveyard
-        | Found::OnTopAfterShuffle => prompt::Place::None,
+        | Found::OnTopAfterShuffle
+        | Found::RevealOnTopAfterShuffle => prompt::Place::None,
     };
     let prompt = Prompt::new(Purpose::Search)
         .most(u16::try_from(count).unwrap_or(u16::MAX))
@@ -311,8 +313,9 @@ pub(crate) fn zones_instruction<L: Layout>(
         }
         Found::OntoBattlefield => zones::put_onto_battlefield_by(game, searcher, cards)?,
         Found::OntoBattlefieldTapped => zones::put_onto_battlefield_tapped(game, searcher, cards)?,
-        Found::OnTopAfterShuffle => {
-            let placed = shuffle_then_put_on_top(game, resolution, owner, cards)?;
+        Found::OnTopAfterShuffle | Found::RevealOnTopAfterShuffle => {
+            let show = (found == Found::RevealOnTopAfterShuffle).then_some(searcher);
+            let placed = shuffle_then_put_on_top(game, resolution, owner, cards, show)?;
             return Ok(Outcome::acted_on(game.state, placed));
         }
     }
@@ -322,7 +325,8 @@ pub(crate) fn zones_instruction<L: Layout>(
     Ok(Outcome::acted_on(game.state, cards))
 }
 
-/// The selected cards stay in the library while the others are shuffled.
+/// The selected cards are revealed if the instruction says so (CR 701.23e).
+/// They stay in the library while the others are shuffled.
 /// See [CR 701.24b]: "all the cards in that library except those are shuffled."
 /// The player orders multiple picks themselves. See [CR 401.4]: "That library's
 /// owner doesn't reveal the order in which the cards go into the library."
@@ -336,7 +340,13 @@ fn shuffle_then_put_on_top<L: Layout>(
     resolution: &mut Resolution<'_, L>,
     player: Seat,
     cards: Bitboard<L::Slot>,
+    reveal_by: Option<Seat>,
 ) -> Result<Bitboard<L::Slot>, Stop> {
+    if let Some(searcher) = reveal_by {
+        for &slot in game.state.in_game_order(game.table, cards)?.iter() {
+            reveal::reveal(game, searcher, slot);
+        }
+    }
     if cards.is_empty() {
         shuffle::shuffle(game, player)?;
         return Ok(cards);
@@ -348,6 +358,13 @@ fn shuffle_then_put_on_top<L: Layout>(
     }
     let placed = game.state.shuffle_library_under(player, cards)?;
     game.sink.note(Event::LibraryShuffled { player });
+    // Everyone can identify a single revealed card on top. For multiple cards,
+    // only the ordering player knows which card is at each position (see CR 401.4).
+    if reveal_by.is_some() && placed.sole().is_some() {
+        for viewer in game.state.players().without(player).in_seat_order() {
+            game.state.look(game.sink, viewer, placed);
+        }
+    }
     // Emit from the bottom up, so each card lands above the ones already placed.
     let library = game.state.library(player);
     let start = library.len() - usize::try_from(placed.count()).expect("library count fits usize");

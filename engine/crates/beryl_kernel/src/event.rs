@@ -119,6 +119,9 @@ pub enum Event<L: Layout = Small> {
         /// The player whose effect revealed the card.
         player: Seat,
         slot: L::Slot,
+        /// The face before a later shuffle can rebind the slot.
+        card: L::Card,
+        face: beryl_card::FaceIx,
     },
     /// The face an explicit look showed, for presentation by the named viewers only.
     LookedAt(LookedAt<L>),
