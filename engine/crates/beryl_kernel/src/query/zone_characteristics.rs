@@ -26,9 +26,7 @@
 //! [CR 613.1]: https://yawgatog.com/resources/magic-rules/#R6131
 
 use beryl_card::definition::Shape;
-use beryl_card::{
-    Ability, Colors, Filter, Layer, Modification, Objects, Subtype, Supertypes, Types, Zone,
-};
+use beryl_card::{Colors, Filter, Layer, Modification, Objects, Subtype, Supertypes, Types, Zone};
 
 use crate::chosen::ChosenValue;
 use crate::copiable::Copiable;
@@ -246,8 +244,13 @@ pub(super) fn self_static_parts<L: Layout>(
     what.face(t)
         .abilities
         .iter()
-        .filter_map(Ability::layer)
-        .filter(|spec| spec.is_off_battlefield_self_static())
+        .filter_map(|ability| {
+            let spec = ability
+                .layer()
+                .filter(|spec| spec.is_off_battlefield_self_static())?;
+            crate::coverage::hit(ability);
+            Some(spec)
+        })
         .flat_map(|spec| spec.modifications.iter().copied())
 }
 

@@ -27,7 +27,8 @@
 /// Notes that the ability, casting option or instruction at `what`, a `'static` part of a
 /// card definition, did what it says. Identity is the address: card definitions are statics.
 #[inline]
-pub(crate) fn hit<T>(what: &'static T) {
+#[doc(hidden)]
+pub fn hit<T>(what: &'static T) {
     #[cfg(debug_assertions)]
     record::hit(std::ptr::from_ref(what).addr());
     #[cfg(not(debug_assertions))]
@@ -50,7 +51,8 @@ pub fn take() -> std::collections::BTreeSet<usize> {
 }
 
 /// Runs a payment forecast without counting its hypothetical events as coverage.
-pub(crate) fn without_recording<T>(run: impl FnOnce() -> T) -> T {
+#[doc(hidden)]
+pub fn without_recording<T>(run: impl FnOnce() -> T) -> T {
     #[cfg(debug_assertions)]
     let _pause = record::Pause::new();
     run()

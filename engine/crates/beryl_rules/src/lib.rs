@@ -261,7 +261,6 @@ pub mod card;
 pub mod casting;
 pub mod combat;
 pub mod continuous;
-pub mod coverage;
 pub mod engine;
 pub mod game;
 pub mod interpret;
@@ -302,6 +301,7 @@ pub mod profile {
     pub use beryl_kernel::profile::*;
 }
 
+pub use beryl_kernel::coverage;
 pub use bodies::{CustomBody, custom_body};
 pub use casting::{
     activation_mana, castable_from_graveyard, chosen_cost_being_paid, converge_x, cost_being_cast,

@@ -702,6 +702,7 @@ pub mod chance;
 pub mod chosen;
 pub mod copiable;
 pub mod counters;
+pub mod coverage;
 pub mod decision;
 pub mod definition;
 pub mod derive;
