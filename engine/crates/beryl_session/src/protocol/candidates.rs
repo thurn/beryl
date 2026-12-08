@@ -18,8 +18,7 @@ use crate::script::Subject;
 use super::ObjectId;
 use super::costs::{casting_options, cost_text};
 use super::{
-    Candidate, CandidateView, CastingCost, CastingName, Mana, Side, ability_order, face_name, name,
-    side,
+    Candidate, CandidateView, CastingCost, CastingName, Side, ability_order, face_name, name, side,
 };
 
 /// A division's remaining recipients in announcement order. The decision's object set alone
