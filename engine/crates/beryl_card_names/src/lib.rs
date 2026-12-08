@@ -67,6 +67,11 @@ pub mod decks {
                 shared: false,
                 sideboard: LEGACY_JESKAI_CONTROL_SIDEBOARD,
             }),
+            "legacy-lands" => Some(NamedDeck {
+                list: LEGACY_LANDS,
+                shared: false,
+                sideboard: LEGACY_LANDS_SIDEBOARD,
+            }),
             "forgetful-fish" => Some(NamedDeck {
                 list: FORGETFUL_FISH,
                 shared: true,
@@ -192,6 +197,47 @@ pub mod decks {
         (1, names::LAVINIA_AZORIUS_RENEGADE),
         (1, names::WRATH_OF_THE_SKIES),
         (1, names::MAGUS_OF_THE_MOON),
+    ];
+
+    /// Vadbs's Legacy Lands main deck from Eternal Weekend 2026 Europe (MTGTop8 #920915).
+    pub const LEGACY_LANDS: &[(u8, &str)] = &[
+        (4, names::URZAS_SAGA),
+        (4, names::WASTELAND),
+        (4, names::YAVIMAYA_CRADLE_OF_GROWTH),
+        (1, names::EXPEDITION_MAP),
+        (1, names::PITHING_NEEDLE),
+        (1, names::SKATEBOARD),
+        (2, names::DISRUPTOR_FLUTE),
+        (3, names::MALEVOLENT_RUMBLE),
+        (4, names::MOX_DIAMOND),
+        (4, names::CROP_ROTATION),
+        (4, names::LIFE_FROM_THE_LOAM),
+        (4, names::EXPLORATION),
+        (2, names::ICETILL_EXPLORER),
+        (3, names::ELVISH_RECLAIMER),
+        (1, names::BOJUKA_BOG),
+        (1, names::ANCIENT_TOMB),
+        (1, names::FOREST),
+        (1, names::GHOST_QUARTER),
+        (1, names::GLACIAL_CHASM),
+        (1, names::KARAKAS),
+        (1, names::THE_TABERNACLE_AT_PENDRELL_VALE),
+        (1, names::TALON_GATES_OF_MADARA),
+        (1, names::MAZE_OF_ITH),
+        (2, names::TAIGA),
+        (3, names::THESPIANS_STAGE),
+        (3, names::DARK_DEPTHS),
+        (3, names::BOSEIJU_WHO_ENDURES),
+    ];
+
+    /// The sideboard for [`LEGACY_LANDS`].
+    pub const LEGACY_LANDS_SIDEBOARD: &[(u8, &str)] = &[
+        (1, names::GRAFDIGGERS_CAGE),
+        (3, names::RED_ELEMENTAL_BLAST),
+        (3, names::FORCE_OF_VIGOR),
+        (3, names::ENDURANCE),
+        (3, names::DISMEMBER),
+        (2, names::DISRUPTOR_FLUTE),
     ];
 
     /// The 40-card main deck of `docs/sample-decks/2025-11-18-17lands-cb8d5d5f-wu-control.txt`, the

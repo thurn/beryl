@@ -23,6 +23,7 @@ mod greedy;
 mod hold;
 mod identical_triggers;
 mod jeskai_control;
+mod legacy_lands;
 mod long;
 mod mcts;
 mod omni_aluren;
