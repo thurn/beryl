@@ -211,8 +211,8 @@ def queue_answer(
         and card is not None
         and exporter.cards.chooses_exiled_card_with_counter(resolving)
     ):
-        # XMage's choice of a card in exile uses TargetCardInExile while resolving.
-        exporter.emit(f"addTarget({who}, {java_string(p.object_name(card))});")
+        # XMage reads this resolution choice from the choice queue.
+        exporter.emit(f"setChoice({who}, {java_string(p.object_name(card))});")
     elif exporter.cards.scries(resolving) and kind == "ChooseUpTo":
         if exporter.scry is None:
             exporter.scry = (who, [], [])

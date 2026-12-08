@@ -22,3 +22,72 @@ pub static CARD: CardDef = Printed::HogaakArisenNecropolis
         Ability::cast_self_from(Zone::Graveyard),
     ])
     .card();
+
+#[cfg(feature = "scenarios")]
+pub mod scenarios {
+    use crate::prelude::*;
+
+    const HOGAAK: &str = Card::HogaakArisenNecropolis;
+
+    pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Hogaak delves and convokes green creatures from hand")
+            .battlefield(P0, &[Prop::GreenCreature; 2])
+            .graveyard(P0, &[Card::Swamp; 5])
+            .hand(P0, &[HOGAAK])
+            .actions(&[
+                ME.casts(HOGAAK),
+                ME.tapped(Prop::GreenCreature, 2),
+                ME.has(Zone::Exile, Card::Swamp, 5),
+                Resolve,
+                ME.controls(HOGAAK, 1),
+            ]),
+        Scenario::new("Omniscience lets Hogaak be cast without paying mana")
+            .interaction(&[Card::Omniscience])
+            .battlefield(P0, &[Card::Omniscience])
+            .hand(P0, &[HOGAAK])
+            .actions(&[
+                Action::Cast {
+                    player: P0,
+                    card: HOGAAK,
+                    face: FaceIx::FRONT,
+                    costs: Castings::FREE,
+                },
+                Resolve,
+                ME.controls(HOGAAK, 1),
+            ]),
+        Scenario::new("Hogaak convokes black creatures and obeys the legend rule")
+            .interaction(&[Card::BloodArtist])
+            .permanents(
+                P0,
+                &[
+                    Permanent::new(HOGAAK).tapped(),
+                    Permanent::new(Card::BloodArtist),
+                    Permanent::new(Card::BloodArtist),
+                ],
+            )
+            .graveyard(P0, &[Card::Swamp; 5])
+            .hand(P0, &[HOGAAK])
+            .actions(&[
+                ME.casts(HOGAAK),
+                ME.tapped(Card::BloodArtist, 2),
+                Resolve,
+                ME.picks(HOGAAK),
+                ME.controls(HOGAAK, 1),
+                ME.has(Zone::Graveyard, HOGAAK, 1),
+            ]),
+        Scenario::new("Mana alone cannot cast Hogaak")
+            .battlefield(P0, &[Card::Swamp; 7])
+            .hand(P0, &[HOGAAK])
+            .actions(&[
+                THEM.deciding(DecisionKind::Priority, 2),
+                ME.has(Zone::Hand, HOGAAK, 1),
+            ]),
+        Scenario::new("Thalia does not tax Hogaak because it is a creature spell")
+            .interaction(&[Card::ThaliaGuardianOfThraben])
+            .battlefield(P0, &[Prop::GreenCreature; 2])
+            .battlefield(P1, &[Card::ThaliaGuardianOfThraben])
+            .graveyard(P0, &[Card::Swamp; 5])
+            .hand(P0, &[HOGAAK])
+            .actions(&[ME.casts(HOGAAK), Resolve, ME.controls(HOGAAK, 1)]),
+    ];
+}

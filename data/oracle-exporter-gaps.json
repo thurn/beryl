@@ -1306,5 +1306,11 @@
     "card": "Narcomoeba",
     "scenario": "Narcomoeba exiled from the graveyard before its ability resolves stays exiled",
     "gap": "XMage still asks the owner whether to put the Narcomoeba onto the battlefield after it was exiled from the graveyard, where Beryl asks nothing, and the exporter has no answer to the extra question."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Hogaak, Arisen Necropolis",
+    "scenario": "Hogaak convokes black creatures and obeys the legend rule",
+    "gap": "XMage requests a choice of which legendary permanent to keep. The exporter does not queue that state-based choice."
   }
 ]
