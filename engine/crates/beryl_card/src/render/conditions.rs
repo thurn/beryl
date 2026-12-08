@@ -19,16 +19,6 @@ impl Ctx {
         format!("{} monstrous", be(&what, self.is_plural(objects), is))
     }
 
-    fn completed_dungeon(&mut self, players: Players, name: &str, negated: bool) -> String {
-        let have = match (players == Players::You, negated) {
-            (true, false) => "'ve",
-            (false, false) => " has",
-            (true, true) => " haven't",
-            (false, true) => " hasn't",
-        };
-        format!("{}{have} completed {name}", self.player(players))
-    }
-
     /// A condition, as it follows "if" or "as long as": "you do", "it was kicked", "an
     /// opponent controls more lands than you", "there are five or more cards in your
     /// graveyard".

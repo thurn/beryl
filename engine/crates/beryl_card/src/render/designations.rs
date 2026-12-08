@@ -90,6 +90,16 @@ impl Ctx {
         }
     }
 
+    pub(super) fn completed_dungeon(&mut self, players: Players, name: &str, negated: bool) -> String {
+        let have = match (players == Players::You, negated) {
+            (true, false) => "'ve",
+            (false, false) => " has",
+            (true, true) => " haven't",
+            (false, true) => " hasn't",
+        };
+        format!("{}{have} completed {name}", self.player(players))
+    }
+
     /// A room of a dungeon: its name, its effect, and the rooms it leads to, as its card
     /// prints them: "Forge — Put two +1/+1 counters on target creature. (Leads to: Trap!,
     /// Arena)". The trigger every room has is not printed (see CR 309.4c).
