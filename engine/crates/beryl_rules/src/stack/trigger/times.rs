@@ -147,6 +147,7 @@ fn pair_count<L: Layout>(
     if source.is_some_and(|src| src.slot == event_object.slot) {
         match subject {
             Subject::This => ms,
+            Subject::Carried(_) => 0,
             Subject::Another(_) => ms.saturating_mul(ms.saturating_sub(1)),
             Subject::A(_) | Subject::AttachedTo | Subject::AttackingYouOrYourPlaneswalkers => {
                 ms.saturating_mul(me)

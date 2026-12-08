@@ -2,6 +2,14 @@ use super::{one_face, render};
 use crate::{CardDef, CastingOption, Face, Keywords, Types, mana};
 
 #[test]
+fn earthbend_return_names_the_land_and_both_destinations() {
+    assert_eq!(
+        crate::render::render_ability_read(&crate::EARTHBEND_RETURN, &crate::Words::NONE),
+        "When that land dies or is put into exile, return it to the battlefield tapped under your control."
+    );
+}
+
+#[test]
 fn devoid_renders_before_kicker_and_other_keywords() {
     static CARD: CardDef = one_face(
         "Test Creature",

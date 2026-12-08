@@ -54,6 +54,7 @@ impl Ctx {
             TriggerEvent::Enters
             | TriggerEvent::EntersUntapped
             | TriggerEvent::Dies
+            | TriggerEvent::DiesOrExiled
             | TriggerEvent::Leaves
             | TriggerEvent::Attacks
             | TriggerEvent::Blocks
@@ -68,6 +69,7 @@ impl Ctx {
                 Subject::A(crate::Filter::Any)
                 | Subject::This
                 | Subject::AttachedTo
+                | Subject::Carried(_)
                 | Subject::AttackingYouOrYourPlaneswalkers => {
                     format!("whenever {}", player_verb("attack"))
                 }
@@ -109,6 +111,7 @@ impl Ctx {
                     Subject::A(crate::Filter::Any)
                     | Subject::This
                     | Subject::AttachedTo
+                    | Subject::Carried(_)
                     | Subject::AttackingYouOrYourPlaneswalkers => "tokens".to_owned(),
                     Subject::Another(crate::Filter::Any) => "other tokens".to_owned(),
                     Subject::A(filter) | Subject::Another(filter) => {
@@ -135,6 +138,7 @@ impl Ctx {
                     Subject::A(crate::Filter::Any)
                     | Subject::This
                     | Subject::AttachedTo
+                    | Subject::Carried(_)
                     | Subject::AttackingYouOrYourPlaneswalkers => ("whenever", "a land".to_owned()),
                     Subject::A(filter) => (
                         "whenever",
@@ -156,6 +160,7 @@ impl Ctx {
                     }
                     Subject::This
                     | Subject::AttachedTo
+                    | Subject::Carried(_)
                     | Subject::AttackingYouOrYourPlaneswalkers
                     | Subject::A(_) => "a card".to_owned(),
                 };
@@ -188,6 +193,7 @@ impl Ctx {
                     }
                     Subject::This
                     | Subject::AttachedTo
+                    | Subject::Carried(_)
                     | Subject::AttackingYouOrYourPlaneswalkers => "creatures".to_owned(),
                 };
                 let this_turn = trigger.until == Some(Duration::EndOfTurn);
@@ -227,7 +233,21 @@ impl Ctx {
                 },
                 self.this.clone(),
             ),
-            Subject::AttachedTo => ("whenever", self.attached_to()),
+            Subject::AttachedTo => (
+                if trigger.event == TriggerEvent::DiesOrExiled {
+                    "when"
+                } else {
+                    "whenever"
+                },
+                self.attached_to(),
+            ),
+            Subject::Carried(filter) => (
+                "when",
+                format!(
+                    "that {}",
+                    self.noun(filter, Kind::Permanent).singular(Kind::Permanent)
+                ),
+            ),
             Subject::AttackingYouOrYourPlaneswalkers => ("whenever", "a creature".to_owned()),
             Subject::A(filter) => (
                 "whenever",
@@ -261,6 +281,7 @@ impl Ctx {
             }
             TriggerEvent::Dies if trigger.batched => "die".to_owned(),
             TriggerEvent::Dies => "dies".to_owned(),
+            TriggerEvent::DiesOrExiled => "dies or is put into exile".to_owned(),
             TriggerEvent::Leaves if trigger.batched => "leave the battlefield".to_owned(),
             TriggerEvent::Leaves => "leaves the battlefield".to_owned(),
             TriggerEvent::Attacks
@@ -339,9 +360,10 @@ impl Ctx {
                     "whenever",
                     format!("another {}", self.noun(filter, kind).singular(kind)),
                 ),
-                Subject::This | Subject::AttachedTo | Subject::AttackingYouOrYourPlaneswalkers => {
-                    ("when", self.this.clone())
-                }
+                Subject::This
+                | Subject::AttachedTo
+                | Subject::Carried(_)
+                | Subject::AttackingYouOrYourPlaneswalkers => ("when", self.this.clone()),
             },
         };
         let graveyard = format!("{} graveyard", self.zone_owner(trigger.whose));
@@ -383,7 +405,10 @@ impl Ctx {
         let (other, filter) = match trigger.subject {
             Subject::A(filter) => ("", filter),
             Subject::Another(filter) => ("other ", filter),
-            Subject::This | Subject::AttachedTo | Subject::AttackingYouOrYourPlaneswalkers => {
+            Subject::This
+            | Subject::AttachedTo
+            | Subject::Carried(_)
+            | Subject::AttackingYouOrYourPlaneswalkers => {
                 return None;
             }
         };

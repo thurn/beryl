@@ -43,6 +43,7 @@ impl<L: Layout> MatchSubject<'_, L> {
             Subject::AttackingYouOrYourPlaneswalkers => {
                 return self.state.is_current(object) && self.attacks_controller(object.slot);
             }
+            Subject::Carried(_) => return false,
             Subject::A(Filter::Any) => return true,
             Subject::A(filter) => filter,
             Subject::Another(filter) => {
@@ -153,7 +154,10 @@ impl<L: Layout> MatchSubject<'_, L> {
                 }
                 filter
             }
-            Subject::This | Subject::AttachedTo | Subject::AttackingYouOrYourPlaneswalkers => {
+            Subject::This
+            | Subject::AttachedTo
+            | Subject::Carried(_)
+            | Subject::AttackingYouOrYourPlaneswalkers => {
                 unreachable!("the card table refuses a single subject for a set of objects")
             }
         };

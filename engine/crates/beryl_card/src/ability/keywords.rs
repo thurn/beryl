@@ -21,7 +21,7 @@ use crate::ids::{TurnStep, Zone, ZoneSet};
 use crate::index::{ExceptIx, SpecIx};
 use crate::mana::ManaCost;
 use crate::target::{TargetKind, TargetSpec};
-use crate::trigger::Trigger;
+use crate::trigger::{Subject, Trigger, TriggerEvent};
 
 use super::{Ability, AbilityKind, Behavior, OfKind, Timing};
 use crate::effect::build::nonland;
@@ -113,7 +113,7 @@ pub(crate) static PROWESS_BONUS: Effect = Effect::Modify {
 /// land it carries ([`Objects::Carried`]) goes to a graveyard or exile, carrying the card
 /// that land became there.
 pub static EARTHBEND_RETURN: Ability =
-    Ability::triggered(&EARTHBEND_DIES).effect(&EARTHBEND_RETURN_EFFECT);
+    Ability::triggered(&EARTHBEND_DEPARTURE).effect(&EARTHBEND_RETURN_EFFECT);
 /// What [`Effect::Earthbend`] makes of its land (see CR 701.66a): "a 0/0 land creature with
 /// haste in addition to its other types", for as long as it stays on the battlefield.
 pub const EARTHBEND_BECOMES: &[Modification] = &[
@@ -121,7 +121,11 @@ pub const EARTHBEND_BECOMES: &[Modification] = &[
     Modification::AddKeywords(Keywords::HASTE),
     Modification::SetBasePt(&Amount::Fixed(0), &Amount::Fixed(0)),
 ];
-const EARTHBEND_DIES: Trigger = Trigger::DIES.next();
+const EARTHBEND_DEPARTURE: Trigger = Trigger::of(
+    TriggerEvent::DiesOrExiled,
+    Subject::Carried(Filter::Types(Types::LAND)),
+)
+.next();
 static EARTHBEND_RETURN_EFFECT: Effect = Effect::PutOntoBattlefield(&PutOnto {
     objects: Objects::Carried,
     under: Some(Players::You),

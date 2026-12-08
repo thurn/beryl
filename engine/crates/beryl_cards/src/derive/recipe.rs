@@ -197,6 +197,7 @@ pub(super) fn counter_payment_setup(def: &CardDef) -> [&'static [Counters]; 2] {
 #[allow(clippy::too_many_lines)] // One arm per trigger event.
 fn trigger(event: Trigger) -> Vec<Recipe> {
     let filter = match event.subject {
+        Subject::Carried(_) => return Vec::new(),
         Subject::This | Subject::AttachedTo | Subject::AttackingYouOrYourPlaneswalkers => {
             Filter::Any
         }
@@ -293,6 +294,7 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         // No recipe yet takes a card out of a graveyard. A permanent becomes monstrous as its
         // own monstrosity ability resolves, which the recipes of that ability reach.
         TriggerEvent::LeavesGraveyard
+        | TriggerEvent::DiesOrExiled
         | TriggerEvent::BecomesMonstrous
         | TriggerEvent::TurnedFaceUp
         | TriggerEvent::CastsFrom(_)

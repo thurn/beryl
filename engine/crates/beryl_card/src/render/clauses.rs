@@ -250,8 +250,8 @@ impl Ctx {
             Subject::This if from.is_none() => return "when you cast this spell".to_owned(),
             Subject::This => self.this.clone(),
             Subject::AttachedTo => self.attached_to(),
-            Subject::AttackingYouOrYourPlaneswalkers => {
-                unreachable!("the card table refuses an attacker as the subject of a cast trigger")
+            Subject::AttackingYouOrYourPlaneswalkers | Subject::Carried(_) => {
+                unreachable!("the card table refuses this subject for a cast trigger")
             }
         };
         if let Some(zone) = from {

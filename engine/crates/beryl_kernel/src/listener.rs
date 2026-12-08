@@ -128,6 +128,9 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         // A room ability waits for no event: venturing moves the venture marker into its room
         // and makes it trigger (see CR 309.4c), so no object listens for it.
         Err(EventlessTrigger::Room) => return Ok(None),
+        // The synthetic ability's carried object is matched by `fire_on_leaving`.
+        // Printed abilities would need a look-back matcher for their battlefield subject.
+        Err(EventlessTrigger::DiesOrExiled) => return Err(Unmatched::Delayed),
     };
     let kind = classified.kind();
     let (about, has_player) = match classified {
@@ -186,9 +189,10 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         | (About::Nothing, Subject::A(Filter::Any)) => Ok(()),
         (About::Filtered | About::Nothing, Subject::This)
         | (About::This | About::Nothing, Subject::A(_) | Subject::Another(_))
-        | (_, Subject::AttachedTo | Subject::AttackingYouOrYourPlaneswalkers) => {
-            Err(Unmatched::Subject)
-        }
+        | (
+            _,
+            Subject::AttachedTo | Subject::Carried(_) | Subject::AttackingYouOrYourPlaneswalkers,
+        ) => Err(Unmatched::Subject),
     };
     let whose = match trigger.whose {
         Players::EachPlayer => Ok(()),
@@ -584,6 +588,12 @@ mod tests {
             ),
             Err(Unmatched::Delayed)
         );
+    }
+
+    #[test]
+    fn synthetic_departure_is_refused_in_card_abilities() {
+        let printed = Trigger::of(TriggerEvent::DiesOrExiled, Subject::AttachedTo);
+        assert_eq!(listens_to(&printed, B), Err(Unmatched::Delayed));
     }
 
     #[test]
