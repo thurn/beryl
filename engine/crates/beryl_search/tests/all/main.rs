@@ -12,6 +12,7 @@ mod casting_and_combat;
 mod crowded;
 mod decking;
 mod dimir_hogaak;
+mod eldrazi_aggro;
 mod estimate;
 mod expert;
 mod families;

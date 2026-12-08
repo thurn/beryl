@@ -1,0 +1,33 @@
+cards = [
+    "Eye of Ugin",
+    "It That Heralds the End",
+    "Eldrazi Temple",
+    "Abundant Countryside",
+    "Thought-Knot Seer",
+    "Reality Smasher",
+    "Wastescape Battlemage",
+    "Eldrazi Linebreaker",
+    "Eldrazi Obligator",
+    "Disruptor Flute",
+    "Null Rod",
+    "Warping Wail",
+    "Eldrazi Confluence",
+]
+
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Eye of Ugin", "Island"],
+    [1, "Eldrazi Temple", "Island"],
+    [1, "Abundant Countryside", "Island"],
+    [1, "It That Heralds the End", "Trinket Mage"],
+    [1, "Thought-Knot Seer", "Beza, the Bounding Spring"],
+    [1, "Reality Smasher", "Subtlety"],
+    [1, "Wastescape Battlemage", "Snapcaster Mage"],
+    [1, "Eldrazi Linebreaker", "Abhorrent Oculus"],
+    [1, "Eldrazi Obligator", "Jace, Vryn's Prodigy"],
+    [1, "Disruptor Flute", "Currency Converter"],
+    [1, "Null Rod", "Portable Hole"],
+    [1, "Warping Wail", "Reprieve"],
+    [1, "Eldrazi Confluence", "Fractured Identity"],
+]
