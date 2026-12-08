@@ -145,6 +145,7 @@ pub mod scenarios {
                 THEM.casts(Prop::Removal),
                 THEM.targets(Prop::GreenCreature),
                 Resolve,
+                advance_to(1, TurnStep::BeginningOfCombat),
                 ME.has(Zone::Hand, Prop::GreenCreature, 1),
                 THEM.tapped(Prop::Vanilla, 1),
                 ME.controls(SCION, 1),
