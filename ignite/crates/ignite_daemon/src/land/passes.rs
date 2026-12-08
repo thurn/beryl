@@ -204,6 +204,14 @@ impl Passed {
             .collect();
         gated.run.from_cache += u32::try_from(carried.len()).unwrap_or(u32::MAX);
         gated.run.outcomes.extend(carried);
+        gated.run.passed_keys.extend(
+            self.gated
+                .run
+                .passed_keys
+                .iter()
+                .filter(|key| gated.carried.iter().any(|f| f == key.check.family()))
+                .cloned(),
+        );
         gated.left = gated.left.max(self.gated.left);
         for known in &self.gated.known_failing {
             let carried = gated.carried.iter().any(|f| f == known.0.family());

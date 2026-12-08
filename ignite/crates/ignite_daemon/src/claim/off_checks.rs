@@ -117,6 +117,19 @@ impl Held {
         }
     }
 
+    /// Exact passes from the gate for the open regressions the landing holds.
+    pub fn repair_passes(&self, run: &CheckRun) -> Vec<ignite_core::protocol::hub::ResultKey> {
+        run.passed_keys
+            .iter()
+            .filter(|key| self.all_open.contains(&key.check))
+            .cloned()
+            .collect()
+    }
+
+    pub fn has_regressions(&self) -> bool {
+        !self.all_open.is_empty()
+    }
+
     /// Whether the ticket holds any switched-off check or requested any check retirement.
     pub fn any(&self) -> bool {
         !self.checks.is_empty() || !self.requested_retire.is_empty()

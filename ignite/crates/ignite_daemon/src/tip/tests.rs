@@ -142,7 +142,7 @@ impl World {
                     commits: commits.iter().map(|c| commit(c)).collect(),
                     files: Vec::new(),
                     note: String::new(),
-                    gated_base: None,
+                    ..LandedWork::default()
                 },
                 fresh: false,
                 pressure: None,

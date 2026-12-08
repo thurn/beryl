@@ -4,7 +4,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use ignite_core::ids::{CheckName, Commit, Handle};
-use ignite_core::protocol::hub::{CheckState, Record, ResultKey};
+use ignite_core::protocol::hub::{CheckState, Record, ResultKey, TipCheckFailures};
 use ignite_core::protocol::{Class, Outcome};
 use ignite_core::time::Timestamp;
 use ignite_core::traits::Result;
@@ -112,6 +112,51 @@ impl TipVerifier {
             .map(|(_, key)| key)
             .collect();
         unpassed.is_empty() || self.switched_off(ctx, &unpassed)
+    }
+
+    /// A repair can end attribution on the old inputs only if every saved failure is
+    /// accounted for and its repair lies between the failed tip and the selected replacement.
+    pub(super) fn repaired_by(
+        &self,
+        ctx: &Context,
+        tip: &Commit,
+        by: &Commit,
+        round: &Handle,
+    ) -> Result<bool> {
+        let Some(failed) = self.failed.as_ref().filter(|failed| {
+            failed.commit == *tip
+                && failed.round.as_ref() == Some(round)
+                && !failed.checks.is_empty()
+        }) else {
+            return Ok(false);
+        };
+        let repairs = ctx.hub.regression_repairs(&TipCheckFailures {
+            commit: tip.clone(),
+            checks: failed.checks.clone(),
+        })?;
+        let covered: HashSet<_> = repairs.iter().map(|repair| &repair.failed).collect();
+        if !failed.checks.iter().all(|key| covered.contains(key)) {
+            return Ok(false);
+        }
+        ctx.git.fetch_commit(by)?;
+        let mut repaired = HashSet::new();
+        for repair in &repairs {
+            if repaired.contains(&repair.failed) || repair.landing == *tip {
+                continue;
+            }
+            if ctx.git.is_ancestor(&repair.landing, by)?
+                && ctx.git.is_ancestor(tip, &repair.landing)?
+                && ctx.git.is_ancestor(&repair.first_bad, tip)?
+                // A replay's gate must have included the regression it says it repaired.
+                && match &repair.gated_base {
+                    Some(base) => ctx.git.is_ancestor(&repair.first_bad, base)?,
+                    None => true,
+                }
+            {
+                repaired.insert(&repair.failed);
+            }
+        }
+        Ok(failed.checks.iter().all(|key| repaired.contains(key)))
     }
 
     /// Whether the hub has switched off every check of `keys`. Each family's states are read

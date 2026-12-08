@@ -244,7 +244,7 @@ mod tests {
                 commits: vec![Commit::new("dddd").unwrap()],
                 files: vec!["a.rs".to_owned()],
                 note: "fix".to_owned(),
-                gated_base: None,
+                ..LandedWork::default()
             }),
         );
 
@@ -286,7 +286,7 @@ mod tests {
                 commits: vec![Commit::new("dddd").unwrap()],
                 files: vec!["a.rs".to_owned()],
                 note: "fix".to_owned(),
-                gated_base: None,
+                ..LandedWork::default()
             }),
         );
 

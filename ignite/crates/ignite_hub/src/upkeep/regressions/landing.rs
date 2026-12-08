@@ -10,7 +10,8 @@ use serde::{Deserialize, Serialize};
 
 use ignite_core::config::Os;
 use ignite_core::protocol::hub::{
-    FoundBy, LandingAttribution, LandingRegression, RegressionAttribution,
+    FoundBy, LandingAttribution, LandingRegression, RegressionAttribution, RegressionRepair,
+    ResultKey, TipCheckFailures, TipFailure,
 };
 use ignite_core::protocol::tickets::{EdgeKind, Operation};
 use ignite_core::time::Timestamp;
@@ -276,6 +277,79 @@ pub(crate) fn finish(
     )?;
     tx.commit()?;
     Ok(())
+}
+
+/// Finds repair landings for exact failures the hub witnessed at this tip. The gate's passing
+/// hash can differ because the repair changed the check's inputs. The recorded close binds the
+/// check to the ticket's landing, while the daemon checks the commit ancestry in Git.
+pub(crate) fn repairs(conn: &Connection, ask: &TipCheckFailures) -> Result<Vec<RegressionRepair>> {
+    let tip: Option<(String, Option<String>, Option<String>)> = conn
+        .query_row(
+            "SELECT seen, failure, observed_failures FROM tips WHERE commit_sha = ?1",
+            [ask.commit.as_str()],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .optional()?;
+    let Some((seen, verdict, observed)) = tip else {
+        return Ok(Vec::new());
+    };
+    let decode = |error: serde_json::Error| StoreError::Invalid(error.to_string());
+    let mut recorded = std::collections::HashSet::new();
+    if let Some(verdict) = verdict {
+        recorded.extend(
+            serde_json::from_str::<TipFailure>(&verdict)
+                .map_err(decode)?
+                .checks,
+        );
+    }
+    if let Some(observed) = observed {
+        recorded.extend(serde_json::from_str::<Vec<ResultKey>>(&observed).map_err(decode)?);
+    }
+
+    let mut select = conn.prepare(
+        "SELECT f.first_bad, f.fixing_commit, json_extract(t.landed, '$.gated_base')
+         FROM check_fix_outcomes f JOIN tickets t ON t.id = f.ticket
+         WHERE f.check_name = ?1 AND f.at >= ?3 AND f.source = 'regression'
+           AND f.first_bad IS NOT NULL AND f.fixing_commit IS NOT NULL
+           AND f.fixing_commit = json_extract(t.landed, '$.commits[#-1]')
+           AND EXISTS (
+               SELECT 1 FROM json_each(t.landed, '$.repair_passes') p
+               WHERE json_extract(p.value, '$.check') = f.check_name
+                 AND coalesce(json_extract(p.value, '$.platform'), '') = ?2
+           )",
+    )?;
+    let mut repairs = Vec::new();
+    for key in ask.checks.iter().filter(|key| recorded.contains(*key)) {
+        let rows = select.query_map(
+            params![
+                key.check.as_str(),
+                key.platform.map_or("", Os::as_str),
+                seen
+            ],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                ))
+            },
+        )?;
+        for row in rows {
+            let (first_bad, landing, gated_base) = row?;
+            let parse = |commit: &str| {
+                commit.parse().map_err(|error| {
+                    StoreError::Invalid(format!("repair commit {commit:?}: {error}"))
+                })
+            };
+            repairs.push(RegressionRepair {
+                failed: key.clone(),
+                first_bad: parse(&first_bad)?,
+                landing: parse(&landing)?,
+                gated_base: gated_base.as_deref().map(parse).transpose()?,
+            });
+        }
+    }
+    Ok(repairs)
 }
 
 fn read_pending(text: &str) -> Result<Pending> {

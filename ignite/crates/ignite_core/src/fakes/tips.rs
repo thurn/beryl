@@ -5,8 +5,8 @@ use std::sync::Mutex;
 
 use crate::ids::Commit;
 use crate::protocol::hub::{
-    CandidateVerdict, CulpritSearcher, LandingRegression, RegressionFiled, TipUnclaimed,
-    TipUnclaimedReply,
+    CandidateVerdict, CulpritSearcher, LandingRegression, RegressionFiled, RegressionRepair,
+    TipCheckFailures, TipUnclaimed, TipUnclaimedReply,
 };
 use crate::tipround::{
     TipBudgetPlan, TipCandidate, TipCandidateUpdate, TipCosts, TipCostsRequest, TipCoverage,
@@ -27,6 +27,8 @@ pub(super) struct FakeTips {
     coverage: Mutex<TipCoverage>,
     budgets: Mutex<BTreeMap<crate::config::Os, TipBudgetPlan>>,
     candidate: Mutex<Option<TipCandidate>>,
+    repairs: Mutex<HashMap<Commit, Vec<RegressionRepair>>>,
+    repair_queries: Mutex<Vec<TipCheckFailures>>,
     selection: Mutex<Option<TipSelection>>,
     /// The open improvement ticket a slow round filed, if any.
     open_ticket: Mutex<Option<String>>,
@@ -40,6 +42,29 @@ pub(super) struct FakeTips {
 }
 
 impl FakeHub {
+    pub fn set_regression_repairs(&self, tip: Commit, repairs: Vec<RegressionRepair>) {
+        lock(&self.tips.repairs).insert(tip, repairs);
+    }
+
+    pub fn regression_repair_queries(&self) -> Vec<TipCheckFailures> {
+        lock(&self.tips.repair_queries).clone()
+    }
+
+    pub(super) fn fake_regression_repairs(
+        &self,
+        failures: &TipCheckFailures,
+    ) -> Result<Vec<RegressionRepair>> {
+        self.reachable()?;
+        lock(&self.tips.repair_queries).push(failures.clone());
+        Ok(lock(&self.tips.repairs)
+            .get(&failures.commit)
+            .cloned()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|repair| failures.checks.contains(&repair.failed))
+            .collect())
+    }
+
     /// Every candidate verdict stored so far, in order.
     pub fn candidate_verdicts(&self) -> Vec<CandidateVerdict> {
         lock(&self.tips.candidates).clone()

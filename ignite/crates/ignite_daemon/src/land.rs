@@ -613,6 +613,7 @@ impl Landing {
                 files: changed.clone(),
                 note: note.clone(),
                 gated_base: None,
+                repair_passes: off.repair_passes(&gated.run),
             };
             let settled = off.settle(&ticket)?;
             let mut landed = by_verdict::landed_message(

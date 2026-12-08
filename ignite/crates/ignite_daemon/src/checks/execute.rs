@@ -107,9 +107,7 @@ impl Checks {
                         output: hit.output.clone(),
                         reason: None,
                     });
-                    if hit.outcome == Outcome::Fail {
-                        run.failed_keys.push(keyed.key.clone());
-                    }
+                    run.note_key(&keyed.key, hit.outcome, options.class);
                     run.finish_keyed(&keyed, family, hit.outcome, failure);
                 }
                 None => pending.push(keyed),
@@ -165,9 +163,8 @@ impl Checks {
             }
         };
         run.ran += u32::try_from(pending.len()).unwrap_or(u32::MAX);
-        let (finals, first_tries) =
-            self.attempts(ctx, tree, name, family, pending, options, run, stop);
-        self.settle(ctx, tree, family, finals, &first_tries, run);
+        let attempts = self.attempts(ctx, tree, name, family, pending, options, run, stop);
+        self.settle(ctx, tree, family, attempts, options.class, run);
     }
 
     /// Runs `pending` until each has a verdict: a failure runs once more at once, and a check
@@ -410,8 +407,8 @@ impl Checks {
         ctx: &Context,
         tree: &OpenTree,
         family: &Family,
-        mut finals: Vec<Final>,
-        first_tries: &BTreeMap<CheckName, FirstTry>,
+        (mut finals, first_tries): (Vec<Final>, BTreeMap<CheckName, FirstTry>),
+        class: Class,
         run: &mut CheckRun,
     ) {
         let mut stored = Vec::new();
@@ -441,9 +438,7 @@ impl Checks {
                 // A check whose hash does not cover what it opened says nothing about it either.
                 Outcome::Pass | Outcome::Fail if unkeyed.contains(&keyed.listed.check) => {}
                 Outcome::Pass | Outcome::Fail => {
-                    if outcome == Outcome::Fail {
-                        run.failed_keys.push(keyed.key.clone());
-                    }
+                    run.note_key(&keyed.key, outcome, class);
                     stored.push(NewResult {
                         key: keyed.key.clone(),
                         outcome,

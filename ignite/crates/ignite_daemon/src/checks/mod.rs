@@ -206,8 +206,10 @@ pub struct CheckRun {
     pub outcomes: Vec<(CheckName, Outcome)>,
     /// Verified hashes for build and calibration-dependent checks, for tip verification.
     pub(crate) input_hashes: HashMap<CheckName, InputHash>,
+    /// Exact passes the landing gate can attach to a repair.
+    pub(crate) passed_keys: Vec<ResultKey>,
     /// Keys of failed checks whose inputs match the cached result or the completed run.
-    pub(crate) failed_keys: Vec<ignite_core::protocol::hub::ResultKey>,
+    pub(crate) failed_keys: Vec<ResultKey>,
     /// True when a required platform other than this machine's OS blocked the gate.
     pub(crate) foreign_platform_blocked: bool,
     pub from_cache: u32,
@@ -272,6 +274,16 @@ impl CheckRun {
     fn finish(&mut self, check: &CheckName, outcome: Outcome, failure: Option<Failure>) {
         self.outcomes.push((check.clone(), outcome));
         self.failures.extend(failure);
+    }
+
+    fn note_key(&mut self, key: &ResultKey, outcome: Outcome, class: Class) {
+        match outcome {
+            Outcome::Pass if class == Class::Land => {
+                self.passed_keys.push(key.clone());
+            }
+            Outcome::Fail => self.failed_keys.push(key.clone()),
+            _ => {}
+        }
     }
 
     fn finish_keyed(

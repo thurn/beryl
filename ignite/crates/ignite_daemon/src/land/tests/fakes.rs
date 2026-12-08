@@ -532,7 +532,8 @@ impl LandGate for CacheGate {
         for (key, hit) in keys.into_iter().zip(hits) {
             if hit.is_some_and(|h| h.outcome == Outcome::Pass) {
                 run.from_cache += 1;
-                run.outcomes.push((key.check, Outcome::Pass));
+                run.outcomes.push((key.check.clone(), Outcome::Pass));
+                run.passed_keys.push(key);
                 continue;
             }
             run.ran += 1;
@@ -687,6 +688,7 @@ impl CacheGate {
         } else {
             store(ctx, key, Outcome::Pass);
             run.outcomes.push((key.check.clone(), Outcome::Pass));
+            run.passed_keys.push(key.clone());
         }
     }
 

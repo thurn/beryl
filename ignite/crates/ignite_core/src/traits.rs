@@ -580,6 +580,13 @@ pub trait Hub: Send + Sync {
     fn open_regressions(&self) -> Result<Vec<OpenRegression>> {
         Err(not_supported("list open regressions"))
     }
+    /// Landed repairs for the reported result keys at an old tip. An older hub returns none.
+    fn regression_repairs(
+        &self,
+        _failures: &TipCheckFailures,
+    ) -> Result<Vec<crate::protocol::hub::RegressionRepair>> {
+        Ok(Vec::new())
+    }
     /// Reports a cache audit whose rerun disagreed with the cached result (`POST /audits`).
     fn audit(&self, report: &AuditReport) -> Result<ReportFiled>;
     /// Reports a failed exploration check (`POST /finds`).

@@ -159,6 +159,32 @@ fn without_a_verdict_the_gate_runs_once_in_the_ticket_tree_and_its_verdict_is_st
 }
 
 #[test]
+fn a_replayed_repair_records_the_passing_gate_key_for_its_regression() {
+    let world = in_verdict_mode(world());
+    world.hold("tree-01", "t.1", "local_a", &[("a.txt", "mine")]);
+    let base = world.git.tip_now();
+    let expected = super::fakes::key(&world.ctx, Path::new(TREE), "unit:a", &["a.txt"]);
+    world
+        .hub
+        .hub
+        .set_open_regressions(vec![ignite_core::protocol::hub::OpenRegression {
+            check: expected.check.clone(),
+            ticket: "t.1".parse().unwrap(),
+            off: false,
+        }]);
+    store_verdict(&world, &base);
+    world.git.land_other(&[("c.txt", "before")]);
+
+    let reply = world.land_as("tree-01", "local_a");
+
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    assert_eq!(world.gate.judged.lock().unwrap().len(), 1);
+    let landings = world.landings();
+    assert_eq!(landings[0].work.gated_base, Some(base));
+    assert_eq!(landings[0].work.repair_passes, [expected]);
+}
+
+#[test]
 fn a_conflict_in_the_replay_exits_3_and_pushes_nothing() {
     let world = in_verdict_mode(world());
     world.hold("tree-01", "t.1", "local_a", &[("a.txt", "mine")]);

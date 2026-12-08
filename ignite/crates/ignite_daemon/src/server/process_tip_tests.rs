@@ -28,6 +28,8 @@ struct OneCheck {
     block_listing: bool,
     platform: Option<Os>,
     fail_at: Option<Commit>,
+    other_failure: bool,
+    changed_at: Option<Commit>,
 }
 
 fn the_check(platform: Option<Os>) -> TipCheck {
@@ -49,6 +51,18 @@ fn the_check(platform: Option<Os>) -> TipCheck {
 }
 
 impl OneCheck {
+    fn check_at(&self, at: &Commit, check: &CheckName) -> TipCheck {
+        let mut listed = the_check(self.platform);
+        // The repair changes the cached input key even when the name and platform stay the same.
+        if self.changed_at.as_ref() == Some(at) || check != &listed.check {
+            let digit = if check == &listed.check { "b" } else { "c" };
+            listed.key.hash = InputHash::new(digit.repeat(64)).unwrap();
+        }
+        listed.check = check.clone();
+        listed.key.check = check.clone();
+        listed
+    }
+
     /// Runs a command under a landing-tree lease, as the real listing and checks do.
     fn command(&self, ctx: &Context, at: &Commit, args: &[&str]) -> Option<i32> {
         let mut command = spec(args);
@@ -56,17 +70,21 @@ impl OneCheck {
         let Some((host, handle)) = &self.remote else {
             return ctx.launcher.run(&command).exit;
         };
-        let LeaseLandingReply::Leased { tree, path, .. } = host
-            .lease_landing(&LeaseLanding {
-                handle: handle.clone(),
-                holder: format!("tip {at}"),
-                commit: at.clone(),
-                keep_free: 0,
-                products: None,
-            })
-            .unwrap()
-        else {
-            panic!("the round's landing tree is still held");
+        let ask = LeaseLanding {
+            handle: handle.clone(),
+            holder: format!("tip {at}"),
+            commit: at.clone(),
+            keep_free: 0,
+            products: None,
+        };
+        let (tree, path) = loop {
+            if let LeaseLandingReply::Leased { tree, path, .. } = host.lease_landing(&ask).ok()? {
+                break (tree, path);
+            }
+            crate::steps::step("waiting for an available landing tree");
+            if crate::steps::current()?.wait_stop_requested(Duration::from_millis(5)) {
+                return None;
+            }
         };
         command.cwd = path;
         command.tree = Some(tree.clone());
@@ -89,8 +107,12 @@ impl TipWork for OneCheck {
         if self.block_listing && self.command(ctx, at, &["cargo", "nextest", "list"]) != Some(0) {
             return Err(Error::Conflict("listing did not finish".to_owned()));
         }
+        let mut checks = vec![self.check_at(at, &"unit:a".parse().unwrap())];
+        if self.other_failure {
+            checks.push(self.check_at(at, &"unit:b".parse().unwrap()));
+        }
         Ok(TipSet {
-            checks: vec![the_check(self.platform)],
+            checks,
             ..TipSet::default()
         })
     }
@@ -114,13 +136,21 @@ impl TipWork for OneCheck {
             .map(|check| TipRun {
                 check: check.clone(),
                 input_hash: None,
-                failure_key: (outcome == Outcome::Fail).then(|| the_check(self.platform).key),
+                failure_key: (outcome == Outcome::Fail).then(|| self.check_at(at, check).key),
                 outcome,
                 output: None,
                 reason: None,
                 build: None,
             })
             .collect()
+    }
+
+    fn single_batch(&self) -> BTreeSet<String> {
+        if self.other_failure {
+            BTreeSet::from(["unit".to_owned()])
+        } else {
+            BTreeSet::new()
+        }
     }
 
     fn landings(&self, _ctx: &Context, _from: &Commit, to: &Commit) -> Result<Vec<TipLanding>> {
@@ -189,6 +219,8 @@ impl VerbStarter for RoundThreads {
                 block_listing: self.work.block_listing,
                 platform: self.work.platform,
                 fail_at: self.work.fail_at.clone(),
+                other_failure: self.work.other_failure,
+                changed_at: self.work.changed_at.clone(),
             },
             self.home.join("daemon.db"),
         );
@@ -215,11 +247,17 @@ impl VerbStarter for RoundThreads {
 #[derive(Default)]
 struct OneLandingTree {
     owner: Mutex<Option<Handle>>,
+    blocked: AtomicBool,
+    waited: AtomicBool,
 }
 
 impl LandingTrees for OneLandingTree {
     fn lease(&self, _: &str, owner: &Handle, at: &Commit, _: usize) -> Result<Option<TreeLease>> {
         let mut held = lock(&self.owner);
+        if self.blocked.load(Ordering::SeqCst) {
+            self.waited.store(true, Ordering::SeqCst);
+            return Ok(None);
+        }
         if held.is_some() {
             return Ok(None);
         }
@@ -729,6 +767,9 @@ fn a_newer_tip_does_not_stop_a_running_culprit_search() {
         "the search finished with {outcome:?}"
     );
 }
+
+#[path = "process_tip_tests/repairs.rs"]
+mod repairs;
 
 type TurnHandle = std::thread::JoinHandle<(TipLoop, Result<Option<(Commit, TipOutcome)>>)>;
 

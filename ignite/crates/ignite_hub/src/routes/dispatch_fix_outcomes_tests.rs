@@ -582,3 +582,87 @@ fn landing_a_regression_or_justiciar_fix_lets_tip_verification_advance_past_stal
     assert_eq!(updated.commit, stale.commit);
     assert!(updated.retry_on_new_tip);
 }
+
+#[test]
+fn repair_evidence_requires_a_recorded_failure_and_a_same_platform_pass_on_its_landing() {
+    use ignite_core::config::Os;
+    use ignite_core::protocol::hub::{
+        RegressionRepair, ResultKey, TipCheckFailures, TipFailure, TipState, TipVerified,
+    };
+    use ignite_store::hub::tips;
+
+    let mut conn = open();
+    register(&mut conn);
+    let mut report = report("repair");
+    report.platform = Some(Os::Macos);
+    let (ticket, _) = regressions::file(&mut conn, UPKEEP, &report, at(1.0)).unwrap();
+    let old: ResultKey = ResultKey {
+        check: report.check.clone(),
+        hash: "a".repeat(64).parse().unwrap(),
+        platform: report.platform,
+    };
+    let wrong_platform = ResultKey {
+        platform: Some(Os::Windows),
+        ..old.clone()
+    };
+    let wrong_hash = ResultKey {
+        hash: "b".repeat(64).parse().unwrap(),
+        ..old.clone()
+    };
+    let tip = "bbbb".parse().unwrap();
+    tips::verified(
+        &conn,
+        &TipVerified {
+            commit: tip,
+            machine: "m-1".parse().unwrap(),
+            state: TipState::Failed,
+            failure: Some(TipFailure {
+                checks: vec![old.clone(), wrong_platform.clone()],
+                unverified_commits: Vec::new(),
+            }),
+            regression_passes: None,
+            regression_absences: None,
+            failed_descendant: None,
+        },
+        at(2.0),
+    )
+    .unwrap();
+    let mut ask = TipCheckFailures {
+        commit: "bbbb".parse().unwrap(),
+        checks: vec![old.clone(), wrong_platform, wrong_hash.clone()],
+    };
+    let query = |conn: &mut Connection, ask: &TipCheckFailures| -> Vec<RegressionRepair> {
+        let request = Request {
+            method: "POST".into(),
+            path: "/regressions/repairs".into(),
+            query: Vec::new(),
+            writer: None,
+            body: serde_json::to_vec(ask).unwrap(),
+            headers: Vec::new(),
+        };
+        let reply = crate::routes::checks::handle(conn, &request, at(5.0)).unwrap();
+        assert_eq!(reply.status, 200);
+        serde_json::from_slice(&reply.body).unwrap()
+    };
+    assert!(query(&mut conn, &ask).is_empty());
+
+    assert_eq!(
+        post(&mut conn, "/claims", &claim(&ticket, "a"), at(3.0)).0,
+        200
+    );
+    let mut body = landed(&ticket, "a", "fixed");
+    body["work"]["gated_base"] = json!("abcd");
+    body["work"]["repair_passes"] = json!([wrong_hash]);
+    assert_eq!(post(&mut conn, "/landed", &body, at(4.0)).0, 200);
+    assert_eq!(
+        query(&mut conn, &ask),
+        vec![RegressionRepair {
+            failed: old,
+            first_bad: report.first_bad,
+            landing: "3a9e4c1".parse().unwrap(),
+            gated_base: Some("abcd".parse().unwrap()),
+        }]
+    );
+    ask.commit = "cccc".parse().unwrap();
+    assert!(query(&mut conn, &ask).is_empty());
+}

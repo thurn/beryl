@@ -23,10 +23,10 @@
 //!   round started before a restart does the same with that round's reply.
 //! - While waiting, the loop checks whether a failed candidate can give way to newer staging,
 //!   the hub already selected a replacement, or `master` advanced past its target. A round
-//!   that has recorded its failed verdict finishes its culprit search whatever newer tip
-//!   appears, and stops only when `master` passes its target or all failed keys pass, so
-//!   ordinary verification can resume. A round still running its own checks before `master`
-//!   moves gets a bounded grace window when a newer candidate appears. The loop keeps its
+//!   that has recorded its failed verdict keeps searching until `master` reaches its target,
+//!   every failure recovers, or the selected descendant contains passing repairs for them all.
+//!   A round still running its own checks before `master` moves gets a bounded grace window
+//!   when a newer candidate appears. The loop keeps its
 //!   deadline in the round's verb directory so adoption keeps the same grace. The round yields
 //!   immediately when `master` reaches its target, a revert replaces it, or upkeep has frozen landings.
 //!
@@ -340,7 +340,8 @@ impl TipLoop {
     /// commits before the culprits, while 75 product commits waited. The search's range ends
     /// at the failed tip, so a newer tip does not change its answer, and a revert is built on
     /// the newest `staging` anyway. `master` reaching the tip, or the failed checks passing,
-    /// still ends the search, since neither its culprits nor its revert would then be needed.
+    /// still ends the search, as does a selected descendant that contains a landed repair
+    /// with a passing gate result for each recorded failure.
     ///
     /// A round still running its own checks before `master` moves gets a bounded grace window
     /// when a newer candidate appears, and yields immediately when `master` reaches its target,
@@ -364,6 +365,9 @@ impl TipLoop {
                 }
                 if master_reached(ctx, tip).is_some()
                     || (!is_searching && (!is_checking || grace_done))
+                    || (is_searching
+                        && verifier.repaired_by(ctx, tip, &by, handle).unwrap_or(false)
+                        && candidate::replacement(ctx, tip).as_ref() == Some(&by))
                 {
                     return Some(TipOutcome::Superseded { by });
                 }

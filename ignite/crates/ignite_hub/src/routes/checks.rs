@@ -11,7 +11,7 @@
 //!
 //! Each route decodes its body with the types of `ignite_core::protocol::hub`, calls the store in
 //! `ignite_store::hub` and encodes the reply. Every route except `/results/lookup`,
-//! `/landings/lookup`, `/tips/unclaimed` and the GET routes writes to the database. Writes and
+//! `/landings/lookup`, `/tips/unclaimed`, `/regressions/repairs` and the GET routes writes to the database. Writes and
 //! a machine's pending attribution lookup require a registered machine's token.
 
 use std::collections::BTreeMap;
@@ -48,7 +48,9 @@ const BILLION: f64 = 1e9;
 /// The response if this module owns the request's path.
 pub fn handle(conn: &mut Connection, request: &Request, now: Timestamp) -> Option<Response> {
     let (method, needs_token) = match request.path.as_str() {
-        "/results/lookup" | "/landings/lookup" | "/tips/unclaimed" => ("POST", false),
+        "/results/lookup" | "/landings/lookup" | "/tips/unclaimed" | "/regressions/repairs" => {
+            ("POST", false)
+        }
         "/checks/stats"
         | "/checks/fix-outcomes"
         | "/regressions/open"
@@ -106,6 +108,7 @@ pub fn handle(conn: &mut Connection, request: &Request, now: Timestamp) -> Optio
         "/tips/budget" | "/tips/selection" | "/tips/selection/summary" | "/tips/selection/page" => {
             tip_budget(conn, request)
         }
+        "/regressions/repairs" => body(request).and_then(|ask| regression_repairs(conn, &ask)),
         _ => route(conn, request, now),
     };
     Some(answer.unwrap_or_else(|response| response))
@@ -523,6 +526,12 @@ pub(crate) fn fixes(
     }
     .map_err(|error| store_failure(&error))?;
     Ok(Response::json(200, &json!(fixes)))
+}
+
+fn regression_repairs(conn: &Connection, ask: &TipCheckFailures) -> Result<Response, Response> {
+    let repairs =
+        regressions::landing::repairs(conn, ask).map_err(|error| store_failure(&error))?;
+    Ok(Response::json(200, &json!(repairs)))
 }
 
 /// Every check with an open regression, the open ticket that holds it, and whether it is

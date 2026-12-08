@@ -30,6 +30,17 @@ pub struct TipCheckFailures {
     pub checks: Vec<ResultKey>,
 }
 
+/// A recorded tip failure with a passing gate result on the ticket that repaired it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RegressionRepair {
+    pub failed: ResultKey,
+    pub first_bad: Commit,
+    pub landing: Commit,
+    /// The base where the repair passed if it was replayed over newer landings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gated_base: Option<Commit>,
+}
+
 /// A cached outcome.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CachedResult {

@@ -611,6 +611,13 @@ impl Hub for FakeHub {
         self.fake_candidate_verdict(verdict)
     }
 
+    fn regression_repairs(
+        &self,
+        failures: &crate::protocol::hub::TipCheckFailures,
+    ) -> Result<Vec<crate::protocol::hub::RegressionRepair>> {
+        self.fake_regression_repairs(failures)
+    }
+
     fn open_regressions(&self) -> Result<Vec<OpenRegression>> {
         self.reachable()?;
         lock(&self.open_regressions)

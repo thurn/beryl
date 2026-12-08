@@ -127,6 +127,10 @@ pub struct LandedWork {
     /// gate never saw beside the change. `None` when the gate ran on the pushed commit's parent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gated_base: Option<Commit>,
+    /// Exact passes the landing gate saw for checks held by its regression ticket.
+    /// A verdict used for replay can come from the gate before the replay.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub repair_passes: Vec<super::hub::ResultKey>,
 }
 
 /// An improvement ticket's estimated saving.

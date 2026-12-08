@@ -304,10 +304,9 @@ impl Landing {
                 base: at.onto.clone(),
                 settings: verdict_settings(&ctx.config),
             };
-            // A verdict does not say which checks its gate ran, and one that `ignite check`
-            // stored ran none of the ticket's own regression checks, so a ticket holding
-            // switched-off checks gates again to run them.
-            let found = if reverted || off.any() {
+            // A whole-gate verdict does not identify which checks passed. Run the gate
+            // for a repair so the landing can carry the result keys for its regressions.
+            let found = if reverted || off.any() || off.has_regressions() {
                 None
             } else {
                 self.gate.verdict(ctx, &key)
@@ -510,6 +509,10 @@ impl Landing {
                 // with newer commits for a check that was not run on the replay
                 // (`[revert] replayed`).
                 gated_base: (at.onto != onto).then(|| at.onto.clone()),
+                repair_passes: match &judged {
+                    Judged::Ran { gated, .. } => off.repair_passes(&gated.run),
+                    Judged::Reused { .. } => Vec::new(),
+                },
             };
             let mut record = LandingRecord {
                 landed: landed_message(

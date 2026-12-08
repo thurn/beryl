@@ -621,7 +621,7 @@ fn an_empty_rebase_does_not_close_a_ticket_whose_push_never_reached_the_remote()
                 commits: vec![never_pushed.clone()],
                 files: Vec::new(),
                 note: "the note".to_owned(),
-                gated_base: None,
+                ..LandedWork::default()
             },
             fresh: false,
             pressure: None,
@@ -662,7 +662,7 @@ fn a_malformed_record_is_moved_aside_and_the_others_are_still_delivered() {
                 commits: vec![commit.clone()],
                 files: Vec::new(),
                 note: "the note".to_owned(),
-                gated_base: None,
+                ..LandedWork::default()
             },
             fresh: false,
             pressure: None,

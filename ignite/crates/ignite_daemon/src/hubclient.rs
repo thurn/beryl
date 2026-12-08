@@ -458,6 +458,16 @@ impl Hub for HubClient {
         }
     }
 
+    fn regression_repairs(
+        &self,
+        failures: &TipCheckFailures,
+    ) -> Result<Vec<ignite_core::protocol::hub::RegressionRepair>> {
+        match self.post("/regressions/repairs", failures) {
+            Err(Error::NotFound(_)) => Ok(Vec::new()),
+            reply => reply,
+        }
+    }
+
     fn tip_verified(&self, verified: &TipVerified) -> Result<()> {
         let _: serde_json::Value = self.post("/tips/verified", verified)?;
         Ok(())

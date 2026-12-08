@@ -411,6 +411,12 @@ pub(super) fn without_failed_families(mut gated: GateRun, failed: &[CheckName]) 
             .cold_families
             .retain(|family| !bad.contains(family));
     }
+    gated.run.passed_keys.retain(|key| {
+        gated
+            .scoped
+            .iter()
+            .any(|family| family == key.check.family())
+    });
     gated.run.failures.clear();
     gated.run.incomplete_families.clear();
     gated.run.unlisted.clear();

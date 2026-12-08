@@ -105,7 +105,7 @@ pub fn close_if_landed(
             commits,
             files: files.into_iter().collect(),
             note: subjects.join("\n"),
-            gated_base: None,
+            ..LandedWork::default()
         },
         fresh: false,
         pressure: None,
