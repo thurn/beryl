@@ -16,9 +16,16 @@ impl Ctx {
         format!("{which} permanent left the battlefield under {whose} control this turn")
     }
 
+    /// "This creature is monstrous", or with `is` false, "isn't monstrous".
+    fn monstrous(&mut self, objects: Objects, is: bool) -> String {
+        let what = self.objects(objects);
+        format!("{} monstrous", be(&what, self.is_plural(objects), is))
+    }
+
     /// A condition, as it follows "if" or "as long as": "you do", "it was kicked", "an
     /// opponent controls more lands than you", "there are five or more cards in your
     /// graveyard".
+    #[allow(clippy::too_many_lines)] // One arm per condition, each a line or few.
     pub(super) fn condition(&mut self, condition: Condition) -> String {
         match condition {
             Condition::AbilityNotUsedThisTurn => {
@@ -48,10 +55,7 @@ impl Ctx {
             Condition::Cast(objects) => {
                 format!("you cast {}", self.condition_subject(objects))
             }
-            Condition::Monstrous(objects) => {
-                let what = self.objects(objects);
-                format!("{} monstrous", be(&what, self.is_plural(objects), true))
-            }
+            Condition::Monstrous(objects) => self.monstrous(objects, true),
             Condition::WonFlip => "you win the flip".to_owned(),
             Condition::HasChosenName(Objects::Those) if self.done_this_way.is_some() => format!(
                 "a card with the chosen name was {} this way",
@@ -293,10 +297,7 @@ impl Ctx {
             Condition::Cast(objects) => {
                 format!("you didn't cast {}", self.condition_subject(objects))
             }
-            Condition::Monstrous(objects) => {
-                let what = self.objects(objects);
-                format!("{} monstrous", be(&what, self.is_plural(objects), false))
-            }
+            Condition::Monstrous(objects) => self.monstrous(objects, false),
             Condition::WonFlip => "you lose the flip".to_owned(),
             Condition::DrewInDrawStep(players) => format!(
                 "{} didn't draw a card in their draw step this turn",
