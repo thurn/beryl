@@ -232,6 +232,9 @@ class Cards:
             return None
         cost = cast(Json, ability.get("cost", {}))
         parts = cast(list[Json], cost.get("parts", []))
+        if ability.get("channel"):
+            # XMage's selector matches the raw HTML ability word and printed cost.
+            return f"<i>Channel</i> &mdash; {cost['mana']}, Discard this card"
         if ability["kind"] == "Loyalty":
             # XMage writes a loyalty ability's cost as "+N", "0" or "-N" (CR 606.4), where
             # the Oracle text writes a minus sign.
