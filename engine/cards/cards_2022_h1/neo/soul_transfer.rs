@@ -29,6 +29,7 @@ const CONTROLS_ENCHANTMENT: Condition = Condition::Compare(
 
 pub static CARD: CardDef = Printed::SoulTransfer
     .abilities(&[Ability::modal(&Modal {
+        tiered: false,
         choose: 1,
         repeat: false,
         extra: Some(&ExtraModes {
@@ -37,19 +38,19 @@ pub static CARD: CardDef = Printed::SoulTransfer
             optional: true,
         }),
         modes: &[
-            Mode {
-                effect: &exile(target()),
-                targets: &[TargetSpec::permanent(Filter::Types(
+            Mode::new(
+                &exile(target()),
+                &[TargetSpec::permanent(Filter::Types(
                     CREATURE_OR_PLANESWALKER,
                 ))],
-            },
-            Mode {
-                effect: &return_to_hand(target()),
-                targets: &[TargetSpec::graveyard_card(Filter::All(&[
+            ),
+            Mode::new(
+                &return_to_hand(target()),
+                &[TargetSpec::graveyard_card(Filter::All(&[
                     Filter::Types(CREATURE_OR_PLANESWALKER),
                     yours(),
                 ]))],
-            },
+            ),
         ],
     })])
     .card();

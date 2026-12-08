@@ -712,7 +712,7 @@ pub(crate) fn perform<L: Layout>(
         }
         CastStep::Modes(picks) => {
             let x = super::costs::announces_x(t, top(s), c.free());
-            c.step = super::modal::answer(s, t, c.player, picks, option, x)?;
+            c.step = super::modal::answer(s, t, &c, picks, option, x)?;
         }
         CastStep::TargetCount => {
             c.step = CastStep::Target {

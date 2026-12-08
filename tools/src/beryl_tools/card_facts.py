@@ -648,6 +648,14 @@ def named_cards(entries: Iterable[Json]) -> list[str]:
 CAST_CHOICES = ("X", "Mode", "Target", "TargetCount", "ChooseUpTo")
 
 
+def printed_mode(answer: Json) -> int | None:
+    """The zero-based printed index of a mode, even if earlier modes were unaffordable."""
+    if answer.get("kind") != "Mode":
+        return None
+    pick = cast(Json, answer["pick"])
+    return cast(int, pick["n"]) if pick["pick"] == "Number" else None
+
+
 def payment_position(
     actions: Sequence[Json], taps: Sequence[Sequence[str]], index: int
 ) -> int | None:

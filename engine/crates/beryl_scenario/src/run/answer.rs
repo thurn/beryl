@@ -3,9 +3,10 @@
 use beryl_engine::card::{ChosenKind, ManaSet, Purpose};
 use beryl_engine::chosen::ChosenValue;
 use beryl_engine::table::{is_sacrificed, is_simple};
-use beryl_engine::{Choice, Decision, DecisionKind, GameTable, Layout, Opt, State, Zone};
+use beryl_engine::{Choice, Decision, DecisionKind, GameTable, Layout, Opt, State, Zone, view};
 
-use crate::{Action, Pick};
+use super::Runner;
+use crate::{Action, Forced, Pick};
 
 /// The first option of `d` that `pick` accepts.
 pub(super) fn option_index<L: Layout>(
@@ -247,4 +248,44 @@ pub fn describe<L: Layout>(t: &GameTable, s: &State<L>, d: &Decision<L>) -> Stri
         turn.step(),
         candidates.join(", ")
     )
+}
+
+/// The mode's symbols let an oracle pre-float the right colors before choosing the mode.
+pub(super) fn mode_costs<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+) -> impl Iterator<Item = String> + use<L> {
+    s.stack()
+        .last()
+        .and_then(|entry| entry.ability_in(t))
+        .and_then(beryl_engine::card::Ability::modes)
+        .filter(|modal| modal.has_mode_costs())
+        .into_iter()
+        .flat_map(|modal| modal.modes)
+        .map(|mode| beryl_card::render::mana_text(mode.cost))
+}
+
+impl<L: Layout> Runner<L> {
+    pub(super) fn record_forced(&mut self, d: &Decision<L>, pick: Pick) {
+        let turn = self.s.turn();
+        let mode_cost = match pick {
+            Pick::Number { n } if d.prompt.purpose == Purpose::Modes => {
+                mode_costs(view(&self.s, &self.t, &mut self.x), &self.t).nth(usize::from(n))
+            }
+            _ => None,
+        };
+        self.forced.push(Forced {
+            turn: turn.number(),
+            step: turn.step(),
+            purpose: d.prompt.purpose,
+            convoke_color: super::convoke_color(d, Choice(0)),
+            convoke_pair: super::convoke_pair(d, Choice(0)),
+            enter_as_copy: self.enter_as_copy,
+            mode_max: (d.prompt.purpose == Purpose::Modes)
+                .then(|| u8::try_from(d.prompt.count).unwrap_or(u8::MAX)),
+            mode_cost,
+            decides_for: (d.player != d.decider).then_some(d.player),
+            answer: Action::answer(d.decider, d.kind, pick),
+        });
+    }
 }

@@ -205,15 +205,8 @@ fn refused<L: Layout, const TARGETS: bool>(
     // cost without having the necessary resources to pay it fully."
     let least = x_range_start(face, costs, free);
     let no_mana = t.can(Capability::CantSpendMana) && face.cant_spend_mana();
-    let cost_refusal = |x| {
-        let cost = now.apply_spell_cost(
-            s,
-            t,
-            slot,
-            face,
-            x,
-            base_spell_cost(face, costs, x, increase.into(), free),
-        );
+    let cost_refusal = |x, base| {
+        let cost = now.apply_spell_cost(s, t, slot, face, x, base);
         let Ok(cost) = cost.and_then(super::costs::fit_cost::<L>) else {
             now.full.set(true);
             return Some(Refusal::Mana);
@@ -275,11 +268,25 @@ fn refused<L: Layout, const TARGETS: bool>(
         }
         None
     };
-    if let Some(refusal) = cost_refusal(u64::from(least.unwrap_or(0)))
-        && !least.is_some_and(|least| {
-            higher_x_is_payable(s, t, now, face, least, |x| cost_refusal(x).is_none())
-        })
+    let base = |x| base_spell_cost(face, costs, x, increase.into(), free);
+    if t.can(Capability::CostedModes)
+        && let Some(modal) = face
+            .spell_ability_with(costs)
+            .and_then(beryl_card::Ability::modes)
+        && modal.has_mode_costs()
     {
+        return costed_refusal(s, t, now, slot, modal, |picks| {
+            cost_refusal(0, super::costs::add_mode_costs(base(0), modal, picks))
+        });
+    }
+    if let Some(refusal) = {
+        let x = u64::from(least.unwrap_or(0));
+        cost_refusal(x, base(x))
+    } && !least.is_some_and(|least| {
+        higher_x_is_payable(s, t, now, face, least, |x| {
+            cost_refusal(x, base(x)).is_none()
+        })
+    }) {
         return Some(refusal);
     }
     (TARGETS
@@ -296,6 +303,48 @@ fn refused<L: Layout, const TARGETS: bool>(
             None,
         ))
     .then_some(Refusal::Target)
+}
+
+/// The targets and the total cost must be legal for the same selection (see CR 700.2a
+/// and see CR 601.2f). Each candidate uses the same cached funds and spell cost changes
+/// as the other casts considered in this priority decision.
+#[cold]
+#[inline(never)]
+fn costed_refusal<L: Layout, const TARGETS: bool>(
+    s: &State<L>,
+    t: &GameTable,
+    now: &Situation<L, TARGETS>,
+    slot: L::Slot,
+    modal: &beryl_card::Modal,
+    mut check: impl FnMut(beryl_card::ModePicks) -> Option<Refusal<L>>,
+) -> Option<Refusal<L>> {
+    use super::modal::{can_finish, legal_modes, mode_bounds};
+    let itself = Itself {
+        spell: Some(slot),
+        on_stack: false,
+    };
+    let (min, _) = mode_bounds(s, t, modal, now.player, itself);
+    let legal = if TARGETS {
+        legal_modes(s, t, modal, now.player, itself, 0)
+    } else {
+        u8::MAX >> (8 - modal.modes.len())
+    };
+    let mut refusal = Some(Refusal::Target);
+    let payable = can_finish(
+        modal,
+        beryl_card::ModePicks::default(),
+        legal,
+        min,
+        &mut |picks| match check(picks) {
+            None => Ok(true),
+            Some(why) => {
+                refusal = Some(why);
+                Ok(false)
+            }
+        },
+    )
+    .expect("a refusal records overflow on the situation");
+    if payable { None } else { refusal }
 }
 
 /// At the minimum X, a mana-value discount may still be unavailable (see CR 202.3e).

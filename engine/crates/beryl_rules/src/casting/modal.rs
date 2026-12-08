@@ -1,6 +1,6 @@
 //! Choosing which instructions a modal spell will follow before choosing its targets.
 //!
-//! Implements: CR 700.2a, CR 700.2c, CR 700.2d
+//! Implements: CR 700.2a, CR 700.2c, CR 700.2d, CR 702.183a
 
 use beryl_card::{Modal, ModeIx, ModePicks, Prompt, Purpose, SpecIx, TargetSpec};
 use beryl_kernel::memos::Memo;
@@ -9,9 +9,10 @@ use crate::bitboard::Bitboard;
 use crate::decision::{Decision, DecisionKind, Opt};
 use crate::fixed::Full;
 use crate::layout::{Layout, Queue};
-use crate::state::{CastStep, Casting, StackEntry, State};
+use crate::state::{CastStep, Casting, StackEntry, StackItem, State};
 use crate::table::{Capability, GameTable};
 
+use super::costs::{Payability, add_mode_costs, base_spell_cost, fit_cost};
 use super::steps::top;
 use super::targets::{Itself, enough_candidates, printed_on};
 
@@ -64,7 +65,7 @@ pub(crate) fn definition<L: Layout>(
 /// (see CR 601.2b, CR 700.2a).
 #[cold]
 #[inline(never)]
-fn mode_bounds<L: Layout>(
+pub(super) fn mode_bounds<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     modal: &Modal,
@@ -113,7 +114,7 @@ pub(super) fn can_choose<L: Layout>(
 /// targets, for example), that mode can't be chosen."
 #[cold]
 #[inline(never)]
-fn legal_modes<L: Layout>(
+pub(super) fn legal_modes<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     modal: &Modal,
@@ -140,6 +141,113 @@ fn legal_modes<L: Layout>(
         })
 }
 
+/// CR 702.183a: "Choose one. As an additional cost to cast this spell, pay the cost
+/// associated with that mode." For spells with multiple costed picks, each offer leaves
+/// a complete, payable selection. The search visits combinations in printed order.
+#[cold]
+#[inline(never)]
+pub(super) fn payable_modes(
+    modal: &Modal,
+    picks: ModePicks,
+    legal: u8,
+    min: u8,
+    mut pays: impl FnMut(ModePicks) -> Result<bool, Full>,
+) -> Result<u8, Full> {
+    let available = unpicked(modal, picks, legal);
+    let mut offered = 0;
+    for index in 0..modal.modes.len() as u8 {
+        if available & (1 << index) == 0 {
+            continue;
+        }
+        let next = picks.with(ModeIx::new(index));
+        if can_finish(
+            modal,
+            next,
+            unpicked(modal, next, available),
+            min,
+            &mut pays,
+        )? {
+            offered |= 1 << index;
+        }
+    }
+    Ok(offered)
+}
+
+fn unpicked(modal: &Modal, picks: ModePicks, legal: u8) -> u8 {
+    if modal.repeat {
+        legal
+    } else {
+        picks
+            .iter()
+            .fold(legal, |mask, pick| mask & !(1 << pick.get()))
+    }
+}
+
+pub(super) fn can_finish(
+    modal: &Modal,
+    picks: ModePicks,
+    mut legal: u8,
+    min: u8,
+    pays: &mut impl FnMut(ModePicks) -> Result<bool, Full>,
+) -> Result<bool, Full> {
+    if picks.len() >= min {
+        return pays(picks);
+    }
+    while legal != 0 {
+        let index = legal.trailing_zeros() as u8;
+        let next = legal & !(1 << index);
+        let remaining = if modal.repeat { legal } else { next };
+        if can_finish(modal, picks.with(ModeIx::new(index)), remaining, min, pays)? {
+            return Ok(true);
+        }
+        legal = next;
+    }
+    Ok(false)
+}
+
+/// Checks the additional costs of the modes offered on the stack. A free cast replaces
+/// only the printed mana cost (see CR 118.9d): "any additional costs, cost increases,
+/// and cost reductions that affect that spell are applied to that alternative cost."
+#[cold]
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads the face of the spell being cast"
+)]
+fn payable_on_stack<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    c: &Casting<L>,
+    entry: &StackEntry<L>,
+    modal: &Modal,
+    picks: ModePicks,
+    legal: u8,
+    min: u8,
+) -> Result<u8, Full> {
+    use beryl_kernel::UnsignedNumber as _;
+    let StackItem::Spell {
+        object,
+        card,
+        face,
+        costs,
+        ..
+    } = entry.item
+    else {
+        unreachable!("a modal spell");
+    };
+    let face = t.def(card).face(face);
+    let payability = Payability::of(s, t, entry);
+    let x = entry.x.to_u64();
+    let base = base_spell_cost(face, costs, x, s.cost_increase(object), c.free());
+    payable_modes(modal, picks, legal, min, |picks| {
+        let cost = add_mode_costs(base, modal, picks);
+        let cost =
+            crate::continuous::rule_change::spell_cost(s, t, c.player, object.slot, face, x, cost)?;
+        payability.covers(s, t, c, entry, fit_cost::<L>(cost)?)
+    })
+}
+
 #[cold]
 #[inline(never)]
 pub(super) fn decision<L: Layout>(
@@ -161,9 +269,13 @@ pub(super) fn decision<L: Layout>(
         itself,
         beryl_kernel::UnsignedNumber::to_u8_saturating(entry.x),
     );
+    let legal = if t.can(Capability::CostedModes) && modal.has_mode_costs() {
+        payable_on_stack(s, t, c, entry, modal, picks, legal, min_choose)?
+    } else {
+        unpicked(modal, picks, legal)
+    };
     for (index, _) in (0u8..).zip(modal.modes) {
-        let mode = ModeIx::new(index);
-        if legal & (1 << index) != 0 && (modal.repeat || picks.count(mode) == 0) {
+        if legal & (1 << index) != 0 {
             list.push(Opt::Number(L::Count::from(index)))?;
         }
     }
@@ -185,7 +297,7 @@ pub(super) fn decision<L: Layout>(
 pub(super) fn answer<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
-    player: crate::ids::Seat,
+    c: &Casting<L>,
     picks: ModePicks,
     option: Option<Opt<L>>,
     x: bool,
@@ -195,7 +307,7 @@ pub(super) fn answer<L: Layout>(
         Some(Opt::Number(n)) => pick(
             s,
             t,
-            player,
+            c,
             picks,
             ModeIx::new(beryl_kernel::UnsignedNumber::to_u8_saturating(n)),
             x,
@@ -209,7 +321,7 @@ pub(super) fn answer<L: Layout>(
 fn pick<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
-    player: crate::ids::Seat,
+    c: &Casting<L>,
     picks: ModePicks,
     mode: ModeIx,
     x: bool,
@@ -217,7 +329,7 @@ fn pick<L: Layout>(
     let entry = top(s);
     let modal = definition(t, entry).expect("a modal spell");
     let itself = Itself::top(entry);
-    let (min_choose, max_choose) = mode_bounds(s, t, modal, player, itself);
+    let (min_choose, max_choose) = mode_bounds(s, t, modal, c.player, itself);
     let picks = picks.with(mode);
     if picks.len() < min_choose {
         return Ok(CastStep::Modes(picks));
@@ -227,14 +339,16 @@ fn pick<L: Layout>(
             s,
             t,
             modal,
-            player,
+            c.player,
             itself,
             beryl_kernel::UnsignedNumber::to_u8_saturating(entry.x),
         );
-        let has_unpicked = (0u8..).zip(modal.modes).any(|(index, _)| {
-            legal & (1 << index) != 0 && (modal.repeat || picks.count(ModeIx::new(index)) == 0)
-        });
-        if has_unpicked {
+        let available = if t.can(Capability::CostedModes) && modal.has_mode_costs() {
+            payable_on_stack(s, t, c, entry, modal, picks, legal, min_choose)?
+        } else {
+            unpicked(modal, picks, legal)
+        };
+        if available != 0 {
             return Ok(CastStep::Modes(picks));
         }
     }

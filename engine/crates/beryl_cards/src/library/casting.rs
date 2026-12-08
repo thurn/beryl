@@ -688,3 +688,22 @@ pub const REPLICATE: &[Scenario] =
                 THEM.has(Zone::Graveyard, names::MANA_CRYPT, 1),
             ]),
     ];
+
+/// Under [CR 702.183a], "As an additional cost to cast this spell, pay the cost associated
+/// with that mode." Thundara needs four mana total and deals enough damage to kill a 3/3.
+///
+/// [CR 702.183a]: https://yawgatog.com/resources/magic-rules/#R702183a
+pub const TIERED: &[Scenario] =
+    &[
+        Scenario::new("The chosen tier adds its mana to the cost of the spell")
+            .hand(P0, &[names::THUNDER_MAGIC])
+            .battlefield(P0, &[names::MOUNTAIN; 4])
+            .battlefield(P1, &[props::GREEN_WHITE_CREATURE.card])
+            .actions(&[
+                ME.casts(names::THUNDER_MAGIC),
+                ME.answers(DecisionKind::Mode, Pick::Number { n: 1 }),
+                Resolve,
+                ME.tapped(names::MOUNTAIN, 4),
+                THEM.has(Zone::Graveyard, props::GREEN_WHITE_CREATURE.card, 1),
+            ]),
+    ];

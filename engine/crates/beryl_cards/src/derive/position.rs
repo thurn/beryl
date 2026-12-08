@@ -6,7 +6,7 @@ use std::cell::Cell;
 use beryl_card::{Amount, CastingOption, CostAction, CostPart, LibraryOrder, LibraryRest, Measure};
 use beryl_engine::card::{
     Ability, AbilityKind, Behavior, CardDef, Cost, Effect, Face, FaceIx, Keywords, ManaColor,
-    Players, Rewrite, Supertypes, TriggerEvent, Types,
+    ManaCost, Players, Rewrite, Supertypes, TriggerEvent, Types,
 };
 use beryl_engine::state::CounterKind;
 use beryl_engine::{TurnStep, Zone};
@@ -619,16 +619,18 @@ fn more_lands(def: &'static CardDef, place: Place) -> Vec<&'static str> {
             .flat_map(|face| face.casting)
             .filter(|option| place == Place::Graveyard && option.from_graveyard())
             .map(|option| option.cost());
-        (def.faces.iter())
-            .map(|face| face.cost)
-            .chain(escape)
+        let printed = def.faces.iter().map(|face| {
+            u16::from(face.cost.symbols[color.index()])
+                + most_mode_mana(face, |cost| u16::from(cost.symbols[color.index()]))
+        });
+        printed
+            .chain(escape.map(|cost| u16::from(cost.symbols[color.index()])))
             .chain(
                 abilities
                     .iter()
                     .filter(|ability| ability.zones().contains(Zone::Battlefield))
-                    .map(|ability| ability.cost().mana),
+                    .map(|ability| u16::from(ability.cost().mana.symbols[color.index()])),
             )
-            .map(|cost| cost.symbols[color.index()])
             .max()
             .unwrap_or(0)
     };
@@ -643,7 +645,41 @@ fn more_lands(def: &'static CardDef, place: Place) -> Vec<&'static str> {
     }
     lands.extend(vec![names::MOUNTAIN; usize::from(most(ManaColor::Red))]);
     lands.extend(vec![names::FOREST; usize::from(most(ManaColor::Green))]);
+    let total = def
+        .faces
+        .iter()
+        .filter_map(|face| {
+            let extra = most_mode_mana(face, |cost| {
+                u16::try_from(cost.total(0)).unwrap_or(u16::MAX)
+            });
+            (extra != 0)
+                .then(|| usize::try_from(face.cost.total(0)).unwrap_or(0) + usize::from(extra))
+        })
+        .max()
+        .unwrap_or(0);
+    lands.extend(std::iter::repeat_n(
+        names::PLAINS,
+        total.saturating_sub(LANDS.len() + lands.len()),
+    ));
     without(&lands, def.name)
+}
+
+/// An opening funds the most expensive set of mode picks for each kind of mana, so
+/// every tier can appear among the answers the generator walks.
+fn most_mode_mana(face: &Face, amount: impl Fn(ManaCost) -> u16) -> u16 {
+    let Some(modal) = face.spell_ability().and_then(Ability::modes) else {
+        return 0;
+    };
+    if !modal.has_mode_costs() {
+        return 0;
+    }
+    let mut costs: Vec<_> = modal.modes.iter().map(|mode| amount(mode.cost)).collect();
+    costs.sort_unstable_by(|a, b| b.cmp(a));
+    let picks = modal.extra.map_or(modal.choose, |extra| extra.max);
+    if modal.repeat {
+        return costs.first().copied().unwrap_or(0) * u16::from(picks);
+    }
+    costs.into_iter().take(usize::from(picks)).sum()
 }
 
 /// How many one-mana colorless sources can be needed in one payment. An additional
@@ -662,6 +698,9 @@ fn colorless_symbols(def: &CardDef, place: Place) -> usize {
             }
         }
         base + additional
+            + usize::from(most_mode_mana(face, |cost| {
+                u16::from(cost.symbols[ManaColor::Colorless.index()])
+            }))
     });
     let (face, zone) = match place {
         Place::Hand => (FaceIx::FRONT, Zone::Hand),

@@ -127,6 +127,11 @@ def entering_counters(oracle: str, kind: str) -> int:
     return NUMBER_WORDS.get(found.group(1), 0) if found else 0
 
 
+def mode_choice(who: str, printed_index: int) -> str:
+    """XMage numbers the printed modes from one, including costed tiers."""
+    return f'setModeChoice({who}, "{printed_index + 1}");'
+
+
 def trigger_order_choice(
     card: str, prefix: str, *, keyword: bool, batched: bool
 ) -> str:

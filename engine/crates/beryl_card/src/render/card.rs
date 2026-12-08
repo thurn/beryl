@@ -286,8 +286,28 @@ pub fn render_ability_of_read(
 }
 
 /// One mode as it appears on the card when the player chooses it.
-pub fn render_mode(def: &CardDef, face: FaceIx, mode: &crate::Mode, words: &Words) -> String {
-    render_ability_of_read(def, face, &mode.ability(), words)
+pub fn render_mode(
+    def: &CardDef,
+    face: FaceIx,
+    mode: &crate::Mode,
+    tiered: bool,
+    words: &Words,
+) -> String {
+    let text = render_ability_of_read(def, face, &mode.ability(), words);
+    mode_line(mode, tiered, text)
+}
+
+/// The named Tiered format includes the cost even for {0}.
+fn mode_line(mode: &crate::Mode, tiered: bool, text: String) -> String {
+    if let Some(label) = mode.label {
+        format!("{label} — {} — {text}", mana_text(mode.cost))
+    } else if tiered {
+        format!("{} — {text}", mana_text(mode.cost))
+    } else if !mode.cost.is_empty() {
+        format!("+ {} — {text}", mana_text(mode.cost))
+    } else {
+        text
+    }
 }
 
 /// The rules text of a modal spell on the stack after its choices have been announced.
@@ -300,7 +320,7 @@ pub fn render_chosen_modes(
 ) -> String {
     modal
         .chosen(picks)
-        .map(|mode| render_mode(def, face, mode, words))
+        .map(|mode| render_mode(def, face, mode, modal.tiered, words))
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -312,7 +332,9 @@ impl Ctx {
         modes: impl IntoIterator<Item = &'static crate::Mode>,
     ) -> String {
         let count = super::words::number(modal.choose);
-        let mut text = if let Some(extra) = modal.extra {
+        let mut text = if modal.tiered {
+            "Tiered".to_owned()
+        } else if let Some(extra) = modal.extra {
             let condition = self.condition(extra.condition);
             let max_word = if modal.modes.len() == 2 && extra.max == 2 {
                 "both".to_owned()
@@ -332,7 +354,11 @@ impl Ctx {
         };
         for mode in modes {
             text.push_str("\n• ");
-            text.push_str(&self.paragraph_here(&mode.ability()));
+            text.push_str(&mode_line(
+                mode,
+                modal.tiered,
+                self.paragraph_here(&mode.ability()),
+            ));
         }
         text
     }

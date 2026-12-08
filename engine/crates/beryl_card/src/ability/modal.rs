@@ -1,6 +1,6 @@
 //! A spell ability with modes (CR 700.2).
 
-use crate::{Ability, Condition, Effect, ModeIx, SpecIx, TargetSpec};
+use crate::{Ability, Condition, Effect, ManaCost, ModeIx, SpecIx, TargetSpec};
 
 use super::Interface;
 
@@ -15,6 +15,8 @@ pub struct ExtraModes {
 /// The instructions for choosing from the bulleted modes of a spell.
 #[derive(Clone, Copy, Debug)]
 pub struct Modal {
+    /// Tiered requires exactly one mode and makes its mana cost an additional cost.
+    pub tiered: bool,
     pub choose: u8,
     pub repeat: bool,
     pub modes: &'static [Mode],
@@ -24,11 +26,33 @@ pub struct Modal {
 /// One bulleted instruction, with its own instances of the word "target".
 #[derive(Clone, Copy, Debug)]
 pub struct Mode {
+    /// Additional mana to cast the spell with this mode.
+    pub cost: ManaCost,
+    /// The name printed before this mode's instructions, if any.
+    pub label: Option<&'static str>,
     pub effect: &'static Effect,
     pub targets: &'static [TargetSpec],
 }
 
 impl Mode {
+    pub const fn new(effect: &'static Effect, targets: &'static [TargetSpec]) -> Self {
+        Self {
+            effect,
+            targets,
+            cost: ManaCost::NONE,
+            label: None,
+        }
+    }
+
+    #[must_use]
+    pub const fn costed(self, cost: ManaCost, label: Option<&'static str>) -> Self {
+        Self {
+            cost,
+            label,
+            ..self
+        }
+    }
+
     /// The same effect and targets in the form used to inspect a spell ability.
     pub const fn ability(&self) -> Ability {
         Ability::spell().targeting(self.targets).effect(self.effect)
@@ -102,6 +126,28 @@ impl ModePicks {
 }
 
 impl Modal {
+    /// A spell with Tiered chooses and pays for exactly one mode, even if its cost is {0}.
+    pub const fn tiered(modes: &'static [Mode]) -> Self {
+        Self {
+            tiered: true,
+            choose: 1,
+            repeat: false,
+            modes,
+            extra: None,
+        }
+    }
+
+    pub const fn has_mode_costs(&self) -> bool {
+        let mut i = 0;
+        while i < self.modes.len() {
+            if !self.modes[i].cost.is_empty() {
+                return true;
+            }
+            i += 1;
+        }
+        self.tiered
+    }
+
     /// The chosen modes, repeated as picked and in printed order.
     pub fn chosen(&self, picks: ModePicks) -> impl Iterator<Item = &'static Mode> + use<> {
         let modes = self.modes;

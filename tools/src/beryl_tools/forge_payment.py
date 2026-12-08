@@ -5,7 +5,14 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import cast
 
-from .card_facts import Cards, made_by, payment_position, SYMBOLS, Unsupported
+from .card_facts import (
+    Cards,
+    made_by,
+    payment_position,
+    printed_mode,
+    SYMBOLS,
+    Unsupported,
+)
 
 JsonObject = dict[str, object]
 
@@ -23,6 +30,17 @@ def add_payment_details(step: JsonObject, position: JsonObject) -> None:
     }
     if symbol:
         step["pick"] = {**cast(JsonObject, step["pick"]), **symbol}
+
+
+def add_mode_mana(step: JsonObject, answer: JsonObject, position: JsonObject) -> None:
+    """Tell Forge which extra symbols the selected mode needs before it floats mana."""
+    index = printed_mode(answer)
+    if index is None:
+        return
+    costs = cast(list[str], position.get("mode_costs", []))
+    mana = costs[index] if index < len(costs) else position.get("mode_cost")
+    if mana and mana != "{0}":
+        step["pick"] = {**cast(JsonObject, step["pick"]), "mode_mana": mana}
 
 
 def replays_plan(action: JsonObject, paid_as_made: bool) -> bool:

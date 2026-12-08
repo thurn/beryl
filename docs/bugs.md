@@ -6,6 +6,13 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **The chooser could offer a costed mode that left too little mana for a
+  required second mode.** Its search could count the first mode again on a
+  spell that required distinct picks. The guard
+  `costed_mode_offers_require_enough_mana_for_distinct_picks` checks that the
+  cast is refused with insufficient mana and charges both mode costs on a
+  legal cast.
+
 - **The card table rejected hybrid convoke and spells that combine delve with
   convoke.** The casting steps could track generic and ordinary colored payments
   but had no record of the hybrid symbols creatures paid. They also checked

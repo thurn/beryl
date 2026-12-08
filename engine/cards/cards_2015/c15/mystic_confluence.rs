@@ -12,22 +12,17 @@ use crate::prelude::*;
 
 pub static CARD: CardDef = Printed::MysticConfluence
     .abilities(&[Ability::modal(&Modal {
+        tiered: false,
         choose: 3,
         repeat: true,
         extra: None,
         modes: &[
-            Mode {
-                effect: &unless_its_controller_pays(&counter(target()), ManaCost::generic(3)),
-                targets: &[TargetSpec::spell()],
-            },
-            Mode {
-                effect: &return_to_hand(target()),
-                targets: &[TargetSpec::creature()],
-            },
-            Mode {
-                effect: &draw(you(), 1),
-                targets: &[],
-            },
+            Mode::new(
+                &unless_its_controller_pays(&counter(target()), ManaCost::generic(3)),
+                &[TargetSpec::spell()],
+            ),
+            Mode::new(&return_to_hand(target()), &[TargetSpec::creature()]),
+            Mode::new(&draw(you(), 1), &[]),
         ],
     })])
     .card();

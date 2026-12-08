@@ -15,39 +15,40 @@ use crate::tokens::ELDRAZI_SPAWN;
 
 pub static CARD: CardDef = Printed::KozileksCommand
     .abilities(&[Ability::modal(&Modal {
+        tiered: false,
         choose: 2,
         repeat: false,
         extra: None,
         modes: &[
-            Mode {
-                effect: &Effect::CreateTokens {
+            Mode::new(
+                &Effect::CreateTokens {
                     player: target_player(),
                     token: &ELDRAZI_SPAWN,
                     count: Amount::X,
                 },
-                targets: &[TargetSpec::player()],
-            },
-            Mode {
-                effect: &sequence(&[
+                &[TargetSpec::player()],
+            ),
+            Mode::new(
+                &sequence(&[
                     Effect::Scry {
                         player: target_player(),
                         count: Amount::X,
                     },
                     draw(target_player(), 1),
                 ]),
-                targets: &[TargetSpec::player()],
-            },
-            Mode {
-                effect: &exile(target()),
-                targets: &[TargetSpec::permanent(Filter::All(&[
+                &[TargetSpec::player()],
+            ),
+            Mode::new(
+                &exile(target()),
+                &[TargetSpec::permanent(Filter::All(&[
                     creature(),
                     Filter::ManaValueAtMostX,
                 ]))],
-            },
-            Mode {
-                effect: &exile(target()),
-                targets: &[TargetSpec::up_to_x(TargetKind::GraveyardCard, Filter::Any)],
-            },
+            ),
+            Mode::new(
+                &exile(target()),
+                &[TargetSpec::up_to_x(TargetKind::GraveyardCard, Filter::Any)],
+            ),
         ],
     })])
     .card()

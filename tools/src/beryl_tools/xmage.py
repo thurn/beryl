@@ -61,6 +61,7 @@ from .xmage_java import (
     cast_choices,
     divided_damage,
     java_string,
+    mode_choice,
     spell_cast,
     outcome_lines,
     sideboard_setup_cards,
@@ -246,7 +247,7 @@ class Exporter:
             return
         who = self.modes[0][0]
         for who, mode in sorted(self.modes, key=lambda entry: entry[1]):
-            self.emit(f'setModeChoice({who}, "{mode + 1}");')
+            self.emit(mode_choice(who, mode))
         if skip or self.mode_max > len(self.modes):
             self.emit(f"setModeChoice({who}, TestPlayer.MODE_SKIP);")
         self.modes.clear()

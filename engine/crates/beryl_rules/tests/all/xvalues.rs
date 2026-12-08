@@ -58,14 +58,8 @@ static SCATTER: CardDef = CardDef {
 };
 
 static MODES: &[Mode] = &[
-    Mode {
-        effect: &return_to_hand(target()),
-        targets: UP_TO_X_CREATURES,
-    },
-    Mode {
-        effect: &gain_life(you(), 1),
-        targets: &[],
-    },
+    Mode::new(&return_to_hand(target()), UP_TO_X_CREATURES),
+    Mode::new(&gain_life(you(), 1), &[]),
 ];
 
 /// An instant costing {X}: "Choose one — • Return up to X target creatures to their owners'
@@ -78,6 +72,7 @@ static COMMAND: CardDef = CardDef {
         has_mana_cost: true,
         types: Types::INSTANT,
         abilities: &[Ability::modal(&Modal {
+            tiered: false,
             choose: 1,
             repeat: false,
             modes: MODES,

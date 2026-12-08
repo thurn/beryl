@@ -62,21 +62,19 @@ static SPELL: CardDef = card(
     "Test Modal Divider",
     &Face {
         abilities: &[Ability::modal(&Modal {
+            tiered: false,
             choose: 2,
             repeat: false,
             extra: None,
             modes: &[
-                Mode {
-                    effect: &Effect::GainLife {
+                Mode::new(
+                    &Effect::GainLife {
                         player: beryl_card::Players::Target(SpecIx::new(0)),
                         amount: Amount::Fixed(1),
                     },
-                    targets: &[TargetSpec::player()],
-                },
-                Mode {
-                    effect: &deal_divided(4),
-                    targets: &[TargetSpec::creature().range(1, 4)],
-                },
+                    &[TargetSpec::player()],
+                ),
+                Mode::new(&deal_divided(4), &[TargetSpec::creature().range(1, 4)]),
             ],
         })],
         ..INSTANT

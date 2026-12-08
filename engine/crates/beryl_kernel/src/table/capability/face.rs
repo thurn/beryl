@@ -213,6 +213,9 @@ impl Capability {
             found |= body_capabilities(a.body());
             if let Some(modal) = a.modes() {
                 found |= Capability::ModalSpells.bit();
+                if modal.has_mode_costs() {
+                    found |= Capability::CostedModes.bit();
+                }
                 for mode in modal.modes {
                     found |= body_capabilities(Behavior::Data(mode.effect));
                 }

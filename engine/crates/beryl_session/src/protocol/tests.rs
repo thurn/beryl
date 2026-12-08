@@ -181,20 +181,20 @@ fn modal_spell_choices_and_stack_text_from_both_seats() {
     use super::{DecisionId, Moment, ObjectId, Status, StopsSetting, player_view};
 
     const MODES: &[Mode] = &[
-        Mode {
-            effect: &Effect::GainLife {
+        Mode::new(
+            &Effect::GainLife {
                 player: Players::You,
                 amount: Amount::Fixed(1),
             },
-            targets: &[],
-        },
-        Mode {
-            effect: &Effect::Draw {
+            &[],
+        ),
+        Mode::new(
+            &Effect::Draw {
                 player: Players::You,
                 count: Amount::Fixed(1),
             },
-            targets: &[],
-        },
+            &[],
+        ),
     ];
     static SPELL: CardDef = CardDef {
         name: "Test Modal Spell",
@@ -202,6 +202,7 @@ fn modal_spell_choices_and_stack_text_from_both_seats() {
         faces: &[Face {
             types: Types::INSTANT,
             abilities: &[Ability::modal(&Modal {
+                tiered: false,
                 choose: 3,
                 repeat: true,
                 modes: MODES,
@@ -352,20 +353,20 @@ fn optional_extra_mode_enables_done_button_and_submits_pass() {
     use super::{DecisionId, Moment, ObjectId, Status, StopsSetting, player_view};
 
     const MODES: &[Mode] = &[
-        Mode {
-            effect: &Effect::GainLife {
+        Mode::new(
+            &Effect::GainLife {
                 player: Players::You,
                 amount: Amount::Fixed(1),
             },
-            targets: &[],
-        },
-        Mode {
-            effect: &Effect::Draw {
+            &[],
+        ),
+        Mode::new(
+            &Effect::Draw {
                 player: Players::You,
                 count: Amount::Fixed(1),
             },
-            targets: &[],
-        },
+            &[],
+        ),
     ];
     const ALWAYS: Condition =
         Condition::Compare(Amount::Fixed(1), Comparison::AtLeast, Amount::Fixed(1));
@@ -375,6 +376,7 @@ fn optional_extra_mode_enables_done_button_and_submits_pass() {
         faces: &[Face {
             types: Types::INSTANT,
             abilities: &[Ability::modal(&Modal {
+                tiered: false,
                 choose: 1,
                 repeat: false,
                 modes: MODES,

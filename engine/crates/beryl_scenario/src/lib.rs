@@ -101,6 +101,9 @@ pub struct Position {
     /// The maximum number of modes the open modal spell allows when cast.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mode_max: Option<u8>,
+    /// The additional mana costs of a costed prompt's modes, in printed order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub mode_costs: Vec<String>,
     /// The number of mana colors still to choose for the resolving instruction.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mana_choices_remaining: Option<u8>,
@@ -201,7 +204,7 @@ pub struct ManaMade {
 
 /// A question with one answer, as the answer a scenario would script, what its prompt was
 /// for, and the turn and step it came in.
-#[derive(Clone, Copy, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Forced {
     pub turn: u16,
     #[serde(serialize_with = "json::variant")]
@@ -223,6 +226,9 @@ pub struct Forced {
     /// The maximum number of modes the modal spell allows when this forced pick is made.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mode_max: Option<u8>,
+    /// The additional mana cost of a mode the runner picked without asking.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mode_cost: Option<String>,
     /// The player the question belongs to, when the answer's player answers it for them
     /// ([`Position::decides_for`]).
     #[serde(

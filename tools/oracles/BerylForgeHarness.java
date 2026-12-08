@@ -1090,6 +1090,28 @@ public final class BerylForgeHarness {
             return sa.getApi() == ApiType.Charm && isAnswer(peekPastAsserts(), player, MODE_ANSWERS);
         }
 
+        /** Mana the scripted modes add after Forge starts casting. */
+        String modeMana(Player player, SpellAbility sa) {
+            if (!scriptedModes(player, sa)) {
+                return "";
+            }
+            StringBuilder mana = new StringBuilder();
+            for (int i = next; i < steps.size(); i++) {
+                JsonObject step = steps.get(i);
+                if ("assert".equals(op(step))) {
+                    continue;
+                }
+                if (!isAnswer(step, player, MODE_ANSWERS)) {
+                    break;
+                }
+                JsonObject pick = step.getAsJsonObject("pick");
+                if (pick.has("mode_mana")) {
+                    mana.append(pick.get("mode_mana").getAsString());
+                }
+            }
+            return mana.toString();
+        }
+
         /** Chooses each targeted part's targets from the script's TargetCount and Target answers, or the only candidates. */
         void chooseTargets(Player player, SpellAbility sa) {
             chooseTargets(player, sa, null);
@@ -1745,6 +1767,7 @@ public final class BerylForgeHarness {
                     made.put(found, known);
                 }
             }
+            String modeMana = run.modeMana(player, paying);
             sources.sort(java.util.Comparator.comparingInt(card -> manaOptions(card).size()));
             for (Card card : sources) {
                 List<Map.Entry<SpellAbility, String>> options = manaOptions(card);
@@ -1753,7 +1776,7 @@ public final class BerylForgeHarness {
                     pick = recorded(card, options, made.get(card));
                 } else {
                     for (Map.Entry<SpellAbility, String> option : options) {
-                        if (needs(paying, option.getValue())) {
+                        if (needs(paying, option.getValue(), modeMana)) {
                             pick = option;
                             break;
                         }
@@ -1823,7 +1846,7 @@ public final class BerylForgeHarness {
         }
 
         /** Whether the cost of `paying` has more shards of `color` than the pool has mana of it. */
-        boolean needs(SpellAbility paying, String color) {
+        boolean needs(SpellAbility paying, String color, String modeMana) {
             byte code = forge.card.MagicColor.fromName(color);
             if (code == 0 || paying.getPayCosts() == null) {
                 return false;
@@ -1833,6 +1856,11 @@ public final class BerylForgeHarness {
                 if (shard.isMonoColor() && shard.isColor(code)) {
                     shards++;
                 }
+            }
+            String symbol = "{" + color + "}";
+            for (int at = modeMana.indexOf(symbol); at >= 0;
+                    at = modeMana.indexOf(symbol, at + symbol.length())) {
+                shards++;
             }
             return shards > player.getManaPool().getAmountOfColor(code);
         }

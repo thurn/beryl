@@ -207,7 +207,17 @@ fn check_modes(
 ) -> Result<(), Unpayable> {
     use beryl_card::ModePicks;
     let max_choose = modal.extra.map_or(modal.choose, |extra| extra.max);
-    if !face.is_instant_or_sorcery()
+    if (modal.tiered && (modal.choose != 1 || modal.repeat || modal.extra.is_some()))
+        // The casting steps announce X and Phyrexian life from the face's costs.
+        // A mode currently supplies only fixed mana that needs no separate announcement.
+        || (modal.has_mode_costs()
+            && (face.cost.x != 0
+                || face.cost.phyrexian() != 0
+                || face.casting.iter().any(|option| {
+                    option.cost().x != 0 || option.cost().phyrexian() != 0
+                        || matches!(option, beryl_card::CastingOption::Replicate(_))
+                })))
+        || !face.is_instant_or_sorcery()
         || ability.kind() != AbilityKind::Spell
         || !ability.targets().is_empty()
         || !(2..=ModePicks::MAX_MODES).contains(&modal.modes.len())
@@ -225,7 +235,11 @@ fn check_modes(
     for (mode, count) in modal.modes.iter().zip(&mut counts) {
         // A target spec must have room for its choices. Forbidding empty specs also
         // bounds the number of specs by the number of targets.
-        if mode.targets.iter().any(|spec| spec.count == 0) || mode.effect.starts().is_some() {
+        if mode.targets.iter().any(|spec| spec.count == 0)
+            || mode.effect.starts().is_some()
+            || mode.cost.x != 0
+            || mode.cost.phyrexian() != 0
+        {
             return Err(Unpayable::Modes);
         }
         *count = mode

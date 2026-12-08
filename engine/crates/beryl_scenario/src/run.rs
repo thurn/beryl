@@ -365,19 +365,7 @@ impl<L: Layout> Runner<L> {
                 Step::Decide(d) if d.len() == 1 && d.kind != DecisionKind::Priority => {
                     // The only answer, where the scenario vocabulary can name it.
                     if let Some(pick) = self.pick_for(&d, Choice(0)) {
-                        let turn = self.s.turn();
-                        self.forced.push(Forced {
-                            turn: turn.number(),
-                            step: turn.step(),
-                            purpose: d.prompt.purpose,
-                            convoke_color: convoke_color(&d, Choice(0)),
-                            convoke_pair: convoke_pair(&d, Choice(0)),
-                            enter_as_copy: self.enter_as_copy,
-                            mode_max: (d.prompt.purpose == Purpose::Modes)
-                                .then(|| u8::try_from(d.prompt.count).unwrap_or(u8::MAX)),
-                            decides_for: (d.player != d.decider).then_some(d.player),
-                            answer: Action::answer(d.decider, d.kind, pick),
-                        });
+                        self.record_forced(&d, pick);
                     }
                     self.answer(Choice(0));
                 }
@@ -615,6 +603,11 @@ impl<L: Layout> Runner<L> {
         // resolution asks for a fresh target, with the cast visible in the replayed state.
         let shown = view(&self.s, &self.t, &mut self.x);
         let shown_pending = shown.pending().clone();
+        let mode_costs = if prompt.is_some_and(|p| p.purpose == Purpose::Modes) {
+            answer::mode_costs(shown, &self.t).collect()
+        } else {
+            Vec::new()
+        };
         let surveil_look = Self::surveil_look(shown, &self.t, step);
         let kept = match step {
             Step::Decide(d)
@@ -678,6 +671,7 @@ impl<L: Layout> Runner<L> {
             mode_max: prompt
                 .filter(|p| p.purpose == Purpose::Modes)
                 .map(|p| u8::try_from(p.count).unwrap_or(u8::MAX)),
+            mode_costs,
             mana_choices_remaining: prompt
                 .filter(|p| p.purpose == Purpose::ManaColor && p.count != 0)
                 .map(|p| u8::try_from(p.most).unwrap_or(u8::MAX)),

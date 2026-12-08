@@ -2,15 +2,15 @@
 
 use beryl_card::effect::build::{land, permanents, yours};
 use beryl_card::{
-    Ability, Amount, CardDef, Comparison, Condition, Effect, ExtraModes, Face, Filter, Modal, Mode,
-    Objects, Players, Purpose, SpecIx, Subtype, SubtypeWords, Subtypes, TargetSpec, Types,
-    definition::Shape,
+    Ability, Amount, CardDef, Comparison, Condition, Effect, ExtraModes, Face, Filter, ManaCost,
+    Modal, Mode, Objects, Players, Purpose, RuleChange, SpecIx, Subtype, SubtypeWords, Subtypes,
+    TargetSpec, Types, definition::Shape,
 };
 use beryl_kernel::format::Format;
 
 use crate::facade::profile::Stops;
 use crate::facade::replacement::event::Sink;
-use crate::facade::state::Zone;
+use crate::facade::state::{Zone, ZoneKey};
 use crate::facade::zone::Place;
 use crate::facade::{
     CardTable, Choice, Decision, DecisionKind, GameTable, Opt, Profile, Replay, Scratch, Seat,
@@ -24,36 +24,33 @@ use super::{LAND, begin, decide};
 const TARGET: Objects = Objects::Target(SpecIx::new(0));
 const CREATURE: &[TargetSpec] = &[TargetSpec::creature()];
 const MODES: &[Mode] = &[
-    Mode {
-        effect: &Effect::ReturnToHand(TARGET),
-        targets: CREATURE,
-    },
-    Mode {
-        effect: &Effect::PutIntoGraveyard(TARGET),
-        targets: &[TargetSpec::permanent(Filter::Any)],
-    },
-    Mode {
-        effect: &Effect::GainLife {
+    Mode::new(&Effect::ReturnToHand(TARGET), CREATURE),
+    Mode::new(
+        &Effect::PutIntoGraveyard(TARGET),
+        &[TargetSpec::permanent(Filter::Any)],
+    ),
+    Mode::new(
+        &Effect::GainLife {
             player: Players::You,
             amount: Amount::Fixed(2),
         },
-        targets: &[],
-    },
+        &[],
+    ),
 ];
 const REPEATED_MODES: &[Mode] = &[
     MODES[0],
     MODES[1],
     MODES[2],
-    Mode {
-        effect: &Effect::Sequence(&[
+    Mode::new(
+        &Effect::Sequence(&[
             Effect::ReturnToHand(TARGET),
             Effect::GainLife {
                 player: Players::You,
                 amount: Amount::Fixed(3),
             },
         ]),
-        targets: CREATURE,
-    },
+        CREATURE,
+    ),
 ];
 
 const INSTANT: Face = Face {
@@ -74,6 +71,7 @@ static ONE: CardDef = instant(
     "Test Single Mode",
     &[Face {
         abilities: &[Ability::modal(&Modal {
+            tiered: false,
             choose: 1,
             repeat: false,
             modes: MODES,
@@ -86,12 +84,56 @@ static THREE: CardDef = instant(
     "Test Three Modes",
     &[Face {
         abilities: &[Ability::modal(&Modal {
+            tiered: false,
             choose: 3,
             repeat: true,
             modes: REPEATED_MODES,
             extra: None,
         })],
         ..INSTANT
+    }],
+);
+const TIERED_MODES: &[Mode] = &[
+    MODES[0].costed(ManaCost::NONE, Some("Return")),
+    MODES[2].costed(ManaCost::generic(2), Some("Heal")),
+    MODES[1].costed(ManaCost::generic(4), Some("Destroy")),
+];
+const TIERED_MODAL: Modal = Modal::tiered(TIERED_MODES);
+static TIERED: CardDef = instant(
+    "Test Tiered Instant",
+    &[Face {
+        cost: beryl_card::mana("{W}"),
+        abilities: &[Ability::modal(&TIERED_MODAL)],
+        ..INSTANT
+    }],
+);
+const PAIR_MODES: &[Mode] = &[
+    MODES[2].costed(ManaCost::generic(1), None),
+    MODES[2].costed(ManaCost::generic(3), None),
+];
+static COSTED_PAIR: CardDef = instant(
+    "Test Two Costed Modes",
+    &[Face {
+        abilities: &[Ability::modal(&Modal {
+            tiered: false,
+            choose: 2,
+            repeat: false,
+            modes: PAIR_MODES,
+            extra: None,
+        })],
+        ..INSTANT
+    }],
+);
+static FREE_CASTS: CardDef = instant(
+    "Test Free Casting",
+    &[Face {
+        types: Types::ENCHANTMENT,
+        abilities: &[Ability::rule_change(&RuleChange::cast_without_paying(
+            Players::You,
+            Filter::Any,
+            Some(Zone::Hand),
+        ))],
+        ..Face::EMPTY
     }],
 );
 static BOUNCE: CardDef = instant(
@@ -150,6 +192,7 @@ static OPTIONAL_EXTRA: CardDef = instant(
     "Test Optional Extra Modes",
     &[Face {
         abilities: &[Ability::modal(&Modal {
+            tiered: false,
             choose: 1,
             repeat: false,
             modes: MODES,
@@ -166,6 +209,7 @@ static MANDATORY_EXTRA: CardDef = instant(
     "Test Mandatory Extra Modes",
     &[Face {
         abilities: &[Ability::modal(&Modal {
+            tiered: false,
             choose: 1,
             repeat: false,
             modes: TWO_MODES,
@@ -182,6 +226,7 @@ static OPTIONAL_LAND_EXTRA: CardDef = instant(
     "Test Optional Land Extra",
     &[Face {
         abilities: &[Ability::modal(&Modal {
+            tiered: false,
             choose: 1,
             repeat: false,
             modes: TWO_MODES,
@@ -198,6 +243,7 @@ static MANDATORY_LAND_EXTRA: CardDef = instant(
     "Test Mandatory Land Extra",
     &[Face {
         abilities: &[Ability::modal(&Modal {
+            tiered: false,
             choose: 1,
             repeat: false,
             modes: TWO_MODES,
@@ -225,6 +271,9 @@ static WIZARD: CardDef = CardDef {
 static CARDS: CardTable = CardTable::new(&[
     &ONE,
     &THREE,
+    &TIERED,
+    &COSTED_PAIR,
+    &FREE_CASTS,
     &OPTIONAL_EXTRA,
     &MANDATORY_EXTRA,
     &OPTIONAL_LAND_EXTRA,
@@ -239,6 +288,9 @@ static CARDS: CardTable = CardTable::new(&[
 const DECK: &[(u8, &str)] = &[
     (3, ONE.name),
     (3, THREE.name),
+    (2, TIERED.name),
+    (1, COSTED_PAIR.name),
+    (1, FREE_CASTS.name),
     (3, OPTIONAL_EXTRA.name),
     (3, MANDATORY_EXTRA.name),
     (2, OPTIONAL_LAND_EXTRA.name),
@@ -270,7 +322,9 @@ impl Game {
     }
 
     fn hand(&mut self, card: &CardDef) -> Slot {
-        to_hand(&self.table, &mut self.state, self.seat, card.name)
+        crate::fixture_slots(self.state.zone(ZoneKey::Of(self.seat, Zone::Hand)))
+            .find(|&slot| self.state.definition_name(&self.table, slot) == card.name)
+            .unwrap_or_else(|| to_hand(&self.table, &mut self.state, self.seat, card.name))
     }
 
     fn permanent(&mut self, card: &CardDef) -> Slot {
@@ -628,4 +682,92 @@ fn removing_wizard_in_response_does_not_undo_chosen_modes() {
     assert_eq!(game.state.object(wizard).zone(), Zone::Hand);
     assert_eq!(game.state.object(creature).zone(), Zone::Hand);
     assert_eq!(game.life(), life + 2);
+}
+
+#[test]
+fn a_tiered_spell_offers_only_modes_it_can_pay_for_and_target() {
+    let mut game = Game::new();
+    let spell = game.hand(&TIERED);
+    game.permanent(&LAND);
+    assert!(index_of(&game.next(), cast(spell)).is_none());
+
+    game.permanent(&LAND);
+    game.permanent(&LAND);
+    game.cast(spell);
+    let modes = game.next();
+    assert_eq!(modes.kind, DecisionKind::Mode);
+    assert_eq!(modes.len(), 1);
+    assert_eq!(modes.candidates.option(Choice(0)), Some(Opt::Number(1)));
+}
+
+#[test]
+fn a_tiered_spell_cast_without_its_mana_cost_still_pays_for_its_mode() {
+    let mut game = Game::new();
+    let spell = game.hand(&TIERED);
+    game.permanent(&FREE_CASTS);
+    let first = game.permanent(&LAND);
+    let free = Opt::Cast {
+        slot: spell,
+        face: beryl_card::FaceIx::FRONT,
+        costs: beryl_card::Castings::FREE,
+    };
+    assert!(index_of(&game.next(), free).is_none());
+    let second = game.permanent(&LAND);
+    game.option(DecisionKind::Priority, free);
+    game.mode(1);
+    game.next();
+    assert!(game.state.object(first).is_tapped());
+    assert!(game.state.object(second).is_tapped());
+}
+
+#[test]
+fn a_tiered_spell_and_its_copy_keep_the_printed_mana_value_and_chosen_mode() {
+    let mut game = Game::new();
+    let (spell, copy) = (game.hand(&TIERED), game.hand(&COPY));
+    for _ in 0..5 {
+        game.permanent(&LAND);
+    }
+    let (first, second) = (game.permanent(&CREATURE_A), game.permanent(&CREATURE_B));
+    game.cast(spell);
+    game.mode(2);
+    game.target(first);
+    game.cast(copy);
+    game.target(spell);
+    assert_eq!(game.resolve().kind, DecisionKind::Target);
+    game.target(second);
+    assert_eq!(game.next().kind, DecisionKind::Priority);
+    let copied = game.state.stack().last().unwrap().spell().unwrap().slot;
+    assert_ne!(copied, spell);
+    assert_eq!(
+        game.state.spell_modes(copied),
+        game.state.spell_modes(spell)
+    );
+    assert_eq!(game.state.mana_value(&game.table, spell), 1);
+    assert_eq!(game.state.mana_value(&game.table, copied), 1);
+    game.resolve();
+    assert_eq!(game.state.object(first).zone(), Zone::Graveyard);
+    assert_eq!(game.state.object(second).zone(), Zone::Graveyard);
+}
+
+#[test]
+fn costed_mode_offers_require_enough_mana_for_distinct_picks() {
+    let mut game = Game::new();
+    let spell = game.hand(&COSTED_PAIR);
+    game.permanent(&LAND);
+    game.permanent(&LAND);
+    assert!(index_of(&game.next(), cast(spell)).is_none());
+
+    let third = game.permanent(&LAND);
+    let fourth = game.permanent(&LAND);
+    game.cast(spell);
+    let life = game.life();
+    game.mode(0);
+    let modes = game.next();
+    assert_eq!(modes.len(), 1);
+    assert_eq!(modes.candidates.option(Choice(0)), Some(Opt::Number(1)));
+    game.mode(1);
+    game.resolve();
+    assert!(game.state.object(third).is_tapped());
+    assert!(game.state.object(fourth).is_tapped());
+    assert_eq!(game.life(), life + 4);
 }

@@ -288,11 +288,45 @@ pub(super) fn spell_cost<L: Layout>(
     c: &Casting<L>,
 ) -> Result<ManaCost<L::Mana>, Full> {
     let mut cost = base_spell_cost(face, costs, x, increase, free);
+    if t.can(Capability::CostedModes) {
+        cost = chosen_mode_cost(s, spell, face, costs, cost);
+    }
     // Use the existing optional-payment branch for both counts.
     if (cost.phyrexian() | c.replicates) != 0 {
         cost = optional_mana(face, cost, c);
     }
     fit_cost::<L>(rule_change::spell_cost(s, t, player, spell, face, x, cost)?)
+}
+
+/// Mode payments add to the base or alternative cost before taxes, discounts and minimums.
+#[cold]
+#[inline(never)]
+fn chosen_mode_cost<L: Layout>(
+    s: &State<L>,
+    spell: L::Slot,
+    face: &Face,
+    castings: Castings,
+    base: ManaCost<u64>,
+) -> ManaCost<u64> {
+    let picks = s.spell_modes(spell);
+    if picks.is_empty() {
+        return base;
+    }
+    face.spell_ability_with(castings)
+        .and_then(beryl_card::Ability::modes)
+        .map_or(base, |modal| add_mode_costs(base, modal, picks))
+}
+
+pub(super) fn add_mode_costs(
+    base: ManaCost<u64>,
+    modal: &beryl_card::Modal,
+    picks: beryl_card::ModePicks,
+) -> ManaCost<u64> {
+    modal.chosen(picks).fold(base, |cost, mode| {
+        cost.map_generic(|_| 0u8)
+            .plus(mode.cost)
+            .map_generic(|generic| cost.generic.saturating_add(u64::from(generic)))
+    })
 }
 
 /// Combines Replicate's additional mana with the chosen Phyrexian payment (see CR 601.2f).

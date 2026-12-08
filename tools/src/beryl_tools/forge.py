@@ -18,6 +18,7 @@ from typing import cast
 
 from . import card_store, cards, paths
 from .forge_payment import (
+    add_mode_mana,
     add_payment_details,
     mixed_mana,
     payment,
@@ -566,6 +567,7 @@ def export(
                     ):
                         forced_step = cast(JsonObject, step(answer, described, purpose))
                         add_payment_details(forced_step, forced)
+                        add_mode_mana(forced_step, answer, forced)
                         steps.append(forced_step)
                 previous = actions[i - 1].get("kind") if 0 < i < len(trace) else None
                 if previous in ("Mode", "Target") or (
@@ -658,6 +660,7 @@ def export(
                 converted = step(action, described, purpose)
                 if converted is not None:
                     add_payment_details(converted, position)
+                    add_mode_mana(converted, action, position)
                 if (
                     converted is not None
                     and converted.get("kind") == "TakeByType"

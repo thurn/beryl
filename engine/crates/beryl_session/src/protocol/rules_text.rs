@@ -77,7 +77,7 @@ pub(crate) fn modal_target<L: Layout>(
     ))
 }
 
-/// The text of an offered mode, as the spell's current wording reads it.
+/// The text of an offered mode, including its printed name and additional mana cost.
 pub(crate) fn mode_label<L: Layout>(
     t: &GameTable,
     obs: Observation<'_, L>,
@@ -89,6 +89,7 @@ pub(crate) fn mode_label<L: Layout>(
         t.def(entry.card()),
         entry.face(),
         mode,
+        modal.tiered,
         &obs.shown().entry_words(entry),
     ))
 }

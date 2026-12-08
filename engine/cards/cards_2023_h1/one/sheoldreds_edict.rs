@@ -12,12 +12,13 @@ use crate::prelude::*;
 
 pub static CARD: CardDef = Printed::SheoldredsEdict
     .abilities(&[Ability::modal(&Modal {
+        tiered: false,
         choose: 1,
         repeat: false,
         extra: None,
         modes: &[
-            Mode {
-                effect: &sequence(&[
+            Mode::new(
+                &sequence(&[
                     for_each_player(
                         each_opponent(),
                         &choose(
@@ -31,10 +32,10 @@ pub static CARD: CardDef = Printed::SheoldredsEdict
                     ),
                     sacrifice(those()),
                 ]),
-                targets: &[],
-            },
-            Mode {
-                effect: &sequence(&[
+                &[],
+            ),
+            Mode::new(
+                &sequence(&[
                     for_each_player(
                         each_opponent(),
                         &choose(
@@ -48,10 +49,10 @@ pub static CARD: CardDef = Printed::SheoldredsEdict
                     ),
                     sacrifice(those()),
                 ]),
-                targets: &[],
-            },
-            Mode {
-                effect: &sequence(&[
+                &[],
+            ),
+            Mode::new(
+                &sequence(&[
                     for_each_player(
                         each_opponent(),
                         &choose(
@@ -65,8 +66,8 @@ pub static CARD: CardDef = Printed::SheoldredsEdict
                     ),
                     sacrifice(those()),
                 ]),
-                targets: &[],
-            },
+                &[],
+            ),
         ],
     })])
     .card();

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, cast
 
-from .card_facts import Json, Unsupported
+from .card_facts import Json, Unsupported, printed_mode
 from .trigger_facts import (
     first_trigger_text,
     is_batched_trigger,
@@ -118,8 +118,9 @@ def queue_answer(
             exporter.emit(f"setChoice({who}, true);")
         exporter.emit(f"setChoice({who}, false);")
         return
-    if kind == "Mode" and what == "Number":
-        exporter.modes.append((who, cast(int, pick["n"])))
+    mode = printed_mode(action)
+    if mode is not None:
+        exporter.modes.append((who, mode))
         max_modes = action.get("mode_max")
         if max_modes is None:
             max_modes = p.mode_max
