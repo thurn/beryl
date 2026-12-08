@@ -11,15 +11,18 @@
 
 use std::ops::Deref;
 
-use beryl_card::AbilityIx;
+use beryl_card::{AbilityIx, Colors, Face};
 
 use crate::bitboard::Bitboard;
+use crate::definition::Definition;
 use crate::event::{Listens, Replaces};
+use crate::ids::SlotId;
 use crate::layout::{Layout, PerSeat, Queue, Table};
-use crate::object::{AbilityMask, Derived, GrantRow};
+use crate::object::{AbilityMask, Derived, GrantRow, Object};
 use crate::rule_changes::Rules;
 use crate::state::State;
 use crate::static_ability::Inputs;
+use crate::table::GameTable;
 
 /// The stale cache, lent by [`State::rederive`] to be filled. It reads as the [`State`] it
 /// borrows.
@@ -156,6 +159,35 @@ impl<L: Layout> Rederive<'_, L> {
         self.0.grants.summarize_mana(t);
         // Keep the same flag across layouts when only one could cache a long lending row.
         lends || !self.0.grants.mana.is_empty()
+    }
+
+    /// Starts the row at the permanent's printed values and returns the face to list.
+    /// Copy exceptions and other changes apply afterward.
+    #[inline]
+    pub fn initialize_printed(
+        &mut self,
+        t: &GameTable,
+        at: usize,
+    ) -> (L::Slot, &Object<L>, Definition<L>, &'static Face) {
+        let s = &mut *self.0;
+        let slot = s.battlefield.as_slice()[at];
+        let object = &s.objects[slot.index()];
+        let definition = Definition::of_object(object);
+        let face = definition.face(t);
+        s.derived[at] = Derived {
+            power: L::Pt::from(face.power.unwrap_or(0)),
+            toughness: L::Pt::from(face.toughness.unwrap_or(0)),
+            types: face.types,
+            supertypes: face.supertypes,
+            colors: face.colors,
+            controller: object.base_controller,
+            protection: Colors::NONE,
+            keywords: face.keywords,
+            subtypes: definition.subtypes(t),
+            granted: Default::default(),
+            lost: Default::default(),
+        };
+        (slot, object, definition, face)
     }
 
     /// The layer results to write, one for each permanent, in battlefield order.

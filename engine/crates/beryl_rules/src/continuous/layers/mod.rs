@@ -29,16 +29,15 @@ use beryl_card::MODIFY_PARTS;
 use beryl_kernel::derive::{ManaChanges, Rederive};
 
 use crate::bitboard::Bitboard;
-use crate::card::{Ability, AbilityIx, Colors, FaceIx, Layer, LayerSpec, Objects, Words};
+use crate::card::{Ability, AbilityIx, FaceIx, Layer, LayerSpec, Objects, Words};
 use crate::decision::{Outcome, StallReason};
 use crate::fixed::Full;
 use crate::ids::{CardId, Seat};
 use crate::layout::{Layout, Queue, index};
 use crate::replacement::event::{Listens, Replaces, Sink};
-use crate::state::{Derived, Flag, GrantSource, LayerChange, LockedIn, State};
+use crate::state::{Flag, GrantSource, LayerChange, LockedIn, Rules, State};
 use crate::static_ability::{self, Inputs};
-use crate::table::Capability;
-use crate::table::GameTable;
+use crate::table::{Capability, FaceFacts, GameTable};
 use granted::{
     GRANTED, Granted, GrantedTo, PASSES, granted_layer_effects, slice, static_ability_of,
 };
@@ -268,6 +267,7 @@ fn recompute<L: Layout>(s: &mut State<L>, t: &GameTable, trials: &mut u64) -> Re
         listening,
         replacing,
         rule_makers,
+        rules_for_all,
         face_down,
     } = applied;
     let ((listening, mut replacing), rules) = if removed {
@@ -275,7 +275,7 @@ fn recompute<L: Layout>(s: &mut State<L>, t: &GameTable, trials: &mut u64) -> Re
     } else {
         (
             (listening, replacing),
-            player_rules::of_makers(&s, t, rule_makers),
+            player_rules::of_makers(&s, t, rule_makers).map(|rules| rules.union(rules_for_all)),
         )
     };
     if protection {
@@ -328,6 +328,8 @@ struct Applied<L: Layout> {
     /// The permanents that may make player rules. Their controller and conditions are read
     /// once the layers settle.
     rule_makers: Bitboard<L::Slot>,
+    /// Unconditional rules for all players from ordinary faces.
+    rules_for_all: Rules,
     face_down: Bitboard<L::Slot>,
 }
 
@@ -358,18 +360,15 @@ fn apply_layers<L: Layout>(
     let mut listening = Listens::NONE;
     let mut replacing = Replaces::NONE;
     let mut rule_makers = Bitboard::EMPTY;
+    let mut rules_for_all = Rules::NONE;
     let mut face_down = Bitboard::EMPTY;
     let can_merge_permanents = t.can(Capability::Merges);
     // The rows of the table of grants are written again as the changes that grant apply.
     s.clear_grants();
     for i in 0..s.battlefield().len() {
-        let slot = s.battlefield()[i];
         // Layer 1: the copiable values (CR 613.2a). A copy's are those of what it copies,
         // with the exceptions it was made with (see CR 707.9b).
-        let what = s.definition(slot);
-        let f = what.face(t);
-        // One test of the flag, read before the write; a copy's values are found out of line.
-        let object = s.object(slot);
+        let (slot, object, what, f) = s.initialize_printed(t, i);
         let copy = object.flags().has(Flag::Copy);
         if object.face() == FaceIx::DOWN {
             face_down.insert(slot);
@@ -382,22 +381,16 @@ fn apply_layers<L: Layout>(
         };
         listening |= listens;
         replacing |= replaces;
+        let facts = if copy { None } else { what.printed_facts(t) };
         if replaces.changes_player_rules() {
-            rule_makers.insert(slot);
+            // Debug builds record each rule ability when it takes effect.
+            if !cfg!(debug_assertions) && facts.is_some_and(FaceFacts::unconditional_rules_for_all)
+            {
+                rules_for_all = rules_for_all.union(what.player_rules(t));
+            } else {
+                rule_makers.insert(slot);
+            }
         }
-        s.results()[i] = Derived {
-            power: L::Pt::from(f.power.unwrap_or(0)),
-            toughness: L::Pt::from(f.toughness.unwrap_or(0)),
-            types: f.types,
-            supertypes: f.supertypes,
-            colors: f.colors,
-            controller: s.base_controller_at(i),
-            protection: Colors::NONE,
-            keywords: f.keywords,
-            subtypes: what.subtypes(t),
-            granted: Default::default(),
-            lost: Default::default(),
-        };
         if copy {
             let (omits_ability, is_merged, full) = copied::list(s, t, &mut list, i);
             omitted |= omits_ability;
@@ -405,7 +398,7 @@ fn apply_layers<L: Layout>(
             listed = listed.and(full);
             continue;
         }
-        if !what.has_printed_layer_effect(t) {
+        if !facts.is_some_and(FaceFacts::has_layer_effect) {
             continue;
         }
         let (source, face) = what.record(t);
@@ -450,6 +443,7 @@ fn apply_layers<L: Layout>(
         listening,
         replacing,
         rule_makers,
+        rules_for_all,
         face_down,
     };
     match &mut list {

@@ -50,6 +50,11 @@ impl<L: Layout> Definition<L> {
         Definition(Copiable::of_face(card, face))
     }
 
+    #[inline]
+    pub(crate) fn of_object(object: &crate::object::Object<L>) -> Self {
+        Self(Copiable::of_object(object))
+    }
+
     /// [`Copiable::face`].
     #[inline]
     pub fn face(self, t: &GameTable) -> &'static Face {
@@ -68,10 +73,10 @@ impl<L: Layout> Definition<L> {
         self.0.facts(t)
     }
 
-    /// [`Copiable::has_printed_layer_effect`].
+    /// [`Copiable::printed_facts`].
     #[inline]
-    pub fn has_printed_layer_effect(self, t: &GameTable) -> bool {
-        self.0.has_printed_layer_effect(t)
+    pub fn printed_facts(self, t: &GameTable) -> Option<FaceFacts> {
+        self.0.printed_facts(t)
     }
 
     /// [`Copiable::rules`].
@@ -145,7 +150,7 @@ impl<L: Layout> State<L> {
     /// exception changes. [`State::copiable`] is the object's whole copiable values.
     #[inline]
     pub fn definition(&self, slot: L::Slot) -> Definition<L> {
-        Definition(Copiable::of_object(self.object(slot)))
+        Definition::of_object(self.object(slot))
     }
 
     /// The power and toughness of the copiable values of the object in `slot`, 0 where its
