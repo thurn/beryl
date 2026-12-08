@@ -10,6 +10,7 @@ use std::process::{Child, Command, Stdio};
 
 use beryl_client::bugs::SAVED;
 use beryl_session::bugs::filing::FINISHED;
+use kit_ui::input::Size;
 
 /// The app, stopped when dropped.
 struct App(Child);
@@ -128,7 +129,7 @@ fn a_report_saved_from_a_replay_holds_the_picture_the_tree_and_the_logs() {
 fn a_replayed_report_keeps_the_orientation_and_scale_of_its_frozen_frame() {
     use app_client::{Client, Config, Input};
     use beryl_client::{bugs::Bugs, fixture};
-    use kit_ui::input::{Input as Device, Insets, Rect, Size};
+    use kit_ui::input::{Input as Device, Insets, Rect};
 
     let folder = tempfile::tempdir().expect("report directory");
     let fixture_path = folder.path().join("pay-default.json");
@@ -164,9 +165,26 @@ fn a_replayed_report_keeps_the_orientation_and_scale_of_its_frozen_frame() {
             safe_area: Insets::default(),
         })
     };
-    for (time, description, orientation, captured, rotated, scale) in [
-        (0, "First capture", "portrait", portrait, landscape, 3.0),
-        (1, "Second capture", "landscape", landscape, portrait, 2.0),
+    // The clocks are in nanoseconds since the recording started at 0.
+    for (time, at_ms, description, orientation, captured, rotated, scale) in [
+        (
+            1_000_000_000,
+            1000,
+            "First capture",
+            "portrait",
+            portrait,
+            landscape,
+            3.0,
+        ),
+        (
+            2_500_000_000,
+            2500,
+            "Second capture",
+            "landscape",
+            landscape,
+            portrait,
+            2.0,
+        ),
     ] {
         client.handle(surface(captured, scale));
         client.frame(time);
@@ -202,22 +220,12 @@ fn a_replayed_report_keeps_the_orientation_and_scale_of_its_frozen_frame() {
             })
             .expect("saved report");
         let markdown = std::fs::read_to_string(directory.join("report.md")).expect("report text");
-        let viewport = format!(
-            "{orientation}, {}×{} points at {scale}× scale",
-            captured.width, captured.height
-        );
-        assert!(
-            markdown.contains(&format!("viewport: {viewport}\n")),
-            "{markdown}"
-        );
-        assert!(
-            markdown.contains(&format!("- Viewport: {viewport}\n")),
-            "{markdown}"
-        );
+        assert_viewport(&markdown, orientation, captured, scale);
         let ui = std::fs::read_to_string(directory.join("ui.json")).expect("report capture");
         let ui: serde_json::Value = serde_json::from_str(&ui).expect("valid JSON");
         assert_eq!(ui["log"]["recording"], "pay-default");
         assert_eq!(ui["log"]["seat"], "you");
+        assert_eq!(ui["log"]["at"], at_ms, "the clock the table froze at: {ui}");
         let page = &ui["page"];
         assert_eq!(page["width"], f64::from(captured.width));
         assert_eq!(page["height"], f64::from(captured.height));
@@ -291,9 +299,29 @@ fn assert_replay_moment(saved_ui: &str) {
     let at = log["at"]
         .as_u64()
         .expect("`at` is a whole number of milliseconds");
+    // The run is on the wall clock, so a loaded machine can draw the frame that handles the key
+    // long after 1000 ms and no upper bound holds. Only the lower bound is certain: the key is not
+    // given earlier. That the report records the clock it froze at, to the millisecond, is checked
+    // with explicit clocks in `a_replayed_report_keeps_the_orientation_and_scale_of_its_frozen_frame`.
     assert!(
-        (1000..1100).contains(&at),
-        "frozen when the script pressed Cmd+B at 1000 ms: {ui}"
+        at >= 1000,
+        "frozen after the script pressed Cmd+B at 1000 ms: {ui}"
+    );
+}
+
+/// Checks that the report says the window was `orientation`, `captured` points at `scale`.
+fn assert_viewport(markdown: &str, orientation: &str, captured: Size, scale: f32) {
+    let viewport = format!(
+        "{orientation}, {}×{} points at {scale}× scale",
+        captured.width, captured.height
+    );
+    assert!(
+        markdown.contains(&format!("viewport: {viewport}\n")),
+        "{markdown}"
+    );
+    assert!(
+        markdown.contains(&format!("- Viewport: {viewport}\n")),
+        "{markdown}"
     );
 }
 
