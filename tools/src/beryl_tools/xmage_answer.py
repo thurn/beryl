@@ -205,10 +205,10 @@ def queue_answer(
         # XMage asks for zero or one sacrifices directly. If Beryl supplies the only
         # permanent without another decision, queue that permanent with the yes.
         if what == "No":
-            exporter.emit(f"addTarget({who}, TestPlayer.TARGET_SKIP);")
+            exporter.emit(f"setChoice({who}, TestPlayer.CHOICE_SKIP);")
         elif p.sole_unless_candidate is not None:
             name = java_string(p.object_name(p.sole_unless_candidate))
-            exporter.emit(f"addTarget({who}, {name});")
+            exporter.emit(f"setChoice({who}, {name});")
         return
     if kind == "ChooseUpTo" and exporter.cards.puts_any_on_bottom(resolving):
         # XMage's `TargetCardInHand` of any number takes the whole list at once from the
@@ -359,7 +359,7 @@ def queue_answer(
         and card is not None
         and exporter.cards.unless_sacrifices(resolving)
     ):
-        exporter.emit(f"addTarget({who}, {java_string(p.object_name(card))});")
+        exporter.emit(f"setChoice({who}, {java_string(p.object_name(card))});")
     elif (kind in CHOICE_KINDS or bending) and card is not None:
         name = java_string(p.object_name(card))
         purpose = action.get("purpose", p.purpose)
