@@ -47,7 +47,7 @@ fn c_string(text: &str) -> Result<CString, String> {
 
 impl Client {
     /// Starts a client of `api` in desktop mode, with the wake cell's current generation.
-    pub fn start(api: Api, start: &Start) -> Result<Client, String> {
+    pub fn start(api: &Api, start: &Start) -> Result<Client, String> {
         let path = |path: &Path| {
             path.to_str()
                 .ok_or_else(|| format!("{} is not UTF-8", path.display()))
@@ -110,7 +110,7 @@ impl Client {
                 "the library did not start; its error log says why",
             ));
         }
-        Ok(Client { api, app })
+        Ok(Client { api: *api, app })
     }
 
     /// Whether the client has failed, so that every later call does nothing, or is closed.
@@ -201,7 +201,7 @@ impl Client {
         };
         if status == BERYL_STATUS_FAILED {
             Err(start_error(
-                self.api,
+                &self.api,
                 "the library could not draw in the window",
             ))
         } else {
@@ -309,9 +309,15 @@ impl Client {
     }
 
     /// Draws a frame if one is wanted at `now`, and says when the next is.
-    pub fn frame(&mut self, now: u64) -> BerylWake {
+    pub fn frame(&mut self, now: u64, fullscreen: bool) -> BerylWake {
         // SAFETY: `app` is live.
-        unsafe { (self.api.beryl_client_frame)(self.app, now) }
+        unsafe {
+            if let Some(frame) = self.api.beryl_client_frame_window {
+                frame(self.app, now, fullscreen)
+            } else {
+                (self.api.beryl_client_frame)(self.app, now)
+            }
+        }
     }
 
     /// The next thing the client asks of the platform, skipping kinds this host does not know.
@@ -417,7 +423,7 @@ impl<A: FnMut(&mut Client) -> Result<(), String>> Library for Libraries<'_, A> {
     ) -> Result<Client, String> {
         debug_assert_eq!(generation, self.wake.generation());
         Client::start(
-            loaded.api,
+            &loaded.api,
             &Start {
                 data_dir: self.data_dir,
                 version_dir: loaded.version_dir.as_deref(),
@@ -439,7 +445,7 @@ impl<A: FnMut(&mut Client) -> Result<(), String>> Library for Libraries<'_, A> {
     }
 }
 
-fn start_error(api: Api, fallback: &str) -> String {
+fn start_error(api: &Api, fallback: &str) -> String {
     if let Some(read) = api.beryl_client_start_error {
         // SAFETY: the return value is NULL or a C string valid until the next startup or
         // surface call. Copy it before calling the library again.

@@ -138,7 +138,7 @@ impl App {
         let initial_hz = refresh_hz(event_loop.primary_monitor());
         let launch = &self.launch;
         let mut client = Client::start(
-            launch.api,
+            &launch.api,
             &Start {
                 data_dir: &launch.data_dir,
                 version_dir: launch.version.located.version_dir.as_deref(),
@@ -232,7 +232,8 @@ impl App {
         }
         let generation = wake_cell.generation();
         running.sample_pointer();
-        let wake = running.client.frame(now);
+        let fullscreen = window_settings::is_fullscreen(&running.window);
+        let wake = running.client.frame(now, fullscreen);
         let mut result = running.swap(launch, wake_cell, |libraries, client| {
             swapper.after_frame(libraries, client, now)
         });
@@ -279,6 +280,10 @@ impl App {
             running.settings.follow(&running.window, settings);
         }
         running.set_rate(wake.hz);
+        if window_settings::is_fullscreen(&running.window) != fullscreen {
+            running.resume();
+            return;
+        }
         // A version on trial is asked for frames throughout, so that its trial measures drawing.
         let plan = if self.swapper.on_trial() {
             Plan::Run

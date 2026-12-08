@@ -37,7 +37,7 @@
 #endif
 
 #define BERYL_INTERFACE_MAJOR 2
-#define BERYL_INTERFACE_MINOR 3
+#define BERYL_INTERFACE_MINOR 4
 
 enum {
     BERYL_STATUS_OK = 0,
@@ -499,5 +499,11 @@ BERYL_API uint32_t beryl_client_pad(BerylClient *app, BerylPadEvent event);
 /* Runs the crash monitor to completion in the child process, without a client
  * or window. socket is a NUL-terminated UTF-8 path. */
 BERYL_API uint32_t beryl_crash_monitor(const char *socket);
+
+/* Optional since 2.4. Draws as beryl_client_frame, using the desktop window's
+ * actual fullscreen state to apply the saved render scale. The window surface
+ * stays at the size and display scale given to beryl_client_surface_window. */
+BERYL_API BerylWake beryl_client_frame_window(BerylClient *app, uint64_t now_nanoseconds,
+                                             bool fullscreen);
 
 #endif

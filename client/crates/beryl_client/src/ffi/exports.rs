@@ -59,16 +59,16 @@ impl BerylClient {
         status(attached.is_ok())
     }
 
-    fn frame(&mut self, now: u64) -> BerylWake {
-        let wake = match (&self.updater, &mut self.locale_assets) {
-            (Some(updater), Some(assets)) => {
-                self.surface_host
-                    .frame_with_assets(now, |client, host_assets| {
-                        assets.update(updater, client, host_assets);
-                    })
-            }
-            _ => self.surface_host.frame(now),
-        };
+    fn frame(&mut self, now: u64, fullscreen: bool) -> BerylWake {
+        let wake = self.surface_host.frame_with_assets(
+            now,
+            self.computer && fullscreen,
+            |client, host_assets| {
+                if let (Some(updater), Some(assets)) = (&self.updater, &mut self.locale_assets) {
+                    assets.update(updater, client, host_assets);
+                }
+            },
+        );
         let (kind, at) = match wake {
             Wake::Now => (BERYL_WAKE_NOW, 0),
             Wake::At(at) => (BERYL_WAKE_AT, at),
@@ -331,7 +331,24 @@ pub unsafe extern "C" fn beryl_client_frame(
     now_nanoseconds: u64,
 ) -> BerylWake {
     // SAFETY: `app` is the host's pointer from `beryl_client_new`, used on one thread.
-    unsafe { with_client(app, NO_WAKE, |app| app.frame(now_nanoseconds)) }
+    unsafe { with_client(app, NO_WAKE, |app| app.frame(now_nanoseconds, false)) }
+}
+
+/// Draws as [`beryl_client_frame`], with the desktop window's actual fullscreen state so the
+/// saved resolution can scale the render target within the full-size surface.
+///
+/// # Safety
+///
+/// `app` must come from `beryl_client_new` and be used on its owning thread.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_frame_window(
+    app: *mut BerylClient,
+    now_nanoseconds: u64,
+    fullscreen: bool,
+) -> BerylWake {
+    // SAFETY: the caller's promise, passed on.
+    unsafe { with_client(app, NO_WAKE, |app| app.frame(now_nanoseconds, fullscreen)) }
 }
 
 /// A mouse, touch or pen event. One whose id is over 255 or whose kind, phase, button or

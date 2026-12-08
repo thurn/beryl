@@ -364,6 +364,7 @@ api! {
         beryl_client_pad_tuning(*mut BerylClient, *mut BerylPadTuning) -> u32;
         beryl_client_pad(*mut BerylClient, BerylPadEvent) -> u32;
         beryl_crash_monitor(*const c_char) -> u32;
+        beryl_client_frame_window(*mut BerylClient, u64, bool) -> BerylWake;
     }
 }
 
@@ -482,7 +483,7 @@ mod tests {
         assert_eq!(define("BERYL_INTERFACE_MAJOR"), INTERFACE_MAJOR);
         assert_eq!(
             define("BERYL_INTERFACE_MINOR"),
-            3,
+            4,
             "add the new functions as optional"
         );
     }

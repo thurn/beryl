@@ -35,6 +35,8 @@ pub struct NativeSurface {
     inbox: Inbox,
     /// The display's highest refresh rate, as the platform reads it.
     display_hz: f32,
+    /// Whether the desktop window was actually fullscreen at the last tick.
+    fullscreen: bool,
     /// The platform's time of the last tick that drew a frame, in nanoseconds since
     /// `started`.
     last_drawn: Option<u64>,
@@ -95,6 +97,7 @@ impl NativeSurface {
             receiver,
             inbox,
             display_hz,
+            fullscreen: false,
             last_drawn: None,
             started: None,
             ticked: None,
@@ -452,6 +455,21 @@ impl NativeSurface {
         }
     }
 
+    /// The output and raster dimensions in physical pixels, for headless checks.
+    #[cfg(feature = "headless")]
+    #[must_use]
+    pub fn render_dimensions(&self) -> Option<([u32; 2], [u32; 2])> {
+        let State::Running(running) = &self.state else {
+            return None;
+        };
+        let screen = &running.screen;
+        let output = match &screen.output {
+            Output::Surface(surface) => surface.as_ref()?.size(),
+            Output::Target(target) => [target.width, target.height],
+        };
+        Some((output, screen.renderer.raster_size(output)))
+    }
+
     /// The next thing the client asks of the platform, or `None`, as always before the first
     /// surface.
     pub fn next_request(&mut self) -> Option<Request> {
@@ -462,8 +480,11 @@ impl NativeSurface {
             return Some(Request::Reload);
         }
         let previous = running.frames.client().tier();
+        let scale = running.frames.render_scale(self.fullscreen);
         let request = running.frames.next_request();
-        if running.frames.client().tier() != previous {
+        if running.frames.client().tier() != previous
+            || running.frames.render_scale(self.fullscreen) != scale
+        {
             // The platform already has the last frame's wake, which may tell it to pause.
             self.inbox.send(Input::Nudge);
         }
@@ -481,14 +502,15 @@ impl NativeSurface {
     /// nanoseconds. Gives the client the inputs other threads sent, draws a frame if one is
     /// wanted, and says when the next is.
     pub fn frame(&mut self, now: u64) -> Wake {
-        self.frame_with_assets(now, |_, _| {})
+        self.frame_with_assets(now, false, |_, _| {})
     }
 
-    /// As [`Self::frame`], with a chance to apply newly available assets after inputs have
-    /// been delivered and before the client draws.
+    /// Draws with the desktop window's actual fullscreen state and a chance to apply newly
+    /// available assets after inputs have been delivered and before the client draws.
     pub fn frame_with_assets(
         &mut self,
         now: u64,
+        fullscreen: bool,
         update: impl FnOnce(&mut Client, &mut Assets),
     ) -> Wake {
         let State::Running(running) = &mut self.state else {
@@ -502,6 +524,12 @@ impl NativeSurface {
             frames.handle(input);
         }
         frames.update_assets(update);
+        if std::mem::replace(&mut self.fullscreen, fullscreen) != fullscreen {
+            frames.handle(Input::Nudge);
+        }
+        screen
+            .renderer
+            .set_render_scale(frames.render_scale(fullscreen));
         let started = *self.started.get_or_insert(now);
         let since = now.saturating_sub(started);
         self.ticked = Some((since, Instant::now()));

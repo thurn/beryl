@@ -270,6 +270,18 @@ pub unsafe fn reduced_motion(app: *mut BerylClient) -> bool {
     }
 }
 
+/// The output and raster dimensions in physical pixels, for headless checks.
+///
+/// # Safety
+///
+/// `app` must be NULL or come from `beryl_client_new`, not yet closed.
+#[cfg(feature = "tools")]
+#[allow(unsafe_code)]
+pub unsafe fn render_dimensions(app: *mut BerylClient) -> Option<([u32; 2], [u32; 2])> {
+    // SAFETY: the caller's promise, passed on.
+    unsafe { with_client(app, None, |client| client.surface_host.render_dimensions()) }
+}
+
 /// Sends `input` to the client of `app`, which takes it at the next frame, for a test of an
 /// input that no C function carries yet, such as a desktop window entering full screen. Does
 /// nothing when `app` is NULL or has failed.

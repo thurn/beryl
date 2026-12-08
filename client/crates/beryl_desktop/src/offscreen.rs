@@ -73,7 +73,7 @@ impl Target {
 }
 
 pub fn run(
-    api: Api,
+    api: &Api,
     validator: &Validator,
     data_dir: &Path,
     version: Version,
@@ -125,7 +125,7 @@ pub fn run(
     let tick = Duration::from_secs_f64(1.0 / f64::from(HZ));
     while Instant::now() < end {
         let now = clock.now();
-        let wake = client.frame(now);
+        let wake = client.frame(now, false);
         frames += 1;
         swapper.after_frame(&mut libraries, &mut client, now)?;
         let mut asked = None;

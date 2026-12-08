@@ -200,7 +200,7 @@ pub fn set_fullscreen(window: &Window, on: bool) {
     window.set_fullscreen(on.then_some(winit::window::Fullscreen::Borderless(None)));
 }
 
-fn is_fullscreen(window: &Window) -> bool {
+pub fn is_fullscreen(window: &Window) -> bool {
     #[cfg(target_os = "macos")]
     {
         use winit::platform::macos::WindowExtMacOS;

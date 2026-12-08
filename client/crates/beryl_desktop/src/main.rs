@@ -224,7 +224,7 @@ fn run() -> Result<(), String> {
     };
     let result = if options.offscreen {
         offscreen::run(
-            api,
+            &api,
             &validator,
             &data_dir,
             version,

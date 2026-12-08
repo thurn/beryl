@@ -15,15 +15,16 @@ use std::process::Command;
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
-use app_client::settings::{Graphics, Settings, WindowMode, WindowSize};
+use app_client::settings::{Graphics, RenderScale, Settings, WindowMode, WindowSize};
 use beryl_client::ffi::{
     BERYL_COMMAND, BERYL_CONTROL, BERYL_FOCUSED, BERYL_KEY_DOWN, BERYL_KEY_UP, BERYL_MODE_COMPUTER,
     BERYL_PAD_DISCONNECTED, BERYL_STATUS_OK, BERYL_UNFOCUSED, BerylClient, BerylConfig, BerylKey,
     BerylPadEvent, BerylRequest, BerylWindowSettings, KEY_CODES, beryl_client_close,
-    beryl_client_frame, beryl_client_fullscreen, beryl_client_key, beryl_client_lifecycle,
-    beryl_client_new, beryl_client_new_with_language, beryl_client_next_request,
-    beryl_client_offscreen, beryl_client_pad, beryl_client_status, beryl_client_text_insert,
-    beryl_client_window_settings, beryl_client_window_size,
+    beryl_client_frame, beryl_client_frame_window, beryl_client_fullscreen, beryl_client_handoff,
+    beryl_client_key, beryl_client_lifecycle, beryl_client_new, beryl_client_new_with_language,
+    beryl_client_next_request, beryl_client_offscreen, beryl_client_pad, beryl_client_status,
+    beryl_client_text_insert, beryl_client_window_settings, beryl_client_window_size,
+    render_dimensions,
 };
 use beryl_client::frame_log::{self, InputLine};
 use beryl_client::settings::{self, Unknown};
@@ -31,6 +32,63 @@ use kit_ui::input::KeyCode;
 
 /// The profile the child's app runs as.
 const PROFILE: &str = "ffi-computer";
+
+#[test]
+#[allow(unsafe_code)]
+fn fullscreen_resolution_survives_resize_and_library_restart() {
+    let data = tempfile::tempdir().expect("temporary app data");
+    let saved = Settings {
+        graphics: Graphics::Baseline,
+        render_scale: RenderScale::Percent70,
+        window_mode: WindowMode::Fullscreen,
+        window_size: WindowSize::Custom(1330, 750),
+        ..Settings::default()
+    };
+    settings::save(data.path(), saved, &Unknown::new()).expect("save the resolution");
+    let path = CString::new(data.path().to_str().expect("UTF-8 path")).expect("no NUL");
+    let (sender, _woke) = channel();
+    let mut config = computer_config(&sender, std::ptr::null());
+    config.data_dir = path.as_ptr();
+    // SAFETY: the config and handoff bytes live through startup. Both clients are used
+    // on their owning thread and the wake sender outlives them.
+    unsafe {
+        let app = beryl_client_new(&raw const config);
+        assert!(!app.is_null());
+        assert_eq!(beryl_client_offscreen(app, 1600, 900), BERYL_STATUS_OK);
+        beryl_client_frame_window(app, 0, true);
+        assert_eq!(render_dimensions(app), Some(([1600, 900], [1120, 630])));
+        assert_eq!(beryl_client_offscreen(app, 1440, 1000), BERYL_STATUS_OK);
+        beryl_client_frame_window(app, 20_000_000, true);
+        assert_eq!(render_dimensions(app), Some(([1440, 1000], [1008, 700])));
+        beryl_client_frame_window(app, 40_000_000, false);
+        assert_eq!(render_dimensions(app), Some(([1440, 1000], [1440, 1000])));
+        let mut window = BerylWindowSettings::default();
+        assert_eq!(
+            beryl_client_window_settings(app, &raw mut window),
+            BERYL_STATUS_OK
+        );
+        assert_eq!((window.width, window.height), (1330, 750));
+
+        let length = beryl_client_handoff(app, std::ptr::null_mut(), 0);
+        assert!(length > 0);
+        let mut handoff = vec![0_u8; length as usize];
+        assert_eq!(
+            beryl_client_handoff(app, handoff.as_mut_ptr().cast(), length),
+            length
+        );
+        beryl_client_close(app);
+
+        config.handoff = handoff.as_ptr();
+        config.handoff_len = length;
+        config.wake_generation += 1;
+        let app = beryl_client_new(&raw const config);
+        assert!(!app.is_null());
+        assert_eq!(beryl_client_offscreen(app, 1440, 1000), BERYL_STATUS_OK);
+        beryl_client_frame_window(app, 60_000_000, true);
+        assert_eq!(render_dimensions(app), Some(([1440, 1000], [1008, 700])));
+        beryl_client_close(app);
+    }
+}
 
 #[test]
 fn a_computer_host_runs_the_whole_computer_app_through_the_c_functions() {

@@ -30,7 +30,7 @@ fn request(request: &Request) -> HandledBy {
             Library("The feed exports reports and the native surface captures frames.")
         }
         Request::SaveSettings(_) => Library(
-            "The feed saves settings. The host reads window changes through beryl_client_window_settings.",
+            "The feed saves settings. The host reads window changes through beryl_client_window_settings and gives the library the actual fullscreen state through beryl_client_frame_window.",
         ),
         Request::Music(_) | Request::Audio { .. } => Library("The feed owns audio."),
         Request::Replay { .. } => DeveloperHost("Switching recordings is a testing screen tool."),

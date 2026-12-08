@@ -30,7 +30,7 @@ fn ok_stub_loads_and_runs_frames() {
         Some("0000000000000000000000000000000000000000")
     );
     let mut client = Client::start(
-        api,
+        &api,
         &Start {
             data_dir: scratch.path(),
             version_dir: None,
@@ -43,7 +43,7 @@ fn ok_stub_loads_and_runs_frames() {
     )
     .expect("start ok stub");
     client.offscreen(800, 600).expect("attach offscreen");
-    let wake = client.frame(0);
+    let wake = client.frame(0, true);
     assert_eq!(wake.kind, BERYL_WAKE_NEVER);
     assert!(client.next_request().is_none());
     assert!(!client.failed());
@@ -66,7 +66,7 @@ fn null_start_stub_fails_to_start() {
     let scratch = support::Scratch::new("null-start");
     let api = Api::load(&explicit(support::stub_null_start())).expect("load null_start stub");
     let result = Client::start(
-        api,
+        &api,
         &Start {
             data_dir: scratch.path(),
             version_dir: None,
@@ -86,7 +86,7 @@ fn abort_frame_stub_aborts_child_process() {
         let scratch = support::Scratch::new("abort-child");
         let api = Api::load(&explicit(support::stub_abort_frame())).expect("load abort_frame stub");
         let mut client = Client::start(
-            api,
+            &api,
             &Start {
                 data_dir: scratch.path(),
                 version_dir: None,
@@ -99,7 +99,7 @@ fn abort_frame_stub_aborts_child_process() {
         )
         .expect("start abort_frame stub");
         client.offscreen(800, 600).expect("attach offscreen");
-        let _ = client.frame(0);
+        let _ = client.frame(0, false);
         unreachable!("abort_frame stub did not abort");
     }
 
@@ -386,7 +386,7 @@ fn live_swap_and_reload_validate_before_loading_and_fall_back_on_tampered_target
     let api = Api::load(&validated).expect("load old");
     let wake = test_wake();
     let mut client = Client::start(
-        api,
+        &api,
         &Start {
             data_dir: scratch.path(),
             version_dir: validated.version_dir(),
