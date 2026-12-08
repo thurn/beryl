@@ -223,6 +223,7 @@ def casting_option(cards: Cards, card: str, costs: int, face: int = 0) -> str:
     Multiple distinct kickers are named `Kicker1`, `Kicker2`, or `Kicker1,Kicker2` in face
     order."""
     if costs == FREE:
+        # A rule grants this payment independently of the cast face's options.
         return "WithoutManaCost"
     if costs == ESCAPE:
         return "Escape"

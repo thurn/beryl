@@ -403,9 +403,9 @@ def cast_choices(
     lines: list[str] = []
     if face == FACE_DOWN:
         return []
-    questions = cast_answers(cards, card, face)
     free = bool(costs & FREE)
     costs &= ~FREE
+    questions = cast_answers(cards, card, face)
     if (
         costs >> len(questions)
         or free

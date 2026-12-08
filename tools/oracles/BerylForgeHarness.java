@@ -28,6 +28,7 @@ import forge.game.card.CardCollection;
 import forge.game.card.CardCollectionView;
 import forge.game.card.CardCopyService;
 import forge.game.card.CardLists;
+import forge.game.card.CardPlayOption;
 import forge.game.card.CardPredicates;
 import forge.game.card.CounterEnumType;
 import forge.game.card.CounterType;
@@ -824,6 +825,15 @@ public final class BerylForgeHarness {
                     }
                     continue;
                 }
+                if (withoutManaCost) {
+                    CardPlayOption permission = sa.getMayPlayOption();
+                    if (permission != null && permission.getPayManaCost() == CardPlayOption.PayManaCost.NO
+                            && sa.getAlternativeCost() == null && sa.canPlay()) {
+                        chosen = sa;
+                        break;
+                    }
+                    continue;
+                }
                 // An alternative cost no keyword names, as Force of Will's, is a spell Forge
                 // builds from a static ability: one that is not the card's basic spell and has
                 // no keyword's alternative cost.
@@ -835,12 +845,6 @@ public final class BerylForgeHarness {
                 if (cost == null && card.getOwner() != player && alternative
                         && sa.getPayCosts().getTotalMana().isZero()) {
                     chosen = sa; // The permission to cast the opponent's card without its mana cost.
-                    break;
-                }
-                if (withoutManaCost && alternative && sa.canPlay()
-                        && sa.getPayCosts().getTotalMana().isZero()
-                        && sa.getPayCosts().getCostParts().stream().allMatch(part -> part instanceof forge.game.cost.CostPartMana)) {
-                    chosen = sa;
                     break;
                 }
                 boolean conditional = "ConditionalAlternative".equals(cost);
