@@ -138,9 +138,7 @@ impl<L: Layout> Scene<'_, L> {
             // Of those the instruction acted on, the ones each of the players controlled
             // as it set out to (CR 608.2h).
             Amount::ThoseOf(players) => self.those_of(players),
-            Amount::Count(objects) => {
-                i64::try_from(self.s.count_objects(self.objects(*objects))).unwrap_or(i64::MAX)
-            }
+            Amount::Count(objects) => self.s.count_objects(self.objects(*objects)).to_i64(),
             Amount::Times(n, amount) => self
                 .value(*amount)?
                 .checked_mul(n.into())

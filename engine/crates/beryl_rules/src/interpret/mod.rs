@@ -576,7 +576,7 @@ pub(crate) fn without_a_scene<L: Layout>(
         Condition::Compare(left, comparison, right) => {
             let you = s.controller(slot);
             let (left, right) = (own_amount(s, you, left)?, own_amount(s, you, right)?);
-            Some(comparison.holds(i32::from(left), i32::from(right)))
+            Some(comparison.holds_wide(left, right))
         }
         Condition::Did
         | Condition::AbilityNotUsedThisTurn
@@ -608,17 +608,18 @@ pub(crate) fn without_a_scene<L: Layout>(
 }
 
 /// The value of `amount` for the player `you`, where it is a printed number or the number
-/// of cards in a zone of their own; none for any other.
+/// of cards in a zone of their own; none for any other. Counts have the same width as in
+/// [`Scene::value`].
 #[inline]
-fn own_amount<L: Layout>(s: &State<L>, you: Seat, amount: Amount) -> Option<u8> {
+fn own_amount<L: Layout>(s: &State<L>, you: Seat, amount: Amount) -> Option<i64> {
     match amount {
-        Amount::Fixed(n) => Some(n),
+        Amount::Fixed(n) => Some(i64::from(n)),
         Amount::Count(&Objects::All {
             zone: zone @ (Zone::Library | Zone::Hand | Zone::Graveyard),
             filter: Filter::Whose(&Players::You),
         }) => {
-            let cards = s.zone(ZoneKey::Of(you, zone)).count();
-            u8::try_from(cards).ok()
+            let cards = s.zone(ZoneKey::Of(you, zone));
+            Some(beryl_kernel::Number::to_i64(s.count_objects(cards)))
         }
         Amount::X
         | Amount::ThatMany

@@ -2637,7 +2637,10 @@ fixed in the same session. Newest first.
   `Event::Scry` use `L::Count`. Prevention: `Large`-layout unit tests in
   `beryl_rules::tests::{surveil,discard,search}` resolve dynamic amounts of 256
   on both two-card zones and full 256-card zones and check the resulting events
-  and subsequent instructions. The class is also watched by the `crowded` tests
+  and subsequent instructions. The interpreter's direct static comparison also
+  keeps the full zone count. The test
+  `a_static_rule_does_not_treat_a_hand_of_256_cards_as_empty` checks the
+  resulting loyalty permission. The class is also watched by the `crowded` tests
   in `beryl_search` (`tests/all/crowded.rs`), which play large-layout games that
   start with more than 255 permanents, so a fixed limit of the small layout that
   any of their cards reaches in the large layout stalls them.

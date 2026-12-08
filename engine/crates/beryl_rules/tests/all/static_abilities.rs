@@ -18,7 +18,7 @@ use crate::facade::game::Game;
 use crate::facade::ids::{Seat, Slot};
 use crate::facade::state::{TurnStep, Zone, ZoneKey};
 use crate::facade::{
-    CardTable, GameTable, Outcome, Profile, Scratch, State, continuous::layers,
+    CardTable, GameTable, Large, Outcome, Profile, Scratch, State, continuous::layers,
     continuous::rule_change, zones::drawing,
 };
 use beryl_kernel::format::Format;
@@ -482,6 +482,26 @@ fn a_rule_change_of_a_permanents_own_applies_as_long_as_its_condition_holds() {
     assert!(!rule_change::loyalty_as_instant(&s, &t, sleeper));
     s.board().set_tapped(sleeper, true);
     assert!(rule_change::loyalty_as_instant(&s, &t, sleeper));
+}
+
+#[test]
+fn a_static_rule_does_not_treat_a_hand_of_256_cards_as_empty() {
+    let lands = [(128, LAND.name), (128, LAND.name)];
+    let regents = [(1, REGENT.name)];
+    let t = GameTable::new(Format::CONSTRUCTED, &RULE_CARDS, [&lands, &regents]).unwrap();
+    let mut s = State::<Large>::deal(&t, 3, Profile::EXACT).unwrap();
+    let regent = find(&s, &t, Seat::P1, REGENT.name);
+    s.board().place(regent, Zone::Battlefield).unwrap();
+    s.board().set_controller(regent, Seat::P0);
+    layers::refresh(&mut s, &t, &mut Scratch::new().events).unwrap();
+    assert!(rule_change::loyalty_as_instant(&s, &t, regent));
+
+    let library = s.zone(ZoneKey::Of(Seat::P0, Zone::Library));
+    for card in crate::fixture_slots(library) {
+        s.board().place(card, Zone::Hand).unwrap();
+    }
+    assert_eq!(s.zone(ZoneKey::Of(Seat::P0, Zone::Hand)).count(), 256);
+    assert!(!rule_change::loyalty_as_instant(&s, &t, regent));
 }
 
 /// "Target player can cast spells only any time they could cast a sorcery": a static
