@@ -642,7 +642,6 @@ pub const SPELL_TAX: &[Scenario] = &[
             ME.casts(props::VANILLA.card),
             ME.tapped(names::ISLAND, 11),
             THEM.casts(names::SPELL_SNARE),
-            Resolve,
             ME.has(Zone::Graveyard, props::VANILLA.card, 1),
         ]),
 ];
@@ -719,7 +718,6 @@ pub const SPELL_CAP: &[Scenario] = &[
             ME.has(Zone::Graveyard, names::SOLITUDE, 1),
         ]),
     Scenario::new("A countered noncreature spell still counts against the cap")
-        .interaction(&[names::COUNTERSPELL])
         .battlefield(
             P0,
             &[names::DEAFENING_SILENCE, names::PLAINS, names::PLAINS],
@@ -733,7 +731,6 @@ pub const SPELL_CAP: &[Scenario] = &[
         .actions(&[
             ME.casts(props::EQUIPMENT.card),
             THEM.casts(names::COUNTERSPELL),
-            Resolve,
             ME.has(Zone::Graveyard, props::EQUIPMENT.card, 1),
             ME.deciding(DecisionKind::Priority, 2),
         ]),
