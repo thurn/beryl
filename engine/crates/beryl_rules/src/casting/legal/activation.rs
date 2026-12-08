@@ -438,28 +438,29 @@ fn activation_options_for<L: Layout, const TARGETS: bool, const CHECK_EXTRAS: bo
     };
     let extra = |slot| others && has_others(s, t, slot, rows);
     let activates = |slot| facts(slot).activates() || extra(slot);
-    // CR 602.2: "Only an object's controller (or its owner, if it doesn't have a controller)
-    // can activate its activated ability unless the object specifically says otherwise."
-    // Read controllers from the layer results in battlefield order to avoid looking up each
-    // permanent's position before checking whether it has an activation.
-    let permanents: Bitboard<L::Slot> = s
-        .permanents_with_derived()
-        .filter(|&(slot, derived)| derived.controller == player && activates(slot))
-        .map(|(slot, _)| slot)
-        .collect();
+    // CR 602.5: "A player can't begin to activate an ability that's prohibited from being
+    // activated." Simple type locks use the same layer results as the controller check.
+    let prohibited = rule_change::prohibitions(s, t, player);
+    let types = if prohibited.is_empty() {
+        Some(Types::NONE)
+    } else {
+        rule_change::simple_lock_types(t, prohibited)
+    };
+    let permanents = match types {
+        Some(Types::NONE) | None => activators_on_battlefield(s, player, |slot, _| activates(slot)),
+        Some(types) => activators_on_battlefield(s, player, |slot, d| {
+            !d.types.intersects(types) && activates(slot)
+        }),
+    };
     let mut other_zones = s.zone(ZoneKey::Of(player, Zone::Hand));
     if t.can(Capability::ActivatesFromGraveyardOrExile) {
         other_zones |= graveyard_and_exile(s, player);
     }
     let objects = permanents | other_zones.filter(activates);
-    // CR 602.5: "A player can't begin to activate an ability that's prohibited from being
-    // activated." Asked once of the player, and of the objects only while such a rule change
-    // is in force for them.
-    let prohibited = rule_change::prohibitions(s, t, player);
-    let objects = if prohibited.is_empty() {
-        objects
-    } else {
+    let objects = if types.is_none() {
         rule_change::unprohibited(s, t, prohibited, player, objects)
+    } else {
+        objects
     };
     Candidates::<L>::extend_options(out, collapse(s, objects), |out, slot| {
         // Of its own abilities, only the activated ones can be activated (see CR 602.1), so the
@@ -486,6 +487,21 @@ fn activation_options_for<L: Layout, const TARGETS: bool, const CHECK_EXTRAS: bo
         }
         Ok(())
     })
+}
+
+/// CR 602.2: "Only an object's controller (or its owner, if it doesn't have a controller)
+/// can activate its activated ability unless the object specifically says otherwise."
+/// Read each permanent's controller alongside its derived characteristics.
+#[inline]
+fn activators_on_battlefield<L: Layout>(
+    s: &State<L>,
+    player: Seat,
+    activates: impl Fn(L::Slot, &crate::state::Derived<L>) -> bool,
+) -> Bitboard<L::Slot> {
+    s.permanents_with_derived()
+        .filter(|&(slot, d)| d.controller == player && activates(slot, d))
+        .map(|(slot, _)| slot)
+        .collect()
 }
 
 /// Out of line: appends granted and merged activated abilities of `slot`, only in games with

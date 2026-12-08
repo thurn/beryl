@@ -372,7 +372,7 @@
 //! | a zone move's look-back match and snapshot (the rules' `stack::trigger::match_look_back`, see CR 603.10a and see CR 608.2h) | one AND of the table's capabilities for leaves-the-battlefield triggers and token copies of an ability's own permanent | the move's list supplies the departing permanents. A row is kept when an ability triggers on one or an unresolved ability can make a token copy of its departing source |
 //! | forgetting last-known information as a player would receive priority ([`State::forget_last_known`]) | one test of the length of each of its two tables | out of line, a pass over the waiting triggers, delayed triggers and stack for each row |
 //! | state triggers (the rules' `stack::trigger::match_states`, at each state-based check) | one AND of [`event::EventKind::State`] with the kinds any card listens to | one test of [`State::states_due`], which storing the layer results sets: a condition that is [`static_ability::watched`] can begin to hold only then. When due, or in a game with [`table::Capability::UnwatchedStateTrigger`], as the match of an event, then for each such ability a pass over the waiting triggers and the stack for the same source and ability, so nothing is stored to say it triggered |
-//! | the layers' search for the rules static abilities change for players | one AND of the replacement mask the pass has just folded from the permanents ([`event::Replaces::PLAYER_RULE_CHANGE`]): no read of its own | a second pass over the permanents, out of line, in a recompute with such a permanent on the battlefield |
+//! | the layers' search for the rules static abilities change for players | no candidate in the permanents' replacement masks ([`event::Replaces::PLAYER_RULE_CHANGE`]) | the candidate permanents' rules and conditions, after applying the layers |
 //! | the characteristics of an object off the battlefield ([`State::colors`], [`State::types`] and the rest) | one test of the length of the list of effects that reach other zones ([`query::zone_characteristics`]) | out of line, the copiable values and then each effect in the list whose filter accepts the object |
 //! | whether a card in a graveyard has escape ([`State::escape_from`]), which casting asks of the caster's graveyard at each priority | one test of the length of the same list, before the graveyard is read | out of line, for each card, each escape the list holds whose filter accepts the card |
 //! | a mana ability activated only as an instant, which priority offers on its own ([`table::is_instant_mana`]) | one AND of the table's capabilities ([`table::Capability::InstantMana`]) | out of line, a pass over the player's permanents |
@@ -426,10 +426,10 @@
 //! - A static ability's change for players is kept current with the layers, never found
 //!   by walking the battlefield as the rules ask. A card with such an ability has
 //!   [`event::Replaces::PLAYER_RULE_CHANGE`] in its replacement mask, which the layers'
-//!   pass already reads of every permanent for what replaces. With the bit in what it folded, the pass
-//!   adds each such permanent's rules to the set of each player they apply to, control
-//!   being settled, and stores the sets as it finishes ([`derive::Rederive::finish`], with
-//!   `replacing`); without it, it stores empty sets and has read nothing more. The sets
+//!   pass reads while initializing the layer results. The bit identifies the permanents
+//!   whose rules the layers evaluate once control is settled. If an effect removed any
+//!   abilities, the pass checks which permanents still make rules. It stores the sets for
+//!   each player as it finishes ([`derive::Rederive::finish`], with `replacing`). The sets
 //!   are current while the layer results are, and a read while they are stale panics in
 //!   debug builds, as a read of a layer result does. The contract first gave this a
 //!   [`table::Capability`], which says what a game's cards could do; the mask says what

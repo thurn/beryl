@@ -1885,5 +1885,10 @@
     "label": "Mana source scans check activation locks against each candidate's derived types within the existing battlefield scan.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "Priority and layer recomputation reuse battlefield scans for activation locks. Together with applying locks during mana source collection, this reduced Cygnus's activation-lock ratio from 1.357 to 1.279 and WU Control rollout instructions from 367,218,784 to 364,279,157.",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]

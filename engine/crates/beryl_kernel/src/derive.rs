@@ -11,8 +11,9 @@
 
 use std::ops::Deref;
 
-use beryl_card::{AbilityIx, FaceIx};
+use beryl_card::AbilityIx;
 
+use crate::bitboard::Bitboard;
 use crate::event::{Listens, Replaces};
 use crate::layout::{Layout, PerSeat, Queue, Table};
 use crate::object::{AbilityMask, Derived, GrantRow};
@@ -181,33 +182,29 @@ impl<L: Layout> Rederive<'_, L> {
     #[inline]
     pub fn finish(
         self,
-        listening: Listens,
-        replacing: Replaces,
+        (listening, replacing): (Listens, Replaces),
         rules: PerSeat<Rules>,
         inputs: Inputs,
         removed: bool,
         mana_changes: ManaChanges,
+        face_down: Bitboard<L::Slot>,
     ) {
         let s = self.0;
         s.listening = listening;
         s.replacing = replacing;
         s.static_rules = Table::from_fn(|player| rules[player]);
         s.layer_inputs = inputs;
-        let mut face_down = false;
-        for i in 0..s.battlefield.len() {
-            let slot = s.battlefield.as_slice()[i];
-            if s.object(slot).face == FaceIx::DOWN {
-                face_down = true;
-                let controller = s.derived[i].controller;
-                s.knowledge[controller.index()].insert(slot);
-                if let Some(sharer) = s.sharer(controller) {
-                    s.knowledge[sharer.index()].insert(slot);
-                }
+        for slot in face_down.iter() {
+            let i = s.battlefield_position(slot).expect("a face-down permanent");
+            let controller = s.derived[i].controller;
+            s.knowledge[controller.index()].insert(slot);
+            if let Some(sharer) = s.sharer(controller) {
+                s.knowledge[sharer.index()].insert(slot);
             }
         }
         s.flags.abilities_lost = removed;
         s.flags.mana_changed = mana_changes;
-        s.flags.face_down = face_down;
+        s.flags.face_down = !face_down.is_empty();
         s.flags.derived_dirty = false;
         // A stored result may change a state trigger's condition ([`State::states_due`]).
         s.states_due = true;

@@ -13,7 +13,7 @@ use crate::ids::Seat;
 use crate::layout::{Layout, Queue, index};
 use crate::profile::Payment;
 use crate::replacement::event::Sink;
-use crate::state::{Pending, State};
+use crate::state::{Derived, Pending, State};
 use crate::table::{
     Capability, GameTable, has_dynamic_kinds, is_instant_mana, is_outlet_mana, is_priced,
     is_sacrificed, is_simple, is_tap_with_mana_price, outlet_part,
@@ -154,17 +154,14 @@ pub fn standalone_options<L: Layout>(
     let rich = priced || t.can(Capability::ManaChanges);
     let funds = std::cell::OnceCell::new();
     let alternatives = t.can(Capability::SacrificeAlternative);
-    let sources: Bitboard<L::Slot> = controlled(s, player)
-        .filter(|&(slot, d)| {
-            source(s, t, player, slot, d).is_some()
-                || (mana_changes && super::changes::standalone_kinds(s, t, player, slot, d) != 0)
-                || (alternatives && sacrifice_without_tap(s, t, player, slot).is_some())
-                || (rich && has_tap_product(s, t, player, slot, d))
-                || (priced && has_mana_priced(s, t, player, slot, d, &funds))
-        })
-        .map(|(slot, _)| slot)
-        .collect();
-    let sources = crate::engine::collapse(s, unlocked(s, t, player, sources));
+    let sources = unlocked(s, t, player, |slot, d| {
+        source(s, t, player, slot, d).is_some()
+            || (mana_changes && super::changes::standalone_kinds(s, t, player, slot, d) != 0)
+            || (alternatives && sacrifice_without_tap(s, t, player, slot).is_some())
+            || (rich && has_tap_product(s, t, player, slot, d))
+            || (priced && has_mana_priced(s, t, player, slot, d, &funds))
+    });
+    let sources = crate::engine::collapse(s, sources);
     add_activations::<L, true>(s, t, player, out, sources);
     if t.can(Capability::HandMana) {
         super::hand::options(s, t, player, out);
@@ -223,11 +220,7 @@ fn list_instant_options<L: Layout>(
                 })
         })
     };
-    let objects: Bitboard<L::Slot> = controlled(s, player)
-        .filter(|&(slot, _)| instant(slot).next().is_some())
-        .map(|(slot, _)| slot)
-        .collect();
-    let objects = unlocked(s, t, player, objects);
+    let objects = unlocked(s, t, player, |slot, _| instant(slot).next().is_some());
     Candidates::<L>::extend_options(out, crate::engine::collapse(s, objects), |out, slot| {
         for (ability, _) in instant(slot) {
             out.push(Opt::Activate { slot, ability })?;
@@ -516,28 +509,32 @@ pub(crate) fn waterbend_mana_options<L: Layout>(
     player: Seat,
     out: &mut L::Queue<Opt<L>, OPTIONS>,
 ) {
-    let sources = controlled(s, player).map(|(slot, _)| slot).collect();
-    add_activations::<L, false>(s, t, player, out, unlocked(s, t, player, sources));
+    let sources = unlocked(s, t, player, |_, _| true);
+    add_activations::<L, false>(s, t, player, out, sources);
 }
 
-/// Of `sources`, those whose mana abilities `player` may activate: all of them in a game whose
-/// cards stop no mana ability, after one test of its capabilities.
+/// The candidate mana sources `player` controls, leaving out any whose mana abilities a
+/// rule stops. Games whose cards stop no mana ability skip the lock check.
 #[inline]
 fn unlocked<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    sources: Bitboard<L::Slot>,
+    accepts: impl Fn(L::Slot, &Derived<L>) -> bool,
 ) -> Bitboard<L::Slot> {
     if t.can(Capability::ManaLocks) {
         let locked = super::sources::locked(s, t, player);
-        if locked.is_empty() {
-            return sources;
+        if !locked.is_empty() {
+            return controlled(s, player)
+                .filter(|&(slot, d)| !locked.stops(slot, d) && accepts(slot, d))
+                .map(|(slot, _)| slot)
+                .collect();
         }
-        sources.filter(|slot| !locked.stops(slot, s.derived(slot)))
-    } else {
-        sources
     }
+    controlled(s, player)
+        .filter(|&(slot, d)| accepts(slot, d))
+        .map(|(slot, _)| slot)
+        .collect()
 }
 
 /// Whether the untapped source `player` controls in `slot` makes mana for {T} alone and also

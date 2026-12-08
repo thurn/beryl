@@ -19,10 +19,10 @@ mod text;
 mod together;
 
 use applying::Applying;
-use player_rules::player_rules;
 use text::reader;
 
 pub(crate) use entering::{entered, lost_entering};
+pub(crate) use player_rules::listening;
 pub(crate) use together::order_may_matter;
 
 use beryl_card::MODIFY_PARTS;
@@ -35,7 +35,7 @@ use crate::fixed::Full;
 use crate::ids::{CardId, Seat};
 use crate::layout::{Layout, Queue, index};
 use crate::replacement::event::{Listens, Replaces, Sink};
-use crate::state::{AbilityMask, Derived, Flag, GrantSource, LayerChange, LockedIn, Rules, State};
+use crate::state::{Derived, Flag, GrantSource, LayerChange, LockedIn, State};
 use crate::static_ability::{self, Inputs};
 use crate::table::Capability;
 use crate::table::GameTable;
@@ -204,57 +204,6 @@ pub(crate) fn over_or_refreshed<L: Layout>(
     s.outcome()
 }
 
-/// The kinds of event the permanents on the battlefield have triggered abilities for, and the
-/// kinds their static abilities replace (with whether one changes a rule for players), in one
-/// pass. A face-down permanent has none of either, whichever card it is (see [CR 708.2a]): it has "no
-/// text, no name, no subtypes, and no mana cost". So it counts for nothing
-/// ([`crate::query::Copiable::may_listen`]), and masking or determinizing its hidden identity
-/// leaves both unchanged.
-///
-/// [CR 708.2a]: https://yawgatog.com/resources/magic-rules/#R7082a
-pub(crate) fn listening_of_all<L: Layout>(s: &State<L>, t: &GameTable) -> (Listens, Replaces) {
-    let merges = t.can(Capability::Merges);
-    s.battlefield()
-        .iter()
-        .fold((Listens::NONE, Replaces::NONE), |(l, r), &slot| {
-            let what = s.definition(slot);
-            let (l, r) = (l | what.may_listen(t), r | what.may_replace(t));
-            if merges {
-                merged::masks(s, t, slot, (l, r))
-            } else {
-                (l, r)
-            }
-        })
-}
-
-/// [`listening_of_all`], leaving out the permanents that `rows`, the layer results, say have
-/// lost every ability.
-pub(crate) fn listening<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    rows: &[Derived<L>],
-) -> (Listens, Replaces) {
-    let merges = t.can(Capability::Merges);
-    s.battlefield().iter().zip(rows).fold(
-        (Listens::NONE, Replaces::NONE),
-        |(l, r), (&slot, row)| {
-            // A permanent that lost all its abilities listens to nothing and replaces
-            // nothing (CR 613.1f); one that lost some keeps its card's masks, which say what
-            // it may do and are read again ability by ability.
-            if { row.lost } == L::AbilityMask::ALL {
-                return (l, r);
-            }
-            let what = s.definition(slot);
-            let (l, r) = (l | what.may_listen(t), r | what.may_replace(t));
-            if merges {
-                merged::masks(s, t, slot, (l, r))
-            } else {
-                (l, r)
-            }
-        },
-    )
-}
-
 /// Recomputes every permanent's characteristics from base ([CR 613.1]): "The values of an object's
 /// characteristics are determined by starting with the actual object. For a card, that means the
 /// values of the characteristics printed on that card. For a token or a copy of a spell or card,
@@ -316,22 +265,22 @@ fn recompute<L: Layout>(s: &mut State<L>, t: &GameTable, trials: &mut u64) -> Re
         removed,
         printed_mana_changed,
         protection,
+        listening,
+        replacing,
+        rule_makers,
+        face_down,
     } = applied;
-    let (listening, mut replacing) = if removed {
-        listening(&s, t, s.rows())
+    let ((listening, mut replacing), rules) = if removed {
+        player_rules::listening_and_rules(&s, t)
     } else {
-        listening_of_all(&s, t)
+        (
+            (listening, replacing),
+            player_rules::of_makers(&s, t, rule_makers),
+        )
     };
     if protection {
         replacing |= Replaces::PROTECTION;
     }
-    // A permanent that may change a rule for players said so in the mask just read for
-    // the replacements: with none on the battlefield, one AND.
-    let rules = if replacing.changes_player_rules() || t.can(Capability::EmblemStatics) {
-        player_rules(&s, t)
-    } else {
-        [Rules::NONE; _]
-    };
     // What the static abilities read that no layer writes, so that a mutator of one of
     // them marks the results stale: in a game with no card that reads any, nothing. A
     // permanent that lost its abilities keeps its inputs, which costs a recompute too many
@@ -351,14 +300,21 @@ fn recompute<L: Layout>(s: &mut State<L>, t: &GameTable, trials: &mut u64) -> Re
     };
     let granted_mana = t.can(Capability::GrantsMana) && s.summarize_granted_mana(t);
     let mana_changed = ManaChanges::new(printed_mana_changed, granted_mana);
-    s.finish(listening, replacing, rules, inputs, removed, mana_changed);
+    s.finish(
+        (listening, replacing),
+        rules,
+        inputs,
+        removed,
+        mana_changed,
+        face_down,
+    );
     listed
 }
 
 /// What kinds of effect one run of the layers applied, which the results stored with the
 /// layer results are read from.
-#[derive(Clone, Copy, Default)]
-struct Applied {
+#[derive(Clone, Copy)]
+struct Applied<L: Layout> {
     /// An effect that removes abilities.
     removed: bool,
     /// A change to land types or printed abilities that can change a permanent's mana
@@ -366,6 +322,13 @@ struct Applied {
     printed_mana_changed: bool,
     /// An effect that gives protection ([`Replaces::PROTECTION`]).
     protection: bool,
+    /// Event masks read from the base faces, usable while no effect removed abilities.
+    listening: Listens,
+    replacing: Replaces,
+    /// The permanents that may make player rules. Their controller and conditions are read
+    /// once the layers settle.
+    rule_makers: Bitboard<L::Slot>,
+    face_down: Bitboard<L::Slot>,
 }
 
 /// One run of the layers over every permanent, from its copiable values to layer 7d, with
@@ -375,12 +338,16 @@ struct Applied {
     clippy::disallowed_methods,
     reason = "the layers read a permanent's printed face up, by each ability's place on it"
 )]
+#[expect(
+    clippy::too_many_lines,
+    reason = "reads copiable values, event masks, and rule makers in one battlefield pass"
+)]
 fn apply_layers<L: Layout>(
     s: &mut Rederive<'_, L>,
     t: &GameTable,
     granted: Option<&<L as Layout>::Queue<GrantedTo<L>, 8>>,
     trials: &mut u64,
-) -> (Result<(), Full>, Applied) {
+) -> (Result<(), Full>, Applied<L>) {
     // Made at the first effect that applies: most recomputes have none, and the list is big.
     let mut list: Option<Applying<L>> = None;
     let mut listed = Ok(());
@@ -388,6 +355,11 @@ fn apply_layers<L: Layout>(
     let mut omitted = false;
     let mut withheld = false;
     let mut withheld_mana = false;
+    let mut listening = Listens::NONE;
+    let mut replacing = Replaces::NONE;
+    let mut rule_makers = Bitboard::EMPTY;
+    let mut face_down = Bitboard::EMPTY;
+    let can_merge_permanents = t.can(Capability::Merges);
     // The rows of the table of grants are written again as the changes that grant apply.
     s.clear_grants();
     for i in 0..s.battlefield().len() {
@@ -397,7 +369,22 @@ fn apply_layers<L: Layout>(
         let what = s.definition(slot);
         let f = what.face(t);
         // One test of the flag, read before the write; a copy's values are found out of line.
-        let copy = s.object(slot).flags().has(Flag::Copy);
+        let object = s.object(slot);
+        let copy = object.flags().has(Flag::Copy);
+        if object.face() == FaceIx::DOWN {
+            face_down.insert(slot);
+        }
+        let masks = (what.may_listen(t), what.may_replace(t));
+        let (listens, replaces) = if can_merge_permanents && copy {
+            merged::masks(s, t, slot, masks)
+        } else {
+            masks
+        };
+        listening |= listens;
+        replacing |= replaces;
+        if replaces.changes_player_rules() {
+            rule_makers.insert(slot);
+        }
         s.results()[i] = Derived {
             power: L::Pt::from(f.power.unwrap_or(0)),
             toughness: L::Pt::from(f.toughness.unwrap_or(0)),
@@ -457,6 +444,10 @@ fn apply_layers<L: Layout>(
         removed: text.removed || omitted || withheld,
         printed_mana_changed: text.land_types || text.removed || omitted || merged || withheld_mana,
         protection: false,
+        listening,
+        replacing,
+        rule_makers,
+        face_down,
     };
     match &mut list {
         Some(list) => {

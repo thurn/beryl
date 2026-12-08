@@ -5,12 +5,59 @@
 
 use beryl_kernel::derive::Rederive;
 
+use crate::bitboard::Bitboard;
 use crate::card::{AbilityIx, AbilityKind};
 use crate::definition::Definition;
 use crate::filter;
 use crate::layout::{Layout, PerSeat};
-use crate::state::{Flag, Rules};
+use crate::replacement::event::{Listens, Replaces};
+use crate::state::{AbilityMask, Derived, Flag, Rules, State};
 use crate::table::{Capability, GameTable};
+
+/// The kinds of events permanents listen to or replace, leaving out those that `rows`
+/// says lost every ability.
+pub(crate) fn listening<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    rows: &[Derived<L>],
+) -> (Listens, Replaces) {
+    scan_listening(
+        s,
+        t,
+        |i| { rows[i].lost } == L::AbilityMask::ALL,
+        |_, _, _, _| {},
+    )
+}
+
+/// Folds the event masks while letting the caller read player rules from the same face.
+#[allow(
+    clippy::inline_always,
+    reason = "removes the callbacks when the caller needs no rule or ability-loss checks"
+)]
+#[inline(always)]
+fn scan_listening<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    lost_all: impl Fn(usize) -> bool,
+    mut rules_of: impl FnMut(usize, Definition<L>, Replaces, bool),
+) -> (Listens, Replaces) {
+    let merges = t.can(Capability::Merges);
+    let mut masks = (Listens::NONE, Replaces::NONE);
+    for (i, &slot) in s.battlefield().iter().enumerate() {
+        // A permanent that lost all its abilities contributes nothing (CR 613.1f).
+        if lost_all(i) {
+            continue;
+        }
+        let what = s.definition(slot);
+        let replaces = what.may_replace(t);
+        rules_of(i, what, replaces, merges);
+        masks = (masks.0 | what.may_listen(t), masks.1 | replaces);
+        if merges {
+            masks = super::merged::masks(s, t, slot, masks);
+        }
+    }
+    masks
+}
 
 /// The rules the permanents' static abilities change for each player, by seat, with those
 /// the players' emblems change ([`super::emblems::player_rules`]) ([CR 613.11]): "Some
@@ -20,17 +67,67 @@ use crate::table::{Capability, GameTable};
 /// "For a static ability, this is the current controller of the object it's on."). A face-down
 /// permanent has no abilities (see [CR 708.2]), which its copiable values answer for.
 ///
-/// Out of line: only a recompute with such a permanent on the battlefield comes here.
+/// Reads these rules while collecting the battlefield's listening and replacement masks.
 ///
 /// [CR 613.11]: https://yawgatog.com/resources/magic-rules/#R61311
 /// [CR 109.5]: https://yawgatog.com/resources/magic-rules/#R1095
 /// [CR 708.2]: https://yawgatog.com/resources/magic-rules/#R7082
 #[inline(never)]
-pub(super) fn player_rules<L: Layout>(s: &Rederive<'_, L>, t: &GameTable) -> PerSeat<Rules> {
+pub(super) fn listening_and_rules<L: Layout>(
+    s: &Rederive<'_, L>,
+    t: &GameTable,
+) -> ((Listens, Replaces), PerSeat<Rules>) {
     let mut rules = [Rules::NONE; _];
+    let masks = scan_listening(
+        s,
+        t,
+        |i| { s.rows()[i].lost } == L::AbilityMask::ALL,
+        |i, what, replaces, merges| {
+            if replaces.changes_player_rules() {
+                let made = what.player_rules(t);
+                if !made.is_empty() {
+                    player_rules_of(s, t, i, what, false, made, &mut rules);
+                }
+            }
+            if merges && s.object(s.battlefield()[i]).flags().has(Flag::Copy) {
+                merged_player_rules(s, t, i, &mut rules);
+            }
+        },
+    );
+    if t.can(Capability::EmblemStatics) {
+        super::emblems::player_rules(s, t, &mut rules);
+    }
+    (masks, rules)
+}
+
+/// The rules in force from faces selected with the event masks before any layers applied.
+/// This set is sufficient when no ability was removed. Only the settled controller and
+/// the ability's condition can affect which players it applies to now (CR 613.11).
+#[inline]
+pub(super) fn of_makers<L: Layout>(
+    s: &Rederive<'_, L>,
+    t: &GameTable,
+    makers: Bitboard<L::Slot>,
+) -> PerSeat<Rules> {
+    if makers.is_empty() && !t.can(Capability::EmblemStatics) {
+        return [Rules::NONE; _];
+    }
+    rules_of_makers(s, t, makers)
+}
+
+#[cold]
+#[inline(never)]
+fn rules_of_makers<L: Layout>(
+    s: &Rederive<'_, L>,
+    t: &GameTable,
+    makers: Bitboard<L::Slot>,
+) -> PerSeat<Rules> {
     let merges = t.can(Capability::Merges);
-    for i in 0..s.battlefield().len() {
-        let slot = s.battlefield()[i];
+    // Player rules are joined by set union, so the order of the permanents is immaterial.
+    let mut rules = makers.fold([Rules::NONE; _], |mut rules, slot| {
+        let i = s
+            .battlefield_position(slot)
+            .expect("a battlefield rule maker");
         let what = s.definition(slot);
         let made = what.player_rules(t);
         if !made.is_empty() {
@@ -39,7 +136,8 @@ pub(super) fn player_rules<L: Layout>(s: &Rederive<'_, L>, t: &GameTable) -> Per
         if merges && s.object(slot).flags().has(Flag::Copy) {
             merged_player_rules(s, t, i, &mut rules);
         }
-    }
+        rules
+    });
     if t.can(Capability::EmblemStatics) {
         super::emblems::player_rules(s, t, &mut rules);
     }

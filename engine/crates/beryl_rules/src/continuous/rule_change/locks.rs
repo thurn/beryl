@@ -96,6 +96,12 @@ impl<L: Layout> Lock<L> {
         self.types == Types::NONE && self.slots.is_empty()
     }
 
+    /// The locked types when no individually matched permanent needs to be checked.
+    #[inline]
+    pub(crate) fn only_types(&self) -> Option<Types> {
+        self.slots.is_empty().then_some(self.types)
+    }
+
     /// Whether it stops the permanent in `slot`, whose derived characteristics are `d`.
     #[inline]
     pub(crate) fn stops(&self, slot: L::Slot, d: &Derived<L>) -> bool {
@@ -130,16 +136,23 @@ fn mana_locked_now<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Lock
     if in_force.is_empty() {
         return Lock::NONE;
     }
-    // A lock on card types for each player, as most are, is the table's to read.
-    let of_types = in_force.common(t.rules_locking_types());
-    if of_types == in_force {
+    if let Some(types) = simple_lock_types(t, in_force) {
         Lock {
-            types: types_of(t, of_types),
+            types,
             slots: Bitboard::EMPTY,
         }
     } else {
         lock(s, t, in_force, player)
     }
+}
+
+/// The locked card types when every rule in force stops some card types for each player.
+#[inline]
+pub(crate) fn simple_lock_types(t: &GameTable, rules: Rules) -> Option<Types> {
+    rules
+        .without(t.rules_locking_types())
+        .is_empty()
+        .then(|| types_of(t, rules))
 }
 
 /// The card types the rule changes `rules`, each of [`GameTable::rules_locking_types`], stop

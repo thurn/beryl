@@ -494,12 +494,12 @@ fn derive_alike(s: &mut State) {
         cache.results()[i] = crate::state::Derived::default();
     }
     cache.finish(
-        crate::event::Listens::NONE,
-        crate::event::Replaces::NONE,
+        (crate::event::Listens::NONE, crate::event::Replaces::NONE),
         Default::default(),
         crate::static_ability::Inputs::NONE,
         false,
         crate::derive::ManaChanges::default(),
+        crate::bitboard::Bitboard::EMPTY,
     );
 }
 

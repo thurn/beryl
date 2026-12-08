@@ -196,12 +196,15 @@ fn derive(t: &GameTable, s: &mut State, boost: i8) {
         };
     }
     cache.finish(
-        beryl_kernel::event::Listens::NONE,
-        beryl_kernel::event::Replaces::NONE,
+        (
+            beryl_kernel::event::Listens::NONE,
+            beryl_kernel::event::Replaces::NONE,
+        ),
         Default::default(),
         beryl_kernel::static_ability::Inputs::NONE,
         false,
         beryl_kernel::derive::ManaChanges::default(),
+        beryl_kernel::bitboard::Bitboard::EMPTY,
     );
 }
 

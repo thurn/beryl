@@ -107,12 +107,12 @@ fn derive<L: Layout>(t: &GameTable, s: &mut State<L>) {
         };
     }
     cache.finish(
-        crate::event::Listens::NONE,
-        crate::event::Replaces::NONE,
+        (crate::event::Listens::NONE, crate::event::Replaces::NONE),
         Default::default(),
         crate::static_ability::Inputs::NONE,
         false,
         crate::derive::ManaChanges::default(),
+        crate::bitboard::Bitboard::EMPTY,
     );
 }
 

@@ -8,7 +8,7 @@ use std::cell::OnceCell;
 use beryl_kernel::{Number, UnsignedNumber};
 
 use crate::bitboard::Bitboard;
-use crate::card::ManaCost;
+use crate::card::{ManaCost, Types};
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue, Small, Table};
@@ -136,16 +136,29 @@ impl<L: Layout> Funds<L> {
     #[inline(never)]
     fn of_locked(s: &State<L>, t: &GameTable, player: Seat) -> Result<Funds<L>, Full> {
         let locked = super::sources::locked(s, t, player);
-        if locked.is_empty() {
-            return Self::gather(s, t, player, |_, _| false);
+        match locked.only_types() {
+            Some(Types::NONE) => Self::gather(s, t, player, |_, _| false),
+            Some(types) => Self::gather(s, t, player, |_, d| d.types.intersects(types)),
+            None => Self::gather_filtered(s, t, player, locked),
         }
+    }
+
+    /// The fallback for a lock that matched permanents individually.
+    #[cold]
+    #[inline(never)]
+    fn gather_filtered(
+        s: &State<L>,
+        t: &GameTable,
+        player: Seat,
+        locked: super::sources::Lock<L>,
+    ) -> Result<Funds<L>, Full> {
         Self::gather(s, t, player, |slot, d| locked.stops(slot, d))
     }
 
     /// [`Funds::of`], leaving out the permanents whose mana abilities are locked.
     #[allow(
         clippy::inline_always,
-        reason = "two copies, the common one testing no lock"
+        reason = "specializes the scan for no lock, locked types, and individual exclusions"
     )]
     #[inline(always)]
     fn gather(
