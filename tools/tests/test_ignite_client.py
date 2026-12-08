@@ -22,6 +22,7 @@ from beryl_tools import calibration, paths
 from beryl_tools.client import frame_profiles, gate, pack, trend
 from beryl_tools.ignite import RESULTS_ENV, Result
 from beryl_tools.ignite import client as adapter
+from beryl_tools.ignite import client_windows
 
 MANIFEST: Path = paths.REPO / "ignite" / "checks" / "client.toml"
 
@@ -222,56 +223,44 @@ def test_frame_budgets_are_advisory_and_client_expectations_are_test_paths() -> 
     } <= set(config["repository"]["test_paths"])
 
 
-def test_recording_families_include_every_recorder_engine_crate() -> None:
-    """the client reaches the main workspace by path, which `crate:` does not follow, so these
-    families name the main crates themselves. A change to `beryl_session` must reach them.
-    """
-    crates = adapter.main_crates()
-    assert "engine/crates/beryl_session/**" in crates
-    for name in (
-        "client-interface",
-        adapter.FRAME_LIMITS_FAMILY,
-        "client-corpus",
-        "client-gate",
-        "client-frame-counts",
-        "client-frame-trend",
-    ):
-        inputs = manifest()["family"][name]["inputs"]
-        assert isinstance(inputs, list)
-        assert set(crates) <= set(inputs), name
-        # A card file is each check's own input, never the family's.
-        assert not [
-            i for i in inputs if str(i).startswith("engine/cards/") and "*/" not in i
-        ]
+def test_recording_families_inherit_the_clients_runtime_crate_inputs() -> None:
+    checks = manifest()
+    product = cast(list[str], checks["product"]["client"]["inputs"])
+    for name in adapter.RECORDING_FAMILIES:
+        family = checks["family"][name]
+        assert "client" in cast(list[str], family["needs"]), name
+        inputs = cast(list[str], family["inputs"])
+        # A raw crate tree overrides the library selector and hashes its integration tests.
+        assert not any(
+            pattern.startswith("crate:")
+            or re.fullmatch(r"engine/crates(?:/[^/*]+)?(?:/\*\*)?", pattern)
+            for pattern in [*product, *inputs]
+        ), name
+        assert {
+            pattern for pattern in inputs if pattern.startswith("engine/cards/")
+        } == {
+            "engine/cards/*/Cargo.toml",
+            "engine/cards/*/build.rs",
+            "engine/cards/*/lib.rs",
+        }
 
 
-def test_recording_input_source_check_reports_missing_transitive_crate(
+def test_recording_input_source_check_reports_missing_runtime_build_inputs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def write(path: str, text: str) -> None:
-        target = tmp_path / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text)
-
-    write(
-        "client/crates/beryl_record/Cargo.toml",
-        '[dependencies]\nnew = { path = "../../../engine/crates/new" }\n',
+    config = tmp_path / "ignite/checks/client.toml"
+    config.parent.mkdir(parents=True)
+    config.write_text(
+        MANIFEST.read_text()
+        .replace('  "crate-lib:beryl_record",\n', "", 1)
+        .replace('needs = ["python-env", "client"]', 'needs = ["python-env"]')
     )
-    write("client/crates/beryl_inspect/Cargo.toml", "")
-    write("engine/crates/new/Cargo.toml", "")
-    write(
-        "ignite/checks/client.toml",
-        "\n".join(
-            f"[family.{name}]\ninputs = []" for name in adapter.RECORDING_FAMILIES
-        ),
-    )
-    write("data/pytest-reads.json", json.dumps({"reads": {}}))
     monkeypatch.setattr(adapter.paths, "REPO", tmp_path)
     (result,) = adapter.source_run(["client-source:recording-inputs"])
     assert result.outcome == "fail"
-    assert "data/pytest-reads.json: add engine/crates/new/Cargo.toml" in result.message
+    assert "product.client is missing crate-lib:beryl_record" in result.message
     for name in adapter.RECORDING_FAMILIES:
-        assert f"{name} is missing engine/crates/new/**" in result.message
+        assert f"{name} must need the client product" in result.message
 
 
 def test_recording_input_source_check_accepts_current_declarations() -> None:
@@ -388,6 +377,18 @@ def interface_digests() -> dict[str, str]:
     return {item.check: item.digest for item in adapter.interface_list()}
 
 
+def test_interface_listing_keys_cards_by_recording(
+    interface_checkout: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    unrelated = "spec/other/you/1440x900"
+    monkeypatch.setattr(adapter, "test_names", lambda: [*INTERFACE_TESTS, unrelated])
+    card = "engine/cards/cards_1993/lea/counterspell.rs"
+    monkeypatch.setattr(adapter, "cards_by_recording", lambda: {"spec/moment": [card]})
+    inputs = {item.check: item.inputs for item in adapter.interface_list()}
+    assert all(inputs[f"client-interface:{name}"] == [card] for name in INTERFACE_TESTS)
+    assert inputs[f"client-interface:{unrelated}"] == []
+
+
 def test_interface_fault_digests_follow_only_each_scenes_allowance(
     interface_checkout: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -502,6 +503,7 @@ def test_interface_digest_inputs_are_required_in_the_gate() -> None:
     assert family["digest_inputs"] == [
         "data/client/test-faults/*.json",
         "data/client/profiles/*.json",
+        "engine/cards/*/*/*.rs",
     ]
 
 
@@ -999,6 +1001,13 @@ def test_native_audio_manifests_are_inputs_to_the_native_build_checks() -> None:
         assert isinstance(inputs, list)
         assert not any(str(path).startswith("ui/") for path in inputs), name
         if name in {"client-format", "client-source"}:
+            continue
+        if name == client_windows.TEST_FAMILY:
+            suites = {
+                check.check: check.inputs for check in client_windows.test_checks()
+            }
+            for crate in ("beryl_client", "beryl_host"):
+                assert read.issubset(suites[f"{name}:{crate}"]), crate
             continue
         if any(str(path).startswith("client/") for path in inputs):
             assert read.issubset(inputs), name

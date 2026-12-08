@@ -9,7 +9,6 @@ plays, alongside the shared inputs declared in the manifest.
 from __future__ import annotations
 
 import json
-import os
 import re
 import subprocess
 import sys
@@ -43,9 +42,8 @@ SHARED_BUILD: list[str] = [
 
 # Keep Clippy out of the shared build directory (`CLIENT_CLIPPY` in `rust.py`).
 
-# The crates the recordings and the programs that read them are built from: `record`, and `client`
-# and `gate` in `beryl_inspect`.
-ROOTS: tuple[str, ...] = ("beryl_inspect", "beryl_record")
+# The crates that build `record`, `client` and `gate`.
+RECORDING_CRATES: tuple[str, ...] = ("beryl_inspect", "beryl_record")
 CARDS: Path = paths.REPO / "engine" / "cards"
 DECKS: Path = paths.REPO / "docs" / "sample-decks"
 
@@ -89,59 +87,8 @@ def build(to_stderr: bool = False) -> int:
 # What a recording reads.
 
 
-def path_dependencies(manifest: dict[str, object]) -> list[str]:
-    """The `path` of each dependency a crate is built with: its dependencies and build
-    dependencies, for every target, but not its dev dependencies, which no recording runs.
-    """
-    tables: list[object] = [
-        manifest.get("dependencies"),
-        manifest.get("build-dependencies"),
-    ]
-    targets = manifest.get("target")
-    if isinstance(targets, dict):
-        for target in targets.values():
-            if isinstance(target, dict):
-                tables += [target.get("dependencies"), target.get("build-dependencies")]
-    found: list[str] = []
-    for table in tables:
-        if not isinstance(table, dict):
-            continue
-        for spec in table.values():
-            if isinstance(spec, dict) and isinstance(spec.get("path"), str):
-                found.append(str(spec["path"]))
-    return found
-
-
-def recorder_crates(repo: Path = paths.REPO) -> list[Path]:
-    """Every crate directory the [`ROOTS`] are built from through path dependencies, under
-    `repo`, sorted: The client's own, the main workspace's and the card crates."""
-    found: set[Path] = set()
-    todo = [repo / "client" / "crates" / name for name in ROOTS]
-    while todo:
-        crate = todo.pop()
-        manifest = crate / "Cargo.toml"
-        if crate in found or not manifest.is_file():
-            continue
-        found.add(crate)
-        parsed = tomllib.loads(manifest.read_text())
-        todo += [Path(os.path.normpath(crate / p)) for p in path_dependencies(parsed)]
-    return sorted(found)
-
-
-def main_crates(repo: Path = paths.REPO) -> list[str]:
-    """The main workspace's crates among [`recorder_crates`], as the manifest names them:
-    `engine/crates/<crate>/**`. The client's own crates are named with `crate:` and the card crates
-    by their files."""
-    crates = repo / "engine" / "crates"
-    return [
-        f"{c.relative_to(repo).as_posix()}/**"
-        for c in recorder_crates(repo)
-        if c.parent == crates
-    ]
-
-
 RECORDING_FAMILIES: tuple[str, ...] = (
-    "client-interface",
+    INTERFACE_FAMILY,
     FRAME_LIMITS_FAMILY,
     "client-corpus",
     "client-gate",
@@ -151,20 +98,19 @@ RECORDING_FAMILIES: tuple[str, ...] = (
 
 
 def recording_inputs(repo: Path) -> list[str]:
-    """Report missing recorder inputs and manifest reads before a recording check runs."""
+    """Check that replay families inherit the recorder and inspector's library inputs."""
     manifest = tomllib.loads((repo / "ignite/checks/client.toml").read_text())
-    reads = json.loads((repo / "data/pytest-reads.json").read_text())["reads"]
-    recorded = set(reads.get("tools/src/beryl_tools/ignite/client.py", []))
-    found = []
-    for crate in recorder_crates(repo):
-        path = (crate / "Cargo.toml").relative_to(repo).as_posix()
-        if path not in recorded:
-            found.append(f"data/pytest-reads.json: add {path} for ignite/client.py")
-    crates = set(main_crates(repo))
+    product_inputs = set(manifest["product"]["client"]["inputs"])
+    required = {f"crate-lib:{crate}" for crate in RECORDING_CRATES}
+    found = [
+        f"ignite/checks/client.toml: product.client is missing {pattern}"
+        for pattern in sorted(required - product_inputs)
+    ]
     for name in RECORDING_FAMILIES:
-        inputs = set(manifest["family"][name]["inputs"])
-        for missing in sorted(crates - inputs):
-            found.append(f"ignite/checks/client.toml: {name} is missing {missing}")
+        if "client" not in manifest["family"][name].get("needs", []):
+            found.append(
+                f"ignite/checks/client.toml: {name} must need the client product"
+            )
     return found
 
 
@@ -703,13 +649,7 @@ SOURCE_INPUTS: dict[str, list[str]] = {
         ".cargo/config.toml",
         "rust-toolchain.toml",
     ],
-    "recording-inputs": [
-        "ignite/checks/client.toml",
-        "data/pytest-reads.json",
-        purity.CRATE_MANIFESTS,
-        "engine/crates/*/Cargo.toml",
-        "engine/cards/*/Cargo.toml",
-    ],
+    "recording-inputs": ["ignite/checks/client.toml"],
 }
 
 LISTS: dict[str, Callable[[], list[Listed]]] = {

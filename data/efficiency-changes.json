@@ -1775,5 +1775,10 @@
     "label": "Omitting line tables for `beryl_rules` in the test profile keeps opt-level 1 and all 948 test keys. On arm64 macOS, a cold build of the package's tests dropped from 180.18 to 160.60 CPU-seconds, a warm edit that adds one test took a median of 3.38 versus 3.25 CPU-seconds, and direct execution of both test binaries took a median of 4.20 versus 4.41 CPU-seconds.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Client interface replays inherit library inputs from the client build, so a beryl_rules integration-test edit on Cygnus reused 24 of 24 desktop and phone replay passes, up from 0 of 24, and replay CPU fell from 5.11 seconds to zero.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

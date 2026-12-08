@@ -24,13 +24,10 @@
 # `record`, and the families that run `client test` say `grows = true`, and the scheduler gives
 # them cores as they free up. Nextest also passes the growing grant to its replay tests.
 #
-# The recordings are played by `beryl_cli`, so the families that read the
-# recordings pack name every crate `record`, `client` and `gate` are built from
-# (tools/tests/test_ignite_client.py holds the list to the crates' manifests), the files
-# those crates embed or read (the fixture definitions, the sample decks, UI conventions, the
-# card store and set groups, the table commands, the save breaks) and The client's tuning,
-# audio manifests and design tokens. The fixture definitions are part of the top-level the client
-# JSON inputs. Each replay check lists the card files its recording plays.
+# The recording families inherit the runtime and build dependency closures of `record`,
+# `client` and `gate` from the `client` product. A raw crate directory would also hash its
+# integration tests, benches and examples. The families declare the data and scripts they read,
+# and the interface listing names the card files each recording plays.
 
 # The build that `client`, `gate` and `record` share, then the recordings pack. It compiles the
 # workspace's libraries in cargo's `test` profile with the three binaries Ignite runs, leaving
@@ -663,7 +660,13 @@ defer_platforms = ["windows", "linux"]
 needs = ["python-env", "client"]
 # New windows and changed allowances or layouts need coverage outside the scored gate.
 digest_changes_run_in_gate = true
-digest_inputs = ["data/client/test-faults/*.json", "data/client/profiles/*.json"]
+digest_inputs = [
+  "data/client/test-faults/*.json",
+  "data/client/profiles/*.json",
+  # Each listing row keys the cards its recording plays. The recorder builds all card crates,
+  # so exclude their definitions from the inputs every check inherits from the build.
+  "engine/cards/*/*/*.rs",
+]
 grows = true
 # `ignite test` refuses names that select more than this many checks unless given `--all`. The
 # family has about 112,000 checks at 0.1 to 0.3 CPU-seconds each, so `ignite test client-interface:`
@@ -677,33 +680,6 @@ list = "uv run --quiet --project tools python -m beryl_tools.ignite.client clien
 listing_ignores_comments = true
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-interface run {checks}"
 inputs = [
-  "crate-lib:beryl_inspect",
-  "crate-lib:beryl_record",
-  "engine/crates/beryl_card/**",
-  "engine/crates/beryl_card_build/**",
-  "engine/crates/beryl_card_names/**",
-  "engine/crates/beryl_card_records/**",
-  "engine/crates/beryl_card_shared/**",
-  "engine/crates/beryl_card_store/**",
-  "engine/crates/beryl_cards/**",
-  "engine/crates/beryl_cli/**",
-  "engine/crates/beryl_engine/**",
-  "engine/crates/beryl_kernel/**",
-  "engine/crates/beryl_link/**",
-  "engine/crates/beryl_link_iroh/**",
-  "engine/crates/beryl_protocol/**",
-  "engine/crates/beryl_messages/**",
-  "engine/crates/beryl_words/**",
-  "engine/crates/beryl_rules/**",
-  "engine/crates/beryl_scenario/**",
-  "engine/crates/beryl_scenario_types/**",
-  "engine/crates/beryl_search/**",
-  "engine/crates/beryl_search_frozen/**",
-  "engine/crates/beryl_session/**",
-  "engine/crates/beryl_table/**",
-  "engine/crates/beryl_table_session/**",
-  "engine/crates/beryl_net/**",
-  "engine/crates/beryl_threads/**",
   "engine/cards/*/Cargo.toml",
   "engine/cards/*/build.rs",
   "engine/cards/*/lib.rs",
@@ -928,33 +904,6 @@ next = "uv run --quiet --project tools python -m beryl_tools.ignite.client clien
 listing_ignores_comments = true
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-interface-frame-limits run {checks}"
 inputs = [
-  "crate-lib:beryl_inspect",
-  "crate-lib:beryl_record",
-  "engine/crates/beryl_card/**",
-  "engine/crates/beryl_card_build/**",
-  "engine/crates/beryl_card_names/**",
-  "engine/crates/beryl_card_records/**",
-  "engine/crates/beryl_card_shared/**",
-  "engine/crates/beryl_card_store/**",
-  "engine/crates/beryl_cards/**",
-  "engine/crates/beryl_cli/**",
-  "engine/crates/beryl_engine/**",
-  "engine/crates/beryl_kernel/**",
-  "engine/crates/beryl_link/**",
-  "engine/crates/beryl_link_iroh/**",
-  "engine/crates/beryl_protocol/**",
-  "engine/crates/beryl_messages/**",
-  "engine/crates/beryl_words/**",
-  "engine/crates/beryl_rules/**",
-  "engine/crates/beryl_scenario/**",
-  "engine/crates/beryl_scenario_types/**",
-  "engine/crates/beryl_search/**",
-  "engine/crates/beryl_search_frozen/**",
-  "engine/crates/beryl_session/**",
-  "engine/crates/beryl_table/**",
-  "engine/crates/beryl_table_session/**",
-  "engine/crates/beryl_net/**",
-  "engine/crates/beryl_threads/**",
   "engine/cards/*/Cargo.toml",
   "engine/cards/*/build.rs",
   "engine/cards/*/lib.rs",
@@ -1059,33 +1008,6 @@ run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client
 # The sweep uses the same native code and data as the interface checks, plus its own adapter.
 # The `client` product covers card definitions and `next` hashes them by crate.
 inputs = [
-  "crate-lib:beryl_inspect",
-  "crate-lib:beryl_record",
-  "engine/crates/beryl_card/**",
-  "engine/crates/beryl_card_build/**",
-  "engine/crates/beryl_card_names/**",
-  "engine/crates/beryl_card_records/**",
-  "engine/crates/beryl_card_shared/**",
-  "engine/crates/beryl_card_store/**",
-  "engine/crates/beryl_cards/**",
-  "engine/crates/beryl_cli/**",
-  "engine/crates/beryl_engine/**",
-  "engine/crates/beryl_kernel/**",
-  "engine/crates/beryl_link/**",
-  "engine/crates/beryl_link_iroh/**",
-  "engine/crates/beryl_protocol/**",
-  "engine/crates/beryl_messages/**",
-  "engine/crates/beryl_words/**",
-  "engine/crates/beryl_rules/**",
-  "engine/crates/beryl_scenario/**",
-  "engine/crates/beryl_scenario_types/**",
-  "engine/crates/beryl_search/**",
-  "engine/crates/beryl_search_frozen/**",
-  "engine/crates/beryl_session/**",
-  "engine/crates/beryl_table/**",
-  "engine/crates/beryl_table_session/**",
-  "engine/crates/beryl_net/**",
-  "engine/crates/beryl_threads/**",
   "engine/cards/*/Cargo.toml",
   "engine/cards/*/build.rs",
   "engine/cards/*/lib.rs",
@@ -1144,33 +1066,6 @@ next = "uv run --quiet --project tools python -m beryl_tools.ignite.client clien
 listing_ignores_comments = true
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-gate run {checks}"
 inputs = [
-  "crate-lib:beryl_inspect",
-  "crate-lib:beryl_record",
-  "engine/crates/beryl_card/**",
-  "engine/crates/beryl_card_build/**",
-  "engine/crates/beryl_card_names/**",
-  "engine/crates/beryl_card_records/**",
-  "engine/crates/beryl_card_shared/**",
-  "engine/crates/beryl_card_store/**",
-  "engine/crates/beryl_cards/**",
-  "engine/crates/beryl_cli/**",
-  "engine/crates/beryl_engine/**",
-  "engine/crates/beryl_kernel/**",
-  "engine/crates/beryl_link/**",
-  "engine/crates/beryl_link_iroh/**",
-  "engine/crates/beryl_protocol/**",
-  "engine/crates/beryl_messages/**",
-  "engine/crates/beryl_words/**",
-  "engine/crates/beryl_rules/**",
-  "engine/crates/beryl_scenario/**",
-  "engine/crates/beryl_scenario_types/**",
-  "engine/crates/beryl_search/**",
-  "engine/crates/beryl_search_frozen/**",
-  "engine/crates/beryl_session/**",
-  "engine/crates/beryl_table/**",
-  "engine/crates/beryl_table_session/**",
-  "engine/crates/beryl_net/**",
-  "engine/crates/beryl_threads/**",
   "engine/cards/*/Cargo.toml",
   "engine/cards/*/build.rs",
   "engine/cards/*/lib.rs",
@@ -1264,34 +1159,7 @@ list = "uv run --quiet --project tools python -m beryl_tools.ignite.client clien
 listing_ignores_comments = true
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-frame-counts run {checks}"
 inputs = [
-  "crate-lib:beryl_inspect",
-  "crate-lib:beryl_record",
   "engine/crates/beryl_bench/src/callgrind.rs",
-  "engine/crates/beryl_card/**",
-  "engine/crates/beryl_card_build/**",
-  "engine/crates/beryl_card_names/**",
-  "engine/crates/beryl_card_records/**",
-  "engine/crates/beryl_card_shared/**",
-  "engine/crates/beryl_card_store/**",
-  "engine/crates/beryl_cards/**",
-  "engine/crates/beryl_cli/**",
-  "engine/crates/beryl_engine/**",
-  "engine/crates/beryl_kernel/**",
-  "engine/crates/beryl_link/**",
-  "engine/crates/beryl_link_iroh/**",
-  "engine/crates/beryl_protocol/**",
-  "engine/crates/beryl_messages/**",
-  "engine/crates/beryl_words/**",
-  "engine/crates/beryl_rules/**",
-  "engine/crates/beryl_scenario/**",
-  "engine/crates/beryl_scenario_types/**",
-  "engine/crates/beryl_search/**",
-  "engine/crates/beryl_search_frozen/**",
-  "engine/crates/beryl_session/**",
-  "engine/crates/beryl_table/**",
-  "engine/crates/beryl_table_session/**",
-  "engine/crates/beryl_net/**",
-  "engine/crates/beryl_threads/**",
   "engine/cards/*/Cargo.toml",
   "engine/cards/*/build.rs",
   "engine/cards/*/lib.rs",
@@ -1477,33 +1345,6 @@ run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client
 # The gate binaries and recordings share these inputs with the frame gates. The trend and
 # counting modules also read the board budgets and produce the optional instruction counts.
 inputs = [
-  "crate-lib:beryl_inspect",
-  "crate-lib:beryl_record",
-  "engine/crates/beryl_card/**",
-  "engine/crates/beryl_card_build/**",
-  "engine/crates/beryl_card_names/**",
-  "engine/crates/beryl_card_records/**",
-  "engine/crates/beryl_card_shared/**",
-  "engine/crates/beryl_card_store/**",
-  "engine/crates/beryl_cards/**",
-  "engine/crates/beryl_cli/**",
-  "engine/crates/beryl_engine/**",
-  "engine/crates/beryl_kernel/**",
-  "engine/crates/beryl_link/**",
-  "engine/crates/beryl_link_iroh/**",
-  "engine/crates/beryl_protocol/**",
-  "engine/crates/beryl_messages/**",
-  "engine/crates/beryl_words/**",
-  "engine/crates/beryl_rules/**",
-  "engine/crates/beryl_scenario/**",
-  "engine/crates/beryl_scenario_types/**",
-  "engine/crates/beryl_search/**",
-  "engine/crates/beryl_search_frozen/**",
-  "engine/crates/beryl_session/**",
-  "engine/crates/beryl_table/**",
-  "engine/crates/beryl_table_session/**",
-  "engine/crates/beryl_net/**",
-  "engine/crates/beryl_threads/**",
   "engine/cards/*/Cargo.toml",
   "engine/cards/*/build.rs",
   "engine/cards/*/lib.rs",
