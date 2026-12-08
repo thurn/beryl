@@ -433,6 +433,7 @@ impl GameTable {
         let (names, additional_face_names) = names::card_names(&defs);
         let restrictions = mana_memory::number(&defs);
         capabilities |= listeners::block_declaration_rules(capabilities, listens_anywhere);
+        capabilities |= capability::before_state_actions(capabilities, listens_anywhere);
         if listens_anywhere.intersects(Listens::LEAVING | EventKind::LeavesGraveyard) {
             capabilities |= Capability::LooksBackOnLeaving.bit();
         }

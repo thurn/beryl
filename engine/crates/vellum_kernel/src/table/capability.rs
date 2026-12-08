@@ -16,7 +16,7 @@ mod set;
 
 pub use set::Capabilities;
 
-use crate::event::Listens;
+use crate::event::{EventKind, Listens};
 
 impl super::GameTable {
     /// Whether rules can change the cost or legality of a spell when its caster chooses X.
@@ -399,9 +399,21 @@ pub enum Capability {
     ManaChangesOne,
     /// An activated ability can require sacrificing a chosen permanent after mana payment.
     ActivationSacrifice,
+    /// State triggers, Ascend, static control changes, or completed dungeons must be checked
+    /// before the usual state-based actions.
+    BeforeStateActions,
 }
 
-const _: () = assert!((Capability::ManaChangesOne as u32) < Capabilities::BITS);
+const _: () = assert!((Capability::BeforeStateActions as u32) < Capabilities::BITS);
+
+pub(super) fn before_state_actions(capabilities: Capabilities, listens: Listens) -> Capabilities {
+    let special =
+        Capability::Ascend.bit() | Capability::StaticControl.bit() | Capability::Dungeons.bit();
+    Capabilities::when(
+        listens.hears(EventKind::State) || capabilities.intersects(special),
+        Capability::BeforeStateActions,
+    )
+}
 
 impl super::GameTable {
     /// Whether a card of the game has any of these capabilities, in one AND.
@@ -428,6 +440,7 @@ impl super::GameTable {
             .map(|(_, &def)| def)
             .collect();
         let capabilities = Capability::of_game(&kept, &self.subtypes);
+        let capabilities = capabilities | before_state_actions(capabilities, self.listens_anywhere);
         super::GameTable {
             capabilities,
             ..self.clone()
