@@ -5,13 +5,15 @@ use std::collections::BTreeMap;
 
 use ignite_core::config::Os;
 use ignite_core::ids::Commit;
+use ignite_core::protocol::hub::ResultKey;
 use ignite_core::protocol::tickets::FeedChange;
 use ignite_core::time::Timestamp;
 use ignite_core::tipround::{
     PlatformVerification, TipBudgetPlan, TipCoverage, TipCoverageUpdate, TipSelection,
-    TipSelectionUpdate,
+    TipSelectionSummary, TipSelectionUpdate,
 };
-use rusqlite::{Connection, TransactionBehavior};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use serde::{Deserialize, Serialize};
 
 use super::{feed, fleet_settings, meta, tips};
 use crate::{Result, StoreError};
@@ -98,9 +100,102 @@ pub fn put_budget(conn: &mut Connection, plan: &TipBudgetPlan) -> Result<bool> {
 /// One slot holds the candidate's budget decisions, keyed by exact result keys.
 const SELECTION_KEY: &str = "tip_selection";
 
+#[derive(Serialize, Deserialize)]
+struct StoredSelection {
+    // Rows written by older hubs have no snapshot identifier. Keep that identifier when
+    // adding a native decision so a read started before the update can finish.
+    #[serde(default)]
+    snapshot: String,
+    #[serde(flatten)]
+    selection: TipSelection,
+}
+
 pub fn selection(conn: &Connection, commit: &Commit) -> Result<Option<TipSelection>> {
     let selection: Option<TipSelection> = meta::get(conn, SELECTION_KEY)?;
     Ok(selection.filter(|selection| selection.commit == *commit))
+}
+
+/// Reads the decisions and their lengths in one query without decoding any result keys.
+pub fn selection_summary(
+    conn: &Connection,
+    commit: &Commit,
+) -> Result<Option<TipSelectionSummary>> {
+    let row = conn
+        .query_row(
+            "SELECT coalesce(value ->> '$.snapshot', ''), value -> '$.portable.billions',
+                json_array_length(value, '$.portable.after'),
+                (SELECT json_group_object(native.key, json_array_length(native.value))
+                 FROM json_each(meta.value, '$.native') AS native)
+         FROM meta WHERE key = ?1 AND value ->> '$.commit' = ?2",
+            params![SELECTION_KEY, commit.as_str()],
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, u32>(2)?,
+                    row.get::<_, String>(3)?,
+                ))
+            },
+        )
+        .optional()?;
+    let Some((snapshot, billions, portable_keys, native_keys)) = row else {
+        return Ok(None);
+    };
+    Ok(Some(TipSelectionSummary {
+        snapshot,
+        portable_billions: decode_selection(&billions)?,
+        portable_keys: portable_keys as usize,
+        native_keys: decode_selection(&native_keys)?,
+    }))
+}
+
+/// Reads only the requested slice in its original order. A new native decision leaves the
+/// other arrays untouched. A replacement selection can never supply a page from the old one.
+pub fn selection_page(
+    conn: &Connection,
+    commit: &Commit,
+    snapshot: &str,
+    platform: Option<Os>,
+    offset: u32,
+    limit: usize,
+) -> Result<Option<Vec<ResultKey>>> {
+    let path = platform.map_or_else(
+        || "$.portable.after".to_owned(),
+        |os| format!("$.native.{os}"),
+    );
+    // The left join distinguishes a decided empty partition from a missing partition or snapshot.
+    let mut statement = conn.prepare(
+        "SELECT entry.value FROM meta
+         LEFT JOIN json_each(meta.value, ?4) AS entry ON entry.key >= ?5 AND entry.key < ?6
+         WHERE meta.key = ?1 AND meta.value ->> '$.commit' = ?2
+           AND coalesce(meta.value ->> '$.snapshot', '') = ?3
+           AND json_type(meta.value, ?4) = 'array'
+         ORDER BY entry.key",
+    )?;
+    let mut rows = statement.query(params![
+        SELECTION_KEY,
+        commit.as_str(),
+        snapshot,
+        path,
+        offset,
+        i64::from(offset) + limit as i64
+    ])?;
+    let Some(first) = rows.next()? else {
+        return Ok(None);
+    };
+    let mut keys = Vec::new();
+    if let Some(json) = first.get::<_, Option<String>>(0)? {
+        keys.push(decode_selection(&json)?);
+        while let Some(row) = rows.next()? {
+            keys.push(decode_selection(&row.get::<_, String>(0)?)?);
+        }
+    }
+    Ok(Some(keys))
+}
+
+fn decode_selection<T: serde::de::DeserializeOwned>(json: &str) -> Result<T> {
+    serde_json::from_str(json)
+        .map_err(|error| StoreError::Invalid(format!("meta {SELECTION_KEY}: {error}")))
 }
 
 pub fn update_selection(conn: &mut Connection, update: &TipSelectionUpdate) -> Result<bool> {
@@ -121,10 +216,27 @@ pub fn update_selection(conn: &mut Connection, update: &TipSelectionUpdate) -> R
     if tips::candidate(&tx)?.is_some_and(|candidate| candidate.commit != update.commit) {
         return Ok(false);
     }
-    let Some(selection) = update.apply(selection(&tx, &update.commit)?) else {
+    let current: Option<StoredSelection> = meta::get(&tx, SELECTION_KEY)?;
+    let current = current.filter(|stored| stored.selection.commit == update.commit);
+    let (snapshot, selection) = match current {
+        Some(stored) => (Some(stored.snapshot), Some(stored.selection)),
+        None => (None, None),
+    };
+    let Some(selection) = update.apply(selection) else {
         return Ok(false);
     };
-    meta::put(&tx, SELECTION_KEY, &selection)?;
+    let snapshot = match snapshot {
+        Some(snapshot) => snapshot,
+        None => tx.query_row("SELECT lower(hex(randomblob(16)))", [], |row| row.get(0))?,
+    };
+    meta::put(
+        &tx,
+        SELECTION_KEY,
+        &StoredSelection {
+            snapshot,
+            selection,
+        },
+    )?;
     tx.commit()?;
     Ok(true)
 }

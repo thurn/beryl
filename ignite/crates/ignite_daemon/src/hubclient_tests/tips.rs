@@ -138,3 +138,6 @@ fn verifiers_cut_identical_batches_from_frozen_cost_pages() {
     );
     assert_eq!(tipround::cut(&names, &second), batches);
 }
+
+#[path = "tips/selection.rs"]
+mod selection;

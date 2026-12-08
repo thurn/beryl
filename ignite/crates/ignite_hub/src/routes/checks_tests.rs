@@ -23,6 +23,8 @@ use crate::auth::Writer;
 mod open_regressions;
 #[path = "checks_tests/paging.rs"]
 mod paging;
+#[path = "checks_tests/selection_pages.rs"]
+mod selection_pages;
 #[path = "checks_tests/unclaimed.rs"]
 mod unclaimed;
 

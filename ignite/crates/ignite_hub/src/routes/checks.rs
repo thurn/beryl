@@ -40,6 +40,8 @@ use super::{Request, Response};
 use crate::upkeep::filing::Author;
 use crate::upkeep::{explore, justiciar, machines, regressions, reverted, silent, stuck};
 
+mod selection_pages;
+
 /// Instructions are stored one by one; checks are costed in billions of them.
 const BILLION: f64 = 1e9;
 
@@ -51,7 +53,9 @@ pub fn handle(conn: &mut Connection, request: &Request, now: Timestamp) -> Optio
         | "/checks/fix-outcomes"
         | "/regressions/open"
         | "/tips/candidate"
-        | "/tips/coverage" => ("GET", false),
+        | "/tips/coverage"
+        | "/tips/selection/summary"
+        | "/tips/selection/page" => ("GET", false),
         "/tips/failures" | "/tips/budget" | "/tips/selection" if request.method == "GET" => {
             ("GET", false)
         }
@@ -98,7 +102,13 @@ pub fn handle(conn: &mut Connection, request: &Request, now: Timestamp) -> Optio
         };
         return Some(failure(401, message));
     }
-    Some(route(conn, request, now).unwrap_or_else(|response| response))
+    let answer = match request.path.as_str() {
+        "/tips/budget" | "/tips/selection" | "/tips/selection/summary" | "/tips/selection/page" => {
+            tip_budget(conn, request)
+        }
+        _ => route(conn, request, now),
+    };
+    Some(answer.unwrap_or_else(|response| response))
 }
 
 fn route(conn: &mut Connection, request: &Request, now: Timestamp) -> Result<Response, Response> {
@@ -163,7 +173,6 @@ fn route(conn: &mut Connection, request: &Request, now: Timestamp) -> Result<Res
                 })?;
             Ok(Response::json(200, &json!(updated)))
         }
-        "/tips/budget" | "/tips/selection" => tip_budget(conn, request),
         "/tips/claim" | "/tips/unclaimed" => tip_claims(conn, request, now),
         "/tips/verified" => {
             let verified: TipVerified = body(request)?;
@@ -220,6 +229,9 @@ fn tip_claims(conn: &Connection, request: &Request, now: Timestamp) -> Result<Re
 }
 
 fn tip_budget(conn: &mut Connection, request: &Request) -> Result<Response, Response> {
+    if request.path.starts_with("/tips/selection/") {
+        return selection_pages::read(conn, request);
+    }
     let shared = request.path == "/tips/selection";
     if request.method == "GET" {
         let commit = request
