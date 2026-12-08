@@ -841,6 +841,7 @@ SAMPLE: Json = {
                         },
                         "instructions": [{"kind": "Draw", "count": 1}],
                     },
+                    {"index": "Own 7", "kind": "Activated", "cost": {"parts": [TAP]}},
                     {
                         "index": "Own 6",
                         "kind": "Activated",
@@ -868,7 +869,7 @@ SAMPLE: Json = {
 ORACLE = {
     "Made-Up Relic": "{T}: Add {C}.\n{2}, {T}: Draw a card, then discard a card.\n"
     "{T}, Sacrifice this artifact: Exile target card from a graveyard.\nCycling {1}\n"
-    "Sacrifice this artifact: You gain 2 life."
+    "Sacrifice this artifact: You gain 2 life.\n{T}: Return target creature."
 }
 
 
@@ -891,6 +892,19 @@ def test_an_activated_ability_is_picked_by_its_effect_in_oracle_text() -> None:
     assert selector(2) == "Exile target card"
     # A cost of words alone is no keyword's.
     assert selector(6) == "You gain 2"
+
+
+def test_a_nonmana_tap_ability_is_selected_when_a_mana_ability_shares_its_cost() -> (
+    None
+):
+    assert selector(7) == "Return target creature"
+
+
+def test_two_nonmana_abilities_with_the_same_cost_are_unsupported() -> None:
+    name = "Made-Up Relic"
+    cards = Cards(SAMPLE, {name: ORACLE[name] + "\n{T}: Draw a card."})
+    with pytest.raises(Unsupported, match="not found by its cost"):
+        forge.ability_selector(cards, name, "Own", 7)
 
 
 def test_an_effect_that_starts_with_its_card_is_picked_by_its_cost() -> None:
