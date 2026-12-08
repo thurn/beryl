@@ -43,12 +43,16 @@
     {
       "published_at": "2021-07-23",
       "hash": "f45bad5204ff",
-      "covered": "Effect::Sequence"
+      "scenario": [
+        "Acererak ventures even if it leaves before its enters trigger resolves"
+      ]
     },
     {
       "published_at": "2021-07-23",
       "hash": "149301c7280b",
-      "covered": "Condition::CompletedDungeonNamed"
+      "scenario": [
+        "Acererak keeps venturing after Lost Mine but stays after Tomb"
+      ]
     }
   ],
   "Acidic Sliver": [
@@ -1092,7 +1096,9 @@
     {
       "published_at": "2022-06-10",
       "hash": "a6ccd649ee06",
-      "covered": "Effect::VentureIntoUndercity"
+      "scenario": [
+        "Taking the initiative finishes Lost Mine and lets Caves of Chaos Adventurer cast for free"
+      ]
     },
     {
       "published_at": "2022-06-10",

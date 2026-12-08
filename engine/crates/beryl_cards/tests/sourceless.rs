@@ -12,7 +12,7 @@ use std::collections::{BTreeSet, VecDeque};
 
 use beryl_card::definition::Shape;
 use beryl_card::effect::build::{
-    become_monarch, gain_life, get_emblem, take_initiative, venture_into_undercity, you,
+    become_monarch, gain_life, get_emblem, take_initiative, venture, venture_into_undercity, you,
 };
 use beryl_card::{
     Ability, CardDef, Face, Keywords, LayerSpec, Modification, Objects, PlayerDesignation, Purpose,
@@ -383,10 +383,7 @@ fn every_room_of_every_dungeon_resolves_without_a_source() {
         {
             Box::leak(Box::new(venture_into_undercity(you())))
         } else {
-            panic!(
-                "{}: add a venture effect in sourceless.rs for non-Undercity dungeons",
-                dungeon.name
-            );
+            Box::leak(Box::new(venture(you())))
         };
         let abilities: &'static [Ability] =
             Box::leak(vec![Ability::spell().effect(venture_effect)].into_boxed_slice());
@@ -422,6 +419,12 @@ fn every_room_of_every_dungeon_resolves_without_a_source() {
                 harness.state.dungeon_place(Seat::P0).completed(),
                 1,
                 "{}: completed count at the end of {path:?}",
+                dungeon.name
+            );
+            let number = harness.table.dungeon_named(dungeon.name).unwrap();
+            assert!(
+                harness.state.dungeon_place(Seat::P0).has_completed(number),
+                "{}: named dungeon should be completed at the end of {path:?}",
                 dungeon.name
             );
         }
