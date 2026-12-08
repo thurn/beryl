@@ -68,6 +68,12 @@ impl<L: Layout> Definition<L> {
         self.0.facts(t)
     }
 
+    /// [`Copiable::has_printed_layer_effect`].
+    #[inline]
+    pub fn has_printed_layer_effect(self, t: &GameTable) -> bool {
+        self.0.has_printed_layer_effect(t)
+    }
+
     /// [`Copiable::rules`].
     #[inline]
     pub fn rules(self, t: &GameTable) -> Rules {
