@@ -558,15 +558,7 @@ impl RuleChange {
                     change,
                 },
                 _,
-            ) => {
-                let spells = spells(filter);
-                match change {
-                    SpellCost::More(n) => format!("paying {n} more for {spells}"),
-                    SpellCost::Less(n) => format!("paying {n} less for {spells}"),
-                    SpellCost::LessBy(_) => format!("paying less for {spells} by a count"),
-                    SpellCost::AtLeast(n) => format!("paying at least {n} for {spells}"),
-                }
-            }
+            ) => cost_words(spells(filter), change),
             (Governed::AlternativeCost { spells: filter, .. }, _) => {
                 format!("casting {} for an alternative cost", spells(filter))
             }
@@ -600,6 +592,15 @@ impl RuleChange {
             }
             (_, When::AsUsual) => "with a rule changed in no way".to_owned(),
         }
+    }
+}
+
+fn cost_words(spells: &str, change: SpellCost) -> String {
+    match change {
+        SpellCost::More(n) => format!("paying {n} more for {spells}"),
+        SpellCost::Less(n) => format!("paying {n} less for {spells}"),
+        SpellCost::LessBy(_) => format!("paying less for {spells} by a count"),
+        SpellCost::AtLeast(n) => format!("paying at least {n} for {spells}"),
     }
 }
 

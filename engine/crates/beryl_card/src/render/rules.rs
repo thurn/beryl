@@ -640,7 +640,9 @@ fn zone_list(zones: crate::ZoneSet, conjunction: &str) -> String {
             Zone::Graveyard => "graveyards".to_owned(),
             Zone::Library => "libraries".to_owned(),
             Zone::Hand => "hands".to_owned(),
-            _ => super::filters::zone_name(zone).to_owned(),
+            Zone::Battlefield | Zone::Exile | Zone::Stack | Zone::Nowhere | Zone::Merged => {
+                super::filters::zone_name(zone).to_owned()
+            }
         })
         .collect();
     super::words::list(&names, conjunction)

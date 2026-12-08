@@ -233,25 +233,27 @@ struct Scope<'a> {
     moved: Moved,
 }
 
+/// Zone prohibitions need a source zone and a prohibition timing.
+const fn valid_rule(rule: Option<&crate::RuleChange>) -> bool {
+    if let Some(rule) = rule
+        && let crate::Governed::CastFromZone { zones, .. }
+        | crate::Governed::EnterFromZone { from: zones, .. } = rule.what
+    {
+        matches!(rule.when, crate::When::Never)
+            && !zones.is_empty()
+            && crate::ZoneSet::ALL.includes(zones)
+    } else {
+        true
+    }
+}
+
 impl Scope<'_> {
     const fn ability(self) -> Checked {
         if let Err(error) = trigger::check(self.ability) {
             return Err(error);
         }
-        if let Some(rule) = self.ability.rule() {
-            let zones = match rule.what {
-                crate::Governed::CastFromZone { zones, .. }
-                | crate::Governed::EnterFromZone { from: zones, .. } => Some(zones),
-                _ => None,
-            };
-            if let Some(zones) = zones {
-                if zones.is_empty()
-                    || !crate::ZoneSet::ALL.includes(zones)
-                    || !matches!(rule.when, crate::When::Never)
-                {
-                    return Err(Malformed::Rules);
-                }
-            }
+        if !valid_rule(self.ability.rule()) {
+            return Err(Malformed::Rules);
         }
         if let Some(modal) = self.ability.modes() {
             let mut checked = match modal.extra {

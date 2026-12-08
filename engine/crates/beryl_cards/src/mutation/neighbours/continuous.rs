@@ -445,18 +445,28 @@ pub(super) fn rules(rule: &RuleChange) -> Vec<(Kind, String, RuleChange)> {
     out
 }
 
+fn zone_governed(what: Governed) -> Neighbours<Governed> {
+    use Governed as G;
+    if let G::CastFromZone { zones, spells } = what {
+        return filters(spells)
+            .into_iter()
+            .map(|(name, spells)| (name, G::CastFromZone { zones, spells }))
+            .collect();
+    }
+    let G::EnterFromZone { objects, from } = what else {
+        unreachable!("a source-zone restriction");
+    };
+    filters(objects)
+        .into_iter()
+        .map(|(name, objects)| (name, G::EnterFromZone { objects, from }))
+        .collect()
+}
+
 fn governed(what: Governed) -> Neighbours<Governed> {
     use Governed as G;
     match what {
         G::TakeStep(step) => skipped_steps(step),
-        G::CastFromZone { zones, spells } => filters(spells)
-            .into_iter()
-            .map(|(name, spells)| (name, G::CastFromZone { zones, spells }))
-            .collect(),
-        G::EnterFromZone { objects, from } => filters(objects)
-            .into_iter()
-            .map(|(name, objects)| (name, G::EnterFromZone { objects, from }))
-            .collect(),
+        G::CastFromZone { .. } | G::EnterFromZone { .. } => zone_governed(what),
         G::CastSpells(filter) => filters(filter)
             .into_iter()
             .map(|(name, f)| (name, G::CastSpells(f)))

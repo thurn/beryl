@@ -191,6 +191,57 @@ impl<L: Layout> Runner<L> {
         }
     }
 
+    fn check_decision(&self, position: &Step<L>, assertion: Assertion) -> Result<(), String> {
+        if let Assertion::Decision {
+            player,
+            kind,
+            candidates,
+        } = assertion
+        {
+            if matches!(position, Step::Decide(d)
+                if d.decider == player && d.kind == kind && d.len() == usize::from(candidates))
+            {
+                return Ok(());
+            }
+            let actual = match position {
+                Step::Decide(d) => self.describe(d),
+                Step::Over(o) => format!("the game over ({o:?})"),
+            };
+            return Err(format!(
+                "{assertion:?}: expected player {player} {kind:?} among {candidates} candidates, found {actual}"
+            ));
+        }
+        let Assertion::CastAvailable {
+            player,
+            zone,
+            card,
+            available,
+        } = assertion
+        else {
+            unreachable!("an assertion about a decision");
+        };
+        let Step::Decide(d) = position else {
+            return Err("a cast availability assertion requires priority".to_owned());
+        };
+        if d.player != player || d.kind != beryl_engine::DecisionKind::Priority {
+            return Err(format!(
+                "a cast availability assertion requires player {player}'s priority"
+            ));
+        }
+        let offered = (0..d.len()).any(|i| {
+            matches!(d.candidates.option(beryl_engine::Choice(u16::try_from(i).unwrap())),
+                Some(beryl_engine::Opt::Cast { slot, .. })
+                    if self.s.object(slot).zone() == zone && self.name(slot) == card)
+        });
+        if offered == available {
+            Ok(())
+        } else {
+            Err(format!(
+                "{assertion:?}: expected {card} cast available: {available}, found {card} cast available: {offered}"
+            ))
+        }
+    }
+
     pub(super) fn check(&mut self, position: &Step<L>, assertion: Assertion) -> Result<(), String> {
         let s = &self.s;
         let (actual, expected) = match assertion {
@@ -259,48 +310,8 @@ impl<L: Layout> Runner<L> {
                 color,
                 amount,
             } => (s.player(p).mana()[color].to_string(), amount.to_string()),
-            Assertion::Decision {
-                player,
-                kind,
-                candidates,
-            } => {
-                let actual = match position {
-                    Step::Decide(d) => self.describe(d),
-                    Step::Over(o) => format!("the game over ({o:?})"),
-                };
-                let matches = matches!(position, Step::Decide(d)
-                    if d.decider == player && d.kind == kind && d.len() == usize::from(candidates));
-                if matches {
-                    return Ok(());
-                }
-                (
-                    actual,
-                    format!("player {player} {kind:?} among {candidates} candidates"),
-                )
-            }
-            Assertion::CastAvailable {
-                player,
-                zone,
-                card,
-                available,
-            } => {
-                let Step::Decide(d) = position else {
-                    return Err("a cast availability assertion requires priority".to_owned());
-                };
-                if d.player != player || d.kind != beryl_engine::DecisionKind::Priority {
-                    return Err(format!(
-                        "a cast availability assertion requires player {player}'s priority"
-                    ));
-                }
-                let offered = (0..d.len()).any(|i| {
-                    matches!(d.candidates.option(beryl_engine::Choice(u16::try_from(i).unwrap())),
-                        Some(beryl_engine::Opt::Cast { slot, .. })
-                            if s.object(slot).zone() == zone && self.name(slot) == card)
-                });
-                (
-                    format!("{card} cast available: {offered}"),
-                    format!("{card} cast available: {available}"),
-                )
+            Assertion::Decision { .. } | Assertion::CastAvailable { .. } => {
+                return self.check_decision(position, assertion);
             }
             Assertion::Outcome { outcome } => {
                 let actual = match position {

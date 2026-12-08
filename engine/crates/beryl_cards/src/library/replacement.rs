@@ -303,11 +303,6 @@ const fn flashback_with_cage(owner: Seat, title: &'static str) -> Scenario {
             available: true,
         }),
     ];
-    let scenario = Scenario::new(title)
-        .interaction(&[names::SNAPCASTER_MAGE, names::NATURALIZE])
-        .hand(P0, &[names::SNAPCASTER_MAGE, names::NATURALIZE])
-        .graveyard(P0, &[crate::props::SORCERY.card])
-        .actions(ACTIONS);
     const LANDS: &[&str] = &[
         names::ISLAND,
         names::ISLAND,
@@ -316,6 +311,11 @@ const fn flashback_with_cage(owner: Seat, title: &'static str) -> Scenario {
         names::PLAINS,
         names::PLAINS,
     ];
+    let scenario = Scenario::new(title)
+        .interaction(&[names::SNAPCASTER_MAGE, names::NATURALIZE])
+        .hand(P0, &[names::SNAPCASTER_MAGE, names::NATURALIZE])
+        .graveyard(P0, &[crate::props::SORCERY.card])
+        .actions(ACTIONS);
     match owner {
         P0 => scenario.battlefield(
             P0,

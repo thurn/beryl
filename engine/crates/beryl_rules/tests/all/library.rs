@@ -202,7 +202,7 @@ fn casting_during_a_search_preserves_the_library_and_ends_at_the_first_find() {
             )
         })
     };
-    let mut blocked = s.clone();
+    let mut blocked = s;
     let lock = find(&blocked, &t, opponent, LOCK.name);
     blocked.board().place(lock, Zone::Battlefield).unwrap();
     crate::facade::continuous::layers::refresh(&mut blocked, &t, &mut Scratch::recording().events)
