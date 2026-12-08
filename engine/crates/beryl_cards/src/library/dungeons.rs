@@ -278,10 +278,7 @@ pub const MAD_MAGE: &[Scenario] = &[
         .battlefield(P0, &[names::SWAMP; 15])
         .battlefield(P1, &[props::VANILLA.card])
         .hand(P0, &[ACERERAK, names::MOTHER_OF_RUNES])
-        .library(
-            P0,
-            &[names::PLAINS, names::FOREST, names::ISLAND, names::ISLAND],
-        )
+        .library(P0, &[names::PLAINS; 4])
         .interaction(&[ACERERAK, names::MOTHER_OF_RUNES])
         .actions(&[
             CAST,
@@ -303,7 +300,6 @@ pub const MAD_MAGE: &[Scenario] = &[
             Resolve,
             Resolve,
             Resolve,
-            ME.picks_up_to(names::FOREST),
             ME.done_picking(),
             CAST,
             Resolve,
@@ -311,8 +307,7 @@ pub const MAD_MAGE: &[Scenario] = &[
             choose("Runestone Caverns"),
             Resolve,
             ME.controls("Treasure Token", 1),
-            ME.has(Zone::Exile, names::PLAINS, 1),
-            ME.has(Zone::Exile, names::ISLAND, 1),
+            ME.has(Zone::Exile, names::PLAINS, 2),
             ME.casts(names::MOTHER_OF_RUNES),
             Resolve,
             ME.controls(names::MOTHER_OF_RUNES, 1),
