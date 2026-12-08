@@ -107,6 +107,7 @@ pub mod scenarios {
                 mode(2),
                 mode(2),
                 ME.targets(Prop::GreenCreature),
+                advance_to(2, TurnStep::BeginningOfCombat),
                 ME.controls(Prop::GreenCreature, 1),
                 ME.tapped(Prop::GreenCreature, 1),
                 ME.controls(SCION, 2),

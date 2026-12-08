@@ -113,7 +113,6 @@ pub mod scenarios {
             )
             .actions(&[
                 ME.casts(SPELL),
-                mode(2),
                 Resolve,
                 ME.token_pt(SCION, 1, 1),
                 ME.casts(Card::SpatialContortion),
