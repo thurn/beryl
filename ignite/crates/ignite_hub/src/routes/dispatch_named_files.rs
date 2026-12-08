@@ -63,6 +63,46 @@ pub fn named_files(text: &str) -> Vec<String> {
     files
 }
 
+/// The paths a ticket names ([`named_files`]), followed by each repository-relative path that
+/// its ordinary prose names without backquotes, such as client/crates/a/src/main.rs written
+/// in plain text.
+///
+/// A prose word counts only when its first directory is also the first directory of a file in
+/// `known` (paths relative to the repository's root, such as the files past landings changed).
+/// That is the evidence that the word names a repository file: a short path such as
+/// `a/src/main.rs`, a URL or a phrase such as "and/or" adds nothing. Seen on 2026-12-08: a brief
+/// named `client/crates/app/src/main.rs` in prose, the reader ignored it, so the cloud
+/// took the ticket despite `[pool.cloud] refuse_paths = ["client/**"]` and handed it back after
+/// 36 minutes because Linux could not run the macOS app's checks.
+pub fn named_files_in_repository(text: &str, known: &[String]) -> Vec<String> {
+    let mut files = named_files(text);
+    let rooted = |word: &str| {
+        word.split_once('/').is_some_and(|(root, _)| {
+            !root.is_empty()
+                && known.iter().any(|file| {
+                    file.split_once('/')
+                        .is_some_and(|(known_root, _)| known_root == root)
+                })
+        })
+    };
+    for word in text.split(|c: char| c.is_whitespace() || "`,;".contains(c)) {
+        let word = word.trim_start_matches(|c: char| "'\"([*_<".contains(c));
+        let word = word.trim_end_matches(|c: char| "'\")]*_.:!?>".contains(c));
+        let word = word.trim_start_matches("./");
+        if is_named_path(word)
+            && !word.contains("..")
+            && word
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "/._-".contains(c))
+            && rooted(word)
+            && !files.iter().any(|file| file == word)
+        {
+            files.push(word.to_owned());
+        }
+    }
+    files
+}
+
 /// Adds to `files` the test file that each of `checks` identifies, such as
 /// `tools/tests/test_x.py` for `pytest:tools/tests/test_x.py::test_y`: the part after the
 /// family and before any `::` when it names a file. Check names whose cases are not paths, such
@@ -148,7 +188,8 @@ pub fn ticket_needs(conn: &Connection, id: &TicketId) -> Result<Vec<ignite_core:
         [id.as_str()],
         |row| row.get(0),
     ))?;
-    let files = named_files(&text.unwrap_or_default());
-    let resolved = resolved_files(&files, &landed_files(conn)?);
+    let landed = landed_files(conn)?;
+    let files = named_files_in_repository(&text.unwrap_or_default(), &landed);
+    let resolved = resolved_files(&files, &landed);
     routing.needs(conn, id, &resolved)
 }

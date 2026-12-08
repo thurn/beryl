@@ -9,7 +9,7 @@ use ignite_core::time::Timestamp;
 use ignite_store::Result;
 use ignite_store::hub::{fleet, tickets};
 
-use super::{Candidate, Requirements, expected_cores, named_files, resolved_files};
+use super::{Candidate, Requirements, expected_cores, named_files_in_repository, resolved_files};
 
 pub(super) struct Capacity<'a> {
     pub cores: Vec<f64>,
@@ -71,7 +71,8 @@ pub(super) fn read<'a>(
     for row in held {
         let (id, claimed, expires) = row?;
         if let Some(ticket) = tickets::load(conn, &id)? {
-            let files = named_files(&format!("{}\n{}", ticket.body, ticket.acceptance));
+            let text = format!("{}\n{}", ticket.body, ticket.acceptance);
+            let files = named_files_in_repository(&text, landed);
             let files = resolved_files(&files, landed);
             let cores = expected_cores(&ticket, &files, history, now);
             capacity.cores.push(cores);

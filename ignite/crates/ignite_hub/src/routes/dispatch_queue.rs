@@ -56,7 +56,7 @@ use improvements::improvements_due;
 #[path = "dispatch_shed.rs"]
 pub(super) mod shed;
 use files::{areas, resolved_files};
-pub use files::{named_files, resolve_named_file, ticket_needs};
+pub use files::{named_files, named_files_in_repository, resolve_named_file, ticket_needs};
 
 #[path = "dispatch_choice.rs"]
 pub mod choice;
@@ -628,7 +628,8 @@ impl Snapshot {
         memo: &mut HashMap<String, u32>,
         now: Timestamp,
     ) -> ReadyTicket {
-        let mut files = named_files(&format!("{}\n{}", ticket.body, ticket.acceptance));
+        let text = format!("{}\n{}", ticket.body, ticket.acceptance);
+        let mut files = named_files_in_repository(&text, landed);
         files::add_check_files(
             &mut files,
             self.requirements

@@ -1,4 +1,4 @@
-use super::{areas, named_files, resolve_named_file, resolved_files};
+use super::{areas, named_files, named_files_in_repository, resolve_named_file, resolved_files};
 
 #[test]
 fn a_short_path_gets_the_area_of_the_file_it_resolves_to() {
@@ -64,4 +64,31 @@ fn grouped_paths_expand_with_their_shared_prefix_and_suffix() {
             "docs/guide.md",
         ]
     );
+}
+
+#[test]
+fn prose_names_a_path_under_a_known_top_directory() {
+    let known: Vec<String> = [
+        "client/crates/a/src/lib.rs",
+        "engine/src/lib.rs",
+        "Cargo.toml",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    let text = "The brief named client/crates/app/src/main.rs in prose (see \
+                ./engine/src/rules.rs).\n\
+                Files: docs/a.md\n\
+                Keep `tools/b.py`, src/main.rs, a_crate/src/x.rs, and/or.txt, ../client/x.rs, \
+                /client/y.rs and https://github.com/x/client/crates/z.rs as they were.";
+    assert_eq!(
+        named_files_in_repository(text, &known),
+        [
+            "tools/b.py",
+            "docs/a.md",
+            "client/crates/app/src/main.rs",
+            "engine/src/rules.rs",
+        ]
+    );
+    // With no known files, prose adds nothing to what `named_files` reads.
+    assert_eq!(named_files_in_repository(text, &[]), named_files(text));
 }

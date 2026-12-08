@@ -247,7 +247,9 @@ fn check_gate(
 
     let mut problems = Vec::new();
     if let Some(ticket) = &held.detail {
-        check_ticket_fit(ticket, &cloud, &manifest, &mut problems);
+        // Prose paths count only under a top directory the tree tracks, as in dispatch.
+        let tracked = ignite_git::tracked::files(&held.path).unwrap_or_default();
+        check_ticket_fit(ticket, &cloud, &manifest, &tracked, &mut problems);
     }
 
     let list = if gate_families.is_empty() {
@@ -312,6 +314,7 @@ fn check_ticket_fit(
     ticket: &Ticket,
     cloud: &CloudPool,
     manifest: &Manifest,
+    tracked: &[String],
     problems: &mut Vec<String>,
 ) {
     if let Some(os) = ticket.needs_os
@@ -335,10 +338,10 @@ fn check_ticket_fit(
 
     // Explicit check repairs are governed by their required families above, matching dispatch.
     if explicit.is_empty() {
-        let named = ignite_hub::routes::dispatch::named_files(&format!(
-            "{}\n{}",
-            ticket.body, ticket.acceptance
-        ));
+        let named = ignite_hub::routes::dispatch::named_files_in_repository(
+            &format!("{}\n{}", ticket.body, ticket.acceptance),
+            tracked,
+        );
         for file in cloud.refused(&named) {
             problems.push(format!("names {file}, matching [pool.cloud] refuse_paths"));
         }

@@ -82,7 +82,7 @@ use closing::{closing, repeat, retire_deleted, settle, switch_on_fixed};
 pub use cloud_work::{CloudWorker, claim_for_cloud, land_for_cloud, release_for_cloud};
 use releasing::free_worker;
 
-pub use queue::{named_files, resolve_named_file, ticket_needs, view};
+pub use queue::{named_files, named_files_in_repository, resolve_named_file, ticket_needs, view};
 
 /// The label on a ticket filed by `ignite start "<summary>"`.
 const ADHOC: &str = "adhoc";
