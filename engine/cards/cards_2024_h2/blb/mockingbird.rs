@@ -35,8 +35,9 @@ pub mod scenarios {
     const MOCKINGBIRD: &str = Card::Mockingbird;
     const MOTHER: &str = Card::MotherOfRunes;
     const ENDLESS: &str = Card::EndlessOne;
-    const MARIT_LAGE: &str = "Marit Lage";
-    const MILLER: &str = Card::DarkMatterManipulator;
+    const STAFF: &str = Card::StaffOfTheStoryteller;
+    const SPIRIT: &str = "Spirit Token";
+    const MILLER: &str = Card::StitchersSupplier;
     const IMAGE: &str = Card::PhantasmalImage;
     const WINDS: &str = Card::WindsOfAbandon;
 
@@ -89,13 +90,18 @@ pub mod scenarios {
             ]),
         Scenario::new("Mockingbird enters as Endless One with X equal to zero")
             .interaction(&[ENDLESS])
+            .at(2, P1, TurnStep::PrecombatMain)
             .hand(P0, &[MOCKINGBIRD])
             .battlefield(P0, &[Card::Island])
-            .permanents(
-                P1,
-                &[Permanent::new(ENDLESS).counters(CounterKind::PlusOne, 2)],
-            )
+            .hand(P1, &[ENDLESS])
+            .battlefield(P1, &[Card::Island; 2])
+            .library(P0, &[Card::Island; 2])
             .actions(&[
+                THEM.casts(ENDLESS),
+                THEM.x(2),
+                Resolve,
+                THEM.pt(ENDLESS, 2, 2),
+                advance_to(3, TurnStep::PrecombatMain),
                 ME.casts(MOCKINGBIRD),
                 Resolve,
                 ME.picks_up_to(ENDLESS),
@@ -104,22 +110,26 @@ pub mod scenarios {
                 THEM.pt(ENDLESS, 2, 2),
             ]),
         Scenario::new("Mockingbird copies the characteristics of a creature token")
-            .interaction(&[Card::DarkDepths])
+            .interaction(&[STAFF])
+            .at(2, P1, TurnStep::PrecombatMain)
             .hand(P0, &[MOCKINGBIRD])
             .battlefield(P0, &[Card::Island])
-            .permanents(
-                P1,
-                &[Permanent::new(Card::DarkDepths).counters(CounterKind::Ice, 0)],
-            )
+            .hand(P1, &[STAFF])
+            .battlefield(P1, &[Card::Plains; 2])
+            .library(P0, &[Card::Island; 2])
             .actions(&[
+                THEM.casts(STAFF),
                 Resolve,
-                THEM.controls(MARIT_LAGE, 1),
+                Resolve,
+                Resolve,
+                THEM.controls(SPIRIT, 1),
+                advance_to(3, TurnStep::PrecombatMain),
                 ME.casts(MOCKINGBIRD),
                 Resolve,
-                ME.picks_up_to(MARIT_LAGE),
-                ME.pt(MARIT_LAGE, 20, 20),
-                ME.has_subtype(MARIT_LAGE, Subtype::Bird, true),
-                ME.has_subtype(MARIT_LAGE, Subtype::Avatar, true),
+                ME.picks_up_to(SPIRIT),
+                ME.pt(SPIRIT, 1, 1),
+                ME.has_subtype(SPIRIT, Subtype::Bird, true),
+                ME.has_subtype(SPIRIT, Subtype::Spirit, true),
             ]),
         Scenario::new("Mockingbird inherits the copiable values of another copy")
             .interaction(&[MOTHER, IMAGE, WINDS])

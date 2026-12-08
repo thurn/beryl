@@ -39,10 +39,12 @@ pub mod scenarios {
     use crate::prelude::*;
 
     const MOONSHADOW: &str = Card::Moonshadow;
-    const MILLER: &str = Card::DarkMatterManipulator;
+    const MILLER: &str = Card::StitchersSupplier;
     const BOLT: &str = Card::LightningBolt;
     const RITES: &str = Card::VillageRites;
-    const MARIT_LAGE: &str = "Marit Lage";
+    const STAFF: &str = Card::StaffOfTheStoryteller;
+    const SPIRIT: &str = "Spirit Token";
+    const HEXMAGE: &str = Card::VampireHexmage;
 
     const TWO_SWAMPS: &[Permanent] = &[
         Permanent::new(MOONSHADOW).counters(CounterKind::MinusOne, 6),
@@ -93,22 +95,32 @@ pub mod scenarios {
                 ME.counters(MOONSHADOW, CounterKind::MinusOne, 6),
             ]),
         Scenario::new("A creature card dying triggers Moonshadow and a token does not")
-            .interaction(&[Card::DarkDepths, RITES])
-            .battlefield(P0, &[Card::Swamp, Card::Swamp, Prop::Vanilla])
-            .permanents(
+            .interaction(&[STAFF, RITES])
+            .battlefield(
                 P0,
                 &[
-                    Permanent::new(MOONSHADOW).counters(CounterKind::MinusOne, 6),
-                    Permanent::new(Card::DarkDepths).counters(CounterKind::Ice, 10),
-                    Permanent::token(MARIT_LAGE),
+                    Card::Plains,
+                    Card::Swamp,
+                    Card::Swamp,
+                    Card::Swamp,
+                    Prop::Vanilla,
                 ],
             )
-            .hand(P0, &[RITES, RITES])
+            .permanents(
+                P0,
+                &[Permanent::new(MOONSHADOW).counters(CounterKind::MinusOne, 6)],
+            )
+            .hand(P0, &[STAFF, RITES, RITES])
             .library(P0, &[Card::Swamp; 5])
             .actions(&[
+                ME.casts(STAFF),
+                Resolve,
+                Resolve,
+                Resolve,
+                ME.controls(SPIRIT, 1),
                 ME.casts(RITES),
-                ME.picks(MARIT_LAGE),
-                ME.controls(MARIT_LAGE, 0),
+                ME.picks(SPIRIT),
+                ME.controls(SPIRIT, 0),
                 stack(1),
                 Resolve,
                 ME.counters(MOONSHADOW, CounterKind::MinusOne, 6),
@@ -121,28 +133,23 @@ pub mod scenarios {
                 Resolve,
             ]),
         Scenario::new("Moonshadow stops triggering after its last counter is removed")
-            .permanents(
-                P0,
-                &[
-                    Permanent::new(MOONSHADOW).counters(CounterKind::MinusOne, 1),
-                    Permanent::new(Card::Swamp),
-                    Permanent::new(Card::Swamp),
-                ],
-            )
-            .interaction(&[MILLER])
-            .hand(P0, &[MILLER, MILLER])
-            .library(P0, &[Card::Forest; 7])
+            .permanents(P0, TWO_SWAMPS)
+            .battlefield(P0, &[HEXMAGE])
+            .interaction(&[MILLER, HEXMAGE])
+            .hand(P0, &[MILLER])
+            .library(P0, &[Card::Forest; 4])
             .actions(&[
-                ME.casts(MILLER),
+                ME.activates(HEXMAGE, 0),
+                ME.targets(MOONSHADOW),
                 Resolve,
-                Resolve,
+                ME.counters(MOONSHADOW, CounterKind::MinusOne, 5),
                 Resolve,
                 ME.counters(MOONSHADOW, CounterKind::MinusOne, 0),
                 ME.pt(MOONSHADOW, 7, 7),
                 ME.casts(MILLER),
                 Resolve,
                 Resolve,
-                ME.has_cards(Zone::Graveyard, 6),
+                ME.has(Zone::Graveyard, Card::Forest, 3),
                 stack(0),
             ]),
     ];

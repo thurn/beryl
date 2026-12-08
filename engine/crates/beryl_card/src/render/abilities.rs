@@ -144,8 +144,7 @@ impl Ctx {
         }
     }
 
-    /// A triggered ability's clauses: "when this creature enters, if it was kicked, gain
-    /// control of ..." ([CR 603.1](https://yawgatog.com/resources/magic-rules/#R6031)):
+    /// A triggered ability's clauses ([CR 603.1](https://yawgatog.com/resources/magic-rules/#R6031)):
     /// "Triggered abilities have a trigger condition and an effect. They are written as
     /// '[When/Whenever/At] [trigger condition or event], [effect]. [Instructions (if
     /// any).]'"
