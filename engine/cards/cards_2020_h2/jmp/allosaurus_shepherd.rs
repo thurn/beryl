@@ -81,7 +81,6 @@ pub mod scenarios {
             .actions(&[
                 THEM.casts(Prop::GreenCreature),
                 ME.casts(Prop::Instant),
-                Resolve,
                 THEM.has(Zone::Graveyard, Prop::GreenCreature, 1),
             ]),
         Scenario::new("A nongreen spell can still be countered")
@@ -92,7 +91,6 @@ pub mod scenarios {
             .actions(&[
                 ME.casts(Prop::Vanilla),
                 THEM.casts(Prop::Instant),
-                Resolve,
                 ME.has(Zone::Graveyard, Prop::Vanilla, 1),
             ]),
         Scenario::new("The Shepherd sets base stats and keeps counters and Elf abilities")
