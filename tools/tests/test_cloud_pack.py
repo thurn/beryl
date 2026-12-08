@@ -407,21 +407,22 @@ def test_setup_codex_uses_the_pack_cargo_home() -> None:
     assert not str(cloud_pack.PACK_CARGO_HOME).startswith("/tmp/")
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="the mirror runs on a Unix hub")
 def test_mirror_publishes_recent_cloud_packs_after_public_verification(
     tmp_path: Path,
 ) -> None:
-    script = tmp_path / "r2_put.sh"
+    if sys.platform == "win32":
+        pytest.skip("the mirror runs on a Unix hub")
+
+    script: Path = tmp_path / "r2_put.sh"
     script.write_bytes((REPO / "tools/cloud/r2_put.sh").read_bytes())
-    mirror_url = tomllib.loads((REPO / "ignite.toml").read_text())["hub"]["mirror"][
-        "url"
-    ]
-    bucket = tmp_path / "bucket"
+    config = tomllib.loads((REPO / "ignite.toml").read_text())
+    mirror_url: str = config["hub"]["mirror"]["url"]
+    bucket: Path = tmp_path / "bucket"
     bucket.mkdir()
     recent = bucket / "cloud-target-recent-v1.txt"
-    artifact = tmp_path / "artifact"
+    artifact: Path = tmp_path / "artifact"
     artifact.write_bytes(b"pack")
-    commands = tmp_path / "bin"
+    commands: Path = tmp_path / "bin"
     commands.mkdir()
 
     wrangler = commands / "npx"
