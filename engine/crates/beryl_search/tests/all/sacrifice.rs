@@ -30,6 +30,7 @@ static EDICT: CardDef = CardDef {
                 player: Players::EachOpponent,
                 filter: Filter::Any,
                 count: Amount::Fixed(3),
+                distinct_types: Types::NONE,
             }),
         ])],
 };

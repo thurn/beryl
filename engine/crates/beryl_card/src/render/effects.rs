@@ -11,10 +11,12 @@
 use super::Ctx;
 use super::clauses::{prefix, subject_of, third_person};
 use crate::ability::Behavior;
+use crate::characteristics::Types;
 use crate::continuous::Duration;
 use crate::cost::{Cost, CostAction, CostPart};
 use crate::counter::CounterKind;
 use crate::effect::{Amount, Condition, Effect, Objects, Players, Recipients, Stop};
+use crate::filter::Filter;
 
 impl Ctx {
     /// The clauses an effect says, each a sentence once capitalized and closed: "draw three
@@ -147,8 +149,25 @@ impl Ctx {
                 player,
                 filter,
                 count,
+                distinct_types,
             } => vec![self.clause(player, ("sacrifice", "sacrifices"), |c| {
                 let kind = super::filters::Kind::Permanent;
+                if !distinct_types.is_empty() {
+                    let types = [
+                        Types::CREATURE,
+                        Types::ARTIFACT,
+                        Types::ENCHANTMENT,
+                        Types::LAND,
+                        Types::PLANESWALKER,
+                        Types::BATTLE,
+                    ];
+                    let names: Vec<_> = types
+                        .into_iter()
+                        .filter(|&ty| distinct_types.contains(ty))
+                        .map(|ty| c.noun(Filter::Types(ty), kind).indefinite(kind))
+                        .collect();
+                    return super::words::list(&names, "and");
+                }
                 let noun = c.noun(filter, kind);
                 let (one, many) = (noun.singular(kind), noun.plural(kind));
                 let chosen = c.count_of(count, &one, &many);

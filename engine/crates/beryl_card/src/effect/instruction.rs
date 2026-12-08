@@ -1,5 +1,6 @@
 //! The [`Effect`] enum: every instruction a spell or ability can give as it resolves.
 
+use crate::characteristics::Types;
 use crate::continuous::{ChosenKind, Duration, Modification, RuleChange};
 use crate::cost::Cost;
 use crate::counter::CounterKind;
@@ -211,6 +212,8 @@ pub enum Effect {
         player: Players,
         filter: Filter,
         count: Amount,
+        /// For a nonempty set of types, each permanent satisfies one distinct type.
+        distinct_types: Types,
     },
     /// "Return [objects] to their owners' hands"
     /// ([CR 400.3](https://yawgatog.com/resources/magic-rules/#R4003)): "If an object would go to

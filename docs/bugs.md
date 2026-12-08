@@ -54,6 +54,11 @@ fixed in the same session. Newest first.
   `cast_limit_counts_each_land_in_a_large_token_stack` verifies the cast with
   70,000 lands in one slot.
 
+- **Oubliette could move a chosen permanent before the other choices were made.**
+  It now matches distinct permanents to the required types and sacrifices them
+  together. The dungeon rules tests cover an artifact creature that can satisfy
+  either requirement and a battlefield where only two types can be paid.
+
 - **Registering temporary attack prohibitions changed Dandân rollouts.** The
   combat requirements walker started running for the deck's printed attack
   restriction and added decisions. Temporary and printed prohibitions now

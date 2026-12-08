@@ -2,7 +2,7 @@
 //!
 //! Implements: CR 701.21
 
-use beryl_card::{Amount, Filter, Objects, Players, Prompt, Purpose};
+use beryl_card::{Amount, DistinctTypes, Filter, Objects, Players, Prompt, Purpose, Types};
 use beryl_kernel::reference::{Permanent, Permanents};
 
 use crate::bitboard::Bitboard;
@@ -73,6 +73,7 @@ pub(crate) fn chosen_instruction<L: Layout>(
     players: Players,
     filter: Filter,
     count: Amount,
+    distinct_types: Types,
 ) -> Result<Outcome<L>, Stop> {
     let count = run.scene().count_amount(count)?;
     if count == 0 {
@@ -85,6 +86,10 @@ pub(crate) fn chosen_instruction<L: Layout>(
             .in_zone(Zone::Battlefield)
             .filter(|slot| s.controller(slot) == player);
         let candidates = run.scene().passing(theirs, filter);
+        if !distinct_types.is_empty() {
+            chosen |= choose_by_type(run, player, candidates, distinct_types, count)?;
+            continue;
+        }
         if s.count_objects(candidates) <= u64::from(count) {
             chosen |= candidates;
             continue;
@@ -107,4 +112,58 @@ pub(crate) fn chosen_instruction<L: Layout>(
     let found = run.with_piles(permanents.slots());
     sacrifice_all(run.game(), permanents)?;
     Ok(run.left_the_battlefield(found))
+}
+
+/// Selects the largest payable number of distinct types before moving any permanents.
+/// A permanent may satisfy any one of its types ([CR 205.2b]): "Some objects have more
+/// than one card type (for example, an artifact creature)."
+///
+/// [CR 205.2b]: https://yawgatog.com/resources/magic-rules/#R2052b
+#[cold]
+#[inline(never)]
+fn choose_by_type<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    player: crate::ids::Seat,
+    mut candidates: Bitboard<L::Slot>,
+    types: Types,
+    count: u32,
+) -> Result<Bitboard<L::Slot>, Stop> {
+    let (game, resolution) = run.resolving();
+    let eligible = |game: &Game<'_, L>, slot| Types(game.state.types(game.table, slot).0 & types.0);
+    candidates = candidates.filter(|slot| !eligible(game, slot).is_empty());
+    let (_, most) = candidates.fold(
+        (DistinctTypes::default(), 0),
+        |(mut matching, mut total), slot| {
+            let card_types = eligible(game, slot);
+            let copies = game.state.multiplicity(slot).min(u64::from(count));
+            for _ in 0..copies {
+                if total >= count || !matching.try_add(card_types) {
+                    break;
+                }
+                total += 1;
+            }
+            (matching, total)
+        },
+    );
+    if game.state.count_objects(candidates) == u64::from(most) {
+        return Ok(candidates);
+    }
+    let mut matching = DistinctTypes::default();
+    let mut chosen = Bitboard::EMPTY;
+    for left in (1..=most).rev() {
+        let offered = candidates.filter(|slot| matching.accepts(eligible(game, slot)));
+        let prompt = Prompt::new(Purpose::Sacrifice).most(u16::try_from(left).unwrap_or(u16::MAX));
+        let slot = choices::pick(game, resolution, player, offered, prompt)?;
+        let added = matching.try_add(eligible(game, slot));
+        debug_assert!(
+            added,
+            "an offered permanent satisfies one of the remaining types"
+        );
+        let picked = crate::zones::tokens::stack::split_one(game.state, slot)?;
+        if picked == slot {
+            candidates.remove(slot);
+        }
+        chosen.insert(picked);
+    }
+    Ok(chosen)
 }

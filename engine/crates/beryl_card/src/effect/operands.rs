@@ -295,6 +295,7 @@ impl Effect {
                 player,
                 filter,
                 count,
+                ..
             } => Operands::of_players(player)
                 .filter(Some(filter))
                 .amount(count),

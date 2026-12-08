@@ -117,6 +117,28 @@ static UNLESS_SACRIFICE: CardDef = beryl_card::definition::card(
         )],
 );
 
+static ARTIFACT_CREATURE: CardDef = beryl_card::definition::card(
+    "Test Artifact Creature",
+    &[Face {
+        types: Types::ARTIFACT.union(Types::CREATURE),
+        power: Some(2),
+        toughness: Some(2),
+        ..Face::EMPTY
+    }],
+);
+
+static SACRIFICE_ONE_OF_EACH: CardDef = beryl_card::definition::card(
+    "Test Sacrifice One of Each",
+    &[Face::EMPTY
+        .types(Types::SORCERY)
+        .abilities(&[Ability::spell().effect(
+            &beryl_card::effect::build::sacrifice_one_of_each_type(
+                you(),
+                Types::ARTIFACT.union(Types::CREATURE).union(Types::LAND),
+            ),
+        )])],
+);
+
 static CARDS: CardTable = CardTable::new(&[
     &LAND,
     &BEAR,
@@ -126,6 +148,8 @@ static CARDS: CardTable = CardTable::new(&[
     &GENERIC_VENTURE,
     &CHECK_DUNGEON,
     &UNLESS_SACRIFICE,
+    &ARTIFACT_CREATURE,
+    &SACRIFICE_ONE_OF_EACH,
 ]);
 const DECK: &Decklist = &[
     (30, LAND.name),
@@ -136,6 +160,8 @@ const DECK: &Decklist = &[
     (2, GENERIC_VENTURE.name),
     (2, CHECK_DUNGEON.name),
     (2, UNLESS_SACRIFICE.name),
+    (2, ARTIFACT_CREATURE.name),
+    (2, SACRIFICE_ONE_OF_EACH.name),
 ];
 
 /// A game of test decks in the starting player's precombat main phase. Each player holds a
@@ -395,4 +421,19 @@ fn unless_sacrifice_only_offers_payment_for_a_controlled_matching_permanent() {
     }
     assert!(g.s.permanent_at(bear).is_none());
     assert_eq!(life(&g, me), before + 3);
+}
+
+#[test]
+fn a_sacrifice_of_each_type_uses_different_permanents() {
+    for has_creature in [false, true] {
+        let mut g = game();
+        let me = g.me;
+        let artifact = g.give(me, ARTIFACT_CREATURE.name, Zone::Battlefield);
+        let land = g.give(me, LAND.name, Zone::Battlefield);
+        let creature = has_creature.then(|| g.give(me, BEAR.name, Zone::Battlefield));
+        cast_now(&mut g, me, &SACRIFICE_ONE_OF_EACH, None);
+        for sacrificed in [Some(artifact), Some(land), creature].into_iter().flatten() {
+            assert!(g.s.permanent_at(sacrificed).is_none());
+        }
+    }
 }

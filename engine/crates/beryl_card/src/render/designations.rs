@@ -2,8 +2,7 @@
 
 use super::Ctx;
 use super::abilities::sentences;
-use super::filters::Kind;
-use super::words::{capitalized, keywords, list};
+use super::words::{capitalized, keywords};
 use crate::{
     Ability, Amount, Behavior, CastFace, CastTerms, Condition, Designation, Duration, Effect, Filter,
     Modification, Objects, Players, Regeneration, Room,
@@ -148,27 +147,16 @@ impl Ctx {
                     player: Players::You,
                     ..
                 },
-                sacrifices @ ..,
-            ] if !sacrifices.is_empty() => {
-                let permanents: Option<Vec<_>> = sacrifices
-                    .iter()
-                    .map(|effect| match *effect {
-                        Effect::SacrificeChosen {
-                            player: Players::You,
-                            filter,
-                            count: Amount::Fixed(1),
-                        } => Some(
-                            self.noun(filter, Kind::Permanent)
-                                .indefinite(Kind::Permanent),
-                        ),
-                        _ => None,
-                    })
-                    .collect();
-                if let Some(permanents) = permanents {
-                    let mut clauses = self.effect(discard);
-                    clauses[0].push_str(&format!(" and sacrifice {}", list(&permanents, "and")));
-                    return clauses;
-                }
+                sacrifice @ Effect::SacrificeChosen {
+                    player: Players::You,
+                    distinct_types,
+                    ..
+                },
+            ] if !distinct_types.is_empty() => {
+                let mut clauses = self.effect(discard);
+                let sacrifice = self.effect(sacrifice);
+                clauses[0].push_str(&format!(" and {}", sacrifice[0]));
+                return clauses;
             }
             _ => {}
         }

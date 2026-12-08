@@ -45,7 +45,50 @@ pub const VENTURE: &[Scenario] = &[
         ]),
 ];
 
-pub const TOMB: &[Scenario] = &[TOMB_ENTRY.interaction(&[ACERERAK])];
+pub const TOMB: &[Scenario] = &[
+    TOMB_ENTRY.interaction(&[ACERERAK]),
+    Scenario::new("Oubliette discards a card and sacrifices three different permanents")
+        .battlefield(
+            P0,
+            &[
+                names::SWAMP,
+                names::SWAMP,
+                names::SWAMP,
+                names::SWAMP,
+                names::SWAMP,
+                names::SWAMP,
+                names::FOREST,
+                props::ARTIFACT.card,
+                props::VANILLA.card,
+            ],
+        )
+        .hand(P0, &[ACERERAK])
+        .interaction(&[ACERERAK])
+        .actions(&[
+            ME.casts(ACERERAK),
+            Resolve,
+            Resolve,
+            ME.answers(
+                DecisionKind::Mode,
+                Pick::Named {
+                    name: names::TOMB_OF_ANNIHILATION,
+                },
+            ),
+            Resolve,
+            ME.casts(ACERERAK),
+            Resolve,
+            Resolve,
+            ME.answers(DecisionKind::Mode, Pick::Named { name: "Oubliette" }),
+            Resolve,
+            ME.picks(props::VANILLA.card),
+            ME.picks(props::ARTIFACT.card),
+            ME.picks(names::FOREST),
+            ME.has(Zone::Graveyard, ACERERAK, 1),
+            ME.has(Zone::Graveyard, props::VANILLA.card, 1),
+            ME.has(Zone::Graveyard, props::ARTIFACT.card, 1),
+            ME.has(Zone::Graveyard, names::FOREST, 1),
+        ]),
+];
 
 pub const MINE: &[Scenario] =
     &[

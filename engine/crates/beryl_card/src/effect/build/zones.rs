@@ -1,6 +1,7 @@
 //! Builders for instructions that move objects between zones, or search, draw, discard,
 //! mill and otherwise look through a library.
 
+use crate::characteristics::Types;
 use crate::effect::{
     Amount, Effect, Found, LibraryOrder, LibraryPosition, LibraryRest, Objects, Players, PutOnto,
     Regeneration, Taken,
@@ -76,6 +77,17 @@ pub const fn sacrifice_chosen(player: Players, filter: Filter, count: u8) -> Eff
         player,
         filter,
         count: Amount::Fixed(count),
+        distinct_types: Types::NONE,
+    }
+}
+
+/// Sacrifice one permanent of each listed type, assigning a different permanent to each type.
+pub const fn sacrifice_one_of_each_type(player: Players, types: Types) -> Effect {
+    Effect::SacrificeChosen {
+        player,
+        filter: Filter::Any,
+        count: Amount::Fixed(types.0.count_ones() as u8),
+        distinct_types: types,
     }
 }
 

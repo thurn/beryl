@@ -35,9 +35,7 @@ pub static CARD: CardDef = Printed::TombOfAnnihilation
         Ability::room(&Trigger::room(&Room::new("Oubliette", &["Cradle of the Death God"])))
             .effect(&sequence(&[
                 discard(you(), 1),
-                sacrifice_chosen(you(), creature(), 1),
-                sacrifice_chosen(you(), Filter::Types(Types::ARTIFACT), 1),
-                sacrifice_chosen(you(), land(), 1),
+                sacrifice_one_of_each_type(you(), Types::CREATURE.union(Types::ARTIFACT).union(Types::LAND)),
             ])),
         Ability::room(&Trigger::room(&Room::new("Cradle of the Death God", &[])))
             .effect(&create_tokens(you(), &ATROPAL, 1)),

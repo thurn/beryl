@@ -172,7 +172,8 @@ impl<L: Layout> Run<'_, '_, L> {
                 player,
                 filter,
                 count,
-            } => sacrifice::chosen_instruction(self, player, filter, count)?,
+                distinct_types,
+            } => sacrifice::chosen_instruction(self, player, filter, count, distinct_types)?,
             Effect::ReturnToHand(objects) => zones::return_to_hand_instruction(self, objects)?,
             Effect::PutIntoGraveyard(objects) => {
                 zones::put_into_graveyard_instruction(self, objects)?
