@@ -215,7 +215,7 @@ impl<L: Layout> Extra<L> {
 /// Returns whether any activation makes restricted mana.
 #[cold]
 #[inline(never)]
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 pub(in crate::mana) fn collect_extra<L: Layout>(
     s: &State<L>,
     t: &GameTable,

@@ -17,8 +17,8 @@ use crate::table::{Capability, GameTable};
 use super::changes::ChangeScan;
 use super::remembered::{self, Paying};
 use super::sources::{
-    Sources, available, can_tap, capacity, controlled, may_have_rich_mana, sacrifice_alternative,
-    source, source_unless_changed,
+    Sources, available, can_tap, capacity, controlled, may_have_rich_mana, needs_change_scan,
+    sacrifice_alternative, source, source_unless_changed,
 };
 use super::{
     CLASSES,
@@ -161,8 +161,10 @@ impl<L: Layout> Funds<L> {
                 continue;
             }
             if let Some((kinds, amount, other, consumed)) =
-                source_unless_changed(s, t, player, slot, d, || {
-                    live_changes && changes.matches(s, t, slot)
+                source_unless_changed(s, t, player, slot, d, |mana| {
+                    live_changes
+                        && needs_change_scan(s, t, slot, d, mana)
+                        && changes.matches(s, t, slot)
                 })
             {
                 slots.insert(slot);

@@ -29,6 +29,7 @@ enum ReferenceReplacement {
 /// of the engine's solver. Counts beyond the reference's byte representation are skipped.
 #[allow(
     clippy::disallowed_methods,
+    clippy::too_many_lines,
     reason = "reads the source card's printed face to look up the ChangeMana instruction data"
 )]
 pub(in crate::reference) fn live_mana_changes<L: Layout>(

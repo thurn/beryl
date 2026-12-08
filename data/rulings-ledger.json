@@ -1423,7 +1423,7 @@
     {
       "published_at": "2022-12-08",
       "hash": "4312c755685d",
-      "covered": "SpellCost::MoreBy changes the total cost during CR 601.2f. Mana value still comes from the spell's mana cost under CR 202.3."
+      "covered": "SpellCost::MoreBy"
     },
     {
       "published_at": "2022-12-08",
@@ -1555,7 +1555,7 @@
     {
       "published_at": "2019-10-04",
       "hash": "d92b2ef8cfd0",
-      "covered": "TurnFlag::NoncreatureSpellCast records every noncreature spell as it becomes cast, including before a SpellCap takes effect."
+      "covered": "Governed::SpellCap"
     },
     {
       "published_at": "2019-10-04",
@@ -1567,7 +1567,7 @@
     {
       "published_at": "2019-10-04",
       "hash": "4852dfaf3f40",
-      "covered": "TurnFlag::NoncreatureSpellCast records the cast under CR 601.2i. Countering the spell does not reset the flag."
+      "covered": "Governed::SpellCap"
     }
   ],
   "Deathrite Shaman": [

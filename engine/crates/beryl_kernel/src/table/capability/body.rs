@@ -68,20 +68,14 @@ pub(super) fn body_capabilities(body: Behavior) -> Capabilities {
             {
                 found |= Capability::SpentOnX.bit();
             }
-            if effect.any(&|instruction| matches!(instruction, Effect::ChangeMana { .. })) {
-                found |= Capability::ManaChanges.bit();
-                if effect.any(&|instruction| {
-                    matches!(
-                        instruction,
-                        Effect::ChangeMana {
-                            change: beryl_card::ManaChange::ReplaceIfAtLeast { .. },
-                            ..
-                        }
-                    )
-                }) {
-                    found |= Capability::ManaReplacementOrder.bit();
+            let mana = Cell::new(Capabilities::NONE);
+            effect.any(&|instruction| {
+                if let Effect::ChangeMana { change, .. } = instruction {
+                    mana.set(mana.get() | super::mana_change_capabilities(change));
                 }
-            }
+                false
+            });
+            found |= mana.get();
             if effect.any(&|instruction| {
                 matches!(
                     instruction,

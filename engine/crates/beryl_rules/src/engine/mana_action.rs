@@ -22,15 +22,14 @@ pub(super) fn start<L: Layout>(
     let pending = s.pending();
     let option = d.candidates.option(choice);
     let start = if d.kind == DecisionKind::Priority {
-        match option? {
-            option @ Opt::Mana { .. } => ManaActionStart::Priority(d.player, option),
-            option @ Opt::Activate { slot, ability }
-                if crate::mana::is_instant(s, t, slot, ability) =>
-            {
-                ManaActionStart::Priority(d.player, option)
-            }
-            _ => return None,
+        let option = option?;
+        if !matches!(option, Opt::Mana { .. })
+            && !matches!(option, Opt::Activate { slot, ability }
+                if crate::mana::is_instant(s, t, slot, ability))
+        {
+            return None;
         }
+        ManaActionStart::Priority(d.player, option)
     } else if (matches!(
         d.kind,
         DecisionKind::ManaPayment | DecisionKind::PaymentPlan
@@ -91,9 +90,11 @@ fn run<L: Layout>(
     x: &mut Scratch<L>,
     action: &ManaAction<L>,
 ) -> Result<Option<Decision<L>>, Full> {
-    match action.start.pending() {
-        Pending::None => s.settle_question(),
-        pending => s.ask(pending),
+    let pending = action.start.pending();
+    if matches!(pending, Pending::None) {
+        s.settle_question();
+    } else {
+        s.ask(pending);
     }
     x.events.asking.begin(action.record.as_slice(), true)?;
     let scopes = x.events.save_scopes();

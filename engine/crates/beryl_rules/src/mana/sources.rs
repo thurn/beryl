@@ -10,7 +10,7 @@ mod restricted;
 
 pub use production::mana_contribution;
 pub(super) use production::{
-    may_have_rich_mana, sacrifice_without_tap, source, source_unless_changed,
+    may_have_rich_mana, needs_change_scan, sacrifice_without_tap, source, source_unless_changed,
 };
 
 use crate::bitboard::Bitboard;
@@ -360,8 +360,10 @@ impl<L: Layout> Sources<L> {
             {
                 restricted_slots.push(slot)?;
             }
-            let plain = source_unless_changed(s, t, player, slot, d, || {
-                live_changes && change_scan.matches(s, t, slot)
+            let plain = source_unless_changed(s, t, player, slot, d, |mana| {
+                live_changes
+                    && needs_change_scan(s, t, slot, d, mana)
+                    && change_scan.matches(s, t, slot)
             });
             let Some((kinds, amount, other, consumed)) = plain else {
                 if rich_mana && may_have_rich_mana(s, t, slot) {

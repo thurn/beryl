@@ -22,9 +22,34 @@ pub(in crate::mana) fn source<L: Layout>(
     slot: L::Slot,
     d: &Derived<L>,
 ) -> Option<(u8, u8, bool, bool)> {
-    source_unless_changed(s, t, player, slot, d, || {
-        s.has_mana_changes() && changes::matches_any(s, t, slot)
+    source_unless_changed(s, t, player, slot, d, |mana| {
+        s.has_mana_changes()
+            && needs_change_scan(s, t, slot, d, mana)
+            && changes::matches_any(s, t, slot)
     })
+}
+
+/// A threshold greater than one cannot affect the printed single-mana ability of a basic
+/// land unless the game also has another kind of change to mana production.
+#[inline]
+pub(in crate::mana) fn needs_change_scan<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    d: &Derived<L>,
+    mana: ManaFace,
+) -> bool {
+    t.can(Capability::ManaChangesOne)
+        || !matches!(
+            mana,
+            ManaFace::Plain {
+                amount: 1,
+                other: false,
+                ..
+            }
+        )
+        || !d.supertypes.contains(beryl_card::Supertypes::BASIC)
+        || !s.makes_card_mana_with(slot, d)
 }
 
 /// Lets the payment's source scan reuse the changes it found when it collects rich activations.
@@ -39,7 +64,7 @@ pub(in crate::mana) fn source_unless_changed<L: Layout>(
     player: Seat,
     slot: L::Slot,
     d: &Derived<L>,
-    changes_mana: impl FnOnce() -> bool,
+    changes_mana: impl FnOnce(ManaFace) -> bool,
 ) -> Option<(u8, u8, bool, bool)> {
     // Looked up only past the table's facts, which most permanents stop at.
     let face = || s.definition(slot).face(t);
@@ -66,7 +91,7 @@ pub(in crate::mana) fn source_unless_changed<L: Layout>(
             None
         };
     }
-    if changes_mana() {
+    if changes_mana(mana) {
         return None;
     }
     if mana == ManaFace::Not

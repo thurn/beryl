@@ -304,9 +304,7 @@ class Cards:
         return tap_text(mana[0]) if len(mana) == 1 else None
 
     def taps_for_one_mana(self, source: str) -> bool:
-        """Whether every mana ability of `source` costs only tapping it and makes one mana,
-        of a color it may choose: a basic land, Seachrome Coast or Spara's Headquarters, but
-        not Mana Crypt, which makes two, or a source that sacrifices itself."""
+        """Whether every mana ability of `source` costs only a tap and makes one mana."""
         if source in self.modal_back:
             return False
         mana = [a for a in self.abilities(source) if a["kind"] == "Mana"]
@@ -317,9 +315,7 @@ class Cards:
         )
 
     def mana_choice(self, source: str) -> bool:
-        """Whether XMage could tap `source` for more than one kind of mana, so that a payment
-        with it is left to XMage: several mana abilities, or a modal card's back face, whose
-        mana XMage chooses among the card's faces."""
+        """Whether XMage must choose among mana abilities or faces when tapping `source`."""
         mana = [a for a in self.abilities(source) if a["kind"] == "Mana"]
         return len(mana) > 1 or (bool(mana) and source in self.modal_back)
 
@@ -335,7 +331,9 @@ class Cards:
             return None
         index, ability = abilities[0]
         product = cast(Json, ability["produces"])
-        return self.tap_mana_text(source, "Own", index) if product["amount"] != 1 else None
+        return (
+            self.tap_mana_text(source, "Own", index) if product["amount"] != 1 else None
+        )
 
     def change_land_types(self) -> bool:
         """Whether a card changes land types, so a land may tap for mana its text does not
@@ -640,10 +638,7 @@ class Cards:
 
 
 def named_cards(entries: Iterable[Json]) -> list[str]:
-    """The names of the cards the dump's scenarios describe or start with, each once and
-    sorted: with the decks' cards, those the exporters need the Oracle text of, as of a card
-    implemented only for scenarios or one complete from the card store, which the dump
-    describes only when it has abilities beyond keywords."""
+    """The distinct card names the oracle exporters need, including cards in starting zones."""
     names: set[str] = set()
     for e in entries:
         names.update(cast(Json, e.get("cards", {})))
@@ -676,16 +671,11 @@ def printed_mode(answer: Json) -> int | None:
 def payment_position(
     actions: Sequence[Json], taps: Sequence[Sequence[str]], index: int
 ) -> int | None:
-    """The position of the trace whose taps and mana are those of the payment for the cast
-    or activation at `actions[index]`, from `taps`, the trace's taps by position; None past
-    the trace.
+    """Finds the trace position where a cast or activation pays its mana cost.
 
-    The payment comes after the choices made while casting (601.2b-601.2f: an X, the
-    targets) and the choice among the ways to pay (a "PaymentPlan" answer, as where Cavern
-    of Souls' colored or colorless mana could pay), each a position of its own with nothing
-    tapped yet, so the taps are at the first position past those answers.
-    Reading only the next position left a spell with an X to the oracle's own payment,
-    which could spend a source a later spell needed."""
+    Announcement and payment-plan choices come before any tap. Continue past
+    those answers so the exporter sees how the player paid, including for X.
+    """
     after = index + 1
     while (
         after < len(actions)

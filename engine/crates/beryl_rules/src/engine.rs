@@ -645,10 +645,10 @@ fn perform<L: Layout>(
                 .push(crate::layout::index::<L>(usize::from(c.0)))?;
             return mana_action::perform(s, t, x, a, action);
         }
-        if s.has_mana_changes() {
-            if let Some(start) = mana_action::start(s, t, d, c) {
-                return mana_action::perform(s, t, x, a, start);
-            }
+        if s.has_mana_changes()
+            && let Some(start) = mana_action::start(s, t, d, c)
+        {
+            return mana_action::perform(s, t, x, a, start);
         }
     }
     perform_unpaused(s, t, x, a, d, c)

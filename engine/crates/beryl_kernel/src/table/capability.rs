@@ -395,9 +395,11 @@ pub enum Capability {
     TracksSpellCasts,
     /// A mana production event may need its controller to choose a replacement effect.
     ManaReplacementOrder,
+    /// A mana change can affect a tap whose original product is one mana.
+    ManaChangesOne,
 }
 
-const _: () = assert!((Capability::ManaReplacementOrder as u32) < Capabilities::BITS);
+const _: () = assert!((Capability::ManaChangesOne as u32) < Capabilities::BITS);
 
 
 impl super::GameTable {
@@ -456,4 +458,19 @@ pub(super) fn merged_listen_away(
     } else {
         away
     }
+}
+
+/// The bits needed to read and apply a change to mana production.
+fn mana_change_capabilities(change: &beryl_card::ManaChange) -> Capabilities {
+    use beryl_card::ManaChange;
+    let mut found = Capability::ManaChanges.bit();
+    if let ManaChange::ReplaceIfAtLeast { min_amount, .. } = change {
+        found |= Capability::ManaReplacementOrder.bit();
+        if *min_amount <= 1 {
+            found |= Capability::ManaChangesOne.bit();
+        }
+    } else {
+        found |= Capability::ManaChangesOne.bit();
+    }
+    found
 }

@@ -199,6 +199,10 @@ fn colors<L: Layout>(
     Ok(out)
 }
 
+/// An outlet product that leaves the spell's cost payable. With no competing replacements,
+/// the ordinary activation resolves its fixed result.
+struct PayableOutlet(Option<mana::ManaProduct>);
+
 /// A replacement outcome for this activation that still lets the spell be paid.
 fn outcome_keeping<L: Layout>(
     s: &State<L>,
@@ -208,13 +212,13 @@ fn outcome_keeping<L: Layout>(
     color: ManaColor,
     cost: ManaCost<L::Mana>,
     keeps: Keeps<'_, L>,
-) -> Result<Option<Option<mana::ManaProduct>>, Full> {
+) -> Result<Option<PayableOutlet>, Full> {
     for product in mana::outlet_products(s, t, o.slot, o.printed)? {
         let after = simulate(s, t, |after, sink| {
             mana::activate_outlet(after, t, sink, o.slot, o.ability, paid, color, product)
         })?;
         if keeps(&after, cost)? {
-            return Ok(Some(product));
+            return Ok(Some(PayableOutlet(product)));
         }
     }
     Ok(None)
@@ -462,6 +466,7 @@ fn activate<L: Layout>(
         let o = outlet(s, t, c.player, slot, ability, paid_with_itself(s, t));
         outcome_keeping(s, t, &o, paid, color, cost, &casting_keeps(t))?
             .expect("an offered outlet has an outcome that pays the cost")
+            .0
     } else {
         None
     };
@@ -614,6 +619,7 @@ fn manual_options_keeping<L: Layout>(
 /// they control an outlet: by hand under [`Payment::Manual`], else by plan, with the outlets
 /// and the mana abilities of the permanents they could sacrifice among the options. Each
 /// option keeps the rest payable, so the loop ends with the cost paid.
+#[allow(clippy::too_many_lines)]
 pub(super) fn pay_resolving<L: Layout>(
     game: &mut Game<'_, L>,
     resolution: &mut Resolution<'_, L>,
@@ -704,6 +710,7 @@ pub(super) fn pay_resolving<L: Layout>(
             } else {
                 outcome_keeping(game.state, t, &o, paid, color, remaining, &keeps)?
                     .expect("an offered outlet has an outcome that pays the cost")
+                    .0
             };
             let (s, sink) = (&mut *game.state, &mut *game.sink);
             sink.enter_action(player);

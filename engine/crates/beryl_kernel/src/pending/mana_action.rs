@@ -28,7 +28,7 @@ impl Copy for ManaActionStart<Small> {}
 impl<L: Layout> ManaActionStart<L> {
     pub fn of(pending: &Pending<L>) -> Option<Self> {
         Some(match pending {
-            Pending::Casting(casting) => Self::Casting(casting.clone()),
+            Pending::Casting(casting) => Self::Casting(*casting),
             &Pending::ManaColor { slot, ability } => Self::ChangingColor(slot, ability),
             &Pending::Outlet {
                 slot,
@@ -44,17 +44,36 @@ impl<L: Layout> ManaActionStart<L> {
                 slot,
                 cost,
                 payment,
-            } => Self::FacingUp(*slot, *cost, payment.clone()),
+            } => Self::FacingUp(*slot, *cost, *payment),
             &Pending::CompanionPayment { player, remaining } => Self::Companion(player, remaining),
             &Pending::PayingToAttack { remaining } => Self::Attacking(remaining),
-            _ => return None,
+            Pending::None
+            | Pending::PlayOrDraw { .. }
+            | Pending::Mulligans
+            | Pending::Discard
+            | Pending::LegendRule { .. }
+            | Pending::EnterPayingLife { .. }
+            | Pending::DeclareAttackers { .. }
+            | Pending::DeclareBlockers { .. }
+            | Pending::CombatDamage { .. }
+            | Pending::Resolving(_)
+            | Pending::StepActions(_)
+            | Pending::OrderEntered { .. }
+            | Pending::EnterChoosing { .. }
+            | Pending::TurnStart(_)
+            | Pending::ExactCombatDamage(_)
+            | Pending::Companion { .. }
+            | Pending::ArrangePiles { .. }
+            | Pending::ManaType(_)
+            | Pending::EnterPaying { .. }
+            | Pending::ManaAction(_) => return None,
         })
     }
 
     pub fn pending(&self) -> Pending<L> {
         match self {
             Self::Priority(..) => Pending::None,
-            Self::Casting(casting) => Pending::Casting(casting.clone()),
+            Self::Casting(casting) => Pending::Casting(*casting),
             &Self::ChangingColor(slot, ability) => Pending::ManaColor { slot, ability },
             &Self::Outlet(slot, ability, paid) => Pending::Outlet {
                 slot,
@@ -69,7 +88,7 @@ impl<L: Layout> ManaActionStart<L> {
             Self::FacingUp(slot, cost, payment) => Pending::TurningFaceUp {
                 slot: *slot,
                 cost: *cost,
-                payment: payment.clone(),
+                payment: *payment,
             },
             &Self::Companion(player, remaining) => Pending::CompanionPayment { player, remaining },
             &Self::Attacking(remaining) => Pending::PayingToAttack { remaining },

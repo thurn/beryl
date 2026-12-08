@@ -22,21 +22,27 @@ impl Scope<'_> {
     }
 
     pub(super) const fn rule(self, rule: &RuleChange) -> Checked {
-        match rule.what {
-            Governed::Counter(Objects::All {
-                zone: Zone::Stack,
-                filter,
-            })
-            | Governed::SpellCap { spells: filter, .. } => self.filter(&filter),
-            Governed::SpellCosts {
-                spells,
-                change: SpellCost::MoreBy(amount),
-            } => both(self.filter(&spells), self.amount(amount)),
-            Governed::CastSpells(filter) if matches!(rule.when, When::Never) => {
-                self.check_cast_limits(&filter)
-            }
-            _ => Ok(()),
+        if let Governed::Counter(Objects::All {
+            zone: Zone::Stack,
+            filter,
+        })
+        | Governed::SpellCap { spells: filter, .. } = rule.what
+        {
+            return self.filter(&filter);
         }
+        if let Governed::SpellCosts {
+            spells,
+            change: SpellCost::MoreBy(amount),
+        } = rule.what
+        {
+            return both(self.filter(&spells), self.amount(amount));
+        }
+        if let Governed::CastSpells(filter) = rule.what
+            && matches!(rule.when, When::Never)
+        {
+            return self.check_cast_limits(&filter);
+        }
+        Ok(())
     }
 
     const fn check_cast_limits(self, filter: &Filter) -> Checked {

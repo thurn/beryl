@@ -395,6 +395,15 @@ impl<L: Layout> Runner<L> {
         if matches!(
             self.s.pending(),
             Pending::ManaColor { .. } | Pending::ManaType(_)
+        ) || matches!(
+            self.s.pending(),
+            Pending::ManaAction(action) if matches!(
+                action.start,
+                beryl_engine::state::ManaActionStart::Priority(..)
+                    | beryl_engine::state::ManaActionStart::ChangingColor(..)
+                    | beryl_engine::state::ManaActionStart::Outlet(..)
+                    | beryl_engine::state::ManaActionStart::Price(..)
+            )
         ) {
             self.mana_priority = Some(self.s.turn().priority());
         }
