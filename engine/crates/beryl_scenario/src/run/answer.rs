@@ -190,7 +190,7 @@ pub(super) fn pick_in<L: Layout>(
                             s,
                             d,
                             beryl_engine::UnsignedNumber::to_u8_saturating(n),
-                        ) == Some(*name)
+                        ) == Some(name)
                     }
                     _ => false,
                 });
