@@ -265,6 +265,59 @@ impl Ctx {
         format!("{word} {subject} {}", self.event_verb(trigger))
     }
 
+    /// What the trigger event was about: "that card", "that spell", "that creature"
+    /// ([CR 603.2](https://yawgatog.com/resources/magic-rules/#R6032)).
+    pub(super) fn triggered_on(&self) -> String {
+        let Some(trigger) = self.trigger else {
+            return "it".to_owned();
+        };
+        match trigger.event {
+            // "When this creature becomes the target of a spell or ability, sacrifice it."
+            TriggerEvent::BecomesTarget if matches!(trigger.subject, Subject::This) => "it",
+            // "Whenever a creature attacks you or a planeswalker you control, it gets -1/-0."
+            TriggerEvent::Attacks
+                if matches!(trigger.subject, Subject::AttackingYouOrYourPlaneswalkers) =>
+            {
+                "it"
+            }
+            TriggerEvent::Discards
+            | TriggerEvent::Draws(_)
+            | TriggerEvent::PutIntoGraveyard { .. }
+            | TriggerEvent::LeavesGraveyard
+            | TriggerEvent::DiesOrExiled => "that card",
+            TriggerEvent::Casts
+            | TriggerEvent::CastsFrom(_)
+            | TriggerEvent::BecomesTargetOfSpell => "that spell",
+            TriggerEvent::CreatesTokens => "those tokens",
+            TriggerEvent::PlaysLand => "that land",
+            TriggerEvent::Leaves
+            | TriggerEvent::BecomesTarget
+            | TriggerEvent::ClassLevel(_)
+            | TriggerEvent::Chapter { .. } => "that permanent",
+            TriggerEvent::Enters
+            | TriggerEvent::EntersUntapped
+            | TriggerEvent::Dies
+            | TriggerEvent::Attacks
+            | TriggerEvent::Blocks
+            | TriggerEvent::Mutates
+            | TriggerEvent::PlayerAttacks
+            | TriggerEvent::DealsDamage
+            | TriggerEvent::TurnedFaceUp
+            | TriggerEvent::BecomesMonstrous
+            | TriggerEvent::DealsCombatDamageToPlayer(_) => "that creature",
+            TriggerEvent::Step(_)
+            | TriggerEvent::FirstStep(_)
+            | TriggerEvent::MainPhase
+            | TriggerEvent::Reflexive
+            | TriggerEvent::Takes(_)
+            | TriggerEvent::Miracle
+            | TriggerEvent::Room(_)
+            | TriggerEvent::State(_) => "it",
+            TriggerEvent::CombatDamageBatch => "those creatures",
+        }
+        .to_owned()
+    }
+
     /// What happens to the object: "enters", "dies", "leaves the battlefield", "attacks", "deals combat damage to a
     /// player".
     pub(super) fn event_verb(&mut self, trigger: &Trigger) -> String {
