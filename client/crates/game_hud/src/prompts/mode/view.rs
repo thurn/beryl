@@ -73,15 +73,20 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
     let displays = displays(prompt);
     let upper = displays
         .iter()
-        .map(|way| way.captions.len())
-        .max()
-        .unwrap_or(0);
-    let upper = (0..upper).fold(0.0, |height, _| {
-        height
-            + (line_height(type_style::BODY) + line_height(type_style::WAY_CAPTION))
-                * input.font_scale
-            + space::S
-    });
+        .map(|way| {
+            way.captions
+                .iter()
+                .map(|caption| {
+                    let heading = if caption.heading.is_empty() {
+                        0.0
+                    } else {
+                        line_height(type_style::BODY)
+                    };
+                    (heading + line_height(type_style::WAY_CAPTION)) * input.font_scale + space::S
+                })
+                .sum::<f32>()
+        })
+        .fold(0.0, f32::max);
     let lower = if ways
         .iter()
         .any(|way| !displays.iter().any(|display| display.button == way.id))
@@ -236,7 +241,7 @@ pub(in crate::prompts) fn way_faces<'a>(
     let payment = displays(prompt)
         .iter()
         .flat_map(|way| &way.captions)
-        .any(|caption| caption.casting.is_none());
+        .any(|caption| caption.casting.is_none() && !caption.heading.is_empty());
     ways(prompt).map(move |way| {
         let (faces, object) = (input.faces?, object?);
         if payment {
@@ -270,6 +275,16 @@ fn way_face(
                     return printed()
                         .or_else(|| faces.land_face(name))
                         .or_else(|| faces.find(name));
+                }
+                Candidate::Activate { .. } => {
+                    if let Some(face) = candidate
+                        .text
+                        .as_deref()
+                        .and_then(|rules| faces.activation_choice_face(object, rules))
+                    {
+                        return Some(face);
+                    }
+                    candidate.nth.unwrap_or(0)
                 }
                 _ => candidate.nth.unwrap_or(0),
             }

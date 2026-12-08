@@ -224,6 +224,10 @@ fn key_suffix(colors: &[String], text: &FaceText, plate: Option<&Plate>, art_onl
             text.rules.as_deref().unwrap_or("")
         );
         let _ = write!(suffix, "-text-{:08x}", fnv(&words));
+        // Earlier board-size versions of these faces omitted the mana symbols.
+        if text.mana_cost.as_ref().is_some_and(|cost| !cost.is_empty()) {
+            suffix.push_str("-mana");
+        }
     }
     if let Some(plate) = plate {
         // A plate face shares its source's scan but is a picture of its own, in the look of

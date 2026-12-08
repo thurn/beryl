@@ -121,11 +121,11 @@ pub fn card_button<'a>(
                     label.style.fit_least = least;
                     label
                 };
-                column().align_items(Align::Center).children([
-                    line(heading, type_style::BODY),
-                    line(&detail, type_style::WAY_CAPTION),
-                    Element::new(Role::Region).height(space::S * scale),
-                ])
+                column()
+                    .align_items(Align::Center)
+                    .children((!heading.is_empty()).then(|| line(heading, type_style::BODY)))
+                    .child(line(&detail, type_style::WAY_CAPTION))
+                    .child(Element::new(Role::Region).height(space::S * scale))
             }))
     });
     let mut button = Element::new(Role::Button);

@@ -696,13 +696,20 @@ impl Faces {
         self.listed_board_at(self.list.printing(ix))
     }
 
-    /// The listed face and board-size layer that draw `shown`. A known token printing
-    /// supplies its own frame while its image is loading.
+    /// The listed face and board-size layer that draw `shown`. A hand card whose cost changed
+    /// uses that face once its layer is ready. A known token printing supplies its own frame
+    /// while its image is loading.
     pub fn listed_board_of(
         &self,
         shown: &ObjectView,
         name: &str,
     ) -> (Option<&ListedFace>, Option<u16>) {
+        if shown.cost.is_some() {
+            let changed = self.listed_board_at(self.list.find_object(shown));
+            if changed.1.is_some() {
+                return changed;
+            }
+        }
         if let Some(ix) = shown.printing {
             let printed = self.listed_board_printing(ix);
             if printed.1.is_some() {

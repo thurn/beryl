@@ -202,8 +202,8 @@ pub struct CandidateView {
     /// [`StackItem::Ability`]'s `nth` counts them, so the UI finds the ability's paragraph.
     pub nth: Option<u8>,
     /// For a candidate that activates an ability or puts a waiting trigger on the stack: the
-    /// ability's rules text, when the printed text of its face has no paragraph for it, as
-    /// [`StackItem::Ability`]'s `text` says. For one that turns a face-down permanent face up
+    /// ability's rules text when its activation cost differs or there is no printed paragraph,
+    /// as [`StackItem::Ability`]'s `text` shows for an unprinted ability. For a face-up turn
     /// for its morph cost: the morph line, as "Morph {2}{W}{W}". For a cast with a face whose
     /// alternative cost is also offered: the face's text if an alternative cost paragraph
     /// is omitted from this choice. None otherwise.

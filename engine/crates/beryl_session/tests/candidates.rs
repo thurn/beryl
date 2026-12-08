@@ -78,16 +78,24 @@ fn a_modal_double_faced_land_is_played_by_its_land_face() {
 
 #[test]
 fn channel_candidate_shows_the_reduced_activation_cost() {
-    let label = candidates(beryl_cards::library::costs::CHANNEL_REDUCTION)
+    let (candidate, _) = candidates(beryl_cards::library::costs::CHANNEL_REDUCTION)
         .into_iter()
         .find(|(candidate, name)| {
             matches!(candidate.option, Candidate::Activate { .. })
                 && name.as_deref() == Some(names::OTAWARA_SOARING_CITY)
         })
-        .map(|(candidate, _)| english(&candidate.label));
+        .expect("Otawara can be activated");
     assert_eq!(
-        label.as_deref(),
-        Some("Otawara, Soaring City: {2}{U}, Discard this card")
+        english(&candidate.label),
+        "Otawara, Soaring City: {2}{U}, Discard this card"
+    );
+    assert!(
+        candidate
+            .text
+            .as_deref()
+            .is_some_and(|text| text.starts_with("Channel — {2}{U}, Discard this card:")),
+        "{:?}",
+        candidate.text
     );
 }
 

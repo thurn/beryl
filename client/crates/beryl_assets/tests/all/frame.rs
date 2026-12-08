@@ -497,3 +497,12 @@ fn interface_font_scale_keeps_printed_card_text_at_its_original_size() {
     assert!(large > normal);
     assert_eq!(frame(&card, FaceSize::Full), printed);
 }
+
+#[test]
+fn a_changed_face_draws_its_mana_cost_at_board_size() {
+    let mut spell = made_up("Brainstorm", &["U"], FaceText::default());
+    spell.art_only = true;
+    let without_cost = frame(&spell, FaceSize::Board);
+    spell.text.mana_cost = Some("{3}{U}".to_owned());
+    assert_ne!(frame(&spell, FaceSize::Board), without_cost);
+}

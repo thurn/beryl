@@ -18,7 +18,7 @@ use beryl_messages::Msg;
 
 use super::held::{Clicked, Run, Step, labelled};
 use super::wording::{cast_caption, improvise_caption};
-use super::{ButtonId, ButtonKind, Click, PromptButton, PromptView, ShapeBody};
+use super::{ButtonId, ButtonKind, Click, PromptButton, PromptView, ShapeBody, WayCaption};
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, CandidateView, CastingCost, CastingName, DecisionView};
 use beryl_protocol::prompt::{ModeSelection, WayDisplay};
@@ -42,12 +42,14 @@ pub(crate) struct Mode {
 pub(super) struct Offered {
     label: Msg,
     casting: Option<Vec<CastingCost>>,
+    land: bool,
 }
 
 impl From<&CandidateView> for Offered {
     fn from(candidate: &CandidateView) -> Self {
         Self {
             label: candidate.label.clone(),
+            land: matches!(candidate.option, Candidate::PlayLand { .. }),
             casting: match &candidate.option {
                 Candidate::Cast { casting_costs, .. } => Some(casting_costs.clone()),
                 _ => None,
@@ -60,7 +62,11 @@ impl From<&CandidateView> for Offered {
 #[derive(Clone, Debug)]
 pub(crate) enum Way {
     /// A candidate of the priority, by index.
-    Offered { index: u16, level: Option<u8> },
+    Offered {
+        index: u16,
+        level: Option<u8>,
+        channel: bool,
+    },
     /// An activated ability of the card that the priority does not offer, as a planeswalker's
     /// loyalty ability that would take more loyalty than it has
     /// ([CR 606.6](https://yawgatog.com/resources/magic-rules/#R6066): "A loyalty ability
@@ -72,11 +78,21 @@ pub(crate) enum Way {
         nth: u8,
         label: Msg,
         level: Option<u8>,
+        channel: bool,
     },
     /// A spell or land face of the card that the priority does not offer now, such as a
     /// creature with cycling selected on the opponent's turn or without enough mana to cast
     /// it (`9-iWvWANENU 42:50.37–42:50.90`).
     UnusableFace { face: u8, label: Msg },
+}
+
+impl Way {
+    fn is_channel(&self) -> bool {
+        matches!(
+            self,
+            Self::Offered { channel: true, .. } | Self::Unusable { channel: true, .. }
+        )
+    }
 }
 
 /// What a click on a mode prompt did.
@@ -188,7 +204,7 @@ impl Mode {
             .iter()
             .map(|way| {
                 let (id, label, level) = match *way {
-                    Way::Offered { index, level } => (
+                    Way::Offered { index, level, .. } => (
                         ButtonId::Option { index },
                         &offered[usize::from(index)].label,
                         level,
@@ -197,6 +213,7 @@ impl Mode {
                         nth,
                         ref label,
                         level,
+                        ..
                     } => (ButtonId::Ability { nth }, label, level),
                     Way::UnusableFace { face, ref label } => (ButtonId::Face { face }, label, None),
                 };
@@ -207,6 +224,7 @@ impl Mode {
         let casts_only = ways.iter().all(|way| {
             matches!(*way, Way::Offered { index, .. } if offered[usize::from(index)].casting.is_some())
         });
+        let has_channel = ways.iter().any(Way::is_channel);
         let displays = ways
             .iter()
             .zip(&buttons)
@@ -215,10 +233,23 @@ impl Mode {
                     Way::Offered { level, .. } | Way::Unusable { level, .. } => level,
                     Way::UnusableFace { .. } => None,
                 };
-                if level.is_some() {
+                let land = match *way {
+                    Way::Offered { index, .. } => offered[usize::from(index)].land,
+                    Way::UnusableFace { .. } => has_channel,
+                    Way::Unusable { .. } => false,
+                };
+                if level.is_some() || way.is_channel() || (has_channel && land) {
                     return Some(WayDisplay {
                         button: button.id,
-                        captions: Vec::new(),
+                        captions: way
+                            .is_channel()
+                            .then(|| WayCaption {
+                                heading: Msg::default(),
+                                name: Msg::prompt_way_channel(),
+                                casting: None,
+                            })
+                            .into_iter()
+                            .collect(),
                         level,
                     });
                 }

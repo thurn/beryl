@@ -8,6 +8,8 @@
     "inspect-mystic-sanctuary": "card \"Mystic Sanctuary\"",
     "ways-class": "card \"Stormchaser's Talent\"",
     "ways-daze": "card \"Daze\"",
+    "ways-channel-reduced": "card \"Otawara, Soaring City\"",
+    "ways-force-of-negation": "card \"Force of Negation\"",
     "ways-force-of-will": "card \"Force of Will\""
   },
   "fixtures": [
@@ -1836,6 +1838,61 @@
       "until": "first priority decision for seat 0",
       "where": ["opponent's spell on the stack", "castable Force of Will"],
       "clicks": ["Force of Will"]
+    },
+    {
+      "name": "ways-force-of-negation",
+      "board": "ways-force-of-negation",
+      "until": "first priority decision for seat 0",
+      "where": ["opponent's spell on the stack", "castable Force of Negation"],
+      "clicks": ["Force of Negation"]
+    },
+    {
+      "name": "ways-force-of-negation-own-turn",
+      "board": "ways-force-of-negation-own-turn",
+      "until": "first priority decision for seat 0",
+      "where": ["opponent's spell on the stack", "castable Force of Negation"],
+      "clicks": ["Force of Negation"]
+    },
+    {
+      "name": "ways-once-upon-a-time",
+      "board": "ways-once-upon-a-time",
+      "until": "first priority decision for seat 0",
+      "clicks": ["Once Upon a Time"]
+    },
+    {
+      "name": "ways-snuff-out",
+      "board": "ways-snuff-out",
+      "until": "first priority decision for seat 0",
+      "clicks": ["Snuff Out"]
+    },
+    {
+      "name": "ways-channel-reduced",
+      "board": "ways-channel-reduced",
+      "until": "first priority decision for seat 0",
+      "clicks": ["Otawara, Soaring City"]
+    },
+    {
+      "name": "channel-reduced-theirs",
+      "board": "channel-reduced-theirs",
+      "until": "first priority decision for seat 1"
+    },
+    {
+      "name": "choice-disruptor-flute",
+      "board": "choice-disruptor-flute",
+      "until": "first chooseObject decision for seat 0",
+      "where": ["resolving Disruptor Flute"]
+    },
+    {
+      "name": "named-spell-cost",
+      "board": "named-spell-cost",
+      "until": "first priority decision for seat 1 from turn 4",
+      "where": ["castable Brainstorm"]
+    },
+    {
+      "name": "revolt-fatal-push",
+      "board": "revolt-fatal-push",
+      "until": "first priority decision for seat 1",
+      "where": ["targeted spell on the stack"]
     },
     {
       "name": "ways-impending",

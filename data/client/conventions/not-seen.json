@@ -212,6 +212,12 @@
       "at": "end",
       "shows": "card \"Painter's Servant\" battlefield.yours.creatures interactive note(\"Red\")"
     },
+    "Artifact ability restrictions and spell cost modifiers": {
+      "recording": "named-spell-cost",
+      "seat": "opponent",
+      "at": "end",
+      "shows": "card \"Brainstorm\" hand.yours"
+    },
     "Phased-out permanents": {
       "recording": "teferis-protection/a-creature-phased-out-in-response-to-lightning-bolt-survives",
       "at": "step:5.0.0",

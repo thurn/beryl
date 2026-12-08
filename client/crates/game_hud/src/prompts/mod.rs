@@ -151,10 +151,13 @@ pub fn holds_up(prompt: &PromptView) -> bool {
     Piles::of(prompt).is_some()
 }
 
-/// Whether the prompt has a card browser the player can put aside.
+/// Whether the player can put the chooser aside to view the battlefield.
 #[must_use]
 pub fn has_browser(prompt: &PromptView) -> bool {
-    holds_up(prompt) || ways(prompt).next().is_some() || modal_selection(prompt).is_some()
+    holds_up(prompt)
+        || ways(prompt).next().is_some()
+        || modal_selection(prompt).is_some()
+        || matches!(prompt.purpose, Purpose::CardName | Purpose::CardNameOfKind)
 }
 
 fn modal_selection(prompt: &PromptView) -> Option<&beryl_protocol::prompt::ModeSelection> {

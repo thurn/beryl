@@ -281,7 +281,7 @@ pub struct WayDisplay {
     pub level: Option<u8>,
 }
 
-/// Two lines above a face. The second is the keyword followed by any mana symbols.
+/// The name of a way above its face, with an optional heading and mana symbols.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WayCaption {

@@ -75,7 +75,7 @@ prompt-pass-to-my-turn = To My Turn
 
 # Arena: FHDdnadkX70 10:59.0 (the line over the kicker chooser).
 prompt-way-options = Choose options.
-# Arena: FHDdnadkX70 10:58.5, rjPyWNcNT_Y 17:27.0 (the heading over a casting option's name).
+# Arena: FHDdnadkX70 10:58.5, rjPyWNcNT_Y 17:27.0, 9-iWvWANENU 38:06.0.
 prompt-way-cast-with = Cast With
 # Arena: FHDdnadkX70 10:59.0 (the caption).
 prompt-way-kicker = Kicker
@@ -92,8 +92,11 @@ prompt-way-warp = Warp
 prompt-way-miracle = Miracle
 # Composed: no recording shows a flashback cast; the keyword, as the other captions name theirs.
 prompt-way-flashback = Flashback
-# Arena: sybcO8S7x6A 3:44.67, EyXrltZ1IBE 15:38.5.
+# Arena: sybcO8S7x6A 3:44.67, EyXrltZ1IBE 15:38.5, 9-iWvWANENU 38:06.0.
 prompt-way-alternative = Alternate Cost
+
+# Arena: RwKoGGUmw2k 36:22.5, xc8o0M3H124 32:44.5 (the label over Boseiju's ability).
+prompt-way-channel = Channel
 
 # Arena: hLEgbzXzmhM 9:15.0, hLEgbzXzmhM 9:19.5 (the left-hand choice for an artifact that
 # could also produce mana).

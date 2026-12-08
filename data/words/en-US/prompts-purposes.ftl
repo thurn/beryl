@@ -156,10 +156,11 @@ prompt-color =
 prompt-creature-type =
     .title = Choose Creature Type
 
-# Arena: xc8o0M3H124 8:47.0 ("Choose a card name.", "(Pithing Needle) Choose a card name."). A
+# Arena: xc8o0M3H124 8:47.0 (Pithing Needle), 4NAmeM3Eoj4 17:27.0 (Disruptor Flute). A
 # name of a kind ("a nonland card name") has the same heading.
 prompt-card-name =
     .title = Choose a card name.
+    .named = ({ $source }) Choose a card name.
 
 # Composed: no recording shows a wish's choice from outside the game.
 prompt-wish =

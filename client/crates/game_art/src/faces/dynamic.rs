@@ -9,7 +9,7 @@
 
 use beryl_protocol::prompt::ShapeBody;
 use beryl_protocol::protocol::{
-    Candidate, CandidateView, ObjectView, PlayerView, StackItem, Status,
+    Candidate, CandidateView, CastingName, ObjectView, PlayerView, StackItem, Status,
 };
 use beryl_protocol::script::Act;
 use kit_ui::input::FaceId;
@@ -29,6 +29,7 @@ pub(super) struct ChangedFace {
 pub(super) struct CustomPlate {
     source: FaceId,
     triggered: bool,
+    choice: bool,
     rules: String,
     face: FaceId,
 }
@@ -93,12 +94,25 @@ impl FaceList {
         }
         if let Status::Deciding { decision } = &view.status {
             for candidate in &decision.candidates {
-                if let Candidate::Cast { slot, face, .. } = candidate.option
-                    && let Some(rules) = candidate.text.as_deref()
-                    && let Some(object) = view.objects.iter().find(|object| object.slot == slot)
-                    && let Some((base, type_line)) = self.cast_choice_base(object, face)
-                {
-                    added |= self.add_text_face(base, Changed::text(type_line, rules));
+                match candidate.option {
+                    Candidate::Cast { slot, .. } => {
+                        if let Some(object) = view.objects.iter().find(|object| object.slot == slot)
+                            && let Some((base, changed)) = self.cast_choice(object, candidate)
+                            && (changed.rules.is_some() || changed.cost.is_some())
+                        {
+                            added |= self.add_text_face(base, changed);
+                        }
+                    }
+                    Candidate::Activate { slot, .. } => {
+                        if let Some(rules) = candidate.text.as_deref()
+                            && let Some(object) =
+                                view.objects.iter().find(|object| object.slot == slot)
+                            && let Some(source) = self.activation_choice_source(object)
+                        {
+                            added |= self.add_custom_plate(source, false, true, rules);
+                        }
+                    }
+                    _ => {}
                 }
             }
         }
@@ -123,37 +137,7 @@ impl FaceList {
             let Some(source) = self.ability_source(name, view.ability_printing(item)) else {
                 continue;
             };
-            if self.find_custom_plate(source, *triggered, rules).is_some() {
-                continue;
-            }
-            let Some(id) = self.next_id() else {
-                break;
-            };
-            let Some(printed) = self.faces.get(usize::from(source.0)).cloned() else {
-                continue;
-            };
-            self.faces.push(ListedFace {
-                image: printed.image,
-                names: Vec::new(),
-                colors: printed.colors,
-                printed: None,
-                text: printed.text,
-                plate: Some(Plate {
-                    source,
-                    triggered: *triggered,
-                    choice: false,
-                    rules: rules.clone(),
-                }),
-                art_only: false,
-                adventure: None,
-            });
-            self.custom_plates.push(CustomPlate {
-                source,
-                triggered: *triggered,
-                rules: rules.clone(),
-                face: id,
-            });
-            added = true;
+            added |= self.add_custom_plate(source, *triggered, false, rules);
         }
         added
     }
@@ -184,17 +168,53 @@ impl FaceList {
         object: &ObjectView,
         candidate: &CandidateView,
     ) -> Option<FaceId> {
-        let Candidate::Cast { face, .. } = candidate.option else {
+        let (base, changed) = self.cast_choice(object, candidate)?;
+        Some(self.text_face(base, changed).unwrap_or(base))
+    }
+
+    fn cast_choice<'a>(
+        &self,
+        object: &'a ObjectView,
+        candidate: &'a CandidateView,
+    ) -> Option<(FaceId, Changed<'a>)> {
+        let Candidate::Cast {
+            face,
+            ref casting_costs,
+            ..
+        } = candidate.option
+        else {
             return None;
         };
         let (base, type_line) = self.cast_choice_base(object, face)?;
-        Some(
-            candidate
-                .text
-                .as_deref()
-                .and_then(|rules| self.text_face(base, Changed::text(type_line, rules)))
-                .unwrap_or(base),
-        )
+        let cost = casting_costs
+            .iter()
+            .find(|cost| cost.kind == CastingName::Alternative);
+        let cost = cost.map(|cost| {
+            if cost.mana.is_empty() {
+                "{0}"
+            } else {
+                cost.mana.as_str()
+            }
+        });
+        Some((
+            base,
+            Changed {
+                type_line,
+                rules: candidate.text.as_deref(),
+                cost,
+            },
+        ))
+    }
+
+    /// The plate of an activated ability whose choice has current rules text.
+    #[must_use]
+    pub fn activation_choice_face(&self, object: &ObjectView, rules: &str) -> Option<FaceId> {
+        let source = self.activation_choice_source(object)?;
+        self.custom_plate(source, false, true, rules)
+    }
+
+    fn activation_choice_source(&self, object: &ObjectView) -> Option<FaceId> {
+        self.ability_source(object.name.as_deref()?, object.printing)
     }
 
     fn cast_choice_base<'a>(
@@ -266,12 +286,69 @@ impl FaceList {
         triggered: bool,
         rules: &str,
     ) -> Option<FaceId> {
+        self.custom_plate(source, triggered, false, rules)
+    }
+
+    fn custom_plate(
+        &self,
+        source: FaceId,
+        triggered: bool,
+        choice: bool,
+        rules: &str,
+    ) -> Option<FaceId> {
         self.custom_plates
             .iter()
             .find(|entry| {
-                entry.source == source && entry.triggered == triggered && entry.rules == rules
+                entry.source == source
+                    && entry.triggered == triggered
+                    && entry.choice == choice
+                    && entry.rules == rules
             })
             .map(|entry| entry.face)
+    }
+
+    fn add_custom_plate(
+        &mut self,
+        source: FaceId,
+        triggered: bool,
+        choice: bool,
+        rules: &str,
+    ) -> bool {
+        if self
+            .custom_plate(source, triggered, choice, rules)
+            .is_some()
+        {
+            return false;
+        }
+        let Some(id) = self.next_id() else {
+            return false;
+        };
+        let Some(printed) = self.faces.get(usize::from(source.0)).cloned() else {
+            return false;
+        };
+        self.faces.push(ListedFace {
+            image: printed.image,
+            names: Vec::new(),
+            colors: printed.colors,
+            printed: None,
+            text: printed.text,
+            plate: Some(Plate {
+                source,
+                triggered,
+                choice,
+                rules: rules.to_owned(),
+            }),
+            art_only: false,
+            adventure: None,
+        });
+        self.custom_plates.push(CustomPlate {
+            source,
+            triggered,
+            choice,
+            rules: rules.to_owned(),
+            face: id,
+        });
+        true
     }
 
     fn next_id(&self) -> Option<FaceId> {

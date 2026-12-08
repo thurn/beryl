@@ -377,7 +377,18 @@ fn ability_text<L: Layout>(t: &GameTable, obs: Observation<'_, L>, o: Opt<L>) ->
         Opt::TurnFaceUp(slot) => return super::rules_text::turn_face_up(t, obs.card(slot)?),
         Opt::Activate { slot, ability } => {
             let (card, face, printed) = face_ability(t, obs, slot, ability)?;
-            (card, face, printed, obs.ability_words(slot, ability))
+            let words = obs.ability_words(slot, ability);
+            let def = t.def(card);
+            let activated = def.face(face).ability(printed);
+            if activated.cost_reduction().is_some()
+                && let Some(mana) = activation_mana(t, obs, slot, activated)
+                && mana != activated.cost().mana
+            {
+                return Some(beryl_card::render::render_activation_of(
+                    def, face, activated, &words, mana,
+                ));
+            }
+            (card, face, printed, words)
         }
         Opt::Trigger(index) => {
             let trigger = obs.triggers()[Into::<usize>::into(index)];
@@ -436,6 +447,8 @@ pub(crate) struct OwnActivated {
     pub nth: u8,
     /// The Class level the ability grants, when it is a level bar.
     pub level: Option<u8>,
+    /// Whether the chooser labels the ability Channel.
+    pub channel: bool,
     /// What an activation of it is called.
     pub label: Msg,
 }
@@ -471,6 +484,7 @@ pub(crate) fn own_activated<L: Layout>(
                     beryl_card::Designation::LevelUp(level) => Some(level),
                     _ => None,
                 },
+                channel: printed.is_channel(),
                 label: candidate(t, obs, activate).label,
             }
         })
@@ -634,11 +648,18 @@ fn activated_cost<L: Layout>(
     let (card, face, ability) = face_ability(t, obs, slot, ability)?;
     let ability = t.def(card).face(face).ability(ability);
     let mut cost = *ability.cost();
-    if let Some(player) = obs.controller_or_owner(slot) {
-        cost.mana = beryl_engine::activation_mana(obs.shown(), t, player, slot, ability)
-            .unwrap_or(cost.mana);
-    }
+    cost.mana = activation_mana(t, obs, slot, ability).unwrap_or(cost.mana);
     Some(cost_text(&cost))
+}
+
+fn activation_mana<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    slot: L::Slot,
+    ability: &beryl_card::Ability,
+) -> Option<ManaCost> {
+    let player = obs.controller_or_owner(slot)?;
+    beryl_engine::activation_mana(obs.shown(), t, player, slot, ability).ok()
 }
 
 /// Whether activating ability `ability` of the object in `slot` is ninjutsu

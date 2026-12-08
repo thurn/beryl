@@ -35,7 +35,8 @@ prompt-from-exile = { " from your exile" }
 # Composed: as `prompt-from-graveyard`.
 prompt-from-stack = { " from your stack" }
 
-# Arena: 0VsYGs88NXA 18:50.0, 3sEoP_s4DQE 17:48.0 ("Done", under a browser that arranges).
+# Arena: 0VsYGs88NXA 18:50.0, 3sEoP_s4DQE 17:48.0 (an arranging browser);
+# 4NAmeM3Eoj4 17:31.5 (the card-name catalog).
 prompt-done = Done
 
 # Arena: SswBO8aOOgc 42:37.0, pE4XSNi-nZc 34:00.5 ("Decline").

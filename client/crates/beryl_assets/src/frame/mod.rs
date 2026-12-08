@@ -39,7 +39,7 @@ pub use back::card_back;
 pub use layout::{register_font, register_font_bytes};
 
 use crate::encode::dimensions;
-use crate::faces::{AdventureFace, FaceText, MatchFace};
+use crate::faces::{FaceText, MatchFace};
 use adventure::draw_adventure_rules;
 use layout::{Box2, Geometry, LOYALTY_SHIELD, TextStyle, Typesetter, Variant};
 use paint::{Canvas, Rgb, color, hsl, linear, mix, radial, stops, vertical};
@@ -201,16 +201,7 @@ pub fn frame(face: &MatchFace, size: FaceSize) -> Vec<u8> {
         let (width, height) = dimensions(size);
         let pixmap = Pixmap::new(width, height).expect("a face has an area");
         let mut canvas = Canvas::new(pixmap);
-        draw_frame(
-            &mut canvas,
-            text,
-            &face.name,
-            &face.colors,
-            &face.text,
-            face.adventure.as_ref(),
-            size,
-            (face.plate.is_none(), None),
-        );
+        draw_frame(&mut canvas, text, face, size, (face.plate.is_none(), None));
         if let Some(plate) = &face.plate {
             let look = look::look(family(&face.colors, &face.text));
             draw_plate(&mut canvas, text, plate, &look, size, false);
@@ -258,16 +249,7 @@ pub fn frame_around(pixels: Vec<u8>, face: &MatchFace, size: FaceSize) -> Vec<u8
     with_typesetter(|text| {
         let pixmap = Pixmap::new(width, height).expect("a face has an area");
         let mut canvas = Canvas::new(pixmap);
-        draw_frame(
-            &mut canvas,
-            text,
-            &face.name,
-            &face.colors,
-            &face.text,
-            face.adventure.as_ref(),
-            size,
-            (true, Some(&scan)),
-        );
+        draw_frame(&mut canvas, text, face, size, (true, Some(&scan)));
         canvas.pixmap.take()
     })
 }
@@ -319,20 +301,17 @@ fn with_typesetter<T>(draw: impl FnOnce(&mut Typesetter) -> T) -> T {
     })
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "draws a single card face from its printed fields and optional Adventure half"
-)]
 fn draw_frame(
     canvas: &mut Canvas,
     text: &mut Typesetter,
-    name: &str,
-    colors: &[String],
-    printed: &FaceText,
-    adventure: Option<&AdventureFace>,
+    face: &MatchFace,
     size: FaceSize,
     (stats, scan): (bool, Option<&Pixmap>),
 ) {
+    let name = &face.name;
+    let colors = &face.colors;
+    let printed = &face.text;
+    let adventure = face.adventure.as_ref();
     let g = Geometry::new(size);
     let em = g.em;
     let key = frame_key(colors, &printed.type_line);
@@ -364,7 +343,11 @@ fn draw_frame(
         accent,
         (if accent.is_some() { 0.14 } else { 0.07 }) * em,
     );
-    draw_name(canvas, text, &g, name, printed);
+    let mana_cost = printed
+        .mana_cost
+        .as_deref()
+        .filter(|cost| !cost.is_empty() && (g.variant == Variant::Full || face.art_only));
+    draw_name(canvas, text, &g, name, mana_cost);
     draw_art(canvas, &g, name, key, palette, accent);
     if let Some(scan) = scan {
         draw_scan_art(canvas, g.art, scan);
@@ -408,21 +391,16 @@ fn draw_frame(
     }
 }
 
-/// The name in the name bar, shrunk to fit beside the mana cost, which the full frame prints at
-/// the bar's right end.
+/// The name in the name bar, shrunk to fit beside the mana cost at the bar's right end.
 fn draw_name(
     canvas: &mut Canvas,
     text: &mut Typesetter,
     g: &Geometry,
     name: &str,
-    printed: &FaceText,
+    mana_cost: Option<&str>,
 ) {
     let em = g.em;
-    let cost = match g.variant {
-        Variant::Full => printed.mana_cost.as_deref().filter(|c| !c.is_empty()),
-        Variant::Field => None,
-    };
-    let cost = cost.map(|cost| {
+    let cost = mana_cost.map(|cost| {
         // `.mana-cost .mana-symbol`'s font is 0.66em, so its glyph is 0.82 of that.
         let style = TextStyle {
             font: Font::Symbols,

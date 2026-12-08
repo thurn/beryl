@@ -162,6 +162,20 @@ restore the old behavior.
   Information and Chosen Companion reminders. On the phone, tap the line to
   inspect the card. The companion line takes the place of the title below the
   opponent's name (3SEgIYXJgdQ 5:52.0, 6aai5sMxV1o 4:20.0, \_IBqPx0gcag 5:05.0).
+- **A conditional alternative cost.** Where a conditional alternative cost is
+  offered alongside the ordinary cast, the casting chooser shows the ordinary
+  face without the alternative-cost paragraph. The alternate face keeps that
+  paragraph, puts the alternative mana cost in the cost corner, and reads "Cast
+  With" over "Alternate Cost". If the condition fails, the cast proceeds with
+  the ordinary cost and the chooser has no alternative to offer. Only the player
+  casting sees the chooser. Force of Negation has two copies in Choose One. The
+  ordinary copy omits the exile paragraph and the alternate copy has {0}. On
+  selecting the alternate copy, Arena asks "Exile a blue card." On the caster’s
+  own turn Force of Negation goes straight to the stack and the caster pays
+  mana. Across the table the viewer sees a spell on the stack, as also seen for
+  Once Upon a Time and Snuff Out (9-iWvWANENU 38:06.0, EyXrltZ1IBE 14:06.5,
+  9-iWvWANENU 16:56.5, xc8o0M3H124 41:41.0, ESfG6j5tDn8 5:30.0, 3sEoP_s4DQE
+  18:40.5).
 - **A copy on the stack.** A spell copy grows into place on the stack. Its edges
   have a blue haze while it is there. A player who can choose a new target can
   press Decline to keep the original target. A spell copy grows into place with
@@ -369,6 +383,14 @@ restore the old behavior.
   its ability on the stack before its three-card graveyard chooser (5UHzpVvUkfI
   47:31.0, RwKoGGUmw2k 39:26.0, RwKoGGUmw2k 1:07:02.25, T83EnnSBzLA 8:57.7,
   9-iWvWANENU 34:25.7, s8bAMcK1U9c 7:32.0, y1U1ASq94mY 17:45.0).
+- **An ability with a reduced activation cost.** The ways chooser shows the land
+  face and the Channel ability as separate choices, with Channel above the
+  ability. The ability text shows its current activation cost. The other player
+  sees the ability on the stack. Boseiju, Who Endures opens Choose One with the
+  land face at left and an ability with the label Channel above it at right. The
+  mana symbols are in the first line of the ability text. The other player sees
+  the ability on the stack and its target (RwKoGGUmw2k 36:22.5, yvNZVakbnrQ
+  28:16.5, xc8o0M3H124 32:44.5).
 - **An ability word's progress.** Inspecting a permanent shows its ability word,
   when it has one, with the current count and the threshold. A count of distinct
   card types also lists the types, using the graveyard the ability refers to.
@@ -650,6 +672,14 @@ restore the old behavior.
   The effect stays on the milling player's library from the first card to the
   last, even when the opponent mills (6aai5sMxV1o 4:28.07, EyXrltZ1IBE 3:03.13,
   tovCPHl-gOM 14:55.15, tovCPHl-gOM 26:20.0).
+- **Naming a card for a spell cost increase.** As the permanent enters, the
+  player naming a card uses the same searchable card-name catalog as Pithing
+  Needle. On the battlefield the permanent uses the usual chosen-value display.
+  In its owner’s hand the named spell uses the updated cost corner, as other
+  spells whose casting cost changes do. Disruptor Flute stays on the stack next
+  to "(Disruptor Flute) Choose a card name." The catalog has a Filter field and
+  a Done button, and View Battlefield lets that player set the catalog aside
+  (4NAmeM3Eoj4 17:27.0, uzg_P976qhc 36:44.5).
 - **Opening hand actions.** After the mulligans, a player whose opening hand
   holds cards that can act from it, such as Gemstone Caverns, Devourer of
   Destiny and Leyline of the Void, sees "Opening Hand Actions" over "You will
@@ -728,6 +758,11 @@ restore the old behavior.
   the life total drops by 2 for each symbol paid with life, with a red "2"
   beside it each time (g_Oit-lEcs4 10:48.0, g_Oit-lEcs4 10:49.0, g_Oit-lEcs4
   10:52.5).
+- **Revolt.** Revolt uses the usual spell and target presentation. The ability
+  word appears on the card and the table has no separate Revolt badge. Fatal
+  Push shows the ability word in its rules text and points to the targeted
+  creature from the stack. The HUD has no separate Revolt badge (9-iWvWANENU
+  9:24.5, 5UHzpVvUkfI 48:41.5, 4NAmeM3Eoj4 17:24.0).
 - **Stun counters.** A stun counter is a grey disc down the permanent's right
   edge, named "Stun Counter" in the inspector. A tapped permanent with a stun
   counter also wears the lock in its top corner, the manual table's mark for a
@@ -1259,6 +1294,12 @@ recordings do not show them.
   cards one at a time, the bottom one first, in the ordinary pick prompt:
   "Choose the bottom card." The last card left goes on top. The recordings show
   no such move.
+- **Artifact ability restrictions and spell cost modifiers.** Collector Ouphe
+  and Null Rod use the usual handling of activated abilities a rule forbids.
+  Damping Sphere uses the existing display of the spell’s current cost and the
+  usual mana produced during payment. Lavinia, Azorius Renegade uses the usual
+  cast restrictions and shows its countering trigger on the stack. The recording
+  \_R14oAqrau4 shows the card at 1:56.5, with neither ability in play.
 - **Auto Tap on a manual table.** When Auto Tap is on, holding a single spell
   from your hand over your battlefield or the stack gives its payment sources
   the suggested mark. The casting player sees these marks until the spell is

@@ -143,6 +143,26 @@
       "at": "end",
       "shows": "text \"Cast With\""
     },
+    "A conditional alternative cost": {
+      "recording": "ways-force-of-negation",
+      "at": "end",
+      "shows": "text \"Alternate Cost\""
+    },
+    "An ability with a reduced activation cost": {
+      "recording": "ways-channel-reduced",
+      "at": "end",
+      "shows": "text \"Channel\""
+    },
+    "Naming a card for a spell cost increase": {
+      "recording": "choice-disruptor-flute",
+      "at": "end",
+      "shows": "text \"(Disruptor Flute) Choose a card name.\""
+    },
+    "Revolt": {
+      "recording": "revolt-fatal-push",
+      "at": "end",
+      "shows": "card \"Fatal Push\" stack"
+    },
     "Choosing modes": {
       "recording": "mystic-confluence/return-two-creatures-and-draw-0",
       "at": "prompt:1",

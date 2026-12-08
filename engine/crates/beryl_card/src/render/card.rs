@@ -293,6 +293,17 @@ pub fn render_ability_of_read(
     ctx.paragraph(ability)
 }
 
+/// An ability as printed on its face, with the mana a particular activation costs.
+pub fn render_activation_of(
+    def: &CardDef,
+    face: FaceIx,
+    ability: &Ability,
+    words: &Words,
+    mana: crate::ManaCost,
+) -> String {
+    render_ability_of_read(def, face, &ability.with_mana_cost(mana), words)
+}
+
 /// One mode as it appears on the card when the player chooses it.
 pub fn render_mode(
     def: &CardDef,
