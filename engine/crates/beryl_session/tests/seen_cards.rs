@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 use beryl_card::effect::build::{draw, look_at, sequence, shuffle, top_of_library, you};
 use beryl_card::{Ability, CardDef, Face, Players, Types};
 use beryl_cards::CARDS;
-use beryl_cards::names::{ISLAND, MISHRAS_BAUBLE, MOUNTAIN, PLAINS, SWAMP};
+use beryl_cards::names::{EXPEDITION_MAP, ISLAND, MISHRAS_BAUBLE, MOUNTAIN, PLAINS, SWAMP};
 use beryl_engine::CardTable;
 use beryl_scenario::prelude::{ME, P0, P1, Resolve, Scenario, THEM};
 use beryl_session::protocol::{Candidate, GameEvent, Side, ZoneName};
@@ -25,6 +25,27 @@ pub(super) fn looks(view: &PlayerView) -> impl Iterator<Item = &SeenCards> {
             } => Some(look),
             _ => None,
         })
+}
+
+#[test]
+fn expedition_map_shuffles_even_when_its_controller_finds_nothing() {
+    const SCENARIO: Scenario = Scenario::new("Expedition Map finds nothing and shuffles")
+        .battlefield(P0, &[EXPEDITION_MAP, ISLAND, ISLAND])
+        .hand(P0, &[PLAINS])
+        .library(P0, &[PLAINS, ISLAND, MOUNTAIN])
+        .actions(&[ME.activates(EXPEDITION_MAP, 0), Resolve, ME.done_picking()]);
+
+    let frames = crate::common::views(&SCENARIO, |_, _, _| {});
+    for (seat, side) in [(0, Side::You), (1, Side::Opponent)] {
+        let shuffles = frames
+            .iter()
+            .flat_map(|views| &views[seat].events)
+            .filter(
+                |event| matches!(event, GameEvent::LibraryShuffled { player } if *player == side),
+            )
+            .count();
+        assert_eq!(shuffles, 1, "seat {seat} should see the library shuffle");
+    }
 }
 
 #[test]

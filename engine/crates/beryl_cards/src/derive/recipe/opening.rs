@@ -291,6 +291,15 @@ pub(super) fn open_recipe(def: &'static CardDef, place: Place, recipe: Recipe) -
             ]);
             out
         }
+        Recipe::WithGraveyardCards(filter, count) => {
+            let mut out = new("go to combat with enough matching cards in the graveyard");
+            out.graveyard_cards(def, filter, count)?;
+            out.stimuli.extend([
+                Stimulus::PassUntil(TURN, TurnStep::EndOfCombat),
+                Stimulus::Keep,
+            ]);
+            out
+        }
         Recipe::DigWithGraveyard(condition) => {
             let mut out = new("dig with the required cards in your graveyard");
             out.dig_graveyard(def, condition)?;

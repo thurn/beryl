@@ -8,7 +8,7 @@ use beryl_kernel::UnsignedNumber as _;
 use beryl_kernel::layout::PaymentCost;
 
 use crate::bitboard::Bitboard;
-use crate::card::{Cost, ManaColor, ManaCost, Measure};
+use crate::card::{Ability, Chosen, Cost, CostAction, ManaColor, ManaCost, Measure, Words};
 use crate::continuous::rule_change;
 use crate::decision::{OPTIONS, Opt};
 use crate::fixed::Full;
@@ -21,13 +21,15 @@ use crate::table::{Capability, GameTable};
 
 use super::costs::spent_by_entry;
 use super::outlets::{self, simulate};
+use super::parts;
 
 /// The ability's source and the permanent reserved for an ordinary part of its cost.
 pub(super) struct ActivationPayment<L: Layout> {
     pub source: ObjectRef<L>,
     pub player: Seat,
     pub exclude: Bitboard<L::Slot>,
-    pub needs_source: bool,
+    needs_source: bool,
+    sacrifice: Option<(&'static Chosen, Words)>,
 }
 
 impl<L: Layout> ActivationPayment<L> {
@@ -37,6 +39,7 @@ impl<L: Layout> ActivationPayment<L> {
     )]
     #[inline(always)]
     pub(super) fn of_entry(
+        s: &State<L>,
         t: &GameTable,
         entry: &StackEntry<L>,
         cost: PaymentCost<L>,
@@ -44,20 +47,58 @@ impl<L: Layout> ActivationPayment<L> {
         let StackItem::Activated { of } = entry.item else {
             return None;
         };
-        if !has_rule(t) || !has_colored_symbols(cost) {
+        if !needs_planner(t) {
             return None;
         }
-        Some(Self::for_entry(t, entry, of.source?))
+        Self::for_entry(s, t, entry, of.source?, cost)
     }
 
     #[cold]
     #[inline(never)]
-    fn for_entry(t: &GameTable, entry: &StackEntry<L>, source: ObjectRef<L>) -> Self {
+    fn for_entry(
+        s: &State<L>,
+        t: &GameTable,
+        entry: &StackEntry<L>,
+        source: ObjectRef<L>,
+        cost: PaymentCost<L>,
+    ) -> Option<Self> {
+        let ability = entry.ability_in(t)?;
+        let sacrifice = ability.cost().chosen_sacrifice();
+        if sacrifice.is_none() && (!has_rule(t) || !has_colored_symbols(cost)) {
+            return None;
+        }
+        Some(Self::new(
+            source,
+            entry.controller(),
+            spent_by_entry(t, entry),
+            ability,
+            s.entry_words(entry),
+        ))
+    }
+
+    pub(super) fn new(
+        source: ObjectRef<L>,
+        player: Seat,
+        exclude: Bitboard<L::Slot>,
+        ability: &Ability,
+        words: Words,
+    ) -> Self {
+        let cost = ability.cost();
+        let sacrifice = cost.chosen_sacrifice().map(|chosen| (chosen, words));
         Self {
             source,
-            player: entry.controller(),
-            exclude: spent_by_entry(t, entry),
-            needs_source: entry.ability_in(t).is_some_and(|a| needs_source(a.cost())),
+            player,
+            exclude,
+            needs_source: needs_source(cost) || (sacrifice.is_some() && cost.does(CostAction::Tap)),
+            sacrifice,
+        }
+    }
+
+    fn paying(&self, s: &State<L>, t: &GameTable) -> Paying<L> {
+        if self.sacrifice.is_some() {
+            Paying::activating(s, t, self.source.slot)
+        } else {
+            Paying::NOTHING
         }
     }
 
@@ -134,8 +175,8 @@ impl<L: Layout> ActivationPayment<L> {
         matched: PaymentCost<L>,
         greedy: bool,
     ) -> Result<Plans<L>, Full> {
-        let paying = Paying::NOTHING;
-        if matched == cost && !self.needs_source {
+        let paying = self.paying(s, t);
+        if matched == cost && !self.needs_source && self.sacrifice.is_none() {
             return mana::plans(s, t, sink, self.player, cost, self.exclude, greedy, paying);
         }
         mana::plans_accepting::<L, false, true>(
@@ -162,7 +203,7 @@ impl<L: Layout> ActivationPayment<L> {
                     )?;
                     Ok(())
                 })?;
-                Ok(self.source_available(&after)
+                Ok(self.other_costs_available(&after, t)
                     && (matched == cost
                         || self.permits(&after, t)
                         || mana::amounts_pay(spent, cost)))
@@ -170,8 +211,19 @@ impl<L: Layout> ActivationPayment<L> {
         )
     }
 
-    fn source_available(&self, s: &State<L>) -> bool {
-        !self.needs_source || s.permanent(self.source).is_some()
+    fn other_costs_available(&self, s: &State<L>, t: &GameTable) -> bool {
+        (!self.needs_source || s.permanent(self.source).is_some())
+            && self.sacrifice.is_none_or(|(chosen, words)| {
+                parts::payable_through(
+                    s,
+                    t,
+                    self.player,
+                    self.source.slot,
+                    CostAction::Sacrifice,
+                    chosen,
+                    words,
+                )
+            })
     }
 
     #[cold]
@@ -182,7 +234,7 @@ impl<L: Layout> ActivationPayment<L> {
         t: &GameTable,
         cost: PaymentCost<L>,
     ) -> Result<bool, Full> {
-        if !self.source_available(s) {
+        if !self.other_costs_available(s, t) {
             return Ok(false);
         }
         let mut matched = cost;
@@ -202,7 +254,7 @@ impl<L: Layout> ActivationPayment<L> {
             self.player,
             cost,
             self.exclude,
-            Paying::NOTHING,
+            self.paying(s, t),
             &keeps,
         )
     }
@@ -222,6 +274,9 @@ impl<L: Layout> ActivationPayment<L> {
         funds: &Funds<L>,
         cost: PaymentCost<L>,
     ) -> bool {
+        if self.sacrifice.is_some() {
+            return self.payable(s, t, cost).unwrap_or(true);
+        }
         let mut reserve = self.exclude;
         if self.needs_source {
             reserve.insert(self.source.slot);
@@ -281,7 +336,7 @@ impl<L: Layout> ActivationPayment<L> {
         out: &mut L::Queue<Opt<L>, OPTIONS>,
     ) -> Result<(), Full> {
         let candidates =
-            mana::manual_candidates(s, t, self.player, ManaCost::NONE, Paying::NOTHING)?;
+            mana::manual_candidates(s, t, self.player, ManaCost::NONE, self.paying(s, t))?;
         for &option in candidates.iter() {
             let (Opt::Mana { slot, .. } | Opt::Activate { slot, .. }) = option else {
                 continue;
@@ -341,13 +396,19 @@ pub(super) fn has_colored_symbols(
             .any(|&n| n != <_ as SymbolCount>::NO_SYMBOLS)
 }
 
-/// Chosen objects are selected first, before mana sources can tap them for other costs.
+#[inline]
+pub(super) fn needs_planner(t: &GameTable) -> bool {
+    has_rule(t) || t.can(Capability::ActivationSacrifice)
+}
+
+/// An ability may need funding first when the objects it sacrifices can produce that mana.
+/// Chosen objects that pay a tap cost must still be untapped.
 pub(super) fn mana_before_parts(cost: &Cost) -> bool {
     has_colored_symbols(cost.mana)
         && (!cost.chooses() || matches!(cost.measure(), Some(Measure::ForGeneric(_))))
 }
 
 /// Removing or changing counters still needs the permanent after the mana is spent.
-pub(super) fn needs_source(cost: &Cost) -> bool {
+fn needs_source(cost: &Cost) -> bool {
     mana_before_parts(cost) && (cost.is_loyalty() || cost.removes().is_some())
 }

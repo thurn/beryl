@@ -241,16 +241,18 @@ pub(super) fn after_free_substitutes<L: Layout>(
 /// [CR 601.2h]: https://yawgatog.com/resources/magic-rules/#R6012h
 #[inline]
 pub(super) fn mana_before_parts<L: Layout>(s: &State<L>, t: &GameTable) -> bool {
-    activation_payment::has_rule(t)
-        && top(s)
-            .ability_in(t)
-            .is_some_and(|ability| activation_payment::mana_before_parts(ability.cost()))
+    activation_payment::needs_planner(t)
+        && top(s).ability_in(t).is_some_and(|ability| {
+            let cost = ability.cost();
+            cost.chosen_sacrifice().is_some()
+                || (activation_payment::has_rule(t) && activation_payment::mana_before_parts(cost))
+        })
 }
 
 /// Pays the parts of the cost from the part at `from` on, stopping at
 /// one its player chooses objects for ([`CastStep::Objects`]); then turns to what follows
-/// them. An ability's parts are paid before its mana and a spell's after it, so a spell's
-/// caster sees the mana spent before choosing the cards it also costs. A spell pays
+/// them. A spell pays mana first, as does an ability that sacrifices a chosen permanent or
+/// uses a spending permission. Other abilities normally pay their parts before their mana. A spell pays
 /// sacrifices and discards before the other parts, since they may supply cards to exile.
 ///
 /// [CR 601.2h](https://yawgatog.com/resources/magic-rules/#R6012h): "The player pays the

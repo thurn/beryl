@@ -2368,6 +2368,20 @@
       "untestable": "It needs a colored Aura put onto the battlefield without being cast, and no scenario shows it for Emrakul."
     }
   ],
+  "Endurance": [
+    {
+      "published_at": "2021-06-18",
+      "hash": "12049a8e23ba",
+      "scenario": [
+        "Evoked Endurance can tuck its controller's graveyard before sacrifice"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "3d10a8a815d6",
+      "covered": "CastingOption::Evoke"
+    }
+  ],
   "Entomb": [],
   "Erayo, Soratami Ascendant // Erayo's Essence": [
     {
@@ -2404,6 +2418,15 @@
       "hash": "e7aee0115fc2",
       "scenario": [
         "Exalted Angel gains life only when the damage trigger resolves"
+      ]
+    }
+  ],
+  "Expedition Map": [
+    {
+      "published_at": "2009-10-01",
+      "hash": "1f9e22f11c9a",
+      "scenario": [
+        "Expedition Map can find a nonbasic land"
       ]
     }
   ],
@@ -2989,6 +3012,29 @@
       ]
     }
   ],
+  "Ghost Quarter": [
+    {
+      "published_at": "2006-05-01",
+      "hash": "f9043a794658",
+      "scenario": [
+        "Ghost Quarter can target itself but then does not resolve"
+      ]
+    },
+    {
+      "published_at": "2011-09-22",
+      "hash": "c250ce5ac9c2",
+      "scenario": [
+        "Removing the target land in response prevents the search"
+      ]
+    },
+    {
+      "published_at": "2013-07-01",
+      "hash": "01174ec29f09",
+      "scenario": [
+        "The controller of an indestructible land can still search"
+      ]
+    }
+  ],
   "Gisela, the Broken Blade": [
     {
       "published_at": "2016-07-13",
@@ -3016,6 +3062,35 @@
   ],
   "Glorious Anthem": [],
   "Gold Myr": [],
+  "Grafdigger's Cage": [
+    {
+      "published_at": "2019-07-12",
+      "hash": "7095bdf0dde2",
+      "covered": "Governed::EnterFromZone"
+    },
+    {
+      "published_at": "2019-07-12",
+      "hash": "a549fc9213be",
+      "scenario": [
+        "Grafdigger's Cage puts both manifest dread cards into the graveyard",
+        "Grafdigger's Cage prevents manifesting the only card in the library"
+      ]
+    },
+    {
+      "published_at": "2019-07-12",
+      "hash": "199bf433d04b",
+      "scenario": [
+        "Grafdigger's Cage allows casting a card exiled from a library"
+      ]
+    },
+    {
+      "published_at": "2019-07-12",
+      "hash": "20fc1c98e39d",
+      "scenario": [
+        "Grafdigger's Cage allows a basic land to be played from a graveyard"
+      ]
+    }
+  ],
   "Green Sun's Zenith": [
     {
       "published_at": "2011-06-01",

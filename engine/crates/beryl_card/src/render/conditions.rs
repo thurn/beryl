@@ -471,7 +471,14 @@ impl Ctx {
                 {
                     return Some(phrase);
                 }
-                if let Some((verb, noun)) = self.holding(left) {
+                if !matches!(
+                    objects,
+                    Objects::InZoneOf {
+                        zone: Zone::Graveyard,
+                        ..
+                    }
+                ) && let Some((verb, noun)) = self.holding(left)
+                {
                     return Some(format!("you {verb} {many} {noun}"));
                 }
                 let things = self.counted_objects(*objects);

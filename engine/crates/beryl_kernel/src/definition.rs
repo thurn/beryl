@@ -119,6 +119,21 @@ impl<L: Layout> Definition<L> {
 }
 
 impl<L: Layout> State<L> {
+    /// Reads the characteristics a card has after being turned face down but before it
+    /// changes zones. This read leaves the card and its visibility in their original state.
+    /// See [CR 701.40f]: “Its characteristics remain unmodified and it remains in its
+    /// previous zone.”
+    ///
+    /// [CR 701.40f]: https://yawgatog.com/resources/magic-rules/#R70140f
+    pub fn read_as_face_down<R>(&mut self, slot: L::Slot, read: impl FnOnce(&Self) -> R) -> R {
+        debug_assert!(!self.object(slot).on_battlefield());
+        let face = self.object(slot).face();
+        self.object_mut(slot).face = FaceIx::DOWN;
+        let result = read(self);
+        self.object_mut(slot).face = face;
+        result
+    }
+
     /// The definition and face the object in `slot` has the values of, read from its fields
     /// alone: for the readers of what the card table keeps for each definition, which no copy
     /// exception changes. [`State::copiable`] is the object's whole copiable values.

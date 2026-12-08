@@ -649,12 +649,13 @@ fn prepare_move<L: Layout>(
         return Ok(None);
     }
     if to == Zone::Battlefield
-        && crate::continuous::rule_change::prohibits_enter_from_zone(
+        && crate::continuous::rule_change::prohibits_entry_move(
             s,
             t,
             slot,
             from,
             proposal.entry.controller,
+            proposal.entry.face,
         )
     {
         return Ok(None);

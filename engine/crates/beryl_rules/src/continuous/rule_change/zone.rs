@@ -2,7 +2,7 @@
 
 use beryl_card::Governed;
 
-use crate::card::{Face, Words};
+use crate::card::{Face, FaceIx, Words};
 use crate::filter::Evaluate;
 use crate::ids::Seat;
 use crate::layout::Layout;
@@ -52,6 +52,39 @@ pub(crate) fn prohibits_enter_from_zone<L: Layout>(
 ) -> bool {
     let kind = t.rules_of(RuleKind::CantEnterFromZone);
     !kind.is_empty() && enter_from_zone(s, t, kind, slot, from, controller)
+}
+
+/// Read the card's characteristics before applying its own enters replacement effects.
+#[inline]
+pub(crate) fn prohibits_entry_move<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    from: Zone,
+    controller: Option<Seat>,
+    face: FaceIx,
+) -> bool {
+    let kind = t.rules_of(RuleKind::CantEnterFromZone);
+    !kind.is_empty() && entry_move(s, t, kind, slot, from, controller, face)
+}
+
+#[cold]
+#[inline(never)]
+fn entry_move<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    kind: Rules,
+    slot: L::Slot,
+    from: Zone,
+    controller: Option<Seat>,
+    face: FaceIx,
+) -> bool {
+    let prohibited = |state: &State<L>| enter_from_zone(state, t, kind, slot, from, controller);
+    if face == FaceIx::DOWN {
+        s.read_as_face_down(slot, prohibited)
+    } else {
+        prohibited(s)
+    }
 }
 
 #[cold]

@@ -144,6 +144,9 @@ impl Capability {
             found |= Capability::GrantsMana.bit();
         }
         for a in face.abilities.iter().chain(face.grants) {
+            if a.kind() == AbilityKind::Activated && a.cost().chosen_sacrifice().is_some() {
+                found |= Capability::ActivationSacrifice.bit();
+            }
             if a.chapter_numbers().is_some() {
                 found |= Capability::Saga.bit();
             }

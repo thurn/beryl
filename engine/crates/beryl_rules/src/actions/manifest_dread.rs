@@ -4,7 +4,7 @@
 
 use beryl_card::{Players, prompt};
 
-use super::manifest::manifest;
+use super::manifest::{allowed, manifest};
 use crate::bitboard::Bitboard;
 use crate::card::{Prompt, Purpose, Stop};
 use crate::game::Game;
@@ -22,7 +22,9 @@ use crate::{zones, zones::library};
 /// means 'Look at the top two cards of your library. Manifest one of them, then put the
 /// cards you looked at that were not manifested this way into your graveyard.'" With one
 /// card in the library, that one is manifested; with none, nothing happens. Returns the card
-/// chosen to manifest.
+/// chosen to manifest, if any.
+///
+/// [CR 608.2d]: https://yawgatog.com/resources/magic-rules/#R6082d
 pub fn manifest_dread<L: Layout>(
     game: &mut Game<'_, L>,
     resolution: &mut Resolution<'_, L>,
@@ -37,12 +39,19 @@ pub fn manifest_dread<L: Layout>(
         .count(2)
         .most(1)
         .places(prompt::Place::Battlefield, prompt::Place::Graveyard);
-    let chosen = choices::pick(game, resolution, player, top, prompt)?;
-    manifest(game, chosen, player)?;
-    let mut rest = top;
-    rest.remove(chosen);
+    // See CR 608.2d: "The player can’t choose an option that’s illegal or impossible".
+    // A prohibited entry leaves both looked-at cards eligible for the graveyard.
+    let legal = allowed(game, top, player)?;
+    let chosen = if legal.is_empty() {
+        None
+    } else {
+        let card = choices::pick(game, resolution, player, legal, prompt)?;
+        manifest(game, card, player)?;
+        Some(card)
+    };
+    let rest = top.filter(|slot| game.state.object(slot).zone() == Zone::Library);
     zones::move_all_by(game, player, rest, Zone::Graveyard, Reason::Effect)?;
-    Ok(Some(chosen))
+    Ok(chosen)
 }
 
 /// [`Effect::ManifestDread`](beryl_card::Effect::ManifestDread): "[Player] manifests dread"

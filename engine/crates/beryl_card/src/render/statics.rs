@@ -1,6 +1,6 @@
 //! Wording for static abilities and their conditions.
 
-use crate::{Ability, Amount, LayerSpec, Modification, Types, Zone, ZoneSet};
+use crate::{Ability, Amount, Condition, LayerSpec, Modification, Objects, Types, Zone, ZoneSet};
 
 use super::Ctx;
 use super::filters::Kind;
@@ -54,6 +54,19 @@ impl Ctx {
             (None, String::new())
         };
         match condition {
+            Some(
+                condition @ Condition::Compare(
+                    Amount::Count(Objects::InZoneOf {
+                        zone: Zone::Graveyard,
+                        ..
+                    }),
+                    _,
+                    Amount::Fixed(_),
+                ),
+            ) if ability.layer().is_some() => {
+                let condition = self.condition(condition);
+                vec![format!("{text} as long as {condition}")]
+            }
             Some(condition) => {
                 let condition = self.condition(condition);
                 let clause = if condition.starts_with("any player controls ") {

@@ -32,6 +32,33 @@ impl Opening {
         true
     }
 
+    /// Put enough qualifying cards in the controller's graveyard for a count threshold.
+    pub(super) fn graveyard_cards(
+        &mut self,
+        def: &CardDef,
+        filter: Filter,
+        count: u8,
+    ) -> Option<()> {
+        let eligible = |card: &CardDef| matches(filter, card, P0, Zone::Graveyard);
+        let graveyard = self.start.setup.players[P0.index()].graveyard;
+        let have = graveyard
+            .iter()
+            .filter_map(|name| CARDS.get(name))
+            .filter(|card| eligible(card))
+            .count();
+        let missing = usize::from(count).saturating_sub(have);
+        if missing != 0 {
+            let card = props::ALL
+                .iter()
+                .filter_map(|prop| CARDS.get(prop.card))
+                .find(|card| card.name != def.name && eligible(card))?;
+            let mut graveyard = graveyard.to_vec();
+            graveyard.resize(graveyard.len() + missing, card.name);
+            self.start.setup.players[P0.index()].graveyard = Vec::leak(graveyard);
+        }
+        Some(())
+    }
+
     /// Add one qualifying card for each count-at-least-one check of your graveyard.
     pub(super) fn dig_graveyard(&mut self, def: &CardDef, condition: &Condition) -> Option<()> {
         let checks = match condition {

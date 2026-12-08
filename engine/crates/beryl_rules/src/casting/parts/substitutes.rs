@@ -29,7 +29,7 @@ pub(super) fn substitute_options<L: Layout>(
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
     let entry = top(s);
     let cost = total_cost(s, t, entry, c)?;
-    let activation = ActivationPayment::of_entry(t, entry, cost);
+    let activation = ActivationPayment::of_entry(s, t, entry, cost);
     let paying_objects = step(c);
     let left = paying_objects.left;
     let delving = paying_objects.part == DELVE_PART;

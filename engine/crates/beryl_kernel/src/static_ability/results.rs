@@ -31,6 +31,9 @@ pub trait LayerResults {
     /// [CR 109.5]: https://yawgatog.com/resources/magic-rules/#R1095
     fn you(&self) -> Seat;
 
+    /// The cards in this permanent's controller's graveyard that pass the filter.
+    fn own_graveyard_cards(&self, filter: Filter) -> usize;
+
     /// The number of distinct card types in the named graveyards.
     fn graveyard_types(&self, scope: GraveyardScope) -> usize;
 }
@@ -50,6 +53,10 @@ impl LayerResults for NoResults {
 
     fn you(&self) -> Seat {
         unreachable!("the controller is known when the layer applies")
+    }
+
+    fn own_graveyard_cards(&self, _: Filter) -> usize {
+        unreachable!("graveyard cards are counted as the layer applies")
     }
 
     fn graveyard_types(&self, _: GraveyardScope) -> usize {

@@ -1,16 +1,47 @@
 //! Manifest (see [CR 701.40](https://yawgatog.com/resources/magic-rules/#R70140)). Turning a
 //! manifested permanent face up is a special action, in [`crate::objects::face_down`].
 //!
-//! Implements: CR 701.40a, CR 708.3, CR 708.5
+//! Implements: CR 701.40a, CR 701.40f, CR 708.3, CR 708.5
 
 use crate::bitboard::Bitboard;
 use crate::card::FaceIx;
 use crate::fixed::Full;
 use crate::game::Game;
 use crate::ids::Seat;
-use crate::layout::Layout;
+use crate::layout::{Layout, Queue};
 use crate::replacement::event::{self, Entry, Reason};
-use crate::state::Zone;
+use crate::state::{RuleKind, Zone};
+
+/// The cards that can enter face down under any source-zone restriction ([CR 701.40f]):
+/// "If an effect instructs a player to manifest a card and a rule or effect prohibits the
+/// face-down object from entering the battlefield, that card isn’t manifested."
+///
+/// [CR 701.40f]: https://yawgatog.com/resources/magic-rules/#R70140f
+pub(super) fn allowed<L: Layout>(
+    game: &mut Game<'_, L>,
+    cards: Bitboard<L::Slot>,
+    player: Seat,
+) -> Result<Bitboard<L::Slot>, Full> {
+    if game.table.rules_of(RuleKind::CantEnterFromZone).is_empty() {
+        return Ok(cards);
+    }
+
+    let mut allowed = Bitboard::EMPTY;
+    for &card in game.state.in_game_order(game.table, cards)?.iter() {
+        let from = game.state.object(card).zone();
+        if !crate::continuous::rule_change::prohibits_entry_move(
+            game.state,
+            game.table,
+            card,
+            from,
+            Some(player),
+            FaceIx::DOWN,
+        ) {
+            allowed.insert(card);
+        }
+    }
+    Ok(allowed)
+}
 
 /// Manifests the card in `card` for `player`, from whatever zone it is in
 /// ([CR 701.40a](https://yawgatog.com/resources/magic-rules/#R70140a)): "To manifest a card,

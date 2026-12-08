@@ -81,7 +81,7 @@ fn casting_keeps<L: Layout>(
         if let Some(other) = PermanentCost::of_entry(t, entry) {
             return other.payable(after, t, cost, paying);
         }
-        if let Some(payment) = ActivationPayment::of_entry(t, entry, cost) {
+        if let Some(payment) = ActivationPayment::of_entry(after, t, entry, cost) {
             return payment.payable(after, t, cost);
         }
         let spent = spent_by_entry(t, entry);
@@ -376,7 +376,7 @@ pub(super) fn take<L: Layout>(
     }
     // A mana ability of a permanent an outlet could sacrifice: its mana floats.
     mana::manual_pay(s, t, sink, c.player, ManaCost::NONE, option, paying)?;
-    if ActivationPayment::of_entry(t, top(s), cost).is_some() {
+    if ActivationPayment::of_entry(s, t, top(s), cost).is_some() {
         crate::continuous::layers::refresh(s, t, sink)?;
     }
     pay_again(s, t, sink, c)
@@ -477,7 +477,7 @@ fn activate<L: Layout>(
         s.ask(Pending::Casting(c));
         return Ok(());
     }
-    if activation_payment::has_rule(t) {
+    if activation_payment::needs_planner(t) {
         crate::continuous::layers::refresh(s, t, sink)?;
     }
     pay_again(s, t, sink, c)

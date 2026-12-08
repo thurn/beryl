@@ -210,6 +210,8 @@ fn activation_mana_payable<L: Layout, const TARGETS: bool>(
     let color_rule = activation_payment::has_rule(t)
         && s.object(slot).on_battlefield()
         && activation_payment::has_colored_symbols(cost);
+    let checks_remaining_costs = color_rule
+        || (t.can(Capability::ActivationSacrifice) && a.cost().chosen_sacrifice().is_some());
     let spent = spent_by_cost(slot, a);
     let paying = mana::Paying::activating(s, t, slot);
     let substitute = if a.cost().chooses() {
@@ -218,11 +220,14 @@ fn activation_mana_payable<L: Layout, const TARGETS: bool>(
         None
     };
     now.funds(s, t).is_some_and(|funds| {
-        let payment = color_rule.then(|| ActivationPayment {
-            source: s.object_ref(slot),
-            player,
-            exclude: spent,
-            needs_source: activation_payment::needs_source(a.cost()),
+        let payment = checks_remaining_costs.then(|| {
+            ActivationPayment::new(
+                s.object_ref(slot),
+                player,
+                spent,
+                a,
+                s.ability_words(slot, ability),
+            )
         });
         if let Some((_, action, chosen, most)) = substitute {
             let words = s.ability_words(slot, ability);

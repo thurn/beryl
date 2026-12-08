@@ -37,7 +37,6 @@ pub enum Unpayable {
 enum CostContext {
     Spell,
     Activation,
-    CyclingWithSacrifice,
 }
 
 /// Which printed cost parts the shared casting and activation steps can pay. Mana
@@ -58,6 +57,14 @@ fn supports(part: &CostPart, context: CostContext) -> bool {
             CostAction::Exile,
             Chosen {
                 zone: Zone::Graveyard,
+                measure: Measure::Count(_),
+                ..
+            },
+        )
+        | CostPart::Chosen(
+            CostAction::Sacrifice,
+            Chosen {
+                zone: Zone::Battlefield,
                 measure: Measure::Count(_),
                 ..
             },
@@ -103,14 +110,6 @@ fn supports(part: &CostPart, context: CostContext) -> bool {
                 ..
             },
         ) => context == CostContext::Spell,
-        CostPart::Chosen(
-            CostAction::Sacrifice,
-            Chosen {
-                zone: Zone::Battlefield,
-                measure: Measure::Count(_),
-                ..
-            },
-        ) => context != CostContext::Activation,
         CostPart::This(_) | CostPart::Chosen(..) | CostPart::OneOf(_) | CostPart::DiscardHand => {
             false
         }
@@ -141,24 +140,35 @@ fn ability(a: &Ability) -> Result<(), Unpayable> {
         return Err(Unpayable::ManaAbility);
     }
     let cost = a.cost();
-    // The chosen permanent and the card discarded for cycling are in different zones.
-    // No mana payment can spend the permanent before the sacrifice.
-    let context = if cost.mana.is_zero()
-        && matches!(
-            cost.parts(),
-            [
-                CostPart::Chosen(CostAction::Sacrifice, _),
-                CostPart::DISCARD
-            ]
-        )
-        && a.is_cycling()
+    if let Some(part) = cost
+        .parts()
+        .iter()
+        .find(|part| !supports(part, CostContext::Activation))
     {
-        CostContext::CyclingWithSacrifice
-    } else {
-        CostContext::Activation
-    };
-    if let Some(part) = cost.parts().iter().find(|part| !supports(part, context)) {
         return Err(Unpayable::Part(*part));
+    }
+    // The sacrifice follows mana payment. A second chosen part could spend the same
+    // permanent and needs joint planning before either part can be offered.
+    if a.cost().chosen_sacrifice().is_some()
+        && let Some(conflict) = a
+            .cost()
+            .parts()
+            .iter()
+            .find(|part| {
+                matches!(
+                    part,
+                    CostPart::Chosen(action, _) if *action != CostAction::Sacrifice
+                ) || matches!(part, CostPart::This(CostAction::Sacrifice))
+            })
+            .or_else(|| {
+                a.cost()
+                    .parts()
+                    .iter()
+                    .filter(|part| matches!(part, CostPart::Chosen(CostAction::Sacrifice, _)))
+                    .nth(1)
+            })
+    {
+        return Err(Unpayable::Part(*conflict));
     }
     // At most one part is paid rather than generic mana: the casting steps keep one count.
     let substitutes = |part: &&CostPart| matches!(part, CostPart::Chosen(_, chosen) if matches!(chosen.measure, Measure::ForGeneric(_)));
@@ -631,6 +641,8 @@ mod tests {
     fn a_table_holds_every_cost_the_engine_pays() {
         assert!(table("Paid").is_ok());
         assert!(table("Rite").is_ok());
+        assert!(table("Altar").is_ok());
+        assert!(table("Maker").is_ok());
         assert!(table("Filter Land").is_ok());
         assert!(table("Karoo").is_ok());
         assert!(table("Outlet").is_ok());
@@ -652,9 +664,6 @@ mod tests {
     #[test]
     fn a_table_refuses_a_cost_the_engine_cannot_pay() {
         let refused = |card, unpayable| Some(TableError::Cost { card, unpayable });
-        let sacrifice = Unpayable::Part(SACRIFICE_A_CREATURE);
-        assert_eq!(table("Altar").err(), refused("Altar", sacrifice));
-        assert_eq!(table("Maker").err(), refused("Altar", sacrifice));
         assert_eq!(
             table("Bloodletter").err(),
             refused(
@@ -699,6 +708,7 @@ mod tests {
             CostPart::discard(Filter::Any),
             CostPart::exile(3, Zone::Graveyard, Filter::Any),
             CostPart::return_to_hand(Filter::Unblocked),
+            SACRIFICE_A_CREATURE,
         ] {
             assert!(activation(&part) && spell(&part));
         }

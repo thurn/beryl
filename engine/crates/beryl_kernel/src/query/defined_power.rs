@@ -234,6 +234,25 @@ impl<L: Layout> State<L> {
         self.card_types_in_graveyard_scope(t, GraveyardScope::All, None)
     }
 
+    /// The cards of the given types in one player's graveyard. See [CR 111.6]: "A token isn't
+    /// a card". Like the distinct-type count, this uses the
+    /// cards' own type lines and abilities while the layers are being recomputed.
+    ///
+    /// [CR 111.6]: https://yawgatog.com/resources/magic-rules/#R1116
+    #[cold]
+    #[inline(never)]
+    pub fn graveyard_cards_of_types(&self, t: &GameTable, player: Seat, types: Types) -> usize {
+        self.graveyard(player)
+            .iter()
+            .filter(|&&slot| {
+                let object = self.object(slot);
+                !object.is_token()
+                    && !object.flags().has(Flag::Copy)
+                    && self.types_without_reach(t, slot).intersects(types)
+            })
+            .count()
+    }
+
     /// The number of card types among the cards in the named graveyards (see [CR 300.1]): "The card
     /// types are artifact, battle, conspiracy, creature, dungeon, enchantment, instant,
     /// kindred, land, phenomenon, plane, planeswalker, scheme, sorcery, and vanguard." Each type

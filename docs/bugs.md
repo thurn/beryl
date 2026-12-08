@@ -16,6 +16,19 @@ fixed in the same session. Newest first.
   for the sacrifice before it asks. Grist's scenario verifies that the ability
   returns to priority when only the opponent controls a creature.
 
+- **A permanent could enter face down from the library despite Grafdigger's
+  Cage.** The prohibition read the card's face-up characteristics before
+  manifest turned it face down. Entry now checks the face-down card before
+  applying enters replacements. The Abhorrent Oculus interaction also checks
+  that manifest dread moves both looked-at cards to the graveyard when neither
+  can enter.
+
+- **The card table refused abilities that cost a chosen sacrifice.** Activation
+  paid chosen parts before mana, which would remove a permanent that could
+  produce mana for the ability. The mana planner now pays mana first and
+  preserves a legal permanent to sacrifice afterward. The Elvish Reclaimer
+  scenario uses one of two lands to pay both its mana and its sacrifice.
+
 - **Replicate could offer payments the caster could not afford or omit payments
   they could afford.** The original mana cost and the replicate costs saturated
   when they shared a colored or hybrid symbol, and the cast stored its payment

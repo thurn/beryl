@@ -35,7 +35,7 @@ mod zone;
 pub(crate) use cast_limit::{CastProbe, prohibits_cast_at_x};
 pub(crate) use locks::{mana_locked, prohibitions, unprohibited};
 pub(crate) use player_targets::{filter_player_targets, player_targeting_blocked};
-pub(crate) use zone::{prohibits_cast_from_zone, prohibits_enter_from_zone};
+pub(crate) use zone::{prohibits_cast_from_zone, prohibits_enter_from_zone, prohibits_entry_move};
 
 /// Whether a rule change in force has `player` cast the spell `face` would be only when
 /// they could cast a sorcery, as a static ability "Each opponent can cast spells only any

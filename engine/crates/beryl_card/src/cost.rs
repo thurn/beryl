@@ -474,6 +474,20 @@ impl Cost {
         self.kinds & kinds::CHOSEN != 0
     }
 
+    /// The chosen permanent or permanents a sacrifice part takes.
+    pub fn chosen_sacrifice(&self) -> Option<&'static Chosen> {
+        if !self.chooses() {
+            return None;
+        }
+        self.parts.iter().find_map(|part| {
+            if let CostPart::Chosen(CostAction::Sacrifice, chosen) = part {
+                Some(chosen)
+            } else {
+                None
+            }
+        })
+    }
+
     /// Whether it has a payment of life, player counters or a choice of costs ([`CostPart::Life`],
     /// [`CostPart::OneOf`]): most costs have neither, so a caller may skip looking at the parts.
     #[inline]

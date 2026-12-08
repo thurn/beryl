@@ -1,6 +1,12 @@
 [
   {
     "oracle": "xmage",
+    "card": "Grafdigger's Cage",
+    "scenario": "Grafdigger's Cage puts both manifest dread cards into the graveyard",
+    "gap": "XMage asks which of two cards to manifest even when neither can enter. The exporter has no answer to this extra choice."
+  },
+  {
+    "oracle": "xmage",
     "card": "Panglacial Wurm",
     "scenario": "Six mana cannot cast the Wurm during the search",
     "gap": "XMage asks whether to cast a card from the library even when the player cannot pay for it. The exporter has no answer to this extra choice."

@@ -36,6 +36,7 @@ enum Recipe {
     },
     ActivateWithGraveyardTarget(u8, Filter),
     WithGraveyardTypes(u8),
+    WithGraveyardCards(Filter, u8),
     DigWithGraveyard(&'static Condition),
     Step(Seat, TurnStep),
     BeginTurnWithTappedSource,
@@ -598,7 +599,7 @@ fn rule_and_layer_recipes(ability: &Ability, place: Place, recipes: &mut Vec<Rec
                 .condition()
                 .into_iter()
                 .chain(ability.layer().and_then(|layer| layer.condition.as_ref()))
-                .filter_map(graveyard_types_recipe),
+                .filter_map(graveyard_recipe),
         );
     }
 }
@@ -623,7 +624,7 @@ fn small_hand(condition: &Condition) -> Option<u8> {
     }
 }
 
-fn graveyard_types_recipe(condition: &Condition) -> Option<Recipe> {
+fn graveyard_recipe(condition: &Condition) -> Option<Recipe> {
     match condition {
         Condition::Compare(
             Amount::CardTypesAmong(Objects::InZoneOf {
@@ -634,6 +635,15 @@ fn graveyard_types_recipe(condition: &Condition) -> Option<Recipe> {
             Comparison::AtLeast,
             Amount::Fixed(count),
         ) => Some(Recipe::WithGraveyardTypes(*count)),
+        Condition::Compare(
+            Amount::Count(Objects::InZoneOf {
+                zone: Zone::Graveyard,
+                players: Players::You,
+                filter,
+            }),
+            Comparison::AtLeast,
+            Amount::Fixed(count),
+        ) => Some(Recipe::WithGraveyardCards(*filter, *count)),
         _ => None,
     }
 }

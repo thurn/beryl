@@ -284,6 +284,15 @@ impl<L: Layout> LayerResults for SoFar<'_, '_, L> {
         self.by.you
     }
 
+    fn own_graveyard_cards(&self, filter: Filter) -> usize {
+        if let Filter::Types(types) = filter {
+            self.s.graveyard_cards_of_types(self.t, self.by.you, types)
+        } else {
+            self.s
+                .cards_in_graveyard_scope(GraveyardScope::Controller, Some(self.by.you))
+        }
+    }
+
     fn graveyard_types(&self, scope: GraveyardScope) -> usize {
         self.s
             .card_types_in_graveyard_scope(self.t, scope, Some(self.by.you))

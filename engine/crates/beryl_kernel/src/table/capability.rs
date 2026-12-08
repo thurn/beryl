@@ -397,6 +397,8 @@ pub enum Capability {
     ManaReplacementOrder,
     /// A mana change can affect a tap whose original product is one mana.
     ManaChangesOne,
+    /// An activated ability can require sacrificing a chosen permanent after mana payment.
+    ActivationSacrifice,
 }
 
 const _: () = assert!((Capability::ManaChangesOne as u32) < Capabilities::BITS);

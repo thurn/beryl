@@ -144,7 +144,7 @@ pub(super) fn inputs_read(condition: &Condition) -> Inputs {
         (compared(|n| matches!(n, Counted::Life(_))), Inputs::LIFE),
         (compared(|n| matches!(n, Counted::Hand)), Inputs::HAND),
         (
-            compared(|n| matches!(n, Counted::GraveyardTypes(_))),
+            compared(|n| matches!(n, Counted::GraveyardCards(_) | Counted::GraveyardTypes(_))),
             Inputs::GRAVEYARDS,
         ),
         (
@@ -257,6 +257,7 @@ pub fn reads_results(condition: &Condition) -> bool {
                 Some(
                     Counted::Permanents(_)
                         | Counted::Hand
+                        | Counted::GraveyardCards(_)
                         | Counted::GraveyardTypes(_)
                         | Counted::Life(_)
                 )
@@ -304,6 +305,7 @@ enum Counted {
     /// opponent's).
     Life(Players),
     Hand,
+    GraveyardCards(Filter),
     GraveyardTypes(GraveyardScope),
 }
 
@@ -321,6 +323,11 @@ fn counted(amount: &Amount) -> Option<Counted> {
             players: Players::You,
             filter: Filter::Any,
         }) => Some(Counted::Hand),
+        Amount::Count(Objects::InZoneOf {
+            zone: Zone::Graveyard,
+            players: Players::You,
+            filter: filter @ (Filter::Any | Filter::Types(_)),
+        }) => Some(Counted::GraveyardCards(*filter)),
         Amount::Life(players @ (Players::You | Players::EachOpponent)) => {
             Some(Counted::Life(*players))
         }
@@ -375,6 +382,9 @@ pub fn holds<L: Layout>(
             s.counters_of(s.battlefield()[at], kind).to_i64()
         }
         Some(Counted::Hand) => i64::from(results.own_hand()),
+        Some(Counted::GraveyardCards(filter)) => {
+            i64::try_from(results.own_graveyard_cards(filter)).unwrap_or(i64::MAX)
+        }
         Some(Counted::GraveyardTypes(scope)) => {
             i64::try_from(results.graveyard_types(scope)).expect("card types fit in i64")
         }
