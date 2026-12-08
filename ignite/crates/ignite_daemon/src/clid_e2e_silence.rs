@@ -214,7 +214,9 @@ fn cli_e2e_a_turn_that_reported_success_stays_idle_after_its_verb_ends_and_is_re
     rig.wait_turn(&session, 1);
     assert_eq!(rig.ends(), [TurnEnd::Interrupted]);
     let releases = rig.releases();
-    assert!(matches!(releases.as_slice(), [(ReleaseCause::TakenBack, note)]
-        if note.contains("reported success")));
+    assert!(
+        matches!(releases.as_slice(), [(ReleaseCause::TakenBack, note)]
+        if note.contains("reported success"))
+    );
     assert_eq!(rig.invocations(), 1);
 }
