@@ -206,6 +206,7 @@ fn unknown_outcome(req: &Request, cut: &Cut) -> Reply {
 pub struct SocketDaemon {
     pub socket: String,
     pub started: Instant,
+    pub cloud: bool,
 }
 
 impl Daemon for SocketDaemon {
@@ -214,7 +215,11 @@ impl Daemon for SocketDaemon {
         req: &Request,
         progress: Option<&mut dyn FnMut(&str)>,
     ) -> Result<Reply, Cut> {
-        ignite_daemon::server::exchange(&self.socket, req, progress)
+        if self.cloud {
+            ignite_daemon::server::exchange_cloud(&self.socket, req, progress)
+        } else {
+            ignite_daemon::server::exchange(&self.socket, req, progress)
+        }
     }
 
     fn pause(&mut self, pause: Duration) {

@@ -6,9 +6,9 @@
 //! From then on the ticket commands in the container read through the cloud listener (see
 //! `ticket::http::Hub::cloud`), and every verb that goes to a daemon goes to one this command
 //! starts inside its own process ([`send`]): the container has no login service and no daemon
-//! of its own. That daemon serves its socket for as long as the command runs, so the compiler
-//! wrapper of the builds it starts can still reach it, and it ends with the command. A second
-//! command while the first runs sends its verb to the first's daemon.
+//! of its own. A second command while the first runs sends its verb to the first's daemon.
+//! The owner waits for all admitted requests to reply before it exits, so the compiler wrapper
+//! can still reach the daemon after the owner's own verb ends.
 
 use std::path::PathBuf;
 
@@ -18,8 +18,7 @@ use ignite_core::protocol::cloud::{CloudProvider, CloudSessionFile};
 use ignite_daemon::cloud::{CloudDir, exchange};
 use ignite_os::ipc::Ipc as _;
 
-/// How long a verb sent to the session's daemon is waited for: the work token's longest life.
-/// The daemon ends with the command, so the command waits for its verb to end.
+/// How long a command waits for its verb: the work token's longest life.
 const CLOUD_WAIT_S: u32 = 24 * 60 * 60;
 
 /// The cloud session saved in this container, or `None` outside a cloud session. A saved file
@@ -127,10 +126,10 @@ fn stdout_is_pipe() -> bool {
 }
 
 /// Sends `request` to the session's daemon: the one another command in the container serves,
-/// or else one started in this process for as long as the verb runs. The request is sent as
-/// the session, except for a verb in [`crate::client::UNRECORDED_VERBS`], which names the
-/// session in its arguments so that it never replaces a running command's record, and waits for
-/// the verb to end.
+/// or else one started in this process that serves any admitted requests before it exits.
+/// The call waits for the verb to end. It uses the saved session ID except for verbs in
+/// [`crate::client::UNRECORDED_VERBS`], which take the ID as an argument so they never replace
+/// the session's running command record.
 pub fn send(
     session: &CloudSessionFile,
     mut request: Request,
@@ -153,16 +152,6 @@ pub fn send(
             );
         }
     };
-    if let Some(listener) = listener {
-        let daemon = match start_daemon(session, &request.cwd) {
-            Ok(daemon) => daemon,
-            Err(error) => return failed(&error),
-        };
-        let server = daemon.server.clone();
-        std::thread::spawn(move || {
-            ignite_daemon::server::serve_listener(&server, listener.as_ref())
-        });
-    }
     match SessionId::new(session.tokens.session.as_str()) {
         Ok(_) if crate::client::UNRECORDED_VERBS.contains(&request.verb.as_str()) => {
             request.session = None;
@@ -171,17 +160,23 @@ pub fn send(
         Err(error) => return Reply::text(Exit::Usage, format!("failed   {error}")),
     }
     request.wait_s = CLOUD_WAIT_S;
-    if !json && let Some(notice) = wake_notice(&request.verb, provider) {
-        use std::io::Write as _;
-        let mut out = std::io::stdout().lock();
-        let _ = writeln!(out, "{notice}");
-        let _ = out.flush();
-    }
-    if show_steps {
-        crate::client::send_showing_steps(&request)
-    } else {
-        crate::client::send(&request)
-    }
+    let command = || {
+        if !json && let Some(notice) = wake_notice(&request.verb, provider) {
+            use std::io::Write as _;
+            let mut out = std::io::stdout().lock();
+            let _ = writeln!(out, "{notice}");
+            let _ = out.flush();
+        }
+        crate::client::send_cloud(&request, show_steps)
+    };
+    let Some(listener) = listener else {
+        return command();
+    };
+    let daemon = match start_daemon(session, &request.cwd) {
+        Ok(daemon) => daemon,
+        Err(error) => return failed(&error),
+    };
+    ignite_daemon::server::serve_cloud(daemon.server, &socket.to_string_lossy(), listener, command)
 }
 
 /// The session's daemon for the checkout that holds `cwd`.

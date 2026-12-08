@@ -26,6 +26,10 @@ use ignite_os::ipc::{Ipc, Listener, Stream};
 
 use super::{CallerProbe, Server};
 
+pub(super) mod cloud;
+use cloud::CloudRequests;
+pub use cloud::{exchange_cloud, serve_cloud};
+
 /// The daemon's socket: `daemon.sock` in the machine's Ignite home (`$IGNITE_HOME`, or
 /// `~/.config/ignite`).
 pub fn default_socket() -> PathBuf {
@@ -207,8 +211,19 @@ pub fn serve_listener(server: &Arc<Server>, listener: &dyn Listener) -> std::io:
 /// [`serve_listener`] for a daemon that may still be starting: each request waits for
 /// `starting` to be ready (see [`Starting`]).
 pub fn serve_starting(starting: &Arc<Starting>, listener: &dyn Listener) -> std::io::Result<()> {
+    serve_connections(starting, listener, None)
+}
+
+fn serve_connections(
+    starting: &Arc<Starting>,
+    listener: &dyn Listener,
+    cloud: Option<&Arc<CloudRequests>>,
+) -> std::io::Result<()> {
     let mut pause = Duration::from_millis(50);
     loop {
+        if cloud.is_some_and(|cloud| cloud.closed()) {
+            return Ok(());
+        }
         let stream = match listener.accept() {
             Ok(stream) => stream,
             Err(error) => {
@@ -219,10 +234,20 @@ pub fn serve_starting(starting: &Arc<Starting>, listener: &dyn Listener) -> std:
             }
         };
         pause = Duration::from_millis(50);
+        let active = match cloud {
+            Some(cloud) => match cloud.admit() {
+                Some(active) => Some(active),
+                None => return Ok(()),
+            },
+            None => None,
+        };
         let starting = starting.clone();
         let spawned = std::thread::Builder::new()
             .name("ignite-connection".to_owned())
-            .spawn(move || answer(&starting, stream));
+            .spawn(move || {
+                answer(&starting, stream, active.is_some());
+                drop(active);
+            });
         if let Err(error) = spawned {
             eprintln!("ignite: cannot start a thread for a connection: {error}");
         }
@@ -232,11 +257,25 @@ pub fn serve_starting(starting: &Arc<Starting>, listener: &dyn Listener) -> std:
 /// Reads one request line from `stream` and writes the reply line, with the lines before it
 /// that the client asked for. While the daemon is starting, the request waits for it (see
 /// [`Starting`]).
-fn answer(starting: &Starting, mut stream: Box<dyn Stream>) {
+fn answer(starting: &Starting, mut stream: Box<dyn Stream>, cloud: bool) {
     let _ = stream.set_read_timeout(Some(REQUEST_TIMEOUT));
     let mut line = String::new();
-    if BufReader::new(&mut stream).read_line(&mut line).is_err() {
+    let mut reader = BufReader::new(&mut stream);
+    if reader.read_line(&mut line).unwrap_or(0) == 0 {
         return;
+    }
+    if cloud && line == cloud::ADMISSION {
+        if reader
+            .get_mut()
+            .write_all(cloud::ADMISSION.as_bytes())
+            .is_err()
+        {
+            return;
+        }
+        line.clear();
+        if reader.read_line(&mut line).unwrap_or(0) == 0 {
+            return;
+        }
     }
     let _ = stream.set_read_timeout(None);
     let caller: Option<CallerProbe> = stream.closed_probe().map(Arc::from);
@@ -394,12 +433,23 @@ pub fn exchange(
     req: &Request,
     progress: Option<&mut dyn FnMut(&str)>,
 ) -> Result<Reply, Cut> {
-    let unsent = |error| Cut {
+    let stream = ignite_os::Native.connect(socket).map_err(unsent)?;
+    exchange_on(stream, req, progress)
+}
+
+fn unsent(error: std::io::Error) -> Cut {
+    Cut {
         sent: false,
         handle: None,
         error,
-    };
-    let mut stream = ignite_os::Native.connect(socket).map_err(unsent)?;
+    }
+}
+
+fn exchange_on(
+    mut stream: Box<dyn Stream>,
+    req: &Request,
+    progress: Option<&mut dyn FnMut(&str)>,
+) -> Result<Reply, Cut> {
     let mut value = serde_json::to_value(req)
         .map_err(std::io::Error::other)
         .map_err(unsent)?;

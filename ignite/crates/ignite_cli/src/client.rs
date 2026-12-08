@@ -84,7 +84,7 @@ pub fn request(verb: &str, raw: &[String], cwd: PathBuf, session: Option<Session
 /// across a restart of the daemon (see [`crate::reattach`]). A daemon that cannot be reached is
 /// a configuration error.
 pub fn send(request: &Request) -> Reply {
-    deliver(request, None).unwrap_or_else(|(socket, cut)| unreachable_daemon(&socket, &cut))
+    send_mode(request, false, false)
 }
 
 /// The verbs whose client prints each step as it starts, before the reply.
@@ -94,6 +94,15 @@ pub const SHOWS_STEPS: &[&str] = &["land"];
 /// Once a line cannot be written (the reader of a pipe has gone), no more are printed, and the
 /// reply is still awaited.
 pub fn send_showing_steps(request: &Request) -> Reply {
+    send_mode(request, true, false)
+}
+
+/// Sends a cloud command using the socket's admission handshake.
+pub fn send_cloud(request: &Request, show_steps: bool) -> Reply {
+    send_mode(request, show_steps, true)
+}
+
+fn send_mode(request: &Request, show_steps: bool, cloud: bool) -> Reply {
     use std::io::Write as _;
     let mut open = true;
     let mut show = |text: &str| {
@@ -104,22 +113,15 @@ pub fn send_showing_steps(request: &Request) -> Reply {
                 .is_ok();
         }
     };
-    deliver(request, Some(&mut show))
-        .unwrap_or_else(|(socket, cut)| unreachable_daemon(&socket, &cut))
-}
-
-/// Sends `request` to the machine's daemon through [`crate::reattach::send`]. `Err` names the
-/// socket and the failure to reach a daemon.
-fn deliver(
-    request: &Request,
-    progress: Option<&mut dyn FnMut(&str)>,
-) -> Result<Reply, (PathBuf, Cut)> {
+    let progress = show_steps.then_some(&mut show as &mut dyn FnMut(&str));
     let socket = ignite_daemon::server::default_socket();
     let mut daemon = SocketDaemon {
         socket: socket.to_string_lossy().into_owned(),
         started: Instant::now(),
+        cloud,
     };
-    crate::reattach::send(&mut daemon, request, progress).map_err(|cut| (socket, cut))
+    crate::reattach::send(&mut daemon, request, progress)
+        .unwrap_or_else(|cut| unreachable_daemon(&socket, &cut))
 }
 
 fn unreachable_daemon(socket: &std::path::Path, cut: &Cut) -> Reply {
