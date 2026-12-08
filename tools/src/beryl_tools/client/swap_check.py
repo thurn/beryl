@@ -109,6 +109,9 @@ def stub_filename(name: str) -> str:
 
 def build_host() -> HostBuild:
     """Builds `beryl_desktop` with `test-hooks` and locates the executable and C test stubs."""
+    # Cargo's top-level executable is shared by both feature sets. Keep this host in its
+    # own target directory so a regular build cannot replace it before the swap runs.
+    target_dir = paths.WORKSPACE / "target" / "native-swap-host"
     command = [
         "cargo",
         "build",
@@ -117,6 +120,8 @@ def build_host() -> HostBuild:
         "--features",
         "test-hooks",
         "--locked",
+        "--target-dir",
+        str(target_dir),
         "--message-format",
         "json-render-diagnostics",
     ]
