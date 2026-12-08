@@ -294,7 +294,7 @@ impl Round<'_> {
                 other => Some(other),
             }
         } else {
-            candidate::ends_checks(self.ctx, self.tip, &self.verifier.superseded_since).map(Ok)
+            candidate::ends_checks(self.ctx, self.tip, &self.verifier.replacement_grace).map(Ok)
         };
         let mut state = lock(&self.ended);
         if state.is_none() {

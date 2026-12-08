@@ -446,9 +446,8 @@ pub struct TipVerifier {
     /// The round running its own checks at a candidate before `master` moves, saved so the tip
     /// loop gives it a bounded grace window when a newer candidate appears (see `round::checking`).
     checking: Option<state::RoundAt>,
-    /// When this checking round first saw a newer hub candidate replace its target, used by
-    /// `candidate::ends_checks` to enforce [`CHECKING_GRACE_S`].
-    superseded_since: std::sync::Mutex<Option<Timestamp>>,
+    /// The grace deadline for the replacement this round saw at a family or batch boundary.
+    replacement_grace: std::sync::Mutex<Option<candidate::ReplacementGrace>>,
     /// The check states last read from the hub for each family of a settled tip's failures,
     /// with when they were read. [`TipVerifier::due`] runs on every turn of the tip loop, and
     /// a family such as client-interface has about 28,000 checks, so they are read again only
@@ -523,7 +522,7 @@ impl TipVerifier {
             settled: None,
             failed: None,
             checking: None,
-            superseded_since: std::sync::Mutex::new(None),
+            replacement_grace: std::sync::Mutex::new(None),
             check_states: std::sync::Mutex::default(),
             retry_for_stall: None,
             fleet_version: None,

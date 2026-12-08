@@ -3,6 +3,8 @@
 
 use std::sync::{Mutex, PoisonError};
 
+use serde::{Deserialize, Serialize};
+
 use ignite_core::ids::Commit;
 use ignite_core::protocol::emergency::EmergencyScope;
 use ignite_core::time::Timestamp;
@@ -93,21 +95,38 @@ fn is_revert(ctx: &Context, commit: &Commit) -> bool {
     })
 }
 
+/// The grace deadline for a particular replacement of a checking round's target.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct ReplacementGrace {
+    pub by: Commit,
+    pub deadline: Timestamp,
+}
+
 /// Whether a checking round whose target has been replaced by `by` should stop: either `by` is
 /// a revert, upkeep has frozen landings until `master` catches up, or the round has been
-/// replaced for at least [`CHECKING_GRACE_S`]. Records the first time a replacement was seen
-/// in `since`.
+/// replaced for at least [`CHECKING_GRACE_S`]. A newly observed replacement gets its own
+/// deadline.
 pub(super) fn checking_superseded(
     ctx: &Context,
     by: &Commit,
-    since: &mut Option<Timestamp>,
+    grace: &mut Option<ReplacementGrace>,
 ) -> bool {
     if is_revert(ctx, by) {
         return true;
     }
     let now = ctx.clock.now();
-    let first = *since.get_or_insert(now);
-    now.seconds_since(first) >= CHECKING_GRACE_S
+    let deadline = match grace {
+        Some(grace) if grace.by == *by => grace.deadline,
+        _ => {
+            let deadline = now.plus_seconds(CHECKING_GRACE_S);
+            *grace = Some(ReplacementGrace {
+                by: by.clone(),
+                deadline,
+            });
+            deadline
+        }
+    };
+    now >= deadline
         || ctx.hub.emergency_in_force().is_ok_and(|emergency| {
             emergency.is_some_and(|emergency| {
                 emergency.scope == EmergencyScope::Landings
@@ -138,16 +157,14 @@ pub(super) fn checking_superseded(
 pub(super) fn ends_checks(
     ctx: &Context,
     tip: &Commit,
-    superseded_since: &Mutex<Option<Timestamp>>,
+    grace: &Mutex<Option<ReplacementGrace>>,
 ) -> Option<Commit> {
-    let mut since = superseded_since
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner);
+    let mut grace = grace.lock().unwrap_or_else(PoisonError::into_inner);
     let Some(by) = replacement(ctx, tip) else {
-        *since = None;
+        *grace = None;
         return None;
     };
-    if super::round::master_reached(ctx, tip).is_some() || checking_superseded(ctx, &by, &mut since)
+    if super::round::master_reached(ctx, tip).is_some() || checking_superseded(ctx, &by, &mut grace)
     {
         return Some(by);
     }

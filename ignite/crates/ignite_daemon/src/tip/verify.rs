@@ -46,7 +46,7 @@ impl TipVerifier {
         self.failed = None;
         self.checking = None;
         *self
-            .superseded_since
+            .replacement_grace
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         self.retry_for_stall = None;
@@ -71,7 +71,7 @@ impl TipVerifier {
             self.verify_round(&metered, &last, tip, &scope, &mut tally, failed_descendant);
         self.checking = None;
         *self
-            .superseded_since
+            .replacement_grace
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         self.save(ctx);
@@ -147,7 +147,7 @@ impl TipVerifier {
             Self::fill_from_cache(ctx, &checks, &mut verdicts)?;
             tally.cached = tally.cached.saturating_add(count(verdicts.len() - before));
             require_running()?;
-            if let Some(by) = candidate::ends_checks(ctx, tip, &self.superseded_since) {
+            if let Some(by) = candidate::ends_checks(ctx, tip, &self.replacement_grace) {
                 return Ok(TipOutcome::Superseded { by });
             }
             if let Some(by) = replaced_fallback()? {
@@ -233,7 +233,7 @@ impl TipVerifier {
             // A native verifier may have finished its checks while we listed the other families.
             Self::fill_from_cache(ctx, builds, &mut verdicts)?;
             require_running()?;
-            if let Some(by) = candidate::ends_checks(ctx, tip, &self.superseded_since) {
+            if let Some(by) = candidate::ends_checks(ctx, tip, &self.replacement_grace) {
                 return Ok(TipOutcome::Superseded { by });
             }
             if green::advance_if_ready(ctx, tip, builds, unlisted_builds, &verdicts) {
@@ -264,7 +264,7 @@ impl TipVerifier {
                             .is_some_and(|run| run.outcome == Outcome::Fail)
                 })
         };
-        if let Some(by) = candidate::ends_checks(ctx, tip, &self.superseded_since) {
+        if let Some(by) = candidate::ends_checks(ctx, tip, &self.replacement_grace) {
             return Ok(TipOutcome::Superseded { by });
         }
         // A failure that already has an open regression ticket does not stop the round from

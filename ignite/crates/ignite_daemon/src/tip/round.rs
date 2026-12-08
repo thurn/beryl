@@ -26,8 +26,9 @@
 //!   that has recorded its failed verdict finishes its culprit search whatever newer tip
 //!   appears, and stops only when `master` passes its target or all failed keys pass, so
 //!   ordinary verification can resume. A round still running its own checks before `master`
-//!   moves gets a bounded grace window when a newer candidate appears, and yields immediately
-//!   when `master` reaches its target, a revert replaces it, or upkeep has frozen landings.
+//!   moves gets a bounded grace window when a newer candidate appears. The loop keeps its
+//!   deadline in the round's verb directory so adoption keeps the same grace. The round yields
+//!   immediately when `master` reaches its target, a revert replaces it, or upkeep has frozen landings.
 //!
 //! A round whose verb process dies is not run again: its handle ends `incomplete`, and the next
 //! turn of the loop starts a new round when the tip still needs one.
@@ -41,10 +42,10 @@ use serde::{Deserialize, Serialize};
 use ignite_core::ids::{Commit, Handle, Seq};
 use ignite_core::protocol::Class;
 use ignite_core::protocol::client::{Exit, Reply, Request};
-use ignite_core::time::Timestamp;
 use ignite_core::tipround::TipActivity;
 use ignite_core::traits::{Error, Result};
 
+use super::candidate::ReplacementGrace;
 use super::{TipOutcome, TipVerifier, TipWork, candidate, families};
 use crate::handles::Waited;
 use crate::server::{Context, Server, Verb, error_reply};
@@ -274,18 +275,33 @@ impl TipLoop {
     ) -> Result<(Commit, TipOutcome)> {
         let handles = self.server.handles();
         let mut interrupted = None;
-        let mut superseded_since = None;
+        let grace_file = self
+            .server
+            .verb_folder(handle)
+            .map(|folder| folder.join("replacement-grace.json"));
+        let mut grace = grace_file.as_deref().and_then(load_grace);
         let reply = loop {
             match handles.wait_for(handle, wait, None) {
                 Waited::Running(_) => {
                     wait = self.poll_every;
                     if interrupted.is_none()
                         && let Some(tip) = target
-                        && let Some(outcome) =
-                            self.interruption(ctx, tip, handle, &mut superseded_since)
-                        && self.server.stop_internal(handle)
                     {
-                        interrupted = Some((tip.clone(), outcome));
+                        let previous = grace.clone();
+                        let outcome = self.interruption(ctx, tip, handle, &mut grace);
+                        if grace != previous
+                            && let Some(path) = &grace_file
+                            && let Err(error) = save_grace(path, grace.as_ref())
+                        {
+                            eprintln!(
+                                "ignite: cannot save the replacement grace of {handle}: {error}"
+                            );
+                        }
+                        if let Some(outcome) = outcome
+                            && self.server.stop_internal(handle)
+                        {
+                            interrupted = Some((tip.clone(), outcome));
+                        }
                     }
                 }
                 Waited::Done(reply) | Waited::Interrupted(reply) => break reply,
@@ -335,23 +351,26 @@ impl TipLoop {
         ctx: &Context,
         tip: &Commit,
         handle: &Handle,
-        superseded_since: &mut Option<Timestamp>,
+        grace: &mut Option<ReplacementGrace>,
     ) -> Option<TipOutcome> {
         let verifier = self.verb.verifier();
-        if let Some(by) = self.superseding_tip(ctx, tip) {
-            let is_checking = checking(&verifier, tip, handle);
-            let grace_done =
-                is_checking && candidate::checking_superseded(ctx, &by, superseded_since);
-            if !is_checking {
-                *superseded_since = None;
+        match self.superseding_tip(ctx, tip) {
+            Ok(Some(by)) => {
+                let is_searching = searching(&verifier, tip, handle);
+                let is_checking = !is_searching && checking(&verifier, tip, handle);
+                let grace_done = is_checking && candidate::checking_superseded(ctx, &by, grace);
+                if !is_checking {
+                    *grace = None;
+                }
+                if master_reached(ctx, tip).is_some()
+                    || (!is_searching && (!is_checking || grace_done))
+                {
+                    return Some(TipOutcome::Superseded { by });
+                }
             }
-            if master_reached(ctx, tip).is_some()
-                || (!searching(&verifier, tip, handle) && (!is_checking || grace_done))
-            {
-                return Some(TipOutcome::Superseded { by });
-            }
-        } else {
-            *superseded_since = None;
+            Ok(None) => *grace = None,
+            // A failed hub read does not tell us whether this replacement is still selected.
+            Err(_) => {}
         }
         verifier
             .failure_recovered(ctx, tip, Some(handle))
@@ -360,25 +379,38 @@ impl TipLoop {
 
     /// A round can spend hours waiting for checks or searching for a culprit. A running
     /// loop can select the successor itself once the hub lets the candidate advance.
-    fn superseding_tip(&self, ctx: &Context, target: &Commit) -> Option<Commit> {
+    fn superseding_tip(&self, ctx: &Context, target: &Commit) -> Result<Option<Commit>> {
         if let Some(master) = master_reached(ctx, target) {
-            return (master != *target).then_some(master);
+            return Ok((master != *target).then_some(master));
         }
-        let selected = ctx.hub.tip_candidate().ok()??;
+        let Some(selected) = ctx.hub.tip_candidate()? else {
+            return Ok(None);
+        };
         if selected.commit != *target {
-            return Some(selected.commit);
+            return Ok(Some(selected.commit));
         }
         if !selected.retry_on_new_tip && selected.failed_descendant().is_none() {
-            return None;
+            return Ok(None);
         }
-        self.verb
+        Ok(self
+            .verb
             .verifier()
-            .next_candidate(ctx)
-            .ok()
-            .flatten()
+            .next_candidate(ctx)?
             .map(|selected| selected.commit)
-            .filter(|tip| tip != target)
+            .filter(|tip| tip != target))
     }
+}
+
+fn load_grace(path: &Path) -> Option<ReplacementGrace> {
+    let bytes = std::fs::read(path).ok()?;
+    serde_json::from_slice(&bytes).ok().flatten()
+}
+
+fn save_grace(path: &Path, grace: Option<&ReplacementGrace>) -> std::io::Result<()> {
+    let bytes = serde_json::to_vec(&grace)?;
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, bytes)?;
+    std::fs::rename(tmp, path)
 }
 
 /// `master` when it has reached `target` or moved past it.

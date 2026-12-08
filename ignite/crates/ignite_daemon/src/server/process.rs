@@ -572,6 +572,14 @@ impl Server {
         Some((handle, request))
     }
 
+    /// Where an internal verb's state can survive a daemon restart.
+    pub(crate) fn verb_folder(&self, handle: &Handle) -> Option<PathBuf> {
+        Some(crate::verbproc::folder(
+            &self.processes.as_ref()?.home,
+            handle,
+        ))
+    }
+
     /// The watchdog's persisted progress, including for a verb adopted across a restart.
     pub(crate) fn verb_last_progress(
         &self,
