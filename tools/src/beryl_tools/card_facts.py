@@ -3,11 +3,9 @@ from the description `beryl_scenario dump` gives of each card a scenario names (
 `cards`): its faces' abilities with their costs, the mana they make, casting options and what
 resolving them does.
 
-Where Beryl's questions and an oracle's differ, the difference follows from what a card does, not
-from which card it is: a loyalty ability's text in XMage starts with its loyalty change, a land
-with one mana ability taps by that ability's text, a spell that scries asks the cards for the
-bottom as one target list. Each rule below says what difference it encodes. No rule names a
-card.
+Each exporter derives how its oracle asks for choices from the card's description.
+XMage, for example, names a loyalty ability by its loyalty change and asks for all the
+cards a scry sends to the bottom in one target list.
 """
 
 from __future__ import annotations
@@ -624,16 +622,6 @@ class Cards:
         take = None if dig is None or dig.get("top") else dig.get("take")
         return take if isinstance(take, int) and take > 0 else None
 
-    def conditionally_takes(self, card: str) -> bool:
-        """Whether a dig takes a number decided during resolution, then bottoms the rest."""
-        dig = self.instruction(card, "Dig")
-        return (
-            dig is not None
-            and not dig.get("top")
-            and dig.get("rest") == "Any"
-            and isinstance(dig.get("take"), dict)
-        )
-
     def flips_a_coin_each_turn(self, card: str) -> bool:
         """Whether `card` has a triggered ability at a step of each turn that flips a coin."""
         return any(
@@ -787,11 +775,11 @@ def keyword_cost(ability: Json, cost: Json, parts: list[Json]) -> str | None:
         # CR 702.87a: "Level up [cost]" means "[Cost]: Put a level counter on this permanent.
         # Activate only as a sorcery."
         return f"Level up {cost.get('mana', '')}"
-    if ability.get("cycling"):
-        return "Cycling"
     actions = [p["action"] for p in parts]
     instructions = cast(list[Json], ability.get("instructions", []))
-    if actions == ["Discard"] and parts[0].get("of") == "This":
+    if ability.get("cycling") or (
+        actions == ["Discard"] and parts[0].get("of") == "This"
+    ):
         # CR 702.29a: "Cycling [cost]" means "[Cost], Discard this card: Draw a card."
         draws = [i["kind"] for i in instructions] == ["Draw"]
         return "Cycling" if draws and instructions[0].get("count") == 1 else None

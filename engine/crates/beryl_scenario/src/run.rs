@@ -587,6 +587,20 @@ impl<L: Layout> Runner<L> {
         (flips, taps, mana)
     }
 
+    fn creature_counts(&self, step: &Step<L>) -> [u8; 2] {
+        let mut creatures = [0u8; 2];
+        if let Step::Decide(_) = step {
+            for &slot in self.s.battlefield() {
+                if self.s.derived(slot).types.contains(Types::CREATURE) {
+                    let count = &mut creatures[self.s.controller(slot).index()];
+                    let mult = u8::try_from(self.s.multiplicity(slot)).unwrap_or(u8::MAX);
+                    *count = count.saturating_add(mult);
+                }
+            }
+        }
+        creatures
+    }
+
     /// The position an action begins from, for [`trace`]. It takes the coin flips, taps and
     /// mana since the last position from the recorded events.
     fn describe_position(&mut self, step: &Step<L>) -> Position {
@@ -644,21 +658,11 @@ impl<L: Layout> Runner<L> {
             .filter(|&&slot| self.s.object(slot).face() == FaceIx::DOWN && self.s.morphed(slot))
             .map(|&slot| self.name(slot))
             .collect();
-        let mut creatures = [0u8; 2];
-        if let Step::Decide(_) = step {
-            for &slot in self.s.battlefield() {
-                if self.s.derived(slot).types.contains(Types::CREATURE) {
-                    let count = &mut creatures[self.s.controller(slot).index()];
-                    let mult = u8::try_from(self.s.multiplicity(slot)).unwrap_or(u8::MAX);
-                    *count = count.saturating_add(mult);
-                }
-            }
-        }
         Position {
             subgame_depth: self.s.subgame_depth(),
             damage_choice: self.damage_choice(step),
             forced: std::mem::take(&mut self.forced),
-            creatures,
+            creatures: self.creature_counts(step),
             flashback,
             face_down,
             morphed,
@@ -672,13 +676,7 @@ impl<L: Layout> Runner<L> {
             take_by_type_limit: prompt
                 .filter(|p| p.purpose == Purpose::TakeByType)
                 .map(|p| u8::try_from(p.most).unwrap_or(u8::MAX)),
-            hand_picks_remaining: prompt
-                .filter(|p| {
-                    p.purpose == Purpose::Arrange
-                        && p.part == beryl_engine::card::Part::First
-                        && p.places[0] == beryl_card::prompt::Place::Hand
-                })
-                .map(|p| p.most),
+            hand_picks_remaining: prompt.and_then(answer::hand_picks_remaining),
             surveil_look,
             mode_max: prompt
                 .filter(|p| p.purpose == Purpose::Modes)

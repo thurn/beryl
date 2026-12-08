@@ -6,6 +6,13 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A card with cycling that sacrifices a land could not be used in a game.**
+  The card table rejected the chosen sacrifice even though the activation
+  payment steps could pay it before discarding the card. The table now admits a
+  mana-free cycling cost with one chosen sacrifice. The rules test
+  `non_mana_cycling_requires_and_sacrifices_a_land_its_player_controls` builds
+  the table and verifies that only the cycling player's lands can pay.
+
 - **The interpreter offered optional discard with an empty hand.** It asked
   whether to discard before checking which cards the player could choose. An
   optional single-card discard now opens the chooser with a way to decline, and

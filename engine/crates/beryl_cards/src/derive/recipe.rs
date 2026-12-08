@@ -447,24 +447,7 @@ fn recipes(def: &'static CardDef, place: Place) -> Vec<Recipe> {
                 }
             }
         }
-        if place == Place::Hand
-            && ability.kind() == AbilityKind::Spell
-            && let Behavior::Data(effect) = ability.body()
-        {
-            let extra_digs = RefCell::new(&mut recipes);
-            effect.any(&|instruction| {
-                if let Effect::Dig {
-                    take: Taken::PutIf { condition, .. },
-                    ..
-                } = *instruction
-                {
-                    extra_digs
-                        .borrow_mut()
-                        .push(Recipe::DigWithGraveyard(condition));
-                }
-                false
-            });
-        }
+        conditional_dig_recipes(ability, place, &mut recipes);
         if let Some(recipe) = casting_permission(ability, place, face.abilities) {
             recipes.push(recipe);
         }
@@ -494,6 +477,27 @@ fn recipes(def: &'static CardDef, place: Place) -> Vec<Recipe> {
         }
     }
     unique
+}
+
+fn conditional_dig_recipes(ability: &Ability, place: Place, recipes: &mut Vec<Recipe>) {
+    if place == Place::Hand
+        && ability.kind() == AbilityKind::Spell
+        && let Behavior::Data(effect) = ability.body()
+    {
+        let extra_digs = RefCell::new(recipes);
+        effect.any(&|instruction| {
+            if let Effect::Dig {
+                take: Taken::PutIf { condition, .. },
+                ..
+            } = *instruction
+            {
+                extra_digs
+                    .borrow_mut()
+                    .push(Recipe::DigWithGraveyard(condition));
+            }
+            false
+        });
+    }
 }
 
 /// Exercises a named cost after the spell enters and its controller chooses the name.

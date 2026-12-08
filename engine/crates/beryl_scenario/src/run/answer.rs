@@ -267,6 +267,14 @@ pub(super) fn mode_costs<L: Layout>(
         .map(|mode| beryl_card::render::mana_text(mode.cost))
 }
 
+/// The number of picks still going to hand before the library arrangement switches piles.
+pub(super) fn hand_picks_remaining(prompt: &beryl_card::Prompt) -> Option<u16> {
+    (prompt.purpose == Purpose::Arrange
+        && prompt.part == beryl_card::Part::First
+        && prompt.places[0] == beryl_card::Place::Hand)
+        .then_some(prompt.most)
+}
+
 impl<L: Layout> Runner<L> {
     pub(super) fn record_forced(&mut self, d: &Decision<L>, pick: Pick) {
         let turn = self.s.turn();

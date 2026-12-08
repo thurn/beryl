@@ -37,6 +37,7 @@ pub enum Unpayable {
 enum CostContext {
     Spell,
     Activation,
+    CyclingWithSacrifice,
 }
 
 /// Which printed cost parts the shared casting and activation steps can pay. Mana
@@ -86,7 +87,7 @@ fn supports(part: &CostPart, context: CostContext) -> bool {
                 measure: Measure::TotalPower(_) | Measure::ForGeneric(_),
                 ..
             },
-        ) => context == CostContext::Activation,
+        ) => context != CostContext::Spell,
         CostPart::Chosen(
             CostAction::Exile,
             Chosen {
@@ -101,15 +102,15 @@ fn supports(part: &CostPart, context: CostContext) -> bool {
                 measure: Measure::CardTypes(_),
                 ..
             },
-        )
-        | CostPart::Chosen(
+        ) => context == CostContext::Spell,
+        CostPart::Chosen(
             CostAction::Sacrifice,
             Chosen {
                 zone: Zone::Battlefield,
                 measure: Measure::Count(_),
                 ..
             },
-        ) => context == CostContext::Spell,
+        ) => context != CostContext::Activation,
         CostPart::This(_) | CostPart::Chosen(..) | CostPart::OneOf(_) | CostPart::DiscardHand => {
             false
         }
@@ -139,12 +140,24 @@ fn ability(a: &Ability) -> Result<(), Unpayable> {
     {
         return Err(Unpayable::ManaAbility);
     }
-    if let Some(part) = a
-        .cost()
-        .parts()
-        .iter()
-        .find(|part| !supports(part, CostContext::Activation))
+    let cost = a.cost();
+    // The chosen permanent and the card discarded for cycling are in different zones.
+    // No mana payment can spend the permanent before the sacrifice.
+    let context = if cost.mana.is_zero()
+        && matches!(
+            cost.parts(),
+            [
+                CostPart::Chosen(CostAction::Sacrifice, _),
+                CostPart::DISCARD
+            ]
+        )
+        && a.is_cycling()
     {
+        CostContext::CyclingWithSacrifice
+    } else {
+        CostContext::Activation
+    };
+    if let Some(part) = cost.parts().iter().find(|part| !supports(part, context)) {
         return Err(Unpayable::Part(*part));
     }
     // At most one part is paid rather than generic mana: the casting steps keep one count.

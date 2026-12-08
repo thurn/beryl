@@ -276,19 +276,16 @@ pub fn dig<L: Layout>(
         Taken::Put(k) => {
             if cards(looked) <= u16::from(k) {
                 taken = looked;
-            } else if top_count == 0 {
-                for left in (1..=u16::from(k)).rev() {
-                    let hand = arrange.count(cards(looked)).most(left).part(Part::First);
-                    let slot = choices::pick(game, resolution, player, looked & !taken, hand)?;
-                    taken.insert(slot);
-                }
             } else {
+                let hand = if top_count == 0 {
+                    arrange.part(Part::First)
+                } else {
+                    Prompt::new(Purpose::Look).places(prompt::Place::Hand, prompt::Place::None)
+                };
+                let hand = hand.count(cards(looked));
                 for left in (1..=u16::from(k)).rev() {
-                    let hand = Prompt::new(Purpose::Look)
-                        .count(cards(looked))
-                        .most(left)
-                        .places(prompt::Place::Hand, prompt::Place::None);
-                    let slot = choices::pick(game, resolution, player, looked & !taken, hand)?;
+                    let slot =
+                        choices::pick(game, resolution, player, looked & !taken, hand.most(left))?;
                     taken.insert(slot);
                 }
             }
@@ -664,17 +661,19 @@ pub(crate) fn dig_instruction<L: Layout>(
     let look = run.scene().count_amount(look)?;
     // See CR 608.2c: "The controller of the spell or ability follows its instructions in
     // the order written." Determine which instruction to follow before any cards move.
-    let take = match take {
-        Taken::PutIf {
-            base,
-            condition,
-            instead,
-        } => Taken::Put(if run.scene().try_holds(condition)? {
+    let take = if let Taken::PutIf {
+        base,
+        condition,
+        instead,
+    } = take
+    {
+        Taken::Put(if run.scene().try_holds(condition)? {
             instead
         } else {
             base
-        }),
-        take => take,
+        })
+    } else {
+        take
     };
     let mut taken = Bitboard::EMPTY;
     for player in run.in_turn_order(players) {

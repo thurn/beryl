@@ -320,7 +320,11 @@ impl Effect {
             } => Operands {
                 condition: match take {
                     Taken::PutIf { condition, .. } => Some(condition),
-                    _ => None,
+                    Taken::None
+                    | Taken::Put(_)
+                    | Taken::MayReveal(_)
+                    | Taken::MayTakeRevealed(_)
+                    | Taken::OneOfEachType => None,
                 },
                 ..Operands::of_players(player)
                     .amount(look)

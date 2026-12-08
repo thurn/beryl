@@ -209,7 +209,7 @@ def queue_answer(
         kind == "ChooseObject"
         and card is not None
         and p.purpose == "arrange"
-        and exporter.cards.conditionally_takes(resolving)
+        and conditionally_takes(exporter, resolving)
     ):
         remaining = p.hand_picks_remaining
         if remaining is None:
@@ -370,6 +370,17 @@ def queue_answer(
         exporter.emit(f'setChoice({who}, "X={pick["n"]}");')
     else:
         raise Unsupported(f"answering {kind} with {what}")
+
+
+def conditionally_takes(exporter: Exporter, source: str) -> bool:
+    """Whether a dig takes a number decided during resolution, then bottoms the rest."""
+    dig = exporter.cards.instruction(source, "Dig")
+    return (
+        dig is not None
+        and not dig.get("top")
+        and dig.get("rest") == "Any"
+        and isinstance(dig.get("take"), dict)
+    )
 
 
 def take(

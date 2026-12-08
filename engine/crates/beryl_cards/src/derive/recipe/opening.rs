@@ -117,8 +117,8 @@ impl Opening {
                     zone: Zone::Graveyard,
                     players: Players::You,
                     filter,
-                } => filter,
-                Objects::Matching(
+                }
+                | Objects::Matching(
                     Objects::InZoneOf {
                         zone: Zone::Graveyard,
                         players: Players::You,

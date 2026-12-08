@@ -102,27 +102,29 @@ impl Ctx {
                 )
             }
             Condition::Not(inner) => self.negated(*inner),
-            Condition::All(conditions) => {
-                if let Some(clause) = self.same_graveyard(conditions) {
-                    return clause;
-                }
-                let each: Vec<String> = conditions.iter().map(|&c| self.condition(c)).collect();
-                if let Some(rest) = each
-                    .iter()
-                    .map(|s| s.strip_prefix("you control "))
-                    .collect::<Option<Vec<_>>>()
-                    && rest.len() >= 2
-                {
-                    let owned: Vec<String> = rest.into_iter().map(str::to_owned).collect();
-                    format!("you control {}", list(&owned, "and"))
-                } else {
-                    list(&each, "and")
-                }
-            }
+            Condition::All(conditions) => self.all_conditions(conditions),
             Condition::Any(conditions) => {
                 let each: Vec<String> = conditions.iter().map(|&c| self.condition(c)).collect();
                 list(&each, "or")
             }
+        }
+    }
+
+    fn all_conditions(&mut self, conditions: &[Condition]) -> String {
+        if let Some(clause) = self.same_graveyard(conditions) {
+            return clause;
+        }
+        let each: Vec<String> = conditions.iter().map(|&c| self.condition(c)).collect();
+        if let Some(rest) = each
+            .iter()
+            .map(|s| s.strip_prefix("you control "))
+            .collect::<Option<Vec<_>>>()
+            && rest.len() >= 2
+        {
+            let owned: Vec<String> = rest.into_iter().map(str::to_owned).collect();
+            format!("you control {}", list(&owned, "and"))
+        } else {
+            list(&each, "and")
         }
     }
 
@@ -139,17 +141,20 @@ impl Ctx {
             else {
                 return None;
             };
-            let (players, filter) = match *objects {
-                Objects::InZoneOf {
-                    zone: Zone::Graveyard,
-                    players,
-                    filter,
-                } => (*players, filter),
-                Objects::Matching(zone, filter) => match whole_zone(*zone) {
-                    Some((players, Zone::Graveyard)) => (players, filter),
-                    _ => return None,
-                },
-                _ => return None,
+            let (players, filter) = if let Objects::InZoneOf {
+                zone: Zone::Graveyard,
+                players,
+                filter,
+            } = *objects
+            {
+                (*players, filter)
+            } else if let Objects::Matching(zone, filter) = *objects {
+                let (players, Zone::Graveyard) = whole_zone(*zone)? else {
+                    return None;
+                };
+                (players, filter)
+            } else {
+                return None;
             };
             if owner.is_some_and(|previous| previous != players) {
                 return None;
