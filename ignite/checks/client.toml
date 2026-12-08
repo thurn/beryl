@@ -611,8 +611,6 @@ inputs = [
   "crate-closure",
   ".config/nextest.toml",
   "data/client/*.json",
-  "data/client/conventions/**",
-  "data/client/corpus.txt",
   "data/client/effects/**",
   "data/client/profiles/**",
   "data/design-tokens.json",
@@ -628,9 +626,14 @@ inputs = [
 ]
 
 # What the packages that read the recordings pack depend on beyond their own `crate-closure`.
+# `data/client/corpus.txt` names the default pack (`recordings::pack_hash`) and the recordings the
+# inspector tests, so only the four packages that read the pack or run the inspector hash it.
+# `data/client/conventions/**` is read at run time by `beryl_inspect_tests/tests/all/conventions.rs`
+# alone. Neither is a compile-time read, so the observed reads do not cover them.
 [family.client-test.package_inputs]
 beryl_client = [
   "crate:beryl_record",
+  "data/client/corpus.txt",
   "docs/sample-decks/**",
   "tools/src/beryl_tools/ignite/client.py",
   "tools/src/beryl_tools/ignite/client_validation.py",
@@ -639,6 +642,7 @@ beryl_client = [
 ]
 beryl_inspect = [
   "crate:beryl_record",
+  "data/client/corpus.txt",
   "data/client/test-faults/**",
   "docs/sample-decks/**",
   "tools/src/beryl_tools/ignite/client.py",
@@ -648,6 +652,8 @@ beryl_inspect = [
 ]
 beryl_inspect_tests = [
   "crate:beryl_record",
+  "data/client/corpus.txt",
+  "data/client/conventions/**",
   "data/client/test-faults/**",
   "docs/sample-decks/**",
   "tools/src/beryl_tools/ignite/client.py",
@@ -657,6 +663,7 @@ beryl_inspect_tests = [
 ]
 beryl_pictures = [
   "crate:beryl_record",
+  "data/client/corpus.txt",
   "docs/sample-decks/**",
   "tools/src/beryl_tools/ignite/client.py",
   "tools/src/beryl_tools/ignite/client_validation.py",

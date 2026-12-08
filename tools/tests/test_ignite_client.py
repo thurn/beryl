@@ -1092,3 +1092,31 @@ def test_client_clippy_uses_dedicated_product_and_unoptimized_profile(
     monkeypatch.setattr(subprocess, "run", fake_run)
     assert adapter.main(["client-clippy", "build"]) == 0
     assert seen == [(adapter.CLIPPY, adapter.WORKSPACE)]
+
+
+def test_client_test_keys_hash_runtime_only_data_in_its_readers_alone() -> None:
+    """A corpus edit must not rerun packages that never read the corpus.
+
+    `data/client/corpus.txt` names the default recordings pack and the recordings the inspector
+    tests, and `data/client/conventions/**` is read at run time by one inspector test file.
+    Neither is a compile-time read, so observed reads do not cover them: each package that reads
+    one declares it in `package_inputs`, and the family's own `inputs` leave both out.
+    """
+    family = manifest()["family"]["client-test"]
+    assert "data/client/corpus.txt" not in family["inputs"]
+    assert "data/client/conventions/**" not in family["inputs"]
+    readers = {
+        package
+        for package, extra in family["package_inputs"].items()
+        if "data/client/corpus.txt" in extra
+    }
+    assert readers == {
+        "beryl_client",
+        "beryl_inspect",
+        "beryl_inspect_tests",
+        "beryl_pictures",
+    }
+    for package, extra in family["package_inputs"].items():
+        assert ("data/client/conventions/**" in extra) == (
+            package == "beryl_inspect_tests"
+        )
