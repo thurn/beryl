@@ -455,7 +455,8 @@ fn unless_sacrifices<L: Layout>(
         return Ok(false);
     }
     let slot = if candidates.count() == 1 {
-        candidates.sole().expect("one candidate")
+        let slot = candidates.sole().expect("one candidate");
+        crate::zones::tokens::stack::split_one(game.state, slot)?
     } else {
         choices::pick(
             game,

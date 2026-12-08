@@ -2,7 +2,7 @@
 //! board-wide operations without splitting, and coalescing on untap/cleanup in `State<Large>`.
 
 use beryl_card::definition::Shape;
-use beryl_card::effect::build::{destroy, gain_life, you};
+use beryl_card::effect::build::{creature, destroy, gain_life, unless, you};
 use beryl_card::{
     Ability, Amount, CardDef, Cost, CostAction, CostPart, Effect, Face, Filter, Governed,
     LayerSpec, ManaColor, ManaCost, ManaSet, Measure, Modification, Objects, PlayerRules, Players,
@@ -267,6 +267,17 @@ static SAC_THREE_SPELL: CardDef = CardDef {
     tokens: &[],
 };
 
+static OPTIONAL_SACRIFICE: CardDef = beryl_card::definition::card(
+    "Test Optional Sacrifice",
+    &[Face::EMPTY
+        .types(Types::SORCERY)
+        .abilities(&[Ability::spell().effect(&unless(
+            &gain_life(you(), 1),
+            you(),
+            Cost::of_parts(&[CostPart::sacrifice(creature())]),
+        ))])],
+);
+
 static AURA_SPELL: CardDef = CardDef {
     name: "Test Aura Spell",
     shape: Shape::Single,
@@ -329,6 +340,7 @@ static CARDS: CardTable = CardTable::new(&[
     &KILL_ONE_SPELL,
     &KILL_TWO_SPELL,
     &SAC_THREE_SPELL,
+    &OPTIONAL_SACRIFICE,
     &AURA_SPELL,
     &WRATH_SPELL,
     &TAP_ONE_SPELL,
@@ -341,6 +353,7 @@ const DECK: &Decklist = &[
     (4, "Test Kill One"),
     (4, "Test Kill Two"),
     (4, "Test Sac Three"),
+    (4, OPTIONAL_SACRIFICE.name),
     (4, "Test Aura Spell"),
     (4, "Test Wrath"),
     (4, "Test Tap One"),
@@ -635,6 +648,21 @@ fn sacrifice_three_tokens_for_cost_from_one_million_stack() {
     let creatures = creature_slots(&s);
     assert_eq!(creatures.len(), 1);
     assert_eq!(s.multiplicity(creatures[0]), 999_997);
+}
+
+#[test]
+fn optional_sacrifice_takes_one_token_from_the_only_eligible_stack() {
+    let (t, mut s) = large_game();
+    let p0 = decide(&t, &mut s).player;
+    let spell = put_card_in_zone(&t, &mut s, p0, &OPTIONAL_SACRIFICE, Zone::Hand);
+    create_tokens_via_rules(&t, &mut s, p0, &SOLDIER_TOKEN, 1_000_000);
+
+    let life = s.player(p0).life();
+    cast_and_resolve(&t, &mut s, spell);
+    assert_eq!(s.player(p0).life(), life);
+    let creatures = creature_slots(&s);
+    assert_eq!(creatures.len(), 1);
+    assert_eq!(s.multiplicity(creatures[0]), 999_999);
 }
 
 #[test]

@@ -46,6 +46,17 @@ fixed in the same session. Newest first.
   requires `Castings::FREE` from the rule. The alternative-cost tests cover paid
   casts, printed alternative costs and free casts granted by another effect.
 
+- **An optional sacrifice could take every token from a single stack.** When
+  that stack is the only eligible choice, the payment now separates one token
+  before moving it. The token-stack tests check that the rest stay on the
+  battlefield and that paying prevents the effect.
+
+- **Oubliette could move a chosen permanent before the other choices were
+  made.** It now matches distinct permanents to the required types and
+  sacrifices them together. The dungeon rules tests cover an artifact creature
+  that can satisfy either requirement and a battlefield where only two types can
+  be paid.
+
 - **A mana-value casting restriction could omit lands represented by stacked
   tokens.** Large games can store several identical land tokens in one
   battlefield slot. Counting slots would lower the allowed mana value when a
@@ -54,16 +65,11 @@ fixed in the same session. Newest first.
   `cast_limit_counts_each_land_in_a_large_token_stack` verifies the cast with
   70,000 lands in one slot.
 
-- **Oubliette could move a chosen permanent before the other choices were made.**
-  It now matches distinct permanents to the required types and sacrifices them
-  together. The dungeon rules tests cover an artifact creature that can satisfy
-  either requirement and a battlefield where only two types can be paid.
-
 - **Registering temporary attack prohibitions changed Dandân rollouts.** The
   combat requirements walker started running for the deck's printed attack
-  restriction and added decisions. Temporary and printed prohibitions now
-  share the attack restriction check. Dandân's `rollouts_never_change` test
-  checks the complete decision count and outcomes.
+  restriction and added decisions. Temporary and printed prohibitions now share
+  the attack restriction check. Dandân's `rollouts_never_change` test checks the
+  complete decision count and outcomes.
 
 - **An ability activated from hand could leave its source hidden.** The engine
   revealed the card only if the cost expressly required it. Activating the
