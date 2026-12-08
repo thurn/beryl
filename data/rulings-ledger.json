@@ -1406,6 +1406,55 @@
     }
   ],
   "Dark Ritual": [],
+  "Dauthi Voidwalker": [
+    {
+      "published_at": "2021-06-18",
+      "hash": "dec5b6e19173",
+      "scenario": [
+        "Voidwalker casts a milled Endless One with X equal to zero"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "c5b4f2c62227",
+      "scenario": [
+        "Voidwalker waives Village Rites' mana cost and still requires a sacrifice"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "967d2b7ee5b1",
+      "scenario": [
+        "A flying copy of Voidwalker evades blockers with only one evasion ability"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "a4679d390816",
+      "scenario": [
+        "Voidwalker exiles a destroyed creature and casts it for free"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "6379153006f0",
+      "covered": "CastTerms::played"
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "c8a42c3e94a7",
+      "scenario": [
+        "A discarded land still triggers Megrim and Voidwalker can play it"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "f9f080128e82",
+      "scenario": [
+        "An opposing token still dies under Voidwalker"
+      ]
+    }
+  ],
   "Day's Undoing": [
     {
       "published_at": "2015-06-22",
@@ -2498,6 +2547,53 @@
       "scenario": [
         "Tundra tapped for {W} under High Tide adds an additional {U}"
       ]
+    }
+  ],
+  "Hogaak, Arisen Necropolis": [
+    {
+      "published_at": "2021-03-19",
+      "hash": "8636578e770e",
+      "covered": "Keywords::DELVE"
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "b7d5be1f1f35",
+      "covered": "ManaCost::mana_value"
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "1afc05f82747",
+      "covered": "delve and hybrid convoke cast a spell from its own graveyard"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "06cdd5a6c4c1",
+      "covered": "delve and hybrid convoke cast a spell from its own graveyard"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "38e89535a02b",
+      "covered": "Keywords::CONVOKE"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "7ac32ca0de6c",
+      "covered": "a creature that entered this turn convokes"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "82f7375440f1",
+      "covered": "Keywords::CONVOKE"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "918640b23789",
+      "covered": "Keywords::CONVOKE"
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "9f4d824c4378",
+      "covered": "Keywords::CONVOKE"
     }
   ],
   "Humility": [

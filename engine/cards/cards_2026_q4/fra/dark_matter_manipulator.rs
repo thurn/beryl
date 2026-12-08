@@ -27,3 +27,46 @@ pub static CARD: CardDef = Printed::DarkMatterManipulator
         }),
     ])
     .card();
+
+#[cfg(feature = "scenarios")]
+pub mod scenarios {
+    use crate::prelude::*;
+
+    const MANIPULATOR: &str = Card::DarkMatterManipulator;
+
+    pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Manipulator mills three cards without reaching the first threshold")
+            .battlefield(P0, &[Card::Swamp])
+            .library(P0, &[Card::Island; 4])
+            .hand(P0, &[MANIPULATOR])
+            .actions(&[
+                ME.casts(MANIPULATOR),
+                Resolve,
+                ME.pt(MANIPULATOR, 1, 2),
+                Resolve,
+                ME.has(Zone::Graveyard, Card::Island, 3),
+                ME.pt(MANIPULATOR, 1, 2),
+            ]),
+        Scenario::new("Manipulator has one power at six cards")
+            .battlefield(P0, &[MANIPULATOR])
+            .graveyard(P0, &[Card::Island; 6])
+            .actions(&[ME.pt(MANIPULATOR, 1, 2)]),
+        Scenario::new("Manipulator has three power at thirteen cards")
+            .battlefield(P0, &[MANIPULATOR])
+            .graveyard(P0, &[Card::Island; 13])
+            .actions(&[ME.pt(MANIPULATOR, 3, 2)]),
+        Scenario::new("Manipulator loses power when delve drops the graveyard below fourteen")
+            .interaction(&[Card::HogaakArisenNecropolis])
+            .battlefield(P0, &[MANIPULATOR, Prop::GreenCreature])
+            .graveyard(P0, &[Card::Island; 14])
+            .hand(P0, &[Card::HogaakArisenNecropolis])
+            .actions(&[
+                ME.pt(MANIPULATOR, 5, 2),
+                ME.casts(Card::HogaakArisenNecropolis),
+                ME.chooses(DecisionKind::ManaPayment, Prop::GreenCreature),
+                Resolve,
+                ME.has(Zone::Exile, Card::Island, 5),
+                ME.pt(MANIPULATOR, 3, 2),
+            ]),
+    ];
+}
