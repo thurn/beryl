@@ -38,7 +38,9 @@ mod ways;
 use activation::activation_options;
 pub use activation::pointless;
 pub(super) use activation::spent_by_cost;
-use payment::{pays_fallback, pays_without_itself, phyrexian_cast_symbols};
+use payment::{
+    pays_fallback, pays_without_itself, pays_without_spending_mana, phyrexian_cast_symbols,
+};
 use refusal::keep_furthest;
 pub(crate) use refusal::refusal;
 pub use ways::castable_from_graveyard;
@@ -212,22 +214,9 @@ fn refused<L: Layout, const TARGETS: bool>(
             return Some(Refusal::Mana);
         };
         if no_mana {
-            let pays = delve::pays_without_mana(s, t, player, slot, face, costs, cost)
-                || (cost.phyrexian() > 0
-                    && phyrexian_cast_symbols(
-                        s,
-                        t,
-                        now,
-                        slot,
-                        face_index,
-                        costs,
-                        increase,
-                        free,
-                        Some(x),
-                        1,
-                    )
-                    .is_some());
-            if !pays {
+            if !pays_without_spending_mana(
+                s, t, now, slot, face_index, face, costs, cost, increase, free, x,
+            ) {
                 return Some(Refusal::Mana);
             }
         } else {

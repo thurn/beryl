@@ -104,6 +104,41 @@ pub(super) fn pays_fallback<L: Layout, const TARGETS: bool>(
             .is_some())
 }
 
+/// Checks a cost when a spell forbids mana payments. Delve and Phyrexian life can
+/// still pay their parts (see CR 702.66a and see CR 107.4f).
+#[cold]
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+pub(super) fn pays_without_spending_mana<L: Layout, const TARGETS: bool>(
+    s: &State<L>,
+    t: &GameTable,
+    now: &Situation<L, TARGETS>,
+    slot: L::Slot,
+    face_index: FaceIx,
+    face: &Face,
+    costs: Castings,
+    cost: ManaCost<L::Mana>,
+    increase: u8,
+    free: bool,
+    x: u64,
+) -> bool {
+    delve::pays_without_mana(s, t, now.player, slot, face, costs, cost)
+        || (cost.phyrexian() > 0
+            && phyrexian_cast_symbols(
+                s,
+                t,
+                now,
+                slot,
+                face_index,
+                costs,
+                increase,
+                free,
+                Some(x),
+                1,
+            )
+            .is_some())
+}
+
 /// In a game whose cards have a mana ability that works in a hand (`mana::hand`), whether the
 /// player can pay `cost` to cast the card in `slot` as `face` without that card's own mana: the
 /// card is on the stack before its cost is paid (see [CR 601.2a]): "a player first moves that

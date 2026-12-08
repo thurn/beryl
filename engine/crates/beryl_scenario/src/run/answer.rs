@@ -254,9 +254,11 @@ pub fn describe<L: Layout>(t: &GameTable, s: &State<L>, d: &Decision<L>) -> Stri
 pub(super) fn mode_costs<L: Layout>(
     s: &State<L>,
     t: &GameTable,
+    purpose: Option<Purpose>,
 ) -> impl Iterator<Item = String> + use<L> {
-    s.stack()
-        .last()
+    purpose
+        .filter(|&purpose| purpose == Purpose::Modes)
+        .and_then(|_| s.stack().last())
         .and_then(|entry| entry.ability_in(t))
         .and_then(beryl_engine::card::Ability::modes)
         .filter(|modal| modal.has_mode_costs())
@@ -269,9 +271,12 @@ impl<L: Layout> Runner<L> {
     pub(super) fn record_forced(&mut self, d: &Decision<L>, pick: Pick) {
         let turn = self.s.turn();
         let mode_cost = match pick {
-            Pick::Number { n } if d.prompt.purpose == Purpose::Modes => {
-                mode_costs(view(&self.s, &self.t, &mut self.x), &self.t).nth(usize::from(n))
-            }
+            Pick::Number { n } if d.prompt.purpose == Purpose::Modes => mode_costs(
+                view(&self.s, &self.t, &mut self.x),
+                &self.t,
+                Some(d.prompt.purpose),
+            )
+            .nth(usize::from(n)),
             _ => None,
         };
         self.forced.push(Forced {

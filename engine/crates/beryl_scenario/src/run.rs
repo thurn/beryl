@@ -603,11 +603,7 @@ impl<L: Layout> Runner<L> {
         // resolution asks for a fresh target, with the cast visible in the replayed state.
         let shown = view(&self.s, &self.t, &mut self.x);
         let shown_pending = shown.pending().clone();
-        let mode_costs = if prompt.is_some_and(|p| p.purpose == Purpose::Modes) {
-            answer::mode_costs(shown, &self.t).collect()
-        } else {
-            Vec::new()
-        };
+        let mode_costs = answer::mode_costs(shown, &self.t, prompt.map(|p| p.purpose)).collect();
         let surveil_look = Self::surveil_look(shown, &self.t, step);
         let kept = match step {
             Step::Decide(d)

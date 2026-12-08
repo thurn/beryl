@@ -155,7 +155,7 @@ pub(super) fn payable_modes(
 ) -> Result<u8, Full> {
     let available = unpicked(modal, picks, legal);
     let mut offered = 0;
-    for index in 0..modal.modes.len() as u8 {
+    for (index, _) in (0u8..).zip(modal.modes) {
         if available & (1 << index) == 0 {
             continue;
         }
@@ -194,7 +194,7 @@ pub(super) fn can_finish(
         return pays(picks);
     }
     while legal != 0 {
-        let index = legal.trailing_zeros() as u8;
+        let index = u8::try_from(legal.trailing_zeros()).expect("the index of a bit in a byte");
         let next = legal & !(1 << index);
         let remaining = if modal.repeat { legal } else { next };
         if can_finish(modal, picks.with(ModeIx::new(index)), remaining, min, pays)? {
