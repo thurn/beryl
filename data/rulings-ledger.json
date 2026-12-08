@@ -7698,6 +7698,20 @@
     }
   ],
   "Vigilance": [],
+  "Voice of Victory": [
+    {
+      "published_at": "2025-04-04",
+      "hash": "28a1efd9f484",
+      "covered": "Effect::CreateAttackingTokens"
+    },
+    {
+      "published_at": "2025-04-04",
+      "hash": "517a601063ee",
+      "scenario": [
+        "The two Warriors can attack different defenders"
+      ]
+    }
+  ],
   "Wasteland": [],
   "Wastescape Battlemage": [
     {
