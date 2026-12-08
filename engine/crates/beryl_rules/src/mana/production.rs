@@ -74,25 +74,7 @@ pub(super) fn activate_product<L: Layout>(
         *dst = L::Mana::try_from_u64(n).ok_or(Full::here())?;
     }
     let replacement = if changes.can_replace() {
-        let mut total = 0u64;
-        for term in terms {
-            let kinds = match term.kinds {
-                Kinds::Fixed(bits) => bits,
-                Kinds::CouldProduce(filter) => changes::could_produce(s, t, player, filter, &words),
-                Kinds::ColorsOfExiledWithThis => linked_colors,
-            };
-            if kinds != 0 {
-                let amount = crate::interpret::mana_product_amount(
-                    s,
-                    t,
-                    source,
-                    player,
-                    term.amount,
-                    words,
-                )?;
-                total = total.saturating_add(amount.to_u64());
-            }
-        }
+        let total = product_amount(s, t, source, player, terms, words, linked_colors)?;
         changes.replacement(total)
     } else {
         None
@@ -143,6 +125,31 @@ pub(super) fn activate_product<L: Layout>(
             produced,
         },
     )
+}
+
+fn product_amount<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    source: ObjectRef<L>,
+    player: Seat,
+    terms: &[beryl_card::Term],
+    words: beryl_card::Words,
+    linked_colors: u8,
+) -> Result<u64, Full> {
+    let mut total = 0u64;
+    for term in terms {
+        let kinds = match term.kinds {
+            Kinds::Fixed(bits) => bits,
+            Kinds::CouldProduce(filter) => changes::could_produce(s, t, player, filter, &words),
+            Kinds::ColorsOfExiledWithThis => linked_colors,
+        };
+        if kinds != 0 {
+            let amount =
+                crate::interpret::mana_product_amount(s, t, source, player, term.amount, words)?;
+            total = total.saturating_add(amount.to_u64());
+        }
+    }
+    Ok(total)
 }
 
 fn continue_product<L: Layout>(

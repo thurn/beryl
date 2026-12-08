@@ -522,21 +522,7 @@ fn governed(what: Governed) -> Neighbours<Governed> {
             sources,
             mana_abilities,
         } => activate_abilities(sources, mana_abilities),
-        G::SpellCap { spells, limit } => {
-            let mut out: Neighbours<_> = costs::unsigned(limit)
-                .map(|limit| (limit.to_string(), G::SpellCap { spells, limit }))
-                .collect();
-            if spells != Filter::Any {
-                out.push((
-                    "all spells".to_owned(),
-                    G::SpellCap {
-                        spells: Filter::Any,
-                        limit,
-                    },
-                ));
-            }
-            out
-        }
+        G::SpellCap { spells, limit } => spell_cap_neighbours(spells, limit),
         G::SpellCosts { spells, change } => spell_cost_neighbours(spells, change),
         G::AlternativeCost { spells, from, cost } => {
             let mut out: Neighbours<Governed> = filters(spells)
@@ -737,6 +723,22 @@ fn objects_of(objects: Objects, build: fn(Objects) -> Governed) -> Neighbours<Go
         .into_iter()
         .map(|(name, objects)| (name, build(objects)))
         .collect()
+}
+
+fn spell_cap_neighbours(spells: Filter, limit: u8) -> Neighbours<Governed> {
+    let mut out: Neighbours<_> = costs::unsigned(limit)
+        .map(|limit| (limit.to_string(), Governed::SpellCap { spells, limit }))
+        .collect();
+    if spells != Filter::Any {
+        out.push((
+            "all spells".to_owned(),
+            Governed::SpellCap {
+                spells: Filter::Any,
+                limit,
+            },
+        ));
+    }
+    out
 }
 
 /// The neighbours of a change to what spells cost: its number one higher and one lower, or

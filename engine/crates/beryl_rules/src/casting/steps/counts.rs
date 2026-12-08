@@ -12,6 +12,10 @@ use crate::table::{Capability, GameTable};
 /// Updates the facts as the spell becomes cast (see [CR 601.2i](https://yawgatog.com/resources/magic-rules/#R6012i)).
 #[cold]
 #[inline(never)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads the announced spell face from its stack entry"
+)]
 pub(super) fn count_spell<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,

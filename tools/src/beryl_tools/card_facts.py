@@ -335,9 +335,7 @@ class Cards:
     def replaced_mana_source_text(self, source: str) -> str | None:
         """Find the printed tap ability when the trace describes its replaced product."""
         abilities = [
-            (i, a)
-            for i, a in enumerate(self.abilities(source))
-            if a["kind"] == "Mana"
+            (i, a) for i, a in enumerate(self.abilities(source)) if a["kind"] == "Mana"
         ]
         if len(abilities) != 1 or not self.replaces_land_mana():
             return None

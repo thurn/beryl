@@ -284,15 +284,16 @@ impl RuleKind {
             (Governed::EnterFromZone { from, .. }, When::Never) if !from.is_empty() => {
                 for_players(RuleKind::CantEnterFromZone)
             }
-            (Governed::SpellCap { spells, limit }, When::Never) => match spells {
-                Filter::Any => for_players(RuleKind::SpellCap),
-                Filter::Not(&Filter::Types(types))
-                    if types == beryl_card::Types::CREATURE && limit <= 1 =>
+            (Governed::SpellCap { spells, limit }, When::Never) => {
+                if spells == Filter::Any
+                    || matches!(spells, Filter::Not(&Filter::Types(types))
+                        if types == beryl_card::Types::CREATURE && limit <= 1)
                 {
                     for_players(RuleKind::SpellCap)
+                } else {
+                    Err(Unchecked::Filter)
                 }
-                _ => Err(Unchecked::Filter),
-            },
+            }
             (Governed::CastSpells(filter), when) => of_casting(filter, when, supported_players),
             (
                 Governed::SpellCosts { spells, .. } | Governed::AlternativeCost { spells, .. },

@@ -603,22 +603,41 @@ pub const CHANNEL_REDUCTION: &[Scenario] =
     ];
 
 /// The first spell costs its printed cost. Two spheres each tax the next spell.
-pub const SPELL_TAX: &[Scenario] =
-    &[
-        Scenario::new("Two spheres each count the caster's earlier spell")
-            .battlefield(P0, &[names::ISLAND; 6])
-            .battlefield(P1, &[names::DAMPING_SPHERE; 2])
-            .hand(P0, &[props::VANILLA.card; 2])
-            .actions(&[
-                ME.casts(props::VANILLA.card),
-                Resolve,
-                ME.tapped(names::ISLAND, 2),
-                ME.casts(props::VANILLA.card),
-                Resolve,
-                ME.tapped(names::ISLAND, 6),
-                ME.controls(props::VANILLA.card, 2),
-            ]),
-    ];
+pub const SPELL_TAX: &[Scenario] = &[
+    Scenario::new("Two spheres each count the caster's earlier spell")
+        .battlefield(P0, &[names::ISLAND; 6])
+        .battlefield(P1, &[names::DAMPING_SPHERE; 2])
+        .hand(P0, &[props::VANILLA.card; 2])
+        .actions(&[
+            ME.casts(props::VANILLA.card),
+            Resolve,
+            ME.tapped(names::ISLAND, 2),
+            ME.casts(props::VANILLA.card),
+            Resolve,
+            ME.tapped(names::ISLAND, 6),
+            ME.controls(props::VANILLA.card, 2),
+        ]),
+    Scenario::new("A sphere counts earlier spells by its controller")
+        .battlefield(P0, &[names::ISLAND; 7])
+        .hand(
+            P0,
+            &[
+                props::VANILLA.card,
+                names::DAMPING_SPHERE,
+                props::EQUIPMENT.card,
+            ],
+        )
+        .actions(&[
+            ME.casts(props::VANILLA.card),
+            Resolve,
+            ME.casts(names::DAMPING_SPHERE),
+            Resolve,
+            ME.tapped(names::ISLAND, 4),
+            ME.casts(props::EQUIPMENT.card),
+            Resolve,
+            ME.tapped(names::ISLAND, 7),
+        ]),
+];
 
 /// The spell cap counts noncreature spells without limiting creature spells.
 pub const SPELL_CAP: &[Scenario] = &[

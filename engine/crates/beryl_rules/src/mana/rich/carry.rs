@@ -257,47 +257,18 @@ pub(in crate::mana) fn activate_extra_step<L: Layout>(
     }
     let source: crate::state::ObjectRef<L> = permanent.into();
     match ability {
-        None => {
-            let color_ix = act.terms()[0].kinds.trailing_zeros() as usize;
-            let color = ManaColor::ALL[color_ix];
-            let intrinsic = &INTRINSIC_MANA[color_ix];
-            let activation = || PendingTrigger {
-                of: AbilityRef {
-                    source: Some(source),
-                    controller: player.into(),
-                    ability: TriggeredAbility::own(AbilityIx::new(u8::MAX)),
-                    card,
-                    face,
-                },
-                ..PendingTrigger::default()
-            };
-            if changes.multiplier > 1 {
-                crate::interpret::mana_ability_multiplied(
-                    s,
-                    t,
-                    sink,
-                    activation,
-                    intrinsic,
-                    color,
-                    changes.multiplier,
-                    None,
-                )?;
-            } else {
-                crate::interpret::mana_ability(s, t, sink, activation, intrinsic, color, None)?;
-            }
-            if has_changes {
-                if let Ok(extra) = changes.add_for_single_color(color) {
-                    super::super::changes::add_extra(s, sink, permanent, player, extra)?;
-                } else {
-                    // The fixed and type-produced additions can total more than one event holds.
-                    super::super::changes::add_extra(s, sink, permanent, player, changes.fixed)?;
-                    let extra = L::Mana::try_from_u64(changes.type_produced).ok_or(Full::here())?;
-                    let added = s.add_mana(player, Some(source), color, extra)?;
-                    sink.note_from(Some(source), added);
-                }
-            }
-            Ok(())
-        }
+        None => activate_intrinsic(
+            s,
+            t,
+            sink,
+            source,
+            player,
+            card,
+            face,
+            act,
+            &changes,
+            has_changes,
+        ),
         Some(ability) => {
             crate::coverage::hit(ability);
             if act.restricted {
@@ -320,4 +291,59 @@ pub(in crate::mana) fn activate_extra_step<L: Layout>(
             }
         }
     }
+}
+
+/// Carries out the intrinsic tap ability and the triggered mana it produces.
+#[allow(clippy::too_many_arguments)]
+fn activate_intrinsic<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    source: crate::state::ObjectRef<L>,
+    player: Seat,
+    card: L::Card,
+    face: crate::card::FaceIx,
+    act: &RichActivation<L::Mana>,
+    changes: &super::super::changes::MatchingChanges,
+    has_changes: bool,
+) -> Result<(), Full> {
+    let color_ix = act.terms()[0].kinds.trailing_zeros() as usize;
+    let color = ManaColor::ALL[color_ix];
+    let intrinsic = &INTRINSIC_MANA[color_ix];
+    let activation = || PendingTrigger {
+        of: AbilityRef {
+            source: Some(source),
+            controller: player.into(),
+            ability: TriggeredAbility::own(AbilityIx::new(u8::MAX)),
+            card,
+            face,
+        },
+        ..PendingTrigger::default()
+    };
+    if changes.multiplier > 1 {
+        crate::interpret::mana_ability_multiplied(
+            s,
+            t,
+            sink,
+            activation,
+            intrinsic,
+            color,
+            changes.multiplier,
+            None,
+        )?;
+    } else {
+        crate::interpret::mana_ability(s, t, sink, activation, intrinsic, color, None)?;
+    }
+    if has_changes {
+        if let Ok(extra) = changes.add_for_single_color(color) {
+            super::super::changes::add_extra(s, sink, source, player, extra)?;
+        } else {
+            // The fixed and type-produced additions can total more than one event holds.
+            super::super::changes::add_extra(s, sink, source, player, changes.fixed)?;
+            let extra = L::Mana::try_from_u64(changes.type_produced).ok_or(Full::here())?;
+            let added = s.add_mana(player, Some(source), color, extra)?;
+            sink.note_from(Some(source), added);
+        }
+    }
+    Ok(())
 }

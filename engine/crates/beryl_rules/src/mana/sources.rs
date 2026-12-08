@@ -366,9 +366,9 @@ impl<L: Layout> Sources<L> {
                     return false;
                 }
                 let found = change_scan.matching(s, t, slot);
-                let changed = found != Ok(MatchingChanges::default());
+                let affects_source = found != Ok(MatchingChanges::default());
                 changes = Some(found);
-                changed
+                affects_source
             });
             let Some((kinds, amount, other, consumed)) = plain else {
                 if rich_mana && may_have_rich_mana(s, t, slot) {

@@ -190,7 +190,7 @@ impl<L: Layout> SpellCosts<L> {
                     SpellCost::LessBy(_) | SpellCost::MoreBy(_) => {
                         count_of(s, t, *source, s.derived(*source).controller, player, change)?
                     }
-                    _ => 0,
+                    SpellCost::More(_) | SpellCost::Less(_) | SpellCost::AtLeast(_) => 0,
                 };
                 add_cost_change(change, by, &mut more, &mut less, &mut floor);
             }
