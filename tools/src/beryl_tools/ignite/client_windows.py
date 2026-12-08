@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -145,6 +146,29 @@ def test_command(workspace: Path, crate: str) -> list[str]:
     return [*command, "--", "--show-output"]
 
 
+def _test_failure(output: str, returncode: int) -> str:
+    """Keep the first failing target's diagnostics even when Cargo runs more targets."""
+    targets = re.split(r"(?=^[ \t]+(?:Running|Doc-tests) )", output, flags=re.MULTILINE)
+    for target in targets:
+        failed = re.search(
+            r"^(?:test result: FAILED\.|error: (?:test|doctest) failed, to rerun pass)",
+            target,
+            flags=re.MULTILINE,
+        )
+        if failed is None:
+            continue
+        assertion = target.find("\nfailures:\n", 0, failed.start())
+        start = assertion + 1 if assertion >= 0 else failed.start()
+        # Include the target's name, and leave room in Ignite's 40-line flaky report.
+        heading = target.split("\n", 1)[0].strip()
+        details = "\n".join(target[start:].strip().splitlines()[:32])
+        return f"{heading}\n{details}"[:4000].strip()
+    tail = output.strip()[-4000:]
+    return (
+        "\n".join(tail.splitlines()[-32:]) or f"Cargo exited with status {returncode}"
+    )
+
+
 def run_tests(workspace: Path, checks: list[str]) -> list[Result]:
     crates = asked(TEST_FAMILY, checks)
     if not crates:
@@ -192,8 +216,12 @@ def run_tests(workspace: Path, checks: list[str]) -> list[Result]:
         results.append(
             Result(check, "pass")
             if done.returncode == 0
-            else Result(check, "fail", done.stdout.strip()[-4000:])
+            else Result(check, "fail", _test_failure(done.stdout, done.returncode))
         )
+    # The daemon saves the end of the whole command, which may run other crates after a failure.
+    for result in results:
+        if result.outcome == "fail":
+            print(f"\n{result.check} failed:\n{result.message}", file=sys.stderr)
     return results
 
 

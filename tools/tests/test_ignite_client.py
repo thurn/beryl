@@ -37,6 +37,80 @@ def manifest() -> dict[str, dict[str, dict[str, object]]]:
     return tomllib.loads(MANIFEST.read_text())
 
 
+@pytest.mark.parametrize(
+    ("failure", "diagnostic"),
+    [
+        (
+            "failures:\n\n---- bugs::capture stdout ----\n"
+            "thread 'bugs::capture' panicked at bugs.rs:12:5:\n"
+            "assertion failed: report contains the captured replay time\n\n"
+            "failures:\n    bugs::capture\n\n"
+            "test result: FAILED. 0 passed; 1 failed\n\n",
+            "assertion failed: report contains the captured replay time",
+        ),
+        ("", "process didn't exit successfully: all.exe (exit code: 1)"),
+    ],
+)
+def test_windows_runner_keeps_a_failed_target_before_later_passes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    failure: str,
+    diagnostic: str,
+) -> None:
+    passed: str = "running 50 tests\n" + "a successful test printed this line\n" * 150
+    output: str = (
+        "     Running tests/all/main.rs (all.exe)\n"
+        "running 1 test\n\n"
+        + failure
+        + "error: test failed, to rerun pass `-p beryl_client --test all`\n"
+    )
+    if not failure:
+        output += f"\nCaused by:\n  {diagnostic}\n"
+    output += (
+        "     Running tests/peak_allocation.rs (peak_allocation.exe)\n"
+        + passed
+        + "test result: ok. 50 passed; 0 failed\n"
+        "error: 1 target failed:\n    `-p beryl_client --test all`\n"
+    )
+    wine = tmp_path / "wine"
+    monkeypatch.setattr(client_windows.windows_cross, "missing", lambda: None)
+    monkeypatch.setattr(
+        client_windows.windows_cross, "wine_ready", lambda: (wine, None)
+    )
+    monkeypatch.setattr(client_windows.windows_cross, "environment", dict)
+    monkeypatch.setattr(
+        client_windows.windows_cross, "wine_environment", lambda _, env: env
+    )
+    monkeypatch.setattr(pack, "record", lambda _: tmp_path / "recordings")
+    monkeypatch.setattr(
+        subprocess, "check_output", lambda *args, **kwargs: "recordings\n"
+    )
+
+    def run(command: list[str], **_options: object) -> subprocess.CompletedProcess[str]:
+        if "beryl_client" in command:
+            return subprocess.CompletedProcess(command, 1, output)
+        assert "beryl_desktop" in command
+        return subprocess.CompletedProcess(command, 0, passed)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    check = "client-windows-test:beryl_client"
+    desktop_check = "client-windows-test:beryl_desktop"
+    failed, succeeded = client_windows.run_tests(tmp_path, [check, desktop_check])
+    assert succeeded == Result(desktop_check, "pass")
+    assert failed.check == check
+    assert failed.outcome == "fail"
+    assert "Running tests/all/main.rs (all.exe)" in failed.message
+    assert diagnostic in failed.message
+    if failure:
+        assert "bugs::capture" in failed.message
+    log = capsys.readouterr().err
+    assert output + passed in log
+    assert "\n".join(log.splitlines()[-40:]).endswith(
+        f"{check} failed:\n{failed.message}"
+    )
+
+
 def test_the_adapter_imports_no_orchestration() -> None:
     code = (
         "import sys, beryl_tools.ignite.client; "

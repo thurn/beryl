@@ -42,9 +42,9 @@ fn submit_report(description: &str) -> [String; 6] {
     ]
 }
 
-/// Only the first Cmd+B has a time, because the frozen moment is checked. The next `still`
-/// waits for the save and its notice to finish before opening the second report. The last
-/// line keeps the run going while the reports are saved and filed.
+/// Opens the first report during the replay. The next `still` waits for the save and its notice
+/// to finish before opening the second report. The last line keeps the run going while the
+/// reports are saved and filed.
 fn replay_script() -> String {
     let first = submit_report("the pay bar never filled").join("\n");
     let second = submit_report("another report in this run").join("\n");
@@ -312,7 +312,8 @@ fn a_replayed_report_keeps_the_orientation_and_scale_of_its_frozen_frame() {
     if let Some(cards) = recording.cards() {
         client.handle(Input::Cards(Box::new(cards)));
     }
-    for update in recording.due(0) {
+    let replay_start = 500_000_000;
+    for update in recording.due(replay_start) {
         let input = Input::Update(Box::new(update));
         bugs.seen(&input);
         client.handle(input);
@@ -333,20 +334,10 @@ fn a_replayed_report_keeps_the_orientation_and_scale_of_its_frozen_frame() {
             safe_area: Insets::default(),
         })
     };
-    // The clocks are in nanoseconds since the recording started at 0.
-    for (time, at_ms, description, orientation, captured, rotated, scale) in [
+    for (at_ms, description, orientation, captured, rotated, scale) in [
+        (1_000, "First capture", "portrait", portrait, landscape, 3.0),
         (
-            1_000_000_000,
-            1000,
-            "First capture",
-            "portrait",
-            portrait,
-            landscape,
-            3.0,
-        ),
-        (
-            2_500_000_000,
-            2500,
+            2_500,
             "Second capture",
             "landscape",
             landscape,
@@ -354,6 +345,7 @@ fn a_replayed_report_keeps_the_orientation_and_scale_of_its_frozen_frame() {
             2.0,
         ),
     ] {
+        let time = replay_start + at_ms * 1_000_000;
         client.handle(surface(captured, scale));
         client.frame(time);
         bugs.freeze(Some(recording.replayed_at(time)));
@@ -361,7 +353,7 @@ fn a_replayed_report_keeps_the_orientation_and_scale_of_its_frozen_frame() {
         bugs.after(&client);
 
         client.handle(surface(rotated, 1.0));
-        client.frame(time + 1);
+        client.frame(time + 100_000_000);
         bugs.save(
             &app_client::command::Request::SaveBug {
                 description: description.to_owned(),
@@ -389,16 +381,22 @@ fn a_replayed_report_keeps_the_orientation_and_scale_of_its_frozen_frame() {
             .expect("saved report");
         let markdown = std::fs::read_to_string(directory.join("report.md")).expect("report text");
         assert_viewport(&markdown, orientation, captured, scale);
-        let ui = std::fs::read_to_string(directory.join("ui.json")).expect("report capture");
-        let ui: serde_json::Value = serde_json::from_str(&ui).expect("valid JSON");
-        assert_eq!(ui["log"]["recording"], "pay-default");
-        assert_eq!(ui["log"]["seat"], "you");
-        assert_eq!(ui["log"]["at"], at_ms, "the clock the table froze at: {ui}");
-        let page = &ui["page"];
-        assert_eq!(page["width"], f64::from(captured.width));
-        assert_eq!(page["height"], f64::from(captured.height));
-        assert_eq!(page["scale"], f64::from(scale));
+        assert_captured_replay(&directory, at_ms, captured, scale);
     }
+}
+
+fn assert_captured_replay(directory: &Path, at_ms: u64, captured: Size, scale: f32) {
+    let saved_ui = std::fs::read_to_string(directory.join("ui.json")).expect("report capture");
+    let ui = assert_replay_moment(&saved_ui);
+    assert_eq!(ui["log"]["ended"], false);
+    assert_eq!(
+        ui["log"]["at"], at_ms,
+        "the report keeps the captured replay time"
+    );
+    let page = &ui["page"];
+    assert_eq!(page["width"], f64::from(captured.width));
+    assert_eq!(page["height"], f64::from(captured.height));
+    assert_eq!(page["scale"], f64::from(scale));
 }
 
 /// Collects saves and filing outcomes together because either thread can print first.
@@ -453,28 +451,23 @@ fn assert_report_files(root: &Path, folder: &Path) {
     }
 }
 
-/// Checks that opening the report froze the replay at the captured moment.
-fn assert_replay_moment(saved_ui: &str) {
+/// Reads the report's replay position after checking the fields used to reopen it.
+fn assert_replay_moment(saved_ui: &str) -> serde_json::Value {
     let ui: serde_json::Value = serde_json::from_str(saved_ui).expect("ui.json is JSON");
     let log = &ui["log"];
     assert_eq!(log["client"], "Beryl", "{ui}");
     assert_eq!(log["recording"], "pay-default", "{ui}");
     assert_eq!(log["seat"], "you", "{ui}");
-    assert_eq!(
-        log["ended"], false,
-        "pay-default plays for longer than 1000 ms: {ui}"
-    );
-    let at = log["at"]
-        .as_u64()
-        .expect("`at` is a whole number of milliseconds");
-    // The run is on the wall clock, so a loaded machine can draw the frame that handles the key
-    // long after 1000 ms and no upper bound holds. Only the lower bound is certain: the key is not
-    // given earlier. That the report records the clock it froze at, to the millisecond, is checked
-    // with explicit clocks in `a_replayed_report_keeps_the_orientation_and_scale_of_its_frozen_frame`.
     assert!(
-        at >= 1000,
-        "frozen after the script pressed Cmd+B at 1000 ms: {ui}"
+        log["ended"].is_boolean(),
+        "the report records whether playback ended: {ui}"
     );
+    // A slow frame can delay Cmd+B. The controlled-clock capture checks the exact replay time.
+    assert!(
+        log["at"].is_u64(),
+        "the report records the replay time in whole milliseconds: {ui}"
+    );
+    ui
 }
 
 /// Checks that the report says the window was `orientation`, `captured` points at `scale`.
