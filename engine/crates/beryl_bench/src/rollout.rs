@@ -327,7 +327,7 @@ pub fn replay(t: &GameTable, scripts: &[Script], s: &mut State, x: &mut Scratch)
 pub fn decide(t: &GameTable, samples: &[(State, Decision)], policy: &RolloutPolicy) -> u64 {
     samples
         .iter()
-        .map(|(s, d)| u64::from(policy.choose(t, Observation::new(s, d.decider), d).0))
+        .map(|(s, d)| u64::from(policy.choose(t, Observation::new(s, d.decider), d).index()))
         .sum()
 }
 

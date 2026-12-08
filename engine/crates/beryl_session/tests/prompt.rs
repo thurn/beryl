@@ -234,6 +234,7 @@ fn x() -> Worked {
             Vec::new(),
             vec![primary(ButtonId::Confirm, "Done")],
             ShapeBody::Number {
+                range_max: None,
                 values: vec![0, 1, 2, 3],
                 value: 2,
                 detail: Some(Msg::literal("{2}{U}")),
