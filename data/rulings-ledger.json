@@ -2382,6 +2382,62 @@
       ]
     }
   ],
+  "Fire Magic": [
+    {
+      "published_at": "2025-06-06",
+      "hash": "019944614f74",
+      "covered": "Target eligibility for all modal spells is checked by legal_modes (CR 700.2a). Fire Magic has no targets."
+    },
+    {
+      "published_at": "2025-06-06",
+      "hash": "317f872a3300",
+      "scenario": [
+        "Fork copies Firaga without choosing or paying for a tier"
+      ]
+    },
+    {
+      "published_at": "2025-06-06",
+      "hash": "eabce8793fd4",
+      "scenario": [
+        "Omniscience offers only Fire without mana",
+        "Omniscience leaves Fira's two mana cost",
+        "Omniscience leaves Firaga's five mana cost"
+      ]
+    },
+    {
+      "published_at": "2025-06-06",
+      "hash": "519da9ffccf0",
+      "scenario": [
+        "Chalice at one counters Firaga"
+      ]
+    },
+    {
+      "published_at": "2025-06-06",
+      "hash": "6d48486a82ab",
+      "scenario": [
+        "Fire is the only tier with one Mountain",
+        "Fira costs three mana and deals two to each creature",
+        "Firaga costs six mana and deals three to each creature"
+      ]
+    },
+    {
+      "published_at": "2025-06-06",
+      "hash": "938ce4400977",
+      "scenario": [
+        "Chalice at one counters Firaga",
+        "Fork copies Firaga without choosing or paying for a tier"
+      ]
+    }
+  ],
+  "Flame of Anor": [
+    {
+      "published_at": "2023-06-16",
+      "hash": "576c7891a9e5",
+      "scenario": [
+        "Flame of Anor resolves both modes after its Wizard dies"
+      ]
+    }
+  ],
   "Fleecemane Lion": [
     {
       "published_at": "2013-09-15",
