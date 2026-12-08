@@ -157,6 +157,20 @@ static LOOKOUT: CardDef = CardDef {
     }],
 };
 
+/// Exile the top card and let its owner cast it for free this turn.
+static FREE_LOOKOUT: CardDef = CardDef {
+    name: "Test Free Lookout",
+    faces: &[Face {
+        types: Types::SORCERY,
+        abilities: &[Ability::spell().effect(&sequence(&[
+            exile(top_of_library(&Players::You, 1)),
+            permit_cast(you(), those(), Duration::EndOfTurn, CastTerms::PLAIN.free()),
+        ]))],
+        ..Face::EMPTY
+    }],
+    ..LOOKOUT
+};
+
 /// Any player may cast creature spells with mana value 3 or less for free and with flash.
 static FREE_FLASH: RuleChange = RuleChange::cast_without_paying_as_instant(
     Players::EachPlayer,
@@ -213,6 +227,7 @@ static CARDS: CardTable = CardTable::new(&[
     &KICKED,
     &AMBUSHER,
     &LOOKOUT,
+    &FREE_LOOKOUT,
     &FLASH_GRANT,
     &SORCERY_LIMIT,
     &X_CREATURE,
@@ -227,6 +242,7 @@ const DECK: &Decklist = &[
     (3, "Test Kicked"),
     (3, "Test Ambusher"),
     (2, "Test Lookout"),
+    (2, "Test Free Lookout"),
     (2, "Test Flash Grant"),
     (2, "Test Sorcery Limit"),
     (2, "Test X Creature"),
@@ -422,6 +438,26 @@ fn free_flash_applies_to_matching_creatures_and_only_the_free_cost() {
     assert!(!g.offers_cast(surge));
     g.pick(free(ambusher));
     assert_eq!(g.s.stack()[0].costs(), Castings::FREE);
+}
+
+/// Another effect's free alternative cost does not also get flash (see CR 118.9a).
+#[test]
+fn flash_does_not_apply_to_another_effects_free_cost() {
+    let mut g = Game::with(&CARDS, DECK, Profile::EXACT);
+    g.give(g.me, FLASH_GRANT.name, Zone::Battlefield);
+    let lookout = g.give(g.me, FREE_LOOKOUT.name, Zone::Hand);
+    let exiled = g.on_top(g.me, BEAR.name);
+    g.pick(cast(lookout));
+    g.pass_both();
+    assert_eq!(g.s.object(exiled).zone(), Zone::Exile);
+    assert!(offered(&mut g, cast(exiled)));
+
+    g.at(g.me, TurnStep::Upkeep);
+    assert!(!g.offers_cast(exiled));
+    assert_eq!(
+        crate::facade::engine::refusal(Observation::new(&g.s, g.me), &g.t, exiled),
+        Some(crate::facade::decision::Refusal::Timing { by: None }),
+    );
 }
 
 /// X is 0 when filtering the face and when casting it for free (see CR 107.3b).

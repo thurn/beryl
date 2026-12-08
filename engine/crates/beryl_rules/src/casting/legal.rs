@@ -139,7 +139,6 @@ fn in_time<L: Layout, const TARGETS: bool>(
     s: &State<L>,
     t: &GameTable,
     now: &Situation<L, TARGETS>,
-    slot: L::Slot,
     face: &Face,
     from: From,
 ) -> bool {
@@ -154,9 +153,7 @@ fn in_time<L: Layout, const TARGETS: bool>(
         // most spells are, so the rule changes are read only outside it.
         From::Priority | From::PriorityFree => {
             sorcery_timing(s, now.player)
-                || ((instant_speed(s, t, face, now.player)
-                    || (from == From::PriorityFree
-                        && ways::free_as_instant(s, t, now.player, slot, face)))
+                || (instant_speed(s, t, face, now.player)
                     && !rule_change::cast_only_as_sorcery(s, t, now.player, face))
         }
         // During a resolution the stack is never empty, so a sorcery-speed limit forbids it.
@@ -181,8 +178,23 @@ fn refused<L: Layout, const TARGETS: bool>(
     increase: u8,
 ) -> Option<Refusal<L>> {
     let face = s.copiable(slot).turned(t, face_index).face(t);
+    // The free cost and its flash permission must come from the same rule (see CR 118.9a).
+    let timing_checked = from == From::PriorityFree
+        && costs.is_free()
+        && !face.types.intersects(Types::LAND)
+        && ways::free_as_instant(s, t, now.player, slot, face)
+        && !rule_change::cast_only_as_sorcery(s, t, now.player, face);
     refused_on_face(
-        s, t, now, slot, face_index, face, costs, from, increase, false,
+        s,
+        t,
+        now,
+        slot,
+        face_index,
+        face,
+        costs,
+        from,
+        increase,
+        timing_checked,
     )
 }
 
@@ -220,7 +232,7 @@ fn refused_on_face<L: Layout, const TARGETS: bool>(
     // A rule change that prohibits the cast (CR 601.3 above) is told as a timing refusal.
     let spell = || s.copiable(slot).turned(t, face_index);
     let min_x = || u64::from(x_range_start(face, costs, from.free()).unwrap_or(0));
-    if (!timing_checked && !in_time(s, t, now, slot, face, from))
+    if (!timing_checked && !in_time(s, t, now, face, from))
         || prohibits_cast(s, t, player, slot, spell, face, min_x, &now.probe)
     {
         return Some(Refusal::Timing { by: None });
@@ -387,7 +399,7 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
                 let face = def.face(f);
                 face.playable()
                     && (!SEARCH || face.permits_cast_while_searching())
-                    && in_time(s, t, now, slot, face, from)
+                    && in_time(s, t, now, face, from)
             }) || (special && special::in_time(s, t, now, slot, def, from))
         })
     });
@@ -404,8 +416,10 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
             return Ok(());
         };
         let ways = shared_ways.unwrap_or_else(|| Ways::of(s, t, player, slot, from));
-        // With one face and no special casts, the filter already checked this face's timing.
-        let timing_checked = !special && def.faces.len() == 1;
+        // The ordinary filter checked timing for single-face cards without special casts.
+        // A card admitted only by free flash still needs a timing check for a plain cast.
+        let timing_checked =
+            !special && def.faces.len() == 1 && (!free_rule || timely.contains(slot));
         let from = ways.from(from);
         let in_own_hand = || {
             let object = s.object(slot);
@@ -537,14 +551,11 @@ fn free_options<L: Layout, const TARGETS: bool>(
     }
     let from = from.without_paying();
     for costs in option_sets::<false>(def_face, true, in_own_hand, |_| false) {
+        let costs = costs.with_free();
         if ways.permitted(s, t, now.player, slot, def_face, costs)
             && refused(s, t, now, slot, face, costs, from, ways.increase).is_none()
         {
-            out.push(Opt::Cast {
-                slot,
-                face,
-                costs: costs.with_free(),
-            })?;
+            out.push(Opt::Cast { slot, face, costs })?;
         }
     }
     Ok(())

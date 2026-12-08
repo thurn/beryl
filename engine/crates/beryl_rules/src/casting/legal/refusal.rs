@@ -105,6 +105,7 @@ pub(crate) fn refusal<L: Layout>(
             && free_by_rule(s, t, player, slot, face)
         {
             for costs in option_sets::<false>(face, true, || in_own_hand, |_| false) {
+                let costs = costs.with_free();
                 if !ways.permitted(s, t, player, slot, face, costs) {
                     continue;
                 }

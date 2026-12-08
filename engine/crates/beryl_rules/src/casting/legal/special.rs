@@ -33,9 +33,9 @@ pub(super) fn in_time<L: Layout, const TARGETS: bool>(
 ) -> bool {
     (t.can(Capability::Morph)
         && has_morph(def.front())
-        && super::in_time(s, t, now, slot, &FACE_DOWN, from))
+        && super::in_time(s, t, now, &FACE_DOWN, from))
         || (can_fuse(s, def, now.player, slot)
-            && super::in_time(s, t, now, slot, def.face(FaceIx::FUSED), from))
+            && super::in_time(s, t, now, def.face(FaceIx::FUSED), from))
 }
 
 /// Offers the available casts with combined or face-down characteristics. Only games
