@@ -438,8 +438,15 @@ fn merged(ctx: &mut Ctx, before: &Ability, ability: &Ability) -> Option<String> 
     }
     ctx.begin(ability.targets(), ability.trigger());
     let lead = if of_this {
+        let word = if ctx.trigger_text(first).starts_with("whenever ")
+            || ctx.trigger_text(second).starts_with("whenever ")
+        {
+            "whenever"
+        } else {
+            "when"
+        };
         let (one, other) = (ctx.event_verb(first), ctx.event_verb(second));
-        format!("whenever {} {one} or {other}", ctx.this)
+        format!("{word} {} {one} or {other}", ctx.this)
     } else {
         format!(
             "{} and {}",
