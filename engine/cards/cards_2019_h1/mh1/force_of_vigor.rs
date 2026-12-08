@@ -51,7 +51,6 @@ pub mod scenarios {
                 ME.targets(Prop::Artifact),
                 ME.targets(Card::SylvanLibrary),
                 ME.has(Zone::Exile, Prop::GreenCreature, 1),
-                Resolve,
                 THEM.has(Zone::Graveyard, Prop::Artifact, 1),
                 THEM.has(Zone::Graveyard, Card::SylvanLibrary, 1),
                 THEM.controls(Prop::Equipment, 1),
