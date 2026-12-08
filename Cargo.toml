@@ -299,6 +299,14 @@ lto = "thin"
 opt-level = 1
 lto = false
 
+# On x86-64 Linux, omitting search line tables cut median shared build CPU from 153.92 to
+# 124.09 seconds when rebuilding the library from scratch with cached dependencies, and from
+# 34.98 to 20.49 seconds after repeated edits to greedy.rs. The test profile keeps incremental
+# compilation and opt-level 1. Developer and release builds keep file and line numbers in search
+# backtraces.
+[profile.test.package.beryl_search]
+debug = 0
+
 # Upper-layer application, asset, telemetry, updater, desktop, and recorder crates are not linked
 # by the `client` inspector binary (`client-interface`), and their tests are I/O- or harness-bound
 # (texture encoding stays at opt-level 3 in `ctt*` and `fast_image_resize`). Compiling them and
