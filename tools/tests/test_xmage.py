@@ -156,9 +156,7 @@ def test_a_command_after_the_opponents_spell_passes_priority_first() -> None:
     lines = body("Get Lost on a creature gives two Maps; one explores a land into hand")
     get_lost = 'castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerB, "Get Lost");'
     passing = "passPriority(1, PhaseStep.PRECOMBAT_MAIN, playerA);"
-    sacrifice = (
-        'activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{1}, {T}, Sacrifice");'
-    )
+    sacrifice = 'activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Map Token\\t{1}, {T}, Sacrifice");'
     assert lines.index(get_lost) < lines.index(passing) < lines.index(sacrifice)
     assert lines.count(passing) == 1
 
@@ -399,7 +397,7 @@ def test_activation_replays_recorded_mana_with_land_type_changer_in_hand() -> No
         if line.startswith(("tapSource(", "activateAbility(")) or "assertLife(" in line
     ] == [
         'tapSource(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Mystic Sanctuary", "{T}: Add {U}");',
-        'activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{1}:");',
+        'activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Mutavault\\t{1}:");',
         'runCode("Life", 1, PhaseStep.PRECOMBAT_MAIN, playerA, (info, player, game) -> assertLife(playerA, 20));',
     ]
 

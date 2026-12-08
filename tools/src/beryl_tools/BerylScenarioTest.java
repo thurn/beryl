@@ -228,6 +228,17 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
             return new BerylTestPlayer(this);
         }
 
+        /** A replay can name the source before the tab when several abilities share a prefix. */
+        @Override
+        public boolean hasAbilityTargetNameOrAlias(Game game, Ability ability, String selector) {
+            int separator = selector.indexOf('\t');
+            if (separator < 0) {
+                return super.hasAbilityTargetNameOrAlias(game, ability, selector);
+            }
+            return hasObjectTargetNameOrAlias(ability.getSourceObject(game), selector.substring(0, separator))
+                    && super.hasAbilityTargetNameOrAlias(game, ability, selector.substring(separator + 1));
+        }
+
         /**
          * Asks `question` with the optional choices in the queue made ordinary ones, and makes
          * those it did not use optional again, as when XMage settles a choice of one card

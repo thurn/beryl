@@ -726,7 +726,10 @@ class Exporter:
             raise Unsupported(f"{card}'s ability {how} {index}")
         self.prepare(who, p, starts=True)
         self.pay(who, p, card)
-        self.emit(activate_on_stack(self.at(p), who, text, p.spell_on_top()))
+        # BerylScenarioTest uses the name before the tab to disambiguate shared prefixes.
+        self.emit(
+            activate_on_stack(self.at(p), who, f"{card}\t{text}", p.spell_on_top())
+        )
 
     def answer(
         self,
