@@ -13,9 +13,9 @@
 
 #[cfg(target_os = "android")]
 mod android;
-mod desktop;
 mod exports;
 mod new;
+mod services;
 mod types;
 
 use std::ffi::{CStr, CString, c_char};
@@ -27,11 +27,11 @@ use std::sync::{Arc, OnceLock};
 
 use beryl_host::NativeSurface;
 
-pub use desktop::*;
 pub use exports::*;
 #[cfg(target_os = "android")]
 use new::{Start, start_client};
-pub use new::{beryl_client_new, beryl_client_new_desktop};
+pub use new::{beryl_client_new, beryl_client_new_with_language};
+pub use services::*;
 pub use types::*;
 
 /// The app's error log, `beryl.log` in its data folder: an Android app's standard error goes

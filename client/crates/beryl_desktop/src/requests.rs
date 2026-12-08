@@ -242,7 +242,7 @@ mod tests {
 
     #[test]
     #[expect(unsafe_code, reason = "reading a request as the library gives it")]
-    fn every_request_kind_in_the_header_has_a_desktop_handler() {
+    fn every_request_kind_in_the_header_has_a_handler() {
         let kinds: Vec<_> = HEADER
             .lines()
             .filter_map(|line| line.trim().strip_prefix("BERYL_REQUEST_"))

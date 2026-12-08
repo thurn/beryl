@@ -21,9 +21,9 @@ use beryl_client::ffi::{
     BERYL_PAD_DISCONNECTED, BERYL_STATUS_OK, BERYL_UNFOCUSED, BerylClient, BerylConfig, BerylKey,
     BerylPadEvent, BerylRequest, BerylWindowSettings, KEY_CODES, beryl_client_close,
     beryl_client_frame, beryl_client_fullscreen, beryl_client_key, beryl_client_lifecycle,
-    beryl_client_new, beryl_client_new_desktop, beryl_client_next_request, beryl_client_offscreen,
-    beryl_client_pad, beryl_client_status, beryl_client_text_insert, beryl_client_window_settings,
-    beryl_client_window_size,
+    beryl_client_new, beryl_client_new_with_language, beryl_client_next_request,
+    beryl_client_offscreen, beryl_client_pad, beryl_client_status, beryl_client_text_insert,
+    beryl_client_window_settings, beryl_client_window_size,
 };
 use beryl_client::frame_log::{self, InputLine};
 use beryl_client::settings::{self, Unknown};
@@ -143,8 +143,6 @@ fn computer_app_in_a_child_process() {
         ..Settings::default()
     };
     settings::save(&dirs.data, saved, &Unknown::new()).expect("the settings save");
-    let settings_file = dirs.data.join(settings::FILE);
-
     let version_dir =
         CString::new(std::env::var("BERYL_TEST_VERSION_DIR").expect("the version folder is set"))
             .expect("the path has no NUL byte");
@@ -152,23 +150,12 @@ fn computer_app_in_a_child_process() {
     let config = computer_config(&sender, version_dir.as_ptr());
     // SAFETY: the config is whole, `version_dir` lives for the call, and the callback's sender
     // outlives the app, which is closed below.
-    let app = unsafe { beryl_client_new_desktop(&raw const config, c"en-US".as_ptr()) };
+    let app = unsafe { beryl_client_new_with_language(&raw const config, c"en-US".as_ptr()) };
     assert!(
         !app.is_null(),
         "the app starts with version_dir/card-store.tsv"
     );
-    let mut preferences = BerylWindowSettings::default();
-    // SAFETY: the desktop client is live on this thread, and preferences is writable.
-    let status = unsafe { beryl_client_window_settings(app, &raw mut preferences) };
-    assert_eq!(status, BERYL_STATUS_OK);
-    assert_eq!(
-        preferences,
-        BerylWindowSettings {
-            width: 1600,
-            height: 900,
-            fullscreen: false
-        }
-    );
+    check_initial_window_settings(app);
     // Only a hang reaches this limit: the session's first view comes within a second.
     woke.recv_timeout(Duration::from_secs(120))
         .expect("the start screen's first view wakes the host");
@@ -179,44 +166,7 @@ fn computer_app_in_a_child_process() {
     }
     clock.frames(2);
 
-    // SAFETY: the desktop client is live and used on this thread only.
-    unsafe {
-        assert_eq!(
-            beryl_client_lifecycle(app, BERYL_UNFOCUSED),
-            BERYL_STATUS_OK
-        );
-        assert_eq!(beryl_client_lifecycle(app, BERYL_FOCUSED), BERYL_STATUS_OK);
-        assert_eq!(
-            beryl_client_pad(
-                app,
-                BerylPadEvent {
-                    kind: BERYL_PAD_DISCONNECTED,
-                    ..BerylPadEvent::default()
-                }
-            ),
-            BERYL_STATUS_OK
-        );
-    }
-
-    // A hand resize and a fullscreen shortcut make the client save the window's new settings.
-    // SAFETY: the desktop client is live and used on this thread only.
-    unsafe {
-        assert_eq!(beryl_client_window_size(app, 1330, 750), BERYL_STATUS_OK);
-        assert_eq!(beryl_client_fullscreen(app, true), BERYL_STATUS_OK);
-    }
-    clock.until("the changed settings are written", || {
-        settings_file.is_file()
-            && settings::load(&dirs.data).settings.is_some_and(|settings| {
-                settings.window_mode == WindowMode::Fullscreen
-                    && settings.window_size == WindowSize::Custom(1330, 750)
-            })
-    });
-    let changed = settings::load(&dirs.data)
-        .settings
-        .expect("the changed settings read");
-    assert_eq!(changed.window_mode, WindowMode::Fullscreen);
-    assert_eq!(changed.window_size, WindowSize::Custom(1330, 750));
-    assert_eq!(changed.graphics, Graphics::Baseline, "the rest is kept");
+    clock.check_host_inputs(&dirs.data);
 
     // Cmd+B opens the bug report, Return takes the whole window, and Cmd+Return saves the
     // description typed. `Cmd` is the Command key only on a Mac, so the save is pressed with
@@ -286,6 +236,22 @@ fn computer_app_in_a_child_process() {
     );
 }
 
+#[allow(unsafe_code)]
+fn check_initial_window_settings(app: *mut BerylClient) {
+    let mut preferences = BerylWindowSettings::default();
+    // SAFETY: the caller created the live client on this thread and preferences is writable.
+    let status = unsafe { beryl_client_window_settings(app, &raw mut preferences) };
+    assert_eq!(status, BERYL_STATUS_OK);
+    assert_eq!(
+        preferences,
+        BerylWindowSettings {
+            width: 1600,
+            height: 900,
+            fullscreen: false,
+        }
+    );
+}
+
 /// A config that starts a live game as a computer's host, with no data folder, whose wake
 /// callback sends on `sender`.
 fn computer_config(sender: &Sender<u64>, version_dir: *const std::ffi::c_char) -> BerylConfig {
@@ -316,6 +282,41 @@ struct Clock {
 }
 
 impl Clock {
+    /// Delivers focus and controller events for the frame log, then checks that window input
+    /// saves the player's resize and fullscreen setting.
+    #[allow(unsafe_code)]
+    fn check_host_inputs(&mut self, data: &Path) {
+        let app = self.app;
+        // SAFETY: the client is live on this thread.
+        unsafe {
+            for event in [BERYL_UNFOCUSED, BERYL_FOCUSED] {
+                assert_eq!(beryl_client_lifecycle(app, event), BERYL_STATUS_OK);
+            }
+            assert_eq!(
+                beryl_client_pad(
+                    app,
+                    BerylPadEvent {
+                        kind: BERYL_PAD_DISCONNECTED,
+                        ..BerylPadEvent::default()
+                    },
+                ),
+                BERYL_STATUS_OK
+            );
+            assert_eq!(beryl_client_window_size(app, 1330, 750), BERYL_STATUS_OK);
+            assert_eq!(beryl_client_fullscreen(app, true), BERYL_STATUS_OK);
+        }
+        self.until("the changed settings are written", || {
+            settings::load(data).settings.is_some_and(|settings| {
+                settings.window_mode == WindowMode::Fullscreen
+                    && settings.window_size == WindowSize::Custom(1330, 750)
+            })
+        });
+        let changed = settings::load(data)
+            .settings
+            .expect("the changed settings read");
+        assert_eq!(changed.graphics, Graphics::Baseline);
+    }
+
     /// Asks the app for `count` frames, a 60 Hz tick apart.
     #[allow(unsafe_code)]
     fn frames(&mut self, count: usize) {

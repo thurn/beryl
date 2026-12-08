@@ -216,7 +216,7 @@ mod tests {
     use winit::dpi::LogicalSize;
 
     #[test]
-    fn an_opened_window_has_the_desktop_minimum() {
+    fn an_opened_window_has_the_minimum_size() {
         let attributes = super::attributes((1280.0, 720.0));
         assert_eq!(
             attributes.inner_size,

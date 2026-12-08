@@ -91,8 +91,8 @@ impl Client {
         // SAFETY: the config is whole, its strings and handoff live for the call, and `wake` may be called
         // with the leaked context from any thread for the life of the process.
         let app = unsafe {
-            if let Some(start_desktop) = api.beryl_client_new_desktop {
-                start_desktop(&raw const config, language)
+            if let Some(start_with_language) = api.beryl_client_new_with_language {
+                start_with_language(&raw const config, language)
             } else {
                 let app = (api.beryl_client_new)(&raw const config);
                 if !app.is_null()

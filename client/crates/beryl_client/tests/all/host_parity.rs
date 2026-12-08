@@ -91,7 +91,9 @@ fn device_input(device: &Device) -> HandledBy {
         Device::Fullscreen(_) => Interface("beryl_client_fullscreen"),
         Device::WindowSize { .. } => Interface("beryl_client_window_size"),
         Device::ReduceMotion(_) => Interface("beryl_client_reduce_motion"),
-        Device::Language(_) => Interface("beryl_client_new_desktop and beryl_client_language"),
+        Device::Language(_) => {
+            Interface("beryl_client_new_with_language and beryl_client_language")
+        }
         Device::Assets(_) => Library("The native surface owns the renderer and asset workers."),
         Device::Platform { .. } => Library("The library knows the operating system it runs on."),
         Device::Tier(_) => Library("The library chooses the tier from settings and its GPU probe."),
@@ -99,7 +101,7 @@ fn device_input(device: &Device) -> HandledBy {
 }
 
 #[test]
-fn requests_and_host_inputs_have_a_shipped_desktop_route() {
+fn requests_and_inputs_have_a_host_route() {
     let header = include_str!("../../include/beryl_client.h");
     assert_eq!(request(&Request::Reload), Interface("BERYL_REQUEST_RELOAD"));
     for device in [

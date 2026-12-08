@@ -52,7 +52,7 @@ impl BerylClient {
             self.surface_host
                 .surface(native, width, height, scale, safe_area)
         };
-        super::desktop::start_error(attached.as_ref().err().map(String::as_str));
+        super::services::start_error(attached.as_ref().err().map(String::as_str));
         if let Err(error) = &attached {
             report(error);
         }

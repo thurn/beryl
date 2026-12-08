@@ -355,7 +355,7 @@ api! {
     optional {
         beryl_client_reduce_motion(*mut BerylClient, bool) -> u32;
         beryl_client_language(*mut BerylClient, *const c_char) -> u32;
-        beryl_client_new_desktop(*const BerylConfig, *const c_char) -> *mut BerylClient;
+        beryl_client_new_with_language(*const BerylConfig, *const c_char) -> *mut BerylClient;
         beryl_client_start_error() -> *const c_char;
         beryl_client_window_settings(*mut BerylClient, *mut BerylWindowSettings) -> u32;
         beryl_client_fullscreen(*mut BerylClient, bool) -> u32;

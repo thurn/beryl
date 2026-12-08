@@ -475,7 +475,7 @@ typedef struct {
 /* Starts the desktop client, applying the UTF-8 system language (or NULL)
  * before settings and startup services. For an installed version, it can
  * start a crash monitor by invoking the host again with --crash-monitor. */
-BERYL_API BerylClient *beryl_client_new_desktop(const BerylConfig *config, const char *language);
+BERYL_API BerylClient *beryl_client_new_with_language(const BerylConfig *config, const char *language);
 
 /* The latest startup or surface error on this thread, as UTF-8, or NULL. The
  * pointer is valid until the next startup or surface call on this thread. */
