@@ -42,7 +42,7 @@ from .card_facts import (
     as_their_own,
     payment_position,
 )
-from .xmage_payment import Payments
+from .xmage_payment import Payments, cast_choices
 from .xmage_trace import (
     Combat,
     FORCED_ASKED,
@@ -65,7 +65,6 @@ from .xmage_java import (
     Faces,
     activate_on_stack,
     assertion_code,
-    cast_choices,
     divided_damage,
     java_string,
     mode_choice,

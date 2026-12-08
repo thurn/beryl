@@ -21,11 +21,10 @@ from .xmage_java import (
     creature_type,
     dungeon_choice,
     java_string,
-    offered_cast_choices,
     return_cost_choice,
     trigger_order_choice,
 )
-from .xmage_payment import split_mana_ability
+from .xmage_payment import offered_cast_choices, split_mana_ability
 from .xmage_trace import AutomaticTake, ObjectPayment, Position, TAPPED_FOR_A_SPELL
 
 if TYPE_CHECKING:

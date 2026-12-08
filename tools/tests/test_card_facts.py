@@ -11,8 +11,7 @@ from beryl_tools.trigger_facts import (
     trigger_selector,
     xmage_trigger_text,
 )
-
-from beryl_tools.xmage_java import cast_answers
+from beryl_tools.xmage_payment import cast_answers
 
 TAP: Json = {"action": "Tap", "of": "This"}
 SACRIFICE: Json = {"action": "Sacrifice", "of": "This"}

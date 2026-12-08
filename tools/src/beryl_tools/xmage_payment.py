@@ -1,11 +1,10 @@
-"""The XMage exporter's payments: which mana sources a scenario's cast or activation taps,
-as XMage's test commands, from Beryl's trace."""
+"""XMage test commands for choosing casting costs and replaying payments."""
 
 from __future__ import annotations
 
 from typing import cast
 
-from .card_facts import Cards, Json, Unsupported, made_by
+from .card_facts import FACE_DOWN, FREE, Cards, Json, Unsupported, made_by
 from .mana_symbols import SYMBOLS, has_priced_mana, made_for_taps, priced_mana_text
 from .xmage_java import java_string
 from .xmage_trace import ObjectPayment, Position
@@ -346,3 +345,119 @@ def _extra_type_choices(name: str, text: str, mana: list[Json]) -> list[str]:
         if extra > 0:
             choices.extend([color] * extra)
     return choices
+
+
+def cast_answers(
+    cards: Cards, card: str, face: int = 0
+) -> list[tuple[str, str | None]]:
+    """For each casting option XMage asks about when the spell is cast, by `costs` bit,
+    XMage's answer for paying it and for not paying it. Alternative costs share one menu,
+    which XMage may omit if none is available. Additional costs such as kicker and
+    offspring are yes or no. Keywords with their own cast commands need no answer.
+    """
+    answers: list[tuple[str, str | None]] = []
+    for option in cards.casting(card, face):
+        keyword = cast(str, option["keyword"])
+        if keyword in (
+            "Escape",
+            "Overload",
+            "Mutate",
+            "Fuse",
+            "Prototype",
+            "Morph",
+            "Warp",
+            "Replicate",
+        ):
+            answers.append(("", None))
+        elif not option["alternative"]:
+            answers.append(("Yes", "No"))
+        elif keyword == "Alternative":
+            # An alternative cost no keyword names, as Force of Will's: XMage names it by
+            # its costs, "Cast with alternative cost: Pay 1 life and ...".
+            cost = cast(Json, option.get("cost", {}))
+            free = option.get("conditional") and not (
+                cost.get("mana") or cost.get("parts")
+            )
+            answer = (
+                "Cast without paying its mana cost"
+                if free
+                else "Cast with alternative cost"
+            )
+            answers.append((answer, "Cast with no"))
+        else:
+            answers.append((f"Cast with {keyword}", "Cast with no"))
+    return answers
+
+
+def cast_choices(
+    cards: Cards,
+    who: str,
+    card: str,
+    costs: int,
+    face: int,
+    *,
+    at: str,
+    asks_replicate: bool,
+) -> list[str]:
+    """The questions XMage asks about casting options during a priority cast."""
+    lines: list[str] = []
+    if face == FACE_DOWN:
+        return []
+    questions = cast_answers(cards, card, face)
+    free = bool(costs & FREE)
+    costs &= ~FREE
+    if (
+        costs >> len(questions)
+        or free
+        and any(
+            costs & (1 << bit) and option["alternative"]
+            for bit, option in enumerate(cards.casting(card, face))
+        )
+    ):
+        raise Unsupported(f"casting option {costs:#b} of {card}")
+    alternative = "Cast without paying its mana cost" if free else None
+    for bit, (paid, unpaid) in enumerate(questions):
+        answer = paid if costs >> bit & 1 else unpaid
+        if unpaid == "Cast with no":
+            if alternative is None or costs >> bit & 1:
+                alternative = answer
+        elif answer:
+            lines.append(f"setChoice({who}, {java_string(answer)});")
+    if alternative is not None:
+        lines.append(f"setCastCost({who}, {java_string(alternative)});")
+    if not asks_replicate and any(
+        option["keyword"] == "Replicate" for option in cards.casting(card, face)
+    ):
+        # XMage may ask when the replicate cost alone is payable. Beryl offers the
+        # choice only when the total, including the spell's base cost, is payable.
+        lines.append(f'setOptionalChoice({who}, {at}, "No");')
+    return lines
+
+
+def offered_cast_choices(cards: Cards, who: str, pick: Json) -> list[str]:
+    """Accept a front-face cast and choose its costs during resolution."""
+    card = cast(str, pick["card"])
+    if pick["face"] != 0:
+        raise Unsupported(f"casting {card}'s back face from an offer")
+    costs = cast(int, pick["costs"])
+    extra = [
+        cast(int, option["bit"])
+        for option in cards.casting(card)
+        if not option["alternative"]
+    ]
+    conditional = [
+        cast(int, option["bit"])
+        for option in cards.casting(card)
+        if option.get("conditional") and costs >> cast(int, option["bit"]) & 1
+    ]
+    if costs & ~sum(1 << bit for bit in extra + conditional):
+        raise Unsupported(f"casting option {costs:#b} of {card} from an offer")
+    answers = cast_answers(cards, card)
+    return (
+        [f"setChoice({who}, true);"]
+        + [f"setChoice({who}, {java_string(answers[bit][0])});" for bit in conditional]
+        + [
+            f"setChoice({who}, {'true' if costs >> bit & 1 else 'false'});"
+            for bit in extra
+        ]
+    )
