@@ -101,6 +101,8 @@ struct E2eHost {
     releases: Mutex<Vec<(ReleaseCause, String)>>,
     gate: Mutex<Option<Gate>>,
     claims: Mutex<Option<World>>,
+    /// The `ignite` command the session runs or ran last, as the daemon's server reports it.
+    command: Mutex<Option<SessionCommand>>,
 }
 
 struct Gate {
@@ -134,7 +136,7 @@ impl Host for E2eHost {
         Ok(())
     }
     fn command(&self, _session: &SessionId) -> Option<SessionCommand> {
-        None
+        lock(&self.command).clone()
     }
     fn quiet_since(&self, session: &SessionId) -> Option<Timestamp> {
         lock(&self.claims).as_ref()?.claims.quiet_since(session)

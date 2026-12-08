@@ -13,15 +13,21 @@
 //!   ends the turn, releases the ticket and hides that model for 10 minutes. `--fallback-model`
 //!   is never passed, so a different model means the CLI chose it on its own.
 //! - A hung turn is one whose `output.log` has not grown while no `ignite` verb of the session
-//!   runs: for [`HANG_S`] when the CLI program has no live child process, and for
-//!   [`HANG_ANYWAY_S`] whatever its children are or when they cannot be listed. Its process is
-//!   ended and its ticket released, as for a worker that stayed idle after a reminder. The
+//!   runs. Silence is timed from the later of the log's last growth and the end of the
+//!   session's last `ignite` command, since a CLI whose shell runs a verb in the background
+//!   writes nothing until that verb's result reaches it. The limit is [`HANG_S`] when the CLI
+//!   program has no live child process, and [`HANG_ANYWAY_S`] whatever its children are or
+//!   when they cannot be listed. Its process is ended and its ticket released, as for a worker that stayed idle after a reminder. The
 //!   longer limit exists because a CLI can block with its helper processes alive: an `agy`
 //!   turn whose provider refused requests for quota wrote nothing for eight hours while its
 //!   process lived. A provider's CLI hold does not excuse the silence, and the release frees
 //!   the slot instead of parking it with the ticket, so a hold never keeps a hung turn's ticket.
 //! - A CLI that reported success should exit promptly. After [`TURN_EXIT_GRACE_S`] without
 //!   output or an Ignite verb, the daemon ends its process even if it still has live children.
+//!   Claude's CLI stays alive after a result while a background shell command runs, and starts
+//!   another model request when that command ends. When the command is an `ignite` verb, the
+//!   process is waiting for real work: the grace period starts again when the verb ends, so the
+//!   worker reads the verb's result instead of losing its turn to the moment the verb finished.
 
 use std::fs;
 use std::path::Path;
@@ -117,7 +123,7 @@ impl CliDaemon {
                     let note = if reported_success {
                         format!(
                             "The worker's {} turn reported success. Its process stayed alive \
-                             past the exit grace period without output or a running `ignite` \
+                             past the exit grace period after its last output or `ignite` \
                              command, so Ignite ended it.",
                             row.app,
                         )
@@ -188,9 +194,22 @@ impl CliDaemon {
 
     /// How long a hung turn has been silent. A turn that reported success gets a short grace
     /// period to exit. Otherwise, live or unknown children get the longer silence limit.
-    /// A running `ignite` verb or a command ending the ticket keeps the turn alive at any age.
+    /// A running `ignite` verb or a command ending the ticket keeps the turn alive at any age,
+    /// and silence counts only from the end of the session's last `ignite` command.
     fn hung(&self, session: &SessionId, turn: u32, reported_success: bool) -> Option<f64> {
-        let quiet_s = self.now().seconds_since(self.turns.grew_at(session, turn)?);
+        // A verb's activity can leave the live list a moment before its caller sees the reply,
+        // so a verb that ran through the whole grace period and ended just before this look
+        // would otherwise read as an idle process. `quiet_since` is saved across restarts,
+        // and `command` knows the exact end of a command this daemon ran.
+        let last_command = self
+            .host
+            .command(session)
+            .map(|command| command.since)
+            .max(self.host.quiet_since(session));
+        let grew_at = self.turns.grew_at(session, turn)?;
+        let quiet_s = self
+            .now()
+            .seconds_since(last_command.map_or(grew_at, |at| at.max(grew_at)));
         let limit = if reported_success {
             TURN_EXIT_GRACE_S
         } else {

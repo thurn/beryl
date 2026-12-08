@@ -2,7 +2,7 @@
 //! cannot list processes, so a silent turn without a result reaches the longer hang limit.
 
 use super::*;
-use program::Step::{Init, Result as Done, Shell, Wait};
+use program::Step::{Init, Result as Done, Say, Shell, Wait};
 
 use super::read::{HANG_ANYWAY_S, HANG_S};
 
@@ -143,4 +143,78 @@ fn cli_e2e_a_silent_turn_is_ended_once_a_hold_that_lifted_and_the_limit_have_pas
     rig.clock.advance(HANG_ANYWAY_S - HANG_S);
     rig.daemon.step().unwrap();
     assert_released(&rig, &session);
+}
+
+/// Starts a ticket whose first turn reports success and then, like Claude's CLI with a shell
+/// command in the background, stays alive until that command's child ends at the turn's gate.
+/// `after` is what the CLI prints once the child ends. The session's `ignite run` is running.
+fn background_verb_turn(rig: &Rig, after: Vec<program::Step>) -> SessionId {
+    let steps: Vec<_> = [Init, Done, Shell].into_iter().chain(after).collect();
+    rig.script(1, &steps);
+    let session = rig.begin();
+    rig.wait_started(1);
+    *lock(&rig.host.command) = Some(SessionCommand {
+        command: "run just card check".to_owned(),
+        since: rig.clock.now(),
+        running: true,
+    });
+    rig.daemon.step().unwrap();
+    assert_eq!(rig.daemon.check(&session), SessionCheck::Running);
+    session
+}
+
+/// The session's `ignite run` ends now.
+fn finish_verb(rig: &Rig) {
+    let mut command = lock(&rig.host.command);
+    let command = command.as_mut().unwrap();
+    command.since = rig.clock.now();
+    command.running = false;
+}
+
+#[test]
+fn cli_e2e_a_verb_ending_just_before_the_grace_check_keeps_a_turn_that_reported_success() {
+    let rig = Rig::new("result-then-background-verb");
+    let session = background_verb_turn(&rig, vec![Say("The card check passed.".to_owned()), Done]);
+    rig.script(2, &[Init, Done]);
+
+    // The verb runs through the whole grace period after the result and ends just before the
+    // daemon looks again, before the CLI has read the verb's output.
+    rig.clock.advance(73.0);
+    finish_verb(&rig);
+    rig.daemon.step().unwrap();
+    assert_eq!(rig.daemon.check(&session), SessionCheck::Running);
+    assert!(rig.releases().is_empty());
+
+    // The background command ends and the CLI reports what the verb found, then exits.
+    rig.open_gate(1);
+    rig.wait_turn(&session, 1);
+    rig.daemon.step().unwrap();
+    assert_eq!(rig.ends(), [TurnEnd::Clean]);
+    assert!(rig.releases().is_empty());
+    assert_eq!(rig.host.holders()[&session].as_str(), TICKET);
+    rig.wait_turn(&session, 2);
+    assert_eq!(rig.prompt(2), block_text(&TicketId::new(TICKET).unwrap()));
+}
+
+#[test]
+fn cli_e2e_a_turn_that_reported_success_stays_idle_after_its_verb_ends_and_is_released() {
+    let rig = Rig::new("result-then-idle-after-verb");
+    let session = background_verb_turn(&rig, Vec::new());
+
+    rig.clock.advance(73.0);
+    finish_verb(&rig);
+    rig.daemon.step().unwrap();
+    assert_eq!(rig.daemon.check(&session), SessionCheck::Running);
+
+    // Nothing follows the verb's end, so the grace period runs out from there.
+    rig.clock.advance(60.0);
+    rig.daemon.step().unwrap();
+    assert_eq!(rig.daemon.check(&session), SessionCheck::Gone);
+    rig.wait_gate_closed(1);
+    rig.wait_turn(&session, 1);
+    assert_eq!(rig.ends(), [TurnEnd::Interrupted]);
+    let releases = rig.releases();
+    assert!(matches!(releases.as_slice(), [(ReleaseCause::TakenBack, note)]
+        if note.contains("reported success")));
+    assert_eq!(rig.invocations(), 1);
 }
