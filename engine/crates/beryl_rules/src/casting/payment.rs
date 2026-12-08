@@ -505,6 +505,7 @@ fn discards_of<L: Layout>(
         | Effect::BecomeCopy { .. }
         | Effect::Mutate(_)
         | Effect::AddCounters { .. }
+        | Effect::Earthbend { .. }
         | Effect::AddPlayerCounters { .. }
         | Effect::MayPayCounters { .. }
         | Effect::MayPayAnyCounters { .. }

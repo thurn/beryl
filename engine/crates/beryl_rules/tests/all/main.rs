@@ -54,6 +54,7 @@ mod divided_damage;
 mod draw_limit;
 mod drawn;
 mod dungeons;
+mod earthbend;
 mod edicts;
 mod effects;
 mod emblem_statics;

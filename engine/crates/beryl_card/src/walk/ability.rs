@@ -94,7 +94,8 @@ impl Ability {
         if let Some(change) = self.changes_mana() {
             match change {
                 crate::continuous::ManaChange::Adds {
-                    tapped: crate::continuous::Tapped::A(filter),
+                    tapped:
+                        crate::continuous::Tapped::A(filter) | crate::continuous::Tapped::Your(filter),
                     ..
                 }
                 | crate::continuous::ManaChange::Multiplies { tapped: filter, .. } => {

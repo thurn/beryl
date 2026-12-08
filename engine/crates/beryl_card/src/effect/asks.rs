@@ -129,6 +129,7 @@ impl Effect {
             | Effect::CreateCopies { .. }
             | Effect::BecomeCopy { .. }
             | Effect::AddCounters { .. }
+            | Effect::Earthbend { .. }
             | Effect::AddPlayerCounters { .. }
             | Effect::RemoveCounters { .. }
             | Effect::RemoveAllCounters(_)
@@ -270,6 +271,7 @@ impl Effect {
             | Effect::BecomeCopy { .. }
             | Effect::Mutate(_)
             | Effect::AddCounters { .. }
+            | Effect::Earthbend { .. }
             | Effect::AddPlayerCounters { .. }
             | Effect::RemoveCounters { .. }
             | Effect::RemoveAllCounters(_)

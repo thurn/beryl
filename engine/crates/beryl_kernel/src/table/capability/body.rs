@@ -83,9 +83,7 @@ pub(super) fn body_capabilities(body: Behavior) -> Capabilities {
             found |= rule_change_capabilities(effect);
             let granted = Cell::new(Capabilities::NONE);
             effect.any(&|instruction| {
-                if let Effect::Modify { modifications, .. } = instruction {
-                    granted.set(granted.get() | keyword_grants(modifications));
-                }
+                granted.set(granted.get() | keyword_grants(instruction.modifications()));
                 false
             });
             found | granted.get()

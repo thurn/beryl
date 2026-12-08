@@ -214,6 +214,21 @@ impl<Z: ZoneMark, L: Layout> Relayout for Cards<Z, L> {
 }
 
 impl<L: Layout> State<L> {
+    /// The object the one in `slot` will be once its next zone move ([`State::move_object`])
+    /// is done: the move gives the slot the next incarnation (see [CR 400.7]): "An object that
+    /// moves from one zone to another becomes a new object". An ability that triggers as an
+    /// object is about to move, and may find the object it became (see CR 400.7e), names it
+    /// with this.
+    ///
+    /// [CR 400.7]: https://yawgatog.com/resources/magic-rules/#R4007
+    #[inline]
+    pub fn moved_ref(&self, slot: L::Slot) -> ObjectRef<L> {
+        ObjectRef {
+            slot,
+            incarnation: self.object(slot).incarnation.wrapping_add(1),
+        }
+    }
+
     /// Checks an incarnation immediately before using the reference. A zone move ends the
     /// previous object (see [CR 400.7]): "An object that moves from one zone to another becomes
     /// a new object with no memory of, or relation to, its previous existence."

@@ -374,18 +374,19 @@ pub enum Effect {
     /// two cards of your library. Manifest one of them, then put the cards you looked at that
     /// were not manifested this way into your graveyard."
     ManifestDread(Players),
-    /// "[Player] amasses [subtype] [count]" ([CR 701.47a]): create the subtype's Army token
+    /// "[Player] amasses [subtype] [count]" (see CR 701.47a): create the subtype's Army token
     /// if needed, choose an Army creature, put the counters on it, then add the subtype
     /// if it lacks it. Later instructions can refer to the chosen creature as
-    /// [`Objects::Those`] even if the counters could not be placed ([CR 701.47c]).
-    ///
-    /// [CR 701.47a]: https://yawgatog.com/resources/magic-rules/#R70147a
-    /// [CR 701.47c]: https://yawgatog.com/resources/magic-rules/#R70147c
+    /// [`Objects::Those`] even if the counters could not be placed (see CR 701.47c).
     Amass {
         player: Players,
         army: crate::Army,
         count: Amount,
     },
+    /// "Earthbend [count]" of the land `target` names (see CR 701.66a): it becomes a 0/0 land
+    /// creature with haste, gets `count` +1/+1 counters, and a delayed triggered ability
+    /// ([`crate::EARTHBEND_RETURN`]) returns it tapped when it dies or is put into exile.
+    Earthbend { target: Objects, count: Amount },
     /// "[Player] flips a coin" ([CR 705.2](https://yawgatog.com/resources/magic-rules/#R7052)):
     /// "the player that flips the coin calls 'heads' or 'tails.' If the call matches the result,
     /// the player wins the flip. Otherwise, the player loses the flip." Whether they won is what

@@ -110,8 +110,19 @@ impl Ctx {
         } else {
             (("remove", "removes"), "from")
         };
-        let rest = format!("{counters} {word} {}", self.objects(objects));
+        let rest = format!("{counters} {word} {}", self.each_of(objects));
         vec![self.clause(Players::You, verb, |_| rest.clone())]
+    }
+
+    /// The objects counters go on or come off, or are doubled on: Oracle text puts them "on
+    /// each creature you control" rather than "on all creatures you control".
+    fn each_of(&mut self, objects: Objects) -> String {
+        if let Objects::All { zone, filter } = objects {
+            let kind = Kind::of_zone(zone);
+            format!("each {}", self.noun(filter, kind).singular(kind))
+        } else {
+            self.objects(objects)
+        }
     }
 
     /// "Remove all counters from it".
@@ -122,12 +133,7 @@ impl Ctx {
 
     /// "Double the number of +1/+1 counters on each creature you control".
     pub(super) fn double_counters(&mut self, objects: Objects, kind: CounterKind) -> Vec<String> {
-        let target = if let Objects::All { zone, filter } = objects {
-            let kind = Kind::of_zone(zone);
-            format!("each {}", self.noun(filter, kind).singular(kind))
-        } else {
-            self.objects(objects)
-        };
+        let target = self.each_of(objects);
         let on = format!("the number of {} counters on {target}", kind.name());
         vec![self.clause(Players::You, ("double", "doubles"), |_| on.clone())]
     }

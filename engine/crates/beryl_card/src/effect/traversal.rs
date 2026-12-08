@@ -119,6 +119,7 @@ impl Effect {
             | Effect::BecomeCopy { .. }
             | Effect::Mutate(_)
             | Effect::AddCounters { .. }
+            | Effect::Earthbend { .. }
             | Effect::AddPlayerCounters { .. }
             | Effect::MayPayCounters { .. }
             | Effect::MayPayAnyCounters { .. }
@@ -196,6 +197,7 @@ impl Effect {
     pub const fn modifications(&self) -> &'static [Modification] {
         match *self {
             Effect::Modify { modifications, .. } => modifications,
+            Effect::Earthbend { .. } => crate::ability::EARTHBEND_BECOMES,
             Effect::Sequence(_)
             | Effect::If { .. }
             | Effect::May { .. }
@@ -447,6 +449,7 @@ impl Effect {
             | Effect::BecomeCopy { .. }
             | Effect::Mutate(_)
             | Effect::AddCounters { .. }
+            | Effect::Earthbend { .. }
             | Effect::AddPlayerCounters { .. }
             | Effect::MayPayCounters { .. }
             | Effect::MayPayAnyCounters { .. }

@@ -20,7 +20,8 @@ use crate::layout::Layout;
 use crate::resolution::Resolution;
 use crate::stack::trigger;
 use crate::state::{
-    AbilityRef, Duration, PendingTrigger, State, TriggerInfo, TriggeredAbility, TurnStep, Zone,
+    AbilityRef, DelayedTrigger, Duration, PendingTrigger, State, TriggerInfo, TriggeredAbility,
+    TurnStep, Zone,
 };
 use crate::table::GameTable;
 
@@ -30,12 +31,20 @@ pub fn source<L: Layout>(
     resolution: &Resolution<'_, L>,
     ability: AbilityIx,
 ) -> AbilityRef<L, TriggeredAbility> {
+    source_of(resolution, TriggeredAbility::own(ability))
+}
+
+/// [`source`] for a delayed ability no face lists, as earthbend's.
+pub(crate) fn source_of<L: Layout>(
+    resolution: &Resolution<'_, L>,
+    ability: TriggeredAbility,
+) -> AbilityRef<L, TriggeredAbility> {
     let entry = &resolution.entry;
     AbilityRef {
         source: entry.object(),
         card: entry.card(),
         face: entry.face(),
-        ability: TriggeredAbility::own(ability),
+        ability,
         controller: entry.controller().into(),
     }
 }
@@ -180,7 +189,18 @@ pub(crate) fn reflexive<L: Layout>(
 /// ability will trigger only once—the next time its trigger event occurs". It keeps the object
 /// it carries.
 ///
+/// It also fires or ends earthbend's (see [CR 701.66a]): "When that land dies or is put into
+/// exile, return it to the battlefield tapped under your control." Each of a land's fires as it
+/// goes to a graveyard or exile, and carries the card the land becomes there, which the
+/// ability can find (see [CR 400.7e]): "Abilities that trigger when an object moves from one
+/// zone to another ... can find the new object that it became in the zone it moved to when the
+/// ability triggered, if that zone is a public zone." If that card moves on before the ability
+/// resolves, or is a token that ceases to exist, the ability finds nothing (see CR 603.7c).
+/// A land going anywhere else never triggers it, so the ability ends with it.
+///
 /// [CR 603.7b]: https://yawgatog.com/resources/magic-rules/#R6037b
+/// [CR 701.66a]: https://yawgatog.com/resources/magic-rules/#R70166a
+/// [CR 400.7e]: https://yawgatog.com/resources/magic-rules/#R4007e
 #[cold]
 #[inline(never)]
 pub(crate) fn fire_on_leaving<L: Layout>(
@@ -188,10 +208,24 @@ pub(crate) fn fire_on_leaving<L: Layout>(
     t: &GameTable,
     leaving: impl Iterator<Item = (L::Slot, Zone)>,
 ) -> Result<(), Full> {
-    for (left, _) in leaving {
+    for (left, to) in leaving {
         let object = s.object_ref(left);
+        let earthbent =
+            |d: &DelayedTrigger<L>| d.of.ability.is_earthbend() && d.info.object == Some(object);
+        if matches!(to, Zone::Graveyard | Zone::Exile) {
+            let card = s.moved_ref(left);
+            s.fire_delayed_with(|d| {
+                earthbent(d).then_some(TriggerInfo {
+                    object: Some(card),
+                    ..d.info
+                })
+            })?;
+        } else {
+            s.retain_delayed(|d| !earthbent(d));
+        }
         s.fire_delayed(|d| {
             d.of.source == Some(object)
+                && !d.of.ability.is_earthbend()
                 && trigger::ability(t, &d.of)
                     .trigger()
                     .is_some_and(|trigger| trigger.is_this(TriggerEvent::Leaves))

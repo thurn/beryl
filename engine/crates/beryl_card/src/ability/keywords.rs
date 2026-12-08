@@ -102,6 +102,31 @@ pub(crate) static PROWESS_BONUS: Effect = Effect::Modify {
     duration: Duration::EndOfTurn,
 };
 
+/// The delayed triggered ability that [`Effect::Earthbend`] creates (see CR 701.66a): "When
+/// that land dies or is put into exile, return it to the battlefield tapped under your
+/// control." No face lists it: a game names it with its own number
+/// (`beryl_kernel::state::TriggeredAbility::earthbend`), and the rules engine fires it as the
+/// land it carries ([`Objects::Carried`]) goes to a graveyard or exile, carrying the card
+/// that land became there.
+pub static EARTHBEND_RETURN: Ability =
+    Ability::triggered(&EARTHBEND_DIES).effect(&EARTHBEND_RETURN_EFFECT);
+/// What [`Effect::Earthbend`] makes of its land (see CR 701.66a): "a 0/0 land creature with
+/// haste in addition to its other types", for as long as it stays on the battlefield.
+pub const EARTHBEND_BECOMES: &[Modification] = &[
+    Modification::AddTypes(Types::CREATURE),
+    Modification::AddKeywords(Keywords::HASTE),
+    Modification::SetBasePt(&Amount::Fixed(0), &Amount::Fixed(0)),
+];
+const EARTHBEND_DIES: Trigger = Trigger::DIES.next();
+static EARTHBEND_RETURN_EFFECT: Effect = Effect::PutOntoBattlefield(&PutOnto {
+    objects: Objects::Carried,
+    under: Some(Players::You),
+    tapped: true,
+    linked: false,
+    attacking: None,
+    counters: None,
+});
+
 /// "At the beginning of your upkeep", for [`Ability::cumulative_upkeep`].
 const YOUR_UPKEEP: Trigger = Trigger::step(TurnStep::Upkeep, Players::You);
 

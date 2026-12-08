@@ -108,6 +108,7 @@ impl Effect {
                 modifications,
                 ..
             } => is_target(objects) && modifications.iter().all(Modification::helps_target),
+            Effect::Earthbend { target, .. } => is_target(target),
             Effect::Sequence(_)
             | Effect::If { .. }
             | Effect::May { .. }

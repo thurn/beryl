@@ -3,7 +3,7 @@
 use crate::effect::build::{its_controller, unless_pays};
 use crate::{
     Ability, Amount, CardDef, Cost, CostPart, Effect, Filter, ManaCost, Players, Subtype,
-    SubtypeWord, Supertypes, Trigger, Types,
+    SubtypeWord, Supertypes, TargetSpec, Trigger, Types,
 };
 
 /// The creature subtype and the printed 0/0 black Army token for an amass instruction.
@@ -42,6 +42,15 @@ pub const fn instant_or_sorcery() -> Filter {
 /// Matches a creature you control.
 pub const fn creature_you_control() -> Filter {
     Filter::All(&[Filter::Types(Types::CREATURE), Filter::Whose(&Players::You)])
+}
+
+/// Earthbend's target, "target land you control" (see CR 701.66a), for an ability whose
+/// effect is an [`Effect::Earthbend`] of it (Earthbending Lesson, Badgermole Cub).
+pub const fn earthbend_target() -> TargetSpec {
+    TargetSpec::permanent(Filter::All(&[
+        Filter::Types(Types::LAND),
+        Filter::Whose(&Players::You),
+    ]))
 }
 
 /// Matches a nonbasic land (Wasteland, Blood Moon).

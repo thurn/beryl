@@ -64,6 +64,7 @@ impl Effect {
             | Effect::Subgame
             | Effect::RestartGame { .. } => true,
             Effect::AddCounters { .. }
+            | Effect::Earthbend { .. }
             | Effect::MarkAbilityUsed
             | Effect::AddMana { .. }
             | Effect::AddManaInAnyCombination { .. }

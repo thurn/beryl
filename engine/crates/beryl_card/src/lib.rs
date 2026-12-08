@@ -52,8 +52,8 @@ mod walk;
 pub mod words;
 
 pub use ability::{
-    Ability, AbilityKind, Behavior, Custom, DeckCondition, Designation, ExtraModes, Modal, Mode,
-    ModePicks, OpeningHand, Says, Timing,
+    Ability, AbilityKind, Behavior, Custom, DeckCondition, Designation, EARTHBEND_BECOMES,
+    EARTHBEND_RETURN, ExtraModes, Modal, Mode, ModePicks, OpeningHand, Says, Timing,
 };
 pub use characteristics::{
     BasicLandTypes, Colors, DistinctTypes, Keywords, Subtype, Subtypes, Supertypes, Types,
@@ -102,8 +102,8 @@ pub use words::{
 pub mod prelude {
     pub use crate::effect::build::*;
     pub use crate::phrases::{
-        amass, creature_you_control, instant_or_sorcery, nonbasic_land, tap_and_sacrifice,
-        unless_its_controller_pays, when_enters, whenever_attacks,
+        amass, creature_you_control, earthbend_target, instant_or_sorcery, nonbasic_land,
+        tap_and_sacrifice, unless_its_controller_pays, when_enters, whenever_attacks,
     };
     pub use crate::{
         AFFINITY_FOR_ARTIFACTS, Ability, AbilitySources, Added, Amount, Army, Attacking,

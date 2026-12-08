@@ -134,6 +134,12 @@ const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
         "the card is in its owner's opening hand and \"you\" is that owner, so it begins the game under its owner's control either way",
     ),
     (
+        "Leyline of Abundance",
+        "ability 0",
+        "under Players::You",
+        "the card is in its owner's opening hand and \"you\" is that owner, so it begins the game under its owner's control either way",
+    ),
+    (
         "Leyline of the Void",
         "ability 0",
         "under Players::You",

@@ -357,6 +357,7 @@ impl Scope<'_> {
             | Effect::BecomeCopy { .. }
             | Effect::Mutate(_)
             | Effect::AddCounters { .. }
+            | Effect::Earthbend { .. }
             | Effect::AddPlayerCounters { .. }
             | Effect::MayPayCounters { .. }
             | Effect::MayPayAnyCounters { .. }

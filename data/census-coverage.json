@@ -10,6 +10,7 @@
   "effect:Dig": "Effect::Dig",
   "effect:Discard": "Effect::Discard",
   "effect:Draw": "Effect::Draw",
+  "effect:Earthbend": "Effect::Earthbend",
   "effect:EndTurn": "Effect::EndTurn",
   "effect:FlipCoin": "Effect::FlipCoin",
   "effect:GainControl": "Modification::Control",

@@ -34,6 +34,11 @@ pub enum Tapped {
     A(Filter),
     /// The permanent this Aura is attached to ("enchanted land").
     AttachedTo,
+    /// A permanent the filter accepts that the ability's controller taps: "whenever you tap a
+    /// creature for mana" (Leyline of Abundance, Badgermole Cub). Whoever controls the
+    /// permanent, only its controller tapping it for mana counts, and it is that player who
+    /// adds the mana.
+    Your(Filter),
 }
 
 /// The additional mana a [`ManaChange::Adds`] produces.

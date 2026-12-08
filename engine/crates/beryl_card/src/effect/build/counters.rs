@@ -13,6 +13,11 @@ pub const fn add_counters(objects: Objects, kind: CounterKind, count: u8) -> Eff
     }
 }
 
+/// [`Effect::Earthbend`]: "earthbend [count]", of the land `target` names.
+pub const fn earthbend(target: Objects, count: Amount) -> Effect {
+    Effect::Earthbend { target, count }
+}
+
 /// [`Effect::RemoveAllCounters`]: "remove all counters from [objects]".
 pub const fn remove_all_counters(objects: Objects) -> Effect {
     Effect::RemoveAllCounters(objects)

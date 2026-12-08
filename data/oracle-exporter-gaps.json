@@ -583,6 +583,18 @@
   },
   {
     "oracle": "xmage",
+    "card": "Leyline of Abundance",
+    "scenario": "generated 1: cast from hand",
+    "gap": "XMage offers the opening-hand action of this card (revealing it, or beginning the game with it on the battlefield) before the first turn, and the exporter has no answer to that choice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Leyline of Abundance",
+    "scenario": "generated 3: cast from hand with filter partners",
+    "gap": "XMage offers the opening-hand action of this card (revealing it, or beginning the game with it on the battlefield) before the first turn, and the exporter has no answer to that choice."
+  },
+  {
+    "oracle": "xmage",
     "card": "Leyline of the Void",
     "scenario": "generated 1: cast from hand",
     "gap": "XMage offers the opening-hand action of this card (revealing it, or beginning the game with it on the battlefield) before the first turn, and the exporter has no answer to that choice."

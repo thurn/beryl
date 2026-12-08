@@ -1,6 +1,7 @@
 //! Keyword actions ([CR 701](https://yawgatog.com/resources/magic-rules/#R701)).
 
 pub mod counter;
+pub mod earthbend;
 pub mod explore;
 pub mod fateseal;
 pub mod manifest_dread;

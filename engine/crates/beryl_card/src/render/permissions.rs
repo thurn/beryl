@@ -90,7 +90,7 @@ impl Ctx {
                     };
                     format!("whenever {what} is tapped for mana, its controller adds {mana}")
                 }
-                Tapped::A(filter) => {
+                Tapped::A(filter) | Tapped::Your(filter) => {
                     let noun = self.noun(filter, Kind::Permanent);
                     let what = noun.indefinite(Kind::Permanent);
                     let mana = match added {
@@ -100,7 +100,11 @@ impl Ctx {
                             noun.singular(Kind::Permanent)
                         ),
                     };
-                    format!("whenever a player taps {what} for mana, that player adds {mana}")
+                    if matches!(tapped, Tapped::Your(_)) {
+                        format!("whenever you tap {what} for mana, add {mana}")
+                    } else {
+                        format!("whenever a player taps {what} for mana, that player adds {mana}")
+                    }
                 }
             },
             ManaChange::Multiplies { tapped, by } => {

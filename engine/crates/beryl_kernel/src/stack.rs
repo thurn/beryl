@@ -9,7 +9,7 @@
 //! mutators keep. The entry goes on once the object is there and comes off before the object
 //! leaves; the invariants hold a state to it ([`crate::invariants`]).
 
-use beryl_card::{AbilityIx, CastingIx, Castings, FaceAbility, FaceIx, GrantIx, SpecIx};
+use beryl_card::{Castings, FaceAbility, FaceIx, SpecIx};
 
 use crate::bitboard::Bitboard;
 use crate::event::Sink;
@@ -27,6 +27,7 @@ mod damage;
 mod places;
 mod spent;
 mod transform;
+mod triggered;
 mod yields;
 pub(crate) use carried::{CARRIED_OBJECTS, CarriedObject};
 pub use carried::{DelayedTrigger, TriggerInfo};
@@ -35,6 +36,7 @@ pub(crate) use damage::{STACK_DAMAGE_ROWS, StackDamage};
 pub use places::{TargetPlace, TargetPlaces, placed};
 pub use spent::{ManaAmounts, Spent, SpentMana};
 pub use transform::AbilityController;
+pub use triggered::TriggeredAbility;
 /// The number of targets a stack entry holds inline in [`Small`].
 pub const TARGETS: usize = 8;
 
@@ -222,73 +224,6 @@ pub struct AbilityRef<L: Layout = Small, A = FaceAbility> {
     ///
     /// [CR 603.3a]: https://yawgatog.com/resources/magic-rules/#R6033a
     pub controller: AbilityController,
-}
-
-/// A triggered ability's identity in one byte, as the stack and waiting triggers store it.
-/// The face's own abilities occupy 0 through 63. Grants start at 128, as in
-/// [`FaceAbility::number`]. The space between them holds delayed abilities from casting
-/// options, by index in the face's casting options.
-/// Two bytes in each record would cost a [`Small`] state 312 bytes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct TriggeredAbility(u8);
-
-impl TriggeredAbility {
-    const CASTING_START: u8 = 64;
-
-    /// The delayed ability the face's casting option creates on resolution.
-    pub const fn from_casting(option: CastingIx) -> TriggeredAbility {
-        assert!((option.get() as usize) < Castings::MOST);
-        TriggeredAbility(Self::CASTING_START + option.get())
-    }
-
-    /// The identifier used by the stack view and trigger-order decisions.
-    pub const fn number(self) -> u8 {
-        self.0
-    }
-
-    /// `ability` in one byte.
-    #[inline]
-    pub const fn of(ability: FaceAbility) -> TriggeredAbility {
-        TriggeredAbility(ability.number())
-    }
-
-    /// The face's own ability at `index`.
-    #[inline]
-    pub const fn own(index: AbilityIx) -> TriggeredAbility {
-        TriggeredAbility::of(FaceAbility::Own(index))
-    }
-
-    /// The triggered ability the reference names on `face`.
-    #[inline]
-    pub fn of_face(self, face: &'static beryl_card::Face) -> &'static beryl_card::Ability {
-        if self.0 < Self::CASTING_START {
-            &face.abilities[usize::from(self.0)]
-        } else if self.0 & 128 != 0 {
-            &face.grants[usize::from(self.0 & 127)]
-        } else {
-            self.casting_trigger(face)
-        }
-    }
-
-    #[cold]
-    #[inline(never)]
-    fn casting_trigger(self, face: &'static beryl_card::Face) -> &'static beryl_card::Ability {
-        face.casting[usize::from(self.0 - Self::CASTING_START)]
-            .resolution_trigger()
-            .expect("the casting option creates the delayed ability")
-    }
-
-    /// The ability on the face, if this reference names an own or granted ability.
-    #[inline]
-    pub const fn face_ability(self) -> Option<FaceAbility> {
-        if self.0 < Self::CASTING_START {
-            Some(FaceAbility::Own(AbilityIx::new(self.0)))
-        } else if self.0 & 128 != 0 {
-            Some(FaceAbility::Grant(GrantIx::new(self.0 & 127)))
-        } else {
-            None
-        }
-    }
 }
 
 /// What a [`StackEntry`] is: a spell, an activated ability or a triggered ability.
@@ -776,14 +711,24 @@ impl<L: Layout> State<L> {
         &mut self,
         mut due: impl FnMut(&DelayedTrigger<L>) -> bool,
     ) -> Result<(), Full> {
+        self.fire_delayed_with(|d| due(d).then_some(d.info))
+    }
+
+    /// [`State::fire_delayed`], where `due` also says what each due trigger triggered on: what
+    /// it carried, or a new incarnation of it.
+    #[inline]
+    pub fn fire_delayed_with(
+        &mut self,
+        mut due: impl FnMut(&DelayedTrigger<L>) -> Option<TriggerInfo<L>>,
+    ) -> Result<(), Full> {
         let mut i = 0;
         while i < self.delayed.len() {
             let d = self.delayed.as_slice()[i];
-            if due(&d) {
+            if let Some(info) = due(&d) {
                 self.delayed.remove(i);
                 self.triggers.push(PendingTrigger {
                     of: d.of,
-                    info: d.info,
+                    info,
                     words: None,
                     batch: L::Batch::ONE,
                 })?;

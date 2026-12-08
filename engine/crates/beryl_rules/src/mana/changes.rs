@@ -139,7 +139,17 @@ struct ActiveChange<L: Layout> {
 
 impl<L: Layout> ActiveChange<L> {
     fn applies(&self, s: &State<L>, t: &GameTable, slot: L::Slot, controller: Seat) -> bool {
-        if matches!(self.change, ManaChange::Multiplies { .. }) && self.controller != controller {
+        // A multiplier and "whenever you tap" are only of the change's controller's own taps,
+        // read before the filter.
+        let yours = matches!(
+            self.change,
+            ManaChange::Multiplies { .. }
+                | ManaChange::Adds {
+                    tapped: Tapped::Your(_),
+                    ..
+                }
+        );
+        if yours && self.controller != controller {
             return false;
         }
         match &self.matcher {
@@ -157,7 +167,7 @@ fn active<'a, L: Layout>(
         let change = read_mana_change(t, card, effect);
         let filter = match change {
             ManaChange::Adds {
-                tapped: Tapped::A(filter),
+                tapped: Tapped::A(filter) | Tapped::Your(filter),
                 ..
             }
             | ManaChange::Multiplies { tapped: filter, .. } => filter,
@@ -188,7 +198,7 @@ fn active<'a, L: Layout>(
             let change = a.changes_mana()?;
             let matcher = match change {
                 ManaChange::Adds {
-                    tapped: Tapped::A(filter),
+                    tapped: Tapped::A(filter) | Tapped::Your(filter),
                     ..
                 }
                 | ManaChange::Multiplies { tapped: filter, .. } => {

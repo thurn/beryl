@@ -379,6 +379,11 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
             },
             &mut add,
         ),
+        Effect::Earthbend { target, count } => {
+            for (name, count) in amounts(count) {
+                add(Kind::Amount, name, Effect::Earthbend { target, count });
+            }
+        }
         Effect::ManifestDread(player) => {
             for (name, player) in players(player) {
                 add(Kind::EffectPlayers, name, Effect::ManifestDread(player));

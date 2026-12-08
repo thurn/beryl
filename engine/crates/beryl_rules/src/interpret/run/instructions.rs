@@ -13,8 +13,9 @@
 use beryl_card::Effect;
 
 use crate::actions::{
-    amass, attach, coins, counter, destroy, discard, exile, explore, fateseal, manifest_dread,
-    meld, mill, regenerate, sacrifice, scry, search, shuffle, surveil, tap, transform,
+    amass, attach, coins, counter, destroy, discard, earthbend, exile, explore, fateseal,
+    manifest_dread, meld, mill, regenerate, sacrifice, scry, search, shuffle, surveil, tap,
+    transform,
 };
 use crate::card::Stop;
 use crate::casting::{payment, start};
@@ -238,6 +239,7 @@ impl<L: Layout> Run<'_, '_, L> {
                 army,
                 count,
             } => amass::instruction(self, player, army, count)?,
+            Effect::Earthbend { target, count } => earthbend::instruction(self, target, count)?,
             Effect::Subgame => subgame::instruction(self)?,
             Effect::FlipCoin(players) => coins::instruction(self, players)?,
             Effect::DealDamage { to, amount } => damage::instruction(self, to, amount)?,

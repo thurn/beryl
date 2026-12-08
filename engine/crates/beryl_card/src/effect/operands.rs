@@ -131,7 +131,7 @@ impl Effect {
             | Effect::EndTurn => Operands::NONE,
             Effect::ChangeMana { change, .. } => match change {
                 crate::ManaChange::Adds {
-                    tapped: crate::Tapped::A(filter),
+                    tapped: crate::Tapped::A(filter) | crate::Tapped::Your(filter),
                     ..
                 }
                 | crate::ManaChange::Multiplies { tapped: filter, .. } => {
@@ -370,6 +370,10 @@ impl Effect {
                 Operands::of_players(player).amount(count)
             }
             Effect::AddCounters { objects, count, .. }
+            | Effect::Earthbend {
+                target: objects,
+                count,
+            }
             | Effect::RemoveCounters { objects, count, .. } => {
                 Operands::of_objects(objects).amount(count)
             }

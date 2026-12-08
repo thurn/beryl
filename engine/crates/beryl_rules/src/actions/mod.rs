@@ -30,6 +30,7 @@ pub mod coins;
 pub mod counter;
 pub mod destroy;
 pub mod discard;
+pub(crate) mod earthbend;
 pub mod exile;
 pub mod explore;
 pub mod fateseal;

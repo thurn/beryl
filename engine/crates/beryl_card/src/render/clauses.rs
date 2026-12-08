@@ -775,6 +775,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::DealDamage { .. }
         | Effect::PreventDamage { .. }
         | Effect::AddCounters { .. }
+        | Effect::Earthbend { .. }
         | Effect::RemoveCounters { .. }
         | Effect::RemoveAllCounters(_)
         | Effect::DoubleCounters { .. }

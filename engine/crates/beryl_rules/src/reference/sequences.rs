@@ -291,6 +291,14 @@ pub(super) fn live_mana_changes<L: Layout>(
                 tapped: Tapped::A(filter),
                 added,
             } if filter.matches(s, t, slot, effect.controller, &words) => record(added)?,
+            ManaChange::Adds {
+                tapped: Tapped::Your(filter),
+                added,
+            } if tapped_controller == effect.controller
+                && filter.matches(s, t, slot, effect.controller, &words) =>
+            {
+                record(added)?;
+            }
             ManaChange::Multiplies { tapped, by }
                 if tapped_controller == effect.controller
                     && tapped.matches(s, t, slot, effect.controller, &words) =>
@@ -312,6 +320,12 @@ pub(super) fn live_mana_changes<L: Layout>(
                         Tapped::A(filter) => {
                             let words = s.words_of(source_slot);
                             filter.matches(s, t, slot, source_controller, &words)
+                        }
+                        Tapped::Your(filter) => {
+                            tapped_controller == source_controller && {
+                                let words = s.words_of(source_slot);
+                                filter.matches(s, t, slot, source_controller, &words)
+                            }
                         }
                         Tapped::AttachedTo => s.object(source_slot).attached_to() == Some(slot),
                     };
