@@ -5,8 +5,8 @@ use beryl_scenario::prelude::*;
 
 const MARIT_LAGE: &str = "Marit Lage";
 
-fn prove(scenario: Scenario) {
-    beryl_scenario::run(&CARDS, &scenario).unwrap_or_else(|error| panic!("{error}"));
+fn prove(scenario: &Scenario) {
+    beryl_scenario::run(&CARDS, scenario).unwrap_or_else(|error| panic!("{error}"));
 }
 
 #[test]
@@ -35,7 +35,7 @@ fn legacy_lands_icetill_replays_wasteland_twice_and_mills_for_three_land_plays()
             ME.library_top(&[FOREST]),
             ME.deciding(DecisionKind::Priority, 2),
         ]);
-    prove(REPLAY);
+    prove(&REPLAY);
 }
 
 #[test]
@@ -57,7 +57,6 @@ fn legacy_lands_talon_gates_phases_out_a_blocker_or_fizzles_after_discard() {
             advance_to(2, TurnStep::EndOfCombat),
             THEM.life(19),
         ]);
-    prove(PHASE_BLOCKER);
     const PROTECT_TOKEN: Scenario =
         Scenario::new("The Gates protect Marit Lage from Swords to Plowshares")
             .permanents(
@@ -84,7 +83,6 @@ fn legacy_lands_talon_gates_phases_out_a_blocker_or_fizzles_after_discard() {
                 advance_to(3, TurnStep::Upkeep),
                 ME.token_pt(MARIT_LAGE, 20, 20),
             ]);
-    prove(PROTECT_TOKEN);
     const DISCARD: Scenario = Scenario::new("The Gates cannot enter after leaving the hand")
         .battlefield(P0, &[PLAINS, PLAINS, PLAINS, PLAINS, LIONS_EYE_DIAMOND])
         .hand(P0, &[TALON_GATES_OF_MADARA])
@@ -97,7 +95,10 @@ fn legacy_lands_talon_gates_phases_out_a_blocker_or_fizzles_after_discard() {
             ME.controls(TALON_GATES_OF_MADARA, 0),
             stack(0),
         ]);
-    prove(DISCARD);
+
+    prove(&PHASE_BLOCKER);
+    prove(&PROTECT_TOKEN);
+    prove(&DISCARD);
 }
 
 #[test]
@@ -115,7 +116,6 @@ fn legacy_lands_maze_untaps_after_damage_and_can_prevent_both_strikes() {
             ME.attacking(ELVISH_RECLAIMER, 1),
             THEM.life(19),
         ]);
-    prove(UNTAP);
     const PREVENT: Scenario =
         Scenario::new("Maze prevents both strikes without removing the attacker")
             .at(2, P1, TurnStep::BeginningOfCombat)
@@ -128,7 +128,9 @@ fn legacy_lands_maze_untaps_after_damage_and_can_prevent_both_strikes() {
                 advance_to(2, TurnStep::EndOfCombat),
                 ME.life(20),
             ]);
-    prove(PREVENT);
+
+    prove(&UNTAP);
+    prove(&PREVENT);
 }
 
 #[test]
@@ -158,7 +160,7 @@ fn legacy_lands_yavimaya_grants_green_mana_on_the_battlefield_only() {
             ME.tapped(MAZE_OF_ITH, 1),
             ME.tapped(GLACIAL_CHASM, 1),
         ]);
-    prove(GREEN_MANA);
+    prove(&GREEN_MANA);
     let live = beryl_scenario::Live::new(
         &CARDS,
         &Scenario::new("Yavimaya leaves lands in other zones alone")
@@ -209,7 +211,6 @@ fn legacy_lands_cage_blocks_casts_and_creature_entry_but_allows_land_plays() {
                 ME.controls(DRYAD_ARBOR, 0),
                 ME.has(Zone::Library, DRYAD_ARBOR, 1),
             ]);
-    prove(CAGE);
     const CAST_FROM_LIBRARY: Scenario =
         Scenario::new("Cage removes Panglacial Wurm's cast option during a search")
             .battlefield(P0, &[FOREST; 8])
@@ -225,7 +226,9 @@ fn legacy_lands_cage_blocks_casts_and_creature_entry_but_allows_land_plays() {
                 ME.controls(ISLAND, 1),
                 ME.has(Zone::Library, PANGLACIAL_WURM, 1),
             ]);
-    prove(CAST_FROM_LIBRARY);
+
+    prove(&CAGE);
+    prove(&CAST_FROM_LIBRARY);
 }
 
 #[test]
@@ -256,7 +259,7 @@ fn legacy_lands_endurance_tucks_before_the_evoke_sacrifice() {
                 ME.has(Zone::Graveyard, ENDURANCE, 1),
             ]);
 
-    prove(SCENARIO);
+    prove(&SCENARIO);
     let mut orders = std::collections::BTreeSet::new();
     for seed in 0..8 {
         let scenario = SCENARIO.seed(seed);
@@ -300,7 +303,7 @@ fn legacy_lands_ghost_quarter_still_searches_when_destruction_fails() {
                 THEM.controls(ISLAND, 1),
                 ME.has(Zone::Graveyard, GHOST_QUARTER, 1),
             ]);
-    prove(INDESTRUCTIBLE);
+    prove(&INDESTRUCTIBLE);
 }
 
 #[test]
@@ -339,5 +342,5 @@ fn legacy_lands_saga_fetches_skateboard_and_gives_marit_lage_haste() {
                 advance_to(5, TurnStep::EndOfCombat),
                 THEM.life(9),
             ]);
-    prove(EQUIP);
+    prove(&EQUIP);
 }
