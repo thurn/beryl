@@ -718,6 +718,22 @@
       ]
     }
   ],
+  "Boseiju, Who Endures": [
+    {
+      "published_at": "2022-02-18",
+      "hash": "3db9a82c9190",
+      "scenario": [
+        "Boseiju cannot channel without a legal target"
+      ]
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "76734c841631",
+      "scenario": [
+        "Channel discards Boseiju before the opponent searches for a dual land"
+      ]
+    }
+  ],
   "Brain Freeze": [
     {
       "published_at": "2022-12-08",
