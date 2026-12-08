@@ -20,7 +20,6 @@ use crate::trigger::{Subject, TriggerEvent};
 use crate::words::Words;
 
 impl Ctx {
-    /// One ability as its paragraph of rules text, each clause a sentence.
     pub(super) fn paragraph(&mut self, ability: &Ability) -> String {
         // The text of an ability that works only in a graveyard (CR 113.6b) calls its card
         // this card, as in "return this card from your graveyard to the battlefield".
@@ -31,7 +30,11 @@ impl Ctx {
         match ability.designation() {
             crate::Designation::Solved => text = format!("Solved — {text}"),
             crate::Designation::Imprint => text = format!("Imprint — {text}"),
-            crate::Designation::Revolt => text = format!("Revolt — {text}"),
+            crate::Designation::Revolt => {
+                text = self
+                    .revolt_alternative(ability)
+                    .unwrap_or_else(|| format!("Revolt — {text}"));
+            }
             crate::Designation::None
             | crate::Designation::LevelUp(_)
             | crate::Designation::AtLevel(_)

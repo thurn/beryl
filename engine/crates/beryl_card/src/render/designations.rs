@@ -3,9 +3,57 @@
 use super::Ctx;
 use super::abilities::sentences;
 use super::words::{capitalized, keywords};
-use crate::{Ability, Amount, Designation, Modification, Room};
+use crate::{
+    Ability, Amount, Behavior, Condition, Designation, Effect, Filter, Modification, Regeneration,
+    Room,
+};
 
 impl Ctx {
+    /// A resolution threshold that revolt replaces uses a second sentence with "instead".
+    pub(super) fn revolt_alternative(&mut self, ability: &Ability) -> Option<String> {
+        let Behavior::Data(Effect::If {
+            condition: revolt @ Condition::PermanentLeftBattlefield(_),
+            then:
+                Effect::If {
+                    condition: Condition::Is(revolt_target, Filter::ManaValueAtMost(revolt_limit)),
+                    then:
+                        Effect::Destroy {
+                            objects: revolt_object,
+                            regeneration: Regeneration::Allowed,
+                        },
+                    otherwise: None,
+                },
+            otherwise:
+                Some(Effect::If {
+                    condition: Condition::Is(base_target, Filter::ManaValueAtMost(base_limit)),
+                    then:
+                        base_effect @ Effect::Destroy {
+                            objects: base_object,
+                            regeneration: Regeneration::Allowed,
+                        },
+                    otherwise: None,
+                }),
+        }) = ability.body()
+        else {
+            return None;
+        };
+        if revolt_target != base_target
+            || base_object != base_target
+            || revolt_object != revolt_target
+        {
+            return None;
+        }
+        self.begin(ability.targets(), ability.trigger());
+        let clause = self.effect(base_effect).pop()?;
+        let (verb, noun) = clause.split_once(" target ")?;
+        let revolt = self.condition(*revolt);
+        Some(format!(
+            "{} if it has mana value {base_limit} or less. Revolt — {} that {noun} if it has mana value {revolt_limit} or less instead if {revolt}.",
+            capitalized(&clause),
+            capitalized(verb),
+        ))
+    }
+
     pub(super) fn designation_paragraph(&mut self, ability: &Ability) -> Option<String> {
         match ability.designation() {
             Designation::LevelUp(level) => {

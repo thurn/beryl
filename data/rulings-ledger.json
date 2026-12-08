@@ -1222,6 +1222,22 @@
       ]
     }
   ],
+  "Consign to Memory": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "4bf712f45062",
+      "scenario": [
+        "Two replicate copies resolve after Consign is countered"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "c469bb4cc9ff",
+      "scenario": [
+        "Consign counters a triggered ability"
+      ]
+    }
+  ],
   "Containment Priest": [
     {
       "published_at": "2021-03-19",
@@ -1958,6 +1974,38 @@
       "hash": "469b1f56ef80",
       "scenario": [
         "The Saga creates an attacking Goblin and transforms"
+      ]
+    }
+  ],
+  "Fatal Push": [
+    {
+      "published_at": "2020-08-07",
+      "hash": "7f4d4196e64c",
+      "scenario": [
+        "A bounced token enables revolt while Fatal Push is on the stack"
+      ]
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "7a99c970a2f1",
+      "scenario": [
+        "Fatal Push treats X as zero for a creature on the battlefield"
+      ]
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "9a2c58ccc817",
+      "scenario": [
+        "Sacrificing a fetchland lets Fatal Push destroy a creature with mana value four",
+        "A bounced token enables revolt while Fatal Push is on the stack"
+      ]
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "f1682a8b39c9",
+      "scenario": [
+        "Fatal Push can target a creature with mana value five despite revolt",
+        "A bounced token enables revolt while Fatal Push is on the stack"
       ]
     }
   ],
