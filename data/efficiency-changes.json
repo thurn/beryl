@@ -1845,5 +1845,10 @@
     "label": "The client test profile omits line tables for `beryl_search` and keeps incremental compilation at opt-level 1. On x86-64 Linux, median shared build CPU fell from 153.92 to 124.09 seconds with a cold search library and cached dependencies, and from 34.98 to 20.49 seconds after repeated edits to the same search file. Both profiles passed the same 28 headless replays and three engine search tests, and the seeded autoplay finished with the same state hash. In the week to December 8, 2026, search accounted for 37.26 of 659 shared client build core-hours over 1,799 search compile units, including 13.26 cold core-hours.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Ignite stops historical culprit searches when the hub retires their assignment. One macOS autoplay search kept a landing tree and queued six tip cores after its repair had landed, alongside verification of a tip that already contained the fix.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

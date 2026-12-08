@@ -32,6 +32,8 @@ pub struct LeaseHub {
     pub landed_down: AtomicBool,
     /// Makes the hub fail to record regressions confirmed during landing.
     pub landing_regression_down: AtomicBool,
+    /// Makes only the read-only attribution status lookup time out.
+    pub attribution_status_down: AtomicBool,
     /// Makes the next acquisition succeed and then, at once, hands the lease to another holder,
     /// as if it had expired and been taken over before the landing used it.
     pub steal_after_acquire: AtomicBool,
@@ -241,6 +243,14 @@ impl Hub for LeaseHub {
     }
     fn next_landing_attribution(&self) -> Result<Option<LandingAttribution>> {
         self.regression_route("GET", "/regressions/landing", &())
+    }
+    fn landing_attribution_current(&self, pending: &LandingAttribution) -> Result<bool> {
+        if self.attribution_status_down.load(Ordering::SeqCst) {
+            return Err(Error::Unreachable(
+                "attribution lookup timed out".to_owned(),
+            ));
+        }
+        self.regression_route("POST", "/regressions/attribution/current", pending)
     }
     fn attribute_regression(&self, attribution: &RegressionAttribution) -> Result<()> {
         let _: serde_json::Value =

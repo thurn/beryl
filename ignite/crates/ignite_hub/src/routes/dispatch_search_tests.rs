@@ -73,6 +73,19 @@ fn next(conn: &mut Connection, machine: &str, now: Timestamp) -> Value {
     )
 }
 
+fn current(conn: &mut Connection, machine: &str, pending: &Value, now: Timestamp) -> bool {
+    send(
+        conn,
+        "POST",
+        "/regressions/attribution/current",
+        machine,
+        pending,
+        now,
+    )
+    .as_bool()
+    .unwrap()
+}
+
 /// The failure of `rust:a` that multivac saw at tip `abcdef1`, handed to `searcher`.
 fn handed_off(searcher: &Value) -> LandingRegression {
     let tip = "abcdef1".parse().unwrap();
@@ -178,9 +191,16 @@ fn a_search_whose_claim_expired_returns_to_the_pool() {
     let later = at(3.0 + CLAIM_S / 2.0);
     record(&conn, "m-2", &capacity(true), later);
     assert_eq!(next(&mut conn, "m-2", later), Value::Null);
+    assert!(current(&mut conn, "m-1", &pending, later));
+    assert!(!current(&mut conn, "m-2", &pending, later));
+    // Looking up the exact assignment does not extend its claim.
     let expired = at(4.0 + CLAIM_S);
     record(&conn, "m-2", &capacity(true), expired);
-    assert_eq!(next(&mut conn, "m-2", expired), pending);
+    let reassigned = next(&mut conn, "m-2", expired);
+    assert_eq!(reassigned["baseline"], pending["baseline"]);
+    assert_ne!(reassigned["assignment"], pending["assignment"]);
+    assert!(!current(&mut conn, "m-1", &pending, expired));
+    assert!(current(&mut conn, "m-2", &reassigned, expired));
     let result = finished(&pending);
     send(
         &mut conn,
@@ -190,13 +210,13 @@ fn a_search_whose_claim_expired_returns_to_the_pool() {
         &result,
         expired,
     );
-    assert_eq!(next(&mut conn, "m-2", expired), pending);
+    assert_eq!(next(&mut conn, "m-2", expired), reassigned);
     send(
         &mut conn,
         "POST",
         "/regressions/attribution",
         "m-2",
-        &result,
+        &finished(&reassigned),
         expired,
     );
     assert_eq!(next(&mut conn, "m-2", expired), Value::Null);

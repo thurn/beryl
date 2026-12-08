@@ -2,18 +2,26 @@
 //! the landing compares the check there, from the cache or by running it, and lands with the
 //! check known to fail only when it fails there too.
 
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::Duration;
 
+use ignite_core::capacity::Floor;
 use ignite_core::config::LandMode;
-use ignite_core::protocol::Outcome;
 use ignite_core::protocol::client::Exit;
-use ignite_core::traits::Hub;
+use ignite_core::protocol::tickets::{BatchRequest, Operation};
+use ignite_core::protocol::{Class, Outcome};
+use ignite_core::traits::{Clock, Error, Hub};
 
 use super::fakes::{key, store};
 use super::{World, world_with_checks};
-use crate::land::attribution::AttributionVerb;
-use crate::server::Verb;
+use crate::handles::Waited;
+use crate::land::attribution::{self, AttributionVerb};
+use crate::sched::{GrantRequest, Limits, Scheduler};
+use crate::server::{Registry, Server};
+use crate::steps::{self, Steps};
 
 /// A world whose `unit:both` reads `a.txt` and `b.txt` and fails where `file` holds `text`.
 fn broken(file: &'static str, text: &'static str) -> World {
@@ -112,48 +120,56 @@ fn a_landing_uses_the_hub_regression_while_the_historical_probe_is_blocked() {
     let checks_before_probe = checks_runs(&world);
     assert_eq!(checks_before_probe.len(), 1);
 
-    let request = AttributionVerb::request(&world.ctx, &pending).unwrap();
-    let verb = AttributionVerb {
-        landing: world.landing.clone(),
-        landing_trees: 2,
-    };
-    let (probe_event, events) = mpsc::channel();
-    let probe_started = probe_event.clone();
+    let (verb, server) = attribution_runner(&world);
+    let (probe_started, started) = mpsc::channel();
     let (resume, blocked) = mpsc::channel();
     *world.gate.on_historical_check.lock().unwrap() = Some(Box::new(move || {
-        probe_started.send(true).unwrap();
+        probe_started.send(()).unwrap();
         let _ = blocked.recv();
     }));
-    std::thread::scope(|scope| {
-        let ctx = &world.ctx;
-        let search = scope.spawn(move || {
-            let reply = verb.run(ctx, &request);
-            let _ = probe_event.send(false);
-            reply
-        });
-        let resume = resume;
-        assert!(
-            events.recv().unwrap(),
-            "the search must run a historical check"
-        );
-        let unrelated = world.land_as("tree-02", "local_b");
-        assert_eq!(unrelated.exit, Exit::Success, "{}", unrelated.text);
-        assert!(
-            unrelated.text.contains(pending.ticket.as_str()),
-            "{}",
-            unrelated.text
-        );
-        assert_eq!(world.git.pushes().len(), 2);
-        assert_eq!(checks_runs(&world), checks_before_probe);
-        assert_eq!(
-            world.hub.next_landing_attribution().unwrap(),
-            Some(pending.clone())
-        );
 
-        resume.send(()).unwrap();
-        let reply = search.join().unwrap();
-        assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
-    });
+    let mut active = None;
+    verb.drive(&world.ctx, &server, &mut active).unwrap();
+    started.recv_timeout(Duration::from_secs(10)).unwrap();
+    let (handle, _) = server.running_internal(attribution::NAME).unwrap();
+    let activity = server.steps().by_handle(&handle).unwrap();
+    let unrelated = world.land_as("tree-02", "local_b");
+    assert_eq!(unrelated.exit, Exit::Success, "{}", unrelated.text);
+    assert!(
+        unrelated.text.contains(pending.ticket.as_str()),
+        "{}",
+        unrelated.text
+    );
+    assert_eq!(world.git.pushes().len(), 2);
+    assert_eq!(checks_runs(&world), checks_before_probe);
+
+    world
+        .hub
+        .attribution_status_down
+        .store(true, Ordering::SeqCst);
+    assert!(matches!(
+        verb.drive(&world.ctx, &server, &mut active),
+        Err(Error::Unreachable(_))
+    ));
+    assert!(!activity.stop_requested());
+    world
+        .hub
+        .attribution_status_down
+        .store(false, Ordering::SeqCst);
+    verb.drive(&world.ctx, &server, &mut active).unwrap();
+    assert!(!activity.stop_requested());
+    assert_eq!(
+        world.hub.next_landing_attribution().unwrap(),
+        Some(pending.clone())
+    );
+
+    resume.send(()).unwrap();
+    let Waited::Done(reply) = server.handles().wait(&handle, 10, None) else {
+        panic!("the active search must finish");
+    };
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    verb.drive(&world.ctx, &server, &mut active).unwrap();
+    assert!(active.is_none());
     assert_eq!(world.hub.next_landing_attribution().unwrap(), None);
     let db = world.hub.regression_db.lock().unwrap();
     let db = db.as_ref().unwrap();
@@ -164,6 +180,127 @@ fn a_landing_uses_the_hub_regression_while_the_historical_probe_is_blocked() {
             .contains("The culprit search for unit:both finished.")
             && comment.text.contains(historical_pass.as_str())
     }));
+}
+
+#[test]
+fn closing_a_regression_stops_its_waiting_probe_and_returns_its_tree_and_cores() {
+    let world = broken("b.txt", "broken");
+    world.enable_regression_routes();
+    world.add_landing_tree("landing-2");
+    let verified = world.git.tip_now();
+    world
+        .git
+        .repo
+        .lock()
+        .unwrap()
+        .other_tips
+        .insert("master".to_owned(), verified);
+    world.git.land_other(&[("b.txt", "still passes")]);
+    world.git.land_other(&[("b.txt", "broken")]);
+    world.hold("tree-01", "t.1", "local_a", &[("a.txt", "mine")]);
+    let landing = world.land_as("tree-01", "local_a");
+    assert_eq!(landing.exit, Exit::Success, "{}", landing.text);
+    let pending = world.hub.next_landing_attribution().unwrap().unwrap();
+
+    let scheduler = Arc::new(Scheduler::new(
+        Limits {
+            cores: 6,
+            reserved: 0,
+            tip_build: 0,
+            floor: Floor::default(),
+            resources: [("probe".to_owned(), 1)].into(),
+        },
+        world.clock.clone(),
+        Arc::new(ignite_os::Native),
+    ));
+    let (probe_started, started) = mpsc::channel();
+    let probe_scheduler = scheduler.clone();
+    *world.gate.on_historical_check.lock().unwrap() = Some(Box::new(move || {
+        let request = GrantRequest {
+            class: Class::Tip,
+            cores: 2,
+            resources: vec!["probe".to_owned()],
+            memory_mb: None,
+            shrinks: false,
+            grows: false,
+            cores_file: None,
+            reserve: None,
+            priority_ticket: None,
+            urgency: None,
+        };
+        let grant = probe_scheduler.try_acquire(&request).unwrap();
+        let started = Cell::new(false);
+        let queued = probe_scheduler.acquire_until(&request, &|| {
+            if !started.replace(true) {
+                probe_started.send(()).unwrap();
+            }
+            steps::stop_requested()
+        });
+        probe_scheduler.release(&grant);
+        assert!(queued.is_none(), "the waiting command must be cancelled");
+    }));
+
+    let (verb, server) = attribution_runner(&world);
+    let request = AttributionVerb::request(&world.ctx, &pending).unwrap();
+    let handle = server.start_internal(verb.clone(), request);
+    started.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert_eq!(world.trees.landing.lock().unwrap().len(), 1);
+    let admission = scheduler.status();
+    assert_eq!(admission.granted, 2);
+    assert_eq!(admission.resources[0].waiting, 1);
+    {
+        let mut db = world.hub.regression_db.lock().unwrap();
+        let closed = ignite_store::hub::batch::apply(
+            db.as_mut().unwrap(),
+            &BatchRequest {
+                ops: vec![Operation::Close {
+                    id: pending.ticket.to_string(),
+                    reason: "repair landed".to_owned(),
+                    include_ready: false,
+                }],
+                ..BatchRequest::default()
+            },
+            "operator",
+            "m-1",
+            world.clock.now(),
+        )
+        .unwrap();
+        assert!(matches!(
+            closed,
+            ignite_store::hub::batch::BatchOutcome::Applied(_)
+        ));
+    }
+
+    // Recover the running assignment from its saved request without a loop's in-memory state.
+    let mut active = None;
+    verb.drive(&world.ctx, &server, &mut active).unwrap();
+    let Waited::Done(reply) = server.handles().wait(&handle, 10, None) else {
+        panic!("the retired search must stop");
+    };
+    assert_eq!(reply.exit, Exit::Conflict, "{}", reply.text);
+    assert!(reply.text.starts_with("stopped"), "{}", reply.text);
+    assert_eq!(world.trees.landing.lock().unwrap().len(), 2);
+    let admission = scheduler.status();
+    assert_eq!(admission.granted, 0);
+    assert_eq!(admission.resources[0].waiting, 0);
+    verb.drive(&world.ctx, &server, &mut active).unwrap();
+    assert!(active.is_none());
+}
+
+fn attribution_runner(world: &World) -> (Arc<AttributionVerb>, Server) {
+    let verb = Arc::new(AttributionVerb {
+        landing: world.landing.clone(),
+        landing_trees: 2,
+    });
+    let db = ignite_store::local::open_in_memory().unwrap();
+    let server = Server::with_steps(
+        world.ctx.clone(),
+        Registry::default(),
+        Some(Arc::new(Mutex::new(db))),
+        Arc::new(Steps::new(world.clock.clone())),
+    )
+    .unwrap();
+    (verb, server)
 }
 
 #[test]

@@ -26,37 +26,77 @@ pub(crate) struct AttributionVerb {
     pub landing_trees: usize,
 }
 
+pub(crate) struct ActiveSearch {
+    handle: Handle,
+    pending: Option<LandingAttribution>,
+    retired: bool,
+}
+
 impl AttributionVerb {
-    /// Starts one queued search at a time, without waiting for its historical checks.
+    /// Starts one queued search at a time and stops it when the hub retires its assignment.
     pub fn drive(
         self: &Arc<Self>,
         ctx: &Context,
         server: &Server,
-        active: &mut Option<Handle>,
+        active: &mut Option<ActiveSearch>,
     ) -> Result<()> {
-        if let Some(handle) = active
-            .take()
-            .or_else(|| server.running_internal(NAME).map(|(handle, _)| handle))
-        {
+        if active.is_none() {
+            *active = server
+                .running_internal(NAME)
+                .map(|(handle, request)| ActiveSearch {
+                    handle,
+                    pending: request
+                        .as_ref()
+                        .and_then(|request| Self::pending(request).ok()),
+                    retired: false,
+                });
+        }
+        if let Some(search) = active {
             let handles = server.handles();
-            match handles.wait(&handle, 0, None) {
+            match handles.wait(&search.handle, 0, None) {
                 Waited::Running(_) => {
-                    *active = Some(handle);
+                    if !search.retired
+                        && let Some(pending) = &search.pending
+                        && !ctx.hub.landing_attribution_current(pending)?
+                        && server.stop_internal(&search.handle)
+                    {
+                        search.retired = true;
+                        eprintln!(
+                            "ignite: stopping historical attribution {} for {} ({}) +                             after the hub retired it",
+                            search.handle, pending.baseline.report.check, pending.ticket
+                        );
+                    }
                     return Ok(());
                 }
                 Waited::Done(reply) | Waited::Interrupted(reply) => {
-                    handles.delivered(&handle);
-                    if reply.exit != Exit::Success {
+                    handles.delivered(&search.handle);
+                    let retired = search.retired;
+                    *active = None;
+                    if reply.exit != Exit::Success && !retired {
                         return Err(Error::Io(reply.text));
                     }
                 }
                 Waited::Unknown => {}
             }
         }
-        if let Some(pending) = ctx.hub.next_landing_attribution()? {
-            *active = Some(server.start_internal(self.clone(), Self::request(ctx, &pending)?));
-        }
+        *active = match ctx.hub.next_landing_attribution()? {
+            Some(pending) => Some(ActiveSearch {
+                handle: server.start_internal(self.clone(), Self::request(ctx, &pending)?),
+                pending: Some(pending),
+                retired: false,
+            }),
+            None => None,
+        };
         Ok(())
+    }
+
+    fn pending(req: &Request) -> Result<LandingAttribution> {
+        let [pending] = req.args.as_slice() else {
+            return Err(Error::Invalid(
+                "expected a pending landing attribution".to_owned(),
+            ));
+        };
+        serde_json::from_str(pending).map_err(|error| Error::Invalid(error.to_string()))
     }
 
     pub fn request(ctx: &Context, pending: &LandingAttribution) -> Result<Request> {
@@ -122,6 +162,7 @@ impl AttributionVerb {
         ctx.hub.attribute_regression(&RegressionAttribution {
             ticket: pending.ticket,
             report,
+            assignment: pending.assignment,
         })?;
         Ok(true)
     }
@@ -145,7 +186,9 @@ impl AttributionVerb {
             .into_iter()
             .find(|probe| probe.check == report.check && probe.platform == report.platform)
             .map(|probe| probe.outcome);
-        self.landing.trees.release_landing(&tree.tree, Some(at))?;
+        self.landing
+            .trees
+            .release_landing(&tree.tree, (!steps::stop_requested()).then_some(at))?;
         Ok(Probe::Checked(outcome))
     }
 }
@@ -162,12 +205,9 @@ impl Verb for AttributionVerb {
 
     fn run(&self, ctx: &Context, req: &Request) -> Reply {
         steps::set_class(Class::Tip);
-        let [pending] = req.args.as_slice() else {
-            return Reply::text(Exit::Usage, "expected a pending landing attribution");
-        };
-        let pending = match serde_json::from_str(pending) {
+        let pending = match Self::pending(req) {
             Ok(pending) => pending,
-            Err(error) => return error_reply(&Error::Invalid(error.to_string())),
+            Err(error) => return error_reply(&error),
         };
         match self.attribute(ctx, pending) {
             Ok(true) => Reply::text(Exit::Success, "recorded historical attribution"),

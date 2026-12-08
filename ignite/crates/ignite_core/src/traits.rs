@@ -5,7 +5,6 @@
 //! real implementation exists.
 
 use std::collections::BTreeSet;
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -35,42 +34,9 @@ use crate::tipround::{
     TipCoverageUpdate, TipRound, TipRoundFiled, TipSelection, TipSelectionUpdate,
 };
 
-/// Why an operation behind one of these traits failed.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Error {
-    /// The hub or the git remote cannot be reached.
-    Unreachable(String),
-    /// A rebase conflict, a lost claim or a failed precondition.
-    Conflict(String),
-    /// The named thing does not exist.
-    NotFound(String),
-    /// The request was malformed or the configuration is wrong.
-    Invalid(String),
-    /// A local file or process failed.
-    Io(String),
-}
+mod error;
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Error::Unreachable(m) => write!(f, "unreachable: {m}"),
-            Error::Conflict(m) => write!(f, "conflict: {m}"),
-            Error::NotFound(m) => write!(f, "not found: {m}"),
-            Error::Invalid(m) => write!(f, "invalid: {m}"),
-            Error::Io(m) => write!(f, "{m}"),
-        }
-    }
-}
-
-impl std::error::Error for Error {}
-
-impl From<std::io::Error> for Error {
-    fn from(error: std::io::Error) -> Self {
-        Error::Io(error.to_string())
-    }
-}
-
-pub type Result<T> = std::result::Result<T, Error>;
+pub use error::{Error, Result};
 
 pub trait Clock: Send + Sync {
     fn now(&self) -> Timestamp;
@@ -560,6 +526,11 @@ pub trait Hub: Send + Sync {
     /// a slower machine handed off for which this is the fastest free machine.
     fn next_landing_attribution(&self) -> Result<Option<LandingAttribution>> {
         Ok(None)
+    }
+    /// Whether this machine still owns this exact pending search. An older hub without the
+    /// lookup keeps the search running.
+    fn landing_attribution_current(&self, _pending: &LandingAttribution) -> Result<bool> {
+        Ok(true)
     }
     /// The faster machine that should run the culprit search for `check`, which failed here, or
     /// `None` to search here (`GET /regressions/searcher`).

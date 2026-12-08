@@ -491,6 +491,13 @@ impl Hub for HubClient {
         }
     }
 
+    fn landing_attribution_current(&self, pending: &LandingAttribution) -> Result<bool> {
+        match self.post("/regressions/attribution/current", pending) {
+            Err(Error::NotFound(_)) => Ok(true),
+            reply => reply,
+        }
+    }
+
     fn culprit_searcher(&self, check: &CheckName) -> Result<Option<CulpritSearcher>> {
         // A hub older than the route has every machine search for itself.
         match self.get("/regressions/searcher", &[("check", check.to_string())]) {

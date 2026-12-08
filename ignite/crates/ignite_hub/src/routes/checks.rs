@@ -10,9 +10,10 @@
 //! earlier tickets.
 //!
 //! Each route decodes its body with the types of `ignite_core::protocol::hub`, calls the store in
-//! `ignite_store::hub` and encodes the reply. Every route except `/results/lookup`,
-//! `/landings/lookup`, `/tips/unclaimed`, `/regressions/repairs` and the GET routes writes to the database. Writes and
-//! a machine's pending attribution lookup require a registered machine's token.
+//! `ignite_store::hub` and encodes the reply. GET routes and the POST lookups at
+//! `/results/lookup`, `/landings/lookup`, `/tips/unclaimed`, `/regressions/repairs` and
+//! `/regressions/attribution/current` are read-only. Writes and machine-specific attribution
+//! lookups require a registered machine's token.
 
 use std::collections::BTreeMap;
 
@@ -74,6 +75,7 @@ pub fn handle(conn: &mut Connection, request: &Request, now: Timestamp) -> Optio
         | "/regressions/landing"
         | "/regressions/handoff"
         | "/regressions/attribution"
+        | "/regressions/attribution/current"
         | "/regressions/move"
         | "/regressions/retire"
         | "/reverted"
@@ -97,7 +99,7 @@ pub fn handle(conn: &mut Connection, request: &Request, now: Timestamp) -> Optio
         return Some(failure(405, &format!("use {method} for {}", request.path)));
     }
     if needs_token && request.writer.is_none() {
-        let message = if method == "GET" {
+        let message = if method == "GET" || request.path == "/regressions/attribution/current" {
             "pending attribution needs a registered machine's token"
         } else {
             "writes need a registered machine's token"
@@ -625,6 +627,11 @@ fn regression(
             let ticket = regressions::landing::file(conn, author, &body(request)?, now)
                 .map_err(report_error)?;
             filed_reply(&ticket)
+        }
+        (_, "/regressions/attribution/current") => {
+            let current = regressions::landing::current(conn, author.machine, &body(request)?)
+                .map_err(report_error)?;
+            Ok(Response::json(200, &json!(current)))
         }
         _ => {
             regressions::landing::finish(conn, author, &body(request)?, now)

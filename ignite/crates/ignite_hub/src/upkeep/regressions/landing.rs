@@ -26,6 +26,9 @@ struct Pending {
     /// The machine that reported the failure.
     machine: String,
     baseline: LandingRegression,
+    /// Identifies a search that stays with its reporter.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    assignment: Option<String>,
     /// Set when a faster machine runs the search. A search queued before pools existed has
     /// none and stays with its reporter.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -44,16 +47,28 @@ struct Pool {
 struct SearchClaim {
     machine: String,
     until: Timestamp,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    assignment: Option<String>,
 }
 
 impl Pending {
     /// The machine whose report finishes the search: the claimant of a pooled search, else
     /// the reporter.
-    fn searcher(&self) -> Option<&str> {
+    fn searcher(&self) -> Option<(&str, Option<&str>)> {
         match &self.pool {
-            None => Some(&self.machine),
-            Some(pool) => pool.claim.as_ref().map(|claim| claim.machine.as_str()),
+            None => Some((&self.machine, self.assignment.as_deref())),
+            Some(pool) => pool
+                .claim
+                .as_ref()
+                .map(|claim| (claim.machine.as_str(), claim.assignment.as_deref())),
         }
+    }
+
+    fn assigned_to(&self, machine: &str, assignment: Option<&str>) -> bool {
+        self.searcher().is_some_and(|(owner, id)| {
+            // Older daemons and saved requests have no assignment identifier.
+            owner == machine && assignment.is_none_or(|asked| Some(asked) == id)
+        })
     }
 }
 
@@ -134,12 +149,22 @@ pub(super) fn queue(
         }),
         _ => None,
     };
+    let assignment = if pool.is_none() {
+        Some(new_assignment(conn)?)
+    } else {
+        None
+    };
     let pending = Pending {
         machine: machine.to_owned(),
         baseline: baseline.clone(),
+        assignment,
         pool,
     };
     store(conn, baseline.report.check.as_str(), ticket, &pending)
+}
+
+fn new_assignment(conn: &Connection) -> Result<String> {
+    Ok(conn.query_row("SELECT lower(hex(randomblob(16)))", [], |row| row.get(0))?)
 }
 
 fn store(conn: &Connection, check: &str, ticket: &str, pending: &Pending) -> Result<()> {
@@ -192,20 +217,57 @@ pub(crate) fn next(
         }
         if let Some(pool) = &mut pending.pool {
             // Asking again renews the claim, as a search a full landing tree kept waiting does.
+            let assignment = match pool.claim.take().filter(|claim| claim.machine == machine) {
+                Some(claim) => claim.assignment,
+                None => Some(new_assignment(conn)?),
+            };
             pool.claim = Some(SearchClaim {
                 machine: machine.to_owned(),
                 until: now.plus_seconds(searcher::CLAIM_S),
+                assignment,
             });
             store(conn, &check, &ticket, &pending)?;
         }
+        let assignment = pending.searcher().and_then(|(_, id)| id.map(str::to_owned));
         return Ok(Some(LandingAttribution {
             ticket: ticket
                 .parse()
                 .map_err(|error| StoreError::Invalid(format!("ticket ID {ticket:?}: {error}")))?,
             baseline: pending.baseline,
+            assignment,
         }));
     }
     Ok(None)
+}
+
+/// Checks the given assignment without choosing a search or extending any pool claim.
+pub(crate) fn current(
+    conn: &Connection,
+    machine: &str,
+    search: &LandingAttribution,
+) -> Result<bool> {
+    let pending = open_pending(
+        conn,
+        search.baseline.report.check.as_str(),
+        search.ticket.as_str(),
+    )?;
+    Ok(pending.is_some_and(|pending| {
+        pending.assigned_to(machine, search.assignment.as_deref())
+            && pending.baseline == search.baseline
+    }))
+}
+
+fn open_pending(conn: &Connection, check: &str, id: &str) -> Result<Option<Pending>> {
+    let text: Option<String> = conn
+        .query_row(
+            "SELECT r.landing_attribution FROM regressions r JOIN tickets t ON t.id = r.ticket
+             WHERE r.check_name = ?1 AND r.ticket = ?2 AND r.state IN (?3, ?4)
+               AND t.status != 'closed' AND r.landing_attribution IS NOT NULL",
+            params![check, id, tips::OPEN, tips::REOPENED],
+            |row| row.get(0),
+        )
+        .optional()?;
+    text.as_deref().map(read_pending).transpose()
 }
 
 /// Enriches the original open regression. A stale search can neither reopen a fixed check nor
@@ -220,20 +282,10 @@ pub(crate) fn finish(
     let report = &attribution.report;
     let check = report.check.as_str();
     let id = attribution.ticket.as_str();
-    let pending: Option<String> = tx
-        .query_row(
-            "SELECT r.landing_attribution FROM regressions r JOIN tickets t ON t.id = r.ticket
-             WHERE r.check_name = ?1 AND r.ticket = ?2 AND r.state IN (?3, ?4)
-               AND t.status != 'closed' AND r.landing_attribution IS NOT NULL",
-            params![check, id, tips::OPEN, tips::REOPENED],
-            |row| row.get(0),
-        )
-        .optional()?;
-    let Some(pending) = pending else {
+    let Some(pending) = open_pending(&tx, check, id)? else {
         return Ok(());
     };
-    let pending = read_pending(&pending)?;
-    if pending.searcher() != Some(author.machine)
+    if !pending.assigned_to(author.machine, attribution.assignment.as_deref())
         || pending.baseline.report.detected_at != report.detected_at
         || pending.baseline.report.platform != report.platform
     {
@@ -393,6 +445,7 @@ mod tests {
         RegressionAttribution {
             ticket: pending.ticket,
             report,
+            assignment: pending.assignment,
         }
     }
 
@@ -401,7 +454,10 @@ mod tests {
         let now = start().now();
         let mut conn = ignite_store::hub::open_in_memory().unwrap();
         let id = file(&mut conn, UPKEEP, &baseline("1111"), now).unwrap();
-        let old = result_for(next(&conn, UPKEEP.machine, now).unwrap().unwrap());
+        let first = next(&conn, UPKEEP.machine, now).unwrap().unwrap();
+        assert!(current(&conn, UPKEEP.machine, &first).unwrap());
+        assert!(!current(&conn, "another-machine", &first).unwrap());
+        let old = result_for(first.clone());
         assert!(next(&conn, "another-machine", now).unwrap().is_none());
         apply(
             &mut conn,
@@ -412,6 +468,7 @@ mod tests {
             }],
             now.plus_seconds(1.0),
         );
+        assert!(!current(&conn, UPKEEP.machine, &first).unwrap());
         finish(&mut conn, UPKEEP, &old, now.plus_seconds(2.0)).unwrap();
         assert_eq!(
             tickets::load(&conn, &id).unwrap().unwrap().status,
@@ -424,10 +481,19 @@ mod tests {
         finish(&mut conn, UPKEEP, &old, now.plus_seconds(4.0)).unwrap();
         let pending = next(&conn, UPKEEP.machine, now).unwrap().unwrap();
         assert_eq!(pending.baseline, later);
-        let current = result_for(pending);
+        let stale_assignment = LandingAttribution {
+            assignment: first.assignment,
+            ..pending.clone()
+        };
+        assert!(!current(&conn, UPKEEP.machine, &stale_assignment).unwrap());
+        assert!(current(&conn, UPKEEP.machine, &pending).unwrap());
+        let stale = result_for(stale_assignment);
+        finish(&mut conn, UPKEEP, &stale, now.plus_seconds(4.0)).unwrap();
+        assert!(current(&conn, UPKEEP.machine, &pending).unwrap());
+        let result = result_for(pending.clone());
         let before = tickets::comments(&conn, &id).unwrap().len();
         for seconds in [5.0, 6.0] {
-            finish(&mut conn, UPKEEP, &current, now.plus_seconds(seconds)).unwrap();
+            finish(&mut conn, UPKEEP, &result, now.plus_seconds(seconds)).unwrap();
         }
         let comments = tickets::comments(&conn, &id).unwrap();
         assert_eq!(comments.len(), before + 1);
@@ -436,6 +502,7 @@ mod tests {
                 .iter()
                 .any(|comment| comment.text.contains("first bad 2222"))
         );
+        assert!(!current(&conn, UPKEEP.machine, &pending).unwrap());
         assert!(next(&conn, UPKEEP.machine, now).unwrap().is_none());
     }
 }

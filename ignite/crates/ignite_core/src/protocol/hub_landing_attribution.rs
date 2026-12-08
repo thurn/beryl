@@ -20,6 +20,9 @@ pub struct LandingRegression {
 pub struct LandingAttribution {
     pub ticket: TicketId,
     pub baseline: LandingRegression,
+    /// Identifies a particular assignment, including after a pool claim changes hands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assignment: Option<String>,
 }
 
 /// The result of a historical search. The ticket and original detection commit identify the
@@ -28,6 +31,8 @@ pub struct LandingAttribution {
 pub struct RegressionAttribution {
     pub ticket: TicketId,
     pub report: RegressionReport,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assignment: Option<String>,
 }
 
 /// The faster machine that runs a culprit search in place of the machine that saw the failure
