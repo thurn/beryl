@@ -485,6 +485,13 @@
       "Dress Down: at the beginning of [-the-] {+each+} end step , sacrifice ~ ."
     ]
   },
+  "Blood Moon": {
+    "reason": "wording",
+    "note": "\"Nonbasic lands are Mountains\" and \"all nonbasic lands are Mountains\" say the same set: every nonbasic land on the battlefield. The renderer names a static ability's set over all permanents with \"all\".",
+    "diff": [
+      "Blood Moon: {+all+} nonbasic lands are Mountains ."
+    ]
+  },
   "Urborg, Tomb of Yawgmoth": {
     "reason": "wording",
     "note": "\"Each land is a Swamp\" and \"all lands are a Swamp\" say the same thing of every land on the battlefield; the renderer names a static ability's set over all permanents with \"all\" and a plural verb.",

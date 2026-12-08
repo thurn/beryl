@@ -98,7 +98,7 @@ class Payments:
         """The commands that replay `who`'s payment at `at` (XMage's turn and step), which
         tapped `taps` and made `mana`, by each source's name and mana ability, excluding
         `source`, an activated ability's own tap. XMage pays when the stack is occupied
-        (`stack`) or the recorded sources cannot be tapped by name. Sacrificing a source for
+        (`stack`) or a source can produce several kinds of mana. Sacrificing a source for
         mana of any color needs a choice the trace doesn't record. A payment with a source
         of restricted mana names each source's ability and color (`as_made_taps`).
         """
@@ -127,27 +127,20 @@ class Payments:
         grants_mana = any(
             g["kind"] == "Mana" for _, gs in self.cards.grants for g in gs
         )
-        changes_land_types = self.cards.change_land_types()
-        # A card that changes land types may still be in hand. When each source taps for
-        # one mana, first try to match every tap to the color the trace recorded. Giving
-        # the payment to XMage can spend mana from a source with effects such as damage.
-        one_mana_taps = changes_land_types and all(
-            map(self.cards.taps_for_one_mana, taps)
-        )
-        if who not in self.left_to_xmage and (
-            grants_mana
-            or one_mana_taps
-            or (
-                not changes_land_types
-                and any(
+        if (
+            (not self.cards.change_land_types() or grants_mana)
+            and who not in self.left_to_xmage
+            and (
+                any(
                     self.cards.mana_choice(t) or _any_type_mana(self.cards, t)
                     for t in taps
                 )
+                or grants_mana
             )
         ):
             try:
                 return self.as_made_taps(
-                    who, at, taps, list(mana), allow_changed_types=True
+                    who, at, taps, list(mana), allow_changed_types=grants_mana
                 )
             except Unsupported:
                 pass
@@ -161,7 +154,7 @@ class Payments:
             raise Unsupported(
                 "a payment chaining several priced mana abilities, which XMage cannot solve"
             )
-        if changes_land_types or any(map(self.cards.mana_choice, taps)):
+        if self.cards.change_land_types() or any(map(self.cards.mana_choice, taps)):
             if who in self.left_to_xmage:
                 raise Unsupported("a payment after one XMage chose the sources of")
             self.require_no_mana_type_prompt(who)
