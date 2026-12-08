@@ -361,18 +361,6 @@
   },
   {
     "oracle": "xmage",
-    "card": "Mystic Gate",
-    "scenario": "Mystic Gate filters one white mana into two",
-    "gap": "The exporter cannot select Mystic Gate’s priced mana ability because the land has two mana abilities, and XMage cannot find the required payment on its own."
-  },
-  {
-    "oracle": "xmage",
-    "card": "Mystic Gate",
-    "scenario": "Mystic Gate filters one blue mana into two",
-    "gap": "The exporter cannot select Mystic Gate’s priced mana ability because the land has two mana abilities, and XMage cannot find the required payment on its own."
-  },
-  {
-    "oracle": "xmage",
     "card": "Soul Warden",
     "scenario": "Soul Warden sees three creatures returning alongside it",
     "gap": "XMage asks for another ordering choice for the three identical triggers; Beryl elides that choice, so the exporter has no answer to send."

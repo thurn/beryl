@@ -1122,3 +1122,77 @@ def test_shared_scenario_is_unsupported() -> None:
     scenarios, skipped = forge.export([entry], card_store.STORE)
     assert scenarios == []
     assert skipped[0]["reason"] == "no oracle plays a shared library"
+
+
+def test_filter_payment_keeps_prerequisite_taps_in_trace_order() -> None:
+    tap = [{"action": "Tap", "of": "This"}]
+    cards = Cards(
+        {
+            "Filter": {
+                "faces": [
+                    {
+                        "name": "Filter",
+                        "abilities": [
+                            {
+                                "kind": "Mana",
+                                "cost": {"parts": tap},
+                                "produces": {"colors": ["Colorless"], "amount": 1},
+                            },
+                            {
+                                "kind": "Mana",
+                                "cost": {"mana": "{W/U}", "parts": tap},
+                                "produces": {"colors": [], "amount": 0},
+                            },
+                        ],
+                    }
+                ],
+            },
+            "Prerequisite": {
+                "faces": [
+                    {
+                        "name": "Prerequisite",
+                        "abilities": [
+                            {
+                                "kind": "Mana",
+                                "cost": {"parts": tap},
+                                "produces": {"colors": ["White"], "amount": 1},
+                            },
+                        ],
+                    }
+                ],
+            },
+        },
+        {"Filter": "{T}: Add {C}.\n{W/U}, {T}: Add {W}{W}, {W}{U}, or {U}{U}."},
+    )
+    cast: Json = {"action": "Cast", "player": 0, "card": "Spell", "costs": 0}
+    actions = [cast, {"action": "Resolve"}]
+    trace: list[Json] = [
+        {},
+        {
+            "taps": ["Prerequisite", "Filter", "Filter"],
+            "mana": [
+                {
+                    "source": "Prerequisite",
+                    "color": "White",
+                    "amount": 1,
+                    "restricted": False,
+                },
+                {"source": "Filter", "color": "Blue", "amount": 2, "restricted": False},
+                {
+                    "source": "Filter",
+                    "color": "Colorless",
+                    "amount": 1,
+                    "restricted": False,
+                },
+            ],
+        },
+    ]
+    assert forge.taps(cast, actions, trace, 0, cards, set()) == [
+        "Prerequisite",
+        {
+            "card": "Filter",
+            "ability": "{W/U}, {T}: Add {W}{W}, {W}{U}, or {U}{U}",
+            "colors": "U U",
+        },
+        {"card": "Filter", "color": "C", "restricted": False},
+    ]

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import cast
 
-from .card_facts import Cards, Json, Unsupported, made_by
+from .card_facts import Cards, Json, Unsupported, made_by, made_for_taps
 from .mana_symbols import SYMBOLS, has_priced_mana, priced_mana_text
 from .xmage_java import java_string
 from .xmage_trace import ObjectPayment, Position
@@ -217,8 +217,22 @@ class Payments:
             )
         land_types_change = self.cards.change_land_types()
         lines: list[str] = []
-        for name in taps:
-            made = made_by(name, mana)
+        for name, produced in zip(taps, made_for_taps(taps, mana), strict=True):
+            made = made_by(name, list(produced))
+            priced = self.cards.priced_made_text(name, produced)
+            if priced is not None and not land_types_change:
+                colors = [
+                    cast(str, m["color"])
+                    for m in produced
+                    for _ in range(cast(int, m.get("amount", 1)))
+                ]
+                text = (
+                    split_mana_ability(priced, colors) if " or " in priced else priced
+                )
+                lines.append(self.cards.tap_source(at, who, name, text))
+                if priced.endswith("any color"):
+                    lines.append(f"setChoice({who}, {java_string(colors[0])});")
+                continue
             # A type change may have removed a land's printed ability, so prefer a
             # matching granted ability when replaying such a payment.
             text = self.cards.made_text(name, made, grants_first=land_types_change)
@@ -261,6 +275,16 @@ class Payments:
                 )
         self.as_made = True
         return lines
+
+
+def split_mana_ability(text: str, colors: list[str]) -> str:
+    """XMage offers a separate fixed activation for each product of a filter land."""
+    cost, _, _ = text.partition(": Add ")
+    return (
+        cost
+        + ": Add "
+        + "".join(symbol * colors.count(color) for color, symbol in SYMBOLS.items())
+    )
 
 
 def _any_type_mana(cards: Cards, source: str) -> bool:
