@@ -124,13 +124,14 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         // A reflexive ability waits for no event: the instruction that names it makes it
         // trigger (see CR 603.12), so no object listens for it.
         Err(EventlessTrigger::Reflexive) if trigger.delayed => return Ok(None),
-        Err(EventlessTrigger::Reflexive) => return Err(Unmatched::Delayed),
+        // The synthetic departure matches its carried object in `fire_on_leaving`.
+        // Printed abilities would need a look-back matcher for their battlefield subject.
+        Err(EventlessTrigger::Reflexive | EventlessTrigger::DiesOrExiled) => {
+            return Err(Unmatched::Delayed);
+        }
         // A room ability waits for no event: venturing moves the venture marker into its room
         // and makes it trigger (see CR 309.4c), so no object listens for it.
         Err(EventlessTrigger::Room) => return Ok(None),
-        // The synthetic ability's carried object is matched by `fire_on_leaving`.
-        // Printed abilities would need a look-back matcher for their battlefield subject.
-        Err(EventlessTrigger::DiesOrExiled) => return Err(Unmatched::Delayed),
     };
     let kind = classified.kind();
     let (about, has_player) = match classified {
