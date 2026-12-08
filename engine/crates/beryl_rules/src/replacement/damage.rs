@@ -507,6 +507,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         | Effect::AddMana { .. }
         | Effect::AddManaOfKind { .. }
         | Effect::AddManaInAnyCombination { .. }
+        | Effect::AddManaOfOneColor { .. }
         | Effect::AddProduct { .. }
         | Effect::Modify { .. }
         | Effect::ChangeText { .. }

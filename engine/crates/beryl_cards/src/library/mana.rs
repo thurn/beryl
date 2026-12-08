@@ -7,6 +7,25 @@ use beryl_scenario_types::{ME, Resolve, THEM, advance_to, stack};
 
 use crate::{names, props};
 
+/// A choice made on resolution (CR 608.2d) can determine the color of mana the effect adds.
+pub const ONE_COLOR_MANA: &[Scenario] =
+    &[
+        Scenario::new("Deathrite Shaman adds mana of the chosen color on resolution")
+            .battlefield(P0, &[names::DEATHRITE_SHAMAN])
+            .graveyard(P0, &[names::FOREST])
+            .graveyard(P1, &[names::ISLAND])
+            .actions(&[
+                ME.activates(names::DEATHRITE_SHAMAN, 0),
+                ME.targets(names::ISLAND),
+                Resolve,
+                ME.chooses_color(Colors::RED),
+                advance_to(1, TurnStep::PrecombatMain),
+                stack(0),
+                ME.mana(ManaColor::Red, 1),
+                ME.mana(ManaColor::Blue, 0),
+            ]),
+    ];
+
 /// Mana a triggered ability adds is in its controller's pool like any other
 /// ([CR 106.4](https://yawgatog.com/resources/magic-rules/#R1064)): "When an effect instructs
 /// a player to add mana, that mana goes into a player's mana pool." Unspent, it is gone once

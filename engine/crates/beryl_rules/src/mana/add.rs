@@ -186,3 +186,57 @@ pub(crate) fn add_in_any_combination_instruction<L: Layout>(
     }
     Ok(outcome)
 }
+
+/// [`Effect::AddManaOfOneColor`](beryl_card::Effect::AddManaOfOneColor):
+/// each player chooses one color while the effect resolves (see [CR 608.2d]):
+/// "the player announces these while applying the effect."
+/// If several players choose, they do so in turn order before any mana is added
+/// (see [CR 101.4]): "Then the actions happen simultaneously."
+///
+/// [CR 101.4]: https://yawgatog.com/resources/magic-rules/#R1014
+/// [CR 608.2d]: https://yawgatog.com/resources/magic-rules/#R6082d
+#[cold]
+#[inline(never)]
+pub(crate) fn add_of_one_color_instruction<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    players: Players,
+    amount: Amount,
+) -> Result<Outcome<L>, Stop> {
+    let count = run.scene().amount(amount)?;
+    if count.is_zero() {
+        return Ok(Outcome::NOTHING);
+    }
+    let amount = L::Mana::try_from_u64(count.to_u64()).ok_or(Full::here())?;
+    let source = run.resolution().entry.object();
+    let about = source
+        .filter(|&object| run.state().is_current(object))
+        .map_or(Bitboard::EMPTY, |object| Bitboard::single(object.slot));
+    let total = u16::try_from(count.to_u64()).unwrap_or(u16::MAX);
+    // A single mana has the same prompt as a one-mana combination.
+    let prompt = Prompt::new(Purpose::ManaColor)
+        .count(total)
+        .most(u16::from(total == 1));
+    let mut picks = L::Queue::<(Seat, usize), 32>::default();
+    let mut added = L::Count::ZERO;
+    for player in run.in_turn_order(players) {
+        let (game, resolution) = run.resolving();
+        let ChosenValue::Color(color) = choices::catalog_among(
+            game,
+            resolution,
+            player,
+            ChosenKind::Color,
+            prompt,
+            about,
+            |_| true,
+        )?
+        else {
+            unreachable!("an answer among the five colors");
+        };
+        picks.push((player, color.0.trailing_zeros() as usize))?;
+        added = added.checked_add(count).ok_or(Full::here())?;
+    }
+    for &(player, kind) in picks.as_slice() {
+        add(run.game(), player, source, ManaColor::ALL[kind], amount)?;
+    }
+    Ok(Outcome::of_count(Bitboard::EMPTY, added))
+}

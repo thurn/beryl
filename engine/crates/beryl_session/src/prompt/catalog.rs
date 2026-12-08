@@ -117,9 +117,11 @@ fn mana_selection<L: Layout>(table: &Table<'_, L>) -> Option<ManaSelection> {
         .map(mana_kind)
         .collect::<Option<Vec<_>>>()?;
     let total = table.record.count;
+    // A single-color effect can produce several mana without a distribution to track.
     let left = table.record.most;
     let mut picked = Vec::new();
     if total > 1
+        && left != 0
         && let Some(paused) = table.s.pending().paused()
     {
         // A resolving combination asks consecutive questions with the same choices in the
@@ -135,7 +137,8 @@ fn mana_selection<L: Layout>(table: &Table<'_, L>) -> Option<ManaSelection> {
     Some(ManaSelection {
         choices,
         picked,
-        remaining: (total > 1 || left > 1).then_some(u8::try_from(left).unwrap_or(u8::MAX)),
+        remaining: (left != 0 && (total > 1 || left > 1))
+            .then_some(u8::try_from(left).unwrap_or(u8::MAX)),
     })
 }
 

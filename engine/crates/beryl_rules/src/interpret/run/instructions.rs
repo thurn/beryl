@@ -301,6 +301,9 @@ impl<L: Layout> Run<'_, '_, L> {
                 kind,
                 amount,
             } => mana::add_of_kind_instruction(self, player, kind, amount)?,
+            Effect::AddManaOfOneColor { player, amount } => {
+                mana::add_of_one_color_instruction(self, player, amount)?
+            }
             Effect::AddManaInAnyCombination { player, amount } => {
                 mana::add_in_any_combination_instruction(self, player, amount)?
             }
@@ -451,6 +454,7 @@ pub(super) fn at_once(effect: &Effect) -> bool {
             | Effect::AddMana { .. }
             | Effect::AddManaOfKind { .. }
             | Effect::AddManaInAnyCombination { .. }
+            | Effect::AddManaOfOneColor { .. }
             | Effect::AddProduct { .. }
             | Effect::Untap(_)
             | Effect::UntapUpTo { .. }

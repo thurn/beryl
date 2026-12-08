@@ -240,6 +240,10 @@ impl Effect {
                 amount: count,
                 ..
             }
+            | Effect::AddManaOfOneColor {
+                player,
+                amount: count,
+            }
             | Effect::AddManaInAnyCombination {
                 player,
                 amount: count,

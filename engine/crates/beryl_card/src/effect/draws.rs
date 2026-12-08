@@ -68,6 +68,7 @@ impl Effect {
             | Effect::MarkAbilityUsed
             | Effect::AddMana { .. }
             | Effect::AddManaInAnyCombination { .. }
+            | Effect::AddManaOfOneColor { .. }
             | Effect::AddManaOfKind { .. }
             | Effect::AddPlayerCounters { .. }
             | Effect::AddProduct { .. }

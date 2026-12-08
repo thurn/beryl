@@ -11,12 +11,15 @@ use crate::facade::mana::{self, Paying};
 use crate::facade::replacement::event::Sink;
 use crate::facade::{CardTable, Opt, Profile, reference};
 use beryl_card::definition::Shape;
-use beryl_card::effect::build::{exile_linked, hand_of, you};
+use beryl_card::effect::build::{
+    add_mana_of_one_color, exile_linked, gain_life, hand_of, if_then, permanents_controlled_by,
+    sequence, you,
+};
 use beryl_card::phrases::when_enters;
 use beryl_card::{
     Ability, AbilityIx, Amount, CardDef, Colors, Comparison, Condition, Cost, CounterKind, Effect,
-    Face, Filter, Kinds, ManaColor, ManaCost, ManaSet, ObjectAbility, Objects, Players, Term,
-    Types, Zone,
+    Face, Filter, Kinds, ManaColor, ManaCost, ManaSet, ObjectAbility, Objects, Players, Purpose,
+    Term, Types, Zone,
 };
 
 /// "You gain life equal to your devotion to white."
@@ -376,4 +379,61 @@ fn sacrificing_the_third_artifact_first_leaves_the_condition_unmet() {
         &mut g,
         symbols(&[ManaColor::White, ManaColor::Blue])
     ));
+}
+
+static COLOR_SPELL: CardDef = beryl_card::prelude::card(
+    "Test One Color Spell",
+    &[Face::EMPTY
+        .types(Types::INSTANT)
+        .abilities(&[Ability::spell().effect(&sequence(&[
+            add_mana_of_one_color(
+                you(),
+                Amount::Count(&permanents_controlled_by(
+                    &Players::You,
+                    Filter::Types(Types::ARTIFACT),
+                )),
+            ),
+            if_then(Condition::Did, &gain_life(you(), 2)),
+        ]))])],
+);
+
+#[test]
+fn one_color_mana_asks_once_and_sets_did_only_for_a_positive_amount() {
+    static CARDS: CardTable = CardTable::new(&[&COLOR_SPELL, &TRINKET, &super::LAND]);
+    const DECK: &[(u8, &str)] = &[
+        (1, COLOR_SPELL.name),
+        (3, TRINKET.name),
+        (20, super::LAND.name),
+    ];
+    for amount in [0, 3] {
+        let mut game = Game::with(&CARDS, DECK, Profile::EXACT);
+        for _ in 0..amount {
+            game.give(game.me, TRINKET.name, Zone::Battlefield);
+        }
+        let life_before = game.s.player(game.me).life();
+        let spell = game.give(game.me, COLOR_SPELL.name, Zone::Hand);
+        game.pick(cast(spell));
+        game.pass_both();
+
+        let decision = game.current();
+        if amount == 0 {
+            assert_ne!(decision.prompt.purpose, Purpose::ManaColor);
+        } else {
+            assert_eq!(decision.prompt.purpose, Purpose::ManaColor);
+            assert_eq!(decision.prompt.count, 3);
+            assert_eq!(decision.len(), 5);
+            game.pick(Opt::Number(ManaColor::Blue.index() as u8));
+            assert_ne!(game.current().prompt.purpose, Purpose::ManaColor);
+        }
+        for color in ManaColor::ALL {
+            assert_eq!(
+                game.s.player(game.me).mana()[color],
+                if color == ManaColor::Blue { amount } else { 0 },
+            );
+        }
+        assert_eq!(
+            game.s.player(game.me).life(),
+            life_before + if amount == 0 { 0 } else { 2 },
+        );
+    }
 }

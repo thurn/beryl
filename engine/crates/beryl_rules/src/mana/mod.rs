@@ -44,7 +44,7 @@ use crate::layout::Small;
 pub use add::add;
 pub(crate) use add::{
     add_in_any_combination_instruction, add_instruction, add_of_kind_instruction,
-    add_product_instruction,
+    add_of_one_color_instruction, add_product_instruction,
 };
 pub(crate) use hand::activate as activate_in_hand;
 pub use manual::manual_options;

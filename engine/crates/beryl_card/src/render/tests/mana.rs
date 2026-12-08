@@ -1,4 +1,7 @@
-use crate::prelude::{Ability, Amount, Effect, add_mana_in_any_combination, draw, sequence, you};
+use crate::prelude::{
+    Ability, Amount, Effect, add_mana_in_any_combination, add_mana_of_one_color, draw, sequence,
+    you,
+};
 use crate::render::render_ability;
 
 #[test]
@@ -218,5 +221,19 @@ fn a_mana_ability_of_a_card_in_a_hand_exiles_this_card_from_your_hand() {
     assert_eq!(
         render_ability(&ability),
         "Exile this card from your hand: Add {R}."
+    );
+}
+
+#[test]
+fn one_color_mana_renders_fixed_and_variable_amounts() {
+    static FIXED: Effect = add_mana_of_one_color(you(), Amount::Fixed(4));
+    static X: Effect = add_mana_of_one_color(you(), Amount::X);
+    assert_eq!(
+        render_ability(&Ability::spell().effect(&FIXED)),
+        "Add four mana of any one color."
+    );
+    assert_eq!(
+        render_ability(&Ability::spell().effect(&X)),
+        "Add X mana of any one color."
     );
 }

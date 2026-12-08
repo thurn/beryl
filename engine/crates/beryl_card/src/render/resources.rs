@@ -179,16 +179,17 @@ impl Ctx {
         })]
     }
 
-    /// "Add two mana in any combination of colors".
-    pub(super) fn add_mana_in_any_combination(
+    /// "Add four mana of any one color" or "Add two mana in any combination of colors".
+    pub(super) fn add_mana_with_color_choice(
         &mut self,
         player: Players,
         amount: Amount,
+        colors: &str,
     ) -> Vec<String> {
         vec![self.clause(player, ("add", "adds"), |c| match amount {
             Amount::Fixed(1) => "one mana of any color".to_owned(),
-            Amount::Fixed(n) => format!("{} mana in any combination of colors", number(n)),
-            Amount::X => "X mana in any combination of colors".to_owned(),
+            Amount::Fixed(n) => format!("{} mana {colors}", number(n)),
+            Amount::X => format!("X mana {colors}"),
             other @ (Amount::ThatMany
             | Amount::Carried
             | Amount::ThoseOf(_)
@@ -214,10 +215,7 @@ impl Ctx {
             | Amount::SpellsCastBefore
             | Amount::TimesReplicated
             | Amount::ColorsSpent
-            | Amount::ManaSpent(_)) => format!(
-                "X mana in any combination of colors, where X is {}",
-                c.amount(other)
-            ),
+            | Amount::ManaSpent(_)) => format!("X mana {colors}, where X is {}", c.amount(other)),
         })]
     }
 

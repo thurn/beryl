@@ -372,8 +372,11 @@ impl Ctx {
                 kind,
                 amount,
             } => self.add_mana_of_kind(player, kind, amount),
+            Effect::AddManaOfOneColor { player, amount } => {
+                self.add_mana_with_color_choice(player, amount, "of any one color")
+            }
             Effect::AddManaInAnyCombination { player, amount } => {
-                self.add_mana_in_any_combination(player, amount)
+                self.add_mana_with_color_choice(player, amount, "in any combination of colors")
             }
             Effect::UntapUpTo {
                 player,

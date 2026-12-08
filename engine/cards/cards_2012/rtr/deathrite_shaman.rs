@@ -16,7 +16,7 @@ pub static CARD: CardDef = Printed::DeathriteShaman
             .target(&TargetSpec::graveyard_card(Filter::Types(Types::LAND)))
             .effect(&sequence(&[
                 exile(target()),
-                add_mana_in_any_combination(you(), Amount::Fixed(1)),
+                add_mana_of_one_color(you(), Amount::Fixed(1)),
             ])),
         Ability::activated(Cost::of(mana("{B}"), &[CostPart::TAP]))
             .target(&TargetSpec::graveyard_card(instant_or_sorcery()))

@@ -350,6 +350,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ),
     ("linked", names::CURRENCY_CONVERTER, linked::SCENARIOS),
     ("mana", names::MANA_DRAIN, mana::SCENARIOS),
+    ("mana", names::DEATHRITE_SHAMAN, mana::ONE_COLOR_MANA),
     ("mana", names::MANA_CRYPT, mana::FLOATING_MANA),
     ("mana", crate::props::VANILLA.card, mana::EQUIVALENT_SOURCES),
     ("mana", names::AZORIUS_SIGNET, mana::PRICED_MANA),

@@ -668,9 +668,11 @@ impl<L: Layout> Runner<L> {
                 .filter(|p| p.purpose == Purpose::Modes)
                 .map(|p| u8::try_from(p.count).unwrap_or(u8::MAX)),
             mode_costs,
+            // A resolving single-color effect of several mana has no distribution counter.
+            // Export one answer through the same oracle path as a one-mana combination.
             mana_choices_remaining: prompt
                 .filter(|p| p.purpose == Purpose::ManaColor && p.count != 0)
-                .map(|p| u8::try_from(p.most).unwrap_or(u8::MAX)),
+                .map(|p| u8::try_from(p.most.max(1)).unwrap_or(u8::MAX)),
             convoke_color: None,
             convoke_pair: None,
             cast_from: None,

@@ -34,6 +34,7 @@ impl Effect {
             | Effect::SacrificeChosen { .. }
             | Effect::ChooseValue { .. }
             | Effect::AddManaInAnyCombination { .. }
+            | Effect::AddManaOfOneColor { .. }
             // Which room to move into, where the room the marker is on leads to two.
             | Effect::VentureIntoUndercity { .. }
             // The two words are chosen as it resolves.
@@ -280,6 +281,7 @@ impl Effect {
             | Effect::AddMana { .. }
             | Effect::AddManaOfKind { .. }
             | Effect::AddManaInAnyCombination { .. }
+            | Effect::AddManaOfOneColor { .. }
             | Effect::AddProduct { .. }
             | Effect::Modify { .. }
             | Effect::ChangeText { .. }
