@@ -239,8 +239,8 @@ pub const fn grant_trigger(ability: u8) -> Effect {
 
 /// [`Effect::Reflexive`]: "when [condition], [effect]", the reflexive triggered ability that is
 /// the `ability`th of its face, counting from 0, triggering if `condition` holds as this
-/// instruction is reached: "when a creature card is exiled this way" is
-/// `reflexive(Condition::Is(those(), creature_card), 1)`.
+/// instruction is reached. `Condition::Is(those(), filter)` triggers once per matching object
+/// acted on by the previous instruction, as in "when a creature card is exiled this way".
 pub const fn reflexive(condition: Condition, ability: u8) -> Effect {
     Effect::Reflexive {
         condition: Some(condition),

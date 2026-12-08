@@ -371,6 +371,13 @@ impl Ctx {
                     },
                 ) => self.delay(*ability, Some(*count != Amount::Fixed(1))),
                 (
+                    Some(Effect::CreateTokens { token, .. }),
+                    Effect::Reflexive {
+                        condition: Some(Condition::Is(Objects::Those, Filter::Named(name))),
+                        ability,
+                    },
+                ) if token.name == *name => self.reflexive(Some(Condition::Did), *ability),
+                (
                     _,
                     Effect::If {
                         condition,

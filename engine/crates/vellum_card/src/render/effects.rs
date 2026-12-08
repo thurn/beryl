@@ -741,7 +741,15 @@ impl Ctx {
     /// "This creature deals 3 damage to any target", or "deals 2 damage divided as you choose
     /// among one or two targets".
     fn deal_damage(&mut self, to: Recipients, amount: crate::Amount) -> Vec<String> {
-        let damage = self.quantity(amount, "damage");
+        let damage = match amount {
+            crate::Amount::Count(objects) => {
+                format!(
+                    "damage equal to the number of {}",
+                    self.counted_objects(*objects)
+                )
+            }
+            _ => self.quantity(amount, "damage"),
+        };
         if let Recipients::Divided { spec, total } = to {
             let recipients = self.divided_recipients(spec, total);
             return vec![format!(

@@ -172,8 +172,20 @@ pub(crate) fn reflexive<L: Layout>(
         // to date first, as `Run::remember` does before it reads a controller.
         layers::refresh(game.state, game.table, game.sink)?;
     }
-    if condition.map_or(Ok(true), |condition| run.scene().try_holds(&condition))? {
-        let game = run.game();
+    let occurrences = match condition {
+        // A condition naming what the previous instruction acted on describes an event for
+        // each matching object. Token-creation replacements can change that set or its size.
+        Some(Condition::Is(Objects::Those, filter)) => {
+            let matching = run
+                .scene()
+                .objects(Objects::Matching(&Objects::Those, filter));
+            run.state().count_objects(matching)
+        }
+        Some(condition) => u64::from(run.scene().try_holds(&condition)?),
+        None => 1,
+    };
+    let game = run.game();
+    for _ in 0..occurrences {
         let reflexive = PendingTrigger {
             of,
             info: TriggerInfo::default(),

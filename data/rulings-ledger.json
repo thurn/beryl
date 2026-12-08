@@ -208,6 +208,106 @@
       "covered": "Lends::Activated"
     }
   ],
+  "Ajani, Nacatl Pariah // Ajani, Nacatl Avenger": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "64d883091b67",
+      "scenario": [
+        "Two simultaneous Cat deaths trigger once and Ajani can use +2 that main phase"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "ef58b0f022c0",
+      "scenario": [
+        "The reflexive trigger targets a player and counts creatures on resolution",
+        "Removing the other red permanent in response stops the damage"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "5e2154a0cdcc",
+      "scenario": [
+        "The opponent can keep an artifact creature for one type and skip missing types"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "e2037650b455",
+      "covered": "KeepByTypeSacrificeRest makes all choices in turn order and sacrifices the remaining eligible permanents in one batch."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "960f5acac5c6",
+      "untestable": "Beryl has no Commander format and does not use color identity."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "a6b4ecb0a5db",
+      "scenario": [
+        "The opponent can keep an artifact creature for both types and keeps lands"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "469b1f56ef80",
+      "scenario": [
+        "Ajani enters and creates a 2/1 Cat Warrior",
+        "Two simultaneous Cat deaths trigger once and Ajani can use +2 that main phase"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "80ab99159502",
+      "untestable": "No implemented external transform effect turns Ajani over in place."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "c80e70236df9",
+      "scenario": [
+        "The opponent can keep an artifact creature for both types and keeps lands",
+        "The opponent can keep an artifact creature for one type and skip missing types"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "2b6ff0296cbc",
+      "scenario": [
+        "Ajani enters and creates a 2/1 Cat Warrior",
+        "Two simultaneous Cat deaths trigger once and Ajani can use +2 that main phase"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "bdb8dee5e9f0",
+      "covered": "The State mana value query reads the front face of a transforming double-faced card."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "767fec6093f9",
+      "scenario": [
+        "Ajani enters and creates a 2/1 Cat Warrior",
+        "Two simultaneous Cat deaths trigger once and Ajani can use +2 that main phase"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "1dc2d804fb38",
+      "scenario": [
+        "Doubling Season makes two Cats and two reflexive triggers"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "052d2cb9577f",
+      "covered": "The card store supplies the back face color indicator to the printed face."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "f2ea768c195d",
+      "covered": "ReturnTransformed leaves a card in its previous zone if it has no transformable back face."
+    }
+  ],
   "Alley Strangler": [],
   "Allosaurus Shepherd": [
     {

@@ -6,7 +6,7 @@ use crate::TurnPhase;
 use crate::ability::Behavior;
 use crate::continuous::Duration;
 use crate::definition::CardDef;
-use crate::effect::{Condition, Effect, Objects, Players};
+use crate::effect::{Amount, Condition, Effect, Objects, Players};
 use crate::index::AbilityIx;
 use crate::trigger::TriggerEvent;
 
@@ -83,7 +83,13 @@ impl Ctx {
         );
         self.begin(reflexive.targets(), reflexive.trigger());
         let lead = self.trigger_condition(format!("when {lead}"), reflexive);
+        let source_was_named = matches!(
+            reflexive.condition(),
+            Some(Condition::Compare(Amount::Count(Objects::Other(_)), _, _))
+        );
+        let saved_this = std::mem::replace(&mut self.this_is_it, source_was_named);
         let mut clauses = self.body(reflexive.body());
+        self.this_is_it = saved_this;
         (
             self.targets,
             self.mentioned,
