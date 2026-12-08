@@ -2,10 +2,11 @@
 
 use super::Ctx;
 use super::abilities::sentences;
-use super::words::{capitalized, keywords};
+use super::filters::Kind;
+use super::words::{capitalized, keywords, list};
 use crate::{
-    Ability, Amount, Behavior, Condition, Designation, Effect, Filter, Modification, Regeneration,
-    Room,
+    Ability, Amount, Behavior, CastFace, CastTerms, Condition, Designation, Duration, Effect, Filter,
+    Modification, Objects, Players, Regeneration, Room,
 };
 
 impl Ctx {
@@ -94,11 +95,84 @@ impl Ctx {
     /// prints them: "Forge — Put two +1/+1 counters on target creature. (Leads to: Trap!,
     /// Arena)". The trigger every room has is not printed (see CR 309.4c).
     pub(super) fn room(&mut self, room: &Room, ability: &Ability) -> String {
-        let text = format!("{} — {}", room.name, sentences(&self.body(ability.body())));
+        let clauses = self.room_clauses(ability.body());
+        let text = format!("{} — {}", room.name, sentences(&clauses));
         if room.is_bottommost() {
             return text;
         }
         format!("{text} (Leads to: {})", room.leads_to.join(", "))
+    }
+
+    /// A room prints closely related actions together, with its earlier cards named by pronoun.
+    fn room_clauses(&mut self, body: Behavior) -> Vec<String> {
+        let Behavior::Data(Effect::Sequence(effects)) = body else {
+            return self.body(body);
+        };
+        match *effects {
+            [
+                exile @ Effect::Exile(Objects::LibraryTop { count, .. }),
+                Effect::PermitCast {
+                    player: Players::You,
+                    cards: Objects::Those,
+                    duration: Duration::Indefinite,
+                    terms,
+                },
+            ] if *count > 1 && *terms == CastTerms::PLAIN.played() => {
+                let mut clauses = self.effect(exile);
+                clauses.push("you may play them".to_owned());
+                return clauses;
+            }
+            [
+                draw @ Effect::Draw {
+                    player: Players::You,
+                    count: Amount::Fixed(count),
+                },
+                Effect::Reveal(Objects::Those),
+                Effect::MayCast {
+                    player: Players::You,
+                    card: Objects::Those,
+                    free: true,
+                    free_below: None,
+                    copy: false,
+                    face: CastFace::Up,
+                    within_x: false,
+                },
+            ] if *count > 1 => {
+                let mut clauses = self.effect(draw);
+                clauses[0].push_str(" and reveal them");
+                clauses.push("you may cast one of them without paying its mana cost".to_owned());
+                return clauses;
+            }
+            [
+                discard @ Effect::Discard {
+                    player: Players::You,
+                    ..
+                },
+                sacrifices @ ..,
+            ] if !sacrifices.is_empty() => {
+                let permanents: Option<Vec<_>> = sacrifices
+                    .iter()
+                    .map(|effect| match *effect {
+                        Effect::SacrificeChosen {
+                            player: Players::You,
+                            filter,
+                            count: Amount::Fixed(1),
+                        } => Some(
+                            self.noun(filter, Kind::Permanent)
+                                .indefinite(Kind::Permanent),
+                        ),
+                        _ => None,
+                    })
+                    .collect();
+                if let Some(permanents) = permanents {
+                    let mut clauses = self.effect(discard);
+                    clauses[0].push_str(&format!(" and sacrifice {}", list(&permanents, "and")));
+                    return clauses;
+                }
+            }
+            _ => {}
+        }
+        self.body(body)
     }
 
     /// A leveler's level symbol and what it gives, a line each (see CR 711.2a): the symbol
