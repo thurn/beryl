@@ -253,14 +253,14 @@ it is in play. The present-cost gate measures what it costs while one is:
   counters keeps its capabilities. The control can still use those abilities and
   effects, and the engine needs the capabilities to run them. For example, Wrath
   of the Skies still asks how much energy to pay as it resolves. The control
-  state also keeps tokens already on the battlefield. The
-  engine switches a path on for every game whose cards could use it, such as
-  banding's attack options or the turn plan, so a control on the present table
-  would pay for every path the family switches on. A stand-in counts as out
-  because it keeps its card's spell and activated abilities: Time Stop's
-  stand-in still ends the turn. S' forgets the trackers and counts the control's
-  table does not keep, and a debug build checks every control step against the
-  engine's invariants on that table (`families_pair_their_steps`).
+  state also keeps tokens already on the battlefield. The engine switches a path
+  on for every game whose cards could use it, such as banding's attack options
+  or the turn plan, so a control on the present table would pay for every path
+  the family switches on. A stand-in counts as out because it keeps its card's
+  spell and activated abilities: Time Stop's stand-in still ends the turn. S'
+  forgets the trackers and counts the control's table does not keep, and a debug
+  build checks every control step against the engine's invariants on that table
+  (`families_pair_their_steps`).
 - **Why the control is rebuilt at every step.** Rolling the same positions out
   with and without the family plays different games from the first decision.
   Glorious Anthem makes games with more combat and more creatures dying, which
