@@ -362,45 +362,66 @@ fn apply_layers<L: Layout>(
     let mut rule_makers = Bitboard::EMPTY;
     let mut rules_for_all = Rules::NONE;
     let mut face_down = Bitboard::EMPTY;
+    let mut has_pt_counters = false;
     let can_merge_permanents = t.can(Capability::Merges);
     // The rows of the table of grants are written again as the changes that grant apply.
     s.clear_grants();
     for i in 0..s.battlefield().len() {
         // Layer 1: the copiable values (CR 613.2a). A copy's are those of what it copies,
         // with the exceptions it was made with (see CR 707.9b).
-        let (slot, object, what, f) = s.initialize_printed(t, i);
+        let (slot, object, front) = s.initialize_printed(t, i);
         let copy = object.flags().has(Flag::Copy);
-        if object.face() == FaceIx::DOWN {
-            face_down.insert(slot);
-        }
-        let masks = (what.may_listen(t), what.may_replace(t));
-        let (listens, replaces) = if can_merge_permanents && copy {
-            merged::masks(s, t, slot, masks)
-        } else {
-            masks
-        };
-        listening |= listens;
-        replacing |= replaces;
-        let facts = if copy { None } else { what.printed_facts(t) };
-        if replaces.changes_player_rules() {
-            // Debug builds record each rule ability when it takes effect.
-            if !cfg!(debug_assertions) && facts.is_some_and(FaceFacts::unconditional_rules_for_all)
-            {
-                rules_for_all = rules_for_all.union(what.player_rules(t));
-            } else {
+        let counters = object.counters();
+        has_pt_counters |= counters.plus_one != counters.minus_one;
+        if let Some(front) = front.filter(|_| !copy) {
+            listening |= front.listening;
+            replacing |= front.replacing;
+            rules_for_all = rules_for_all.union(front.rules_for_all);
+            if front.deferred_rules {
                 rule_makers.insert(slot);
             }
+            if !front.facts.has_layer_effect() {
+                continue;
+            }
+        } else {
+            if object.face() == FaceIx::DOWN {
+                face_down.insert(slot);
+            }
+            let what = s.definition(slot);
+            let masks = (what.may_listen(t), what.may_replace(t));
+            let (listens, replaces) = if can_merge_permanents && copy {
+                merged::masks(s, t, slot, masks)
+            } else {
+                masks
+            };
+            listening |= listens;
+            replacing |= replaces;
+            if replaces.changes_player_rules() {
+                let facts = if copy { None } else { what.printed_facts(t) };
+                if !cfg!(debug_assertions)
+                    && facts.is_some_and(FaceFacts::unconditional_rules_for_all)
+                {
+                    rules_for_all = rules_for_all.union(what.player_rules(t));
+                } else {
+                    rule_makers.insert(slot);
+                }
+            }
+            if copy {
+                let (omits_ability, is_merged, full) = copied::list(s, t, &mut list, i);
+                omitted |= omits_ability;
+                merged |= is_merged;
+                listed = listed.and(full);
+                continue;
+            }
+            if !what
+                .printed_facts(t)
+                .is_some_and(FaceFacts::has_layer_effect)
+            {
+                continue;
+            }
         }
-        if copy {
-            let (omits_ability, is_merged, full) = copied::list(s, t, &mut list, i);
-            omitted |= omits_ability;
-            merged |= is_merged;
-            listed = listed.and(full);
-            continue;
-        }
-        if !facts.is_some_and(FaceFacts::has_layer_effect) {
-            continue;
-        }
+        let what = s.definition(slot);
+        let f = what.face(t);
         let (source, face) = what.record(t);
         for (ability, n) in f.abilities.iter().zip(0..) {
             let Some(spec) = ability.layer() else {
@@ -465,7 +486,8 @@ fn apply_layers<L: Layout>(
                 applied.protection |= matches!(a.change, LayerChange::AddProtection(_));
             }
         }
-        None => listed = listed.and(apply::counters(s)),
+        None if has_pt_counters => listed = listed.and(apply::counters(s)),
+        None => {}
     }
     let applying = list.as_ref().map_or(&[][..], |l| l.as_slice());
     listed = listed.and(other_zones::reach(s, t, applying));
