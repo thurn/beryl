@@ -2,9 +2,7 @@
 
 use crate::characteristics::{Colors, Subtype, Supertypes};
 use crate::counter::CounterKind;
-#[cfg(doc)]
-use crate::effect::Effect;
-use crate::effect::{Amount, Condition, Objects, Players};
+use crate::effect::{Amount, Condition, Effect, Objects, Players};
 use crate::filter::Filter;
 use crate::index::GrantIx;
 use crate::words::ColorWords;
@@ -21,10 +19,9 @@ pub enum ExileMatch {
     SharesTypeWithTriggeringSpell,
 }
 
-/// What ends an [`Effect::Repeat`] after each pass of its process. Whichever it is, no further
-/// pass begins when the body's first instruction would do nothing, as a reveal of the top card
-/// of an empty library. A pass that brings a player to 0 life does not end the loop: that
-/// player loses as a state-based action, after the spell or ability has finished.
+/// What ends an [`Effect::Repeat`] after each pass of its process. A pass that brings
+/// a player to 0 life does not end the loop: they lose as a state-based action after
+/// resolution.
 #[derive(Clone, Copy, Debug)]
 pub enum Stop {
     /// "You may repeat this process any number of times": before each further pass the
@@ -34,6 +31,30 @@ pub enum Stop {
     /// [`Objects::Those`] and [`Condition::Did`] reading what the pass did, and the loop ends
     /// unless it holds.
     Unless(&'static Condition),
+    /// "If [condition], [then] and repeat this process." The action's outcome does not
+    /// decide whether the process repeats.
+    UnlessThen {
+        condition: &'static Condition,
+        then: &'static Effect,
+    },
+}
+
+impl Stop {
+    /// The condition checked after a pass, if the repeat does not ask a player.
+    pub const fn condition(self) -> Option<&'static Condition> {
+        match self {
+            Self::PlayerChooses => None,
+            Self::Unless(condition) | Self::UnlessThen { condition, .. } => Some(condition),
+        }
+    }
+
+    /// The instruction carried out after the condition holds and before the next pass.
+    pub const fn action(self) -> Option<&'static Effect> {
+        match self {
+            Self::UnlessThen { then, .. } => Some(then),
+            Self::PlayerChooses | Self::Unless(_) => None,
+        }
+    }
 }
 
 /// Where in a library a card is put.

@@ -1,6 +1,6 @@
 //! Read an instruction and visit the instructions it can run.
 
-use super::{Condition, Effect, Objects, Stop};
+use super::{Condition, Effect, Objects};
 use crate::continuous::{Modification, RuleChange};
 use crate::cost::Cost;
 
@@ -20,6 +20,7 @@ pub(crate) enum Branches<'a> {
     Repeat {
         body: &'static Effect,
         condition: Option<&'static Condition>,
+        action: Option<&'static Effect>,
     },
     WhenFound(&'static Effect),
     Single,
@@ -50,10 +51,8 @@ impl Effect {
             Effect::ForEachObject { effect, .. } => Branches::ForEachObject(effect),
             Effect::Repeat { body, stop, .. } => Branches::Repeat {
                 body,
-                condition: match stop {
-                    Stop::PlayerChooses => None,
-                    Stop::Unless(condition) => Some(condition),
-                },
+                condition: stop.condition(),
+                action: stop.action(),
             },
             Effect::ExileUntil { when_found, .. } => Branches::WhenFound(when_found),
             Effect::Choose { .. }
@@ -186,8 +185,14 @@ impl Effect {
             | Branches::Unless(effect, _)
             | Branches::ForEachPlayer(effect)
             | Branches::ForEachObject(effect)
-            | Branches::Repeat { body: effect, .. }
             | Branches::WhenFound(effect) => effect.starts_subgame(),
+            Branches::Repeat { body, action, .. } => {
+                body.starts_subgame()
+                    || match action {
+                        Some(action) => action.starts_subgame(),
+                        None => false,
+                    }
+            }
             Branches::Single => matches!(self, Effect::Subgame),
         }
     }
@@ -323,8 +328,10 @@ impl Effect {
             | Branches::Unless(effect, _)
             | Branches::ForEachPlayer(effect)
             | Branches::ForEachObject(effect)
-            | Branches::Repeat { body: effect, .. }
             | Branches::WhenFound(effect) => effect.any(test),
+            Branches::Repeat { body, action, .. } => {
+                body.any(test) || action.is_some_and(|action| action.any(test))
+            }
             Branches::Single => false,
         }
     }
@@ -367,8 +374,14 @@ impl Effect {
             | Branches::Unless(effect, _)
             | Branches::ForEachPlayer(effect)
             | Branches::ForEachObject(effect)
-            | Branches::Repeat { body: effect, .. }
             | Branches::WhenFound(effect) => effect.starts(),
+            Branches::Repeat { body, action, .. } => match body.starts() {
+                Some(rule) => Some(rule),
+                None => match action {
+                    Some(action) => action.starts(),
+                    None => None,
+                },
+            },
             Branches::Single => self.started_rule(),
         }
     }
@@ -537,8 +550,10 @@ impl Effect {
             | Branches::Unless(effect, _)
             | Branches::ForEachPlayer(effect)
             | Branches::ForEachObject(effect)
-            | Branches::Repeat { body: effect, .. }
             | Branches::WhenFound(effect) => effect.find_mana_change(visit),
+            Branches::Repeat { body, action, .. } => body
+                .find_mana_change(visit)
+                .or_else(|| action.and_then(|action| action.find_mana_change(visit))),
             Branches::Single => None,
         }
     }

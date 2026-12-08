@@ -281,6 +281,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         library::PUT_BACK_IN_ORDER,
     ),
     ("library", names::STOCK_UP, library::DIG),
+    (
+        "library",
+        names::COUNTRYSIDE_CRUSHER,
+        library::REVEAL_LANDS_AND_REPEAT,
+    ),
     ("library", names::JACE_THE_MIND_SCULPTOR, library::PUT_BACK),
     ("library", names::SUBTLETY, library::TOP_OR_BOTTOM),
     (

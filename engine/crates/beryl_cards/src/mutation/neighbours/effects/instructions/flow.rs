@@ -26,6 +26,8 @@ pub(super) fn repeat(
     add: &mut impl FnMut(Kind, String, Effect),
 ) {
     add(Kind::May, "without the repeat".to_owned(), *body);
+    // Negating a repeat-with-action condition can make it hold when an empty library
+    // makes both the body and the action impossible.
     if let Stop::Unless(condition) = stop {
         let negated = match *condition {
             Condition::Not(inner) => inner,
@@ -38,12 +40,14 @@ pub(super) fn repeat(
             Effect::Repeat { player, body, stop },
         );
     }
-    for (name, player) in chooser(player) {
-        add(
-            Kind::EffectPlayers,
-            name,
-            Effect::Repeat { player, body, stop },
-        );
+    if matches!(stop, Stop::PlayerChooses) {
+        for (name, player) in chooser(player) {
+            add(
+                Kind::EffectPlayers,
+                name,
+                Effect::Repeat { player, body, stop },
+            );
+        }
     }
 }
 

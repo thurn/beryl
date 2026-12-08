@@ -420,10 +420,18 @@ impl Effect {
                         None => false,
                     }
             }
-            Branches::Repeat { body, condition } => {
+            Branches::Repeat {
+                body,
+                condition,
+                action,
+            } => {
                 body.names_paid()
                     || match condition {
                         Some(condition) => condition.names_paid(),
+                        None => false,
+                    }
+                    || match action {
+                        Some(action) => action.names_paid(),
                         None => false,
                     }
             }

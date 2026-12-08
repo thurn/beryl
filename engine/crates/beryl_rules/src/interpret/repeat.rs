@@ -22,11 +22,10 @@ use crate::layout::Layout;
 const REPEAT: Prompt = Prompt::new(Purpose::Repeat);
 
 /// [`Effect::Repeat`]: `body` once, then again until `stop` ends it. Before each further pass
-/// the player is asked, or the condition is read with what the pass before did. No pass
-/// begins whose first instruction would do nothing ([`starts_with_nothing`]), so a reveal of
-/// the top card of a library ends when the library is empty. A player brought to 0 life by a
-/// pass does not end it: they lose as a state-based action, after the resolution. The
-/// outcome is the last pass's.
+/// the player is asked, or the condition is read with what the pass before did. A repeat
+/// with an action carries it out and attempts the next pass. Other repeats stop when the
+/// first instruction would do nothing ([`starts_with_nothing`]). A player brought to 0 life
+/// by a pass loses as a state-based action after resolution. The outcome is the last pass's.
 #[cold]
 #[inline(never)]
 pub(crate) fn instruction<L: Layout>(
@@ -37,12 +36,16 @@ pub(crate) fn instruction<L: Layout>(
 ) -> Flow {
     run.carry_out(body)?;
     loop {
-        if let Until::Unless(condition) = stop
+        if let Some(condition) = stop.condition()
             && !run.scene().try_holds(condition)?
         {
             return Ok(());
         }
-        if starts_with_nothing(run, body) {
+        if let Some(action) = stop.action() {
+            // See CR 609.3: "If an effect attempts to do something impossible, it does only
+            // as much as possible." An impossible action does not stop the next pass.
+            run.carry_out(action)?;
+        } else if starts_with_nothing(run, body) {
             return Ok(());
         }
         if let Until::PlayerChooses = stop {

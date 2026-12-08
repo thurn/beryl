@@ -197,7 +197,7 @@ fn asks_turn(condition: &Condition) -> bool {
 /// Whether [`holds`] reads `condition`.
 pub(super) fn supported(condition: &Condition) -> bool {
     match condition {
-        Condition::Paid(_) => true,
+        Condition::Paid(_) | Condition::OnBattlefield(Objects::This) => true,
         Condition::Compare(left, _, right) => counted(left).is_some() && counted(right).is_some(),
         Condition::Is(Objects::This, filter) => read_by_the_layers(*filter),
         Condition::Not(condition) => supported(condition),
@@ -411,6 +411,8 @@ pub fn holds<L: Layout>(
             comparison.holds_wide(amount(left), amount(right))
         }
         Condition::Is(Objects::This, filter) => results.is(*filter),
+        // The layers ask this only of an object at a battlefield position.
+        Condition::OnBattlefield(Objects::This) => true,
         Condition::Not(condition) => !holds(s, at, condition, results),
         Condition::All(conditions) => conditions.iter().all(|c| holds(s, at, c, results)),
         Condition::Any(conditions) => conditions.iter().any(|c| holds(s, at, c, results)),

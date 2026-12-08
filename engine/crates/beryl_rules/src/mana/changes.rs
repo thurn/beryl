@@ -192,7 +192,7 @@ fn active<'a, L: Layout>(
     let abilities = permanents
         .iter()
         .copied()
-        .filter(move |&slot| merges || s.definition(slot).facts(t).has_mana_change)
+        .filter(move |&slot| merges || s.definition(slot).facts(t).has_mana_change())
         .flat_map(move |slot| s.abilities(t, slot).map(move |(_, a)| (slot, a)))
         .filter_map(move |(slot, a)| {
             let change = a.changes_mana()?;

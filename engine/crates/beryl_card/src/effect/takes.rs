@@ -49,8 +49,14 @@ impl Effect {
             Effect::May { effect, .. }
             | Effect::Unless { effect, .. }
             | Effect::ForEachPlayer { effect, .. }
-            | Effect::ForEachObject { effect, .. }
-            | Effect::Repeat { body: effect, .. } => effect.takes(target, how),
+            | Effect::ForEachObject { effect, .. } => effect.takes(target, how),
+            Effect::Repeat { body, stop, .. } => {
+                body.takes(target, how)
+                    || match stop.action() {
+                        Some(action) => action.takes(target, how),
+                        None => false,
+                    }
+            }
             Effect::Attach { .. }
             | Effect::Mutate(_)
             | Effect::CopySpell { .. }

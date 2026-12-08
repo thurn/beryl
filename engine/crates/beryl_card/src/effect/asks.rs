@@ -81,7 +81,12 @@ impl Effect {
             }
             // "You may repeat this process" asks before each further pass.
             Effect::Repeat { body, stop, .. } => {
-                matches!(stop, super::Stop::PlayerChooses) || body.asks()
+                matches!(stop, super::Stop::PlayerChooses)
+                    || body.asks()
+                    || match stop.action() {
+                        Some(action) => action.asks(),
+                        None => false,
+                    }
             }
             Effect::ExileUntil { when_found, .. } => when_found.asks(),
             // The copies' new targets are chosen as they are made (CR 707.10c).

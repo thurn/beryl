@@ -433,6 +433,14 @@ fn walk(effect: &Effect, shape: &Shape, out: &mut Vec<Instruction>) {
                 walk(otherwise, shape, out);
             }
         }
+        Effect::Repeat {
+            body,
+            stop: beryl_card::Stop::UnlessThen { then, .. },
+            ..
+        } => {
+            walk(body, shape, out);
+            walk(then, shape, out);
+        }
         Effect::May { effect, .. } => {
             let inner = Shape {
                 may: true,

@@ -1,5 +1,6 @@
 //! Library ([CR 401](https://yawgatog.com/resources/magic-rules/#R401)).
 
+use beryl_card::CounterKind;
 use beryl_engine::{DecisionKind, TurnStep, Zone};
 use beryl_scenario::{Action, Assertion, P0, P1, Permanent, Pick, Scenario};
 use beryl_scenario_types::{ME, Resolve, THEM};
@@ -268,3 +269,28 @@ pub const SURVEIL_AND_DRAW: &[Scenario] = &[
         ME.library_top(&[names::PLAINS, names::SWAMP]),
     ]),
 ];
+
+/// Moving each revealed land is part of the repeat. The first nonland stays on top and
+/// the abilities triggered by each land wait for the upkeep ability to finish.
+pub const REVEAL_LANDS_AND_REPEAT: &[Scenario] = &[Scenario::new(
+    "A repeated reveal puts each land into the graveyard and stops at the first nonland",
+)
+.battlefield(P0, &[names::MOUNTAIN; 3])
+.hand(P0, &[names::COUNTRYSIDE_CRUSHER])
+.library(P0, &[names::MOUNTAIN, names::PLAINS, props::ARTIFACT.card])
+.actions(&[
+    ME.casts(names::COUNTRYSIDE_CRUSHER),
+    Resolve,
+    Action::AdvanceTo {
+        turn: 3,
+        step: TurnStep::Upkeep,
+    },
+    Resolve,
+    Action::order_trigger(P0, names::COUNTRYSIDE_CRUSHER, 1),
+    ME.has(Zone::Graveyard, names::MOUNTAIN, 1),
+    ME.has(Zone::Graveyard, names::PLAINS, 1),
+    ME.library_top(&[props::ARTIFACT.card]),
+    Resolve,
+    Resolve,
+    ME.counters(names::COUNTRYSIDE_CRUSHER, CounterKind::PlusOne, 2),
+])];

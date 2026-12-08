@@ -97,6 +97,7 @@ mod mulligan;
 mod named;
 mod named_entering;
 mod ninjutsu;
+mod off_battlefield_static;
 mod once_each_turn;
 mod opening_hand;
 mod outlet_payment;

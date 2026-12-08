@@ -12,17 +12,26 @@
 //! recompute of the layers lists them, at most [`ELSEWHERE`], beside the layer results, and a
 //! game with none pays one test of the list's length for each read.
 //!
-//! An effect of this kind is a static ability of a permanent whose affected set is
+//! The object's own static ability can also work in its current zone (see [CR 604.2]):
+//! "These effects are active ... as long as the object with the ability remains in the
+//! appropriate zone". Its type changes apply in layer 4, and its colors in layer 5.
+//!
+//! An effect reaching other objects is a static ability of a permanent whose affected set is
 //! [`beryl_card::Objects::Everywhere`]. The card table admits only those whose parts change
 //! card types, subtypes and colors (layers 4 and 5, `beryl_card`'s `Malformed::Everywhere`),
 //! which this module applies, or grant escape to cards in a graveyard, which the casting
 //! rules ask of a card there ([`State::escape_from`]).
 //!
+//! [CR 604.2]: https://yawgatog.com/resources/magic-rules/#R6042
 //! [CR 613.1]: https://yawgatog.com/resources/magic-rules/#R6131
 
-use beryl_card::{Colors, Filter, Layer, Objects, Supertypes, Types};
+use beryl_card::definition::Shape;
+use beryl_card::{
+    Ability, Colors, Filter, Layer, Modification, Objects, Subtype, Supertypes, Types, Zone,
+};
 
 use crate::chosen::ChosenValue;
+use crate::copiable::Copiable;
 
 use crate::effects::LayerChange;
 use crate::layout::{Layout, Queue};
@@ -79,9 +88,9 @@ pub struct SoFar {
 }
 
 impl<L: Layout> State<L> {
-    /// Whether some continuous effect reaches objects off the battlefield, as the layers last
-    /// applied: without one, an object there has its copiable values, and the reads of
-    /// [`crate::query`] take them with one test of this.
+    /// Whether the battlefield's layers applied a continuous effect reaching other zones.
+    /// Queries use the copiable values and the object's own static abilities when this is
+    /// false.
     #[inline]
     pub fn reaches_elsewhere(&self) -> bool {
         !self.elsewhere.is_empty()
@@ -98,8 +107,8 @@ impl<L: Layout> State<L> {
     /// accepts it as the effects before left it, in the order they apply (see [CR 613.7]): "An
     /// effect with an earlier timestamp is applied before an effect with a later timestamp."
     ///
-    /// Out of line: a game comes here only while a card such as one that colors every card
-    /// is on the battlefield.
+    /// Out of line: a game comes here while an effect reaches outside the battlefield,
+    /// or for split cards and cards with their own off-battlefield static abilities.
     ///
     /// [CR 613.7]: https://yawgatog.com/resources/magic-rules/#R6137
     #[cold]
@@ -112,12 +121,16 @@ impl<L: Layout> State<L> {
             subtypes: what.subtypes(t),
             colors: what.base_colors(t),
         };
-        let mut defines_color = t.can(Capability::DefinesColor);
+        let self_static = what.facts(t).has_off_battlefield_static();
+        if self_static {
+            self.apply_self_static_types(t, slot, what, &mut so_far);
+        }
+        let mut colors_pending = self_static || t.can(Capability::DefinesColor);
         for &reach in self.elsewhere.iter() {
             let (filter, change) = self.reach_change(t, reach);
-            if defines_color && change.layer() >= Layer::Color {
-                so_far.colors = what.keywords(t).define_colors(so_far.colors);
-                defines_color = false;
+            if colors_pending && change.layer() >= Layer::Color {
+                so_far.colors = self.colors_without_reach(t, slot);
+                colors_pending = false;
             }
             // Escape is an ability, read by `escapes`: no characteristic here.
             if change == LayerChange::GrantEscape {
@@ -130,11 +143,112 @@ impl<L: Layout> State<L> {
                 apply(t, &mut so_far, change);
             }
         }
-        if defines_color {
-            so_far.colors = what.keywords(t).define_colors(so_far.colors);
+        if colors_pending {
+            so_far.colors = self.colors_without_reach(t, slot);
         }
         so_far
     }
+
+    /// Type changes from the card's own text, without effects from the battlefield.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn types_without_reach(&self, t: &GameTable, slot: L::Slot) -> Types {
+        let what = self.copiable(slot);
+        let mut types = what.types(t);
+        if what.facts(t).has_off_battlefield_static() {
+            for part in self_static_parts(what, t) {
+                if let Modification::AddTypes(added) = part {
+                    types = types.union(added);
+                }
+            }
+        }
+        types
+    }
+
+    /// Color changes from the card's own text, after its characteristic-defining abilities.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn colors_without_reach(&self, t: &GameTable, slot: L::Slot) -> Colors {
+        let what = self.copiable(slot);
+        let mut colors = what.colors(t);
+        if what.facts(t).has_off_battlefield_static() {
+            let words = self.words_of(slot);
+            for part in self_static_parts(what, t) {
+                if let Modification::AddColorWords(added) = part {
+                    colors = colors.union(added.read(&words));
+                }
+            }
+        }
+        colors
+    }
+
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn has_subtype_without_reach(
+        &self,
+        t: &GameTable,
+        slot: L::Slot,
+        subtype: Subtype,
+    ) -> bool {
+        let what = self.copiable(slot);
+        if what.facts(t).has_off_battlefield_static() {
+            return self
+                .elsewhere(t, slot)
+                .subtypes
+                .contains(t.subtypes(), subtype);
+        }
+        let o = self.object(slot);
+        if matches!(t.def(o.card).shape, Shape::Split { .. }) && o.zone() != Zone::Stack {
+            return what.subtypes(t).contains(t.subtypes(), subtype);
+        }
+        what.face(t)
+            .subtypes
+            .read(&self.words_of(slot))
+            .contains(subtype)
+    }
+
+    /// A static ability may state the zones it works in (see [CR 113.6b]): "An ability
+    /// that states which zones it functions in functions only from those zones." When
+    /// the card is outside the battlefield, apply its own type changes in layer 4
+    /// (see [CR 613.1d]): "Layer 4: Type-changing effects are applied."
+    ///
+    /// [CR 113.6b]: https://yawgatog.com/resources/magic-rules/#R1136b
+    /// [CR 613.1d]: https://yawgatog.com/resources/magic-rules/#R6131d
+    #[expect(
+        clippy::wildcard_enum_match_arm,
+        reason = "this pass applies only the three modifications that can add types and subtypes"
+    )]
+    fn apply_self_static_types(
+        &self,
+        t: &GameTable,
+        slot: L::Slot,
+        what: Copiable<L>,
+        so_far: &mut SoFar,
+    ) {
+        let words = self.words_of(slot);
+        for part in self_static_parts(what, t) {
+            let change = match part {
+                Modification::AddTypes(types) => LayerChange::AddTypes(types),
+                Modification::AddSubtypeWord(word) => LayerChange::AddSubtype(word.read(&words)),
+                Modification::AddEveryCreatureType => LayerChange::AddEveryCreatureType,
+                _ => continue,
+            };
+            apply(t, so_far, change);
+        }
+    }
+}
+
+/// The parts of the card's own static abilities that apply outside the battlefield.
+pub(super) fn self_static_parts<L: Layout>(
+    what: Copiable<L>,
+    t: &GameTable,
+) -> impl Iterator<Item = Modification> {
+    what.face(t)
+        .abilities
+        .iter()
+        .filter_map(Ability::layer)
+        .filter(|spec| spec.is_off_battlefield_self_static())
+        .flat_map(|spec| spec.modifications.iter().copied())
 }
 
 impl<L: Layout> State<L> {

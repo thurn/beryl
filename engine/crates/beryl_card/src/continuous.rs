@@ -52,6 +52,16 @@ pub struct LayerSpec {
 }
 
 impl LayerSpec {
+    /// A card changes its own characteristics only while it is outside the battlefield.
+    #[must_use]
+    pub const fn is_off_battlefield_self_static(&self) -> bool {
+        matches!(self.affected, Objects::This)
+            && matches!(
+                self.condition,
+                Some(Condition::Not(&Condition::OnBattlefield(Objects::This)))
+            )
+    }
+
     /// Whether this says something only a resolving spell or ability has ([`Objects::Target`],
     /// [`Objects::Those`], [`Amount::X`](crate::Amount::X), [`Condition::Did`] and the like),
     /// which a static ability, having no resolution, cannot mean.

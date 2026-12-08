@@ -132,16 +132,17 @@ pub enum Capability {
     PlayerAttachments,
     /// An Equipment or a player attachment can become unattached.
     AttachmentStateChecks,
-    /// A card has two halves with combined characteristics off the stack.
-    Split,
+    /// A split card or a self-static ability can change characteristics off the battlefield.
+    /// Keep this at the bit the zone queries used for split cards so their masks stay the same.
+    OtherZoneCharacteristics,
     /// A card is split ([`Capability::Split`]) or has mutate ([`Capability::Merges`]), so an
     /// object may have the abilities of a face besides its face up, which
     /// [`crate::State::abilities`] looks up out of line. It is one bit so that making that
     /// iterator, which every game does often, tests one bit: two bits that are not adjacent
     /// take one more instruction on ARM64.
     OtherFaceAbilities,
-    /// An ability depends on its permanent's Class level or solved designation.
-    DesignatedAbilities,
+    /// A card has two halves with combined characteristics off the stack.
+    Split,
     /// A spell can require moving a permanent as part of its casting cost.
     MovesPermanentToCast,
     /// A card can be cast from its owner's library while they search it.
@@ -388,9 +389,11 @@ pub enum Capability {
     /// so each search for mana sources asks which permanents it stops. Its test is folded into
     /// the one a search makes already, so a game without such a card asks nothing more.
     ManaLocks,
+    /// An ability depends on its permanent's Class level or solved designation.
+    DesignatedAbilities,
 }
 
-const _: () = assert!((Capability::ManaLocks as u32) < Capabilities::BITS);
+const _: () = assert!((Capability::DesignatedAbilities as u32) < Capabilities::BITS);
 
 impl super::GameTable {
     /// Whether a card of the game has any of these capabilities, in one AND.

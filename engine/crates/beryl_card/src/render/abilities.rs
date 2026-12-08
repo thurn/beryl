@@ -333,58 +333,6 @@ impl Ctx {
         format!("Affinity for {quality} (This spell costs {{1}} less to cast for each {each}.)")
     }
 
-    /// A static ability's clauses: what its continuous effect does, or the rule it changes,
-    /// "as long as" its condition holds
-    /// ([CR 604.1](https://yawgatog.com/resources/magic-rules/#R6041)).
-    fn static_clauses(&mut self, ability: &Ability) -> Vec<String> {
-        let (condition, text) = if let Some(layer) = ability.layer() {
-            (layer.condition, self.layered(layer))
-        } else if let Some(rule) = ability.rule() {
-            // A spell's own ability, "This spell costs {1} less to cast for each creature on
-            // the battlefield.", which works on the stack (CR 113.6).
-            let text = if let crate::Governed::SpellCosts { change, .. } = rule.what
-                && ability.zones().includes(ZoneSet::STACK)
-                && !ability.zones().contains(Zone::Battlefield)
-            {
-                self.own_spell_cost(change)
-            } else {
-                self.rule_change(rule)
-            };
-            (ability.condition().copied(), text)
-        } else if let Some(spells) = ability.graveyard_cast() {
-            let noun = self.noun(*spells, Kind::Spell).singular(Kind::Spell);
-            (
-                None,
-                format!(
-                    "once during each of your turns, you may cast {} from your graveyard",
-                    with_article(&noun)
-                ),
-            )
-        } else if let Some(quality) = ability.bands_with() {
-            let noun = self.noun(*quality, Kind::Permanent).plural(Kind::Permanent);
-            (None, format!("bands with other {noun}"))
-        } else if ability.forbids_spending_mana() {
-            (None, "you can't spend mana to cast this spell".to_owned())
-        } else if let Some(text) = super::card::self_cast_line(ability) {
-            (ability.condition().copied(), text)
-        } else if ability.permits_cast_while_searching() {
-            (
-                None,
-                "while you're searching your library, you may cast this card from your library"
-                    .to_owned(),
-            )
-        } else {
-            (None, String::new())
-        };
-        match condition {
-            Some(condition) => {
-                let condition = self.condition(condition);
-                vec![format!("as long as {condition}, {text}")]
-            }
-            None => vec![text],
-        }
-    }
-
     /// A companion's condition: "each permanent card in your starting deck has mana value 2
     /// or less". What every card must pass is said after "has" when it is only words after
     /// the noun ("card with mana value 2 or less"), and as "is a [noun]" otherwise.
@@ -401,7 +349,7 @@ impl Ctx {
 
     /// What a static ability's continuous effect does to its affected objects
     /// ([CR 611.3](https://yawgatog.com/resources/magic-rules/#R6113)).
-    fn layered(&mut self, layer: &LayerSpec) -> String {
+    pub(super) fn layered(&mut self, layer: &LayerSpec) -> String {
         let (mut who, plural) = if let Objects::Other(&Objects::All {
             zone: Zone::Battlefield,
             filter,

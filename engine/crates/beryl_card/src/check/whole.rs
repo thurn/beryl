@@ -37,8 +37,14 @@ const fn rule_changes(effect: &Effect) -> usize {
         | Branches::Unless(effect, _)
         | Branches::ForEachPlayer(effect)
         | Branches::ForEachObject(effect)
-        | Branches::Repeat { body: effect, .. }
         | Branches::WhenFound(effect) => rule_changes(effect),
+        Branches::Repeat { body, action, .. } => {
+            rule_changes(body)
+                + match action {
+                    Some(action) => rule_changes(action),
+                    None => 0,
+                }
+        }
         Branches::Single => {
             if effect.started_rule().is_some() {
                 1

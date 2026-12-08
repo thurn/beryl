@@ -14,7 +14,7 @@ use crate::ability::Behavior;
 use crate::continuous::Duration;
 use crate::cost::Cost;
 use crate::counter::CounterKind;
-use crate::effect::{Amount, Effect, Objects, Players, Recipients, Stop};
+use crate::effect::{Amount, Condition, Effect, Objects, Players, Recipients, Stop};
 
 impl Ctx {
     /// The clauses an effect says, each a sentence once capitalized and closed: "draw three
@@ -509,6 +509,39 @@ impl Ctx {
             }
             Stop::Unless(condition) => {
                 format!("if {}, repeat this process", self.condition(*condition))
+            }
+            Stop::UnlessThen { condition, then } => {
+                let condition = if let Condition::Is(Objects::Those, filter) = *condition
+                    && matches!(
+                        body,
+                        Effect::Mill {
+                            count: Amount::Fixed(1),
+                            ..
+                        } | Effect::Sequence([
+                            ..,
+                            Effect::Mill {
+                                count: Amount::Fixed(1),
+                                ..
+                            }
+                        ])
+                    ) {
+                    let kind = super::filters::Kind::Card(None);
+                    let card = self.noun(filter, kind).indefinite(kind);
+                    format!("{card} was milled this way")
+                } else {
+                    self.condition(*condition)
+                };
+                let action = match (*body, *then) {
+                    (
+                        Effect::Reveal(Objects::LibraryTop {
+                            players: &Players::You,
+                            ..
+                        }),
+                        Effect::PutIntoGraveyard(Objects::Those),
+                    ) => format!("put {} into your graveyard", self.objects(Objects::Those)),
+                    _ => super::words::list(&self.effect(then), "and"),
+                };
+                format!("if {condition}, {action} and repeat this process")
             }
         });
         clauses

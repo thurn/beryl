@@ -91,8 +91,10 @@ impl Evaluate for Filter {
         // A permanent's characteristics are the layers' results. Anything else's are its
         // face's while no effect reaches other zones, and the kernel's reads of them
         // otherwise ([`crate::query::zone_characteristics`]), out of line.
-        let elsewhere =
-            || (s.reaches_elsewhere() || t.can(Capability::Split)).then(|| s.elsewhere(t, slot));
+        let elsewhere = || {
+            (s.reaches_elsewhere() || t.can(Capability::OtherZoneCharacteristics))
+                .then(|| s.elsewhere(t, slot))
+        };
         match *self {
             Filter::Any => true,
             Filter::Types(types) => match derived() {

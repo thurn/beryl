@@ -130,6 +130,9 @@ pub enum Malformed {
     /// battlefield, which has no layer results to hold any other change, and escape, which
     /// the casting rules ask of a card in a graveyard.
     Everywhere,
+    /// An off-battlefield self-static ability that changes something outside the supported
+    /// card types, subtypes, colors, and base power and toughness.
+    OffBattlefieldSelfStatic,
     /// [`Modification::AddChosenColor`] in a resolving effect: the chosen color is one the
     /// permanent with a static ability remembers, and a resolving effect has no such
     /// permanent.
@@ -272,6 +275,9 @@ impl Malformed {
             }
             Malformed::EntersWith => {
                 "`Replacement::enters_with_counters` takes `&Amount::Fixed(n)`, `&Amount::X`, or `&Amount::Count` of `Objects::ExiledWithThis` (or of `Objects::Matching` over it): escalate any other amount in `data/card-escalations.json`"
+            }
+            Malformed::OffBattlefieldSelfStatic => {
+                "an off-battlefield self-static ability can add card types, subtypes, or colors, or set base power and toughness"
             }
             Malformed::Everywhere => {
                 "`Objects::Everywhere` works only as what a static ability's `LayerSpec` affects, with no condition and with modifications that change only types, subtypes or colors, or grant escape: elsewhere, use `Objects::All` with a zone"

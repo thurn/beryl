@@ -1,4 +1,4 @@
-//! Characteristic-defining abilities off the battlefield.
+//! Abilities that define or set power and toughness off the battlefield.
 //!
 //! Implements: CR 604.3
 //!
@@ -32,8 +32,8 @@ impl<L: Layout> State<L> {
     /// copiable values ([`State::copiable_pt`]), then what its characteristic-defining
     /// abilities define (see [CR 613.4a]): "Layer 7a: Effects from characteristic-defining
     /// abilities that define power and/or toughness are applied." The effects that reach other
-    /// zones change no power ([`crate::query::zone_characteristics`]), so nothing else applies. One test while
-    /// no card of the game has such an ability.
+    /// zones change no power, but the object's own static ability may set its base values
+    /// in layer 7b. One test while no card of the game has either kind of ability.
     ///
     /// [CR 613.4a]: https://yawgatog.com/resources/magic-rules/#R6134a
     #[inline]
@@ -54,7 +54,9 @@ impl<L: Layout> State<L> {
         let (power, toughness) = self.copiable_pt(t, slot);
         let (mut power, mut toughness) = (L::Pt::from(power), L::Pt::from(toughness));
         let values = self.copiable(slot);
-        if values.omits_pt_definitions(t) {
+        let omits_definitions = values.omits_pt_definitions(t);
+        let self_static = values.facts(t).has_off_battlefield_static();
+        if omits_definitions && !self_static {
             return (power, toughness);
         }
         // see CR 108.4a: "If anything asks for the controller of a card that doesn't have one
@@ -62,7 +64,7 @@ impl<L: Layout> State<L> {
         // library or graveyard has no owner, so any count that depends on "you" is zero.
         let you = self.controller_or_owner(slot);
         let words = self.words_of(slot);
-        let number = |amount| {
+        let number = |amount: &Amount| {
             use crate::layout::Number as _;
             L::Pt::saturating_from_usize(self.defined(t, amount, you, &words))
         };
@@ -70,7 +72,10 @@ impl<L: Layout> State<L> {
             let Some(spec) = ability.layer() else {
                 continue;
             };
-            // The table admits these only on the object itself with no condition.
+            // The table admits layer 7a definitions only on the object itself.
+            if spec.condition.is_some() || omits_definitions {
+                continue;
+            }
             for modification in spec.modifications {
                 match *modification {
                     Modification::SetPower(amount) => power = number(amount),
@@ -99,6 +104,25 @@ impl<L: Layout> State<L> {
                     | Modification::GrantEscape
                     | Modification::AddEveryCreatureType
                     | Modification::Lend(_) => {}
+                }
+            }
+        }
+        if self_static {
+            // See CR 613.4b: "Layer 7b: Effects that set power and/or toughness to a specific
+            // number or value are applied." Base values apply after layer 7a.
+            let base = |amount: &Amount| {
+                if matches!(*amount, Amount::ManaValue(Objects::Those)) {
+                    use crate::layout::Number as _;
+                    L::Pt::saturating_from_usize(
+                        usize::try_from(self.mana_value(t, slot)).unwrap_or(usize::MAX),
+                    )
+                } else {
+                    number(amount)
+                }
+            };
+            for modification in super::zone_characteristics::self_static_parts(values, t) {
+                if let Modification::SetBasePt(p, tough) = modification {
+                    (power, toughness) = (base(p), base(tough));
                 }
             }
         }
@@ -256,8 +280,8 @@ impl<L: Layout> State<L> {
                 if self.object(slot).is_token() {
                     continue;
                 }
-                types = types.union(if t.can(Capability::Split) {
-                    self.copiable(slot).types(t)
+                types = types.union(if t.can(Capability::OtherZoneCharacteristics) {
+                    self.types_without_reach(t, slot)
                 } else {
                     self.definition(slot).face(t).types
                 });

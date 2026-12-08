@@ -300,11 +300,18 @@ impl Effect {
                     otherwise.walk(visit);
                 }
             }
-            Branches::Repeat { body, condition } => {
+            Branches::Repeat {
+                body,
+                condition,
+                action,
+            } => {
+                body.walk(visit);
                 if let Some(condition) = condition {
                     condition.walk(visit);
                 }
-                body.walk(visit);
+                if let Some(action) = action {
+                    action.walk(visit);
+                }
             }
             Branches::May(effect)
             | Branches::Unless(effect, _)

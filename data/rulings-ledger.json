@@ -1265,6 +1265,22 @@
       ]
     }
   ],
+  "Countryside Crusher": [
+    {
+      "published_at": "2008-04-01",
+      "hash": "306945b41ba7",
+      "scenario": [
+        "A repeated reveal puts each land into the graveyard and stops at the first nonland"
+      ]
+    },
+    {
+      "published_at": "2008-04-01",
+      "hash": "adc96f9e83f5",
+      "scenario": [
+        "A repeated reveal puts each land into the graveyard and stops at the first nonland"
+      ]
+    }
+  ],
   "Crop Rotation": [
     {
       "published_at": "2022-12-08",

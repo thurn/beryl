@@ -49,6 +49,7 @@ mod references;
 mod replacements;
 mod resources;
 mod rules;
+mod statics;
 mod triggers;
 mod words;
 mod zones;

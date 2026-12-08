@@ -503,9 +503,12 @@ impl<L: Layout> State<L> {
         if o.on_battlefield() {
             self.derived(slot).colors
         } else if !self.reaches_elsewhere()
-            && t.can_either(Capability::Split, Capability::DefinesColor)
+            && t.can_either(
+                Capability::OtherZoneCharacteristics,
+                Capability::DefinesColor,
+            )
         {
-            self.copiable(slot).colors(t)
+            self.colors_without_reach(t, slot)
         } else if !self.reaches_elsewhere() && !o.flags.has(Flag::Copy) {
             self.definition(slot).face(t).colors
         } else if !self.reaches_elsewhere() {
@@ -526,8 +529,8 @@ impl<L: Layout> State<L> {
         if o.on_battlefield() {
             self.derived(slot).types
         } else if !self.reaches_elsewhere() {
-            if t.can(Capability::Split) {
-                self.copiable(slot).types(t)
+            if t.can(Capability::OtherZoneCharacteristics) {
+                self.types_without_reach(t, slot)
             } else {
                 self.definition(slot).face(t).types
             }
@@ -546,7 +549,7 @@ impl<L: Layout> State<L> {
         if o.on_battlefield() {
             self.derived(slot).supertypes
         } else if !self.reaches_elsewhere() {
-            if t.can(Capability::Split) {
+            if t.can(Capability::OtherZoneCharacteristics) {
                 self.copiable(slot).supertypes(t)
             } else {
                 self.definition(slot).face(t).supertypes
@@ -566,14 +569,8 @@ impl<L: Layout> State<L> {
         if o.on_battlefield() {
             self.derived(slot).subtypes.contains(t.subtypes(), subtype)
         } else if !self.reaches_elsewhere() {
-            if t.can(Capability::Split)
-                && matches!(t.def(o.card).shape, Shape::Split { .. })
-                && o.zone != Zone::Stack
-            {
-                return self
-                    .copiable(slot)
-                    .subtypes(t)
-                    .contains(t.subtypes(), subtype);
+            if t.can(Capability::OtherZoneCharacteristics) {
+                return self.has_subtype_without_reach(t, slot, subtype);
             }
             let printed = self.definition(slot).face(t).subtypes;
             printed.read(&self.words_of(slot)).contains(subtype)

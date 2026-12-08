@@ -29,6 +29,16 @@ pub(super) fn joined_by_then(before: &Effect, after: &Effect) -> bool {
             Effect::ChooseValue { .. },
             Effect::Mill { .. } | Effect::Reveal(_)
         ) | (
+            // "Create a creature token, then mill a card."
+            Effect::CreateTokens {
+                player: Players::You,
+                ..
+            },
+            Effect::Mill {
+                player: Players::You,
+                ..
+            }
+        ) | (
             // "Exile Jace, then return him to the battlefield transformed".
             Effect::Exile(Objects::This),
             Effect::ReturnTransformed {

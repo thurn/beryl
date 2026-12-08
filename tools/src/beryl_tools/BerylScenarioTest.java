@@ -386,10 +386,17 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
                     String rule = triggerRule(ability.toString(), batched);
                     return selector[2].equals("paid") ? rule.contains(expected) : rule.startsWith(expected);
                 }).collect(Collectors.toList());
-                Assert.assertEquals("Expected one trigger matching " + choice + " among " + abilities,
-                        1, matches.size());
+                Assert.assertFalse("No trigger matching " + choice + " among " + abilities,
+                        matches.isEmpty());
+                TriggeredAbility first = matches.get(0);
+                // The script picks the first instance of a printed ability. One resolution can
+                // trigger that ability more than once on the same source.
+                Assert.assertTrue("Different trigger abilities match " + choice + " among " + abilities,
+                        matches.stream().allMatch(ability ->
+                                first.getSourceId().equals(ability.getSourceId())
+                                && first.toString().equals(ability.toString())));
                 choices.remove(0);
-                return matches.get(0);
+                return first;
             }
             if (!abilities.isEmpty() && abilities.stream().allMatch(ProwessAbility.class::isInstance)) {
                 boolean namesTrigger = !choice.isEmpty() && abilities.stream().anyMatch(ability ->

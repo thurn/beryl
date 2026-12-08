@@ -79,6 +79,20 @@ pub const fn repeat_while(
     }
 }
 
+/// "[Body]. If [condition], [then] and repeat this process."
+pub const fn repeat_while_then(
+    player: Players,
+    body: &'static Effect,
+    condition: &'static Condition,
+    then: &'static Effect,
+) -> Effect {
+    Effect::Repeat {
+        player,
+        body,
+        stop: Stop::UnlessThen { condition, then },
+    }
+}
+
 /// [`Effect::ForEachPlayer`]: `effect` for each of `players`, who is [`that_player`](super::that_player) in it.
 pub const fn for_each_player(players: Players, effect: &'static Effect) -> Effect {
     Effect::ForEachPlayer { players, effect }

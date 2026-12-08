@@ -369,6 +369,7 @@ impl Scope<'_> {
     }
 
     const fn layer(self, layer: &LayerSpec) -> Checked {
+        let self_static = layer.is_off_battlefield_self_static();
         let condition = match &layer.condition {
             Some(condition) => self.condition(condition),
             None => Ok(()),
@@ -381,6 +382,18 @@ impl Scope<'_> {
         let mut i = 0;
         while i < layer.modifications.len() {
             let modification = &layer.modifications[i];
+            if self_static
+                && !matches!(
+                    modification,
+                    Modification::AddTypes(_)
+                        | Modification::AddSubtypeWord(_)
+                        | Modification::AddEveryCreatureType
+                        | Modification::AddColorWords(_)
+                        | Modification::SetBasePt(..)
+                )
+            {
+                return Err(Malformed::OffBattlefieldSelfStatic);
+            }
             let checked = match modification {
                 Modification::LoseAbility(ability) => {
                     if matches!(layer.affected, Objects::This)
@@ -528,8 +541,12 @@ impl Scope<'_> {
             }
             // Each pass after the first, and the condition read after a pass, see what the
             // pass before moved.
-            Branches::Repeat { body, condition } => {
-                let after = match self.effect(body) {
+            Branches::Repeat {
+                body,
+                condition,
+                action,
+            } => {
+                let mut after = match self.effect(body) {
                     Ok(moved) => Scope { moved, ..self },
                     Err(malformed) => return Err(malformed),
                 };
@@ -538,7 +555,24 @@ impl Scope<'_> {
                 {
                     return Err(malformed);
                 }
-                after.effect(body)
+                if let Some(action) = action {
+                    match after.effect(action) {
+                        Ok(moved) => after.moved = moved,
+                        Err(malformed) => return Err(malformed),
+                    }
+                    match after.effect(body) {
+                        Ok(moved) => after.moved = moved,
+                        Err(malformed) => return Err(malformed),
+                    }
+                    if let Some(condition) = condition
+                        && let Err(malformed) = after.condition(condition)
+                    {
+                        return Err(malformed);
+                    }
+                    after.effect(action)
+                } else {
+                    after.effect(body)
+                }
             }
             Branches::Single => Ok(match moved_by(effect) {
                 Some(objects) => self.moved.with(objects),

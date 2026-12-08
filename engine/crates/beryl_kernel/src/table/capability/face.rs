@@ -39,7 +39,7 @@ impl Capability {
             .iter()
             .any(|def| matches!(def.shape, Shape::Split { .. }))
         {
-            capabilities |= Self::Split.bit();
+            capabilities |= Self::Split.bit() | Self::OtherZoneCharacteristics.bit();
         }
         if capabilities.intersects(Self::Split.bit() | Self::Merges.bit()) {
             capabilities |= Self::OtherFaceAbilities.bit();
@@ -144,9 +144,15 @@ impl Capability {
                 if matches!(spec.affected, beryl_card::Objects::Everywhere(_)) {
                     found |= Capability::ReachesElsewhere.bit();
                 }
-                if (spec.modifications.iter())
-                    .any(|m| matches!(m, Modification::SetPower(_) | Modification::SetPt(..)))
-                {
+                let self_static = spec.is_off_battlefield_self_static();
+                if self_static {
+                    found |=
+                        Self::OffBattlefieldSelfStatic.bit() | Self::OtherZoneCharacteristics.bit();
+                }
+                if spec.modifications.iter().any(|m| {
+                    matches!(m, Modification::SetPower(_) | Modification::SetPt(..))
+                        || (self_static && matches!(m, Modification::SetBasePt(..)))
+                }) {
                     found |= Capability::DefinesPt.bit();
                 }
                 if (spec.modifications.iter()).any(|m| matches!(m, Modification::Lend(_))) {

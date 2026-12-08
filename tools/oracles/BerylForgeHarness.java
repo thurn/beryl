@@ -2815,10 +2815,17 @@ public final class BerylForgeHarness {
                         return description.startsWith(text) || description.startsWith(namedText);
                     })
                     .toList();
-            if (matches.size() != 1) {
-                throw new StepFailed("Expected one trigger matching " + pick + " among " + remaining);
+            if (matches.isEmpty()) {
+                throw new StepFailed("No trigger matching " + pick + " among " + remaining);
             }
-            return remaining.indexOf(matches.get(0));
+            SpellAbility first = matches.get(0);
+            // Select the first instance when one printed ability on this source triggered
+            // more than once. A selector matching different abilities is still ambiguous.
+            if (matches.stream().anyMatch(sa -> !first.getHostCard().equals(sa.getHostCard())
+                    || !first.getTrigger().toString().equals(sa.getTrigger().toString()))) {
+                throw new StepFailed("Different trigger abilities match " + pick + " among " + remaining);
+            }
+            return remaining.indexOf(first);
         }
 
         // Forge can describe a printed “Whenever” trigger with “When”.

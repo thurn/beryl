@@ -561,3 +561,70 @@ fn a_card_with_defined_power_and_toughness_shows_them_in_public_zones_only() {
     assert_eq!(hidden.name, None, "the viewer cannot see it");
     assert_eq!(hidden.pt, None, "so it is told no numbers");
 }
+
+#[test]
+fn a_planeswalkers_off_battlefield_power_and_toughness_follow_card_visibility() {
+    use beryl_card::card;
+    use beryl_card::prelude::{
+        Ability, Amount, CardDef, Condition, Face, LayerSpec, Modification, Objects, Types,
+    };
+    use beryl_engine::{CardTable, Observation, rederive};
+    use beryl_session::StopsSetting;
+    use beryl_session::protocol::{Moment, player_view};
+
+    const WALKER_NAME: &str = "Test Walker";
+    const LAND_NAME: &str = "Test Land";
+    static WALKER: CardDef = card(
+        WALKER_NAME,
+        &[Face::EMPTY
+            .types(Types::PLANESWALKER)
+            .loyalty(3)
+            .abilities(&[Ability::static_ability(&LayerSpec {
+                affected: Objects::This,
+                condition: Some(Condition::Not(&Condition::OnBattlefield(Objects::This))),
+                modifications: &[
+                    Modification::AddTypes(Types::CREATURE),
+                    Modification::SetBasePt(&Amount::Fixed(1), &Amount::Fixed(1)),
+                ],
+            })])],
+    );
+    static LAND: CardDef = card(LAND_NAME, &[Face::EMPTY.types(Types::LAND)]);
+    static CARDS: CardTable = CardTable::new(&[&WALKER, &LAND]);
+    const SCENARIO: Scenario = Scenario::new("View a walker in different zones")
+        .hand(P0, &[WALKER_NAME])
+        .graveyard(P0, &[WALKER_NAME])
+        .exile(P0, &[WALKER_NAME])
+        .battlefield(P0, &[WALKER_NAME])
+        .library(P0, &[LAND_NAME])
+        .library(P1, &[LAND_NAME]);
+    let (table, mut state) = beryl_scenario::position(&CARDS, &SCENARIO).unwrap();
+    rederive(&mut state, &table).unwrap();
+    for seat in [P0, P1] {
+        let view = player_view(
+            &table,
+            Observation::new(&state, seat),
+            Moment::Playing,
+            StopsSetting::SMART,
+            &[],
+        );
+        for zone in [
+            ZoneName::Hand,
+            ZoneName::Graveyard,
+            ZoneName::Exile,
+            ZoneName::Battlefield,
+        ] {
+            let object = view
+                .objects
+                .iter()
+                .find(|object| object.zone == zone)
+                .unwrap();
+            let visible = zone != ZoneName::Hand || seat == P0;
+            assert_eq!(object.name.is_some(), visible, "{seat:?} {zone:?}");
+            assert_eq!(
+                object.pt.map(|pt| (pt.power, pt.toughness)),
+                (visible && zone != ZoneName::Battlefield).then_some((1, 1)),
+                "{seat:?} {zone:?}",
+            );
+        }
+    }
+}

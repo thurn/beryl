@@ -9,6 +9,9 @@ use crate::static_ability::Inputs;
 
 use super::{Capabilities, Capability, GameTable, ManaFace, is_costly, is_tap_for_mana, land_mana};
 
+const MANA_CHANGE: u8 = 1;
+const OFF_BATTLEFIELD_STATIC: u8 = 2;
+
 /// What the engine's scans over every permanent read of a face, found once per game rather
 /// than from its abilities each time.
 #[derive(Clone, Copy, Debug)]
@@ -20,8 +23,8 @@ pub struct FaceFacts {
     pub land_mana: u8,
     /// Whether the face has a `{T}` mana ability whose mana is restricted (`Ability::spend`).
     pub has_restricted_mana: bool,
-    /// Whether the face has a mana-changing ability ([`AbilityKind::ManaChange`]).
-    pub has_mana_change: bool,
+    /// Two static ability flags share a byte to keep each face's facts in 16 bytes.
+    static_flags: u8,
     /// Whether the face has a mana ability that does more than add its mana ([`is_costly`]).
     pub has_costly_mana: bool,
     /// What its static abilities read as the layers apply that no layer writes.
@@ -30,17 +33,31 @@ pub struct FaceFacts {
     activated: u64,
 }
 
+const _: () = assert!(std::mem::size_of::<FaceFacts>() == 16);
+
 impl FaceFacts {
     /// No face: never read, as no object has it up.
     pub(super) const NONE: FaceFacts = FaceFacts {
         mana: ManaFace::Read { other: false },
         land_mana: 0,
         has_restricted_mana: false,
-        has_mana_change: false,
+        static_flags: 0,
         has_costly_mana: false,
         inputs: Inputs::NONE,
         activated: 0,
     };
+
+    /// Whether the face has a mana-changing ability ([`AbilityKind::ManaChange`]).
+    #[inline]
+    pub fn has_mana_change(self) -> bool {
+        self.static_flags & MANA_CHANGE != 0
+    }
+
+    /// Whether the face changes its own characteristics only outside the battlefield.
+    #[inline]
+    pub fn has_off_battlefield_static(self) -> bool {
+        self.static_flags & OFF_BATTLEFIELD_STATIC != 0
+    }
 
     /// Whether it has an activated ability (see [CR 602.1]): "Activated abilities have a cost and an
     /// effect."
@@ -81,10 +98,7 @@ impl FaceFacts {
                 .abilities
                 .iter()
                 .any(|a| is_tap_for_mana(a) && a.spend().is_some()),
-            has_mana_change: face
-                .abilities
-                .iter()
-                .any(|a| a.kind() == AbilityKind::ManaChange),
+            static_flags: 0,
             has_costly_mana: face.abilities.iter().any(is_costly),
             inputs: Inputs::of(face),
             activated: 0,
@@ -92,6 +106,14 @@ impl FaceFacts {
         for (i, a) in face.abilities.iter().enumerate() {
             if a.kind() == AbilityKind::Activated {
                 facts.activated |= 1 << i;
+            }
+            if a.kind() == AbilityKind::ManaChange {
+                facts.static_flags |= MANA_CHANGE;
+            }
+            if a.layer()
+                .is_some_and(beryl_card::LayerSpec::is_off_battlefield_self_static)
+            {
+                facts.static_flags |= OFF_BATTLEFIELD_STATIC;
             }
         }
         facts

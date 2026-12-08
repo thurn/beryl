@@ -8,15 +8,17 @@ use beryl_engine::{GameTable, Layout, Observation, Zone};
 use super::PowerToughness;
 use super::build::name;
 
-/// The power and toughness of a face-up creature card the viewer can see in a graveyard, on
-/// the stack or in exile, where its face prints `*` for them, so that they show as the numbers
-/// the card's characteristic-defining ability makes them now
-/// ([CR 604.3](https://yawgatog.com/resources/magic-rules/#R6043)): "Characteristic-defining
-/// abilities function in all zones." A card whose name the viewer cannot see has no number
-/// told, and one with printed numbers shows those, which the card's face already draws.
+/// The power and toughness of a visible creature card in a hand, graveyard, exile, or on
+/// the stack, when an ability of that card sets them there. Characteristic-defining abilities
+/// apply in all zones ([CR 604.3](https://yawgatog.com/resources/magic-rules/#R6043)):
+/// "Characteristic-defining abilities function in all zones." The face already draws printed
+/// numbers, and hidden cards have no numbers in the view.
 fn of<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot) -> Option<PowerToughness> {
     let o = obs.object(slot);
-    if !matches!(o.zone(), Zone::Graveyard | Zone::Stack | Zone::Exile) || o.face() == FaceIx::DOWN
+    if !matches!(
+        o.zone(),
+        Zone::Graveyard | Zone::Stack | Zone::Exile | Zone::Hand
+    ) || o.face() == FaceIx::DOWN
     {
         return None;
     }
@@ -26,11 +28,14 @@ fn of<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot) -> Optio
     // admits one ("power is equal to ..."), has numbers other than the ones it prints.
     let defines = face.abilities.iter().any(|ability| {
         ability.layer().is_some_and(|spec| {
-            (spec.modifications.iter())
-                .any(|m| matches!(m, Modification::SetPower(_) | Modification::SetPt(..)))
+            (spec.modifications.iter()).any(|m| {
+                matches!(m, Modification::SetPower(_) | Modification::SetPt(..))
+                    || (spec.is_off_battlefield_self_static()
+                        && matches!(m, Modification::SetBasePt(..)))
+            })
         })
     });
-    if !face.types.contains(Types::CREATURE) || !defines {
+    if !defines || !obs.shown().types(t, slot).contains(Types::CREATURE) {
         return None;
     }
     Some(PowerToughness {

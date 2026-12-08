@@ -72,7 +72,7 @@ pub enum Effect {
         effect: &'static Effect,
     },
     /// "[Body]. [Player] may repeat this process any number of times", or "If [condition],
-    /// repeat this process": `body` once, then again while [`Stop`] allows.
+    /// [do something and] repeat this process": `body` once, then again while [`Stop`] allows.
     Repeat {
         player: Players,
         body: &'static Effect,
