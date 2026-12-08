@@ -54,6 +54,12 @@ fixed in the same session. Newest first.
   `cast_limit_counts_each_land_in_a_large_token_stack` verifies the cast with
   70,000 lands in one slot.
 
+- **Registering temporary attack prohibitions changed Dandân rollouts.** The
+  combat requirements walker started running for the deck's printed attack
+  restriction and added decisions. Temporary and printed prohibitions now
+  share the attack restriction check. Dandân's `rollouts_never_change` test
+  checks the complete decision count and outcomes.
+
 - **An ability activated from hand could leave its source hidden.** The engine
   revealed the card only if the cost expressly required it. Activating the
   ability now reveals the card when it is announced. The hand-activation tests
