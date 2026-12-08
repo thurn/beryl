@@ -95,6 +95,21 @@ pub mod scenarios {
                 Resolve,
                 ME.controls(ENDURANCE, 1),
             ]),
+        Scenario::new("Another creature entering does not trigger Endurance's evoke sacrifice")
+            .battlefield(P0, &[Card::Swamp; 3])
+            .hand(P0, &[ENDURANCE, Prop::GreenCreature, Prop::FlashCreature])
+            .actions(&[
+                EVOKE,
+                Resolve,
+                Action::order_trigger(P0, ENDURANCE, 1),
+                ME.target_count(0),
+                ME.casts(Prop::FlashCreature),
+                Resolve,
+                stack(2),
+                Resolve,
+                Resolve,
+                ME.has(Zone::Graveyard, ENDURANCE, 1),
+            ]),
         Scenario::new("Endurance can choose zero targets")
             .battlefield(P0, &[Card::Forest; 3])
             .hand(P0, &[ENDURANCE])

@@ -58,12 +58,6 @@ const UNREACHED: &[(&str, &str)] = &[
          land after it is on the battlefield; the card's hand-written scenario exercises it",
     ),
     (
-        "Crypt Feaster: ability 0 (Triggered)",
-        "its attack trigger needs seven cards in its controller's graveyard and an attack, and \
-         generated scenarios stop before combat; the card's hand-written scenarios attack with \
-         seven cards and with six",
-    ),
-    (
         "Devourer of Destiny: ability 0 (Static)",
         "the opening-hand action is taken between the mulligans and the first turn, which generated \
          scenarios begin after; the card's hand-written scenarios exercise it",
