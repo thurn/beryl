@@ -2,7 +2,9 @@
 //! effect, and those every continuous effect checks.
 
 use super::{Checked, Malformed, Scope, both};
-use crate::continuous::{Governed, MODIFY_PARTS, ManaChange, Modification, RuleChange, SpellCost, When};
+use crate::continuous::{
+    Governed, MODIFY_PARTS, ManaChange, Modification, RuleChange, SpellCost, When,
+};
 use crate::effect::Objects;
 use crate::filter::Filter;
 use crate::ids::Zone;

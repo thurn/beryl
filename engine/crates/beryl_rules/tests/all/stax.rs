@@ -265,9 +265,9 @@ fn mana_replacements_are_rechecked_after_doubling_one() {
     assert_eq!(g.s.player(me).mana().amounts(), [0, 0, 0, 0, 0, 2]);
 
     let sacrifice = g.give(me, UNTAPPED_COST.name, Zone::Battlefield);
-    g.pick(Opt::Mana {
+    g.pick(Opt::Activate {
         slot: sacrifice,
-        color: ManaColor::Green,
+        ability: beryl_card::ObjectAbility::own(0),
     });
     assert_eq!(g.s.player(me).mana()[ManaColor::Green], 2);
     assert_eq!(g.s.player(me).mana()[ManaColor::Colorless], 2);
@@ -316,6 +316,7 @@ fn payment_can_use_the_larger_replacement_outcome() {
         g.give(g.me, DOUBLER.name, Zone::Battlefield);
         let source = g.give(g.me, land, Zone::Battlefield);
         let spell = g.give(g.me, spell, Zone::Hand);
+        assert!(g.offers_cast(spell));
         let reference = crate::facade::reference::reference_sequences;
         assert_eq!(
             reference(&g.s, &g.t, g.me, mana("{C}{C}")),

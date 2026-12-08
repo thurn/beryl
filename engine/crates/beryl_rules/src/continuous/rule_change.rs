@@ -21,7 +21,7 @@ use crate::card::{Ability, AbilityKind, Face, ObjectAbility, Words};
 use crate::filter::{self, Evaluate, Filter};
 use crate::ids::Seat;
 use crate::interpret;
-use crate::layout::{Layout};
+use crate::layout::Layout;
 use crate::state::{Count, RuleId, RuleKind, Rules, State};
 use crate::table::{Capability, GameTable};
 
