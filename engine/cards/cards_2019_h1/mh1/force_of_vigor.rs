@@ -80,6 +80,20 @@ pub mod scenarios {
                 ME.has(Zone::Graveyard, FORCE, 1),
                 THEM.controls(Prop::Artifact, 1),
             ]),
+        Scenario::new("Force of Vigor allows an artifact creature to regenerate")
+            .hand(P0, &[FORCE, Card::Forest])
+            .battlefield(P0, &[Card::Forest; 4])
+            .hand(P1, &[Prop::Regeneration])
+            .battlefield(P1, &[Card::Ornithopter, Card::Plains])
+            .actions(&[
+                ME.casts(FORCE),
+                ME.target_count(1),
+                THEM.casts(Prop::Regeneration),
+                Resolve,
+                Resolve,
+                THEM.controls(Card::Ornithopter, 1),
+                THEM.tapped(Card::Ornithopter, 1),
+            ]),
         Scenario::new("Force of Vigor cannot pitch a green card on your turn")
             .hand(P0, &[FORCE, Prop::GreenCreature, Card::Forest])
             .battlefield(P1, &[Prop::Artifact])

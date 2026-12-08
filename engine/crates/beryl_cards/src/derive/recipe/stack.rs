@@ -1,16 +1,16 @@
 //! Generated openings that need an opponent's turn or a spell targeting the source.
 
 use beryl_card::{
-    CardDef, CastingOption, Castings, Condition, Filter, Governed, Objects, Players, RuleChange,
-    TargetKind, When,
+    CardDef, CastingOption, Castings, Condition, CostAction, CostPart, Filter, Governed, Objects,
+    Players, RuleChange, TargetKind, When, Zone,
 };
 use beryl_engine::{DecisionKind, TurnStep};
 use beryl_scenario::{Action, P0, P1, Permanent};
 
-use super::opening::Opening;
+use super::opening::{Opening, matches};
 use crate::derive::play::Stimulus;
 use crate::derive::position::{LAST_TURN, Place};
-use crate::{names, props};
+use crate::{CARDS, names, props};
 
 pub(in crate::derive) fn openings(def: &'static CardDef) -> Vec<Opening> {
     let mut openings = Vec::new();
@@ -27,6 +27,7 @@ pub(in crate::derive) fn openings(def: &'static CardDef) -> Vec<Opening> {
                     "pay an alternative cost on the opponent's turn",
                     props::ARTIFACT.card,
                 );
+                add_pitch_cards(def, &mut opening, option.parts());
                 opening.stimuli.push(Stimulus::TryRespond(
                     P0,
                     Action::Cast {
@@ -107,6 +108,30 @@ pub(in crate::derive) fn openings(def: &'static CardDef) -> Vec<Opening> {
         }
     }
     openings
+}
+
+/// Keep the starting hand when it already contains a card that can pay the exile cost.
+fn add_pitch_cards(def: &CardDef, opening: &mut Opening, parts: &[CostPart]) {
+    for part in parts {
+        let CostPart::Chosen(CostAction::Exile, chosen) = part else {
+            continue;
+        };
+        if chosen.zone != Zone::Hand {
+            continue;
+        }
+        let eligible = |name: &str| {
+            name != def.name
+                && CARDS
+                    .get(name)
+                    .is_some_and(|card| matches(chosen.filter, card, P0, Zone::Hand))
+        };
+        let hand = opening.start.setup.players[P0.index()].hand;
+        if !hand.iter().any(|card| eligible(card))
+            && let Some(prop) = props::ALL.iter().find(|prop| eligible(prop.card))
+        {
+            opening.hand(P0, prop.card);
+        }
+    }
 }
 
 /// Give the active opponent a spell with no cast-time choices for the source to answer.
