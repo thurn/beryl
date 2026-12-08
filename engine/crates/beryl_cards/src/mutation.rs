@@ -180,6 +180,12 @@ const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
     ),
     (
         "Kaito, Bane of Nightmares",
+        "ability 0, cost",
+        "drop part 0",
+        "announcing the activation from hand reveals Kaito under CR 602.2a even without the reveal cost",
+    ),
+    (
+        "Kaito, Bane of Nightmares",
         "ability 0",
         "under Players::You",
         "Kaito comes from his controller's hand, so you own him and he enters under your control either way",

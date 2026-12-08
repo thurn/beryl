@@ -390,6 +390,26 @@ impl Ctx {
         objects: Objects,
         position: LibraryPosition,
     ) -> Vec<String> {
+        if let (
+            Objects::InZoneOf {
+                zone: Zone::Graveyard,
+                players,
+                filter: Filter::Any,
+            },
+            LibraryPosition::BottomRandom,
+        ) = (objects, position)
+        {
+            self.discarded = None;
+            self.those_named = None;
+            let clause = self.clause(*players, ("put", "puts"), |c| {
+                let whose = c.possessive(*players);
+                format!(
+                    "all the cards from {whose} graveyard on the bottom of {whose} library in a random order"
+                )
+            });
+            self.plural = true;
+            return vec![clause];
+        }
         let plural = self.is_plural(objects);
         // "Put target instant or sorcery card from your graveyard on top of your library": a
         // card in a graveyard is in its owner's (CR 404.1), so its owner is "you".
@@ -581,10 +601,13 @@ impl Ctx {
             if let Some(from) = from {
                 return format!("return this card from {from} to the battlefield{tapped}");
             }
-            // Ninjutsu's "Put this card onto the battlefield from your hand tapped and
-            // attacking" (CR 702.49a).
-            if ability.zones() == ZoneSet::of(crate::ids::Zone::Hand) {
-                return format!("put this card onto the battlefield from your hand{tapped}");
+            if ability.zones() == ZoneSet::HAND {
+                // Ninjutsu puts the destination first (CR 702.49a).
+                return if onto.attacking.is_some() {
+                    format!("put this card onto the battlefield from your hand{tapped}")
+                } else {
+                    format!("put this card from your hand onto the battlefield{tapped}")
+                };
             }
         }
         let plural = self.is_plural(onto.objects);

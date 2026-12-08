@@ -1,11 +1,13 @@
 //! Pays the parts of an ability's cost that act on its own source: tapping it, sacrificing
-//! it, discarding it, revealing it or removing a counter from it.
+//! it, discarding it, revealing it or removing a counter from it. Also reveals a source in
+//! hand when its ability is announced.
 //!
 //! Implements: none. The rules for these parts are implemented in the enclosing module.
 
 use crate::card::{CostAction, CostPart};
 use crate::fixed::Full;
 use crate::game::Game;
+use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::replacement::event::{self, Reason, Sink};
 use crate::state::{State, Zone};
@@ -13,6 +15,18 @@ use crate::table::GameTable;
 use crate::zones::counters;
 
 use super::super::steps::top;
+
+/// Reveals the source before the ability is put on the stack (see CR 602.2a).
+#[cold]
+#[inline(never)]
+pub(in crate::casting) fn reveal_activation_source<L: Layout>(
+    s: &mut State<L>,
+    sink: &mut Sink<L>,
+    player: Seat,
+    slot: L::Slot,
+) {
+    s.reveal(sink, player, slot);
+}
 
 /// Whether doing `action` to an ability's source takes it off the battlefield, so that the
 /// ability pays it after its mana ([`super::pay`] says why). The card table refuses an
@@ -80,12 +94,13 @@ pub(super) fn pay_with_source<L: Layout>(
         CostAction::RemoveCounter(kind) => {
             counters::remove_from_object(&mut Game::new(s, t, sink), source, kind, 1.into())
         }
-        // See CR 701.20a: "To reveal a card, show that card to all players for a brief time."
-        // Ninjutsu's card stays revealed while its ability is on the stack (see CR 702.49b),
-        // and every player knows it from here until it is hidden anew.
+        // A card in hand was already revealed at announcement (see CR 602.2a) and
+        // "remains revealed from the time the spell or ability is announced until the
+        // time it leaves the stack" (see CR 701.20a).
         CostAction::Reveal => {
-            let player = top(s).controller();
-            s.reveal(sink, player, source.slot);
+            if s.object(source.slot).zone() != Zone::Hand {
+                s.reveal(sink, top(s).controller(), source.slot);
+            }
             Ok(())
         }
         CostAction::Exile | CostAction::ReturnToHand => {

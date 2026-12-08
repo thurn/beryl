@@ -229,3 +229,25 @@ fn the_card_a_reveal_stopped_at_renders_as_that_card() {
          card."
     );
 }
+
+/// Endurance puts the target player's whole graveyard on the bottom of their library.
+#[test]
+fn putting_a_players_graveyard_on_the_bottom_names_the_player_as_the_subject() {
+    use crate::effect::build::{graveyard_of, target_player};
+    use crate::phrases::when_enters;
+    use crate::prelude::{Face, FaceIx, TargetKind, TargetSpec, card};
+    use crate::render::render_ability_of;
+
+    const BOTTOM: Effect = put_into_library(
+        graveyard_of(&target_player()),
+        LibraryPosition::BottomRandom,
+    );
+    const ABILITY: Ability =
+        when_enters(&BOTTOM).target(&TargetSpec::up_to_one(TargetKind::Player, Filter::Any));
+    const CREATURE: crate::CardDef = card("Test Creature", &[Face::EMPTY.types(Types::CREATURE)]);
+    assert_eq!(
+        render_ability_of(&CREATURE, FaceIx::FRONT, &ABILITY),
+        "When this creature enters, up to one target player puts all the cards from their \
+         graveyard on the bottom of their library in a random order."
+    );
+}

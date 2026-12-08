@@ -167,7 +167,9 @@ pub(crate) fn begin_cast<L: Layout>(
 
 /// Begins activating an ability: puts it on the stack and starts the machine.
 ///
-/// [CR 602.2a](https://yawgatog.com/resources/magic-rules/#R6022a): "That ability is created
+/// [CR 602.2a](https://yawgatog.com/resources/magic-rules/#R6022a): "If an activated ability
+/// is being activated from a hidden zone, the card that has that ability is revealed".
+/// "That ability is created
 /// on the stack as an object that's not a card. It becomes the topmost object on the stack.
 /// ... Its controller is the player who activated the ability."
 #[allow(
@@ -193,6 +195,9 @@ pub(crate) fn begin_activate<L: Layout>(
         && let Some(permanent) = s.permanent_at(slot)
     {
         s.track(t, Tracker::LoyaltyActivated, permanent);
+    }
+    if s.object(slot).zone() == Zone::Hand {
+        parts::reveal_activation_source(s, sink, player, slot);
     }
     let words = s.ability_words(slot, ability);
     let captured = s.capture_ability_words(words)?;

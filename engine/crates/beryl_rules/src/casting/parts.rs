@@ -51,7 +51,7 @@ pub(crate) use player_counters::{
     pay_player_counters,
 };
 
-pub(super) use source::pay_removing_source;
+pub(super) use source::{pay_removing_source, reveal_activation_source};
 use source::{pay_with_source, removes};
 
 pub(crate) use moving::pay_with_all;

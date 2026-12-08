@@ -72,6 +72,7 @@ mod grants;
 mod graveyard_costs;
 mod graveyard_return;
 mod graveyard_triggers;
+mod hand_activation;
 mod hand_mana;
 mod hexproof_stun;
 mod identical_triggers;

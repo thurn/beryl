@@ -6,6 +6,12 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **An ability activated from hand could leave its source hidden.** The engine
+  revealed the card only if the cost expressly required it. Activating the
+  ability now reveals the card when it is announced. The hand-activation tests
+  check the opponent's view while the ability is on the stack and verify that
+  the ability cannot move the card after it is discarded.
+
 - **The chooser could offer a costed mode that left too little mana for a
   required second mode.** Its search could count the first mode again on a spell
   that required distinct picks. The guard

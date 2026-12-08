@@ -318,3 +318,31 @@ pub const PLAY_LAND_FROM_GRAVEYARD: &[Scenario] = &[
             THEM.has(Zone::Graveyard, names::PLAINS, 1),
         ]),
 ];
+
+/// See [CR 113.7a]: "Once activated or triggered, an ability exists on the stack
+/// independently of its source." Cycling resolves even after the discarded card is exiled.
+///
+/// [CR 113.7a]: https://yawgatog.com/resources/magic-rules/#R1137a
+pub const HAND_ACTIVATION: &[Scenario] = {
+    const LAND: &str = names::SPARAS_HEADQUARTERS;
+    const CRYPT: &str = names::TORMODS_CRYPT;
+    &[
+        Scenario::new("Cycling still draws after the card is removed from the graveyard")
+            .interaction(&[CRYPT])
+            .hand(P0, &[LAND])
+            .library(P0, &[names::ISLAND])
+            .battlefield(P0, &[names::PLAINS; 3])
+            .battlefield(P1, &[CRYPT])
+            .actions(&[
+                ME.activates(LAND, 4),
+                stack(1),
+                ME.has(Zone::Graveyard, LAND, 1),
+                THEM.activates(CRYPT, 0),
+                THEM.targets_player(ME),
+                Resolve,
+                advance_to(1, TurnStep::PostcombatMain),
+                ME.has(Zone::Exile, LAND, 1),
+                ME.has(Zone::Hand, names::ISLAND, 1),
+            ]),
+    ]
+};

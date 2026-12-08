@@ -77,3 +77,26 @@ fn land_play_triggers_render_as_their_oracle_sentences() {
         "Whenever a player plays a land, that player draws a card."
     );
 }
+
+/// Talon Gates of Madara names the hand before the battlefield.
+#[test]
+fn putting_the_source_onto_the_battlefield_from_hand_renders_as_the_card_says() {
+    use crate::prelude::{Cost, ManaCost, PutOnto, put_onto_battlefield};
+
+    const ONTO: PutOnto = PutOnto {
+        objects: Objects::This,
+        under: None,
+        tapped: false,
+        linked: false,
+        attacking: None,
+        counters: None,
+    };
+    const PUT: Effect = put_onto_battlefield(&ONTO);
+    const ABILITY: Ability = Ability::activated(Cost::mana(ManaCost::generic(4)))
+        .in_hand()
+        .effect(&PUT);
+    assert_eq!(
+        render_ability(&ABILITY),
+        "{4}: Put this card from your hand onto the battlefield."
+    );
+}

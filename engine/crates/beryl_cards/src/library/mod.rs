@@ -399,6 +399,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         names::CURRENCY_CONVERTER,
         zones::PUT_INTO_GRAVEYARD,
     ),
+    ("zones", names::SPARAS_HEADQUARTERS, zones::HAND_ACTIVATION),
     ("zones", names::BLOODGHAST, zones::RETURN_FROM_GRAVEYARD),
     ("zones", names::BLOODGHAST, zones::GRAVEYARD_RETURN),
     ("zones", names::ELITE_SPELLBINDER, zones::LOOK_AT),
