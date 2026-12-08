@@ -18,7 +18,7 @@ use crate::replacement::event::{self, Event, EventKind, Reason, Sink};
 use crate::stack::trigger;
 use crate::state::{
     AbilityRef, CastKind, CastStep, Casting, Count, Pending, StackEntry, StackItem, State, Target,
-    Tracker, TurnFlag, Zone,
+    Tracker, Zone,
 };
 use crate::table::{Capability, GameTable};
 
@@ -33,6 +33,9 @@ use super::spent;
 use super::start;
 use super::targets::{target_candidates, target_options};
 use super::timing::activated;
+
+mod counts;
+use counts::count_spell;
 
 /// Begins casting a spell: moves it to the stack and starts the machine.
 ///
@@ -444,28 +447,6 @@ pub(super) fn after_mana<L: Layout>(
         }
         CastKind::Trigger => finish(s, t, sink, c),
     }
-}
-
-#[cold]
-#[inline(never)]
-fn count_spell<L: Layout>(
-    s: &mut State<L>,
-    t: &GameTable,
-    controller: Seat,
-    card: L::Card,
-    face: FaceIx,
-) -> Result<(), Full> {
-    if t.can(Capability::NoncreatureSpellsCast)
-        && !t
-            .def(card)
-            .face(face)
-            .types
-            .intersects(beryl_card::Types::CREATURE)
-    {
-        s.flag_turn(t, TurnFlag::NoncreatureSpellCast, controller);
-    }
-    s.count(t, Count::SpellsCast, controller)?;
-    s.record_spell_cast_game(t, controller)
 }
 
 /// The spell becomes cast, or the ability activated.

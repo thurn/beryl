@@ -84,7 +84,7 @@ impl<L: Layout> SpellCosts<L> {
                 if spells == Filter::Any
                     && matches!(change, SpellCost::MoreBy(&Amount::SpellsCast(Players::You)))
                 {
-                    // See CR 601.2f and CR 601.2i: the new spell has yet to become cast.
+                    // See CR 601.2f and see CR 601.2i: the new spell has yet to become cast.
                     any.0 += *spells_cast.get_or_insert_with(|| {
                         u64::from(s.counted(Count::SpellsCast, player).to_u32_saturating())
                     });
