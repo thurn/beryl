@@ -41,7 +41,7 @@ pub mod scenarios {
         ME.answers(
             DecisionKind::ChooseUpTo,
             Pick::Number {
-                n: color.0.trailing_zeros() as u8,
+                n: color.0.trailing_zeros() as u64,
             },
         )
     }
