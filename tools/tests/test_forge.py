@@ -6,7 +6,7 @@ from typing import cast
 import pytest
 
 from beryl_tools import card_store, forge, oracle_summary, paths
-from beryl_tools.card_facts import Cards, ESCAPE, Unsupported
+from beryl_tools.card_facts import Cards, ESCAPE, FREE, Unsupported
 from beryl_tools.forge_payment import taps
 
 FIXTURE: Path = Path(__file__).parent / "fixtures" / "scenarios-forge.json"
@@ -916,6 +916,31 @@ def test_a_casting_option_is_named_by_its_keyword() -> None:
     assert forge.casting_option(cards, "Made-Up Relic", 0b10) == "Kicker"
     with pytest.raises(Unsupported):
         forge.casting_option(cards, "Made-Up Relic", 0b11)
+
+
+def test_external_free_cast_keeps_the_mana_spending_restriction() -> None:
+    name = "Hogaak, Arisen Necropolis"
+    cards = Cards(
+        {
+            name: {
+                "faces": [
+                    {
+                        "name": name,
+                        "abilities": [{"forbids_spending_mana": True}],
+                    }
+                ]
+            }
+        }
+    )
+    action: Json = {"action": "Cast", "player": 0, "card": name, "face": 0}
+
+    assert forge.step({**action, "costs": FREE}, cards) == {
+        "op": "cast",
+        "player": 0,
+        "card": name,
+        "cost": "WithoutManaCost",
+        "forbids_spending_mana": True,
+    }
 
 
 def test_dual_kicker_casting_options_are_indexed_and_combinable() -> None:

@@ -20,6 +20,7 @@ from beryl_tools import (
     card_facts,
     xmage_export,
     xmage_java,
+    xmage_payment,
 )
 
 FIXTURE: Path = Path(__file__).parent / "fixtures" / "scenarios-xmage.json"
@@ -48,6 +49,33 @@ def body(name: str) -> list[str]:
     export = exports()[name]
     assert export.unsupported is None, export.unsupported
     return export.body
+
+
+def test_external_free_cast_preserves_the_spell_and_its_own_alternative() -> None:
+    name = "Cyclonic Rift"
+    cards = card_facts.Cards(
+        {
+            name: {
+                "faces": [
+                    {
+                        "name": name,
+                        "casting": [
+                            {"bit": 0, "keyword": "Overload", "alternative": True}
+                        ],
+                    }
+                ]
+            }
+        }
+    )
+    normal = xmage_java.spell_cast(cards, name, 0, 0)
+    overload = xmage_java.spell_cast(cards, name, 0, 1)
+    free = xmage_java.spell_cast(cards, name, 0, card_facts.FREE)
+
+    assert normal.command == free.command == name
+    assert overload.command == f"{name} with overload"
+    assert xmage_payment.cast_choices(
+        cards, "playerA", name, free.costs, 0, at="", asks_replicate=False
+    ) == ['setCastCost(playerA, "Cast without paying its mana cost");']
 
 
 @pytest.mark.parametrize(

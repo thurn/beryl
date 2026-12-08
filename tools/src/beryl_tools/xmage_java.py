@@ -16,6 +16,7 @@ from . import xmage_classes
 from .cards import listed
 from .card_facts import (
     FACE_DOWN,
+    FREE,
     Cards,
     Json,
     Unsupported,
@@ -604,6 +605,9 @@ def spell_cast(cards: Cards, card: str, face: int, costs: int) -> SpellCast:
         if costs and (morph is None or costs != 1 << morph):
             raise Unsupported(f"casting option {costs:#b} of face-down {card}")
         return SpellCast(name + SPELL_SUFFIX["Morph"], name, FACE_DOWN, 0)
+    if costs == FREE:
+        # The regular spell ability opens XMage's alternative-cost menu.
+        return SpellCast(name, name, face, costs)
     # A card's own permission to cast it from its graveyard uses the regular spell
     # ability. Escape and other alternatives select a separate ability below.
     command, costs = cards.escape_spell(name, costs)
