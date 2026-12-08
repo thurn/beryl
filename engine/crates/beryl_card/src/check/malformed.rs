@@ -106,9 +106,9 @@ pub enum Malformed {
     CastLimit,
     /// Exiling or revealing from the top until a match only reads one library.
     ExilePlayer,
-    /// [`Effect::Unless`] of a cost the engine cannot take as an effect resolves: one other
-    /// than mana alone, life alone or the discard of one card from a hand. Or cumulative
-    /// upkeep ([`Effect::CumulativeUpkeep`]) of such a cost.
+    /// [`Effect::Unless`] or [`Effect::CumulativeUpkeep`] with a cost the engine cannot take
+    /// as an effect resolves. It can take mana alone, life alone, the discard of one card
+    /// from a hand, or the sacrifice of one permanent.
     Cost,
     /// [`Effect::Fateseal`] of a number of cards other than one, which is all the engine fateseals.
     Fateseal,

@@ -343,10 +343,10 @@ fn a_delay_carries_one_object_into_a_delayed_ability_only() {
 
 #[test]
 fn a_cost_the_engine_cannot_take_as_an_effect_resolves_is_refused() {
-    const SACRIFICE: &[Ability] = &[Ability::spell().effect(&unless(
+    const TWO_PERMANENTS: &[Ability] = &[Ability::spell().effect(&unless(
         &draw(you(), 1),
         you(),
-        Cost::of_parts(&[CostPart::sacrifice(Filter::Any)]),
+        Cost::of_parts(&[CostPart::sacrifice_n(Filter::Any, 2)]),
     ))];
     const MANA_AND_A_CARD: &[Ability] = &[Ability::spell().effect(&unless(
         &draw(you(), 1),
@@ -360,10 +360,16 @@ fn a_cost_the_engine_cannot_take_as_an_effect_resolves_is_refused() {
         you(),
         Cost::of_parts(&[CostPart::discard(Filter::Any)]),
     ))];
-    assert_eq!(checked(SACRIFICE), Err(Malformed::Cost));
+    const ONE_PERMANENT: &[Ability] = &[Ability::spell().effect(&unless(
+        &draw(you(), 1),
+        you(),
+        Cost::of_parts(&[CostPart::sacrifice(Filter::Any)]),
+    ))];
+    assert_eq!(checked(TWO_PERMANENTS), Err(Malformed::Cost));
     assert_eq!(checked(MANA_AND_A_CARD), Err(Malformed::Cost));
     assert_eq!(checked(MANA), Ok(()));
     assert_eq!(checked(A_CARD), Ok(()));
+    assert_eq!(checked(ONE_PERMANENT), Ok(()));
 }
 
 #[test]
