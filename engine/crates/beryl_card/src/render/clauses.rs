@@ -103,7 +103,7 @@ impl Ctx {
             cost,
         } = *effect
         {
-            let pay = self.unless(Players::You, cost);
+            let pay = self.unless(Players::You, "you", cost);
             let pay = pay.strip_prefix("you ").unwrap_or(&pay).to_owned();
             let mut clauses = self.effect(effect);
             prefix(&mut clauses, &format!("{pay} or "));
@@ -598,8 +598,7 @@ impl Ctx {
 
     /// What follows "unless" in "[effect] unless [player] pays [cost]", such as "you discard
     /// a basic land card" or "its controller pays {3}" (CR 118.12a).
-    pub(super) fn unless(&mut self, player: Players, cost: Cost) -> String {
-        let who = self.player(player);
+    pub(super) fn unless(&mut self, player: Players, who: &str, cost: Cost) -> String {
         let you = player == Players::You;
         if cost.parts().is_empty() {
             let pays = if you { "pay" } else { "pays" };

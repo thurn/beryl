@@ -7,6 +7,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import forge.GuiDesktop;
+import forge.ai.AiCostDecision;
 import forge.ai.ComputerUtil;
 import forge.ai.ComputerUtilCost;
 import forge.ai.LobbyPlayerAi;
@@ -2260,7 +2261,7 @@ public final class BerylForgeHarness {
             if (payingChosenEnergy && cost.getCostParts().stream().allMatch(part -> part instanceof CostPayEnergy)) {
                 payingChosenEnergy = false;
                 forge.game.cost.CostPayment pay = new forge.game.cost.CostPayment(cost, sa);
-                return pay.payComputerCosts(new forge.ai.AiCostDecision(player, sa, true));
+                return pay.payComputerCosts(new AiCostDecision(player, sa, true));
             }
             if (!ComputerUtilCost.canPayCost(cost, sa, player, true)) {
                 return false;
@@ -2273,7 +2274,23 @@ public final class BerylForgeHarness {
                 return false;
             }
             forge.game.cost.CostPayment pay = new forge.game.cost.CostPayment(cost, sa);
-            return pay.payComputerCosts(new forge.ai.AiCostDecision(player, sa, true));
+            return pay.payComputerCosts(new AiCostDecision(player, sa, true) {
+                @Override
+                public PaymentDecision visit(CostDiscard discard) {
+                    // The AI picks the card while paying the cost, without asking the controller.
+                    // Replay Beryl's choice when it asked which card to discard.
+                    if (!Integer.valueOf(1).equals(discard.getAbilityAmount(sa))) {
+                        return super.visit(discard);
+                    }
+                    JsonObject chosen = run.takeFor(player, "discard");
+                    if (chosen == null) {
+                        return super.visit(discard);
+                    }
+                    CardCollection candidates = CardLists.getValidCards(player.getCardsIn(ZoneType.Hand),
+                            discard.getType().split(";"), player, sa.getHostCard(), sa);
+                    return PaymentDecision.card((Card) run.resolvePick(chosen, List.copyOf(candidates)));
+                }
+            });
         }
 
         @Override

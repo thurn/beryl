@@ -305,7 +305,7 @@ impl Ctx {
         {
             (clauses, 2)
         } else {
-            (self.revealed_hand_discard(effects)?, 3)
+            (self.revealed_hand_choose(effects)?, 3)
         };
         clauses.extend(self.sequence(&effects[used..]));
         Some(clauses)

@@ -1772,6 +1772,42 @@
       "untestable": "The vocabulary only grants flash timing to spells. Land plays have no permission for Scout's Warning or Teferi, Mage of Zhalfir to change their timing."
     }
   ],
+  "Eldrazi Linebreaker": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "af22e1aa70c5",
+      "untestable": "Beryl does not support the Commander variant or its color identity deckbuilding restriction."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "d39ad9f219d4",
+      "scenario": [
+        "Eldrazi Linebreaker can attack on the turn it enters"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "415792a112a4",
+      "scenario": [
+        "Eldrazi Linebreaker counts Eldrazi Spawn once at resolution"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "09417abedf1d",
+      "covered": "Keywords::DEVOID"
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "b4b45e6c1636",
+      "covered": "Keywords::DEVOID"
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "053cd296df1b",
+      "covered": "Keywords::DEVOID"
+    }
+  ],
   "Eldrazi Temple": [
     {
       "published_at": "2016-04-08",
@@ -2769,6 +2805,21 @@
       "hash": "c50da9416cff",
       "scenario": [
         "A creature with morph cast with Illusionary Mask turns up for its morph cost"
+      ]
+    }
+  ],
+  "It That Heralds the End": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "9e6e7dafb17c",
+      "covered": "RuleChange::spell_costs"
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "f9f92863621d",
+      "scenario": [
+        "One Herald lets six mana cast Kozilek's Command for X equals five",
+        "Two Heralds let five mana cast Kozilek's Command for X equals five"
       ]
     }
   ],
@@ -5014,6 +5065,17 @@
       "published_at": "2021-06-18",
       "hash": "7ab73c34c842",
       "covered": "Ability::dash"
+    }
+  ],
+  "Reality Smasher": [
+    {
+      "published_at": "2016-01-22",
+      "hash": "f17f1a5108b6",
+      "scenario": [
+        "Discarding to Reality Smasher lets the instant resolve",
+        "Declining to discard to Reality Smasher counters the sorcery",
+        "Reality Smasher counters an Aura when its caster has no cards to discard"
+      ]
     }
   ],
   "Reanimate": [

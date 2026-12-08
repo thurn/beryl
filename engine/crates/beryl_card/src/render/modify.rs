@@ -58,6 +58,16 @@ impl Ctx {
         {
             return format!("+{n}/+{toughness} for every {group}");
         }
+        if let Amount::Fixed(toughness) = toughness
+            && !matches!(power, Amount::Fixed(_))
+        {
+            let pt = format!("+X/{toughness:+}");
+            return if power == Amount::X {
+                pt
+            } else {
+                format!("{pt}, where X is {}", self.amount(power))
+            };
+        }
         if power != toughness {
             return format!(
                 "+X/+Y, where X is {} and Y is {}",

@@ -7,7 +7,7 @@ use super::filters::{Kind, zone_name};
 use super::words::{ordinal, step_name};
 use crate::continuous::Draws;
 use crate::effect::{Amount, Comparison, Condition, Objects, Players};
-use crate::ids::Zone;
+use crate::ids::{TurnStep, Zone};
 use crate::trigger::{CombatDamageRecipient, Subject, Trigger, TriggerEvent};
 
 impl Ctx {
@@ -66,6 +66,14 @@ impl Ctx {
             TriggerEvent::FirstStep(step) => {
                 let step = self.whose_step(trigger, &format!("first {}", step_name(step)));
                 format!("at the beginning of {step} each turn")
+            }
+            TriggerEvent::Step(TurnStep::BeginningOfCombat)
+                if trigger.whose == Players::You
+                    && !trigger.delayed
+                    && !trigger.next_turn
+                    && !trigger.exact_turn =>
+            {
+                "at the beginning of combat on your turn".to_owned()
             }
             TriggerEvent::Step(step) => format!(
                 "at the beginning of {}",

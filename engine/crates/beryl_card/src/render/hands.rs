@@ -1,4 +1,4 @@
-//! A player's hand revealed, and cards discarded from it.
+//! A player's hand revealed, and cards chosen from it.
 
 use super::Ctx;
 use super::filters::Kind;
@@ -6,8 +6,8 @@ use crate::effect::{Effect, Objects};
 use crate::ids::Zone;
 
 impl Ctx {
-    /// A player reveals their hand, then someone chooses a card from it for them to discard.
-    pub(super) fn revealed_hand_discard(&mut self, effects: &[Effect]) -> Option<Vec<String>> {
+    /// A player reveals their hand, then someone chooses a card to discard or exile.
+    pub(super) fn revealed_hand_choose(&mut self, effects: &[Effect]) -> Option<Vec<String>> {
         let [
             Effect::Reveal(Objects::InZoneOf {
                 zone: Zone::Hand,
@@ -26,13 +26,14 @@ impl Ctx {
                 hidden: false,
                 ..
             },
-            Effect::DiscardCards(Objects::Those),
+            action,
             ..,
         ] = effects
         else {
             return None;
         };
-        if players != from {
+        let exile = matches!(action, Effect::Exile(Objects::Those));
+        if players != from || (!exile && !matches!(action, Effect::DiscardCards(Objects::Those))) {
             return None;
         }
         let reveal = self.clause(**players, ("reveal", "reveals"), |c| {
@@ -45,6 +46,10 @@ impl Ctx {
         });
         self.plural = false;
         self.those_named = None;
+        if exile {
+            self.done_this_way = Some("exiled");
+            return Some(vec![reveal, format!("{choose} and exile that card")]);
+        }
         let discard = self.discard_named(Objects::Those, Some(**players));
         Some(vec![reveal, choose, discard])
     }

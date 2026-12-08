@@ -417,7 +417,11 @@ impl Ctx {
                     )];
                 }
                 let text = self.modify(objects, modifications);
-                vec![format!("{text}{}", duration_suffix(duration))]
+                let duration = duration_suffix(duration);
+                if let Some((change, amount)) = text.split_once(", where ") {
+                    return vec![format!("{change}{duration}, where {amount}")];
+                }
+                vec![format!("{text}{duration}")]
             }
             Effect::ChangeText {
                 objects,
@@ -553,7 +557,13 @@ impl Ctx {
     /// "Counter target spell unless its controller pays {3}".
     fn unless_clauses(&mut self, effect: &Effect, player: Players, cost: Cost) -> Vec<String> {
         let mut clauses = self.effect(effect);
-        let unless = self.unless(player, cost);
+        let who = match (effect, player) {
+            (Effect::Counter(spells), Players::ControllerOf(of)) if *spells == of => {
+                "its controller".to_owned()
+            }
+            _ => self.player(player),
+        };
+        let unless = self.unless(player, &who, cost);
         match clauses.first_mut() {
             Some(first) => {
                 first.push_str(" unless ");
