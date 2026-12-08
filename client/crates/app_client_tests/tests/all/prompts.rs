@@ -503,9 +503,9 @@ fn the_ways_to_use_a_card_draw_one_face_each_and_a_disabled_way_sends_nothing() 
     let mut builder = ViewBuilder::sample();
     builder.script(ScriptBuilder::reset().build());
     let teferi = builder.card(ZoneName::Battlefield, Side::You, NAME).slot;
-    let ways = prompt(
+    let mut ways = prompt(
         Purpose::Act,
-        "",
+        "Choose One",
         vec![
             button(ButtonId::Option { index: 0 }, LONG, false, true),
             button(ButtonId::Ability { nth: 1 }, "−3", false, false),
@@ -517,6 +517,7 @@ fn the_ways_to_use_a_card_draw_one_face_each_and_a_disabled_way_sends_nothing() 
             displays: Vec::new(),
         },
     );
+    ways.subtitle = Msg::literal("Click an option below to select it.");
     let candidates = vec![CandidateView {
         label: Msg::literal("+1"),
         option: Candidate::Activate {
@@ -555,8 +556,7 @@ fn the_ways_to_use_a_card_draw_one_face_each_and_a_disabled_way_sends_nothing() 
     assert!(long.corners[0].y - long.corners[3].y > short.corners[0].y - short.corners[3].y);
     assert!((faces[0][3].y - faces[1][3].y).abs() < 0.5);
     assert!((long.corners[3].y - short.corners[3].y).abs() < 0.5);
-    // The ways stand over the table, not in the prompt bar, which keeps its other buttons.
-    find(frame, Role::Button, "Cancel");
+    let cancel = check_ways_geometry(frame, &faces);
     let disabled = centre(frame, find(frame, Role::Button, "−3"));
     let enabled = centre(frame, find(frame, Role::Button, LONG));
     client.handle(pointer(PointerPhase::Move, enabled));
@@ -575,11 +575,43 @@ fn the_ways_to_use_a_card_draw_one_face_each_and_a_disabled_way_sends_nothing() 
     );
     assert_eq!(press(&mut client, disabled), None);
     assert_eq!(
+        press(&mut client, cancel),
+        Some(Click::Button {
+            button: ButtonId::Decline
+        })
+    );
+    assert_eq!(
         press(&mut client, enabled),
         Some(Click::Button {
             button: ButtonId::Option { index: 0 }
         })
     );
+}
+
+/// Overlap checks would also pass with the heading and Cancel in the action dock.
+fn check_ways_geometry(frame: &Frame, faces: &[[Vec2; 4]]) -> Vec2 {
+    let heading = centre(frame, find(frame, Role::Text, "Choose One"));
+    let subtitle = centre(
+        frame,
+        find(frame, Role::Text, "Click an option below to select it."),
+    );
+    let cancel = centre(frame, find(frame, Role::Button, "Cancel"));
+    assert!(heading.y < subtitle.y && subtitle.y < faces[0][3].y);
+    assert!(faces[0][0].y < cancel.y);
+    assert!((cancel.x - heading.x).abs() < 1.0);
+    for (face, fraction) in faces.iter().zip([0.39, 0.61]) {
+        let center = f32::midpoint(face[0].x, face[1].x);
+        assert!((center / SIZE.width - fraction).abs() < 0.01);
+    }
+    assert_eq!(
+        frame
+            .resolved
+            .iter()
+            .filter(|element| element.role == Role::Button && frame.name(element.name) == "Cancel")
+            .count(),
+        1
+    );
+    cancel
 }
 
 /// A catalog of the five colors, with the entry `chosen`, if any.

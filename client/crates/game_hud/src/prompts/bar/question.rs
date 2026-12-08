@@ -126,7 +126,11 @@ pub(super) fn stops_right(profile: Profile) -> Option<f32> {
 /// The line under the title of `prompt` that says how to answer, where the session sends one,
 /// in body type `size` points high: Arena draws "Click an option below to select it." under
 /// "Choose One" (`SN9QFe2kM4Y 14:02.5`).
-pub(super) fn subtitle(prompt: &PromptView, words: &Words, size: f32) -> Option<Element> {
+pub(in crate::prompts) fn subtitle(
+    prompt: &PromptView,
+    words: &Words,
+    size: f32,
+) -> Option<Element> {
     (!prompt.subtitle.is_empty()).then(|| {
         text(&words.format(&prompt.subtitle))
             .style(TypeStyle {

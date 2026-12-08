@@ -71,7 +71,10 @@ pub(super) enum Details {
         /// Whether the desktop game log column is open, which the table heading keeps clear of.
         log_open: bool,
     },
-    Ways(Vec<Option<FaceId>>),
+    Ways {
+        faces: Vec<Option<FaceId>>,
+        acting_for: bool,
+    },
     Order {
         items: Vec<(String, Option<FaceId>)>,
         carried: Option<Subject>,
@@ -84,7 +87,7 @@ impl ViewKey {
         let hud = &inputs.hud;
         let placement = matches!(
             details,
-            Details::Bar { .. } | Details::Ways(_) | Details::Divide(_)
+            Details::Bar { .. } | Details::Ways { .. } | Details::Divide(_)
         )
         .then(|| hud.placement_scene.map(PlacementScene::prompt_geometry))
         .flatten();

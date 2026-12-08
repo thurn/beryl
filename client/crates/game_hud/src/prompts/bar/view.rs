@@ -39,7 +39,8 @@ pub(super) use waiting::waiting;
 pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>) -> Element {
     // The opening screen writes what an opening hand's actions ask over their cards.
     let opening_writes = prompt.is(Purpose::OpeningHand);
-    let asks = if opening_writes {
+    let chooser_writes = crate::prompts::mode::ways_with_centered_controls(prompt, input);
+    let asks = if opening_writes || chooser_writes {
         String::new()
     } else {
         title(prompt, input.words, input.view.is_some_and(acting_for))
@@ -99,7 +100,7 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
                 .text_align(TextAlign::Center)
         }
     });
-    let subtitle = (payment_heading.is_none() && !opening_writes)
+    let subtitle = (payment_heading.is_none() && !opening_writes && !chooser_writes)
         .then(|| subtitle(prompt, input.words, type_style::BODY.size))
         .flatten();
     if let Some(candidates) = crate::prompts::candidates::bar_buttons(prompt, input) {
@@ -107,6 +108,7 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
     }
     let buttons: Vec<&PromptButton> = bar_buttons(prompt)
         .filter(|button| Some(button.id) != inline.map(|button| button.id))
+        .filter(|button| !(chooser_writes && button.id == ButtonId::Decline))
         .collect();
     // Retargeting puts Decline above Submit (`3SEgIYXJgdQ 44:57.5`).
     let forward = buttons

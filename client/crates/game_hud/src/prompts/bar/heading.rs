@@ -69,7 +69,11 @@ pub(super) fn browser(prompt: &PromptView, asks: &str, input: &HudIn) -> Element
     holder().name("prompt").child(words).children(actions)
 }
 
-pub(super) fn action_button(b: &PromptButton, words: &Words, force_primary: bool) -> Element {
+pub(in crate::prompts) fn action_button(
+    b: &PromptButton,
+    words: &Words,
+    force_primary: bool,
+) -> Element {
     let widget = if force_primary || b.primary {
         primary
     } else {
@@ -345,7 +349,7 @@ fn opponent_hud_top(input: &HudIn) -> f32 {
 
 /// Places a desktop browser or reveal heading above `opponent_hud_top`, scaling its title and
 /// subtitle together when `font_scale` makes them taller than the strip above the opponent HUD.
-fn fit_heading_above_opponent(
+pub(in crate::prompts) fn fit_heading_above_opponent(
     prompt: &PromptView,
     input: &HudIn,
     preferred_top: impl FnOnce(f32) -> f32,

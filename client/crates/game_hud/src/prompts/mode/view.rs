@@ -1,33 +1,98 @@
 //! The card chooser shows one face per way, with unavailable ways dimmed.
 
 use beryl_protocol::prompt::{
-    ButtonId, Click, ModeSelection, PromptButton, PromptView, ShapeBody, WayCaption, WayDisplay,
+    ButtonId, Click, ModeSelection, PromptButton, PromptView, Purpose, ShapeBody, WayCaption,
+    WayDisplay,
 };
 use beryl_protocol::protocol::{Candidate, CandidateView, ObjectView, Side, Status};
 use glam::Vec2;
 use kit_base::data::profiles::SlotName;
+use kit_base::geometry::Rect;
 use kit_base::pose::Curve;
 
 use super::Mode;
 use crate::hud::HudIn;
 use crate::hud::placement_scene::{Group, rect};
 use crate::hud::players::face_centre;
-use crate::prompts::{clear_of_log, feature::Details, modal_selection, shade, ways};
+use crate::prompts::{bar, clear_of_log, feature::Details, modal_selection, shade, ways};
 use game_table::faces::FaceList;
 use game_table::words::Words;
-use kit_base::tokens::{ratio, space, type_style};
-use kit_ui::element::{Align, Anchor, Element, Justify, Shown as Showing, Timing, row};
+use kit_base::tokens::{ratio, size, space, type_style};
+use kit_ui::element::{
+    Align, Anchor, Element, Justify, LayerDepth, Shown as Showing, TextAlign, Timing, column, row,
+    text,
+};
 use kit_ui::input::{FaceId, FaceSize};
 use kit_ui::widgets::card_chooser::{Choice, Tile, card_button, line_height};
 
 pub(super) fn view(prompt: &PromptView, input: &HudIn, mut bar: Element) -> Element {
     if modal_selection(prompt).is_some() {
         bar.children.insert(0, shade(input));
-    } else if let Some(row) = ways_row(prompt, input) {
+    } else if let Some((row, tray)) = ways_row(prompt, input) {
         bar.children.insert(0, shade(input));
         bar.children.push(row);
+        if ways_with_centered_controls(prompt, input) {
+            let (heading, cancel) = centered_controls(prompt, input, tray);
+            bar.children.push(heading);
+            bar.children.extend(cancel);
+        }
     }
     bar
+}
+
+/// The desktop ways chooser places its own title and Cancel. An offered cast keeps its
+/// separate decline in the action dock, and compact layouts keep their prompt bar.
+pub(in crate::prompts) fn ways_with_centered_controls(
+    prompt: &PromptView,
+    input: &HudIn<'_>,
+) -> bool {
+    input.profile.data().table.banded.is_none()
+        && prompt.is(Purpose::Act)
+        && modal_selection(prompt).is_none()
+        && ways(prompt).next().is_some()
+}
+
+fn centered_controls(
+    prompt: &PromptView,
+    input: &HudIn<'_>,
+    tray: Rect,
+) -> (Element, Option<Element>) {
+    let window = input.window;
+    let center = tray.x + tray.width / 2.0;
+    let top_fraction = 0.055; // scene-literals: 0.055 is the heading's top at 9-iWvWANENU 38:06.0.
+    let (top, title_style, body_style) =
+        bar::fit_heading_above_opponent(prompt, input, |_| window.size.height * top_fraction);
+    let asks = bar::title(prompt, input.words, input.view.is_some_and(bar::acting_for));
+    let fit = |line: Element| line.width(tray.width).fit(true);
+    let mut heading = column()
+        .align_items(Align::Center)
+        .passes(true)
+        .children((!asks.is_empty()).then(|| {
+            fit(text(&asks)
+                .style(title_style)
+                .text_align(TextAlign::Center)
+                .passes(true))
+        }))
+        .children(bar::subtitle(prompt, input.words, body_style.size).map(fit));
+    heading.anchor = Some(Anchor::Point(Vec2::new(center, top), Vec2::new(0.5, 0.0)));
+    heading.layer_depth = LayerDepth::AboveCards;
+    let cancel = prompt
+        .buttons
+        .iter()
+        .find(|b| b.id == ButtonId::Decline)
+        .map(|b| {
+            let mut button = bar::action_button(b, input.words, false).width(size::BUTTON_WIDTH);
+            let center_fraction = 0.81; // scene-literals: 0.81 is Cancel's center at 9-iWvWANENU 38:06.0.
+            let y = window.size.height * center_fraction;
+            // The phase stops stay full size on short windows and still take presses here.
+            let y = crate::hud::steps::bounds(Side::You, input.profile).map_or(y, |steps| {
+                y.max(steps.y + steps.height + space::S + size::BUTTON_HEIGHT / 2.0)
+            });
+            button.anchor = Some(Anchor::Point(Vec2::new(center, y), Vec2::splat(0.5)));
+            button.layer_depth = LayerDepth::AboveCards;
+            button
+        });
+    (heading, cancel)
 }
 
 pub(in crate::prompts) fn modal_faces(
@@ -48,7 +113,7 @@ pub(in crate::prompts) fn modal_faces(
 }
 
 #[expect(clippy::too_many_lines, reason = "shared tray layout")]
-fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
+fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<(Element, Rect)> {
     let ways: Vec<&PromptButton> = ways(prompt).collect();
     if ways.is_empty() {
         return None;
@@ -121,6 +186,15 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
         .min(face_tall * space.card.width / space.card.height)
         .min(share)
         .max(0.0);
+    let spread = ways.len() == 2 && ways_with_centered_controls(prompt, input);
+    let (gap, share) = if spread {
+        let center_span = 0.22; // scene-literals: 0.22 separates the face centers at 9-iWvWANENU 38:06.0.
+        let gap = (input.window.size.width * center_span - width)
+            .clamp(gap, (tray.width - 2.0 * width).max(gap));
+        (gap, width)
+    } else {
+        (gap, share)
+    };
     let hover = hover.min(1.0 + gap / width.max(1.0));
     let hover_timing = Timing::new(input.data.flat.way_hover_ms, 0.0, Curve::EASE);
     let tile = Tile {
@@ -136,7 +210,10 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
     let drawn = ways
         .into_iter()
         .zip(way_faces(prompt, input).map(|face| shown_face(face, input.faces)))
-        .map(|(way, face)| draw_way(way, face, displays, tile, input.words));
+        .map(|(way, face)| {
+            let button = draw_way(way, face, displays, tile, input.words);
+            if spread { button.width(width) } else { button }
+        });
     let choices = row().gap(gap).align_items(Align::Start).children(drawn);
     let vertical = if banded { Align::Start } else { Align::Center };
     let mut element = row()
@@ -163,7 +240,7 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
         }
     }
     element.anchor = Some(Anchor::Point(Vec2::new(tray.x, top), Vec2::ZERO));
-    Some(element)
+    Some((element, tray))
 }
 
 /// Consecutive costs with the same heading share it, even when their mana costs differ.
@@ -309,11 +386,12 @@ fn way_face(
 }
 
 pub(super) fn details(input: &HudIn<'_>) -> Details {
-    Details::Ways(
-        input
+    Details::Ways {
+        faces: input
             .prompt
             .into_iter()
             .flat_map(|prompt| way_faces(prompt, input))
             .collect(),
-    )
+        acting_for: input.view.is_some_and(bar::acting_for),
+    }
 }

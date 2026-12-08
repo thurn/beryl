@@ -16,6 +16,10 @@ use super::feature::{Command, Details, Inputs, ViewKey};
 pub use kit_ui::widgets::{captioned, captioned_dock, dock_sized};
 pub use title::title;
 pub use view::{OPPONENTS_TURN, draws_phase, turn_action};
+pub(super) use {
+    heading::{action_button, fit_heading_above_opponent},
+    question::subtitle,
+};
 
 /// The extra controls a prompt adds to the bar and their estimated size in logical points.
 pub(super) struct Controls {
@@ -116,6 +120,6 @@ fn opponent_acts(view: &beryl_protocol::PlayerView) -> bool {
     }
 }
 
-fn acting_for(view: &beryl_protocol::PlayerView) -> bool {
+pub(super) fn acting_for(view: &beryl_protocol::PlayerView) -> bool {
     matches!(&view.status, beryl_protocol::protocol::Status::Deciding { decision } if decision.acting_for.is_some())
 }
