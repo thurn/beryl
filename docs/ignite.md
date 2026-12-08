@@ -4850,16 +4850,19 @@ For an unpinned ordinary ticket, the hub also checks whether
 
 Some work needs something no file shows: the Arena recordings, stable timing for
 a benchmark, a real GPU, or the hub's private data. `ignite.toml`'s
-`[capabilities]` table names each such capability with a one-line description,
-so Ignite's code names none. A fleet machine offers every capability unless its
-`[machine.<name>]` table lists it in `lacks`. A ticket needs a capability
-through a `needs:<capability>` label, its own or one inherited from an ancestor
-(each capability from the nearest ancestor that has it, so a label on an epic
-covers its children), or through a changed file that matches a pattern in
-`[capabilities.paths]`. A `needs:` label whose value is not a declared
-capability constrains nothing. `person` is the capability no machine offers, so
-every `[machine]` table lacks it. `ignite_core::needs::effective_needs` works
-out a ticket's needs with the source of each.
+`[capabilities]` table declares each capability with a one-line description. A
+fleet machine offers every capability unless its `[machine.<name>]` table lists
+it in `lacks`. A ticket needs a capability through a `needs:<capability>` label,
+its own or one inherited from an ancestor (each capability from the nearest
+ancestor that has it, so a label on an epic covers its children), or through a
+changed file that matches a pattern in `[capabilities.paths]`. A `needs:` label
+whose value is not a declared capability constrains nothing. The `maintenance`
+label requires `fleet` for both scheduled copies and manually filed
+repository-wide playbook rounds. Those rounds read active tickets and bug
+reports and update the shared playbook notes. `person` is the capability no
+machine offers, so every `[machine]` table lacks it.
+`ignite_core::needs::effective_needs` works out a ticket's needs with the source
+of each.
 
 The hub's private listener publishes `[capabilities]`, each machine's `lacks`
 and `[pool.cloud]` when it starts, and dispatch reads them back with the check

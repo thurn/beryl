@@ -24,6 +24,9 @@ pub const GRAPH_REPAIR_LABEL: &str = "graph-repair";
 /// The label on the vizier's meta-ticket and on each round copied from it.
 pub const VIZIER_LABEL: &str = "vizier";
 
+/// The label on the repository-wide maintenance playbook and each round of it.
+pub const MAINTENANCE_LABEL: &str = "maintenance";
+
 /// A ticket's type.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

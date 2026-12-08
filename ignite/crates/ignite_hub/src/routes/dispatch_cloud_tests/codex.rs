@@ -1,5 +1,68 @@
 use super::*;
 
+use ignite_core::protocol::tickets::{BatchRequest, Operation, TicketFields, TicketType};
+
+#[test]
+fn maintenance_rounds_require_the_fleet_while_ordinary_refactors_go_to_cloud() {
+    for ticket_type in [TicketType::Meta, TicketType::Task] {
+        let mut conn = hub_with_cloud();
+        add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
+        set_cloud_policy(&mut conn, true, 1, 1);
+
+        let scheduled = ticket_type == TicketType::Meta;
+        let request = BatchRequest {
+            preconditions: Vec::new(),
+            ops: vec![Operation::Create {
+                fields: TicketFields {
+                    title: Some("Repository maintenance round".to_owned()),
+                    body: Some("Start with `engine/src/rules.rs`.".to_owned()),
+                    labels: Some(vec!["maintenance".to_owned()]),
+                    ticket_type: Some(ticket_type),
+                    every_hours: scheduled.then_some(Some(4)),
+                    cores: Some(Some(1.0)),
+                    ..TicketFields::default()
+                },
+                parent: None,
+                deps: Vec::new(),
+                request_key: None,
+            }],
+        };
+        let hub::batch::BatchOutcome::Applied(filed) =
+            hub::batch::apply(&mut conn, &request, "operator", "", start()).unwrap()
+        else {
+            panic!("maintenance filing was refused");
+        };
+        let round = if scheduled {
+            let copies = crate::upkeep::schedules::file_due(&mut conn, start()).unwrap();
+            assert_eq!(copies.len(), 1);
+            copies[0].parse::<TicketId>().unwrap()
+        } else {
+            filed.results[0].id.clone()
+        };
+
+        let claude = ask_offering(&mut conn, &["claude"], at(1.0));
+        assert_eq!(refusal(&claude), format!("{round} needs fleet"));
+        let codex = ask_offering(&mut conn, &["codex"], at(2.0));
+        assert!(codex["ticket"].is_null(), "{codex}");
+        assert!(
+            hub::fleet::reservation_of(&conn, round.as_str())
+                .unwrap()
+                .is_none()
+        );
+
+        for (now, provider) in [(3.0, "claude"), (4.0, "codex")] {
+            let ordinary = ticket(&mut conn, "Refactor rules", &[], "engine/src/rules.rs");
+            let offered = ask_offering(&mut conn, &[provider], at(now));
+            assert_eq!(offered["ticket"], ordinary.as_str(), "{offered}");
+            assert_eq!(offered["machine"], "cloud");
+            assert_eq!(offered["provider"], provider);
+        }
+        let fleet = ask(&mut conn, "m-2", false, at(5.0));
+        assert_eq!(fleet["ticket"], round.as_str(), "{fleet}");
+        assert_eq!(fleet["machine"], "m-2");
+    }
+}
+
 #[test]
 fn graph_repairs_are_reserved_by_the_fleet_while_both_cloud_providers_take_ordinary_work() {
     let mut conn = hub_with_cloud();

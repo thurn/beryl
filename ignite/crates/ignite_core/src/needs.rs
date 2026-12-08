@@ -2,7 +2,7 @@
 //! families. A machine offers capabilities (`[capabilities]` and `lacks` in `ignite.toml`, see
 //! [`crate::config::Capabilities`]) and a ticket needs them, from three sources:
 //!
-//! - its own `needs:<capability>` labels;
+//! - its own `needs:<capability>` labels and the `maintenance` role;
 //! - the `needs:` labels of its ancestors, each from the nearest ancestor that has it, so a label
 //!   on an epic covers its children, as pins are inherited (see [`crate::pins`]);
 //! - the files it changes, through `[capabilities.paths]`.
@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::Capabilities;
 use crate::ids::TicketId;
+use crate::protocol::tickets::MAINTENANCE_LABEL;
 
 /// The prefix of a label that says a ticket needs a capability, as in `needs:fleet`.
 pub const NEEDS_PREFIX: &str = "needs:";
@@ -51,7 +52,7 @@ impl fmt::Display for Capability {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum NeedSource {
-    /// The ticket's own `needs:` label.
+    /// The ticket's own `needs:` or role label.
     Label,
     /// The `needs:` label of `ticket`, the nearest ancestor that has it.
     Inherited { ticket: TicketId },
@@ -107,12 +108,18 @@ pub fn effective_needs(
         let Some((parent, labels)) = lookup(&ticket) else {
             break;
         };
+        // A maintenance round reads repository-wide active tickets and bug reports and updates
+        // shared playbook notes. Scheduled copies carry the same role label as manually filed rounds.
+        let own_labels = &ticket == id;
+        let role_need = (own_labels && labels.iter().any(|label| label == MAINTENANCE_LABEL))
+            .then_some("fleet");
         for capability in labels
             .iter()
             .filter_map(|label| label.strip_prefix(NEEDS_PREFIX))
+            .chain(role_need)
             .filter(|name| capabilities.declares(name))
         {
-            let source = if &ticket == id {
+            let source = if own_labels {
                 NeedSource::Label
             } else {
                 NeedSource::Inherited {
