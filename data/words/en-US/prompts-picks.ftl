@@ -47,9 +47,9 @@ prompt-take-action = Take Action
 
 # Arena: 3SEgIYXJgdQ 44:52.0, tovCPHl-gOM 15:37.0 ("Choose One"... "Decline" keeps the
 # target); the title is composed from "Target a creature." (0VsYGs88NXA 25:33.5, 30:48.0) and
-# "Choose any target." (I3Te0m1bBFw 32:12.0). The title that names what is targeted is Arena's
-# for a variable number of targets (3sEoP_s4DQE 28:30.0, TbrYIs2juCw 26:58.5,
-# rjPyWNcNT_Y 17:37.5); `.unnamed` is composed.
+# "Choose any target." (I3Te0m1bBFw 32:12.0). The named title can ask for one permanent
+# (UrGalw_f35w 44:59.0, iRr-GeSF0lI 28:50.0) or several targets (3sEoP_s4DQE 28:30.0,
+# TbrYIs2juCw 26:58.5, rjPyWNcNT_Y 17:37.5). `.unnamed` is composed.
 prompt-target =
     .title = Target { $what }.
     .unnamed = Choose a target.
@@ -88,6 +88,12 @@ prompt-choose =
             [2] Choose Two
            *[other] Choose { $most }
         }
+
+# Arena: _IBqPx0gcag 20:12.0, 26:31.0 ("(Mockingbird) Select object to copy.").
+# Composed: the same instruction when the entering card's name is unavailable.
+prompt-enter-as-copy =
+    .title = ({ $source }) Select object to copy.
+    .unnamed = Select object to copy.
 
 # Arena: GMOLhMTuijg 6:26.0 ("Discard up to one card?", with "Decline").
 prompt-discard-up-to =
@@ -225,9 +231,13 @@ prompt-take-by-type =
 
 # Arena: SswBO8aOOgc 42:37.0, pE4XSNi-nZc 34:00.5 ("Search for an artifact card with mana value
 # 1 or less."); 0VsYGs88NXA 26:43.0, TbrYIs2juCw 33:40.5 ("Search for a card.", `.unnamed`).
+# AhTcvQ-lQQQ 12:31.5, 2VW6ZzmS8U4 9:38.5 and s8bAMcK1U9c 21:01.0 show "Choose Up To One"
+# over the instruction headed by the source's name. Decline is available before picking.
 prompt-search =
     .title = Search for { $what }.
     .unnamed = Search for a card.
+    .up-to-one = Choose Up To One
+    .with-source = ({ $source }) Search for { $what }.
 
 # Arena: tovCPHl-gOM 40:24.0 ("Exile" over one fan of the cards searched, with "Done" alone:
 # Surgical Extraction's search of a graveyard, a hand and a library).
@@ -269,7 +279,7 @@ prompt-sacrifice =
            *[other] Sacrifice { $most } permanents.
         }
 
-# Arena: TbrYIs2juCw 32:00.5, 3sEoP_s4DQE 58:07.5, rjPyWNcNT_Y 17:28.5 ("Exile a blue card.");
+# Arena: TbrYIs2juCw 32:00.5, 9-iWvWANENU 38:08.5, EyXrltZ1IBE 14:06.5 ("Exile a blue card.");
 # 9-iWvWANENU 34:25.7 ("Exile three cards."); Jid9FrYiQSs 23:28.0, 29:17.5 ("(Gemstone Caverns)
 # Exile a card.", a choice from the chooser's hand). Composed: the single card of a graveyard.
 prompt-exile-cost =

@@ -194,8 +194,10 @@ restore the old behavior.
   57:20.5).
 - **A countered spell.** It leaves before the spell that countered it (by-kxyq).
   The countered spell crumbles in place under the counterspell, which stays
-  until the debris is gone and then fades, 0.5 to 0.9 s later (I3Te0m1bBFw
-  39:50.0, IEXcjBn3BXk 51:35.0).
+  until the debris is gone and then fades, 0.5 to 0.9 s later. A spell that is
+  exiled by the counter disappears into a vortex, followed by a flash at exile
+  before the counterspell leaves (I3Te0m1bBFw 39:50.0, IEXcjBn3BXk 51:35.0,
+  9-iWvWANENU 46:32.85, 9-iWvWANENU 46:33.97).
 - **A creature that enters attacking.** A creature put onto the battlefield
   attacking what another creature attacked, as ninjutsu puts it, asks nothing:
   the returned attacker vanishes to its owner's hand, the creature flies from
@@ -219,6 +221,15 @@ restore the old behavior.
   back in the land row, before the next turn's banner. The opponent's lands do
   the same at the top of the table (0VsYGs88NXA 41:22.0, GMOLhMTuijg 16:01.0,
   GMOLhMTuijg 16:06.0).
+- **A library search that may find one card.** A library browser that can find
+  one card or none is headed "Choose Up To One". The instruction under it says
+  "({source}) Search for {what}." when it can name both the source and the kind
+  of card. Decline takes none, and Submit takes the selection. Only the
+  searching player sees the browser. Misty Rainforest and Verdant Catacombs pay
+  life and leave the table before the browser opens. The acting player's browser
+  highlights the eligible lands. The opposing player sees the life change, the
+  sacrifice and the land that enters (AhTcvQ-lQQQ 12:31.5, 2VW6ZzmS8U4 9:38.5,
+  3SEgIYXJgdQ 21:20.5).
 - **A library while its owner scries.** In the Enhanced tier, while a scry or
   surveil prompt holds a library's cards up, a glow lies over that library's
   pile: an eye-shaped symbol breathing over the top card, pale blue ghost-line
@@ -563,6 +574,18 @@ restore the old behavior.
   the other creatures. After Submit, the unpicked cards fly toward the library
   and turn face down (krskVfn2v5Q 23:46.5, krskVfn2v5Q 23:52.6, AhTcvQ-lQQQ
   12:52.0).
+- **Choosing what an entering permanent copies.** When an entering card may copy
+  a permanent, the picker says "({source}) Select object to copy." on the table.
+  Eligible permanents are marked where they stand. Submit confirms a pick, and
+  Decline lets the card enter as itself. The player across the table sees the
+  spell resolve and the copied face enter. The copied face adds any new subtype
+  after those printed, and a permanent that gains flying shows its flying mark.
+  After Mockingbird's X and mana are paid, its spell stays on the stack while
+  the player picks a creature. The five eligible creatures in the first clip are
+  marked across both rows. At 20:13.5 the copied Orcish Bowmasters reads
+  Creature — Orc Archer Bird and has flying. In the other recording the opponent
+  sees the spell on the stack without the picker (\_IBqPx0gcag 20:12.0,
+  \_IBqPx0gcag 20:13.5, \_IBqPx0gcag 26:31.0, GMOLhMTuijg 19:27.5).
 - **Choosing X.** The value of X is set by a step down and a step up beside it,
   over the button that answers, which says the value under its label: "Pay" over
   "X = 1". Beside the value stands the whole cost it makes, and the permanents
@@ -578,9 +601,12 @@ restore the old behavior.
   each counter in the inspector by count and kind, singular or plural, such as
   "1 Burden Counter" or "2 Burden Counters". A round badge stands at the card's
   upper right edge just below the name bar (grey for burden and charge counters,
-  blue for +1/+1 counters), and the hovered card's side panel names the count
-  and kind: "1 Burden Counter", "2 Charge Counters" (uzg_P976qhc 42:19.0,
-  FHDdnadkX70 7:31.0, G-0349Izc0U 13:52.0).
+  blue for +1/+1 counters and red for -1/-1 counters). Moonshadow lands with a
+  red disc numbered 6 and a 1/1 plaque. When its next trigger resolves, the disc
+  flashes and reads 5 and the plaque reads 2/2. The hovered card's side panel
+  names the count and kind: "1 Burden Counter", "2 Charge Counters" (uzg_P976qhc
+  42:19.0, FHDdnadkX70 7:31.0, G-0349Izc0U 13:52.0, 6aai5sMxV1o 25:00.17,
+  6aai5sMxV1o 25:06.90).
 - **Dividing among targets.** Each target wears its share on its card, between a
   step that raises it and a step that lowers it, under the arrow to it; "Submit"
   answers once everything is given out. The prompt says after what it asks how
@@ -671,7 +697,8 @@ restore the old behavior.
   the table toward the land row and grows by about a fifth before it settles.
   The effect stays on the milling player's library from the first card to the
   last, even when the opponent mills (6aai5sMxV1o 4:28.07, EyXrltZ1IBE 3:03.13,
-  tovCPHl-gOM 14:55.15, tovCPHl-gOM 26:20.0).
+  tovCPHl-gOM 14:55.15, tovCPHl-gOM 26:20.0, bJQDi6NIrZA 19:02.10, G-0349Izc0U
+  10:23.60).
 - **Naming a card for a spell cost increase.** As the permanent enters, the
   player naming a card uses the same searchable card-name catalog as Pithing
   Needle. On the battlefield the permanent uses the usual chosen-value display.
@@ -779,6 +806,13 @@ restore the old behavior.
   creature loses summoning sickness. The opponent's Magus of the Moon has dark
   smoke circling over its art after it lands. The smoke continues after the turn
   passes to the other player (AhTcvQ-lQQQ 15:35.0).
+- **Targeting a permanent.** A spell or ability that asks for one permanent
+  names the kind of permanent in its targeting instruction. Only the eligible
+  permanents are marked to pick. The confirmed arrow connects the stack item to
+  the chosen permanent. Karakas asks "Target a legendary creature." before the
+  ability returns the creature to its owner's hand. The opponent sees the
+  ability and its arrow, then the card move away from the battlefield
+  (UrGalw_f35w 44:59.0, iRr-GeSF0lI 28:50.0, UrGalw_f35w 40:26.0).
 - **Targeting a spell.** With one spell on the stack, a spell that targets a
   spell takes it with no prompt and no Confirm. With more, a "Choose One"
   browser of the stack, "Target a spell.", opens with nothing preselected,
@@ -1812,9 +1846,10 @@ recordings do not show them.
   {what}.", "Search your library for {what}?", where {what} reads, for example,
   an artifact card with mana value 1 or less, or, with X announced, a green
   creature card with mana value 3 or less for a card whose filter says mana
-  value X or less. Otherwise Beryl says what Arena says of any card, or the same
-  sentence less the card's part: "Choose a target.", "Search for a card.",
-  "Search your library?", "Exile a card.", "Exile {most:words} cards.",
+  value X or less. A choice of what to copy whose source cannot be named says
+  "Select object to copy.". Otherwise Beryl says what Arena says of any card, or
+  the same sentence less the card's part: "Choose a target.", "Search for a
+  card.", "Search your library?", "Exile a card.", "Exile {most:words} cards.",
   "Distribute damage.", "Distribute counters.", "Choose One" over a card chosen
   for an effect, and an optional effect under its asker's name ("{source}", or
   "Take Action?" with none). Braces are the table's holes. Arena names the
@@ -2350,15 +2385,15 @@ says what a player may do; an effect says what just happened, and is gone.
   soft ring. Drawn over its card. Beryl: 1000 ms, linear.
 - **counter-add-neg.** A harsher crimson-violet cross-flare, tight shockwave
   ring, and dark smoky wisps across the card when a harmful (-1/-1 style)
-  counter is added (vfx_counter_spawn_neg). The cited 0VsYGs88NXA 31:09.5
-  sequence selects a stun-counter ability and does not establish a
-  negative-counter burst. Drawn over its card. Beryl: 500 ms, linear.
+  counter is added (vfx_counter_spawn_neg). Moonshadow's red counter disc
+  flashes violet after it lands with six counters (6aai5sMxV1o 25:00.55). Drawn
+  over its card. Beryl: 500 ms, linear.
 - **counter-remove.** A flash and expanding shockwave ring on the counter badge
   with outward sparks, wispy smoke, and tumbling shatter pieces when a counter
   is removed (vfx_counter_removal). In Arena, Walking Ballista loses counters
-  with a visible burst at its badge (gIhJjyoJ0_M 48:12.5 and 48:15.0); the
-  footage does not resolve every particle in the prefab. Drawn over its card.
-  Beryl: 560 ms, linear.
+  with a visible burst at its badge (gIhJjyoJ0_M 48:12.5 and 48:15.0);
+  Moonshadow's disc flashes as its first -1/-1 counter is removed (6aai5sMxV1o
+  25:06.90). Drawn over its card. Beryl: 560 ms, linear.
 - **shield-add.** A white-cyan flash and shield graphic appear over the card,
   followed by an expanding ring when a shield counter is added (2poKH9LyehA
   45:05.60–45:06.40; VFX_SNC_Shield_Counter_Add). The scry overlay obscures the

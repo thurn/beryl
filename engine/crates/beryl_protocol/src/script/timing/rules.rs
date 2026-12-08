@@ -293,6 +293,18 @@ fn a_countered_spell_and_a_batch_exile_hold_up_what_follows() {
     assert_eq!(countered.stagger, countered.duration);
     let exiled = alone(&gone(Why::Exile, ZoneName::Exile));
     assert!((250.0..=350.0).contains(&exiled.stagger), "{exiled:?}");
+    let countered_to_exile = alone(&Act::Vanish {
+        subject: object(1),
+        from: ZoneName::Stack,
+        why: Why::Counter,
+        object: Some(card(1, ZoneName::Exile, Side::You)),
+        at: None,
+    });
+    assert_eq!(countered_to_exile.case.as_deref(), Some("exiled"));
+    assert_eq!(
+        countered_to_exile.stagger,
+        countered_to_exile.delay + countered_to_exile.duration
+    );
 }
 
 /// Cards that leave several zones in one beat with no event, as when a subgame begins, leave

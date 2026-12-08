@@ -8,6 +8,8 @@ use beryl_engine::Zone;
 pub(crate) struct Holes<'a> {
     pub count: u16,
     pub most: u16,
+    /// The decision can end its picks without choosing an object.
+    pub optional: bool,
     /// The record's mana cost, if it has one.
     pub cost: Option<&'a str>,
     pub source: Option<&'a str>,

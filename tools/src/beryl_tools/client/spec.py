@@ -87,28 +87,29 @@ def show(command: list[str]) -> tuple[int, str]:
     return code, text.rstrip("\n")
 
 
-def describe(m: Moment, film: bool) -> tuple[list[str], int]:
+def describe(m: Moment, film: bool, layout: str | None) -> tuple[list[str], int]:
     """The lines that describe one moment from one seat, and the worst exit status of the
     commands that made them."""
-    seat = ["--seat", m.seat]
+    view = ["--seat", m.seat] + (["--layout", layout] if layout else [])
     worst = 0
-    out = [f"## {m.recording} --seat {m.seat}"]
-    code, info = show(["info", m.recording, *seat])
+    out = [f"## {m.recording} {shlex.join(view)}"]
+    command = ["info", m.recording, *view]
+    code, info = show(command)
     worst = max(worst, code)
-    out.append(cut(info, f"just client info {m.recording} --seat {m.seat}"))
+    out.append(cut(info, "just client " + shlex.join(command)))
     prompts = [p.group(1) for p in map(PROMPT_LINE.match, info.splitlines()) if p]
     for at in prompts or ["end"]:
-        tree = ["tree", m.recording, *seat, "--at", at]
+        tree = ["tree", m.recording, *view, "--at", at]
         code, text = show(tree)
         worst = max(worst, code)
         out.append(cut(text, "just client " + shlex.join(tree)))
-    code, checked = show(["check", m.recording, *seat])
+    code, checked = show(["check", m.recording, *view])
     worst = max(worst, code)
     # `check` prints the faults, or its summary line saying there are none.
     out.append(checked if code != 0 else f"no fault: {checked.splitlines()[-1]}")
     if film:
         code, pictured = show(
-            ["film", m.recording, *seat, "--frames", str(FILM_FRAMES)]
+            ["film", m.recording, *view, "--frames", str(FILM_FRAMES)]
         )
         worst = max(worst, code)
         out.append(pictured)
@@ -126,7 +127,7 @@ def run_spec(args: argparse.Namespace) -> int:
         return 2
     worst = 0
     for m in found:
-        lines, code = describe(m, args.film)
+        lines, code = describe(m, args.film, args.layout)
         worst = max(worst, code)
         print("\n".join(lines), end="\n\n")
     return 1 if worst else 0
@@ -136,6 +137,7 @@ def spec_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("card", help="a card's name or slug")
     parser.add_argument("moment", nargs="?", help="one moment of the card's spec")
     parser.add_argument("--seat", choices=(*SEATS, "both"), default="both")
+    parser.add_argument("--layout", choices=("desktop", "phone"))
     parser.add_argument(
         "--film", action="store_true", help="also draw each moment as a film strip"
     )

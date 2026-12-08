@@ -44,6 +44,7 @@ fn said_entries(purpose: Purpose) -> impl Iterator<Item = (Said, Said)> {
     let full = Holes {
         count: 2,
         most: 2,
+        optional: false,
         cost: Some("{2}{U}"),
         source: Some("Subtlety"),
         what: Some("an artifact card"),

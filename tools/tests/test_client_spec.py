@@ -52,9 +52,24 @@ def test_a_moment_and_seat_narrow_the_recordings_and_film_draws_them(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     ran = stub(monkeypatch)
-    assert spec.main_for(["counterspell", "b", "--seat", "you", "--film"]) == 0
+    assert (
+        spec.main_for(
+            ["counterspell", "b", "--seat", "you", "--layout", "phone", "--film"]
+        )
+        == 0
+    )
+    assert all(r[4:6] == ["--layout", "phone"] for r in ran if r[0] != "list")
     assert [r for r in ran if r[0] == "film"] == [
-        ["film", "counterspell/b", "--seat", "you", "--frames", "12"]
+        [
+            "film",
+            "counterspell/b",
+            "--seat",
+            "you",
+            "--layout",
+            "phone",
+            "--frames",
+            "12",
+        ]
     ]
     assert "wrote /tmp/film.png" in capsys.readouterr().out
 

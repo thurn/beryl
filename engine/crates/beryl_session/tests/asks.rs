@@ -432,8 +432,7 @@ fn trinket_mage_may_search_for_up_to_one_card() {
         [
             "yesNo yesNo may-search pick: \"Search your library for an artifact card with mana \
              value 1 or less?\" 0/0",
-            "chooseUpTo pick search pick: \"Search for an artifact card with mana value 1 or \
-             less.\" 0/1 you's library",
+            "chooseUpTo pick search pick: \"Choose Up To One\" 0/1 you's library",
             // The known-top search scenario first uses Jace to look at that card.
             "yesNo yesNo fateseal pick: \"Top of Library\" 1/0 >bottom >top \
              you's library about 1",
@@ -447,7 +446,7 @@ fn winds_of_abandon_searches_for_a_land_per_creature_exiled() {
         asks(&[WINDS_SINGLE, WINDS_OVERLOAD], &[Purpose::Search]),
         [
             // Each creature's controller searches their own library.
-            "chooseUpTo pick search pick: \"Search for a basic land card.\" 0/1 you's library",
+            "chooseUpTo pick search pick: \"Choose Up To One\" 0/1 you's library",
             "chooseUpTo pick search pick: \"Search for a basic land card.\" 0/2 you's library",
         ]
     );

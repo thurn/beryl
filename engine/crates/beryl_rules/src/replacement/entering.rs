@@ -21,6 +21,7 @@ use beryl_kernel::copiable::additions::Addition;
 use beryl_kernel::query::Copiable;
 
 use super::{Move, Source, answer, replacements};
+use crate::bitboard::Bitboard;
 use crate::card::{Ability, AbilityIx, AbilityKind, Replaced, Replacement, Rewrite, Types};
 use crate::continuous::layers;
 use crate::decision::{Candidates, Decision, DecisionKind, OPTIONS, Opt};
@@ -405,8 +406,9 @@ fn copy_to_enter<L: Layout>(
         player,
         DecisionKind::ChooseUpTo,
         options,
-        Prompt::new(Purpose::Choose).most(1),
-    );
+        Prompt::new(Purpose::EnterAsCopy).most(1),
+    )
+    .about(Bitboard::single(slot));
     let choice = answer(s, sink, &d).inspect_err(|_| {
         if s.profile().stops == Stops::Forced {
             sink.asking.mark_enter_as_copy();

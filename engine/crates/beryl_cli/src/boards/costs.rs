@@ -3,7 +3,7 @@
 use beryl_card_names::names::{
     ADELINE_RESPLENDENT_CATHAR, BRAINSTORM, COUNTERSPELL, DISRUPTOR_FLUTE, ELITE_SPELLBINDER,
     FATAL_PUSH, FORCE_OF_NEGATION, FOREST, ISLAND, JACE_VRYNS_PRODIGY, MALCOLM_ALLURING_SCOUNDREL,
-    ONCE_UPON_A_TIME, OTAWARA_SOARING_CITY, PLAINS, SNUFF_OUT, STRIP_MINE, SWAMP,
+    ONCE_UPON_A_TIME, OTAWARA_SOARING_CITY, PLAINS, SNUFF_OUT, STOCK_UP, STRIP_MINE, SWAMP,
 };
 use beryl_engine::{DecisionKind, Seat, TurnStep};
 use beryl_scenario::{Action, P0, P1, Scenario};
@@ -58,6 +58,7 @@ const fn flute(name: &'static str) -> Scenario {
 pub(super) const COSTS: &[Scenario] = &[
     force("ways-force-of-negation", P1),
     force("ways-force-of-negation-own-turn", P0),
+    force("pitch-force-of-negation", P1).hand(P0, &[FORCE_OF_NEGATION, COUNTERSPELL, STOCK_UP]),
     Scenario::new("ways-once-upon-a-time")
         .at(3, P0, TurnStep::PrecombatMain)
         .hand(P0, &[ONCE_UPON_A_TIME])

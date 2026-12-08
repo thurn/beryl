@@ -132,7 +132,7 @@ fn a_target_is_picked_by_a_click_and_an_own_permanent_is_asked_about() {
     assert_eq!(play.on(oust), None, "casting Oust is a priority's click");
     assert!(play.decision().prompt.is(Purpose::Target));
     let open = format!(
-        "pick target: Choose a target.\n\
+        "pick target: Target a creature.\n\
          picked 0 of 1\n\
          warned #{mine}\n\
          eligible {}\n",
@@ -227,7 +227,7 @@ fn a_target_of_ones_own_that_is_helped_is_picked_unasked() {
     assert_eq!(
         play.prompt(),
         format!(
-            "pick target: Choose a target.\n\
+            "pick target: Target a creature you control.\n\
              picked 0 of 1\n\
              eligible {}\n",
             cards(&[trainer, spellbinder]),

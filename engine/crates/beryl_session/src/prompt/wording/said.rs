@@ -202,15 +202,11 @@ impl Holes<'_> {
                 decline: Msg::prompt_pass(),
                 ..Said::default()
             },
-            Purpose::Target => Said::picks(if most > 1 {
-                named(
-                    what,
-                    |what| Msg::prompt_target_title(what),
-                    Msg::prompt_target_unnamed(),
-                )
-            } else {
-                Msg::prompt_target_unnamed()
-            }),
+            Purpose::Target => Said::picks(named(
+                what,
+                |what| Msg::prompt_target_title(what),
+                Msg::prompt_target_unnamed(),
+            )),
             Purpose::Retarget => Said::picks(Msg::prompt_retarget_title()).declining(),
             Purpose::Modes => Said {
                 title: Msg::prompt_modes_title(i64::from(count)),
@@ -243,6 +239,11 @@ impl Holes<'_> {
                 ))
             }
             Purpose::Choose => Said::picks(Msg::prompt_choose_title(one)),
+            Purpose::EnterAsCopy => Said::picks(self.source.map_or_else(
+                Msg::prompt_enter_as_copy_unnamed,
+                Msg::prompt_enter_as_copy_title,
+            ))
+            .declining(),
             Purpose::Discard if count != 0 => {
                 Said::picks(Msg::prompt_discard_up_to_title(most)).declining()
             }
@@ -304,6 +305,17 @@ impl Holes<'_> {
                 counted: Msg::prompt_done(),
                 decline: Msg::prompt_done(),
                 ..Said::picks(Msg::prompt_search_exile_title())
+            },
+            Purpose::Search if most == 1 && self.optional && zone == Some(Zone::Library) => Said {
+                subtitle: match (self.source, what) {
+                    (Some(source), Some(what)) => Msg::prompt_search_with_source(source, what),
+                    _ => named(
+                        what,
+                        |what| Msg::prompt_search_title(what),
+                        Msg::prompt_search_unnamed(),
+                    ),
+                },
+                ..Said::picks(Msg::prompt_search_up_to_one()).declining()
             },
             Purpose::Search => Said::picks(named(
                 what,

@@ -479,6 +479,7 @@ impl ChosenKind {
             | Purpose::Target
             | Purpose::Retarget
             | Purpose::Choose
+            | Purpose::EnterAsCopy
             | Purpose::Discard
             | Purpose::Cleanup
             | Purpose::PutOnBottom

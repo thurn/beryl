@@ -519,7 +519,7 @@
         "by-kxyq"
       ],
       "arena": {
-        "does": "The countered spell crumbles in place under the counterspell, which stays until the debris is gone and then fades, 0.5 to 0.9 s later.",
+        "does": "The countered spell crumbles in place under the counterspell, which stays until the debris is gone and then fades, 0.5 to 0.9 s later. A spell that is exiled by the counter disappears into a vortex, followed by a flash at exile before the counterspell leaves.",
         "evidence": [
           {
             "recording": "I3Te0m1bBFw",
@@ -528,6 +528,14 @@
           {
             "recording": "IEXcjBn3BXk",
             "time": "51:35.0"
+          },
+          {
+            "recording": "9-iWvWANENU",
+            "time": "46:32.85"
+          },
+          {
+            "recording": "9-iWvWANENU",
+            "time": "46:33.97"
           }
         ]
       }
@@ -580,6 +588,28 @@
           {
             "recording": "GMOLhMTuijg",
             "time": "16:06.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
+      "name": "A library search that may find one card",
+      "rule": "A library browser that can find one card or none is headed \"Choose Up To One\". The instruction under it says \"({source}) Search for {what}.\" when it can name both the source and the kind of card. Decline takes none, and Submit takes the selection. Only the searching player sees the browser.",
+      "arena": {
+        "does": "Misty Rainforest and Verdant Catacombs pay life and leave the table before the browser opens. The acting player's browser highlights the eligible lands. The opposing player sees the life change, the sacrifice and the land that enters.",
+        "evidence": [
+          {
+            "recording": "AhTcvQ-lQQQ",
+            "time": "12:31.5"
+          },
+          {
+            "recording": "2VW6ZzmS8U4",
+            "time": "9:38.5"
+          },
+          {
+            "recording": "3SEgIYXJgdQ",
+            "time": "21:20.5"
           }
         ]
       }
@@ -1471,6 +1501,32 @@
     },
     {
       "kind": "settled",
+      "name": "Choosing what an entering permanent copies",
+      "rule": "When an entering card may copy a permanent, the picker says \"({source}) Select object to copy.\" on the table. Eligible permanents are marked where they stand. Submit confirms a pick, and Decline lets the card enter as itself. The player across the table sees the spell resolve and the copied face enter. The copied face adds any new subtype after those printed, and a permanent that gains flying shows its flying mark.",
+      "arena": {
+        "does": "After Mockingbird's X and mana are paid, its spell stays on the stack while the player picks a creature. The five eligible creatures in the first clip are marked across both rows. At 20:13.5 the copied Orcish Bowmasters reads Creature — Orc Archer Bird and has flying. In the other recording the opponent sees the spell on the stack without the picker.",
+        "evidence": [
+          {
+            "recording": "_IBqPx0gcag",
+            "time": "20:12.0"
+          },
+          {
+            "recording": "_IBqPx0gcag",
+            "time": "20:13.5"
+          },
+          {
+            "recording": "_IBqPx0gcag",
+            "time": "26:31.0"
+          },
+          {
+            "recording": "GMOLhMTuijg",
+            "time": "19:27.5"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "Choosing X",
       "rule": "The value of X is set by a step down and a step up beside it, over the button that answers, which says the value under its label: \"Pay\" over \"X = 1\". Beside the value stands the whole cost it makes, and the permanents that would pay it are outlined as the value changes. Beryl adds steps of five when the highest and lowest offered values are at least ten apart.",
       "arena": {
@@ -1516,7 +1572,7 @@
       "name": "Counters and their names",
       "rule": "A permanent's counters appear as round discs down the card's right edge just below the name bar, green for +1/+1, red for -1/-1, and neutral grey for every other kind. Hovering the permanent lists each counter in the inspector by count and kind, singular or plural, such as \"1 Burden Counter\" or \"2 Burden Counters\".",
       "arena": {
-        "does": "A round badge stands at the card's upper right edge just below the name bar (grey for burden and charge counters, blue for +1/+1 counters), and the hovered card's side panel names the count and kind: \"1 Burden Counter\", \"2 Charge Counters\".",
+        "does": "A round badge stands at the card's upper right edge just below the name bar (grey for burden and charge counters, blue for +1/+1 counters and red for -1/-1 counters). Moonshadow lands with a red disc numbered 6 and a 1/1 plaque. When its next trigger resolves, the disc flashes and reads 5 and the plaque reads 2/2. The hovered card's side panel names the count and kind: \"1 Burden Counter\", \"2 Charge Counters\".",
         "evidence": [
           {
             "recording": "uzg_P976qhc",
@@ -1529,6 +1585,14 @@
           {
             "recording": "G-0349Izc0U",
             "time": "13:52.0"
+          },
+          {
+            "recording": "6aai5sMxV1o",
+            "time": "25:00.17"
+          },
+          {
+            "recording": "6aai5sMxV1o",
+            "time": "25:06.90"
           }
         ]
       }
@@ -1780,6 +1844,14 @@
           {
             "recording": "tovCPHl-gOM",
             "time": "26:20.0"
+          },
+          {
+            "recording": "bJQDi6NIrZA",
+            "time": "19:02.10"
+          },
+          {
+            "recording": "G-0349Izc0U",
+            "time": "10:23.60"
           }
         ]
       }
@@ -2027,6 +2099,28 @@
           {
             "recording": "AhTcvQ-lQQQ",
             "time": "15:35.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
+      "name": "Targeting a permanent",
+      "rule": "A spell or ability that asks for one permanent names the kind of permanent in its targeting instruction. Only the eligible permanents are marked to pick. The confirmed arrow connects the stack item to the chosen permanent.",
+      "arena": {
+        "does": "Karakas asks \"Target a legendary creature.\" before the ability returns the creature to its owner's hand. The opponent sees the ability and its arrow, then the card move away from the battlefield.",
+        "evidence": [
+          {
+            "recording": "UrGalw_f35w",
+            "time": "44:59.0"
+          },
+          {
+            "recording": "iRr-GeSF0lI",
+            "time": "28:50.0"
+          },
+          {
+            "recording": "UrGalw_f35w",
+            "time": "40:26.0"
           }
         ]
       }
@@ -3365,7 +3459,7 @@
     {
       "kind": "not-seen",
       "name": "Words: what a card's text would say",
-      "rule": "Arena words many prompts from the text of the card that asks, which a prompt's record does not carry. A look, a search or an optional search whose cards a filter of the asking spell or ability chose names one of them as the card does, as Arena does: \"Search for {what}.\", \"Search your library for {what}?\", where {what} reads, for example, an artifact card with mana value 1 or less, or, with X announced, a green creature card with mana value 3 or less for a card whose filter says mana value X or less. Otherwise Beryl says what Arena says of any card, or the same sentence less the card's part: \"Choose a target.\", \"Search for a card.\", \"Search your library?\", \"Exile a card.\", \"Exile {most:words} cards.\", \"Distribute damage.\", \"Distribute counters.\", \"Choose One\" over a card chosen for an effect, and an optional effect under its asker's name (\"{source}\", or \"Take Action?\" with none). Braces are the table's holes.",
+      "rule": "Arena words many prompts from the text of the card that asks, which a prompt's record does not carry. A look, a search or an optional search whose cards a filter of the asking spell or ability chose names one of them as the card does, as Arena does: \"Search for {what}.\", \"Search your library for {what}?\", where {what} reads, for example, an artifact card with mana value 1 or less, or, with X announced, a green creature card with mana value 3 or less for a card whose filter says mana value X or less. A choice of what to copy whose source cannot be named says \"Select object to copy.\". Otherwise Beryl says what Arena says of any card, or the same sentence less the card's part: \"Choose a target.\", \"Search for a card.\", \"Search your library?\", \"Exile a card.\", \"Exile {most:words} cards.\", \"Distribute damage.\", \"Distribute counters.\", \"Choose One\" over a card chosen for an effect, and an optional effect under its asker's name (\"{source}\", or \"Take Action?\" with none). Braces are the table's holes.",
       "arena": {
         "does": "Arena names the card's own: Target a creature., Search for a basic land card., Exile a blue card., Draw a card?",
         "evidence": [
@@ -5390,7 +5484,7 @@
     },
     {
       "name": "counter-add-neg",
-      "shows": "A harsher crimson-violet cross-flare, tight shockwave ring, and dark smoky wisps across the card when a harmful (-1/-1 style) counter is added (vfx_counter_spawn_neg). The cited 0VsYGs88NXA 31:09.5 sequence selects a stun-counter ability and does not establish a negative-counter burst.",
+      "shows": "A harsher crimson-violet cross-flare, tight shockwave ring, and dark smoky wisps across the card when a harmful (-1/-1 style) counter is added (vfx_counter_spawn_neg). Moonshadow's red counter disc flashes violet after it lands with six counters (6aai5sMxV1o 25:00.55).",
       "layer": "over",
       "values": {
         "duration": 500,
@@ -5400,7 +5494,7 @@
     },
     {
       "name": "counter-remove",
-      "shows": "A flash and expanding shockwave ring on the counter badge with outward sparks, wispy smoke, and tumbling shatter pieces when a counter is removed (vfx_counter_removal). In Arena, Walking Ballista loses counters with a visible burst at its badge (gIhJjyoJ0_M 48:12.5 and 48:15.0); the footage does not resolve every particle in the prefab.",
+      "shows": "A flash and expanding shockwave ring on the counter badge with outward sparks, wispy smoke, and tumbling shatter pieces when a counter is removed (vfx_counter_removal). In Arena, Walking Ballista loses counters with a visible burst at its badge (gIhJjyoJ0_M 48:12.5 and 48:15.0); Moonshadow's disc flashes as its first -1/-1 counter is removed (6aai5sMxV1o 25:06.90).",
       "layer": "over",
       "values": {
         "duration": 560,

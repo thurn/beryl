@@ -4,7 +4,7 @@ use beryl_card::render::{
     render_card_filter, render_card_filter_with_x, render_cast_choice, render_cost_permanents,
     render_divided_recipients,
 };
-use beryl_engine::card::{CostAction, Measure, Purpose};
+use beryl_engine::card::{CostAction, Measure, Part, Purpose, TargetKind};
 use beryl_engine::layout::Queue;
 use beryl_engine::state::{CastStep, Pending, StackEntry, TurnStep};
 use beryl_engine::{
@@ -66,6 +66,9 @@ pub(super) fn decision_view<L: Layout>(
     let item = resolving.map(|e| stack_item(t, obs, e));
     // What asks, by name: the ability resolving, or the spell.
     let asker = match (&item, resolving) {
+        _ if d.prompt.purpose == Purpose::EnterAsCopy => {
+            d.about.sole().and_then(|slot| name(t, obs, slot))
+        }
         (Some(StackItem::Ability { name, .. }), _) => Some(name.as_str()),
         (Some(StackItem::Spell { .. }), Some(e)) => e.object().and_then(|r| name(t, obs, r.slot)),
         _ => None,
@@ -326,8 +329,8 @@ fn decision_source<L: Layout>(
     slot.map(|slot| ObjectId(slot.num()))
 }
 
-/// The target spec of a variable-target or damage-division prompt on the stack entry being cast.
-fn divided_spec<L: Layout>(
+/// The current target spec of the spell or ability being announced.
+fn pending_target_spec<L: Layout>(
     t: &GameTable,
     obs: Observation<'_, L>,
 ) -> Option<(beryl_card::TargetSpec, beryl_card::Words)> {
@@ -389,7 +392,7 @@ fn decision_what<L: Layout>(
         );
     }
     if d.prompt.purpose == Purpose::DivideDamage {
-        return divided_spec(t, obs).map(|(spec, words)| {
+        return pending_target_spec(t, obs).map(|(spec, words)| {
             render_divided_recipients(
                 spec,
                 u8::try_from(d.prompt.count).unwrap_or(u8::MAX),
@@ -398,8 +401,13 @@ fn decision_what<L: Layout>(
             )
         });
     }
+    if d.prompt.purpose == Purpose::Target && d.prompt.part == Part::Pick && d.prompt.most == 1 {
+        return pending_target_spec(t, obs)
+            .filter(|(spec, _)| spec.kind == TargetKind::Permanent)
+            .and_then(|(spec, words)| beryl_card::render::render_target_subject(spec, &words));
+    }
     if d.prompt.purpose == Purpose::Target && d.prompt.most > 1 {
-        return divided_spec(t, obs).map(|(spec, words)| {
+        return pending_target_spec(t, obs).map(|(spec, words)| {
             render_divided_recipients(
                 spec,
                 u8::try_from(d.prompt.most).unwrap_or(u8::MAX),

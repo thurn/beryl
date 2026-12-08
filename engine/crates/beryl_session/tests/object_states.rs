@@ -201,6 +201,34 @@ fn a_copy_says_what_card_it_really_is() {
     }
 }
 
+#[test]
+fn both_seats_see_the_subtype_and_flying_a_copy_gained() {
+    use beryl_session::protocol::Keyword;
+
+    const COPY: Scenario = Scenario::new("Mockingbird copies Mother of Runes")
+        .battlefield(P0, &[names::ISLAND])
+        .battlefield(P1, &[names::MOTHER_OF_RUNES])
+        .hand(P0, &[names::MOCKINGBIRD])
+        .actions(&[
+            ME.casts(names::MOCKINGBIRD),
+            Resolve,
+            ME.picks_up_to(names::MOTHER_OF_RUNES),
+        ]);
+    let views = common::views(&COPY, |_, _, _| {});
+    let after = views.last().expect("a view after the copy choice");
+    for view in after {
+        let copy = named(view, names::MOTHER_OF_RUNES)
+            .into_iter()
+            .find(|object| object.really.as_deref() == Some(names::MOCKINGBIRD))
+            .expect("Mockingbird entered as a copy");
+        assert_eq!(
+            copy.type_line.as_deref(),
+            Some("Creature — Human Cleric Bird")
+        );
+        assert!(copy.keywords.contains(&Keyword::Flying));
+    }
+}
+
 /// Gemrazer mutating over a creature Abhorrent Oculus manifested makes a face-up Gemrazer that
 /// both seats see, while the card under it stays face down: its controller's view names it, and
 /// the opponent's draws it face down with no name ([CR 731.2e]): "If a merged permanent contains face-up

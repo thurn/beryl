@@ -17,8 +17,8 @@ use beryl_card::render::{
     render_casting_option, render_chosen_modes, render_face_read, render_mode,
 };
 use beryl_card_store::STORE;
-use beryl_engine::card::{Amount, CastingOption, FaceAbility, FaceIx, Players, Words};
-use beryl_engine::state::{CastStep, Count, Pending, StackEntry};
+use beryl_engine::card::{Amount, CastingOption, FaceAbility, FaceIx, Players, Subtype, Words};
+use beryl_engine::state::{CastStep, Count, Flag, Pending, StackEntry};
 use beryl_engine::{CardId, GameTable, Layout, Observation, UnsignedNumber as _, Zone};
 use beryl_protocol::protocol::{is_activated_ability_paragraph, is_triggered_ability_paragraph};
 
@@ -207,11 +207,35 @@ pub(super) fn object_rules<L: Layout>(
     slot: L::Slot,
 ) -> (Option<String>, Option<String>) {
     let object = obs.object(slot);
+    let words = obs.words_of(slot);
     let changed = obs
         .card(slot)
-        .and_then(|card| changed(t, card, object.face(), &obs.words_of(slot)));
-    let (mut text, type_line) =
+        .and_then(|card| changed(t, card, object.face(), &words));
+    let (mut text, mut type_line) =
         changed.map_or((None, None), |(text, line)| (Some(text), Some(line)));
+    if object.flags().has(Flag::Copy)
+        && object.face() != FaceIx::DOWN
+        && let Some(card) = obs.card(slot)
+    {
+        let copy = obs.shown().copiable(slot);
+        let printed = if words.is_none() {
+            copy.subtypes(t)
+        } else {
+            t.subtypes().of(copy.face(t).subtypes.read(&words))
+        };
+        let subtypes = copy.with_excepted_subtypes(t, printed);
+        if subtypes != printed {
+            let added: Vec<_> = subtypes
+                .iter(t.subtypes())
+                .filter(|&subtype| !printed.contains(t.subtypes(), subtype))
+                .map(Subtype::name)
+                .collect();
+            let line = type_line
+                .get_or_insert_with(|| printed_type_line(t.def(card).face_name(object.face())));
+            line.push_str(if line.contains(" — ") { " " } else { " — " });
+            line.push_str(&added.join(" "));
+        }
+    }
     if object.zone() == beryl_engine::Zone::Stack
         && t.can(beryl_engine::table::Capability::ModalSpells)
         && let Some(modes) = chosen_modes(t, obs, slot)
@@ -309,27 +333,34 @@ fn changed(
     }
     let def = t.def(card);
     let text = render_face_read(def, face, words);
-    let printed = STORE
-        .card(def.face_name(face))
-        .into_iter()
-        .chain(STORE.tokens(def.face_name(face)))
-        .flat_map(|record| record.faces)
-        .find(|f| f.name == def.face_name(face))
-        .map_or_else(String::new, |f| f.type_line);
-    let types = printed.split(" — ").next().unwrap_or_default().to_owned();
-    let subtypes: Vec<&str> = def
-        .face(face)
-        .subtypes
-        .read(words)
-        .iter()
-        .map(beryl_engine::card::Subtype::name)
-        .collect();
-    let line = if subtypes.is_empty() {
-        types
+    let line = type_line_with_subtypes(
+        def.face_name(face),
+        def.face(face).subtypes.read(words).iter(),
+    );
+    Some((text, line))
+}
+
+/// The face's printed types and the subtypes the copy or text change gives it.
+fn type_line_with_subtypes(name: &str, subtypes: impl Iterator<Item = Subtype>) -> String {
+    let printed = printed_type_line(name);
+    let types = printed.split(" — ").next().unwrap_or_default();
+    let subtypes = subtypes.map(Subtype::name).collect::<Vec<_>>();
+    if subtypes.is_empty() {
+        types.to_owned()
     } else {
         format!("{types} — {}", subtypes.join(" "))
-    };
-    Some((text, line))
+    }
+}
+
+/// The type line of a face as printed in the card store.
+fn printed_type_line(name: &str) -> String {
+    STORE
+        .card(name)
+        .into_iter()
+        .chain(STORE.tokens(name))
+        .flat_map(|record| record.faces)
+        .find(|f| f.name == name)
+        .map_or_else(String::new, |f| f.type_line)
 }
 
 /// The printed rules text of the card face, token or emblem named `name` in the card store.

@@ -101,7 +101,7 @@ prompt-unless-pays-life =
     .bottom = Put on Bottom
 
 # Arena: 0VsYGs88NXA 55:32.0, 3sEoP_s4DQE 25:01.0 ("Select a value for X.", its button "Pay" over
-# the value).
+# the value). Mockingbird: _IBqPx0gcag 20:07.0.
 prompt-x =
     .title = Select a value for X.
     .confirm = Pay

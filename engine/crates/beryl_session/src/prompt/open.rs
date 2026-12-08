@@ -2,7 +2,9 @@
 //! carries ([`Prompt`]) by public slot and relative to the viewer, worded by the table.
 
 use beryl_engine::card::{ManaCost, ModeIx, ModePicks, Part, Place, Prompt, Purpose};
-use beryl_engine::{Choice, Decision, GameTable, Layout, Observation, Opt, Seat, Zone};
+use beryl_engine::{
+    Choice, Decision, DecisionKind, GameTable, Layout, Observation, Opt, Seat, Zone,
+};
 use beryl_messages::Msg;
 use beryl_protocol::prompt::{ModeOption, ModeSelection};
 
@@ -41,6 +43,7 @@ pub(crate) fn prompt_view<L: Layout>(
     let holes = Holes {
         count: d.prompt.count,
         most: d.prompt.most,
+        optional: d.kind == DecisionKind::ChooseUpTo,
         cost: cost.as_deref(),
         source: asker,
         what,

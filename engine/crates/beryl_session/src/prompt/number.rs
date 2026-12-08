@@ -170,7 +170,7 @@ impl Number {
         // Cost", whose symbols say it, as Arena's "Done" there has no caption.
         view.buttons = vec![PromptButton {
             id: ButtonId::Confirm,
-            label: if self.purpose == Purpose::Replicate {
+            label: if self.purpose == Purpose::Replicate && value.n != 0 {
                 Msg::prompt_replicate_confirm(i64::try_from(value.n).unwrap_or(i64::MAX))
             } else {
                 self.confirm.clone()

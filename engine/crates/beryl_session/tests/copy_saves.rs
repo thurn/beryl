@@ -82,7 +82,7 @@ fn played(seed: u64, answers: usize) -> (Game, PlayerView, Shown) {
         if cast_this_turn.0 != view.turn.number {
             cast_this_turn = (view.turn.number, 0);
         }
-        let index = if decision.prompt.purpose == Purpose::Choose
+        let index = if decision.prompt.purpose == Purpose::EnterAsCopy
             && labels.iter().any(|l| l.contains("Grizzly Bears"))
         {
             shown.images += 1;

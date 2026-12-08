@@ -453,6 +453,8 @@ purposes! {
     Replicate = "replicate" => Number,
     /// The dungeon a player enters on a generic venture.
     Dungeon = "dungeon" => Mode,
+    /// The permanent to copy as an object enters the battlefield.
+    EnterAsCopy = "enter-as-copy" => Pick,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

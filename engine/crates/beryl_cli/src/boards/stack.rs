@@ -9,7 +9,7 @@ use beryl_card_names::names::{
     SPHINX_OF_FALSE_CONCLUSIONS, STAFF_OF_THE_STORYTELLER, STIFLE, STOCK_UP, SUBTLETY, SWAMP,
     SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA, TEFERI_TIME_RAVELER, TENDRILS_OF_AGONY,
     THE_WANDERING_EMPEROR, THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER,
-    TORMODS_CRYPT, TRINKET_MAGE, TUNDRA,
+    TORMODS_CRYPT, TRINKET_MAGE, TUNDRA, UNDERGROUND_SEA,
 };
 use beryl_engine::{DecisionKind, TurnStep};
 use beryl_scenario::{Action, P0, P1, Permanent, Pick, Scenario};
@@ -446,6 +446,12 @@ pub(super) const STACK: &[Scenario] = &[
         .hand(P0, &[REPRIEVE])
         .library(P0, LANDS)
         .permanents(P1, &[ISLAND_, PLAINS_])
+        .library(P1, LANDS),
+    Scenario::new("mana-options-underground-sea")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .battlefield(P0, &[UNDERGROUND_SEA])
+        .hand(P0, &[ISLAND])
+        .library(P0, LANDS)
         .library(P1, LANDS),
     Scenario::new("mana-wheel-sacrifice")
         .at(3, P0, TurnStep::PrecombatMain)

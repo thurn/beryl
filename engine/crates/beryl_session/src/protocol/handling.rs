@@ -11,7 +11,11 @@ use super::{CardHandling, side};
 /// offers. The cards shown share an owner and a zone, so the first in candidate order says
 /// whose they are and where they lie.
 pub(crate) fn shown<L: Layout>(d: &Decision<L>) -> Option<L::Slot> {
-    let about = d.about.min(|slot| slot);
+    // For a copy choice, the object set names the entering card. The choices are
+    // the permanents already on the battlefield.
+    let about = (d.prompt.purpose != Purpose::EnterAsCopy)
+        .then(|| d.about.min(|slot| slot))
+        .flatten();
     about.or_else(|| match &d.candidates {
         Candidates::Objects(_) => d.object_candidates().next(),
         Candidates::Options(opts) => opts.iter().find_map(|&o| match o {

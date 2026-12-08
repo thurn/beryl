@@ -138,6 +138,21 @@
       "do": ["hover card \"Stormchaser's Talent\"", "step 350ms"],
       "shows": "text \"Level 3\""
     },
+    "Choosing what an entering permanent copies": {
+      "recording": "mockingbird/copies-a-one-mana-creature-for-x-0-0",
+      "at": "prompt:1",
+      "shows": "text \"(Mockingbird) Select object to copy.\""
+    },
+    "A library search that may find one card": {
+      "recording": "verdant-catacombs/costs-one-life-and-finds-a-swamp-0",
+      "at": "prompt:1",
+      "shows": "text \"Choose Up To One\""
+    },
+    "Targeting a permanent": {
+      "recording": "karakas/can-return-only-the-legendary-creature-0",
+      "at": "prompt:1",
+      "shows": "text \"Target a legendary creature.\""
+    },
     "Choosing how to cast": {
       "recording": "ways-impending",
       "at": "end",

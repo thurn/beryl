@@ -498,8 +498,8 @@ pub struct ObjectView {
     /// ([CR 614.12a](https://yawgatog.com/resources/magic-rules/#R61412a)).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chosen: Option<String>,
-    /// The rules text and type line as a text-changing effect changed them (CR 612.1), in
-    /// place of its card's printed ones; none while they read as printed.
+    /// Rules text and type lines that differ from the printed face. A text change can
+    /// alter either (CR 612.1), and a copy exception can add a subtype (CR 707.9b).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

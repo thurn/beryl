@@ -38,6 +38,7 @@
 //!
 //! - `count` and `most`, the record's numbers, and the number's words ("two") that
 //!   `prompt-number-word` writes for `most`;
+//! - `optional`, whether the decision can end the pick without choosing anything;
 //! - `cost`, the record's mana cost as Oracle text writes it;
 //! - `source`, the name of the spell or ability that asks;
 //! - `what`, one card the filter of the spell or ability that asks describes, with its

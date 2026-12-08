@@ -92,8 +92,12 @@ fn a_search_lays_out_what_it_finds_and_may_find_nothing() {
     let crypts = mine(&play, MANA_CRYPT, ZoneName::Library);
     let converter = mine(&play, CURRENCY_CONVERTER, ZoneName::Library)[0];
     let (first, second) = (crypts[0], crypts[1]);
+    assert_eq!(
+        crate::common::english(&play.decision().prompt.subtitle),
+        "(Trinket Mage) Search for an artifact card with mana value 1 or less."
+    );
     let open = format!(
-        "pick search: Search for an artifact card with mana value 1 or less.\n\
+        "pick search: Choose Up To One\n\
          tray #{converter} #{first} #{second}\n\
          picked 0 of 0..1\n\
          eligible {}\n\
@@ -107,7 +111,7 @@ fn a_search_lays_out_what_it_finds_and_may_find_nothing() {
     assert_eq!(
         play.on(second).unwrap(),
         format!(
-            "pick search: Search for an artifact card with mana value 1 or less.\n\
+            "pick search: Choose Up To One\n\
              tray #{converter} #{first} #{second}\n\
              picked 1 of 0..1: #{second}\n\
              eligible {}\n\
@@ -120,7 +124,7 @@ fn a_search_lays_out_what_it_finds_and_may_find_nothing() {
     assert_eq!(
         play.on(converter).unwrap(),
         format!(
-            "pick search: Search for an artifact card with mana value 1 or less.\n\
+            "pick search: Choose Up To One\n\
              tray #{converter} #{first} #{second}\n\
              picked 1 of 0..1: #{converter}\n\
              eligible {}\n\
@@ -156,7 +160,7 @@ fn a_search_lays_out_what_it_finds_and_may_find_nothing() {
     assert_eq!(
         one.prompt(),
         format!(
-            "pick search: Search for an artifact card with mana value 1 or less.\n\
+            "pick search: Choose Up To One\n\
              tray #{crypt}\n\
              picked 1 of 0..1: #{crypt}\n\
              selected #{crypt}\n\

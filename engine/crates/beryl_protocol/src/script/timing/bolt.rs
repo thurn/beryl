@@ -7,7 +7,8 @@
 //! which the clients draw the bolt between.
 
 use super::conventions::Conventions;
-use super::{Phase, StepTiming, effects_in};
+use super::effects::effects_in;
+use super::{Phase, StepTiming};
 use crate::protocol::{StackItem, Why, ZoneName};
 use crate::script::{Act, Step, Subject, Table, Verb};
 
