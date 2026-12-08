@@ -1714,6 +1714,7 @@ public final class BerylForgeHarness {
     /** The AI's controller, with the script's answers where it has them. */
     static final class ScriptedController extends PlayerControllerAi {
         private static final Set<String> YES_NO = Set.of("YesNo");
+        private static final Set<String> KEEP_BY_TYPE = Set.of("KeepByType");
         private static final Set<String> TAKE_BY_TYPE = Set.of("TakeByType");
         private static final Set<String> DAMAGE_DIVISION = Set.of("DamageDivision");
         /** The colors by Beryl's number for each, as Forge names them in lower case. */
@@ -2408,6 +2409,10 @@ public final class BerylForgeHarness {
             if (options.size() == 1 && !isOptional && !copying) {
                 return options.get(0);
             }
+            T kept = chooseKeepByType(List.copyOf(options), title);
+            if (kept != null) {
+                return kept;
+            }
             List<T> picked = pickMany(List.copyOf(options), isOptional || copying ? 0 : 1, 1, "choose " + title);
             if (picked == null) {
                 return super.chooseSingleEntityForEffect(options, delayedReveal, sa, title, isOptional, targetedPlayer, params);
@@ -2417,6 +2422,12 @@ public final class BerylForgeHarness {
 
         @Override
         public <T extends GameEntity> List<T> chooseEntitiesForEffect(FCollectionView<T> options, int min, int max, DelayedReveal delayedReveal, SpellAbility sa, String title, Player relatedPlayer, Map<String, Object> params) {
+            if (max == 1) {
+                T kept = chooseKeepByType(List.copyOf(options), title);
+                if (kept != null) {
+                    return List.of(kept);
+                }
+            }
             List<T> picked = pickMany(List.copyOf(options), min, max, "choose " + title);
             return picked != null ? picked : super.chooseEntitiesForEffect(options, min, max, delayedReveal, sa, title, relatedPlayer, params);
         }
@@ -2431,8 +2442,42 @@ public final class BerylForgeHarness {
                     return picked;
                 }
             }
+            if (max == 1) {
+                Card kept = chooseKeepByType(List.copyOf(options), title);
+                if (kept != null) {
+                    return new CardCollection(List.of(kept));
+                }
+            }
             List<Card> picked = pickMany(List.copyOf(options), isOptional ? 0 : min, max, "choose " + title);
             return picked != null ? new CardCollection(picked) : super.chooseCardsForEffect(options, sa, title, min, max, isOptional, params);
+        }
+
+        /** Replays one category's choice from the battlefield on resolution. */
+        private <T extends GameEntity> T chooseKeepByType(List<T> options, String title) {
+            if (options.size() < 2
+                    || !run.isAnswer(run.peekPastAsserts(), player, KEEP_BY_TYPE)
+                    || !options.stream().allMatch(o -> o instanceof Card c && c.isInZone(ZoneType.Battlefield))) {
+                return null;
+            }
+            JsonObject step = run.peekPastAsserts();
+            Set<String> category = new HashSet<>();
+            if (step.has("category")) {
+                for (JsonElement type : step.getAsJsonArray("category")) {
+                    category.add(type.getAsString());
+                }
+            }
+            if (!category.isEmpty() && !options.stream().allMatch(o ->
+                    ((Card) o).getType().getCoreTypes().stream().anyMatch(t -> category.contains(t.name().toUpperCase(Locale.ROOT))))) {
+                return null;
+            }
+            JsonObject pick = run.take(player, KEEP_BY_TYPE, "keep " + title);
+            if (pick == null) {
+                return null;
+            }
+            @SuppressWarnings("unchecked")
+            T kept = (T) run.resolvePick(pick, options);
+            lastPicks.add(kept);
+            return kept;
         }
 
         /**

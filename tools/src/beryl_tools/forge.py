@@ -35,6 +35,7 @@ from .card_facts import (
     Cards,
     ESCAPE,
     FACE_DOWN,
+    KEEP_BY_TYPE,
     Unsupported,
     SYMBOLS,
     cast_assertion_card,
@@ -398,6 +399,8 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
         elif purpose == "take-by-type":
             # Forge asks once per type, so these picks need their own queue.
             answer_kind = "TakeByType"
+        elif purpose == KEEP_BY_TYPE:
+            answer_kind = "KeepByType"
         elif purpose == "divide-damage":
             answer_kind = "DivideDamage"
         return {
@@ -655,6 +658,8 @@ def export(
                     and "take_by_type_limit" in position
                 ):
                     converted["limit"] = position["take_by_type_limit"]
+                if converted is not None and converted.get("kind") == "KeepByType":
+                    converted["category"] = position.get("keep_by_type_category", [])
                 if converted is not None and (
                     converted["op"] in ("cast", "activate")
                     or converted.get("kind") == "CastOffer"

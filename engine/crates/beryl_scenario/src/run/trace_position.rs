@@ -131,6 +131,7 @@ impl<L: Layout> Runner<L> {
                 .filter(|p| p.purpose == Purpose::TakeByType)
                 .map(|p| u8::try_from(p.most).unwrap_or(u8::MAX)),
             hand_picks_remaining: prompt.and_then(answer::hand_picks_remaining),
+            keep_by_type_category: answer::kept_category(prompt),
             surveil_look,
             mode_max: prompt
                 .filter(|p| p.purpose == Purpose::Modes)

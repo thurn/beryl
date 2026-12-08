@@ -82,6 +82,7 @@ impl Ctx {
             self.group,
         );
         self.begin(reflexive.targets(), reflexive.trigger());
+        let lead = self.trigger_condition(format!("when {lead}"), reflexive);
         let mut clauses = self.body(reflexive.body());
         (
             self.targets,
@@ -91,8 +92,8 @@ impl Ctx {
             self.group,
         ) = saved;
         match clauses.first_mut() {
-            Some(first) => *first = format!("when {lead}, {}", super::words::uncapitalized(first)),
-            None => clauses.push(format!("when {lead}")),
+            Some(first) => *first = format!("{lead}, {}", super::words::uncapitalized(first)),
+            None => clauses.push(lead),
         }
         clauses
     }

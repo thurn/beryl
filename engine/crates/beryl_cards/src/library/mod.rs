@@ -83,6 +83,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         actions::fateseal::SCENARIOS,
     ),
     (
+        "actions::sacrifice",
+        names::CATACLYSM,
+        actions::sacrifice::KEEP_BY_TYPE,
+    ),
+    (
         "actions::search",
         names::TRINKET_MAGE,
         actions::search::FIND_AND_REVEAL,

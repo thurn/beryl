@@ -266,6 +266,20 @@ fn pick_about<L: Layout>(
         "{prompt:?} is not answered with an object"
     );
     let candidates = crate::engine::collapse(game.state, candidates);
+    pick_prepared(game, resolution, player, candidates, prompt, about)
+}
+
+/// Picks from candidates the caller already collapsed into equivalent choices. Two otherwise
+/// identical permanents can have different outcomes when one was already chosen to keep.
+#[inline]
+pub(crate) fn pick_prepared<L: Layout>(
+    game: &mut Game<'_, L>,
+    resolution: &mut Resolution<'_, L>,
+    player: Seat,
+    candidates: Bitboard<L::Slot>,
+    prompt: Prompt,
+    about: Bitboard<L::Slot>,
+) -> Result<L::Slot, Stop> {
     let d = Decision::objects(player, DecisionKind::ChooseObject, candidates, prompt).about(about);
     let c = resolution.answer(game, &d)?;
     let chosen = d.candidates.object(c).expect("an answer among the objects");

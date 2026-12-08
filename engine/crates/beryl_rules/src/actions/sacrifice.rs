@@ -7,6 +7,7 @@ use beryl_kernel::reference::{Permanent, Permanents};
 
 use crate::bitboard::Bitboard;
 use crate::card::Stop;
+use crate::continuous::layers;
 use crate::fixed::Full;
 use crate::game::Game;
 use crate::interpret::{Outcome, Run, choices};
@@ -166,4 +167,65 @@ fn choose_by_type<L: Layout>(
         chosen.insert(picked);
     }
     Ok(chosen)
+}
+
+/// Each player chooses in turn order, then sacrifices everything else in their pool
+/// simultaneously (see [CR 101.4]): "the active player ... makes any choices required,
+/// then the next player in turn order ... Then the actions happen simultaneously."
+/// One permanent can qualify for several categories (see [CR 205.2b]): "Such objects satisfy
+/// the criteria for any effect that applies to any of their card types."
+/// As for any sacrifice (CR 701.21a), "A player can't sacrifice something that isn't a
+/// permanent, or something that's a permanent they don't control."
+///
+/// [CR 101.4]: https://yawgatog.com/resources/magic-rules/#R1014
+/// [CR 205.2b]: https://yawgatog.com/resources/magic-rules/#R2052b
+#[cold]
+#[inline(never)]
+pub(crate) fn keep_by_type_instruction<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    players: Players,
+    among: Filter,
+    types: &[Types],
+) -> Result<Outcome<L>, Stop> {
+    let game = run.game();
+    layers::refresh(game.state, game.table, game.sink)?;
+    let mut to_sacrifice = Bitboard::EMPTY;
+    for player in run.in_turn_order(players) {
+        let ours = run
+            .state()
+            .in_zone(Zone::Battlefield)
+            .filter(|slot| run.state().controller(slot) == player);
+        let mut pool = run.scene().passing(ours, among);
+        let (game, resolution) = run.resolving();
+        let mut keep = Bitboard::EMPTY;
+        for &category in types {
+            let candidates =
+                pool.filter(|slot| game.state.types(game.table, slot).intersects(category));
+            if !candidates.is_empty() {
+                let prompt = Prompt::new(Purpose::KeepByType).count(category.0).most(1);
+                let offered = crate::engine::collapse(game.state, candidates & keep)
+                    | crate::engine::collapse(game.state, candidates & !keep);
+                let kept = choices::pick_prepared(
+                    game,
+                    resolution,
+                    player,
+                    offered,
+                    prompt,
+                    Bitboard::EMPTY,
+                )?;
+                // Picking one token out of a stack can allocate a slot for it.
+                pool.insert(kept);
+                keep.insert(kept);
+            }
+        }
+        to_sacrifice |= pool & !keep;
+    }
+    let permanents = run.state().permanents_in(to_sacrifice);
+    if permanents.is_empty() {
+        return Ok(Outcome::NOTHING);
+    }
+    run.remember(to_sacrifice)?;
+    let found = run.with_piles(to_sacrifice);
+    sacrifice_all(run.game(), permanents)?;
+    Ok(run.left_the_battlefield(found))
 }

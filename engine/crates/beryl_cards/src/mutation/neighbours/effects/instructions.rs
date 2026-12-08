@@ -157,7 +157,9 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                 add(Kind::EffectObjects, name, changed);
             }
         }
-        Effect::SacrificeChosen { .. } => sacrifice::neighbours(*effect, &mut add),
+        Effect::SacrificeChosen { .. } | Effect::KeepByTypeSacrificeRest { .. } => {
+            sacrifice::neighbours(*effect, &mut add);
+        }
         Effect::ChooseAtRandom(among) => {
             for (name, among) in objects(among) {
                 add(Kind::EffectObjects, name, Effect::ChooseAtRandom(among));

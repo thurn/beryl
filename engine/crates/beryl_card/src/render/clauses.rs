@@ -147,6 +147,7 @@ impl Ctx {
         condition: Condition,
         then: &Effect,
         otherwise: Option<&Effect>,
+        previous: Option<&Effect>,
     ) -> Vec<String> {
         if otherwise.is_none()
             && let Condition::Not(inner @ Condition::AttackedThisTurn(_)) = condition
@@ -187,7 +188,7 @@ impl Ctx {
         // who acts: "If a card with the chosen name was milled this way, you draw two cards."
         let state_you = self.other_subject && matches!(condition, Condition::HasChosenName(_));
         let trailing = otherwise.is_none() && matches!(condition, Condition::CastSpellOfColor(..));
-        let condition = self.condition(condition);
+        let condition = self.condition_after(condition, previous);
         let saved = std::mem::replace(&mut self.state_you, state_you);
         let mut clauses = self.effect(then);
         if did
@@ -365,6 +366,14 @@ impl Ctx {
                         ..
                     },
                 ) => self.delay(*ability, Some(*count != Amount::Fixed(1))),
+                (
+                    _,
+                    Effect::If {
+                        condition,
+                        then,
+                        otherwise,
+                    },
+                ) => self.conditional(*condition, then, *otherwise, previous),
                 _ => self.effect(effect),
             };
             self.continued = false;
@@ -663,6 +672,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         Effect::If { then, .. } => subject_of(then),
         Effect::Repeat { body, .. } => subject_of(body),
         Effect::SearchZones { searcher, .. } => Some(searcher),
+        Effect::KeepByTypeSacrificeRest { players, .. } => Some(players),
         Effect::Choose { player, .. }
         | Effect::ChooseCards { player, .. }
         | Effect::SacrificeChosen { player, .. }

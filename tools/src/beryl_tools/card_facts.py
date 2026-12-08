@@ -23,6 +23,9 @@ Json = dict[str, object]
 # The instructions whose choices of cards XMage takes from the target queue, where Beryl asks
 # them as choices: a library search, and the cards put back on a library.
 CHOICES_AS_TARGETS = ("Search", "PutBack", "Fateseal")
+
+# Separate from sacrifice picks: the answer is a permanent that stays on the battlefield.
+KEEP_BY_TYPE = "keep-by-type"
 _SPELL_TARGET_KINDS = ("Spell", "SpellOrPermanent", "SpellOrTriggeredAbility")
 
 # How many words of an ability's effect follow its cost in the text that names it: enough to
@@ -570,6 +573,18 @@ class Cards:
         return any(
             i["kind"] in CHOICES_AS_TARGETS for i in self.instructions(card)
         ) or any(not i.get("optional") for i in self.hand_exile_choices(card))
+
+    def keep_by_type_as_targets(self, source: str) -> bool:
+        """XMage's multi-category keep for all players uses chooseTarget.
+
+        One-category effects and effects that only ask opponents use choose.
+        """
+        return any(
+            instruction["kind"] == "KeepByTypeSacrificeRest"
+            and instruction.get("player") == "EachPlayer"
+            and cast(int, instruction.get("keep_categories", 0)) > 1
+            for instruction in self.instructions(source)
+        )
 
     def chooses_exiled_card_with_counter(self, card: str) -> bool:
         """Whether an ability chooses a card whose exile counter makes it eligible."""

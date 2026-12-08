@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import TYPE_CHECKING, cast
 
-from .card_facts import Json, Unsupported, printed_mode
+from .card_facts import KEEP_BY_TYPE, Json, Unsupported, printed_mode
 from .trigger_facts import (
     first_trigger_text,
     is_batched_trigger,
@@ -21,6 +21,7 @@ from .xmage_java import (
     creature_type,
     dungeon_choice,
     java_string,
+    keep_by_type_choice,
     offered_cast_choices,
     return_cost_choice,
     trigger_order_choice,
@@ -367,6 +368,14 @@ def queue_answer(
         and exporter.cards.unless_sacrifices(resolving)
     ):
         exporter.emit(f"setChoice({who}, {java_string(p.object_name(card))});")
+    elif action.get("purpose", p.purpose) == KEEP_BY_TYPE and card is not None:
+        exporter.emit(
+            keep_by_type_choice(
+                who,
+                p.object_name(card),
+                targets=exporter.cards.keep_by_type_as_targets(source or ""),
+            )
+        )
     elif (kind in CHOICE_KINDS or bending) and card is not None:
         name = java_string(p.object_name(card))
         purpose = action.get("purpose", p.purpose)

@@ -1011,6 +1011,41 @@
       ]
     }
   ],
+  "Cataclysm": [
+    {
+      "published_at": "2004-10-04",
+      "hash": "6713bbb66f41",
+      "scenario": [
+        "An artifact creature can fill either or both Cataclysm choices"
+      ]
+    },
+    {
+      "published_at": "2004-10-04",
+      "hash": "ad432efc9db2",
+      "scenario": [
+        "An artifact creature can fill either or both Cataclysm choices"
+      ]
+    },
+    {
+      "published_at": "2004-10-04",
+      "hash": "fef4a77de226",
+      "covered": "Effect::KeepByTypeSacrificeRest"
+    },
+    {
+      "published_at": "2004-10-04",
+      "hash": "1cf129b83b9a",
+      "scenario": [
+        "Both players choose which creature survives Cataclysm"
+      ]
+    },
+    {
+      "published_at": "2014-02-01",
+      "hash": "f2bdff80f8e8",
+      "scenario": [
+        "Both players choose which creature survives Cataclysm"
+      ]
+    }
+  ],
   "Cavern of Souls": [
     {
       "published_at": "2018-12-07",

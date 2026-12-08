@@ -3,7 +3,7 @@
 use beryl_card::Effect;
 
 use super::super::super::Kind;
-use super::super::super::operands::{player_count, players};
+use super::super::super::operands::{chooser, player_count, players};
 
 pub(super) fn neighbours(effect: Effect, add: &mut impl FnMut(Kind, String, Effect)) {
     if let Effect::SacrificeChosen {
@@ -26,6 +26,24 @@ pub(super) fn neighbours(effect: Effect, add: &mut impl FnMut(Kind, String, Effe
             for (name, player) in players(player) {
                 add(Kind::EffectPlayers, name, build(player, count));
             }
+        }
+    }
+    if let Effect::KeepByTypeSacrificeRest {
+        players,
+        among,
+        types,
+    } = effect
+    {
+        for (name, players) in chooser(players) {
+            add(
+                Kind::EffectPlayers,
+                name,
+                Effect::KeepByTypeSacrificeRest {
+                    players,
+                    among,
+                    types,
+                },
+            );
         }
     }
 }

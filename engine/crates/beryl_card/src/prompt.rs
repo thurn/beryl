@@ -455,6 +455,9 @@ purposes! {
     Dungeon = "dungeon" => Mode,
     /// The permanent to copy as an object enters the battlefield.
     EnterAsCopy = "enter-as-copy" => Pick,
+    /// One permanent to keep before sacrificing the rest. [`Prompt::count`] contains
+    /// the bit set of types eligible for this category, and [`Prompt::most`] is one.
+    KeepByType = "keep-by-type" => Pick,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

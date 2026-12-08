@@ -164,22 +164,25 @@ pub(crate) fn reflexive<L: Layout>(
     condition: Option<Condition>,
     ability: AbilityIx,
 ) -> Result<Outcome<L>, Full> {
-    if condition.is_some() {
-        // The condition reads the layers, which the instructions before (an exile out of a
+    let (game, resolution) = run.resolving();
+    let of = source(resolution, ability);
+    if condition.is_some() || trigger::ability(game.table, &of).condition().is_some() {
+        // The conditions read the layers, which the instructions before (an exile out of a
         // graveyard that a permanent reads, say) may have made stale, so they are brought up
         // to date first, as `Run::remember` does before it reads a controller.
-        let game = run.resolving().0;
         layers::refresh(game.state, game.table, game.sink)?;
     }
     if condition.map_or(Ok(true), |condition| run.scene().try_holds(&condition))? {
-        let (game, resolution) = run.resolving();
+        let game = run.game();
         let reflexive = PendingTrigger {
-            of: source(resolution, ability),
+            of,
             info: TriggerInfo::default(),
             words: None,
             batch: Default::default(),
         };
-        game.state.queue_trigger(reflexive)?;
+        // See CR 603.4: "The ability triggers only if it is; otherwise it does nothing."
+        // The intervening condition belongs to the reflexive ability itself.
+        trigger::enqueue(game.state, game.table, reflexive)?;
     }
     Ok(Outcome::NOTHING)
 }

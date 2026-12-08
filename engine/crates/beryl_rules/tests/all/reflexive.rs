@@ -177,3 +177,102 @@ fn it_renders_as_a_sentence_of_the_ability_that_makes_it() {
         "{text}"
     );
 }
+
+const OTHER_RED: Condition = Condition::Compare(
+    beryl_card::Amount::Count(&beryl_card::Objects::Other(
+        &beryl_card::effect::build::permanents(Filter::All(&[
+            Filter::Colors(beryl_card::Colors::RED),
+            Filter::Whose(&beryl_card::Players::You),
+        ])),
+    )),
+    beryl_card::Comparison::AtLeast,
+    beryl_card::Amount::Fixed(1),
+);
+
+static SIGNALER: CardDef = beryl_card::definition::card(
+    "Test Signaler",
+    &[Face::EMPTY
+        .types(Types::ARTIFACT)
+        .colors(beryl_card::Colors::RED)
+        .abilities(&[
+            Ability::activated(Cost::TAP)
+                .target(&TargetSpec::one(TargetKind::GraveyardCard, Filter::Any))
+                .effect(&sequence(&[exile(target()), reflexive(Condition::Did, 1)])),
+            Ability::triggered(&Trigger::REFLEXIVE)
+                .only_if(&OTHER_RED)
+                .effect(&beryl_card::effect::build::gain_life(
+                    beryl_card::Players::You,
+                    1,
+                )),
+        ])],
+);
+
+static FLARE: CardDef = beryl_card::definition::card(
+    "Test Flare",
+    &[Face::EMPTY
+        .types(Types::ARTIFACT)
+        .colors(beryl_card::Colors::RED)
+        .abilities(&[Ability::activated(Cost::NONE).effect(
+            &beryl_card::effect::build::sacrifice(beryl_card::Objects::This),
+        )])],
+);
+
+fn signal_game() -> (Game, Slot, Slot) {
+    static CARDS: CardTable = CardTable::new(&[&LAND, &BEAR, &SIGNALER, &FLARE]);
+    const DECK: &Decklist = &[
+        (30, LAND.name),
+        (1, BEAR.name),
+        (1, SIGNALER.name),
+        (1, FLARE.name),
+    ];
+    let mut game = Game::with(&CARDS, DECK, Profile::EXACT);
+    let signaler = game.give(game.me, SIGNALER.name, Zone::Battlefield);
+    let dead = game.give(game.them, BEAR.name, Zone::Graveyard);
+    (game, signaler, dead)
+}
+
+#[test]
+fn reflexive_intervening_if_must_hold_when_the_ability_triggers() {
+    let (mut game, signaler, dead) = signal_game();
+    exile_with(&mut game, signaler, dead);
+    assert_eq!(game.s.object(dead).zone(), Zone::Exile);
+    assert!(game.s.triggers().is_empty());
+    assert!(!reflexive_on_top(&game));
+    assert_eq!(game.s.player(game.me).life(), 20);
+}
+
+#[test]
+fn reflexive_intervening_if_is_checked_again_on_resolution() {
+    for sacrifice_in_response in [true, false] {
+        let (mut game, signaler, dead) = signal_game();
+        let flare = game.give(game.me, FLARE.name, Zone::Battlefield);
+        exile_with(&mut game, signaler, dead);
+        assert!(reflexive_on_top(&game));
+        if sacrifice_in_response {
+            game.pick(Opt::Activate {
+                slot: flare,
+                ability: ObjectAbility::own(0),
+            });
+            game.pass_both();
+            assert_eq!(game.s.object(flare).zone(), Zone::Graveyard);
+            assert!(reflexive_on_top(&game));
+        }
+        game.pass_both();
+        assert!(!reflexive_on_top(&game));
+        assert_eq!(
+            game.s.player(game.me).life(),
+            if sacrifice_in_response { 20 } else { 21 }
+        );
+    }
+}
+
+#[test]
+fn reflexive_intervening_if_renders_after_the_reflexive_event() {
+    let text = beryl_card::render::render(&SIGNALER);
+    assert!(
+        text.contains(
+            "When you do, if you control a red permanent other than this artifact, you gain 1 life."
+        ),
+        "{text}"
+    );
+}

@@ -80,6 +80,7 @@ mod hand_mana;
 mod hexproof_stun;
 mod identical_triggers;
 mod invariants;
+mod keep_by_type;
 mod land_plays;
 mod land_types;
 mod large_numbers;

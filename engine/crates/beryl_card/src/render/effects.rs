@@ -10,6 +10,8 @@
 
 use super::Ctx;
 use super::clauses::{prefix, subject_of, third_person};
+use super::filters::Kind;
+use super::words::{list, types as type_words, with_article};
 use crate::ability::Behavior;
 use crate::characteristics::Types;
 use crate::continuous::Duration;
@@ -31,7 +33,7 @@ impl Ctx {
                 condition,
                 then,
                 otherwise,
-            } => self.conditional(condition, then, otherwise),
+            } => self.conditional(condition, then, otherwise, None),
             Effect::May { player, effect } => self.may(player, effect),
             Effect::Unless {
                 effect,
@@ -177,6 +179,13 @@ impl Ctx {
                     format!("{chosen} of their choice")
                 }
             })],
+            Effect::KeepByTypeSacrificeRest {
+                players,
+                among,
+                types,
+            } => {
+                vec![self.keep_by_type(players, among, types)]
+            }
             Effect::ReturnToHand(objects) => self.return_to_hand(objects),
             Effect::PutIntoGraveyard(objects) => self.put_into_graveyard(objects),
             Effect::ReturnToBattlefield(objects) => {
@@ -637,6 +646,39 @@ impl Ctx {
             None => clauses.push(format!("unless {unless}")),
         }
         clauses
+    }
+
+    /// "Each opponent chooses an artifact and a creature from among the nonland permanents
+    /// they control, then sacrifices the rest."
+    fn keep_by_type(&mut self, players: Players, among: Filter, categories: &[Types]) -> String {
+        let choices = categories
+            .iter()
+            .map(|&category| with_article(&list(&type_words(category), "or")))
+            .collect::<Vec<_>>();
+        let choices = list(&choices, "and");
+        let choose = self.clause(players, ("choose", "chooses"), |ctx| {
+            let control = if players == Players::You {
+                "you control"
+            } else {
+                "they control"
+            };
+            let kind = Kind::Permanent;
+            let pool = ctx.noun(among, kind).plural(kind);
+            match (among, categories) {
+                (Filter::Any, [_]) => format!("{choices} {control}"),
+                (Filter::Types(pool_types), [category]) if pool_types == *category => {
+                    format!("{choices} {control}")
+                }
+                (Filter::Any, _) => format!("from among the {pool} {control} {choices}"),
+                _ => format!("{choices} from among the {pool} {control}"),
+            }
+        });
+        let sacrifice = if players == Players::You {
+            "sacrifice"
+        } else {
+            "sacrifices"
+        };
+        format!("{choose}, then {sacrifice} the rest")
     }
 
     /// "Choose a creature you control", which later instructions name as "it".

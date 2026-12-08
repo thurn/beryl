@@ -540,6 +540,7 @@ impl ChosenKind {
             | Purpose::Sacrifice
             | Purpose::PhyrexianCost
             | Purpose::Replicate
+            | Purpose::KeepByType
             | Purpose::TakeByType => None,
         }
     }

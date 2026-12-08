@@ -381,6 +381,7 @@ impl RolloutPolicy {
                         Purpose::ReturnToHandCost => p.return_cost(slot),
                         Purpose::ExileCost | Purpose::ExileOtherCost => -p.in_hand(slot),
                         _ if o.zone() == Zone::Hand && o.owner() == Some(p.me) => -p.in_hand(slot),
+                        // KeepByType offers permanents to keep, so use their full board value.
                         _ => p.value(slot),
                     }
                 }),

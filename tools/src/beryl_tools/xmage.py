@@ -34,7 +34,14 @@ from dataclasses import replace
 from typing import cast
 
 from . import xmage_answer
-from .card_facts import Cards, Json, Unsupported, as_their_own, payment_position
+from .card_facts import (
+    KEEP_BY_TYPE,
+    Cards,
+    Json,
+    Unsupported,
+    as_their_own,
+    payment_position,
+)
 from .xmage_payment import Payments
 from .xmage_trace import (
     Combat,
@@ -285,6 +292,11 @@ class Exporter:
             return
         if answer.get("enter_as_copy"):
             self.answer(answer, p, enter_as_copy=True)
+            return
+        if answer.get("purpose") == KEEP_BY_TYPE:
+            self.answer(
+                answer, p, cast("str | None", answer.get("keep_by_type_source"))
+            )
             return
         kind = answer["kind"]
         scrying = self.scry is not None and kind == "ChooseObject"

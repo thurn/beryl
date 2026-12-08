@@ -95,6 +95,20 @@ pub const fn sacrifice_one_of_each_type(player: Players, types: Types) -> Effect
     }
 }
 
+/// [`Effect::KeepByTypeSacrificeRest`]: each player keeps one permanent per category from
+/// among those accepted by the filter, then sacrifices the rest of the filtered permanents.
+pub const fn keep_by_type_sacrifice_rest(
+    players: Players,
+    among: Filter,
+    types: &'static [Types],
+) -> Effect {
+    Effect::KeepByTypeSacrificeRest {
+        players,
+        among,
+        types,
+    }
+}
+
 /// [`Effect::ReturnToHand`]: "return [objects] to their owners' hands".
 pub const fn return_to_hand(objects: Objects) -> Effect {
     Effect::ReturnToHand(objects)

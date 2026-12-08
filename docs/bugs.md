@@ -765,6 +765,14 @@ fixed in the same session. Newest first.
   one for each payment path the fuzz positions took; and `check_spell_payments`
   in `just fuzz`. Fixed in `b1da719bb`.
 
+- **A reflexive ability triggered when its intervening condition was false.**
+  The interpreter checked what the resolving ability did but queued the
+  reflexive trigger without checking the trigger's own condition. It now uses
+  the ordinary trigger queue's condition check after refreshing the layers. The
+  reflexive integration tests check that a false condition prevents the trigger
+  and that sacrificing the qualifying permanent in response stops the ability
+  from taking effect.
+
 - **A reflexive trigger's condition read stale layer results.** In a fuzz game
   with Painter's Servant on the battlefield, a creature-card exile out of a
   graveyard that a permanent reads made the layer results stale. The reflexive

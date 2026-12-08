@@ -5,22 +5,18 @@ use crate::continuous::{ChosenKind, Duration, Modification, RuleChange};
 use crate::cost::Cost;
 use crate::counter::CounterKind;
 use crate::definition::CardDef;
-use crate::filter::Filter;
 use crate::ids::{TurnPhase, Zone};
 use crate::index::{AbilityIx, ExceptIx};
 use crate::mana::{ManaColor, ManaCost, ManaSet};
-use crate::prompt::Prompt;
+use crate::{Filter, Prompt};
 
 use crate::effect::{
     Amount, CastFace, CastTerms, Condition, ExileMatch, Found, LibraryPosition, LibraryRest,
     Objects, Players, PreventSide, Prevention, PutOnto, Recipients, Regeneration, Stop, Taken,
 };
 
-/// One or more instructions ([CR 609.1](https://yawgatog.com/resources/magic-rules/#R6091)):
-/// "An effect is something that happens in the game as a result of a spell or ability."
-/// [CR 609.3](https://yawgatog.com/resources/magic-rules/#R6093): "If an effect attempts to do
-/// something impossible, it does only as much as possible." [`Objects::Target`] names nothing
-/// when that target becomes illegal (CR 608.2b).
+/// One or more instructions (CR 609.1). An effect does as much as possible (CR 609.3).
+/// [`Objects::Target`] names nothing when the target becomes illegal (CR 608.2b).
 #[derive(Clone, Copy, Debug)]
 pub enum Effect {
     /// Each instruction in order ([CR 608.2c](https://yawgatog.com/resources/magic-rules/#R6082c)):
@@ -39,10 +35,8 @@ pub enum Effect {
         player: Players,
         effect: &'static Effect,
     },
-    /// "[Effect] unless [player] pays [cost]", or "unless [player] [does something else]"
-    /// ([CR 118.12a](https://yawgatog.com/resources/magic-rules/#R11812a)): "This means the same
-    /// thing as '[A player may do something else]. If [that player doesn't], [do something].'" What
-    /// the player may do is paid on resolution (see CR 118.12), only if they can pay (see CR 118.3).
+    /// The player may pay the cost as the effect resolves. If they do not, the effect
+    /// happens (CR 118.12a). Only a player who can pay is asked (CR 118.3).
     Unless {
         effect: &'static Effect,
         player: Players,
@@ -730,12 +724,8 @@ pub enum Effect {
     /// to control another player during that player's next turn. This effect applies to the
     /// next turn that the affected player actually takes." "You" controls what is resolving.
     ControlPlayer(Players),
-    /// "[Player] takes an extra turn after this one"
-    /// ([CR 500.7](https://yawgatog.com/resources/magic-rules/#R5007)): "Some effects can give
-    /// a player extra turns. They do this by adding the turns directly after the specified
-    /// turn. ... If multiple players are given extra turns, the extra turns are added one at a
-    /// time, in APNAP order (see rule 101.4). The most recently created turn will be taken
-    /// first." Optionally creates the delayed ability that triggers only during that turn.
+    /// "[Player] takes an extra turn after this one" (CR 500.7). Add extra turns in
+    /// APNAP order, newest first. May create an ability that triggers only in that turn.
     ExtraTurn(Players, Option<AbilityIx>),
     /// "That player gets an additional [step] after this step": a step added to the active
     /// player's current phase (see [CR 500.9](https://yawgatog.com/resources/magic-rules/#R5009)).
@@ -797,4 +787,11 @@ pub enum Effect {
     MarkAbilityUsed,
     /// Adds [amount] mana of one color the player chooses on resolution (CR 608.2d).
     AddManaOfOneColor { player: Players, amount: Amount },
+    /// Each player keeps one permanent per available category (any of its types), with
+    /// repeats allowed, then simultaneously sacrifices the rest in `among` (CR 101.4).
+    KeepByTypeSacrificeRest {
+        players: Players,
+        among: Filter,
+        types: &'static [Types],
+    },
 }

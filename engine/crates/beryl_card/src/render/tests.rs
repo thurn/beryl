@@ -853,3 +853,36 @@ fn attachment_and_combat_triggers_render_as_oracle_sentences() {
         "Whenever this creature deals combat damage to a player or planeswalker, draw a card."
     );
 }
+
+#[test]
+fn a_returned_permanents_controller_renders_as_entered_under_control() {
+    use crate::effect::build::add_counters;
+
+    static SHEPHERD: CardDef = one_face(
+        "Test Shepherd",
+        &[Face::EMPTY.types(Types::CREATURE).abilities(&[
+            Ability::triggered(&Trigger::ATTACKS)
+                .targeting(&[TargetSpec::up_to_one(
+                    TargetKind::Permanent,
+                    Filter::Not(&Filter::Types(Types::LAND)),
+                )
+                .other()])
+                .effect(&sequence(&[exile(target()), delay_with(1, those())])),
+            Ability::triggered(&Trigger::step(TurnStep::End, Players::EachPlayer).next()).effect(
+                &sequence(&[
+                    return_to_battlefield(carried_object()),
+                    if_then(
+                        Condition::Is(those(), Filter::Whose(&Players::You)),
+                        &add_counters(this(), CounterKind::PlusOne, 1),
+                    ),
+                ]),
+            ),
+        ])],
+    );
+    assert_eq!(
+        render(&SHEPHERD),
+        "Whenever this creature attacks, exile up to one other target nonland permanent. \
+         At the beginning of the next end step, return that card to the battlefield under its owner's control. \
+         If it entered under your control, put a +1/+1 counter on this creature."
+    );
+}

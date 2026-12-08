@@ -6,6 +6,7 @@ pub mod explore;
 pub mod fateseal;
 pub mod manifest_dread;
 pub mod monstrosity;
+pub mod sacrifice;
 pub mod search;
 pub mod shuffle;
 pub mod tap;

@@ -100,6 +100,9 @@ pub struct Position {
     /// How many cards still go to hand in the first half of a library arrangement.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hand_picks_remaining: Option<u16>,
+    /// The types offered by one category of a choice about permanents to keep.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub keep_by_type_category: Vec<&'static str>,
     /// The cards looked at by surveil, with duplicates. `XMage` asks for the
     /// bottommost card left on top first, which Beryl places without asking.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -235,6 +238,10 @@ pub struct Forced {
     /// The additional mana cost of a mode the runner picked without asking.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mode_cost: Option<String>,
+    /// The resolving face for a forced keep choice. The spell may have left the stack by
+    /// the time an oracle exporter sees the answer.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keep_by_type_source: Option<&'static str>,
     /// The player the question belongs to, when the answer's player answers it for them
     /// ([`Position::decides_for`]).
     #[serde(

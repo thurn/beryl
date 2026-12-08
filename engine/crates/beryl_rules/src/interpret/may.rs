@@ -82,6 +82,7 @@ pub(super) fn instruction<L: Layout>(
         | Effect::Repeat { .. }
         | Effect::Choose { .. }
         | Effect::ChooseCards { .. }
+        | Effect::KeepByTypeSacrificeRest { .. }
         | Effect::SacrificeChosen { .. }
         | Effect::ChooseAtRandom(_)
         | Effect::LookAt { .. }

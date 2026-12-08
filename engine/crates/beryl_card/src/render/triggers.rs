@@ -11,6 +11,26 @@ use crate::ids::{TurnStep, Zone};
 use crate::trigger::{CombatDamageRecipient, Subject, Trigger, TriggerEvent};
 
 impl Ctx {
+    /// An intervening condition becomes part of the trigger's introductory clause.
+    pub(super) fn trigger_condition(
+        &mut self,
+        mut lead: String,
+        ability: &crate::Ability,
+    ) -> String {
+        if let (Some(trigger), Some(&condition)) = (ability.trigger(), ability.condition()) {
+            self.this_is_it = matches!(trigger.subject, Subject::This);
+            let condition = self.condition(condition);
+            self.this_is_it = false;
+            lead.push_str(if ability.condition_at_trigger_only() {
+                " while "
+            } else {
+                ", if "
+            });
+            lead.push_str(&condition);
+        }
+        lead
+    }
+
     /// When a triggered ability triggers: "when this creature enters", "whenever you cast a
     /// noncreature spell", "at the beginning of your upkeep"
     /// ([CR 603.2](https://yawgatog.com/resources/magic-rules/#R6032)).

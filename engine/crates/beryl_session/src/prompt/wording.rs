@@ -98,3 +98,28 @@ pub(super) fn class_level(level: u8) -> Msg {
 
 #[cfg(test)]
 mod tests;
+
+/// The permanent types accepted in one keep choice, with their articles.
+fn keep_by_type(category: u16) -> Msg {
+    use beryl_engine::card::Types;
+
+    let names: [(Types, fn() -> Msg); 7] = [
+        (Types::ARTIFACT, Msg::prompt_keep_by_type_artifact),
+        (Types::BATTLE, Msg::prompt_keep_by_type_battle),
+        (Types::CREATURE, Msg::prompt_keep_by_type_creature),
+        (Types::ENCHANTMENT, Msg::prompt_keep_by_type_enchantment),
+        (Types::KINDRED, Msg::prompt_keep_by_type_kindred),
+        (Types::LAND, Msg::prompt_keep_by_type_land),
+        (Types::PLANESWALKER, Msg::prompt_keep_by_type_planeswalker),
+    ];
+    let mut types = names
+        .into_iter()
+        .filter(|&(kind, _)| Types(category).contains(kind))
+        .map(|(_, name)| name());
+    let what = types
+        .next()
+        .map_or_else(Msg::prompt_keep_by_type_permanent, |first| {
+            types.fold(first, Msg::prompt_keep_by_type_or)
+        });
+    Msg::prompt_keep_by_type_title(what)
+}

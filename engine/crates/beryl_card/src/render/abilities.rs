@@ -144,18 +144,8 @@ impl Ctx {
         let Some(trigger) = ability.trigger() else {
             return self.body(ability.body());
         };
-        let mut lead = self.trigger_text(trigger);
-        if let Some(&condition) = ability.condition() {
-            self.this_is_it = matches!(trigger.subject, Subject::This);
-            let condition = self.condition(condition);
-            self.this_is_it = false;
-            lead.push_str(if ability.condition_at_trigger_only() {
-                " while "
-            } else {
-                ", if "
-            });
-            lead.push_str(&condition);
-        }
+        let lead = self.trigger_text(trigger);
+        let lead = self.trigger_condition(lead, ability);
         // A state trigger about the object names it, so its instructions say "it": "When
         // Dark Depths has no ice counters on it, sacrifice it." An intervening paid-cost
         // condition on this object also refers to it as "it" when the body immediately deals

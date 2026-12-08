@@ -125,6 +125,27 @@ const OWN_ARTIFACT: Witness = Witness {
     prelude: &[],
 };
 
+/// Each player has a choice of creature and artifact when the keep effect resolves.
+const KEEP_CHOICES: Witness = Witness {
+    words: "with several permanents of the same type",
+    mine: &[
+        Permanent::new(props::VANILLA.card),
+        Permanent::new(props::FLIER.card),
+        Permanent::new(props::ARTIFACT.card),
+        Permanent::new(props::EQUIPMENT.card),
+    ],
+    theirs: &[
+        Permanent::new(props::VANILLA.card),
+        Permanent::new(props::FLIER.card),
+        Permanent::new(props::ARTIFACT.card),
+        Permanent::new(props::EQUIPMENT.card),
+    ],
+    hand: &[],
+    theirs_graveyard: &[],
+    mine_graveyard: &[],
+    prelude: &[],
+};
+
 /// A spell that targets an Aura needs one cast onto a creature. A loose Aura on the starting
 /// battlefield would go to the graveyard before the spell could target it.
 pub(super) const ATTACHED_AURA: Witness = Witness {
@@ -348,6 +369,7 @@ fn of(effect: &Effect) -> Vec<&'static Witness> {
     let mut out = Vec::new();
     match effect {
         Effect::Destroy { .. } => out.push(&REGENERATION_SHIELD),
+        Effect::KeepByTypeSacrificeRest { .. } => out.push(&KEEP_CHOICES),
         Effect::ExchangeControl(..) => out.push(&OWN_ARTIFACT),
         _ => {}
     }

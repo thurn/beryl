@@ -279,6 +279,19 @@ prompt-sacrifice =
            *[other] Sacrifice { $most } permanents.
         }
 
+# Composed from battlefield picks. The player confirms one permanent for each available type.
+prompt-keep-by-type =
+    .title = Choose { $what } to keep.
+    .artifact = an artifact
+    .battle = a battle
+    .creature = a creature
+    .enchantment = an enchantment
+    .kindred = a kindred permanent
+    .land = a land
+    .planeswalker = a planeswalker
+    .permanent = a permanent
+    .or = { $left } or { $right }
+
 # Arena: TbrYIs2juCw 32:00.5, 9-iWvWANENU 38:08.5, EyXrltZ1IBE 14:06.5 ("Exile a blue card.");
 # 9-iWvWANENU 34:25.7 ("Exile three cards."); Jid9FrYiQSs 23:28.0, 29:17.5 ("(Gemstone Caverns)
 # Exile a card.", a choice from the chooser's hand). Composed: the single card of a graveyard.

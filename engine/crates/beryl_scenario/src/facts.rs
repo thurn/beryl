@@ -225,6 +225,9 @@ pub struct Instruction {
     /// Its number: a fixed one, or the name of the expression it is read from.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub count: Option<Value>,
+    /// How many categories a permanent keep effect asks about.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keep_categories: Option<usize>,
     /// Fixed damage divided among the targets announced during casting.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub divided: Option<u8>,
@@ -540,6 +543,9 @@ fn leaf(effect: &Effect, shape: &Shape) -> Instruction {
                     _ => None,
                 });
             }
+        }
+        Effect::KeepByTypeSacrificeRest { types, .. } => {
+            out.keep_categories = Some(types.len());
         }
         Effect::Dig {
             take,

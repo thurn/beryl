@@ -638,3 +638,57 @@ fn triggered_may_target_opens_target_choice_with_decline() {
     }
     assert_ne!(play2.decision().kind, Kind::YesNo);
 }
+
+#[test]
+fn keep_by_type_names_the_category_and_submits_one_permanent() {
+    use beryl_engine::card::Types;
+
+    const BOARD: Scenario = Scenario::new("keep one artifact")
+        .battlefield(P0, &[ORNITHOPTER, MANA_CRYPT])
+        .hand(P0, &[PLAINS])
+        .library(P0, &[ISLAND; 6])
+        .library(P1, &[ISLAND; 6]);
+    let (table, state) = position(&BOARD);
+    let d = Decision::objects(
+        Seat::P0,
+        DecisionKind::ChooseObject,
+        state.in_zone(Zone::Battlefield),
+        Prompt::new(Purpose::KeepByType)
+            .count(Types::ARTIFACT.0)
+            .most(1),
+    );
+    let view = asked(&table, &state, &d);
+    let mut held = Held::opening(&view, &state, &table, Some(&d)).unwrap();
+    assert_eq!(
+        crate::common::english(&held.view().title),
+        "Choose an artifact to keep."
+    );
+    assert_eq!(held.view().buttons.len(), 1);
+    assert!(!held.view().buttons[0].enabled);
+    let slot = d.object_candidates().next().unwrap();
+    assert!(matches!(
+        held.click(
+            &state,
+            &table,
+            Some(&d),
+            Click::On {
+                on: card(ObjectId(slot.num()))
+            }
+        ),
+        Clicked::Changed
+    ));
+    let button = &held.view().buttons[0];
+    assert_eq!(crate::common::english(&button.label), "Submit 1");
+    assert!(button.enabled);
+    assert!(matches!(
+        held.click(
+            &state,
+            &table,
+            Some(&d),
+            Click::Button {
+                button: ButtonId::Confirm
+            }
+        ),
+        Clicked::Answers(_)
+    ));
+}

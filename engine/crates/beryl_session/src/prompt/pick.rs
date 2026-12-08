@@ -375,6 +375,7 @@ impl Objects {
                     | Purpose::ExileCost
                     | Purpose::ExileOtherCost
                     | Purpose::Delve
+                    | Purpose::KeepByType
             ),
             pile: None,
             friendly: None,

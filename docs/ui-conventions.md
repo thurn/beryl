@@ -1523,6 +1523,10 @@ recordings do not show them.
   keys 1 through 5 jump directly to the player's hand, the player's battlefield,
   the stack, the opponent's battlefield, and the players. Arena has a few
   keyboard shortcuts and no controller support.
+- **Keep one permanent by type.** Choose on the battlefield, one category at a
+  time. The prompt names the types, as in "Choose an artifact to keep." and
+  "Choose a creature or a planeswalker to keep." Confirm each pick with "Submit
+  1".
 - **Known cards in a library.** A known top card shows face up on its library.
   Clicking a library opens its browser, headed "Library" (or "Opponent's
   Library") and "N Cards": every card in library order, top first, each known

@@ -435,6 +435,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         }
         Effect::Choose { .. }
         | Effect::ChooseCards { .. }
+        | Effect::KeepByTypeSacrificeRest { .. }
         | Effect::SacrificeChosen { .. }
         | Effect::ChooseAtRandom(_)
         | Effect::LookAt { .. }

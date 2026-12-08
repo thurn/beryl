@@ -1,6 +1,6 @@
 //! The choice a scripted action names, found among a decision's candidates.
 
-use beryl_engine::card::{ChosenKind, ManaSet, Purpose};
+use beryl_engine::card::{ChosenKind, ManaSet, Prompt, Purpose, Types};
 use beryl_engine::chosen::ChosenValue;
 use beryl_engine::table::{is_sacrificed, is_simple};
 use beryl_engine::{Choice, Decision, DecisionKind, GameTable, Layout, Opt, State, Zone, view};
@@ -300,6 +300,11 @@ impl<L: Layout> Runner<L> {
             .nth(usize::from(n)),
             _ => None,
         };
+        let keep_by_type_source = if d.prompt.purpose == Purpose::KeepByType {
+            self.stack_items().next_back().map(|entry| entry.name)
+        } else {
+            None
+        };
         self.forced.push(Forced {
             turn: turn.number(),
             step: turn.step(),
@@ -310,8 +315,20 @@ impl<L: Layout> Runner<L> {
             mode_max: (d.prompt.purpose == Purpose::Modes)
                 .then(|| u8::try_from(d.prompt.count).unwrap_or(u8::MAX)),
             mode_cost,
+            keep_by_type_source,
             decides_for: (d.player != d.decider).then_some(d.player),
             answer: Action::answer(d.decider, d.kind, pick),
         });
     }
+}
+
+/// The type names an oracle can use to identify the category being offered.
+pub(super) fn kept_category(prompt: Option<&Prompt>) -> Vec<&'static str> {
+    let Some(prompt) = prompt.filter(|p| p.purpose == Purpose::KeepByType) else {
+        return Vec::new();
+    };
+    Types::NAMED
+        .iter()
+        .filter_map(|&(kind, name)| Types(prompt.count).contains(kind).then_some(name))
+        .collect()
 }

@@ -330,6 +330,7 @@ impl Holes<'_> {
                 |what| Msg::prompt_return_to_hand_cost_title(one, what),
                 Msg::prompt_return_to_hand_cost_unnamed(one),
             )),
+            Purpose::KeepByType => Said::picks(super::keep_by_type(count)),
             Purpose::Sacrifice => Said::picks(named(
                 what,
                 |what| Msg::prompt_sacrifice_title(what),

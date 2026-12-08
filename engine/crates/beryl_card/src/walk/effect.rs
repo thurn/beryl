@@ -43,6 +43,7 @@ impl Effect {
                 | Effect::Repeat { .. }
                 | Effect::Choose { .. }
                 | Effect::ChooseCards { .. }
+                | Effect::KeepByTypeSacrificeRest { .. }
                 | Effect::SacrificeChosen { .. }
                 | Effect::ChooseAtRandom(_)
                 | Effect::LookAt { .. }
@@ -176,6 +177,7 @@ impl Effect {
             | Effect::Repeat { .. }
             | Effect::Choose { .. }
             | Effect::ChooseCards { .. }
+            | Effect::KeepByTypeSacrificeRest { .. }
             | Effect::SacrificeChosen { .. }
             | Effect::ChooseAtRandom(_)
             | Effect::LookAt { .. }

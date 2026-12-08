@@ -1,0 +1,10 @@
+cards = ["Cataclysm"]
+
+# Resolving the spell filters the battlefield once per player and again for
+# each category. The paired rollout includes the cost of moving the rest.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Cataclysm", "Oust"],
+    [1, "Cataclysm", "Stock Up"],
+]

@@ -78,3 +78,36 @@ fn defending_player_renders_by_name() {
         "Whenever this creature attacks, defending player sacrifices a creature of their choice."
     );
 }
+
+#[test]
+fn keep_by_type_renders_separate_categories_and_a_union_category() {
+    use crate::effect::build::keep_by_type_sacrifice_rest;
+    use crate::render::render_ability;
+
+    const NONLAND: Filter = Filter::Not(&Filter::Types(Types::LAND));
+    const CATEGORIES: &[Types] = &[
+        Types::ARTIFACT,
+        Types::CREATURE,
+        Types::ENCHANTMENT,
+        Types::PLANESWALKER,
+    ];
+    const UNION: Types = Types::CREATURE.union(Types::PLANESWALKER);
+    const SEPARATE: Ability = Ability::spell().effect(&keep_by_type_sacrifice_rest(
+        Players::EachOpponent,
+        NONLAND,
+        CATEGORIES,
+    ));
+    const CHOICE: Ability = Ability::spell().effect(&keep_by_type_sacrifice_rest(
+        Players::EachPlayer,
+        Filter::Types(UNION),
+        &[UNION],
+    ));
+    assert_eq!(
+        render_ability(&SEPARATE),
+        "Each opponent chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control, then sacrifices the rest."
+    );
+    assert_eq!(
+        render_ability(&CHOICE),
+        "Each player chooses a creature or planeswalker they control, then sacrifices the rest."
+    );
+}

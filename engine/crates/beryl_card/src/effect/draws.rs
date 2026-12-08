@@ -153,6 +153,7 @@ impl Effect {
             | Effect::Reveal(_)
             | Effect::RevealUntil { .. }
             | Effect::Sacrifice(_)
+            | Effect::KeepByTypeSacrificeRest { .. }
             | Effect::SacrificeChosen { .. }
             | Effect::Scry { .. }
             | Effect::Search { .. }

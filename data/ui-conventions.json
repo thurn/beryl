@@ -3182,6 +3182,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "Keep one permanent by type",
+      "rule": "Choose on the battlefield, one category at a time. The prompt names the types, as in \"Choose an artifact to keep.\" and \"Choose a creature or a planeswalker to keep.\" Confirm each pick with \"Submit 1\"."
+    },
+    {
+      "kind": "not-seen",
       "name": "Known cards in a library",
       "rule": "A known top card shows face up on its library. Clicking a library opens its browser, headed \"Library\" (or \"Opponent's Library\") and \"N Cards\": every card in library order, top first, each known card face up at its place and the rest as backs. No known card in the opponent's library is seen.",
       "reports": [

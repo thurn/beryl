@@ -112,6 +112,7 @@ impl Effect {
             | Effect::Explore(_)
             | Effect::Choose { .. }
             | Effect::ChooseCards { .. }
+            | Effect::KeepByTypeSacrificeRest { .. }
             | Effect::SacrificeChosen { .. }
             | Effect::ChooseAtRandom(_)
             | Effect::LookAt { .. }
