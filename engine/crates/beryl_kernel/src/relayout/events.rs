@@ -227,6 +227,10 @@ impl<L: Layout> Relayout for Event<L> {
                 amount: number(amount),
                 restricted,
             },
+            Event::ManaTapPayment { source, spent } => Event::ManaTapPayment {
+                source: source.relayout(),
+                spent: *spent,
+            },
             Event::ResolutionPayment { player, item } => Event::ResolutionPayment {
                 player: *player,
                 item: item.relayout(),

@@ -198,6 +198,7 @@ pub(super) fn game_events<L: Layout>(
             // does ([`heard`]): a view shows the stack itself.
             if let Event::StackArrival { .. }
             | Event::StackDeparture { .. }
+            | Event::ManaTapPayment { .. }
             | Event::TurnPlanChanged(_)
             | Event::GameRestarted = e
             {
@@ -265,6 +266,7 @@ pub fn heard<L: Layout>(
                 Event::DrawCard { .. }
                 | Event::StackArrival { .. }
                 | Event::StackDeparture { .. }
+                | Event::ManaTapPayment { .. }
                 | Event::TurnPlanChanged(_)
                 | Event::GameRestarted,
                 _,
@@ -465,7 +467,9 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
             player: side(player),
             attackers: slots(crate::protocol::slots_by_id(attackers)),
         },
-        Event::TurnPlanChanged(_) => unreachable!("the turn plan is an engine event"),
+        Event::TurnPlanChanged(_) | Event::ManaTapPayment { .. } => {
+            unreachable!("the event is kept for engine consumers")
+        }
         Event::StepBegins { step, active, .. } => GameEvent::StepBegins {
             step: step.into(),
             active: side(active),

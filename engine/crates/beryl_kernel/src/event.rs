@@ -175,6 +175,15 @@ pub enum Event<L: Layout = Small> {
         /// [CR 106.6]: https://yawgatog.com/resources/magic-rules/#R1066
         restricted: bool,
     },
+    /// Mana spent to activate a tapped mana source, by mana color index (see [CR 605.3a]):
+    /// "whenever they are casting a spell or activating an ability that requires a mana payment".
+    /// A scenario trace uses this to replay the activation with the same payment.
+    ///
+    /// [CR 605.3a]: https://yawgatog.com/resources/magic-rules/#R6053a
+    ManaTapPayment {
+        source: ObjectRef<L>,
+        spent: [u32; 6],
+    },
     /// Mana paid during resolution (see [CR 608.2g]): "If an effect gives a player the option to pay
     /// mana, they may activate mana abilities". Names the resolving item so its payment can be
     /// shown before it leaves the stack.

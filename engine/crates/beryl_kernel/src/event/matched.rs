@@ -252,6 +252,7 @@ impl<L: Layout> Event<L> {
             | Event::Tap { .. }
             | Event::Untap { .. }
             | Event::Mana { .. }
+            | Event::ManaTapPayment { .. }
             | Event::ResolutionPayment { .. }
             | Event::AbilityFinished
             | Event::GameRestarted

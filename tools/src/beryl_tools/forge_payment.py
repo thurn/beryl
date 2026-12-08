@@ -174,6 +174,12 @@ def taps(
     if at is None:
         return []
     found = payment(action, actions, trace, index, own_mana_tap=priced_activation)
+    mana = cast(list[JsonObject], trace[at].get("mana", []))
+    recorded_prices = {
+        price["tap"]: price["spent"]
+        for price in cast(list[JsonObject], trace[at].get("tap_payments", []))
+    }
+    produced_taps = {m["tap"] for m in mana if "tap" in m}
     # Cost substitutions also tap permanents, but they must remain untapped until
     # Forge asks for convoke or improvise. This includes mana-producing creatures and
     # artifacts: remove one occurrence per pick, leaving any identical mana source.
@@ -185,24 +191,36 @@ def taps(
             continue
         pick = cast(JsonObject, answer.get("pick", {}))
         name = pick.get("card")
-        if isinstance(name, str) and name in found:
-            found.remove(name)
-    mana = cast(list[JsonObject], trace[at].get("mana", []))
+        matching = [tap for tap in found if tap[1] == name]
+        if matching:
+            found.remove(
+                next(
+                    (tap for tap in matching if tap[0] not in produced_taps),
+                    matching[0],
+                )
+            )
     land_types_change = cards.change_land_types()
     tapped: list[str | JsonObject] = []
+    if produced_taps:
+        production = [[m for m in mana if m.get("tap") == tap] for tap, _ in found]
+    else:
+        production = made_for_taps([name for _, name in found], mana)
     payments = [
-        (name, made, cards.priced_made_text(name, made))
-        for name, made in zip(found, made_for_taps(found, mana), strict=True)
+        (tap, name, made, cards.priced_made_text(name, made))
+        for (tap, name), made in zip(found, production, strict=True)
     ]
-    ordered = priced_activation or any(selector for _, _, selector in payments)
-    for name, produced, selector in payments:
+    ordered = priced_activation or any(selector for _, _, _, selector in payments)
+    for tap_index, name, produced, selector in payments:
         if selector is not None:
             colors = " ".join(
                 SYMBOLS[cast(str, m["color"])].strip("{}")
                 for m in produced
                 for _ in range(cast(int, m.get("amount", 1)))
             )
-            tapped.append({"card": name, "ability": selector, "colors": colors})
+            replay: JsonObject = {"card": name, "ability": selector, "colors": colors}
+            if tap_index in recorded_prices:
+                replay["spent"] = recorded_prices[tap_index]
+            tapped.append(replay)
             continue
         if cards.restricted_mana(name):
             made = made_by(name, produced)
@@ -264,19 +282,22 @@ def payment(
     index: int,
     *,
     own_mana_tap: bool = False,
-) -> list[str]:
-    """The names of the permanents Beryl tapped to pay for the cast or activation `action`,
-    at `actions[index]`, excluding a tap that pays the ability's own cost."""
+) -> list[tuple[int, str]]:
+    """The trace index and name of each permanent tapped to pay for the cast or activation
+    `action` at `actions[index]`, excluding a tap that pays the ability's own cost."""
     at = payment_position(
         actions, [cast(list[str], t.get("taps", [])) for t in trace], index
     )
-    found = [] if at is None else cast(list[str], trace[at].get("taps", []))[:]
-    if action["action"] == "Activate" and at is not None:
+    if at is None:
+        return []
+    names = cast(list[str], trace[at].get("taps", []))
+    found = list(enumerate(names))
+    if action["action"] == "Activate":
         name = cast(str, action["card"])
         made = cast(list[JsonObject], trace[at].get("mana", []))
-        if name in found and (
+        if name in names and (
             own_mana_tap
-            or found.count(name) > sum(m.get("source") == name for m in made)
+            or names.count(name) > sum(m.get("source") == name for m in made)
         ):
-            del found[len(found) - 1 - found[::-1].index(name)]
+            del found[len(names) - 1 - names[::-1].index(name)]
     return found

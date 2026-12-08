@@ -160,6 +160,9 @@ pub struct Position {
     /// which kind each made, and whether it is restricted mana. An oracle asks the color a
     /// source of several makes and which of its mana abilities to activate.
     pub mana: Vec<ManaMade>,
+    /// How the mana abilities of tapped sources paid their own activation costs.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tap_payments: Vec<ManaTapPayment>,
     /// The questions with one answer since the previous action began, which Beryl answers
     /// without asking and an oracle may ask.
     pub forced: Vec<Forced>,
@@ -204,6 +207,9 @@ pub struct DamageChoice {
 pub struct ManaMade {
     /// The source by name.
     pub source: &'static str,
+    /// Index into the position's taps, to distinguish identically named sources.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tap: Option<usize>,
     #[serde(serialize_with = "json::variant")]
     pub color: ManaColor,
     pub amount: u8,
@@ -212,6 +218,13 @@ pub struct ManaMade {
     ///
     /// [CR 106.6]: https://yawgatog.com/resources/magic-rules/#R1066
     pub restricted: bool,
+}
+
+/// The mana spent on a mana ability, indexed by the tap that paid its other cost.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct ManaTapPayment {
+    pub tap: usize,
+    pub spent: [u32; 6],
 }
 
 /// A question with one answer, as the answer a scenario would script, what its prompt was

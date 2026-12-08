@@ -6,28 +6,44 @@ use beryl_engine::state::{CastStep, Pending};
 use beryl_engine::{Choice, DecisionKind, GameTable, Layout, Seat, State, Step, view};
 
 use super::{Runner, answer};
-use crate::{CoinFlip, ManaMade, Position};
+use crate::{CoinFlip, ManaMade, ManaTapPayment, Position};
+
+#[derive(Default)]
+struct PositionEvents {
+    flips: Vec<CoinFlip>,
+    taps: Vec<&'static str>,
+    mana: Vec<ManaMade>,
+    tap_payments: Vec<ManaTapPayment>,
+}
 
 impl<L: Layout> Runner<L> {
     /// The coin flips, the taps and the mana made since the last position, from the recorded
     /// events, for [`Self::describe_position`].
-    fn take_events(&mut self) -> (Vec<CoinFlip>, Vec<&'static str>, Vec<ManaMade>) {
-        let mut flips = Vec::new();
+    fn take_events(&mut self) -> PositionEvents {
+        let mut events = PositionEvents::default();
         let mut taps = Vec::new();
         let mut made = Vec::new();
         self.note_mana_sources();
         self.events_read = 0;
         for e in self.x.events.drain() {
             match e {
-                Event::CoinFlip { player, won, .. } => flips.push(CoinFlip { player, won }),
+                Event::CoinFlip { player, won, .. } => events.flips.push(CoinFlip { player, won }),
                 Event::Tap { object } => taps.push(object),
+                Event::ManaTapPayment { source, spent } => {
+                    if let Some(tap) = taps.iter().rposition(|&object| object == source) {
+                        events.tap_payments.push(ManaTapPayment { tap, spent });
+                    }
+                }
                 Event::Mana {
                     source: Some(object),
                     color,
                     amount,
                     restricted,
                     ..
-                } => made.push((object, color, amount, restricted)),
+                } => {
+                    let tap = taps.iter().rposition(|&source| source == object);
+                    made.push((object, tap, color, amount, restricted));
+                }
                 _ => {}
             }
         }
@@ -40,24 +56,26 @@ impl<L: Layout> Runner<L> {
                 _ => self.name(object.slot),
             }
         };
-        let taps = taps.into_iter().map(named).collect();
-        let mana = made
+        events.taps = taps.into_iter().map(named).collect();
+        let indexed = !events.tap_payments.is_empty();
+        events.mana = made
             .into_iter()
-            .map(|(object, color, amount, restricted)| ManaMade {
+            .map(|(object, tap, color, amount, restricted)| ManaMade {
                 source: named(object),
+                tap: tap.filter(|_| indexed),
                 color,
                 amount: beryl_engine::UnsignedNumber::to_u8_saturating(amount),
                 restricted,
             })
             .collect();
-        (flips, taps, mana)
+        events
     }
 
     /// The position an action begins from, for [`super::trace`]. It takes the coin flips, taps and
     /// mana since the last position from the recorded events.
     pub(super) fn describe_position(&mut self, step: &Step<L>) -> Position {
         let automatic_takes = self.automatic_takes();
-        let (flips, taps, mana) = self.take_events();
+        let events = self.take_events();
         self.permanents = self
             .s
             .battlefield()
@@ -152,9 +170,10 @@ impl<L: Layout> Runner<L> {
             stack,
             enter_as_copy: self.enter_as_copy,
             kept,
-            flips,
-            taps,
-            mana,
+            flips: events.flips,
+            taps: events.taps,
+            mana: events.mana,
+            tap_payments: events.tap_payments,
         }
     }
 

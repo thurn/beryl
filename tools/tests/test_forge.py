@@ -1206,16 +1206,32 @@ def test_filter_payment_keeps_prerequisite_taps_in_trace_order() -> None:
         {},
         {
             "taps": ["Prerequisite", "Filter", "Filter"],
+            "tap_payments": [{"tap": 1, "spent": [1, 0, 0, 0, 0, 0]}],
             "mana": [
                 {
                     "source": "Prerequisite",
+                    "tap": 0,
                     "color": "White",
                     "amount": 1,
                     "restricted": False,
                 },
-                {"source": "Filter", "color": "Blue", "amount": 2, "restricted": False},
                 {
                     "source": "Filter",
+                    "tap": 1,
+                    "color": "White",
+                    "amount": 1,
+                    "restricted": False,
+                },
+                {
+                    "source": "Filter",
+                    "tap": 1,
+                    "color": "Blue",
+                    "amount": 1,
+                    "restricted": False,
+                },
+                {
+                    "source": "Filter",
+                    "tap": 2,
                     "color": "Colorless",
                     "amount": 1,
                     "restricted": False,
@@ -1228,7 +1244,8 @@ def test_filter_payment_keeps_prerequisite_taps_in_trace_order() -> None:
         {
             "card": "Filter",
             "ability": "{W/U}, {T}: Add {W}{W}, {W}{U}, or {U}{U}",
-            "colors": "U U",
+            "colors": "W U",
+            "spent": [1, 0, 0, 0, 0, 0],
         },
         {"card": "Filter", "color": "C", "restricted": False},
     ]

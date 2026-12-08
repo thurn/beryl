@@ -2,7 +2,7 @@
 //!
 //! Implements: none. Selects which events to record.
 
-use super::{Cause, Layout, Sink};
+use super::{Cause, Event, Layout, ObjectRef, Sink};
 
 impl<L: Layout> Sink<L> {
     /// A sink that drops every event.
@@ -36,6 +36,13 @@ impl<L: Layout> Sink<L> {
     #[inline]
     pub fn records(&self) -> bool {
         self.on
+    }
+
+    /// Records the mana actually spent on a tap ability for a scenario trace.
+    pub fn note_mana_tap_payment(&mut self, source: ObjectRef<L>, spent: [u32; 6]) {
+        if self.on && spent.iter().any(|&n| n > 0) {
+            self.keep(Event::ManaTapPayment { source, spent });
+        }
     }
 
     /// Whether a note would be recorded as the direct effect of a spell or ability on the stack.

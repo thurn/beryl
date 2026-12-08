@@ -36,6 +36,7 @@ import forge.game.combat.CombatUtil;
 import forge.game.cost.Cost;
 import forge.game.cost.CostDiscard;
 import forge.game.cost.CostExile;
+import forge.game.cost.CostPayment;
 import forge.game.cost.CostPayEnergy;
 import forge.game.cost.CostPartWithList;
 import forge.game.cost.CostReturn;
@@ -44,6 +45,9 @@ import forge.game.cost.CostTap;
 import forge.game.cost.ICostVisitor;
 import forge.game.cost.PaymentDecision;
 import forge.game.keyword.Keyword;
+import forge.card.mana.ManaAtom;
+import forge.game.mana.Mana;
+import forge.game.mana.ManaPool;
 import forge.game.phase.PhaseHandler;
 import forge.game.phase.PhaseType;
 import forge.game.player.DelayedReveal;
@@ -1951,9 +1955,50 @@ public final class BerylForgeHarness {
             if (part.isComboMana() || part.isAnyMana()) {
                 part.setExpressChoice(recorded.get("colors").getAsString());
             }
-            if (!ComputerUtil.playNoStack(player, mana, getGame(), true)) {
+            boolean paid = recorded.has("spent")
+                    ? playWithRecordedMana(mana, recorded.getAsJsonArray("spent"))
+                    : ComputerUtil.playNoStack(player, mana, getGame(), true);
+            if (!paid) {
                 throw new StepFailed("Forge could not activate " + mana + " after its prerequisite taps");
             }
+        }
+
+        /** Pays the original cost with the chosen mana. Restore the rest before resolving. */
+        boolean playWithRecordedMana(SpellAbility ability, JsonArray spent) {
+            ManaPool pool = player.getManaPool();
+            List<Mana> reserved = new ArrayList<>();
+            try {
+                int[] needed = new int[ManaAtom.MANATYPES.length];
+                int remaining = 0;
+                for (int i = 0; i < needed.length; i++) {
+                    needed[i] = spent.get(i).getAsInt();
+                    remaining += needed[i];
+                }
+                for (var mana = pool.iterator(); mana.hasNext();) {
+                    Mana unit = mana.next();
+                    int color = ManaAtom.getIndexOfFirstManaType(unit.getColor());
+                    if (needed[color] > 0 && !unit.isRestricted()) {
+                        needed[color]--;
+                        remaining--;
+                    } else {
+                        reserved.add(unit);
+                        mana.remove();
+                    }
+                }
+                if (remaining != 0) {
+                    throw new StepFailed("Forge lacks the recorded mana for " + ability);
+                }
+                if (!ComputerUtilCost.canPayCost(ability, player, true)
+                        || !new CostPayment(ability.getPayCosts(), ability)
+                                .payComputerCosts(new AiCostDecision(player, ability, true))) {
+                    return false;
+                }
+            } finally {
+                reserved.forEach(pool::addManaNoEvent);
+                player.updateManaForView();
+            }
+            AbilityUtils.resolve(ability);
+            return true;
         }
 
         /** Each mana ability of `card` with each color it can make, as a short color name. */
@@ -2367,7 +2412,7 @@ public final class BerylForgeHarness {
         public boolean payCostToPreventEffect(Cost cost, SpellAbility sa, boolean alreadyPaid, FCollectionView<Player> allPayers) {
             if (payingChosenEnergy && cost.getCostParts().stream().allMatch(part -> part instanceof CostPayEnergy)) {
                 payingChosenEnergy = false;
-                forge.game.cost.CostPayment pay = new forge.game.cost.CostPayment(cost, sa);
+                CostPayment pay = new CostPayment(cost, sa);
                 return pay.payComputerCosts(new AiCostDecision(player, sa, true));
             }
             if (!ComputerUtilCost.canPayCost(cost, sa, player, true)) {
@@ -2389,7 +2434,7 @@ public final class BerylForgeHarness {
                     cost.getCostParts().set(0, run.new ScriptedSacrifice(sacrifice, picks));
                 }
             }
-            forge.game.cost.CostPayment pay = new forge.game.cost.CostPayment(cost, sa);
+            CostPayment pay = new CostPayment(cost, sa);
             return pay.payComputerCosts(new AiCostDecision(player, sa, true) {
                 @Override
                 public PaymentDecision visit(CostDiscard discard) {

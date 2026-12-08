@@ -236,6 +236,7 @@ pub(in crate::mana) fn activate_extra_step<L: Layout>(
     });
     if ability.is_none_or(|a| a.cost().does(crate::card::CostAction::Tap)) {
         event::set_tapped(s, t, sink, permanent, true)?;
+        sink.note_mana_tap_payment(permanent.into(), price_spend);
     }
     if act.consumed {
         event::move_one(
