@@ -727,3 +727,38 @@ fn passing_families_narrow_a_platform_gap_to_only_unverified_families() {
         "verified family must not probe master or the old gap"
     );
 }
+
+#[test]
+fn the_round_records_exact_outside_and_cache_decisions_for_portable_checks() {
+    use ignite_core::tipround::{CheckDecision, Decision};
+
+    let world = World::new();
+    let ctx = world.ctx("m-1");
+    let tip = commit("bbbb000");
+    world.land(&tip);
+    let mut outside = check("outside", 'a');
+    outside.runnable = false;
+    let cached = check("cached", 'b');
+    world.store(&cached.key, Outcome::Pass, "m-2");
+    world
+        .work
+        .set_checks(&tip, vec![outside.clone(), cached.clone()]);
+
+    world.verifier().verify(&ctx, &tip).unwrap();
+
+    let round = world.hub.tip_rounds().pop().unwrap();
+    assert_eq!((round.ran, round.cached), (0, 1));
+    assert_eq!(
+        round.decisions,
+        [
+            CheckDecision {
+                key: outside.key,
+                decision: Decision::OutsideRunnableSet
+            },
+            CheckDecision {
+                key: cached.key,
+                decision: Decision::ReusedPass
+            },
+        ],
+    );
+}

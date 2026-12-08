@@ -13,6 +13,9 @@ use crate::machine_speed::Speed;
 pub struct LandingRegression {
     pub report: RegressionReport,
     pub inputs: Vec<String>,
+    /// The result key's hash from the check that failed on the baseline, when available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_hash: Option<InputHash>,
 }
 
 /// The exact inputs of a cloud check that failed on both the candidate and its staging base.

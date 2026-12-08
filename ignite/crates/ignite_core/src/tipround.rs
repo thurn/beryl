@@ -34,6 +34,9 @@ use crate::ids::{CheckName, Commit, Handle, MachineId};
 use crate::protocol::hub::ResultKey;
 use crate::time::Timestamp;
 
+mod decisions;
+pub use decisions::{CheckDecision, Decision, ROUND_DECISION_LIMIT};
+
 /// How long a tip round may go without progress before it is considered stalled.
 pub const TIP_STALL_SECONDS: u64 = 20 * 60;
 
@@ -502,6 +505,9 @@ pub struct TipRound {
     /// budget.
     #[serde(default)]
     pub budget: Option<RoundBudget>,
+    /// Exact initial decisions retained for a bounded set of listed checks.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub decisions: Vec<CheckDecision>,
 }
 
 /// How a round split its checks by the tip budget. Costs are in billions of instructions, from

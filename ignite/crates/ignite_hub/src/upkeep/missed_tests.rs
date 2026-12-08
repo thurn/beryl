@@ -3,10 +3,10 @@
 use rusqlite::{Connection, params};
 
 use ignite_core::fakes::FakeClock;
-use ignite_core::ids::{CheckName, Commit, MachineId};
-use ignite_core::protocol::hub::{FoundBy, RegressionReport};
+use ignite_core::ids::{CheckName, Commit, InputHash, MachineId};
+use ignite_core::protocol::hub::{FoundBy, LandingRegression, RegressionReport, ResultKey};
 use ignite_core::time::Timestamp;
-use ignite_core::tipround::{RoundBudget, TipRound};
+use ignite_core::tipround::{CheckDecision, Decision, RoundBudget, TipRound};
 use ignite_core::traits::Clock;
 use ignite_store::hub::{self, tickets, tip_misses, tip_rounds, tips};
 
@@ -53,6 +53,7 @@ fn round(conn: &Connection, clock: &FakeClock, tip: &str, unrun: u32, ended_by: 
         building_s: 0.0,
         waiting_s: 0.0,
         budget: Some(budget),
+        decisions: Vec::new(),
     };
     tip_rounds::record(conn, &round).unwrap();
 }
@@ -125,10 +126,8 @@ fn a_report_from_tip_verification_is_no_miss() {
     assert_eq!(file(&mut conn, &clock, &report).1, None);
 }
 
-/// A round finished at the tip, ran everything it set out to, and never had the check: its
-/// declared inputs did not change, so the last pass stood.
 #[test]
-fn a_finished_round_that_left_nothing_unrun_did_not_have_the_check() {
+fn an_empty_family_total_cannot_identify_the_failed_check() {
     let mut conn = hub::open_in_memory().unwrap();
     let clock = start();
     round(&conn, &clock, "abcd1234ef", 0, None);
@@ -138,16 +137,127 @@ fn a_finished_round_that_left_nothing_unrun_did_not_have_the_check() {
         &report("unit:a", "abcd1234ef", FoundBy::Landing),
     );
     let (kind, reason) = miss.unwrap();
-    assert_eq!(kind, Kind::NotRun.as_str());
+    assert_eq!(kind, Kind::Unknown.as_str());
     assert!(reason.contains("at that tip (abcd1234e)"), "{reason}");
-    let comments = texts(&conn, &ticket);
-    assert_eq!(comments.len(), 1, "{comments:?}");
+    assert!(reason.contains("no recorded exact decision"), "{reason}");
     assert!(
-        comments[0].starts_with("Tip verification missed unit:a: a landing found it failing"),
-        "{}",
-        comments[0]
+        texts(&conn, &ticket)
+            .iter()
+            .any(|text| text.contains(&reason))
     );
-    assert!(comments[0].contains(&reason));
+}
+
+fn hash(digit: char) -> InputHash {
+    InputHash::new(digit.to_string().repeat(64)).unwrap()
+}
+
+fn exact_round(conn: &Connection, clock: &FakeClock, decisions: Vec<CheckDecision>) {
+    let tip = "abcd";
+    tips::seen(conn, tip, clock.now()).unwrap();
+    tip_rounds::record(
+        conn,
+        &TipRound {
+            commit: Commit::new(tip).unwrap(),
+            machine: MachineId::new("m-1").unwrap(),
+            at: clock.now(),
+            wall_s: 60.0,
+            ran: 0,
+            cached: 0,
+            checks_s: 0.0,
+            listing_s: 1.0,
+            listing_alone_s: None,
+            sleep_s: None,
+            building_s: 0.0,
+            waiting_s: 0.0,
+            budget: Some(RoundBudget::default()),
+            decisions,
+        },
+    )
+    .unwrap();
+}
+
+fn decision(digit: char, decision: Decision) -> CheckDecision {
+    CheckDecision {
+        key: ResultKey {
+            check: CheckName::new("unit:a").unwrap(),
+            hash: hash(digit),
+            platform: None,
+        },
+        decision,
+    }
+}
+
+fn exact_landing(conn: &mut Connection, clock: &FakeClock) -> (String, String) {
+    clock.advance(60.0);
+    let mut report = report("unit:a", "abcd", FoundBy::Landing);
+    report.detected_at = Some(report.first_bad.clone());
+    regressions::landing::file(
+        conn,
+        UPKEEP,
+        &LandingRegression {
+            report,
+            inputs: Vec::new(),
+            input_hash: Some(hash('a')),
+        },
+        clock.now(),
+    )
+    .unwrap();
+    let miss = tip_misses::since(conn, None, Timestamp::EPOCH)
+        .unwrap()
+        .pop()
+        .unwrap();
+    (miss.kind, miss.reason)
+}
+
+#[test]
+fn a_portable_check_outside_the_runnable_set_has_no_unchanged_input_diagnosis() {
+    let mut conn = hub::open_in_memory().unwrap();
+    let clock = start();
+    exact_round(
+        &conn,
+        &clock,
+        vec![decision('a', Decision::OutsideRunnableSet)],
+    );
+
+    let (kind, reason) = exact_landing(&mut conn, &clock);
+    assert_eq!(kind, Kind::OutsideRound.as_str());
+    assert!(
+        reason.contains("listed the check outside its runnable set"),
+        "{reason}"
+    );
+    assert!(
+        !reason.contains("cached pass") && !reason.contains("unchanged"),
+        "{reason}"
+    );
+}
+
+#[test]
+fn a_reused_pass_carries_the_exact_key() {
+    let mut conn = hub::open_in_memory().unwrap();
+    let clock = start();
+    exact_round(&conn, &clock, vec![decision('a', Decision::ReusedPass)]);
+
+    let (kind, reason) = exact_landing(&mut conn, &clock);
+    assert_eq!(kind, Kind::ReusedPass.as_str());
+    assert!(reason.contains("accepted a cached pass"), "{reason}");
+    assert!(reason.contains(hash('a').as_str()), "{reason}");
+}
+
+#[test]
+fn another_hash_or_platform_does_not_prove_that_a_pass_was_reused() {
+    let mut conn = hub::open_in_memory().unwrap();
+    let clock = start();
+    let mut native = decision('a', Decision::ReusedPass);
+    native.key.platform = Some(ignite_core::config::Os::Macos);
+    exact_round(
+        &conn,
+        &clock,
+        vec![native, decision('b', Decision::ReusedPass)],
+    );
+
+    let (kind, reason) = exact_landing(&mut conn, &clock);
+    assert_eq!(kind, Kind::Unknown.as_str());
+    assert!(!reason.contains("cached pass"), "{reason}");
 }
 
 /// A round that left the family to other machines did not decide the check was unchanged. The
@@ -215,7 +325,7 @@ fn a_round_a_newer_tip_ended_skipped_the_check() {
     assert_eq!(kind, Kind::Skipped.as_str());
     assert!(reason.contains("left 36 unit checks unrun"), "{reason}");
     assert!(
-        reason.contains("the newer tip ef01 ended the round"),
+        reason.contains("The newer tip ef01 ended the round"),
         "{reason}"
     );
 
@@ -228,13 +338,15 @@ fn a_round_a_newer_tip_ended_skipped_the_check() {
     );
     let (kind, reason) = miss.unwrap();
     assert_eq!(kind, Kind::Skipped.as_str());
-    assert!(reason.contains("`master` did not move"), "{reason}");
+    assert!(
+        reason.contains("left work for after `master` moved"),
+        "{reason}"
+    );
 }
 
-/// A later round that ran every check of the family outranks an earlier one that skipped it:
-/// that round should have run the check.
+/// An empty family total supplies no additional evidence about the failed check.
 #[test]
-fn a_later_round_that_left_nothing_unrun_outranks_a_skip() {
+fn a_later_round_that_left_nothing_unrun_does_not_overrule_a_skip() {
     let mut conn = hub::open_in_memory().unwrap();
     let clock = start();
     round(&conn, &clock, "abcd", 3, Some("ef01"));
@@ -246,8 +358,8 @@ fn a_later_round_that_left_nothing_unrun_outranks_a_skip() {
         &report("unit:a", "abcd", FoundBy::Landing),
     );
     let (kind, reason) = miss.unwrap();
-    assert_eq!(kind, Kind::NotRun.as_str());
-    assert!(reason.contains("at the later tip ef01"), "{reason}");
+    assert_eq!(kind, Kind::Skipped.as_str());
+    assert!(reason.contains("at that tip (abcd)"), "{reason}");
 }
 
 /// Tip verification passed the check at the tip: a pass the landing's failure shows is stale.
@@ -266,16 +378,19 @@ fn a_tip_round_pass_at_the_tip_is_a_stale_pass() {
     conn.execute(
         "INSERT INTO results (check_name, hash, platform, outcome, machine, record, at,
                               last_lookup)
-         VALUES ('unit:a', 'h1', '', 'pass', 'm-1', 7, ?1, ?1)",
-        params![clock.now().to_string()],
+         VALUES ('unit:a', ?2, '', 'pass', 'm-1', 7, ?1, ?1)",
+        params![clock.now().to_string(), hash('b').as_str()],
     )
     .unwrap();
-    let (_, miss) = file(
-        &mut conn,
-        &clock,
-        &report("unit:a", "abcd", FoundBy::Landing),
-    );
-    assert_eq!(miss.unwrap().0, Kind::StalePass.as_str());
+    let wrong_key = tip_misses::evidence(&conn, "unit:a", "abcd", None, Some(&hash('a'))).unwrap();
+    assert_eq!(wrong_key.passed_at, None);
+
+    conn.execute(
+        "UPDATE results SET hash = ?1 WHERE record = 7",
+        [hash('a').as_str()],
+    )
+    .unwrap();
+    assert_eq!(exact_landing(&mut conn, &clock).0, Kind::StalePass.as_str());
 }
 
 fn family_tickets(conn: &Connection, clock: &FakeClock) -> Vec<String> {
@@ -332,7 +447,7 @@ fn three_misses_of_a_family_in_a_week_file_one_ticket() {
         assert!(ticket.body.contains(check), "{}", ticket.body);
     }
     assert!(!ticket.body.contains("unit:old"));
-    assert!(ticket.body.contains("not-run"));
+    assert!(ticket.body.contains("unknown"));
 
     round(&conn, &clock, "0006", 0, None);
     file(

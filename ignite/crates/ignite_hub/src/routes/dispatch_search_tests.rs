@@ -109,6 +109,7 @@ fn handed_off(searcher: &Value) -> LandingRegression {
             detected_at: Some(tip),
         },
         inputs: vec!["src/a.rs".to_owned()],
+        input_hash: None,
     }
 }
 

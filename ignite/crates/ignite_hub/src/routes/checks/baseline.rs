@@ -179,6 +179,7 @@ fn file_repair(
             &LandingRegression {
                 report,
                 inputs: Vec::new(),
+                input_hash: Some(failure.key.hash.clone()),
             },
             now,
         )?

@@ -252,6 +252,12 @@ impl TipVerifier {
             observe_failed_verdicts(ctx, tip, checks.iter(), &verdicts);
         }
         let split = self.split(ctx, last, tip, &plan, scope, &regressions, &unlisted)?;
+        tally.decisions = super::decisions::collect(
+            checks.iter().filter(|check| !is_build(check)),
+            &verdicts,
+            &split,
+            &regressions,
+        );
         require_running()?;
         let runnable_failure = |verdicts: &HashMap<ResultKey, TipRun>,
                                 regressions: &HashSet<CheckName>| {
@@ -353,9 +359,7 @@ impl TipVerifier {
         }
         if !ran_within {
             // The round stopped at a failure before it ran the checks it had chosen. Leaving
-            // them out of the record made the hub read them as unchanged since the last
-            // verified commit, and report them as "not run" rather than as left for a later
-            // round.
+            // them out of the record hides work that was left for a later round.
             split::note_unrun(
                 tally,
                 split::unrun_without_verdict(

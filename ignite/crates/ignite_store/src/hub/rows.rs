@@ -400,6 +400,8 @@ crate::tables! {
         listing_alone_s: Option<f64>,
         /// Time the machine spent suspended, NULL when the daemon did not measure it.
         sleep_s: Option<f64>,
+        /// A bounded JSON array of exact initial decisions from the daemon.
+        decisions: Option<String>,
     }
 
     /// A check a landing found failing at a tip, which tip verification had missed.
@@ -407,7 +409,7 @@ crate::tables! {
         check_name: String,
         family: String,
         tip: String,
-        /// `stale-pass`, `skipped` or `not-run`.
+        /// The diagnosis recorded on the regression ticket.
         kind: String,
         reason: String,
         ticket: String,

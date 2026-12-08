@@ -237,6 +237,7 @@ mod tests {
             building_s: 0.0,
             waiting_s: 0.0,
             budget: None,
+            decisions: Vec::new(),
         }
     }
 

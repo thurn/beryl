@@ -503,6 +503,7 @@ fn file(
         ctx.hub.landing_regression(&LandingRegression {
             report,
             inputs: verdict.inputs.clone(),
+            input_hash: verdict.failed_key.as_ref().map(|key| key.hash.clone()),
         })?
     };
     Ok(BaselineResolution::Repair {

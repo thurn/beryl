@@ -468,6 +468,11 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: "ALTER TABLE records ADD COLUMN disk TEXT;",
         code: None,
     },
+    Migration {
+        version: 80,
+        sql: "ALTER TABLE tip_rounds ADD COLUMN decisions TEXT;",
+        code: None,
+    },
 ];
 
 /// The size, in bytes, the hub's write-ahead log is cut back to after a checkpoint. Without a

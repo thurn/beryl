@@ -436,6 +436,7 @@ mod tests {
                 detected_at: Some(tip),
             },
             inputs: vec!["inputs.txt".to_owned()],
+            input_hash: None,
         }
     }
 

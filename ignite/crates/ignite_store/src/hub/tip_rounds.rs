@@ -9,7 +9,8 @@ use rusqlite::{Connection, OptionalExtension, params};
 use ignite_core::score::BILLIONS_PER_CPU_SECOND;
 use ignite_core::time::Timestamp;
 use ignite_core::tipround::{
-    TipActivity, TipCosts, TipCostsCursor, TipCostsPage, TipCostsRequest, TipRound,
+    ROUND_DECISION_LIMIT, TipActivity, TipCosts, TipCostsCursor, TipCostsPage, TipCostsRequest,
+    TipRound,
 };
 
 use crate::hub::results::parse;
@@ -209,10 +210,19 @@ pub fn record(conn: &Connection, round: &TipRound) -> Result<()> {
         .map(serde_json::to_string)
         .transpose()
         .map_err(|e| StoreError::Invalid(e.to_string()))?;
+    let decisions = (!round.decisions.is_empty())
+        .then(|| {
+            serde_json::to_string(
+                &round.decisions[..round.decisions.len().min(ROUND_DECISION_LIMIT)],
+            )
+        })
+        .transpose()
+        .map_err(|e| StoreError::Invalid(e.to_string()))?;
     conn.execute(
         "INSERT INTO tip_rounds (commit_sha, machine, at, wall_s, ran, cached, checks_s,
-                                 listing_s, building_s, waiting_s, budget, listing_alone_s, sleep_s)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                                 listing_s, building_s, waiting_s, budget, listing_alone_s, sleep_s,
+                                 decisions)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
         params![
             round.commit.as_str(),
             round.machine.as_str(),
@@ -226,7 +236,8 @@ pub fn record(conn: &Connection, round: &TipRound) -> Result<()> {
             round.waiting_s,
             budget,
             round.listing_alone_s,
-            round.sleep_s
+            round.sleep_s,
+            decisions,
         ],
     )?;
     Ok(())
@@ -236,7 +247,7 @@ pub fn record(conn: &Connection, round: &TipRound) -> Result<()> {
 pub fn recent(conn: &Connection, limit: u32) -> Result<Vec<TipRound>> {
     let mut select = conn.prepare(
         "SELECT commit_sha, machine, at, wall_s, ran, cached, checks_s, listing_s, building_s,
-                waiting_s, budget, listing_alone_s, sleep_s
+                waiting_s, budget, listing_alone_s, sleep_s, decisions
          FROM tip_rounds ORDER BY at DESC, id DESC LIMIT ?1",
     )?;
     let rows = select
@@ -258,12 +269,22 @@ pub fn recent(conn: &Connection, limit: u32) -> Result<Vec<TipRound>> {
                     row.get::<_, Option<f64>>(11)?,
                     row.get::<_, Option<f64>>(12)?,
                 ),
+                row.get::<_, Option<String>>(13)?,
             ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     rows.into_iter()
         .map(
-            |(commit, machine, at, seconds, (ran, cached), budget, (listing_alone_s, sleep_s))| {
+            |(
+                commit,
+                machine,
+                at,
+                seconds,
+                (ran, cached),
+                budget,
+                (listing_alone_s, sleep_s),
+                decisions,
+            )| {
                 let [wall_s, checks_s, listing_s, building_s, waiting_s] = seconds;
                 let budget = budget
                     .map(|json| serde_json::from_str(&json))
@@ -283,6 +304,13 @@ pub fn recent(conn: &Connection, limit: u32) -> Result<Vec<TipRound>> {
                     building_s,
                     waiting_s,
                     budget,
+                    decisions: decisions
+                        .map(|json| serde_json::from_str(&json))
+                        .transpose()
+                        .map_err(|e| {
+                            StoreError::Invalid(format!("a round's check decisions: {e}"))
+                        })?
+                        .unwrap_or_default(),
                 })
             },
         )
@@ -394,6 +422,7 @@ mod tests {
             building_s: 10.0,
             waiting_s: 5.0,
             budget: None,
+            decisions: Vec::new(),
         };
         record(&conn, &round("abcd", 10.0)).unwrap();
         let mut newest = round("ef01", 20.0);

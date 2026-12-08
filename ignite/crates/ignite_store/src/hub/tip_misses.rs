@@ -9,8 +9,10 @@
 
 use rusqlite::{Connection, OptionalExtension, params};
 
+use ignite_core::config::Os;
+use ignite_core::ids::InputHash;
 use ignite_core::time::Timestamp;
-use ignite_core::tipround::RoundBudget;
+use ignite_core::tipround::{CheckDecision, RoundBudget};
 
 use crate::hub::rows::TipMiss;
 use crate::{Result, StoreError};
@@ -18,20 +20,33 @@ use crate::{Result, StoreError};
 /// What tip verification did at a tip and at the tips the hub saw after it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Evidence {
-    /// The first of those tips at which a tip verification round passed the check.
+    /// The first tip with a recorded tip-class pass for the failed key.
     pub passed_at: Option<String>,
-    /// Every finished round at those tips, oldest tip first: its tip and how it split its
-    /// checks, `None` from a daemon built before the budget.
-    pub rounds: Vec<(String, Option<RoundBudget>)>,
+    /// Finished rounds, oldest tip first.
+    pub rounds: Vec<RoundEvidence>,
 }
 
-/// How many finished rounds [`evidence`] reads; more than a day's worth after a missed check
-/// would say nothing the first ones do not.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RoundEvidence {
+    pub commit: String,
+    pub machine: String,
+    pub budget: Option<RoundBudget>,
+    /// A recorded decision for this check and platform, if the round kept one.
+    pub decision: Option<CheckDecision>,
+}
+
+/// How many finished rounds to read to diagnose a landing failure.
 const ROUNDS_READ: u32 = 50;
 
 /// What tip verification did about `check` at `tip` and the tips seen after it. A tip the hub
 /// has never seen has no evidence: no round has claimed a batch at it.
-pub fn evidence(conn: &Connection, check: &str, tip: &str) -> Result<Evidence> {
+pub fn evidence(
+    conn: &Connection,
+    check: &str,
+    tip: &str,
+    platform: Option<Os>,
+    failed_hash: Option<&InputHash>,
+) -> Result<Evidence> {
     let seen: Option<String> = conn
         .query_row(
             "SELECT seen FROM tips WHERE commit_sha = ?1",
@@ -42,37 +57,58 @@ pub fn evidence(conn: &Connection, check: &str, tip: &str) -> Result<Evidence> {
     let Some(seen) = seen else {
         return Ok(Evidence::default());
     };
-    // A result's record is the command that produced it; a tip round's commands run in the
-    // `tip` class at the round's tip.
-    let passed_at: Option<String> = conn
-        .query_row(
-            "SELECT r.commit_sha FROM results p
-             JOIN records r ON r.id = p.record
-             JOIN tips t ON t.commit_sha = r.commit_sha
-             WHERE p.check_name = ?1 AND p.outcome = 'pass' AND r.class = 'tip' AND t.seen >= ?2
-             ORDER BY t.seen, r.commit_sha LIMIT 1",
-            params![check, seen],
-            |row| row.get(0),
-        )
-        .optional()?;
+    // The current cache alone cannot establish what an earlier round reused. A result
+    // linked to a tip-class command can establish what that command actually passed.
+    let passed_at = match failed_hash {
+        Some(hash) => conn
+            .query_row(
+                "SELECT r.commit_sha FROM results p
+                 JOIN records r ON r.id = p.record
+                 JOIN tips t ON t.commit_sha = r.commit_sha
+                 WHERE p.check_name = ?1 AND p.hash = ?2 AND p.platform = ?3
+                   AND p.outcome = 'pass' AND r.class = 'tip' AND t.seen >= ?4
+                 ORDER BY t.seen, r.commit_sha LIMIT 1",
+                params![check, hash.as_str(), platform.map_or("", Os::as_str), seen],
+                |row| row.get(0),
+            )
+            .optional()?,
+        None => None,
+    };
     let mut select = conn.prepare(
-        "SELECT r.commit_sha, r.budget FROM tip_rounds r
+        "SELECT r.commit_sha, r.machine, r.budget, r.decisions FROM tip_rounds r
          JOIN tips t ON t.commit_sha = r.commit_sha
          WHERE t.seen >= ?1 ORDER BY t.seen, r.at, r.id LIMIT ?2",
     )?;
-    let rows = select
-        .query_map(params![seen, ROUNDS_READ], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?))
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let rows = select.query_map(params![seen, ROUNDS_READ], |row| {
+        Ok((
+            row.get(0)?,
+            row.get(1)?,
+            row.get::<_, Option<String>>(2)?,
+            row.get::<_, Option<String>>(3)?,
+        ))
+    })?;
     let rounds = rows
-        .into_iter()
-        .map(|(commit, budget)| {
+        .map(|row| {
+            let (commit, machine, budget, decisions) = row?;
             let budget = budget
                 .map(|json| serde_json::from_str(&json))
                 .transpose()
                 .map_err(|e| StoreError::Invalid(format!("a round's budget: {e}")))?;
-            Ok((commit, budget))
+            let decisions: Vec<CheckDecision> = decisions
+                .map(|json| serde_json::from_str(&json))
+                .transpose()
+                .map_err(|e| StoreError::Invalid(format!("a round's check decisions: {e}")))?
+                .unwrap_or_default();
+            let decision = decisions
+                .into_iter()
+                .filter(|entry| entry.key.check.as_str() == check && entry.key.platform == platform)
+                .min_by_key(|entry| Some(&entry.key.hash) != failed_hash);
+            Ok(RoundEvidence {
+                commit,
+                machine,
+                budget,
+                decision,
+            })
         })
         .collect::<Result<Vec<_>>>()?;
     Ok(Evidence { passed_at, rounds })
@@ -158,7 +194,7 @@ mod tests {
     fn a_tip_the_hub_never_saw_has_no_evidence() {
         let conn = hub::open_in_memory().unwrap();
         assert_eq!(
-            evidence(&conn, "unit:a", "abcd").unwrap(),
+            evidence(&conn, "unit:a", "abcd", None, None).unwrap(),
             Evidence::default()
         );
     }

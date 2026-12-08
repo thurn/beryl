@@ -3321,34 +3321,19 @@ How a daemon verifies a tip:
   ticket, the hub records why tip verification missed the check, from what it
   knows of the tip and of the tips it saw after it:
 
-  - **Stale pass:** a round passed the check at one of those tips. The check's
-    declared inputs miss something it reads, or it is not deterministic.
-  - **Not run:** a round finished at one of them without running the check, left
-    none of its family's checks unrun, deferred or left to other machines. By
-    its declared inputs nothing changed since the last verified commit, so an
-    earlier pass stood.
-  - **Deferred:** a round finished at one of them having dropped some of the
-    family's checks because their platform's results are deferred
-    (`defer_platforms`, or the platform's machines are off, checks-only or
-    waited for), as the `deferred` count of its record says. That round ran the
-    check on no machine; the platform runs it after `master` moves, later than a
-    landing's gate does. Before this was recorded, such a round was read as "not
-    run": three `client-test` checks that a landing found failing on macOS were
-    reported that way.
-  - **Elsewhere:** a round finished at one of them having left some of the
-    family's checks to other machines (the `elsewhere` count of its record),
-    which held their claims or had stored results. The check was probably among
-    them and no machine ran it. A round with no budget record says nothing and
-    is not read as "not run".
-  - **Skipped:** every round that finished there left checks of the family
-    unrun, because a newer tip ended it, because `master` did not move and the
-    checks past the budget wait for a later round, or because the round stopped
-    at a failure that no regression ticket covers yet. A failure that has an
-    open regression ticket does not stop a round from running its other checks.
-    Each round's record lists how many checks of each family it left unrun, and
-    the tip that ended it.
-  - When no round has finished at the tip or after it, tip verification has not
-    reached that tip yet. That is not a miss, and nothing is recorded.
+  - A tip command passed the same result key that failed in the landing, or a
+    round recorded accepting a cached pass for that key. The key includes the
+    check name, input hash and platform.
+  - A round recorded that it listed that exact check outside its runnable set or
+    scheduled it after promotion. Each round keeps at most 128 initial
+    decisions, prioritizing open regressions and keeping examples from other
+    families. A planned placement alone gives no outcome.
+  - Family totals show work left unrun, deferred to a platform, or left to other
+    machines. They give context for the miss. A zero total can occur when the
+    machine leaves a portable family to other verifiers.
+  - When rounds finished but supplied no evidence for that key, the hub reports
+    the exact decision as unknown. When no round or exact pass has reached the
+    tip, the hub records no miss.
 
   The reason is added to the regression ticket as a comment, and the dashboard's
   tips page counts the last seven days' misses by family. When one family is

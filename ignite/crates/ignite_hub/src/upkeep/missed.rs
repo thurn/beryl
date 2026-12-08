@@ -4,26 +4,12 @@
 //! it as a regression ([`FoundBy::Landing`]). That repairs the landing, but tip verification
 //! should have found the failure first, and each case points at a gap in it. So when such a
 //! report opens or joins a regression ticket, the hub looks at what tip verification did at that
-//! tip and at the tips it saw after it, and records why it missed the check, in this order:
+//! tip and at the tips it saw after it, to explain the miss.
 //!
-//! - [`Kind::StalePass`]: a tip verification round passed the check at one of those tips.
-//! - [`Kind::NotRun`]: a round finished at one of them without running the check, left none of
-//!   the check's family's checks unrun, and left none of them to other machines. It did not have
-//!   the check to run: by the inputs the check declares nothing changed since the last verified
-//!   commit, so an earlier pass stood.
-//! - [`Kind::Deferred`]: a round finished at one of them having dropped checks of the family
-//!   because their platform's results are deferred (`defer_platforms`, or the platform's
-//!   machines off, checks-only or waited for). Such a round did not decide the check was
-//!   unchanged: it ran the family on no machine, and the platform catches up after `master`
-//!   moves, which is later than a landing's gate runs the check.
-//! - [`Kind::Elsewhere`]: a round finished at one of them having left some of the family's
-//!   checks to other machines, which held their claims or had stored results. The check was
-//!   probably among them, and no machine ran it.
-//! - [`Kind::Skipped`]: every round that finished there left checks of the family unrun: a newer
-//!   tip ended the round, or `master` did not move and the checks past the tip budget wait for a
-//!   later round. The newest such round gives the reason.
-//! - No round has finished at the tip or after it: tip verification has not reached the tip
-//!   yet. That is no miss, and nothing is recorded.
+//! An exact result or round decision can explain what happened to the check. Family totals
+//! only describe the round's coverage. In particular, zero unrun checks do not show that a
+//! round listed the failed check or accepted a cached pass for it. If no round finished and no
+//! exact pass is recorded, tip verification has not reached the tip yet.
 //!
 //! A miss adds a comment to the regression ticket, and the dashboard's tips page counts misses
 //! per family. When one family is missed [`MISSES_TO_FILE`] times within [`WINDOW_SECONDS`], the
@@ -35,10 +21,11 @@ use std::fmt::Write as _;
 
 use rusqlite::Connection;
 
-use ignite_core::ids::CheckName;
+use ignite_core::ids::{CheckName, InputHash};
 use ignite_core::protocol::hub::{FoundBy, RegressionReport};
 use ignite_core::protocol::tickets::{BatchRequest, Operation, TicketFields, TicketType};
 use ignite_core::time::Timestamp;
+use ignite_core::tipround::{Decision, RoundBudget};
 use ignite_store::Result;
 use ignite_store::hub::batch::{self, BatchOutcome};
 use ignite_store::hub::rows::TipMiss;
@@ -61,7 +48,10 @@ pub const WINDOW_SECONDS: f64 = 7.0 * 86_400.0;
 pub enum Kind {
     StalePass,
     Skipped,
-    NotRun,
+    ReusedPass,
+    OutsideRound,
+    AfterBudget,
+    Unknown,
     Elsewhere,
     Deferred,
 }
@@ -72,7 +62,10 @@ impl Kind {
         match self {
             Kind::StalePass => "stale-pass",
             Kind::Skipped => "skipped",
-            Kind::NotRun => "not-run",
+            Kind::ReusedPass => "reused-pass",
+            Kind::OutsideRound => "outside-round",
+            Kind::AfterBudget => "after-budget",
+            Kind::Unknown => "unknown",
             Kind::Elsewhere => "elsewhere",
             Kind::Deferred => "deferred",
         }
@@ -92,110 +85,134 @@ fn short(commit: &str) -> &str {
 
 /// Why tip verification missed `check`, which a landing found failing at `tip`, or `None` when
 /// no round has finished at that tip or a later one.
-pub fn explain(evidence: &Evidence, check: &CheckName, tip: &str) -> Option<Miss> {
+fn explain(
+    evidence: &Evidence,
+    check: &CheckName,
+    tip: &str,
+    failed_hash: Option<&InputHash>,
+) -> Option<Miss> {
     let family = check.family();
     let at = |commit: &str| {
         if commit == tip {
             format!("at that tip ({})", short(commit))
         } else {
-            format!("at the later tip {}", short(commit))
+            format!("at a tip first seen later ({})", short(commit))
         }
     };
+    if let Some(miss) = failed_hash.and_then(|hash| exact_miss(evidence, hash, at)) {
+        return Some(miss);
+    }
+
+    let count = |budget: &Option<RoundBudget>, of: fn(&RoundBudget) -> &BTreeMap<String, u32>| {
+        budget
+            .as_ref()
+            .and_then(|budget| of(budget).get(family).copied())
+            .filter(|n| *n > 0)
+    };
+    let left = |budget: &Option<_>| count(budget, |b| &b.unrun);
+    let elsewhere = |budget: &Option<_>| count(budget, |b| &b.elsewhere);
+    let deferred = |budget: &Option<_>| count(budget, |b| &b.deferred);
+    for round in &evidence.rounds {
+        if left(&round.budget).is_some() {
+            continue;
+        }
+        if let Some(n) = elsewhere(&round.budget) {
+            return Some(Miss {
+                kind: Kind::Elsewhere,
+                reason: format!(
+                    "The tip verification round {} left {n} {family} checks to other machines. Its totals do not say which decision it made for the reported check.",
+                    at(&round.commit)
+                ),
+            });
+        }
+        if let Some(n) = deferred(&round.budget) {
+            return Some(Miss {
+                kind: Kind::Deferred,
+                reason: format!(
+                    "The tip verification round {} dropped {n} {family} checks for deferred platforms. Its totals do not identify the reported check.",
+                    at(&round.commit)
+                ),
+            });
+        }
+    }
+    if let Some((round, unrun)) = evidence
+        .rounds
+        .iter()
+        .rev()
+        .find_map(|round| left(&round.budget).map(|n| (round, n)))
+    {
+        let why = round
+            .budget
+            .as_ref()
+            .and_then(|budget| budget.ended_by.as_ref())
+            .map_or_else(
+                || {
+                    "The round stopped at a failure or left work for after `master` moved."
+                        .to_owned()
+                },
+                |newer| format!("The newer tip {} ended the round.", short(newer.as_str())),
+            );
+        return Some(Miss {
+            kind: Kind::Skipped,
+            reason: format!(
+                "The tip verification round {} left {unrun} {family} checks unrun. {why} The total does not identify the reported check.",
+                at(&round.commit)
+            ),
+        });
+    }
+    let round = evidence.rounds.first()?;
+    Some(Miss {
+        kind: Kind::Unknown,
+        reason: format!(
+            "A tip verification round finished {}, but there is no recorded exact decision for the reported check.",
+            at(&round.commit)
+        ),
+    })
+}
+
+fn exact_miss(evidence: &Evidence, hash: &InputHash, at: impl Fn(&str) -> String) -> Option<Miss> {
     if let Some(commit) = &evidence.passed_at {
         return Some(Miss {
             kind: Kind::StalePass,
             reason: format!(
-                "Tip verification passed the check {}, so its pass is stale: the check's \
-                 declared inputs do not cover something it reads, or it does not give the same \
-                 result for the same inputs.",
+                "A tip verification command passed the check {} using the same result key as the landing failure.",
                 at(commit)
             ),
         });
     }
-    let count =
-        |budget: &Option<ignite_core::tipround::RoundBudget>,
-         of: fn(&ignite_core::tipround::RoundBudget) -> &BTreeMap<String, u32>| {
-            budget
-                .as_ref()
-                .and_then(|b| of(b).get(family).copied())
-                .filter(|n| *n > 0)
+    let exact = evidence.rounds.iter().filter_map(|round| {
+        let entry = round
+            .decision
+            .as_ref()
+            .filter(|entry| &entry.key.hash == hash)?;
+        Some((round, entry.decision))
+    });
+    // Reusing the failed key is stronger evidence than a different round's plan to
+    // run it after promotion or leave it to its runner.
+    let priority = |decision| match decision {
+        Decision::ReusedPass => 0,
+        Decision::OutsideRunnableSet => 2,
+        Decision::AfterPromotion => 1,
+    };
+    if let Some((round, decision)) = exact.min_by_key(|(_, decision)| priority(*decision)) {
+        let (kind, action) = match decision {
+            Decision::ReusedPass => (Kind::ReusedPass, "accepted a cached pass for the check"),
+            Decision::OutsideRunnableSet => (
+                Kind::OutsideRound,
+                "listed the check outside its runnable set",
+            ),
+            Decision::AfterPromotion => (Kind::AfterBudget, "scheduled the check after promotion"),
         };
-    // A round whose record has no budget, from a daemon built before it, says nothing about what
-    // it left out. A round that left some of the family to other machines did not decide for
-    // itself that the check was unchanged.
-    let left = |budget: &Option<_>| count(budget, |b| &b.unrun);
-    let elsewhere = |budget: &Option<_>| count(budget, |b| &b.elsewhere);
-    // A round that dropped the family's checks as deferred ran none of them, so it says nothing
-    // about whether they were unchanged.
-    let deferred = |budget: &Option<_>| count(budget, |b| &b.deferred);
-    let complete = |(_, b): &&(String, Option<ignite_core::tipround::RoundBudget>)| {
-        b.is_some() && left(b).is_none() && elsewhere(b).is_none() && deferred(b).is_none()
-    };
-    if let Some((commit, _)) = evidence.rounds.iter().find(complete) {
         return Some(Miss {
-            kind: Kind::NotRun,
+            kind,
             reason: format!(
-                "A tip verification round finished {} without running the check, and left none \
-                 of the {family} checks unrun. It did not have the check to run: by the inputs \
-                 the check declares, nothing it reads changed since the last verified commit, \
-                 so an earlier pass stood.",
-                at(commit)
+                "The round on {} {} {action} with the same result key as the landing failure.",
+                round.machine,
+                at(&round.commit)
             ),
         });
     }
-    if let Some((commit, budget)) = evidence
-        .rounds
-        .iter()
-        .find(|(_, b)| left(b).is_none() && elsewhere(b).is_none() && deferred(b).is_some())
-    {
-        let n = deferred(budget).unwrap_or_default();
-        return Some(Miss {
-            kind: Kind::Deferred,
-            reason: format!(
-                "The tip verification round {} dropped {n} {family} checks because their \
-                 platform's results are deferred, so no machine ran this check there: the \
-                 platform runs deferred checks after `master` moves, and the landing's gate \
-                 got to it first.",
-                at(commit)
-            ),
-        });
-    }
-    if let Some((commit, budget)) = evidence
-        .rounds
-        .iter()
-        .find(|(_, b)| left(b).is_none() && elsewhere(b).is_some())
-    {
-        let n = elsewhere(budget).unwrap_or_default();
-        return Some(Miss {
-            kind: Kind::Elsewhere,
-            reason: format!(
-                "The tip verification round {} left {n} {family} checks to other machines, \
-                 which held their claims or had stored results, and this check was likely \
-                 among them: no machine ran it.",
-                at(commit)
-            ),
-        });
-    }
-    let (commit, budget) = evidence.rounds.last()?;
-    let budget = budget.as_ref()?;
-    let unrun = left(&Some(budget.clone())).unwrap_or_default();
-    let why = match &budget.ended_by {
-        Some(newer) => format!(
-            "the newer tip {} ended the round first",
-            short(newer.as_str())
-        ),
-        None => "`master` did not move, so the checks past the tip budget wait for a later \
-                 round, or the round stopped at a failing check before it ran them"
-            .to_owned(),
-    };
-    Some(Miss {
-        kind: Kind::Skipped,
-        reason: format!(
-            "The tip verification round {} left {unrun} {family} checks unrun, this one \
-             likely among them: {why}.",
-            at(commit)
-        ),
-    })
+    None
 }
 
 /// When `report` came from a landing, records why tip verification missed its check, adds that
@@ -207,6 +224,7 @@ pub fn record(
     conn: &mut Connection,
     author: Author,
     report: &RegressionReport,
+    failed_hash: Option<&InputHash>,
     ticket: &str,
     now: Timestamp,
 ) -> Result<Option<Miss>> {
@@ -219,10 +237,19 @@ pub fn record(
         .as_ref()
         .unwrap_or(&report.first_bad)
         .as_str();
-    let evidence = tip_misses::evidence(conn, check, tip)?;
-    let Some(miss) = explain(&evidence, &report.check, tip) else {
+    let evidence = tip_misses::evidence(conn, check, tip, report.platform, failed_hash)?;
+    let Some(mut miss) = explain(&evidence, &report.check, tip, failed_hash) else {
         return Ok(None);
     };
+    if let Some(hash) = failed_hash {
+        let platform = report
+            .platform
+            .map_or("portable", ignite_core::config::Os::as_str);
+        let _ = write!(
+            miss.reason,
+            " The landing's {platform} result key used input hash {hash}."
+        );
+    }
     let row = TipMiss {
         check_name: check.to_owned(),
         family: report.check.family().to_owned(),

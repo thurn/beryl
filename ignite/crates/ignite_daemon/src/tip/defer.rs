@@ -93,6 +93,7 @@ impl TipVerifier {
                     detected_at: Some(tip.clone()),
                 },
                 inputs: check.inputs.to_vec(),
+                input_hash: None,
             };
             match ctx.hub.handoff_regression(&failure) {
                 Ok(_) => {

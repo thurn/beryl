@@ -203,7 +203,8 @@ fn file_report(
     tx.commit()?;
     // A landing found the failure before tip verification did. Recording why must not
     // keep the regression from being filed.
-    if let Err(error) = super::missed::record(conn, author, report, &ticket, now) {
+    let failed_hash = queued.and_then(|queued| queued.baseline.input_hash.as_ref());
+    if let Err(error) = super::missed::record(conn, author, report, failed_hash, &ticket, now) {
         eprintln!("ignite-hub: why tip verification missed {check} was not recorded: {error}");
     }
     Ok((ticket, outcome))

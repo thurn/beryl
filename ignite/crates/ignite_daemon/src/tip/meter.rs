@@ -49,6 +49,7 @@ pub(super) struct Tally {
     pub ran: u32,
     pub cached: u32,
     pub budget: Option<ignite_core::tipround::RoundBudget>,
+    pub decisions: Vec<ignite_core::tipround::CheckDecision>,
     /// When `master` moved to the tip, if it did.
     pub master_at: Option<Timestamp>,
     /// For each family, how many checks the round left to other machines without building
@@ -235,6 +236,7 @@ impl Meter {
             listing_alone_s: Some(listing_alone_s),
             building_s: parts.building_s,
             waiting_s: parts.waiting_s,
+            decisions: tally.decisions.clone(),
             budget: tally.budget.clone().map(|mut budget| {
                 budget.master_s = tally
                     .master_at
