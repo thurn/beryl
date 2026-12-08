@@ -301,6 +301,31 @@ impl Ctx {
     /// Each instruction's clauses in turn, two that Oracle text joins with ", then" joined
     /// so: "draw a card, then discard a card".
     pub(super) fn sequence(&mut self, effects: &[Effect]) -> Vec<String> {
+        if let [
+            gain @ Effect::Modify {
+                objects,
+                modifications: [crate::Modification::Control],
+                ..
+            },
+            Effect::Untap(untapped),
+            grant @ Effect::Modify {
+                objects: granted,
+                modifications: [crate::Modification::AddKeywords(crate::Keywords::HASTE)],
+                ..
+            },
+        ] = effects
+            && objects == untapped
+            && objects == granted
+            && let Objects::Target(spec) = objects
+            && self
+                .targets
+                .get(spec.index())
+                .is_some_and(|target| *target == crate::TargetSpec::creature())
+        {
+            let gain = self.effect(gain).join(" ");
+            let grant = self.effect(grant).join(" ");
+            return vec![format!("{gain}, untap that creature, and {grant}")];
+        }
         if let Some(clauses) = Self::choose_exiled_to_play(effects) {
             return clauses;
         }

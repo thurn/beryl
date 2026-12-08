@@ -5,6 +5,9 @@ use crate::effect::{Effect, Objects, Players};
 /// Whether Oracle text joins two instructions with ", then": "draw a card, then discard a
 /// card", "shuffles ... into their library, then draws seven cards".
 pub(super) fn joined_by_then(before: &Effect, after: &Effect) -> bool {
+    if let (Effect::Exile(_), Effect::PutOntoBattlefield(onto)) = (before, after) {
+        return onto.objects == Objects::Those;
+    }
     matches!(
         (before, after),
         (
