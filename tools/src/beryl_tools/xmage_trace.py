@@ -422,6 +422,7 @@ class Combat:
         if kind == "Attacker" and what in ("Card", "Band"):
             self.attack(
                 export,
+                action,
                 p,
                 who,
                 cast(str, pick["card"]),
@@ -445,8 +446,39 @@ class Combat:
         else:
             raise Unsupported(f"answering {kind} with {what}")
 
+    @staticmethod
+    def after_attacker(export: Exporter, action: Json, p: Position) -> Json | None:
+        """The next choice after an attacker, including choices made silently."""
+        index = export.index
+        for offset, forced in enumerate(p.forced):
+            if forced is action:
+                # A forced attacker precedes the other forced choices and the scripted
+                # action at this trace position.
+                if offset + 1 < len(p.forced):
+                    return p.forced[offset + 1]
+                break
+        else:
+            index += 1
+
+        for i, (following, position) in enumerate(
+            zip(export.actions[index:], export.trace[index:]), start=index
+        ):
+            if i > export.index and position.forced:
+                return position.forced[0]
+            if (position.turn, position.step) != (p.turn, p.step):
+                break
+            if following["action"] != "Assert":
+                return following
+        return None
+
     def attack(
-        self, export: Exporter, p: Position, who: str, card: str, first: str | None
+        self,
+        export: Exporter,
+        action: Json,
+        p: Position,
+        who: str,
+        card: str,
+        first: str | None,
     ) -> None:
         """XMage schedules individual attacks, then asks banders about joining same-target attackers."""
         targets = self.targets.setdefault(p.turn, {})
@@ -455,16 +487,10 @@ class Combat:
             defender = targets[first]
         else:
             defender = "playerB" if who == "playerA" else "playerA"
-            # The attacker's target is the next answer, after any assertions about the
-            # question.
-            following = [
-                a
-                for a in export.actions[export.index + 1 :]
-                if a.get("action") != "Assert"
-            ][:1]
-            if following and following[0].get("kind") == "AttackTarget":
-                target = cast(Json, following[0]["pick"])
-                export.taken.add(id(following[0]))
+            following = self.after_attacker(export, action, p)
+            if following is not None and following.get("kind") == "AttackTarget":
+                target = cast(Json, following["pick"])
+                export.taken.add(id(following))
                 if target["pick"] != "DefendingPlayer":
                     defender = java_string(cast(str, target["card"]))
         targets[card] = defender

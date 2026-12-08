@@ -1084,15 +1084,16 @@ def test_optional_hand_move_queues_the_yes_or_no_before_the_card(accept: str) ->
         assert export.body == ["setChoice(playerA, false);"]
 
 
-def test_a_forced_attacker_is_exported() -> None:
-    attacker = "Wetland Sambar"
+@pytest.mark.parametrize("aim", ["default", "scripted", "forced"])
+def test_a_forced_attacker_is_exported(aim: str) -> None:
+    attacker, walker = "Wetland Sambar", "Jace, the Mind Sculptor"
     entry: card_facts.Json = {
         "setup": {"turn": 1, "active": 0, "step": "PrecombatMain"},
         "actions": [],
         "cards": {},
     }
     export = xmage_java.Export(card=attacker, scenario="forced", method="forced")
-    faces = xmage_java.Faces.load(card_store.STORE, [attacker])
+    faces = xmage_java.Faces.load(card_store.STORE, [attacker, walker])
     writer = xmage.Exporter(entry, faces, export)
     forced: card_facts.Json = {
         "player": 0,
@@ -1115,8 +1116,28 @@ def test_a_forced_attacker_is_exported() -> None:
         face_down=[],
         creatures=[1, 1],
     )
-    writer.forced(forced, position)
-    assert export.body == ['attack(1, playerA, "Wetland Sambar", playerB);']
+    target: card_facts.Json = {
+        **forced,
+        "action": "Answer",
+        "kind": "AttackTarget",
+        "pick": {"pick": "Card", "card": walker},
+    }
+    if aim == "scripted":
+        position = replace(
+            position, step="DeclareAttackers", kind="AttackTarget", purpose="attack"
+        )
+        writer.actions = [target]
+        writer.trace = [position]
+    elif aim == "forced":
+        position.forced.append(target)
+
+    for answer in position.forced:
+        writer.forced(answer, position)
+    if aim == "scripted":
+        writer.answer(target, position)
+
+    defender = "playerB" if aim == "default" else f'"{walker}"'
+    assert export.body == [f'attack(1, playerA, "{attacker}", {defender});']
 
 
 def test_a_block_target_among_multiple_attackers_is_exported() -> None:
