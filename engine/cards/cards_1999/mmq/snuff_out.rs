@@ -64,18 +64,17 @@ pub mod scenarios {
             THEM.controls(Prop::FlashCreature, 1),
         ]),
         Scenario::new("An opponent's Swamp does not unlock Snuff Out")
-            .interaction(&[Card::GemstoneCaverns])
-            .permanents(
+            .interaction(&[Card::BojukaBog])
+            .battlefield(
                 P0,
-                &[Permanent::new(Card::GemstoneCaverns).counters(CounterKind::Luck, 1)],
+                &[Card::BojukaBog, Card::Island, Card::Island, Card::Island],
             )
             .battlefield(P1, &[Card::Swamp, Prop::Vanilla])
-            .battlefield(P0, &[Card::Island; 3])
             .hand(P0, &[SNUFF_OUT])
             .actions(&[
                 ME.deciding(DecisionKind::Priority, 2),
                 ME.casts(SNUFF_OUT),
-                ME.tapped(Card::GemstoneCaverns, 1),
+                ME.tapped(Card::BojukaBog, 1),
                 ME.tapped(Card::Island, 3),
                 ME.life(20),
                 THEM.has(Zone::Graveyard, Prop::Vanilla, 1),
