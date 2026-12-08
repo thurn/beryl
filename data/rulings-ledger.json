@@ -239,6 +239,29 @@
       ]
     }
   ],
+  "Alpha Deathclaw": [
+    {
+      "published_at": "2024-03-08",
+      "hash": "8cf65f6de946",
+      "scenario": [
+        "Alpha Deathclaw becomes monstrous and destroys a permanent only once"
+      ]
+    },
+    {
+      "published_at": "2024-03-08",
+      "hash": "511a41f841db",
+      "scenario": [
+        "Alpha Deathclaw stays monstrous after Dress Down removes its abilities"
+      ]
+    },
+    {
+      "published_at": "2024-03-08",
+      "hash": "141bcfaf7c0e",
+      "scenario": [
+        "Destroying Alpha Deathclaw in response prevents the monstrous trigger"
+      ]
+    }
+  ],
   "Ancient Tomb": [],
   "Animate Dead": [
     {
@@ -395,6 +418,66 @@
     }
   ],
   "Azorius Signet": [],
+  "Badgermole Cub": [
+    {
+      "published_at": "2025-10-02",
+      "hash": "3b9638d2ff72",
+      "scenario": [
+        "Badgermole Cub makes an earthbent Forest tap for two green mana immediately"
+      ]
+    },
+    {
+      "published_at": "2025-10-02",
+      "hash": "45223a81c203",
+      "scenario": [
+        "Badgermole Cub makes an earthbent Forest tap for two green mana immediately"
+      ]
+    },
+    {
+      "published_at": "2025-10-02",
+      "hash": "d84eda6abf95",
+      "scenario": [
+        "Earthbending an animated Mutavault sets its base power and toughness to zero"
+      ]
+    },
+    {
+      "published_at": "2025-10-02",
+      "hash": "f34788a975e5",
+      "scenario": [
+        "Sacrificing Windswept Heath in response leaves earthbend without a target"
+      ]
+    },
+    {
+      "published_at": "2025-10-02",
+      "hash": "33cd43e93f00",
+      "scenario": [
+        "An earthbent land returned to hand stays there"
+      ]
+    },
+    {
+      "published_at": "2025-10-02",
+      "hash": "44f3b7ad4669",
+      "scenario": [
+        "Badgermole Cub makes an earthbent Forest tap for two green mana immediately"
+      ]
+    },
+    {
+      "published_at": "2025-10-02",
+      "hash": "985b649b4821",
+      "scenario": [
+        "Badgermole Cub makes an earthbent Forest tap for two green mana immediately",
+        "An earthbent Windswept Heath returns tapped after paying its own sacrifice cost",
+        "An earthbent land exiled by Unmake returns tapped"
+      ]
+    },
+    {
+      "published_at": "2025-10-02",
+      "hash": "071f008ceb42",
+      "scenario": [
+        "Tapping Badgermole Cub for convoke adds no mana"
+      ]
+    }
+  ],
   "Balustrade Spy": [
     {
       "published_at": "2017-11-17",
@@ -2928,6 +3011,45 @@
       "scenario": [
         "6 life cannot pay",
         "exactly 7 life may pay, leaving 0"
+      ]
+    }
+  ],
+  "Grist, the Hunger Tide": [
+    {
+      "published_at": "2021-06-18",
+      "hash": "0418f938f6cf",
+      "scenario": [
+        "Grist counts itself after paying its last five loyalty counters"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "63fde74a49a0",
+      "scenario": [
+        "Grist targets a planeswalker only after the sacrifice even if Grist left",
+        "Declining Grist's sacrifice leaves the creature and creates no trigger"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "1160326bc3f5",
+      "untestable": "Beryl does not support Commander deck construction."
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "1b9fcc64b33c",
+      "scenario": [
+        "Green Sun's Zenith finds Grist, which enters as a planeswalker",
+        "Natural Order can put Grist onto the battlefield",
+        "Essence Scatter counters Grist as a creature spell"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "fe97543078ec",
+      "scenario": [
+        "Milling a Grist card makes its other copy gain loyalty and repeat",
+        "Grist repeats after milling an Insect even if its source was bounced"
       ]
     }
   ],

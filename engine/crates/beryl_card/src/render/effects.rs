@@ -322,7 +322,10 @@ impl Ctx {
                 vec![self.stated(player, ("gain", "gains"), |c| c.quantity(amount, "life"))]
             }
             Effect::LoseLife { player, amount } => {
-                vec![self.stated(player, ("lose", "loses"), |c| c.quantity(amount, "life"))]
+                vec![self.stated(player, ("lose", "loses"), |c| match amount {
+                    Amount::Count(_) => format!("life equal to {}", c.amount(amount)),
+                    _ => c.quantity(amount, "life"),
+                })]
             }
             Effect::CreateTokens {
                 player,

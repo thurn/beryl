@@ -28,7 +28,7 @@ fn an_nth_draw_trigger_renders_as_its_oracle_sentence() {
 fn cards_drawn_this_turn_render_with_their_hand() {
     static LOSE: Effect = Effect::LoseLife {
         player: each_opponent(),
-        amount: Amount::Count(&Objects::DrawnThisTurn(&Players::You)),
+        amount: Amount::Times(1, &Amount::Count(&Objects::DrawnThisTurn(&Players::You))),
     };
     let text = render_ability(&Ability::spell().effect(&LOSE));
     assert_eq!(
