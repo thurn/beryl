@@ -1076,17 +1076,26 @@ def test_object_payment_attaches_scripted_and_forced_picks_to_one_cast(
         writer.cast(cast_spell, before)
 
 
-def test_a_blocked_trampler_queues_lethal_damage_for_its_lone_blocker() -> None:
-    # XMage asks how Colossal Dreadmaw divides its damage even with one blocker; Beryl gives
-    # the 2/1 lethal damage and the rest to the player, so playerA answers 1.
-    attacker, blocker = "Colossal Dreadmaw", "Snapcaster Mage"
+@pytest.mark.parametrize(
+    ("attacker", "source"),
+    [
+        ("Colossal Dreadmaw", "Colossal Dreadmaw"),
+        ("Human Knight Token", "Forth Eorlingas!"),
+    ],
+)
+def test_a_blocked_trampler_queues_lethal_damage_for_its_lone_blocker(
+    attacker: str, source: str
+) -> None:
+    # XMage asks how to divide damage even with one blocker. Beryl assigns the
+    # 2/1 lethal damage and the rest to the player, so playerA answers 1.
+    blocker = "Snapcaster Mage"
     entry: card_facts.Json = {
         "setup": {"turn": 1, "active": 0, "step": "PrecombatMain"},
         "actions": [],
         "cards": {},
     }
     export = xmage_java.Export(card=attacker, scenario="trample", method="trample")
-    faces = xmage_java.Faces.load(card_store.STORE, [attacker, blocker])
+    faces = xmage_java.Faces.load(card_store.STORE, [source, blocker])
     writer = xmage.Exporter(entry, faces, export)
     position = xmage.Position(
         turn=1,
@@ -1111,8 +1120,8 @@ def test_a_blocked_trampler_queues_lethal_damage_for_its_lone_blocker() -> None:
         position,
     )
     assert export.body == [
-        'attack(1, playerA, "Colossal Dreadmaw", playerB);',
-        'block(1, playerB, "Snapcaster Mage", "Colossal Dreadmaw");',
+        f'attack(1, playerA, "{attacker}", playerB);',
+        f'block(1, playerB, "{blocker}", "{attacker}");',
         "setChoiceAmount(playerA, 1);",
     ]
 

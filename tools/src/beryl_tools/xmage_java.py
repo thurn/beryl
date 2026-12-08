@@ -191,7 +191,8 @@ class Faces:
         oracle: dict[str, str] = {}
         toughness: dict[str, int] = {}
         sagas: set[str] = set()
-        for card in listed(store, also)[0]:
+        cards, tokens = listed(store, also)
+        for card in cards:
             faces = cast(list[Json], card["faces"])
             names = [cast(str, f["name"]) for f in faces]
             mana_cost[names[0]] = cast(str, faces[0].get("mana_cost", ""))
@@ -210,6 +211,20 @@ class Faces:
                 front_land = "Land" in cast(str, faces[0]["type_line"])
                 if "Land" in cast(str, faces[1]["type_line"]) and not front_land:
                     land_back[names[0]] = names[1]
+        token_facts: dict[str, set[tuple[str, str]]] = {}
+        for token in tokens:
+            for face in cast(list[Json], token["faces"]):
+                name = cast(str, face["name"])
+                text = cast(str, face.get("oracle_text", ""))
+                printed = cast(str, face.get("toughness", ""))
+                token_facts.setdefault(name, set()).add((text, printed))
+        for name, facts in token_facts.items():
+            # Tokens with the same name can have different printed characteristics.
+            if len(facts) == 1 and name not in oracle:
+                ((text, printed),) = facts
+                oracle[name] = text
+                if printed.isdigit():
+                    toughness[name] = int(printed)
         return Faces(back, land_back, loyalty, mana_cost, oracle, toughness, sagas)
 
 
