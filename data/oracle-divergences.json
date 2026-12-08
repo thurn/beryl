@@ -439,5 +439,12 @@
     "scenario": "Taking the initiative finishes Lost Mine and lets Caves of Chaos Adventurer cast for free",
     "cr": "CR 309.7 (https://yawgatog.com/resources/magic-rules/#R3097): \"A player completes a dungeon as that dungeon card is removed from the game.\"",
     "reason": "After the last Lost Mine room resolves, the dungeon is complete. Caves of Chaos Adventurer therefore allows the exiled Wetland Sambar to be cast without paying its mana cost. Beryl and XMage cast it, but Forge leaves it in exile and offers no cast action."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Ajani, Nacatl Pariah",
+    "scenario": "Doubling Season makes two Cats and two reflexive triggers",
+    "cr": "CR 603.2c (https://yawgatog.com/resources/magic-rules/#R6032c): \"An ability triggers only once each time its trigger event occurs. However, it can trigger repeatedly if one event contains multiple occurrences.\"",
+    "reason": "XMage creates both Cat Warrior tokens but queues a single reflexive ability. The creation of each Cat Warrior is a separate occurrence of the trigger event, even though the tokens are created simultaneously."
   }
 ]

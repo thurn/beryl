@@ -84,6 +84,7 @@ pub mod scenarios {
     const PARIAH: &str = Card::AjaniNacatlPariah;
     const AVENGER: &str = "Ajani, Nacatl Avenger";
     const CAT: &str = "Cat Warrior Token";
+    const LIONS: &str = Card::SavannahLions;
     const RED: &str = Card::SneakAttack;
     const AVENGER_AT_THREE: Permanent = Permanent::new(PARIAH)
         .transformed()
@@ -107,25 +108,22 @@ pub mod scenarios {
         Scenario::new(
             "Two simultaneous Cat deaths trigger once and Ajani can use +2 that main phase",
         )
-        .interaction(&[Card::FireMagic])
+        .interaction(&[Card::FireMagic, LIONS, Card::SilvercoatLion])
         .hand(P0, &[Card::FireMagic])
         .battlefield(P0, &[PARIAH, Card::Mountain, Prop::GreenCreature])
         .permanents(
             P0,
             &[
-                Permanent::token(CAT),
-                Permanent::token(CAT),
-                Permanent::token(CAT).counters(CounterKind::PlusOne, 1),
+                Permanent::new(LIONS),
+                Permanent::new(LIONS),
+                Permanent::new(Card::SilvercoatLion),
             ],
         )
-        .permanents(
-            P1,
-            &[Permanent::token(CAT).counters(CounterKind::PlusOne, 1)],
-        )
+        .permanents(P1, &[Permanent::new(Card::SilvercoatLion)])
         .actions(&[
             ME.casts(Card::FireMagic),
             Resolve,
-            ME.controls(CAT, 1),
+            ME.controls(LIONS, 0),
             stack(1),
             Resolve,
             ME.answers(DecisionKind::YesNo, Pick::Yes),
@@ -135,15 +133,15 @@ pub mod scenarios {
             ME.activates(AVENGER, 0),
             Resolve,
             ME.has_loyalty(AVENGER, 5),
-            ME.token_pt(CAT, 4, 3),
-            THEM.token_pt(CAT, 3, 2),
+            ME.pt(Card::SilvercoatLion, 3, 3),
+            THEM.pt(Card::SilvercoatLion, 2, 2),
             ME.pt(Prop::GreenCreature, 2, 2),
         ]),
         Scenario::new("Declining to exile Ajani keeps the front face")
-            .interaction(&[Card::FireMagic])
+            .interaction(&[Card::FireMagic, LIONS])
             .hand(P0, &[Card::FireMagic])
             .battlefield(P0, &[PARIAH, Card::Mountain])
-            .permanents(P0, &[Permanent::token(CAT)])
+            .permanents(P0, &[Permanent::new(LIONS)])
             .actions(&[
                 ME.casts(Card::FireMagic),
                 Resolve,
@@ -151,17 +149,19 @@ pub mod scenarios {
                 ME.answers(DecisionKind::YesNo, Pick::No),
                 ME.controls(PARIAH, 1),
                 ME.controls(AVENGER, 0),
-                ME.controls(CAT, 0),
+                ME.controls(LIONS, 0),
             ]),
         Scenario::new("Returning another Cat to hand does not trigger Ajani")
+            .interaction(&[LIONS])
             .battlefield(P0, &[PARIAH])
-            .permanents(P0, &[Permanent::token(CAT)])
+            .permanents(P0, &[Permanent::new(LIONS)])
             .hand(P1, &[Prop::Removal])
             .battlefield(P1, &[Card::Island, Card::Island, Card::Island])
             .actions(&[
                 THEM.casts(Prop::Removal),
-                THEM.targets(CAT),
-                ME.controls(CAT, 0),
+                THEM.targets(LIONS),
+                ME.controls(LIONS, 0),
+                ME.has(Zone::Hand, LIONS, 1),
                 ME.controls(PARIAH, 1),
                 stack(0),
             ]),
@@ -207,18 +207,18 @@ pub mod scenarios {
                 THEM.life(16),
             ]),
         Scenario::new("Removing the other red permanent in response stops the damage")
-            .interaction(&[RED])
-            .battlefield(P0, &[RED])
+            .interaction(&[Card::FalkenrathReaver, Card::LightningBolt])
+            .battlefield(P0, &[Card::FalkenrathReaver, Card::Mountain])
             .permanents(P0, &[AVENGER_AT_THREE])
-            .hand(P1, &[Prop::Removal])
-            .battlefield(P1, &[Card::Island, Card::Island, Card::Island])
+            .hand(P0, &[Card::LightningBolt])
             .actions(&[
                 ME.activates(AVENGER, 1),
                 Resolve,
                 ME.targets_player(THEM),
-                THEM.casts(Prop::Removal),
-                THEM.targets(RED),
+                ME.casts(Card::LightningBolt),
+                ME.targets(Card::FalkenrathReaver),
                 Resolve,
+                ME.has(Zone::Graveyard, Card::FalkenrathReaver, 1),
                 ME.controls(CAT, 1),
                 THEM.life(20),
             ]),
