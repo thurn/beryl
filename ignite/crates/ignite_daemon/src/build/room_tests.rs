@@ -540,3 +540,115 @@ fn a_lone_tree_below_disk_threshold_reclaims_outputs_and_proceeds_or_fails_at_on
     assert!(text.contains("free 7.0 GB more"), "{text}");
     assert_eq!(room.pauses(), 0);
 }
+
+/// A scratch volume whose free space increases only after the clippy cache is removed. One
+/// fixture KiB represents one GB on the container, so the regression uses real files cheaply.
+struct CloudScratch {
+    checkout: PathBuf,
+    clippy_output: PathBuf,
+}
+
+impl DiskRoom for CloudScratch {
+    fn available(&self, path: &Path) -> Option<u64> {
+        assert_eq!(path, self.checkout);
+        let clippy_bytes = fs::metadata(&self.clippy_output).map_or(0, |file| file.len());
+        Some(5_053_767_680 + (3072 - clippy_bytes) * GB / 1024)
+    }
+
+    fn pause(&self, _: std::time::Duration) {
+        panic!("there is no other build that can free space");
+    }
+}
+
+#[test]
+fn cloud_rust_tests_reclaim_an_idle_clippy_cache_but_preserve_outputs_in_use() {
+    let trees = crate::trees::tests::Fixture::checkout_only(1);
+    let lease = trees.lease("T.1", false);
+    let live = lease.path.join("target/debug/deps/test-current");
+    fs::create_dir_all(live.parent().unwrap()).unwrap();
+    fs::write(&live, "test binary").unwrap();
+    let clippy_output = lease
+        .path
+        .join("target/clippy/debug/deps/lib-current.rmeta");
+    fs::create_dir_all(clippy_output.parent().unwrap()).unwrap();
+    fs::write(&clippy_output, [1; 3072]).unwrap();
+    trees
+        .trees
+        .config()
+        .compiled_outputs
+        .set(["target".to_owned(), "target/clippy".to_owned()].into());
+
+    let room = Arc::new(CloudScratch {
+        checkout: lease.path.clone(),
+        clippy_output: clippy_output.clone(),
+    });
+    let new_manager = || {
+        let git = fixture("cloud-rust-room-inputs", false).git;
+        let f = manager_in_tree(lease.tree.clone(), lease.path.clone(), git, false);
+        let manager = Arc::try_unwrap(f.manager).ok().unwrap();
+        let mut manifest = manager.settings.manifest.get().as_ref().clone();
+        let rust_tests = manifest.products.remove("tests").unwrap();
+        manifest
+            .products
+            .insert("rust-tests".to_owned(), rust_tests);
+        manager.settings.manifest.set(manifest);
+        manager.seed_growth("rust-tests", &[6 * GB, 5 * GB]);
+        manager.attach_trees(&trees.trees);
+        manager.with_room(room.clone())
+    };
+    let baseline = new_manager();
+    let assert_short = |manager: &BuildManager| {
+        let result = manager.ensure(&lease.tree, "rust-tests", &[]);
+        let BuildResult::Failed { output, .. } = result else {
+            panic!("{result:?}");
+        };
+        let text = fs::read_to_string(output).unwrap();
+        assert!(text.starts_with(NOT_STARTED), "{text}");
+        assert!(text.contains("needs 6.0 GB free"), "{text}");
+        assert!(text.contains("free 0.9 GB more"), "{text}");
+    };
+    assert_short(&baseline);
+    assert_eq!(room.available(&lease.path), Some(5_053_767_680));
+
+    let with_reclaim = || {
+        new_manager().with_room_outputs(BTreeMap::from([(
+            "rust-tests".to_owned(),
+            vec!["target".to_owned(), "target/clippy".to_owned()],
+        )]))
+    };
+    let manager = with_reclaim();
+    // A check already using the Clippy output keeps the shared command lock until it exits.
+    let lock = crate::trees::command_lock(&lease.path).unwrap();
+    lock.lock_shared().unwrap();
+    assert_short(&manager);
+    assert!(clippy_output.is_file());
+    assert_eq!(lock.metadata().unwrap().len(), 0);
+    drop(lock);
+
+    let result = manager.ensure(&lease.tree, "rust-tests", &[]);
+    assert!(matches!(result, BuildResult::Built { .. }), "{result:?}");
+    assert!(!clippy_output.exists());
+    assert_eq!(fs::read_to_string(&live).unwrap(), "test binary");
+    assert_eq!(room.available(&lease.path), Some(8_053_767_680));
+    assert_eq!(
+        crate::trees::command_lock(&lease.path)
+            .unwrap()
+            .metadata()
+            .unwrap()
+            .len(),
+        1
+    );
+
+    // The tree now has nothing expendable. Another build whose measured growth cannot fit
+    // reports the actual shortfall instead of discarding the remaining test output.
+    let harder_build = with_reclaim();
+    harder_build.seed_growth("rust-tests", &[9 * GB]);
+    let result = harder_build.ensure(&lease.tree, "rust-tests", &[]);
+    let BuildResult::Failed { output, .. } = result else {
+        panic!("{result:?}");
+    };
+    let text = fs::read_to_string(output).unwrap();
+    assert!(text.contains("needs 9.0 GB free"), "{text}");
+    assert!(text.contains("free 0.9 GB more"), "{text}");
+    assert!(live.is_file());
+}

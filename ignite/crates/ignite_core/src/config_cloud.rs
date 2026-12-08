@@ -131,6 +131,10 @@ pub struct CloudPool {
     /// and a change elsewhere costs the build little. None takes a newer pack after any change.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub repack_paths: Vec<String>,
+    /// Compiler output directories that may be discarded to admit a specific product if
+    /// the idle tree still lacks room after trimming replaced files and incremental caches.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub reclaim: BTreeMap<String, Vec<String>>,
     /// The model tier of the short turn that starts a session.
     pub launch_tier: String,
     /// The program the launcher runs to start sessions and send them messages.

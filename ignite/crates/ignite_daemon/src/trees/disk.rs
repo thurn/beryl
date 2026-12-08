@@ -114,6 +114,72 @@ impl Trees {
         }
         Ok(freed)
     }
+
+    /// Clears separately managed compiler outputs when normal pressure cleanup could not admit a
+    /// build. The exclusive command lock protects checks and builds that already use the outputs.
+    pub(crate) fn discard_for_room(
+        &self,
+        tree: &TreeId,
+        outputs: &[String],
+        requested: &[String],
+        enough: impl Fn() -> bool,
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<()> {
+        let row = self.row(tree)?;
+        let path = Path::new(&row.path);
+        let super::slots::CleanupLock::Acquired(mut guard) =
+            self.probe_cleanup_lock(tree, &row, "")?
+        else {
+            return Ok(());
+        };
+        let _step = crate::steps::during(format!("discarding idle compiler outputs in {tree}"));
+        let compiled = self.config().compiled_outputs.get();
+        let requested: Vec<_> = requested
+            .iter()
+            .map(|dir| dir.to_ascii_lowercase())
+            .collect();
+        let outputs = outputs
+            .iter()
+            .filter(|dir| {
+                // An explicitly configured child may be a separate Cargo target directory.
+                // Its parent and the incoming product's own directories must stay in place.
+                let candidate = dir.to_ascii_lowercase();
+                compiled.contains(*dir)
+                    && !requested
+                        .iter()
+                        .any(|dir| Path::new(dir).starts_with(&candidate))
+            })
+            .cloned()
+            .collect();
+        let mut invalidated = false;
+        for dir in directories(path, &outputs) {
+            if stopped() || enough() {
+                break;
+            }
+            if !fs::symlink_metadata(&dir).is_ok_and(|meta| meta.is_dir()) {
+                continue;
+            }
+            let bytes = Size::Logical.measure(std::slice::from_ref(&dir))?;
+            if !invalidated {
+                self.invalidate_outputs(tree, &mut guard)?;
+                invalidated = true;
+            }
+            remove_output(&dir)?;
+            self.report_cleanup(format!(
+                "discarded {} in {tree} to make room for the build ({bytes} bytes)",
+                dir.strip_prefix(path).unwrap_or(&dir).display()
+            ));
+            self.record_tree_event(
+                &self.lock(),
+                tree,
+                "clean",
+                Some("idle compiler outputs".to_owned()),
+                Some(bytes),
+                None,
+            );
+        }
+        Ok(())
+    }
 }
 
 pub(super) fn id_of(row: &rows::Tree) -> Result<TreeId> {

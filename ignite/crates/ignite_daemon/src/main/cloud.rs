@@ -203,7 +203,14 @@ fn machinery(base: &Base) -> Result<Machinery> {
                 db: Arc::new(Mutex::new(base.open()?)),
             }),
         )
-        .with_store(base.open()?),
+        .with_store(base.open()?)
+        .with_room_outputs(
+            base.config
+                .pool
+                .cloud
+                .as_ref()
+                .map_or_else(Default::default, |cloud| cloud.reclaim.clone()),
+        ),
     );
     let ceiling = base
         .config

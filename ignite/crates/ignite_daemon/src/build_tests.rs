@@ -158,13 +158,14 @@ impl Launcher for TestLauncher {
 }
 
 struct OneTree {
+    id: TreeId,
     path: PathBuf,
     graph: CrateGraph,
 }
 
 impl TreeFacts for OneTree {
     fn path(&self, tree: &TreeId) -> Option<PathBuf> {
-        (tree.as_str() == "tree-01").then(|| self.path.clone())
+        (*tree == self.id).then(|| self.path.clone())
     }
     fn tracked(&self, _path: &Path) -> Result<Vec<String>> {
         Ok(TRACKED.iter().map(|p| (*p).to_owned()).collect())
@@ -232,6 +233,10 @@ pub(crate) fn fixture(name: &str, gated: bool) -> Fixture {
 
 /// A manager over the tree in `dir`, with a new launcher, as a restarted daemon has.
 fn manager_in(dir: PathBuf, git: Arc<FakeGit>, gated: bool) -> Fixture {
+    manager_in_tree(tree(), dir, git, gated)
+}
+
+fn manager_in_tree(id: TreeId, dir: PathBuf, git: Arc<FakeGit>, gated: bool) -> Fixture {
     let mut manifest = Manifest::default();
     manifest.products.insert(
         "tests".to_owned(),
@@ -264,6 +269,7 @@ fn manager_in(dir: PathBuf, git: Arc<FakeGit>, gated: bool) -> Fixture {
         root: String::new(),
     };
     let trees = Arc::new(OneTree {
+        id,
         path: dir.clone(),
         graph: CrateGraph {
             packages: vec![package("a", &[]), package("b", &["a"])],

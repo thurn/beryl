@@ -652,19 +652,7 @@ impl Trees {
             &measured.fingerprints,
             size,
             mode,
-            || -> Result<()> {
-                invalidate_artifacts(&mut guard)?;
-                // Clear cached successes before deleting outputs their builds may need.
-                self.inner.builds.forget(tree);
-                let locked = self.lock();
-                if let Some(mut current) =
-                    store::get(&locked.db, &row.id).map_err(|error| store_error(&error))?
-                {
-                    current.built_commit = None;
-                    store::upsert(&locked.db, &current).map_err(|error| store_error(&error))?;
-                }
-                Ok(())
-            },
+            || self.invalidate_outputs(tree, &mut guard),
             |stage, bytes| {
                 passes.push(stage);
                 released = released.saturating_add(bytes);
@@ -676,6 +664,21 @@ impl Trees {
         let family = (!passes.is_empty()).then(|| passes.join(","));
         self.record_tree_event(&self.lock(), tree, "clean", family, Some(released), None);
         result?;
+        Ok(())
+    }
+
+    /// Makes cached builds check their outputs again before any deletion can take effect.
+    pub(super) fn invalidate_outputs(&self, tree: &TreeId, guard: &mut File) -> Result<()> {
+        invalidate_artifacts(guard)?;
+        self.inner.builds.forget(tree);
+        let mut locked = self.lock();
+        locked.build_space.measuring.remove(tree);
+        if let Some(mut current) =
+            store::get(&locked.db, tree.as_str()).map_err(|error| store_error(&error))?
+        {
+            current.built_commit = None;
+            store::upsert(&locked.db, &current).map_err(|error| store_error(&error))?;
+        }
         Ok(())
     }
 

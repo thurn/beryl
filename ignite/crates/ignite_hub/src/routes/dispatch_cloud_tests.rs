@@ -83,6 +83,7 @@ inputs = ["bench/**"]
             cores: 4,
             tree_ceiling_gb: None,
             repack_paths: Vec::new(),
+            reclaim: BTreeMap::new(),
             launch_tier: "haiku".to_owned(),
             program: "claude".to_owned(),
             listener: Some("https://hub.example:8444".to_owned()),

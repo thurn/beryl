@@ -195,6 +195,7 @@ pub struct BuildManager {
     trees: Arc<dyn TreeFacts>,
     /// The disk whose free space a build waits for (see `room`); `None` never waits.
     room: Option<Arc<dyn DiskRoom>>,
+    room_outputs: BTreeMap<String, Vec<String>>,
     tree_control: std::sync::OnceLock<crate::trees::TreeBuildControl>,
     before_compiling: std::sync::OnceLock<before::BeforeCompiling>,
     state: Mutex<State>,
@@ -279,6 +280,7 @@ impl BuildManager {
             git,
             trees,
             room: None,
+            room_outputs: BTreeMap::new(),
             tree_control: std::sync::OnceLock::new(),
             before_compiling: std::sync::OnceLock::new(),
             state: Mutex::default(),

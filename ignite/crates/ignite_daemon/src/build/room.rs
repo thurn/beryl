@@ -1,5 +1,6 @@
 //! Waiting for a build slot and for free space on the volume holding the trees.
 
+use std::collections::BTreeMap;
 use std::fs::{File, TryLockError};
 use std::path::Path;
 #[cfg(test)]
@@ -47,6 +48,12 @@ impl DiskRoom for NativeRoom {
 }
 
 impl BuildManager {
+    /// Separate build outputs that a cloud checkout may discard under disk pressure.
+    pub(crate) fn with_room_outputs(mut self, outputs: BTreeMap<String, Vec<String>>) -> Self {
+        self.room_outputs = outputs;
+        self
+    }
+
     /// A room probe for tests. The live manager reads the tree root from the fleet notice.
     #[cfg(test)]
     #[must_use]
@@ -196,19 +203,19 @@ impl BuildManager {
         let slot = Self::wait_for_slot(trees, tree, outputs, stopped)?;
         let (_, settings) = trees.build_volume();
         trees.prepare_build(tree, ceiling_bytes(&settings), stopped)?;
-        self.wait_for_room(
-            Some(trees),
-            tree,
-            own,
-            || {
-                let (root, settings) = trees.build_volume();
-                (root, ceiling_bytes(&settings) / 2)
-            },
-            stopped,
-        )?;
         let path = trees
             .path(tree)
             .ok_or_else(|| Error::NotFound(format!("build tree {tree}")))?;
+        self.wait_for_room(
+            Some((trees, outputs)),
+            tree,
+            own,
+            || {
+                let (_, settings) = trees.build_volume();
+                (path.clone(), ceiling_bytes(&settings) / 2)
+            },
+            stopped,
+        )?;
         let lock = shared_build_lock(&path, tree, stopped)?;
         Ok(PreparedBuild {
             _slot: slot,
@@ -296,14 +303,15 @@ impl BuildManager {
     /// room. Two builds that wait for room therefore never wait for each other. With nothing
     /// that could free space, a build starts at once: in a cloud container the one tree's outputs
     /// sit under the ceiling and nothing else builds, so waiting there would never end. The one
-    /// exception is a build whose measured growth alone exceeds the free space, which would
-    /// surely fail partway: it fails at once, saying how much space it needs.
+    /// exception is a build whose measured growth alone exceeds the free space after cleanup.
+    /// A cloud checkout can also discard configured outputs to make room for that build. The
+    /// admission decision always uses a fresh reading from the checkout's volume.
     ///
     /// `own` is the waiting build's flight, `None` for an express build, which runs in the verb's
     /// process and so reserves nothing.
     fn wait_for_room(
         &self,
-        trees: Option<&Trees>,
+        cleanup: Option<(&Trees, &[String])>,
         tree: &TreeId,
         own: Option<&FlightKey>,
         volume: impl Fn() -> (std::path::PathBuf, u64),
@@ -314,7 +322,13 @@ impl BuildManager {
         let cold = own.is_some_and(|(request, _)| !self.outputs_present(&request.tree, product));
         let mut waiting = None;
         let mut reclaimed = false;
+        let mut discarded = false;
         let result = loop {
+            if stopped() {
+                break Err(Error::Conflict(format!(
+                    "stopped waiting for disk space to build in {tree}"
+                )));
+            }
             let (root, fallback) = volume();
             let free = probe.available(&root);
             crate::steps::waited::observe_free_bytes(free);
@@ -342,27 +356,31 @@ impl BuildManager {
                 |_| format!("what {product} has recently needed"),
             );
             if !state.others_running(own) {
-                if !reclaimed && let Some(trees) = trees {
+                if !reclaimed && let Some((trees, _)) = cleanup {
                     reclaimed = true;
                     let deficit = needed.saturating_sub(free);
                     drop(state);
-                    let _ = trees.reclaim_for_room(tree, deficit);
+                    if let Err(error) = trees.reclaim_for_room(tree, deficit) {
+                        eprintln!("ignite: could not reclaim outputs in {tree}: {error}");
+                    }
                     continue;
                 }
                 if let Some(measured) = estimate.measured.filter(|measured| free < *measured) {
-                    if let Some(own) = own {
-                        state.waiting_for_room.remove(own);
+                    if !discarded
+                        && let Some((trees, requested)) = cleanup
+                        && let Some(outputs) = self.room_outputs.get(product)
+                    {
+                        discarded = true;
+                        drop(state);
+                        let enough = || probe.available(&root).is_none_or(|free| free >= needed);
+                        if let Err(error) =
+                            trees.discard_for_room(tree, outputs, requested, enough, stopped)
+                        {
+                            eprintln!("ignite: could not discard outputs in {tree}: {error}");
+                        }
+                        continue;
                     }
-                    break Err(Error::Conflict(format!(
-                        "{product} in {tree} needs {} GB free, the most its recent builds on \
-                         this machine added to the volume at {}, but only {} GB is free and no \
-                         other build here could free space: free {} GB more on that volume or \
-                         give the machine a larger disk",
-                        gb(measured),
-                        root.display(),
-                        gb(free),
-                        gb(measured - free),
-                    )));
+                    break Err(shortfall(tree, product, &root, free, measured));
                 }
                 eprintln!(
                     "ignite: {tree} builds {product} with {} GB free, under the {} GB it may \
@@ -384,11 +402,6 @@ impl BuildManager {
                 probe.pause(STOP_RECHECK);
                 paused += STOP_RECHECK;
             }
-            if stopped() {
-                break Err(Error::Conflict(format!(
-                    "stopped waiting for disk space to build in {tree}"
-                )));
-            }
         };
         if result.is_err()
             && let Some(own) = own
@@ -397,6 +410,19 @@ impl BuildManager {
         }
         result
     }
+}
+
+fn shortfall(tree: &TreeId, product: &str, volume: &Path, free: u64, measured: u64) -> Error {
+    Error::Conflict(format!(
+        "{product} in {tree} needs {} GB free, the most its recent builds on \
+         this machine added to the volume at {}, but only {} GB is free and no \
+         other build here could free space: free {} GB more on that volume or \
+         give the machine a larger disk",
+        gb(measured),
+        volume.display(),
+        gb(free),
+        gb(measured - free),
+    ))
 }
 
 fn disk_wait(

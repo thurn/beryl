@@ -518,6 +518,9 @@ repository = "https://github.com/thurn/beryl"
 # container's 4 cores; a change to a card file or elsewhere rebuilds little, and the download
 # costs about a minute.
 repack_paths = ["engine/crates/**"]
+# Clippy has its own Cargo target inside the engine target. When trimming incremental caches
+# cannot make room for the tests, the daemon can rebuild Clippy on demand from a clean cache.
+reclaim.rust-tests = ["engine/target/clippy"]
 # The client families whose Linux results tip verification does not wait for. On 2026-12-03 a
 # container's landing built the client for them: 20 minutes for the build, 14 GB that filled the
 # disk, and a silent listing of client-interface that ran past its 30-minute hang limit, so the

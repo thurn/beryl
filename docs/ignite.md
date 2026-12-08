@@ -5337,9 +5337,13 @@ container's checkout, which is also where a landing gates. Its tree ceiling is `
 container hears no fleet notice and the fleet default would make a build wait
 for more free disk than a container has beside its tree. When a lone build sees
 less free disk than its estimate, the daemon first reclaims the tree's own
-non-destructive outputs (replaced objects and builds, then incremental caches)
-before checking whether to proceed or fail at once with the space needed, rather
-than waiting for another build that does not exist. When a landing needs a second tree for a moment, to run the
+replaced objects and builds, then incremental caches. If that leaves less free
+space than the build's measured growth, `[pool.cloud] reclaim.<product>` lets
+the daemon discard separately managed compiler output directories while holding
+the exclusive tree command lock. The daemon checks free space on the checkout's
+volume before it admits the build or reports the shortfall. For engine Rust
+tests, the reclaimable directory is Clippy's separate Cargo target. When a
+landing needs a second tree for a moment, to run the
 `[land] recheck_on_overlap` checks on a replay onto a tip that moved or to rerun
 a failing check at the tip, the clean checkout is lent: it is detached at that
 commit and put back on its branch afterward. Without that, on 2026-12-03 a

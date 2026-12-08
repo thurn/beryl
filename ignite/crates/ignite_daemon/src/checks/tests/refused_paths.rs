@@ -33,6 +33,7 @@ fn cloud() -> CloudPool {
         cores: 4,
         tree_ceiling_gb: None,
         repack_paths: Vec::new(),
+        reclaim: BTreeMap::new(),
         launch_tier: "light".to_owned(),
         program: "claude".to_owned(),
         listener: None,
