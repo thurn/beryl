@@ -255,6 +255,25 @@
       "untestable": "The White Knight scenario checks that protection doesn't apply in the graveyard. Shroud is absent from the permanent keyword vocabulary."
     }
   ],
+  "Arbor Colossus": [
+    {
+      "published_at": "2013-09-15",
+      "hash": "523bac8f9365",
+      "covered": "Effect::Monstrosity"
+    },
+    {
+      "published_at": "2013-09-15",
+      "hash": "d1e06f74b0d2",
+      "scenario": [
+        "A creature becomes monstrous once and triggers once"
+      ]
+    },
+    {
+      "published_at": "2013-09-15",
+      "hash": "916ac426ad92",
+      "covered": "Condition::Monstrous"
+    }
+  ],
   "Arcane Proxy": [
     {
       "published_at": "2022-10-14",
@@ -2284,6 +2303,23 @@
       "scenario": [
         "Fork copies the Fire half and its division"
       ]
+    }
+  ],
+  "Fleecemane Lion": [
+    {
+      "published_at": "2013-09-15",
+      "hash": "916ac426ad92",
+      "covered": "Condition::Monstrous"
+    },
+    {
+      "published_at": "2013-09-15",
+      "hash": "523bac8f9365",
+      "covered": "Effect::Monstrosity"
+    },
+    {
+      "published_at": "2013-09-15",
+      "hash": "d1e06f74b0d2",
+      "covered": "Effect::Monstrosity"
     }
   ],
   "Flickerwisp": [
