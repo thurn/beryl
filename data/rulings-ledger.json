@@ -5275,6 +5275,41 @@
       "untestable": "No implemented creature has X in its printed mana cost. A scenario with an X creature such as Stonecoil Serpent needs an entry replacement whose counter count comes from the cast spell’s X."
     }
   ],
+  "Phelia, Exuberant Shepherd": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "542a9dbf9b4e",
+      "scenario": [
+        "An opposing permanent returns too late for its end-step trigger"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "0635bf9d2940",
+      "untestable": "This is a flavor statement with no rules effect to test."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "21e17a9d4b9d",
+      "scenario": [
+        "Phelia gains a counter when its owner's creature returns without attachments"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "c6fed29ffa80",
+      "scenario": [
+        "A token exiled by Phelia cannot return"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "212f88f350f2",
+      "scenario": [
+        "The exiled creature returns after Phelia dies"
+      ]
+    }
+  ],
   "Phyrexian Altar": [],
   "Pithing Needle": [
     {
