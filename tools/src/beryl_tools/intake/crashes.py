@@ -45,9 +45,12 @@ TITLE_PART = 80
 ISSUE_ID: re.Pattern[str] = re.compile(r"[0-9]{1,20}")
 SLUG: re.Pattern[str] = re.compile(r"[A-Za-z0-9_.-]{1,100}")
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%S"
-# The tags that describe the machine, in the order the body lists them. The client names them;
-# a tag it does not send is left out.
+# The machine tags from the Beryl client, followed by the Sentry fallback tags.
 HARDWARE_TAGS: tuple[str, ...] = (
+    "cpu_brand",
+    "adapter_name",
+    "memory_gb",
+    "os_version",
     "cpu.brand",
     "gpu.name",
     "memory",

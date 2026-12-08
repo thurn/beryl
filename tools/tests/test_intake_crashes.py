@@ -25,6 +25,7 @@ class Sentry:
     def __init__(self) -> None:
         self.issues: list[dict[str, Any]] = []
         self.message = "bad"
+        self.tags: dict[str, str] = {"cpu.brand": "M3"}
         self.requests: list[str] = []
         self.server = HTTPServer(("127.0.0.1", 0), self.handler())
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -57,8 +58,8 @@ class Sentry:
                     out = {
                         "eventID": "e1",
                         "tags": [
-                            {"key": "release", "value": COMMIT},
-                            {"key": "cpu.brand", "value": "M3"},
+                            {"key": key, "value": value}
+                            for key, value in {"release": COMMIT, **outer.tags}.items()
                         ],
                         "entries": [
                             {
@@ -184,6 +185,30 @@ def test_an_issue_is_filed_once_even_when_its_ticket_is_closed(
     run(sentry, tmp_path)
     assert len(hub.crashes()) == 2 and second["labels"][1] == "sentry:12"
     assert all(not path.endswith("/events/latest/") for path in sentry.requests)
+
+
+def test_client_hardware_tags_appear_inside_the_event_fence(
+    sentry: Sentry, hub: Hub, tmp_path: Path
+) -> None:
+    sentry.tags = {
+        "cpu_brand": "Fake CPU",
+        "adapter_name": "Fake GPU",
+        "memory_gb": "16",
+        "os_version": "15.0",
+    }
+    sentry.issues = [issue(11)]
+    run(sentry, tmp_path)
+
+    [ticket] = hub.crashes()
+    _, event_and_rest = ticket["body"].split("\n````event\n", 1)
+    event, _ = event_and_rest.split("\n````\n", 1)
+    expected = {
+        "cpu_brand: Fake CPU",
+        "adapter_name: Fake GPU",
+        "memory_gb: 16",
+        "os_version: 15.0",
+    }
+    assert expected <= set(event.splitlines())
 
 
 def test_event_text_stays_inside_the_fence(
