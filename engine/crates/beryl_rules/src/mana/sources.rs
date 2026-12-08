@@ -24,7 +24,7 @@ use crate::layout::{Layout, Queue, Small, Table};
 use crate::state::{Derived, State};
 use crate::table::{Capability, GameTable, is_sacrificed};
 
-use super::changes::{ChangeScan, MatchingChanges};
+use super::changes::ChangeScan;
 use super::remembered::{self, Paying};
 use super::rich::Extra;
 use super::solver::PlanRef;
@@ -360,18 +360,12 @@ impl<L: Layout> Sources<L> {
             {
                 restricted_slots.push(slot)?;
             }
-            let mut changes = None;
             let plain = source_unless_changed(s, t, player, slot, d, || {
-                if !live_changes {
-                    return false;
-                }
-                let found = change_scan.matching(s, t, slot);
-                let affects_source = found != Ok(MatchingChanges::default());
-                changes = Some(found);
-                affects_source
+                live_changes && change_scan.matches(s, t, slot)
             });
             let Some((kinds, amount, other, consumed)) = plain else {
                 if rich_mana && may_have_rich_mana(s, t, slot) {
+                    let changes = live_changes.then(|| change_scan.matching(s, t, slot));
                     out.memory |= super::rich::collect_extra(
                         s,
                         t,
