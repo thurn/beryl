@@ -5,9 +5,9 @@
 //!
 //! What the hub cannot know is left out rather than guessed:
 //!
-//! - A ticket names its files as backquoted paths in its body or acceptance criteria. Areas are
-//!   their first two directories, because workspace package roots are in each machine's
-//!   `ignite.toml`, not at the hub.
+//! - Dispatch reads file paths and explicit crate scope from a ticket's body and acceptance
+//!   criteria. Areas are the first two directories of those files because workspace package
+//!   roots are in each machine's `ignite.toml`.
 //! - Dispatch resolves machine and provider pins independently through the ticket's ancestors.
 //! - The backlog's ratios for the improvement share come from `crate::rules::backlog`, which
 //!   reads last week's use from `meta`, never from `metrics` inside this transaction.
@@ -55,8 +55,11 @@ mod improvements;
 use improvements::improvements_due;
 #[path = "dispatch_shed.rs"]
 pub(super) mod shed;
-use files::{areas, resolved_files};
-pub use files::{named_files, named_files_in_repository, resolve_named_file, ticket_needs};
+use files::{areas, named_implementation_files, resolved_files};
+pub use files::{
+    crate_directories, edit_crates, named_files, named_files_in_repository, resolve_named_file,
+    ticket_needs,
+};
 
 #[path = "dispatch_choice.rs"]
 pub mod choice;
@@ -632,7 +635,7 @@ impl Snapshot {
         now: Timestamp,
     ) -> ReadyTicket {
         let text = format!("{}\n{}", ticket.body, ticket.acceptance);
-        let mut files = named_files_in_repository(&text, landed);
+        let mut files = named_implementation_files(&text, landed);
         files::add_check_files(
             &mut files,
             self.requirements

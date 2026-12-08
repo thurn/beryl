@@ -1,4 +1,7 @@
-use super::{areas, named_files, named_files_in_repository, resolve_named_file, resolved_files};
+use super::{
+    areas, named_files, named_files_in_repository, named_implementation_files, resolve_named_file,
+    resolved_files,
+};
 
 #[test]
 fn a_short_path_gets_the_area_of_the_file_it_resolves_to() {
@@ -91,4 +94,37 @@ fn prose_names_a_path_under_a_known_top_directory() {
     );
     // With no known files, prose adds nothing to what `named_files` reads.
     assert_eq!(named_files_in_repository(text, &[]), named_files(text));
+}
+
+#[test]
+fn only_unambiguous_crates_declared_for_edits_add_files() {
+    let known = [
+        "client/crates/game_hud/src/view.rs",
+        "client/crates/game_hud/src/prompts.rs",
+        "client/crates/game_hud_test/src/lib.rs",
+        "engine/crates/shared/src/lib.rs",
+        "client/crates/shared/src/lib.rs",
+        "tools/analyzer/Cargo.toml",
+        "tools/analyzer/src/main.rs",
+    ]
+    .map(str::to_owned);
+    let text = "Review `game_hud_test` and run `cargo test -p game_hud`.\n\
+                - **Edit crates:** `game_hud`, shared, analyzer, missing\n\
+                Files: client/crates/game_hud/src/view.rs";
+    assert_eq!(
+        named_implementation_files(text, &known),
+        [
+            "client/crates/game_hud/src/view.rs",
+            "client/crates/game_hud/src/prompts.rs",
+            "tools/analyzer/Cargo.toml",
+            "tools/analyzer/src/main.rs",
+        ]
+    );
+    assert!(
+        named_implementation_files(
+            "Review `game_hud` and run `cargo test -p game_hud`.",
+            &known
+        )
+        .is_empty()
+    );
 }

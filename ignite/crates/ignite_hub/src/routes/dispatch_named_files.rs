@@ -1,5 +1,7 @@
 //! Resolves the file paths named by tickets for dispatch and admission.
 
+use std::collections::BTreeSet;
+
 use rusqlite::Connection;
 
 use ignite_core::admission;
@@ -41,16 +43,7 @@ pub fn named_files(text: &str) -> Vec<String> {
             add(word);
         }
     }
-    for line in text.lines() {
-        let line = line.trim_start_matches(|c: char| c.is_whitespace() || "-*+>_".contains(c));
-        let Some(rest) = line
-            .get(..6)
-            .filter(|head| head.eq_ignore_ascii_case("files:"))
-            .map(|_| &line[6..])
-        else {
-            continue;
-        };
-        let rest = rest.trim_start_matches(['*', '_']);
+    for rest in field_lines(text, "Files:") {
         for word in rest
             .split('`')
             .step_by(2)
@@ -61,6 +54,51 @@ pub fn named_files(text: &str) -> Vec<String> {
         }
     }
     files
+}
+
+fn field_lines<'a>(text: &'a str, label: &'a str) -> impl Iterator<Item = &'a str> {
+    text.lines().filter_map(move |line| {
+        let line = line.trim_start_matches(|c: char| c.is_whitespace() || "-*+>_".contains(c));
+        let (head, rest) = line.split_at_checked(label.len())?;
+        head.eq_ignore_ascii_case(label)
+            .then(|| rest.trim_start_matches(['*', '_']))
+    })
+}
+
+/// The bare crate names a ticket explicitly declares as implementation scope.
+pub fn edit_crates(text: &str) -> BTreeSet<&str> {
+    field_lines(text, "Edit crates:")
+        .flat_map(|line| line.split(|c: char| c.is_whitespace() || c == ','))
+        .map(|name| name.trim_matches('`'))
+        .filter(|name| {
+            !name.is_empty()
+                && name
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+        })
+        .collect()
+}
+
+/// The directories that could hold a crate of this name. A manifest identifies a crate outside
+/// the usual workspace layout. Under `crates/<name>/`, any file is evidence, since the hub's
+/// landing history may include a source file from the crate and have no record of its manifest.
+pub fn crate_directories<'a>(name: &str, known: &'a [String]) -> BTreeSet<&'a str> {
+    let component = format!("/{name}/");
+    let mut dirs = BTreeSet::new();
+    for file in known {
+        if let Some((dir, "Cargo.toml")) = file.rsplit_once('/')
+            && dir.rsplit('/').next() == Some(name)
+        {
+            dirs.insert(dir);
+        }
+        for (offset, _) in file.match_indices(&component) {
+            let parent = &file[..offset];
+            if parent == "crates" || parent.ends_with("/crates") {
+                dirs.insert(&file[..offset + component.len() - 1]);
+            }
+        }
+    }
+    dirs
 }
 
 /// The paths a ticket names ([`named_files`]), followed by each repository-relative path that
@@ -99,6 +137,33 @@ pub fn named_files_in_repository(text: &str, known: &[String]) -> Vec<String> {
         {
             files.push(word.to_owned());
         }
+    }
+    files
+}
+
+/// Adds known files of crates declared for edits to the ordinary named paths. A bare name
+/// shared by two workspaces needs a file path to establish which workspace the ticket changes.
+pub(super) fn named_implementation_files(text: &str, known: &[String]) -> Vec<String> {
+    let mut files = named_files_in_repository(text, known);
+    let dirs: Vec<String> = edit_crates(text)
+        .into_iter()
+        .filter_map(|name| {
+            let dirs = crate_directories(name, known);
+            dirs.first()
+                .filter(|_| dirs.len() == 1)
+                .map(|dir| format!("{dir}/"))
+        })
+        .collect();
+    if !dirs.is_empty() {
+        let named: BTreeSet<&str> = files.iter().map(String::as_str).collect();
+        let crate_files: Vec<String> = known
+            .iter()
+            .filter(|file| {
+                !named.contains(file.as_str()) && dirs.iter().any(|dir| file.starts_with(dir))
+            })
+            .cloned()
+            .collect();
+        files.extend(crate_files);
     }
     files
 }
@@ -189,7 +254,7 @@ pub fn ticket_needs(conn: &Connection, id: &TicketId) -> Result<Vec<ignite_core:
         |row| row.get(0),
     ))?;
     let landed = landed_files(conn)?;
-    let files = named_files_in_repository(&text.unwrap_or_default(), &landed);
+    let files = named_implementation_files(&text.unwrap_or_default(), &landed);
     let resolved = resolved_files(&files, &landed);
     routing.needs(conn, id, &resolved)
 }

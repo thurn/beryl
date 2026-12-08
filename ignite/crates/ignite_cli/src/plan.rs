@@ -14,7 +14,9 @@ use ignite_core::protocol::tickets::{Edge, Graph, Status, Ticket, TicketType};
 use ignite_core::work_estimate::{WorkRemaining, needs_estimate};
 use serde_json::{Value, json};
 
-use ignite_hub::routes::dispatch::{named_files, resolve_named_file};
+use ignite_hub::routes::dispatch::{
+    crate_directories, edit_crates, named_files, named_files_in_repository, resolve_named_file,
+};
 
 use crate::args::PlanCommand;
 use crate::ticket::ids::spelled;
@@ -176,6 +178,7 @@ impl Graphs<'_> {
                 ),
             )
         }));
+        lines.extend(self.missing_crate_edit_paths(&live));
         lines.extend(self.lanes(&live, &deps));
         lines.extend(self.unplaceable(&live));
         lines.extend(self.epic_edges(&ids));
@@ -187,6 +190,48 @@ impl Graphs<'_> {
             json: Some(json!({"epic": spelled(self.epic), "lines": lines})),
             handle: None,
         }
+    }
+
+    fn missing_crate_edit_paths(&self, live: &[&Ticket]) -> Vec<String> {
+        let Some(Repository { tracked, .. }) = self.repository else {
+            return Vec::new();
+        };
+        let mut lines = Vec::new();
+        for ticket in live {
+            let text = format!("{}\n{}", ticket.body, ticket.acceptance);
+            let crates = edit_crates(&text);
+            if crates.is_empty() {
+                continue;
+            }
+            let files = named_files_in_repository(&text, tracked);
+            let (files, _) = resolve(&files, self.repository);
+            for name in crates {
+                let mut dirs = crate_directories(name, tracked);
+                if dirs.is_empty() {
+                    dirs = crate_directories(name, &files);
+                }
+                let dirs: Vec<String> = dirs.into_iter().map(|dir| format!("{dir}/")).collect();
+                if files
+                    .iter()
+                    .any(|file| dirs.iter().any(|dir| file.starts_with(dir)))
+                {
+                    continue;
+                }
+                let location = if dirs.is_empty() {
+                    "with a repository-relative path in that crate".to_owned()
+                } else {
+                    format!("under {}", dirs.join(" or "))
+                };
+                lines.push(row(
+                    "crate path",
+                    &format!(
+                        "{} declares {name}. Name a file to edit {location}.",
+                        self.short(ticket.id.as_str())
+                    ),
+                ));
+            }
+        }
+        lines
     }
 
     fn forecast(&self, live: &[&Ticket]) -> Vec<String> {

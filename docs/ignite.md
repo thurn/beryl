@@ -6074,6 +6074,15 @@ are optional. A short path such as `beryl_scene/src/lib.rs` stands for the one
 tracked file whose path ends in it. A named file that does not exist is listed,
 since it is either a typo or a file the ticket creates.
 
+When a ticket changes a Rust crate and the exact files are still unknown, add
+`Edit crates: game_hud, beryl_session` on its own line in the body or acceptance
+criteria. Dispatch checks known files in each declared crate if its name
+identifies one directory in the landing history. Include a repository-relative
+edit file path when the crate is new or the name is shared by several
+workspaces. `ignite plan check` points to the crate directories in the checkout
+when a declaration has no named edit file. Ordinary crate mentions and replay
+commands do not declare crates for edits.
+
 A blocking dependency outside the outermost epic fails `ignite plan check` with
 exit code 2. A prerequisite must share the epic so the pool schedules it with
 that plan. The hub rejects ticket creation, dependency edits, and moves that put

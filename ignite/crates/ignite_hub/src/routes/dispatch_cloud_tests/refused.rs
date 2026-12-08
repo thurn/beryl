@@ -4,6 +4,24 @@
 
 use super::*;
 
+fn set_body(conn: &Connection, id: &TicketId, body: &str) {
+    conn.execute(
+        "UPDATE tickets SET body = ?2 WHERE id = ?1",
+        rusqlite::params![id.as_str(), body],
+    )
+    .unwrap();
+}
+
+fn record_landing(conn: &mut Connection, files: &[&str]) {
+    let past = ticket(conn, "past work", &[], "");
+    let landed = json!({"commits": [], "files": files, "note": ""});
+    conn.execute(
+        "UPDATE tickets SET status = 'closed', landed = ?2 WHERE id = ?1",
+        rusqlite::params![past.as_str(), landed.to_string()],
+    )
+    .unwrap();
+}
+
 #[test]
 fn a_ticket_naming_a_refused_path_is_neither_dispatched_nor_launched_in_the_cloud() {
     let mut conn = hub_with_cloud();
@@ -26,23 +44,10 @@ fn a_refused_path_named_in_prose_keeps_a_ticket_off_the_cloud() {
     set_cloud(&mut conn, true, 2);
     // A past landing changed a file under `refused/`, which shows that `refused/` is a directory
     // at the repository's root.
-    let past = ticket(&mut conn, "past work", &[], "refused/src/old.rs");
-    let landed = json!({"commits": [], "files": ["refused/src/old.rs"], "note": ""});
-    conn.execute(
-        "UPDATE tickets SET status = 'closed', landed = ?2 WHERE id = ?1",
-        rusqlite::params![past.as_str(), landed.to_string()],
-    )
-    .unwrap();
-    let set_body = |conn: &mut Connection, id: &TicketId, body: &str| {
-        conn.execute(
-            "UPDATE tickets SET body = ?2 WHERE id = ?1",
-            rusqlite::params![id.as_str(), body],
-        )
-        .unwrap();
-    };
+    record_landing(&mut conn, &["refused/src/old.rs"]);
     let refused = ticket(&mut conn, "prose work", &[], "");
     set_body(
-        &mut conn,
+        &conn,
         &refused,
         "The brief already named refused/src/view.rs in ordinary prose.",
     );
@@ -54,12 +59,91 @@ fn a_refused_path_named_in_prose_keeps_a_ticket_off_the_cloud() {
     // A URL and a short path that could mean a file anywhere still leave a ticket to the cloud.
     let linked = ticket(&mut conn, "linked work", &[], "");
     set_body(
-        &mut conn,
+        &conn,
         &linked,
         "See https://example.com/refused/src/view.rs and src/view.rs, then fix engine/src/lib.rs.",
     );
     let reply = ask(&mut conn, "m-1", true, at(2.0));
     assert_eq!(reply["ticket"], linked.as_str(), "{reply}");
+}
+
+const HUD_PAYMENT_VIEW: &str = "client/crates/game_hud/src/prompts/number/view.rs";
+
+fn counter_payment_hub() -> Connection {
+    let mut conn = hub_with_cloud();
+    let mut routing = Routing::load(&conn).unwrap();
+    routing.cloud.as_mut().unwrap().refuse_paths = vec!["client/**".to_owned()];
+    routing.publish(&conn).unwrap();
+    set_cloud(&mut conn, true, 2);
+
+    record_landing(
+        &mut conn,
+        &[
+            HUD_PAYMENT_VIEW,
+            "engine/crates/game_rules/src/casting/payment.rs",
+            "engine/crates/game_kernel/src/decision.rs",
+            "engine/crates/game_session/src/prompt/number.rs",
+        ],
+    );
+    conn
+}
+
+#[test]
+fn counter_payment_with_a_declared_hud_edit_goes_to_a_mac_before_cloud_reservation() {
+    let mut conn = counter_payment_hub();
+    let mixed = ticket(
+        &mut conn,
+        "Offer every legal variable counter payment",
+        &[],
+        "",
+    );
+    set_body(
+        &conn,
+        &mixed,
+        "Keep Purpose::PayAnyCounters and its enumerated choices for ordinary balances. \
+         For larger balances add a bounded-range number selection path to game_rules/src/casting/payment.rs \
+         and the numeric decision and answer code in game_kernel/src/decision.rs. \
+         Carry the real upper bound through game_session and game_hud's numeric stepper without expanding Prompt or Opt<Small>.\n\n\
+         Files: game_rules/src/casting/payment.rs, game_kernel/src/decision.rs\n\
+         Edit crates: game_session, game_hud",
+    );
+
+    let reply = ask(&mut conn, "m-1", true, at(0.0));
+    assert!(reply.get("ticket").is_none(), "{reply}");
+    assert!(
+        hub::fleet::reservation_of(&conn, mixed.as_str())
+            .unwrap()
+            .is_none()
+    );
+    let (status, reply) = manual_launch(&mut conn, "thurn", &mixed, at(1.0));
+    assert_eq!(status, 409, "{reply}");
+    assert!(reply.to_string().contains(HUD_PAYMENT_VIEW), "{reply}");
+    let reply = ask(&mut conn, "m-1", false, at(2.0));
+    assert_eq!(reply["ticket"], mixed.as_str(), "{reply}");
+    assert_eq!(reply["machine"], "m-1", "{reply}");
+}
+
+#[test]
+fn engine_counter_payment_and_read_only_hud_review_can_go_to_the_cloud() {
+    for (title, body) in [
+        (
+            "Widen engine counter payment",
+            "Files: game_rules/src/casting/payment.rs, game_kernel/src/decision.rs\n\
+             Edit crates: game_session\n\
+             Keep the existing `game_hud` adapter working.",
+        ),
+        (
+            "Review the Wrath counter-payment replay",
+            "Review the `game_hud` stepper in the Wrath of the Skies fixture with `just client spec wrath-of-the-skies`.",
+        ),
+    ] {
+        let mut conn = counter_payment_hub();
+        let work = ticket(&mut conn, title, &[], "");
+        set_body(&conn, &work, body);
+        let reply = ask(&mut conn, "m-1", true, at(0.0));
+        assert_eq!(reply["ticket"], work.as_str(), "{title}: {reply}");
+        assert_eq!(reply["machine"], "cloud", "{title}: {reply}");
+    }
 }
 
 #[test]

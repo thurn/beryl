@@ -255,6 +255,55 @@ fn a_files_line_names_files_short_paths_resolve_and_missing_paths_are_reported()
 }
 
 #[test]
+fn plan_check_points_to_the_crate_for_a_missing_edit_path() {
+    let repository = super::Repository {
+        root: ignite_core::test_files::temp_dir().join("ignite-plan-no-such-checkout"),
+        tracked: [
+            "client/crates/game_hud/src/prompts/number/view.rs",
+            "client/crates/shared/src/lib.rs",
+            "engine/crates/shared/src/lib.rs",
+        ]
+        .map(str::to_owned)
+        .to_vec(),
+    };
+    let tickets = [
+        ticket(&id(1), EPIC, "Edit crates: game_hud, shared, missing", &[]),
+        ticket(
+            &id(2),
+            EPIC,
+            "Edit crates: game_hud, shared\n\
+             Files: game_hud/src/prompts/number/view.rs, engine/crates/shared/src/lib.rs",
+            &[],
+        ),
+        ticket(&id(3), EPIC, "Review the `game_hud` replay.", &[]),
+    ];
+    let report = Graphs {
+        epic: EPIC,
+        tickets: &tickets,
+        everything: &tickets,
+        edges: &[],
+        ready: &HashSet::new(),
+        machines: &BTreeSet::new(),
+        providers: &BTreeSet::new(),
+        repository: Some(&repository),
+    }
+    .reply();
+    assert_eq!(report.exit, Exit::Success);
+    assert_eq!(
+        report
+            .text
+            .lines()
+            .filter(|line| line.starts_with("crate path"))
+            .collect::<Vec<_>>(),
+        [
+            "crate path     .1 declares game_hud. Name a file to edit under client/crates/game_hud/.",
+            "crate path     .1 declares missing. Name a file to edit with a repository-relative path in that crate.",
+            "crate path     .1 declares shared. Name a file to edit under client/crates/shared/ or engine/crates/shared/.",
+        ]
+    );
+}
+
+#[test]
 fn a_plan_with_an_external_blocker_fails_and_names_the_edge() {
     let mut epic = ticket(EPIC, "", "", &[]);
     epic.ticket_type = TicketType::Epic;
