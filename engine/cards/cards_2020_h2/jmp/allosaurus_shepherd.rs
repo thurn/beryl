@@ -98,8 +98,10 @@ pub mod scenarios {
             .permanents(
                 P0,
                 &[
-                    Permanent::new(SHEPHERD).counters(CounterKind::PlusOne, 1),
-                    Permanent::new(Prop::Vanilla),
+                    Permanent::new(SHEPHERD)
+                        .sick()
+                        .counters(CounterKind::PlusOne, 1),
+                    Permanent::new(Prop::Vanilla).sick(),
                 ],
             )
             .battlefield(P0, &[Card::Forest; 13])
