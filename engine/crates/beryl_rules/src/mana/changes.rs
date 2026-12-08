@@ -16,8 +16,8 @@ use crate::replacement::event::Sink;
 use crate::state::{ManaEffect, ObjectRef, State};
 use crate::table::{Capability, GameTable, ManaFace, has_dynamic_kinds};
 use beryl_card::{
-    Ability, AbilityKind, Added, Amount, Behavior, Filter, Kinds, ManaChange, ManaColor, ManaSet,
-    Tapped, Types, Words,
+    Ability, AbilityKind, Added, Amount, Behavior, CostAction, Filter, Kinds, ManaChange,
+    ManaColor, ManaSet, Tapped, Types, Words,
 };
 use beryl_kernel::Number as _;
 use beryl_kernel::event::Replaces;
@@ -177,6 +177,13 @@ impl<L: Layout> ActiveChange<L> {
                     ManaFace::Plain { amount, other: false, .. } if amount < *min_amount
                 ) && d.supertypes.contains(beryl_card::Supertypes::BASIC)
                     && s.makes_card_mana_with(slot, d))
+                || !s.abilities(t, slot).any(|(_, ability)| {
+                    ability.kind() == AbilityKind::Mana
+                        && ability.cost().does(CostAction::Tap)
+                        && (ability.produces().amount >= *min_amount
+                            || (ability.produces() == ManaSet::NONE
+                                && !ability.product().is_empty()))
+                })
             {
                 return false;
             }

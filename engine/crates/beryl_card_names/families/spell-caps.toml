@@ -8,6 +8,6 @@ cards = [
 [present-cost]
 ratio = 1.25
 swaps = [
-    [1, "Damping Sphere", "Currency Converter"],
-    [1, "Deafening Silence", "Oust"],
+    [1, "Damping Sphere", "Staff of the Storyteller"],
+    [1, "Deafening Silence", "Portable Hole"],
 ]
