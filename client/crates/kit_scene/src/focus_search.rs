@@ -33,7 +33,7 @@ const SIDEWAYS: f32 = 2.0;
 const ROW_SIDEWAYS: f32 = 0.25;
 
 /// The widest horizontal-to-vertical ratio accepted when stepping up or down inside one table
-/// group to a target that shares part of `from`'s column (their boxes overlap horizontally).
+/// group (or among the edge controls) to a target that shares part of `from`'s column (their boxes overlap horizontally).
 /// A target that shares none of the column is accepted only within 45 degrees, so Up from a
 /// card does not jump to a pile far to the side of it.
 const ROW_SLOPE: f32 = 2.0;
@@ -84,9 +84,11 @@ pub fn nearest(targets: &[Target], from: Option<&Target>, direction: Direction) 
                 .then_some(along + sideways_weight * sideways)
         })
     };
-    let table_vertical = matches!(from.group, Group::Table(_))
+    // Edge controls stack in rows too: a prompt's number stepper sits between two full-width
+    // buttons, and its off-centre "More" button, with "Less" disabled, must not be skipped.
+    let row_vertical = matches!(from.group, Group::Table(_) | Group::Edge)
         && matches!(direction, Direction::Up | Direction::Down);
-    if table_vertical {
+    if row_vertical {
         best(ROW_SIDEWAYS, &|target, along, sideways| {
             target.group == from.group
                 && (sideways <= along
