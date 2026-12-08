@@ -109,6 +109,7 @@ pub mod scenarios {
                 ME.token_pt(SCION, 1, 1),
                 ME.plays(Card::Island),
                 ME.casts(Card::SpatialContortion),
+                ME.targets(Prop::GreenCreature),
                 ME.controls(SCION, 0),
             ]),
     ];

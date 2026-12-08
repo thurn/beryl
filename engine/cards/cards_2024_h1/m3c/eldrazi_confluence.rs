@@ -113,6 +113,7 @@ pub mod scenarios {
                 ME.controls(SCION, 2),
                 THEM.passes(),
                 ME.casts(Card::SpatialContortion),
+                ME.targets(Prop::GreenCreature),
                 ME.controls(SCION, 1),
             ]),
         setup("Confluence resolves its legal modes after a target leaves")
