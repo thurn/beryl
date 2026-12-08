@@ -1,7 +1,8 @@
 //! Tokens ([CR 111](https://yawgatog.com/resources/magic-rules/#R111)).
 
 use beryl_engine::{DecisionKind, TurnStep, Zone};
-use beryl_scenario::{Action, Assertion, P0, P1, Permanent, Scenario};
+use beryl_scenario::{Action, Assertion, P0, P1, Permanent, Pick, Scenario};
+use beryl_scenario_types::{ME, Resolve, THEM, advance_to};
 
 use crate::tokens::HUMAN_TOKEN;
 use crate::{names, props};
@@ -10,6 +11,45 @@ const ADELINE: &str = names::ADELINE_RESPLENDENT_CATHAR;
 const PARALLEL_LIVES: &str = names::PARALLEL_LIVES;
 const STAFF: &str = names::STAFF_OF_THE_STORYTELLER;
 const SPIRIT_TOKEN: &str = cards_2023_h1::onc::staff_of_the_storyteller::SPIRIT_TOKEN;
+
+const MOBILIZER: &str = names::DALKOVAN_PACKBEASTS;
+const WARRIOR: &str = cards_2025_h1::tdm::dalkovan_packbeasts::WARRIOR.name;
+
+/// Created attackers are in combat and are sacrificed by the delayed trigger (CR 702.181a).
+pub const MOBILIZE: &[Scenario] = &[
+    Scenario::new("Mobilize Warriors attack and are sacrificed at the next end step")
+        .battlefield(P0, &[MOBILIZER])
+        .actions(&[
+            advance_to(1, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.attacks_with(MOBILIZER),
+            Resolve,
+            ME.attacking(WARRIOR, 3),
+            ME.tapped(WARRIOR, 3),
+            advance_to(1, TurnStep::PostcombatMain),
+            ME.controls(WARRIOR, 3),
+            THEM.life(17),
+            advance_to(1, TurnStep::End),
+            ME.controls(WARRIOR, 3),
+            Resolve,
+            ME.controls(WARRIOR, 0),
+        ]),
+    Scenario::new("Mobilize Warriors can attack different defenders")
+        .battlefield(P0, &[MOBILIZER])
+        .battlefield(P1, &[props::PLANESWALKER.card])
+        .actions(&[
+            advance_to(1, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.attacks_with(MOBILIZER),
+            ME.answers(DecisionKind::AttackTarget, Pick::DefendingPlayer),
+            ME.answers(DecisionKind::AttackTarget, Pick::DefendingPlayer),
+            ME.chooses(DecisionKind::AttackTarget, props::PLANESWALKER.card),
+            ME.answers(DecisionKind::AttackTarget, Pick::DefendingPlayer),
+            advance_to(1, TurnStep::PostcombatMain),
+            THEM.life(18),
+            THEM.has_loyalty(props::PLANESWALKER.card, 2),
+        ]),
+];
 
 /// A token put onto the battlefield attacking deals combat damage with the creatures that
 /// were declared ([CR 508.4](https://yawgatog.com/resources/magic-rules/#R5084)): "If a

@@ -195,7 +195,7 @@ fn asks_turn(condition: &Condition) -> bool {
 }
 
 /// Whether [`holds`] reads `condition`.
-pub(super) fn supported(condition: &Condition) -> bool {
+pub(crate) fn supported(condition: &Condition) -> bool {
     match condition {
         Condition::Paid(_) | Condition::OnBattlefield(Objects::This) => true,
         Condition::Compare(left, _, right) => counted(left).is_some() && counted(right).is_some(),

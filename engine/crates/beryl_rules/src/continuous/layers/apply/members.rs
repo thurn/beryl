@@ -151,6 +151,27 @@ pub(in crate::continuous::layers) fn holds_from_base<L: Layout>(
     static_ability::holds(s, at, condition, &NoResults)
 }
 
+/// Whether the condition of a player rule holds after all layers have applied (see CR 613.11).
+#[cold]
+#[inline(never)]
+pub(in crate::continuous::layers) fn holds_after_layers<L: Layout>(
+    s: &Rederive<'_, L>,
+    t: &GameTable,
+    at: usize,
+    condition: &beryl_card::Condition,
+) -> bool {
+    let results = SoFar {
+        s,
+        t,
+        at,
+        by: Reader {
+            you: s.rows()[at].controller,
+            words: s.words_of(s.battlefield()[at]),
+        },
+    };
+    static_ability::holds(s, at, condition, &results)
+}
+
 /// The layer results so far, read for the static ability of the permanent at position `at`
 /// by `by`.
 struct SoFar<'r, 'a, L: Layout> {

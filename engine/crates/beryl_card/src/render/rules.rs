@@ -7,12 +7,31 @@ use super::words::number;
 use crate::continuous::{
     AbilitySources, Governed, Named, PlayerRules, RuleChange, SpellCost, When,
 };
-use crate::effect::{Amount, Objects, Players};
+use crate::effect::{Amount, Condition, Objects, Players};
 use crate::filter::Filter;
 use crate::ids::Zone;
 use crate::mana::ManaRestriction;
 
 impl Ctx {
+    /// Oracle puts the turn after an opponent's restriction ("your opponents can't cast
+    /// spells during your turn"). Other conditions retain the usual "as long as" wording.
+    pub(super) fn rule_condition(
+        condition: Option<Condition>,
+        rule: &RuleChange,
+        text: String,
+    ) -> (Option<Condition>, String) {
+        if matches!(condition, Some(Condition::TurnOf(Players::You)))
+            && rule.players == Players::EachOpponent
+            && let Some(what) = text.strip_prefix("each opponent can't ")
+        {
+            return (
+                None,
+                format!("your opponents can't {what} during your turn"),
+            );
+        }
+        (condition, text)
+    }
+
     /// A change to a rule of the game, such as "each opponent can cast spells only any time
     /// they could cast a sorcery" or "you may cast sorcery spells as though they had flash"
     /// ([CR 613.11](https://yawgatog.com/resources/magic-rules/#R61311)).

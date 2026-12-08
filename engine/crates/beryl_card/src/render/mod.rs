@@ -38,6 +38,7 @@ mod effects;
 mod filters;
 mod hands;
 mod joins;
+mod mobilize;
 mod modify;
 mod moves;
 mod opening;

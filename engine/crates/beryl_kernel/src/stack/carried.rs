@@ -10,6 +10,7 @@ use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
 use crate::layout::{Layout, Queue, Small, index};
 use crate::relayout::{Relayout, number};
+use crate::stacks::{StackedSet, TokenMultiplicity};
 use crate::state::{AbilityRef, ObjectRef, State, TriggeredAbility};
 
 pub(crate) const CARRIED_OBJECTS: usize = 16;
@@ -135,9 +136,18 @@ impl<L: Layout> State<L> {
         &mut self,
         of: AbilityRef<L, TriggeredAbility>,
         amount: L::Count,
-        objects: Bitboard<L::Slot>,
+        mut objects: Bitboard<L::Slot>,
         turn: Option<NonZeroU16>,
     ) -> Result<(), Full> {
+        if L::Multiplicity::SUPPORTED && self.stacked.intersects(objects) {
+            // A delayed ability must follow each token's own identity if its former
+            // stackmates move or change (see CR 603.7c).
+            for slot in (self.stacked.as_bitboard() & objects).iter() {
+                while self.multiplicity(slot) > 1 {
+                    objects.insert(self.split_token_stack(slot, 1)?);
+                }
+            }
+        }
         let mut trigger = DelayedTrigger {
             of,
             info: TriggerInfo {

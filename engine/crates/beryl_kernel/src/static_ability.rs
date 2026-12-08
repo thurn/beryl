@@ -29,6 +29,7 @@ mod mentions;
 mod refusals;
 mod results;
 
+pub(crate) use condition::supported as supports_condition;
 pub use condition::{holds, reads_counters, reads_results, shared, state_condition, watched};
 pub(crate) use emblems::{check_emblem, has_static as emblem_has_static};
 pub use graveyards::GraveyardScope;

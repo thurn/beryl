@@ -61,6 +61,7 @@ pub fn predefined<L: Layout>(t: &GameTable, def: &'static CardDef) -> Copiable<L
 ///
 /// [CR 111.2]: https://yawgatog.com/resources/magic-rules/#R1112
 /// [CR 707.2]: https://yawgatog.com/resources/magic-rules/#R7072
+#[inline]
 pub fn create<L: Layout>(
     game: &mut Game<'_, L>,
     controller: Seat,
@@ -68,9 +69,18 @@ pub fn create<L: Layout>(
     count: L::Count,
     how: TokenEntry,
 ) -> Result<Bitboard<L::Slot>, Full> {
-    // Every caller (`create_instruction`, `create_attacking` and `create_copies_instruction`)
-    // creates tokens from an effect and reaches `create`, so `by_effect` is true and those
-    // callers need no replacement call of their own.
+    create_batch(game, controller, what, count, how, true)
+}
+
+fn create_batch<L: Layout>(
+    game: &mut Game<'_, L>,
+    controller: Seat,
+    what: Copiable<L>,
+    count: L::Count,
+    how: TokenEntry,
+    may_stack: bool,
+) -> Result<Bitboard<L::Slot>, Full> {
+    // Every caller creates tokens from an effect, so `by_effect` is true.
     let count = crate::replacement::tokens(
         game,
         crate::replacement::Tokens {
@@ -84,7 +94,7 @@ pub fn create<L: Layout>(
     let mut tokens = Bitboard::EMPTY;
     // A copy of a double-faced permanent enters with the same face up (CR 707.8a).
     let mut face = FaceIx::FRONT;
-    if count_u64 > 1 && stack::can_stack(t, &what) {
+    if may_stack && count_u64 > 1 && stack::can_stack(t, &what) {
         let slot = L::Slot::pool()
             .find(|&slot| s.object(slot).zone() == Zone::Nowhere)
             .ok_or(Full::here())?;
@@ -129,9 +139,8 @@ pub fn create<L: Layout>(
 /// not a defending player ([CR 506.3c]): the creature "does enter the battlefield, but it's never
 /// considered to be an attacking creature."
 ///
-/// The declaration is the two-player game's ([`combat::attack_targets`]): the tokens attack
-/// the first of `defending` in turn order that is a defending player, or a planeswalker the
-/// defending player controls. Returns the tokens.
+/// The controller chooses for each token from the two-player game's defending player and
+/// their planeswalkers ([`combat::attack_targets`]). Returns the tokens.
 ///
 /// [CR 508.4]: https://yawgatog.com/resources/magic-rules/#R5084
 /// [CR 506.3b]: https://yawgatog.com/resources/magic-rules/#R5063b
@@ -156,23 +165,24 @@ pub fn create_attacking<L: Layout>(
         tapped: true,
         attacking,
     };
-    let tokens = create(game, controller, what, count, how)?;
-    if attacking.is_some() {
-        // The choice is the controller's "as it enters", yet asked once the tokens are on
-        // the battlefield, attacking the player, so they see what they choose for. Nothing
-        // sees them in between: it is one step of the resolution, in which no player gets
-        // priority and no ability triggers or state-based action is checked
-        // (see [CR 608.2c](https://yawgatog.com/resources/magic-rules/#R6082c): "The
-        // controller of the spell or ability follows its instructions in the order
-        // written").
-        let opts = combat::attack_targets(game.state)?;
+    let opts = attacking
+        .map(|_| combat::attack_targets(game.state))
+        .transpose()?;
+    let choices = opts.as_ref().filter(|opts| opts.len() > 1);
+    // With several defenders, each token needs its own slot so it can attack independently.
+    let tokens = create_batch(game, controller, what, count, how, choices.is_none())?;
+    if let Some(opts) = choices {
+        // Show the tokens while their controller chooses. As with other choices during
+        // resolution, the engine replays the instruction with each answer as it arrives.
         let aim = Prompt::new(Purpose::Attack).part(Part::Aim);
-        let (opts, you) = (opts.as_slice(), controller);
-        let Opt::Defender(walker) = choices::aim(game, resolution, you, tokens, opts, aim)? else {
-            unreachable!("a defender")
-        };
-        if let Some(walker) = walker {
-            for &slot in game.state.in_game_order(game.table, tokens)?.iter() {
+        for &slot in game.state.in_game_order(game.table, tokens)?.iter() {
+            let aimed = Bitboard::single(slot);
+            let Opt::Defender(walker) =
+                choices::aim(game, resolution, controller, aimed, opts.as_slice(), aim)?
+            else {
+                unreachable!("a defender")
+            };
+            if let Some(walker) = walker {
                 let token = game
                     .state
                     .permanent_at(slot)

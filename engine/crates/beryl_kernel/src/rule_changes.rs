@@ -41,9 +41,8 @@ pub enum Unchecked {
     /// It is read for players other than "you", "each opponent" and "each player", or, of
     /// a permanent's own loyalty abilities, for any but "you".
     Players,
-    /// A static ability changes a rule for players only as long as a condition holds: the
-    /// players it applies to are found with the layers, which read no condition. Or two
-    /// abilities make one rule change on different conditions.
+    /// A static ability changes a rule for players on a condition the layers cannot read.
+    /// Or two abilities make the same rule change for their permanents on different conditions.
     Condition,
     /// The game's cards name more rule changes than a set of them holds
     /// ([`Rules::CAPACITY`]).

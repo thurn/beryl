@@ -431,10 +431,15 @@ class Combat:
             )
         elif kind == "DamageDivision" and what == "Number" and p.damage_choice:
             self.damage(export, p, who, cast(int, pick["n"]))
-        elif kind == "AttackTarget":
-            raise Unsupported(
-                "choosing what a creature put onto the battlefield attacks"
+        elif kind == "AttackTarget" and what in ("DefendingPlayer", "Card"):
+            # XMage asks with TargetDefender each time a creature enters attacking. The
+            # target of a declared attacker was already consumed by attack().
+            defender = (
+                export.player(1 - cast(int, action["player"]))
+                if what == "DefendingPlayer"
+                else java_string(p.object_name(cast(str, pick["card"])))
             )
+            export.emit(f"addTarget({who}, {defender});")
         else:
             raise Unsupported(f"answering {kind} with {what}")
 

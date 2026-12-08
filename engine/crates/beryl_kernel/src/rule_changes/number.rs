@@ -59,7 +59,13 @@ pub(super) fn named_by(ability: &Ability, rules: &mut RuleChanges) -> Result<Rep
         return Err(Unchecked::Filter);
     }
     match (is_static, of_players) {
-        (true, true) if ability.condition().is_some() => Err(Unchecked::Condition),
+        (true, true)
+            if ability
+                .condition()
+                .is_some_and(|condition| !crate::static_ability::supports_condition(condition)) =>
+        {
+            Err(Unchecked::Condition)
+        }
         // A resolved effect has no permanent whose chosen value it could read.
         (false, _)
             if kind.reads_its_maker()

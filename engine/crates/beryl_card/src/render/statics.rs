@@ -27,7 +27,7 @@ impl Ctx {
             } else {
                 self.rule_change(rule)
             };
-            (ability.condition().copied(), text)
+            Self::rule_condition(ability.condition().copied(), rule, text)
         } else if let Some(spells) = ability.graveyard_cast() {
             let noun = self.noun(*spells, Kind::Spell).singular(Kind::Spell);
             (

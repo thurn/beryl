@@ -458,12 +458,14 @@ def test_xmages_unless_pays_question_is_answered_no_where_beryl_does_not_ask() -
     assert not any("setOptionalChoice" in line for line in paid)
 
 
+def test_an_entering_attacker_uses_xmages_target_queue() -> None:
+    adeline = body("Adeline's Human attacks a planeswalker")
+    attack = 'attack(1, playerA, "Adeline, Resplendent Cathar", playerB);'
+    aim = 'addTarget(playerA, "Teferi, Time Raveler");'
+    assert adeline.index(attack) < adeline.index(aim)
+
+
 def test_what_the_exporter_cannot_say_is_unsupported_with_the_reason() -> None:
-    adeline = exports()["Adeline's Human attacks a planeswalker"]
-    assert adeline.unsupported == (
-        "choosing what a creature put onto the battlefield attacks"
-    )
-    assert adeline.body == []
     missing = exports(XMAGE_CARDS - {"Mana Drain"})
     reason = missing[
         "Mana Drain: the countered spell's mana value at the caster's next main phase"
@@ -512,6 +514,7 @@ def test_write_makes_a_class_per_card_with_a_supported_scenario(tmp_path: Path) 
     (tmp_path / "Stale.java").write_text("old")
     classes = xmage_java.write(list(exports().values()), tmp_path)
     assert sorted(classes) == [
+        "AdelineResplendentCatharBerylTest",
         "GetLostBerylTest",
         "ManaCryptBerylTest",
         "ManaDrainBerylTest",
@@ -544,7 +547,7 @@ def test_the_summary_counts_passes_failures_and_allowlisted_divergences(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("BERYL_CACHE", str(tmp_path))
-    found = list(exports().values())
+    found = list(exports(XMAGE_CARDS - {"Adeline, Resplendent Cathar"}).values())
     drain: xmage_java.Export = next(e for e in found if e.card == "Mana Drain")
     crypt: xmage_java.Export = next(e for e in found if e.card == "Mana Crypt")
     get_lost: xmage_java.Export = next(e for e in found if e.card == "Get Lost")

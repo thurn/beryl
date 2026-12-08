@@ -399,6 +399,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         names::ADELINE_RESPLENDENT_CATHAR,
         tokens::ATTACKING,
     ),
+    ("tokens", names::DALKOVAN_PACKBEASTS, tokens::MOBILIZE),
     ("tokens", names::FRACTURED_IDENTITY, tokens::COPIES),
     ("tokens", names::PARALLEL_LIVES, tokens::DOUBLED),
     ("triggers", names::THIEVING_SKYDIVER, triggers::X_FROM_SPELL),

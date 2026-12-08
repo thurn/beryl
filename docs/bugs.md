@@ -6,6 +6,20 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A permanent could not restrict its opponents' casting during its
+  controller's turn.** The card table rejected conditional player rules, and the
+  layer recompute did not read their conditions. The rules tests check priority
+  on both turns and after the permanent leaves or loses its ability.
+
+- **Tokens created together had to attack the same defender.** The engine asked
+  one question for the batch. The rules tests give two tokens different targets
+  and check the resulting damage to the player and planeswalker.
+
+- **A delayed ability could remember a stack of identical tokens by one
+  identity.** Large games now split the affected stacks when a delayed ability
+  records its objects. The Mobilize rules test checks that the delayed sacrifice
+  tracks both tokens after they entered attacking the same player.
+
 - **A card with cycling that sacrifices a land could not be used in a game.**
   The card table rejected the chosen sacrifice even though the activation
   payment steps could pay it before discarding the card. The table now admits a

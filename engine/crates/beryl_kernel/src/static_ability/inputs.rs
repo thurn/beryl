@@ -3,7 +3,9 @@
 //!
 //! Implements: none. Classifies which non-battlefield changes mark the layer results stale.
 
-use beryl_card::{Amount, CounterKind, Face, LentFrom, Modification, Objects};
+use beryl_card::{
+    Ability, AbilityKind, Amount, CounterKind, Face, LentFrom, Modification, Objects,
+};
 
 use crate::layout::Layout;
 use crate::state::State;
@@ -100,11 +102,27 @@ impl Inputs {
                 inputs = inputs.union(Inputs::ANY_COUNTERS);
             }
         }
-        for condition in face.abilities.iter().filter_map(state_condition) {
-            inputs = inputs.union(inputs_read(condition));
+        for ability in face.abilities {
+            if let Some(condition) =
+                player_rule_condition(ability).or_else(|| state_condition(ability))
+            {
+                inputs = inputs.union(inputs_read(condition));
+            }
         }
         inputs
     }
+}
+
+/// Conditions for rules checked after the layers (see CR 613.11). The conditions of a
+/// permanent's own rules are read when applying those rules, without caching their result.
+fn player_rule_condition(ability: &Ability) -> Option<&'static beryl_card::Condition> {
+    let condition = ability.condition()?;
+    let (AbilityKind::Static, Some(rule)) = (ability.kind(), ability.rule()) else {
+        return None;
+    };
+    crate::rule_changes::RuleKind::of(rule)
+        .is_ok_and(crate::rule_changes::RuleKind::of_players)
+        .then_some(condition)
 }
 
 /// Whether `affected`'s filter satisfies `mentions`.
@@ -177,6 +195,7 @@ impl<L: Layout> State<L> {
                     || self.definition(slot).face(t).abilities.iter().any(|a| {
                         a.layer()
                             .and_then(|spec| spec.condition.as_ref())
+                            .or_else(|| player_rule_condition(a))
                             .or_else(|| state_condition(a))
                             .is_some_and(|condition| reads_counters(condition, kind))
                     })))

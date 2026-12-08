@@ -351,7 +351,11 @@ impl Ctx {
                 (then || joined_gain) && previous.and_then(subject_of) == subject_of(effect);
             let mut more = match (previous, effect) {
                 (
-                    Some(Effect::CreateCopies { count, .. } | Effect::CreateTokens { count, .. }),
+                    Some(
+                        Effect::CreateCopies { count, .. }
+                        | Effect::CreateTokens { count, .. }
+                        | Effect::CreateAttackingTokens { count, .. },
+                    ),
                     Effect::Delay {
                         ability,
                         object: Some(Objects::Those),

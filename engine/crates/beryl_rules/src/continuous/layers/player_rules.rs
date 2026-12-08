@@ -107,6 +107,12 @@ fn player_rules_of<L: Layout>(
         let Some(id) = t.rule_id(rule).filter(|&id| made.contains(id)) else {
             continue;
         };
+        // See CR 611.3a: the effect "applies at any given moment to whatever its text indicates."
+        if let Some(condition) = ability.condition()
+            && !super::apply::holds_after_layers(s, t, i, condition)
+        {
+            continue;
+        }
         // The rule is in force for those players from here: the ability did what it
         // says, as one that changes a permanent does as its layer applies.
         crate::coverage::hit(ability);

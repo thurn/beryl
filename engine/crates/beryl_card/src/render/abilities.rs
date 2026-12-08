@@ -251,7 +251,7 @@ impl Ctx {
             return Some(annihilator(n, reminder));
         }
         if ability.kind() != AbilityKind::Activated {
-            return None;
+            return self.mobilize(ability, reminder);
         }
         let cost = ability.cost();
         // Level up's whole ability (CR 702.87a).

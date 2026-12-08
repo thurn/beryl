@@ -1248,6 +1248,12 @@ public final class BerylForgeHarness {
                             return option;
                         }
                     }
+                    case "DefendingPlayer" -> {
+                        // A created attacker can choose the defending player or their planeswalker.
+                        if (option instanceof Player) {
+                            return option;
+                        }
+                    }
                     default -> throw new StepFailed("a " + kind + " pick where Forge wants one of " + options);
                 }
             }

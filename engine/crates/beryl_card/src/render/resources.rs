@@ -460,6 +460,15 @@ impl Ctx {
     /// ([CR 111.10](https://yawgatog.com/resources/magic-rules/#R11110)): a predefined token
     /// is named by its subtype alone.
     pub(super) fn tokens(&mut self, token: &'static CardDef, count: Amount) -> String {
+        self.tokens_with_adjectives(token, count, "")
+    }
+
+    pub(super) fn tokens_with_adjectives(
+        &mut self,
+        token: &'static CardDef,
+        count: Amount,
+        adjectives: &str,
+    ) -> String {
         let Some(face) = token.faces.first() else {
             return self.count_of(count, "token", "tokens");
         };
@@ -502,7 +511,8 @@ impl Ctx {
             if !supertypes.is_empty() {
                 supertypes.push(' ');
             }
-            let named = format!("{supertypes}{power}/{toughness} {colors} {subtypes} {types}");
+            let named =
+                format!("{adjectives}{supertypes}{power}/{toughness} {colors} {subtypes} {types}");
             // A token the effect names, as "create Marit Lage, a legendary 20/20 black Avatar
             // creature token" does. One the effect doesn't name is named by its subtypes and
             // the word "Token" (CR 111.4), which the text doesn't say.

@@ -1,14 +1,16 @@
 //! Keyword abilities that are a fixed ability of their own: cycling, ninjutsu, crew, equip,
 //! offspring, storm, cascade, impending, evoke, dash, warp, escape, miracle, affinity,
-//! cumulative upkeep and annihilator.
+//! cumulative upkeep, annihilator and mobilize.
 
 use crate::characteristics::{Keywords, Types};
 use crate::continuous::{Duration, Governed, LayerSpec, Modification, RuleChange, SpellCost};
 use crate::cost::{CastingKind, Cost, CostAction, CostPart};
 use crate::counter::CounterKind;
+use crate::definition::CardDef;
 use crate::effect::build::{
-    TypecyclingSearch, create_copy_except, exile, if_then, is_typecycling_type, noncreature,
-    permit_cast, return_to_hand, sequence,
+    TypecyclingSearch, create_attacking_tokens, create_copy_except, delay_with, each_opponent,
+    exile, if_then, is_typecycling_type, noncreature, permit_cast, return_to_hand, sacrifice,
+    sequence, those, you,
 };
 use crate::effect::{
     Amount, Attacking, CastTerms, Comparison, Condition, Effect, ExileMatch, Found,
@@ -365,6 +367,37 @@ impl Ability {
         Ability::triggered(&Trigger::CAST)
             .on_the_stack()
             .effect(&CASCADE)
+    }
+
+    /// Mobilize N ([CR 702.181a]): "Whenever this creature attacks, create N 1/1 red
+    /// Warrior creature tokens. Those tokens enter tapped and attacking. Sacrifice them at
+    /// the beginning of the next end step."
+    ///
+    /// Use `Ability::mobilize(&sequence(&Ability::mobilize_steps(n, sacrifice_index, token)))`
+    /// so the face's static ability data owns the sequence.
+    ///
+    /// [CR 702.181a]: https://yawgatog.com/resources/magic-rules/#R702181a
+    pub const fn mobilize(effect: &'static Effect) -> Ability {
+        Ability::triggered(&Trigger::ATTACKS).effect(effect)
+    }
+
+    /// The two instructions of [`Ability::mobilize`]. `sacrifice_index` identifies
+    /// [`Ability::mobilize_sacrifice`] on the same face, counting from zero.
+    pub const fn mobilize_steps(
+        n: u8,
+        sacrifice_index: u8,
+        token: &'static CardDef,
+    ) -> [Effect; 2] {
+        [
+            create_attacking_tokens(you(), token, n, each_opponent()),
+            delay_with(sacrifice_index, those()),
+        ]
+    }
+
+    /// The delayed ability created by [`Ability::mobilize`], carrying the tokens it made.
+    pub const fn mobilize_sacrifice() -> Ability {
+        Ability::triggered(&const { Trigger::step(TurnStep::End, Players::EachPlayer).next() })
+            .effect(&const { sacrifice(Objects::CarriedYouControl) })
     }
 
     /// Prowess ([CR 702.108a]): "Prowess is a triggered ability. 'Prowess' means 'Whenever you
