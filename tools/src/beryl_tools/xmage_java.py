@@ -21,6 +21,7 @@ from .card_facts import (
     Unsupported,
     cast_assertion_card,
     setup_face,
+    token_combat_facts,
 )
 
 PACKAGE = "org.mage.test.beryl"
@@ -211,17 +212,8 @@ class Faces:
                 front_land = "Land" in cast(str, faces[0]["type_line"])
                 if "Land" in cast(str, faces[1]["type_line"]) and not front_land:
                     land_back[names[0]] = names[1]
-        token_facts: dict[str, set[tuple[str, str]]] = {}
-        for token in tokens:
-            for face in cast(list[Json], token["faces"]):
-                name = cast(str, face["name"])
-                text = cast(str, face.get("oracle_text", ""))
-                printed = cast(str, face.get("toughness", ""))
-                token_facts.setdefault(name, set()).add((text, printed))
-        for name, facts in token_facts.items():
-            # Tokens with the same name can have different printed characteristics.
-            if len(facts) == 1 and name not in oracle:
-                ((text, printed),) = facts
+        for name, (text, printed) in token_combat_facts(tokens).items():
+            if name not in oracle:
                 oracle[name] = text
                 if printed.isdigit():
                     toughness[name] = int(printed)
