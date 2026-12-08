@@ -235,6 +235,7 @@ pub(in crate::derive) fn printed(
         Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
         | Filter::SameNameAs(_)
         | Filter::HasChosenName

@@ -28,6 +28,7 @@ mod batched_triggers;
 mod capabilities;
 mod cascade;
 mod cast;
+mod cast_limit;
 mod cast_triggers;
 mod cast_with_objects;
 mod casting;

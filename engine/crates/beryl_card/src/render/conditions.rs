@@ -655,6 +655,7 @@ fn without_you(filter: Filter) -> Option<Filter> {
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
         | Filter::Not(_)
         | Filter::All(_)

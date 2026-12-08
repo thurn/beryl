@@ -1,8 +1,8 @@
 //! Amounts: how many, or how much.
 
-use crate::Colors;
 use crate::counter::CounterKind;
 use crate::effect::{Objects, Players};
+use crate::{Colors, Types};
 
 /// A number an instruction uses, read as the instruction is reached ([CR 608.2h]): "If an effect
 /// requires information from the game (such as the number of creatures on the battlefield), the
@@ -171,6 +171,28 @@ pub enum Amount {
 }
 
 impl Amount {
+    /// Whether a cast restriction compares mana value with the lands its prospective caster
+    /// controls. The cast filter binds `ThatPlayer` to the caster.
+    pub const fn counts_casters_lands(&self) -> bool {
+        let Amount::Count(Objects::All {
+            zone: crate::Zone::Battlefield,
+            filter: crate::Filter::All(filters),
+        }) = self
+        else {
+            return false;
+        };
+        matches!(
+            filters,
+            [
+                crate::Filter::Types(Types::LAND),
+                crate::Filter::Whose(Players::ThatPlayer)
+            ] | [
+                crate::Filter::Whose(Players::ThatPlayer),
+                crate::Filter::Types(Types::LAND)
+            ]
+        )
+    }
+
     /// Whether this means something only a resolving spell or ability has
     /// ([`Objects::needs_a_resolution`]): its X, or how much an instruction before did.
     pub const fn needs_a_resolution(&self) -> bool {

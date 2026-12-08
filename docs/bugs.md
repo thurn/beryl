@@ -6,6 +6,14 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A mana-value casting restriction could omit lands represented by stacked
+  tokens.** Large games can store several identical land tokens in one
+  battlefield slot. Counting slots would lower the allowed mana value when a
+  player controls those tokens. The casting check sums each slot's multiplicity
+  and caches that total. The test
+  `cast_limit_counts_each_land_in_a_large_token_stack` verifies the cast with
+  70,000 lands in one slot.
+
 - **An ability activated from hand could leave its source hidden.** The engine
   revealed the card only if the cost expressly required it. Activating the
   ability now reveals the card when it is announced. The hand-activation tests

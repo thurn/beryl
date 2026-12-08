@@ -46,3 +46,21 @@ fn spent_mana_condition_and_zero_mana_spent_render_as_oracle_text() {
         "Whenever an opponent casts a spell, if no mana was spent to cast it, counter that spell."
     );
 }
+
+#[test]
+fn a_fixed_cast_limit_renders_the_first_prohibited_mana_value() {
+    use crate::{Governed, RuleChange, Types, When};
+
+    static LIMIT: Ability = Ability::rule_change(&RuleChange {
+        players: Players::EachPlayer,
+        what: Governed::CastSpells(Filter::All(&[
+            Filter::Not(&Filter::Types(Types::CREATURE)),
+            Filter::ManaValueGreaterThan(&Amount::Fixed(3)),
+        ])),
+        when: When::Never,
+    });
+    assert_eq!(
+        render_ability(&LIMIT),
+        "Noncreature spells with mana value 4 or greater can't be cast."
+    );
+}

@@ -2,24 +2,54 @@
 //! effect, and those every continuous effect checks.
 
 use super::{Checked, Malformed, Scope, both};
-use crate::continuous::{Governed, MODIFY_PARTS, Modification};
+use crate::continuous::{Governed, MODIFY_PARTS, Modification, RuleChange, When};
 use crate::effect::Objects;
+use crate::filter::Filter;
 use crate::ids::Zone;
 
 impl Scope<'_> {
-    /// The spell filter of a rule that protects players' spells from being countered, which
-    /// the table reads of each spell's characteristics on the stack.
+    /// Filters for rules that read a spell on the stack or as a player proposes casting it.
     pub(super) const fn rule_filter(self) -> Checked {
-        if let Some(rule) = self.ability.rule()
-            && let Governed::Counter(Objects::All {
-                zone: Zone::Stack,
-                filter,
-            }) = rule.what
+        match self.ability.rule() {
+            Some(rule) => self.rule(rule),
+            None => Ok(()),
+        }
+    }
+
+    pub(super) const fn rule(self, rule: &RuleChange) -> Checked {
+        if let Governed::Counter(Objects::All {
+            zone: Zone::Stack,
+            filter,
+        }) = rule.what
         {
             self.filter(&filter)
+        } else if let Governed::CastSpells(filter) = rule.what
+            && matches!(rule.when, When::Never)
+        {
+            self.check_cast_limits(&filter)
         } else {
             Ok(())
         }
+    }
+
+    const fn check_cast_limits(self, filter: &Filter) -> Checked {
+        if let Filter::ManaValueGreaterThan(amount) = filter {
+            return Scope {
+                for_a_player: true,
+                ..self
+            }
+            .amount(amount);
+        }
+        if let Filter::All(filters) | Filter::AnyOf(filters) = filter {
+            let mut i = 0;
+            while i < filters.len() {
+                if let Err(malformed) = self.check_cast_limits(&filters[i]) {
+                    return Err(malformed);
+                }
+                i += 1;
+            }
+        }
+        Ok(())
     }
 
     /// The parts of a resolving effect: at least one, each checked.

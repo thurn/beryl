@@ -125,11 +125,16 @@ pub enum Filter {
     ///
     /// [CR 202.3e]: https://yawgatog.com/resources/magic-rules/#R2023e
     ManaValueIs(&'static crate::Amount),
+    /// Mana value greater than a fixed number or the number of lands the caster controls.
+    /// Only a prohibition on casting spells can use this filter. For an X spell, it compares
+    /// the mana value of the face being cast with the proposed X (see [CR 202.3e]).
+    ///
+    /// [CR 202.3e]: https://yawgatog.com/resources/magic-rules/#R2023e
+    ManaValueGreaterThan(&'static crate::Amount),
     /// Mana value less than or equal to an evaluated amount: Mockingbird's "creature on the
     /// battlefield with mana value less than or equal to the amount of mana spent to cast this
-    /// creature", Wrath of the Skies's "with mana value less than or equal to the amount of
-    /// {E} paid this way", and negated for Lavinia, Azorius Renegade's "with mana value greater
-    /// than the number of lands that player controls".
+    /// creature", or Wrath of the Skies's "with mana value less than or equal to the amount of
+    /// {E} paid this way".
     ManaValueAtMostOf(&'static crate::Amount),
     /// Its printed mana cost is exactly one of these, as Urza's Saga's "artifact card with
     /// mana cost {0} or {1}" says ([CR 202.1a]): "The mana cost of an object represents what
@@ -207,10 +212,21 @@ impl Filter {
             | Filter::ToughnessAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::ManaValueIs(_)
+            | Filter::ManaValueGreaterThan(_)
             | Filter::ManaValueAtMostOf(_)
             | Filter::Keywords(_)
             | Filter::InZone(_) => false,
         }
+    }
+
+    /// Whether this filter includes a comparison that can cap the X of a spell being cast.
+    pub fn has_cast_mana_value_limit(&self) -> bool {
+        matches!(self, Filter::ManaValueGreaterThan(_))
+            || if let Filter::All(filters) | Filter::AnyOf(filters) = self {
+                filters.iter().any(Self::has_cast_mana_value_limit)
+            } else {
+                false
+            }
     }
 
     /// The amount this compares mana value with ([`Filter::ManaValueIs`] or
@@ -253,6 +269,7 @@ impl Filter {
             | Filter::ToughnessAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::ManaValueAtMostPower
+            | Filter::ManaValueGreaterThan(_)
             | Filter::Keywords(_)
             | Filter::InZone(_) => None,
         }
@@ -288,6 +305,7 @@ impl Filter {
             | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
             | Filter::ManaValueIs(_)
+            | Filter::ManaValueGreaterThan(_)
             | Filter::ManaValueAtMostOf(_)
             | Filter::Not(_)
             | Filter::AnyOf(_)
@@ -334,6 +352,7 @@ impl Filter {
             | Filter::ManaValueAtMostX
             | Filter::ManaValueAtMostPower
             | Filter::ManaValueIs(_)
+            | Filter::ManaValueGreaterThan(_)
             | Filter::ManaValueAtMostOf(_)
             | Filter::Keywords(_)
             | Filter::InZone(_) => false,
@@ -378,6 +397,7 @@ impl Filter {
             | Filter::ToughnessAtMost(_)
             | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
+            | Filter::ManaValueGreaterThan(_)
             | Filter::InZone(_) => false,
             Filter::ManaValueAtMostX | Filter::HasChosenName => true,
             Filter::SameNameAs(objects) => objects.needs_a_resolution(),

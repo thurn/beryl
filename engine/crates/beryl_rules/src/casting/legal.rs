@@ -4,7 +4,7 @@
 //!
 //! Implements: CR 305.9, CR 702.37a
 
-use std::cell::{Cell, OnceCell};
+use std::cell::OnceCell;
 
 use crate::bitboard::Bitboard;
 use crate::card::{CastingOption, Castings, Face, FaceIx, Keywords, ManaCost, Types};
@@ -44,7 +44,7 @@ use payment::{
 use refusal::keep_furthest;
 pub(crate) use refusal::refusal;
 pub use ways::castable_from_graveyard;
-use ways::{Ways, cast_sources};
+use ways::{Ways, cast_sources, higher_x_is_payable};
 pub(super) use ways::{hit_granted_escape, use_self_graveyard_permission};
 
 // Only a face with one of these keywords can pay with objects, even when another card
@@ -70,7 +70,7 @@ pub(super) struct Situation<L: Layout = Small, const TARGETS: bool = true> {
     rich_sources: mana::CastingSources<L>,
     restricted: OnceCell<Option<L::Queue<mana::Restricted<L>, { mana::RESTRICTED }>>>,
     spell_costs: OnceCell<rule_change::SpellCosts<L>>,
-    full: Cell<bool>,
+    probe: rule_change::CastProbe,
 }
 
 impl<L: Layout, const TARGETS: bool> Situation<L, TARGETS> {
@@ -81,7 +81,7 @@ impl<L: Layout, const TARGETS: bool> Situation<L, TARGETS> {
             rich_sources: OnceCell::new(),
             restricted: OnceCell::new(),
             spell_costs: OnceCell::new(),
-            full: Cell::new(false),
+            probe: rule_change::CastProbe::new(),
         }
     }
 
@@ -91,7 +91,7 @@ impl<L: Layout, const TARGETS: bool> Situation<L, TARGETS> {
             .get_or_init(|| Funds::of(s, t, self.player).ok())
             .as_ref();
         if funds.is_none() {
-            self.full.set(true);
+            self.probe.mark_incomplete();
         }
         funds
     }
@@ -124,7 +124,7 @@ impl<L: Layout, const TARGETS: bool> Situation<L, TARGETS> {
     /// `Full` if a check needed more classes of sources than [`Funds`] holds, so that its answer was
     /// not found: the options listed stand only if this is `Ok`.
     pub(super) fn complete(&self) -> Result<(), Full> {
-        if self.full.get() {
+        if self.probe.incomplete() {
             Err(Full::here())
         } else {
             Ok(())
@@ -161,6 +161,26 @@ fn in_time<L: Layout, const TARGETS: bool>(
     }
 }
 
+/// Checks whether the proposed face may be cast with these casting options.
+#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads the face being cast (see CR 709.3b)"
+)]
+fn refused<L: Layout, const TARGETS: bool>(
+    s: &State<L>,
+    t: &GameTable,
+    now: &Situation<L, TARGETS>,
+    slot: L::Slot,
+    face_index: FaceIx,
+    costs: Castings,
+    from: From,
+    increase: u8,
+) -> Option<Refusal<L>> {
+    let face = s.copiable(slot).turned(t, face_index).face(t);
+    refused_on_face(s, t, now, slot, face_index, face, costs, from, increase)
+}
+
 /// Why `player` may not cast the card in `slot` with this face and these casting options:
 /// the first check it fails, or none if they may. A timing refusal names no permanent here
 /// ([`refusal`] does).
@@ -179,25 +199,24 @@ fn in_time<L: Layout, const TARGETS: bool>(
 )]
 #[inline(always)]
 #[allow(clippy::too_many_arguments)]
-#[allow(
-    clippy::disallowed_methods,
-    reason = "reads the face being cast (see CR 709.3b)"
-)]
-fn refused<L: Layout, const TARGETS: bool>(
+fn refused_on_face<L: Layout, const TARGETS: bool>(
     s: &State<L>,
     t: &GameTable,
     now: &Situation<L, TARGETS>,
     slot: L::Slot,
     face_index: FaceIx,
+    face: &'static Face,
     costs: Castings,
     from: From,
     increase: u8,
 ) -> Option<Refusal<L>> {
     let player = now.player;
-    let spell = s.copiable(slot).turned(t, face_index);
-    let face = spell.face(t);
     // A rule change that prohibits the cast (CR 601.3 above) is told as a timing refusal.
-    if !in_time(s, t, now, face, from) || prohibits_cast(s, t, player, slot, spell, face) {
+    let spell = || s.copiable(slot).turned(t, face_index);
+    let min_x = || u64::from(x_range_start(face, costs, from.free()).unwrap_or(0));
+    if !in_time(s, t, now, face, from)
+        || prohibits_cast(s, t, player, slot, spell, face, min_x, &now.probe)
+    {
         return Some(Refusal::Timing { by: None });
     }
     let free = from.free();
@@ -210,7 +229,7 @@ fn refused<L: Layout, const TARGETS: bool>(
     let cost_refusal = |x, base| {
         let cost = now.apply_spell_cost(s, t, slot, face, x, base);
         let Ok(cost) = cost.and_then(super::costs::fit_cost::<L>) else {
-            now.full.set(true);
+            now.probe.mark_incomplete();
             return Some(Refusal::Mana);
         };
         if no_mana {
@@ -251,7 +270,7 @@ fn refused<L: Layout, const TARGETS: bool>(
             Ok(true) => {}
             Ok(false) => return Some(Refusal::Cost),
             Err(_) => {
-                now.full.set(true);
+                now.probe.mark_incomplete();
                 return Some(Refusal::Cost);
             }
         }
@@ -336,38 +355,6 @@ fn costed_refusal<L: Layout, const TARGETS: bool>(
     if payable { None } else { refusal }
 }
 
-/// At the minimum X, a mana-value discount may still be unavailable (see CR 202.3e).
-/// Try larger values only through the last point where a rule can lower the total cost.
-#[cold]
-#[inline(never)]
-fn higher_x_is_payable<L: Layout, const TARGETS: bool>(
-    s: &State<L>,
-    t: &GameTable,
-    now: &Situation<L, TARGETS>,
-    face: &Face,
-    least: u8,
-    can_pay: impl Fn(u64) -> bool,
-) -> bool {
-    if t.rules_of(RuleKind::SpellCost).is_empty() {
-        return false;
-    }
-    let last_drop = now
-        .spell_costs
-        .get_or_init(|| rule_change::SpellCosts::of(s, t, now.player))
-        .last_x_cost_drop(t, face);
-    last_drop.is_some_and(|last| {
-        (u64::from(least) + 1..=last).any(|x| {
-            if !can_pay(x) {
-                return false;
-            }
-            if std::mem::size_of::<L::Count>() == 1 && x > u64::from(u8::MAX) {
-                now.full.set(true);
-            }
-            true
-        })
-    })
-}
-
 /// Appends the spells `player` can cast now, by card, face and casting options.
 #[allow(
     clippy::disallowed_methods,
@@ -428,7 +415,8 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
                     })
                 {
                     if ways.permitted(s, t, player, slot, face, costs)
-                        && refused(s, t, now, slot, f, costs, from, ways.increase).is_none()
+                        && refused_on_face(s, t, now, slot, f, face, costs, from, ways.increase)
+                            .is_none()
                     {
                         out.push(Opt::Cast {
                             slot,

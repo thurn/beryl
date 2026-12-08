@@ -59,9 +59,8 @@ impl Kind {
     }
 }
 
-/// A phrase placed after a noun, either invariant ("you control") or agreeing with whether
-/// the noun is singular or plural ("with a +1/+1 counter on it" / "with +1/+1 counters on
-/// them").
+/// A phrase after a noun, either fixed ("you control") or agreeing with its number
+/// ("with a +1/+1 counter on it" / "with +1/+1 counters on them").
 enum Suffix {
     Fixed(String),
     Numbered { singular: String, plural: String },
@@ -280,6 +279,7 @@ impl Ctx {
                 let amount = self.amount(*amount);
                 noun.suffix(format!("with mana value equal to {amount}"));
             }
+            Filter::ManaValueGreaterThan(n) => noun.suffix(self.mana_value_above(*n)),
             Filter::ManaValueAtMostOf(amount) => {
                 let amount = self.amount(*amount);
                 noun.suffix(format!("with mana value less than or equal to {amount}"));
@@ -316,8 +316,7 @@ impl Ctx {
         {
             noun.suffix(format!("with mana value {} or greater", n + 1));
         } else if let Filter::ManaValueAtMostOf(amount) = inner {
-            let amount = self.amount(*amount);
-            noun.suffix(format!("with mana value greater than {amount}"));
+            noun.suffix(self.mana_value_above(*amount));
         } else {
             self.add_not(noun, inner, kind);
         }
@@ -417,6 +416,7 @@ impl Ctx {
             | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
             | Filter::ManaValueIs(_)
+            | Filter::ManaValueGreaterThan(_)
             | Filter::ManaValueAtMostOf(_)
             | Filter::SameNameAs(_)
             | Filter::HasChosenName

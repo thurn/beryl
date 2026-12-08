@@ -25,11 +25,13 @@ use crate::layout::Layout;
 use crate::state::{Count, RuleId, RuleKind, Rules, State};
 use crate::table::{Capability, GameTable};
 
+mod cast_limit;
 mod counter;
 mod locks;
 mod named;
 mod zone;
 
+pub(crate) use cast_limit::{CastProbe, prohibits_cast_at_x};
 pub(crate) use locks::{mana_locked, prohibitions, unprohibited};
 pub(crate) use zone::{prohibits_cast_from_zone, prohibits_enter_from_zone};
 
@@ -64,13 +66,16 @@ pub fn cast_as_instant<L: Layout>(s: &State<L>, t: &GameTable, player: Seat, fac
 /// prohibits that player from casting it." Only the half of a split card being cast is
 /// evaluated (see [CR 709.3a](https://yawgatog.com/resources/magic-rules/#R7093a)).
 #[inline]
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn prohibits_cast<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
     slot: L::Slot,
-    spell: Copiable<L>,
+    spell: impl FnOnce() -> Copiable<L>,
     face: &Face,
+    min_x: impl FnOnce() -> u64,
+    probe: &CastProbe,
 ) -> bool {
     let cant = t.rules_of(RuleKind::CantCast);
     let named = t.rules_of(RuleKind::CantCastNamed);
@@ -78,8 +83,8 @@ pub(crate) fn prohibits_cast<L: Layout>(
     if cant.union(named).union(zones).is_empty() {
         return false;
     }
-    (!cant.is_empty() && governs_cast(s, t, RuleKind::CantCast, player, face))
-        || (!named.is_empty() && named::casts_a_prohibited_name(s, t, named, player, spell))
+    (!cant.is_empty() && prohibits_cast_at_x(s, t, player, face, min_x(), probe))
+        || (!named.is_empty() && named::casts_a_prohibited_name(s, t, named, player, spell()))
         || prohibits_cast_from_zone(s, t, player, slot, face)
 }
 
@@ -295,6 +300,7 @@ pub(crate) fn accepts(filter: Filter, face: &Face, x: u64) -> bool {
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
@@ -346,6 +352,7 @@ fn accepts_composed(filter: Filter, face: &Face, x: u64) -> bool {
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
         | Filter::SameNameAs(_)
         | Filter::HasChosenName

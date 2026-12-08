@@ -155,6 +155,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ("casting", names::SOUL_TRANSFER, casting::CONDITIONAL_MODES),
     ("casting", names::THUNDER_MAGIC, casting::TIERED),
     ("casting", names::MOCKINGBIRD, casting::MANA_SPENT),
+    (
+        "casting",
+        names::LAVINIA_AZORIUS_RENEGADE,
+        casting::CAST_MANA_VALUE_LIMIT,
+    ),
     ("casting", names::ONCE_UPON_A_TIME, casting::FIRST_SPELL),
     (
         "casting",

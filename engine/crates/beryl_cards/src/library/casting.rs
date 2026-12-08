@@ -10,6 +10,10 @@ use beryl_scenario_types::{ME, Resolve, THEM, advance_to, stack};
 
 use crate::{names, props};
 
+mod cast_limit;
+
+pub use cast_limit::CAST_MANA_VALUE_LIMIT;
+
 const MALCOLM: &str = names::MALCOLM_ALLURING_SCOUNDREL;
 
 /// The creature attacks alone in `turn` and its trigger resolves.

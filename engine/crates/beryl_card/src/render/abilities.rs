@@ -645,6 +645,7 @@ fn typecycling_type(filter: Filter, words: &Words) -> String {
         | Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
         | Filter::Not(_)
         | Filter::AnyOf(_)

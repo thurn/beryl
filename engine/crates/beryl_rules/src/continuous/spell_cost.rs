@@ -229,6 +229,7 @@ fn last_drop_in_filter(
         | Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
         | Filter::ManaCostIs(_)
         | Filter::InZone(_)

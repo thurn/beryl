@@ -17,7 +17,7 @@ use crate::table::{Capability, GameTable};
 use super::super::costs::{From, option_sets, x_range_start};
 use super::super::start;
 use super::super::{graveyard, land};
-use super::copies;
+use super::{Situation, copies};
 
 /// How `player` may cast one card now, apart from its face's own options: for free during a
 /// resolution, under a flashback permission, under another permission or from their hand,
@@ -527,4 +527,39 @@ pub fn castable_from_graveyard<L: Layout>(
         cards |= land::graveyard_lands(s, t, player);
     }
     cards
+}
+
+/// At the minimum X, a mana-value discount may still be unavailable (see CR 202.3e).
+/// Try larger values only through the last point where a rule can lower the total cost.
+#[cold]
+#[inline(never)]
+pub(super) fn higher_x_is_payable<L: Layout, const TARGETS: bool>(
+    s: &State<L>,
+    t: &GameTable,
+    now: &Situation<L, TARGETS>,
+    face: &Face,
+    least: u8,
+    can_pay: impl Fn(u64) -> bool,
+) -> bool {
+    if t.rules_of(RuleKind::SpellCost).is_empty() {
+        return false;
+    }
+    let last_drop = now
+        .spell_costs
+        .get_or_init(|| rule_change::SpellCosts::of(s, t, now.player))
+        .last_x_cost_drop(t, face);
+    let limited = t.can(Capability::DynamicCastLimit);
+    last_drop.is_some_and(|last| {
+        (u64::from(least) + 1..=last).any(|x| {
+            if (limited && rule_change::prohibits_cast_at_x(s, t, now.player, face, x, &now.probe))
+                || !can_pay(x)
+            {
+                return false;
+            }
+            if std::mem::size_of::<L::Count>() == 1 && x > u64::from(u8::MAX) {
+                now.probe.mark_incomplete();
+            }
+            true
+        })
+    })
 }

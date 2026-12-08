@@ -3013,6 +3013,36 @@
     }
   ],
   "Krark-Clan Ironworks": [],
+  "Lavinia, Azorius Renegade": [
+    {
+      "published_at": "2021-03-19",
+      "hash": "3973feca88fa",
+      "scenario": [
+        "A free alternative cost cannot lower a spell's mana value"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "c72470d2f600",
+      "scenario": [
+        "Paying a tax on a free cast stops Lavinia from triggering"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "cdde2dd071f0",
+      "scenario": [
+        "A spell can choose X that makes its mana value equal the land count"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "df6afaebf940",
+      "scenario": [
+        "A free alternative cost cannot lower a spell's mana value"
+      ]
+    }
+  ],
   "Leyline of the Void": [
     {
       "published_at": "2024-09-20",

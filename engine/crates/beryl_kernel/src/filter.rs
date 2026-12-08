@@ -172,7 +172,9 @@ impl Evaluate for Filter {
             // Only a resolution names the other object or chooses a name, and its interpreter
             // reads the names itself (`beryl_rules`' `Scene::passing`): here there is no object
             // or name to compare with.
-            Filter::SameNameAs(_) | Filter::HasChosenName => false,
+            Filter::SameNameAs(_) | Filter::HasChosenName | Filter::ManaValueGreaterThan(_) => {
+                false
+            }
             Filter::PowerAtMost(n) => s.power(t, slot) <= L::Pt::from(n),
             Filter::ToughnessAtMost(n) => s.toughness(t, slot) <= L::Pt::from(n),
             Filter::InZone(zone) => o.zone == zone,
@@ -246,6 +248,7 @@ fn combined<L: Layout>(
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
@@ -298,6 +301,7 @@ pub(crate) fn passes_so_far<L: Layout>(
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
@@ -423,6 +427,7 @@ fn matches_printed(
         | Filter::Token
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
+        | Filter::ManaValueGreaterThan(_)
         | Filter::InZone(_) => false,
     }
 }
@@ -485,9 +490,14 @@ pub fn is_for(players: &Players, player: Seat, you: Seat) -> bool {
 /// the filters of its targets, triggers, conditions and effect data, at any depth.
 pub(crate) fn reads_players_of(def: &CardDef) -> bool {
     let mut read = true;
+    let mut bound_casting_player = false;
     def.filters(&mut |filter| {
-        if let Filter::Whose(players) = filter {
-            read &= reads(players);
+        // The walk visits this comparison before its amount. The supported land count
+        // contains one controller filter, which the casting rule reads for the caster.
+        if let Filter::ManaValueGreaterThan(amount) = filter {
+            bound_casting_player = amount.counts_casters_lands();
+        } else if let Filter::Whose(players) = filter {
+            read &= std::mem::take(&mut bound_casting_player) || reads(players);
         }
     });
     read
@@ -528,6 +538,7 @@ fn direct_mana_value_is(filter: &Filter) -> usize {
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueAtMostOf(_)
+        | Filter::ManaValueGreaterThan(_)
         | Filter::InZone(_) => 0,
     }
 }

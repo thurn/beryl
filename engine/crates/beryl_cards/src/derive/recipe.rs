@@ -37,6 +37,7 @@ enum Recipe {
     Chapter(u8),
     ClassLevel(u8),
     Cast(Seat, Filter, Zone, u8),
+    CastWithManaValueLimit,
     CastAfterNaming {
         player: Seat,
         extra: u8,
@@ -517,6 +518,11 @@ fn rule_and_layer_recipes(ability: &Ability, place: Place, recipes: &mut Vec<Rec
                 recipes.push(Recipe::Attack(P0));
             }
             Governed::UntapInUntapStep(_) => recipes.push(Recipe::BeginTurnWithTappedSource),
+            Governed::CastSpells(_)
+                if matches!(place, Place::Battlefield(_)) && rule.limits_cast_mana_value() =>
+            {
+                recipes.push(Recipe::CastWithManaValueLimit);
+            }
             _ => {}
         }
     }

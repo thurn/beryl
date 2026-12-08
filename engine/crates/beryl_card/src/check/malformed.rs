@@ -29,7 +29,7 @@ pub enum Malformed {
     Target,
     /// [`Players::ThatPlayer`] outside an [`Effect::ForEachPlayer`] and the body (not the
     /// condition) of a replacement of draws or an event that names a player: no player the
-    /// instruction can refer to.
+    /// instruction can refer to. In a mana-value casting prohibition it refers to the caster.
     ThatPlayer,
     /// [`Objects::Each`] outside an [`Effect::ForEachObject`]: no object it can refer to.
     Each,
@@ -144,6 +144,8 @@ pub enum Malformed {
     /// [`Filter::ManaValueIs`] anywhere outside a cast trigger's subject (`Trigger::casts`):
     /// only the cast-trigger matcher evaluates its [`Amount`].
     ManaValueIs,
+    /// A comparison reserved for an upper limit on the mana value of a spell being cast.
+    ManaValueGreaterThan,
     /// An instruction that needs its ability's source object (`Effect::DealDamage`,
     /// `Effect::FlipCoin`, `Effect::ExileLinked`, `Effect::ExileUntilThisLeaves`,
     /// `Effect::Mutate`, or `Effect::PutOntoBattlefield` with `attacking` or `linked`) in an
@@ -273,6 +275,9 @@ impl Malformed {
             }
             Malformed::Everywhere => {
                 "`Objects::Everywhere` works only as what a static ability's `LayerSpec` affects, with no condition and with modifications that change only types, subtypes or colors, or grant escape: elsewhere, use `Objects::All` with a zone"
+            }
+            Malformed::ManaValueGreaterThan => {
+                "`Filter::ManaValueGreaterThan` works only in a rule that prohibits casting spells"
             }
             Malformed::ManaValueIs => {
                 "`Filter::ManaValueIs` works only as the subject filter of a cast trigger (`Trigger::casts`): elsewhere, use `Filter::ManaValueAtMost` or `Filter::ManaValueAtMostX`, or escalate the card in `data/card-escalations.json`"

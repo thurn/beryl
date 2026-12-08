@@ -528,21 +528,19 @@ pub(crate) struct RuleChanges {
     of_every_spell: Rules,
     /// Those of a kind that applies to players ([`RuleKind::of_players`]).
     of_players: Rules,
-    /// Those that keep creatures from attacking, of either kind ([`RuleKind::CantAttack`],
-    /// [`RuleKind::CreaturesCantAttack`]), so that a declaration of attackers in a game with
-    /// none tests one set.
+    /// Both kinds of attack prohibition, so declaring attackers can test one set.
     restricting_attacks: Rules,
     /// Whether any card can change the number of land plays or where lands can be played from.
     changes_land_plays: bool,
-    /// Those that stop activating some abilities, of any kind ([`RuleKind::CantActivateNamed`],
-    /// [`RuleKind::CantActivateFiltered`], [`RuleKind::CantActivateMana`]), so that listing the
-    /// activations in a game with none tests one set.
+    /// All kinds of activation prohibition, so listing activations can test one set.
     prohibiting_activation: Rules,
     /// Those that stop activating the abilities of the permanents of some card types for each
     /// player, as "Activated abilities of artifacts can't be activated." does, and the card
     /// types of each, by number: read without finding the permanents that make them.
     locking_types: Rules,
     locked_types: Vec<beryl_card::Types>,
+    /// Whether choosing X can change a spell's total cost or make the cast illegal.
+    pub(crate) changes_x_options: bool,
     /// For each, the condition of the static ability that makes it for its own permanent,
     /// if it has one ([`RuleChanges::keep_condition`]).
     conditions: Vec<Option<&'static Condition>>,
@@ -560,6 +558,7 @@ impl Default for RuleChanges {
             prohibiting_activation: Rules::NONE,
             locking_types: Rules::NONE,
             locked_types: Vec::new(),
+            changes_x_options: false,
             conditions: Vec::new(),
         }
     }
@@ -594,6 +593,7 @@ impl RuleChanges {
         if matches!(kind, RuleKind::CantAttack | RuleKind::CreaturesCantAttack) {
             self.restricting_attacks = self.restricting_attacks.with(id);
         }
+        self.changes_x_options |= kind == RuleKind::SpellCost || rule.limits_cast_mana_value();
         self.changes_land_plays |= matches!(
             kind,
             RuleKind::ExtraLandPlays | RuleKind::PlayLandsFromGraveyard

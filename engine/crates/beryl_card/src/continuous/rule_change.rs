@@ -451,6 +451,12 @@ pub enum When {
 }
 
 impl RuleChange {
+    /// The rule can change which X values are legal by capping the spell's mana value.
+    pub fn limits_cast_mana_value(&self) -> bool {
+        self.when == When::Never
+            && matches!(self.what, Governed::CastSpells(filter) if filter.has_cast_mana_value_limit())
+    }
+
     /// "[Spells] [players] cast cost ...": a change to what casting the spells `spells`
     /// accepts costs `players` ([`Governed::SpellCosts`]).
     pub const fn spell_costs(players: Players, spells: Filter, change: SpellCost) -> RuleChange {
@@ -705,6 +711,7 @@ fn spells(filter: Filter) -> &'static str {
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
         | Filter::Not(_)
         | Filter::All(_)

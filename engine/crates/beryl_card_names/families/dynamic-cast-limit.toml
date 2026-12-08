@@ -1,0 +1,10 @@
+cards = ["Lavinia, Azorius Renegade", "Wrath of the Skies"]
+
+# A casting prohibition that reads the opponent's battlefield and can limit X.
+[present-cost]
+ratio = 1.25
+board-groups = [["Lavinia, Azorius Renegade"]]
+swaps = [
+    [1, "Lavinia, Azorius Renegade", "Portable Hole"],
+    [1, "Wrath of the Skies", "Oust"],
+]

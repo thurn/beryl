@@ -40,6 +40,7 @@ impl Scope<'_> {
             Ok(())
         };
         let entry = match effect {
+            Effect::ChangeRule { rule, .. } => self.rule(rule),
             Effect::DealDamage {
                 to: Recipients::Divided { spec, total },
                 amount,
@@ -373,7 +374,6 @@ impl Scope<'_> {
             | Effect::ChangeText { .. }
             | Effect::ExchangeControl(..)
             | Effect::Attach { .. }
-            | Effect::ChangeRule { .. }
             | Effect::ChangeMana { .. }
             | Effect::GainFlashback(_)
             | Effect::PermitCast { .. }

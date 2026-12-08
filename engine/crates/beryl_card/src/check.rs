@@ -706,6 +706,7 @@ impl Scope<'_> {
             Filter::Not(filter) => self.filter(filter),
             Filter::All(filters) | Filter::AnyOf(filters) => self.filters(filters),
             Filter::ManaValueIs(_) => Err(Malformed::ManaValueIs),
+            Filter::ManaValueGreaterThan(_) => Err(Malformed::ManaValueGreaterThan),
             Filter::ManaValueAtMostOf(amount) => self.amount(amount),
             Filter::SameNameAs(objects) => self.objects(objects),
             Filter::Any

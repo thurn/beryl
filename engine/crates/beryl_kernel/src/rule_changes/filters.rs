@@ -13,6 +13,7 @@ pub(super) fn of_a_permanent(filter: Filter) -> bool {
         | Filter::SameNameAs(_)
         | Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower
+        | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_) => false,
         Filter::Any
         | Filter::Types(_)
@@ -75,6 +76,7 @@ pub(super) fn reads_block_rule_source(filter: Filter) -> bool {
         | Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
         | Filter::SameNameAs(_)
         | Filter::HasChosenName

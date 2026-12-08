@@ -160,6 +160,7 @@ impl<L: Layout> Scene<'_, L> {
             | Filter::ManaValueAtMostX
             | Filter::ManaValueAtMostPower
             | Filter::ManaValueIs(_)
+            | Filter::ManaValueGreaterThan(_)
             | Filter::InZone(_)
             | Filter::Attacking
             | Filter::Unblocked) => other.matches_x(

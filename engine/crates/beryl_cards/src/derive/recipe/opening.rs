@@ -387,6 +387,15 @@ pub(super) fn open_recipe(def: &'static CardDef, place: Place, recipe: Recipe) -
             }
             out
         }
+        Recipe::CastWithManaValueLimit => {
+            let mut out = Opening::new(def, place, "cast with more mana than lands");
+            out.own_turn(P1);
+            out.permanent(P1, names::MANA_CRYPT);
+            out.admit(def, names::MANA_CRYPT);
+            // The artifact's two X symbols make its mana value grow faster than X.
+            out.cast(def, P1, names::CHALICE_OF_THE_VOID);
+            out
+        }
         Recipe::CastAfterNaming {
             player,
             extra,

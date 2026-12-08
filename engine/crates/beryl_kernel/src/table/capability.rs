@@ -18,6 +18,14 @@ pub use set::Capabilities;
 
 use crate::event::Listens;
 
+impl super::GameTable {
+    /// Whether rules can change the cost or legality of a spell when its caster chooses X.
+    #[inline]
+    pub fn rules_can_change_x_options(&self) -> bool {
+        self.rule_changes.changes_x_options
+    }
+}
+
 /// Something a game's cards may make the stores keep (architecture §6.4, the crate's
 /// contract, "Stores"), found once per game from every face of every card it can contain.
 /// What no card of a game can need is not kept in it and costs it one AND.
@@ -366,8 +374,8 @@ pub enum Capability {
     /// A spell's modes each have a cost of their own to choose, so casting adds the costs of
     /// the chosen modes to the total cost.
     CostedModes,
-    /// A card limits how many spells a player can cast by an amount the game reads, so
-    /// casting reads that amount.
+    /// A cast restriction compares the spell's mana value with a limit, so the casting
+    /// options check that limit for each proposed X.
     DynamicCastLimit,
     /// A card has ascend (see CR 702.131a), so a player who controls ten or more permanents
     /// gets the city's blessing.

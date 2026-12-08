@@ -27,6 +27,12 @@ impl Ctx {
         let what = match rule.what {
             Governed::CastSpells(filter) => {
                 let spells = self.noun(filter, Kind::Spell).plural(Kind::Spell);
+                if rule.players == Players::EachPlayer
+                    && rule.when == When::Never
+                    && filter.has_cast_mana_value_limit()
+                {
+                    return format!("{spells} can't be cast");
+                }
                 format!("cast {spells}")
             }
             Governed::CastFromZone { zones, spells } => {

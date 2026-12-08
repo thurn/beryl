@@ -89,6 +89,7 @@ fn matches_spell<L: Layout>(
         | Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
         | Filter::InZone(_)
         | Filter::Attacking

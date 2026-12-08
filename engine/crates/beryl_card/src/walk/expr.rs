@@ -34,7 +34,9 @@ impl Filter {
             | Filter::ManaValueAtMostPower
             | Filter::InZone(_) => {}
             Filter::Whose(players) | Filter::Owned(players) => players.walk(visit),
-            Filter::ManaValueIs(amount) | Filter::ManaValueAtMostOf(amount) => amount.walk(visit),
+            Filter::ManaValueIs(amount)
+            | Filter::ManaValueAtMostOf(amount)
+            | Filter::ManaValueGreaterThan(amount) => amount.walk(visit),
             Filter::SameNameAs(objects) => objects.walk(visit),
             Filter::Not(filter) => filter.walk(visit),
             Filter::All(filters) | Filter::AnyOf(filters) => {

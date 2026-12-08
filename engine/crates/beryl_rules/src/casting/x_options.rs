@@ -7,13 +7,14 @@
 
 use beryl_kernel::Number as _;
 
+use crate::card::Face;
+use crate::continuous::rule_change;
 use crate::continuous::spell_cost::SpellCosts;
 use crate::decision::{OPTIONS, Opt};
 use crate::fixed::Full;
 use crate::layout::{Layout, Queue};
 use crate::state::{Casting, StackItem, State};
-use crate::table::GameTable;
-use beryl_kernel::rule_changes::RuleKind;
+use crate::table::{Capability, GameTable};
 
 use super::costs::{Payability, total_cost, x_range_start};
 use super::graveyard;
@@ -70,15 +71,48 @@ pub(super) fn x_options<L: Layout>(
         payability.covers(s, t, c, entry, cost)
     };
 
-    if !t.rules_of(RuleKind::SpellCost).is_empty()
+    if t.rules_can_change_x_options()
         && let StackItem::Spell { card, face, .. } = entry.item
-        && let Some(last_drop) =
-            SpellCosts::of(s, t, c.player).last_x_cost_drop(t, t.def(card).face(face))
-        && last_drop > least
     {
-        return x_options_with_cost_drops::<L>(least, last_drop, can_pay);
+        return x_options_under_rules(s, t, c, t.def(card).face(face), least, can_pay);
     }
+    affordable_x_options::<L>(least, can_pay)
+}
 
+/// The rules that can lower costs or restrict the chosen X are read only in games with
+/// cards that make such rules. The ordinary search still makes one table check.
+#[cold]
+#[inline(never)]
+fn x_options_under_rules<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    c: &Casting<L>,
+    face: &Face,
+    least: u64,
+    can_pay: impl Fn(u64) -> Result<bool, Full>,
+) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
+    let last_drop = SpellCosts::of(s, t, c.player)
+        .last_x_cost_drop(t, face)
+        .filter(|&last| last > least);
+    let cast_probe = rule_change::CastProbe::new();
+    let dynamic_limit = t.can(Capability::DynamicCastLimit);
+    let legal_and_payable = |x| {
+        if dynamic_limit && rule_change::prohibits_cast_at_x(s, t, c.player, face, x, &cast_probe) {
+            return Ok(false);
+        }
+        can_pay(x)
+    };
+    if let Some(last_drop) = last_drop {
+        return x_options_with_cost_drops::<L>(least, last_drop, legal_and_payable);
+    }
+    affordable_x_options::<L>(least, legal_and_payable)
+}
+
+#[inline]
+fn affordable_x_options<L: Layout>(
+    least: u64,
+    can_pay: impl Fn(u64) -> Result<bool, Full>,
+) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
     let limit = least
         .saturating_add(OPTIONS as u64)

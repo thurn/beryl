@@ -518,6 +518,14 @@ impl Ctx {
         .to_owned()
     }
 
+    pub(super) fn mana_value_above(&mut self, amount: Amount) -> String {
+        if let Amount::Fixed(n) = amount {
+            format!("with mana value {} or greater", u16::from(n) + 1)
+        } else {
+            format!("with mana value greater than {}", self.amount(amount))
+        }
+    }
+
     /// A number as Oracle text says it after "equal to": "3", "X", "the number of creatures
     /// you control", "that spell's mana value".
     pub(super) fn amount(&mut self, amount: Amount) -> String {

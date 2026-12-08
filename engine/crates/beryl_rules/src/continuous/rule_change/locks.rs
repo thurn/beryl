@@ -264,6 +264,7 @@ fn reads_its_maker(filter: Filter) -> bool {
         | Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
         | Filter::ManaCostIs(_)
         | Filter::InZone(_)

@@ -114,6 +114,7 @@ pub(super) fn facts_read_by_rule(rule: &RuleChange) -> Capabilities {
     let limits_draws = matches!(rule.what, Governed::Player(changes)
         if changes.contains(PlayerRules::ONE_DRAW_EACH_TURN));
     Capabilities::when(limits_draws, Capability::CardsDrawn)
+        | Capabilities::when(rule.limits_cast_mana_value(), Capability::DynamicCastLimit)
 }
 
 pub(super) fn is_counter_payment(part: &CostPart) -> bool {

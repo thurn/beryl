@@ -106,11 +106,13 @@ fn rule_change_capabilities(effect: &Effect) -> Capabilities {
     }) {
         found |= Capability::CombatRequirements.bit();
     }
-    if effect.any(&|instruction| {
-        matches!(instruction, Effect::ChangeRule { rule, .. }
-            if facts_read_by_rule(rule).contains(Capability::CardsDrawn))
-    }) {
-        found |= Capability::CardsDrawn.bit();
+    for capability in [Capability::CardsDrawn, Capability::DynamicCastLimit] {
+        if effect.any(&|instruction| {
+            matches!(instruction, Effect::ChangeRule { rule, .. }
+                if facts_read_by_rule(rule).contains(capability))
+        }) {
+            found |= capability.bit();
+        }
     }
     found
 }

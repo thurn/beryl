@@ -2,7 +2,7 @@
 //!
 //! Implements: none. Validates the spell filters used by rule changes.
 
-use beryl_card::{Filter, Governed, When};
+use beryl_card::{Amount, Filter, Governed, When};
 
 use super::{RuleKind, Unchecked};
 
@@ -34,7 +34,12 @@ pub(super) fn of_casting(
     when: When,
     supported_players: bool,
 ) -> Result<RuleKind, Unchecked> {
-    if !of_a_spells_characteristics(filter) {
+    let supported_filter = if when == When::Never && filter.has_cast_mana_value_limit() {
+        of_cast_prohibition(filter)
+    } else {
+        of_a_spells_characteristics(filter)
+    };
+    if !supported_filter {
         return Err(Unchecked::Filter);
     }
     if !supported_players {
@@ -48,9 +53,25 @@ pub(super) fn of_casting(
     })
 }
 
+/// An upper limit must stay violated as X grows. A negated upper limit or a second
+/// mana-value comparison can require a different search for legal X choices.
+fn of_cast_prohibition(filter: Filter) -> bool {
+    if let Filter::ManaValueGreaterThan(amount) = filter {
+        matches!(amount, Amount::Fixed(_)) || amount.counts_casters_lands()
+    } else if let Filter::All(filters) | Filter::AnyOf(filters) = filter {
+        filters.iter().copied().all(of_cast_prohibition)
+    } else {
+        of_spell_characteristics(filter, false)
+    }
+}
+
 /// Whether a filter asks only for what a spell is by its own characteristics, which is all
 /// that is read of a spell a player has yet to cast.
 pub(super) fn of_a_spells_characteristics(filter: Filter) -> bool {
+    of_spell_characteristics(filter, true)
+}
+
+fn of_spell_characteristics(filter: Filter, allow_mana_value_at_most: bool) -> bool {
     match filter {
         Filter::Any
         | Filter::Types(_)
@@ -60,8 +81,8 @@ pub(super) fn of_a_spells_characteristics(filter: Filter) -> bool {
         | Filter::Colorless
         | Filter::Colored
         | Filter::Named(_)
-        | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_) => true,
+        Filter::ManaValueAtMost(_) => allow_mana_value_at_most,
         Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Attacking
@@ -76,13 +97,14 @@ pub(super) fn of_a_spells_characteristics(filter: Filter) -> bool {
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
         | Filter::ManaValueIs(_)
+        | Filter::ManaValueGreaterThan(_)
         | Filter::ManaValueAtMostOf(_)
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
         | Filter::InZone(_) => false,
-        Filter::Not(filter) => of_a_spells_characteristics(*filter),
+        Filter::Not(filter) => of_spell_characteristics(*filter, allow_mana_value_at_most),
         Filter::All(filters) | Filter::AnyOf(filters) => filters
             .iter()
-            .all(|&filter| of_a_spells_characteristics(filter)),
+            .all(|&filter| of_spell_characteristics(filter, allow_mana_value_at_most)),
     }
 }
