@@ -318,6 +318,26 @@ fn a_changed_byte_in_the_fixture_definitions_changes_the_hash() {
 }
 
 #[test]
+fn the_inspector_reads_the_checkout_it_runs_in() {
+    let dir = scratch("working-checkout");
+    let client_data = dir.join("data/client");
+    let working_dir = dir.join("client");
+    std::fs::create_dir_all(&client_data).unwrap();
+    std::fs::create_dir_all(&working_dir).unwrap();
+    std::fs::write(client_data.join("fixtures.json"), r#"{"fixtures":[]}"#).unwrap();
+
+    let output = Command::new(env!("CARGO_BIN_EXE_client"))
+        .arg("data")
+        .current_dir(working_dir)
+        .env_remove("BERYL_CLIENT_DATA")
+        .output()
+        .unwrap();
+    assert!(!output.status.success(), "{output:?}");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("pack-working-checkout"), "{stderr}");
+}
+
+#[test]
 fn the_every_tick_replay_reports_a_recordings_failure() {
     let dir = scratch("broken-replay");
     let pack = pack::ensure(&dir, "broken", &Counting::default()).unwrap();

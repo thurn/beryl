@@ -406,9 +406,22 @@ fn open() -> Result<Opened, String> {
     })
 }
 
-/// The repository this crate was built from.
+/// The checkout the tool is running in, or the checkout it was built from when run elsewhere.
+/// Ignite can reuse a binary built in another worktree, whose source path is still embedded in it.
 pub fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+    static ROOT: OnceLock<PathBuf> = OnceLock::new();
+    ROOT.get_or_init(|| {
+        std::env::current_dir()
+            .ok()
+            .and_then(|directory| {
+                directory
+                    .ancestors()
+                    .find(|ancestor| ancestor.join(FIXTURE_DEFINITIONS).is_file())
+                    .map(Path::to_path_buf)
+            })
+            .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."))
+    })
+    .clone()
 }
 
 /// Why no recording is named `name` for `seat`: the seats it has, or the five nearest names.
