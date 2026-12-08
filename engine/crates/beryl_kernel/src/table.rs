@@ -28,6 +28,7 @@ mod capability;
 mod cards;
 mod dungeons;
 mod face_facts;
+mod layer_faces;
 mod listeners;
 mod lists;
 mod mana_abilities;
@@ -38,6 +39,7 @@ pub use crate::payable::{ANY_COLOR, is_instant_mana, is_outlet_mana, outlet_part
 pub use capability::{Capabilities, Capability};
 pub use cards::CardTable;
 pub use face_facts::FaceFacts;
+pub use layer_faces::LayerFace;
 pub use mana_abilities::{
     has_dynamic_kinds, has_other_ability, is_costly, is_hand_mana, is_planned, is_priced,
     is_sacrificed, is_simple, is_tap_for_mana, is_tap_with_mana_price,
@@ -172,6 +174,7 @@ pub struct GameTable {
     granted: Indexed,
     /// Per game index, the facts of its first two faces.
     faces: Vec<[FaceFacts; 2]>,
+    layer_faces: Vec<LayerFace>,
     /// Per game index, the rule changes the static abilities of its first two faces make.
     /// Apart from the facts, which the scans of every permanent copy and which stay two
     /// words.
@@ -392,7 +395,7 @@ impl GameTable {
                 .flat_map(|f| f.abilities)
                 .any(|a| a.needs().is_some())
         });
-        let faces = defs
+        let faces: Vec<_> = defs
             .iter()
             .map(|d| {
                 let of = |i: usize| d.faces.get(i).map_or(FaceFacts::NONE, FaceFacts::of);
@@ -403,6 +406,18 @@ impl GameTable {
         let subtypes =
             SubtypeNumbers::new(&defs).map_err(|count| TableError::Subtypes { count })?;
         let face_subtypes = subtypes.of_cards(&defs);
+        let layer_faces = (0..defs.len())
+            .map(|card| {
+                LayerFace::new(
+                    defs[card].front(),
+                    face_subtypes[card][0],
+                    faces[card][0],
+                    here.kinds[card],
+                    replaces[card],
+                    face_rules[card][0].common(rule_changes.of_players()),
+                )
+            })
+            .collect();
         let (names, additional_face_names) = names::card_names(&defs);
         let restrictions = mana_memory::number(&defs);
         let mut capabilities = Capability::of_game(&defs, &subtypes);
@@ -440,6 +455,7 @@ impl GameTable {
             listens_anywhere,
             granted,
             faces,
+            layer_faces,
             face_rules,
             rules,
             face_down_copy,

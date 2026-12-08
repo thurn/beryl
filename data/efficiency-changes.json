@@ -1905,5 +1905,10 @@
     "label": "Initializing each printed layer row from one object read and collecting unconditional player rules in the battlefield scan lowered the Cygnus activation-lock ratio to 1.268 with 56,482,868 present and 44,530,963 control instructions. WU Control rose from 364,822,059 to 366,193,768 instructions.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "Reusing front-face layer rows and skipping a second battlefield walk when no power or toughness counters apply reduced the Cygnus activation-lock count from 56,722,824 to 54,150,956 instructions with the family and from 44,341,876 to 43,231,309 on the controls. The ratio fell from 1.279 to 1.253 across 2,685 paired steps with zero skips.",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]

@@ -11,7 +11,7 @@
 
 use std::ops::Deref;
 
-use beryl_card::{AbilityIx, Colors, Face};
+use beryl_card::{AbilityIx, Colors, FaceIx};
 
 use crate::bitboard::Bitboard;
 use crate::definition::Definition;
@@ -22,7 +22,7 @@ use crate::object::{AbilityMask, Derived, GrantRow, Object};
 use crate::rule_changes::Rules;
 use crate::state::State;
 use crate::static_ability::Inputs;
-use crate::table::GameTable;
+use crate::table::{GameTable, LayerFace};
 
 /// The stale cache, lent by [`State::rederive`] to be filled. It reads as the [`State`] it
 /// borrows.
@@ -164,17 +164,31 @@ impl<L: Layout> Rederive<'_, L> {
     /// Starts the row at the permanent's printed values and returns the face to list.
     /// Copy exceptions and other changes apply afterward.
     #[inline]
-    pub fn initialize_printed(
+    pub fn initialize_printed<'t>(
         &mut self,
-        t: &GameTable,
+        t: &'t GameTable,
         at: usize,
-    ) -> (L::Slot, &Object<L>, Definition<L>, &'static Face) {
+    ) -> (L::Slot, &Object<L>, Option<&'t LayerFace>) {
         let s = &mut *self.0;
         let slot = s.battlefield.as_slice()[at];
         let object = &s.objects[slot.index()];
+        if object.face() == FaceIx::FRONT {
+            let face = t.front_layer_face(object.card);
+            s.derived[at] = face.row();
+            s.derived[at].controller = object.base_controller;
+            (slot, object, Some(face))
+        } else {
+            s.derived[at] = Self::other_printed_row(t, object);
+            (slot, object, None)
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn other_printed_row(t: &GameTable, object: &Object<L>) -> Derived<L> {
         let definition = Definition::of_object(object);
         let face = definition.face(t);
-        s.derived[at] = Derived {
+        Derived {
             power: L::Pt::from(face.power.unwrap_or(0)),
             toughness: L::Pt::from(face.toughness.unwrap_or(0)),
             types: face.types,
@@ -186,8 +200,7 @@ impl<L: Layout> Rederive<'_, L> {
             subtypes: definition.subtypes(t),
             granted: Default::default(),
             lost: Default::default(),
-        };
-        (slot, object, definition, face)
+        }
     }
 
     /// The layer results to write, one for each permanent, in battlefield order.
