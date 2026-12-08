@@ -139,9 +139,9 @@ pub(super) fn try_exclusive(path: &Path) -> io::Result<Option<File>> {
     }
 }
 
-/// Tell a check that obtained its products before this cleanup to verify them again before
-/// running. The exclusive lock orders each change against commands using the products.
-fn invalidate_artifacts(lock: &mut File) -> io::Result<()> {
+/// Tell a check that obtained its products before they were changed to verify them again
+/// before running. The exclusive lock orders each change against commands using the products.
+pub(super) fn invalidate_artifacts(lock: &mut File) -> io::Result<()> {
     lock.seek(SeekFrom::End(0))?;
     lock.write_all(b"x")
 }

@@ -55,6 +55,7 @@ use serde::Deserialize;
 
 use super::Trees;
 use super::seed::{Seeding, path_pair, rewrite_target, set_modified};
+use super::slots::try_exclusive;
 pub use fit::Shortfall;
 pub use lookup::fetch;
 use lookup::{Fetch, Found};
@@ -176,6 +177,7 @@ impl Trees {
         let checkout = self
             .path(tree)
             .ok_or_else(|| format!("tree {tree} has no path"))?;
+        let _command = lock_for_pack(&checkout, tree)?;
         let _seeding = Seeding::start(checkout.clone(), tree.clone());
         let _step = crate::steps::during("unpacking the cloud build pack");
         let built = self
@@ -196,13 +198,15 @@ impl Trees {
             free: &free_bytes,
             fallback,
         })?;
+        if matches!(outcome, Outcome::Unpacked { .. }) {
+            self.inner.builds.forget(tree);
+        }
         self.took(tree, &checkout, &outcome)?;
         Ok(outcome)
     }
 
     /// After an unpack, records the pack's commit as the tree's build and in the file beside
-    /// the checkout that [`recorded`] reads, and forgets what the build manager believed the
-    /// tree held.
+    /// the checkout that [`recorded`] reads.
     pub(super) fn took(
         &self,
         tree: &TreeId,
@@ -212,7 +216,6 @@ impl Trees {
         if let Outcome::Unpacked { commit, .. } = outcome {
             self.record_seed(tree, "pack", commit);
             self.measure_build(tree, None);
-            self.inner.builds.forget(tree);
             self.record_build(tree, commit)
                 .map_err(|error| error.to_string())?;
             let file = record_file(checkout);
@@ -220,6 +223,33 @@ impl Trees {
                 .map_err(|e| format!("{}: {e}", file.display()))?;
         }
         Ok(())
+    }
+}
+
+/// Serializes changes to a cloud pack's outputs and staging directory with commands using
+/// the tree. Mark the tree as seeding only after this lock is held. A managed build already
+/// holding a shared lock can still need to start its supervisor, which waits for that mark.
+fn lock_for_pack(checkout: &Path, tree: &TreeId) -> Result<fs::File, String> {
+    let activity = crate::steps::current();
+    let mut waiting = None;
+    loop {
+        if activity
+            .as_ref()
+            .is_some_and(|activity| activity.cancelled())
+        {
+            return Err(format!(
+                "stopped waiting to unpack a cloud build pack in {tree}"
+            ));
+        }
+        if let Some(lock) = try_exclusive(checkout).map_err(|error| error.to_string())? {
+            return Ok(lock);
+        }
+        waiting.get_or_insert_with(|| {
+            crate::steps::waiting(format!(
+                "commands using the build directories in {tree} before unpacking a cloud build pack"
+            ))
+        });
+        std::thread::sleep(Duration::from_millis(250));
     }
 }
 
@@ -323,7 +353,12 @@ pub fn unpack(pack: &Pack) -> Result<Outcome, String> {
 }
 
 /// [`unpack`] once a pack is found, using `staging` beside the checkout.
-fn unpack_in(pack: &Pack, found: &Found, staging: &Path) -> Result<Outcome, String> {
+fn unpack_in(
+    pack: &Pack,
+    found: &Found,
+    staging: &Path,
+    before_replace: impl FnOnce() -> Result<(), String>,
+) -> Result<Outcome, String> {
     let checkout = pack.checkout;
     let mut stream = Stream::start(pack.url, &found.parts, staging)?;
     let manifest = match read_manifest(&stream.first_member(MANIFEST)?, found, pack.rustc)? {
@@ -364,6 +399,7 @@ fn unpack_in(pack: &Pack, found: &Found, staging: &Path) -> Result<Outcome, Stri
     // Everything git says is read before the checkout is touched.
     let times = times(checkout, &found.commit, &manifest)?;
     let outside = place_outside(pack, &manifest, &new, staging, &pairs)?;
+    before_replace()?;
     let old = staging.join("old");
     for dir in &dirs {
         let (from, aside) = (checkout.join(dir), old.join(dir));

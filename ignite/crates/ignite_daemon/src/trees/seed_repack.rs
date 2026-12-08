@@ -21,11 +21,12 @@ use ignite_core::ids::{Commit, TreeId};
 use ignite_core::inputs::path_matches;
 use ignite_git::{changed, refs};
 
+use super::super::slots::invalidate_artifacts;
 use super::super::{Seeding, Trees};
 use super::lookup::{find, recent};
 use super::{
-    Fetch, Found, Outcome, Pack, cargo_home, clear, home, recorded, rustc_version, staging,
-    unpack_in,
+    Fetch, Found, Outcome, Pack, cargo_home, clear, home, lock_for_pack, recorded, rustc_version,
+    staging, unpack_in,
 };
 
 /// What a look for a better pack decided.
@@ -87,9 +88,9 @@ pub(super) fn choose(
 
 impl Trees {
     /// Replaces `tree`'s Cargo target directories with a better pack from the mirror at `url`
-    /// ([`choose`]), while every build in the tree waits ([`super::super::wait_until_seeded`]),
-    /// and records the pack as [`Trees::unpack_cloud_pack`] does. `Err` says why nothing was
-    /// unpacked, and the tree then builds from what it holds.
+    /// ([`choose`]). Waits for commands using the existing directories before unpacking,
+    /// excludes new readers until the replacement is recorded, and records the pack as
+    /// [`Trees::unpack_cloud_pack`] does.
     pub fn refresh_cloud_pack(
         &self,
         tree: &TreeId,
@@ -101,7 +102,18 @@ impl Trees {
             .path(tree)
             .ok_or_else(|| format!("tree {tree} has no path"))?;
         let url = url.trim_end_matches('/');
-        let found = match choose(url, &checkout, recorded(&checkout).as_ref(), paths, fetch)? {
+        let prior = recorded(&checkout);
+        let mut choice = choose(url, &checkout, prior.as_ref(), paths, fetch)?;
+        let mut command = match choice {
+            Choice::Keep(reason) => return Ok(Outcome::Skipped(reason)),
+            Choice::Take(_) => lock_for_pack(&checkout, tree)?,
+        };
+        // Another daemon can take a pack while we wait for the checkout's command lock.
+        let current = recorded(&checkout);
+        if current != prior {
+            choice = choose(url, &checkout, current.as_ref(), paths, fetch)?;
+        }
+        let found = match choice {
             Choice::Keep(reason) => return Ok(Outcome::Skipped(reason)),
             Choice::Take(found) => found,
         };
@@ -125,6 +137,11 @@ impl Trees {
             },
             &found,
             &staging,
+            || {
+                invalidate_artifacts(&mut command).map_err(|error| error.to_string())?;
+                self.inner.builds.forget(tree);
+                Ok(())
+            },
         );
         let _ = fs::remove_dir_all(&staging);
         let outcome = result?;

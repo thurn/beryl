@@ -4,6 +4,8 @@
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::Arc;
+use std::thread;
 
 use super::*;
 
@@ -149,4 +151,115 @@ fn refresh_uses_the_recent_index_and_stops_at_the_recorded_pack() {
     let choice = choose(URL, &dir, Some(pack), &paths, &fetch).unwrap();
     assert!(matches!(choice, Choice::Keep(_)));
     assert!(!read.into_inner().contains(&address));
+}
+
+/// Write a pack with one target directory and a disk admission size that fits the test tree.
+fn local_pack(source: &Path, commit: &Commit, checkout: &Path) -> String {
+    use super::super::MANIFEST;
+    use super::super::lookup::name;
+
+    fs::create_dir_all(source.join("out/debug/incremental")).unwrap();
+    fs::write(source.join("out/debug/incremental/new"), "new pack").unwrap();
+    let manifest = serde_json::json!({
+        "version": 1,
+        "commit": commit.as_str(),
+        "root": source,
+        "cargo_home": cargo_home().unwrap(),
+        "rustc": rustc_version(checkout).unwrap(),
+        "times": [],
+        "sizes": [["out", 4096]],
+    });
+    fs::write(source.join(MANIFEST), manifest.to_string()).unwrap();
+
+    let output = Command::new("sh")
+        .current_dir(source)
+        .env("COPYFILE_DISABLE", "1")
+        .args([
+            "-c",
+            "tar --format ustar -c -f - cloud-pack.json out | zstd -3 -q -c",
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let name = name(commit);
+    let part = format!("{name}.part-00");
+    fs::write(source.join(&part), &output.stdout).unwrap();
+    fs::write(
+        source.join(format!("{name}.parts")),
+        format!("{part} {}\n", output.stdout.len()),
+    )
+    .unwrap();
+    format!("file://{}", source.display())
+}
+
+fn start_refresh(
+    trees: &Trees,
+    tree: &TreeId,
+    url: &str,
+) -> (
+    Arc<crate::steps::Activity>,
+    thread::JoinHandle<Result<Outcome, String>>,
+) {
+    let steps = crate::steps::Steps::new(Arc::new(ignite_core::time::SystemClock));
+    let work = steps.begin(
+        crate::steps::Kind::Verb("check".to_owned()),
+        crate::steps::Work::default(),
+    );
+    let refresh = {
+        let (trees, tree, url, work) = (trees.clone(), tree.clone(), url.to_owned(), work.clone());
+        thread::spawn(move || {
+            let _entered = work.enter();
+            trees.refresh_cloud_pack(&tree, &url, &["a.txt".to_owned()], &super::super::fetch)
+        })
+    };
+    while work.waits().is_empty() {
+        assert!(!refresh.is_finished(), "{:?}", refresh.join());
+        thread::yield_now();
+    }
+    (work, refresh)
+}
+
+#[test]
+fn refresh_waits_for_a_cargo_reader_and_can_be_cancelled() {
+    use crate::trees::{CHECKOUT_TREE, command_lock, tests::Fixture};
+
+    let fixture = Fixture::checkout_only(2);
+    let checkout = &fixture.repo;
+    let tree = TreeId::new(CHECKOUT_TREE).unwrap();
+    let prior = git(checkout, &["rev-parse", "HEAD^"]);
+    fs::write(super::super::record_file(checkout), format!("{prior}\n")).unwrap();
+    let head = refs::head(checkout).unwrap();
+    let url = local_pack(&checkout.with_file_name("mirror"), &head, checkout);
+    let old = checkout.join("out/debug/incremental/old");
+    fs::create_dir_all(old.parent().unwrap()).unwrap();
+    fs::write(&old, "old pack").unwrap();
+
+    // A Cargo command launched by the supervisor holds this shared lock until it exits.
+    let cargo = command_lock(checkout).unwrap();
+    cargo.lock_shared().unwrap();
+    let generation = cargo.metadata().unwrap().len();
+
+    let (work, refresh) = start_refresh(&fixture.trees, &tree, &url);
+    work.request_stop().unwrap();
+    let stopped = refresh.join().unwrap().unwrap_err();
+    assert!(stopped.contains("stopped waiting to unpack"), "{stopped}");
+    assert!(work.waits().is_empty());
+    assert!(!Seeding::involves(checkout));
+    assert_eq!(recorded(checkout).unwrap().as_str(), prior);
+
+    let (_, refresh) = start_refresh(&fixture.trees, &tree, &url);
+    assert!(!staging(checkout).exists());
+    assert_eq!(fs::read_to_string(&old).unwrap(), "old pack");
+    // The build finishes reading the old pack before it releases the command lock.
+    drop(cargo);
+
+    let unpacked = refresh.join().unwrap().unwrap();
+    assert!(matches!(unpacked, Outcome::Unpacked { commit, .. } if commit == head));
+    let next_cargo = command_lock(checkout).unwrap();
+    next_cargo.try_lock_shared().unwrap();
+    assert!(next_cargo.metadata().unwrap().len() > generation);
+    assert!(!old.exists());
+    let new = checkout.join("out/debug/incremental/new");
+    assert_eq!(fs::read_to_string(new).unwrap(), "new pack");
+    assert_eq!(recorded(checkout), Some(head));
 }

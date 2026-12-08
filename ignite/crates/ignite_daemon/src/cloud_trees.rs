@@ -165,7 +165,7 @@ pub(crate) fn report(
 /// Takes a nearer build pack into a cloud tree before a build that compiles
 /// ([`Trees::refresh_cloud_pack`]), once for each commit the tree has checked out: the first
 /// build of a command, and the first after `ignite land` or `ignite sync` rebases the tree.
-/// Builds that start meanwhile wait for the look, and for the unpack if there is one.
+/// The pack replacement waits for commands using the tree's build directories.
 pub struct Repack {
     trees: crate::trees::TreeBuildControl,
     /// The mirror's address (`[hub.mirror] url`).
@@ -235,7 +235,9 @@ impl Repack {
         if !matches!(result, Ok(trees::PackOutcome::Skipped(_))) {
             report(tree, &result, started, "now builds from");
         }
-        looked.insert(tree.clone(), head);
+        if crate::steps::current().is_none_or(|activity| !activity.cancelled()) {
+            looked.insert(tree.clone(), head);
+        }
     }
 }
 

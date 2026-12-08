@@ -276,6 +276,7 @@ impl Trees {
         let checkout = self
             .path(tree)
             .ok_or_else(|| format!("tree {tree} has no path"))?;
+        let _command = super::lock_for_pack(&checkout, tree)?;
         let Some(data) = load_deferred(&checkout) else {
             return Ok(Outcome::Skipped(
                 "no deferred outside folders for this checkout".to_owned(),
@@ -487,7 +488,7 @@ fn up_to_date(pack: &Pack, found: &Found) -> Option<String> {
 fn unpack_staged(pack: &Pack, found: &Found) -> Result<Outcome, String> {
     let stage = staging(pack.checkout);
     clear(&stage)?;
-    let result = unpack_in(pack, found, &stage);
+    let result = unpack_in(pack, found, &stage, || Ok(()));
     let _ = fs::remove_dir_all(&stage);
     result
 }
