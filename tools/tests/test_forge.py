@@ -1165,7 +1165,7 @@ def test_filter_payment_keeps_prerequisite_taps_in_trace_order() -> None:
         {"Filter": "{T}: Add {C}.\n{W/U}, {T}: Add {W}{W}, {W}{U}, or {U}{U}."},
     )
     cast: Json = {"action": "Cast", "player": 0, "card": "Spell", "costs": 0}
-    actions = [cast, {"action": "Resolve"}]
+    actions: list[Json] = [cast, {"action": "Resolve"}]
     trace: list[Json] = [
         {},
         {
