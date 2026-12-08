@@ -28,6 +28,24 @@ fn owned(deck: &[(u8, &str)]) -> Vec<(u8, String)> {
     deck.iter().map(|&(n, name)| (n, name.to_owned())).collect()
 }
 
+#[test]
+fn jeskai_control_can_start_from_the_client_deck_picker() {
+    use beryl_cards::decks::{LEGACY_JESKAI_CONTROL, LEGACY_JESKAI_CONTROL_SIDEBOARD};
+
+    let choice = beryl_protocol::DECKS
+        .iter()
+        .find(|choice| choice.title == "Jeskai Control")
+        .unwrap();
+    assert!(!choice.shared);
+    let game = beryl_session::start_game(choice.key, "greedy", 11).unwrap();
+    assert_eq!(game.format, beryl_session::Format::CONSTRUCTED);
+    assert_eq!(game.decks, [(); 2].map(|()| owned(LEGACY_JESKAI_CONTROL)));
+    assert_eq!(
+        game.sideboards,
+        [(); 2].map(|()| owned(LEGACY_JESKAI_CONTROL_SIDEBOARD))
+    );
+}
+
 /// A game against the random agent between the two fixed test decks, shuffled by `seed`.
 /// Tests that need a game to go a certain way (long enough, reaching a decision of the agent's)
 /// play these decks, which do not change as cards are written.

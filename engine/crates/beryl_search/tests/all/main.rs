@@ -22,6 +22,7 @@ mod games;
 mod greedy;
 mod hold;
 mod identical_triggers;
+mod jeskai_control;
 mod long;
 mod mcts;
 mod omni_aluren;

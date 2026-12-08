@@ -62,6 +62,11 @@ pub mod decks {
                 shared: false,
                 sideboard: LEGACY_OMNI_ALUREN_SIDEBOARD,
             }),
+            "legacy-jeskai-control" => Some(NamedDeck {
+                list: LEGACY_JESKAI_CONTROL,
+                shared: false,
+                sideboard: LEGACY_JESKAI_CONTROL_SIDEBOARD,
+            }),
             "forgetful-fish" => Some(NamedDeck {
                 list: FORGETFUL_FISH,
                 shared: true,
@@ -144,6 +149,49 @@ pub mod decks {
         (1, names::FORCE_OF_VIGOR),
         (1, names::FOREST),
         (1, names::HYDROBLAST),
+    ];
+
+    /// Tiamaygames's Legacy main deck from Eternal Weekend Lucca 2026.
+    pub const LEGACY_JESKAI_CONTROL: &[(u8, &str)] = &[
+        (1, names::TEFERI_TIME_RAVELER),
+        (2, names::PRISMATIC_ENDING),
+        (2, names::WRATH_OF_THE_SKIES),
+        (2, names::FLOW_STATE),
+        (2, names::FORCE_OF_NEGATION),
+        (2, names::FORTH_EORLINGAS),
+        (4, names::BRAINSTORM),
+        (4, names::FLAME_OF_ANOR),
+        (4, names::FORCE_OF_WILL),
+        (4, names::SWORDS_TO_PLOWSHARES),
+        (4, names::PONDER),
+        (1, names::MAGUS_OF_THE_MOON),
+        (4, names::THUNDERTRAP_TRAINER),
+        (4, names::TAMIYO_INQUISITIVE_STUDENT),
+        (1, names::KARAKAS),
+        (1, names::MOUNTAIN),
+        (1, names::PLATEAU),
+        (1, names::TUNDRA),
+        (1, names::VOLCANIC_ISLAND),
+        (2, names::PLAINS),
+        (2, names::SCALDING_TARN),
+        (3, names::FLOODED_STRAND),
+        (4, names::ISLAND),
+        (4, names::PRISMATIC_VISTA),
+    ];
+
+    /// The sideboard for [`LEGACY_JESKAI_CONTROL`].
+    pub const LEGACY_JESKAI_CONTROL_SIDEBOARD: &[(u8, &str)] = &[
+        (1, names::RED_ELEMENTAL_BLAST),
+        (2, names::CONSIGN_TO_MEMORY),
+        (2, names::FLUSTERSTORM),
+        (2, names::PYROBLAST),
+        (2, names::REST_IN_PEACE),
+        (1, names::CELESTIAL_PURGE),
+        (1, names::FIRE_MAGIC),
+        (1, names::HYDROBLAST),
+        (1, names::LAVINIA_AZORIUS_RENEGADE),
+        (1, names::WRATH_OF_THE_SKIES),
+        (1, names::MAGUS_OF_THE_MOON),
     ];
 
     /// The 40-card main deck of `docs/sample-decks/2025-11-18-17lands-cb8d5d5f-wu-control.txt`, the
