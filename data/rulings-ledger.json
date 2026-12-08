@@ -1640,6 +1640,40 @@
       "untestable": "A Phyrexian symbol counts as 1 toward the mana value, and no scenario command reads the mana value of a spell or a card in hand."
     }
   ],
+  "Disruptor Flute": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "fb48b483c97a",
+      "scenario": [
+        "Naming Bonecrusher Giant taxes the creature spell and leaves Stomp at two mana"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "889b8c10da1e",
+      "scenario": [
+        "The named spell's tax combines with Helm's reduction for each player",
+        "Naming Force of Will adds three mana to its alternative cost"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "7275d2d8b6d2",
+      "covered": "ChosenKind::CardName"
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "13baa4acc7b6",
+      "covered": "Governed::ActivateAbilities"
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "088320ffe374",
+      "scenario": [
+        "Naming Strip Mine leaves only its mana ability"
+      ]
+    }
+  ],
   "Doomsday": [
     {
       "published_at": "2018-03-16",
@@ -4276,6 +4310,33 @@
       "scenario": [
         "with a Notion Thief each, the player who would draw draws"
       ]
+    }
+  ],
+  "Null Rod": [
+    {
+      "published_at": "2008-04-01",
+      "hash": "34b84253bfff",
+      "covered": "AbilitySources::Matching"
+    },
+    {
+      "published_at": "2013-07-01",
+      "hash": "ee4adb5ed6d6",
+      "scenario": [
+        "Chalice of the Void still triggers under Null Rod",
+        "Helm of Awakening still reduces spell costs under Null Rod"
+      ]
+    },
+    {
+      "published_at": "2013-07-01",
+      "hash": "89a21dcf54d9",
+      "scenario": [
+        "Null Rod stops artifact mana abilities and equip"
+      ]
+    },
+    {
+      "published_at": "2016-06-08",
+      "hash": "b0af04fce3c9",
+      "covered": "Governed::ActivateAbilities"
     }
   ],
   "Oko, Thief of Crowns": [
