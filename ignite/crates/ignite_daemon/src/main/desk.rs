@@ -30,6 +30,9 @@ use crate::sched::Scheduler;
 use crate::server::{Context, Server, error_reply};
 use crate::trees::{self, Kind, LeaseRequest, TreeLease, Trees};
 
+#[cfg(test)]
+mod lease_tests;
+
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -210,6 +213,8 @@ impl TreeDeskOver {
     }
 
     fn resumed(&self, tip: &Commit, saved: &Commit) -> Result<Resumed> {
+        // A dependency can name a base this machine has not fetched yet.
+        refs::fetch_commit(self.repo(), self.remote(), tip)?;
         let range = format!("{tip}..{saved}");
         let authors = git(self.repo(), &["log", "--format=%an", &range])?;
         let mut authors: Vec<String> = authors.lines().map(str::to_owned).collect();
@@ -224,15 +229,14 @@ impl TreeDeskOver {
         })
     }
 
-    fn leased(&self, lease: TreeLease, tip: &Commit, saved: Option<&Commit>) -> Result<Leased> {
-        let resumed = saved.map(|saved| self.resumed(tip, saved)).transpose()?;
-        Ok(Leased {
+    fn leased(lease: TreeLease, tip: &Commit, resumed: Option<Resumed>) -> Leased {
+        Leased {
             tree: lease.tree,
             path: lease.path,
             branch: lease.branch,
             at: tip.clone(),
             resumed,
-        })
+        }
     }
 }
 
@@ -251,13 +255,15 @@ impl TreeDesk for TreeDeskOver {
         start: &ignite_core::protocol::client::Request,
     ) -> Result<claim::Lease> {
         let saved = self.saved_head(ticket)?;
+        // Read the saved history before taking a tree so a Git error cannot leave an unclaimed
+        // lease.
+        let resumed = saved
+            .as_ref()
+            .map(|saved| self.resumed(tip, saved))
+            .transpose()?;
         let key = (ticket.clone(), session.clone());
         if let Some(lease) = lock(&self.served).remove(&key) {
-            return Ok(claim::Lease::Leased(self.leased(
-                lease,
-                tip,
-                saved.as_ref(),
-            )?));
+            return Ok(claim::Lease::Leased(Self::leased(lease, tip, resumed)));
         }
         let request = LeaseRequest {
             ticket: ticket.clone(),
@@ -270,11 +276,7 @@ impl TreeDesk for TreeDeskOver {
         };
         let waiter = match self.trees.lease(request)? {
             trees::Lease::Ready(lease) => {
-                return Ok(claim::Lease::Leased(self.leased(
-                    lease,
-                    tip,
-                    saved.as_ref(),
-                )?));
+                return Ok(claim::Lease::Leased(Self::leased(lease, tip, resumed)));
             }
             trees::Lease::Waiting(waiter) => waiter,
         };
