@@ -5,7 +5,7 @@ use super::Ctx;
 use super::designations::roman;
 use super::filters::{Kind, zone_name};
 use super::words::{ordinal, step_name};
-use crate::continuous::Draws;
+use crate::continuous::{Draws, Duration};
 use crate::effect::{Amount, Comparison, Condition, Objects, Players};
 use crate::ids::{TurnStep, Zone};
 use crate::trigger::{CombatDamageRecipient, Subject, Trigger, TriggerEvent};
@@ -170,7 +170,15 @@ impl Ctx {
                     | Subject::AttachedTo
                     | Subject::AttackingYouOrYourPlaneswalkers => "creatures".to_owned(),
                 };
-                format!("whenever one or more {creatures} deal combat damage to {who}")
+                let this_turn = trigger.until == Some(Duration::EndOfTurn);
+                let recipient = match (this_turn, trigger.whose) {
+                    (true, Players::EachPlayer) => "one or more players",
+                    _ => &who,
+                };
+                let duration = if this_turn { " this turn" } else { "" };
+                format!(
+                    "whenever one or more {creatures} deal combat damage to {recipient}{duration}"
+                )
             }
         }
     }

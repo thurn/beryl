@@ -129,7 +129,8 @@ impl GameTable {
     }
 
     /// Every kind of event any triggered ability of the game listens to, wherever it works:
-    /// [`GameTable::listens_any`] and [`GameTable::listens_away`] together.
+    /// [`GameTable::listens_any`] and [`GameTable::listens_away`], plus events that must be
+    /// produced for delayed triggers.
     #[inline]
     pub fn listens_anywhere(&self) -> Listens {
         self.listens_anywhere

@@ -501,6 +501,17 @@ impl Ctx {
             // CR 111.3: "The spell or ability that creates a token may define the values of
             // any number of characteristics for the token."
             let mut keywords = super::words::keywords(face.keywords);
+            if face
+                .keywords
+                .contains(Keywords::TRAMPLE.union(Keywords::HASTE))
+            {
+                // Token creation text puts trample before haste when it grants both.
+                let trample = keywords.iter().position(|word| word == "trample");
+                let haste = keywords.iter().position(|word| word == "haste");
+                if let (Some(trample), Some(haste)) = (trample, haste) {
+                    keywords.swap(trample, haste);
+                }
+            }
             keywords.extend(face.abilities.iter().map(|ability| self.quoted(ability)));
             let with = if keywords.is_empty() {
                 String::new()

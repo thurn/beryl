@@ -2539,6 +2539,38 @@
       "covered": "Effect::CopySpell"
     }
   ],
+  "Forth Eorlingas!": [
+    {
+      "published_at": "2023-06-16",
+      "hash": "521eeeb735b0",
+      "untestable": "A player leaving ends a two-player game, so there is no continuing turn in which to observe the transfer."
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "7473872ba5a4",
+      "untestable": "Lethal damage to a player ends a two-player game before the monarch transfer can be observed."
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "f782a1bfd8c5",
+      "untestable": "Testing a transfer in response to the monarch draw needs an instant-speed source of the monarch, such as the unimplemented Throne of the High City."
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "9d9d4b029272",
+      "scenario": [
+        "An opponent's creature that damages the Jailer's controller returns the exiled creature"
+      ]
+    },
+    {
+      "published_at": "2023-06-16",
+      "hash": "53fc0b548b99",
+      "scenario": [
+        "Palace Jailer exiles a creature and its controller draws at each of their end steps",
+        "An opponent's creature that damages the Jailer's controller returns the exiled creature"
+      ]
+    }
+  ],
   "Furnace of Rath": [
     {
       "published_at": "2004-10-04",

@@ -6,6 +6,12 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A delayed trigger could miss all combat damage batches.** Combat only
+  produced batches when the game table advertised a listener, and the table
+  omitted abilities that wait in the delayed-trigger store. The table now
+  records their subscription when it is built. The Forth Eorlingas! scenarios
+  exercise that subscription through a sorcery in both combat damage steps.
+
 - **An ability could use its source's new-zone colors to bypass hexproof.**
   Moving the source ended the color effects that applied to it on the
   battlefield. The target check now reads the snapshot of that incarnation. The

@@ -347,13 +347,16 @@ impl GameTable {
         let mut replaces = Vec::with_capacity(defs.len());
         let mut rule_changes = RuleChanges::default();
         let mut given = Listens::NONE;
+        let mut delayed = Listens::NONE;
         let mut granted = Indexed::default();
         for def in &defs {
             granted.push(listeners::granted(def).iter());
-            let of = listener::of(def).map_err(|unmatched| TableError::Trigger {
-                card: def.name,
-                unmatched,
-            })?;
+            let (of, delayed_events) =
+                listener::of(def).map_err(|unmatched| TableError::Trigger {
+                    card: def.name,
+                    unmatched,
+                })?;
+            delayed |= delayed_events;
             given |= listener::given(def).map_err(|unmatched| TableError::Trigger {
                 card: def.name,
                 unmatched,
@@ -381,7 +384,7 @@ impl GameTable {
         let zones_away = away.zones.iter().fold(ZoneSet::NONE, |a, &b| a.union(b));
         let listens_away = away.all | given | granted.all;
         let listens_any = here.all;
-        let listens_anywhere = listens_any | listens_away;
+        let listens_anywhere = listens_any | listens_away | delayed;
         let replaces_any = replaces.iter().fold(Replaces::NONE, |a, &b| a | b);
         let needy = defs.iter().any(|d| {
             d.faces
