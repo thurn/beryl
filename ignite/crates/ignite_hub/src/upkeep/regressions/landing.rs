@@ -252,7 +252,7 @@ pub(crate) fn current(
         search.ticket.as_str(),
     )?;
     Ok(pending.is_some_and(|pending| {
-        pending.assigned_to(machine, search.assignment.as_deref())
+        pending.searcher() == Some((machine, search.assignment.as_deref()))
             && pending.baseline == search.baseline
     }))
 }
@@ -486,6 +486,11 @@ mod tests {
             ..pending.clone()
         };
         assert!(!current(&conn, UPKEEP.machine, &stale_assignment).unwrap());
+        let untagged = LandingAttribution {
+            assignment: None,
+            ..pending.clone()
+        };
+        assert!(!current(&conn, UPKEEP.machine, &untagged).unwrap());
         assert!(current(&conn, UPKEEP.machine, &pending).unwrap());
         let stale = result_for(stale_assignment);
         finish(&mut conn, UPKEEP, &stale, now.plus_seconds(4.0)).unwrap();

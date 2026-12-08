@@ -10,7 +10,7 @@
 //! earlier tickets.
 //!
 //! Each route decodes its body with the types of `ignite_core::protocol::hub`, calls the store in
-//! `ignite_store::hub` and encodes the reply. GET routes and the POST lookups at
+//! `ignite_store::hub` and encodes the reply. The POST lookups at
 //! `/results/lookup`, `/landings/lookup`, `/tips/unclaimed`, `/regressions/repairs` and
 //! `/regressions/attribution/current` are read-only. Writes and machine-specific attribution
 //! lookups require a registered machine's token.

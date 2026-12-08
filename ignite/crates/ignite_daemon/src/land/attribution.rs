@@ -62,7 +62,8 @@ impl AttributionVerb {
                     {
                         search.retired = true;
                         eprintln!(
-                            "ignite: stopping historical attribution {} for {} ({}) +                             after the hub retired it",
+                            "ignite: stopping historical attribution {} for {} ({}) \
+                             after the hub retired it",
                             search.handle, pending.baseline.report.check, pending.ticket
                         );
                     }
@@ -76,7 +77,7 @@ impl AttributionVerb {
                         return Err(Error::Io(reply.text));
                     }
                 }
-                Waited::Unknown => {}
+                Waited::Unknown => *active = None,
             }
         }
         *active = match ctx.hub.next_landing_attribution()? {
