@@ -130,10 +130,11 @@ fn facts_read_by_node(node: Node<'_>, works_on_stack: bool) -> Capabilities {
 pub(super) fn facts_read_by_rule(rule: &RuleChange) -> Capabilities {
     let mut found = Capabilities::when(rule.limits_cast_mana_value(), Capability::DynamicCastLimit);
     if let Governed::Player(changes) = rule.what {
-        found |= Capabilities::when(
-            changes.contains(PlayerRules::ONE_DRAW_EACH_TURN),
-            Capability::CardsDrawn,
-        ) | Capabilities::when(!changes.hexproof_colors().is_empty(), Capability::Hexproof);
+        found |=
+            Capabilities::when(
+                changes.contains(PlayerRules::ONE_DRAW_EACH_TURN),
+                Capability::CardsDrawn,
+            ) | Capabilities::when(!changes.hexproof_colors().is_empty(), Capability::Hexproof);
     }
     found
 }
