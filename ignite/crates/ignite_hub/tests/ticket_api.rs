@@ -241,6 +241,36 @@ fn a_write_without_a_registered_token_and_an_actor_is_refused() {
 }
 
 #[test]
+fn the_private_batch_route_refuses_the_cloud_review_option() {
+    let fixture = Fixture::new("private-review-follow-up");
+    let hub = fixture.start();
+    let receipt = hub.post(
+        "/batch",
+        &json!({"ops": [
+            {"op": "create", "fields": {"title": "Epic", "type": "epic", "status": "open"}},
+            {"op": "create", "parent": "$0", "fields": {"title": "Review", "labels": ["review"]}},
+            {"op": "claim", "id": "$1"}
+        ]}),
+    );
+    let epic = &receipt["results"][0]["id"];
+    let refused = hub.post_raw(
+        "/batch",
+        &json!({"independent": true, "ops": [
+            {"op": "create", "parent": epic, "fields": {"title": "This should not be filed"},
+             "block_held_review": true}
+        ]}),
+    );
+    assert_eq!(refused.status, 400, "{}", refused.text);
+    assert!(
+        hub.get("/tickets?search=This%20should%20not%20be%20filed")
+            .json()
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
 fn tickets_comments_and_leases_survive_a_restart_and_a_request_key_stays_bound() {
     let fixture = Fixture::new("restart");
     let mut hub = fixture.start();

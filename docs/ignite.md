@@ -5394,6 +5394,16 @@ comment as a fleet machine's does but does not wait to hear what the holder's
 daemon did. Every other ticket verb, such as `ignite ticket list` or
 `ignite ticket update`, fails with `not available in a cloud session`.
 
+A cloud session holding a ticket labelled `review` can file a follow-up and make
+the review wait for it in the same request. Use
+`ignite ticket create "<summary>" --parent <epic> --block-held-review --independent`.
+In `ignite ticket batch`, put `"block_held_review": true` on each relevant
+`create` operation and `"independent": true` beside `ops`. The review and the
+new ticket must share an outermost epic. Without `independent`, the default
+dependency on the filer's unlanded work can point back to the review. The hub
+rejects the entire batch if any dependency forms a cycle. After the reviewer
+releases the review, dispatch waits for its blocking follow-ups to close.
+
 **Codex Cloud containers.** A Codex Cloud container runs as an unprivileged
 user, so `tools/cloud/setup.sh` (which needs root) does not fit it.
 `tools/cloud/setup_codex.sh [checkout]` is the entry point for the environment's

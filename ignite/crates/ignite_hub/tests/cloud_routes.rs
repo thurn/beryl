@@ -28,6 +28,9 @@ mod gate_failure;
 #[path = "cloud_routes/registry.rs"]
 mod registry;
 
+#[path = "cloud_routes/review_follow_ups.rs"]
+mod review_follow_ups;
+
 use support::*;
 
 #[test]

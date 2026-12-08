@@ -129,7 +129,7 @@ impl Run<'_> {
             metadata: Some([(VERIFIES_ACCEPTANCE.to_owned(), json!(id))].into()),
             ..TicketFields::default()
         };
-        self.create(&fields, Some(id), &[], None)
+        self.create(&fields, Some(id), &[], None, None)
     }
 
     /// The tier label of `epic`'s most recently closed child that has one.

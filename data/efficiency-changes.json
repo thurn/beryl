@@ -1,5 +1,10 @@
 [
   {
+    "label": "Cloud reviewers file blocking follow-ups with their review links in one request, avoiding a fleet claim to add the links",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
+  },
+  {
     "label": "Ignite routes repository-wide maintenance rounds to fleet workers before a cloud reservation, avoiding a repeat of the nine-minute cloud claim that released without changes",
     "metric": "bead.agent-minutes",
     "expect": "down"

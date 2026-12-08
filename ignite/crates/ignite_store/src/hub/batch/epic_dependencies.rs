@@ -9,7 +9,7 @@ use crate::Result;
 use crate::hub::{cycles, edges};
 
 /// Nested epics can share work within the same outer epic.
-fn outer_epic(conn: &Connection, id: &str) -> Result<Option<String>> {
+pub(super) fn outer_epic(conn: &Connection, id: &str) -> Result<Option<String>> {
     Ok(conn
         .query_row(
             "WITH RECURSIVE ancestors(id, parent, type, depth) AS (

@@ -234,25 +234,6 @@ fn parses_the_documented_commands() {
     assert_eq!(class, ClassArg::Batch);
     assert_eq!(ticket.as_deref(), Some("Tix1t.12"));
     assert_eq!(command, ["just", "tournament", "--games", "2000"]);
-    let Command::Ticket { command } =
-        parse("ignite ticket create Split -p P2 --parent Tig9a --labels tier:opus --deps Tig9a.1")
-    else {
-        panic!("not ticket");
-    };
-    let TicketCommand::Create {
-        fields,
-        labels,
-        deps,
-        ..
-    } = *command
-    else {
-        panic!("not ticket create");
-    };
-    assert_eq!(fields.priority, Some(2));
-    assert_eq!(
-        (labels, deps),
-        (vec!["tier:opus".to_owned()], vec!["Tig9a.1".to_owned()])
-    );
     assert!(matches!(
         parse("ignite tell --all Skip"),
         Command::Tell { all: true, now: false, words } if words == ["Skip"]
@@ -303,6 +284,36 @@ fn parses_the_documented_commands() {
         }
     ));
     assert!(Cli::try_parse_from(["ignite", "ticket", "create", "x", "-p", "P7"]).is_err());
+}
+
+#[test]
+fn parses_ticket_create_with_a_review_follow_up() {
+    let cli = Cli::try_parse_from(
+        "ignite ticket create Split -p P2 --parent Tig9a --labels tier:opus --deps Tig9a.1 \
+         --block-held-review --independent"
+            .split_whitespace(),
+    )
+    .unwrap();
+    let Command::Ticket { command } = cli.command else {
+        panic!("not ticket");
+    };
+    let TicketCommand::Create {
+        fields,
+        labels,
+        deps,
+        block_held_review,
+        independent,
+        ..
+    } = *command
+    else {
+        panic!("not ticket create");
+    };
+    assert_eq!(fields.priority, Some(2));
+    assert!(block_held_review && independent);
+    assert_eq!(
+        (labels, deps),
+        (vec!["tier:opus".to_owned()], vec!["Tig9a.1".to_owned()])
+    );
 }
 
 #[test]

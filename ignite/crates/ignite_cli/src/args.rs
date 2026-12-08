@@ -560,6 +560,10 @@ pub enum TicketCommand {
         /// parent (or as its parent), so the pool does not hand it out before that change lands.
         #[arg(long)]
         independent: bool,
+        /// In a cloud review, make your held review wait for this new ticket in the same epic.
+        /// Use --independent if the default dependency on your unlanded review would form a cycle.
+        #[arg(long)]
+        block_held_review: bool,
         /// File it released for implementation even if it is an epic or under a pending one.
         /// Without this flag an epic, and a ticket under a pending epic, are filed
         /// `pending_approval` and the pool is never offered them until a person releases them;

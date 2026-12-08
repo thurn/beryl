@@ -202,6 +202,7 @@ pub(super) fn comment(
         &serde_json::Value::Null,
         &cloud_writer(grant),
         now,
+        None,
     )
     .unwrap_or_else(|response| response)
 }
@@ -228,7 +229,15 @@ pub(super) fn create(
         return failure(400, "every operation must be a create");
     }
     let raw = serde_json::from_slice(&body).unwrap_or(serde_json::Value::Null);
-    apply_batch_as(conn, batch, &raw, &cloud_writer(grant), now).unwrap_or_else(|response| response)
+    apply_batch_as(
+        conn,
+        batch,
+        &raw,
+        &cloud_writer(grant),
+        now,
+        Some(&grant.ticket),
+    )
+    .unwrap_or_else(|response| response)
 }
 
 /// `POST /cloud/v1/tells`: an `ignite tell` from the token's session, made by

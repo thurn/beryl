@@ -17,6 +17,7 @@ mod wait;
 use std::io::Write;
 
 use ignite_core::protocol::client::{Exit, Reply};
+use ignite_core::protocol::tickets::BLOCK_HELD_REVIEW;
 use serde_json::{Value, json};
 
 use crate::args::{DepCommand, RegressionCommand, TicketCommand};
@@ -97,6 +98,14 @@ fn write(hub: &Hub, verb: &str, mut body: Value) -> Result<Reply> {
     Ok(reply(answer, |answer| render::written(verb, answer)))
 }
 
+fn mark_review_follow_up(hub: &Hub, op: &mut Value) -> Result<()> {
+    if !hub.cloud {
+        return Err(usage("--block-held-review requires a cloud review"));
+    }
+    op[BLOCK_HELD_REVIEW] = Value::Bool(true);
+    Ok(())
+}
+
 pub fn execute(hub: &Hub, command: &TicketCommand) -> Result<Reply> {
     if let Some(reply) = lookup(hub, command)? {
         return Ok(reply);
@@ -108,6 +117,7 @@ pub fn execute(hub: &Hub, command: &TicketCommand) -> Result<Reply> {
             labels,
             deps,
             independent,
+            block_held_review,
             release,
             pending,
             automatic,
@@ -115,6 +125,9 @@ pub fn execute(hub: &Hub, command: &TicketCommand) -> Result<Reply> {
         } => {
             let status = build::filing_status(*release, *pending);
             let mut op = build::create(title, fields, labels, deps, status)?;
+            if *block_held_review {
+                mark_review_follow_up(hub, &mut op)?;
+            }
             if let Some(filer) = &hub.actor_title {
                 op["fields"]["metadata"] = json!({ CREATED_BY_TITLE: filer });
             }

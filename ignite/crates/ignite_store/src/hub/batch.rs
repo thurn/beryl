@@ -1,6 +1,4 @@
-//! `POST /batch`: preconditions and operations applied in one transaction that succeeds or fails
-//! as a whole, ported from the ticket service.
-//!
+//! `POST /batch` applies preconditions and operations in one transaction.
 //! - The transaction starts `IMMEDIATE`, so two batches on two connections run one after the
 //!   other: of two claims of one ticket, the second sees the first's assignee and conflicts.
 //! - Every change to a ticket's fields takes the next position (`seq`) and makes it the ticket's
@@ -15,15 +13,13 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use rusqlite::{
-    Connection, OptionalExtension, Transaction, TransactionBehavior, params, params_from_iter,
-};
+use rusqlite::{Connection, Transaction, TransactionBehavior, params, params_from_iter};
 use serde_json::{Map, Value, json};
 
 use ignite_core::ids::{Seq, TicketId};
 use ignite_core::protocol::tickets::{
-    BatchConflict, BatchReply, BatchRequest, Dependency, FeedChange, Operation, OperationResult,
-    Precondition, Status, Ticket, TicketFields, TicketType,
+    BatchConflict, BatchReply, BatchRequest, FeedChange, Operation, OperationResult, Precondition,
+    Status, Ticket, TicketFields, TicketType,
 };
 use ignite_core::time::Timestamp;
 
@@ -33,6 +29,7 @@ use crate::{Result, StoreError};
 
 mod ancestors;
 pub mod automatic;
+mod create;
 mod epic_dependencies;
 mod fields;
 mod moves;
@@ -47,9 +44,6 @@ pub enum BatchOutcome {
     Applied(BatchReply),
     Conflict(Box<BatchConflict>),
 }
-
-/// How long a create's `request_key` makes a retry return the first create's ticket.
-const REQUEST_KEY_SECONDS: f64 = 86_400.0;
 
 /// Applies `batch` for `actor` (the session writing) on `machine`. A failed precondition, or a
 /// claim of a ticket someone else holds, returns a conflict naming its index and the ticket as
@@ -87,7 +81,15 @@ fn apply_as(
     filer: Filer,
 ) -> Result<BatchOutcome> {
     let mut transaction = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let outcome = apply_in_as(&mut transaction, batch, actor, machine, now, filer, None)?;
+    let outcome = apply_in_as(
+        &mut transaction,
+        batch,
+        actor,
+        machine,
+        now,
+        filer,
+        Purpose::Write,
+    )?;
     if matches!(outcome, BatchOutcome::Applied(_)) {
         transaction.commit()?;
     }
@@ -105,7 +107,15 @@ pub fn apply_in(
     machine: &str,
     now: Timestamp,
 ) -> Result<BatchOutcome> {
-    apply_in_as(transaction, batch, actor, machine, now, Filer::Person, None)
+    apply_in_as(
+        transaction,
+        batch,
+        actor,
+        machine,
+        now,
+        Filer::Person,
+        Purpose::Write,
+    )
 }
 
 /// Applies the close batch of a landing and gives its primary ticket credit for the fix.
@@ -124,7 +134,7 @@ pub fn apply_landing_in(
         machine,
         now,
         Filer::Person,
-        Some(landing),
+        Purpose::Landing(landing),
     )
 }
 
@@ -136,7 +146,44 @@ pub fn apply_automatic_in(
     machine: &str,
     now: Timestamp,
 ) -> Result<BatchOutcome> {
-    apply_in_as(transaction, batch, actor, machine, now, Filer::Ignite, None)
+    apply_in_as(
+        transaction,
+        batch,
+        actor,
+        machine,
+        now,
+        Filer::Ignite,
+        Purpose::Write,
+    )
+}
+
+/// Creates the selected follow-ups and makes the cloud token's own review wait for them.
+/// The claim and dependency graph are checked inside the transaction.
+pub fn apply_review_follow_ups_in(
+    transaction: &mut Transaction,
+    batch: &BatchRequest,
+    actor: &str,
+    machine: &str,
+    now: Timestamp,
+    review: &TicketId,
+    creates: &BTreeSet<usize>,
+) -> Result<BatchOutcome> {
+    apply_in_as(
+        transaction,
+        batch,
+        actor,
+        machine,
+        now,
+        Filer::Person,
+        Purpose::Review(review, creates),
+    )
+}
+
+#[derive(Clone, Copy)]
+enum Purpose<'a> {
+    Write,
+    Landing((&'a str, &'a LandingFix)),
+    Review(&'a TicketId, &'a BTreeSet<usize>),
 }
 
 fn apply_in_as(
@@ -146,13 +193,12 @@ fn apply_in_as(
     machine: &str,
     now: Timestamp,
     filer: Filer,
-    landing: Option<(&str, &LandingFix)>,
+    purpose: Purpose<'_>,
 ) -> Result<BatchOutcome> {
     let mut savepoint = transaction.savepoint()?;
     let outcome = {
         let mut run = Run::new(&savepoint, actor, machine, now, filer)?;
-        run.landing = landing;
-        run.batch(batch)
+        run.batch(batch, purpose)
             .and_then(|results| Ok((run.finish()?, results)))
     };
     match outcome {
@@ -217,7 +263,6 @@ struct Run<'a> {
     seq: u64,
     /// The tickets made by creates, by the index of their operation.
     created: HashMap<usize, String>,
-    /// Every ticket whose row, comments or edges changed, for the feed.
     changed: BTreeSet<String>,
 }
 
@@ -245,13 +290,27 @@ impl<'a> Run<'a> {
         })
     }
 
-    fn batch(&mut self, batch: &BatchRequest) -> Step<Vec<OperationResult>> {
+    fn batch(&mut self, batch: &BatchRequest, purpose: Purpose<'a>) -> Step<Vec<OperationResult>> {
         for (index, condition) in batch.preconditions.iter().enumerate() {
             self.check(index, condition)?;
         }
+        let follow_ups = match purpose {
+            Purpose::Write => None,
+            Purpose::Landing(landing) => {
+                self.landing = Some(landing);
+                None
+            }
+            Purpose::Review(review, creates) => {
+                self.require_held_review(review)?;
+                Some((review, creates))
+            }
+        };
         let mut results = Vec::with_capacity(batch.ops.len());
         for (index, operation) in batch.ops.iter().enumerate() {
-            results.push(self.operation(index, operation)?);
+            let review = follow_ups
+                .filter(|(_, creates)| creates.contains(&index))
+                .map(|(review, _)| review);
+            results.push(self.operation(index, operation, review)?);
         }
         Ok(results)
     }
@@ -311,7 +370,12 @@ impl<'a> Run<'a> {
         })
     }
 
-    fn operation(&mut self, index: usize, operation: &Operation) -> Step<OperationResult> {
+    fn operation(
+        &mut self,
+        index: usize,
+        operation: &Operation,
+        review: Option<&TicketId>,
+    ) -> Step<OperationResult> {
         let ticket = match operation {
             Operation::Create {
                 fields,
@@ -319,7 +383,13 @@ impl<'a> Run<'a> {
                 deps,
                 request_key,
             } => {
-                let id = self.create(fields, parent.as_deref(), deps, request_key.as_deref())?;
+                let id = self.create(
+                    fields,
+                    parent.as_deref(),
+                    deps,
+                    request_key.as_deref(),
+                    review,
+                )?;
                 self.created.insert(index, id.clone());
                 return Ok(plain(parse_id(&id)?));
             }
@@ -487,132 +557,6 @@ impl<'a> Run<'a> {
                 "Unknown ticket {id}"
             )))),
         }
-    }
-
-    fn create(
-        &mut self,
-        fields: &TicketFields,
-        parent: Option<&str>,
-        deps: &[Dependency],
-        request_key: Option<&str>,
-    ) -> Step<String> {
-        let key = request_key.map(|key| format!("create:{key}"));
-        if let Some(key) = &key
-            && let Some(id) = self.created_for(key)?
-        {
-            return Ok(id);
-        }
-        let Some(title) = fields.title.clone() else {
-            return rejected("A ticket needs a title");
-        };
-        let defaulted = needs_fleet_by_default(fields);
-        let fields = defaulted.as_ref().unwrap_or(fields);
-        let mut changes = Self::field_changes(fields, None, None)?;
-        Self::allocation_changes(fields, fields.ticket_type.unwrap_or_default(), &mut changes);
-        let parent_name = match parent {
-            Some(parent) => Some(parent.to_owned()),
-            None => fields.parent.clone().flatten().map(String::from),
-        };
-        tickets::default_workers(fields, parent_name.is_some(), &mut changes);
-        let parent = parent_name.map(|name| self.ticket(&name)).transpose()?;
-        let meta = fields.ticket_type == Some(TicketType::Meta);
-        if meta && parent.is_some() {
-            return rejected("A meta-ticket cannot have a parent");
-        }
-        if meta && fields.every_hours.flatten().is_none() {
-            return rejected("A meta-ticket needs a schedule (every_hours)");
-        }
-        if self.filer == Filer::Ignite {
-            let letter = parent.is_none().then(|| self.filer.letter(fields));
-            if let Some(why) = automatic::refusal(self.conn, fields, letter, self.now)? {
-                return rejected(why);
-            }
-        }
-        let id = match &parent {
-            Some(parent) => self.take_child_id(parent)?,
-            None => roots::allocate(self.conn, self.filer.letter(fields))?,
-        };
-        self.seq += 1;
-        let ticket = tickets::blank(
-            parse_id(&id)?,
-            parent.map(|p| p.id),
-            title,
-            fields.status.unwrap_or_default(),
-            self.actor,
-            self.now,
-            Seq(self.seq),
-        );
-        let mut row = tickets::to_object(&ticket);
-        changes.remove("parent");
-        row.extend(changes);
-        let columns: Vec<&String> = row.keys().collect();
-        self.conn.execute(
-            &format!(
-                "INSERT INTO tickets ({}) VALUES ({})",
-                columns
-                    .iter()
-                    .map(|c| quoted(c))
-                    .collect::<Vec<_>>()
-                    .join(", "),
-                vec!["?"; columns.len()].join(", ")
-            ),
-            params_from_iter(row.iter().map(|(k, v)| tickets::sql_value(k, v))),
-        )?;
-        let change: Map<String, Value> = row
-            .iter()
-            .map(|(k, v)| (k.clone(), json!([Value::Null, v])))
-            .collect();
-        self.history(&id, &change)?;
-        self.changed.insert(id.clone());
-        for dep in deps {
-            self.dependency(&id, &dep.on, dep.kind, false)?;
-        }
-        if ticket.parent.is_some() && ticket.status != Status::Closed {
-            self.wait_verify_children(&id)?;
-        }
-        if let Some(key) = key {
-            self.conn.execute(
-                "INSERT INTO meta (key, value) VALUES (?1, ?2) \
-                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                params![key, json!({"id": id, "at": self.at}).to_string()],
-            )?;
-        }
-        if postmortem::needed(fields) {
-            self.file_postmortem(&id, &ticket.title)?;
-        }
-        Ok(id)
-    }
-
-    /// Creates the postmortem of the incident ticket `incident` (see [`postmortem`]). Upkeep's
-    /// refusals of automatic filings do not apply to it, because the incident is already filed.
-    fn file_postmortem(&mut self, incident: &str, title: &str) -> Step<()> {
-        let (fields, wait) = postmortem::ticket(incident, title);
-        let filer = std::mem::replace(&mut self.filer, Filer::Person);
-        let created = self.create(&fields, None, &[wait], None);
-        self.filer = filer;
-        created.map(drop)
-    }
-
-    /// The ticket an earlier create with this request key made, if it was less than a day ago.
-    fn created_for(&self, key: &str) -> Step<Option<String>> {
-        let saved: Option<String> = self
-            .conn
-            .query_row("SELECT value FROM meta WHERE key = ?1", [key], |row| {
-                row.get(0)
-            })
-            .optional()?;
-        let Some(saved) = saved.and_then(|text| serde_json::from_str::<Value>(&text).ok()) else {
-            return Ok(None);
-        };
-        let at = saved["at"]
-            .as_str()
-            .and_then(|at| Timestamp::parse(at).ok());
-        Ok(match (saved["id"].as_str(), at) {
-            (Some(id), Some(at)) if at.plus_seconds(REQUEST_KEY_SECONDS) > self.now => {
-                Some(id.to_owned())
-            }
-            _ => None,
-        })
     }
 
     fn update(
@@ -834,30 +778,6 @@ fn object(pairs: &[(&str, Value)]) -> Map<String, Value> {
         .iter()
         .map(|(k, v)| ((*k).to_owned(), v.clone()))
         .collect()
-}
-
-/// Justiciar and incident tickets (which include the justiciar's regression-stall and freeze
-/// tickets) work on the hub's private data and fleet commands, which a cloud session cannot
-/// reach, so a new one that names no capability of its own gets `needs:fleet`. Returns the fields
-/// with that label added, or `None` when they need no change.
-fn needs_fleet_by_default(fields: &TicketFields) -> Option<TicketFields> {
-    use ignite_core::protocol::tickets::{INCIDENT_LABEL, JUSTICIAR_LABEL};
-    let labels = fields.labels.as_deref().unwrap_or_default();
-    let emergency = labels
-        .iter()
-        .any(|label| label == INCIDENT_LABEL || label == JUSTICIAR_LABEL);
-    let named = labels
-        .iter()
-        .any(|label| label.starts_with(ignite_core::needs::NEEDS_PREFIX));
-    if !emergency || named {
-        return None;
-    }
-    let mut defaulted = fields.clone();
-    defaulted
-        .labels
-        .get_or_insert_with(Vec::new)
-        .push(ignite_core::needs::Capability::new("fleet").label());
-    Some(defaulted)
 }
 
 /// Removes repeated labels, keeping the first of each.

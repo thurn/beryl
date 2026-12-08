@@ -542,6 +542,10 @@ pub struct Dependency {
     pub kind: Option<EdgeKind>,
 }
 
+/// Optional boolean on a cloud create operation. The token's own held review waits on
+/// the new ticket.
+pub const BLOCK_HELD_REVIEW: &str = "block_held_review";
+
 /// One operation of a batch. `id` may be `$<index>`, a ticket created earlier in the batch.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]

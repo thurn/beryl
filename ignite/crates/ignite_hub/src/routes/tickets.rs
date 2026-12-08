@@ -8,16 +8,16 @@
 
 mod transfer;
 
-use std::fmt::Write as _;
+use std::{collections::BTreeSet, fmt::Write as _};
 
-use rusqlite::Connection;
+use rusqlite::{Connection, TransactionBehavior};
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use ignite_core::ids::TicketId;
 use ignite_core::pins::{from_labels, machine_label};
 use ignite_core::protocol::tickets::{
-    BatchRequest, LeaseOp, LeaseReply, Operation, Status, TicketQuery,
+    BLOCK_HELD_REVIEW, BatchRequest, LeaseOp, LeaseReply, Operation, Status, TicketQuery,
 };
 use ignite_core::time::Timestamp;
 use ignite_store::StoreError;
@@ -97,24 +97,36 @@ fn apply_batch(
     let batch: BatchRequest = body(request)?;
     let writer = request.writer.as_ref().expect("checked in handle");
     let raw = serde_json::from_slice::<Value>(&request.body).unwrap_or(Value::Null);
-    apply_batch_as(conn, batch, &raw, writer, now)
+    apply_batch_as(conn, batch, &raw, writer, now, None)
 }
 
 /// Applies `batch` as `writer` wrote it, as `POST /batch` does: `raw` is the request's whole
-/// body, which may carry the keys beside the operations (`automatic`, `independent` and
-/// `actor_title`). A cloud session's ticket writes run through here too, so they file and
-/// comment exactly as a fleet machine's do.
+/// body, which may carry `automatic`, `independent` and `actor_title` beside the operations.
+/// Only the cloud creation route supplies the token's ticket as a possible review.
 pub(crate) fn apply_batch_as(
     conn: &mut Connection,
     mut batch: BatchRequest,
     raw: &Value,
     writer: &crate::auth::Writer,
     now: Timestamp,
+    cloud_ticket: Option<&TicketId>,
 ) -> Result<Response, Response> {
+    let creates = review_follow_ups(raw)?;
+    let review = if creates.is_empty() {
+        None
+    } else {
+        Some(
+            cloud_ticket
+                .ok_or_else(|| failure(400, "block_held_review requires a cloud review"))?,
+        )
+    };
+    let mut tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|e| store_failure(&e.into()))?;
     let automatic = raw.get(AUTOMATIC).and_then(Value::as_bool) == Some(true);
     if automatic {
         let machine =
-            fleet::name_of(conn, writer.machine.as_str()).map_err(|e| store_failure(&e))?;
+            fleet::name_of(&tx, writer.machine.as_str()).map_err(|e| store_failure(&e))?;
         if let Some(machine) = machine {
             for operation in &mut batch.ops {
                 if let Operation::Create { fields, .. } = operation {
@@ -132,25 +144,34 @@ pub(crate) fn apply_batch_as(
     let added = if independent || automatic {
         Vec::new()
     } else {
-        filer_deps::add_filer_dependencies(conn, &mut batch, &writer.actor)
+        filer_deps::add_filer_dependencies(&tx, &mut batch, &writer.actor)
             .map_err(|e| store_failure(&e))?
     };
     for id in closed_ids(&batch) {
         if let Some(refusal) =
-            crate::upkeep::freeze::close_refusal(conn, id, now).map_err(|e| store_failure(&e))?
+            crate::upkeep::freeze::close_refusal(&tx, id, now).map_err(|e| store_failure(&e))?
         {
             return Ok(Response::json(409, &json!({ "error": refusal })));
         }
     }
-    tickets::add_holds(conn, &mut batch).map_err(|e| store_failure(&e))?;
+    tickets::add_holds(&tx, &mut batch).map_err(|e| store_failure(&e))?;
     // The CLI sends the writing session's title beside the operations, so the dashboard can
     // name the session by its title; see `session_titles`.
     if let Some(title) = raw.get(ACTOR_TITLE).and_then(Value::as_str) {
-        session_titles::record(conn, &writer.actor, title, now).map_err(|e| store_failure(&e))?;
+        session_titles::record(&tx, &writer.actor, title, now).map_err(|e| store_failure(&e))?;
     }
-    match batch::apply(conn, &batch, &writer.actor, writer.machine.as_str(), now) {
+    let actor = &writer.actor;
+    let machine = writer.machine.as_str();
+    let outcome = match review {
+        Some(review) => batch::apply_review_follow_ups_in(
+            &mut tx, &batch, actor, machine, now, review, &creates,
+        ),
+        None => batch::apply_in(&mut tx, &batch, actor, machine, now),
+    };
+    match outcome {
         Ok(BatchOutcome::Applied(reply)) => {
-            forget_releases(conn, &batch).map_err(|e| store_failure(&e))?;
+            forget_releases(&tx, &batch).map_err(|e| store_failure(&e))?;
+            tx.commit().map_err(|e| store_failure(&e.into()))?;
             let mut value = json!(reply);
             if !added.is_empty() {
                 value[FILER_DEPENDENCIES] = json!(added);
@@ -160,6 +181,25 @@ pub(crate) fn apply_batch_as(
         Ok(BatchOutcome::Conflict(conflict)) => Ok(Response::json(409, &json!(conflict))),
         Err(error) => Err(store_failure(&error)),
     }
+}
+
+fn review_follow_ups(raw: &Value) -> Result<BTreeSet<usize>, Response> {
+    let mut creates = BTreeSet::new();
+    for (index, op) in raw["ops"].as_array().into_iter().flatten().enumerate() {
+        match op.get(BLOCK_HELD_REVIEW) {
+            None | Some(Value::Bool(false)) => {}
+            Some(Value::Bool(true)) if op["op"] == "create" => {
+                creates.insert(index);
+            }
+            Some(_) => {
+                return Err(failure(
+                    400,
+                    "block_held_review must be a boolean on a create",
+                ));
+            }
+        }
+    }
+    Ok(creates)
 }
 
 /// The tickets `batch` closes, with `ignite ticket close` or by setting the status `closed`.
@@ -411,6 +451,9 @@ fn failure(status: u16, message: &str) -> Response {
 /// A store error as its status: 404 for an unknown ticket, 400 for a refused request and 500
 /// for anything else.
 fn store_failure(error: &StoreError) -> Response {
+    if error.is_busy() {
+        return Response::busy(error);
+    }
     let status = match error {
         StoreError::NotFound(_) => 404,
         StoreError::Rejected(_) => 400,
