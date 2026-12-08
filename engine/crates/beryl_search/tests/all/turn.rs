@@ -243,7 +243,7 @@ fn race_drops_a_losing_root_and_scores_more_worlds() {
         "{report:?} {plain_report:?}"
     );
     assert_eq!(
-        u64::from(raced.visits[usize::from(default.0)]),
+        u64::from(raced.visits[usize::from(default.index())]),
         report.worlds
     );
     assert!(raced.work <= 300_000);
@@ -255,8 +255,8 @@ fn race_drops_a_losing_root_and_scores_more_worlds() {
 fn race_never_drops_the_defaults_root() {
     let (choice, default, raced) = search(&LETHAL.hand(P0, &[names::HUMILITY]), RACE);
     let report = raced.turn.unwrap();
-    let other = Choice(1 - default.0);
-    assert!(raced.means[usize::from(default.0)] < raced.means[usize::from(other.0)]);
+    let other = Choice(1 - default.index());
+    assert!(raced.means[usize::from(default.index())] < raced.means[usize::from(other.index())]);
     assert_eq!(report.dropped, 0);
     assert!(report.worlds > 48);
     assert!(raced.visits.iter().all(|&n| u64::from(n) == report.worlds));
