@@ -13,6 +13,29 @@ use crate::filter::Filter;
 use crate::ids::{Zone, ZoneSet};
 
 impl Ctx {
+    /// A default draw followed by the alternative the city's blessing enables.
+    pub(super) fn draw_instead_if_blessed(
+        &mut self,
+        condition: crate::Condition,
+        then: &Effect,
+        otherwise: Option<&Effect>,
+    ) -> Option<Vec<String>> {
+        let otherwise = otherwise?;
+        if !matches!(
+            condition,
+            crate::Condition::Holds(_, crate::PlayerDesignation::CitysBlessing)
+        ) || !matches!(then, Effect::Draw { .. })
+            || !matches!(otherwise, Effect::Draw { .. })
+        {
+            return None;
+        }
+        let condition = self.condition(condition);
+        let mut clauses = self.effect(otherwise);
+        let draw = self.effect(then).join(". ");
+        clauses.push(format!("if {condition}, {draw} instead"));
+        Some(clauses)
+    }
+
     /// Every object in `zone` that passes `filter`: "all creatures", "all artifacts and
     /// enchantments", "all creature cards in all graveyards". Oracle text says "each" of
     /// permanents whose mana value is compared with an amount the effect works out: "each

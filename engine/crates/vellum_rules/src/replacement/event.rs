@@ -165,12 +165,23 @@ pub fn settle<L: Layout>(
     e: Event<L>,
 ) -> Result<(), Full> {
     if s.is_derived_stale() {
-        layers::refresh(s, t, sink)?;
-        crate::game::designations::check_permanents(s, t, sink)?;
+        refresh_before_triggers(s, t, sink)?;
     }
     trigger::match_event(s, t, &e)?;
     sink.push(e);
     Ok(())
+}
+
+/// A changed layer input can give a player the blessing before this event matches triggers.
+#[cold]
+#[inline(never)]
+fn refresh_before_triggers<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+) -> Result<(), Full> {
+    layers::refresh(s, t, sink)?;
+    crate::game::designations::check_permanents(s, t, sink)
 }
 
 /// Moves one object.
@@ -519,12 +530,13 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
     if !sink.chosen.is_empty() {
         remember_chosen(s, sink)?;
     }
-    layers::refresh(s, t, sink)?;
     if arrived.len() > 1 {
-        crate::continuous::arrival_timestamps::order(s, t, arrived.as_slice())?;
         layers::refresh(s, t, sink)?;
+        crate::continuous::arrival_timestamps::order(s, t, arrived.as_slice())?;
+        refresh_before_triggers(s, t, sink)?;
+    } else if s.is_derived_stale() {
+        refresh_before_triggers(s, t, sink)?;
     }
-    crate::game::designations::check_permanents(s, t, sink)?;
     if !piles.is_empty() {
         piles::open(s, piles);
     }

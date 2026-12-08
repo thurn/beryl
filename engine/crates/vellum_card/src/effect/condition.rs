@@ -90,8 +90,6 @@ pub enum Condition {
     ///
     /// [CR 119.3]: https://yawgatog.com/resources/magic-rules/#R1193
     LostLifeThisTurn(Players),
-    /// Each named player gained a positive amount of life this turn.
-    GainedLifeThisTurn(Players),
     /// "If a permanent left the battlefield under your control this turn" (revolt): there is
     /// such a player, and for every one a permanent they controlled moved from the battlefield
     /// to another zone this turn, whatever moved it and wherever it went ([CR 603.6c]):
@@ -174,6 +172,8 @@ pub enum Condition {
     /// "If an opponent has cast a blue or black spell this turn": at least one of
     /// the named players cast a spell with any of these colors this turn.
     CastSpellOfColor(Players, Colors),
+    /// Each named player gained a positive amount of life this turn.
+    GainedLifeThisTurn(Players),
 }
 
 impl Condition {

@@ -187,17 +187,7 @@ impl Ctx {
             clauses[0].push_str(&color);
             return clauses;
         }
-        if let Some(otherwise @ Effect::Draw { .. }) = otherwise
-            && matches!(then, Effect::Draw { .. })
-            && matches!(
-                condition,
-                Condition::Holds(_, crate::PlayerDesignation::CitysBlessing)
-            )
-        {
-            let condition = self.condition(condition);
-            let mut clauses = self.effect(otherwise);
-            let draw = self.effect(then).join(". ");
-            clauses.push(format!("if {condition}, {draw} instead"));
+        if let Some(clauses) = self.draw_instead_if_blessed(condition, then, otherwise) {
             return clauses;
         }
         let cast_trigger = self.trigger.is_some_and(|trigger| trigger.event.is_cast());
