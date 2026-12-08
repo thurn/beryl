@@ -1810,5 +1810,10 @@
     "label": "Ignite routes automatic graph repairs to fleet workers with private hub access so cloud workers do not spend a session discovering they cannot edit the graph.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "The client workspace omits line tables for `beryl_scenario` and keeps incremental compilation at opt-level 1. On arm64 macOS, the shared client build fell from 1857.50 to 1837.93 CPU-seconds cold and from 24.58 to 21.52 after the same warm rules edit. The scenario unit fell from 110.79 to 99.97 CPU-seconds cold and from 4.47 to 3.55 warm. In four interleaved runs per build, median recording CPU rose from 1.069 to 1.081 seconds and median headless replay CPU rose from 87.773 to 88.337 seconds, with the same 644 passing checks on both builds.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

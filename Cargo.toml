@@ -201,7 +201,7 @@ debug = 0
 # Registry crates already build without it, so the wildcard needs no maintained package list.
 incremental = false
 # The heavy engine crates between the rules/cards layer and the client binaries keep incremental
-# compilation and line-table debuginfo all the same. Compiled in full, each engine edit rebuilt
+# compilation. Most also keep line tables for backtraces. Compiled in full, each engine edit rebuilt
 # `beryl_scenario` (115 s), `beryl_search_frozen` (53 s), `beryl_table_session` (53 s),
 # `beryl_cards` (21 s), `beryl_protocol` (17 s), `beryl_rules` (9 s) and `beryl_kernel` (8 s);
 # incrementally `beryl_table_session` dropped to 3.6 s, `beryl_protocol` to 4.8 s and
@@ -237,9 +237,11 @@ debug = "line-tables-only"
 [profile.dev.package.beryl_table_session]
 incremental = true
 debug = "line-tables-only"
+# On arm64 macOS, omitting line tables cut the scenario library from 110.79 to 99.97 CPU-seconds
+# in a cold client build and from 4.47 to 3.55 CPU-seconds after a warm rules edit.
 [profile.dev.package.beryl_scenario]
 incremental = true
-debug = "line-tables-only"
+debug = 0
 [profile.dev.package.beryl_search_frozen]
 incremental = true
 debug = "line-tables-only"
