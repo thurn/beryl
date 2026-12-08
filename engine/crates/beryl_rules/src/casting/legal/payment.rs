@@ -4,10 +4,11 @@
 
 use super::super::costs;
 use super::{
-    Bitboard, Capability, Castings, Face, FaceIx, Funds, GameTable, Layout, ManaCost,
+    Bitboard, Capability, Castings, Face, FaceIx, Funds, GameTable, Layout,
     OBJECT_PAYMENT_KEYWORDS, Seat, Situation, State, base_spell_cost, convoke, delve, mana,
     rule_change, x_range_start,
 };
+use beryl_kernel::layout::PaymentCost;
 
 /// Whether `cost` can be paid with restricted mana, objects (see CR 702.66a, see CR 702.51a),
 /// or mana from abilities the ordinary source classes cannot express.
@@ -19,7 +20,7 @@ fn pays_otherwise<L: Layout, const TARGETS: bool>(
     t: &GameTable,
     now: &Situation<L, TARGETS>,
     funds: &Funds<L>,
-    cost: ManaCost<L::Mana>,
+    cost: PaymentCost<L>,
     player: Seat,
     slot: L::Slot,
     face: FaceIx,
@@ -71,7 +72,7 @@ pub(super) fn pays_fallback<L: Layout, const TARGETS: bool>(
     t: &GameTable,
     now: &Situation<L, TARGETS>,
     funds: &Funds<L>,
-    cost: ManaCost<L::Mana>,
+    cost: PaymentCost<L>,
     player: Seat,
     slot: L::Slot,
     face_index: FaceIx,
@@ -117,7 +118,7 @@ pub(super) fn pays_without_spending_mana<L: Layout, const TARGETS: bool>(
     face_index: FaceIx,
     face: &Face,
     costs: Castings,
-    cost: ManaCost<L::Mana>,
+    cost: PaymentCost<L>,
     increase: u8,
     free: bool,
     x: u64,
@@ -152,7 +153,7 @@ pub(super) fn pays_without_itself<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     funds: &Funds<L>,
-    cost: ManaCost<L::Mana>,
+    cost: PaymentCost<L>,
     slot: L::Slot,
     face: FaceIx,
 ) -> bool {

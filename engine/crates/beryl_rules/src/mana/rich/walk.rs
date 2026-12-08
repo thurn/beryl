@@ -2,6 +2,7 @@
 //!
 //! Implements: none. Enumerates which sources a sequence plan of `mana::rich` taps.
 
+use beryl_card::mana::HybridCounts as _;
 use beryl_kernel::{Number as _, UnsignedNumber};
 
 use crate::card::ManaCost;
@@ -97,11 +98,11 @@ pub(super) struct Chosen<L: Layout> {
 /// choices that cannot pay. The caller still checks each price in activation order.
 pub(super) struct WalkCost {
     exact_total: u64,
-    minimum_symbols: ManaCost<u32>,
+    minimum_symbols: ManaCost<u32, u64>,
 }
 
 impl WalkCost {
-    pub(super) fn new(cost: ManaCost<u64>) -> Self {
+    pub(super) fn new(cost: ManaCost<u64, u64>) -> Self {
         Self {
             exact_total: cost.total(0),
             minimum_symbols: cost.map_generic(|_| 0),
@@ -111,9 +112,21 @@ impl WalkCost {
     pub(super) fn add_price(&mut self, price: ManaCost) {
         self.exact_total = self.exact_total.saturating_add(price.total(0));
         for (symbol, more) in self.minimum_symbols.symbols.iter_mut().zip(price.symbols) {
-            *symbol = symbol.saturating_add(more);
+            *symbol = symbol.saturating_add(u64::from(more));
         }
-        self.minimum_symbols.hybrid = self.minimum_symbols.hybrid.plus(price.hybrid);
+        for (pair, count) in price.hybrid.pairs() {
+            let index = beryl_card::Hybrid::pair(pair).expect("a hybrid pair");
+            let sum = self
+                .minimum_symbols
+                .hybrid
+                .count(index)
+                .saturating_add(u64::from(count));
+            self.minimum_symbols.hybrid = self
+                .minimum_symbols
+                .hybrid
+                .try_with_count(index, sum)
+                .expect("wide symbols fit");
+        }
     }
 }
 
@@ -317,7 +330,7 @@ impl<'a, L: Layout> Walk<'a, L> {
             let enough_colors = pool
                 .iter()
                 .zip(self.cost.minimum_symbols.symbols)
-                .all(|(n, need)| n.to_u64() >= u64::from(need));
+                .all(|(n, need)| n.to_u64() >= need);
             let total: u64 = pool.iter().fold(0u64, |a, n| a.saturating_add(n.to_u64()));
             return (enough_colors && total >= self.cost.exact_total).then_some(pool);
         }
@@ -387,11 +400,11 @@ pub(super) fn restricted_units<L: Layout>(sources: &Sources<L>, ch: &Chosen<L>) 
 /// `cost` less what the mana `ch` chose (plus any `extra_restricted` from priced steps) that pays
 /// only the cost pays of it, together with how much restricted mana from steps was spent.
 pub(super) fn after_restricted<L: Layout>(
-    cost: ManaCost<u64>,
+    cost: ManaCost<u64, u64>,
     sources: &Sources<L>,
     ch: &Chosen<L>,
     extra_restricted: [u32; KINDS],
-) -> (ManaCost<u64>, [u32; KINDS]) {
+) -> (ManaCost<u64, u64>, [u32; KINDS]) {
     let mut cost = cost;
     for (ri, &(_, kind, _)) in sources.remembered().iter().enumerate() {
         if ch.rem_used & (1 << ri) != 0 {

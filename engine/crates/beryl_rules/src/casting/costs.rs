@@ -16,6 +16,8 @@ use crate::state::{
     CastStep, Casting, PayingObjects, Pending, RuleKind, StackEntry, StackItem, State, Zone,
 };
 use crate::table::{Capability, GameTable};
+use beryl_card::mana::{HybridCounts as _, SymbolCount};
+use beryl_kernel::layout::PaymentCost;
 use beryl_kernel::{Number as _, UnsignedNumber as _};
 
 use super::activation_payment::ActivationPayment;
@@ -288,16 +290,40 @@ pub(super) fn spell_cost<L: Layout>(
     increase: u64,
     free: bool,
     c: &Casting<L>,
-) -> Result<ManaCost<L::Mana>, Full> {
+) -> Result<PaymentCost<L>, Full> {
     let mut cost = base_spell_cost(face, costs, x, increase, free);
     if t.can(Capability::CostedModes) {
         cost = chosen_mode_cost(s, spell, face, costs, cost);
     }
-    // Use the existing optional-payment branch for both counts.
-    if (cost.phyrexian() | c.replicates) != 0 {
-        cost = optional_mana(face, cost, c);
+    if u64::from(cost.phyrexian()) | c.replicates.to_u64() != 0 {
+        return optional_spell_cost(s, t, player, spell, face, x, cost, c);
     }
     fit_cost::<L>(rule_change::spell_cost(s, t, player, spell, face, x, cost)?)
+}
+
+/// Include replicate's additional cost before applying spell cost changes (see CR 601.2f).
+#[cold]
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+fn optional_spell_cost<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    spell: L::Slot,
+    face: &Face,
+    x: u64,
+    cost: ManaCost<u64>,
+    c: &Casting<L>,
+) -> Result<PaymentCost<L>, Full> {
+    let cost = super::phyrexian::paying_life(cost, c);
+    if c.replicates.is_zero() {
+        return fit_cost::<L>(rule_change::spell_cost(s, t, player, spell, face, x, cost)?);
+    }
+
+    let cost = super::replicate::add_cost::<L::Mana>(face, cost, c.replicates.to_u64())?;
+    let cost = rule_change::spell_cost(s, t, player, spell, face, x, cost)?;
+    let generic = fit_generic::<L>(&cost)?;
+    Ok(cost.map_generic(|_| generic))
 }
 
 /// Mode payments add to the base or alternative cost before taxes, discounts and minimums.
@@ -331,33 +357,26 @@ pub(super) fn add_mode_costs(
     })
 }
 
-/// Combines Replicate's additional mana with the chosen Phyrexian payment (see CR 601.2f).
-#[cold]
-#[inline(never)]
-fn optional_mana<L: Layout>(face: &Face, mut cost: ManaCost<u64>, c: &Casting<L>) -> ManaCost<u64> {
-    if c.replicates > 0 {
-        cost = super::replicate::add_cost(face, cost, c.replicates);
-    }
-    if cost.phyrexian() > 0 {
-        cost = super::phyrexian::paying_life(cost, c);
-    }
-    cost
-}
-
 /// Checks the adjusted generic requirement after decreases and the minimum have applied.
 #[inline]
-pub(super) fn fit_cost<L: Layout>(cost: ManaCost<u64>) -> Result<ManaCost<L::Mana>, Full> {
+pub(super) fn fit_cost<L: Layout>(cost: ManaCost<u64>) -> Result<PaymentCost<L>, Full> {
+    let generic = fit_generic::<L>(&cost)?;
+    Ok(L::Mana::from_printed(cost.map_generic(|_| generic)))
+}
+
+#[inline]
+fn fit_generic<L: Layout>(cost: &ManaCost<u64, impl SymbolCount>) -> Result<L::Mana, Full> {
     let generic = i64::try_from(cost.generic).map_err(|_| Full::here())?;
     let generic = L::Mana::try_from_i64(generic).ok_or(Full::here())?;
     if std::mem::size_of::<L::Mana>() > 1
         && generic
             .to_u64()
-            .checked_add(u64::from(cost.symbol_count()))
+            .checked_add(cost.payment_symbols())
             .is_none()
     {
         return Err(Full::here());
     }
-    Ok(cost.map_generic(|_| generic))
+    Ok(generic)
 }
 
 fn mana_cost(face: &Face, free: bool) -> ManaCost {
@@ -404,7 +423,7 @@ pub(super) fn total_cost<L: Layout>(
     t: &GameTable,
     entry: &StackEntry<L>,
     c: &Casting<L>,
-) -> Result<ManaCost<L::Mana>, Full> {
+) -> Result<PaymentCost<L>, Full> {
     let face = t.def(entry.card()).face(entry.face());
     Ok(match (entry.item, entry.ability()) {
         (StackItem::Spell { object, costs, .. }, _) => {
@@ -428,7 +447,7 @@ pub(super) fn total_cost<L: Layout>(
             cost.generic -= L::Mana::from(c.substituted);
             if c.paid_colors != 0 {
                 for (color, symbols) in cost.symbols.iter_mut().take(5).enumerate() {
-                    *symbols -= c.paid(color);
+                    *symbols -= L::Mana::from(c.paid(color));
                 }
             }
             if !c.paid_hybrid.is_empty() {
@@ -581,7 +600,7 @@ pub fn cost_being_cast<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     x: L::Count,
-) -> Option<ManaCost<L::Mana>> {
+) -> Option<PaymentCost<L>> {
     match *s.pending() {
         Pending::Casting(c) => total_cost(
             s,
@@ -690,7 +709,7 @@ impl<L: Layout> Payability<L> {
         t: &GameTable,
         c: &Casting<L>,
         entry: &StackEntry<L>,
-        cost: ManaCost<L::Mana>,
+        cost: PaymentCost<L>,
     ) -> Result<bool, Full> {
         if cost.phyrexian() > 0 {
             return self.covers_paying_life(s, t, c, entry, cost);
@@ -722,7 +741,7 @@ impl<L: Layout> Payability<L> {
         t: &GameTable,
         c: &Casting<L>,
         entry: &StackEntry<L>,
-        cost: ManaCost<L::Mana>,
+        cost: PaymentCost<L>,
     ) -> Result<bool, Full> {
         for life in 0..=mana::life_symbols(s, t, c.player, cost.phyrexian()) {
             if self.covers(s, t, c, entry, cost.paying_life(life))? {

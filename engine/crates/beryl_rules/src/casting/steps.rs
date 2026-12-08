@@ -11,7 +11,7 @@ use crate::decision::{Candidates, Decision, DecisionKind, OPTIONS, Opt};
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::keywords::flashback;
-use crate::layout::{Layout, Queue, UnsignedNumber as _, index};
+use crate::layout::{Layout, Number as _, Queue, UnsignedNumber as _, index};
 use crate::mana;
 use crate::profile::Payment;
 use crate::replacement::event::{self, Event, EventKind, Reason, Sink};
@@ -481,7 +481,7 @@ pub(super) fn finish<L: Layout>(
         let x = top(s).x;
         graveyard::use_permission(s, t, c.player, t.def(card).face(face), x.to_u8_saturating())?;
     }
-    if c.replicates > 0 {
+    if !c.replicates.is_zero() {
         replicate::record_paid(s, t);
     }
     let entry = top(s);
@@ -664,7 +664,7 @@ pub(crate) fn decision<L: Layout>(
                 list.push(Opt::Plan(index::<L>(i)))?;
             }
             let plan = Prompt::new(Purpose::Mana)
-                .cost(cost.map_generic(beryl_kernel::UnsignedNumber::to_u8_saturating))
+                .cost(cost.prompt_cost())
                 .part(Part::Plan);
             options(DecisionKind::PaymentPlan, list, plan)
         }
@@ -710,7 +710,10 @@ pub(crate) fn perform<L: Layout>(
             }
         }
         CastStep::Replicate { .. } => {
-            c.replicates = num("replicates");
+            let Some(Opt::Number(count)) = option else {
+                unreachable!("a replicate count");
+            };
+            c.replicates = count;
             c.step = super::modal::first(s, t, top(s));
         }
         CastStep::Modes(picks) => {

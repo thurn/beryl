@@ -51,7 +51,7 @@ pub enum MatchedEvent<L: Layout> {
         controller: Seat,
         costs: Castings,
         from: Zone,
-        replicates: u8,
+        replicates: L::Count,
     },
     Discard {
         object: ObjectRef<L>,

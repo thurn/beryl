@@ -1,5 +1,9 @@
 //! Mana: costs, the kinds of mana, and what a mana ability produces.
 
+mod payment;
+
+pub use payment::{HybridCounts, SymbolCount};
+
 use crate::continuous::RuleChange;
 use crate::effect::Amount;
 use crate::filter::Filter;
@@ -15,18 +19,18 @@ use crate::filter::Filter;
 ///
 /// [CR 107.4f]: https://yawgatog.com/resources/magic-rules/#R1074f
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
-pub struct ManaCost<N = u8> {
+pub struct ManaCost<N = u8, S: SymbolCount = u8> {
     pub generic: N,
     /// Symbols by [`ManaColor`] index: W, U, B, R, G, C. A Phyrexian symbol is one of its
     /// color's.
-    pub symbols: [u8; 6],
+    pub symbols: [S; 6],
     /// How many {X} symbols it has
     /// ([CR 107.3a](https://yawgatog.com/resources/magic-rules/#R1073a)): their value is
     /// announced as the spell is cast or the ability activated.
     pub x: u8,
     /// Its two-color hybrid symbols, such as {W/B}, and how many of its symbols are
     /// Phyrexian.
-    pub hybrid: Hybrid,
+    pub hybrid: S::Hybrid,
 }
 
 // A cost is held by value in a decision's prompt and in the payloads of a pending question,
@@ -157,10 +161,10 @@ impl ManaCost {
     }
 }
 
-impl<N> ManaCost<N> {
+impl<N, S: SymbolCount> ManaCost<N, S> {
     /// Changes the representation of the generic part, keeping the printed symbols.
     #[inline]
-    pub fn map_generic<M>(self, convert: impl FnOnce(N) -> M) -> ManaCost<M> {
+    pub fn map_generic<M>(self, convert: impl FnOnce(N) -> M) -> ManaCost<M, S> {
         ManaCost {
             generic: convert(self.generic),
             symbols: self.symbols,
@@ -174,31 +178,26 @@ impl<N> ManaCost<N> {
     ///
     /// [CR 107.4e]: https://yawgatog.com/resources/magic-rules/#R1074e
     #[inline]
-    pub fn symbol_count(self) -> u32 {
-        let single = self.symbols.iter().map(|&n| u32::from(n)).sum::<u32>();
-        if self.hybrid.is_empty() {
-            single
-        } else {
-            single + self.hybrid.total_cold()
-        }
+    pub fn payment_symbols(self) -> u64 {
+        S::total_symbols(self)
     }
 
     /// How many of its symbols are Phyrexian, from 0 to 3, all of the color
     /// [`ManaCost::phyrexian_color`] gives.
     #[inline]
-    pub const fn phyrexian(&self) -> u8 {
+    pub fn phyrexian(&self) -> u8 {
         self.hybrid.phyrexian()
     }
 
     /// The color of its Phyrexian symbols, by [`ManaColor`] index: the one color among its
     /// colored symbols. None when it has no Phyrexian symbol.
-    pub const fn phyrexian_color(&self) -> Option<usize> {
+    pub fn phyrexian_color(&self) -> Option<usize> {
         if self.phyrexian() == 0 {
             return None;
         }
         let mut c = 0;
         while c < 5 {
-            if self.symbols[c] > 0 {
+            if self.symbols[c] != S::NO_SYMBOLS {
                 return Some(c);
             }
             c += 1;
@@ -212,15 +211,30 @@ impl<N> ManaCost<N> {
     ///
     /// [CR 107.4f]: https://yawgatog.com/resources/magic-rules/#R1074f
     #[must_use]
-    pub fn paying_life(mut self, life: u8) -> ManaCost<N> {
+    pub fn paying_life(mut self, life: u8) -> ManaCost<N, S> {
         if let Some(color) = self.phyrexian_color() {
             let n = life.min(self.phyrexian());
-            self.symbols[color] -= n;
+            self.symbols[color] -= S::from(n);
         }
         self.hybrid = self.hybrid.with_phyrexian(0);
         self
     }
+}
 
+impl<N> ManaCost<N> {
+    /// How many colored, colorless and hybrid symbols the compact cost holds.
+    #[inline]
+    pub fn symbol_count(self) -> u32 {
+        let single = self.symbols.iter().map(|&n| u32::from(n)).sum::<u32>();
+        if self.hybrid.is_empty() {
+            single
+        } else {
+            single + self.hybrid.total_cold()
+        }
+    }
+}
+
+impl<N> ManaCost<N> {
     /// The colors of its colored symbols, a bit per [`ManaColor`] index, colorless {C}
     /// excluded: both halves of each hybrid symbol ([CR 202.2d]): "An object with one or more
     /// hybrid mana symbols ... in its mana cost is all of the colors of those mana symbols".
@@ -239,12 +253,12 @@ impl<N> ManaCost<N> {
     }
 }
 
-impl<N: Copy + Into<u64>> ManaCost<N> {
+impl<N: Copy + Into<u64>, S: SymbolCount> ManaCost<N, S> {
     /// The amount of mana paying it takes once X is `x`.
     pub fn total(self, x: u64) -> u64 {
         self.generic
             .into()
-            .saturating_add(u64::from(self.symbol_count()))
+            .saturating_add(self.payment_symbols())
             .saturating_add(u64::from(self.x).saturating_mul(x))
     }
 
@@ -257,7 +271,7 @@ impl<N: Copy + Into<u64>> ManaCost<N> {
 /// neither hashes as it did before costs held them, so the states the benchmark corpora pin by
 /// their hashes still hash the same, and the many hashes of decisions that carry a cost hash no
 /// more.
-impl<N: std::hash::Hash> std::hash::Hash for ManaCost<N> {
+impl<N: std::hash::Hash, S: SymbolCount> std::hash::Hash for ManaCost<N, S> {
     fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
         self.generic.hash(h);
         self.symbols.hash(h);
@@ -271,7 +285,7 @@ impl<N: std::hash::Hash> std::hash::Hash for ManaCost<N> {
 /// Every field, but `hybrid` only where the cost has a hybrid symbol and `phyrexian` only
 /// where it has a Phyrexian one: a cost of neither prints as it did before costs held them,
 /// which names of mutants and test expectations quote.
-impl<N: std::fmt::Debug> std::fmt::Debug for ManaCost<N> {
+impl<N: std::fmt::Debug, S: SymbolCount> std::fmt::Debug for ManaCost<N, S> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut d = f.debug_struct("ManaCost");
         d.field("generic", &self.generic)

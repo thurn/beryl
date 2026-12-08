@@ -4,6 +4,7 @@
 //!
 //! [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
 
+use beryl_card::mana::SymbolCount;
 use beryl_card::{Amount, Face, Filter, Governed, ManaCost, Players, SpellCost, Zone};
 use beryl_kernel::layout::Layout;
 use beryl_kernel::layout::UnsignedNumber as _;
@@ -25,15 +26,15 @@ use crate::table::{Capability, GameTable};
 /// and `cost` as it was.
 #[inline]
 #[allow(clippy::too_many_arguments)]
-pub fn spell_cost<L: Layout>(
+pub fn spell_cost<L: Layout, S: SymbolCount>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
     spell: L::Slot,
     face: &Face,
     x: u64,
-    cost: ManaCost<u64>,
-) -> Result<ManaCost<u64>, Full> {
+    cost: ManaCost<u64, S>,
+) -> Result<ManaCost<u64, S>, Full> {
     let of_kind = t.rules_of(RuleKind::SpellCost);
     if of_kind.is_empty() {
         return Ok(cost);
@@ -368,9 +369,14 @@ fn own_changes<L: Layout>(
 }
 
 #[inline]
-fn apply_cost_changes(mut cost: ManaCost<u64>, more: u64, less: u64, floor: u8) -> ManaCost<u64> {
+fn apply_cost_changes<S: SymbolCount>(
+    mut cost: ManaCost<u64, S>,
+    more: u64,
+    less: u64,
+    floor: u8,
+) -> ManaCost<u64, S> {
     // Generic cost floors at zero. The minimum applies after all increases and reductions.
-    let floor = u64::from(floor).saturating_sub(u64::from(cost.symbol_count()));
+    let floor = u64::from(floor).saturating_sub(cost.payment_symbols());
     cost.generic = (cost.generic + more).saturating_sub(less).max(floor);
     cost
 }
@@ -436,7 +442,7 @@ fn first_spell_has_no_tax<L: Layout>(
 #[cold]
 #[inline(never)]
 #[allow(clippy::too_many_arguments)]
-fn changed_cost<L: Layout>(
+fn changed_cost<L: Layout, S: SymbolCount>(
     s: &State<L>,
     t: &GameTable,
     rules: Rules,
@@ -444,8 +450,8 @@ fn changed_cost<L: Layout>(
     spell: L::Slot,
     face: &Face,
     x: u64,
-    cost: ManaCost<u64>,
-) -> Result<ManaCost<u64>, Full> {
+    cost: ManaCost<u64, S>,
+) -> Result<ManaCost<u64, S>, Full> {
     let (mut more, mut less, mut floor) = (0u64, 0u64, 0u8);
     if t.can(Capability::SelfCostReduction) {
         own_changes(

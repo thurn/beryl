@@ -2,6 +2,8 @@
 //!
 //! Implements: none. Plans payments from large floating mana pools without enumerating `0..=held`.
 
+use super::colors::pay_hybrids;
+use beryl_card::mana::{HybridCounts as _, SymbolCount};
 use beryl_card::{Hybrid, ManaCost};
 use beryl_kernel::{Number as _, UnsignedNumber};
 
@@ -29,29 +31,32 @@ pub(super) fn should_use<L: Layout>(pool_sum: u64, total: u64) -> bool {
 #[cold]
 #[inline(never)]
 pub(super) fn each_plan<L: Layout>(
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     pool: [L::Mana; KINDS],
     sources: &Sources<L>,
     f: &mut dyn FnMut(&Plan<L>) -> bool,
 ) -> Result<(), Full> {
     let mut left = pool.map(UnsignedNumber::to_u64);
     let mut spend = [0u64; KINDS];
-    let mut rem_symbols = [0u8; KINDS];
+    let mut remaining = cost.map_generic(|_| 0u64);
 
     // 1. Pay exact colored and colorless symbols from matching floating mana first.
     for (k, &need) in cost.symbols.iter().enumerate() {
-        let need_u64 = u64::from(need);
+        let need_u64 = Into::<u64>::into(need);
         let take = left[k].min(need_u64);
         left[k] -= take;
         spend[k] += take;
-        rem_symbols[k] = need - u8::try_from(take).expect("bounded by u8 symbol count");
+        remaining.symbols[k] = (need_u64 - take)
+            .try_into()
+            .ok()
+            .expect("no wider than the original count");
     }
 
     // 2. Pay hybrid symbols from remaining floating mana if all of them can be covered.
     let rem_hybrid = if cost.hybrid.is_empty() {
-        Hybrid::NONE
+        Default::default()
     } else {
-        let mut hybrids = [(0u8, 0u8); Hybrid::PAIRS.len()];
+        let mut hybrids = [(0u8, 0u64); Hybrid::PAIRS.len()];
         let mut count = 0;
         for pair in cost.hybrid.pairs() {
             hybrids[count] = pair;
@@ -62,7 +67,7 @@ pub(super) fn each_plan<L: Layout>(
         if pay_hybrids(&hybrids[..count], 0, &mut try_left, &mut try_spend) {
             left = try_left;
             spend = try_spend;
-            Hybrid::NONE
+            Default::default()
         } else {
             cost.hybrid
         }
@@ -75,7 +80,6 @@ pub(super) fn each_plan<L: Layout>(
         for (pair, count) in rem_hybrid.pairs() {
             let a = pair.trailing_zeros() as usize;
             let b = (pair & !(1 << a)).trailing_zeros() as usize;
-            let count = u64::from(count);
             reserve[a] = reserve[a].saturating_add(count);
             reserve[b] = reserve[b].saturating_add(count);
         }
@@ -95,7 +99,10 @@ pub(super) fn each_plan<L: Layout>(
     }
 
     // Fast path: floating pool alone covers the entire cost.
-    if rem_generic == 0 && rem_symbols == [0; KINDS] && rem_hybrid.is_empty() {
+    if rem_generic == 0
+        && remaining.symbols.iter().all(|&n| Into::<u64>::into(n) == 0)
+        && rem_hybrid.is_empty()
+    {
         let mut plan = Plan::<L>::default();
         for k in 0..KINDS {
             plan.spend[k] = L::Mana::try_from_u64(spend[k]).expect("bounded by pool");
@@ -107,12 +114,8 @@ pub(super) fn each_plan<L: Layout>(
 
     // Fallback: delegate only the unsatisfied remainder (and any tiny hybrid reserve) to the
     // plain solver, then merge `spend` and `held_back` back into each resulting plan.
-    let rem_cost = ManaCost {
-        generic: rem_generic,
-        symbols: rem_symbols,
-        x: 0,
-        hybrid: rem_hybrid,
-    };
+    remaining.generic = rem_generic;
+    remaining.hybrid = rem_hybrid;
     let mut sub_pool = [L::Mana::ZERO; KINDS];
     let mut held_back = [L::Mana::ZERO; KINDS];
     let mut pre_spend = [L::Mana::ZERO; KINDS];
@@ -123,7 +126,7 @@ pub(super) fn each_plan<L: Layout>(
         pre_spend[k] = L::Mana::try_from_u64(spend[k]).expect("bounded by pool");
     }
     let mut overflowed = false;
-    super::solver::each_plan_plain(rem_cost, sub_pool, sources, &mut |sub| {
+    super::solver::each_plan_plain(remaining, sub_pool, sources, &mut |sub| {
         let mut merged = sub.clone();
         for k in 0..KINDS {
             let Some(total_spend) = merged.spend[k].checked_add(pre_spend[k]) else {
@@ -144,36 +147,4 @@ pub(super) fn each_plan<L: Layout>(
     } else {
         Ok(())
     }
-}
-
-fn pay_hybrids(
-    hybrids: &[(u8, u8)],
-    ix: usize,
-    left: &mut [u64; KINDS],
-    spend: &mut [u64; KINDS],
-) -> bool {
-    let Some(&(pair, count)) = hybrids.get(ix) else {
-        return true;
-    };
-    let a = pair.trailing_zeros() as usize;
-    let b = (pair & !(1 << a)).trailing_zeros() as usize;
-    let count = u64::from(count);
-    let max_a = left[a].min(count);
-    for na in (0..=max_a).rev() {
-        let nb = count - na;
-        if nb <= left[b] {
-            left[a] -= na;
-            left[b] -= nb;
-            spend[a] += na;
-            spend[b] += nb;
-            if pay_hybrids(hybrids, ix + 1, left, spend) {
-                return true;
-            }
-            left[a] += na;
-            left[b] += nb;
-            spend[a] -= na;
-            spend[b] -= nb;
-        }
-    }
-    false
 }

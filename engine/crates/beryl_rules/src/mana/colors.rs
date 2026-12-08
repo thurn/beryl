@@ -11,6 +11,7 @@
 //! could pay the cost with ([`choices`]), and the payment spends each source's mana as one such
 //! set says ([`assign`]).
 
+use beryl_card::mana::SymbolCount;
 use std::collections::BTreeMap;
 
 use beryl_kernel::UnsignedNumber;
@@ -149,6 +150,39 @@ fn add_colors(mut masks: u32, add: u8) -> u32 {
 }
 
 /// Counts recorded by [`choices_with_stats`] for tests that bound the search work.
+/// Spend floating mana on every hybrid pair if possible, preferring the first color
+/// of each pair. Restore both arrays if the remaining pairs cannot be paid.
+pub(super) fn pay_hybrids(
+    hybrids: &[(u8, u64)],
+    ix: usize,
+    left: &mut [u64; KINDS],
+    spend: &mut [u64; KINDS],
+) -> bool {
+    let Some(&(pair, count)) = hybrids.get(ix) else {
+        return true;
+    };
+    let a = pair.trailing_zeros() as usize;
+    let b = (pair & !(1 << a)).trailing_zeros() as usize;
+    let max_a = left[a].min(count);
+    for na in (0..=max_a).rev() {
+        let nb = count - na;
+        if nb <= left[b] {
+            left[a] -= na;
+            left[b] -= nb;
+            spend[a] += na;
+            spend[b] += nb;
+            if pay_hybrids(hybrids, ix + 1, left, spend) {
+                return true;
+            }
+            left[a] += na;
+            left[b] += nb;
+            spend[a] -= na;
+            spend[b] -= nb;
+        }
+    }
+    false
+}
+
 #[cfg(test)]
 pub(crate) struct SearchStats {
     pub(crate) memo_entries: usize,
@@ -160,16 +194,16 @@ pub(crate) struct SearchStats {
 /// `memo` maps `(group_index, amounts)` — the amounts already committed by `groups[..group_index]`
 /// — to the 32-bit set of 5-bit color masks that `groups[group_index..]` can add while reaching
 /// total amounts that pay `cost`.
-struct Search<N: UnsignedNumber> {
-    cost: ManaCost<N>,
+struct Search<N: UnsignedNumber, S: SymbolCount> {
+    cost: ManaCost<N, S>,
     groups: Vec<(GroupSpec, Vec<usize>)>,
     memo: BTreeMap<(usize, [u32; KINDS]), u32>,
     #[cfg(test)]
     leaves: usize,
 }
 
-impl<N: UnsignedNumber> Search<N> {
-    fn new(cost: ManaCost<N>, units: &[(u8, u32)]) -> Self {
+impl<N: UnsignedNumber, S: SymbolCount> Search<N, S> {
+    fn new(cost: ManaCost<N, S>, units: &[(u8, u32)]) -> Self {
         Self {
             cost,
             groups: group_units(units),
@@ -275,14 +309,17 @@ impl<N: UnsignedNumber> Search<N> {
 
 /// Each set of colors `units` can pay `cost` with, as a bit per set: bit `c` for the colors
 /// `c`, a bit per color.
-pub(super) fn choices(cost: ManaCost<impl UnsignedNumber>, units: &[(u8, u32)]) -> u32 {
+pub(super) fn choices(
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
+    units: &[(u8, u32)],
+) -> u32 {
     Search::new(cost, units).solve(0, [0; KINDS])
 }
 
 /// [`choices`] together with the memo and leaf counts from the search, for tests.
 #[cfg(test)]
 pub(crate) fn choices_with_stats(
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     units: &[(u8, u32)],
 ) -> (u32, SearchStats) {
     let mut search = Search::new(cost, units);
@@ -297,7 +334,7 @@ pub(crate) fn choices_with_stats(
 /// The kind each of `units` is spent as to pay `cost` with exactly the colors `colors`, if
 /// they can be.
 pub(crate) fn assign(
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     units: &[(u8, u32)],
     colors: u8,
 ) -> Option<Vec<usize>> {

@@ -3,7 +3,7 @@
 //! Implements: none. Checks the complete payment required by the enclosing casting module.
 
 use crate::bitboard::Bitboard;
-use crate::card::{Castings, CostPart, Face, FaceIx, ManaCost, Prompt, Purpose};
+use crate::card::{Castings, CostPart, Face, FaceIx, Prompt, Purpose};
 use crate::decision::{Decision, DecisionKind, OPTIONS, Opt};
 use crate::fixed::Full;
 use crate::ids::Seat;
@@ -12,6 +12,7 @@ use crate::mana::{self, Paying, Plans};
 use crate::replacement::event::Sink;
 use crate::state::{CastStep, Casting, StackEntry, StackItem, State};
 use crate::table::{Capability, GameTable};
+use beryl_kernel::layout::PaymentCost;
 
 use super::activation_payment::{self, ActivationPayment};
 use super::costs::{spent_by_entry, total_cost};
@@ -73,7 +74,7 @@ impl<L: Layout> PermanentCost<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        mana: ManaCost<L::Mana>,
+        mana: PaymentCost<L>,
         paying: Paying<L>,
     ) -> Result<bool, Full> {
         if !self.rest_is_payable(s, t)? {
@@ -113,7 +114,7 @@ impl<L: Layout> PermanentCost<L> {
         s: &State<L>,
         t: &GameTable,
         sink: &mut Sink<L>,
-        cost: ManaCost<L::Mana>,
+        cost: PaymentCost<L>,
         greedy: bool,
         paying: Paying<L>,
     ) -> Result<Plans<L>, Full> {
@@ -160,7 +161,7 @@ pub(super) fn whole_cost_payable<L: Layout>(
     face_index: FaceIx,
     face: &'static Face,
     costs: Castings,
-    mana: ManaCost<L::Mana>,
+    mana: PaymentCost<L>,
 ) -> Result<bool, Full> {
     match PermanentCost::of(player, slot, face, costs) {
         Some(other) => other.payable(s, t, mana, Paying::casting(s, t, slot, face_index)),
@@ -177,7 +178,7 @@ pub(super) fn plans<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     entry: &StackEntry<L>,
-    cost: &mut ManaCost<L::Mana>,
+    cost: &mut PaymentCost<L>,
     greedy: bool,
 ) -> Result<Plans<L>, Full> {
     if let Some(payment) = ActivationPayment::of_entry(t, entry, *cost) {
@@ -204,7 +205,7 @@ pub(super) fn manual_decision<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     c: &Casting<L>,
-    remaining: ManaCost<L::Mana>,
+    remaining: PaymentCost<L>,
 ) -> Result<Decision<L>, Full> {
     let entry = top(s);
     let list = if activation_payment::has_rule(t) {
@@ -217,8 +218,7 @@ pub(super) fn manual_decision<L: Layout>(
     } else {
         options(s, t, entry, remaining)?
     };
-    let prompt = Prompt::new(Purpose::Mana)
-        .cost(remaining.map_generic(beryl_kernel::UnsignedNumber::to_u8_saturating));
+    let prompt = Prompt::new(Purpose::Mana).cost(remaining.prompt_cost());
     Ok(Decision::options(
         c.player,
         DecisionKind::ManaPayment,
@@ -233,7 +233,7 @@ pub(super) fn perform_manual<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     mut c: Casting<L>,
-    remaining: ManaCost<L::Mana>,
+    remaining: PaymentCost<L>,
     option: Opt<L>,
 ) -> Result<(), Full> {
     if let Opt::Activate { slot, ability } = option
@@ -270,7 +270,7 @@ pub(super) fn options<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     entry: &StackEntry<L>,
-    remaining: ManaCost<L::Mana>,
+    remaining: PaymentCost<L>,
 ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
     let player = entry.controller();
     let paying = Paying::entry(s, t, entry);

@@ -2,10 +2,13 @@
 //!
 //! Implements: CR 609.4b
 
+use beryl_card::mana::{HybridCounts as _, SymbolCount};
 use beryl_kernel::Number as _;
+use beryl_kernel::UnsignedNumber as _;
+use beryl_kernel::layout::PaymentCost;
 
 use crate::bitboard::Bitboard;
-use crate::card::{Cost, Hybrid, ManaColor, ManaCost, Measure};
+use crate::card::{Cost, ManaColor, ManaCost, Measure};
 use crate::continuous::rule_change;
 use crate::decision::{OPTIONS, Opt};
 use crate::fixed::Full;
@@ -36,7 +39,7 @@ impl<L: Layout> ActivationPayment<L> {
     pub(super) fn of_entry(
         t: &GameTable,
         entry: &StackEntry<L>,
-        cost: ManaCost<L::Mana>,
+        cost: PaymentCost<L>,
     ) -> Option<Self> {
         let StackItem::Activated { of } = entry.item else {
             return None;
@@ -77,17 +80,25 @@ impl<L: Layout> ActivationPayment<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        cost: ManaCost<L::Mana>,
-    ) -> Result<ManaCost<L::Mana>, Full> {
+        cost: PaymentCost<L>,
+    ) -> Result<PaymentCost<L>, Full> {
         if !self.permits(s, t) {
             return Ok(cost);
         }
-        let colored = i64::from(cost.symbol_count() - u32::from(cost.symbols[5]));
-        let generic = L::Mana::try_from_i64(cost.generic.to_i64() + colored).ok_or(Full::here())?;
+        let colored = i64::try_from(cost.payment_symbols() - cost.symbols[5].to_u64())
+            .map_err(|_| Full::here())?;
+        let generic = cost
+            .generic
+            .to_i64()
+            .checked_add(colored)
+            .and_then(L::Mana::try_from_i64)
+            .ok_or_else(Full::here)?;
+        let mut symbols = [L::Mana::ZERO; 6];
+        symbols[5] = cost.symbols[5];
         Ok(ManaCost {
             generic,
-            symbols: [0, 0, 0, 0, 0, cost.symbols[5]],
-            hybrid: Hybrid::NONE,
+            symbols,
+            hybrid: Default::default(),
             x: cost.x,
         })
     }
@@ -99,7 +110,7 @@ impl<L: Layout> ActivationPayment<L> {
         s: &State<L>,
         t: &GameTable,
         sink: &mut Sink<L>,
-        cost: &mut ManaCost<L::Mana>,
+        cost: &mut PaymentCost<L>,
         greedy: bool,
     ) -> Result<Plans<L>, Full> {
         let printed = *cost;
@@ -119,8 +130,8 @@ impl<L: Layout> ActivationPayment<L> {
         s: &State<L>,
         t: &GameTable,
         sink: &mut Sink<L>,
-        cost: ManaCost<L::Mana>,
-        matched: ManaCost<L::Mana>,
+        cost: PaymentCost<L>,
+        matched: PaymentCost<L>,
         greedy: bool,
     ) -> Result<Plans<L>, Full> {
         let paying = Paying::NOTHING;
@@ -169,7 +180,7 @@ impl<L: Layout> ActivationPayment<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        cost: ManaCost<L::Mana>,
+        cost: PaymentCost<L>,
     ) -> Result<bool, Full> {
         if !self.source_available(s) {
             return Ok(false);
@@ -209,7 +220,7 @@ impl<L: Layout> ActivationPayment<L> {
         s: &State<L>,
         t: &GameTable,
         funds: &Funds<L>,
-        cost: ManaCost<L::Mana>,
+        cost: PaymentCost<L>,
     ) -> bool {
         let mut reserve = self.exclude;
         if self.needs_source {
@@ -236,8 +247,8 @@ impl<L: Layout> ActivationPayment<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        printed: ManaCost<L::Mana>,
-        remaining: ManaCost<L::Mana>,
+        printed: PaymentCost<L>,
+        remaining: PaymentCost<L>,
     ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
         let funding = remaining == printed;
         let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
@@ -266,7 +277,7 @@ impl<L: Layout> ActivationPayment<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        cost: ManaCost<L::Mana>,
+        cost: PaymentCost<L>,
         out: &mut L::Queue<Opt<L>, OPTIONS>,
     ) -> Result<(), Full> {
         let candidates =
@@ -305,9 +316,9 @@ impl<L: Layout> ActivationPayment<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        printed: ManaCost<L::Mana>,
-        remaining: ManaCost<L::Mana>,
-    ) -> Result<ManaCost<L::Mana>, Full> {
+        printed: PaymentCost<L>,
+        remaining: PaymentCost<L>,
+    ) -> Result<PaymentCost<L>, Full> {
         if printed == remaining {
             self.matching_cost(s, t, printed)
         } else {
@@ -321,8 +332,13 @@ pub(super) fn has_rule(t: &GameTable) -> bool {
     !t.rules_of(RuleKind::SpendAsAnyColor).is_empty()
 }
 
-pub(super) fn has_colored_symbols(cost: ManaCost<impl beryl_kernel::UnsignedNumber>) -> bool {
-    cost.color_bits() != 0
+pub(super) fn has_colored_symbols(
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber, impl SymbolCount>,
+) -> bool {
+    cost.hybrid.has_pairs()
+        || cost.symbols[..5]
+            .iter()
+            .any(|&n| n != <_ as SymbolCount>::NO_SYMBOLS)
 }
 
 /// Chosen objects are selected first, before mana sources can tap them for other costs.

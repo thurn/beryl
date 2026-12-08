@@ -162,7 +162,7 @@ pub(super) fn decision<L: Layout>(
     let entry = top(s);
     let cost = total_cost(s, t, entry, c)?;
     let prompt = Prompt::new(Purpose::PhyrexianCost)
-        .cost(cost.map_generic(beryl_kernel::UnsignedNumber::to_u8_saturating))
+        .cost(cost.prompt_cost())
         .most(u16::from(symbols(t, entry, c.free())));
     Ok(Decision::options(
         c.player,

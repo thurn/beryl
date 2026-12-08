@@ -16,12 +16,13 @@
 //! `max > 0`. A game whose cards have no replicate option never reaches any of this
 //! ([`Capability::Replicate`]).
 
-use beryl_kernel::Number as _;
+use beryl_card::mana::{HybridCounts as _, SymbolCount};
+use beryl_kernel::{Number as _, UnsignedNumber as _};
 
 use crate::card::{CastingOption, Face, ManaCost, Prompt, Purpose};
 use crate::decision::{Decision, DecisionKind, OPTIONS, Opt};
 use crate::fixed::Full;
-use crate::layout::{Layout, Queue};
+use crate::layout::{Large, Layout, Queue};
 use crate::state::{
     AbilityRef, CastStep, Casting, ObjectRef, StackEntry, StackItem, State, TriggeredAbility,
 };
@@ -40,7 +41,9 @@ pub(super) fn after_phyrexian<L: Layout>(
     entry: &StackEntry<L>,
 ) -> CastStep<L> {
     if t.can(Capability::Replicate) && cost_of(t, entry).is_some() {
-        CastStep::Replicate { most: 0 }
+        CastStep::Replicate {
+            most: L::Count::ZERO,
+        }
     } else {
         super::modal::first(s, t, entry)
     }
@@ -96,20 +99,32 @@ pub(super) fn record_paid<L: Layout>(s: &mut State<L>, t: &GameTable) {
 /// CR 702.56a).
 #[cold]
 #[inline(never)]
-pub(super) fn add_cost(face: &Face, mut cost: ManaCost<u64>, replicates: u8) -> ManaCost<u64> {
-    let Some(rep) = replicate_cost(face) else {
-        return cost;
+pub(super) fn add_cost<S: SymbolCount>(
+    face: &Face,
+    cost: ManaCost<u64>,
+    replicates: u64,
+) -> Result<ManaCost<u64, S>, Full> {
+    let mut cost = S::from_printed(cost);
+    let rep = replicate_cost(face).expect("a spell with a replicate cost");
+    let add = |base: u64, each: u8| {
+        u64::from(each)
+            .checked_mul(replicates)
+            .and_then(|scaled| base.checked_add(scaled))
+            .ok_or_else(Full::here)
     };
-    cost.generic = cost
-        .generic
-        .saturating_add(u64::from(rep.generic).saturating_mul(u64::from(replicates)));
-    for (sum, &each) in cost.symbols.iter_mut().zip(&rep.symbols) {
-        *sum = sum.saturating_add(each.saturating_mul(replicates));
+    cost.generic = add(cost.generic, rep.generic)?;
+    for (sum, each) in cost.symbols.iter_mut().zip(rep.symbols) {
+        *sum = S::try_from(add((*sum).into(), each)?).map_err(|_| Full::here())?;
     }
-    for _ in 0..replicates {
-        cost.hybrid = cost.hybrid.plus(rep.hybrid);
+    for (pair, _) in rep.hybrid.pairs() {
+        let index = beryl_card::Hybrid::pair(pair).expect("a hybrid pair");
+        let sum = add(cost.hybrid.count(index), rep.hybrid.count(index))?;
+        cost.hybrid = cost
+            .hybrid
+            .try_with_count(index, sum)
+            .ok_or_else(Full::here)?;
     }
-    cost
+    Ok(cost)
 }
 
 /// Settles [`CastStep::Replicate`] without asking when the player cannot afford even one
@@ -122,7 +137,7 @@ pub(super) fn settle<L: Layout>(
     c: &mut Casting<L>,
 ) -> Result<(), Full> {
     let max = max_replicates(s, t, c)?;
-    if max == 0 {
+    if max.is_zero() {
         c.step = super::modal::first(s, t, top(s));
     } else {
         c.step = CastStep::Replicate { most: max };
@@ -132,35 +147,58 @@ pub(super) fn settle<L: Layout>(
 
 /// The greatest number of times the player can pay the replicate cost on top of the spell's
 /// cost (see CR 702.56a).
-fn max_replicates<L: Layout>(s: &State<L>, t: &GameTable, c: &Casting<L>) -> Result<u8, Full> {
+fn max_replicates<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    c: &Casting<L>,
+) -> Result<L::Count, Full> {
     let entry = top(s);
-    let Some(rep) = cost_of(t, entry) else {
-        return Ok(0);
-    };
     let payability = Payability::of(s, t, entry);
-    let mut max = 0u8;
-    for k in 1..=u8::MAX {
-        // Stop before a colored symbol count would saturate in `ManaCost`.
-        if rep
-            .symbols
-            .iter()
-            .any(|&each| each.checked_mul(k).is_none())
-        {
-            break;
-        }
+    let option_limit = <L::Queue<Opt<L>, OPTIONS> as Queue<_>>::CAPACITY
+        .saturating_sub(1)
+        .min(usize::from(u16::MAX));
+    for count in 1..=option_limit as u64 + 1 {
         let chosen = Casting {
             step: CastStep::TargetCount,
-            replicates: k,
+            replicates: L::Count::try_from_u64(count).ok_or_else(Full::here)?,
             ..*c
         };
-        let cost = total_cost(s, t, entry, &chosen)?;
-        if payability.covers(s, t, &chosen, entry, cost)? {
-            max = k;
-        } else {
-            break;
+        let payable = match total_cost(s, t, entry, &chosen) {
+            Ok(cost) => payability.covers(s, t, &chosen, entry, cost)?,
+            Err(full) if size_of::<L::Count>() == 1 => {
+                if trial_pays_in_large(s, t, &chosen)? {
+                    return Err(full);
+                }
+                false
+            }
+            Err(full) => return Err(full),
+        };
+        if !payable {
+            return L::Count::try_from_u64(count - 1).ok_or_else(Full::here);
         }
     }
-    Ok(max)
+    // The next payment is affordable, but the decision cannot hold all the answers.
+    Err(Full::here())
+}
+
+/// Check a cost that exceeds Small's symbol widths before deciding whether to widen.
+/// The caster has chosen X and Phyrexian life, and has yet to pay for anything.
+#[cold]
+#[inline(never)]
+fn trial_pays_in_large<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    c: &Casting<L>,
+) -> Result<bool, Full> {
+    let wide = s.try_relayout::<Large>(t).map_err(|_| Full::here())?;
+    let chosen = Casting {
+        replicates: c.replicates.to_u64(),
+        phyrexian_life: c.phyrexian_life,
+        ..Casting::new(c.player, c.kind, CastStep::TargetCount)
+    };
+    let entry = top(&wide);
+    let cost = total_cost(&wide, t, entry, &chosen)?;
+    Payability::of(&wide, t, entry).covers(&wide, t, &chosen, entry, cost)
 }
 
 /// The question of [`CastStep::Replicate`]: how many times to pay the replicate cost, from 0
@@ -171,16 +209,17 @@ pub(super) fn decision<L: Layout>(
     t: &GameTable,
     entry: &StackEntry<L>,
     player: crate::ids::Seat,
-    max: u8,
+    max: L::Count,
 ) -> Result<Decision<L>, Full> {
     let rep = cost_of(t, entry).expect("a spell with a replicate cost");
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
+    let max = u16::try_from(max.to_u64()).map_err(|_| Full::here())?;
     for n in 0..=max {
-        out.push(Opt::Number(L::Count::from(n)))?;
+        out.push(Opt::Number(
+            L::Count::try_from_u64(u64::from(n)).ok_or_else(Full::here)?,
+        ))?;
     }
-    let prompt = Prompt::new(Purpose::Replicate)
-        .cost(rep)
-        .most(u16::from(max));
+    let prompt = Prompt::new(Purpose::Replicate).cost(rep).most(max);
     Ok(Decision::options(player, DecisionKind::Mode, out, prompt))
 }
 
@@ -205,11 +244,11 @@ pub(crate) fn cast_amount<L: Layout>(
     t: &GameTable,
     of: &AbilityRef<L, TriggeredAbility>,
     spell: ObjectRef<L>,
-    replicates: u8,
+    replicates: L::Count,
 ) -> Result<L::Count, Full> {
     if t.can(Capability::Replicate) && is_trigger(t, of) {
         Ok(if of.source == Some(spell) {
-            L::Count::from(replicates)
+            replicates
         } else {
             L::Count::ZERO
         })

@@ -13,6 +13,7 @@ use crate::layout::{Layout, Queue, Small, Table};
 use crate::replacement::{controls_at_least, few_other_lands};
 use crate::state::{AbilityMask as _, State, TurnStep};
 use crate::table::{Capability, GameTable, ManaFace};
+use beryl_card::mana::SymbolCount;
 
 use super::rich::Sequence;
 use super::solver::{Plan, PlanRef, Plans, each_plan};
@@ -710,7 +711,7 @@ pub(super) fn looking_ahead<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber, impl SymbolCount>,
     sources: &Sources<L>,
     kept: &mut Plans<L>,
     mut accepted: impl FnMut(PlanRef<'_, L>) -> bool,

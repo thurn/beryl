@@ -7,11 +7,13 @@
 
 use std::fmt;
 
-use crate::decision::{Candidates, Opt};
+use beryl_card::mana::{HybridCounts as _, SymbolCount};
+
+use crate::decision::{Candidates, OPTIONS, Opt};
 use crate::ids::{CardId, Seat, SlotId, SlotPlace};
-use crate::layout::{Item, Layout, Number, Queue, Table};
+use crate::layout::{Item, Layout, Number, Queue, Table, UnsignedNumber as _};
 use crate::object::{Derived, Object};
-use crate::pending::{CastStep, Pending, Resolving, hidden_pick_of};
+use crate::pending::{CastStep, Casting, Pending, Resolving, hidden_pick_of};
 use crate::player::Player;
 use crate::relayout::Relayout;
 use crate::stack::{SpentMana, StackEntry};
@@ -430,25 +432,7 @@ impl<L: Layout> State<L> {
                 }
                 Ok(())
             }
-            Pending::Casting(casting) => {
-                let remaining = match casting.step {
-                    CastStep::Manual { remaining } => Some(remaining),
-                    CastStep::Outlet { remaining, .. } => remaining,
-                    CastStep::X
-                    | CastStep::Phyrexian
-                    | CastStep::Replicate { .. }
-                    | CastStep::Modes(_)
-                    | CastStep::DivideDamage { .. }
-                    | CastStep::TargetCount
-                    | CastStep::Target { .. }
-                    | CastStep::Plan
-                    | CastStep::Objects(_) => None,
-                };
-                if let Some(cost) = remaining {
-                    fits_number::<M::Mana>("remaining mana cost", cost.generic.to_i64())?;
-                }
-                Ok(())
-            }
+            Pending::Casting(casting) => Self::fits_casting::<M>(casting),
             Pending::ManaType(choice) => {
                 fits_number::<M::Mana>("mana type remaining", choice.remaining.to_i64())?;
                 fits_number::<M::Mana>("mana type per choice", choice.per_choice.to_i64())?;
@@ -486,6 +470,48 @@ impl<L: Layout> State<L> {
                 fits_number::<M::Mana>("attack payment mana", remaining.generic.to_i64())
             }
         }
+    }
+
+    fn fits_casting<M: Layout>(casting: &Casting<L>) -> Result<(), Misfit> {
+        fits_number::<M::Count>("replicate payments", casting.replicates.to_i64())?;
+        let remaining = match casting.step {
+            CastStep::Manual { remaining } => Some(remaining),
+            CastStep::Outlet { remaining, .. } => remaining,
+            CastStep::Replicate { most } => {
+                fits_number::<M::Count>("maximum replicate payments", most.to_i64())?;
+                return room(
+                    "replicate options",
+                    most.to_usize().saturating_add(1),
+                    <M::Queue<Opt<M>, OPTIONS> as Queue<_>>::CAPACITY,
+                );
+            }
+            CastStep::X
+            | CastStep::Phyrexian
+            | CastStep::Modes(_)
+            | CastStep::DivideDamage { .. }
+            | CastStep::TargetCount
+            | CastStep::Target { .. }
+            | CastStep::Plan
+            | CastStep::Objects(_) => None,
+        };
+        if let Some(cost) = remaining {
+            fits_number::<M::Mana>("remaining mana cost", cost.generic.to_i64())?;
+            for symbol in cost.symbols {
+                fits_number::<M::Mana>("remaining mana symbols of one kind", symbol.to_i64())?;
+            }
+            let max = <M::Mana as SymbolCount>::Hybrid::MAX_PER_PAIR;
+            for (_, count) in cost.hybrid.pairs() {
+                if count > max {
+                    return Err(Misfit::ValueOutOfRange {
+                        quantity: "remaining hybrid mana cost",
+                        value: count.to_i64(),
+                        min: 0,
+                        max: max.to_i64(),
+                    });
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Whether every object of this game has a slot in `M`: a library and a graveyard hold

@@ -2,6 +2,7 @@
 //!
 //! Implements: none. Supports `pay::pay` and `pay::activate`: the manual choice of mana sources.
 
+use beryl_card::mana::SymbolCount;
 use beryl_kernel::Number as _;
 
 use crate::bitboard::Bitboard;
@@ -26,11 +27,11 @@ use super::{CLASSES, KINDS, Taps};
 ///
 /// Floating mana of a kind is one option, whether it is unrestricted or mana that remembers
 /// the payment accepts: [`manual_pay`] spends the unrestricted first.
-pub fn manual_options<L: Layout, N: beryl_kernel::UnsignedNumber>(
+pub fn manual_options<L: Layout, N: beryl_kernel::UnsignedNumber, S: SymbolCount>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    remaining: ManaCost<N>,
+    remaining: ManaCost<N, S>,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
 ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
@@ -44,22 +45,22 @@ pub fn manual_options<L: Layout, N: beryl_kernel::UnsignedNumber>(
 /// (`casting::outlets`).
 #[cold]
 #[inline(never)]
-pub(crate) fn manual_candidates<L: Layout, N: beryl_kernel::UnsignedNumber>(
+pub(crate) fn manual_candidates<L: Layout, N: beryl_kernel::UnsignedNumber, S: SymbolCount>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    remaining: ManaCost<N>,
+    remaining: ManaCost<N, S>,
     paying: Paying<L>,
 ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
     list(s, t, player, remaining, Bitboard::EMPTY, paying, false)
 }
 
 /// [`manual_options`], with the test that the rest stays payable if `filtered`.
-fn list<L: Layout, N: beryl_kernel::UnsignedNumber>(
+fn list<L: Layout, N: beryl_kernel::UnsignedNumber, S: SymbolCount>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    remaining: ManaCost<N>,
+    remaining: ManaCost<N, S>,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
     filtered: bool,
@@ -163,16 +164,16 @@ fn list<L: Layout, N: beryl_kernel::UnsignedNumber>(
 /// Performs a manual payment option, returning what remains to pay and the kind of the mana
 /// it paid with, or `None` when the option only added mana to the pool (such as activating a
 /// priced mana source or floating mana for its price).
-pub fn manual_pay<L: Layout, N: beryl_kernel::UnsignedNumber>(
+pub fn manual_pay<L: Layout, N: beryl_kernel::UnsignedNumber, S: SymbolCount>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    remaining: ManaCost<N>,
+    remaining: ManaCost<N, S>,
     option: Opt<L>,
     paying: Paying<L>,
-) -> Result<(ManaCost<N>, Option<ManaColor>), Full> {
-    manual_step::<L, N, true>(
+) -> Result<(ManaCost<N, S>, Option<ManaColor>), Full> {
+    manual_step::<L, N, S, true>(
         s,
         t,
         sink,
@@ -195,7 +196,7 @@ pub(super) fn manual_pay_price<L: Layout>(
     option: Opt<L>,
     exclude: Bitboard<L::Slot>,
 ) -> Result<ManaCost, Full> {
-    manual_step::<L, u8, true>(
+    manual_step::<L, u8, u8, true>(
         s,
         t,
         sink,
@@ -216,7 +217,7 @@ pub(crate) fn manual_float<L: Layout>(
     player: Seat,
     option: Opt<L>,
 ) -> Result<(), Full> {
-    manual_step::<L, u8, false>(
+    manual_step::<L, u8, u8, false>(
         s,
         t,
         sink,
@@ -230,16 +231,16 @@ pub(crate) fn manual_float<L: Layout>(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn manual_step<L: Layout, N: beryl_kernel::UnsignedNumber, const SPEND: bool>(
+fn manual_step<L: Layout, N: beryl_kernel::UnsignedNumber, S: SymbolCount, const SPEND: bool>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    mut remaining: ManaCost<N>,
+    mut remaining: ManaCost<N, S>,
     option: Opt<L>,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
-) -> Result<(ManaCost<N>, Option<ManaColor>), Full> {
+) -> Result<(ManaCost<N, S>, Option<ManaColor>), Full> {
     let made = s.player(player).remembered_mana().len();
     let rich = t.can_either(Capability::PricedMana, Capability::ManaChanges);
     let color = match option {

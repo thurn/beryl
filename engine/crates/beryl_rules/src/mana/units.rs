@@ -3,6 +3,7 @@
 //!
 //! Implements: CR 107.4a, CR 107.4e
 
+use beryl_card::mana::{HybridCounts as _, SymbolCount};
 use beryl_kernel::mana_memory::REMEMBERED_MANA;
 use beryl_kernel::{Number, Slot};
 
@@ -107,7 +108,7 @@ impl<N: Number> Units<N> {
     }
 
     /// Whether these units can pay `cost` (X already announced): [`pays`].
-    pub fn pays(&self, cost: ManaCost<impl UnsignedNumber>) -> bool {
+    pub fn pays(&self, cost: ManaCost<impl UnsignedNumber, impl SymbolCount>) -> bool {
         pays(cost, self.total(), |mask, need| {
             covers(self.nonempty(), mask, need)
         })
@@ -144,7 +145,7 @@ pub(super) struct Groups<N: Number> {
 
 impl<N: Number> Groups<N> {
     /// [`Units::pays`].
-    pub(super) fn pays(&self, cost: ManaCost<impl UnsignedNumber>) -> bool {
+    pub(super) fn pays(&self, cost: ManaCost<impl UnsignedNumber, impl SymbolCount>) -> bool {
         pays(cost, self.total, |mask, need| {
             let groups = self.kinds[..self.len]
                 .iter()
@@ -183,7 +184,11 @@ fn covers<N: Number>(groups: impl Iterator<Item = (u8, N)>, mask: u8, need: u64)
 /// several mana of one kind it chooses counts as several independent units, which colorless
 /// rocks are.
 #[inline]
-fn pays(cost: ManaCost<impl UnsignedNumber>, total: u64, cover: impl Fn(u8, u64) -> bool) -> bool {
+fn pays(
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
+    total: u64,
+    cover: impl Fn(u8, u64) -> bool,
+) -> bool {
     debug_assert_eq!(cost.x, 0, "X is announced before payment");
     if !cost.hybrid.is_empty() {
         return pays_hybrid(cost, total, cover);
@@ -204,18 +209,18 @@ fn pays(cost: ManaCost<impl UnsignedNumber>, total: u64, cover: impl Fn(u8, u64)
 
 /// The kinds `cost` has colored or colorless symbols of, a bit per kind.
 #[inline]
-pub(super) fn symbol_kinds(cost: ManaCost<impl UnsignedNumber>) -> u8 {
+pub(super) fn symbol_kinds(cost: ManaCost<impl UnsignedNumber, impl SymbolCount>) -> u8 {
     (0..KINDS)
-        .filter(|&k| cost.symbols[k] > 0)
+        .filter(|&k| Into::<u64>::into(cost.symbols[k]) != 0)
         .fold(0u8, |m, k| m | (1 << k))
 }
 
 /// How many colored and colorless symbols of `cost` are of the kinds in `mask`.
 #[inline]
-fn symbols_in(cost: ManaCost<impl UnsignedNumber>, mask: u8) -> u64 {
+fn symbols_in(cost: ManaCost<impl UnsignedNumber, impl SymbolCount>, mask: u8) -> u64 {
     (0..KINDS)
         .filter(|&k| mask & (1 << k) != 0)
-        .map(|k| u64::from(cost.symbols[k]))
+        .map(|k| cost.symbols[k].into())
         .sum()
 }
 
@@ -230,7 +235,7 @@ fn symbols_in(cost: ManaCost<impl UnsignedNumber>, mask: u8) -> u64 {
 #[cold]
 #[inline(never)]
 fn pays_hybrid(
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     total: u64,
     cover: impl Fn(u8, u64) -> bool,
 ) -> bool {
@@ -243,7 +248,7 @@ fn pays_hybrid(
         let need = symbols_in(cost, mask)
             + (cost.hybrid.pairs())
                 .filter(|&(pair, _)| pair & !mask == 0)
-                .map(|(_, n)| u64::from(n))
+                .map(|(_, n)| n)
                 .sum::<u64>();
         if !cover(mask, need) {
             return false;
@@ -288,7 +293,7 @@ pub(super) fn fixed_units<L: Layout, const MEMORY: bool>(
 
 #[inline]
 pub(super) fn exact_pays<L: Layout, const MEMORY: bool>(
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     sources: &Sources<L>,
     plan: &Plan<L>,
 ) -> bool {
@@ -312,14 +317,17 @@ pub(super) fn exact_pays<L: Layout, const MEMORY: bool>(
                         have = have.saturating_add(u64::from(n));
                     }
                 }
-                return have >= u64::from(cost.symbols[k]);
+                return have >= cost.symbols[k].into();
             }
             2 => {
                 let k1 = present.trailing_zeros() as usize;
                 let b1 = 1u8 << k1;
                 let b2 = present & !b1;
                 let k2 = b2.trailing_zeros() as usize;
-                let (need1, need2) = (u64::from(cost.symbols[k1]), u64::from(cost.symbols[k2]));
+                let (need1, need2) = (
+                    Into::<u64>::into(cost.symbols[k1]),
+                    Into::<u64>::into(cost.symbols[k2]),
+                );
                 let mut have1 = plan.spend[k1].to_u64();
                 let mut have2 = plan.spend[k2].to_u64();
                 let mut have_both = have1.saturating_add(have2);

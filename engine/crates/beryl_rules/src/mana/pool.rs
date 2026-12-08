@@ -2,12 +2,13 @@
 //!
 //! Implements: none. Checks whether the pool and available sources can cover a cost.
 
+use beryl_card::mana::{HybridCounts as _, SymbolCount};
 use std::cell::OnceCell;
 
 use beryl_kernel::{Number, UnsignedNumber};
 
 use crate::bitboard::Bitboard;
-use crate::card::{Hybrid, ManaCost};
+use crate::card::ManaCost;
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue, Small, Table};
@@ -106,11 +107,15 @@ impl<L: Layout> FreeSubstitutes<L> {
         }))
     }
 
-    pub(crate) fn pays(&self, cost: ManaCost<L::Mana>) -> bool {
+    pub(crate) fn pays(&self, cost: ManaCost<L::Mana, impl SymbolCount>) -> bool {
         self.0.pays(cost)
     }
 
-    pub(crate) fn pays_after_tapping(&self, cost: ManaCost<L::Mana>, kinds: u8) -> bool {
+    pub(crate) fn pays_after_tapping(
+        &self,
+        cost: ManaCost<L::Mana, impl SymbolCount>,
+        kinds: u8,
+    ) -> bool {
         let mut units = self.0;
         units.take(kinds, 1_u8.into());
         units.pays(cost)
@@ -216,7 +221,7 @@ impl<L: Layout> Funds<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        cost: ManaCost<impl UnsignedNumber>,
+        cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
         exclude: Bitboard<L::Slot>,
     ) -> bool {
         debug_assert_eq!(cost.x, 0, "X is announced before payment");
@@ -299,7 +304,7 @@ impl<L: Layout> Funds<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        cost: ManaCost<impl UnsignedNumber>,
+        cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
         exclude: Bitboard<L::Slot>,
         paying: Paying<L>,
     ) -> bool {
@@ -318,7 +323,7 @@ impl<L: Layout> Funds<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        cost: ManaCost<impl UnsignedNumber>,
+        cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
         exclude: Bitboard<L::Slot>,
         paying: Paying<L>,
     ) -> bool {
@@ -337,7 +342,7 @@ impl<L: Layout> Funds<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        cost: ManaCost<impl UnsignedNumber>,
+        cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
         slot: L::Slot,
         face: crate::card::FaceIx,
         cached: &CastingSources<L>,
@@ -380,7 +385,7 @@ impl<L: Layout> Funds<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        cost: ManaCost<impl UnsignedNumber>,
+        cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
         exclude: Bitboard<L::Slot>,
         paying: Paying<L>,
     ) -> bool {
@@ -401,7 +406,7 @@ impl<L: Layout> Funds<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        cost: ManaCost<impl UnsignedNumber>,
+        cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
         exclude: Bitboard<L::Slot>,
         paying: Paying<L>,
         restricted: &[remembered::Restricted<L>],
@@ -495,7 +500,7 @@ impl<L: Layout> Funds<L> {
         &self,
         s: &State<L>,
         t: &GameTable,
-        cost: ManaCost<impl UnsignedNumber>,
+        cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
         exclude: Bitboard<L::Slot>,
         paying: Paying<L>,
         objects: Bitboard<L::Slot>,
@@ -634,7 +639,7 @@ pub fn payable<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
 ) -> Result<bool, Full> {
@@ -646,7 +651,7 @@ pub(crate) fn payable_without_outlets<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
 ) -> Result<bool, Full> {
@@ -657,7 +662,7 @@ fn payable_counting<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
     outlets: Outlets,
@@ -703,9 +708,12 @@ pub(crate) fn life_symbols<L: Layout>(
 /// of the unit's own kind first is never worse, and a hybrid symbol before generic mana
 /// neither: generic mana takes any unit. Between two hybrid pairs that share the kind, it pays
 /// the first in [`crate::card::Hybrid::PAIRS`] order.
-pub(crate) fn pay_unit<N: UnsignedNumber>(remaining: &mut ManaCost<N>, kind: usize) {
-    if remaining.symbols[kind] > 0 {
-        remaining.symbols[kind] -= 1;
+pub(crate) fn pay_unit<N: UnsignedNumber, S: SymbolCount>(
+    remaining: &mut ManaCost<N, S>,
+    kind: usize,
+) {
+    if remaining.symbols[kind] != S::NO_SYMBOLS {
+        remaining.symbols[kind] -= S::from(1);
     } else if let Some(pair) = hybrid_pair(*remaining, kind) {
         remaining.hybrid = remaining.hybrid.without_one(pair);
     } else {
@@ -715,15 +723,21 @@ pub(crate) fn pay_unit<N: UnsignedNumber>(remaining: &mut ManaCost<N>, kind: usi
 }
 
 /// Whether a unit of `kind` can pay part of `remaining`.
-pub(crate) fn helps(remaining: ManaCost<impl UnsignedNumber>, kind: usize) -> bool {
-    remaining.symbols[kind] > 0
+pub(crate) fn helps<S: SymbolCount>(
+    remaining: ManaCost<impl UnsignedNumber, S>,
+    kind: usize,
+) -> bool {
+    remaining.symbols[kind] != S::NO_SYMBOLS
         || !remaining.generic.is_zero()
         || hybrid_pair(remaining, kind).is_some()
 }
 
 /// The first hybrid pair of `remaining` with a half of `kind` (see CR 107.4e).
 #[inline]
-fn hybrid_pair(remaining: ManaCost<impl UnsignedNumber>, kind: usize) -> Option<u8> {
+fn hybrid_pair(
+    remaining: ManaCost<impl UnsignedNumber, impl SymbolCount>,
+    kind: usize,
+) -> Option<u8> {
     if remaining.hybrid.is_empty() {
         None
     } else {
@@ -734,7 +748,7 @@ fn hybrid_pair(remaining: ManaCost<impl UnsignedNumber>, kind: usize) -> Option<
 /// [`hybrid_pair`] of a cost with hybrid symbols, out of line.
 #[cold]
 #[inline(never)]
-fn first_pair_with(hybrid: Hybrid, kind: usize) -> Option<u8> {
+fn first_pair_with(hybrid: impl beryl_card::mana::HybridCounts, kind: usize) -> Option<u8> {
     hybrid
         .pairs()
         .map(|(pair, _)| pair)

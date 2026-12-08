@@ -8,7 +8,7 @@
 
 use crate::bitboard::Bitboard;
 use crate::card::{
-    Castings, Chosen, CostAction, CostPart, Face, FaceIx, Keywords, ManaCost, Measure, Objects,
+    Castings, Chosen, CostAction, CostPart, Face, FaceIx, Keywords, Measure, Objects,
 };
 use crate::filter::Filter;
 use crate::fixed::Full;
@@ -21,6 +21,7 @@ use crate::replacement::event::Sink;
 use crate::state::{Casting, StackEntry, StackItem, State, Zone};
 use crate::table::{Capability, GameTable};
 use beryl_card::Node;
+use beryl_kernel::layout::PaymentCost;
 use beryl_kernel::memos::LinkKind;
 
 use super::convoke;
@@ -73,7 +74,7 @@ pub(super) fn delve_pays<L: Layout>(
     slot: L::Slot,
     face: FaceIx,
     costs: Castings,
-    cost: ManaCost<L::Mana>,
+    cost: PaymentCost<L>,
 ) -> bool {
     let cards = delve_candidates(s, t, player, slot);
     let face_ref = s.copiable(slot).turned(t, face).face(t);
@@ -95,10 +96,7 @@ pub(super) fn delve_pays<L: Layout>(
 }
 
 /// The rest of a locked-in cost after exiling up to `cards` for delve (CR 702.66a).
-pub(super) fn after_delving<L: Layout>(
-    mut cost: ManaCost<L::Mana>,
-    cards: u8,
-) -> ManaCost<L::Mana> {
+pub(super) fn after_delving<L: Layout>(mut cost: PaymentCost<L>, cards: u8) -> PaymentCost<L> {
     cost.generic -= cost.generic.min(L::Mana::from(cards));
     cost
 }
@@ -114,7 +112,7 @@ pub(super) fn pays_without_mana<L: Layout>(
     slot: L::Slot,
     face: &Face,
     costs: Castings,
-    mut cost: ManaCost<L::Mana>,
+    mut cost: PaymentCost<L>,
 ) -> bool {
     if cost.is_zero() {
         return true;
@@ -134,7 +132,7 @@ pub(super) fn entry_pays<L: Layout>(
     c: &Casting<L>,
     entry: &StackEntry<L>,
     face_ref: &Face,
-    cost: ManaCost<L::Mana>,
+    cost: PaymentCost<L>,
 ) -> Result<bool, Full> {
     let StackItem::Spell {
         object,
@@ -177,7 +175,7 @@ pub(super) fn after_delve_pays<L: Layout>(
     t: &GameTable,
     entry: &StackEntry<L>,
     funds: Option<&Funds<L>>,
-    cost: ManaCost<L::Mana>,
+    cost: PaymentCost<L>,
 ) -> bool {
     if cost.is_zero() {
         return true;

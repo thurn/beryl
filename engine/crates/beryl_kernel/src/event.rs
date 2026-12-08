@@ -234,7 +234,7 @@ pub enum Event<L: Layout = Small> {
         x: L::Count,
         costs: Castings,
         flashback: bool,
-        replicates: u8,
+        replicates: L::Count,
     },
     /// An ability was put on the stack, for the UI's log: an activated one as it becomes activated,
     /// its costs paid (see [CR 602.2b]: "The remainder of the process for activating an ability is

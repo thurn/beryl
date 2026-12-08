@@ -231,7 +231,9 @@ fn activation_mana_payable<L: Layout, const TARGETS: bool>(
                 s,
                 t,
                 funds,
-                cost.map_generic(L::Mana::from),
+                cost.map_generic(L::Mana::from)
+                    .try_map_symbols()
+                    .expect("printed symbols fit"),
                 most,
                 objects,
                 spent,
@@ -242,7 +244,14 @@ fn activation_mana_payable<L: Layout, const TARGETS: bool>(
                 None => funds.pays_for(s, t, cost, spent, paying),
             })
         } else if let Some(payment) = payment {
-            payment.payable_with_funds(s, t, funds, cost.map_generic(L::Mana::from))
+            payment.payable_with_funds(
+                s,
+                t,
+                funds,
+                cost.map_generic(L::Mana::from)
+                    .try_map_symbols()
+                    .expect("printed symbols fit"),
+            )
         } else {
             funds.pays_for(s, t, cost, spent, paying)
         }

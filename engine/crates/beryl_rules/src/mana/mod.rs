@@ -40,6 +40,7 @@ use crate::card::ManaColor;
 use crate::layout::Layout;
 #[cfg(doc)]
 use crate::layout::Small;
+use beryl_card::mana::SymbolCount;
 
 pub use add::add;
 pub(crate) use add::{
@@ -84,7 +85,7 @@ pub use units::Units;
 /// part by what is left.
 pub(crate) fn amounts_pay(
     amounts: [impl beryl_kernel::UnsignedNumber; KINDS],
-    cost: crate::card::ManaCost<impl beryl_kernel::UnsignedNumber>,
+    cost: crate::card::ManaCost<impl beryl_kernel::UnsignedNumber, impl SymbolCount>,
 ) -> bool {
     let mut units = units::Units::<i64>::NONE;
     for (k, &n) in amounts.iter().enumerate() {

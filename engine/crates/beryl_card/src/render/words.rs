@@ -4,6 +4,7 @@
 use crate::characteristics::{Colors, Keywords, Supertypes, Types};
 use crate::continuous::{Protection, SourceClass};
 use crate::ids::{TurnStep, Zone};
+use crate::mana::{HybridCounts as _, SymbolCount};
 use crate::mana::{ManaColor, ManaCost, ManaSet};
 use crate::words::Words;
 
@@ -144,7 +145,7 @@ pub(super) fn sentence(text: &str) -> String {
 /// before the other colored symbols, as most printed costs that have both write them
 /// ("{2}{W/B}{U}"). The Phyrexian symbols, such as {B/P} (see CR 107.4f), come after the
 /// ordinary symbols of their color ("{2}{U}{U/P}").
-pub fn mana_text(cost: ManaCost<impl Into<u64>>) -> String {
+pub fn mana_text(cost: ManaCost<impl Into<u64>, impl SymbolCount>) -> String {
     mana_text_in_order(cost.map_generic(Into::into), ManaColor::ALL)
 }
 
@@ -170,23 +171,27 @@ pub fn mana_text_in_pair_order(cost: ManaCost) -> String {
     mana_text_in_order(cost.map_generic(u64::from), order)
 }
 
-fn mana_text_in_order(cost: ManaCost<u64>, colors: [ManaColor; 6]) -> String {
+fn mana_text_in_order<S: SymbolCount>(cost: ManaCost<u64, S>, colors: [ManaColor; 6]) -> String {
     let mut text = "{X}".repeat(usize::from(cost.x));
-    if cost.generic > 0 || (cost.x == 0 && cost.symbols == [0; 6] && cost.hybrid.is_empty()) {
+    if cost.generic > 0
+        || (cost.x == 0 && cost.symbols == [S::NO_SYMBOLS; 6] && cost.hybrid.is_empty())
+    {
         text.push('{');
         text.push_str(&cost.generic.to_string());
         text.push('}');
     }
     for (colors, count) in cost.hybrid.pairs() {
-        text.push_str(&hybrid_symbol(colors).repeat(usize::from(count)));
+        text.push_str(
+            &hybrid_symbol(colors).repeat(usize::try_from(count).expect("symbol count fits usize")),
+        );
     }
     let phyrexian = cost.phyrexian_color();
     for color in colors {
-        let mut n = cost.symbols[color.index()];
+        let mut n = cost.symbols[color.index()].into();
         if phyrexian == Some(color.index()) {
-            n -= cost.phyrexian();
+            n -= u64::from(cost.phyrexian());
         }
-        text.push_str(&symbol(color).repeat(usize::from(n)));
+        text.push_str(&symbol(color).repeat(usize::try_from(n).expect("symbol count fits usize")));
         if phyrexian == Some(color.index()) {
             let letter = &symbol(color)[1..2];
             text.push_str(&format!("{{{letter}/P}}").repeat(usize::from(cost.phyrexian())));

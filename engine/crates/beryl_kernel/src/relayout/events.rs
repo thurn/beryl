@@ -265,7 +265,7 @@ impl<L: Layout> Relayout for Event<L> {
                 costs: *costs,
                 flashback: *flashback,
                 from: *from,
-                replicates: *replicates,
+                replicates: number(*replicates),
             },
             Event::Ability { entry } => Event::Ability {
                 entry: entry.relayout(),

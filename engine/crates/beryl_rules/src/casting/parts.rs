@@ -9,9 +9,7 @@
 //! here (`beryl_kernel`'s `payable`), so every other arm is unreachable.
 
 use crate::bitboard::Bitboard;
-use crate::card::{
-    Castings, Chosen, CostAction, CostPart, Face, ManaCost, Measure, Prompt, Purpose,
-};
+use crate::card::{Castings, Chosen, CostAction, CostPart, Face, Measure, Prompt, Purpose};
 use crate::decision::{Candidates, Decision, DecisionKind, OPTIONS, Opt};
 use crate::engine::{collapse, collapse_in_order};
 use crate::fixed::Full;
@@ -27,6 +25,7 @@ use crate::state::{
 };
 use crate::table::{Capability, GameTable};
 use crate::zones::counters;
+use beryl_kernel::layout::PaymentCost;
 
 use super::activation_payment::{self, ActivationPayment};
 use super::convoke;
@@ -206,7 +205,7 @@ pub(super) fn payable_with_substitutes<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     funds: &Funds<L>,
-    cost: ManaCost<L::Mana>,
+    cost: PaymentCost<L>,
     most: u8,
     objects: Bitboard<L::Slot>,
     exclude: Bitboard<L::Slot>,
@@ -222,12 +221,12 @@ pub(super) fn after_free_substitutes<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     funds: &Funds<L>,
-    mut cost: ManaCost<L::Mana>,
+    mut cost: PaymentCost<L>,
     most: u8,
     objects: Bitboard<L::Slot>,
     exclude: Bitboard<L::Slot>,
     paying: mana::Paying<L>,
-) -> Result<ManaCost<L::Mana>, Full> {
+) -> Result<PaymentCost<L>, Full> {
     let sources = funds.sources_for(s, t, paying)?;
     let free = objects & !exclude & !sources;
     // None of these objects is a mana source. Only how many pay generic mana matters.
@@ -501,10 +500,7 @@ pub(super) fn decision<L: Layout>(
         Measure::ForGeneric(_) | Measure::ForMana => (
             DecisionKind::ManaPayment,
             Candidates::Options(substitute_options(s, t, c)?),
-            prompt.cost(
-                total_cost(s, t, entry, c)?
-                    .map_generic(beryl_kernel::UnsignedNumber::to_u8_saturating),
-            ),
+            prompt.cost(total_cost(s, t, entry, c)?.prompt_cost()),
         ),
         // The total the part asks for, and what of it is still to pay.
         Measure::TotalPower(n) => (

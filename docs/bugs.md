@@ -6,6 +6,12 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **Replicate could offer payments the caster could not afford or omit payments
+  they could afford.** The original mana cost and the replicate costs saturated
+  when they shared a colored or hybrid symbol, and the cast stored its payment
+  count in a byte. A rules test checks the offers, remaining mana and resolved
+  copies around 255 and 256 payments, including a hybrid cost.
+
 - **A spell on the stack lost its paid Replicate option.** The cast kept the
   count for the trigger but left the paid option out of the spell's stack entry.
   Casting records the option after payment, and cast triggers have space for the

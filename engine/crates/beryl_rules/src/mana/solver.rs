@@ -6,6 +6,7 @@ mod choice;
 mod costly;
 mod floating;
 
+use beryl_card::mana::SymbolCount;
 use beryl_kernel::{Number as _, UnsignedNumber};
 
 use std::cell::Cell;
@@ -35,7 +36,7 @@ use floating::floats_for_nothing;
 /// greedy order: the most floating mana first, then the least flexible sources. `f`
 /// returns false to stop.
 pub(super) fn each_plan<L: Layout>(
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     pool: [L::Mana; KINDS],
     sources: &Sources<L>,
     f: &mut dyn FnMut(&Plan<L>) -> bool,
@@ -47,7 +48,7 @@ pub(super) fn each_plan<L: Layout>(
 }
 
 pub(super) fn each_plan_plain<L: Layout>(
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     pool: [L::Mana; KINDS],
     sources: &Sources<L>,
     f: &mut dyn FnMut(&Plan<L>) -> bool,
@@ -82,7 +83,7 @@ pub(super) fn each_plan_plain<L: Layout>(
 /// remembers ([`Sources::has_memory`]), so that a search of any other payment reads none of it.
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 fn walk<L: Layout, const MEMORY: bool>(
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     total: u64,
     pool: [L::Mana; KINDS],
     sources: &Sources<L>,
@@ -230,7 +231,7 @@ pub(super) fn spent_by_class<L: Layout>(
     sources: &Sources<L>,
     plan: &Plan<L>,
     need: u32,
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     fixed: Supply<L>,
 ) -> (L::Table<u32, CLASSES>, bool) {
     let classes = sources.classes();
@@ -315,7 +316,7 @@ fn spread_all<L: Layout>(
 fn pays_with<L: Layout>(
     classes: &[Class<L>],
     spent: &L::Table<u32, CLASSES>,
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     fixed: Supply<L>,
 ) -> bool {
     let mut units = fixed;
@@ -333,7 +334,7 @@ type Completion<L> = ([<L as Layout>::Mana; KINDS], bool);
 /// Checks a plan's tap counts and floating spend: the mana it leaves floating when they pay
 /// `cost` exactly, and whether the plan tapped any source making several mana.
 fn complete<L: Layout, const MEMORY: bool>(
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     total: u64,
     pool: [L::Mana; KINDS],
     sources: &Sources<L>,
@@ -400,7 +401,7 @@ fn complete<L: Layout, const MEMORY: bool>(
 #[allow(clippy::inline_always)]
 #[inline(always)]
 fn wasteful<L: Layout, const MEMORY: bool>(
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     total: u64,
     pool: [L::Mana; KINDS],
     sources: &Sources<L>,
@@ -482,7 +483,7 @@ fn offer<L: Layout, const MEMORY: bool, const COLORS: bool>(
 #[cold]
 #[inline(never)]
 fn offer_colors<L: Layout>(
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     pool: [L::Mana; KINDS],
     sources: &Sources<L>,
     out: &mut RankedPlans<L>,
@@ -530,7 +531,7 @@ pub fn plans<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     exclude: Bitboard<L::Slot>,
     greedy: bool,
     paying: Paying<L>,
@@ -550,7 +551,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     exclude: Bitboard<L::Slot>,
     greedy: bool,
     paying: Paying<L>,

@@ -6,7 +6,7 @@
 //!
 //! [CR 702.56a]: https://yawgatog.com/resources/magic-rules/#R70256a
 
-use beryl_card::effect::build::{counter, deal_damage_to_any_target, draw, target, you};
+use beryl_card::effect::build::{counter, deal_damage_to_any_target, draw, gain_life, target, you};
 use beryl_card::{CastingOption, Colors, ManaCost, TargetKind, TargetSpec, Trigger, mana};
 
 use super::cast::{Game, ISLAND, cast};
@@ -140,8 +140,46 @@ static CONSTRUCT: CardDef = CardDef {
     }],
 };
 
+static RED_REPLICATE: CardDef = beryl_card::card(
+    "Test Red Replicate",
+    &[Face {
+        cost: mana("{R}"),
+        types: Types::INSTANT,
+        casting: &[CastingOption::Replicate(mana("{R}"))],
+        abilities: &[
+            Ability::replicate(),
+            Ability::spell().effect(&gain_life(you(), 1)),
+        ],
+        ..Face::EMPTY
+    }],
+);
+
+static HYBRID_REPLICATE: CardDef = beryl_card::card(
+    "Test Hybrid Replicate",
+    &[Face {
+        cost: mana("{R/G}"),
+        types: Types::INSTANT,
+        casting: &[CastingOption::Replicate(mana("{R/G}"))],
+        abilities: &[
+            Ability::replicate(),
+            Ability::spell().effect(&gain_life(you(), 1)),
+        ],
+        ..Face::EMPTY
+    }],
+);
+
 static CARDS: CardTable = CardTable::new(&[
-    &ISLAND, &MOUNTAIN, &FOREST, &COUNTER, &PING, &CONSIGN, &ELF, &RELIC, &CONSTRUCT,
+    &ISLAND,
+    &MOUNTAIN,
+    &FOREST,
+    &COUNTER,
+    &PING,
+    &CONSIGN,
+    &ELF,
+    &RELIC,
+    &CONSTRUCT,
+    &RED_REPLICATE,
+    &HYBRID_REPLICATE,
 ]);
 
 const DECK: &Decklist = &[
@@ -154,6 +192,8 @@ const DECK: &Decklist = &[
     (2, "Test Etb Elf"),
     (2, "Test Relic"),
     (2, "Test Construct"),
+    (1, RED_REPLICATE.name),
+    (1, HYBRID_REPLICATE.name),
 ];
 
 fn offered_numbers(d: &Decision) -> Vec<u8> {
@@ -286,6 +326,83 @@ fn replicate_trigger_copies_countered_original_spell() {
     // Advance past resolution of both copies: 2 damage to opponent.
     let _ = g.decide();
     assert_eq!(g.s.player(g.them).life(), 18);
+}
+
+#[test]
+fn an_unaffordable_hybrid_replicate_keeps_the_small_game() {
+    let mut g = Game::with(&CARDS, DECK, Profile::EXACT);
+    let spell = g.give(g.me, HYBRID_REPLICATE.name, Zone::Hand);
+    let _ = g.s.add_mana(g.me, None, ManaColor::Red, 7).unwrap();
+    g.pick(cast(spell));
+    assert_eq!(offered_numbers(&g.decide()), (0..=6).collect::<Vec<_>>());
+}
+
+#[test]
+fn large_replicate_pays_for_the_original_and_every_copy() {
+    for (spell, red, green, most, chosen) in [
+        (&RED_REPLICATE, 255, 0, 254, 254),
+        (&RED_REPLICATE, 256, 0, 255, 255),
+        (&RED_REPLICATE, 257, 0, 256, 255),
+        (&RED_REPLICATE, 257, 0, 256, 256),
+        (&HYBRID_REPLICATE, 128, 129, 256, 256),
+    ] {
+        use crate::facade::{Replay, Scratch, Step, apply, next};
+
+        let mut g = Game::with(&CARDS, DECK, Profile::EXACT);
+        g.give(g.me, spell.name, Zone::Hand);
+        let mut state = g.s.widen();
+        for (color, amount) in [(ManaColor::Red, red), (ManaColor::Green, green)] {
+            if amount != 0 {
+                let _ = state.add_mana(g.me, None, color, amount).unwrap();
+            }
+        }
+        let mut scratch = Scratch::new();
+        let Step::Decide(d) = next(&mut state, &g.t, &mut scratch, &mut Replay) else {
+            panic!("expected priority with {spell:?} in hand");
+        };
+        let cast = d
+            .candidates
+            .options()
+            .position(|opt| matches!(opt, Opt::Cast { .. }))
+            .unwrap();
+        apply(
+            &mut state,
+            &g.t,
+            &mut scratch,
+            &mut Replay,
+            Choice(cast as u16),
+        );
+
+        let Step::Decide(d) = next(&mut state, &g.t, &mut scratch, &mut Replay) else {
+            panic!("expected a replicate decision");
+        };
+        assert_eq!(
+            (d.kind, d.prompt.purpose),
+            (DecisionKind::Mode, Purpose::Replicate)
+        );
+        assert_eq!(
+            d.candidates.options().collect::<Vec<_>>(),
+            (0..=most).map(Opt::Number).collect::<Vec<_>>(),
+        );
+        if red == 255 {
+            assert!(matches!(
+                state.try_relayout::<beryl_kernel::Small>(&g.t),
+                Err(beryl_kernel::Misfit::ListTooLong {
+                    list: "replicate options",
+                    ..
+                })
+            ));
+        }
+        apply(&mut state, &g.t, &mut scratch, &mut Replay, Choice(chosen));
+        let mana = state.player(g.me).mana();
+        assert_eq!(
+            mana[ManaColor::Red] + mana[ManaColor::Green],
+            red + green - u64::from(chosen) - 1
+        );
+
+        let _ = next(&mut state, &g.t, &mut scratch, &mut Replay);
+        assert_eq!(state.player(g.me).life(), 20 + i64::from(chosen) + 1);
+    }
 }
 
 #[test]

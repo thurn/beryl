@@ -37,6 +37,7 @@ use std::hint::black_box;
 
 use beryl_cards::CARDS;
 use beryl_cards::decks::WU_CONTROL;
+use beryl_engine::Number as _;
 use beryl_engine::card::{
     Ability, AbilityIx, AbilityKind, Behavior, CardDef, CastingOption, Effect, Face, Keywords,
     ObjectAbility,
@@ -378,7 +379,7 @@ pub fn control<L: Layout>(
     // A spell whose replicate choice or payment is already in progress has a casting
     // step its stand-in cannot reach. Its control cannot continue from that state.
     if let Pending::Casting(casting) = s.pending()
-        && (matches!(casting.step, CastStep::Replicate { .. }) || casting.replicates > 0)
+        && (matches!(casting.step, CastStep::Replicate { .. }) || !casting.replicates.is_zero())
         && !tc.can(beryl_engine::table::Capability::Replicate)
     {
         return None;

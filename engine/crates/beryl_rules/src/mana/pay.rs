@@ -2,11 +2,12 @@
 //!
 //! Implements: CR 605.3
 
+use beryl_card::mana::{HybridCounts as _, SymbolCount};
 use beryl_kernel::{Number as _, UnsignedNumber};
 
 use crate::bitboard::Bitboard;
 use crate::card::{
-    AbilityIx, CostAction, Hybrid, INTRINSIC_MANA, ManaColor, ManaCost, ObjectAbility, Types,
+    AbilityIx, CostAction, INTRINSIC_MANA, ManaColor, ManaCost, ObjectAbility, Types,
 };
 use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
@@ -43,7 +44,7 @@ pub fn pay<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     exclude: Bitboard<L::Slot>,
     plan: PlanRef<'_, L>,
     paying: Paying<L>,
@@ -60,7 +61,7 @@ pub(crate) fn pay_from_sources<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     sources: &Sources<L>,
     plan: PlanRef<'_, L>,
     paying: Paying<L>,
@@ -104,7 +105,7 @@ fn pay_whole<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     sources: &Sources<L>,
     plan: PlanRef<'_, L>,
     paying: Paying<L>,
@@ -129,7 +130,7 @@ fn pay_with_memory<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     plan: &Plan<L>,
     paying: Paying<L>,
     sources: &Sources<L>,
@@ -147,7 +148,7 @@ fn pay_units<L: Layout, const MEMORY: bool>(
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     plan: &Plan<L>,
     paying: Paying<L>,
     sources: &Sources<L>,
@@ -230,7 +231,7 @@ fn spend_restricted<L: Layout>(
 #[inline(always)]
 fn units_of<L: Layout, const MEMORY: bool>(
     sources: &Sources<L>,
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     plan: &Plan<L>,
     units: &mut L::Queue<Unit<L::Slot, L::Mana>, 64>,
     mut members: impl FnMut(&Class<L>, u8) -> Result<L::Queue<L::Slot, 64>, Full>,
@@ -305,7 +306,7 @@ fn units_of<L: Layout, const MEMORY: bool>(
 #[inline(never)]
 pub(super) fn color_choices<L: Layout>(
     sources: &Sources<L>,
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     plan: &Plan<L>,
 ) -> Result<u32, Full> {
     let anywhere = |_: &Class<L>, n: u8| {
@@ -331,7 +332,7 @@ pub(super) fn color_choices<L: Layout>(
 #[cold]
 #[inline(never)]
 fn assign_colors<L: Layout>(
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     units: &[Unit<L::Slot, L::Mana>],
     colors: u8,
     kinds: &mut L::Queue<Option<usize>, 64>,
@@ -435,14 +436,14 @@ fn augment<S: SlotId, N>(
 /// few symbols a cost has. `MEMORY` names [`pay_with_memory`]'s copy apart from
 /// [`pay_whole`]'s, so that each is inlined into its one caller.
 fn assign<L: Layout, const MEMORY: bool>(
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     units: &[Unit<L::Slot, L::Mana>],
     kinds: &mut L::Queue<Option<usize>, 64>,
 ) -> Result<(), Full> {
     // Each symbol as the kinds that may pay it.
     let mut symbols: L::Queue<u8, 64> = Default::default();
     for (k, &n) in cost.symbols.iter().enumerate() {
-        for _ in 0..n {
+        for _ in 0..n.into() {
             symbols.push(1 << k)?;
         }
     }
@@ -510,7 +511,10 @@ pub(super) fn assign_fixed(
 /// halves. Out of line: a cost with none reads only that it has none.
 #[cold]
 #[inline(never)]
-fn push_hybrid<L: Layout>(hybrid: Hybrid, symbols: &mut L::Queue<u8, 64>) -> Result<(), Full> {
+fn push_hybrid<L: Layout>(
+    hybrid: impl beryl_card::mana::HybridCounts,
+    symbols: &mut L::Queue<u8, 64>,
+) -> Result<(), Full> {
     for (pair, n) in hybrid.pairs() {
         for _ in 0..n {
             symbols.push(pair)?;

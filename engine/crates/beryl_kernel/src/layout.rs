@@ -186,7 +186,7 @@ pub trait Layout: Copy + Debug + Default + Eq + Hash + Send + Sync + 'static {
     /// [`Large`]).
     type Count: UnsignedNumber;
     /// Unspent mana of one kind in a player's mana pool (`u8` in [`Small`], `u64` in [`Large`]).
-    type Mana: UnsignedNumber;
+    type Mana: UnsignedNumber + beryl_card::mana::SymbolCount;
     /// Scratch counts of mana across the pool and all available sources, by payment kind.
     type ManaSupply: Number + From<u16> + From<u8>;
     /// A player's life total (`i16` in [`Small`], `i64` in [`Large`]).
@@ -684,3 +684,6 @@ impl<T: Item> Table<T> for PerSlot<T> {
         &mut self.0
     }
 }
+
+/// An effective casting cost with symbol counts sized for the game layout.
+pub type PaymentCost<L> = beryl_card::ManaCost<<L as Layout>::Mana, <L as Layout>::Mana>;

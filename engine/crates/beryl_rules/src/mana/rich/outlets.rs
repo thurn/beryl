@@ -17,6 +17,7 @@
 //!
 //! [CR 605.3a]: https://yawgatog.com/resources/magic-rules/#R6053a
 
+use beryl_card::mana::SymbolCount;
 use std::collections::BTreeSet;
 
 use crate::bitboard::Bitboard;
@@ -118,7 +119,7 @@ pub(in crate::mana) fn pays_through_outlets<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber, impl SymbolCount>,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
 ) -> Result<bool, Full> {
@@ -134,7 +135,10 @@ pub(in crate::mana) fn pays_through_outlets<L: Layout>(
         s,
         t,
         player,
-        cost: cost.map_generic(beryl_kernel::UnsignedNumber::to_u32_saturating),
+        cost: cost
+            .map_generic(beryl_kernel::UnsignedNumber::to_u64)
+            .try_map_symbols()
+            .expect("wide symbols fit"),
         exclude,
         paying,
         sources: Sources::of(s, t, player, exclude, paying)?,
@@ -175,7 +179,7 @@ struct Search<'a, L: Layout> {
     s: &'a State<L>,
     t: &'a GameTable,
     player: Seat,
-    cost: ManaCost<u32>,
+    cost: ManaCost<u64, u64>,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
     /// The sources with nothing used, for what a permanent makes when it is tapped for its

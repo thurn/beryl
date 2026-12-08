@@ -606,7 +606,7 @@ fn fires<L: Layout>(
                     L::Count::ZERO
                 };
                 let info = info(Some(spell), controller, amount);
-                Some(if replicates > 0 && of.source == Some(spell) {
+                Some(if !replicates.is_zero() && of.source == Some(spell) {
                     info.with_replicate_paid()
                 } else {
                     info

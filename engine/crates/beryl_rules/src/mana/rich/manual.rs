@@ -2,6 +2,7 @@
 //!
 //! Implements: none. Supports `mana::manual::manual_options` and `manual_pay` in rich mana games.
 
+use beryl_card::mana::SymbolCount;
 use beryl_kernel::Number as _;
 
 use crate::bitboard::Bitboard;
@@ -26,8 +27,12 @@ use super::{
 /// `filtered`, that leave `remaining` payable afterwards.
 #[cold]
 #[inline(never)]
-pub(in crate::mana) fn manual_extra_options<L: Layout, N: beryl_kernel::UnsignedNumber>(
-    remaining: ManaCost<N>,
+pub(in crate::mana) fn manual_extra_options<
+    L: Layout,
+    N: beryl_kernel::UnsignedNumber,
+    S: SymbolCount,
+>(
+    remaining: ManaCost<N, S>,
     pool: [L::Mana; KINDS],
     sources: &Sources<L>,
     filtered: bool,
@@ -91,11 +96,15 @@ pub(in crate::mana) fn manual_extra_options<L: Layout, N: beryl_kernel::Unsigned
 /// of `remaining` payable.
 #[cold]
 #[inline(never)]
-pub(in crate::mana) fn manual_can_spend_after<L: Layout, N: beryl_kernel::UnsignedNumber>(
+pub(in crate::mana) fn manual_can_spend_after<
+    L: Layout,
+    N: beryl_kernel::UnsignedNumber,
+    S: SymbolCount,
+>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    remaining: ManaCost<N>,
+    remaining: ManaCost<N, S>,
     color: ManaColor,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
@@ -120,17 +129,21 @@ pub(in crate::mana) fn manual_can_spend_after<L: Layout, N: beryl_kernel::Unsign
 #[cold]
 #[inline(never)]
 #[allow(clippy::too_many_arguments)]
-pub(in crate::mana) fn manual_pay_extra<L: Layout, N: beryl_kernel::UnsignedNumber>(
+pub(in crate::mana) fn manual_pay_extra<
+    L: Layout,
+    N: beryl_kernel::UnsignedNumber,
+    S: SymbolCount,
+>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
     player: Seat,
-    remaining: ManaCost<N>,
+    remaining: ManaCost<N, S>,
     slot: L::Slot,
     ability: ObjectAbility,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
-) -> Result<(ManaCost<N>, Option<ManaColor>), Full> {
+) -> Result<(ManaCost<N, S>, Option<ManaColor>), Full> {
     let sources = Sources::of(s, t, player, exclude, paying)?;
     let pool = s.player(player).mana().amounts();
     let (ei, extra) = sources
@@ -192,12 +205,12 @@ pub(in crate::mana) fn manual_pay_extra<L: Layout, N: beryl_kernel::UnsignedNumb
 type ActivationPayment<M> = ([u32; KINDS], [M; KINDS], [M; KINDS]);
 
 /// Finds a pool payment and production that leave the rest of the cost payable.
-fn payment_after_activation<L: Layout, N: beryl_kernel::UnsignedNumber>(
+fn payment_after_activation<L: Layout, N: beryl_kernel::UnsignedNumber, S: SymbolCount>(
     act: &super::RichActivation<L::Mana>,
     pool: [L::Mana; KINDS],
     sources: &Sources<L>,
     extra_used: &[u8; CLASSES],
-    remaining: ManaCost<N>,
+    remaining: ManaCost<N, S>,
 ) -> Result<(bool, ActivationPayment<L::Mana>), Full> {
     let mut chosen = None;
     // A payment with outlets tries each option and keeps those after which the rest is still

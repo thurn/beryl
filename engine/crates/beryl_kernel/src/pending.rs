@@ -10,7 +10,7 @@ use crate::bitboard::Bitboard;
 use crate::decision::Decision;
 use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
-use crate::layout::{Layout, Number, Queue, Small};
+use crate::layout::{Layout, Number, PaymentCost, Queue, Small};
 use crate::state::State;
 
 /// The step a spell's casting or an ability's activation has reached
@@ -33,7 +33,7 @@ pub enum CastStep<L: Layout = Small> {
     Plan,
     /// Paying mana one source at a time, under the `manual_mana` profile: `remaining` is what
     /// is still to pay.
-    Manual { remaining: ManaCost<L::Mana> },
+    Manual { remaining: PaymentCost<L> },
     /// Paying one part of the cost with objects its player chooses, one at a time.
     Objects(PayingObjects<L>),
     /// Activating the outlet mana ability `ability` of the permanent in `slot` in the middle
@@ -46,7 +46,7 @@ pub enum CastStep<L: Layout = Small> {
         slot: L::Slot,
         ability: beryl_card::ObjectAbility,
         paid: Option<L::Slot>,
-        remaining: Option<ManaCost<L::Mana>>,
+        remaining: Option<PaymentCost<L>>,
     },
     /// Announcing the spell's modes (see CR 601.2b).
     Modes(beryl_card::ModePicks),
@@ -59,7 +59,7 @@ pub enum CastStep<L: Layout = Small> {
     },
     /// Choosing how many times to pay a spell's replicate cost as an additional cost
     /// (see CR 702.56a and see CR 601.2b), in a game whose cards have replicate.
-    Replicate { most: u8 },
+    Replicate { most: L::Count },
 }
 
 /// The next payment decision before a special action can turn a permanent face up.
@@ -150,7 +150,7 @@ pub struct Casting<L: Layout = Small> {
     pub phyrexian_life: u8,
     /// How many times the spell's replicate cost is paid as an additional cost, as
     /// [`CastStep::Replicate`] chose (see CR 702.56a).
-    pub replicates: u8,
+    pub replicates: L::Count,
     /// The generic mana reduction determined before any activation costs are paid.
     pub activation_reduction: L::Mana,
 }
@@ -187,7 +187,7 @@ impl<L: Layout> std::hash::Hash for Casting<L> {
         if self.phyrexian_life != 0 {
             self.phyrexian_life.hash(h);
         }
-        if self.replicates != 0 {
+        if !self.replicates.is_zero() {
             self.replicates.hash(h);
         }
     }
@@ -207,7 +207,7 @@ impl<L: Layout> Casting<L> {
             from: Zone::Nowhere,
             from_graveyard_permission: false,
             phyrexian_life: 0,
-            replicates: 0,
+            replicates: L::Count::ZERO,
             activation_reduction: L::Mana::ZERO,
         }
     }

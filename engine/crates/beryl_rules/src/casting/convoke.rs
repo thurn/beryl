@@ -29,6 +29,8 @@ use crate::mana::{self, FreeSubstitutes, Funds};
 use crate::replacement::event::{self, Sink};
 use crate::state::{Casting, Memo, StackEntry, StackItem, State, Zone};
 use crate::table::{Capability, GameTable};
+use beryl_card::mana::{HybridCounts as _, SymbolCount};
+use beryl_kernel::layout::PaymentCost;
 use beryl_kernel::memos::Link;
 
 /// What convoke has its spell's caster do rather than pay mana ([CR 702.51a]): "For each
@@ -137,7 +139,7 @@ pub(super) fn convoke_pays<L: Layout>(
     slot: L::Slot,
     face: FaceIx,
     index: u8,
-    cost: ManaCost<L::Mana>,
+    cost: PaymentCost<L>,
 ) -> bool {
     let objects = objects(s, player, index);
     let kinds = |o| kinds(s, index, o);
@@ -153,7 +155,7 @@ pub(super) fn objects_pay<L: Layout>(
     s: &State<L>,
     player: Seat,
     part: u8,
-    cost: ManaCost<L::Mana>,
+    cost: PaymentCost<L>,
 ) -> bool {
     let able = objects(s, player, part);
     FreeSubstitutes::objects_only(s, able, |slot| kinds(s, part, slot)).pays(cost)
@@ -166,7 +168,7 @@ pub(super) fn entry_pays<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     c: &Casting<L>,
-    cost: ManaCost<L::Mana>,
+    cost: PaymentCost<L>,
 ) -> Result<bool, Full> {
     let entry = super::steps::top(s);
     let StackItem::Spell { card, face, .. } = entry.item else {
@@ -196,7 +198,7 @@ pub(super) fn improvise_mana<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     cast: &Casting<L>,
-    remaining: ManaCost<L::Mana>,
+    remaining: PaymentCost<L>,
     tappers: &L::Queue<Opt<L>, OPTIONS>,
     out: &mut L::Queue<Opt<L>, OPTIONS>,
 ) -> Result<(), Full> {
@@ -237,11 +239,17 @@ pub(super) fn improvises(action: CostAction, chosen: &Chosen) -> bool {
 
 /// How much of `cost`, what is left to pay, the part at `index` may pay with objects: its
 /// generic mana, and for convoke its colored symbols too. Never a colorless symbol ({C}).
-pub(super) fn payable_count(index: u8, cost: ManaCost<impl beryl_kernel::UnsignedNumber>) -> u8 {
+pub(super) fn payable_count(
+    index: u8,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber, impl SymbolCount>,
+) -> u8 {
     let generic = cost.generic.to_u64();
     let colored = if index == CONVOKE_PART {
-        cost.symbols[..5].iter().map(|&n| u64::from(n)).sum::<u64>()
-            + u64::from(cost.hybrid.total())
+        cost.symbols[..5]
+            .iter()
+            .map(|&n| Into::<u64>::into(n))
+            .sum::<u64>()
+            + cost.hybrid.total()
     } else {
         0
     };
@@ -250,9 +258,9 @@ pub(super) fn payable_count(index: u8, cost: ManaCost<impl beryl_kernel::Unsigne
 }
 
 /// The colors `cost` still has a symbol of, a bit per [`ManaColor`] from white to green.
-fn colors_left<N>(cost: &ManaCost<N>) -> u8 {
+fn colors_left<N>(cost: &ManaCost<N, impl SymbolCount>) -> u8 {
     (0..5)
-        .filter(|&c| cost.symbols[c] > 0)
+        .filter(|&c| Into::<u64>::into(cost.symbols[c]) != 0)
         .fold(0, |m, c| m | (1 << c))
 }
 
@@ -276,7 +284,7 @@ pub(super) fn options<L: Layout>(
     t: &GameTable,
     c: &Casting<L>,
     entry: &StackEntry<L>,
-    cost: ManaCost<L::Mana>,
+    cost: PaymentCost<L>,
 ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
     let able = objects(s, c.player, CONVOKE_PART);
@@ -293,7 +301,7 @@ pub(super) fn options<L: Layout>(
         None => Some(FreeSubstitutes::objects_only(s, able, kinds)),
     };
     let left = colors_left(&cost);
-    let rest_pays = |slot: L::Slot, fewer: ManaCost<L::Mana>| {
+    let rest_pays = |slot: L::Slot, fewer: PaymentCost<L>| {
         if let Some(supply) = &supply {
             supply.pays_after_tapping(fewer, kinds(slot))
         } else {
@@ -322,7 +330,8 @@ pub(super) fn options<L: Layout>(
                 }
                 fewer.generic -= L::Mana::from(1);
             } else {
-                fewer.symbols[usize::try_from(colors.trailing_zeros()).expect("a color")] -= 1;
+                fewer.symbols[usize::try_from(colors.trailing_zeros()).expect("a color")] -=
+                    L::Mana::from(1);
             }
             if rest_pays(slot, fewer) {
                 picks.push(Opt::Object(slot))?;
@@ -331,7 +340,7 @@ pub(super) fn options<L: Layout>(
         }
         for color in (0..5).filter(|&k| colors & (1 << k) != 0) {
             let mut fewer = cost;
-            fewer.symbols[color] -= 1;
+            fewer.symbols[color] -= L::Mana::from(1);
             if rest_pays(slot, fewer) {
                 picks.push(Opt::Mana {
                     slot,
@@ -354,9 +363,12 @@ pub(super) fn options<L: Layout>(
 }
 
 /// The colored and hybrid symbols this creature can pay for (see CR 107.4e).
-fn matching_symbols<N>(cost: &ManaCost<N>, colors: u8) -> impl Iterator<Item = Symbol> {
+fn matching_symbols<N>(
+    cost: &ManaCost<N, impl SymbolCount>,
+    colors: u8,
+) -> impl Iterator<Item = Symbol> {
     (0..5)
-        .filter(move |&c| cost.symbols[c] > 0 && colors & (1 << c) != 0)
+        .filter(move |&c| Into::<u64>::into(cost.symbols[c]) != 0 && colors & (1 << c) != 0)
         .map(Symbol::Color)
         .chain(
             cost.hybrid
@@ -376,8 +388,8 @@ fn hybrid_picks<L: Layout>(
     picks: &mut L::Queue<Opt<L>, OPTIONS>,
     slot: L::Slot,
     colors: u8,
-    cost: ManaCost<L::Mana>,
-    rest_pays: impl Fn(L::Slot, ManaCost<L::Mana>) -> bool,
+    cost: PaymentCost<L>,
+    rest_pays: impl Fn(L::Slot, PaymentCost<L>) -> bool,
 ) -> Result<(), Full> {
     let mut symbols = matching_symbols(&cost, colors).peekable();
     let Some(first) = symbols.next() else {
@@ -395,7 +407,7 @@ fn hybrid_picks<L: Layout>(
         let mut fewer = cost;
         let opt = match symbol {
             Symbol::Color(color) => {
-                fewer.symbols[color] -= 1;
+                fewer.symbols[color] -= L::Mana::from(1);
                 Opt::Mana {
                     slot,
                     color: ManaColor::ALL[color],
@@ -478,6 +490,8 @@ pub fn card_pays<L: Layout>(
         slot,
         face,
         index,
-        cost.map_generic(L::Mana::from),
+        cost.map_generic(L::Mana::from)
+            .try_map_symbols()
+            .expect("printed symbols fit"),
     )))
 }

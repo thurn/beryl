@@ -10,6 +10,8 @@
 //!
 //! Implements: none. Enumerates non-wasteful payment sequences for `mana::rich`.
 
+use super::super::colors::pay_hybrids;
+use beryl_card::mana::{HybridCounts as _, SymbolCount};
 use beryl_kernel::{Number as _, UnsignedNumber as _};
 
 use crate::bitboard::Bitboard;
@@ -44,7 +46,7 @@ pub(in crate::mana) fn plans<L: Layout>(
     _sink: &mut Sink<L>,
     (player, cost, _exclude, _paying): (
         Seat,
-        ManaCost<impl beryl_kernel::UnsignedNumber>,
+        ManaCost<impl beryl_kernel::UnsignedNumber, impl SymbolCount>,
         Bitboard<L::Slot>,
         Paying<L>,
     ),
@@ -113,7 +115,7 @@ pub(in crate::mana) fn plans<L: Layout>(
 pub(in crate::mana) fn each_plan<L: Layout>(
     s: &State<L>,
     player: Seat,
-    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber, impl SymbolCount>,
     sources: &Sources<L>,
     _greedy: bool,
     on_plan: &mut impl FnMut(Plan<L>, Sequence<L::Mana>) -> bool,
@@ -146,7 +148,7 @@ pub(in crate::mana) fn each_plan<L: Layout>(
 fn run_search<L: Layout>(
     s: &State<L>,
     player: Seat,
-    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber, impl SymbolCount>,
     sources: &Sources<L>,
     on_plan: &mut impl FnMut(Plan<L>, &mut Sequence<L::Mana>, &[u8; CLASSES], &mut bool, &mut bool),
 ) -> Result<(), Full> {
@@ -174,7 +176,10 @@ fn run_search<L: Layout>(
     let free = Free::of(sources)?;
     let mut ctx = PlanSearch {
         init_pool: s.player(player).mana().amounts(),
-        cost: cost.map_generic(beryl_kernel::UnsignedNumber::to_u64),
+        cost: cost
+            .map_generic(beryl_kernel::UnsignedNumber::to_u64)
+            .try_map_symbols()
+            .expect("wide symbols fit"),
         sources,
         options,
         sequence: Sequence::default(),
@@ -203,7 +208,7 @@ struct PlanSearch<
     F: FnMut(Plan<L>, &mut Sequence<L::Mana>, &[u8; CLASSES], &mut bool, &mut bool),
 > {
     init_pool: [L::Mana; KINDS],
-    cost: ManaCost<u64>,
+    cost: ManaCost<u64, u64>,
     sources: &'a Sources<L>,
     /// Every activation of every extra with a priced ability, for each thing it can make.
     options: Vec<Priced<L::Mana>>,
@@ -435,7 +440,7 @@ fn is_wasteful<L: Layout>(
     plan_taps: &Taps<L>,
     extra_used: &[u8; CLASSES],
     rem_used: u8,
-    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber, impl SymbolCount>,
 ) -> Result<bool, Full> {
     if !sources.has_memory() {
         if let Some(wasteful) = super::payability::wasteful_with_free_sources(
@@ -522,12 +527,12 @@ fn removing_any_falls_short<L: Layout>(
 
 fn exact_concrete_spend<M: beryl_kernel::UnsignedNumber>(
     avail: [M; KINDS],
-    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber, impl SymbolCount>,
 ) -> Option<[M; KINDS]> {
     let mut spend = [0u64; KINDS];
     let mut left = avail.map(beryl_kernel::UnsignedNumber::to_u64);
     for (k, &need) in cost.symbols.iter().enumerate() {
-        let need = u64::from(need);
+        let need = Into::<u64>::into(need);
         if left[k] < need {
             return None;
         }
@@ -536,7 +541,7 @@ fn exact_concrete_spend<M: beryl_kernel::UnsignedNumber>(
     }
     if !cost.hybrid.is_empty() {
         // A cost has at most one entry for each of the ten pairs, so they fit on the stack.
-        let mut hybrids = [(0u8, 0u8); beryl_card::Hybrid::PAIRS.len()];
+        let mut hybrids = [(0u8, 0u64); beryl_card::Hybrid::PAIRS.len()];
         let mut count = 0;
         for pair in cost.hybrid.pairs() {
             hybrids[count] = pair;
@@ -561,36 +566,4 @@ fn exact_concrete_spend<M: beryl_kernel::UnsignedNumber>(
         *dst = M::try_from_u64(s)?;
     }
     Some(out)
-}
-
-fn pay_hybrids(
-    hybrids: &[(u8, u8)],
-    ix: usize,
-    left: &mut [u64; KINDS],
-    spend: &mut [u64; KINDS],
-) -> bool {
-    let Some(&(pair, count)) = hybrids.get(ix) else {
-        return true;
-    };
-    let a = pair.trailing_zeros() as usize;
-    let b = (pair & !(1 << a)).trailing_zeros() as usize;
-    let count = u64::from(count);
-    let max_a = left[a].min(count);
-    for na in (0..=max_a).rev() {
-        let nb = count - na;
-        if nb <= left[b] {
-            left[a] -= na;
-            left[b] -= nb;
-            spend[a] += na;
-            spend[b] += nb;
-            if pay_hybrids(hybrids, ix + 1, left, spend) {
-                return true;
-            }
-            left[a] += na;
-            left[b] += nb;
-            spend[a] -= na;
-            spend[b] -= nb;
-        }
-    }
-    false
 }

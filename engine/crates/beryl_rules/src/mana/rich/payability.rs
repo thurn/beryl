@@ -2,6 +2,7 @@
 //!
 //! Implements: none. Counts mana for the payability check in `mana::rich`.
 
+use beryl_card::mana::{HybridCounts as _, SymbolCount};
 use beryl_kernel::{Number, UnsignedNumber};
 
 use crate::card::ManaCost;
@@ -82,7 +83,7 @@ pub(super) fn pays_with_free_sources<L: Layout>(
     restricted: &RichSupply,
     extras: &[Extra<L>],
     used: &[u8; CLASSES],
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
 ) -> Option<bool> {
     if !cost.hybrid.is_empty() {
         return None;
@@ -114,7 +115,7 @@ pub(super) fn pays_with_free_sources<L: Layout>(
         total += u64::from(left) * most;
         matching += u64::from(left) * preferred;
     }
-    let required = kind.map_or(0, |k| u64::from(cost.symbols[k]));
+    let required = kind.map_or(0, |k| cost.symbols[k].into());
     Some(total >= cost.total(0) && matching >= required)
 }
 
@@ -126,7 +127,7 @@ fn two_kinds<L: Layout>(
     restricted: &RichSupply,
     extras: &[Extra<L>],
     used: &[u8; CLASSES],
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
     kinds: u8,
 ) -> Option<bool> {
     const _: () = assert!(CLASSES <= u16::BITS as usize);
@@ -137,8 +138,8 @@ fn two_kinds<L: Layout>(
     }
     let first_bit = 1 << first;
     let second_bit = 1 << second;
-    let mut needed_first = u64::from(cost.symbols[first]);
-    let mut needed_second = u64::from(cost.symbols[second]);
+    let mut needed_first = cost.symbols[first].into();
+    let mut needed_second = cost.symbols[second].into();
     let mut flexible = 0;
     let mut total = 0;
     for (available, amount) in base.nonempty().chain(restricted.nonempty()) {
@@ -267,7 +268,7 @@ pub(super) fn wasteful_with_free_sources<L: Layout>(
     sources: &Sources<L>,
     taps: &Taps<L>,
     extra_used: &[u8; CLASSES],
-    cost: ManaCost<impl UnsignedNumber>,
+    cost: ManaCost<impl UnsignedNumber, impl SymbolCount>,
 ) -> Option<bool> {
     if !cost.hybrid.is_empty() {
         return None;
@@ -307,7 +308,7 @@ pub(super) fn wasteful_with_free_sources<L: Layout>(
         total += u64::from(n) * most;
         matching += u64::from(n) * preferred;
     }
-    let required = kind.map_or(0, |k| u64::from(cost.symbols[k]));
+    let required = kind.map_or(0, |k| cost.symbols[k].into());
     let (Some(surplus), Some(extra_kind)) = (
         total.checked_sub(cost.total(0)),
         matching.checked_sub(required),

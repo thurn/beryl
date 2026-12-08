@@ -118,7 +118,7 @@ impl<L: Layout> Relayout for Pending<L> {
                 step: match c.step {
                     CastStep::X => CastStep::X,
                     CastStep::Phyrexian => CastStep::Phyrexian,
-                    CastStep::Replicate { most } => CastStep::Replicate { most },
+                    CastStep::Replicate { most } => CastStep::Replicate { most: number(most) },
                     CastStep::Modes(picks) => CastStep::Modes(picks),
                     CastStep::TargetCount => CastStep::TargetCount,
                     CastStep::DivideDamage {
@@ -133,7 +133,10 @@ impl<L: Layout> Relayout for Pending<L> {
                     CastStep::Target { left } => CastStep::Target { left },
                     CastStep::Plan => CastStep::Plan,
                     CastStep::Manual { remaining } => CastStep::Manual {
-                        remaining: remaining.map_generic(number),
+                        remaining: remaining
+                            .map_generic(number)
+                            .try_map_symbols()
+                            .expect("payment fits"),
                     },
                     CastStep::Outlet {
                         slot: outlet,
@@ -144,7 +147,11 @@ impl<L: Layout> Relayout for Pending<L> {
                         slot: slot(outlet),
                         ability,
                         paid: paid.map(slot),
-                        remaining: remaining.map(|cost| cost.map_generic(number)),
+                        remaining: remaining.map(|cost| {
+                            cost.map_generic(number)
+                                .try_map_symbols()
+                                .expect("payment fits")
+                        }),
                     },
                     CastStep::Objects(p) => CastStep::Objects(PayingObjects {
                         part: p.part,
@@ -160,7 +167,7 @@ impl<L: Layout> Relayout for Pending<L> {
                 from: c.from,
                 from_graveyard_permission: c.from_graveyard_permission,
                 phyrexian_life: c.phyrexian_life,
-                replicates: c.replicates,
+                replicates: number(c.replicates),
                 activation_reduction: number(c.activation_reduction),
             }),
             Pending::ManaAction(action) => Pending::ManaAction(ManaAction {

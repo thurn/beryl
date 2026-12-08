@@ -225,7 +225,9 @@ pub fn pay<L: Layout>(
             game,
             resolution,
             player,
-            cost.map_generic(L::Mana::from),
+            cost.map_generic(L::Mana::from)
+                .try_map_symbols()
+                .expect("printed symbols fit"),
         );
     }
     if game.state.profile().payment == Payment::Manual {

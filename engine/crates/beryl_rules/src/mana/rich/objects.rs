@@ -10,6 +10,7 @@ use crate::ids::Seat;
 use crate::layout::{Layout, Table};
 use crate::state::State;
 use crate::table::GameTable;
+use beryl_card::mana::SymbolCount;
 
 use super::super::CLASSES;
 use super::super::remembered::Paying;
@@ -48,7 +49,7 @@ pub(in crate::mana) fn pays_with_objects<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
-    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber, impl SymbolCount>,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
     objects: Bitboard<L::Slot>,

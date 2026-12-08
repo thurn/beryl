@@ -2,7 +2,9 @@
 //!
 //! Implements: none. Builds the decisions for the costs that `parts` pays.
 
-use crate::card::ManaCost;
+use beryl_card::mana::HybridCounts as _;
+use beryl_kernel::Number as _;
+use beryl_kernel::layout::PaymentCost;
 
 use super::super::{delve, outlets};
 
@@ -53,7 +55,7 @@ pub(super) fn substitute_options<L: Layout>(
         && s.profile().taps_mana == Some(c.player)
         && c.substituted == 0;
     let manual_mana =
-        may_activate && cost.symbols.iter().all(|&n| n == 0) && cost.hybrid.is_empty();
+        may_activate && cost.symbols.iter().all(|&n| n.is_zero()) && cost.hybrid.is_empty();
     if objects.is_empty() && !manual_mana {
         return Ok(out);
     }
@@ -87,7 +89,7 @@ fn object_options<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     c: &Casting<L>,
-    cost: ManaCost<L::Mana>,
+    cost: PaymentCost<L>,
     funds: Option<&Funds<L>>,
     activation: Option<&ActivationPayment<L>>,
 ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
@@ -172,7 +174,7 @@ fn substitute_mana_payable<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     entry: &StackEntry<L>,
-    cost: ManaCost<L::Mana>,
+    cost: PaymentCost<L>,
     activation: Option<&ActivationPayment<L>>,
 ) -> Result<bool, Full> {
     if let Some(activation) = activation {

@@ -25,6 +25,7 @@ mod plans;
 mod terms;
 mod walk;
 
+use beryl_card::mana::SymbolCount;
 use beryl_kernel::Number;
 
 use std::collections::BTreeSet;
@@ -144,7 +145,7 @@ pub(super) fn pays<L: Layout>(
     funds: &Funds<L>,
     s: &State<L>,
     t: &GameTable,
-    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber, impl SymbolCount>,
     exclude: Bitboard<L::Slot>,
     paying: Paying<L>,
     outlets: Outlets,
@@ -166,7 +167,7 @@ pub(super) fn pays<L: Layout>(
 pub(super) fn pays_with_sources<L: Layout>(
     s: &State<L>,
     player: Seat,
-    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber, impl SymbolCount>,
     sources: &Sources<L>,
 ) -> Result<bool, Full> {
     if sources.extras.is_empty() {
@@ -184,7 +185,7 @@ pub(super) fn pays_from_state<L: Layout>(
     taps: &Taps<L>,
     rem_used: u8,
     extra_used: &[u8; CLASSES],
-    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber, impl SymbolCount>,
 ) -> Result<bool, Full> {
     pays_from_state_with(
         pool,
@@ -209,7 +210,7 @@ pub(super) fn pays_from_state_with<L: Layout>(
     rem_used: u8,
     extra_used: &[u8; CLASSES],
     bonus_land: Option<(u8, u8)>,
-    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber, impl SymbolCount>,
     spare: &RichSupply,
 ) -> Result<bool, Full> {
     let mut base = RichSupply::NONE;
@@ -228,7 +229,7 @@ pub(super) fn pays_from_units<L: Layout>(
     base: &RichSupply,
     sources: &Sources<L>,
     spare: &RichSupply,
-    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber, impl SymbolCount>,
 ) -> Result<bool, Full> {
     pays_from_units_with(
         *base,
@@ -248,7 +249,7 @@ fn pays_from_units_with<L: Layout>(
     taps: &Taps<L>,
     rem_used: u8,
     extra_used: &[u8; CLASSES],
-    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber, impl SymbolCount>,
     spare: &RichSupply,
 ) -> Result<bool, Full> {
     let mut restricted = *spare;
@@ -363,7 +364,7 @@ fn split_pays<L: Layout>(
     splits: &[Split],
     used: [u8; CLASSES],
     extras: &[Extra<L>],
-    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber, impl SymbolCount>,
 ) -> Result<bool, Full> {
     let Some((split, rest)) = splits.split_first() else {
         let mut seen: BTreeSet<([u8; CLASSES], RichSupply, RichSupply)> = BTreeSet::new();
@@ -400,7 +401,7 @@ fn pays_dfs<L: Layout>(
     restricted: &RichSupply,
     used: [u8; CLASSES],
     extras: &[Extra<L>],
-    cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
+    cost: ManaCost<impl beryl_kernel::UnsignedNumber, impl SymbolCount>,
     seen: &mut BTreeSet<([u8; CLASSES], RichSupply, RichSupply)>,
 ) -> Result<bool, Full> {
     if add_units(pool, restricted).pays(cost) {
