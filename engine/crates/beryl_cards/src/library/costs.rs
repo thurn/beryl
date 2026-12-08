@@ -581,6 +581,7 @@ const OTAWARA: &str = names::OTAWARA_SOARING_CITY;
 pub const CHANNEL_REDUCTION: &[Scenario] =
     &[
         Scenario::new("A legendary creature reduces the generic cost of Channel")
+        .interaction(&[names::ADELINE_RESPLENDENT_CATHAR])
             .battlefield(
                 P0,
                 &[
