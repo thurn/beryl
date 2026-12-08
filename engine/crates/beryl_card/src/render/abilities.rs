@@ -352,12 +352,15 @@ impl Ctx {
         } else {
             (self.objects(layer.affected), self.is_plural(layer.affected))
         };
-        // Omit "all" when the phrase already names who controls the permanents.
+        // A permanent set that names its controller omits "all". Setting the types of
+        // nonbasic lands also uses the bare plural, as in "Nonbasic lands are Mountains."
         if let Objects::All {
             zone: Zone::Battlefield,
             filter,
         } = layer.affected
-            && super::references::mentions_owner(filter)
+            && (super::references::mentions_owner(filter)
+                || (filter == crate::phrases::nonbasic_land()
+                    && matches!(layer.modifications, [Modification::SetLandTypeWords(_)])))
             && let Some(rest) = who.strip_prefix("all ")
         {
             who = rest.to_owned();
