@@ -1,7 +1,7 @@
 //! Generated openings that need an opponent's turn or a spell targeting the source.
 
 use beryl_card::{
-    CardDef, CastingOption, Castings, Condition, Governed, Objects, Players, RuleChange,
+    CardDef, CastingOption, Castings, Condition, Filter, Governed, Objects, Players, RuleChange,
     TargetKind, When,
 };
 use beryl_engine::{DecisionKind, TurnStep};
@@ -22,8 +22,11 @@ pub(in crate::derive) fn openings(def: &'static CardDef) -> Vec<Opening> {
                 CastingOption::Alternative { condition: Some(Condition::Not(condition)), .. }
                     if **condition == Condition::TurnOf(Players::You)
             ) {
-                let mut opening =
-                    opponent_lead(def, "pay an alternative cost on the opponent's turn");
+                let mut opening = opponent_lead(
+                    def,
+                    "pay an alternative cost on the opponent's turn",
+                    props::ARTIFACT.card,
+                );
                 opening.stimuli.push(Stimulus::TryRespond(
                     P0,
                     Action::Cast {
@@ -56,8 +59,11 @@ pub(in crate::derive) fn openings(def: &'static CardDef) -> Vec<Opening> {
                     .any(|target| target.kind == TargetKind::Spell)
             });
             let mut opening = if needs_spell {
-                let mut opening =
-                    opponent_lead(def, "respond with a spell that can't be countered");
+                let mut opening = opponent_lead(
+                    def,
+                    "respond with a spell that can't be countered",
+                    props::ARTIFACT.card,
+                );
                 opening.stimuli.push(Stimulus::TryRespond(P0, cast));
                 opening
             } else {
@@ -82,6 +88,23 @@ pub(in crate::derive) fn openings(def: &'static CardDef) -> Vec<Opening> {
             ]);
             openings.push(opening);
         }
+        if face.spell_ability().is_some_and(|ability| {
+            ability
+                .targets()
+                .iter()
+                .any(|target| target.kind.spells() && target.filter == Filter::Colorless)
+        }) {
+            let mut opening = opponent_lead(
+                def,
+                "respond to a colorless spell",
+                props::COLORLESS_CREATURE.card,
+            );
+            opening.stimuli.push(Stimulus::TryRespond(
+                P0,
+                Action::cast_face(P0, def.name, face_ix),
+            ));
+            openings.push(opening);
+        }
     }
     openings
 }
@@ -89,12 +112,12 @@ pub(in crate::derive) fn openings(def: &'static CardDef) -> Vec<Opening> {
 /// Give the active opponent a spell with no cast-time choices for the source to answer.
 /// Leave Counterspell available so the walk records passing priority to resolve the
 /// response even when the caster had no choices to make while paying for it.
-fn opponent_lead(def: &'static CardDef, label: &str) -> Opening {
+fn opponent_lead(def: &'static CardDef, label: &str, lead: &'static str) -> Opening {
     let mut opening = Opening::new(def, Place::Hand, label);
     opening.start = opening
         .start
         .at(LAST_TURN, P1, TurnStep::PrecombatMain)
-        .hand(P1, &[props::ARTIFACT.card, props::INSTANT.card]);
+        .hand(P1, Vec::leak(vec![lead, props::INSTANT.card]));
     let setup = &mut opening.start.setup.players[P1.index()];
     // XMage untaps the active player's permanents at the start of a scenario.
     let mut permanents = setup.permanents.to_vec();
@@ -103,8 +126,6 @@ fn opponent_lead(def: &'static CardDef, label: &str) -> Opening {
     }
     permanents.push(Permanent::new(names::PLAINS));
     setup.permanents = Vec::leak(permanents);
-    opening
-        .stimuli
-        .push(Stimulus::Act(Action::cast(P1, props::ARTIFACT.card)));
+    opening.stimuli.push(Stimulus::Act(Action::cast(P1, lead)));
     opening
 }
