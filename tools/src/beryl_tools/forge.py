@@ -18,7 +18,7 @@ from typing import cast
 
 from . import card_store, cards, paths
 from .forge_payment import (
-    convoke_payment_symbol,
+    add_payment_details,
     mixed_mana,
     payment,
     record_payment_pick,
@@ -564,7 +564,7 @@ def export(
                         or purpose in ("legend-rule", "convoke", "improvise", "surveil")
                     ):
                         forced_step = cast(JsonObject, step(answer, described, purpose))
-                        convoke_payment_symbol(forced_step, forced)
+                        add_payment_details(forced_step, forced)
                         steps.append(forced_step)
                 previous = actions[i - 1].get("kind") if 0 < i < len(trace) else None
                 if previous in ("Mode", "Target") or (
@@ -656,12 +656,7 @@ def export(
                     continue
                 converted = step(action, described, purpose)
                 if converted is not None:
-                    convoke_payment_symbol(converted, position)
-                    if (
-                        converted["op"] == "cast"
-                        and position.get("cast_from") == "Graveyard"
-                    ):
-                        converted["from_graveyard"] = True
+                    add_payment_details(converted, position)
                 if (
                     converted is not None
                     and converted.get("kind") == "TakeByType"

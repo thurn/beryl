@@ -238,6 +238,25 @@ fn has_granted_escape<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> 
         .is_some_and(|card| s.escape_from(t, card).is_some())
 }
 
+/// Notes that the static ability that gives the card in `slot` escape did what it says, as the
+/// card is cast for it ([`crate::coverage`]).
+#[allow(
+    clippy::disallowed_methods,
+    reason = "marks the escape ability covered, by its place on the granting permanent's face"
+)]
+pub(in crate::casting) fn hit_granted_escape<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+) {
+    if let Some(card) = s.card_in(s.object_ref(slot), Graveyard)
+        && let Some(reach) = s.escape_from(t, card)
+    {
+        let face = s.definition(reach.source).face(t);
+        crate::coverage::hit(&face.abilities[usize::from(reach.ability)]);
+    }
+}
+
 /// Which graveyard permissions this card may use: a permanent's permission, a printed
 /// alternative cost, or its own static ability. Each requires the caster's graveyard.
 #[cold]

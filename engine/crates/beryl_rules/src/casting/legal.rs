@@ -42,8 +42,8 @@ use payment::{pays_fallback, pays_without_itself, phyrexian_cast_symbols};
 use refusal::keep_furthest;
 pub(crate) use refusal::refusal;
 pub use ways::castable_from_graveyard;
-pub(super) use ways::use_self_graveyard_permission;
 use ways::{Ways, cast_sources};
+pub(super) use ways::{hit_granted_escape, use_self_graveyard_permission};
 
 // Only a face with one of these keywords can pay with objects, even when another card
 // in the same game enables the capability.

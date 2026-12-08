@@ -10,8 +10,11 @@ from .card_facts import Cards, made_by, payment_position, SYMBOLS, Unsupported
 JsonObject = dict[str, object]
 
 
-def convoke_payment_symbol(answer: JsonObject, position: JsonObject) -> None:
-    if answer.get("purpose") != "convoke":
+def add_payment_details(step: JsonObject, position: JsonObject) -> None:
+    """Record the source zone of a graveyard cast or the symbol a convoker pays."""
+    if step["op"] == "cast" and position.get("cast_from") == "Graveyard":
+        step["from_graveyard"] = True
+    if step.get("purpose") != "convoke":
         return
     symbol = {
         key: position[key]
@@ -19,7 +22,7 @@ def convoke_payment_symbol(answer: JsonObject, position: JsonObject) -> None:
         if key in position
     }
     if symbol:
-        answer["pick"] = {**cast(JsonObject, answer["pick"]), **symbol}
+        step["pick"] = {**cast(JsonObject, step["pick"]), **symbol}
 
 
 def replays_plan(action: JsonObject, paid_as_made: bool) -> bool:

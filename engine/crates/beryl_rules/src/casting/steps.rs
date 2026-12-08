@@ -3,8 +3,6 @@
 //!
 //! Implements: CR 702.37c, CR 708.4
 
-use beryl_kernel::reference::Graveyard;
-
 use crate::bitboard::Bitboard;
 use crate::card::{
     CastingIx, CastingOption, FaceIx, ObjectAbility, Part, Prompt, Purpose, SpecIx, TargetSpec,
@@ -90,7 +88,7 @@ pub(crate) fn begin_cast<L: Layout>(
         && t.can(Capability::CastsFromGraveyard);
     if cfg!(debug_assertions) && escaped {
         if costs.escapes() {
-            hit_escape(s, t, slot);
+            super::legal::hit_granted_escape(s, t, slot);
         } else {
             let face = s.copiable(slot).turned(t, face).face(t);
             if let Some(ability) = face.abilities.iter().find(|ability| ability.is_escape()) {
@@ -165,21 +163,6 @@ pub(crate) fn begin_cast<L: Layout>(
     };
     settle_optional_payment(s, t, &mut c)?;
     advance(s, t, sink, c)
-}
-
-/// Notes that the static ability that gives the card in `slot` escape did what it says, as the
-/// card is cast for it ([`crate::coverage`]).
-#[allow(
-    clippy::disallowed_methods,
-    reason = "marks the escape ability covered, by its place on the granting permanent's face"
-)]
-fn hit_escape<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) {
-    if let Some(card) = s.card_in(s.object_ref(slot), Graveyard)
-        && let Some(reach) = s.escape_from(t, card)
-    {
-        let face = s.definition(reach.source).face(t);
-        crate::coverage::hit(&face.abilities[usize::from(reach.ability)]);
-    }
 }
 
 /// Begins activating an ability: puts it on the stack and starts the machine.
