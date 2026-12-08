@@ -11,10 +11,10 @@ fixed in the same session. Newest first.
   for the sacrifice before it asks. Grist's scenario verifies that the ability
   returns to priority when only the opponent controls a creature.
 
-- **A reflexive ability fired only once when two matching objects were created.**
-  The trigger now counts each object affected by the preceding instruction,
-  including tokens added by a replacement effect. Ajani's Doubling Season
-  scenario checks that each token creates a separate damage trigger.
+- **A reflexive ability fired only once when two matching objects were
+  created.** The trigger now counts each object affected by the preceding
+  instruction, including tokens added by a replacement effect. Ajani's Doubling
+  Season scenario checks that each token creates a separate damage trigger.
 
 - **Replicate could offer payments the caster could not afford or omit payments
   they could afford.** The original mana cost and the replicate costs saturated
