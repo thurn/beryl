@@ -3,6 +3,7 @@
 
 use std::fmt::Write as _;
 
+use super::lookup::name;
 use super::*;
 
 const RUSTC: &str = "rustc 1.99.0 (abcdef012 2026-11-01)";
@@ -51,6 +52,11 @@ fn commit(dir: &Path, message: &str) -> Commit {
     git(dir, &["add", "-A"]);
     git(dir, &["commit", "--quiet", "-m", message]);
     Commit::new(git(dir, &["rev-parse", "HEAD"])).unwrap()
+}
+
+fn empty_commit(dir: &Path, message: &str) -> Commit {
+    git(dir, &["commit", "--quiet", "--allow-empty", "-m", message]);
+    refs::head(dir).unwrap()
 }
 
 fn modified(path: &Path) -> SystemTime {

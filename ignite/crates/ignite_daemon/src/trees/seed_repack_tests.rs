@@ -119,3 +119,34 @@ fn a_tree_with_no_unpacked_pack_takes_none() {
     assert!(matches!(choice, Choice::Keep(_)), "{choice:?}");
     assert_eq!(recorded(&dir), None);
 }
+
+#[test]
+fn refresh_uses_the_recent_index_and_stops_at_the_recorded_pack() {
+    use super::super::lookup::{RECENT, name};
+
+    let files = vec!["engine/crates/a/lib.rs"; 40];
+    let (dir, commits) = history("indexed", &files);
+    let pack = &commits[1];
+    let address = format!("{URL}/{}.parts", name(pack));
+    let read = RefCell::new(Vec::new());
+    let fetch = |url: &str| {
+        read.borrow_mut().push(url.to_owned());
+        if url == address {
+            Some(format!("{}.part-00 10\n", name(pack)))
+        } else if url == format!("{URL}/{RECENT}") {
+            Some(format!("{pack}\n"))
+        } else {
+            None
+        }
+    };
+    let paths = PATHS.map(str::to_owned);
+    let choice = choose(URL, &dir, Some(&commits[0]), &paths, &fetch).unwrap();
+    assert!(matches!(choice, Choice::Take(found) if &found.commit == pack && found.behind == 38));
+    let reads = read.take();
+    assert_eq!(reads.len(), 33);
+    assert_eq!(reads.last(), Some(&address));
+
+    let choice = choose(URL, &dir, Some(pack), &paths, &fetch).unwrap();
+    assert!(matches!(choice, Choice::Keep(_)));
+    assert!(!read.into_inner().contains(&address));
+}

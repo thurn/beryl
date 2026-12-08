@@ -22,9 +22,10 @@ use ignite_core::inputs::path_matches;
 use ignite_git::{changed, refs};
 
 use super::super::{Seeding, Trees};
+use super::lookup::{find, recent};
 use super::{
-    ANCESTORS, Fetch, Found, Outcome, Pack, cargo_home, clear, find, home, recorded, rustc_version,
-    staging, unpack_in,
+    Fetch, Found, Outcome, Pack, cargo_home, clear, home, recorded, rustc_version, staging,
+    unpack_in,
 };
 
 /// What a look for a better pack decided.
@@ -57,10 +58,12 @@ pub(super) fn choose(
             "the checkout is at {head}, the commit of its pack"
         )));
     }
-    let Some(found) = find(url, checkout, &head, Some(recorded), fetch)? else {
+    let found = find(url, checkout, &head, Some(recorded), fetch)?
+        .or_else(|| recent(url, checkout, &head, Some(recorded), fetch).next());
+    let Some(found) = found else {
         return Ok(Choice::Keep(format!(
-            "the mirror has no pack newer than {recorded} among {head} and its {ANCESTORS} \
-             first-parent ancestors"
+            "the mirror has no pack newer than {recorded} among {head} and its nearby or \
+             recently indexed first-parent ancestors"
         )));
     };
     if !refs::is_ancestor(checkout, recorded, &found.commit).unwrap_or(false) {

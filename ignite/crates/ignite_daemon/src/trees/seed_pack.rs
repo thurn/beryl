@@ -12,7 +12,7 @@
 //! line, and is written after every part, so a missing index means the pack is not there.
 //!
 //! [`Trees::unpack_cloud_pack`] takes the pack of the leased commit or of its nearest
-//! first-parent ancestor (at most [`ANCESTORS`] back), downloads its parts in parallel with
+//! first-parent ancestor (including the mirror's recent-pack index), downloads its parts with
 //! `curl` and unpacks them beside the checkout as they arrive (`seed_stream.rs`). The manifest
 //! is the pack's first member, so it is read and checked before anything is written, and when
 //! the disk is short the largest target directories are left out (`seed_fit.rs`). Then, as a seed from another tree does
@@ -46,7 +46,7 @@
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use ignite_core::ids::{Commit, TreeId};
@@ -56,13 +56,10 @@ use serde::Deserialize;
 use super::Trees;
 use super::seed::{Seeding, path_pair, rewrite_target, set_modified};
 pub use fit::Shortfall;
+pub use lookup::fetch;
+use lookup::{Fetch, Found};
 pub use outside::PackProbe;
 use stream::Stream;
-
-/// How many first-parent ancestors of the leased commit are tried for a pack after the commit
-/// itself: the fleet machine packs a green commit about every 10 minutes, so a pack this many
-/// commits back still leaves little to build.
-pub const ANCESTORS: usize = 30;
 
 /// The file at the pack's root that describes it.
 const MANIFEST: &str = "cloud-pack.json";
@@ -326,7 +323,7 @@ pub fn unpack(pack: &Pack) -> Result<Outcome, String> {
 }
 
 /// [`unpack`] once a pack is found, using `staging` beside the checkout.
-pub(super) fn unpack_in(pack: &Pack, found: &Found, staging: &Path) -> Result<Outcome, String> {
+fn unpack_in(pack: &Pack, found: &Found, staging: &Path) -> Result<Outcome, String> {
     let checkout = pack.checkout;
     let mut stream = Stream::start(pack.url, &found.parts, staging)?;
     let manifest = match read_manifest(&stream.first_member(MANIFEST)?, found, pack.rustc)? {
@@ -509,95 +506,6 @@ fn relative_inside(path: &str) -> bool {
             .all(|component| matches!(component, Component::Normal(_)))
 }
 
-/// A pack the mirror holds.
-#[derive(Debug)]
-pub(super) struct Found {
-    pub(super) commit: Commit,
-    /// How many first-parent commits before the commit searched from it is.
-    pub(super) behind: usize,
-    /// Each part's object name and size, in order.
-    parts: Vec<(String, u64)>,
-}
-
-/// The pack name of `commit`.
-fn name(commit: &Commit) -> String {
-    format!("cloud-target-{commit}.tar.zst")
-}
-
-/// Reads one address of the mirror, `None` when it has nothing there: [`fetch`] in the daemon,
-/// a fake mirror in a test.
-pub(super) type Fetch<'a> = dyn Fn(&str) -> Option<String> + 'a;
-
-/// The pack of `from` or of its nearest first-parent ancestor, at most [`ANCESTORS`] back, that
-/// the mirror at `url` holds. The search stops before `until`, so a pack found is newer than it.
-pub(super) fn find(
-    url: &str,
-    checkout: &Path,
-    from: &Commit,
-    until: Option<&Commit>,
-    fetch: &Fetch<'_>,
-) -> Result<Option<Found>, String> {
-    let commits = refs::first_parents(checkout, from, ANCESTORS + 1).map_err(|e| e.to_string())?;
-    for (behind, commit) in commits.into_iter().enumerate() {
-        if Some(&commit) == until {
-            break;
-        }
-        let name = name(&commit);
-        let Some(index) = fetch(&format!("{url}/{name}.parts")) else {
-            continue;
-        };
-        let parts = parse_index(&name, &index)?;
-        return Ok(Some(Found {
-            commit,
-            behind,
-            parts,
-        }));
-    }
-    Ok(None)
-}
-
-/// The text at `url`, or `None` when `curl` cannot fetch it.
-pub fn fetch(url: &str) -> Option<String> {
-    let out = Command::new("curl")
-        .args(["-fsS", "--retry", "2", url])
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
-    out.status
-        .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
-}
-
-/// The parts that the index of the pack `name` lists, each `<object name> <bytes>`.
-fn parse_index(name: &str, index: &str) -> Result<Vec<(String, u64)>, String> {
-    let prefix = format!("{name}.part-");
-    let parts: Vec<(String, u64)> = index
-        .lines()
-        .filter(|line| !line.trim().is_empty())
-        .map(|line| {
-            let (part, bytes) = line
-                .trim()
-                .split_once(' ')
-                .ok_or_else(|| format!("the index of {name} has the line {line:?}"))?;
-            let ok = part.strip_prefix(&prefix).is_some_and(|rest| {
-                !rest.is_empty() && rest.chars().all(|c| c.is_ascii_alphanumeric())
-            });
-            if !ok {
-                return Err(format!("the index of {name} names the part {part:?}"));
-            }
-            let bytes = bytes
-                .trim()
-                .parse()
-                .map_err(|_| format!("the index of {name} gives {part} the size {bytes:?}"))?;
-            Ok((part.to_owned(), bytes))
-        })
-        .collect::<Result<_, _>>()?;
-    if parts.is_empty() {
-        return Err(format!("the index of {name} lists no parts"));
-    }
-    Ok(parts)
-}
-
 /// The time each path of the checkout gets, relative to the checkout: the pack's recorded time,
 /// or `None` for the present time. See the module documentation for which is which.
 fn times(
@@ -739,6 +647,9 @@ pub(super) fn home() -> Result<PathBuf, String> {
         .map(PathBuf::from)
         .ok_or_else(|| "neither HOME nor USERPROFILE is set".to_owned())
 }
+
+#[path = "seed_lookup.rs"]
+mod lookup;
 
 #[path = "seed_repack.rs"]
 mod repack;

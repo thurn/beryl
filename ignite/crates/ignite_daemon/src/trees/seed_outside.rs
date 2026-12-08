@@ -17,11 +17,11 @@ use serde::{Deserialize, Serialize};
 
 use super::super::Trees;
 use super::fit::{Fit, Shortfall, fit, is_required};
+use super::lookup::{ANCESTORS, find, recent};
 use super::stream::Stream;
 use super::{
-    ANCESTORS, Fetch, Found, MANIFEST, Manifest, Outcome, Outside, Pack, cargo_home, clear, fetch,
-    find, free_bytes, home, outermost, place_outside, read_manifest, rustc_version, staging,
-    unpack_in,
+    Fetch, Found, MANIFEST, Manifest, Outcome, Outside, Pack, cargo_home, clear, fetch, free_bytes,
+    home, outermost, place_outside, read_manifest, rustc_version, staging, unpack_in,
 };
 use crate::trees::seed::path_pair;
 use ignite_git::refs;
@@ -368,32 +368,17 @@ pub enum PackProbe {
 /// to `pack.fallback` when `HEAD` has no usable pack) and fits the free disk, reading only the
 /// pack's manifest member without extracting any target directories.
 pub fn probe(pack: &Pack) -> Result<PackProbe, String> {
-    let checkout = pack.checkout;
-    let leased = refs::head(checkout).map_err(|e| e.to_string())?;
-    let mut tried = None;
-    let primary_unusable = match find(pack.url, checkout, &leased, None, &fetch)? {
-        Some(found) => {
-            tried = Some(found.commit.clone());
-            match probe_found(pack, &found)? {
-                PackProbe::Unusable(reason) => Some(reason),
-                probe => return Ok(probe),
-            }
-        }
-        None => None,
-    };
-    if let Some(fallback) = pack.fallback.filter(|fb| *fb != &leased)
-        && let Some(found) = find(pack.url, checkout, fallback, None, &fetch)?
-        && tried.as_ref() != Some(&found.commit)
-    {
-        return probe_found(pack, &found);
-    }
-    if let Some(reason) = primary_unusable {
-        return Ok(PackProbe::Unusable(reason));
-    }
-    Ok(PackProbe::Unusable(missing_pack_reason(
-        &leased,
-        pack.fallback,
-    )))
+    probe_with(pack, &fetch)
+}
+
+pub(super) fn probe_with(pack: &Pack, fetch: &Fetch<'_>) -> Result<PackProbe, String> {
+    Ok(with_pack(pack, fetch, |found| {
+        Ok(match probe_found(pack, found)? {
+            PackProbe::Unusable(reason) => Err(reason),
+            outcome => Ok(outcome),
+        })
+    })?
+    .unwrap_or_else(PackProbe::Unusable))
 }
 
 fn probe_found(pack: &Pack, found: &Found) -> Result<PackProbe, String> {
@@ -432,38 +417,59 @@ fn probe_found(pack: &Pack, found: &Found) -> Result<PackProbe, String> {
 /// `pack.fallback` when `HEAD` has no usable pack (missing, incompatible, or too large for the
 /// free disk).
 pub(super) fn unpack(pack: &Pack) -> Result<Outcome, String> {
+    unpack_with(pack, &fetch)
+}
+
+pub(super) fn unpack_with(pack: &Pack, fetch: &Fetch<'_>) -> Result<Outcome, String> {
+    Ok(with_pack(pack, fetch, |found| {
+        if let Some(skip) = up_to_date(pack, found) {
+            return Ok(Ok(Outcome::Skipped(skip)));
+        }
+        Ok(match unpack_staged(pack, found)? {
+            Outcome::Skipped(reason) => Err(reason),
+            outcome @ Outcome::Unpacked { .. } => Ok(outcome),
+        })
+    })?
+    .unwrap_or_else(Outcome::Skipped))
+}
+
+/// Try the nearby pack, then published packs farther back on HEAD's first-parent line. If those
+/// cannot be used, keep the explicit fallback ref's nearby search for saved branches. The inner
+/// error is a compatibility or disk-fit reason that lets the search continue.
+fn with_pack<T>(
+    pack: &Pack,
+    fetch: &Fetch<'_>,
+    check: impl Fn(&Found) -> Result<Result<T, String>, String>,
+) -> Result<Result<T, String>, String> {
     let checkout = pack.checkout;
     let leased = refs::head(checkout).map_err(|e| e.to_string())?;
-    let mut tried = None;
-    let primary_skip = match find(pack.url, checkout, &leased, None, &fetch)? {
-        Some(found) => {
-            if let Some(skip) = up_to_date(pack, &found) {
-                return Ok(Outcome::Skipped(skip));
-            }
-            tried = Some(found.commit.clone());
-            match unpack_staged(pack, &found)? {
-                Outcome::Skipped(reason) => Some(reason),
-                outcome @ Outcome::Unpacked { .. } => return Ok(outcome),
+    let mut tried = HashSet::new();
+    let mut unusable = None;
+    if let Some(found) = find(pack.url, checkout, &leased, None, fetch)? {
+        match check(&found)? {
+            Ok(outcome) => return Ok(Ok(outcome)),
+            Err(reason) => unusable = Some(reason),
+        }
+        tried.insert(found.commit);
+    }
+    for found in recent(pack.url, checkout, &leased, None, fetch) {
+        match check(&found)? {
+            Ok(outcome) => return Ok(Ok(outcome)),
+            Err(reason) => {
+                unusable.get_or_insert(reason);
+                tried.insert(found.commit);
             }
         }
-        None => None,
-    };
+    }
     if let Some(fallback) = pack.fallback.filter(|fb| *fb != &leased)
-        && let Some(found) = find(pack.url, checkout, fallback, None, &fetch)?
-        && tried.as_ref() != Some(&found.commit)
+        && let Some(found) = find(pack.url, checkout, fallback, None, fetch)?
+        && !tried.contains(&found.commit)
     {
-        if let Some(skip) = up_to_date(pack, &found) {
-            return Ok(Outcome::Skipped(skip));
-        }
-        return unpack_staged(pack, &found);
+        return check(&found);
     }
-    if let Some(reason) = primary_skip {
-        return Ok(Outcome::Skipped(reason));
-    }
-    Ok(Outcome::Skipped(missing_pack_reason(
-        &leased,
-        pack.fallback,
-    )))
+    Ok(Err(unusable.unwrap_or_else(|| {
+        missing_pack_reason(&leased, pack.fallback)
+    })))
 }
 
 fn up_to_date(pack: &Pack, found: &Found) -> Option<String> {
@@ -489,11 +495,12 @@ fn unpack_staged(pack: &Pack, found: &Found) -> Result<Outcome, String> {
 pub(super) fn missing_pack_reason(leased: &Commit, fallback: Option<&Commit>) -> String {
     match fallback.filter(|fb| *fb != leased) {
         Some(fb) => format!(
-            "the mirror has no pack of {leased} or {fb} or of their {ANCESTORS} first-parent \
-             ancestors"
+            "the mirror has no pack of {leased} or {fb} or of their nearby first-parent ancestors, \
+             and no recent indexed pack on the checkout's first-parent line"
         ),
         None => format!(
-            "the mirror has no pack of {leased} or of its {ANCESTORS} first-parent ancestors"
+            "the mirror has no pack of {leased} or of its {ANCESTORS} nearby first-parent \
+             ancestors or in the recent index"
         ),
     }
 }

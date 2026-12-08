@@ -328,3 +328,109 @@ fn stale_saved_branch_missing_pack_falls_back_to_green() {
         "{unpacked:?}"
     );
 }
+
+#[test]
+fn probe_and_unpack_find_the_compatible_pack_across_a_commit_burst() {
+    use std::cell::RefCell;
+
+    use super::super::lookup::RECENT;
+    use super::super::outside::{probe_with, unpack_with};
+
+    let f = Fixture::new("commit-burst", true, RUSTC);
+    let dir = f.mirror.parent().unwrap();
+    let checkout = f.clone_with_user();
+    git(&checkout, &["checkout", "-qb", "side"]);
+    let side = empty_commit(&checkout, "side");
+    make_pack(&checkout, dir, &f.mirror, &side, RUSTC);
+    git(&checkout, &["checkout", "-q", "main"]);
+    let incompatible = empty_commit(&checkout, "incompatible pack");
+    make_pack(&checkout, dir, &f.mirror, &incompatible, "another rustc");
+    let expired = empty_commit(&checkout, "expired pack");
+    for step in 4..38 {
+        empty_commit(&checkout, &format!("burst {step}"));
+    }
+    git(
+        &checkout,
+        &["merge", "-q", "--no-ff", "-m", "merge side", "side"],
+    );
+
+    let url = format!("file://{}", f.mirror.display());
+    let dirs = DIRS.map(str::to_owned);
+    let required = REQUIRED.map(str::to_owned);
+    let pack = Pack {
+        url: &url,
+        checkout: &checkout,
+        dirs: &dirs,
+        rustc: RUSTC,
+        cargo_home: &f.cargo_home,
+        home: &f.home,
+        built: None,
+        required: &required,
+        free: &|_| None,
+        fallback: None,
+    };
+    let reads = RefCell::new(Vec::new());
+    let fetch = |address: &str| {
+        let object = address.strip_prefix(&format!("{url}/")).unwrap();
+        reads.borrow_mut().push(object.to_owned());
+        fs::read_to_string(f.mirror.join(object)).ok()
+    };
+    let index_of = |commit: &Commit| format!("{}.parts", name(commit));
+    let before = refs::first_parents(&checkout, &refs::head(&checkout).unwrap(), 39)
+        .unwrap()
+        .into_iter()
+        .find(|commit| {
+            let index = fetch(&format!("{url}/{}", index_of(commit)));
+            index.is_some() && *commit != incompatible
+        });
+    assert_eq!(before.as_ref(), Some(&f.packed));
+    assert_eq!(reads.take().len(), 39);
+
+    let own = f.own_build();
+    // The pack exists in the mirror, but the old nearby lookup cannot reach it without the index.
+    let missing = probe_with(&pack, &fetch).unwrap();
+    assert!(matches!(missing, PackProbe::Unusable(_)), "{missing:?}");
+    assert_eq!(reads.take().len(), 32);
+    assert!(own.exists());
+
+    // Publication order differs from first-parent order. The merged side commit is reachable
+    // through a second parent only, and the expired entry's individual index is gone.
+    write(
+        &f.mirror.join(RECENT),
+        &format!("{side}\n{}\n{incompatible}\n{expired}\n", f.packed),
+    );
+    let check_reads = || {
+        let reads = reads.take();
+        assert_eq!(reads.len(), 35);
+        assert_eq!(
+            reads[31..],
+            [
+                RECENT.to_owned(),
+                index_of(&expired),
+                index_of(&incompatible),
+                index_of(&f.packed)
+            ]
+        );
+    };
+
+    assert_eq!(
+        probe_with(&pack, &fetch).unwrap(),
+        PackProbe::Fits {
+            commit: f.packed.clone(),
+            behind: 38,
+            shortfall: None,
+        }
+    );
+    check_reads();
+    assert!(own.exists());
+
+    let outcome = unpack_with(&pack, &fetch).unwrap();
+    assert!(
+        matches!(outcome, Outcome::Unpacked { ref commit, behind: 38, .. } if commit == &f.packed),
+        "{outcome:?}"
+    );
+    check_reads();
+    assert!(!own.exists());
+    assert_eq!(modified(&checkout.join("src/kept.rs")), recorded());
+    assert!(modified(&checkout.join("src/changed.rs")) > recorded());
+}
