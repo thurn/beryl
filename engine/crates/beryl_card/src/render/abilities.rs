@@ -158,7 +158,11 @@ impl Ctx {
             self.this_is_it = matches!(trigger.subject, Subject::This);
             let condition = self.condition(condition);
             self.this_is_it = false;
-            lead.push_str(", if ");
+            lead.push_str(if ability.condition_at_trigger_only() {
+                " while "
+            } else {
+                ", if "
+            });
             lead.push_str(&condition);
         }
         // A state trigger about the object names it, so its instructions say "it": "When

@@ -3636,6 +3636,59 @@
   ],
   "Mishra's Bauble": [],
   "Mister Immortal": [],
+  "Mockingbird": [
+    {
+      "published_at": "2024-07-26",
+      "hash": "fdbf9213c769",
+      "scenario": [
+        "Mockingbird enters as Endless One with X equal to zero"
+      ]
+    },
+    {
+      "published_at": "2024-07-26",
+      "hash": "654cf6f287d3",
+      "scenario": [
+        "Mockingbird can decline an available copy"
+      ]
+    },
+    {
+      "published_at": "2024-07-26",
+      "hash": "a05ced5b3f02",
+      "scenario": [
+        "Mockingbird inherits the copiable values of another copy"
+      ]
+    },
+    {
+      "published_at": "2024-07-26",
+      "hash": "1e61e63ca952",
+      "scenario": [
+        "Mockingbird copies a one-mana creature for X = 0"
+      ]
+    },
+    {
+      "published_at": "2024-07-26",
+      "hash": "c764fea513f7",
+      "scenario": [
+        "Mockingbird copies the characteristics of a creature token"
+      ]
+    },
+    {
+      "published_at": "2024-07-26",
+      "hash": "f32d5ce5d239",
+      "scenario": [
+        "Mockingbird triggers the copied creature's enters ability",
+        "Mockingbird enters as Endless One with X equal to zero"
+      ]
+    },
+    {
+      "published_at": "2024-07-26",
+      "hash": "114ae1a15aa7",
+      "scenario": [
+        "Mockingbird counts the extra mana paid for Trinisphere",
+        "Mockingbird cast for 2 mana enters as a copy of a mana-value-2 creature"
+      ]
+    }
+  ],
   "Mogg Flunkies": [
     {
       "published_at": "2018-03-16",

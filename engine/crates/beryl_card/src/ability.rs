@@ -189,7 +189,8 @@ pub struct Ability {
     /// triggers and again as it resolves
     /// ([CR 603.4](https://yawgatog.com/resources/magic-rules/#R6034)): "The ability triggers
     /// only if it is; otherwise it does nothing. If the ability triggers, it checks the
-    /// stated condition again as it resolves."
+    /// stated condition again as it resolves." A condition that is part of the event
+    /// is checked only when the ability triggers.
     condition: Option<&'static Condition>,
     /// What only one kind of ability has: a triggered ability's trigger, a static ability's
     /// continuous effect, a replacement ability's replacement, or a mana ability's terms.
@@ -203,19 +204,17 @@ pub struct Ability {
     /// by its effect, for as long as that says. A game numbers the rule changes its cards
     /// name here, so one a body starts is named here too.
     rule: Option<&'static RuleChange>,
-    /// Whether its card's rules text says it in the paragraph of the ability before it, as
-    /// "Whenever this creature enters or attacks" says the two triggered abilities a face
-    /// lists for it, so that a view finds its words. The rules make a paragraph one ability
-    /// ([CR 113.2c](https://yawgatog.com/resources/magic-rules/#R1132c): "each paragraph
-    /// break in a card's text marks a separate ability"); a face lists one ability for each
-    /// event it triggers on. Read [`Ability::shares_paragraph`].
-    shares_paragraph: bool,
+    /// The paragraph and condition flags, packed to keep `Ability` at 128 bytes.
+    flags: u8,
     /// The zones it works in: its kind's unless its card says otherwise ([`zones`]).
     zones: ZoneSet,
     designation: Designation,
 }
 
 const _: () = assert!(size_of::<Ability>() == 128);
+
+const SHARES_PARAGRAPH: u8 = 1 << 0;
+const CONDITION_AT_TRIGGER_ONLY: u8 = 1 << 1;
 
 /// The builders: one for each kind of ability.
 impl Ability {
@@ -232,7 +231,7 @@ impl Ability {
             condition: None,
             of_kind: OfKind::None,
             rule: None,
-            shares_paragraph: false,
+            flags: 0,
             zones: zones::usual_zones(kind),
             designation: Designation::None,
         }
@@ -484,7 +483,7 @@ impl Ability {
     #[must_use]
     pub const fn in_paragraph_before(self) -> Ability {
         Ability {
-            shares_paragraph: true,
+            flags: self.flags | SHARES_PARAGRAPH,
             ..self
         }
     }
@@ -506,6 +505,25 @@ impl Ability {
         );
         Ability {
             condition: Some(condition),
+            flags: self.flags & !CONDITION_AT_TRIGGER_ONLY,
+            ..self
+        }
+    }
+
+    /// Adds a "while" condition to the trigger event. The condition is checked when the
+    /// event happens ([CR 603.2](https://yawgatog.com/resources/magic-rules/#R6032)):
+    /// "Whenever a game event or game state matches a triggered ability's trigger event,
+    /// that ability automatically triggers."
+    ///
+    /// # Panics
+    ///
+    /// If the ability has no trigger.
+    #[must_use]
+    pub const fn triggers_while(self, condition: &'static Condition) -> Ability {
+        assert!(matches!(self.kind, AbilityKind::Triggered));
+        Ability {
+            condition: Some(condition),
+            flags: self.flags | CONDITION_AT_TRIGGER_ONLY,
             ..self
         }
     }
@@ -659,10 +677,16 @@ impl Ability {
         }
     }
 
-    /// Its intervening "if" or "as long as" ([`Ability::only_if`]).
+    /// The condition read when the ability is applied or triggers.
     #[inline]
     pub const fn condition(&self) -> Option<&'static Condition> {
         self.condition
+    }
+
+    /// Whether the condition is part of the trigger event.
+    #[inline]
+    pub const fn condition_at_trigger_only(&self) -> bool {
+        self.flags & CONDITION_AT_TRIGGER_ONLY != 0
     }
 
     /// The rule it changes ([`Ability::rule_change`], [`Ability::starting`]).
@@ -672,10 +696,13 @@ impl Ability {
     }
 
     /// Whether its card's rules text says it in the paragraph of the ability before it
-    /// ([`Ability::in_paragraph_before`]).
+    /// ([`Ability::in_paragraph_before`]). The rules make a paragraph one ability
+    /// ([CR 113.2c](https://yawgatog.com/resources/magic-rules/#R1132c)): "each paragraph
+    /// break in a card's text marks a separate ability"; a face lists one ability for each
+    /// event it triggers on.
     #[inline]
     pub const fn shares_paragraph(&self) -> bool {
-        self.shares_paragraph
+        self.flags & SHARES_PARAGRAPH != 0
     }
 
     /// Whether this is a loyalty ability

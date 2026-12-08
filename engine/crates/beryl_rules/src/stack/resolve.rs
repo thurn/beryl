@@ -457,6 +457,10 @@ pub(super) fn condition_fails<L: Layout>(
     if ability.kind() != AbilityKind::Triggered || ability.condition().is_none() {
         return false;
     }
+    // A "while" condition is part of the event that already happened.
+    if ability.condition_at_trigger_only() {
+        return false;
+    }
     let StackItem::Triggered { of, info } = entry.item else {
         unreachable!("a triggered ability's entry");
     };

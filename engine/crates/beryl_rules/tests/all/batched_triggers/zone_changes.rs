@@ -25,10 +25,26 @@ static WATCHER: CardDef = creature_card!(
         Ability::triggered(&GRAVEYARD).effect(&gain_life(you(), 4)),
     ]
 );
+const ENOUGH_LIFE: Condition =
+    Condition::Compare(Amount::Life(you()), Comparison::AtLeast, Amount::Fixed(20));
+
+static CONDITIONAL_WATCHER: CardDef = creature_card!(
+    "Test Conditional Watcher",
+    &[
+        Ability::triggered(&GRAVEYARD)
+            .triggers_while(&ENOUGH_LIFE)
+            .effect(&gain_life(you(), 1)),
+        Ability::triggered(&GRAVEYARD)
+            .only_if(&ENOUGH_LIFE)
+            .effect(&gain_life(you(), 4)),
+    ]
+);
+
 static VANILLA: CardDef = creature_card!("Test Millable Creature", &[]);
 static ZONE_CARDS: CardTable = CardTable::new(&[
     &LAND,
     &WATCHER,
+    &CONDITIONAL_WATCHER,
     &VANILLA,
     &NONCREATURE_SPELL,
     &SOLDIER_TOKEN,
@@ -36,6 +52,7 @@ static ZONE_CARDS: CardTable = CardTable::new(&[
 const ZONE_DECK: &Decklist = &[
     (40, "Test Land"),
     (4, "Test Batch Watcher"),
+    (4, "Test Conditional Watcher"),
     (4, "Test Millable Creature"),
     (4, "Test Noncreature Spell"),
 ];
@@ -180,4 +197,33 @@ fn dying_tokens_are_creatures_but_not_permanent_cards() {
     );
     resolve_stack(&t, &mut s);
     assert_eq!(s.player(Seat::P0).life(), 23);
+}
+
+#[test]
+fn a_while_condition_is_checked_when_the_event_happens() {
+    let t = GameTable::new(Format::CONSTRUCTED, &ZONE_CARDS, [ZONE_DECK, ZONE_DECK]).unwrap();
+    let mut s = State::deal(&t, 7, Profile::EXACT).unwrap();
+    put_card(
+        &t,
+        &mut s,
+        Seat::P0,
+        &CONDITIONAL_WATCHER,
+        Zone::Battlefield,
+    );
+    let creature = put_card(&t, &mut s, Seat::P0, &VANILLA, Zone::Battlefield);
+    event::move_one(
+        &mut s,
+        &t,
+        &mut Sink::off(),
+        creature,
+        Zone::Graveyard,
+        Reason::Destroy,
+    )
+    .unwrap();
+    assert_eq!(s.triggers().len(), 2);
+
+    // Neither condition holds at resolution. Only the intervening "if" asks again.
+    let _ = s.lose_life(Seat::P0, 2).unwrap();
+    resolve_stack(&t, &mut s);
+    assert_eq!(s.player(Seat::P0).life(), 19);
 }
