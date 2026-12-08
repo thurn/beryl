@@ -17,6 +17,7 @@ mod set;
 pub use set::Capabilities;
 
 use crate::event::{EventKind, Listens};
+use crate::rule_changes::{RuleKind, Rules};
 
 impl super::GameTable {
     /// Whether rules can change the cost or legality of a spell when its caster chooses X.
@@ -402,9 +403,11 @@ pub enum Capability {
     /// State triggers, Ascend, static control changes, or completed dungeons must be checked
     /// before the usual state-based actions.
     BeforeStateActions,
+    /// Gaining life may be prevented by a player rule or tracked for a condition.
+    LifeGainRules,
 }
 
-const _: () = assert!((Capability::BeforeStateActions as u32) < Capabilities::BITS);
+const _: () = assert!((Capability::LifeGainRules as u32) < Capabilities::BITS);
 
 pub(super) fn before_state_actions(capabilities: Capabilities, listens: Listens) -> Capabilities {
     let special =
@@ -412,6 +415,13 @@ pub(super) fn before_state_actions(capabilities: Capabilities, listens: Listens)
     Capabilities::when(
         listens.hears(EventKind::State) || capabilities.intersects(special),
         Capability::BeforeStateActions,
+    )
+}
+
+pub(super) fn life_gain_rules(capabilities: Capabilities, player_rules: Rules) -> Capabilities {
+    Capabilities::when(
+        capabilities.contains(Capability::LifeGained) || !player_rules.is_empty(),
+        Capability::LifeGainRules,
     )
 }
 
@@ -440,7 +450,9 @@ impl super::GameTable {
             .map(|(_, &def)| def)
             .collect();
         let capabilities = Capability::of_game(&kept, &self.subtypes);
-        let capabilities = capabilities | before_state_actions(capabilities, self.listens_anywhere);
+        let capabilities = capabilities
+            | before_state_actions(capabilities, self.listens_anywhere)
+            | life_gain_rules(capabilities, self.rules_of(RuleKind::Player));
         super::GameTable {
             capabilities,
             ..self.clone()

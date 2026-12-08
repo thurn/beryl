@@ -26,23 +26,31 @@ use crate::table::{Capability, GameTable};
 /// [CR 119.7]: https://yawgatog.com/resources/magic-rules/#R1197
 #[inline]
 pub fn gain<L: Layout>(game: &mut Game<'_, L>, player: Seat, amount: L::Life) -> Result<(), Full> {
+    if game.table.can(Capability::LifeGainRules) {
+        return gain_with_rules(game, player, amount);
+    }
+    let e = game.state.gain_life(player, amount)?;
+    game.settle(e)
+}
+
+/// Checks whether another rule prevents the gain, then records any gain before triggers read it.
+/// CR 119.9: "If a player gains 0 life, no life gain event has occurred".
+#[cold]
+#[inline(never)]
+fn gain_with_rules<L: Layout>(
+    game: &mut Game<'_, L>,
+    player: Seat,
+    amount: L::Life,
+) -> Result<(), Full> {
     if !rule_change::life_can_change(game.state, game.table, player) {
         return Ok(());
     }
     let e = game.state.gain_life(player, amount)?;
-    if game.table.can(Capability::LifeGained) {
-        note_life_gained(game.state, game.table, player, amount);
+    if amount > L::Life::ZERO {
+        game.state
+            .flag_turn(game.table, TurnFlag::LifeGained, player);
     }
     game.settle(e)
-}
-
-/// CR 119.9: "If a player gains 0 life, no life gain event has occurred"
-#[cold]
-#[inline(never)]
-fn note_life_gained<L: Layout>(s: &mut State<L>, t: &GameTable, player: Seat, amount: L::Life) {
-    if amount > L::Life::ZERO {
-        s.flag_turn(t, TurnFlag::LifeGained, player);
-    }
 }
 
 /// A player loses life (CR 119.3), or nothing happens if their life total can't change

@@ -434,6 +434,10 @@ impl GameTable {
         let restrictions = mana_memory::number(&defs);
         capabilities |= listeners::block_declaration_rules(capabilities, listens_anywhere);
         capabilities |= capability::before_state_actions(capabilities, listens_anywhere);
+        capabilities |= capability::life_gain_rules(
+            capabilities,
+            rule_changes.of_kind(rule_changes::RuleKind::Player),
+        );
         if listens_anywhere.intersects(Listens::LEAVING | EventKind::LeavesGraveyard) {
             capabilities |= Capability::LooksBackOnLeaving.bit();
         }
