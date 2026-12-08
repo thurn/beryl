@@ -125,6 +125,9 @@ pub mod scenarios {
                 ME.activates(SHEPHERD, 2),
                 Resolve,
                 ME.pt(SHEPHERD, 9, 9),
+                advance_to(2, TurnStep::Upkeep),
+                ME.pt(SHEPHERD, 2, 2),
+                ME.has_subtype(SHEPHERD, Subtype::Dinosaur, false),
             ]),
     ];
 }

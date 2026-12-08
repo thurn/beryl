@@ -133,7 +133,7 @@ impl Ctx {
             return None;
         };
         let subtype = word.read(&self.words);
-        if subtype.card_type() != Types::CREATURE {
+        if !subtype.card_type().contains(Types::CREATURE) {
             return None;
         }
         let kind = Kind::Permanent;

@@ -28,9 +28,17 @@ pub mod scenarios {
         Scenario::new("Neither Mana Crypt nor Treasure can pay for a spell")
             .interaction(&[Card::ManaCrypt, Card::RagavanNimblePilferer])
             .battlefield(P0, &[OUPHE, Card::ManaCrypt, Card::RagavanNimblePilferer])
-            .permanents(P0, &[Permanent::token("Treasure Token")])
             .hand(P0, &[Card::Forest, Prop::Equipment])
+            .library(P1, &[Card::Plains, Card::Plains])
             .actions(&[
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(Card::RagavanNimblePilferer),
+                ME.done_attacking(),
+                advance_to(1, TurnStep::CombatDamage),
+                Resolve,
+                ME.controls("Treasure Token", 1),
+                advance_to(1, TurnStep::PostcombatMain),
                 ME.deciding(DecisionKind::Priority, 2),
                 ME.tapped(Card::ManaCrypt, 0),
                 ME.controls("Treasure Token", 1),
