@@ -3,21 +3,15 @@
 use super::Ctx;
 use super::filters::{Kind, zone_name};
 use super::words::{list, number};
+use crate::CounterKind;
 use crate::effect::{Amount, Comparison, Condition, Objects, Players};
 use crate::filter::Filter;
 use crate::ids::Zone;
 use crate::target::TargetKind;
-use crate::CounterKind;
 
-mod spell_colors;
+mod turn_history;
 
 impl Ctx {
-    /// "[A|No] permanent left the battlefield under [whose] control this turn" (revolt).
-    fn left_battlefield(&mut self, players: Players, which: &str) -> String {
-        let whose = self.possessive(players);
-        format!("{which} permanent left the battlefield under {whose} control this turn")
-    }
-
     /// "This creature is monstrous", or with `is` false, "isn't monstrous".
     fn monstrous(&mut self, objects: Objects, is: bool) -> String {
         let what = self.objects(objects);

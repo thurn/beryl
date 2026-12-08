@@ -1,13 +1,18 @@
-//! Conditions that ask which colors were cast this turn.
+//! Conditions that ask what happened earlier in the turn.
 
 use crate::{ColorWords, Colors, Players};
 
-use super::Ctx;
 use super::super::words::{colors as color_names, list};
+use super::Ctx;
 
 impl Ctx {
     /// A cast of any spell of one of the supplied colors this turn.
-    pub(super) fn cast_spell_of_color(&mut self, players: Players, colors: Colors, positive: bool) -> String {
+    pub(super) fn cast_spell_of_color(
+        &mut self,
+        players: Players,
+        colors: Colors,
+        positive: bool,
+    ) -> String {
         let (who, verb) = match players {
             Players::EachOpponent if positive => ("an opponent".to_owned(), "has"),
             Players::EachOpponent => ("no opponent".to_owned(), "has"),
@@ -31,5 +36,11 @@ impl Ctx {
             "{who} {verb} cast a {} spell this turn",
             list(&colors, "or")
         )
+    }
+
+    /// "[A|No] permanent left the battlefield under [whose] control this turn" (revolt).
+    pub(super) fn left_battlefield(&mut self, players: Players, which: &str) -> String {
+        let whose = self.possessive(players);
+        format!("{which} permanent left the battlefield under {whose} control this turn")
     }
 }
