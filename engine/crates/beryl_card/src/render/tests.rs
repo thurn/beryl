@@ -410,6 +410,11 @@ fn an_alternative_cost_rule_renders_as_oracle_text_says_it() {
         RuleChange::cast_without_paying(Players::You, Filter::Any, Some(crate::Zone::Hand));
     static ANYWHERE: RuleChange =
         RuleChange::cast_without_paying(Players::EachPlayer, Filter::Types(Types::CREATURE), None);
+    static AS_INSTANT: RuleChange = RuleChange::cast_without_paying_as_instant(
+        Players::EachPlayer,
+        Filter::All(&[Filter::Types(Types::CREATURE), Filter::ManaValueAtMost(3)]),
+        None,
+    );
     assert_eq!(
         render_ability(&Ability::rule_change(&FROM_HAND)),
         "You may cast spells from your hand without paying their mana costs."
@@ -417,11 +422,6 @@ fn an_alternative_cost_rule_renders_as_oracle_text_says_it() {
     assert_eq!(
         render_ability(&Ability::rule_change(&ANYWHERE)),
         "Each player may cast creature spells without paying their mana costs."
-    );
-    static AS_INSTANT: RuleChange = RuleChange::cast_without_paying_as_instant(
-        Players::EachPlayer,
-        Filter::All(&[Filter::Types(Types::CREATURE), Filter::ManaValueAtMost(3)]),
-        None,
     );
     assert_eq!(
         render_ability(&Ability::rule_change(&AS_INSTANT)),
