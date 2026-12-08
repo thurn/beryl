@@ -1,15 +1,18 @@
 {
   "properties": [
-    "adapter",
-    "build",
+    "adapter_name",
+    "commit",
     "cores",
-    "display",
-    "frame_time_ms",
+    "cpu_brand",
+    "decision_thinking_ms",
+    "decision_wall_ms",
+    "display_height",
+    "display_hz",
+    "display_scale",
+    "display_width",
+    "frame_ms",
     "kind",
-    "os",
-    "processor",
-    "think_ms",
-    "wall_ms"
+    "os_version"
   ],
   "dashboard": {
     "name": "Beryl health",
@@ -18,7 +21,7 @@
   "insights": [
     {
       "name": "Installs by operating system, graphics adapter and display",
-      "description": "Unique persons on app_started, broken down by os, adapter and display.",
+      "description": "Unique installs on app_started, by OS version, graphics adapter, and display size, scale and refresh rate.",
       "query": {
         "kind": "InsightVizNode",
         "source": {
@@ -40,16 +43,16 @@
           "breakdownFilter": {
             "breakdowns": [
               {
-                "property": "os",
+                "property": "os_version",
                 "type": "event"
               },
               {
-                "property": "adapter",
+                "property": "adapter_name",
                 "type": "event"
               },
               {
-                "property": "display",
-                "type": "event"
+                "property": "concat(properties.display_width, ' × ', properties.display_height, ' at ', properties.display_scale, 'x scale, ', properties.display_hz, ' Hz')",
+                "type": "hogql"
               }
             ]
           }
@@ -85,7 +88,7 @@
           "breakdownFilter": {
             "breakdowns": [
               {
-                "property": "adapter",
+                "property": "adapter_name",
                 "type": "event"
               }
             ]
@@ -95,7 +98,7 @@
     },
     {
       "name": "Frame time percentiles by adapter and build",
-      "description": "p50, p95 and p99 of frame_time_ms on game_finished, by graphics adapter and build.",
+      "description": "Weekly averages of each game’s frame time p50, p95 and p99 in milliseconds, by graphics adapter and build commit.",
       "query": {
         "kind": "InsightVizNode",
         "source": {
@@ -104,23 +107,23 @@
             {
               "kind": "EventsNode",
               "event": "game_finished",
-              "math": "median",
-              "math_property": "frame_time_ms",
-              "custom_name": "p50"
+              "math": "hogql",
+              "math_hogql": "avg(toFloatOrNull(arrayElement(JSONExtractArrayRaw(properties.frame_ms ?? '[]'), 1)))",
+              "custom_name": "Mean game p50"
             },
             {
               "kind": "EventsNode",
               "event": "game_finished",
-              "math": "p95",
-              "math_property": "frame_time_ms",
-              "custom_name": "p95"
+              "math": "hogql",
+              "math_hogql": "avg(toFloatOrNull(arrayElement(JSONExtractArrayRaw(properties.frame_ms ?? '[]'), 2)))",
+              "custom_name": "Mean game p95"
             },
             {
               "kind": "EventsNode",
               "event": "game_finished",
-              "math": "p99",
-              "math_property": "frame_time_ms",
-              "custom_name": "p99"
+              "math": "hogql",
+              "math_hogql": "avg(toFloatOrNull(arrayElement(JSONExtractArrayRaw(properties.frame_ms ?? '[]'), 3)))",
+              "custom_name": "Mean game p99"
             }
           ],
           "dateRange": {
@@ -133,11 +136,11 @@
           "breakdownFilter": {
             "breakdowns": [
               {
-                "property": "adapter",
+                "property": "adapter_name",
                 "type": "event"
               },
               {
-                "property": "build",
+                "property": "commit",
                 "type": "event"
               }
             ]
@@ -147,7 +150,7 @@
     },
     {
       "name": "AI decision time by processor and core count",
-      "description": "Mean thinking time and wall time per game on game_finished, by processor and core count.",
+      "description": "Weekly averages of each game’s decision time p50, p95, p99 and maximum in milliseconds, for thinking time and wall time, by processor and core count.",
       "query": {
         "kind": "InsightVizNode",
         "source": {
@@ -156,16 +159,58 @@
             {
               "kind": "EventsNode",
               "event": "game_finished",
-              "math": "avg",
-              "math_property": "think_ms",
-              "custom_name": "thinking time"
+              "math": "hogql",
+              "math_hogql": "avg(toFloatOrNull(arrayElement(JSONExtractArrayRaw(properties.decision_thinking_ms ?? '[]'), 1)))",
+              "custom_name": "Mean game thinking p50"
             },
             {
               "kind": "EventsNode",
               "event": "game_finished",
-              "math": "avg",
-              "math_property": "wall_ms",
-              "custom_name": "wall time"
+              "math": "hogql",
+              "math_hogql": "avg(toFloatOrNull(arrayElement(JSONExtractArrayRaw(properties.decision_thinking_ms ?? '[]'), 2)))",
+              "custom_name": "Mean game thinking p95"
+            },
+            {
+              "kind": "EventsNode",
+              "event": "game_finished",
+              "math": "hogql",
+              "math_hogql": "avg(toFloatOrNull(arrayElement(JSONExtractArrayRaw(properties.decision_thinking_ms ?? '[]'), 3)))",
+              "custom_name": "Mean game thinking p99"
+            },
+            {
+              "kind": "EventsNode",
+              "event": "game_finished",
+              "math": "hogql",
+              "math_hogql": "avg(toFloatOrNull(arrayElement(JSONExtractArrayRaw(properties.decision_thinking_ms ?? '[]'), 4)))",
+              "custom_name": "Mean game thinking max"
+            },
+            {
+              "kind": "EventsNode",
+              "event": "game_finished",
+              "math": "hogql",
+              "math_hogql": "avg(toFloatOrNull(arrayElement(JSONExtractArrayRaw(properties.decision_wall_ms ?? '[]'), 1)))",
+              "custom_name": "Mean game wall p50"
+            },
+            {
+              "kind": "EventsNode",
+              "event": "game_finished",
+              "math": "hogql",
+              "math_hogql": "avg(toFloatOrNull(arrayElement(JSONExtractArrayRaw(properties.decision_wall_ms ?? '[]'), 2)))",
+              "custom_name": "Mean game wall p95"
+            },
+            {
+              "kind": "EventsNode",
+              "event": "game_finished",
+              "math": "hogql",
+              "math_hogql": "avg(toFloatOrNull(arrayElement(JSONExtractArrayRaw(properties.decision_wall_ms ?? '[]'), 3)))",
+              "custom_name": "Mean game wall p99"
+            },
+            {
+              "kind": "EventsNode",
+              "event": "game_finished",
+              "math": "hogql",
+              "math_hogql": "avg(toFloatOrNull(arrayElement(JSONExtractArrayRaw(properties.decision_wall_ms ?? '[]'), 4)))",
+              "custom_name": "Mean game wall max"
             }
           ],
           "dateRange": {
@@ -178,7 +223,7 @@
           "breakdownFilter": {
             "breakdowns": [
               {
-                "property": "processor",
+                "property": "cpu_brand",
                 "type": "event"
               },
               {
@@ -223,7 +268,7 @@
     },
     {
       "name": "Errors by kind and build",
-      "description": "Count of error events, by kind and build.",
+      "description": "Count of error events, by kind and build commit.",
       "query": {
         "kind": "InsightVizNode",
         "source": {
@@ -249,7 +294,7 @@
                 "type": "event"
               },
               {
-                "property": "build",
+                "property": "commit",
                 "type": "event"
               }
             ]
@@ -259,7 +304,7 @@
     },
     {
       "name": "Update failures by build",
-      "description": "Count of update_failed events, by build.",
+      "description": "Count of update_failed events, by build commit.",
       "query": {
         "kind": "InsightVizNode",
         "source": {
@@ -281,7 +326,7 @@
           "breakdownFilter": {
             "breakdowns": [
               {
-                "property": "build",
+                "property": "commit",
                 "type": "event"
               }
             ]

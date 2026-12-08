@@ -15,6 +15,36 @@ from beryl_tools import dashboards
 
 KEY = "phx_secret_personal_key"
 
+# Representative properties from Facts and Event in beryl_telemetry.
+COMMON_PROPERTIES = {
+    "os_version": "15.0",
+    "adapter_name": "Apple M2",
+    "display_width": 2560,
+    "display_height": 1440,
+    "display_scale": 2.0,
+    "display_hz": 120.0,
+    "commit": "abc123",
+    "cpu_brand": "Apple M2",
+    "cores": 8,
+}
+EVENT_PROPERTIES: dict[str, dict[str, Any]] = {
+    "app_started": {"first_frame_ms": 450, "last_run_clean": True},
+    "match_started": {"decks": ["wu_control", "wu_control"], "effort": "medium"},
+    "tier_chosen": {"setting": "automatic", "tier": "enhanced"},
+    "tier_changed": {"from": "enhanced", "to": "60hz", "reason": "rate_rule"},
+    "game_finished": {
+        "result": "win",
+        "turns": 12,
+        "duration_s": 180.0,
+        "frame_ms": [8.3, 12.2, 16.7],
+        "decision_thinking_ms": [12.4, 71.5, 96.3, 107.2],
+        "decision_wall_ms": [19.8, 84.9, 111.2, 125.4],
+        "errors": {},
+    },
+    "error": {"kind": "save", "code": "write"},
+    "update_failed": {"from": "1", "to": "2", "reason": "hash"},
+}
+
 
 class Fake:
     """Dashboards and insights in memory, with the endpoints `sync` uses."""
@@ -145,8 +175,73 @@ def test_check_rejects_duplicate_name_missing_kind_and_unknown_event() -> None:
     assert any("unknown event bogus" in p for p in dashboards.problems(unknown))
 
 
-def test_definition_properties_listed() -> None:
-    assert dashboards.load_definition()["properties"]
+def test_queries_reference_properties_on_their_source_events() -> None:
+    definition = dashboards.load_definition()
+    used: set[str] = set()
+    for insight in definition["insights"]:
+        source = insight["query"]["source"]
+        breakdowns = source.get("breakdownFilter", {}).get("breakdowns", [])
+        breakdown_keys = {b["property"] for b in breakdowns if b["type"] == "event"}
+        for breakdown in breakdowns:
+            if breakdown["type"] == "hogql":
+                breakdown_keys.update(
+                    re.findall(r"properties\.(\w+)", breakdown["property"])
+                )
+        for series in source["series"]:
+            keys = breakdown_keys | set(
+                re.findall(r"properties\.(\w+)", series.get("math_hogql", ""))
+            )
+            if "math_property" in series:
+                keys.add(series["math_property"])
+            event = series["event"]
+            properties = COMMON_PROPERTIES | EVENT_PROPERTIES[event]
+            assert keys <= properties.keys(), (
+                insight["name"],
+                event,
+                keys - properties.keys(),
+            )
+            used.update(keys)
+    assert used == set(definition["properties"])
+
+
+def test_game_timing_series_average_the_reported_components() -> None:
+    values: dict[str, float] = {}
+    for insight in dashboards.load_definition()["insights"]:
+        source = insight["query"]["source"]
+        if source["kind"] != "TrendsQuery":
+            continue
+        for series in source["series"]:
+            if series["event"] != "game_finished":
+                continue
+            assert series["math"] == "hogql"
+            name = series["custom_name"]
+            # HogQL indexes arrays from one. Missing elements convert to null in the average.
+            component = re.fullmatch(
+                r"avg\(toFloatOrNull\(arrayElement\(JSONExtractArrayRaw\("
+                r"properties\.(\w+) \?\? '\[\]'\), ([1-9]\d*)\)\)\)",
+                series["math_hogql"],
+            )
+            assert component, name
+            key, index = component.groups()
+            sample = EVENT_PROPERTIES["game_finished"][key]
+            assert isinstance(sample, list) and int(index) <= len(sample), name
+            value = sample[int(index) - 1]
+            assert type(value) in (int, float), name
+            assert name not in values
+            values[name] = value
+    assert values == {
+        "Mean game p50": 8.3,
+        "Mean game p95": 12.2,
+        "Mean game p99": 16.7,
+        "Mean game thinking p50": 12.4,
+        "Mean game thinking p95": 71.5,
+        "Mean game thinking p99": 96.3,
+        "Mean game thinking max": 107.2,
+        "Mean game wall p50": 19.8,
+        "Mean game wall p95": 84.9,
+        "Mean game wall p99": 111.2,
+        "Mean game wall max": 125.4,
+    }
 
 
 def test_unconfigured_sync_exits_zero(
