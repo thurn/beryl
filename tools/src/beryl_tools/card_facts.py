@@ -18,7 +18,6 @@ from typing import cast
 from .mana_symbols import (
     SELF_REFERENCE,
     SYMBOLS,
-    activation_paragraphs,
     cost_text,
     priced_ability_text,
     priced_made_text,
@@ -264,9 +263,11 @@ class Cards:
         # would match too, as a land's "{T}: Add" does an ability "{T}: Draw", or Teferi's
         # "+1:" does Jace's. XMage's rule text goes on as the ability's Oracle text does:
         # its first words tell them apart.
-        written = activation_paragraphs(
-            self.paragraphs(self.written_on(card, how)), ability, f"{oracle} "
-        )
+        written = [
+            p
+            for p in self.paragraphs(self.written_on(card, how))
+            if p.startswith(f"{oracle} ")
+        ]
         if len(written) != 1:
             return None
         effect = SELF_REFERENCE.split(written[0][len(oracle) :], maxsplit=1)[0]

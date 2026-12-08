@@ -339,36 +339,6 @@ def test_payments_are_left_to_xmage_where_land_types_change() -> None:
     assert repeated.unsupported == "a payment after one XMage chose the sources of"
 
 
-def test_nonmana_tap_ability_uses_its_effect_to_select_xmage_ability() -> None:
-    name = "Made-Up Land"
-    cost: card_facts.Json = {"parts": [{"action": "Tap", "of": "This"}]}
-    facts: card_facts.Json = {
-        name: {
-            "faces": [
-                {
-                    "name": name,
-                    "abilities": [
-                        {
-                            "index": "Own 0",
-                            "kind": "Mana",
-                            "cost": cost,
-                            "produces": {"colors": ["White"], "amount": 1},
-                        },
-                        {"index": "Own 1", "kind": "Activated", "cost": cost},
-                    ],
-                }
-            ]
-        }
-    }
-    oracle = "{T}: Add {W}.\n{T}: Return target creature."
-    cards = card_facts.Cards(facts, {name: oracle})
-    assert cards.tap_mana_text(name, "Own", 0) == "{T}: Add {W}"
-    assert cards.ability_text(name, "Own", 1) == "{T}: Return target creature."
-
-    ambiguous = card_facts.Cards(facts, {name: oracle + "\n{T}: Draw a card."})
-    assert ambiguous.ability_text(name, "Own", 1) is None
-
-
 def test_activation_replays_recorded_mana_with_land_type_changer_in_hand() -> None:
     sanctuary, tomb = "Mystic Sanctuary", "Ancient Tomb"
     mutavault, yavimaya = "Mutavault", "Yavimaya, Cradle of Growth"

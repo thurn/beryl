@@ -25,7 +25,7 @@ from .forge_payment import (
     taps,
 )
 from .outlets import refuse_outlet_payments
-from .mana_symbols import SELF_REFERENCE, activation_paragraphs, cost_text, keyword_cost
+from .mana_symbols import SELF_REFERENCE, cost_text, keyword_cost
 from .card_facts import (
     as_their_own,
     Cards,
@@ -281,16 +281,15 @@ def ability_selector(cards: Cards, card: str, how: str, index: int) -> str:
     text = cost_text(ability, cost, parts)
     if text is None:
         raise Unsupported("an activated ability of a cost the exporter cannot write")
-    paragraphs = cards.paragraphs(cards.written_on(card, how))
-    written = activation_paragraphs(paragraphs, ability, text)
+    written = [
+        p for p in cards.paragraphs(cards.written_on(card, how)) if p.startswith(text)
+    ]
     if len(written) != 1:
         raise Unsupported("an activated ability not found by its cost in Oracle text")
     effect = written[0].partition(": ")[2]
     if effect.startswith("This "):
         # Forge writes the card's name where the effect starts "This land becomes ...", and
-        # its description starts with the cost. Use it only if no mana ability shares it.
-        if sum(p.startswith(text) for p in paragraphs) != 1:
-            raise Unsupported("an activated ability whose effect starts with its card")
+        # its description starts with the cost, which only this paragraph has.
         return text
     words = EFFECT_END.split(effect, maxsplit=1)[0].split()[:EFFECT_WORDS]
     if not words:
