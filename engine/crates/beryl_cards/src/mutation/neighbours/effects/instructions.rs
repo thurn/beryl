@@ -739,19 +739,8 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                 );
             }
         }
-        Effect::Venture { player } => {
-            for (name, player) in players(player) {
-                add(Kind::EffectPlayers, name, Effect::Venture { player });
-            }
-        }
-        Effect::VentureIntoUndercity { player } => {
-            for (name, player) in players(player) {
-                add(
-                    Kind::EffectPlayers,
-                    name,
-                    Effect::VentureIntoUndercity { player },
-                );
-            }
+        Effect::Venture { player } | Effect::VentureIntoUndercity { player } => {
+            turn::venture(player, *effect, &mut add);
         }
         Effect::ControlPlayer(player) => {
             for (name, player) in players(player) {

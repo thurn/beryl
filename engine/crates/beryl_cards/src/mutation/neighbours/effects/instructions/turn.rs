@@ -35,3 +35,19 @@ pub(super) fn omission(effect: &Effect) -> String {
     }
     .to_owned()
 }
+
+/// Ventures can be instructed for different players with the same dungeon restriction.
+pub(super) fn venture(
+    player: Players,
+    effect: Effect,
+    add: &mut impl FnMut(Kind, String, Effect),
+) {
+    for (name, player) in players(player) {
+        let changed = if matches!(effect, Effect::VentureIntoUndercity { .. }) {
+            Effect::VentureIntoUndercity { player }
+        } else {
+            Effect::Venture { player }
+        };
+        add(Kind::EffectPlayers, name, changed);
+    }
+}
