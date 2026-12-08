@@ -1,14 +1,40 @@
-//! What a prevention shield and a replacement of damage say: "prevent the next 4 damage that
+//! How instructions deal, prevent, or replace damage: "prevent the next 4 damage that
 //! would be dealt to any target this turn", "the next time a red source of your choice would
 //! deal damage to you this turn, prevent that damage".
 
 use super::Ctx;
 use super::filters::Kind;
 use super::words::number;
-use crate::effect::{Objects, Players, PreventSide, Prevention, Recipients};
+use crate::effect::{Amount, Objects, Players, PreventSide, Prevention, Recipients};
 use crate::filter::Filter;
 
 impl Ctx {
+    /// "This creature deals 3 damage to any target", or "deals 2 damage divided as you choose
+    /// among one or two targets".
+    pub(super) fn deal_damage(&mut self, to: Recipients, amount: Amount) -> Vec<String> {
+        let damage = if let Amount::Count(objects) = amount {
+            format!(
+                "damage equal to the number of {}",
+                self.counted_objects(*objects)
+            )
+        } else {
+            self.quantity(amount, "damage")
+        };
+        if let Recipients::Divided { spec, total } = to {
+            let recipients = self.divided_recipients(spec, total);
+            return vec![format!(
+                "{} deals {damage} divided as you choose among {recipients}",
+                self.this_word()
+            )];
+        }
+        let to = if let Recipients::Permanents(objects @ Objects::All { .. }) = to {
+            self.each_of(objects)
+        } else {
+            self.recipients(to)
+        };
+        vec![format!("{} deals {damage} to {to}", self.this_word())]
+    }
+
     /// Who is dealt damage: "you", "target creature", "any target".
     pub(super) fn recipients(&mut self, to: Recipients) -> String {
         match to {
