@@ -701,9 +701,10 @@ impl Ctx {
                 self.this_word()
             )];
         }
-        let to = match to {
-            Recipients::Permanents(objects @ Objects::All { .. }) => self.each_of(objects),
-            _ => self.recipients(to),
+        let to = if let Recipients::Permanents(objects @ Objects::All { .. }) = to {
+            self.each_of(objects)
+        } else {
+            self.recipients(to)
         };
         vec![format!("{} deals {damage} to {to}", self.this_word())]
     }
