@@ -65,6 +65,9 @@ pub struct AbilityFacts {
     /// A mana ability's "Activate only if you control ...".
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub conditional: bool,
+    /// Whether the ability is labeled Channel in Oracle text.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub channel: bool,
     /// A mana ability's "Spend this mana only ...": its mana remembers a restriction (CR 106.6).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub restricted: bool,
@@ -375,6 +378,7 @@ fn ability_facts(index: String, ability: &Ability) -> AbilityFacts {
         cost: cost_facts(ability.cost()),
         produces: (ability.kind() == AbilityKind::Mana).then(|| mana_facts(ability.produces())),
         conditional: ability.only_if_you_control().is_some(),
+        channel: ability.is_channel(),
         restricted: ability.spend().is_some(),
         once_each_turn: ability.is_once_each_turn(),
         forbids_spending_mana: ability.forbids_spending_mana(),

@@ -769,6 +769,8 @@ def keyword_cost(ability: Json, cost: Json, parts: list[Json]) -> str | None:
     """An activated ability's keyword and its cost where its cost is a keyword's (cycling,
     crew, waterbend) or the ability is a keyword's (equip, level up), as its text starts; None for any
     other."""
+    if ability.get("channel"):
+        return "Channel"
     if ability.get("level_up"):
         # CR 702.87a: "Level up [cost]" means "[Cost]: Put a level counter on this permanent.
         # Activate only as a sorcery."

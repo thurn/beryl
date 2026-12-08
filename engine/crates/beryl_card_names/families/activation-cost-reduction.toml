@@ -1,0 +1,8 @@
+# Use a blue land and a legendary creature so copies of Otawara in hand
+# can offer Channel and evaluate the amount before checking available mana.
+[present-cost]
+ratio = 1.25
+board-groups = [["Island", "Otawara, Soaring City"], ["Beza, the Bounding Spring"]]
+swaps = [
+    [3, "Otawara, Soaring City", "Island"],
+]

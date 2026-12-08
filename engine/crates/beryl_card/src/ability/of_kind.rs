@@ -4,7 +4,7 @@
 
 use super::{Ability, AbilityKind};
 use crate::continuous::{LayerSpec, ManaChange, Replacement};
-use crate::effect::{Condition, Effect};
+use crate::effect::{Amount, Condition, Effect};
 use crate::filter::Filter;
 use crate::ids::{Zone, ZoneSet};
 use crate::mana::ManaRestriction;
@@ -38,6 +38,10 @@ pub(super) enum OfKind {
     None,
     /// Activated abilities: the cycling keyword, including typecycling.
     Cycling,
+    /// Activated abilities: how much generic mana their cost is reduced by.
+    CostLessBy(&'static Amount),
+    /// A Channel ability, with its optional reduction.
+    Channel(Option<&'static Amount>),
     /// Triggered abilities: what they trigger on.
     Trigger(&'static Trigger),
     /// Static abilities: the continuous effect they generate on the battlefield.
@@ -85,6 +89,8 @@ impl OfKind {
         match self {
             OfKind::Mana(filter, spend) => (filter, spend),
             OfKind::None
+            | OfKind::CostLessBy(_)
+            | OfKind::Channel(_)
             | OfKind::Cycling
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
@@ -135,6 +141,8 @@ impl Ability {
         match self.of_kind {
             OfKind::CastSelfFrom(zone) => Some(zone),
             OfKind::None
+            | OfKind::CostLessBy(_)
+            | OfKind::Channel(_)
             | OfKind::Cycling
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
@@ -149,6 +157,40 @@ impl Ability {
             | OfKind::Replacement(_)
             | OfKind::ManaChange(_)
             | OfKind::Mana(..) => None,
+        }
+    }
+
+    /// "Channel — [mana], Discard this card: [effect]."
+    pub const fn channel(mana: crate::ManaCost) -> Ability {
+        Ability {
+            of_kind: OfKind::Channel(None),
+            ..Ability::activated(crate::Cost::of(mana, &[crate::CostPart::DISCARD])).in_hand()
+        }
+    }
+
+    /// Whether the ability's Oracle text labels it Channel.
+    pub const fn is_channel(&self) -> bool {
+        matches!(self.of_kind, OfKind::Channel(_))
+    }
+
+    /// Reduces the generic mana in this activation's cost by the given amount.
+    #[must_use]
+    pub const fn costs_less_by(self, amount: &'static Amount) -> Ability {
+        assert!(matches!(self.kind, AbilityKind::Activated));
+        let of_kind = match self.of_kind {
+            OfKind::Channel(_) => OfKind::Channel(Some(amount)),
+            OfKind::None | OfKind::CostLessBy(_) => OfKind::CostLessBy(amount),
+            _ => panic!("this ability already uses its kind-specific data"),
+        };
+        Ability { of_kind, ..self }
+    }
+
+    /// The amount of generic mana this activation's cost is reduced by.
+    pub const fn cost_reduction(&self) -> Option<&'static Amount> {
+        match self.of_kind {
+            OfKind::CostLessBy(amount) => Some(amount),
+            OfKind::Channel(amount) => amount,
+            _ => None,
         }
     }
 
@@ -190,6 +232,8 @@ impl Ability {
             OfKind::Companion(condition) => Some(condition),
             OfKind::OpeningHand
             | OfKind::None
+            | OfKind::CostLessBy(_)
+            | OfKind::Channel(_)
             | OfKind::Cycling
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
@@ -255,6 +299,8 @@ impl Ability {
                 crate::Behavior::Custom(_) => None,
             },
             OfKind::None
+            | OfKind::CostLessBy(_)
+            | OfKind::Channel(_)
             | OfKind::Cycling
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
@@ -292,6 +338,8 @@ impl Ability {
             OfKind::CastFromGraveyard(spells) => Some(spells),
             OfKind::BandsWithOther(_)
             | OfKind::None
+            | OfKind::CostLessBy(_)
+            | OfKind::Channel(_)
             | OfKind::Cycling
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
@@ -337,6 +385,8 @@ impl Ability {
         match self.of_kind {
             OfKind::BandsWithOther(quality) => Some(quality),
             OfKind::None
+            | OfKind::CostLessBy(_)
+            | OfKind::Channel(_)
             | OfKind::Cycling
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
@@ -414,6 +464,8 @@ impl Ability {
         match self.of_kind {
             OfKind::Trigger(trigger) => Some(trigger),
             OfKind::None
+            | OfKind::CostLessBy(_)
+            | OfKind::Channel(_)
             | OfKind::Cycling
             | OfKind::Layer(_)
             | OfKind::Replacement(_)
@@ -437,6 +489,8 @@ impl Ability {
         match self.of_kind {
             OfKind::Replacement(replacement) => Some(replacement),
             OfKind::None
+            | OfKind::CostLessBy(_)
+            | OfKind::Channel(_)
             | OfKind::Cycling
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
@@ -460,6 +514,8 @@ impl Ability {
         match self.of_kind {
             OfKind::ManaChange(change) => Some(change),
             OfKind::None
+            | OfKind::CostLessBy(_)
+            | OfKind::Channel(_)
             | OfKind::Cycling
             | OfKind::Trigger(_)
             | OfKind::Layer(_)
@@ -483,6 +539,8 @@ impl Ability {
         match self.of_kind {
             OfKind::Layer(layer) => Some(layer),
             OfKind::None
+            | OfKind::CostLessBy(_)
+            | OfKind::Channel(_)
             | OfKind::Cycling
             | OfKind::Trigger(_)
             | OfKind::Replacement(_)

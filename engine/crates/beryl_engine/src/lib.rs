@@ -30,13 +30,13 @@ pub use beryl_kernel::invariants::{At, Violation};
 pub use beryl_kernel::{CombatPosition, Placement, StepPosition, StepTarget, TurnPhase};
 pub use beryl_kernel::{Misfit, PlayerSet};
 pub use beryl_rules::{
-    AdvanceUntil, Counts, CustomBody, Game, Resolution, Scratch, apply, apply_decided,
-    attack_refusal, castable_from_graveyard, check_references, chosen_cost_being_paid, concede,
-    converge_x, cost_being_cast, cost_in_hand, custom_body, flashback_paid, interchangeable,
-    land_plays_left, mana_contribution, miracle_payable, next, next_in_step, next_within, observe,
-    paused_events, payable_responses, phyrexian_least_life, pointless, preferred_damage,
-    protected_from_everything, rederive, refusal, saga_chapters, target_takes, view,
-    wins_instead_of_drawing,
+    AdvanceUntil, Counts, CustomBody, Game, Resolution, Scratch, activation_mana, apply,
+    apply_decided, attack_refusal, castable_from_graveyard, check_references,
+    chosen_cost_being_paid, concede, converge_x, cost_being_cast, cost_in_hand, custom_body,
+    flashback_paid, interchangeable, land_plays_left, mana_contribution, miracle_payable, next,
+    next_in_step, next_within, observe, paused_events, payable_responses, phyrexian_least_life,
+    pointless, preferred_damage, protected_from_everything, rederive, refusal, saga_chapters,
+    target_takes, view, wins_instead_of_drawing,
 };
 pub use bitboard::Bitboard;
 pub use decision::{

@@ -14,6 +14,9 @@ use super::{Capabilities, Capability};
 /// they appear in its body, its modes, its replacement effect or its conditions.
 pub(super) fn facts_read_by(ability: &Ability) -> Capabilities {
     let mut found = Capabilities::NONE;
+    if ability.cost_reduction().is_some() {
+        found |= Capability::AbilityCostReduction.bit();
+    }
     if ability.is_once_each_turn() {
         found |= Capability::AbilityUsedThisTurn.bit();
     }

@@ -575,3 +575,28 @@ pub const NAMED_SPELL_COSTS: &[Scenario] = &[
         THEM.deciding(DecisionKind::Priority, 2),
     ]),
 ];
+
+const OTAWARA: &str = names::OTAWARA_SOARING_CITY;
+
+pub const CHANNEL_REDUCTION: &[Scenario] =
+    &[
+        Scenario::new("A legendary creature reduces the generic cost of Channel")
+            .battlefield(
+                P0,
+                &[
+                    names::ISLAND,
+                    names::ISLAND,
+                    names::ISLAND,
+                    names::ADELINE_RESPLENDENT_CATHAR,
+                ],
+            )
+            .battlefield(P1, &[props::VANILLA.card])
+            .hand(P0, &[OTAWARA])
+            .actions(&[
+                ME.activates(OTAWARA, 1),
+                ME.targets(props::VANILLA.card),
+                ME.has(Zone::Graveyard, OTAWARA, 1),
+                Resolve,
+                THEM.has(Zone::Hand, props::VANILLA.card, 1),
+            ]),
+    ];

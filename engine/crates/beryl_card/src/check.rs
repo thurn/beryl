@@ -255,6 +255,11 @@ impl Scope<'_> {
         if !valid_rule(self.ability.rule()) {
             return Err(Malformed::Rules);
         }
+        if let Some(amount) = self.ability.cost_reduction()
+            && let Err(error) = self.amount(amount)
+        {
+            return Err(error);
+        }
         if let Some(modal) = self.ability.modes() {
             let mut checked = match modal.extra {
                 Some(extra) => Scope {

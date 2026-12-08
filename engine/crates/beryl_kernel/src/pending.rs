@@ -10,7 +10,7 @@ use crate::bitboard::Bitboard;
 use crate::decision::Decision;
 use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
-use crate::layout::{Layout, Queue, Small};
+use crate::layout::{Layout, Number, Queue, Small};
 use crate::object::ObjectRef;
 use crate::state::State;
 
@@ -184,6 +184,8 @@ pub struct Casting<L: Layout = Small> {
     /// How many times the spell's replicate cost is paid as an additional cost, as
     /// [`CastStep::Replicate`] chose (see CR 702.56a).
     pub replicates: u8,
+    /// The generic mana reduction determined before any activation costs are paid.
+    pub activation_reduction: L::Mana,
 }
 
 // `Pending::Casting` is held in the state: a field added to a casting fits in its padding.
@@ -212,6 +214,9 @@ impl<L: Layout> std::hash::Hash for Casting<L> {
         if !self.paid_hybrid.is_empty() {
             self.paid_hybrid.hash(h);
         }
+        if !self.activation_reduction.is_zero() {
+            self.activation_reduction.hash(h);
+        }
         if self.phyrexian_life != 0 {
             self.phyrexian_life.hash(h);
         }
@@ -236,6 +241,7 @@ impl<L: Layout> Casting<L> {
             from_graveyard_permission: false,
             phyrexian_life: 0,
             replicates: 0,
+            activation_reduction: L::Mana::ZERO,
         }
     }
 

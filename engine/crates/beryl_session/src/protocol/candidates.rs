@@ -625,7 +625,11 @@ fn activated_cost<L: Layout>(
     ability: ObjectAbility,
 ) -> Option<Msg> {
     let (card, face, ability) = face_ability(t, obs, slot, ability)?;
-    Some(cost_text(t.def(card).face(face).ability(ability).cost()))
+    let ability = t.def(card).face(face).ability(ability);
+    let mut cost = *ability.cost();
+    cost.mana = beryl_engine::activation_mana(obs.shown(), t, obs.controller(slot), slot, ability)
+        .unwrap_or(cost.mana);
+    Some(cost_text(&cost))
 }
 
 /// Whether activating ability `ability` of the object in `slot` is ninjutsu

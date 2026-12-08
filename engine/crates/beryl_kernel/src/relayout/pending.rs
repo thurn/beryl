@@ -161,6 +161,7 @@ impl<L: Layout> Relayout for Pending<L> {
                 from_graveyard_permission: c.from_graveyard_permission,
                 phyrexian_life: c.phyrexian_life,
                 replicates: c.replicates,
+                activation_reduction: number(c.activation_reduction),
             }),
             Pending::Resolving(r) => Pending::Resolving(r.relayout()),
             Pending::StepActions(r) => Pending::StepActions(r.relayout()),

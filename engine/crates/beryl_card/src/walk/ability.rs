@@ -66,6 +66,9 @@ impl Ability {
         for spec in self.targets() {
             spec.filter.walk(visit);
         }
+        if let Some(amount) = self.cost_reduction() {
+            amount.walk(visit);
+        }
         for part in self.cost().parts() {
             part.walk(visit);
         }

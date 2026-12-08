@@ -4,7 +4,9 @@
 //! Implements: CR 107.3b, CR 118.9a, CR 702.102c, CR 702.185a
 
 use crate::bitboard::Bitboard;
-use crate::card::{CastingOption, Castings, Chosen, CostAction, FACE_DOWN, Face, ManaCost, Words};
+use crate::card::{
+    Ability, CastingOption, Castings, Chosen, CostAction, FACE_DOWN, Face, ManaCost, Words,
+};
 use crate::continuous::rule_change;
 use crate::fixed::Full;
 use crate::ids::Seat;
@@ -444,11 +446,54 @@ pub(super) fn total_cost<L: Layout>(
                 cost = super::phyrexian::paying_life(cost, c);
             }
             cost.x = 0;
+            if t.can(Capability::AbilityCostReduction) {
+                cost.generic = cost
+                    .generic
+                    .saturating_sub(c.activation_reduction.to_u64());
+            }
             cost.generic -= u64::from(c.substituted);
             fit_cost::<L>(cost)?
         }
         (_, None) => unreachable!("an ability's entry names its ability"),
     })
+}
+
+/// The generic mana reduction before payment (see [CR 601.2f] and [CR 118.7a]):
+/// "Effects that reduce a cost by an amount of generic mana affect only the generic mana
+/// component of that cost."
+///
+/// [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
+/// [CR 118.7a]: https://yawgatog.com/resources/magic-rules/#R1187a
+#[cold]
+#[inline(never)]
+pub(super) fn activation_reduction<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    ability: &Ability,
+) -> Result<u32, Full> {
+    match ability.cost_reduction() {
+        Some(amount) => crate::interpret::amount_for(s, t, slot, player, *amount),
+        None => Ok(0),
+    }
+}
+
+/// The effective mana cost of an activation before a value for X has been chosen.
+#[inline]
+pub fn activation_mana<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    ability: &Ability,
+) -> Result<ManaCost, Full> {
+    let cost = ability.cost().mana;
+    if !t.can(Capability::AbilityCostReduction) {
+        return Ok(cost);
+    }
+    let reduction = activation_reduction(s, t, player, slot, ability)?;
+    Ok(cost.map_generic(|n| n.saturating_sub(u8::try_from(reduction).unwrap_or(u8::MAX))))
 }
 
 /// What casting the card in `slot` from its owner's hand would cost now, when the rule
