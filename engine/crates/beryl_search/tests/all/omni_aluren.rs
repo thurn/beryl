@@ -72,7 +72,11 @@ const MINE_LOOP_LENGTH: usize = ENTER_AND_DRAIN.len() * OPPONENT_STARTING_LIFE
     + NEXT_UPKEEP.len()
     + 1;
 
-const fn lethal_mine_loop() -> [Action; MINE_LOOP_LENGTH] {
+static LETHAL_MINE_LOOP: [Action; MINE_LOOP_LENGTH] = {
+    #[allow(
+        clippy::large_stack_arrays,
+        reason = "Static initialization runs at compile time."
+    )]
     let mut actions = [wins(ME); MINE_LOOP_LENGTH];
     let mut cycle = 0;
     let mut next = 0;
@@ -103,9 +107,7 @@ const fn lethal_mine_loop() -> [Action; MINE_LOOP_LENGTH] {
         }
     }
     actions
-}
-
-const LETHAL_MINE_LOOP: [Action; MINE_LOOP_LENGTH] = lethal_mine_loop();
+};
 
 #[test]
 fn aluren_and_acererak_drain_the_opponent_during_their_upkeep() {
