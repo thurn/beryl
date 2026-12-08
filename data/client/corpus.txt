@@ -440,6 +440,7 @@ cast-evoke
 cast-exile-choice
 cast-kicker
 cast-oculus
+cataclysm/both-players-choose-which-creature-survives-cataclysm-0
 cavern-of-souls/and-gold-myr-pay-under-mana-flare
 cavern-of-souls/creature-spell-cant-be-countered-by-force-of-will
 cavern-of-souls/mana-pays-for-a-changeling-of-the-chosen-type-0
