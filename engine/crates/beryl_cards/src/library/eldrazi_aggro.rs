@@ -74,11 +74,9 @@ pub const COUNTERED_KICKERS: &[Scenario] =
                 },
                 Action::order_trigger(P0, BATTLEMAGE, 1),
                 stack(3),
-                ME.passes(),
                 THEM.casts(COUNTERSPELL),
                 Resolve,
                 ME.has(Zone::Graveyard, BATTLEMAGE, 1),
-                Resolve,
                 Resolve,
                 THEM.has(Zone::Exile, ARTIFACT, 1),
                 THEM.has(Zone::Hand, CREATURE, 1),
@@ -103,7 +101,6 @@ pub const SEER_DISMEMBER: &[Scenario] =
                 THEM.answers(DecisionKind::Mode, Pick::Number { n: 0 }),
                 Resolve,
                 ME.has(Zone::Graveyard, SEER, 1),
-                stack(2),
                 Resolve,
                 THEM.has(Zone::Hand, ARTIFACT, 1),
                 Resolve,
@@ -151,6 +148,8 @@ pub const HERALD_TOKENS: &[Scenario] = &[Scenario::new(
 .interaction(&[COMMAND, COUNTRYSIDE, TOMB, WAIL])
 .battlefield(P0, &[HERALD, COUNTRYSIDE, TOMB, TOMB, TOMB])
 .hand(P0, &[COMMAND, WAIL])
+.library(P0, &[ISLAND; 8])
+.library(P1, &[ISLAND; 8])
 .actions(&[
     ME.casts(COMMAND),
     mode(0),
@@ -160,10 +159,16 @@ pub const HERALD_TOKENS: &[Scenario] = &[Scenario::new(
     ME.tapped(TOMB, 3),
     Resolve,
     ME.token_pt("Eldrazi Spawn Token", 1, 2),
+    advance_to(1, TurnStep::BeginningOfCombat),
+    ME.passes(),
+    ME.done_attacking(),
     advance_to(3, TurnStep::PrecombatMain),
     ME.activates(COUNTRYSIDE, 2),
     Resolve,
     ME.token_pt("Shapeshifter Token", 2, 2),
+    advance_to(3, TurnStep::BeginningOfCombat),
+    ME.passes(),
+    ME.done_attacking(),
     advance_to(5, TurnStep::PrecombatMain),
     ME.casts(WAIL),
     mode(2),
