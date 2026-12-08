@@ -381,6 +381,7 @@ fn unless_sacrifice_only_offers_payment_for_a_controlled_matching_permanent() {
     cast_now(&mut g, me, &UNLESS_SACRIFICE, None);
     assert_eq!(life(&g, me), before + 3);
 
+    g.main(me);
     let bear = g.give(me, BEAR.name, Zone::Battlefield);
     let spell = g.give(me, UNLESS_SACRIFICE.name, Zone::Hand);
     g.pick(cast(spell));
