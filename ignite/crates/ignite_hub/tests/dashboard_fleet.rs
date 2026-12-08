@@ -449,32 +449,8 @@ fn the_pool_links_cli_transcripts_on_the_private_listener() {
     assert!(!private.contains("dispatcher"));
 }
 
-#[test]
-fn the_home_page_shows_attention_cards_above_active() {
-    let conn = seeded();
-    let body = page(&conn, "/");
-    let start = body.find("id=\"attention\"").expect("an attention section");
-    assert!(start < body.find("id=\"active\"").unwrap());
-    assert!(body.find("href=\"#attention\"").unwrap() < body.find("href=\"#active\"").unwrap());
-    let section = body[start..].split("</section>").next().unwrap();
-    assert!(section.contains("<h2 class=\"c-part-title\">Needs a person"));
-    assert!(section.contains("<div class=\"c-grid\">"));
-    let (_, ticket) = section
-        .split_once("<a class=\"c-card\" href=\"/p1\"")
-        .expect("a linked attention ticket card");
-    let ticket = ticket.split("</a>").next().unwrap();
-    assert!(ticket.contains("<h3 class=\"c-card-title\">Choose a vendor</h3>"));
-    assert!(ticket.contains("Pick one by Friday"));
-    // A person ticket waiting on a live dependency, or under a parked epic, is not shown.
-    assert!(!section.contains("href=\"/b1\""));
-    assert!(!section.contains("href=\"/pe.1\""));
-    assert!(section.contains("class=\"c-card c-card-static\""));
-    assert!(section.contains("cygnus is checks-only (set by operator)"));
-    assert!(section.contains("The regression in kernel-test"));
-    assert!(section.contains("href=\"/r1\""));
-    assert!(section.contains("No machine can run"));
-    assert!(section.contains("pinned to plan9"));
-}
+#[path = "dashboard_fleet/attention.rs"]
+mod attention;
 
 /// A ticket held for over a day by a session that is still running commands is shown as one
 /// card, since upkeep neither files a ticket for it nor releases it. A claim just as old whose

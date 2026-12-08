@@ -25,18 +25,27 @@ use rusqlite::Connection;
 use ignite_core::fleet::{FleetSettings, MachineState};
 use ignite_core::pins::machine_label;
 use ignite_core::protocol::machine_state::StorageStuck;
-use ignite_core::protocol::tickets::{TicketFields, TicketType};
+use ignite_core::protocol::tickets::{Ticket, TicketFields, TicketType};
 use ignite_core::time::Timestamp;
 use ignite_store::Result;
 use ignite_store::hub::{fleet, fleet_settings, rows};
 
-use super::clearing_kinds::Verdict;
-use super::filing::{self, Author, Filed, Filing, UPKEEP};
+use super::clearing_kinds::{Fault, Verdict};
+use super::filing::{self, Author, CLEARED_SINCE_KEY, Filed, Filing, UPKEEP};
 use super::parse_time;
 use super::signature::Signature;
 
 /// The signature category of these tickets, whose subject is the machine's ID.
 pub const CATEGORY: &str = "silent";
+
+const RECOVERY_NOTE: &str = "Ignite closes this ticket automatically once it confirms recovery. \
+    It waits longer if the fault returned after an automatic close.";
+
+/// Whether upkeep has seen this machine fault clear. A new sighting unsets the recovery marker.
+pub(crate) fn recovery_recorded(ticket: &Ticket) -> bool {
+    ticket.metadata.contains_key(CLEARED_SINCE_KEY)
+        && Fault::of(&ticket.metadata).is_some_and(|fault| fault.category == CATEGORY)
+}
 
 /// A machine silent for longer than this is taken to be retired, not failing, and files nothing.
 pub const RETIRED_SECONDS: f64 = 24.0 * 3_600.0;
@@ -65,7 +74,7 @@ pub fn machines_silent(conn: &mut Connection, now: Timestamp) -> Result<Vec<File
              What to do: reach the machine (over SSH, or in person) and run `ignite doctor`. If \
              the machine does not answer, or a drive holding its trees does not answer, reboot \
              it. Set it `off` (`ignite fleet machine {name} --state off`) if it will stay down. \
-             This ticket closes by itself an hour after the machine reports again.",
+             {RECOVERY_NOTE}",
             name = machine.name,
             id = machine.id,
             last_seen = machine.last_seen,
@@ -112,8 +121,7 @@ pub fn storage_stuck(
          What to do: restart the machine, and power-cycle it if an ordinary restart hangs. Then \
          look in its system log for resets of the disk or virtual disk that holds {root}. The \
          monitor restarts the machine itself only when its `[machine.{host}]` entry in \
-         `ignite.toml` sets `stuck_storage_reboot_after_s`. This ticket closes by itself an hour \
-         after the machine reports again.",
+         `ignite.toml` sets `stuck_storage_reboot_after_s`. {RECOVERY_NOTE}",
         id = author.machine,
         root = report.root,
         since = report.since,

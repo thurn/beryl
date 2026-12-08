@@ -15,6 +15,7 @@ use super::common::{SITE_ICONS, brand};
 use super::components::{self as c, Feed, PageOptions, Tone, esc};
 use super::data::ReadError;
 use super::references::{display_id, ticket_url};
+use crate::upkeep::silent;
 
 /// Workers whose command ran, or who stayed silent, longer than this are marked.
 pub const STUCK_SECONDS: f64 = 600.0;
@@ -98,7 +99,8 @@ pub fn seconds_since(now: Timestamp, iso: Option<&str>) -> Option<f64> {
 /// Cards linking to tickets marked `needs:person`, with their notes. A ticket is left out
 /// while a person could do nothing about it yet: when it waits on a live dependency (its own,
 /// or one of an ancestor's), or when an ancestor epic is still `pending_approval`, which the
-/// dashboard shows as parked.
+/// dashboard shows as parked. Recovered machine alerts also stay out while upkeep confirms
+/// that the recovery holds.
 fn person_cards(conn: &Connection, root: &str, now: Timestamp) -> Result<Vec<String>, ReadError> {
     let mut person = conn.prepare(
         "SELECT id, title, notes FROM tickets
@@ -143,6 +145,7 @@ fn person_cards(conn: &Connection, root: &str, now: Timestamp) -> Result<Vec<Str
             continue;
         }
         let blocked = match tickets::load(conn, &id)? {
+            Some(ticket) if silent::recovery_recorded(&ticket) => continue,
             Some(ticket) => tickets::readiness(conn, &[ticket], now)?
                 .remove(0)
                 .iter()
