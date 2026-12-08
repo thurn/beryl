@@ -406,6 +406,66 @@ fn retrying_failed_tip_with_owned_off_regression_keeps_recovery_parked() {
 }
 
 #[test]
+fn a_running_repair_can_park_recovery_after_a_required_failure_finishes_the_round() {
+    let mut recovery = Recovery::new();
+    let reg_ticket = recovery.seed_failed_tip_with_off_regression();
+    checks::set_state(&recovery.conn, REGRESSION_CHECK, CheckState::On).unwrap();
+    recovery.beat(None);
+
+    let (status, reply) = recovery.park();
+    assert_eq!(status, 200, "{reply}");
+    recovery.assert_parked();
+
+    let (status, reply) = recovery.post("/release", &release(&reg_ticket, REPAIR_OWNER));
+    assert_eq!(status, 200, "{reply}");
+    recovery.assert_claimable();
+}
+
+#[test]
+fn changed_failure_evidence_wakes_recovery_even_with_a_progressing_owner() {
+    let mut recovery = Recovery::new();
+    recovery.seed_failed_tip_with_off_regression();
+    checks::set_state(&recovery.conn, REGRESSION_CHECK, CheckState::On).unwrap();
+    recovery.beat(None);
+    let (status, reply) = recovery.park();
+    assert_eq!(status, 200, "{reply}");
+    recovery.assert_parked();
+
+    let changed = serde_json::from_value(json!({
+        "commit": REPAIRED,
+        "checks": [{ "check": REGRESSION_CHECK, "hash": "bd".repeat(32), "platform": null }]
+    }))
+    .unwrap();
+    tips::note_check_failures(&mut recovery.conn, &changed).unwrap();
+    recovery.assert_claimable();
+}
+
+#[test]
+fn waiting_for_a_required_repair_expires_even_with_recent_progress() {
+    let mut recovery = Recovery::new();
+    let reg_ticket = recovery.seed_failed_tip_with_off_regression();
+    checks::set_state(&recovery.conn, REGRESSION_CHECK, CheckState::On).unwrap();
+    recovery.beat(None);
+    let (status, reply) = recovery.park();
+    assert_eq!(status, 200, "{reply}");
+    recovery.assert_parked();
+
+    recovery.clock.advance(TIP_STALL_SECONDS as f64 - 1.0);
+    recovery.beat(None);
+    recovery
+        .conn
+        .execute(
+            "INSERT INTO comments (ticket, n, author, at, text) VALUES (?1, 1, ?2, ?3, 'gate is running')",
+            params![reg_ticket, REPAIR_OWNER, recovery.clock.now().to_string()],
+        )
+        .unwrap();
+    recovery.assert_parked();
+
+    recovery.clock.advance(1.0);
+    recovery.assert_claimable();
+}
+
+#[test]
 fn losing_repair_ownership_wakes_freeze_recovery_immediately() {
     let mut recovery = Recovery::new();
     let reg_ticket = recovery.seed_failed_tip_with_off_regression();

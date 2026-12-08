@@ -1,5 +1,10 @@
 [
   {
+    "label": "Ignite parks freeze recovery while owners repair all required failures, addressing repeated recovery claims during the same landing gates",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
+  },
+  {
     "label": "Ignite defers repeat master-lag claims while owners repair a completed tip failure, addressing a six-minute span of reclaims during the same repair",
     "metric": "bead.agent-minutes",
     "expect": "down"

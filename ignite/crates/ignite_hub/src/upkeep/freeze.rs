@@ -40,7 +40,8 @@
 //!   closes it too when no worker holds it, so an open ticket always names the freeze in force
 //!   and the next freeze never reuses an old one.
 //! - The recovery owner can release with `--await-tip` to leave the ticket with upkeep
-//!   while the selected tip has a progressing round and no known work for the owner.
+//!   while the selected tip is verifying or all its required failures have progressing owners.
+//!   Waiting on enabled failures is bounded and tied to the candidate and failures the owner saw.
 //! - It is not declared while a tip waits on a machine that has stopped reporting, because
 //!   stopping landings does not bring that machine back ([`silent`] files
 //!   its ticket), or while another emergency is in force. The postmortem ticket is filed
@@ -344,10 +345,10 @@ fn file(conn: &mut Connection, stall: &Stall<'_>, now: Timestamp) -> Result<File
          evidence that led you to it, because a postmortem ticket waits on this one and starts \
          from that record. Landing a fix under this ticket releases it instead of closing it \
          while `master` is still behind, and `ignite close` refuses it while the freeze is in \
-         force. Upkeep closes it once `master` catches up. If the repairs are in and the selected tip \
-         is verifying, run `ignite release --await-tip -m \"<repairs and round evidence>\"`. \
-         Upkeep keeps the freeze in force and dispatches recovery again if verification needs \
-         attention. Finding out why the stall happened is the \
+         force. Upkeep closes it once `master` catches up. If the selected tip is verifying or every \
+         required failure has a progressing repair owner, run `ignite release --await-tip -m \
+         \"<repair or round evidence>\"`. Upkeep keeps the freeze in force and offers recovery \
+         again if verification or a repair needs attention. Finding out why the stall happened is the \
          postmortem's work. Read `ignite guide justiciar` before anything else."
     );
     let filing = Filing {
