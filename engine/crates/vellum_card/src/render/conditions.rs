@@ -22,7 +22,6 @@ impl Ctx {
     /// A condition, as it follows "if" or "as long as": "you do", "it was kicked", "an
     /// opponent controls more lands than you", "there are five or more cards in your
     /// graveyard".
-    #[expect(clippy::too_many_lines, reason = "one phrase per condition")]
     pub(super) fn condition(&mut self, condition: Condition) -> String {
         match condition {
             Condition::AbilityNotUsedThisTurn => {
