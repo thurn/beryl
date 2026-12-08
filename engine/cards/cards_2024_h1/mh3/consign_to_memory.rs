@@ -44,7 +44,7 @@ pub mod scenarios {
                 THEM.casts(Prop::ColorlessCreature),
                 ME.casts(CONSIGN),
                 ME.targets(Card::ChaliceOfTheVoid),
-                Resolve,
+                advance_to(2, TurnStep::BeginningOfCombat),
                 THEM.controls(Prop::ColorlessCreature, 1),
             ]),
         Scenario::new("Consign counters a colorless spell")
@@ -108,38 +108,49 @@ pub mod scenarios {
             "Two replicate copies resolve after Consign is countered",
             &[Card::Island; 3],
         )
-        .interaction(&[Card::ChaliceOfTheVoid, Card::GlaringFleshraker])
-        .hand(P1, &[Prop::ColorlessCreature, Prop::Instant])
-        .battlefield(
+        .interaction(&[
+            Card::ChaliceOfTheVoid,
+            Card::SpatialContortion,
+            Card::AncientTomb,
+            Card::PactOfNegation,
+        ])
+        .hand(
             P1,
             &[
-                Card::ChaliceOfTheVoid,
-                Card::GlaringFleshraker,
-                Card::Island,
-                Card::Island,
+                Prop::ColorlessCreature,
+                Card::SpatialContortion,
+                Card::PactOfNegation,
+            ],
+        )
+        .replace_permanents(
+            P1,
+            &[
+                Permanent::new(Card::ChaliceOfTheVoid).counters(CounterKind::Charge, 2),
+                Permanent::new(Prop::Flier),
+                Permanent::new(Card::AncientTomb),
             ],
         )
         .actions(&[
             THEM.casts(Prop::ColorlessCreature),
-            Action::order_trigger(P1, Card::ChaliceOfTheVoid, 1),
+            THEM.casts(Card::SpatialContortion),
             THEM.passes(),
             ME.casts(CONSIGN),
             ME.answers(DecisionKind::Mode, Pick::Number { n: 2 }),
             ME.targets(Card::ChaliceOfTheVoid),
-            THEM.casts(Prop::Instant),
+            THEM.casts(Card::PactOfNegation),
             THEM.targets(CONSIGN),
             Resolve,
             ME.has(Zone::Graveyard, CONSIGN, 1),
             Resolve,
             ME.targets(Prop::ColorlessCreature),
-            ME.targets(Card::GlaringFleshraker),
+            ME.targets(Card::SpatialContortion),
             stack(5),
             Resolve,
-            Resolve,
-            Resolve,
+            advance_to(2, TurnStep::BeginningOfCombat),
             stack(0),
             THEM.has(Zone::Graveyard, Prop::ColorlessCreature, 1),
-            ME.life(20),
+            THEM.has(Zone::Graveyard, Card::SpatialContortion, 1),
+            THEM.controls(Prop::Flier, 1),
         ]),
     ];
 }
