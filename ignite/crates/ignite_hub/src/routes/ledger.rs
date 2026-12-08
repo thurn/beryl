@@ -15,8 +15,10 @@
 //! `epic work` when it has a parent; otherwise `sustaining`. Epics and meta-tickets have none.
 //!
 //! Dollars and worker-hours come from the `ticket_spend` windows that started in the period,
-//! which hold what each machine has posted so far. A part whose queries fail is the one line
-//! `unavailable: <error>`, and the other parts are still answered.
+//! which hold what each machine has posted so far. Worker-hours exclude time segments in the
+//! `person` and `idle` groups. Windows without usable time segments use their wall duration.
+//! A part whose queries fail is the one line `unavailable: <error>`, and the other parts are
+//! still answered.
 //!
 //! The route only reads, with plain `SELECT`s that never take the write lock, and every query
 //! reads `tickets`, `edges`, `ticket_spend`, `ticket_releases` or the `landing_recoveries` view,
@@ -294,8 +296,9 @@ fn load_spend(conn: &Connection, period: &Period) -> rusqlite::Result<Spend> {
         ))
     })?;
     for row in rows {
-        let (ticket, hours, data) = row?;
+        let (ticket, wall_hours, data) = row?;
         let window: Value = serde_json::from_str(&data).unwrap_or(Value::Null);
+        let hours = worker_hours(&window).unwrap_or(wall_hours);
         // `ignite_store::hub::ticket_spend` keeps a window as posted; its dollar segments each
         // carry their dollars in `d`.
         let dollars: f64 = window
@@ -312,6 +315,28 @@ fn load_spend(conn: &Connection, period: &Period) -> rusqlite::Result<Spend> {
         *spend.hours.entry(ticket).or_default() += hours;
     }
     Ok(spend)
+}
+
+fn worker_hours(window: &Value) -> Option<f64> {
+    window
+        .get("time")?
+        .as_array()?
+        .iter()
+        .filter_map(|segment| {
+            let group = segment.get("g")?.as_str()?;
+            let seconds = segment.get("s")?.as_f64()?;
+            if group.is_empty() || seconds < 0.0 {
+                return None;
+            }
+            // A window with only waits still has usable segments and contributes zero hours.
+            Some(if matches!(group, "person" | "idle") {
+                0.0
+            } else {
+                seconds
+            })
+        })
+        .reduce(|total, seconds| total + seconds)
+        .map(|seconds| seconds / 3600.0)
 }
 
 fn mix(tickets: &Tickets, spend: &Spend) -> Lines {

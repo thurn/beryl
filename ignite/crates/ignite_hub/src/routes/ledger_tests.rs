@@ -56,15 +56,26 @@ fn ticket(conn: &Connection, id: &str, kind: &str, status: &str, fields: &[(&str
     .unwrap();
 }
 
-/// Adds one spend window of `hours` hours from `start`, costing `dollars`.
+/// Adds a legacy spend window with no time segments.
 fn spend(conn: &Connection, ticket: &str, start: &str, hours: f64, dollars: f64) {
+    spend_with_time(conn, ticket, start, hours, dollars, &json!([]));
+}
+
+fn spend_with_time(
+    conn: &Connection,
+    ticket: &str,
+    start: &str,
+    hours: f64,
+    dollars: f64,
+    time: &Value,
+) {
     let start = Timestamp::parse(start).unwrap();
     let end = Timestamp::from_millis(start.millis() + (hours * 3_600_000.0) as i64);
     let window = json!({
         "ticket": ticket, "window": format!("claude:{ticket}:{start}"), "provider": "claude",
         "session": format!("local_{ticket}"), "start": start.to_string(), "end": end.to_string(),
-        "time": [], "dollars": [{"c": "model", "g": "model", "d": dollars / 2.0},
-                               {"c": "model", "g": "model", "d": dollars / 2.0}],
+        "time": time, "dollars": [{"c": "model", "g": "model", "d": dollars / 2.0},
+                                 {"c": "model", "g": "model", "d": dollars / 2.0}],
     });
     assert!(ticket_spend::record(conn, "m-one", &window, now()).unwrap());
 }
@@ -89,13 +100,16 @@ fn ledger(conn: &mut Connection, query: &str) -> Value {
 
 /// The lines of the part named `name`.
 fn lines(reply: &Value, name: &str) -> Vec<String> {
-    let part = reply["parts"]
+    serde_json::from_value(part(reply, name)["lines"].clone()).unwrap()
+}
+
+fn part<'a>(reply: &'a Value, name: &str) -> &'a Value {
+    reply["parts"]
         .as_array()
         .unwrap()
         .iter()
         .find(|part| part["name"] == name)
-        .unwrap_or_else(|| panic!("no part {name} in {reply}"));
-    serde_json::from_value(part["lines"].clone()).unwrap()
+        .unwrap_or_else(|| panic!("no part {name} in {reply}"))
 }
 
 /// One ticket of each class, each with spend in the period, and a closed or landed ticket of
@@ -169,6 +183,71 @@ fn mix_adds_up_hours_dollars_and_outcomes_by_class() {
     let week = ledger(&mut every_class(), "hours=168");
     assert_eq!(week["hours"], 168.0);
     assert!(lines(&week, "mix")[1].starts_with("sustaining      2.0 h  $     103"));
+}
+
+#[test]
+fn mix_and_costly_count_working_segments_and_all_posted_dollars() {
+    let mut conn = hub::open_in_memory().unwrap();
+    for id in ["TWORK", "TWAIT", "TLEGACY"] {
+        ticket(&conn, id, "task", "open", &[]);
+    }
+    let start = "2026-11-17T09:00:00Z";
+    spend_with_time(
+        &conn,
+        "TWORK",
+        start,
+        3.0,
+        5.5,
+        &json!([
+            {"g": "queued", "s": 900, "t": 0},
+            {"g": "model", "s": 1800, "t": 900},
+            {"g": "checks", "s": 1800, "t": 2700},
+            {"g": "background", "s": 900, "t": 4500},
+            {"g": "person", "s": 3600, "t": 5400},
+            {"g": "idle", "s": 1800, "t": 9000},
+        ]),
+    );
+    spend_with_time(
+        &conn,
+        "TWAIT",
+        start,
+        1.0,
+        4.25,
+        &json!([{"g": "person", "s": 1800}, {"g": "idle", "s": 1800}]),
+    );
+    spend_with_time(
+        &conn,
+        "TLEGACY",
+        start,
+        2.0,
+        3.0,
+        &json!([{"g": "model"}, {"s": 3600}, {"g": "checks", "s": -100}]),
+    );
+    // This window overlaps the period but started before it.
+    spend_with_time(
+        &conn,
+        "TWORK",
+        "2026-11-16T11:00:00Z",
+        2.0,
+        100.0,
+        &json!([{"g": "model", "s": 7200}]),
+    );
+
+    let reply = ledger(&mut conn, "");
+    let sustaining = &part(&reply, "mix")["data"][1];
+    assert_eq!(sustaining["class"], "sustaining");
+    assert!((sustaining["hours"].as_f64().unwrap() - 3.5).abs() < 1e-6);
+    assert_eq!(sustaining["dollars"], 12.75);
+    let costly = &part(&reply, "costly")["data"];
+    assert_eq!(costly[0]["ticket"], "TWORK");
+    assert_eq!(costly[0]["hours"], 1.5);
+    assert_eq!(costly[0]["dollars"], 5.5);
+    assert_eq!(costly[1]["ticket"], "TWAIT");
+    assert_eq!(costly[1]["hours"], 0.0);
+    assert_eq!(costly[1]["dollars"], 4.25);
+    assert_eq!(costly[2]["ticket"], "TLEGACY");
+    assert!((costly[2]["hours"].as_f64().unwrap() - 2.0).abs() < 1e-6);
+    assert_eq!(costly[2]["dollars"], 3.0);
 }
 
 #[test]
