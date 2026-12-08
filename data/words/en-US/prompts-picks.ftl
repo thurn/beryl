@@ -71,6 +71,12 @@ prompt-modes =
     .remaining = { $most } options remaining
     .repeat = You may choose the same option more than once, { $most } options remaining
 
+# Composed: Tiered chooses one additional cost. Arena's Spree uses "Choose one or more
+# additional costs" (iRr-GeSF0lI 24:13.0, 36:28.5).
+prompt-tiered =
+    .title = Tiered
+    .subtitle = Choose one additional cost
+
 # Composed: the recordings show no dungeon.
 prompt-dungeon =
     .title = Choose a dungeon

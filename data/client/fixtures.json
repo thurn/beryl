@@ -16,6 +16,20 @@
   },
   "fixtures": [
     {
+      "name": "choice-costed-mode",
+      "board": "choice-costed-mode",
+      "until": "first mode decision for seat 0",
+      "where": ["prompt modes", "mode choices remaining 1 of 1", "3 candidates"],
+      "clicks": ["press option 2", "press confirm"]
+    },
+    {
+      "name": "choice-optional-mode",
+      "board": "choice-optional-mode",
+      "until": "first mode decision for seat 0",
+      "where": ["prompt modes", "mode choices remaining 2 of 2", "3 candidates"],
+      "clicks": ["press option 0", "press confirm", "player you"]
+    },
+    {
       "name": "companion-table",
       "board": "companion-table",
       "until": "first priority decision for seat 0"

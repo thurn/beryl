@@ -34,6 +34,8 @@ pub(crate) enum Condition {
     Prompt(String),
     /// The number of choices left in a mana selection that shows progress.
     ManaChoices(u8),
+    /// The number of picks left in a modal spell's chooser out of its starting maximum.
+    ModeChoices { remaining: u8, total: u16 },
     /// The human's open decision has this many candidates.
     Candidates(usize),
     /// A permanent of this name the human controls is tapped.
@@ -274,6 +276,14 @@ impl Condition {
             Condition::Turn(number(text, n)?)
         } else if let Some(n) = text.strip_prefix("mana choices remaining ") {
             Condition::ManaChoices(number(text, n)?)
+        } else if let Some(counts) = text.strip_prefix("mode choices remaining ") {
+            let (remaining, total) = counts
+                .split_once(" of ")
+                .ok_or_else(|| format!("{text:?} needs a remaining count and a total"))?;
+            Condition::ModeChoices {
+                remaining: number(text, remaining)?,
+                total: number(text, total)?,
+            }
         } else if let Some(kind) = text.strip_prefix("decision ") {
             Condition::Decision(
                 serde_json::from_value(json!(kind))
@@ -463,6 +473,11 @@ impl Condition {
             Condition::ManaChoices(n) => decision.is_some_and(|d| {
                 matches!(&d.prompt.body, ShapeBody::Catalog { mana: Some(mana), .. }
                     if mana.remaining == Some(*n))
+            }),
+            Condition::ModeChoices { remaining, total } => decision.is_some_and(|d| {
+                d.prompt.count == Some(*total)
+                    && matches!(&d.prompt.body, ShapeBody::Mode { selection: Some(selection), .. }
+                        if selection.remaining == *remaining)
             }),
             Condition::Candidates(n) => decision.is_some_and(|d| d.candidates.len() == *n),
             Condition::Tapped(card) => mine(view, card).any(|o| o.tapped),

@@ -2,8 +2,8 @@
 
 use beryl_card_names::names::{
     AANGS_ICEBERG, ABHORRENT_OCULUS, CHROMATIC_STAR, CHROME_MOX, COUNTERSPELL, CURRENCY_CONVERTER,
-    DAMN, DARK_RITUAL, ELITE_SPELLBINDER, FABLE_OF_THE_MIRROR_BREAKER, ISLAND,
-    JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, JACE_WIELDER_OF_MYSTERIES, LEONIN_SCIMITAR,
+    DAMN, DARK_RITUAL, ELITE_SPELLBINDER, FABLE_OF_THE_MIRROR_BREAKER, FIRE_MAGIC, FLAME_OF_ANOR,
+    ISLAND, JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, JACE_WIELDER_OF_MYSTERIES, LEONIN_SCIMITAR,
     MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_TITHE, MANAMORPHOSE, MOUNTAIN, NIGHTS_WHISPER,
     NO_MORE_LIES, OUST, PLAINS, PORTABLE_HOLE, REPRIEVE, SHATTERING_SPREE, SINK_INTO_STUPOR,
     SNAPCASTER_MAGE, SPARAS_HEADQUARTERS, SPHINX_OF_FALSE_CONCLUSIONS, STAFF_OF_THE_STORYTELLER,
@@ -81,6 +81,22 @@ const fn replicate_board(name: &'static str) -> Scenario {
 
 /// Boards that cast spells and abilities, and pay for them.
 pub(super) const STACK: &[Scenario] = &[
+    Scenario::new("choice-costed-mode")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .battlefield(P0, &[MOUNTAIN, ISLAND, ISLAND, ISLAND, ISLAND, ISLAND])
+        .hand(P0, &[FIRE_MAGIC])
+        .library(P0, LANDS)
+        .battlefield(P1, &[SNAPCASTER_MAGE])
+        .library(P1, LANDS)
+        .actions(&[Action::cast(P0, FIRE_MAGIC)]),
+    Scenario::new("choice-optional-mode")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .battlefield(P0, &[MOUNTAIN, ISLAND, PLAINS, SNAPCASTER_MAGE])
+        .hand(P0, &[FLAME_OF_ANOR])
+        .library(P0, LANDS)
+        .battlefield(P1, &[MANA_CRYPT])
+        .library(P1, LANDS)
+        .actions(&[Action::cast(P0, FLAME_OF_ANOR)]),
     replicate_board("choice-replicate").actions(&[Action::cast(P0, SHATTERING_SPREE)]),
     replicate_board("stack-replicate").actions(&[
         Action::cast(P0, SHATTERING_SPREE),

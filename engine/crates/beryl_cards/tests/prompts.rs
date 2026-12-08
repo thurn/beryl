@@ -155,6 +155,7 @@ impl DecisionVisitor for CheckPrompt<'_> {
             Part::First | Part::Second => shape == Shape::Split,
             Part::Aim => shape == Shape::Declare,
             Part::Plan => shape == Shape::Pay,
+            Part::CostedMode => shape == Shape::Mode,
         };
         assert!(fits, "{part:?} is no part of {shape:?}: {at}");
         // A yes or no is a prompt of that shape, or opens a pick's run.

@@ -1212,6 +1212,11 @@ recordings do not show them.
   seen leaving (by-5hcb, by-thod). Killed, Arena's face-down card dissolves as a
   card back and a "Revealed Cards" panel then shows its face at the top left
   (I3Te0m1bBFw 29:42.9).
+- **A condition that allows an extra mode.** Flame of Anor uses the modal card
+  chooser. With a Wizard, the first pick adds a thumbnail of the chosen mode and
+  makes Done available. Done advances to targeting with that mode. Picking a
+  second mode advances to targeting with both. Without a Wizard, choosing one
+  mode advances to targeting.
 - **A cost paid as a spell resolves.** Mana streaks from its sources into the
   resolving spell or ability, as into a spell being cast. No such payment is
   seen.
@@ -1269,6 +1274,12 @@ recordings do not show them.
   enters, with its power and toughness in its lower-right corner, and shows
   summoning sickness as any creature does. It is placed by the rule for an
   animated land ("A land that is a creature"), with no mark of its own.
+- **A land-count cast restriction and a free-spell counter.** An opposing
+  noncreature spell that exceeds Lavinia, Azorius Renegade's land limit cannot
+  be cast. If the opponent casts a spell without spending mana, both players see
+  Lavinia's trigger on the stack and the spell moves to the graveyard when
+  countered. The recording \_R14oAqrau4 shows Lavinia at 1:56.5, with neither
+  ability in play.
 - **A line under the bug report's description.** The bug report sheet shows
   "Sends this report to Beryl's developer." under the description field, in the
   sheet's hint type, because filing the report sends it whatever the analytics
@@ -1276,6 +1287,14 @@ recordings do not show them.
 - **A linked exile returning.** The exiled card returns as its source departs,
   moving with it. No exiling permanent is seen leaving with its card returning
   (by-esr2).
+- **A modal blast that can target any color.** Pyroblast uses the modal chooser
+  and the usual target prompts. It can target a spell or permanent of any color.
+  On resolution it counters a blue spell or destroys a blue permanent with the
+  existing animations.
+- **A modal blast that targets only blue.** Red Elemental Blast uses the modal
+  chooser with the counter and destroy modes available according to which blue
+  targets are present. It uses the usual target prompts and counter or destroy
+  animations.
 - **A mulligan's hand.** It goes from sight where it lies, every card of it, as
   a permanent that leaves does; then the next hand is dealt as an opening hand
   is. No mulligan is filmed.
@@ -1375,9 +1394,7 @@ recordings do not show them.
 - **Artifact ability restrictions and spell cost modifiers.** Collector Ouphe
   and Null Rod use the usual handling of activated abilities a rule forbids.
   Damping Sphere uses the existing display of the spell’s current cost and the
-  usual mana produced during payment. Lavinia, Azorius Renegade uses the usual
-  cast restrictions and shows its countering trigger on the stack. The recording
-  \_R14oAqrau4 shows the card at 1:56.5, with neither ability in play.
+  usual mana produced during payment.
 - **Auto Tap on a manual table.** When Auto Tap is on, holding a single spell
   from your hand over your battlefield or the stack gives its payment sources
   the suggested mark. The casting player sees these marks until the spell is
@@ -1509,6 +1526,10 @@ recordings do not show them.
   really is. Reflection of Kiki-Jiki copies a Goblin Shaman token. The new token
   is drawn like the original; the dark overlay and curved arrow icon are on the
   tapped Reflection (Jid9FrYiQSs 12:39.5).
+- **Creating X tokens and becoming the monarch.** Forth Eorlingas! uses the X
+  control and the existing token creation animation. The monarch badge glides to
+  its new holder using the same animation as other monarch changes. Both players
+  see the change.
 - **Cumulative upkeep.** At the controller's upkeep the permanent gets an age
   counter, shown by the counter badge with its number, and one question asks for
   the whole cost: "Pay {count} life?" answered "Pay {count} Life" or "Decline"
@@ -1531,6 +1552,9 @@ recordings do not show them.
   any remaining cost. The player selects eligible creatures and the last
   required pick completes payment. The prompt has no Auto Pay button because the
   spell cannot be paid with mana.
+- **Exiling a red or black permanent.** Celestial Purge uses the standard
+  battlefield targeting prompt. Only eligible red and black permanents can be
+  picked. Both players see the target move to exile on resolution.
 - **Flashback with a cost that is not mana.** A card with flashback in the
   graveyard lies at the right end of the hand fan as a castable graveyard card.
   When a cast chooser opens, its caption says "Cast With" over "Flashback" and
@@ -1654,6 +1678,9 @@ recordings do not show them.
   When arranging cards inside one pile or row, Confirm picks a card up, Left and
   Right move it one place, and Confirm sets it down. Arena has a few keyboard
   shortcuts and no controller support.
+- **Playing a Plains Mountain.** Plateau enters through the ordinary land play
+  animation. Its white and red mana abilities use the normal mana controls and
+  payment animation.
 - **Reduced motion.** Reduce motion offers System (the default), On and Off,
   where System follows the operating system's reduce-motion preference. When
   reduced motion is on, looping and ambient effects hold still, one-shot effects
@@ -1820,6 +1847,14 @@ recordings do not show them.
   place. The phone keeps dark system chrome in either system appearance. The
   bottom actions clear the gesture bar, and the seed and game buttons rise above
   the numeric keyboard.
+- **Tiered modes.** Fire Magic uses the modal card chooser. The heading reads
+  Tiered and each mode has a badge for its additional mana cost, including {0}.
+  Unaffordable modes are dim and disabled. The player can select or change the
+  tier before confirming with Submit 1. The watching player sees the cast spell
+  and its chosen mode on the stack. Three Steps Ahead's Spree chooser says
+  "Choose one or more additional costs" and displays the additional mana above
+  each mode. It dims unavailable choices and enables Pay when a mode is selected
+  (iRr-GeSF0lI 24:13.0, iRr-GeSF0lI 36:28.5).
 - **Why a creature can't attack.** During Choose attackers, clicking or tapping
   a creature you control that cannot attack plays the refusal sound and opens
   the inspector with the reason under its face: "Tapped", "Summoning sickness",
@@ -1902,6 +1937,8 @@ recordings do not show them.
   dread, fateseal and put-back are seen, and games begin with the first player
   chosen (pE4XSNi-nZc 28:43.5, pE4XSNi-nZc 34:55.0, pE4XSNi-nZc 27:18.0,
   0VsYGs88NXA 16:58.0).
+- **Words: Tiered.** The Tiered chooser uses "Tiered" over "Choose one
+  additional cost".
 - **Words: what a card's text would say.** Arena words many prompts from the
   text of the card that asks, which a prompt's record does not carry. A look, a
   search or an optional search whose cards a filter of the asking spell or

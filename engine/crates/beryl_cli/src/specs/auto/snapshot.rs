@@ -35,7 +35,7 @@ pub fn snapshot(view: &PlayerView, def: &'static CardDef) -> Vec<String> {
         if !decision.halt {
             out.push(format!("decision {}", protocol(json!(decision.kind))));
         }
-        prompt_conditions(&decision.prompt, &mut out);
+        prompt_conditions(&decision.prompt, def, &mut out);
         if json!(decision.kind) != json!("priority") {
             out.push(format!("{} candidates", decision.candidates.len()));
         }
@@ -127,8 +127,8 @@ fn flags(view: &PlayerView, def: &'static CardDef, out: &mut Vec<String>) {
     }
 }
 
-/// The prompt's part and mana progress distinguish consecutive choices of the same shape.
-fn prompt_conditions(prompt: &PromptView, out: &mut Vec<String>) {
+/// The prompt's part and pick progress distinguish consecutive choices of the same shape.
+fn prompt_conditions(prompt: &PromptView, def: &CardDef, out: &mut Vec<String>) {
     if !prompt.is(Purpose::Priority) {
         let part = json!(prompt.part);
         let part = part.as_str().expect("prompt parts serialize by name");
@@ -146,6 +146,27 @@ fn prompt_conditions(prompt: &PromptView, out: &mut Vec<String>) {
         && let Some(remaining) = mana.remaining
     {
         out.push(format!("mana choices remaining {remaining}"));
+    }
+    if prompt.is(Purpose::Modes)
+        && let Some(total) = prompt.count
+        && let ShapeBody::Mode {
+            selection: Some(selection),
+            ..
+        } = &prompt.body
+        && (selection
+            .options
+            .iter()
+            .any(|o| o.additional_cost.is_some())
+            || def.front().abilities.iter().any(|a| {
+                a.modes()
+                    .and_then(|modal| modal.extra)
+                    .is_some_and(|extra| extra.optional)
+            }))
+    {
+        out.push(format!(
+            "mode choices remaining {} of {total}",
+            selection.remaining
+        ));
     }
 }
 

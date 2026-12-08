@@ -18,6 +18,8 @@ pub struct Choice<'a> {
     pub label: &'a str,
     pub face: Option<Shown>,
     pub enabled: bool,
+    pub badge: Option<&'a str>,
+    pub selected: bool,
 }
 
 /// How much room a choice and its captions have, in logical points.
@@ -55,6 +57,8 @@ pub fn card_button<'a>(
         label,
         face,
         enabled,
+        badge,
+        selected,
     } = choice;
     let Tile {
         width,
@@ -77,6 +81,9 @@ pub fn card_button<'a>(
         .height(height)
         .radius(width * ratio::WAY_FACE_RADIUS)
         .parent_highlight_shadow(&shadow::WAY_HIGHLIGHT);
+        if selected {
+            element = element.border((color::GOLD, size::ORDER_ITEM_RING));
+        }
         if !enabled {
             // The face stays opaque so the choice behind it cannot show through.
             return element.filter(vec![
@@ -128,6 +135,12 @@ pub fn card_button<'a>(
                     .child(Element::new(Role::Region).height(space::S * scale))
             }))
     });
+    let badge = badge.map(|label| {
+        caption_text(label, type_style::WAY_CAPTION, share, scale, enabled)
+            .padding(space::S)
+            .background(color::PANEL)
+            .radius(type_style::WAY_CAPTION.size)
+    });
     let mut button = Element::new(Role::Button);
     button.style.direction = Direction::Column;
     button
@@ -136,6 +149,7 @@ pub fn card_button<'a>(
         .border(([0; 4], 0.0))
         .align_items(Align::Center)
         .children(caption_above)
+        .children(badge)
         .children(face)
         .children(caption_below)
         .enabled(enabled)
@@ -320,10 +334,16 @@ impl Panel {
             + subtitle_lines * self.subtitle_size() * type_style::BODY.line_height)
             * self.font_scale;
         let footer_gaps = if picked.is_some() { 2.0 } else { 1.0 };
+        let badge_height = if choices.iter().any(|(choice, _)| choice.badge.is_some()) {
+            line_height(type_style::WAY_CAPTION) * self.font_scale + 2.0 * space::S
+        } else {
+            0.0
+        };
         let height_per_row = (self.area.height
             - heading
             - self.button_height
-            - gap * (rows as f32 + footer_gaps + 2.0))
+            - gap * (rows as f32 + footer_gaps + 2.0)
+            - badge_height * rows as f32)
             / (rows as f32 + pick_scale);
         let width = ((self.area.width - gap * (columns as f32 - 1.0)) / columns as f32)
             .min(height_per_row / geometry.aspect)
@@ -347,24 +367,7 @@ impl Panel {
         for line in choices.chunks(columns) {
             options =
                 options.child(row().gap(gap).children(line.iter().map(|(choice, action)| {
-                    let mut button = card_button(*choice, tile, Some(std::iter::empty()))
-                        .width(width)
-                        .height(height)
-                        .shrink(0.0)
-                        .justify_content(Justify::Center);
-                    if choice.face.is_none() {
-                        button = button.background(color::PANEL).child(caption_text(
-                            choice.label,
-                            type_style::WAY_CAPTION,
-                            width,
-                            1.0,
-                            choice.enabled,
-                        ));
-                    }
-                    if let Some(action) = action {
-                        button = button.on_press(action.clone());
-                    }
-                    button
+                    grid_button(*choice, action.as_ref(), tile, badge_height)
                 })));
         }
         let picks = picked.map(|counts| {
@@ -387,7 +390,7 @@ impl Panel {
                 )
         });
         let stacked = heading
-            + rows as f32 * (height + gap)
+            + rows as f32 * (height + badge_height + gap)
             + picked.map_or(0.0, |_| height * pick_scale + gap)
             + gap
             + self.button_height;
@@ -435,6 +438,36 @@ pub struct Grid {
     pub min_width: f32,
     pub max_width: f32,
     pub hover: (f32, Timing),
+}
+
+fn grid_button<T: Clone + PartialEq + std::fmt::Debug + 'static>(
+    choice: Choice<'_>,
+    action: Option<&T>,
+    tile: Tile,
+    badge_height: f32,
+) -> Element {
+    let mut button = card_button(choice, tile, Some(std::iter::empty()))
+        .width(tile.width)
+        .height(tile.width * tile.aspect + badge_height)
+        .shrink(0.0)
+        .justify_content(if badge_height > 0.0 {
+            Justify::End
+        } else {
+            Justify::Center
+        });
+    if choice.face.is_none() {
+        button = button.background(color::PANEL).child(caption_text(
+            choice.label,
+            type_style::WAY_CAPTION,
+            tile.width,
+            tile.scale,
+            choice.enabled,
+        ));
+    }
+    if let Some(action) = action {
+        button = button.on_press(action.clone());
+    }
+    button
 }
 
 fn picked_card(choice: Choice<'_>, width: f32, height: f32, pick: usize) -> Element {

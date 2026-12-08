@@ -11,6 +11,52 @@
       "at": "end",
       "shows": "mark \"eligible\""
     },
+    "Tiered modes": {
+      "recording": "fire-magic/fire-is-the-only-tier-with-one-mountain",
+      "at": "end",
+      "shows": "button \"Submit 0\" interactive disabled primary"
+    },
+    "Words: Tiered": {
+      "recording": "fire-magic/firaga-costs-six-mana-and-deals-three-to-each-creature-0",
+      "at": "end",
+      "shows": "text \"Choose one additional cost\""
+    },
+    "A condition that allows an extra mode": {
+      "recording": "flame-of-anor/with-a-wizard-flame-of-anor-draws-two-and-deals-five-ask-2",
+      "at": "end",
+      "layout": "phone",
+      "shows": "button \"Done\" interactive primary"
+    },
+    "Exiling a red or black permanent": {
+      "recording": "celestial-purge/exiles-a-black-permanent",
+      "at": "end",
+      "shows": "card \"Orcish Bowmasters\" battlefield.theirs.creatures"
+    },
+    "Creating X tokens and becoming the monarch": {
+      "recording": "forth-eorlingas/two-hasty-knights-trigger-once-and-the-monarch-draws-at-end-step",
+      "at": "end",
+      "shows": "region \"The Monarch\""
+    },
+    "A land-count cast restriction and a free-spell counter": {
+      "recording": "lavinia-azorius-renegade/a-free-alternative-cost-cannot-lower-a-spells-mana-value",
+      "at": "end",
+      "shows": "card \"Lavinia, Azorius Renegade\" battlefield.theirs.creatures"
+    },
+    "Playing a Plains Mountain": {
+      "recording": "plateau/pays-for-white-and-red-spells",
+      "at": "end",
+      "shows": "card \"Plateau\" battlefield.yours.lands"
+    },
+    "A modal blast that can target any color": {
+      "recording": "pyroblast/can-target-lightning-bolt-and-resolves-without-countering-it",
+      "at": "end",
+      "shows": "pile \"Your graveyard\""
+    },
+    "A modal blast that targets only blue": {
+      "recording": "red-elemental-blast/offers-only-destruction-with-an-empty-stack",
+      "at": "end",
+      "shows": "card \"Wetland Sambar\" battlefield.theirs.creatures"
+    },
     "A payment for each creature at upkeep": {
       "recording": "upkeep-tabernacle-pay",
       "at": "end",

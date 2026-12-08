@@ -294,6 +294,7 @@ fn modal_spell_choices_and_stack_text_from_both_seats() {
                             .map(|(index, label)| ModeOption {
                                 label: Msg::literal(label),
                                 candidate: Some(u16::try_from(index).unwrap()),
+                                additional_cost: None,
                             })
                             .collect(),
                     }),
@@ -417,7 +418,7 @@ fn optional_extra_mode_enables_done_button_and_submits_pass() {
     let spell = state.stack().last().unwrap().spell().unwrap().slot;
     let id = ObjectId::of(spell);
 
-    // First mode pick: Done is disabled, 2 options remaining.
+    // The first mode must be chosen before the player can stop.
     let Step::Decide(first) = next(&mut state, &table, &mut scratch, &mut Replay) else {
         panic!("first mode decision");
     };
@@ -438,9 +439,13 @@ fn optional_extra_mode_enables_done_button_and_submits_pass() {
     );
     let first_prompt =
         crate::prompt::Held::opening(&first_view, &state, &table, Some(&first)).unwrap();
-    assert!(first_prompt.view().buttons.iter().any(|button| {
-        button.id == ButtonId::Confirm && english(&button.label) == "Done" && !button.enabled
-    }));
+    assert!(
+        !first_prompt
+            .view()
+            .buttons
+            .iter()
+            .any(|button| button.id == ButtonId::Confirm)
+    );
     apply(&mut state, &table, &mut scratch, &mut Replay, Choice(0));
 
     // Second mode pick: Opt::Pass is offered, so Done is enabled and clicking it submits Pass.
@@ -488,10 +493,12 @@ fn optional_extra_mode_enables_done_button_and_submits_pass() {
                     ModeOption {
                         label: Msg::literal("You gain 1 life."),
                         candidate: None,
+                        additional_cost: None,
                     },
                     ModeOption {
                         label: Msg::literal("Draw a card."),
                         candidate: Some(0),
+                        additional_cost: None,
                     },
                 ],
             }),

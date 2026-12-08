@@ -28,6 +28,73 @@ const fn option(index: u16) -> ButtonId {
     ButtonId::Option { index }
 }
 
+#[test]
+fn tiered_modes_show_their_costs_and_wait_for_confirmation() {
+    use beryl_cards::names::{FIRE_MAGIC, MOUNTAIN, WETLAND_SAMBAR};
+
+    const BASE: Scenario = Scenario::new("Fire Magic tiers")
+        .at(1, P0, TurnStep::PrecombatMain)
+        .hand(P0, &[FIRE_MAGIC])
+        .battlefield(P1, &[WETLAND_SAMBAR])
+        .library(P0, &[PLAINS; 6])
+        .library(P1, &[PLAINS; 6]);
+    const ONE: &[&str] = &[MOUNTAIN];
+    const SIX: &[&str] = &[MOUNTAIN, ISLAND, ISLAND, ISLAND, ISLAND, ISLAND];
+
+    for (lands, legal) in [
+        (ONE, [Some(0), None, None]),
+        (SIX, [Some(0), Some(1), Some(2)]),
+    ] {
+        let mut play = Play::scenario(&BASE.battlefield(P0, lands));
+        let spell = play.named(FIRE_MAGIC, ZoneName::Hand, Side::You)[0];
+        assert_eq!(play.on(spell), None);
+        let prompt = &play.decision().prompt;
+        assert_eq!(crate::common::english(&prompt.title), "Tiered");
+        let ShapeBody::Mode {
+            selection: Some(selection),
+            ..
+        } = &prompt.body
+        else {
+            panic!("Fire Magic should ask which tier to use");
+        };
+        assert_eq!(
+            selection
+                .options
+                .iter()
+                .map(|o| o.additional_cost.as_deref())
+                .collect::<Vec<_>>(),
+            [Some("{0}"), Some("{2}"), Some("{5}")]
+        );
+        assert_eq!(
+            selection
+                .options
+                .iter()
+                .map(|o| o.candidate)
+                .collect::<Vec<_>>(),
+            legal
+        );
+        let index = legal.into_iter().flatten().last().unwrap();
+        let unselected = play.prompt();
+        assert!(unselected.contains("Submit 0"));
+        assert_eq!(
+            play.press(ButtonId::Confirm).as_deref(),
+            Some(unselected.as_str())
+        );
+        let selected = play.press(option(index)).unwrap();
+        assert!(selected.contains("Submit 1"));
+        assert_eq!(
+            play.press(option(index)).as_deref(),
+            Some(unselected.as_str())
+        );
+        assert_eq!(
+            play.press(option(index)).as_deref(),
+            Some(selected.as_str())
+        );
+        assert_eq!(play.press(ButtonId::Confirm), None);
+        assert!(!play.decision().prompt.is(Purpose::Modes));
+    }
+}
+
 /// The choices of the log from entry `from` on: the kind of decision each answered and
 /// whether it continues the one before.
 fn choices(play: &Play, from: usize) -> Vec<(SavedKind, bool)> {

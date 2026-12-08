@@ -493,6 +493,8 @@ pub enum Part {
     Aim,
     /// A whole payment at once, one of those the engine worked out.
     Plan,
+    /// A mode with an additional cost, which the caster can confirm even when only one is legal.
+    CostedMode,
 }
 
 /// Where a prompt puts a card: a zone, and for a library which end and in what order.

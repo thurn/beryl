@@ -6,7 +6,7 @@
 
 use beryl_kernel::{StepPosition, StepTarget};
 
-use crate::card::Purpose;
+use crate::card::{Part, Purpose};
 use crate::combat;
 use crate::decision::{Decision, DecisionKind};
 use crate::ids::Seat;
@@ -34,15 +34,15 @@ pub(crate) fn asks_payment<L: Layout>(s: &State<L>, player: crate::ids::Seat) ->
 
 /// Whether `d`, a decision with one candidate, is still asked: a target of a spell its
 /// player casts or an ability they activate, while [`Profile::asks_targets`] names them,
-/// or a payment whose human must select even a lone permanent.
+/// or a costed mode or payment even when only one is available to the human.
 /// A triggered ability's lone target stays silent, as nothing can take it back
 /// (see [CR 603.3d](https://yawgatog.com/resources/magic-rules/#R6033d)).
 pub(crate) fn asks_lone<L: Layout>(profile: Profile, s: &State<L>, d: &Decision<L>) -> bool {
     (profile.taps_mana == Some(d.player)
-        && matches!(
+        && (matches!(
             d.prompt.purpose,
             Purpose::Waterbend | Purpose::ReturnToHandCost
-        ))
+        ) || matches!(d.prompt.part, Part::CostedMode)))
         || (profile
             .asks_payment
             .is_some_and(|seat| seat == s.decider(d.player))

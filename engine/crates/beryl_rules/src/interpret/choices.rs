@@ -514,15 +514,10 @@ pub fn pay<L: Layout>(
         prompt.shape() == Shape::Pay && matches!(prompt.part, Part::Pick | Part::Plan),
         "{prompt:?} is not a payment"
     );
-    let kind = match prompt.part {
-        Part::Plan => DecisionKind::PaymentPlan,
-        Part::Pick
-        | Part::Whether
-        | Part::Instead
-        | Part::Count
-        | Part::First
-        | Part::Second
-        | Part::Aim => DecisionKind::ManaPayment,
+    let kind = if prompt.part == Part::Plan {
+        DecisionKind::PaymentPlan
+    } else {
+        DecisionKind::ManaPayment
     };
     let (options, none) = (options.iter().copied(), Bitboard::EMPTY);
     option(game, resolution, player, kind, options, prompt, none)

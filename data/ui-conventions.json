@@ -2853,6 +2853,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "A condition that allows an extra mode",
+      "rule": "Flame of Anor uses the modal card chooser. With a Wizard, the first pick adds a thumbnail of the chosen mode and makes Done available. Done advances to targeting with that mode. Picking a second mode advances to targeting with both. Without a Wizard, choosing one mode advances to targeting."
+    },
+    {
+      "kind": "not-seen",
       "name": "A cost paid as a spell resolves",
       "rule": "Mana streaks from its sources into the resolving spell or ability, as into a spell being cast. No such payment is seen."
     },
@@ -2893,6 +2898,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "A land-count cast restriction and a free-spell counter",
+      "rule": "An opposing noncreature spell that exceeds Lavinia, Azorius Renegade's land limit cannot be cast. If the opponent casts a spell without spending mana, both players see Lavinia's trigger on the stack and the spell moves to the graveyard when countered. The recording _R14oAqrau4 shows Lavinia at 1:56.5, with neither ability in play."
+    },
+    {
+      "kind": "not-seen",
       "name": "A line under the bug report's description",
       "rule": "The bug report sheet shows \"Sends this report to Beryl's developer.\" under the description field, in the sheet's hint type, because filing the report sends it whatever the analytics switches say. Arena's recordings show no bug report sheet."
     },
@@ -2903,6 +2913,16 @@
       "reports": [
         "by-esr2"
       ]
+    },
+    {
+      "kind": "not-seen",
+      "name": "A modal blast that can target any color",
+      "rule": "Pyroblast uses the modal chooser and the usual target prompts. It can target a spell or permanent of any color. On resolution it counters a blue spell or destroys a blue permanent with the existing animations."
+    },
+    {
+      "kind": "not-seen",
+      "name": "A modal blast that targets only blue",
+      "rule": "Red Elemental Blast uses the modal chooser with the counter and destroy modes available according to which blue targets are present. It uses the usual target prompts and counter or destroy animations."
     },
     {
       "kind": "not-seen",
@@ -3049,7 +3069,7 @@
     {
       "kind": "not-seen",
       "name": "Artifact ability restrictions and spell cost modifiers",
-      "rule": "Collector Ouphe and Null Rod use the usual handling of activated abilities a rule forbids. Damping Sphere uses the existing display of the spell’s current cost and the usual mana produced during payment. Lavinia, Azorius Renegade uses the usual cast restrictions and shows its countering trigger on the stack. The recording _R14oAqrau4 shows the card at 1:56.5, with neither ability in play."
+      "rule": "Collector Ouphe and Null Rod use the usual handling of activated abilities a rule forbids. Damping Sphere uses the existing display of the spell’s current cost and the usual mana produced during payment."
     },
     {
       "kind": "not-seen",
@@ -3198,6 +3218,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "Creating X tokens and becoming the monarch",
+      "rule": "Forth Eorlingas! uses the X control and the existing token creation animation. The monarch badge glides to its new holder using the same animation as other monarch changes. Both players see the change."
+    },
+    {
+      "kind": "not-seen",
       "name": "Cumulative upkeep",
       "rule": "At the controller's upkeep the permanent gets an age counter, shown by the counter badge with its number, and one question asks for the whole cost: \"Pay {count} life?\" answered \"Pay {count} Life\" or \"Decline\" for a life cost, \"Pay {cost}.\" for mana, with the permanent shown in the tray. The count is the cost multiplied by the age counters, so a second upkeep of Glacial Chasm asks for 4 life. A decline sacrifices the permanent with the sacrifice animation. Arena's recordings have no cumulative upkeep."
     },
@@ -3232,6 +3257,11 @@
       "kind": "not-seen",
       "name": "Delve and convoke when mana cannot be spent",
       "rule": "Hogaak, Arisen Necropolis appears at the right end of the hand fan with the castable graveyard effect. Casting it opens Delve for the generic cost, then Tap creatures to Convoke for any remaining cost. The player selects eligible creatures and the last required pick completes payment. The prompt has no Auto Pay button because the spell cannot be paid with mana."
+    },
+    {
+      "kind": "not-seen",
+      "name": "Exiling a red or black permanent",
+      "rule": "Celestial Purge uses the standard battlefield targeting prompt. Only eligible red and black permanents can be picked. Both players see the target move to exile on resolution."
     },
     {
       "kind": "not-seen",
@@ -3415,6 +3445,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "Playing a Plains Mountain",
+      "rule": "Plateau enters through the ordinary land play animation. Its white and red mana abilities use the normal mana controls and payment animation."
+    },
+    {
+      "kind": "not-seen",
       "name": "Reduced motion",
       "rule": "Reduce motion offers System (the default), On and Off, where System follows the operating system's reduce-motion preference. When reduced motion is on, looping and ambient effects hold still, one-shot effects (bursts, flares and particles) are not played while their sounds still play, and moving objects travel at the faster reduced script clock rate. Sheets, menus and screens appear and go with no transition, hover and press easing completes at once, and camera moves cut to their end."
     },
@@ -3541,6 +3576,24 @@
     },
     {
       "kind": "not-seen",
+      "name": "Tiered modes",
+      "rule": "Fire Magic uses the modal card chooser. The heading reads Tiered and each mode has a badge for its additional mana cost, including {0}. Unaffordable modes are dim and disabled. The player can select or change the tier before confirming with Submit 1. The watching player sees the cast spell and its chosen mode on the stack.",
+      "arena": {
+        "does": "Three Steps Ahead's Spree chooser says \"Choose one or more additional costs\" and displays the additional mana above each mode. It dims unavailable choices and enables Pay when a mode is selected.",
+        "evidence": [
+          {
+            "recording": "iRr-GeSF0lI",
+            "time": "24:13.0"
+          },
+          {
+            "recording": "iRr-GeSF0lI",
+            "time": "36:28.5"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not-seen",
       "name": "Why a creature can't attack",
       "rule": "During Choose attackers, clicking or tapping a creature you control that cannot attack plays the refusal sound and opens the inspector with the reason under its face: \"Tapped\", \"Summoning sickness\", \"Defender needs <subtype>\" (reflecting text-changing effects), or \"Can't attack\"."
     },
@@ -3595,6 +3648,11 @@
           }
         ]
       }
+    },
+    {
+      "kind": "not-seen",
+      "name": "Words: Tiered",
+      "rule": "The Tiered chooser uses \"Tiered\" over \"Choose one additional cost\"."
     },
     {
       "kind": "not-seen",

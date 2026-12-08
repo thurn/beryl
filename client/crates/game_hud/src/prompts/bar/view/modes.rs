@@ -34,13 +34,16 @@ pub(super) fn view(
             .options
             .iter()
             .zip(&labels)
+            .zip(&selection.picked)
             .zip(mode::modal_faces(prompt, selection, input))
-            .map(|((option, label), face)| {
+            .map(|(((option, label), picked), face)| {
                 (
                     Choice {
                         label,
                         face: face.map(|face| Shown::Face(face, FaceSize::Full)),
                         enabled: option.candidate.is_some(),
+                        badge: option.additional_cost.as_deref(),
+                        selected: option.additional_cost.is_some() && *picked != 0,
                     },
                     option
                         .candidate
@@ -54,11 +57,7 @@ pub(super) fn view(
             .filter(|action| matches!(action.id, ButtonId::Confirm | ButtonId::Cancel))
             .map(|action| {
                 slots.map_or_else(
-                    || {
-                        button(&words.format(&action.label))
-                            .enabled(action.enabled)
-                            .on_press(Message::Button(action.id))
-                    },
+                    || super::super::heading::action_button(action, words, false),
                     |slots| slots.button(action),
                 )
             });
@@ -83,9 +82,12 @@ pub(super) fn view(
         // room's line, so the phone lists them as the text chooser does, each as wide as its
         // column and as tall as its words.
         let actions: Vec<Element> = actions.collect();
-        if let Some(slots) = slots
-            .filter(|_| picks.is_none() && choices.iter().all(|(choice, _)| choice.face.is_none()))
-        {
+        if let Some(slots) = slots.filter(|_| {
+            picks.is_none()
+                && choices
+                    .iter()
+                    .all(|(choice, _)| choice.face.is_none() && choice.badge.is_none())
+        }) {
             let lines = panel.text_choices(choices.iter().map(|(choice, action)| {
                 let mut line = slots.sized(button(choice.label).enabled(choice.enabled));
                 if let Some(action) = action {

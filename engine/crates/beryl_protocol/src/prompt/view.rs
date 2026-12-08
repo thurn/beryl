@@ -129,7 +129,7 @@ pub enum PartName {
 impl From<Part> for PartName {
     fn from(part: Part) -> Self {
         match part {
-            Part::Pick => PartName::Pick,
+            Part::Pick | Part::CostedMode => PartName::Pick,
             Part::Whether => PartName::Whether,
             Part::Instead => PartName::Instead,
             Part::Count => PartName::Count,
@@ -453,6 +453,9 @@ pub struct ModeOption {
     pub label: Msg,
     /// The candidate's index, or none while the mode is unavailable.
     pub candidate: Option<u16>,
+    /// The mode's printed additional mana cost in braces, including "{0}" for a free tier.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub additional_cost: Option<String>,
 }
 
 /// One pile of a split.

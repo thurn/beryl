@@ -67,6 +67,12 @@ pub(crate) use said::Said;
 pub(crate) use said::{counted, mode_subtitle};
 pub(super) use ways::{cast_caption, improvise_caption, improvise_mana_label};
 
+/// Tiered's rules name and its single-choice instruction, adapted from Arena's Spree chooser
+/// (`iRr-GeSF0lI 24:13.0, 36:28.5`).
+pub(super) fn tiered_words() -> (Msg, Msg) {
+    (Msg::prompt_tiered_title(), Msg::prompt_tiered_subtitle())
+}
+
 /// The title of a mode's target prompt: "Target a creature. (1 of 2)". `subject` is what the
 /// mode targets, as the card's rules text says it, or none where the mode names none; the
 /// count of which target it is follows where the spell asks more than one.

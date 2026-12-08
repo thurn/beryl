@@ -8,7 +8,9 @@ use beryl_engine::{
 use beryl_messages::Msg;
 use beryl_protocol::prompt::{ModeOption, ModeSelection};
 
-use super::wording::{Holes, cancel_word, end_words, modal_target_title, mode_subtitle, pile_word};
+use super::wording::{
+    Holes, cancel_word, end_words, modal_target_title, mode_subtitle, pile_word, tiered_words,
+};
 use super::{Lies, PromptView, ShapeBody, Words};
 use crate::protocol::ObjectId;
 use crate::protocol::{Side, ZoneName, division_targets, mana_text, shown, side, slots};
@@ -143,7 +145,15 @@ fn show_modes<L: Layout>(
         }
     }
     let indices = (0u8..).zip(modal.modes).map(|(index, _)| index);
-    view.subtitle = mode_subtitle(holes.count > 1, modal.repeat, holes.most);
+    if modal.tiered {
+        (view.title, view.subtitle) = tiered_words();
+    } else {
+        view.subtitle = mode_subtitle(holes.count > 1, modal.repeat, holes.most);
+    }
+    if modal.extra.is_some_and(|extra| extra.optional) {
+        // The engine offers Pass once the required modes have been chosen.
+        view.words.confirm = Msg::default();
+    }
     view.body = ShapeBody::Mode {
         about: view.about.clone(),
         selection: Some(ModeSelection {
@@ -154,11 +164,14 @@ fn show_modes<L: Layout>(
                 .map(|index| picks.count(ModeIx::new(index)))
                 .collect(),
             options: indices
-                .map(|index| ModeOption {
+                .zip(modal.modes)
+                .map(|(index, mode)| ModeOption {
                     label: Msg::literal(
                         mode_label(t, obs, index).expect("each printed mode has text"),
                     ),
                     candidate: candidates[usize::from(index)],
+                    additional_cost: (modal.tiered || !mode.cost.is_empty())
+                        .then(|| mana_text(mode.cost)),
                 })
                 .collect(),
         }),
@@ -190,6 +203,7 @@ fn show_rooms<L: Layout>(
             Some(ModeOption {
                 label: Msg::literal(label),
                 candidate: Some(index),
+                additional_cost: None,
             })
         })
         .collect();

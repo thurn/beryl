@@ -103,6 +103,9 @@ fn question_of(recorded: &[String]) -> Vec<&str> {
     // Before the first turn, how many cards an opening hand offers to act with is part of the
     // question: one card and two lay out differently.
     let before_the_game = recorded.iter().any(|c| c == "turn 0");
+    let mode_choices = recorded
+        .iter()
+        .any(|c| c.starts_with("mode choices remaining "));
     recorded
         .iter()
         .map(String::as_str)
@@ -114,10 +117,11 @@ fn question_of(recorded: &[String]) -> Vec<&str> {
                 "casting ",
                 "asking about ",
                 "mana choices remaining ",
+                "mode choices remaining ",
             ]
             .iter()
             .any(|p| c.starts_with(p))
-                || (before_the_game && c.ends_with(" candidates"))
+                || ((before_the_game || mode_choices) && c.ends_with(" candidates"))
         })
         .collect()
 }

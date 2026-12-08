@@ -17,7 +17,7 @@ use beryl_engine::card::Purpose;
 use beryl_messages::Msg;
 
 use super::held::{Clicked, Run, Step, labelled};
-use super::wording::{cast_caption, improvise_caption};
+use super::wording::{cast_caption, counted, improvise_caption};
 use super::{ButtonId, ButtonKind, Click, PromptButton, PromptView, ShapeBody, WayCaption};
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, CandidateView, CastingCost, CastingName, DecisionView};
@@ -33,6 +33,8 @@ pub(crate) struct Mode {
     about: Vec<ObjectId>,
     buttons: Vec<PromptButton>,
     confirm: Option<u16>,
+    /// A single costed choice waits for confirmation before the engine advances the cast.
+    stage_pick: bool,
     selection: Option<ModeSelection>,
     displays: Vec<WayDisplay>,
 }
@@ -182,7 +184,18 @@ impl Mode {
         } else {
             Vec::new()
         };
+        let stage_pick = purpose == Purpose::Modes
+            && decision.prompt.count == Some(1)
+            && selection.as_ref().is_some_and(|selection| {
+                selection
+                    .options
+                    .iter()
+                    .any(|option| option.additional_cost.is_some())
+            });
         let confirm = if purpose == Purpose::Modes {
+            if stage_pick {
+                buttons.push(staged_submit(false));
+            }
             push_mode_actions(&mut buttons, pass, decision.cancellable, words)
         } else {
             None
@@ -192,6 +205,7 @@ impl Mode {
             about: decision.prompt.about.clone(),
             buttons,
             confirm,
+            stage_pick,
             selection,
             displays,
         }
@@ -276,6 +290,7 @@ impl Mode {
             answers: Purpose::Priority,
             about: vec![slot],
             confirm: None,
+            stage_pick: false,
             selection: None,
             displays,
             buttons: buttons
@@ -293,6 +308,7 @@ impl Mode {
             answers: Purpose::Improvise,
             about: vec![slot],
             confirm: None,
+            stage_pick: false,
             selection: None,
             displays: vec![WayDisplay {
                 button: improvise,
@@ -327,7 +343,25 @@ impl Mode {
     }
 
     /// What a click did to a mode prompt that lies over no other.
-    pub(crate) fn clicked(&self, click: Click) -> Clicked {
+    pub(crate) fn clicked(&mut self, click: Click) -> Clicked {
+        if self.stage_pick
+            && let Click::Button {
+                button: ButtonId::Option { index },
+            } = click
+            && let Some(selection) = &mut self.selection
+            && let Some(mode) = selection
+                .options
+                .iter()
+                .position(|o| o.candidate == Some(index))
+        {
+            self.confirm = (self.confirm != Some(index)).then_some(index);
+            selection.picked.fill(0);
+            selection.picked[mode] = u8::from(self.confirm.is_some());
+            if let Some(submit) = self.buttons.iter_mut().find(|b| b.id == ButtonId::Confirm) {
+                *submit = staged_submit(self.confirm.is_some());
+            }
+            return Clicked::Changed;
+        }
         match self.click(click) {
             Chosen::Answers(run) => Clicked::Answers(run),
             Chosen::Same | Chosen::Closes => Clicked::Same,
@@ -359,6 +393,15 @@ impl Mode {
     }
 }
 
+fn staged_submit(picked: bool) -> PromptButton {
+    labelled(
+        ButtonId::Confirm,
+        counted(&Msg::prompt_submit(), usize::from(picked), 1),
+        picked,
+        true,
+    )
+}
+
 /// Appends the confirm and cancel actions for a modal spell chooser, returning the candidate
 /// index that `ButtonId::Confirm` answers when passing stops optional extra mode picks.
 fn push_mode_actions(
@@ -373,7 +416,7 @@ fn push_mode_actions(
         } else {
             words.confirm.clone()
         };
-        buttons.push(labelled(ButtonId::Confirm, label, true, false));
+        buttons.push(labelled(ButtonId::Confirm, label, true, true));
         Some(index)
     } else {
         if !words.confirm.is_empty() {

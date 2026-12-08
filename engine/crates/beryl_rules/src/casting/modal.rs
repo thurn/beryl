@@ -2,7 +2,7 @@
 //!
 //! Implements: CR 700.2a, CR 700.2c, CR 700.2d, CR 702.183a
 
-use beryl_card::{Modal, ModeIx, ModePicks, Prompt, Purpose, SpecIx, TargetSpec};
+use beryl_card::{Modal, ModeIx, ModePicks, Part, Prompt, Purpose, SpecIx, TargetSpec};
 use beryl_kernel::memos::Memo;
 
 use crate::bitboard::Bitboard;
@@ -269,7 +269,8 @@ pub(super) fn decision<L: Layout>(
         itself,
         beryl_kernel::UnsignedNumber::to_u8_saturating(entry.x),
     );
-    let legal = if t.can(Capability::CostedModes) && modal.has_mode_costs() {
+    let costed = t.can(Capability::CostedModes) && modal.has_mode_costs();
+    let legal = if costed {
         payable_on_stack(s, t, c, entry, modal, picks, legal, min_choose)?
     } else {
         unpicked(modal, picks, legal)
@@ -283,6 +284,7 @@ pub(super) fn decision<L: Layout>(
         list.push(Opt::Pass)?;
     }
     let prompt = Prompt::new(Purpose::Modes)
+        .part(if costed { Part::CostedMode } else { Part::Pick })
         .count(u16::from(max_choose))
         .most(u16::from(max_choose - picks.len()));
     Ok(
