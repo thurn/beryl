@@ -26,6 +26,58 @@ pub(super) fn return_cost_untap(ability: &Ability) -> bool {
 }
 
 impl<L: Layout> Policy<'_, L> {
+    /// Returning a creature is worth protecting the source against visible lethal damage or
+    /// destruction. Skip the activation when the source is already indestructible or has no
+    /// other creature to return.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn bounce_protection_worth(&self, source: L::Slot) -> i32 {
+        use beryl_engine::Number as _;
+        use beryl_engine::card::{Amount, Behavior, Effect, Objects, Recipients};
+
+        let derived = self.obs.derived(source);
+        let Some(threat) = self.obs.stack().last() else {
+            return 0;
+        };
+        if threat.controller() == self.me || derived.keywords.contains(Keywords::INDESTRUCTIBLE) {
+            return 0;
+        }
+        let spec = match threat.ability_in(self.t).map(Ability::body) {
+            Some(Behavior::Data(Effect::Destroy {
+                objects: Objects::Target(spec),
+                ..
+            })) => *spec,
+            Some(Behavior::Data(Effect::DealDamage {
+                to:
+                    Recipients::Permanents(Objects::Target(spec))
+                    | Recipients::Both(_, Objects::Target(spec)),
+                amount: Amount::Fixed(damage),
+                ..
+            })) if i64::from(*damage) + self.obs.object(source).damage().to_i64()
+                >= derived.toughness.to_i64() =>
+            {
+                *spec
+            }
+            _ => return 0,
+        };
+        let source_ref = self.obs.shown().object_ref(source);
+        let aimed_at_source = threat
+            .targets
+            .iter()
+            .any(|target| target.spec() == spec && target.as_object() == Some(source_ref));
+        if aimed_at_source
+            && self.obs.battlefield().iter().any(|&slot| {
+                slot != source
+                    && self.obs.controller(slot) == self.me
+                    && self.obs.derived(slot).types.intersects(Types::CREATURE)
+            })
+        {
+            15
+        } else {
+            0
+        }
+    }
+
     /// An untap alone is worth returning a permanent only if a tapped permanent we
     /// control can benefit.
     #[cold]

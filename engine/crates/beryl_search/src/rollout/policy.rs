@@ -438,6 +438,9 @@ impl<L: Layout> Policy<'_, L> {
                 0
             };
         }
+        if o.face() == FaceIx::FRONT && info.bounce_to_protect(i) {
+            return self.bounce_protection_worth(slot);
+        }
         let a = &self.t.def(card).face(o.face()).abilities[usize::from(i)];
         if a.cost().parts().contains(&CostPart::SACRIFICE)
             && let Some(worth) = self.exile_play_worth(slot, a)

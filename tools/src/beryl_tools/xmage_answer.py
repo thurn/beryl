@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import TYPE_CHECKING, cast
 
 from .card_facts import Json, Unsupported, printed_mode
@@ -203,7 +204,7 @@ def queue_answer(
             )
         exporter.emit(f"setChoice({who}, TestPlayer.CHOICE_SKIP);")
         return
-    may_choose = exporter.cards.may_choose(resolving)
+    may_choose = optional_pick(exporter, resolving)
     if exporter.cards.takes(resolving) and kind == "ChooseObject" and card is not None:
         take(exporter, who, resolving, card)
     elif (
@@ -333,9 +334,13 @@ def queue_answer(
         discard_together = purpose == "discard" and (
             "each opponent discards" in text or "each player discards" in text
         )
-        command = (
-            "addTarget" if discard_together else choice_command(exporter, source, kind)
-        )
+        if discard_together:
+            command = "addTarget"
+        elif purpose in ("discard", "sacrifice"):
+            # These picks use the choice queue even when a later search needs targets.
+            command = "setChoice"
+        else:
+            command = choice_command(exporter, source, kind)
         exporter.emit(f"{command}({who}, {name});")
     elif action.get("purpose", p.purpose) == "delve" and what == "Done":
         pass  # XMage's delve ends once it has as many cards as generic mana left to pay
@@ -368,6 +373,23 @@ def take(exporter: Exporter, who: str, source: str, card: str) -> None:
     if len(taking) == exporter.cards.takes(source):
         exporter.emit(f"addTarget({who}, {java_string('^'.join(taking))});")
         exporter.taking = None
+
+
+def optional_pick(exporter: Exporter, card: str) -> tuple[bool, str] | None:
+    """Whether XMage asks a yes or no before picking a card, and which queue it uses."""
+    for ability in exporter.cards.abilities(card):
+        instructions = cast(list[Json], ability.get("instructions", []))
+        for choose, move in pairwise(instructions):
+            if (
+                choose["kind"] == "Choose"
+                and choose.get("optional")
+                and move["kind"] == "ReturnToHand"
+                and move.get("objects") == "Those"
+            ):
+                # XMage asks whether to return a permanent, then takes it from the
+                # target queue without treating it as a target of the ability.
+                return (True, "addTarget")
+    return exporter.cards.may_choose(card)
 
 
 def choice_command(exporter: Exporter, source: str | None, kind: str) -> str:

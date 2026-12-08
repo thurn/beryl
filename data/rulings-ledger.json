@@ -4056,6 +4056,23 @@
       ]
     }
   ],
+  "Natural Order": [
+    {
+      "published_at": "2016-06-08",
+      "hash": "c8fe53f47741",
+      "scenario": [
+        "Natural Order requires a green creature you control",
+        "Natural Order trades one green creature for another"
+      ]
+    },
+    {
+      "published_at": "2016-06-08",
+      "hash": "61ab72dcd2bc",
+      "scenario": [
+        "Natural Order sacrifices its creature before an opponent can respond"
+      ]
+    }
+  ],
   "Necrotic Ooze": [
     {
       "published_at": "2011-01-01",
@@ -6165,6 +6182,16 @@
       "scenario": [
         "Telling Time with two cards puts one in hand and one on top",
         "Telling Time with one card puts it into hand"
+      ]
+    }
+  ],
+  "Temur Sabertooth": [
+    {
+      "published_at": "2014-11-24",
+      "hash": "1a37f7af3c54",
+      "scenario": [
+        "Temur Sabertooth can return a creature with shroud as it resolves",
+        "Temur Sabertooth can decline the return while resolving"
       ]
     }
   ],

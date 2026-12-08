@@ -4,6 +4,7 @@
 mod common;
 
 mod agents;
+mod bounce;
 mod calibrate;
 mod card_names;
 mod card_shapes;

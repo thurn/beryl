@@ -6,11 +6,11 @@
 //! index (§6.4), so a decision reads it with one load.
 
 use beryl_engine::card::{
-    Ability, AbilityKind, Behavior, CardDef, CardShape, Effect, Face, Keywords, SpecIx,
-    TriggerEvent, Types,
+    Ability, AbilityKind, Behavior, CardDef, CardShape, Condition, Duration, Effect, Face,
+    Keywords, Modification, Objects, Players, SpecIx, TriggerEvent, Types,
 };
 use beryl_engine::query::DefinitionKey;
-use beryl_engine::{CardId, CardIx, GameTable, LargeCardIx};
+use beryl_engine::{CardId, CardIx, GameTable, LargeCardIx, Zone};
 
 use crate::estimate::estimate;
 use crate::overlay;
@@ -35,6 +35,8 @@ pub struct CardInfo {
     /// Bit `i`: all ability `i` of the front face does is return its first target to its
     /// owner's hand ([`Effect::only_returns_target_to_hand`]).
     pub bounces: u8,
+    /// Bit `i`: ability `i` may return another creature we control to protect its source.
+    pub bounce_to_protect: u8,
     /// Bit `i`: ability `i` of the front face wins by drawing the library empty: its
     /// controller's, which in the shared-deck format is the shared one, so the flag means the
     /// same there.
@@ -59,6 +61,10 @@ impl CardInfo {
 
     pub fn bounces(self, ability: u8) -> bool {
         ability < 8 && self.bounces & (1 << ability) != 0
+    }
+
+    pub fn bounce_to_protect(self, ability: u8) -> bool {
+        ability < 8 && self.bounce_to_protect & (1 << ability) != 0
     }
 
     pub fn empties(self, ability: u8) -> bool {
@@ -208,9 +214,39 @@ fn derive(def: &CardDef) -> CardInfo {
         bounces: bits(|a, e| {
             !a.targets().is_empty() && e.only_returns_target_to_hand(SpecIx::new(0))
         }),
+        bounce_to_protect: bits(|a, e| a.kind() == AbilityKind::Activated && bounces_to_protect(e)),
         empties: bits(|_, e| e.wins_by_drawing_out()),
         wins_instead: abilities().any(beryl_engine::wins_instead_of_drawing),
     }
+}
+
+/// An optional return of another creature whose only payoff is indestructibility for its source.
+fn bounces_to_protect(effect: &Effect) -> bool {
+    matches!(
+        effect,
+        Effect::Sequence([
+            Effect::Choose {
+                player: Players::You,
+                among: Objects::Other(Objects::InZoneOf {
+                    zone: Zone::Battlefield,
+                    players: Players::You,
+                    filter: beryl_engine::filter::Filter::Types(Types::CREATURE),
+                }),
+                optional: true,
+                ..
+            },
+            Effect::ReturnToHand(Objects::Those),
+            Effect::If {
+                condition: Condition::Did,
+                then: Effect::Modify {
+                    objects: Objects::This,
+                    modifications: [Modification::AddKeywords(Keywords::INDESTRUCTIBLE)],
+                    duration: Duration::EndOfTurn,
+                },
+                otherwise: None,
+            },
+        ])
+    )
 }
 
 /// The ability's effect data, or none for a Rust body, which nothing can read.

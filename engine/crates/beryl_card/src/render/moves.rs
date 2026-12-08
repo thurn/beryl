@@ -6,7 +6,7 @@ use super::Ctx;
 use super::filters::{Kind, zone_name};
 use super::words::{list, with_article};
 use super::zones::owners;
-use crate::effect::{Amount, Found, Objects, Players, Regeneration};
+use crate::effect::{Amount, Effect, Found, Objects, Players, Regeneration};
 use crate::filter::Filter;
 use crate::ids::Zone;
 
@@ -77,6 +77,59 @@ impl Ctx {
             "it"
         };
         format!("{they} can't be regenerated")
+    }
+
+    /// A player chooses a permanent they control, then returns it to its owner's hand.
+    pub(super) fn chosen_return_to_hand(
+        &mut self,
+        choose: &Effect,
+        bounce: &Effect,
+    ) -> Option<String> {
+        let Effect::Choose {
+            player,
+            among,
+            optional,
+            hidden: false,
+            ..
+        } = choose
+        else {
+            return None;
+        };
+        let (among, other) = if let Objects::Other(inner) = *among {
+            (*inner, true)
+        } else {
+            (*among, false)
+        };
+        let Objects::InZoneOf {
+            zone: Zone::Battlefield,
+            players,
+            filter,
+        } = among
+        else {
+            return None;
+        };
+        if *player != *players || !matches!(bounce, Effect::ReturnToHand(Objects::Those)) {
+            return None;
+        }
+        self.discarded = None;
+        self.those_named = None;
+        self.plural = false;
+        self.may |= optional;
+        Some(self.clause(*player, ("return", "returns"), |ctx| {
+            let kind = Kind::Permanent;
+            let noun = ctx.noun(filter, kind);
+            let perm = if other {
+                format!("another {}", noun.singular(kind))
+            } else {
+                noun.indefinite(kind)
+            };
+            let control = if *player == Players::You {
+                "you control"
+            } else {
+                "they control"
+            };
+            format!("{perm} {control} to its owner's hand")
+        }))
     }
 
     /// "Return target creature to its owner's hand".

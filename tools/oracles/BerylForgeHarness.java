@@ -33,6 +33,7 @@ import forge.game.card.CounterType;
 import forge.game.combat.Combat;
 import forge.game.combat.CombatUtil;
 import forge.game.cost.Cost;
+import forge.game.cost.CostDiscard;
 import forge.game.cost.CostExile;
 import forge.game.cost.CostPayEnergy;
 import forge.game.cost.CostPartWithList;
@@ -992,6 +993,23 @@ public final class BerylForgeHarness {
                         getType().split(";"), payer, ability.getHostCard(), ability);
                 candidates = CardLists.filter(candidates, CardPredicates.canBeSacrificedBy(ability, effect));
                 return super.payAsDecided(payer, scriptedCostCards(this, ability, candidates, picks), ability, effect);
+            }
+        }
+
+        /** Takes the scripted discard when Forge pays a resolving ability's cost. */
+        private final class ScriptedDiscard extends CostDiscard {
+            ScriptedDiscard(CostDiscard cost) {
+                super(cost.getAmount(), cost.getType(), cost.getTypeDescription());
+            }
+
+            @Override
+            public boolean payAsDecided(Player payer, PaymentDecision decision, SpellAbility ability, boolean effect) {
+                JsonObject pick = takeFor(payer, "discard");
+                if (pick != null) {
+                    Card card = (Card) resolvePick(pick, List.copyOf(payer.getCardsIn(ZoneType.Hand)));
+                    decision = PaymentDecision.card(card);
+                }
+                return super.payAsDecided(payer, decision, ability, effect);
             }
         }
 
@@ -2095,6 +2113,18 @@ public final class BerylForgeHarness {
                 return true;
             }
             return yes(YES_NO, "optional trigger " + wrapper, true);
+        }
+
+        @Override
+        public void playSpellAbilityNoStack(SpellAbility ability, boolean canSetupTargets) {
+            if (ability.getPayCosts() != null && run.isAnswerFor(run.peekPastAsserts(), player, "discard")) {
+                Cost payment = ability.getPayCosts().copy();
+                payment.getCostParts().replaceAll(part -> part instanceof CostDiscard discard
+                        && "Card".equals(discard.getType()) && discard.getAbilityAmount(ability) == 1
+                        ? run.new ScriptedDiscard(discard) : part);
+                ability.setPayCosts(payment);
+            }
+            super.playSpellAbilityNoStack(ability, canSetupTargets);
         }
 
         /**
