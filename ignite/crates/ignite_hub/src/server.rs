@@ -199,6 +199,8 @@ impl HubServer {
             repo,
             remote: self.config.repository.remote.clone(),
             saved_prefix: self.config.repository.saved_prefix().to_owned(),
+            staging: self.config.repository.staging.clone(),
+            master: self.config.repository.master.clone(),
         };
         self.start_with(Listener::Cloud, Some(target), None, None)
     }

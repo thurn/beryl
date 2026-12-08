@@ -100,6 +100,8 @@ fn world_with(
         leases: Mutex::new(HashMap::new()),
         landed_down: AtomicBool::new(false),
         landing_regression_down: AtomicBool::new(false),
+        cloud_baselines: Mutex::new(None),
+        baseline_reports: Mutex::default(),
         attribution_status_down: AtomicBool::new(false),
         steal_after_acquire: AtomicBool::new(false),
         moves_to: Mutex::new(None),

@@ -588,8 +588,9 @@ impl LandGate for CacheGate {
                 outcome
             };
             verdicts.push(CheckVerdict {
-                check: key.check,
+                check: key.check.clone(),
                 outcome,
+                failed_key: (outcome == Outcome::Fail).then_some(key),
                 platform: None,
                 inputs: paths.iter().map(|path| (*path).to_owned()).collect(),
                 output: format!("{name} at {}", tree.path.display()),
@@ -685,6 +686,7 @@ impl CacheGate {
                 reason: None,
             });
             run.outcomes.push((key.check.clone(), Outcome::Fail));
+            run.failed_keys.push(key.clone());
         } else {
             store(ctx, key, Outcome::Pass);
             run.outcomes.push((key.check.clone(), Outcome::Pass));

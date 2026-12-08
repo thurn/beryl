@@ -73,7 +73,11 @@ impl Checks {
         #[allow(clippy::cast_precision_loss)]
         let record = Record {
             machine: ctx.machine.clone(),
-            ticket: options.ticket.clone(),
+            ticket: options.ticket.clone().or_else(|| {
+                (verb == "test")
+                    .then(|| crate::steps::current()?.work().ticket)
+                    .flatten()
+            }),
             session: options.session.clone(),
             tree: Some(tree.id.clone()),
             verb: verb.to_owned(),
@@ -85,7 +89,7 @@ impl Checks {
             instructions: usage.instructions.map(|n| n as f64),
             peak_mb: usage.peak_mb,
             outcome,
-            commit: if verb == "build" {
+            commit: if matches!(verb, "build" | "test") {
                 crate::trees::head::commit_at(&tree.path)
                     .or_else(|| self.trees.head(&tree.path).ok())
             } else {

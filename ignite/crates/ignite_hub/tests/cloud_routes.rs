@@ -16,6 +16,9 @@ use ignite_store::hub::cloud_tokens;
 #[path = "cloud_routes/support.rs"]
 mod support;
 
+#[path = "cloud_routes/baseline.rs"]
+mod baseline;
+
 #[path = "cloud_routes/busy.rs"]
 mod busy;
 

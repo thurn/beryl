@@ -3,6 +3,7 @@
 //! check known to fail only when it fails there too.
 
 use std::cell::Cell;
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, mpsc};
@@ -11,6 +12,7 @@ use std::time::Duration;
 use ignite_core::capacity::Floor;
 use ignite_core::config::LandMode;
 use ignite_core::protocol::client::Exit;
+use ignite_core::protocol::hub::BaselineResolution;
 use ignite_core::protocol::tickets::{BatchRequest, Operation};
 use ignite_core::protocol::{Class, Outcome};
 use ignite_core::traits::{Clock, Error, Hub};
@@ -85,6 +87,75 @@ fn a_check_that_fails_at_the_tip_too_is_known_failing_and_its_regression_is_file
         [(PathBuf::from(LANDING_TREE), vec!["unit:both".to_owned()])]
     );
     assert_eq!(world.git.pushes().len(), 1);
+}
+
+#[test]
+fn a_cloud_landing_retries_the_gate_after_the_fleet_confirms_its_baseline() {
+    let world = broken("b.txt", "broken");
+    world.git.land_other(&[("b.txt", "broken")]);
+    let baseline = world.git.tip_now();
+    world.hold("tree-01", "t.1", "local_a", &[("a.txt", "mine")]);
+    *world.hub.cloud_baselines.lock().unwrap() = Some(
+        [
+            BaselineResolution::Verification {
+                ticket: "Tverify".parse().unwrap(),
+            },
+            BaselineResolution::Repair {
+                ticket: "Trepair".parse().unwrap(),
+            },
+        ]
+        .into(),
+    );
+
+    let pending = world.land_as("tree-01", "local_a");
+    assert_eq!(pending.exit, Exit::CheckFailed, "{}", pending.text);
+    assert!(
+        pending
+            .text
+            .contains("fleet verification is tracked in Tverify"),
+        "{}",
+        pending.text
+    );
+    assert!(
+        pending
+            .text
+            .contains("run `ignite land` again after the fleet verification"),
+        "{}",
+        pending.text
+    );
+    assert!(world.git.pushes().is_empty());
+
+    let passed = world.land_as("tree-01", "local_a");
+    assert_eq!(passed.exit, Exit::Success, "{}", passed.text);
+    assert!(
+        passed.text.contains("unit:both (Trepair)"),
+        "{}",
+        passed.text
+    );
+    let reports = world.hub.baseline_reports.lock().unwrap();
+    assert_eq!(reports.len(), 2);
+    assert_eq!(reports[0], reports[1]);
+    assert_eq!(reports[0].baseline, baseline);
+    assert_eq!(reports[0].key.check.as_str(), "unit:both");
+    assert_ne!(reports[0].key.hash, reports[0].candidate_hash);
+    assert_eq!(world.git.pushes().len(), 1);
+}
+
+#[test]
+fn a_cloud_landing_keeps_candidate_only_failures_in_the_gate() {
+    let world = broken("a.txt", "broken");
+    world.hold("tree-01", "t.1", "local_a", &[("a.txt", "broken")]);
+    *world.hub.cloud_baselines.lock().unwrap() = Some(VecDeque::new());
+
+    let failed = world.land_as("tree-01", "local_a");
+    assert_eq!(failed.exit, Exit::CheckFailed, "{}", failed.text);
+    assert!(
+        failed.text.contains("the failure is this change's"),
+        "{}",
+        failed.text
+    );
+    assert!(world.hub.baseline_reports.lock().unwrap().is_empty());
+    assert!(world.git.pushes().is_empty());
 }
 
 #[test]

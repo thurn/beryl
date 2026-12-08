@@ -14,15 +14,14 @@ use crate::protocol::Class;
 use crate::protocol::Usage;
 use crate::protocol::cli::{TranscriptAppend, TranscriptPage};
 use crate::protocol::hub::{
-    AuditReport, CachedResult, Claim, CompileUnit, ExplorationFind, FlakyReport, IncompleteReport,
-    JusticiarCleared, JusticiarReport, Landed, LandedCommit, LandedReply, LandingAttribution,
-    LandingRegression, ListingKey, MachineFree, MetricsImport, NewResult, OpenRegression, Pause,
-    Record, RegressionAttribution, RegressionFiled, RegressionReport, ReportFiled, Reservation,
-    ResultKey, SessionTitle, StoredListing, TicketBrief, TipCheckFailures, TipClaim, TipClaimReply,
-    TipUnclaimed, TipUnclaimedReply, TipVerified, TipWaiting, TipWaitingFiled,
-};
-use crate::protocol::hub::{
-    CandidateVerdict, CulpritSearcher, RevertFiled, Reverted, Verdict, VerdictKey,
+    AuditReport, BaselineFailure, BaselineResolution, CachedResult, CandidateVerdict, Claim,
+    CompileUnit, CulpritSearcher, ExplorationFind, FlakyReport, IncompleteReport, JusticiarCleared,
+    JusticiarReport, Landed, LandedCommit, LandedReply, LandingAttribution, LandingRegression,
+    ListingKey, MachineFree, MetricsImport, NewResult, OpenRegression, Pause, Record,
+    RegressionAttribution, RegressionFiled, RegressionReport, ReportFiled, Reservation, ResultKey,
+    RevertFiled, Reverted, SessionTitle, StoredListing, TicketBrief, TipCheckFailures, TipClaim,
+    TipClaimReply, TipUnclaimed, TipUnclaimedReply, TipVerified, TipWaiting, TipWaitingFiled,
+    Verdict, VerdictKey,
 };
 use crate::protocol::tickets::{
     BatchReply, BatchRequest, FeedBatch, ImportReply, ImportRequest, LeaseOp, LeaseReply, Ticket,
@@ -521,6 +520,13 @@ pub trait Hub: Send + Sync {
     /// Records a failure confirmed by a landing and makes its attribution available separately.
     fn landing_regression(&self, failure: &LandingRegression) -> Result<RegressionFiled> {
         self.regression(&failure.report)
+    }
+    /// A cloud hub requires independent evidence before its gate can leave out a failed check.
+    fn resolve_cloud_baseline(
+        &self,
+        _evidence: Option<&BaselineFailure>,
+    ) -> Result<Option<BaselineResolution>> {
+        Ok(None)
     }
     /// The next pending culprit search this machine should run: one it reported itself, or one
     /// a slower machine handed off for which this is the fastest free machine.

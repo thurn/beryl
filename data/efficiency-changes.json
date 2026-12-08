@@ -1870,5 +1870,10 @@
     "label": "Compiling beryl_table_session with 16 codegen units in the engine test profile kept line tables and all 86 checks. On Cygnus, median package-only cold build plus test execution fell from 96.19 to 84.10 CPU-seconds, and median warm edit build plus execution fell from 32.09 to 29.43 CPU-seconds.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Cloud landings can resume after the fleet confirms a staging failure, avoiding repeated attempts to use the fleet-only regression filing route.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

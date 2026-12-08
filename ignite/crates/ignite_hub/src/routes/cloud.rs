@@ -76,6 +76,8 @@ pub struct BundleTarget {
     pub repo: PathBuf,
     pub remote: String,
     pub saved_prefix: String,
+    pub staging: String,
+    pub master: String,
 }
 
 /// What the cloud routes need beyond the database.
@@ -188,6 +190,9 @@ pub fn handle(
         CloudRouteKind::Records => cloud_work::records(conn, grant, call.body),
         CloudRouteKind::Progress => cloud_work::progress(conn, grant, call.body, now),
         CloudRouteKind::GateFailure => cloud_report::gate_failure(conn, grant, call.body, now),
+        CloudRouteKind::BaselineFailure => {
+            cloud_report::baseline_failure(conn, grant, call.body, files.target, now)
+        }
         CloudRouteKind::Emergency => super::emergency_now::reply(conn, now),
         CloudRouteKind::LookupResults => {
             let Ok(request) = serde_json::from_slice(call.body) else {

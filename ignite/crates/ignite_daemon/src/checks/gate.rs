@@ -21,13 +21,12 @@ use ignite_core::ids::{CheckName, TicketId, TreeId};
 use ignite_core::manifest::{Family, Kind};
 use ignite_core::protocol::Outcome;
 use ignite_core::protocol::hub::CachedResult;
-use ignite_core::traits::Error;
 
 use super::plan;
 use super::scope::GateChanges;
 use super::time_lines::{Stopwatch, listed_line, slow_line, took_line};
 use super::verbs::{counts, failure_lines, gate_view_of, unbuilt, worktree_changes};
-use super::{CheckRun, Checks, Keyed, OpenTree, Prepared, RunOptions};
+use super::{CheckRun, Checks, Keyed, OpenTree, Prepared, RunOptions, UnfiledRegression};
 use crate::server::Context;
 
 /// A check the gate chose, with its cached result when the plan takes it from the cache.
@@ -62,8 +61,8 @@ pub struct GateRun {
     /// What comparing the gate's failures with the tip the landing was rebased onto found, when
     /// they still refuse the landing.
     pub base: Option<String>,
-    /// Checks that failed at the staging tip and whose regressions the hub could not file.
-    pub unfiled_regressions: BTreeMap<CheckName, Error>,
+    /// Checks whose staging failures still need verification or filing.
+    pub unfiled_regressions: BTreeMap<CheckName, UnfiledRegression>,
     /// Failing checks that passed at the base. A mixed verdict tells the worker to fix these
     /// before retrying the regression filings.
     pub passes_at_base: Vec<CheckName>,

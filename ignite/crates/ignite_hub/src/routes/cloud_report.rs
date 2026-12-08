@@ -1,5 +1,6 @@
-//! The report token's routes (see [`super`]). Each stores where the same record of a fleet
-//! worker goes, after redacting anything shaped like a code or token:
+//! Reports from cloud workers (see [`super`]). The work token can ask the hub to corroborate
+//! a failed staging check. The report token's routes store the same records as a fleet worker's,
+//! after redacting anything shaped like a code or token.
 //!
 //! - `POST /cloud/v1/digest`: digest lines, in `transcript_lines` as a CLI worker's daemon sends
 //!   them (`routes::transcripts`), under the machine `cloud-<session>`, so the session page shows
@@ -23,13 +24,15 @@ use ignite_core::protocol::cli::TranscriptSession;
 use ignite_core::protocol::cloud::{
     CloudDigest, CloudGateFailure, CloudUsage, TranscriptStored, UsageStored,
 };
+use ignite_core::protocol::hub::BaselineFailure;
 use ignite_core::protocol::tickets::{BatchRequest, Operation};
 use ignite_core::time::Timestamp;
 use ignite_store::hub::cloud_tokens::{self, Grant};
 use ignite_store::hub::{batch, transcripts};
 
 use super::{
-    CloudFiles, MAX_DIGEST_BYTES, MAX_TRANSCRIPT_BYTES, cloud_writer, failure, redact, redact_text,
+    BundleTarget, CloudFiles, MAX_DIGEST_BYTES, MAX_TRANSCRIPT_BYTES, cloud_writer, failure,
+    redact, redact_text,
 };
 use crate::routes::Response;
 
@@ -44,6 +47,50 @@ const MAX_NAME_BYTES: usize = 256;
 
 /// A report token may write at most this many gate failure comments.
 const MAX_GATE_REPORTS: i64 = 200;
+
+/// A work token can request fleet verification only while its session holds its ticket.
+pub(super) fn baseline_failure(
+    conn: &mut Connection,
+    grant: &Grant,
+    body: &[u8],
+    target: Option<&BundleTarget>,
+    now: Timestamp,
+) -> Response {
+    let Ok(report) = serde_json::from_slice::<BaselineFailure>(body) else {
+        return failure(
+            400,
+            "the body must name a staging baseline and the result keys",
+        );
+    };
+    let Some(target) = target else {
+        return failure(503, "the hub has no checkout to confirm staging");
+    };
+    let writer = cloud_writer(grant);
+    let held = conn.query_row(
+        "SELECT EXISTS (
+             SELECT 1 FROM tickets WHERE id = ?1 AND status = 'in_progress'
+             AND session = ?2 AND machine = ?3 AND tree IS NOT NULL
+         )",
+        params![
+            grant.ticket.as_str(),
+            grant.session.as_str(),
+            writer.machine.as_str()
+        ],
+        |row| row.get::<_, bool>(0),
+    );
+    match held.map_err(ignite_store::StoreError::from) {
+        Ok(true) => {}
+        Ok(false) => return failure(409, "the session has no active build tree for its ticket"),
+        Err(error) if error.is_busy() => return Response::busy(&error),
+        Err(error) => return failure(500, &error.to_string()),
+    }
+    match super::checks::baseline::resolve(conn, target, &report, now) {
+        Ok(answer) => Response::json(200, &json!(answer)),
+        Err(error) if error.is_busy() => Response::busy(&error),
+        Err(ignite_store::StoreError::Rejected(reason)) => failure(409, &reason),
+        Err(error) => failure(500, &error.to_string()),
+    }
+}
 
 /// `POST /cloud/v1/gate-failure`: records the daemon's evidence on the token's own ticket,
 /// including after the ticket is released. A repeated report for the same handle is harmless.

@@ -11,10 +11,10 @@ use ignite_core::traits::Error;
 
 use super::super::base::{ConfirmError, file_confirmed_failures};
 use super::super::env::CheckVerdict;
-use super::super::replies::RETRY_REGRESSION_FILING;
+use super::super::replies::retry_regression_filing;
 use super::{Landing, Rebased, Stop, line, short, stopped};
 use crate::checks::verbs::render;
-use crate::checks::{Excused, RunOptions};
+use crate::checks::{Excused, RunOptions, UnfiledRegression};
 use crate::server::{Context, error_reply};
 use crate::steps;
 
@@ -25,7 +25,7 @@ pub(super) enum Checked {
 
 struct ReplayRegressions {
     excused: Excused,
-    unfiled: BTreeMap<CheckName, Error>,
+    unfiled: BTreeMap<CheckName, UnfiledRegression>,
 }
 
 impl Landing {
@@ -112,7 +112,15 @@ impl Landing {
         let unfiled = if confirmed.is_empty() {
             BTreeMap::new()
         } else {
-            match file_confirmed_failures(ctx, &candidate.onto, &confirmed, &mut excused) {
+            match file_confirmed_failures(
+                ctx,
+                &candidate.onto,
+                &confirmed,
+                replay
+                    .iter()
+                    .filter_map(|verdict| verdict.failed_key.as_ref()),
+                &mut excused,
+            ) {
                 Ok(unfiled) => unfiled,
                 Err(ConfirmError::Moved(tip)) => return Ok(Checked::Moved(tip)),
                 Err(ConfirmError::TipError(error)) => return Err(Box::new(error_reply(&error))),
@@ -173,10 +181,14 @@ fn report_recheck(
                         needs_rebase = true;
                         "the landing must pass this check to resolve its regression".to_owned()
                     }
-                    None => regressions.unfiled.get(check).map_or_else(
-                        || "the staging regression could not be filed".to_owned(),
-                        |error| format!("the check already fails on staging and the hub could not file its regression ({error})"),
-                    ),
+                    None => match regressions.unfiled.get(check) {
+                        Some(UnfiledRegression::Passed) => {
+                            needs_rebase = true;
+                            UnfiledRegression::Passed.to_string()
+                        }
+                        Some(problem) => format!("the check already fails on staging. {problem}"),
+                        None => "the staging regression could not be filed".to_owned(),
+                    },
                 },
                 Ok(Some(Outcome::Incomplete) | None) => {
                     format!(
@@ -199,16 +211,19 @@ fn report_recheck(
     if failures.is_empty() {
         return Ok(Checked::Ready(lines));
     }
-    let next = match (needs_rebase, regressions.unfiled.is_empty()) {
+    let unresolved = regressions
+        .unfiled
+        .values()
+        .any(|problem| *problem != UnfiledRegression::Passed);
+    let retry = retry_regression_filing(regressions.unfiled.values());
+    let next = match (needs_rebase, !unresolved) {
         (true, true) => {
             "test and fix the check with the staging changes, then run ignite land again".to_owned()
         }
         (true, false) => {
-            format!(
-                "test and fix the new failures with the staging changes, then {RETRY_REGRESSION_FILING}"
-            )
+            format!("test and fix the new failures with the staging changes, then {retry}")
         }
-        (false, false) => RETRY_REGRESSION_FILING.to_owned(),
+        (false, false) => retry.to_owned(),
         (false, true) => {
             "run ignite land again. If the replay check remains unresolved, release with its output"
                 .to_owned()

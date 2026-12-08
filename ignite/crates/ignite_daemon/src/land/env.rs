@@ -9,7 +9,7 @@ use std::sync::Arc;
 use ignite_core::config::Os;
 use ignite_core::ids::{CheckName, Commit, Handle, SessionId, TicketId, TreeId};
 use ignite_core::protocol::Outcome;
-use ignite_core::protocol::hub::{Verdict, VerdictKey};
+use ignite_core::protocol::hub::{ResultKey, Verdict, VerdictKey};
 use ignite_core::time::Timestamp;
 use ignite_core::traits::{Error, Result};
 use ignite_git::{push, refs, save};
@@ -138,6 +138,8 @@ pub trait LandTrees: Send + Sync {
 pub struct CheckVerdict {
     pub check: CheckName,
     pub outcome: Outcome,
+    /// The result key of a confirmed failure, including any reads learned during its run.
+    pub failed_key: Option<ResultKey>,
     /// The operating system the check's result is keyed to, for a check that is not portable.
     pub platform: Option<Os>,
     /// The paths the check reads, for selecting candidate landings.
@@ -453,6 +455,11 @@ impl LandGate for ChecksGate {
                 CheckVerdict {
                     check: check.clone(),
                     outcome: *outcome,
+                    failed_key: run
+                        .failed_keys
+                        .iter()
+                        .find(|key| &key.check == check)
+                        .cloned(),
                     platform,
                     inputs,
                     output: run
@@ -512,6 +519,7 @@ fn unfinished(check: &CheckName, reason: String) -> CheckVerdict {
     CheckVerdict {
         check: check.clone(),
         outcome: Outcome::Incomplete,
+        failed_key: None,
         platform: None,
         inputs: Vec::new(),
         output: reason,

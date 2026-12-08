@@ -41,6 +41,7 @@
 //! The verbs `ignite test`, `ignite check` and `ignite why` are in [`verbs`].
 
 pub mod adapters;
+mod baseline;
 mod batches;
 pub use batches::BatchCallbacks;
 mod code_ids;
@@ -101,6 +102,7 @@ use crate::server::Context;
 use listings::{Kept, Listing};
 
 pub use adapters::{Listed, Reported, Target};
+pub use baseline::UnfiledRegression;
 pub use gate::{Carried, Excused, GateBudget, GateRun};
 pub use plan::Scoring;
 pub use sources::{CheckHistory, HubHistory, TreeSource};

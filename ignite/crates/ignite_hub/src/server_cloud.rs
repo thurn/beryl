@@ -121,13 +121,7 @@ pub(super) fn respond(
         target: state.target.as_ref(),
         test_paths: &shared.test_paths,
     };
-    let limit = match route.kind {
-        CloudRouteKind::Transcript => MAX_TRANSCRIPT_BYTES,
-        CloudRouteKind::Exchange => MAX_EXCHANGE_BODY,
-        // Two short evidence fields, even when JSON escapes each byte.
-        CloudRouteKind::GateFailure => 16 * 1024,
-        _ => MAX_CLOUD_BODY,
-    };
+    let limit = body_limit(route.kind);
     if http
         .body_length()
         .is_some_and(|length| length as u64 > limit)
@@ -165,6 +159,17 @@ pub(super) fn respond(
         crate::routes::feed::notify();
     }
     response
+}
+
+fn body_limit(kind: CloudRouteKind) -> u64 {
+    match kind {
+        CloudRouteKind::Transcript => MAX_TRANSCRIPT_BYTES,
+        CloudRouteKind::Exchange => MAX_EXCHANGE_BODY,
+        // Two short evidence fields, even when JSON escapes each byte.
+        CloudRouteKind::GateFailure => 16 * 1024,
+        CloudRouteKind::BaselineFailure => 4 * 1024,
+        _ => MAX_CLOUD_BODY,
+    }
 }
 
 /// Counts each key's requests in fixed windows of [`RATE_WINDOW_MS`].

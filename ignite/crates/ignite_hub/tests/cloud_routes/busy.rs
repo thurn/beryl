@@ -27,6 +27,8 @@ fn call(
         repo: dir.join("checkout"),
         remote: "origin".to_owned(),
         saved_prefix: "ignite/".to_owned(),
+        staging: "staging".to_owned(),
+        master: "master".to_owned(),
     };
     let files = CloudFiles {
         attachments: &attachments,

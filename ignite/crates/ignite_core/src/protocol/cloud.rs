@@ -9,7 +9,8 @@
 //! - the [`TokenScope::Work`] token reads and comments on any ticket, tells any ticket's holder
 //!   and files tickets, as a fleet worker does, and sends its own ticket's saved work, claims,
 //!   lands and releases it, asks for delegated commands ([`crate::protocol::delegation`]), and
-//!   reads the fleet's result cache and check history and sends its own commands' records; it
+//!   reads the fleet's result cache and check history, requests verification of a staging
+//!   failure and sends its own commands' records; it
 //!   is revoked when the ticket lands, is released or closes, and 24 hours after it was minted
 //!   at the latest;
 //! - the [`TokenScope::Report`] token posts the transcript digest, usage, one whole transcript
@@ -137,6 +138,8 @@ cloud_routes! {
     Progress => ("POST", "/progress", Some(TokenScope::Work)),
     // A `CloudGateFailure` for the report token's own ticket and session.
     GateFailure => ("POST", "/gate-failure", Some(TokenScope::Report)),
+    // A `BaselineFailure` from the active landing, answered with a `BaselineResolution`.
+    BaselineFailure => ("POST", "/baseline-failure", Some(TokenScope::Work)),
 }
 
 /// The route in [`CLOUD_ROUTES`] that `method` and the full request path `path` name.

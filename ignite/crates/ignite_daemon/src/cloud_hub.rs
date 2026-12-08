@@ -27,10 +27,10 @@ use ignite_core::protocol::cloud::{
     CloudSessionFile, RETRYABLE_STATUS,
 };
 use ignite_core::protocol::hub::{
-    AuditReport, CachedResult, CheckFix, CheckStatsReply, Claim, ExplorationFind, FlakyReport,
-    Landed, LandedReply, LookupReply, LookupRequest, MachineFree, MetricsImport, NewResult, Record,
-    RecordBatch, RegressionFiled, RegressionReport, ReportFiled, Reservation, ResultKey,
-    TicketBrief, TipClaim, TipClaimReply, TipVerified,
+    AuditReport, BaselineFailure, BaselineResolution, CachedResult, CheckFix, CheckStatsReply,
+    Claim, ExplorationFind, FlakyReport, Landed, LandedReply, LookupReply, LookupRequest,
+    MachineFree, MetricsImport, NewResult, Record, RecordBatch, RegressionFiled, RegressionReport,
+    ReportFiled, Reservation, ResultKey, TicketBrief, TipClaim, TipClaimReply, TipVerified,
 };
 use ignite_core::protocol::tell::{CloudTell, CloudTold};
 use ignite_core::protocol::tickets::{FeedBatch, Lease, LeaseOp, LeaseReply, TicketDetail};
@@ -498,6 +498,16 @@ impl Hub for CloudHub {
 
     fn regression(&self, _report: &RegressionReport) -> Result<RegressionFiled> {
         Err(local_only("file regressions"))
+    }
+
+    fn resolve_cloud_baseline(
+        &self,
+        evidence: Option<&BaselineFailure>,
+    ) -> Result<Option<BaselineResolution>> {
+        let evidence = evidence.ok_or_else(|| {
+            Error::Invalid("the staging and candidate failures have no matching result keys".into())
+        })?;
+        self.post("/baseline-failure", evidence).map(Some)
     }
 
     fn audit(&self, _report: &AuditReport) -> Result<ReportFiled> {

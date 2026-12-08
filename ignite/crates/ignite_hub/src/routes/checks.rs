@@ -41,6 +41,7 @@ use super::{Request, Response};
 use crate::upkeep::filing::Author;
 use crate::upkeep::{explore, justiciar, machines, regressions, reverted, silent, stuck};
 
+pub(super) mod baseline;
 mod selection_pages;
 
 /// Instructions are stored one by one; checks are costed in billions of them.

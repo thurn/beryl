@@ -3,8 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::RegressionReport;
-use crate::ids::TicketId;
+use super::{RegressionReport, ResultKey};
+use crate::ids::{Commit, InputHash, TicketId};
 use crate::machine_speed::Speed;
 
 /// A landing confirmed a failure at the staging tip it compared against. The inputs select
@@ -13,6 +13,24 @@ use crate::machine_speed::Speed;
 pub struct LandingRegression {
     pub report: RegressionReport,
     pub inputs: Vec<String>,
+}
+
+/// The exact inputs of a cloud check that failed on both the candidate and its staging base.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BaselineFailure {
+    pub baseline: Commit,
+    pub key: ResultKey,
+    pub candidate_hash: InputHash,
+}
+
+/// The hub's resolution of a landing's baseline failure.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum BaselineResolution {
+    Repair { ticket: TicketId },
+    Verification { ticket: TicketId },
+    Passed,
+    Moved { tip: Commit },
 }
 
 /// A recorded baseline failure whose historical attribution is still due.

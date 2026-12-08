@@ -1,18 +1,18 @@
 //! The landing tests' hub. Integration branch leases use the fake clock. The attribution
 //! test sends regression requests through the real routes and an in-memory hub database.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use ignite_core::fakes::{FakeClock, FakeHub};
 use ignite_core::ids::{Commit, Seq, TicketId};
 use ignite_core::protocol::hub::{
-    CachedResult, Claim, FlakyReport, Landed, LandedCommit, LandedReply, LandingAttribution,
-    LandingRegression, MachineFree, MetricsImport, NewResult, OpenRegression, OpenRegressions,
-    Record, RegressionAttribution, RegressionFiled, RegressionReport, Reservation, ResultKey,
-    TicketBrief, TipClaim, TipClaimReply, TipUnclaimed, TipUnclaimedReply, TipVerified, Verdict,
-    VerdictKey,
+    BaselineFailure, BaselineResolution, CachedResult, Claim, FlakyReport, Landed, LandedCommit,
+    LandedReply, LandingAttribution, LandingRegression, MachineFree, MetricsImport, NewResult,
+    OpenRegression, OpenRegressions, Record, RegressionAttribution, RegressionFiled,
+    RegressionReport, Reservation, ResultKey, TicketBrief, TipClaim, TipClaimReply, TipUnclaimed,
+    TipUnclaimedReply, TipVerified, Verdict, VerdictKey,
 };
 use ignite_core::protocol::tickets::{
     FeedBatch, Lease, LeaseBusy, LeaseOp, LeaseReply, TicketDetail,
@@ -32,6 +32,9 @@ pub struct LeaseHub {
     pub landed_down: AtomicBool,
     /// Makes the hub fail to record regressions confirmed during landing.
     pub landing_regression_down: AtomicBool,
+    /// When set, resolve baseline failures like a cloud hub and retain the evidence it received.
+    pub cloud_baselines: Mutex<Option<VecDeque<BaselineResolution>>>,
+    pub baseline_reports: Mutex<Vec<BaselineFailure>>,
     /// Makes only the read-only attribution status lookup time out.
     pub attribution_status_down: AtomicBool,
     /// Makes the next acquisition succeed and then, at once, hands the lease to another holder,
@@ -240,6 +243,23 @@ impl Hub for LeaseHub {
             Err(Error::NotFound(_)) => self.regression(&failure.report),
             result => result,
         }
+    }
+    fn resolve_cloud_baseline(
+        &self,
+        evidence: Option<&BaselineFailure>,
+    ) -> Result<Option<BaselineResolution>> {
+        if let Some(replies) = self.cloud_baselines.lock().unwrap().as_mut() {
+            self.baseline_reports
+                .lock()
+                .unwrap()
+                .push(evidence.unwrap().clone());
+            return Ok(Some(
+                replies
+                    .pop_front()
+                    .expect("unexpected cloud baseline report"),
+            ));
+        }
+        Ok(None)
     }
     fn next_landing_attribution(&self) -> Result<Option<LandingAttribution>> {
         self.regression_route("GET", "/regressions/landing", &())
