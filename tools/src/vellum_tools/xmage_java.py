@@ -15,16 +15,17 @@ from typing import cast
 from . import xmage_classes
 from .cards import listed
 from .card_facts import (
+    DESIGNATIONS,
     FACE_DOWN,
     FREE,
     Cards,
     Json,
     Unsupported,
     cast_assertion_card,
-    DESIGNATIONS,
     setup_face,
     token_combat_facts,
 )
+from .xmage_classes import xmage_cards as xmage_cards
 
 PACKAGE = "org.mage.test.vellum"
 BASE: Path = Path(__file__).parent / "VellumScenarioTest.java"
@@ -473,20 +474,6 @@ def write(exports: Sequence[Export], directory: Path) -> list[str]:
         (directory / f"{name}.java").write_text(render_class(card, group), newline="\n")
         classes.append(name)
     return classes
-
-
-def xmage_cards(checkout: Path) -> set[str]:
-    """The card names XMage implements: every set file lists its cards as
-    `new SetCardInfo("Name", ...`. A set lists a card XMage has not implemented
-    on a commented-out line (`//cards.add(new SetCardInfo("Mind Bend", ...`),
-    which does not count."""
-    names: set[str] = set()
-    pattern = re.compile(r'^\s*cards\.add\(new SetCardInfo\("((?:[^"\\]|\\.)*)"', re.M)
-    for path in (checkout / "Mage.Sets" / "src" / "mage" / "sets").glob("*.java"):
-        names.update(
-            m.group(1) for m in pattern.finditer(path.read_text(errors="replace"))
-        )
-    return names
 
 
 def sideboard_setup_cards(who: str, setup: Json, cards: Cards) -> Iterable[str]:
