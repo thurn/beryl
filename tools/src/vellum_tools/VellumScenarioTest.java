@@ -1334,6 +1334,10 @@ public abstract class VellumScenarioTest extends CardTestPlayerBase {
         Assert.assertEquals(type.getName() + " counters on " + name, count, found);
     }
 
+    protected void assertDesignation(Player player, mage.designations.DesignationType type, boolean held) {
+        Assert.assertEquals(type + " for " + player.getName(), held, player.hasDesignation(type));
+    }
+
     protected void assertPlayerCounters(Player player, CounterType type, long count) {
         Assert.assertEquals(type.getName() + " counters on " + player.getName(), count,
                 player.getCountersCount(type));

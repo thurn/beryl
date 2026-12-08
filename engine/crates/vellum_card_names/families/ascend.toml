@@ -1,0 +1,13 @@
+cards = ["Snubhorn Sentry", "Secrets of the Golden City"]
+
+# Sample Ascend on a permanent and keep the spell that can grant the blessing in the deck.
+[present-cost]
+ratio = 1.25
+board-groups = [["Snubhorn Sentry"]]
+swaps = [
+    [1, "Snubhorn Sentry", "Portable Hole"],
+    [1, "Snubhorn Sentry", "Reprieve"],
+    [1, "Snubhorn Sentry", "Oust"],
+    [1, "Snubhorn Sentry", "No More Lies"],
+    [1, "Secrets of the Golden City", "Stock Up"],
+]

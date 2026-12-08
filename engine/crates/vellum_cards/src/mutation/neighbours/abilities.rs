@@ -291,6 +291,9 @@ fn neighbour_event(trigger: &Trigger) -> Option<TriggerEvent> {
             from: Some(vellum_card::Zone::Library),
         },
         Event::FirstStep(step) => Event::Step(step),
+        Event::Takes(vellum_card::PlayerDesignation::CitysBlessing) => {
+            Event::Takes(vellum_card::PlayerDesignation::Monarch)
+        }
         Event::Takes(vellum_card::PlayerDesignation::Monarch) => {
             Event::Takes(vellum_card::PlayerDesignation::Initiative)
         }

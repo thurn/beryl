@@ -56,3 +56,14 @@ pub static THE_INITIATIVE: CardDef = card_with_shape(
         .effect(&venture_into_undercity(Players::ThatPlayer)),
     ])],
 );
+
+/// The designation a player receives from ascend ([CR 702.131c]):
+/// "The city's blessing is a designation that has no rules meaning other than to act as a
+/// marker that other rules and effects can identify."
+///
+/// [CR 702.131c]: https://yawgatog.com/resources/magic-rules/#R702131c
+pub static CITYS_BLESSING: CardDef = card_with_shape(
+    "The City's Blessing",
+    Shape::Designation(PlayerDesignation::CitysBlessing),
+    &[Face::EMPTY],
+);

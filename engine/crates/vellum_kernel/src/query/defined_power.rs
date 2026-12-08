@@ -326,6 +326,7 @@ fn depends_on_you(filter: Filter) -> bool {
         | Filter::Tapped
         | Filter::Attacking
         | Filter::Unblocked
+        | Filter::EnteredThisTurn
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Token

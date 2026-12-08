@@ -61,6 +61,8 @@ pub enum Filter {
     ///
     /// [CR 508.4]: https://yawgatog.com/resources/magic-rules/#R5084
     AttackedThisTurn,
+    /// Entered the battlefield this turn and is still the same permanent.
+    EnteredThisTurn,
     /// Has one or more counters of this kind: "creatures you control with +1/+1 counters on
     /// them", "a creature with a +1/+1 counter on it".
     WithCounter(CounterKind),
@@ -200,6 +202,7 @@ impl Filter {
             | Filter::Tapped
             | Filter::Attacking
             | Filter::Unblocked
+            | Filter::EnteredThisTurn
             | Filter::AttackedThisTurn
             | Filter::WithCounter(_)
             | Filter::Token
@@ -257,6 +260,7 @@ impl Filter {
             | Filter::Tapped
             | Filter::Attacking
             | Filter::Unblocked
+            | Filter::EnteredThisTurn
             | Filter::AttackedThisTurn
             | Filter::WithCounter(_)
             | Filter::Token
@@ -290,6 +294,7 @@ impl Filter {
             | Filter::Owned(_)
             | Filter::Attacking
             | Filter::Unblocked
+            | Filter::EnteredThisTurn
             | Filter::AttackedThisTurn
             | Filter::WithCounter(_)
             | Filter::Tapped
@@ -341,6 +346,7 @@ impl Filter {
             | Filter::Tapped
             | Filter::Attacking
             | Filter::Unblocked
+            | Filter::EnteredThisTurn
             | Filter::AttackedThisTurn
             | Filter::WithCounter(_)
             | Filter::Token
@@ -386,6 +392,7 @@ impl Filter {
             | Filter::Colored
             | Filter::Attacking
             | Filter::Unblocked
+            | Filter::EnteredThisTurn
             | Filter::AttackedThisTurn
             | Filter::WithCounter(_)
             | Filter::Tapped

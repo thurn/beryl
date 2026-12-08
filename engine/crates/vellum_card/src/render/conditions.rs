@@ -97,6 +97,9 @@ impl Ctx {
             Condition::CastSpellOfColor(players, colors) => {
                 self.cast_spell_of_color(players, colors, true)
             }
+            Condition::GainedLifeThisTurn(players) => {
+                format!("{} gained life this turn", self.player(players))
+            }
             Condition::PermanentLeftBattlefield(players) => self.left_battlefield(players, "a"),
             Condition::MeldPair(partner) => {
                 let noun = self.noun(partner, Kind::Permanent);
@@ -326,6 +329,9 @@ impl Ctx {
             }
             Condition::CastSpellOfColor(players, colors) => {
                 self.cast_spell_of_color(players, colors, false)
+            }
+            Condition::GainedLifeThisTurn(players) => {
+                format!("{} didn't gain life this turn", self.player(players))
             }
             Condition::PermanentLeftBattlefield(players) => self.left_battlefield(players, "no"),
             Condition::Not(inner) => self.condition(*inner),
@@ -692,6 +698,7 @@ fn without_you(filter: Filter) -> Option<Filter> {
         | Filter::Owned(_)
         | Filter::Attacking
         | Filter::Unblocked
+        | Filter::EnteredThisTurn
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped
@@ -760,6 +767,18 @@ impl Ctx {
 /// holding a designation or not, said of "you" when `you`.
 fn holding(who: &str, designation: crate::PlayerDesignation, you: bool, holds: bool) -> String {
     match (designation, you, holds) {
+        (crate::PlayerDesignation::CitysBlessing, true, true) => {
+            "you have the city's blessing".to_owned()
+        }
+        (crate::PlayerDesignation::CitysBlessing, true, false) => {
+            "you don't have the city's blessing".to_owned()
+        }
+        (crate::PlayerDesignation::CitysBlessing, false, true) => {
+            format!("{who} has the city's blessing")
+        }
+        (crate::PlayerDesignation::CitysBlessing, false, false) => {
+            format!("{who} doesn't have the city's blessing")
+        }
         (crate::PlayerDesignation::Monarch, true, true) => "you're the monarch".to_owned(),
         (crate::PlayerDesignation::Monarch, true, false) => "you aren't the monarch".to_owned(),
         (crate::PlayerDesignation::Monarch, false, true) => format!("{who} is the monarch"),
@@ -783,5 +802,6 @@ pub(super) fn taking(
     match designation {
         crate::PlayerDesignation::Monarch => (("become", "becomes"), "the monarch"),
         crate::PlayerDesignation::Initiative => (("take", "takes"), "the initiative"),
+        crate::PlayerDesignation::CitysBlessing => (("get", "gets"), "the city's blessing"),
     }
 }

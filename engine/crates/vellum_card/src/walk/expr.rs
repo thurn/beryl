@@ -20,6 +20,7 @@ impl Filter {
             | Filter::Colored
             | Filter::Attacking
             | Filter::Unblocked
+            | Filter::EnteredThisTurn
             | Filter::AttackedThisTurn
             | Filter::WithCounter(_)
             | Filter::Tapped
@@ -171,6 +172,7 @@ impl Condition {
             | Condition::CompletedDungeon(players)
             | Condition::CompletedDungeonNamed(players, _)
             | Condition::AttackedThisTurn(players)
+            | Condition::GainedLifeThisTurn(players)
             | Condition::LostLifeThisTurn(players)
             | Condition::CastSpellOfColor(players, _)
             | Condition::PermanentLeftBattlefield(players) => players.walk(visit),

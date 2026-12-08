@@ -94,12 +94,15 @@ impl Ctx {
     /// for as "the card" ([`Objects::Each`]). An effect unless you pay a cost is said as the
     /// choice it is, the cost first and then the effect, which CR 118.12a says means the same.
     pub(super) fn for_each_object(&mut self, objects: Objects, effect: &Effect) -> Vec<String> {
-        let (each, yours) = if objects == Objects::Those {
-            ("those cards".to_owned(), self.those_yours)
-        } else {
-            (self.objects(objects), false)
+        let (each, reference) = match objects {
+            Objects::Those => ("of those cards".to_owned(), "the card"),
+            Objects::All { zone, filter } => (self.every_object(zone, filter, false), "it"),
+            _ => (format!("of {}", self.objects(objects)), "the card"),
         };
-        let saved = self.each.replace(yours);
+        let saved = self.each.replace(super::EachObject {
+            yours: objects == Objects::Those && self.those_yours,
+            reference,
+        });
         let mut clauses = if let Effect::Unless {
             effect,
             player: Players::You,
@@ -115,7 +118,7 @@ impl Ctx {
             self.effect(effect)
         };
         self.each = saved;
-        prefix(&mut clauses, &format!("for each of {each}, "));
+        prefix(&mut clauses, &format!("for each {each}, "));
         clauses
     }
 
@@ -180,6 +183,19 @@ impl Ctx {
             let mut clauses = self.effect(then);
             clauses[0].push_str(" if it's ");
             clauses[0].push_str(&color);
+            return clauses;
+        }
+        if let Some(otherwise @ Effect::Draw { .. }) = otherwise
+            && matches!(then, Effect::Draw { .. })
+            && matches!(
+                condition,
+                Condition::Holds(_, crate::PlayerDesignation::CitysBlessing)
+            )
+        {
+            let condition = self.condition(condition);
+            let mut clauses = self.effect(otherwise);
+            let draw = self.effect(then).join(". ");
+            clauses.push(format!("if {condition}, {draw} instead"));
             return clauses;
         }
         let cast_trigger = self.trigger.is_some_and(|trigger| trigger.event.is_cast());

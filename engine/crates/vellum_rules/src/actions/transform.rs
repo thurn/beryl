@@ -84,6 +84,7 @@ pub(crate) fn instruction<L: Layout>(
     if !affected.is_empty() {
         let game = run.game();
         layers::refresh(game.state, game.table, game.sink)?;
+        crate::game::designations::check_permanents(game.state, game.table, game.sink)?;
     }
     Ok(Outcome::acted_on(run.state(), affected))
 }

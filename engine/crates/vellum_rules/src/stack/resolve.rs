@@ -14,7 +14,7 @@
 //! Implements: CR 608.2b, CR 608.2m, CR 608.2n, CR 608.3, CR 702.102d, CR 702.109
 
 use crate::bitboard::Bitboard;
-use vellum_card::definition::Shape;
+use vellum_card::{Keywords, definition::Shape};
 
 use crate::card::{Ability, AbilityKind, CastingOption, Face, FaceIx, Stop};
 use crate::casting;
@@ -583,7 +583,12 @@ fn body<L: Layout>(
     } else if ability.is_some_and(|b| condition_fails(s, t, &entry, b)) {
         // Removed from the stack; it does nothing.
     } else {
-        // An instant or sorcery without a spell ability does nothing.
+        if t.can(Capability::Ascend)
+            && face.is_instant_or_sorcery()
+            && spell.is_some_and(|spell| s.keywords(t, spell.slot).contains(Keywords::ASCEND))
+        {
+            crate::game::designations::check_spell_ascend(s, t, sink, entry.controller())?;
+        }
         if let Some(ability) = ability {
             let designation = ability.designation();
             if matches!(

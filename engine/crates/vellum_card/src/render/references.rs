@@ -3,7 +3,7 @@
 
 use super::filters::{Kind, zone_name, zone_of};
 use super::paid::paid_object;
-use super::words::{counted, list, plural};
+use super::words::{counted, list};
 use super::{Attached, Ctx};
 use crate::effect::{Amount, Objects, Players};
 use crate::filter::Filter;
@@ -112,24 +112,6 @@ impl Ctx {
             .is_some_and(|spec| spec.several())
     }
 
-    /// Every object in `zone` that passes `filter`: "all creatures", "all artifacts and
-    /// enchantments", "all creature cards in all graveyards". Oracle text says "each" of
-    /// permanents whose mana value is compared with an amount the effect works out: "each
-    /// artifact, creature, and enchantment with mana value less than or equal to the amount of
-    /// {E} paid this way".
-    fn all_objects(&mut self, zone: Zone, filter: Filter) -> String {
-        let kind = Kind::of_zone(zone);
-        let noun = self.noun(filter, kind);
-        if zone == Zone::Battlefield && filter.reads_amount().is_some() {
-            return format!("each {}", noun.every(kind, false));
-        }
-        let place = match (zone, mentions_owner(filter)) {
-            (Zone::Battlefield | Zone::Stack, _) | (_, true) => String::new(),
-            (zone, false) => format!(" in all {}", plural(zone_name(zone))),
-        };
-        format!("all {}{place}", noun.every(kind, true))
-    }
-
     /// Objects as the object of a verb: "target creature" the first time and "it" after,
     /// "this creature", "all creatures", "the cards exiled with this artifact".
     pub(super) fn objects(&mut self, objects: Objects) -> String {
@@ -150,7 +132,11 @@ impl Ctx {
             .to_owned(),
             Objects::LastOfThose => "that card".to_owned(),
             // "For each of those cards, pay 4 life or put the card on top of your library."
-            Objects::Each => "the card".to_owned(),
+            Objects::Each => self
+                .each
+                .as_ref()
+                .map_or("the card", |each| each.reference)
+                .to_owned(),
             Objects::TriggeredOn => self.triggered_on(),
             Objects::TriggeredOnIn(zone) => {
                 format!("{} from {}", self.triggered_on(), owners_zone(zone))

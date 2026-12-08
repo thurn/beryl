@@ -49,6 +49,7 @@ pub(crate) fn instruction<L: Layout>(
         .expect("the resolving mutating spell");
     game.state.merge(game.sink, spell, face, onto, top)?;
     layers::refresh(game.state, game.table, game.sink)?;
+    crate::game::designations::check_permanents(game.state, game.table, game.sink)?;
     let mutated = Event::Mutated {
         object: onto.into(),
         controller,

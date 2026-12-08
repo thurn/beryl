@@ -283,6 +283,19 @@ impl Player {
         })
     }
 
+    /// Whether this player has the designation.
+    pub const fn designation(
+        self,
+        designation: vellum_card::PlayerDesignation,
+        held: bool,
+    ) -> Action {
+        Action::assert(Assertion::Designation {
+            player: self.0,
+            designation,
+            held,
+        })
+    }
+
     /// The top cards of their library, top first.
     pub const fn library_top(self, top: &'static [&'static str]) -> Action {
         Action::assert(Assertion::Library {

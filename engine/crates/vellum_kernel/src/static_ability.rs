@@ -302,6 +302,7 @@ pub fn read_by_the_layers(filter: Filter) -> bool {
         | Filter::ToughnessAtMost(_)
         | Filter::Attacking
         | Filter::Unblocked
+        | Filter::EnteredThisTurn
         | Filter::AttackedThisTurn => false,
         Filter::Not(filter) => read_by_the_layers(*filter),
         Filter::All(filters) | Filter::AnyOf(filters) => {

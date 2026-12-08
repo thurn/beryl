@@ -157,6 +157,7 @@ impl Evaluate for Filter {
             Filter::Attacking => o.is_attacking(),
             Filter::Unblocked => unblocked(s, o),
             Filter::AttackedThisTurn => s.tracked(crate::trackers::Tracker::AttackedThisTurn, slot),
+            Filter::EnteredThisTurn => s.tracked(crate::trackers::Tracker::EnteredThisTurn, slot),
             Filter::WithCounter(kind) => !crate::layout::Number::is_zero(s.counters_of(slot, kind)),
             Filter::Token => o.is_token(),
             // A face-down permanent's name is the empty string, which no card names.
@@ -237,6 +238,7 @@ fn combined<L: Layout>(
         | Filter::Owned(_)
         | Filter::Attacking
         | Filter::Unblocked
+        | Filter::EnteredThisTurn
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped
@@ -292,6 +294,7 @@ pub(crate) fn passes_so_far<L: Layout>(
         | Filter::Owned(_)
         | Filter::Attacking
         | Filter::Unblocked
+        | Filter::EnteredThisTurn
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped
@@ -423,6 +426,7 @@ fn matches_printed(
         Filter::AnyOf(fs) => fs.iter().any(passes),
         Filter::Attacking
         | Filter::Unblocked
+        | Filter::EnteredThisTurn
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped
@@ -526,6 +530,7 @@ fn direct_mana_value_is(filter: &Filter) -> usize {
         | Filter::Tapped
         | Filter::Attacking
         | Filter::Unblocked
+        | Filter::EnteredThisTurn
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Token

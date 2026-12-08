@@ -50,6 +50,7 @@ pub fn watched(condition: &Condition) -> bool {
         | Condition::CompletedDungeon(_)
         | Condition::CompletedDungeonNamed(..)
         | Condition::AttackedThisTurn(_)
+        | Condition::GainedLifeThisTurn(_)
         | Condition::LostLifeThisTurn(_)
         | Condition::CastSpellOfColor(..)
         | Condition::PermanentLeftBattlefield(_)
@@ -88,6 +89,7 @@ fn condition_reads_filter(condition: &Condition, mentions: fn(Filter) -> bool) -
         | Condition::CompletedDungeon(_)
         | Condition::CompletedDungeonNamed(..)
         | Condition::AttackedThisTurn(_)
+        | Condition::GainedLifeThisTurn(_)
         | Condition::LostLifeThisTurn(_)
         | Condition::CastSpellOfColor(..)
         | Condition::PermanentLeftBattlefield(_)
@@ -126,6 +128,7 @@ fn compares(condition: &Condition, read: &dyn Fn(&Counted) -> bool) -> bool {
         | Condition::CompletedDungeon(_)
         | Condition::CompletedDungeonNamed(..)
         | Condition::AttackedThisTurn(_)
+        | Condition::GainedLifeThisTurn(_)
         | Condition::LostLifeThisTurn(_)
         | Condition::CastSpellOfColor(..)
         | Condition::PermanentLeftBattlefield(_) => false,
@@ -214,6 +217,7 @@ pub(crate) fn supported(condition: &Condition) -> bool {
         Condition::Not(condition) => supported(condition),
         Condition::All(conditions) | Condition::Any(conditions) => conditions.iter().all(supported),
         Condition::TurnOf(players) => turn_of(*players).is_some(),
+        Condition::Holds(Players::You, vellum_card::PlayerDesignation::CitysBlessing) => true,
         Condition::AbilityNotUsedThisTurn
         | Condition::Did
         | Condition::WonFlip
@@ -230,6 +234,7 @@ pub(crate) fn supported(condition: &Condition) -> bool {
         | Condition::CompletedDungeon(_)
         | Condition::CompletedDungeonNamed(..)
         | Condition::AttackedThisTurn(_)
+        | Condition::GainedLifeThisTurn(_)
         | Condition::LostLifeThisTurn(_)
         | Condition::CastSpellOfColor(..)
         | Condition::PermanentLeftBattlefield(_)
@@ -263,6 +268,7 @@ pub fn reads_results(condition: &Condition) -> bool {
                 )
             )
         }),
+        Condition::Holds(Players::You, vellum_card::PlayerDesignation::CitysBlessing) => true,
         Condition::Not(condition) => reads_results(condition),
         Condition::All(conditions) | Condition::Any(conditions) => {
             conditions.iter().any(reads_results)
@@ -283,6 +289,7 @@ pub fn reads_results(condition: &Condition) -> bool {
         | Condition::CompletedDungeon(_)
         | Condition::CompletedDungeonNamed(..)
         | Condition::AttackedThisTurn(_)
+        | Condition::GainedLifeThisTurn(_)
         | Condition::LostLifeThisTurn(_)
         | Condition::CastSpellOfColor(..)
         | Condition::PermanentLeftBattlefield(_)
@@ -440,6 +447,10 @@ pub fn holds<L: Layout>(
             comparison.holds_wide(amount(left), amount(right))
         }
         Condition::Is(Objects::This, filter) => results.is(*filter),
+        Condition::Holds(
+            Players::You,
+            designation @ vellum_card::PlayerDesignation::CitysBlessing,
+        ) => s.holds_designation(results.you(), *designation),
         // The layers ask this only of an object at a battlefield position.
         Condition::OnBattlefield(Objects::This) => true,
         Condition::Not(condition) => !holds(s, at, condition, results),
@@ -467,6 +478,7 @@ pub fn holds<L: Layout>(
         | Condition::CompletedDungeon(_)
         | Condition::CompletedDungeonNamed(..)
         | Condition::AttackedThisTurn(_)
+        | Condition::GainedLifeThisTurn(_)
         | Condition::LostLifeThisTurn(_)
         | Condition::CastSpellOfColor(..)
         | Condition::PermanentLeftBattlefield(_)

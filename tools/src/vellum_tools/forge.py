@@ -37,6 +37,7 @@ from .card_facts import (
     Unsupported,
     SYMBOLS,
     cast_assertion_card,
+    designation,
     setup_face,
     made_by,
     named_cards,
@@ -424,6 +425,8 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
             if zone is None:
                 raise Unsupported(f"an assert about the {assertion['zone']} zone")
             assertion["zone"] = zone
+        if assertion["assert"] == "Designation":
+            assertion["designation"] = designation(assertion)
         if assertion["assert"] == "CastAvailable":
             assertion["card"] = cast_assertion_card(assertion, cards)
         if assertion["assert"] == "ManaValue":

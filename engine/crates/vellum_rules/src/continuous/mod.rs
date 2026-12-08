@@ -52,7 +52,8 @@ pub fn start<L: Layout>(
         return Ok(());
     }
     (game.state).start_effect(resolution.entry.card(), effect, duration)?;
-    layers::refresh(game.state, game.table, game.sink)
+    layers::refresh(game.state, game.table, game.sink)?;
+    crate::game::designations::check_permanents(game.state, game.table, game.sink)
 }
 
 /// Starts one continuous effect of what is resolving that changes each of `permanents` in
@@ -72,7 +73,8 @@ pub fn start_on_set<L: Layout>(
 ) -> Result<(), Full> {
     let card = resolution.entry.card();
     (game.state).start_effect_on_set(card, permanents, changes, duration)?;
-    layers::refresh(game.state, game.table, game.sink)
+    layers::refresh(game.state, game.table, game.sink)?;
+    crate::game::designations::check_permanents(game.state, game.table, game.sink)
 }
 
 /// What is resolving changes a rule of the game for the players `rule` names, read for its
@@ -566,5 +568,6 @@ pub(crate) fn become_copy_instruction<L: Layout>(
     }
     let game = run.game();
     layers::refresh(game.state, game.table, game.sink)?;
+    crate::game::designations::check_permanents(game.state, game.table, game.sink)?;
     Ok(Outcome::acted_on(run.state(), became))
 }

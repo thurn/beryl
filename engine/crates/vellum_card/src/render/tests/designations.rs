@@ -111,3 +111,28 @@ fn entering_and_becoming_monstrous_share_one_trigger_paragraph() {
         "When this creature enters or becomes monstrous, destroy target permanent."
     );
 }
+
+#[test]
+fn ascend_payoff_renders_its_life_condition_and_each_token() {
+    use crate::Objects;
+    use crate::effect::build::{create_copy, for_each_object, permanents};
+
+    static ABILITY: Ability = Ability::spell().effect(&if_then(
+        Condition::GainedLifeThisTurn(you()),
+        &if_then(
+            Condition::Holds(you(), PlayerDesignation::CitysBlessing),
+            &for_each_object(
+                permanents(Filter::All(&[
+                    Filter::Token,
+                    Filter::Whose(&Players::You),
+                    Filter::EnteredThisTurn,
+                ])),
+                &create_copy(you(), Objects::Each),
+            ),
+        ),
+    ));
+    assert_eq!(
+        render_ability(&ABILITY),
+        "If you gained life this turn, if you have the city's blessing, for each token you control that entered this turn, create a token that's a copy of it."
+    );
+}

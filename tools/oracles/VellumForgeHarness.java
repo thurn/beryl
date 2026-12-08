@@ -1471,6 +1471,16 @@ public final class VellumForgeHarness {
                         expected = a.get("life").getAsInt();
                         actual = player(a).getLife();
                     }
+                    case "Designation" -> {
+                        expected = a.get("held").getAsBoolean();
+                        Player holder = player(a);
+                        actual = switch (a.get("designation").getAsString()) {
+                            case "Monarch" -> holder.isMonarch();
+                            case "Initiative" -> holder.hasInitiative();
+                            case "CitysBlessing" -> holder.hasBlessing();
+                            default -> throw new IllegalArgumentException("unknown designation " + a);
+                        };
+                    }
                     case "CastAvailable" -> {
                         expected = a.get("available").getAsBoolean();
                         ZoneType zone = ZoneType.valueOf(a.get("zone").getAsString());

@@ -2,8 +2,9 @@
 //! a library, onto the battlefield, and whose zone that is (CR 400.3).
 
 use super::Ctx;
-use super::filters::{Kind, zone_name};
-use super::words::{counted, number, ordinal, with_article};
+use super::filters::Kind;
+use super::references::mentions_owner;
+use super::words::{counted, number, ordinal, plural, with_article, zone_name};
 use crate::effect::{
     Amount, Effect, ExileMatch, LibraryOrder, LibraryPosition, LibraryRest, Objects, Players,
     PutOnto, Taken,
@@ -12,6 +13,33 @@ use crate::filter::Filter;
 use crate::ids::{Zone, ZoneSet};
 
 impl Ctx {
+    /// Every object in `zone` that passes `filter`: "all creatures", "all artifacts and
+    /// enchantments", "all creature cards in all graveyards". Oracle text says "each" of
+    /// permanents whose mana value is compared with an amount the effect works out: "each
+    /// artifact, creature, and enchantment with mana value less than or equal to the amount of
+    /// {E} paid this way".
+    pub(super) fn all_objects(&mut self, zone: Zone, filter: Filter) -> String {
+        if zone == Zone::Battlefield && filter.reads_amount().is_some() {
+            return format!("each {}", self.every_object(zone, filter, false));
+        }
+        format!("all {}", self.every_object(zone, filter, true))
+    }
+
+    pub(super) fn every_object(
+        &mut self,
+        zone: Zone,
+        filter: Filter,
+        plural_objects: bool,
+    ) -> String {
+        let kind = Kind::of_zone(zone);
+        let noun = self.noun(filter, kind);
+        let place = match (zone, mentions_owner(filter)) {
+            (Zone::Battlefield | Zone::Stack, _) | (_, true) => String::new(),
+            (zone, false) => format!(" in all {}", plural(zone_name(zone))),
+        };
+        format!("{}{place}", noun.every(kind, plural_objects))
+    }
+
     /// An instruction that ends the turn or restarts the game with carried cards in exile.
     pub(super) fn end_or_restart(&mut self, effect: &Effect) -> Vec<String> {
         let Effect::RestartGame { filter } = *effect else {
@@ -443,7 +471,8 @@ impl Ctx {
         // "Put target instant or sorcery card from your graveyard on top of your library": a
         // card in a graveyard is in its owner's (CR 404.1), so its owner is "you".
         // "For each of those cards [in your hand], ... put the card on top of your library."
-        let each_yours = objects == Objects::Each && self.each == Some(true);
+        let each_yours =
+            objects == Objects::Each && self.each.as_ref().is_some_and(|each| each.yours);
         let library = if self.own_graveyard_target(objects) || each_yours {
             "your library".to_owned()
         } else {

@@ -1,13 +1,17 @@
-//! The designations a player can have: becoming the monarch and taking the initiative. The
+//! The monarch, the initiative, and the city’s blessing. The
 //! initiative makes its holder venture into Undercity (`game::dungeon`).
 //!
 //! Their triggered abilities are those of the definitions the game table indexes for them
 //! (`vellum_kernel`'s `GameTable::designation_card`), which trigger matching fires for each
 //! designation's holder (`stack::trigger`).
 //!
-//! Implements: CR 726.1, CR 726.2, CR 727.1, CR 727.2, CR 727.5
+//! Implements: CR 702.131, CR 726.1, CR 726.2, CR 727.1, CR 727.2, CR 727.5
 
-use vellum_card::{PlayerDesignation, Players};
+use vellum_card::{Keywords, PlayerDesignation, Players, Zone};
+
+use crate::bitboard::Bitboard;
+use crate::continuous::layers;
+use crate::stack::trigger;
 
 use crate::PlayerSet;
 use crate::fixed::Full;
@@ -38,8 +42,10 @@ pub fn take<L: Layout>(
     designation: PlayerDesignation,
 ) -> Result<(), Full> {
     debug_assert!(game.table.can(Capability::PlayerMarks));
-    let e = game.state.take_designation(player, designation);
-    game.settle(e)
+    if let Some(e) = game.state.take_designation(player, designation) {
+        game.settle(e)?;
+    }
+    Ok(())
 }
 
 /// [`Effect::TakeDesignation`](vellum_card::Effect::TakeDesignation): "[player] becomes the
@@ -64,9 +70,107 @@ pub(crate) fn hold<L: Layout>(
     players: PlayerSet,
     designation: PlayerDesignation,
 ) -> bool {
-    let holder = s.holder(designation);
-    let mut each = players.in_seat_order().peekable();
-    each.peek().is_some() && each.all(|p| holder == Some(p))
+    !players.is_empty()
+        && players
+            .in_seat_order()
+            .all(|p| s.holds_designation(p, designation))
+}
+
+/// Checks permanent ascend after a change that may have affected the battlefield.
+#[inline]
+pub(crate) fn check_permanents<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+) -> Result<(), Full> {
+    if t.can(Capability::Ascend) && !s.all_hold(PlayerDesignation::CitysBlessing) {
+        check_ascend(s, t, sink)?;
+    }
+    Ok(())
+}
+
+/// [CR 702.131b](https://yawgatog.com/resources/magic-rules/#R702131b):
+/// "Any time you control ten or more permanents and you don’t have the city’s blessing, you
+/// get the city’s blessing for the rest of the game." The layers have applied, so this reads
+/// effective controllers and abilities. Stacked tokens each count as a permanent.
+#[cold]
+#[inline(never)]
+pub(crate) fn check_ascend<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+) -> Result<(), Full> {
+    let battlefield = s.in_zone(Zone::Battlefield);
+    if !s.has_stacks() && battlefield.count() < 10 {
+        return Ok(());
+    }
+    let designation = PlayerDesignation::CitysBlessing;
+    // With the blessing, a continuous effect may let the other player ascend too.
+    loop {
+        let eligible = s.players().filter(|p| {
+            if s.holds_designation(p, designation) {
+                return false;
+            }
+            let controlled = controlled(s, battlefield, p);
+            s.count_objects(controlled) >= 10
+                && controlled.any(|slot| s.derived(slot).keywords.contains(Keywords::ASCEND))
+        });
+        if eligible.is_empty() {
+            return Ok(());
+        }
+        grant_blessing(s, t, sink, eligible)?;
+    }
+}
+
+/// [CR 702.131a](https://yawgatog.com/resources/magic-rules/#R702131a):
+/// "If you control ten or more permanents and you don’t have the city’s blessing, you get
+/// the city’s blessing for the rest of the game." The spell checks as it resolves.
+#[cold]
+#[inline(never)]
+pub(crate) fn check_spell_ascend<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    player: Seat,
+) -> Result<(), Full> {
+    let battlefield = s.in_zone(Zone::Battlefield);
+    if !s.holds_designation(player, PlayerDesignation::CitysBlessing)
+        && (s.has_stacks() || battlefield.count() >= 10)
+        && s.count_objects(controlled(s, battlefield, player)) >= 10
+    {
+        grant_blessing(s, t, sink, PlayerSet::only(player))?;
+        check_permanents(s, t, sink)?;
+    }
+    Ok(())
+}
+
+fn controlled<L: Layout>(
+    s: &State<L>,
+    battlefield: Bitboard<L::Slot>,
+    player: Seat,
+) -> Bitboard<L::Slot> {
+    battlefield.filter(|slot| s.derived(slot).controller == player)
+}
+
+/// CR 702.131d: "After a player gets the city’s blessing, continuous effects are reapplied
+/// before the game checks to see if the game state or preceding events have matched any
+/// trigger conditions."
+fn grant_blessing<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    players: PlayerSet,
+) -> Result<(), Full> {
+    let mut events = [None, None];
+    for (event, player) in events.iter_mut().zip(players.in_seat_order()) {
+        *event = s.take_designation(player, PlayerDesignation::CitysBlessing);
+    }
+    layers::refresh(s, t, sink)?;
+    for event in events.into_iter().flatten() {
+        trigger::match_event(s, t, &event)?;
+        sink.push(event);
+    }
+    Ok(())
 }
 
 /// The players in `leaving` leave the game as they lose it: each designation one of them

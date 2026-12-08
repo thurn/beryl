@@ -529,6 +529,7 @@ fn pay_other_parts<L: Layout>(
     if let Some(permanent) = s.permanent(permanent.into()) {
         s.turn_face_up(t, permanent);
         layers::refresh(s, t, sink)?;
+        crate::game::designations::check_permanents(s, t, sink)?;
         let turned = Event::TurnedFaceUp {
             object: permanent.into(),
         };
@@ -581,6 +582,7 @@ fn turn_up_if_used<L: Layout>(
     };
     s.turn_face_up(t, permanent);
     layers::refresh(s, t, sink)?;
+    crate::game::designations::check_permanents(s, t, sink)?;
     let turned = Event::TurnedFaceUp {
         object: permanent.into(),
     };

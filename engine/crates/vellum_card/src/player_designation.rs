@@ -1,8 +1,7 @@
-//! The designations a player can have that carry rules of their own: the monarch and the
-//! initiative.
+//! The monarch, the initiative, and the city’s blessing.
 
-/// A designation a player can have, which one player at a time holds and which brings
-/// triggered abilities with no source, controlled by its holder.
+/// A designation a player can have. The monarch and initiative each have an exclusive
+/// holder and provide sourceless triggered abilities controlled by that holder.
 ///
 /// [CR 726.1](https://yawgatog.com/resources/magic-rules/#R7261): "The monarch is a
 /// designation a player can have. There is no monarch in a game until an effect instructs a
@@ -30,12 +29,23 @@ pub enum PlayerDesignation {
     Monarch,
     /// "The initiative" (CR 727).
     Initiative,
+    /// [CR 702.131c](https://yawgatog.com/resources/magic-rules/#R702131c):
+    /// "Any number of players may have the city’s blessing at the same time."
+    CitysBlessing,
 }
 
 impl PlayerDesignation {
     /// Every designation, in the order of their indices.
-    pub const ALL: [PlayerDesignation; 2] =
-        [PlayerDesignation::Monarch, PlayerDesignation::Initiative];
+    pub const ALL: [PlayerDesignation; 3] = [
+        PlayerDesignation::Monarch,
+        PlayerDesignation::Initiative,
+        PlayerDesignation::CitysBlessing,
+    ];
+
+    /// Whether taking this designation takes it away from its previous holder.
+    pub const fn is_exclusive(self) -> bool {
+        matches!(self, Self::Monarch | Self::Initiative)
+    }
 
     /// Its place in [`PlayerDesignation::ALL`].
     #[inline]

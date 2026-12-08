@@ -34,6 +34,8 @@ pub enum PlayerDesignation {
     Monarch,
     /// The player has the initiative.
     Initiative,
+    /// The player has the city’s blessing.
+    CitysBlessing,
 }
 
 impl PlayerDesignation {
@@ -44,6 +46,7 @@ impl PlayerDesignation {
             Self::ProtectionFromEverything => "Protection from Everything",
             Self::Monarch => "The Monarch",
             Self::Initiative => "The Initiative",
+            Self::CitysBlessing => "The City's Blessing",
         }
     }
 }

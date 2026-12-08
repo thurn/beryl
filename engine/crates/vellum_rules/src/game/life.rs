@@ -13,7 +13,7 @@ use crate::game::Game;
 use crate::ids::Seat;
 use crate::interpret::{Outcome, Run};
 use crate::layout::Layout;
-use crate::state::{Count, State};
+use crate::state::{Count, State, TurnFlag};
 use crate::table::{Capability, GameTable};
 
 /// A player gains life ([CR 119.3](https://yawgatog.com/resources/magic-rules/#R1193)): "If an
@@ -30,7 +30,19 @@ pub fn gain<L: Layout>(game: &mut Game<'_, L>, player: Seat, amount: L::Life) ->
         return Ok(());
     }
     let e = game.state.gain_life(player, amount)?;
+    if game.table.can(Capability::LifeGained) {
+        note_life_gained(game.state, game.table, player, amount);
+    }
     game.settle(e)
+}
+
+/// CR 119.9: "If a player gains 0 life, no life gain event has occurred"
+#[cold]
+#[inline(never)]
+fn note_life_gained<L: Layout>(s: &mut State<L>, t: &GameTable, player: Seat, amount: L::Life) {
+    if amount > L::Life::ZERO {
+        s.flag_turn(t, TurnFlag::LifeGained, player);
+    }
 }
 
 /// A player loses life (CR 119.3), or nothing happens if their life total can't change

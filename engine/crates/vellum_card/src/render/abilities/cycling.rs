@@ -63,6 +63,7 @@ fn typecycling_type(filter: Filter, words: &Words) -> String {
         | Filter::Owned(_)
         | Filter::Tapped
         | Filter::AttackedThisTurn
+        | Filter::EnteredThisTurn
         | Filter::WithCounter(_)
         | Filter::Token
         | Filter::Named(_)

@@ -66,6 +66,9 @@ fn omitted_alternative(costs: Option<Castings>, index: usize, option: CastingOpt
 }
 
 fn render_face_with(def: &CardDef, face: FaceIx, words: &Words, costs: Option<Castings>) -> String {
+    if def.shape == crate::definition::Shape::Designation(crate::PlayerDesignation::CitysBlessing) {
+        return "You have the city's blessing for the rest of the game.".to_owned();
+    }
     let fuse = def.shape.has_fuse() && face != FaceIx::DOWN && face != FaceIx::FUSED;
     let name = def.face_name(face);
     let face = def.face(face);
@@ -159,8 +162,11 @@ fn render_face_with(def: &CardDef, face: FaceIx, words: &Words, costs: Option<Ca
     if combined || trailing_haste {
         push_keywords(
             &mut lines,
-            ctx.words
-                .landwalk(face.keywords.minus(object_keywords).minus(Keywords::DEVOID)),
+            ctx.words.landwalk(
+                face.keywords
+                    .minus(object_keywords)
+                    .minus(Keywords::DEVOID.union(Keywords::ASCEND)),
+            ),
         );
     }
     if fuse {
@@ -231,8 +237,14 @@ fn opening_paragraphs(
     } else if !trailing_haste {
         push_keywords(
             &mut lines,
-            ctx.words.landwalk(face.keywords.minus(Keywords::DEVOID)),
+            ctx.words.landwalk(
+                face.keywords
+                    .minus(Keywords::DEVOID.union(Keywords::ASCEND)),
+            ),
         );
+    }
+    if face.keywords.contains(Keywords::ASCEND) {
+        lines.push("Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)".to_owned());
     }
     lines
 }

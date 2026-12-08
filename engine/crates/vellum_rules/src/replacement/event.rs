@@ -164,7 +164,11 @@ pub fn settle<L: Layout>(
     sink: &mut Sink<L>,
     e: Event<L>,
 ) -> Result<(), Full> {
+    let changed = s.is_derived_stale();
     layers::refresh(s, t, sink)?;
+    if changed {
+        crate::game::designations::check_permanents(s, t, sink)?;
+    }
     trigger::match_event(s, t, &e)?;
     sink.push(e);
     Ok(())
@@ -521,6 +525,7 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
         crate::continuous::arrival_timestamps::order(s, t, arrived.as_slice())?;
         layers::refresh(s, t, sink)?;
     }
+    crate::game::designations::check_permanents(s, t, sink)?;
     if !piles.is_empty() {
         piles::open(s, piles);
     }

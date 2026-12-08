@@ -357,6 +357,9 @@ fn keyword_capabilities(keywords: Keywords) -> Capabilities {
 
 fn granted_keyword_capabilities(keywords: Keywords) -> Capabilities {
     let mut found = Capabilities::NONE;
+    if keywords.contains(Keywords::ASCEND) {
+        found |= Capability::Ascend.bit() | Capability::PlayerMarks.bit();
+    }
     if keywords.contains(Keywords::SHADOW) {
         found |= Capability::Shadow.bit();
     }

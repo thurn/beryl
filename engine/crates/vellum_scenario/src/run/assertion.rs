@@ -256,6 +256,14 @@ impl<L: Layout> Runner<L> {
             Assertion::Life { player, life } => {
                 (s.player(player).life().to_string(), life.to_string())
             }
+            Assertion::Designation {
+                player,
+                designation,
+                held,
+            } => (
+                s.holds_designation(player, designation).to_string(),
+                held.to_string(),
+            ),
             Assertion::PlayerCounters {
                 player,
                 kind,

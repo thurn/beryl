@@ -78,6 +78,13 @@ use crate::target::TargetSpec;
 use crate::trigger::Trigger;
 use crate::words::Words;
 
+struct EachObject {
+    /// Whether a card is in the ability controller's own zone.
+    yours: bool,
+    /// How the effect refers to this object.
+    reference: &'static str,
+}
+
 /// What a rendering knows as it writes one ability: whose ability it is, its targets and
 /// what the text before has already said, so that a target is "target creature" the first
 /// time and "it" after, and a player's things are "their" things in a sentence about them.
@@ -114,9 +121,8 @@ struct Ctx {
     /// Whether the cards the instruction before chose ([`crate::Effect::ChooseCards`]) are in
     /// the ability controller's own hand, library or graveyard.
     those_yours: bool,
-    /// Within an [`crate::Effect::ForEachObject`], whether the objects it goes through are the
-    /// ability controller's own cards, so that the library of one is "your library".
-    each: Option<bool>,
+    /// The object named by "for each", while rendering the effect on that object.
+    each: Option<EachObject>,
     /// Whether the object is "it" in the text being written: in the condition of its own
     /// trigger, "when this creature dies, if it isn't a token".
     this_is_it: bool,

@@ -9,6 +9,7 @@
 use crate::run::oracle_outcome;
 use crate::{Position, facts, trace};
 use serde::{Serialize, Serializer};
+use vellum_card::PlayerDesignation;
 use vellum_engine::card::{
     Castings, Colors, FaceIx, Keywords, ManaColor, ObjectAbility, Purpose, Subtype, Subtypes, Types,
 };
@@ -343,6 +344,13 @@ fn keyword_names<S: Serializer>(keywords: &Keywords, s: S) -> Result<S::Ok, S::E
 #[derive(Serialize)]
 #[serde(remote = "Assertion", tag = "assert")]
 enum AssertionDef {
+    Designation {
+        #[serde(serialize_with = "seat")]
+        player: Seat,
+        #[serde(serialize_with = "variant")]
+        designation: PlayerDesignation,
+        held: bool,
+    },
     Life {
         #[serde(serialize_with = "seat")]
         player: Seat,

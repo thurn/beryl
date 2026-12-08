@@ -236,6 +236,7 @@ fn last_drop_in_filter(
         | Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Tapped
+        | Filter::EnteredThisTurn
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Token

@@ -535,11 +535,15 @@ fn every_designation_ability_resolves_without_a_source() {
         .expect("Undercity is in CARDS");
 
     for (designation, def) in designations {
+        if def.faces.iter().all(|face| face.abilities.is_empty()) {
+            continue;
+        }
         let (effect, creating, sideboard): (
             vellum_card::Effect,
             Vec<&'static CardDef>,
             Vec<&'static str>,
         ) = match designation {
+            PlayerDesignation::CitysBlessing => unreachable!("no sourceless abilities"),
             PlayerDesignation::Monarch => (become_monarch(you()), vec![def], vec![]),
             PlayerDesignation::Initiative => (
                 take_initiative(you()),
@@ -559,6 +563,7 @@ fn every_designation_ability_resolves_without_a_source() {
         ));
 
         let extra: Vec<&'static CardDef> = match designation {
+            PlayerDesignation::CitysBlessing => unreachable!("no sourceless abilities"),
             PlayerDesignation::Monarch => vec![],
             PlayerDesignation::Initiative => vec![undercity],
         };

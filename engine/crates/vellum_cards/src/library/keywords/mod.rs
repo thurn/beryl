@@ -1,5 +1,6 @@
 //! Keyword abilities ([CR 702](https://yawgatog.com/resources/magic-rules/#R702)).
 
+pub mod ascend;
 pub mod banding;
 pub mod deathtouch;
 pub mod devoid;

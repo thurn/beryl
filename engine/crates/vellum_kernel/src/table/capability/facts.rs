@@ -73,7 +73,10 @@ pub(super) fn facts_read_by_condition(condition: &Condition) -> Capabilities {
 fn facts_read_by_node(node: Node<'_>, works_on_stack: bool) -> Capabilities {
     match node {
         Node::Condition(Condition::AbilityNotUsedThisTurn) => Capability::AbilityUsedThisTurn.bit(),
-        Node::Condition(Condition::EnteredThisTurn(_)) => Capability::EnteredThisTurn.bit(),
+        Node::Condition(Condition::EnteredThisTurn(_)) | Node::Filter(Filter::EnteredThisTurn) => {
+            Capability::EnteredThisTurn.bit()
+        }
+        Node::Condition(Condition::GainedLifeThisTurn(_)) => Capability::LifeGained.bit(),
         Node::Amount(Amount::SpellsCastThisGame(_)) => Capability::SpellsCastThisGame.bit(),
         Node::Amount(Amount::SpellsCast(_) | Amount::SpellsCastBefore) => {
             Capability::SpellsCast.bit()

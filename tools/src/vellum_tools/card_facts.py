@@ -51,6 +51,14 @@ def cast_assertion_card(assertion: Json, cards: Cards) -> str:
     return cards.printed_name(cast(str, assertion["card"]))
 
 
+def designation(assertion: Json) -> str:
+    """The designation shared by the Vellum trace and the two oracle exporters."""
+    name = assertion["designation"]
+    if name not in ("Monarch", "Initiative", "CitysBlessing"):
+        raise Unsupported(f"a {name} designation")
+    return str(name)
+
+
 class Cards:
     """The descriptions of the cards one scenario names, looked up by card or face name."""
 

@@ -1,10 +1,9 @@
-//! The `PlayerMarks` store: who holds each designation a player can have (the monarch and the
-//! initiative), and where each player is in a dungeon.
+//! The `PlayerMarks` store holds player designations and each player’s place in a dungeon.
 //!
 //! Nothing is written here in a game whose table lacks [`Capability::PlayerMarks`], so an
 //! ordinary game keeps it empty and hashes as it did before the store.
 //!
-//! Implements: CR 309.3, CR 726.3, CR 726.4, CR 727.3, CR 727.4
+//! Implements: CR 309.3, CR 702.131c, CR 726.3, CR 726.4, CR 727.3, CR 727.4
 
 use std::hash::{Hash, Hasher};
 
@@ -54,7 +53,9 @@ impl DungeonPlace {
 /// a dungeon. Eight bytes at a table of two.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct PlayerMarks {
-    holders: [Option<Seat>; PlayerDesignation::ALL.len()],
+    // Two bits per exclusive designation: 0 = nobody, 1 = P0, 2 = P1.
+    exclusive: u8,
+    citys_blessing: PlayerSet,
     dungeons: PerSeat<DungeonPlace>,
 }
 
@@ -63,13 +64,39 @@ pub(crate) struct PlayerMarks {
 impl Hash for PlayerMarks {
     fn hash<H: Hasher>(&self, h: &mut H) {
         if !self.is_empty() {
-            self.holders.hash(h);
+            [
+                self.holder(PlayerDesignation::Monarch),
+                self.holder(PlayerDesignation::Initiative),
+            ]
+            .hash(h);
+            if !self.citys_blessing.is_empty() {
+                self.citys_blessing.hash(h);
+            }
             self.dungeons.hash(h);
         }
     }
 }
 
 impl PlayerMarks {
+    fn holder(self, designation: PlayerDesignation) -> Option<Seat> {
+        let shift = 2 * designation.index();
+        match (self.exclusive >> shift) & 3 {
+            1 => Some(Seat::P0),
+            2 => Some(Seat::P1),
+            _ => None,
+        }
+    }
+
+    fn set_holder(&mut self, designation: PlayerDesignation, holder: Option<Seat>) {
+        let shift = 2 * designation.index();
+        let value = match holder {
+            None => 0,
+            Some(Seat::P0) => 1,
+            Some(Seat::P1) => 2,
+        };
+        self.exclusive = (self.exclusive & !(3 << shift)) | (value << shift);
+    }
+
     /// Whether nothing is held: what every game without the capability keeps.
     #[inline]
     pub(crate) fn is_empty(self) -> bool {
@@ -98,7 +125,28 @@ impl<L: Layout> State<L> {
     /// initiative.
     #[inline]
     pub fn holder(&self, designation: PlayerDesignation) -> Option<Seat> {
-        self.player_marks.holders[designation.index()]
+        self.player_marks.holder(designation)
+    }
+
+    /// Whether this player has the designation, including those multiple players can have.
+    #[inline]
+    pub fn holds_designation(&self, player: Seat, designation: PlayerDesignation) -> bool {
+        match designation {
+            PlayerDesignation::CitysBlessing => self.player_marks.citys_blessing.contains(player),
+            _ => self.holder(designation) == Some(player),
+        }
+    }
+
+    /// Whether every player in the game has the designation.
+    #[inline]
+    pub fn all_hold(&self, designation: PlayerDesignation) -> bool {
+        match designation {
+            PlayerDesignation::CitysBlessing => self.player_marks.citys_blessing == self.players(),
+            _ => self
+                .players()
+                .sole()
+                .is_some_and(|player| self.holds_designation(player, designation)),
+        }
     }
 
     /// Where `player` is in a dungeon.
@@ -152,8 +200,9 @@ impl<L: Layout> State<L> {
         Ok(())
     }
 
-    /// `player` takes `designation`, from whoever held it: the event of taking it, which
-    /// happens even when they already held it.
+    /// A player takes an exclusive designation even if they already held it. They receive
+    /// the city’s blessing only once ([CR 702.131c](https://yawgatog.com/resources/magic-rules/#R702131c)):
+    /// "Any number of players may have the city’s blessing at the same time."
     ///
     /// [CR 726.3](https://yawgatog.com/resources/magic-rules/#R7263): "Only one player can be
     /// the monarch at a time. As a player becomes the monarch, the current monarch ceases to
@@ -164,12 +213,25 @@ impl<L: Layout> State<L> {
     /// has the initiative ceases to have it."
     #[cold]
     #[inline(never)]
-    pub fn take_designation(&mut self, player: Seat, designation: PlayerDesignation) -> Event<L> {
-        self.player_marks.holders[designation.index()] = Some(player);
-        Event::DesignationTaken {
+    pub fn take_designation(
+        &mut self,
+        player: Seat,
+        designation: PlayerDesignation,
+    ) -> Option<Event<L>> {
+        if designation.is_exclusive() {
+            self.player_marks.set_holder(designation, Some(player));
+        } else {
+            if self.holds_designation(player, designation) {
+                return None;
+            }
+            self.player_marks.citys_blessing.insert(player);
+            // CR 702.131d: "After a player gets the city's blessing, continuous effects are reapplied".
+            self.flags.derived_dirty = true;
+        }
+        Some(Event::DesignationTaken {
             player,
             designation,
-        }
+        })
     }
 
     /// The players in `leaving` leave the game: each designation one of them holds passes to
@@ -198,13 +260,18 @@ impl<L: Layout> State<L> {
             staying.remove(player);
         }
         let heir = staying.in_turn_order(self.turn.active).next();
-        let holders = &mut self.player_marks.holders;
+        for player in leaving.in_seat_order() {
+            self.player_marks.citys_blessing.remove(player);
+        }
         PlayerDesignation::ALL.map(|designation| {
-            let held = &mut holders[designation.index()];
-            if !held.is_some_and(|p| leaving.contains(p)) {
+            if !designation.is_exclusive()
+                || !self
+                    .holder(designation)
+                    .is_some_and(|p| leaving.contains(p))
+            {
                 return None;
             }
-            *held = heir;
+            self.player_marks.set_holder(designation, heir);
             heir.map(|player| Event::DesignationTaken {
                 player,
                 designation,

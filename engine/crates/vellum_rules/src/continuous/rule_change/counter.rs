@@ -79,6 +79,7 @@ fn matches_spell<L: Layout>(
         | Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Tapped
+        | Filter::EnteredThisTurn
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Token

@@ -265,6 +265,7 @@ fn designation_name(designation: PlayerDesignation) -> &'static str {
     match designation {
         PlayerDesignation::Monarch => "the monarch",
         PlayerDesignation::Initiative => "the initiative",
+        PlayerDesignation::CitysBlessing => "the city's blessing",
     }
 }
 
@@ -332,6 +333,16 @@ impl GameTable {
         let (indices, outside) = gather_lists(format, cards, decks, sideboards, &mut defs)?;
         gather_extra(&mut defs, cards, extra);
         let last = defs.len() - 1;
+        let subtypes =
+            SubtypeNumbers::new(&defs).map_err(|count| TableError::Subtypes { count })?;
+        let mut capabilities = Capability::of_game(&defs, &subtypes);
+        if capabilities.contains(Capability::Ascend)
+            && !defs
+                .iter()
+                .any(|def| def.shape == Shape::Designation(PlayerDesignation::CitysBlessing))
+        {
+            defs.push(&vellum_card::designations::CITYS_BLESSING);
+        }
         let face_down_copy = (
             CardIx::try_from_index(last).unwrap_or_default(),
             LargeCardIx::try_from_index(last).unwrap_or_default(),
@@ -403,8 +414,6 @@ impl GameTable {
             })
             .collect();
         let (face_rules, rules) = rule_changes.of_cards(&defs);
-        let subtypes =
-            SubtypeNumbers::new(&defs).map_err(|count| TableError::Subtypes { count })?;
         let face_subtypes = subtypes.of_cards(&defs);
         let layer_faces = (0..defs.len())
             .map(|card| {
@@ -423,7 +432,6 @@ impl GameTable {
             .collect();
         let (names, additional_face_names) = names::card_names(&defs);
         let restrictions = mana_memory::number(&defs);
-        let mut capabilities = Capability::of_game(&defs, &subtypes);
         capabilities |= listeners::block_declaration_rules(capabilities, listens_anywhere);
         if listens_anywhere.intersects(Listens::LEAVING | EventKind::LeavesGraveyard) {
             capabilities |= Capability::LooksBackOnLeaving.bit();

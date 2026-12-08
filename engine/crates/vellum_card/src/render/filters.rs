@@ -252,6 +252,7 @@ impl Ctx {
             Filter::Attacking => noun.adjectives.push("attacking".to_owned()),
             Filter::Unblocked => noun.adjectives.push("unblocked".to_owned()),
             Filter::AttackedThisTurn => noun.suffix("that attacked this turn".to_owned()),
+            Filter::EnteredThisTurn => noun.suffix("that entered this turn".to_owned()),
             Filter::WithCounter(counter) => {
                 let name = counter.name();
                 noun.numbered_suffix(
@@ -395,6 +396,7 @@ impl Ctx {
             Filter::Tapped => noun.adjectives.push("untapped".to_owned()),
             Filter::Attacking => noun.adjectives.push("nonattacking".to_owned()),
             Filter::AttackedThisTurn => noun.suffix("that didn't attack this turn".to_owned()),
+            Filter::EnteredThisTurn => noun.suffix("that didn't enter this turn".to_owned()),
             Filter::WithCounter(counter) => {
                 let name = counter.name();
                 noun.numbered_suffix(

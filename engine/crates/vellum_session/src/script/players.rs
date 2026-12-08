@@ -16,6 +16,9 @@ impl Builder<'_> {
         cause: Option<Subject>,
     ) {
         for side in [Side::You, Side::Opponent] {
+            if designation == PlayerDesignation::CitysBlessing && side != player {
+                continue;
+            }
             let held = &self.players.at(side).designations;
             let mut designations: Vec<PlayerDesignation> = (held.iter().copied())
                 .filter(|&d| d != designation)

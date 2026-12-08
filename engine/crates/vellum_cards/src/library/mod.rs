@@ -396,6 +396,16 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::lifelink::SCENARIOS,
     ),
     (
+        "keywords::ascend",
+        names::SECRETS_OF_THE_GOLDEN_CITY,
+        keywords::ascend::SCENARIOS,
+    ),
+    (
+        "keywords::ascend",
+        names::SNUBHORN_SENTRY,
+        keywords::ascend::PERMANENT_SCENARIOS,
+    ),
+    (
         "keywords::shroud",
         names::HUMBLE_BUDOKA,
         keywords::shroud::SCENARIOS,

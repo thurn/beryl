@@ -13,8 +13,8 @@
 //! The actions and assertions are the ones the engine's mechanics support so far.
 
 use vellum_card::{
-    Colors, CounterKind, DecisionKind, FaceIx, Keywords, ManaColor, Seat, Subtype, Subtypes,
-    TurnStep, Types, Zone,
+    Colors, CounterKind, DecisionKind, FaceIx, Keywords, ManaColor, PlayerDesignation, Seat,
+    Subtype, Subtypes, TurnStep, Types, Zone,
 };
 
 mod action;
@@ -270,6 +270,12 @@ pub enum Assertion {
     Life {
         player: Seat,
         life: i16,
+    },
+    /// Whether this player has a designation.
+    Designation {
+        player: Seat,
+        designation: PlayerDesignation,
+        held: bool,
     },
     /// How many cards `player` owns in `zone`: all of them, or those named `card`.
     Count {

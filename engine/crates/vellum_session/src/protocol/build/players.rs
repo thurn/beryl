@@ -83,7 +83,9 @@ pub(super) fn player_state<L: Layout>(
                 vellum_card::PlayerDesignation::ALL
                     .into_iter()
                     .filter_map(|designation| {
-                        (obs.shown().holder(designation) == Some(p)).then_some(viewed(designation))
+                        obs.shown()
+                            .holds_designation(p, designation)
+                            .then_some(viewed(designation))
                     }),
             )
             .collect(),
@@ -120,5 +122,6 @@ pub(crate) fn viewed(designation: vellum_card::PlayerDesignation) -> PlayerDesig
     match designation {
         vellum_card::PlayerDesignation::Monarch => PlayerDesignation::Monarch,
         vellum_card::PlayerDesignation::Initiative => PlayerDesignation::Initiative,
+        vellum_card::PlayerDesignation::CitysBlessing => PlayerDesignation::CitysBlessing,
     }
 }

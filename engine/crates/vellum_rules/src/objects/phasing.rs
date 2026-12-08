@@ -16,7 +16,7 @@ use crate::interpret::{Outcome, Run};
 use crate::layout::Layout;
 use crate::replacement::event::Sink;
 use crate::state::State;
-use crate::table::GameTable;
+use crate::table::{Capability, GameTable};
 
 /// [`Effect::PhaseOut`](vellum_card::Effect::PhaseOut): "[Permanents] phase out"
 /// ([CR 702.26b]): "If a permanent phases out, its status changes to “phased out.” Except for
@@ -38,6 +38,10 @@ pub(crate) fn instruction<L: Layout>(
     let game = run.game();
     layers::refresh(game.state, game.table, game.sink)?;
     game.state.phase_out(game.table, permanents)?;
+    if game.table.can(Capability::Ascend) {
+        layers::refresh(game.state, game.table, game.sink)?;
+        crate::game::designations::check_permanents(game.state, game.table, game.sink)?;
+    }
     Ok(Outcome::acted_on(run.state(), permanents.slots()))
 }
 
@@ -83,6 +87,7 @@ fn phase_in_for_active<L: Layout>(
     }
     s.phase_in(phasing_in)?;
     layers::refresh(s, t, sink)?;
+    crate::game::designations::check_permanents(s, t, sink)?;
     if s.has_preparations() {
         let mut phased_in = s.permanents_in(phasing_in.slots());
         while let Some(permanent) = s.next_permanent(&mut phased_in) {

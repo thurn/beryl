@@ -109,6 +109,9 @@ impl<L: Layout> Scene<'_, L> {
             }),
             // See CR 119.3: whether each of the players lost life this turn, counted in a game
             // with a card that asks (`vellum_kernel`'s `Capability::LifeLost`).
+            Condition::GainedLifeThisTurn(players) => {
+                self.every(players, |s, p| s.turn_flagged(TurnFlag::LifeGained, p))
+            }
             Condition::LostLifeThisTurn(players) => {
                 self.every(players, |s, p| !s.counted(Count::LifeLost, p).is_zero())
             }

@@ -41,6 +41,7 @@ pub fn check<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) -> 
         return Ok(true);
     }
     layers::refresh(s, t, sink)?;
+    crate::game::designations::check_permanents(s, t, sink)?;
     if t.can(Capability::StaticControl) {
         note_control_changes(s)?;
     }

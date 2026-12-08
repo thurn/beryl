@@ -222,6 +222,7 @@ pub(in crate::derive) fn printed(
         Filter::Tapped => permanent.tapped,
         Filter::Attacking
         | Filter::Unblocked
+        | Filter::EnteredThisTurn
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_) => false,
         Filter::Token => permanent.token,
@@ -326,6 +327,7 @@ mod tests {
                             Filter::Token
                                 | Filter::Attacking
                                 | Filter::Unblocked
+                                | Filter::EnteredThisTurn
                                 | Filter::AttackedThisTurn
                                 | Filter::WithCounter(_)
                         )

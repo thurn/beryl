@@ -21,6 +21,7 @@ from .card_facts import (
     Json,
     Unsupported,
     cast_assertion_card,
+    designation,
     setup_face,
     token_combat_facts,
 )
@@ -335,6 +336,13 @@ def assertion_code(a: Json, player: Callable[[object], str], cards: Cards) -> st
     count = a.get("count")
     if what == "Life":
         return f"assertLife({who}, {a['life']})"
+    if what == "Designation":
+        kind = {
+            "Monarch": "THE_MONARCH",
+            "Initiative": "THE_INITIATIVE",
+            "CitysBlessing": "CITYS_BLESSING",
+        }[designation(a)]
+        return f"assertDesignation({who}, mage.designations.DesignationType.{kind}, {str(a['held']).lower()})"
     if what == "Count":
         zone = cast(str, a["zone"])
         if zone == "Battlefield":
