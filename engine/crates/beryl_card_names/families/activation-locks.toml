@@ -6,11 +6,9 @@ cards = [
 # The rule changes that stop activating the abilities of the permanents a filter accepts, mana
 # abilities among them: Stony Silence stops the deck's artifacts, Mana Crypt's mana ability with
 # them, and Cursed Totem its creatures. Every payment while one is in play reads which permanents
-# it stops. The ratio measures 1.359 on the verifier that had a 1.30 limit (re-measured with
-# 57,062,433 and 41,976,845 instructions), so one limit of 1.40, that ratio rounded up to the next
-# 0.05, covers every verifier until the cost falls to 1.25.
+# it stops. The paired Cygnus count is 1.248 times the control count.
 [present-cost]
-ratio = 1.40
+ratio = 1.25
 swaps = [
     [1, "Stony Silence", "Reprieve"],
     [1, "Stony Silence", "Oust"],
