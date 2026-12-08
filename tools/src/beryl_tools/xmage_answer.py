@@ -202,11 +202,15 @@ def queue_answer(
             exporter.emit(f"addTarget({who}, {java_string(p.object_name(card))});")
         return
     resolving = source or ""
-    if action.get(
-        "purpose", p.purpose
-    ) == "unless-pays" and exporter.cards.unless_sacrifices(resolving):
-        # XMage asks for zero or one sacrifices directly. If Beryl supplies the only
-        # permanent without another decision, queue that permanent with the yes.
+    purpose = action.get("purpose", p.purpose)
+    if kind == "YesNo" and (
+        (purpose == "unless-pays" and exporter.cards.unless_sacrifices(resolving))
+        or (
+            purpose == "discard"
+            and exporter.cards.discards_to_prevent_life_loss(resolving)
+        )
+    ):
+        # XMage asks for zero or one cards directly. Beryl first asks whether to pay.
         if what == "No":
             exporter.emit(f"setChoice({who}, TestPlayer.CHOICE_SKIP);")
         elif p.sole_unless_candidate is not None:

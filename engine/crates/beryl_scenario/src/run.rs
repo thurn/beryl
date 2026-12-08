@@ -705,7 +705,11 @@ impl<L: Layout> Runner<L> {
 
     fn sole_unless_candidate(&self, step: &Step<L>) -> Option<&'static str> {
         match step {
-            Step::Decide(d) if d.prompt.purpose == Purpose::UnlessPays => {
+            Step::Decide(d)
+                if d.prompt.purpose == Purpose::UnlessPays
+                    || (d.prompt.purpose == Purpose::Discard
+                        && d.prompt.part == beryl_card::Part::Instead) =>
+            {
                 d.about.sole().map(|slot| self.name(slot))
             }
             _ => None,

@@ -105,6 +105,7 @@ pub const TOMB: &[Scenario] = &[
         .battlefield(P0, &[names::SWAMP; 15])
         .battlefield(P1, &[props::VANILLA.card, names::BLOOD_ARTIST])
         .hand(P0, &[ACERERAK, names::ISLAND])
+        .hand(P1, &[names::ISLAND])
         .library(P0, &[names::ISLAND; 3])
         .interaction(&[ACERERAK, names::BLOOD_ARTIST])
         .actions(&[
@@ -119,6 +120,7 @@ pub const TOMB: &[Scenario] = &[
             choose("Veils of Fear"),
             Resolve,
             ME.no(),
+            THEM.no(),
             CAST,
             Resolve,
             Resolve,
@@ -193,9 +195,9 @@ pub const MINE: &[Scenario] = &[
     Scenario::new("Mine Tunnels and Fungi Cavern make a Treasure and shrink a creature")
         .battlefield(P0, &[names::SWAMP; 9])
         .battlefield(P1, &[props::VANILLA.card, props::FLIER.card])
-        .hand(P0, &[ACERERAK])
+        .hand(P0, &[ACERERAK, names::MOTHER_OF_RUNES])
         .library(P0, &[names::ISLAND; 4])
-        .interaction(&[ACERERAK])
+        .interaction(&[ACERERAK, names::MOTHER_OF_RUNES])
         .actions(&[
             CAST,
             Resolve,
@@ -216,6 +218,9 @@ pub const MINE: &[Scenario] = &[
             Resolve,
             ME.controls("Treasure Token", 1),
             THEM.pt(props::VANILLA.card, -2, 1),
+            ME.casts(names::MOTHER_OF_RUNES),
+            Resolve,
+            ME.controls(names::MOTHER_OF_RUNES, 1),
         ]),
     Scenario::new("Dark Pool drains the opponent before Temple of Dumathoin draws a card")
         .battlefield(P0, &[names::SWAMP; 12])
@@ -272,12 +277,12 @@ pub const MAD_MAGE: &[Scenario] = &[
     Scenario::new("Goblin Bazaar and Runestone Caverns make a Treasure and exile two cards")
         .battlefield(P0, &[names::SWAMP; 15])
         .battlefield(P1, &[props::VANILLA.card])
-        .hand(P0, &[ACERERAK, names::SWORDS_TO_PLOWSHARES])
+        .hand(P0, &[ACERERAK, names::MOTHER_OF_RUNES])
         .library(
             P0,
             &[names::PLAINS, names::FOREST, names::ISLAND, names::ISLAND],
         )
-        .interaction(&[ACERERAK, names::SWORDS_TO_PLOWSHARES])
+        .interaction(&[ACERERAK, names::MOTHER_OF_RUNES])
         .actions(&[
             CAST,
             Resolve,
@@ -308,9 +313,9 @@ pub const MAD_MAGE: &[Scenario] = &[
             ME.controls("Treasure Token", 1),
             ME.has(Zone::Exile, names::PLAINS, 1),
             ME.has(Zone::Exile, names::FOREST, 1),
-            ME.casts(names::SWORDS_TO_PLOWSHARES),
+            ME.casts(names::MOTHER_OF_RUNES),
             Resolve,
-            THEM.has(Zone::Exile, props::VANILLA.card, 1),
+            ME.controls(names::MOTHER_OF_RUNES, 1),
             ME.plays(names::PLAINS),
             ME.controls(names::PLAINS, 1),
         ]),
@@ -373,7 +378,7 @@ pub const MAD_MAGE: &[Scenario] = &[
                 Pick::Cast {
                     card: props::VANILLA.card,
                     face: FaceIx::FRONT,
-                    costs: Castings::FREE,
+                    costs: Castings::NONE,
                 },
             ),
             Resolve,

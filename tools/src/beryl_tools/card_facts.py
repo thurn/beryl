@@ -453,6 +453,23 @@ class Cards:
             for instruction in cast(list[Json], ability.get("instructions", []))
         )
 
+    def discards_to_prevent_life_loss(self, card: str) -> bool:
+        """Whether an ability lets a player discard a card to avoid losing life."""
+        return any(
+            instruction["kind"] == "Unless"
+            and effect["kind"] == "LoseLife"
+            and any(
+                part["action"] == "Discard"
+                for part in cast(
+                    list[Json], cast(Json, instruction.get("cost", {})).get("parts", [])
+                )
+            )
+            for ability in self.abilities(card)
+            for instruction, effect in pairwise(
+                cast(list[Json], ability.get("instructions", []))
+            )
+        )
+
     def unless_pays(self, card: str, face: int | None = None) -> bool:
         """Whether resolving `card` asks a target's controller to pay a mana cost or have it
         countered. XMage asks even a controller who cannot pay, where Beryl asks nothing
