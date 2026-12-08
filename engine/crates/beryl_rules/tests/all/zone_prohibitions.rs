@@ -93,6 +93,17 @@ static PERSIST: CardDef = beryl_card::card(
             }))])],
 );
 
+static GRAVEYARD_LANDS: CardDef = beryl_card::card(
+    "Test Graveyard Land Permission",
+    &[Face::EMPTY
+        .types(Types::ARTIFACT)
+        .abilities(&[Ability::rule_change(&RuleChange {
+            players: Players::You,
+            what: Governed::PlayLandsFrom(Zone::Graveyard),
+            when: When::AsUsual,
+        })])],
+);
+
 static CARDS: CardTable = CardTable::new(&[
     &LAND,
     &LOCK,
@@ -101,6 +112,7 @@ static CARDS: CardTable = CardTable::new(&[
     &LAND_CREATURE,
     &ENCHANTMENT,
     &PERSIST,
+    &GRAVEYARD_LANDS,
 ]);
 
 const DECK: &Decklist = &[
@@ -111,6 +123,7 @@ const DECK: &Decklist = &[
     (4, LAND_CREATURE.name),
     (4, ENCHANTMENT.name),
     (1, PERSIST.name),
+    (1, GRAVEYARD_LANDS.name),
 ];
 
 #[test]
@@ -191,4 +204,24 @@ fn a_prohibited_return_with_a_counter_leaves_the_target_untouched() {
     assert_eq!(g.s.object(creature).zone(), Zone::Graveyard);
     assert_eq!(g.s.object_ref(creature), before);
     assert_eq!(g.s.object(spell).zone(), Zone::Graveyard);
+}
+
+#[test]
+fn a_graveyard_land_play_is_subject_to_entry_prohibitions() {
+    let mut g = Game::with(&CARDS, DECK, Profile::EXACT);
+    g.give(g.them, LOCK.name, Zone::Battlefield);
+    g.give(g.me, GRAVEYARD_LANDS.name, Zone::Battlefield);
+    let land = g.give(g.me, LAND.name, Zone::Graveyard);
+    let creature = g.give(g.me, LAND_CREATURE.name, Zone::Graveyard);
+
+    let decision = g.current();
+    let visible = crate::facade::casting::castable_from_graveyard(&g.s, &g.t, g.me);
+    assert!(index_of(&decision, Opt::PlayLand(land)).is_some());
+    assert!(index_of(&decision, Opt::PlayLand(creature)).is_none());
+    assert!(visible.contains(land));
+    assert!(!visible.contains(creature));
+
+    g.pick(Opt::PlayLand(land));
+    assert_eq!(g.s.object(land).zone(), Zone::Battlefield);
+    assert_eq!(g.s.object(creature).zone(), Zone::Graveyard);
 }

@@ -333,7 +333,11 @@ pub(crate) fn graveyard_lands<L: Layout>(
     s.zone(ZoneKey::Of(player, Zone::Graveyard)).filter(|slot| {
         land_face(s, t, slot).is_some()
             && !crate::continuous::rule_change::prohibits_enter_from_zone(
-                s, t, slot, Zone::Graveyard, Some(player),
+                s,
+                t,
+                slot,
+                Zone::Graveyard,
+                Some(player),
             )
     })
 }
