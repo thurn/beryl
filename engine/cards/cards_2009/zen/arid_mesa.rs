@@ -51,5 +51,9 @@ pub mod scenarios {
                 ME.picks_up_to(Card::Mountain),
                 ME.controls(Card::Mountain, 1),
             ]),
+        Scenario::new("A tapped Arid Mesa cannot be activated")
+            .permanents(P0, &[Permanent::new(Card::AridMesa).tapped()])
+            .hand(P0, &[Card::Plains])
+            .actions(&[ME.deciding(DecisionKind::Priority, 2)]),
     ];
 }

@@ -54,5 +54,9 @@ pub mod scenarios {
                 ME.picks_up_to(Card::Mountain),
                 ME.controls(Card::Mountain, 1),
             ]),
+        Scenario::new("A tapped Bloodstained Mire cannot be activated")
+            .permanents(P0, &[Permanent::new(Card::BloodstainedMire).tapped()])
+            .hand(P0, &[Card::Swamp])
+            .actions(&[ME.deciding(DecisionKind::Priority, 2)]),
     ];
 }

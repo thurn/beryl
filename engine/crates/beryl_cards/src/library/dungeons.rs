@@ -3,8 +3,8 @@
 use beryl_card::{Castings, FaceIx};
 use beryl_engine::state::CounterKind;
 use beryl_engine::{DecisionKind, TurnStep, Zone};
-use beryl_scenario::{Action, P0, P1, Pick, Scenario};
-use beryl_scenario_types::{ME, Resolve, THEM, advance_to};
+use beryl_scenario::{Action, P0, P1, Permanent, Pick, Scenario};
+use beryl_scenario_types::{ME, Resolve, THEM, advance_to, stack};
 
 use crate::{names, props};
 
@@ -185,6 +185,33 @@ pub const TOMB: &[Scenario] = &[
             Resolve,
             Resolve,
             ME.token_pt("The Atropal", 4, 4),
+        ]),
+    // If Cradle makes a second Atropal, one dies to the legend rule and Blood Artist triggers.
+    Scenario::new("Cradle of the Death God creates one Atropal")
+        .battlefield(P0, &[names::SWAMP; 9])
+        .permanents(P0, &[Permanent::new(names::FOREST)])
+        .battlefield(P1, &[names::BLOOD_ARTIST])
+        .hand(P0, &[ACERERAK, names::ISLAND])
+        .interaction(&[ACERERAK, names::BLOOD_ARTIST])
+        .actions(&[
+            CAST,
+            Resolve,
+            Resolve,
+            choose(names::TOMB_OF_ANNIHILATION),
+            Resolve,
+            CAST,
+            Resolve,
+            Resolve,
+            choose("Oubliette"),
+            Resolve,
+            ME.picks(names::ISLAND),
+            ME.picks(names::FOREST),
+            CAST,
+            Resolve,
+            Resolve,
+            Resolve,
+            stack(0),
+            ME.controls("The Atropal", 1),
         ]),
     Scenario::new("Veils of Fear and Sandfall Cell let each player pay or lose life")
         .battlefield(P0, &[names::SWAMP; 15])
