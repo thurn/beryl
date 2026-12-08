@@ -408,8 +408,11 @@ impl GameTable {
         let face_subtypes = subtypes.of_cards(&defs);
         let layer_faces = (0..defs.len())
             .map(|card| {
+                let def = defs[card];
+                // Placeholder definitions can have no printed face.
+                let face = def.faces.first().unwrap_or_else(|| def.face(FaceIx::DOWN));
                 LayerFace::new(
-                    defs[card].front(),
+                    face,
                     face_subtypes[card][0],
                     faces[card][0],
                     here.kinds[card],
