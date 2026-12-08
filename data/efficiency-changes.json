@@ -1795,5 +1795,10 @@
     "label": "Ignite routes automatic graph repairs to fleet workers with private hub access so cloud workers do not spend a session discovering they cannot edit the graph.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "The engine test profile omits line tables for `beryl_scenario` and keeps opt-level 1. On arm64 macOS, cold compiles fell from 84.35 to 68.64 CPU-seconds for the library and from 90.93 to 71.68 for the test harness. A warm edit adding one test took a median of 1.73 CPU-seconds in both profiles. All 24 harness tests and 22 sampled script checks passed, and a byte-identical seeded scenario dump took a median of 31.57 versus 30.81 CPU-seconds. Selecting `beryl_card_build` in the CLI build lets `rust-tests` reuse the scenario library that `engine-bins` compiled.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

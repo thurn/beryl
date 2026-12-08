@@ -289,11 +289,12 @@ outputs = ["engine/target/clippy"]
 # The command-line tool `beryl_cli`, which the script and oracle checks run, and `beryl_scenario`,
 # which dumps the oracle scenarios and renders the cards' rules text, in one Cargo invocation.
 # Two products with one command each took two build leases and two Cargo runs over the same
-# workspace and `engine/target` whenever a run needed both binaries. Built over the two binary
-# packages plus `beryl_workspace_hack` in the `test` profile, as the test binaries are, so that
-# neither build compiles a library the other did (tools/src/beryl_tools/paths.py, `CLI_BUILD`,
-# says why) while skipping unrelated workspace libraries (`beryl_art`, `beryl_bench`,
-# `beryl_exhaust`, `beryl_net`, `beryl_shell`, `beryl_test_files`).
+# workspace and `engine/target` whenever a run needed both binaries. The selected packages
+# share the Rust test build's library artifacts while skipping unrelated workspace libraries
+# (`beryl_art`, `beryl_bench`, `beryl_exhaust`, `beryl_net`, `beryl_shell`, `beryl_test_files`).
+# Select `beryl_card_build` as a library so Cargo gives its TOML dependencies the same build
+# fingerprints as in `rust-tests`. Otherwise Cargo rebuilds downstream libraries such as
+# `beryl_scenario` (see `CLI_SCOPE` in tools/src/beryl_tools/paths.py).
 # tools/tests/test_cli_build.py fails if a dev-dependency turns on a feature that no normal
 # dependency does, which would split the two builds again. Inputs use `crate-lib:` so edits to
 # integration tests, benches, examples, or dev-dependencies do not invalidate the binaries.
@@ -301,7 +302,7 @@ outputs = ["engine/target/clippy"]
 # crates at opt-level 1 (engine/Cargo.toml): an unoptimized `beryl_scenario` took 48 s to dump
 # the scenarios, against 4.5 s.
 [product.engine-bins]
-build = "cargo build --locked --quiet --profile test -p beryl_cli_main -p beryl_cards -p beryl_workspace_hack --lib --bin beryl_cli --bin beryl_scenario"
+build = "cargo build --locked --quiet --profile test -p beryl_cli_main -p beryl_cards -p beryl_workspace_hack -p beryl_card_build --lib --bin beryl_cli --bin beryl_scenario"
 dir = "engine"
 inputs = [
   "crate-lib:beryl_cli_main",

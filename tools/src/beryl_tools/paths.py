@@ -117,10 +117,10 @@ NIGHTLY_PACKAGE = "beryl_link_iroh"
 # What the Rust test builds name: the whole workspace but [`NIGHTLY_PACKAGE`].
 BUILD_SCOPE: list[str] = ["--workspace", "--exclude", NIGHTLY_PACKAGE]
 
-# What the CLI and scenario binary builds name: the two binary packages plus `beryl_workspace_hack`
-# so shared external dependencies resolve with the same features as [`BUILD_SCOPE`] without
-# compiling unrelated workspace libraries (`beryl_art`, `beryl_bench`, `beryl_exhaust`,
-# `beryl_net`, `beryl_shell`, `beryl_test_files`).
+# The CLI and scenario binaries select `beryl_workspace_hack` to match the dependency features
+# of [`BUILD_SCOPE`]. Selecting `beryl_card_build` also matches the fingerprints of its TOML
+# dependencies. Cargo would otherwise compile a second copy of downstream libraries, including
+# `beryl_scenario`, when building the workspace tests.
 CLI_SCOPE: list[str] = [
     "-p",
     "beryl_cli_main",
@@ -128,6 +128,8 @@ CLI_SCOPE: list[str] = [
     "beryl_cards",
     "-p",
     "beryl_workspace_hack",
+    "-p",
+    "beryl_card_build",
 ]
 
 # The command that builds the binaries the checks run: `beryl_cli` for the script checks, the

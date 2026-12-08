@@ -115,8 +115,11 @@ opt-level = 1
 [profile.test.package.beryl_rules]
 opt-level = 1
 debug = 0
+# Line tables add compile CPU to the scenario runner and its test harness.
+# Keep opt-level 1 because the CLI and oracle dump also use this library.
 [profile.test.package.beryl_scenario]
 opt-level = 1
+debug = 0
 [profile.test.package.beryl_search]
 opt-level = 1
 [profile.test.package.beryl_search_frozen]
