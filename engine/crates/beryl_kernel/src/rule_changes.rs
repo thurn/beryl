@@ -323,6 +323,13 @@ impl RuleKind {
                 },
                 When::Never,
             ) => for_controller(RuleKind::CantAttack),
+            (
+                Governed::Attack {
+                    attackers: Objects::Target(_),
+                    unless_defender_controls: None,
+                },
+                When::Never,
+            ) => for_controller(RuleKind::CantAttack),
             // "Creatures you control can't attack": the filter says whose creatures, read for
             // the controller of the permanent with the ability, so the change is for "you".
             (
@@ -487,7 +494,8 @@ impl RuleKind {
     pub const fn is_combat(self) -> bool {
         matches!(
             self,
-            RuleKind::MustBlock
+            RuleKind::CantAttack
+                | RuleKind::MustBlock
                 | RuleKind::MustBeBlocked
                 | RuleKind::BlockedByAtLeast
                 | RuleKind::BlocksOnly
@@ -502,7 +510,8 @@ impl RuleKind {
     /// The combat kinds asked of the creature they are about ([`RuleKind::is_combat`]): the
     /// only kinds asked of a permanent that a resolving effect may start about one, as an
     /// Effects entry on it.
-    pub const OF_A_CREATURE_IN_COMBAT: [RuleKind; 7] = [
+    pub const OF_A_CREATURE_IN_COMBAT: [RuleKind; 8] = [
+        RuleKind::CantAttack,
         RuleKind::MustBlock,
         RuleKind::MustBeBlocked,
         RuleKind::BlockedByAtLeast,

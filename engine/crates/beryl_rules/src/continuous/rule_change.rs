@@ -466,7 +466,9 @@ pub(crate) fn can_block_any_number<L: Layout>(s: &State<L>, t: &GameTable, slot:
 #[inline(never)]
 pub(crate) fn cant_attack<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
     let of_kind = t.rules_of(RuleKind::CantAttack);
-    !(s.defending_players()).any(|defending| !attack_forbidden(s, t, slot, defending, of_kind))
+    cant_attack_until_effect_ends(s, slot, of_kind)
+        || !(s.defending_players())
+            .any(|defending| !attack_forbidden(s, t, slot, defending, of_kind))
         || super::combat_rules::forbidden_by_a_permanent(s, t, slot)
 }
 
@@ -534,6 +536,9 @@ pub(crate) fn attack_refusal<L: Layout>(
     if of_kind.is_empty() {
         return None;
     }
+    if cant_attack_until_effect_ends(s, slot, of_kind) {
+        return Some(crate::decision::Refusal::CantAttack);
+    }
     let own = object_rules(s, t, slot).common(of_kind);
     let mut reason = None;
     for defending in s.defending_players().in_seat_order() {
@@ -564,6 +569,15 @@ pub(crate) fn attack_refusal<L: Layout>(
         reason.get_or_insert(against?);
     }
     reason
+}
+
+/// A resolving effect can restrict the creature it targeted under CR 508.1c.
+fn cant_attack_until_effect_ends<L: Layout>(s: &State<L>, slot: L::Slot, rules: Rules) -> bool {
+    !rules.is_empty()
+        && !s
+            .effect_rules_on(s.object_ref(slot))
+            .common(rules)
+            .is_empty()
 }
 
 /// Whether the spell `spell` can't be countered (see [CR 701.6a]): "To counter a spell or ability

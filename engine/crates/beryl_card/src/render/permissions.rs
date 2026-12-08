@@ -67,6 +67,19 @@ impl Ctx {
             let attackers = self.objects(objects);
             return vec![format!("{attackers} must be blocked this turn if able")];
         }
+        if let (
+            Governed::Attack {
+                attackers: attackers @ Objects::Target(_),
+                unless_defender_controls: None,
+            },
+            Duration::UntilYourNextTurn,
+        ) = (rule.what, duration)
+        {
+            return vec![format!(
+                "{} can't attack until your next turn",
+                self.objects(attackers)
+            )];
+        }
         let prefix = match duration {
             Duration::EndOfTurn => "until end of turn, ",
             Duration::UntilYourNextTurn => "until your next turn, ",

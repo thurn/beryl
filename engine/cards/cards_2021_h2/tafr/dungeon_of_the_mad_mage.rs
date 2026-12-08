@@ -19,6 +19,11 @@ use crate::prelude::*;
 use crate::tokens::TREASURE;
 
 static SKELETON: CardDef = Token::SkeletonToken.card();
+static CANT_ATTACK: RuleChange = RuleChange {
+    players: Players::You,
+    what: Governed::Attack { attackers: target(), unless_defender_controls: None },
+    when: When::Never,
+};
 
 pub static CARD: CardDef = Printed::DungeonOfTheMadMage
     .abilities(&[
@@ -30,11 +35,8 @@ pub static CARD: CardDef = Printed::DungeonOfTheMadMage
             .effect(&create_tokens(you(), &TREASURE, 1)),
         Ability::room(&Trigger::room(&Room::new("Twisted Caverns", &["Lost Level"])))
             .target(&TargetSpec::creature())
-            .effect(&change_rule(&RuleChange {
-                players: each_player(),
-                what: Governed::Attack { attackers: target(), unless_defender_controls: None },
-                when: When::Never,
-            }, Duration::UntilYourNextTurn)),
+            .starting(&CANT_ATTACK)
+            .effect(&change_rule(&CANT_ATTACK, Duration::UntilYourNextTurn)),
         Ability::room(&Trigger::room(&Room::new("Lost Level", &["Runestone Caverns", "Muiral's Graveyard"])))
             .effect(&scry(you(), 2)),
         Ability::room(&Trigger::room(&Room::new("Runestone Caverns", &["Deep Mines"])))
