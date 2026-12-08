@@ -1,8 +1,8 @@
 //! Setup and legal game actions for each event recipe.
 
 use beryl_card::{
-    AbilityKind, Behavior, CardDef, CastingOption, Castings, Condition, Cost, CounterKind, Effect,
-    FaceIx, Filter, ManaColor, ManaCost, Seat, TargetKind, Types,
+    Behavior, CardDef, CastingOption, Castings, Condition, CounterKind, Effect, FaceIx, Filter,
+    ManaColor, ManaCost, Seat, TargetKind, Types,
 };
 use beryl_engine::{DecisionKind, TurnStep, Zone};
 use beryl_scenario::{Action, P0, P1, Permanent, Scenario};
@@ -12,6 +12,8 @@ use super::{CombatAction, Recipe, players};
 use crate::derive::play::Stimulus;
 use crate::derive::position::{LAST_TURN, Place, TURN, preamble, printed, start};
 use crate::{CARDS, names, props};
+
+mod mana;
 
 pub(in crate::derive) struct Opening {
     pub(in crate::derive) label: String,
@@ -286,34 +288,7 @@ pub(super) fn open_recipe(def: &'static CardDef, place: Place, recipe: Recipe) -
             out
         }
         Recipe::TapLandForMana(filter, minimum) => {
-            let (land, ability) = CARDS.cards().iter().copied().find_map(|land| {
-                if land.name == def.name
-                    || !land.front().types.contains(Types::LAND)
-                    || !matches(filter, land, P0, Zone::Battlefield)
-                {
-                    return None;
-                }
-                land.front()
-                    .abilities
-                    .iter()
-                    .enumerate()
-                    .find(|(_, ability)| {
-                        ability.kind() == AbilityKind::Mana
-                            && ability.cost() == &Cost::TAP
-                            && ability.produces().amount >= minimum
-                            && ability.produces().colors.is_power_of_two()
-                    })
-                    .map(|(index, _)| (land.name, index))
-            })?;
-            let mut out = new("tap a land that makes enough mana to be replaced");
-            out.permanent(P0, land);
-            out.admit(def, land);
-            out.stimuli.push(Stimulus::Try(Action::activate(
-                P0,
-                land,
-                u8::try_from(ability).ok()?,
-            )));
-            out
+            return mana::threshold_replacement(def, place, filter, minimum);
         }
         Recipe::Chapter(chapter) => return chapter_opening(def, place, chapter),
         Recipe::ClassLevel(level) => return super::designation::reach_level(def, place, level),
