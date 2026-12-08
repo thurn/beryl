@@ -111,6 +111,7 @@ pub mod scenarios {
                 ME.controls(Prop::GreenCreature, 1),
                 ME.tapped(Prop::GreenCreature, 1),
                 ME.controls(SCION, 2),
+                THEM.passes(),
                 ME.casts(Card::SpatialContortion),
                 ME.controls(SCION, 1),
             ]),

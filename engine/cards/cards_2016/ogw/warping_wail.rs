@@ -101,20 +101,13 @@ pub mod scenarios {
             ]),
         Scenario::new("Wail creates a Scion that sacrifices for colorless mana")
             .interaction(&[Card::StripMine, Card::SpatialContortion])
-            .hand(P0, &[SPELL, Card::SpatialContortion])
-            .battlefield(
-                P0,
-                &[
-                    Card::StripMine,
-                    Card::StripMine,
-                    Card::Island,
-                    Prop::GreenCreature,
-                ],
-            )
+            .hand(P0, &[SPELL, Card::SpatialContortion, Card::Island])
+            .battlefield(P0, &[Card::StripMine, Card::StripMine, Prop::GreenCreature])
             .actions(&[
                 ME.casts(SPELL),
                 Resolve,
                 ME.token_pt(SCION, 1, 1),
+                ME.plays(Card::Island),
                 ME.casts(Card::SpatialContortion),
                 ME.controls(SCION, 0),
             ]),

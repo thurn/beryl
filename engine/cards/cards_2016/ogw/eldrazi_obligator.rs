@@ -128,6 +128,7 @@ pub mod scenarios {
                 ME.has(Zone::Graveyard, SPELL, 1),
                 Resolve,
                 ME.yes(),
+                advance_to(1, TurnStep::BeginningOfCombat),
                 ME.controls(CREATURE, 1),
             ]),
     ];
