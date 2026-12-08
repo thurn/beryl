@@ -260,7 +260,11 @@ def ability_selector(cards: Cards, card: str, how: str, index: int) -> str:
         return f"+{amount}:" if amount > 0 else f"{amount}:"
     if ability["kind"] == "Mana":
         # One only activated at priority, by its first cost part, or a land's, "{T}: Add {G}".
-        text = cards.mana_activation_text(card, how, index)
+        text = (
+            cards.instant_mana_text(card, how, index)
+            or cards.tap_mana_text(card, how, index)
+            or cards.priced_activation_text(card, how, index)
+        )
         if text is None:
             raise Unsupported("a mana ability the exporter cannot select")
         return text

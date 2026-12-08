@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from typing import cast
 
-from .card_facts import Cards, Json, Unsupported, made_by, made_for_taps
-from .mana_symbols import SYMBOLS, has_priced_mana, priced_mana_text
+from .card_facts import Cards, Json, Unsupported, made_by
+from .mana_symbols import SYMBOLS, has_priced_mana, made_for_taps, priced_mana_text
 from .xmage_java import java_string
 from .xmage_trace import ObjectPayment, Position
 
