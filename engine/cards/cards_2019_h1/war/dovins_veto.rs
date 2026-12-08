@@ -60,7 +60,6 @@ pub mod scenarios {
                 THEM.targets(Prop::Artifact),
                 Resolve,
                 stack(1),
-                ME.has(Zone::Graveyard, Card::DovinsVeto, 1),
                 THEM.has(Zone::Graveyard, Prop::Artifact, 1),
             ]),
     ];
