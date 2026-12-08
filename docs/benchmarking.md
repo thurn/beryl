@@ -328,6 +328,13 @@ verifier, by its ID, a lower limit (`m-1d943bdd = 1.20`). The build generates
 corpus and pairing. Swap out cards the family's positions can do without; the
 count of copies decides how often a card of the family is in play.
 
+`legacy-dimir-hogaak` adds black mana and fetchlands to the WU Control
+workload. Milling and sacrificing lands add graveyard cards for Hogaak's
+delve payment and Dark Matter Manipulator's seven-card threshold.
+Dauthi Voidwalker redirects opposing cards to exile while it is in play.
+These scenarios use the existing casting, continuous-effect, and
+replacement paths.
+
 ### Calibrating instruction counts
 
 Run `just bench-count` once to provision `beryl-bench` in Lima or WSL. Then run

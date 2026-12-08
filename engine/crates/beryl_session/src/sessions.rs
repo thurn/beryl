@@ -48,11 +48,13 @@ pub fn start_game(deck: &str, opponent: &str, seed: u64) -> Result<StartGame, Se
             reason: Msg::error_deck_unknown_deck(format!("{deck:?}"), keys.join(", ")),
         }
     })?;
-    let list: Vec<(u8, String)> = named
-        .list
-        .iter()
-        .map(|&(count, name)| (count, name.to_owned()))
-        .collect();
+    let owned = |list: &beryl_engine::Decklist| {
+        list.iter()
+            .map(|&(count, name)| (count, name.to_owned()))
+            .collect::<Vec<_>>()
+    };
+    let list = owned(named.list);
+    let sideboard = owned(named.sideboard);
     let (format, decks) = if named.shared {
         (Format::SHARED_DECK, [list, Vec::new()])
     } else {
@@ -65,7 +67,7 @@ pub fn start_game(deck: &str, opponent: &str, seed: u64) -> Result<StartGame, Se
         human: Seat::P0,
         opponent: opponent.to_owned(),
         stops: StopsSetting::SMART,
-        sideboards: Default::default(),
+        sideboards: [sideboard.clone(), sideboard],
     })
 }
 

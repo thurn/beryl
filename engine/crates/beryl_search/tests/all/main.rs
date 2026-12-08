@@ -11,6 +11,7 @@ mod card_shapes;
 mod casting_and_combat;
 mod crowded;
 mod decking;
+mod dimir_hogaak;
 mod estimate;
 mod expert;
 mod families;

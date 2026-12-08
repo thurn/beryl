@@ -1,0 +1,38 @@
+cards = [
+    "Hogaak, Arisen Necropolis",
+    "Dark Matter Manipulator",
+    "Dauthi Voidwalker",
+    "Moonshadow",
+    "Mockingbird",
+    "Stitcher's Supplier",
+    "Force of Negation",
+    "Snuff Out",
+    "Fatal Push",
+    "Consign to Memory",
+    "Karakas",
+    "Misty Rainforest",
+    "Verdant Catacombs",
+    "Underground Sea",
+]
+
+# Milling and sacrificing lands feed delve and the seven-card graveyard condition.
+# Voidwalker replaces opposing graveyard moves while it is on the battlefield.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Hogaak, Arisen Necropolis", "Beza, the Bounding Spring"],
+    [1, "Dark Matter Manipulator", "Subtlety"],
+    [1, "Dauthi Voidwalker", "Trinket Mage"],
+    [1, "Moonshadow", "Snapcaster Mage"],
+    [1, "Mockingbird", "Jace, Vryn's Prodigy"],
+    [1, "Stitcher's Supplier", "Abhorrent Oculus"],
+    [1, "Force of Negation", "No More Lies"],
+    [1, "Snuff Out", "Reprieve"],
+    [1, "Fatal Push", "Oust"],
+    [1, "Consign to Memory", "Portable Hole"],
+    [1, "Karakas", "Seachrome Coast"],
+    [1, "Misty Rainforest", "Floodfarm Verge"],
+    [1, "Verdant Catacombs", "Spara's Headquarters"],
+    [4, "Underground Sea", "Plains"],
+    [2, "Swamp", "Plains"],
+]

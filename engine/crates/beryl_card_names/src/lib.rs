@@ -39,24 +39,70 @@ pub mod decks {
         /// Whether both players share the list as one library and one graveyard
         /// (`Format::SHARED_DECK`), rather than each playing a copy of it.
         pub shared: bool,
+        /// The sideboard each player starts with.
+        pub sideboard: &'static [(u8, &'static str)],
     }
 
-    /// The deck the key `key` names: `wu-control` (each player plays [`WU_CONTROL`]) or
-    /// `forgetful-fish` (both players share [`FORGETFUL_FISH`]).
+    /// Looks up a deck by its start request key.
     #[must_use]
     pub fn named(key: &str) -> Option<NamedDeck> {
         match key {
             "wu-control" => Some(NamedDeck {
                 list: WU_CONTROL,
                 shared: false,
+                sideboard: &[],
+            }),
+            "dimir-hogaak" => Some(NamedDeck {
+                list: DIMIR_HOGAAK,
+                shared: false,
+                sideboard: DIMIR_HOGAAK_SIDEBOARD,
             }),
             "forgetful-fish" => Some(NamedDeck {
                 list: FORGETFUL_FISH,
                 shared: true,
+                sideboard: &[],
             }),
             _ => None,
         }
     }
+
+    /// Mm17’s first-place Legacy main deck from Eternal Weekend 2026 Europe.
+    pub const DIMIR_HOGAAK: &[(u8, &str)] = &[
+        (4, names::DARK_MATTER_MANIPULATOR),
+        (4, names::HOGAAK_ARISEN_NECROPOLIS),
+        (4, names::MOONSHADOW),
+        (4, names::STITCHERS_SUPPLIER),
+        (3, names::MOCKINGBIRD),
+        (3, names::ORCISH_BOWMASTERS),
+        (1, names::BRAZEN_BORROWER),
+        (4, names::BRAINSTORM),
+        (4, names::DAZE),
+        (4, names::FORCE_OF_WILL),
+        (2, names::PONDER),
+        (2, names::THOUGHTSEIZE),
+        (2, names::KAITO_BANE_OF_NIGHTMARES),
+        (1, names::DRYAD_ARBOR),
+        (4, names::MISTY_RAINFOREST),
+        (4, names::UNDERGROUND_SEA),
+        (4, names::VERDANT_CATACOMBS),
+        (4, names::WASTELAND),
+        (1, names::SWAMP),
+        (1, names::UNDERCITY_SEWERS),
+    ];
+
+    /// The sideboard for [`DIMIR_HOGAAK`].
+    pub const DIMIR_HOGAAK_SIDEBOARD: &[(u8, &str)] = &[
+        (1, names::ORCISH_BOWMASTERS),
+        (1, names::BRAZEN_BORROWER),
+        (1, names::THOUGHTSEIZE),
+        (1, names::KAITO_BANE_OF_NIGHTMARES),
+        (4, names::FATAL_PUSH),
+        (3, names::DAUTHI_VOIDWALKER),
+        (1, names::CONSIGN_TO_MEMORY),
+        (1, names::FORCE_OF_NEGATION),
+        (1, names::KARAKAS),
+        (1, names::SNUFF_OUT),
+    ];
 
     /// The 40-card main deck of `docs/sample-decks/2025-11-18-17lands-cb8d5d5f-wu-control.txt`, the
     /// Milestone 1 mirror: a mythic drafter's deck from an Arena run of 2025-10-30.
