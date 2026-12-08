@@ -234,7 +234,7 @@
     {
       "published_at": "2024-06-07",
       "hash": "e2037650b455",
-      "covered": "KeepByTypeSacrificeRest makes all choices in turn order and sacrifices the remaining eligible permanents in one batch."
+      "covered": "Effect::KeepByTypeSacrificeRest"
     },
     {
       "published_at": "2024-06-07",
@@ -280,7 +280,7 @@
     {
       "published_at": "2024-06-07",
       "hash": "bdb8dee5e9f0",
-      "covered": "The State mana value query reads the front face of a transforming double-faced card."
+      "untestable": "The State mana value query uses the front face for every transforming double-faced card, and scenarios cannot assert a permanent's mana value directly."
     },
     {
       "published_at": "2024-06-07",
@@ -300,12 +300,12 @@
     {
       "published_at": "2024-06-07",
       "hash": "052d2cb9577f",
-      "covered": "The card store supplies the back face color indicator to the printed face."
+      "untestable": "The card store supplies the color indicator as printed face data."
     },
     {
       "published_at": "2024-06-07",
       "hash": "f2ea768c195d",
-      "covered": "ReturnTransformed leaves a card in its previous zone if it has no transformable back face."
+      "covered": "Effect::ReturnTransformed"
     }
   ],
   "Alley Strangler": [],

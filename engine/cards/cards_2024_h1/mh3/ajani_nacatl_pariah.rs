@@ -153,13 +153,31 @@ pub mod scenarios {
                 ME.controls(AVENGER, 0),
                 ME.controls(CAT, 0),
             ]),
+        Scenario::new("Returning another Cat to hand does not trigger Ajani")
+            .battlefield(P0, &[PARIAH])
+            .permanents(P0, &[Permanent::token(CAT)])
+            .hand(P1, &[Prop::Removal])
+            .battlefield(P1, &[Card::Island, Card::Island, Card::Island])
+            .actions(&[
+                THEM.casts(Prop::Removal),
+                THEM.targets(CAT),
+                ME.controls(CAT, 0),
+                ME.controls(PARIAH, 1),
+                stack(0),
+            ]),
         Scenario::new("Without another red permanent the zero ability only makes a Cat")
+            .hand(P0, &[Card::Plains])
             .permanents(P0, &[AVENGER_AT_THREE])
             .actions(&[
                 ME.activates(AVENGER, 1),
                 Resolve,
                 ME.controls(CAT, 1),
                 stack(0),
+                ME.deciding(DecisionKind::Priority, 2),
+                Action::PlayLand {
+                    player: P0,
+                    card: Card::Plains,
+                },
                 THEM.life(20),
             ]),
         Scenario::new("The reflexive trigger targets a player and counts creatures on resolution")
