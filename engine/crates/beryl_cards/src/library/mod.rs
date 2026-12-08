@@ -43,11 +43,6 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ),
     (
         "eldrazi_aggro",
-        names::WASTESCAPE_BATTLEMAGE,
-        eldrazi_aggro::COUNTERED_KICKERS,
-    ),
-    (
-        "eldrazi_aggro",
         names::THOUGHT_KNOT_SEER,
         eldrazi_aggro::SEER_DISMEMBER,
     ),
