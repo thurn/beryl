@@ -459,7 +459,7 @@ pub(crate) fn permit_instruction<L: Layout>(
 }
 
 /// The cards of `cards` "whose mana cost could be paid by some amount of, or all of, the mana
-/// you spent on {X}" ([`super::pays_from_spent`]), the mana `spent`. Out of line: only an
+/// you spent on {X}" ([`super::spent_pays`]), the mana `spent`. Out of line: only an
 /// offer limited by it comes here.
 #[cold]
 #[inline(never)]
@@ -469,9 +469,9 @@ fn within_spent<L: Layout>(
     cards: Bitboard<L::Slot>,
     spent: crate::state::ManaAmounts,
 ) -> Bitboard<L::Slot> {
+    let spent = spent.map(u32::from);
     cards.filter(|slot| {
         // A split card's mana cost is both halves' combined (see CR 709.4b).
-        s.card_def(t, slot).is_some()
-            && super::pays_from_spent(s.copiable(slot).mana_cost(t), spent)
+        s.card_def(t, slot).is_some() && super::spent_pays(s.copiable(slot).mana_cost(t), spent)
     })
 }

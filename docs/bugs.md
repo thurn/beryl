@@ -29,6 +29,16 @@ fixed in the same session. Newest first.
   preserves a legal permanent to sacrifice afterward. The Elvish Reclaimer
   scenario uses one of two lands to pay both its mana and its sacrifice.
 
+- **A permanent lost part of its mana payment when one color exceeded 255.** A
+  spell that spent 256 red mana entered remembering only 255 red. The entry
+  event narrowed the stored count to `u8`, and `Scene::spent_mana` also narrowed
+  the counts before checking whether they could pay hybrid symbols. The entry
+  event now uses the same count type as the memo, and the hybrid payment check
+  uses the kernel memo API's `u32` counts. The test
+  `mana_spent::a_permanent_remembers_256_red_mana_and_meets_its_hybrid_requirement`
+  casts a creature in `Large` and checks both the permanent's mana memo and the
+  resulting enters trigger.
+
 - **Replicate could offer payments the caster could not afford or omit payments
   they could afford.** The original mana cost and the replicate costs saturated
   when they shared a colored or hybrid symbol, and the cast stored its payment

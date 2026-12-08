@@ -102,7 +102,7 @@ impl<L: Layout> State<L> {
     ///
     /// # Errors
     ///
-    /// If the memo store has no room, or the total overflows `L::Count` in [`crate::Small`].
+    /// If the memo store has no room, or the accumulated total exceeds `u32::MAX` or `L::Count`.
     #[cold]
     #[inline(never)]
     pub fn add_mana_spent(&mut self, slot: L::Slot, total: u32) -> Result<(), Full> {
@@ -129,7 +129,7 @@ impl<L: Layout> State<L> {
     ///
     /// # Errors
     ///
-    /// If the memo store has no room, or the count overflows `L::Count` in [`crate::Small`].
+    /// If the memo store has no room, or the accumulated count exceeds `u32::MAX` or `L::Count`.
     #[cold]
     #[inline(never)]
     pub fn add_color_spent(

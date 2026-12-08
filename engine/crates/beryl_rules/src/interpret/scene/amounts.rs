@@ -39,11 +39,7 @@ impl<L: Layout> Scene<'_, L> {
             }
         }
         if !cost.hybrid.is_empty() {
-            let mut spent = [0u8; 6];
-            for &color in &beryl_card::ManaColor::ALL {
-                spent[color.index()] =
-                    u8::try_from(self.s.color_spent(r.slot, color)).unwrap_or(u8::MAX);
-            }
+            let spent = beryl_card::ManaColor::ALL.map(|color| self.s.color_spent(r.slot, color));
             return crate::casting::spent_pays(cost, spent);
         }
         true

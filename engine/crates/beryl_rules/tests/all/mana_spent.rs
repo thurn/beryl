@@ -5,14 +5,17 @@
 
 use beryl_card::{
     Ability, Amount, CardDef, CastingOption, Castings, Comparison, Condition, CopyChange,
-    CopyException, Effect, ExceptIx, Face, FaceIx, Filter, ManaColor, ManaSet, Objects, Players,
-    Replacement, RuleChange, SpellCost, Subtype, Trigger, Types, definition::Shape,
+    CopyException, Effect, ExceptIx, Face, FaceIx, Filter, ManaColor, ManaCost, ManaSet, Objects,
+    Players, Replacement, RuleChange, SpellCost, Subtype, Trigger, Types, definition::Shape,
 };
 
 use super::cast::{Game, ISLAND, cast};
 use crate::facade::ids::Slot;
 use crate::facade::state::Zone;
-use crate::facade::{CardTable, Choice, DecisionKind, Layout, Opt, Payment, Profile};
+use crate::facade::{
+    CardTable, Choice, DecisionKind, Large, Layout, Opt, Payment, Profile, Replay, Scratch, Step,
+    apply, next,
+};
 
 static SPENT_THIS: Amount = Amount::ManaSpent(Objects::This);
 static COPY_FILTER: Filter = Filter::All(&[
@@ -170,6 +173,31 @@ static VIBRANT: CardDef = CardDef {
     tokens: &[],
 };
 
+const LARGE_HYBRID_COST: ManaCost = {
+    let mut cost = beryl_card::mana("{1}{R/G}");
+    cost.symbols[ManaColor::Red.index()] = 255;
+    cost
+};
+
+static LARGE_HYBRID: CardDef = CardDef {
+    name: "Test Large Hybrid",
+    shape: Shape::Single,
+    faces: &[Face {
+        types: Types::CREATURE,
+        cost: LARGE_HYBRID_COST,
+        power: Some(4),
+        toughness: Some(4),
+        abilities: &[Ability::triggered(&Trigger::ENTERS)
+            .only_if(&Condition::SpentMana(LARGE_HYBRID_COST))
+            .effect(&Effect::GainLife {
+                player: Players::You,
+                amount: Amount::Fixed(3),
+            })],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
 /// "Whenever an opponent casts a spell, if no mana was spent to cast it, counter that spell."
 static LAVINIA_TRIGGER: CardDef = CardDef {
     name: "Test Zero Counterer",
@@ -259,6 +287,7 @@ static CARDS: CardTable = CardTable::new(&[
     &MV2,
     &MV3,
     &VIBRANT,
+    &LARGE_HYBRID,
     &LAVINIA_TRIGGER,
     &FREE_SPELL,
     &ONE_MANA_SPELL,
@@ -276,6 +305,7 @@ const DECK: &[(u8, &str)] = &[
     (2, "Test MV2"),
     (2, "Test MV3"),
     (2, "Test Vibrant"),
+    (2, LARGE_HYBRID.name),
     (2, "Test Zero Counterer"),
     (2, "Test Free Alt Spell"),
     (2, "Test One Mana Spell"),
@@ -527,6 +557,51 @@ fn zero_mana_spent_cast_trigger_counters_free_spells_but_allows_paid_spells() {
 }
 
 #[test]
+fn a_permanent_remembers_256_red_mana_and_meets_its_hybrid_requirement() {
+    let mut g = game(Payment::KeepMostPayable);
+    let me = g.me;
+    let slot = g.give(me, LARGE_HYBRID.name, Zone::Hand);
+    // Leave a land in hand so priority stops in this main phase after the trigger resolves.
+    g.give(me, ISLAND.name, Zone::Hand);
+    let mut s = g.s.widen();
+    let slot = <Large as Layout>::Slot::from(slot);
+    let before = s.player(me).life();
+    s.add_mana(me, None, ManaColor::Red, 256).unwrap();
+    s.add_mana(me, None, ManaColor::Colorless, 1).unwrap();
+
+    let mut x = Scratch::new();
+    let Step::Decide(d) = next(&mut s, &g.t, &mut x, &mut Replay) else {
+        panic!("expected priority to cast the creature");
+    };
+    let cast = Opt::Cast {
+        slot,
+        face: FaceIx::FRONT,
+        costs: Castings::NONE,
+    };
+    let choice = (0..d.len())
+        .map(|i| Choice(u16::try_from(i).unwrap()))
+        .find(|&choice| d.candidates.option(choice) == Some(cast))
+        .expect("a cast using 256 red and one colorless mana");
+    apply(&mut s, &g.t, &mut x, &mut Replay, choice);
+    loop {
+        match next(&mut s, &g.t, &mut x, &mut Replay) {
+            Step::Decide(d) => {
+                if d.kind == DecisionKind::Priority && d.player == me && s.stack().is_empty() {
+                    break;
+                }
+                apply(&mut s, &g.t, &mut x, &mut Replay, Choice(0));
+            }
+            Step::Over(outcome) => panic!("game ended while resolving the creature: {outcome:?}"),
+        }
+    }
+    assert_eq!(s.object(slot).zone(), Zone::Battlefield);
+    assert_eq!(s.mana_spent(slot), 257);
+    assert_eq!(s.color_spent(slot, ManaColor::Red), 256);
+    assert_eq!(s.color_spent(slot, ManaColor::Colorless), 1);
+    assert_eq!(s.player(me).life() - before, 3);
+}
+
+#[test]
 fn mana_spent_overflows_cleanly_from_small_to_large() {
     let mut g = game(Payment::KeepMostPayable);
     let slot = g.give(g.me, MV1.name, Zone::Battlefield);
@@ -555,4 +630,18 @@ fn mana_spent_overflows_cleanly_from_small_to_large() {
             .is_ok()
     );
     assert_eq!(large.color_spent(large_slot, ManaColor::Red), 300);
+
+    // Neither memo can accumulate beyond the u32 API, even in Large.
+    large.add_mana_spent(large_slot, u32::MAX - 300).unwrap();
+    assert!(large.add_mana_spent(large_slot, 1).is_err());
+    assert_eq!(large.mana_spent(large_slot), u32::MAX);
+    large
+        .add_color_spent(large_slot, ManaColor::Red, u32::MAX - 300)
+        .unwrap();
+    assert!(
+        large
+            .add_color_spent(large_slot, ManaColor::Red, 1)
+            .is_err()
+    );
+    assert_eq!(large.color_spent(large_slot, ManaColor::Red), u32::MAX);
 }

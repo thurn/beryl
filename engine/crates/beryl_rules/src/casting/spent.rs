@@ -15,12 +15,13 @@
 //! a spell whose face reads them, as a memo of the spell (`beryl_kernel`'s `Memo::ColorsSpent`).
 
 use beryl_card::{Condition, Node, Objects};
+use beryl_kernel::{Number, UnsignedNumber};
 
 use crate::card::{Amount, Behavior, Effect, FaceIx, ManaColor, ManaCost};
 use crate::fixed::Full;
 use crate::ids::{CardId, Seat};
 use crate::layout::Layout;
-use crate::state::{CastKind, Casting, ManaAmounts, StackEntry, StackItem, State};
+use crate::state::{CastKind, Casting, StackEntry, StackItem, State};
 use crate::table::{Capability, GameTable};
 
 /// Whether the effect of `entry`'s ability reads the mana spent on its X.
@@ -222,20 +223,21 @@ pub(super) fn record_one<L: Layout>(
 /// what is left of any kind. Both the amount and the kinds count, as the card's ruling says:
 /// with {U}{U} spent, {U}{U}, {1}{U} and {2} could be paid, and {2}{U} and {G} could not. An {X}
 /// in the cost is 0, as it is for a card cast without paying its mana cost (see CR 107.3b).
-pub(crate) fn pays(cost: ManaCost, spent: ManaAmounts) -> bool {
+pub(crate) fn pays(cost: ManaCost, spent: [u32; 6]) -> bool {
     let cost = cost.with_x(0);
     if !cost.hybrid.is_empty() {
         // A hybrid symbol by mana of either of its colors (see CR 107.4e).
         return crate::mana::amounts_pay(spent, cost);
     }
-    let mut left: u32 = 0;
+    let mut left = 0_u64;
     for (&need, &have) in cost.symbols.iter().zip(spent.iter()) {
+        let need = u32::from(need);
         if have < need {
             return false;
         }
-        left += u32::from(have - need);
+        left += u64::from(have - need);
     }
-    left >= u32::from(cost.generic)
+    left >= u64::from(cost.generic)
 }
 
 /// Carries the total mana and per-color pip counts spent to cast a resolving permanent spell
@@ -261,9 +263,10 @@ pub(crate) fn carry_mana_spent<L: Layout>(
     }
     how.mana_spent = total;
     if reads_color_spent(t, card, face) {
-        for (i, &color) in ManaColor::ALL.iter().enumerate() {
-            how.color_spent[i] = u8::try_from(s.color_spent(spell_slot, color)).unwrap_or(u8::MAX);
-        }
+        how.color_spent = ManaColor::ALL.map(|color| {
+            let count = s.color_spent(spell_slot, color);
+            L::Count::try_from_u64(u64::from(count)).expect("a memo count fits its layout")
+        });
     }
 }
 
@@ -275,12 +278,13 @@ pub(crate) fn remember_mana_spent<L: Layout>(
     s: &mut State<L>,
     slot: L::Slot,
     mana_spent: u32,
-    color_spent: [u8; 6],
+    color_spent: [L::Count; 6],
 ) -> Result<(), Full> {
     s.add_mana_spent(slot, mana_spent)?;
-    for (&color, &count) in ManaColor::ALL.iter().zip(color_spent.iter()) {
-        if count > 0 {
-            s.add_color_spent(slot, color, u32::from(count))?;
+    for (&color, count) in ManaColor::ALL.iter().zip(color_spent) {
+        if count != L::Count::default() {
+            let count = u32::try_from(count.to_u64()).map_err(|_| Full::here())?;
+            s.add_color_spent(slot, color, count)?;
         }
     }
     Ok(())

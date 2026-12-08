@@ -76,7 +76,7 @@ pub struct Entry<L: Layout = Small> {
     pub paid: CastingKinds,
     pub x: L::Count,
     pub mana_spent: u32,
-    pub color_spent: [u8; 6],
+    pub color_spent: [L::Count; 6],
     /// The object or player an Aura spell attaches to as it resolves (see CR 608.3c).
     pub attach: Option<Attachment<L::Slot>>,
 }

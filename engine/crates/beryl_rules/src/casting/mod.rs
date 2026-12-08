@@ -45,7 +45,6 @@ pub use legal::{
 pub(crate) use legal::{priority_options, refusal};
 pub(crate) use replicate::cast_amount;
 pub use spent::converge_x;
-pub(crate) use spent::pays as pays_from_spent;
 pub(crate) use spent::{
     carry_mana_spent, pays as spent_pays, reads_color_spent, reads_colors_spent,
     remember_mana_spent,
