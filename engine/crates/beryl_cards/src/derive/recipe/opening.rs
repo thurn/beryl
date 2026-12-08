@@ -16,6 +16,8 @@ use crate::{CARDS, names, props};
 mod graveyard;
 mod mana;
 
+pub(in crate::derive) use mana::priced_mana_openings;
+
 pub(in crate::derive) struct Opening {
     pub(in crate::derive) label: String,
     pub(in crate::derive) start: Scenario,

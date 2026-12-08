@@ -231,6 +231,7 @@ pub(super) fn for_card_with(cards: &'static CardTable, def: &'static CardDef) ->
     for opening in recipe::stack_openings(def)
         .into_iter()
         .chain(recipe::spent_mana_openings(def))
+        .chain(recipe::priced_mana_openings(def))
     {
         generator.play_recipe(&opening);
     }

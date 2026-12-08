@@ -6336,7 +6336,8 @@
       "hash": "d958e0641957",
       "scenario": [
         "Misty Rainforest can find Taiga as a Forest",
-        "Wooded Foothills can find Taiga and Prismatic Vista cannot"
+        "Wooded Foothills can find Taiga",
+        "Wasteland can destroy Taiga"
       ]
     },
     {

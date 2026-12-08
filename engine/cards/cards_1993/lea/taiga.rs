@@ -48,19 +48,26 @@ pub mod scenarios {
                 ME.controls(TAIGA, 1),
                 ME.has(Zone::Library, Card::Mountain, 1),
             ]),
-        Scenario::new("Wooded Foothills can find Taiga and Prismatic Vista cannot")
-            .interaction(&[Card::WoodedFoothills, Card::PrismaticVista])
-            .battlefield(P0, &[Card::PrismaticVista, Card::WoodedFoothills])
+        Scenario::new("Wooded Foothills can find Taiga")
+            .interaction(&[Card::WoodedFoothills])
+            .battlefield(P0, &[Card::WoodedFoothills])
             .library(P0, &[TAIGA, Card::Forest])
             .actions(&[
-                ME.activates(Card::PrismaticVista, 0),
-                Resolve,
-                ME.deciding(DecisionKind::ChooseUpTo, 2),
-                ME.picks_up_to(Card::Forest),
                 ME.activates(Card::WoodedFoothills, 0),
                 Resolve,
                 ME.picks_up_to(TAIGA),
                 ME.controls(TAIGA, 1),
+            ]),
+        Scenario::new("Wasteland can destroy Taiga")
+            .interaction(&[Card::Wasteland])
+            .battlefield(P0, &[Card::Wasteland])
+            .battlefield(P1, &[TAIGA, Card::Forest])
+            .actions(&[
+                ME.activates(Card::Wasteland, 1),
+                ME.targets(TAIGA),
+                Resolve,
+                THEM.has(Zone::Graveyard, TAIGA, 1),
+                THEM.controls(Card::Forest, 1),
             ]),
     ];
 }
