@@ -11,12 +11,18 @@ cards a scry sends to the bottom in one target list.
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Iterable, Sequence
 from itertools import pairwise
 from typing import cast
 
-from .mana_symbols import SYMBOLS, cost_text, tap_text
+from .mana_symbols import (
+    SELF_REFERENCE,
+    SYMBOLS,
+    cost_text,
+    priced_ability_text,
+    priced_made_text,
+    tap_text,
+)
 
 Json = dict[str, object]
 
@@ -31,11 +37,6 @@ _SPELL_TARGET_KINDS = ("Spell", "SpellOrPermanent", "SpellOrTriggeredAbility")
 # How many words of an ability's effect follow its cost in the text that names it: enough to
 # tell two abilities of one cost apart, but not past a sentence's end (XMage's reminders).
 EFFECT_WORDS = 3
-
-# A card's reference to itself, which XMage writes as the card's name: the text that names an
-# ability stops before it, as "{B}: Regenerate this creature." does after "Regenerate", and
-# "{2}, {T}: This land becomes ..." does after the cost.
-SELF_REFERENCE: re.Pattern[str] = re.compile(r" [Tt]his \w+")
 
 # The bit of a Cast's `costs` for escape granted in a graveyard: `Castings::ESCAPE`.
 ESCAPE = 1 << 7
@@ -214,68 +215,16 @@ class Cards:
             return None
         return text
 
-    def mana_activation_text(self, card: str, how: str, index: int) -> str | None:
-        """Select an explicit mana activation by its cost and printed production."""
-        return (
-            self.instant_mana_text(card, how, index)
-            or self.tap_mana_text(card, how, index)
-            or self.priced_activation_text(card, how, index)
-        )
-
     def priced_activation_text(self, card: str, how: str, index: int) -> str | None:
         ability = self.ability(card, how, index)
         if ability is None:
             return None
-        return self._priced_mana_text(self.written_on(card, how), ability)
-
-    def _priced_mana_text(self, source: str, ability: Json) -> str | None:
-        if ability["kind"] != "Mana":
-            return None
-        cost = cast(Json, ability.get("cost", {}))
-        if not cost.get("mana"):
-            return None
-        prefix = cost_text(ability, cost, cast(list[Json], cost.get("parts", [])))
-        if prefix is None:
-            return None
-        produces = cast(Json, ability["produces"])
-        colors = cast(list[str], produces["colors"])
-        amount = cast(int, produces["amount"])
-        start = prefix + " Add "
-        if amount and len(colors) == 1:
-            start += SYMBOLS[colors[0]] * amount
-        elif amount == 1 and set(colors) == set(SYMBOLS) - {"Colorless"}:
-            start += "one mana of any color"
-        matches = [p for p in self.paragraphs(source) if p.startswith(start)]
-        if len(matches) != 1:
-            return None
-        return matches[0].split(".")[0]
+        return priced_ability_text(ability, self.paragraphs(self.written_on(card, how)))
 
     def priced_made_text(self, source: str, made: list[Json]) -> str | None:
-        """Select a priced ability whose Oracle production matches the recorded mana."""
-        if not made or source in self.modal_back or any(m["restricted"] for m in made):
+        if source in self.modal_back:
             return None
-        symbols = sorted(
-            SYMBOLS[cast(str, m["color"])]
-            for m in made
-            for _ in range(cast(int, m.get("amount", 1)))
-        )
-        matches = []
-        for ability in self.abilities(source):
-            text = self._priced_mana_text(source, ability)
-            if text is None:
-                continue
-            production = text.partition(": Add ")[2]
-            if production == "one mana of any color":
-                if len(symbols) == 1 and symbols[0] != "{C}":
-                    matches.append(text)
-            else:
-                options = production.replace(" or ", ",").split(",")
-                if any(
-                    sorted(re.findall(r"\{[^{}]+\}", option)) == symbols
-                    for option in options
-                ):
-                    matches.append(text)
-        return matches[0] if len(matches) == 1 else None
+        return priced_made_text(self.abilities(source), self.paragraphs(source), made)
 
     def written_on(self, card: str, how: str) -> str:
         """The card whose Oracle text has the ability a scenario activates of `card` as
@@ -815,20 +764,6 @@ def payment_position(
     if after >= len(taps):
         return None
     return after
-
-
-def made_for_taps(taps: list[str], mana: list[Json]) -> list[list[Json]]:
-    """Group production by tap, keeping separate activations of identically named sources."""
-    remaining = list(mana)
-    result: list[list[Json]] = []
-    for i, source in enumerate(taps):
-        matching = [m for m in remaining if m["source"] == source]
-        if source in taps[i + 1 :]:
-            matching = matching[:1]
-        for made in matching:
-            remaining.remove(made)
-        result.append(matching)
-    return result
 
 
 def made_by(name: str, mana: list[Json]) -> Json:

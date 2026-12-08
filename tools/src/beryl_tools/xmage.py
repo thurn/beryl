@@ -710,13 +710,13 @@ class Exporter:
         who = self.player(action["player"])
         card = cast(str, action["card"])
         written, how, index = self.cards.ability_card(card, action["ability"])
+        priced = self.cards.priced_activation_text(written, how, index)
         mana = self.cards.instant_mana_text(written, how, index)
         if mana is None and how == "Own":
-            # A land's mana ability tapped at priority, which leaves its mana in the pool.
-            mana = self.cards.mana_activation_text(written, how, index)
+            mana = priced or self.cards.tap_mana_text(written, how, index)
         if mana:
             self.prepare(who, p, starts=True)  # off the stack (CR 605.3b)
-            if self.cards.priced_activation_text(written, how, index):
+            if priced:
                 self.pay(who, p, card)
                 if " or " in mana:
                     mana = xmage_answer.split_mana_choice(self, mana)

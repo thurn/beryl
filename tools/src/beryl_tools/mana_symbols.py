@@ -59,6 +59,73 @@ def priced_mana_text(abilities: list[Json], paragraphs: list[str]) -> str | None
     return None
 
 
+def priced_ability_text(ability: Json, paragraphs: list[str]) -> str | None:
+    if ability["kind"] != "Mana":
+        return None
+    cost = cast(Json, ability.get("cost", {}))
+    if not cost.get("mana"):
+        return None
+    prefix = cost_text(ability, cost, cast(list[Json], cost.get("parts", [])))
+    if prefix is None:
+        return None
+    produces = cast(Json, ability["produces"])
+    colors = cast(list[str], produces["colors"])
+    amount = cast(int, produces["amount"])
+    start = prefix + " Add "
+    if amount and len(colors) == 1:
+        start += SYMBOLS[colors[0]] * amount
+    elif amount == 1 and set(colors) == set(SYMBOLS) - {"Colorless"}:
+        start += "one mana of any color"
+    matches = [p for p in paragraphs if p.startswith(start)]
+    if len(matches) != 1:
+        return None
+    return matches[0].split(".")[0]
+
+
+def priced_made_text(
+    abilities: list[Json], paragraphs: list[str], made: list[Json]
+) -> str | None:
+    """Select a priced ability whose Oracle production matches the recorded mana."""
+    if not made or any(m["restricted"] for m in made):
+        return None
+    symbols = sorted(
+        SYMBOLS[cast(str, m["color"])]
+        for m in made
+        for _ in range(cast(int, m.get("amount", 1)))
+    )
+    matches = []
+    for ability in abilities:
+        text = priced_ability_text(ability, paragraphs)
+        if text is None:
+            continue
+        production = text.partition(": Add ")[2]
+        if production == "one mana of any color":
+            if len(symbols) == 1 and symbols[0] != "{C}":
+                matches.append(text)
+        else:
+            options = production.replace(" or ", ",").split(",")
+            if any(
+                sorted(re.findall(r"\{[^{}]+\}", option)) == symbols
+                for option in options
+            ):
+                matches.append(text)
+    return matches[0] if len(matches) == 1 else None
+
+
+def made_for_taps(taps: list[str], mana: list[Json]) -> list[list[Json]]:
+    """Group production by tap, keeping separate activations of identically named sources."""
+    remaining = list(mana)
+    result: list[list[Json]] = []
+    for i, source in enumerate(taps):
+        matching = [m for m in remaining if m["source"] == source]
+        if source in taps[i + 1 :]:
+            matching = matching[:1]
+        for made in matching:
+            remaining.remove(made)
+        result.append(matching)
+    return result
+
+
 # Counter kinds as their name in a cost's text, where it is not the kind in lower case.
 _COUNTER_WORDS: dict[str, str] = {"PlusOne": "+1/+1", "MinusOne": "-1/-1"}
 

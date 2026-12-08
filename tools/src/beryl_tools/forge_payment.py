@@ -8,12 +8,12 @@ from typing import cast
 from .card_facts import (
     Cards,
     made_by,
-    made_for_taps,
     payment_position,
     printed_mode,
     SYMBOLS,
     Unsupported,
 )
+from .mana_symbols import made_for_taps
 
 JsonObject = dict[str, object]
 
