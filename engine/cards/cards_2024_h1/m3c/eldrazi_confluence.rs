@@ -67,8 +67,9 @@ pub mod scenarios {
 
     pub const SCENARIOS: &[Scenario] = &[
         setup("Two Confluence boosts kill a six-toughness creature")
-            .interaction(&[Card::StripMine, Card::WarpingWail])
-            .hand(P0, &[SPELL, Card::WarpingWail, Card::Island])
+            .interaction(&[Card::StripMine, Card::SpatialContortion])
+            .hand(P0, &[SPELL, Card::SpatialContortion, Card::Island])
+            .battlefield(P1, &[Prop::Vanilla])
             .permanents(
                 P1,
                 &[Permanent::new(Prop::GreenCreature).counters(CounterKind::PlusOne, 4)],
@@ -78,12 +79,14 @@ pub mod scenarios {
                 mode(0),
                 mode(0),
                 mode(2),
+                ME.targets(Prop::GreenCreature),
+                ME.targets(Prop::GreenCreature),
                 Resolve,
                 THEM.has(Zone::Graveyard, Prop::GreenCreature, 1),
                 ME.token_pt(SCION, 1, 1),
                 ME.plays(Card::Island),
-                ME.casts(Card::WarpingWail),
-                mode(2),
+                ME.casts(Card::SpatialContortion),
+                ME.targets(Prop::Vanilla),
                 ME.controls(SCION, 0),
             ]),
         setup("Confluence returns a stolen permanent tapped to its owner")

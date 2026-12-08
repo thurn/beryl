@@ -86,7 +86,7 @@ pub mod scenarios {
                 THEM.casts(Prop::Sorcery),
                 ME.casts(SPELL),
                 mode(1),
-                Resolve,
+                advance_to(2, TurnStep::BeginningOfCombat),
                 THEM.has(Zone::Graveyard, Prop::Sorcery, 1),
             ]),
         Scenario::new("Wail cannot counter an instant spell")
