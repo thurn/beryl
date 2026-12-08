@@ -2,6 +2,8 @@
 //! waits for, and the reason each restart records in the start log.
 
 use ignite_core::fakes::FakeClock;
+use ignite_core::ids::Handle;
+use ignite_core::tipround::{TIP_STALL_SECONDS, TipCandidate, TipCandidateUpdate};
 
 use super::*;
 use crate::update::{Home, start_log, started_at};
@@ -17,10 +19,15 @@ const LANDING_FILE: &str = "ignite/crates/ignite_daemon/src/land/express.rs";
 /// A file of the daemon's code outside the landing code.
 const DAEMON_FILE: &str = "ignite/crates/ignite_daemon/src/x.rs";
 
+/// A file of the code whose change would stop an adopted tip round.
+const TIP_FILE: &str = "ignite/crates/ignite_daemon/src/tip/round.rs";
+const CANDIDATE: &str = "567abcd";
+
 /// A landing runs, and no verb is in a part that may not be cut short.
-const LANDING: Busy = Busy {
+const LANDING: Busy<'static> = Busy {
     critical: false,
     landing: true,
+    tip_round: None,
 };
 
 /// The home the daemon's executable store is in, with a start record for this run, as the
@@ -289,7 +296,7 @@ fn land_release(update: &SelfUpdate, git: &FakeGit, release: &Commit, file: &str
 }
 
 /// Sends `n` heartbeats 10 s apart, as the sender loop does, with `busy` running.
-fn heartbeats(update: &SelfUpdate, clock: &FakeClock, n: usize, busy: Busy) {
+fn heartbeats(update: &SelfUpdate, clock: &FakeClock, n: usize, busy: Busy<'_>) {
     for _ in 0..n {
         update.after_heartbeat(Some(OLD), busy);
         clock.advance(10.0);
@@ -444,4 +451,164 @@ fn a_landing_holds_a_release_that_changes_the_landing_code_until_it_ends() {
         ),
         "{reason}"
     );
+}
+
+fn select_tip(update: &SelfUpdate, candidate: &str) {
+    assert!(
+        update
+            .hub
+            .update_tip_candidate(&TipCandidateUpdate {
+                expected: update.hub.tip_candidate().unwrap(),
+                replacement: TipCandidate::staging(commit(candidate)),
+            })
+            .unwrap()
+    );
+}
+
+fn tip_release(file: &str) -> (SelfUpdate, Arc<FakeGit>, FakeRestart, Arc<FakeClock>) {
+    let (mut update, git, restart, clock) = daemon_with_30_s_cap(NEW);
+    update.promotion_branch = "verified".to_owned();
+    git.set_tip("verified", commit(OLD));
+    git.set_not_ancestor(&commit(CANDIDATE), &commit(OLD));
+    select_tip(&update, CANDIDATE);
+    land_release(&update, &git, &commit(NEW), file);
+    (update, git, restart, clock)
+}
+
+fn tip_round(clock: &FakeClock) -> TipActivity {
+    TipActivity {
+        commit: commit(CANDIDATE),
+        handle: Handle::new("T-42").unwrap(),
+        progress_at: clock.now(),
+    }
+}
+
+#[test]
+fn a_tip_code_release_waits_until_the_required_round_finishes() {
+    let (update, _, restart, clock) = tip_release(TIP_FILE);
+    let home = home_with_this_run(&update);
+    let activity = || Some(tip_round(&clock));
+    let busy = Busy {
+        tip_round: Some(&activity),
+        ..IDLE
+    };
+    update.after_heartbeat(Some(OLD), busy);
+    clock.advance(5.0);
+    update.after_heartbeat(Some(OLD), busy);
+    clock.advance(40.0);
+    update.after_heartbeat(Some(OLD), busy);
+    assert!(restart.started().is_empty());
+
+    update.after_heartbeat(Some(OLD), IDLE);
+    assert_eq!(restart.started(), [update.store.path(&commit(NEW))]);
+    assert!(this_run(&home).reason.unwrap().contains("tip verification"));
+}
+
+#[test]
+fn a_new_release_and_round_progress_do_not_extend_the_tip_restart_deadline() {
+    let (update, git, restart, clock) = tip_release(TIP_FILE);
+    let activity = || Some(tip_round(&clock));
+    let busy = Busy {
+        tip_round: Some(&activity),
+        ..IDLE
+    };
+    update.after_heartbeat(Some(OLD), busy);
+    clock.advance(5.0);
+    update.after_heartbeat(Some(OLD), busy);
+    clock.advance(195.0);
+    land_release(&update, &git, &commit(NEWER), TIP_FILE);
+    update.after_heartbeat(Some(OLD), busy);
+    clock.advance(104.0);
+    update.after_heartbeat(Some(OLD), busy);
+    assert!(restart.started().is_empty());
+
+    clock.advance(1.0);
+    update.after_heartbeat(Some(OLD), busy);
+    assert_eq!(restart.started(), [update.store.path(&commit(NEWER))]);
+}
+
+#[test]
+fn ineligible_rounds_leave_the_normal_restart_window_in_force() {
+    for (case, file) in [
+        ("stalled", TIP_FILE),
+        ("superseded", TIP_FILE),
+        ("promoted", TIP_FILE),
+        ("master passed the candidate", TIP_FILE),
+        ("no tip code changed", DAEMON_FILE),
+    ] {
+        let (update, git, restart, clock) = tip_release(file);
+        let round = tip_round(&clock);
+        match case {
+            "stalled" => clock.advance(TIP_STALL_SECONDS as f64),
+            "superseded" => select_tip(&update, "987abcd"),
+            "promoted" => git.set_tip("verified", commit(CANDIDATE)),
+            "master passed the candidate" => git.set_tip("verified", commit("987abcd")),
+            _ => (),
+        }
+        let activity = || Some(round.clone());
+        let busy = Busy {
+            tip_round: Some(&activity),
+            ..IDLE
+        };
+        update.after_heartbeat(Some(OLD), busy);
+        if case != "stalled" {
+            assert!(restart.started().is_empty(), "{case}");
+            clock.advance(5.0);
+            update.after_heartbeat(Some(OLD), busy);
+        }
+        assert_eq!(
+            restart.started(),
+            [update.store.path(&commit(NEW))],
+            "{case}"
+        );
+    }
+}
+
+#[test]
+fn replacing_the_round_does_not_hold_a_restart_for_the_new_round() {
+    let (update, _, restart, clock) = tip_release(TIP_FILE);
+    let activity = || Some(tip_round(&clock));
+    clock.advance(5.0);
+    update.after_heartbeat(
+        Some(OLD),
+        Busy {
+            tip_round: Some(&activity),
+            ..IDLE
+        },
+    );
+    assert!(restart.started().is_empty());
+
+    let replacement = || {
+        Some(TipActivity {
+            handle: Handle::new("T-43").unwrap(),
+            ..tip_round(&clock)
+        })
+    };
+    update.after_heartbeat(
+        Some(OLD),
+        Busy {
+            tip_round: Some(&replacement),
+            ..IDLE
+        },
+    );
+    assert_eq!(restart.started(), [update.store.path(&commit(NEW))]);
+}
+
+#[test]
+fn an_explicit_restart_goes_ahead_during_the_tip_round_hold() {
+    let (update, _, restart, clock) = tip_release(TIP_FILE);
+    let activity = || Some(tip_round(&clock));
+    clock.advance(5.0);
+    update.after_heartbeat(
+        Some(OLD),
+        Busy {
+            tip_round: Some(&activity),
+            ..IDLE
+        },
+    );
+    assert!(restart.started().is_empty());
+
+    let executable = update.store.path(&commit(NEW));
+    update.restart_now(&executable, &|| false);
+    assert_eq!(restart.started(), [executable]);
 }

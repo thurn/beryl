@@ -37,7 +37,9 @@
 //! changed the tip code (the `tip` module, see [`crate::update::scope::affects_tip`]) is asked to
 //! stop and ended after [`Processes::stop_wait`] if it does not, so a fix to a stuck tip round
 //! takes effect on the restart instead of waiting on the old build; the tip loop then starts a
-//! fresh round under the new build. A `check` or `test` started under the old build only reports
+//! fresh round under the new build. The automatic restart window may give an active round
+//! time to finish before this fallback runs (see `main/selfupdate.rs`). A `check` or `test`
+//! started under the old build only reports
 //! on a commit, its commands would be ended and started again, and the landing gate runs the
 //! checks again under the new build anyway; so it finishes under the build that started it.
 //!

@@ -74,14 +74,16 @@ impl SelfUpdate {
 /// [`super::Decision::Go`]). On 2026-11-19 restarts read "after waiting 185 s", well past the
 /// 30 s cap, though the window had held them for no time at all: the release had been building.
 /// The build's time is now named apart.
-pub(super) fn waited_for(waited: f64, held: f64) -> String {
+pub(super) fn waited_for(waited: f64, held: f64, waited_for_tip: bool) -> String {
     let building = waited - held;
     let ready = if building >= 1.0 {
         format!(", ready {building:.0} s after the release appeared")
     } else {
         String::new()
     };
-    let waiting = if held > 0.0 {
+    let waiting = if held > 0.0 && waited_for_tip {
+        format!(", after waiting {held:.0} s for tip verification and the ordinary restart window")
+    } else if held > 0.0 {
         format!(", after waiting {held:.0} s for landings, newer releases and the main checkout")
     } else {
         String::new()

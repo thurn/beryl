@@ -13,7 +13,7 @@ use ignite_core::time::Timestamp;
 use ignite_core::traits::Result;
 
 use super::loops::Parts;
-use super::selfupdate::Busy;
+use super::selfupdate::{Busy, SelfUpdate};
 use crate::server::Server;
 use crate::tip::TipRoundVerb;
 
@@ -214,7 +214,7 @@ impl Parts {
                     {
                         eprintln!("ignite: the release branch was not checked: {error}");
                     }
-                    update.after_heartbeat(hub_version.borrow().as_deref(), busy(server.steps()));
+                    restart_if_ready(&update, hub_version.borrow().as_deref(), &server);
                     sent
                 });
                 // Between rounds, transcript lines go out as soon as they are queued, so someone
@@ -270,16 +270,24 @@ fn flush_transcripts(
         })
 }
 
-/// What runs that a restart waits for: a verb in a part that may not be cut short, and any
-/// landing, whether it runs on the daemon's threads or in a verb process of its own.
-fn busy(steps: &crate::steps::Steps) -> Busy {
+/// Checks for an automatic restart, with the work running on this daemon.
+fn restart_if_ready(update: &SelfUpdate, hub_version: Option<&str>, server: &Server) {
+    let steps = server.steps();
     let landing = steps.live().iter().any(
         |activity| matches!(activity.kind(), crate::steps::Kind::Verb(verb) if verb == "land"),
     );
-    Busy {
-        critical: steps.critical_now(),
-        landing,
-    }
+    let tip_round = || {
+        let round = TipRoundVerb::activity(server)?;
+        (!steps.by_handle(&round.handle)?.cancelled()).then_some(round)
+    };
+    update.after_heartbeat(
+        hub_version,
+        Busy {
+            critical: steps.critical_now(),
+            landing,
+            tip_round: Some(&tip_round),
+        },
+    );
 }
 
 /// The families the main checkout's `ignite.toml` lists for this machine now, empty for every

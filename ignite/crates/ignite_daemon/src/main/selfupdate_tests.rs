@@ -22,14 +22,16 @@ const WINDOW: ignite_core::config::SelfUpdateConfig = ignite_core::config::SelfU
 };
 
 /// Nothing runs that a restart waits for.
-const IDLE: Busy = Busy {
+const IDLE: Busy<'static> = Busy {
     critical: false,
     landing: false,
+    tip_round: None,
 };
 /// A landing is pushing.
-const PUSHING: Busy = Busy {
+const PUSHING: Busy<'static> = Busy {
     critical: true,
     landing: true,
+    tip_round: None,
 };
 
 fn commit(hex: &str) -> Commit {
@@ -123,6 +125,7 @@ fn daemon(master: &str) -> (SelfUpdate, Arc<FakeGit>, FakeRestart) {
         builder: Arc::new(FakeBuilder { out: dir.clone() }),
         store: ExecutableStore::new(dir.join("bin")),
         master: "master".to_owned(),
+        promotion_branch: "master".to_owned(),
         checks: "manifests".to_owned(),
         restart: Box::new(restart.clone()),
         ready: Mutex::new(None),

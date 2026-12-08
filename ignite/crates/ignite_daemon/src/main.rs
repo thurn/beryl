@@ -273,6 +273,7 @@ fn self_update(
         }),
         store: options.home.store(),
         master: base.config.repository.release_branch().to_owned(),
+        promotion_branch: base.config.repository.master.clone(),
         checks: crate::update::scope::checks_dir(&base.config),
         restart: Box::new(ExecRestart),
         ready: Mutex::new(None),

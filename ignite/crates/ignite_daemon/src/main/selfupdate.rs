@@ -46,6 +46,8 @@
 //! that lands while a build runs is built as soon as that build ends, and a ready release is
 //! replaced by the newer one. Each restart records its reason in `starts.jsonl`: the release and
 //! the daemon files it changed.
+//! If the release would stop the live round checking the hub's selected candidate before
+//! promotion, the restart waits for that round for up to five more minutes.
 //!
 //! A restart into a release also waits, up to the same cap, until the main checkout holds the
 //! release: the daemon fast-forwards the checkout itself first, so that the new daemon reads the
@@ -96,11 +98,12 @@ use std::thread::{self, JoinHandle};
 use ignite_core::ids::{Commit, MachineId};
 use ignite_core::protocol::hub::JusticiarReport;
 use ignite_core::time::Timestamp;
+use ignite_core::tipround::TipActivity;
 use ignite_core::traits::{Clock, Error, Git, Hub, Result};
 
 use crate::main::restart_window::{Decision, Held, RestartWindow};
 use crate::server::{DRAIN_WAIT, Drain};
-use crate::update::scope::{Source, affects_landing, daemon_changes, summary};
+use crate::update::scope::{Source, affects_landing, affects_tip, daemon_changes, summary};
 use crate::update::selftest::Selftest;
 use crate::update::{
     Builder, ExecutableStore, Plan, Restart, SOURCE, UpdateCheck, Updater, record_adopted_from,
@@ -119,8 +122,8 @@ const ROUND_S: f64 = 10.0;
 pub const HUB_KICK_GAP_S: f64 = 300.0;
 
 /// What runs on the machine when a restart is due, as the sender loop sees it each round.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Busy {
+#[derive(Clone, Copy, Default)]
+pub struct Busy<'a> {
     /// A verb is in a part that may not be cut short, such as a landing's push. The restart
     /// waits for it however long it takes.
     pub critical: bool,
@@ -129,6 +132,8 @@ pub struct Busy {
     /// a landing that has not begun its push and runs it again under the new build. Any other
     /// restart leaves the landing running under its own build and does not wait.
     pub landing: bool,
+    /// The live tip round, sampled only if the automatic restart would otherwise go ahead.
+    pub tip_round: Option<&'a dyn Fn() -> Option<TipActivity>>,
 }
 
 /// The hub's login service on this machine, which runs `bin/current hub`.
@@ -174,6 +179,8 @@ pub struct SelfUpdate {
     pub store: ExecutableStore,
     /// The branch releases come from: the repository's release branch, `master` by default.
     pub master: String,
+    /// The branch tip verification promotes, which can differ from the release branch.
+    pub promotion_branch: String,
     /// The check manifests' directory (`repository.checks`), whose files are not the daemon's
     /// code even where they lie under Ignite's source.
     pub checks: String,
@@ -532,8 +539,8 @@ impl SelfUpdate {
     /// on without a restart. `busy` says what runs: the restart waits for a part that may not be
     /// cut short (a push), and for the quiet window of [`RestartWindow`] up to its cap. A running
     /// landing holds it, up to the longer landing cap, only when the release changes the landing
-    /// code.
-    pub fn after_heartbeat(&self, hub_version: Option<&str>, busy: Busy) {
+    /// code. A release that changes tip code gives a live, pre-promotion round a bounded hold.
+    pub fn after_heartbeat(&self, hub_version: Option<&str>, busy: Busy<'_>) {
         let Some(own) = self.version() else {
             return;
         };
@@ -607,6 +614,13 @@ impl SelfUpdate {
         let Some((waited, held)) = self.hold(landing, target.as_ref()) else {
             return;
         };
+        if changes
+            .as_ref()
+            .is_none_or(|changes| changes.iter().any(|path| affects_tip(at, path)))
+            && self.wait_for_tip_round(busy.tip_round)
+        {
+            return;
+        }
         let mut reason = match (&target, &changes) {
             (Some(target), Some(changes)) => format!(
                 "release {target} changes the daemon's code: {}",
@@ -617,7 +631,8 @@ impl SelfUpdate {
             }
             (None, _) => format!("an executable outside the store, {}", executable.display()),
         };
-        reason.push_str(&waited_for(waited, held));
+        let waited_for_tip = self.window().tip_round_deadline().is_some();
+        reason.push_str(&waited_for(waited, held, waited_for_tip));
         self.restart_hub_first(reported.as_ref(), &executable);
         self.drain_and_restart(&executable, &reason);
         // Only a failed restart returns. Forget the build so the next heartbeat does not
@@ -758,6 +773,8 @@ mod deploy;
 mod hub;
 #[path = "selfupdate_prebuild.rs"]
 mod prebuild;
+#[path = "selfupdate_tip.rs"]
+mod tip;
 
 #[cfg(test)]
 #[path = "selfupdate_tests.rs"]

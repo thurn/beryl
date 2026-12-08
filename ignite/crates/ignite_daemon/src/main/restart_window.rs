@@ -11,13 +11,17 @@
 //! restart into a release that changed the landing code stopped the landings running there and
 //! ran them again from the start: one landing reported 12850 s spent in runs cut off this way,
 //! and another gated for six hours across two restarts. All three numbers come from the
-//! `[self_update]` section of `ignite.toml`. A push in progress holds the restart regardless
+//! `[self_update]` section of `ignite.toml`. Once this policy would restart, a release that
+//! changes tip code can give the active round up to five more minutes to finish its checks.
+//! A push in progress holds the restart regardless
 //! of the cap; [`super::selfupdate::SelfUpdate::after_heartbeat`] checks that before asking
 //! here.
 
 use ignite_core::config::SelfUpdateConfig;
-use ignite_core::ids::Commit;
+use ignite_core::ids::{Commit, Handle};
 use ignite_core::time::Timestamp;
+
+const TIP_ROUND_HOLD_SECONDS: f64 = 300.0;
 
 /// The releases a restart that is due waits with.
 #[derive(Clone, Debug, PartialEq)]
@@ -33,6 +37,9 @@ struct Pending {
     /// Whether a running landing held the restart when it was last asked about, which makes
     /// its cap `landing_cap_seconds`.
     landing: bool,
+    /// The round that was active when the restart first waited for tip verification, and its
+    /// deadline. New releases and new rounds do not extend it.
+    tip_round: Option<(Handle, Timestamp)>,
 }
 
 /// What holds a restart that is due, as [`RestartWindow::decide`] is told.
@@ -91,6 +98,7 @@ impl RestartWindow {
                     newest_at: now,
                     ready_at: None,
                     landing: false,
+                    tip_round: None,
                 });
             }
         }
@@ -159,6 +167,28 @@ impl RestartWindow {
         Decision::Wait
     }
 
+    /// Waits for the same eligible round until it finishes or its deadline arrives. Call only
+    /// when the ordinary window would let the restart go ahead.
+    pub fn hold_tip_round(&mut self, now: Timestamp, active: Handle) -> bool {
+        let Some(pending) = &mut self.pending else {
+            return false;
+        };
+        if let Some((round, deadline)) = &pending.tip_round {
+            return *round == active && now < *deadline;
+        }
+        eprintln!(
+            "ignite: a new release is ready; the restart waits up to {TIP_ROUND_HOLD_SECONDS:.0} s \
+             for tip round {active} to finish checking the selected candidate"
+        );
+        pending.tip_round = Some((active, now.plus_seconds(TIP_ROUND_HOLD_SECONDS)));
+        true
+    }
+
+    pub fn tip_round_deadline(&self) -> Option<Timestamp> {
+        let (_, deadline) = self.pending.as_ref()?.tip_round.as_ref()?;
+        Some(*deadline)
+    }
+
     /// When the pending restart goes ahead if no newer release appears and nothing holds it:
     /// the end of the quiet window, or the cap if that comes first. `None` with nothing
     /// pending.
@@ -170,10 +200,15 @@ impl RestartWindow {
     }
 
     /// The latest moment the pending restart can be held to, a push aside: the landing cap
-    /// while a landing holds it. `None` with nothing pending.
+    /// while a landing holds it, extended to the tip round's deadline if needed. `None`
+    /// with nothing pending.
     pub fn cap_at(&self) -> Option<Timestamp> {
         let pending = self.pending.as_ref()?;
-        Some(pending.first.plus_seconds(pending.cap(&self.config)))
+        let cap = pending.first.plus_seconds(pending.cap(&self.config));
+        Some(
+            self.tip_round_deadline()
+                .map_or(cap, |deadline| cap.max(deadline)),
+        )
     }
 }
 
