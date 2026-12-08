@@ -13,6 +13,9 @@ use crate::mana::ManaSet;
 use crate::trigger::{Subject, TriggerEvent};
 use crate::words::Words;
 
+const OBJECT_COST_KEYWORDS: Keywords = Keywords::CONVOKE.union(Keywords::DELVE);
+const SEPARATE_KEYWORD_LINES: Keywords = Keywords::DEVOID.union(Keywords::ASCEND);
+
 /// A card's rules text in Oracle's style: each face's text ([`render_face`]), a blank line
 /// between faces.
 pub fn render(def: &CardDef) -> String {
@@ -75,8 +78,7 @@ fn render_face_with(def: &CardDef, face: FaceIx, words: &Words, costs: Option<Ca
     let mut ctx = Ctx::of_face(face, name);
     ctx.words = *words;
     ctx.meld = def.shape.meld_pair();
-    let object_keywords = Keywords::CONVOKE.union(Keywords::DELVE);
-    let combined = face.keywords.contains(object_keywords);
+    let combined = face.keywords.contains(OBJECT_COST_KEYWORDS);
     // Oracle places haste after the cast trigger on creatures whose other keyword is devoid.
     let trailing_haste = face.keywords == Keywords::DEVOID.union(Keywords::HASTE)
         && face.abilities.iter().any(|ability| {
@@ -154,24 +156,7 @@ fn render_face_with(def: &CardDef, face: FaceIx, words: &Words, costs: Option<Ca
         }
         previous = Some(ability);
     }
-    for &option in face.casting {
-        if let Some(line) = casting_line(&mut ctx, face.types, option, false) {
-            lines.push(line);
-        }
-    }
-    if combined || trailing_haste {
-        push_keywords(
-            &mut lines,
-            ctx.words.landwalk(
-                face.keywords
-                    .minus(object_keywords)
-                    .minus(Keywords::DEVOID.union(Keywords::ASCEND)),
-            ),
-        );
-    }
-    if fuse {
-        lines.push("Fuse".to_owned());
-    }
+    append_closing_paragraphs(&mut ctx, face, &mut lines, combined || trailing_haste, fuse);
     lines.join("\n")
 }
 
@@ -237,16 +222,39 @@ fn opening_paragraphs(
     } else if !trailing_haste {
         push_keywords(
             &mut lines,
-            ctx.words.landwalk(
-                face.keywords
-                    .minus(Keywords::DEVOID.union(Keywords::ASCEND)),
-            ),
+            ctx.words
+                .landwalk(face.keywords.minus(SEPARATE_KEYWORD_LINES)),
         );
     }
     if face.keywords.contains(Keywords::ASCEND) {
         lines.push("Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)".to_owned());
     }
     lines
+}
+
+/// The rules text after the face's numbered abilities, in Oracle order.
+fn append_closing_paragraphs(
+    ctx: &mut Ctx,
+    face: &Face,
+    lines: &mut Vec<String>,
+    trailing_keywords: bool,
+    fuse: bool,
+) {
+    for &option in face.casting {
+        if let Some(line) = casting_line(ctx, face.types, option, false) {
+            lines.push(line);
+        }
+    }
+    if trailing_keywords {
+        let rest = face
+            .keywords
+            .minus(OBJECT_COST_KEYWORDS)
+            .minus(SEPARATE_KEYWORD_LINES);
+        push_keywords(lines, ctx.words.landwalk(rest));
+    }
+    if fuse {
+        lines.push("Fuse".to_owned());
+    }
 }
 
 fn push_keywords(lines: &mut Vec<String>, flags: Keywords) {
