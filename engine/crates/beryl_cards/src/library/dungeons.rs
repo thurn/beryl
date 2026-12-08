@@ -1,6 +1,6 @@
 //! A generic venture chooses the dungeon it enters (CR 701.49a).
 
-use beryl_engine::card::CounterKind;
+use beryl_engine::state::CounterKind;
 use beryl_engine::{DecisionKind, TurnStep, Zone};
 use beryl_scenario::{Action, P0, P1, Pick, Scenario};
 use beryl_scenario_types::{ME, Resolve, THEM, advance_to};
