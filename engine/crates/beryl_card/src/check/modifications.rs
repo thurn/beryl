@@ -22,6 +22,9 @@ impl Scope<'_> {
     }
 
     pub(super) const fn rule(self, rule: &RuleChange) -> Checked {
+        if !super::valid_rule(Some(rule)) {
+            return Err(Malformed::Rules);
+        }
         if let Governed::Counter(Objects::All {
             zone: Zone::Stack,
             filter,

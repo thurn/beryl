@@ -307,21 +307,21 @@ impl Ctx {
             Objects::All { zone, filter } => {
                 let kind = Kind::of_zone(zone);
                 let noun = self.noun(filter, kind).plural(kind);
-                // "Cards in all graveyards": a zone each player has one of, with no player
-                // named by the filter.
-                match zone {
-                    Zone::Library | Zone::Hand | Zone::Graveyard if !mentions_owner(filter) => {
-                        format!("{noun} in all {}s", zone_name(zone))
-                    }
-                    Zone::Library
-                    | Zone::Hand
-                    | Zone::Battlefield
-                    | Zone::Graveyard
-                    | Zone::Exile
-                    | Zone::Stack
-                    | Zone::Nowhere
-                    | Zone::Merged => noun,
+                if matches!(zone, Zone::Library | Zone::Hand | Zone::Graveyard)
+                    && !mentions_owner(filter)
+                {
+                    format!("{noun} in all {}s", zone_name(zone))
+                } else {
+                    noun
                 }
+            }
+            Objects::InZoneOf {
+                zone: Zone::Battlefield,
+                players,
+                filter,
+            } => {
+                let noun = self.noun(filter, Kind::Permanent).plural(Kind::Permanent);
+                format!("{noun} {}", self.controls(*players, true))
             }
             Objects::InZoneOf {
                 zone,

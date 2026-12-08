@@ -37,12 +37,22 @@ fn number_rider(rider: &'static RuleChange, rules: &mut RuleChanges) -> Result<(
     Ok(())
 }
 
-/// Numbers the rule change `ability` names, if it names one, and gives
-/// [`Replaces::PLAYER_RULE_CHANGE`] if it is a static ability's for players.
+/// Numbers the rule changes `ability` names and gives [`Replaces::PLAYER_RULE_CHANGE`]
+/// if it is a static ability's rule for players.
 pub(super) fn named_by(ability: &Ability, rules: &mut RuleChanges) -> Result<Replaces, Unchecked> {
-    let Some(rule) = ability.rule() else {
-        return Ok(Replaces::NONE);
-    };
+    let mut replaces = Replaces::NONE;
+    ability.try_for_each_rule(|rule| {
+        replaces |= number_for(ability, rule, rules)?;
+        Ok(())
+    })?;
+    Ok(replaces)
+}
+
+fn number_for(
+    ability: &Ability,
+    rule: &'static RuleChange,
+    rules: &mut RuleChanges,
+) -> Result<Replaces, Unchecked> {
     let first = rules.id(rule).is_none();
     let id = rules.number(rule)?;
     let kind = RuleKind::of(rule)?;

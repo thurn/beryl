@@ -6,6 +6,12 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **Veil of Summer could not express both of its temporary game rules.**
+  The card table gave each ability only one rule number. It now numbers
+  each rule the ability can start. Veil's scenarios check that opposing
+  counterspells and opposing blue or black targeting are restricted after
+  it resolves.
+
 - **An optional sacrifice asked for an answer even when no permanent could be
   sacrificed.** The interpreter now checks the same candidates it would offer
   for the sacrifice before it asks. Grist's scenario verifies that the ability

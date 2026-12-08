@@ -324,21 +324,45 @@ impl Effect {
     /// Whether `test` holds of this instruction or of one inside it, whichever of them a
     /// resolution comes to.
     pub fn any(&self, test: &impl Fn(&Effect) -> bool) -> bool {
+        self.any_instruction(&mut |instruction| test(instruction))
+    }
+
+    pub(crate) fn try_for_each_started_rule<E>(
+        &self,
+        mut visit: impl FnMut(&'static RuleChange) -> Result<(), E>,
+    ) -> Result<(), E> {
+        let mut result = Ok(());
+        self.any_instruction(&mut |instruction| {
+            if let Some(rule) = instruction.started_rule() {
+                result = visit(rule);
+            }
+            result.is_err()
+        });
+        result
+    }
+
+    fn any_instruction(&self, test: &mut impl FnMut(&Effect) -> bool) -> bool {
         if test(self) {
             return true;
         }
         match self.branches() {
-            Branches::Sequence(effects) => effects.iter().any(|effect| effect.any(test)),
+            Branches::Sequence(effects) => {
+                effects.iter().any(|effect| effect.any_instruction(test))
+            }
             Branches::If {
                 then, otherwise, ..
-            } => then.any(test) || otherwise.is_some_and(|otherwise| otherwise.any(test)),
+            } => {
+                then.any_instruction(test)
+                    || otherwise.is_some_and(|otherwise| otherwise.any_instruction(test))
+            }
             Branches::May(effect)
             | Branches::Unless(effect, _)
             | Branches::ForEachPlayer(effect)
             | Branches::ForEachObject(effect)
-            | Branches::WhenFound(effect) => effect.any(test),
+            | Branches::WhenFound(effect) => effect.any_instruction(test),
             Branches::Repeat { body, action, .. } => {
-                body.any(test) || action.is_some_and(|action| action.any(test))
+                body.any_instruction(test)
+                    || action.is_some_and(|action| action.any_instruction(test))
             }
             Branches::Single => false,
         }
@@ -357,8 +381,8 @@ impl Effect {
         }
     }
 
-    /// The rule change this starts as it resolves ([`Effect::ChangeRule`]), whichever of its
-    /// instructions does: what its ability names to the game ([`crate::Ability::rule`]).
+    /// The first rule change this starts as it resolves ([`Effect::ChangeRule`]).
+    /// The ability caches it in [`crate::Ability::rule`].
     pub const fn starts(&self) -> Option<&'static RuleChange> {
         match self.branches() {
             Branches::Sequence(effects) => {

@@ -442,7 +442,7 @@ impl Ctx {
     }
 
     /// "You control", "an opponent controls", and with `does` false, "you don't control".
-    fn controls(&mut self, players: Players, does: bool) -> String {
+    pub(super) fn controls(&mut self, players: Players, does: bool) -> String {
         let (who, third) = match players {
             Players::You => ("you".to_owned(), false),
             Players::EachOpponent => ("an opponent".to_owned(), true),

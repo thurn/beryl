@@ -31,11 +31,9 @@ mod modifications;
 mod movement;
 mod rooms;
 mod trigger;
-mod whole;
 pub use malformed::Malformed;
 use movement::{Moved, moved_by};
 use rooms::check_rooms;
-use whole::whole;
 
 type Checked = Result<(), Malformed>;
 
@@ -298,13 +296,10 @@ impl Scope<'_> {
             None => Ok(()),
         };
         let body = match self.ability.body() {
-            Behavior::Data(effect) => {
-                let instructions = match self.effect(effect) {
-                    Ok(_) => Ok(()),
-                    Err(malformed) => Err(malformed),
-                };
-                both(instructions, whole(effect))
-            }
+            Behavior::Data(effect) => match self.effect(effect) {
+                Ok(_) => Ok(()),
+                Err(malformed) => Err(malformed),
+            },
             Behavior::Custom(_) => Ok(()),
         };
         let copy = match self.ability.replacement() {

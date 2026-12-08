@@ -1,11 +1,34 @@
 //! Inspection queries on an [`Ability`]'s body: what resolving it may do or read.
 
 use super::{Ability, Behavior};
+use crate::RuleChange;
 use crate::effect::{Drawers, Effect, Objects};
 use crate::index::SpecIx;
 use crate::target::{Takes, TargetKind};
 
 impl Ability {
+    /// Visits the rule change named by this ability and any additional changes its
+    /// instructions start, in order.
+    pub fn try_for_each_rule<E>(
+        &self,
+        mut visit: impl FnMut(&'static RuleChange) -> Result<(), E>,
+    ) -> Result<(), E> {
+        let Some(first) = self.rule() else {
+            return Ok(());
+        };
+        visit(first)?;
+        if let Behavior::Data(effect) = self.body() {
+            effect.try_for_each_started_rule(|rule| {
+                if core::ptr::eq(rule, first) {
+                    Ok(())
+                } else {
+                    visit(rule)
+                }
+            })?;
+        }
+        Ok(())
+    }
+
     /// Whether resolving this may ask a player to choose: what its effect data says
     /// ([`Effect::asks`]), or for a Rust body, which nothing can read, what its registration
     /// says ([`super::Says::asks`]).

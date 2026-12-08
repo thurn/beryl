@@ -31,6 +31,7 @@ from .card_facts import (
     Cards,
     ESCAPE,
     FACE_DOWN,
+    FREE,
     KEEP_BY_TYPE,
     Unsupported,
     SYMBOLS,
@@ -221,6 +222,8 @@ def casting_option(cards: Cards, card: str, costs: int, face: int = 0) -> str:
     its keyword, which is an alternative cost's name and an optional cost's type there.
     Multiple distinct kickers are named `Kicker1`, `Kicker2`, or `Kicker1,Kicker2` in face
     order."""
+    if costs == FREE:
+        return "WithoutManaCost"
     if costs == ESCAPE:
         return "Escape"
     all_options = cards.casting(card, face)

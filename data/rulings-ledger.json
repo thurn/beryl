@@ -262,6 +262,44 @@
       ]
     }
   ],
+  "Aluren": [
+    {
+      "published_at": "2004-10-04",
+      "hash": "cd9ad32f1ec8",
+      "scenario": [
+        "A creature cast for free with Aluren keeps its mana value"
+      ]
+    },
+    {
+      "published_at": "2004-10-04",
+      "hash": "2c7adf9a8d18",
+      "scenario": [
+        "Only Aluren's free cost permits casting the creature during upkeep"
+      ]
+    },
+    {
+      "published_at": "2004-10-04",
+      "hash": "ade89b237b23",
+      "scenario": [
+        "Only Aluren's free cost permits casting the creature during upkeep",
+        "Aluren leaves ordinary paid casting available"
+      ]
+    },
+    {
+      "published_at": "2004-10-04",
+      "hash": "9fec2e58724b",
+      "scenario": [
+        "Aluren leaves a reduced four-mana creature and a sorcery in hand"
+      ]
+    },
+    {
+      "published_at": "2008-08-01",
+      "hash": "2b1d1cc82776",
+      "scenario": [
+        "Aluren casts an X creature with X equal to zero"
+      ]
+    }
+  ],
   "Ancient Tomb": [],
   "Animate Dead": [
     {
@@ -1041,6 +1079,20 @@
       "published_at": "2021-03-19",
       "hash": "4b2c9a3ead35",
       "covered": "CastingOption::Flashback"
+    }
+  ],
+  "Carpet of Flowers": [
+    {
+      "published_at": "2004-10-04",
+      "hash": "ac193945ed90",
+      "scenario": [
+        "Carpet of Flowers uses the stack and adds one color only once per turn"
+      ]
+    },
+    {
+      "published_at": "2004-10-04",
+      "hash": "0b3e7448f931",
+      "untestable": "Choosing different opponents requires at least three players. Scenarios support two seats."
     }
   ],
   "Case of the Crimson Pulse": [
@@ -8087,6 +8139,29 @@
       "published_at": "2016-06-08",
       "hash": "25d85e1e5b9f",
       "untestable": "A scenario cannot observe an intermediate reveal during the single search and shuffle action."
+    }
+  ],
+  "Veil of Summer": [
+    {
+      "published_at": "2019-07-12",
+      "hash": "47907103af55",
+      "scenario": [
+        "Veil of Summer saves a spell and Mana Drain still adds mana"
+      ]
+    },
+    {
+      "published_at": "2019-07-12",
+      "hash": "24b558eb1f9d",
+      "scenario": [
+        "Veil of Summer draws only one card after two blue spells"
+      ]
+    },
+    {
+      "published_at": "2019-07-12",
+      "hash": "832d55ab45ba",
+      "scenario": [
+        "Veil of Summer can be countered before it resolves"
+      ]
     }
   ],
   "Venerated Loxodon": [

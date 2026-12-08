@@ -572,8 +572,8 @@ pub enum Effect {
     /// "[Rule change] [duration]": a continuous effect from a resolving spell or ability that
     /// changes a rule of the game for the players it names
     /// ([CR 613.11](https://yawgatog.com/resources/magic-rules/#R61311)): "Some continuous
-    /// effects affect game rules rather than objects." An ability starts at most one
-    /// ([`crate::Malformed::Rules`]), which is its [`crate::Ability::rule`].
+    /// effects affect game rules rather than objects." Each change is numbered when the game
+    /// loads the ability ([`crate::Ability::try_for_each_rule`]).
     ChangeRule {
         rule: &'static RuleChange,
         duration: Duration,

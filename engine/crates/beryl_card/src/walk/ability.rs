@@ -158,78 +158,10 @@ impl Ability {
                 | Rewrite::PreventAll => {}
             }
         }
-        if let Some(rule) = self.rule() {
-            rule.players.walk(visit);
-            match &rule.what {
-                Governed::SpellCosts { spells, change } => {
-                    spells.walk(visit);
-                    if let crate::SpellCost::LessBy(amount) | crate::SpellCost::MoreBy(amount) =
-                        change
-                    {
-                        amount.walk(visit);
-                    }
-                }
-                Governed::CastSpells(filter)
-                | Governed::CastFromZone { spells: filter, .. }
-                | Governed::EnterFromZone {
-                    objects: filter, ..
-                }
-                | Governed::SpellCap { spells: filter, .. }
-                | Governed::SpendAsAnyColor(filter)
-                | Governed::AlternativeCost { spells: filter, .. } => {
-                    filter.walk(visit);
-                }
-                Governed::ActivateLoyaltyAbilities(objects)
-                | Governed::Block(objects)
-                | Governed::UntapInUntapStep(objects)
-                | Governed::BlockAnyNumber(objects)
-                | Governed::Counter(objects)
-                | Governed::MustBlock(objects)
-                | Governed::MustBeBlocked(objects)
-                | Governed::BlockedByAtLeast {
-                    attackers: objects, ..
-                }
-                | Governed::MustAttack(objects)
-                | Governed::Alone {
-                    creatures: objects, ..
-                } => {
-                    objects.walk(visit);
-                }
-                Governed::BlocksOnly {
-                    blockers,
-                    attackers,
-                } => {
-                    blockers.walk(visit);
-                    attackers.walk(visit);
-                }
-                Governed::Attack {
-                    attackers,
-                    unless_defender_controls,
-                } => {
-                    attackers.walk(visit);
-                    if let Some(filter) = unless_defender_controls {
-                        filter.walk(visit);
-                    }
-                }
-                Governed::ActivateAbilities {
-                    sources: AbilitySources::Matching(filter),
-                    ..
-                } => filter.walk(visit),
-                Governed::ActivateAbilities {
-                    sources: AbilitySources::Named(_),
-                    ..
-                }
-                | Governed::CastNamed(_)
-                | Governed::Player(_)
-                | Governed::PreventDamage
-                | Governed::TakeStep(_)
-                | Governed::Goaded
-                | Governed::CombatLimit { .. }
-                | Governed::AttackCost(_)
-                | Governed::ExtraLandPlays(_)
-                | Governed::PlayLandsFrom(_) => {}
-            }
-        }
+        let Ok(()) = self.try_for_each_rule(|rule| {
+            rule.walk(visit);
+            Ok::<(), core::convert::Infallible>(())
+        });
         if let Some(filter) = &self.only_if_you_control() {
             filter.walk(visit);
         }
@@ -296,6 +228,80 @@ impl Modification {
             if let Some(toughness) = toughness {
                 toughness.walk(visit);
             }
+        }
+    }
+}
+
+impl crate::RuleChange {
+    fn walk(&self, visit: Visit) {
+        self.players.walk(visit);
+        match &self.what {
+            Governed::SpellCosts { spells, change } => {
+                spells.walk(visit);
+                if let crate::SpellCost::LessBy(amount) | crate::SpellCost::MoreBy(amount) = change
+                {
+                    amount.walk(visit);
+                }
+            }
+            Governed::CastSpells(filter)
+            | Governed::CastFromZone { spells: filter, .. }
+            | Governed::EnterFromZone {
+                objects: filter, ..
+            }
+            | Governed::SpellCap { spells: filter, .. }
+            | Governed::SpendAsAnyColor(filter)
+            | Governed::AlternativeCost { spells: filter, .. } => {
+                filter.walk(visit);
+            }
+            Governed::ActivateLoyaltyAbilities(objects)
+            | Governed::Block(objects)
+            | Governed::UntapInUntapStep(objects)
+            | Governed::BlockAnyNumber(objects)
+            | Governed::Counter(objects)
+            | Governed::MustBlock(objects)
+            | Governed::MustBeBlocked(objects)
+            | Governed::BlockedByAtLeast {
+                attackers: objects, ..
+            }
+            | Governed::MustAttack(objects)
+            | Governed::Alone {
+                creatures: objects, ..
+            } => {
+                objects.walk(visit);
+            }
+            Governed::BlocksOnly {
+                blockers,
+                attackers,
+            } => {
+                blockers.walk(visit);
+                attackers.walk(visit);
+            }
+            Governed::Attack {
+                attackers,
+                unless_defender_controls,
+            } => {
+                attackers.walk(visit);
+                if let Some(filter) = unless_defender_controls {
+                    filter.walk(visit);
+                }
+            }
+            Governed::ActivateAbilities {
+                sources: AbilitySources::Matching(filter),
+                ..
+            } => filter.walk(visit),
+            Governed::ActivateAbilities {
+                sources: AbilitySources::Named(_),
+                ..
+            }
+            | Governed::CastNamed(_)
+            | Governed::Player(_)
+            | Governed::PreventDamage
+            | Governed::TakeStep(_)
+            | Governed::Goaded
+            | Governed::CombatLimit { .. }
+            | Governed::AttackCost(_)
+            | Governed::ExtraLandPlays(_)
+            | Governed::PlayLandsFrom(_) => {}
         }
     }
 }

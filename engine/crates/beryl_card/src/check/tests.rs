@@ -521,7 +521,7 @@ fn what_an_effect_as_a_whole_cannot_mean_is_refused() {
     assert_eq!(checked(EACH_CASTS), Ok(()));
     assert_eq!(checked(MULTIPLE_PLAYERS), Err(Malformed::CastPlayer));
     assert_eq!(checked(ONE_RULE), Ok(()));
-    assert_eq!(checked(TWO_RULES), Err(Malformed::Rules));
+    assert_eq!(checked(TWO_RULES), Ok(()));
 }
 
 /// What an object was is asked only where the interpreter keeps it (CR 608.2h): a moved

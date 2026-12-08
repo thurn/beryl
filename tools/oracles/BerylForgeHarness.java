@@ -809,6 +809,7 @@ public final class BerylForgeHarness {
             boolean escape = "Escape".equals(cost);
             Card card = escape || step.has("from_graveyard") ? find(player, name, ZoneType.Graveyard)
                     : find(player, name, true, ZoneType.Hand, ZoneType.Graveyard, ZoneType.Exile, ZoneType.Library);
+            boolean withoutManaCost = "WithoutManaCost".equals(cost);
             SpellAbility chosen = null;
             SpellAbility plain = null;
             for (SpellAbility sa : card.getAllPossibleAbilities(player, true)) {
@@ -836,6 +837,12 @@ public final class BerylForgeHarness {
                     chosen = sa; // The permission to cast the opponent's card without its mana cost.
                     break;
                 }
+                if (withoutManaCost && alternative && sa.canPlay()
+                        && sa.getPayCosts().getTotalMana().isZero()
+                        && sa.getPayCosts().getCostParts().stream().allMatch(part -> part instanceof forge.game.cost.CostPartMana)) {
+                    chosen = sa;
+                    break;
+                }
                 boolean conditional = "ConditionalAlternative".equals(cost);
                 if (alternative && cost != null && (conditional
                         ? sa.canPlay()
@@ -844,13 +851,13 @@ public final class BerylForgeHarness {
                     chosen = sa;
                 }
             }
-            if (chosen == null && !escape && !"ConditionalAlternative".equals(cost) && !"Morph".equals(cost) && !"Fuse".equals(cost) && !"Prototype".equals(cost)) {
+            if (chosen == null && !escape && !withoutManaCost && !"ConditionalAlternative".equals(cost) && !"Morph".equals(cost) && !"Fuse".equals(cost) && !"Prototype".equals(cost)) {
                 chosen = plain; // with an optional cost, chosen on the spell itself below
             }
             if (chosen == null) {
                 throw new StepFailed("Forge offers no castable spell for " + name + (cost == null ? "" : " with " + cost));
             }
-            if (cost != null && !"ConditionalAlternative".equals(cost) && spellMode(chosen) == null && chosen.getAlternativeCost() == null) {
+            if (cost != null && !withoutManaCost && !"ConditionalAlternative".equals(cost) && spellMode(chosen) == null && chosen.getAlternativeCost() == null) {
                 List<OptionalCostValue> picked = optionalCosts(chosen, cost);
                 if (picked.isEmpty()) {
                     keywordCost = cost; // a keyword cost, chosen as Forge casts

@@ -102,6 +102,14 @@ impl Ctx {
                 "at the beginning of {}",
                 self.whose_step(trigger, step_name(step))
             ),
+            TriggerEvent::MainPhase
+                if trigger.whose == Players::You
+                    && !trigger.delayed
+                    && !trigger.next_turn
+                    && !trigger.exact_turn =>
+            {
+                "at the beginning of each of your main phases".to_owned()
+            }
             TriggerEvent::MainPhase => format!(
                 "at the beginning of {}",
                 self.whose_step(trigger, "main phase")

@@ -329,6 +329,7 @@ impl Ctx {
                     .or_else(|| self.chosen_return_to_hand(effect, next))
                     .or_else(|| self.chosen_at_random(effect, next))
                     .or_else(|| self.revealed_hand_discard_all(effect, next))
+                    .or_else(|| self.grant_hexproof_together(effect, next))
             }) {
                 effects.next();
                 let then = previous.is_some_and(|before| joined_by_then(before, effect));

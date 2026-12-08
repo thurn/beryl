@@ -16,6 +16,7 @@ from . import xmage_classes
 from .cards import listed
 from .card_facts import (
     FACE_DOWN,
+    FREE,
     Cards,
     Json,
     Unsupported,
@@ -748,9 +749,14 @@ def cast_choices(
     if face == FACE_DOWN:
         return []
     questions = cast_answers(cards, card, face)
-    if costs >> len(questions):
+    free = bool(costs & FREE)
+    costs &= ~FREE
+    if costs >> len(questions) or free and any(
+        costs & (1 << bit) and option["alternative"]
+        for bit, option in enumerate(cards.casting(card, face))
+    ):
         raise Unsupported(f"casting option {costs:#b} of {card}")
-    alternative = None
+    alternative = "Cast without paying its mana cost" if free else None
     for bit, (paid, unpaid) in enumerate(questions):
         answer = paid if costs >> bit & 1 else unpaid
         if unpaid == "Cast with no":

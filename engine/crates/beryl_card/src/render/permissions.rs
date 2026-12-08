@@ -5,7 +5,10 @@
 use super::Ctx;
 use super::filters::Kind;
 use crate::CounterKind;
-use crate::continuous::{Added, Duration, Governed, ManaChange, RuleChange, Tapped};
+use crate::characteristics::Keywords;
+use crate::continuous::{
+    Added, Duration, Governed, ManaChange, Modification, RuleChange, Tapped, When,
+};
 use crate::effect::{Amount, CastFace, CastTerms, Effect, Objects, Players};
 use crate::filter::Filter;
 use crate::ids::Zone;
@@ -53,6 +56,50 @@ impl Ctx {
             ]);
         }
         None
+    }
+
+    /// A player and their permanents gain the same color-specific hexproof until end of turn.
+    pub(super) fn grant_hexproof_together(
+        &mut self,
+        first: &Effect,
+        second: &Effect,
+    ) -> Option<String> {
+        let Effect::ChangeRule {
+            rule:
+                RuleChange {
+                    players: Players::You,
+                    what: Governed::Player(rules),
+                    when: When::AsUsual,
+                },
+            duration: Duration::EndOfTurn,
+        } = *first
+        else {
+            return None;
+        };
+        let Effect::Modify {
+            objects:
+                objects @ Objects::All {
+                    zone: Zone::Battlefield,
+                    filter: Filter::Whose(Players::You),
+                },
+            modifications: [Modification::AddKeywords(keywords)],
+            duration: Duration::EndOfTurn,
+        } = *second
+        else {
+            return None;
+        };
+        let colors = rules.hexproof_colors();
+        if colors.is_empty()
+            || *rules != crate::PlayerRules::hexproof_from(colors)
+            || *keywords != Keywords::hexproof_from(colors)
+        {
+            return None;
+        }
+        let permanents = self.counted_objects(objects);
+        let hexproof = super::words::hexproof_from(colors);
+        Some(format!(
+            "you and {permanents} gain {hexproof} until end of turn"
+        ))
     }
 
     /// A rule change from a resolving spell or ability, with how long it lasts: "until end of

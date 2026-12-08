@@ -112,8 +112,8 @@ pub enum Malformed {
     Cost,
     /// [`Effect::Fateseal`] of a number of cards other than one, which is all the engine fateseals.
     Fateseal,
-    /// More than one [`Effect::ChangeRule`] in an ability, which names one rule change to
-    /// the game ([`Ability::rule`]): the others would have no number.
+    /// A prohibition on casting from a zone or entering from one lacks a valid source zone
+    /// or uses permissive timing.
     Rules,
     /// What an object was, asked after an instruction of the same effect moved it, where the
     /// interpreter keeps no such answer
@@ -229,7 +229,7 @@ impl Malformed {
                 "`Effect::Fateseal` takes only `Amount::Fixed(1)`: escalate any other count in `data/card-escalations.json`"
             }
             Malformed::Rules => {
-                "an ability's effect starts more than one `Effect::ChangeRule`: give each rule change an ability of its own, or escalate the card in `data/card-escalations.json`"
+                "a prohibition on casting or entering from a zone needs valid source zones and `When::Never`"
             }
             Malformed::LastKnown => {
                 "a condition or amount reads an object that an earlier instruction of the same effect moved: read it before the move, or read it of a target or `Objects::Those`, whose controller and numbers are kept"

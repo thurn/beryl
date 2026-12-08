@@ -38,7 +38,8 @@ _SPELL_TARGET_KINDS = ("Spell", "SpellOrPermanent", "SpellOrTriggeredAbility")
 # tell two abilities of one cost apart, but not past a sentence's end (XMage's reminders).
 EFFECT_WORDS = 3
 
-# The bit of a Cast's `costs` for escape granted in a graveyard: `Castings::ESCAPE`.
+# Bits in a Cast's `costs` for a rule that waives its mana cost or grants escape.
+FREE = 1 << 6
 ESCAPE = 1 << 7
 
 # The scenario wire value of Beryl's FaceIx::DOWN.

@@ -11,9 +11,7 @@ use beryl_card::{
 };
 
 use super::body::body_capabilities;
-use super::facts::{
-    facts_read_by, facts_read_by_condition, facts_read_by_rule, is_counter_payment,
-};
+use super::facts::{facts_read_by, facts_read_by_condition, is_counter_payment};
 use super::{Capabilities, Capability, granted_trigger};
 use crate::rule_changes::RuleKind;
 use crate::static_ability::Inputs;
@@ -206,22 +204,11 @@ impl Capability {
             {
                 found |= Capability::SelfCostReduction.bit();
             }
-            if a.rule().is_some_and(|rule| {
-                matches!(rule.what, beryl_card::Governed::AlternativeCost { .. })
-            }) {
-                found |= Capability::AlternativeCostRule.bit();
-            }
             if a.rule()
                 .is_some_and(|rule| RuleKind::of(rule).is_ok_and(RuleKind::is_combat))
             {
                 found |= Capability::CombatRequirements.bit();
             }
-            if a.rule()
-                .is_some_and(|rule| RuleKind::of(rule) == Ok(RuleKind::CantActivateMana))
-            {
-                found |= Capability::ManaLocks.bit();
-            }
-            found |= a.rule().map_or(Capabilities::NONE, facts_read_by_rule);
             if matches!(
                 a.designation(),
                 Designation::LevelUp(_) | Designation::AtLevel(_) | Designation::Solved

@@ -8,7 +8,7 @@ from typing import cast
 import pytest
 
 from beryl_tools import card_store, forge, xmage_export, xmage_java
-from beryl_tools.card_facts import ESCAPE, FACE_DOWN, Json
+from beryl_tools.card_facts import ESCAPE, FACE_DOWN, FREE, Json
 
 
 @dataclass(frozen=True)
@@ -417,3 +417,19 @@ def test_warp_selects_the_spell_ability(warp: bool) -> None:
     command = name + (" with Warp" if warp else "")
     assert f'castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{command}");' in java.body
     assert not any("setCastCost(" in line for line in java.body)
+
+
+def test_rule_granted_free_cast_selects_an_alternative_cost() -> None:
+    name = "Grizzly Bears"
+    case = CastingCase(name, name, (name,), "Single", 0, (), name)
+    entry = scenario(case)
+    cast(list[Json], entry["actions"])[0]["costs"] = FREE
+
+    faces = xmage_java.Faces.load(card_store.STORE, [name])
+    java = xmage_export.export_one(entry, 1, faces, {name})
+    assert java.unsupported is None
+    assert 'setCastCost(playerA, "Cast without paying its mana cost");' in java.body
+
+    exported, skipped = forge.export([entry], card_store.STORE)
+    assert not skipped
+    assert cast(list[Json], exported[0]["steps"])[0]["cost"] == "WithoutManaCost"

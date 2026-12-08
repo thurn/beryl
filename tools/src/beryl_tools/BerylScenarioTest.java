@@ -474,17 +474,20 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
                 choice.setChoice(color, false);
                 return true;
             }
-            if (castCost != null && choice.isKeyChoice()
+            if ((castCost != null || getChoices().isEmpty()) && choice.isKeyChoice()
                     && (choice.getMessage().equals("You may choose an alternative cost")
                         || choice.getMessage().equals("Choose an alternative cost"))) {
+                String wanted = castCost == null ? NORMAL_COST : castCost;
                 for (Map.Entry<String, String> item : choice.getKeyChoices().entrySet()) {
-                    if (item.getValue().startsWith(castCost)) {
+                    if (item.getValue().startsWith(wanted)) {
                         castCost = null;
                         choice.setChoiceByKey(item.getKey(), false);
                         return true;
                     }
                 }
-                Assert.fail("Cast cost " + castCost + " is missing from " + choice.getKeyChoices().values());
+                if (castCost != null) {
+                    Assert.fail("Cast cost " + wanted + " is missing from " + choice.getKeyChoices().values());
+                }
             }
             return super.choose(outcome, choice, game);
         }

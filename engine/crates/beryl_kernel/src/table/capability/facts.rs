@@ -13,18 +13,11 @@ use super::{Capabilities, Capability};
 /// The facts an ability reads and the counter capabilities of any counters it places, whether
 /// they appear in its body, its modes, its replacement effect or its conditions.
 pub(super) fn facts_read_by(ability: &Ability) -> Capabilities {
-    let mut found = Capabilities::NONE;
+    let mut found = ability
+        .rule()
+        .map_or(Capabilities::NONE, facts_read_by_rule);
     if ability.cost_reduction().is_some() {
         found |= Capability::AbilityCostReduction.bit();
-    }
-    if let Some(rule) = ability.rule()
-        && let beryl_card::Governed::SpellCap { spells, .. } = rule.what
-    {
-        found |= if spells == beryl_card::Filter::Any {
-            Capability::SpellsCast.bit()
-        } else {
-            Capability::NoncreatureSpellsCast.bit()
-        };
     }
     if ability.is_once_each_turn() {
         found |= Capability::AbilityUsedThisTurn.bit();
@@ -129,6 +122,21 @@ fn facts_read_by_node(node: Node<'_>, works_on_stack: bool) -> Capabilities {
 /// player it applies to drew this turn.
 pub(super) fn facts_read_by_rule(rule: &RuleChange) -> Capabilities {
     let mut found = Capabilities::when(rule.limits_cast_mana_value(), Capability::DynamicCastLimit);
+    if let Governed::SpellCap { spells, .. } = rule.what {
+        found |= if spells == Filter::Any {
+            Capability::SpellsCast.bit()
+        } else {
+            Capability::NoncreatureSpellsCast.bit()
+        };
+    }
+    found |= Capabilities::when(
+        matches!(rule.what, Governed::AlternativeCost { .. }),
+        Capability::AlternativeCostRule,
+    ) | Capabilities::when(
+        crate::rule_changes::RuleKind::of(rule)
+            == Ok(crate::rule_changes::RuleKind::CantActivateMana),
+        Capability::ManaLocks,
+    );
     if let Governed::Player(changes) = rule.what {
         found |=
             Capabilities::when(
