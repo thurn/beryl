@@ -597,7 +597,7 @@
       "name": "A library search that may find one card",
       "rule": "A library browser that can find one card or none is headed \"Choose Up To One\". The instruction under it says \"({source}) Search for {what}.\" when it can name both the source and the kind of card. Decline takes none, and Submit takes the selection. Only the searching player sees the browser.",
       "arena": {
-        "does": "Misty Rainforest and Verdant Catacombs pay life and leave the table before the browser opens. The acting player's browser highlights the eligible lands. The opposing player sees the life change, the sacrifice and the land that enters.",
+        "does": "Players pay life and sacrifice Prismatic Vista, Flooded Strand, Misty Rainforest or Verdant Catacombs before the browser opens. The acting player's browser highlights eligible lands, including Volcanic Island for Misty Rainforest. The opposing player sees the life change, the sacrifice and the land that enters.",
         "evidence": [
           {
             "recording": "AhTcvQ-lQQQ",
@@ -610,6 +610,26 @@
           {
             "recording": "3SEgIYXJgdQ",
             "time": "21:20.5"
+          },
+          {
+            "recording": "s8bAMcK1U9c",
+            "time": "6:48.0"
+          },
+          {
+            "recording": "9-iWvWANENU",
+            "time": "6:41.0"
+          },
+          {
+            "recording": "9-iWvWANENU",
+            "time": "5:50.0"
+          },
+          {
+            "recording": "3sEoP_s4DQE",
+            "time": "43:46.5"
+          },
+          {
+            "recording": "jD7VqaT8VC8",
+            "time": "57:03.5"
           }
         ]
       }

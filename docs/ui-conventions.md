@@ -226,11 +226,13 @@ restore the old behavior.
   one card or none is headed "Choose Up To One". The instruction under it says
   "({source}) Search for {what}." when it can name both the source and the kind
   of card. Decline takes none, and Submit takes the selection. Only the
-  searching player sees the browser. Misty Rainforest and Verdant Catacombs pay
-  life and leave the table before the browser opens. The acting player's browser
-  highlights the eligible lands. The opposing player sees the life change, the
-  sacrifice and the land that enters (AhTcvQ-lQQQ 12:31.5, 2VW6ZzmS8U4 9:38.5,
-  3SEgIYXJgdQ 21:20.5).
+  searching player sees the browser. Players pay life and sacrifice Prismatic
+  Vista, Flooded Strand, Misty Rainforest or Verdant Catacombs before the
+  browser opens. The acting player's browser highlights eligible lands,
+  including Volcanic Island for Misty Rainforest. The opposing player sees the
+  life change, the sacrifice and the land that enters (AhTcvQ-lQQQ 12:31.5,
+  2VW6ZzmS8U4 9:38.5, 3SEgIYXJgdQ 21:20.5, s8bAMcK1U9c 6:48.0, 9-iWvWANENU
+  6:41.0, 9-iWvWANENU 5:50.0, 3sEoP_s4DQE 43:46.5, jD7VqaT8VC8 57:03.5).
 - **A library while its owner scries.** In the Enhanced tier, while a scry or
   surveil prompt holds a library's cards up, a glow lies over that library's
   pile: an eye-shaped symbol breathing over the top card, pale blue ghost-line
