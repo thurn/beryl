@@ -451,6 +451,8 @@ purposes! {
     /// cost to cast this spell, you may pay [cost] any number of times". The prompt's cost is
     /// the replicate cost, and `most` is the greatest number of times it can be paid.
     Replicate = "replicate" => Number,
+    /// The dungeon a player enters on a generic venture.
+    Dungeon = "dungeon" => Mode,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

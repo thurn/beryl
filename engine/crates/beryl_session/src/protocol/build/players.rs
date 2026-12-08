@@ -88,20 +88,20 @@ pub(super) fn player_state<L: Layout>(
             )
             .collect(),
         dungeon: dungeon(t, obs, p),
-        completed_dungeons: obs.shown().dungeon_place(p).completed,
+        completed_dungeons: obs.shown().dungeon_place(p).completed(),
     }
 }
 
 /// The dungeon `p` has in the command zone, its rooms and the one their venture marker is on.
 fn dungeon<L: Layout>(t: &GameTable, obs: Observation<'_, L>, p: Seat) -> Option<DungeonView> {
     let place = obs.shown().dungeon_place(p);
-    let (_, def) = t.dungeon::<L::Card>(place.dungeon)?;
+    let (_, def) = t.dungeon::<L::Card>(place.dungeon())?;
     Some(DungeonView {
         name: def.name.to_owned(),
         rooms: (def.faces[0].abilities.iter())
             .filter_map(|ability| Some(ability.room_of()?.name.to_owned()))
             .collect(),
-        room: place.room,
+        room: place.room(),
     })
 }
 

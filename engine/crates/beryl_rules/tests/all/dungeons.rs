@@ -10,7 +10,7 @@
 
 use beryl_card::designations::THE_INITIATIVE;
 use beryl_card::effect::build::{
-    counter, gain_life, take_initiative, target, venture_into_undercity, you,
+    counter, gain_life, take_initiative, target, venture, venture_into_undercity, you,
 };
 use beryl_card::{PlayerDesignation, Room, Subtype, Subtypes};
 
@@ -70,13 +70,72 @@ static STIFLE: CardDef = beryl_card::definition::card(
             .effect(&counter(target()))])],
 );
 
-static CARDS: CardTable = CardTable::new(&[&LAND, &BEAR, &VENTURE, &INITIATIVE, &STIFLE]);
+static TEST_DUNGEON_FACES: &[Face] =
+    &[Face::EMPTY
+        .types(Types::DUNGEON)
+        .abilities(
+            &[Ability::room(&Trigger::room(&Room::new("Only Room", &[])))
+                .effect(&gain_life(you(), 1))],
+        )];
+static FIRST_DUNGEON: CardDef =
+    beryl_card::definition::card("First Test Dungeon", TEST_DUNGEON_FACES);
+static SECOND_DUNGEON: CardDef =
+    beryl_card::definition::card("Second Test Dungeon", TEST_DUNGEON_FACES);
+
+static GENERIC_VENTURE: CardDef = beryl_card::definition::card(
+    "Test Generic Venture",
+    &[Face::EMPTY
+        .types(Types::SORCERY)
+        .abilities(&[Ability::spell().effect(&venture(you()))])],
+)
+.creating(&[&DUNGEON, &FIRST_DUNGEON, &SECOND_DUNGEON]);
+
+static CHECK_DUNGEON: CardDef = beryl_card::definition::card(
+    "Test Named Dungeon",
+    &[Face::EMPTY
+        .types(Types::SORCERY)
+        .abilities(
+            &[Ability::spell().effect(&beryl_card::effect::build::if_then(
+                beryl_card::Condition::CompletedDungeonNamed(you(), SECOND_DUNGEON.name),
+                &gain_life(you(), 5),
+            ))],
+        )],
+);
+
+static UNLESS_SACRIFICE: CardDef = beryl_card::definition::card(
+    "Test Unless Sacrifice",
+    &[Face::EMPTY
+        .types(Types::SORCERY)
+        .abilities(
+            &[Ability::spell().effect(&beryl_card::effect::build::unless(
+                &gain_life(you(), 3),
+                you(),
+                beryl_card::Cost::of_parts(&[beryl_card::CostPart::sacrifice(
+                    beryl_card::effect::build::creature(),
+                )]),
+            ))],
+        )],
+);
+
+static CARDS: CardTable = CardTable::new(&[
+    &LAND,
+    &BEAR,
+    &VENTURE,
+    &INITIATIVE,
+    &STIFLE,
+    &GENERIC_VENTURE,
+    &CHECK_DUNGEON,
+    &UNLESS_SACRIFICE,
+]);
 const DECK: &Decklist = &[
     (30, LAND.name),
     (6, BEAR.name),
     (8, VENTURE.name),
     (1, INITIATIVE.name),
     (2, STIFLE.name),
+    (2, GENERIC_VENTURE.name),
+    (2, CHECK_DUNGEON.name),
+    (2, UNLESS_SACRIFICE.name),
 ];
 
 /// A game of test decks in the starting player's precombat main phase. Each player holds a
@@ -133,14 +192,14 @@ fn a_first_venture_brings_in_the_dungeon_on_its_topmost_room_which_triggers() {
     let mut g = game();
     assert!(g.t.can(Capability::Dungeons));
     let me = g.me;
-    assert_eq!(g.s.dungeon_place(me).dungeon, 0);
+    assert_eq!(g.s.dungeon_place(me).dungeon(), 0);
     let before = life(&g, me);
     cast_now(&mut g, me, &VENTURE, None);
     let place = g.s.dungeon_place(me);
-    assert_ne!(place.dungeon, 0, "the dungeon is in the command zone");
-    assert_eq!(place.room, 0, "on its topmost room");
+    assert_ne!(place.dungeon(), 0, "the dungeon is in the command zone");
+    assert_eq!(place.room(), 0, "on its topmost room");
     assert_eq!(life(&g, me), before + 1, "the room's ability resolved");
-    assert_eq!(g.s.dungeon_place(g.them).dungeon, 0);
+    assert_eq!(g.s.dungeon_place(g.them).dungeon(), 0);
 }
 
 #[test]
@@ -170,7 +229,7 @@ fn a_room_that_leads_to_two_asks_which_to_move_into() {
         Some((me, vec![Opt::Number(1), Opt::Number(2)])),
         "the venturer chooses between the two rooms the entrance leads to"
     );
-    assert_eq!(g.s.dungeon_place(me).room, 2);
+    assert_eq!(g.s.dungeon_place(me).room(), 2);
     assert_eq!(life(&g, me), before + 3, "the room chosen triggers");
 }
 
@@ -189,23 +248,25 @@ fn the_bottommost_room_completes_the_dungeon_once_its_ability_has_left_the_stack
     g.pick(cast(venture));
     until_a_room_ability_is_on_the_stack(&mut g);
     let place = g.s.dungeon_place(me);
-    assert_eq!(place.room, 3, "the marker is on the exit");
+    assert_eq!(place.room(), 3, "the marker is on the exit");
     assert_ne!(
-        place.dungeon, 0,
+        place.dungeon(),
+        0,
         "the dungeon stays while the exit's ability is on the stack"
     );
     resolve_all(&mut g, None);
     let place = g.s.dungeon_place(me);
-    assert_eq!(place.dungeon, 0, "the dungeon has left the game");
-    assert_eq!(place.completed, 1, "completed");
+    assert_eq!(place.dungeon(), 0, "the dungeon has left the game");
+    assert_eq!(place.completed(), 1, "completed");
     let before = life(&g, me);
     cast_now(&mut g, me, &VENTURE, Some(1));
     let place = g.s.dungeon_place(me);
     assert_ne!(
-        place.dungeon, 0,
+        place.dungeon(),
+        0,
         "the next venture brings a dungeon in again"
     );
-    assert_eq!((place.room, place.completed), (0, 1));
+    assert_eq!((place.room(), place.completed()), (0, 1));
     assert_eq!(life(&g, me), before + 1);
 }
 
@@ -215,8 +276,8 @@ fn taking_the_initiative_ventures_and_so_does_its_holders_upkeep() {
     let (me, them) = (g.me, g.them);
     cast_now(&mut g, me, &INITIATIVE, None);
     assert_eq!(g.s.holder(PlayerDesignation::Initiative), Some(me));
-    assert_eq!(g.s.dungeon_place(me).room, 0, "taking it ventures");
-    assert_ne!(g.s.dungeon_place(me).dungeon, 0);
+    assert_eq!(g.s.dungeon_place(me).room(), 0, "taking it ventures");
+    assert_ne!(g.s.dungeon_place(me).dungeon(), 0);
     // The opponent's upkeep is not the holder's; the holder's next upkeep ventures again.
     while g.s.turn().active() == me {
         g.decide();
@@ -226,15 +287,15 @@ fn taking_the_initiative_ventures_and_so_does_its_holders_upkeep() {
         g.decide();
         g.choose(Choice(0));
     }
-    assert_eq!(g.s.dungeon_place(them).dungeon, 0);
+    assert_eq!(g.s.dungeon_place(them).dungeon(), 0);
     let before = life(&g, me);
-    while g.s.dungeon_place(me).room == 0 || !g.s.stack().is_empty() {
+    while g.s.dungeon_place(me).room() == 0 || !g.s.stack().is_empty() {
         g.decide();
         g.choose(Choice(0));
     }
     assert_eq!(g.s.turn().active(), me);
     assert_eq!(
-        g.s.dungeon_place(me).room,
+        g.s.dungeon_place(me).room(),
         1,
         "the upkeep's venture took the first room"
     );
@@ -251,17 +312,17 @@ fn a_countered_room_ability_leaves_the_marker_where_it_moved() {
     let stifle = g.give(me, STIFLE.name, Zone::Hand);
     g.pick(cast(venture));
     until_a_room_ability_is_on_the_stack(&mut g);
-    assert_eq!(g.s.dungeon_place(me).room, 0);
+    assert_eq!(g.s.dungeon_place(me).room(), 0);
     let before = life(&g, me);
     g.pick(cast(stifle));
     resolve_all(&mut g, None);
     assert_eq!(life(&g, me), before, "the entrance's ability was countered");
     let place = g.s.dungeon_place(me);
-    assert_ne!(place.dungeon, 0, "the dungeon stays");
-    assert_eq!(place.room, 0, "the marker stays in the entrance");
+    assert_ne!(place.dungeon(), 0, "the dungeon stays");
+    assert_eq!(place.room(), 0, "the marker stays in the entrance");
     cast_now(&mut g, me, &VENTURE, Some(1));
     assert_eq!(
-        g.s.dungeon_place(me).room,
+        g.s.dungeon_place(me).room(),
         1,
         "the next venture moves on from it"
     );
@@ -276,4 +337,61 @@ fn a_game_without_a_dungeon_writes_no_place() {
     let g = Game::with(&PLAIN, &[(30, LAND.name), (10, BEAR.name)], Profile::EXACT);
     assert!(!g.t.can(Capability::Dungeons));
     assert_eq!(g.s.dungeon_place(g.me), DungeonPlace::default());
+}
+
+#[test]
+fn generic_venture_offers_only_unrestricted_dungeons_and_records_the_chosen_completion() {
+    let mut g = game();
+    let me = g.me;
+    g.main(me);
+    let slot = g.give(me, GENERIC_VENTURE.name, Zone::Hand);
+    let first = g.t.dungeon_named(FIRST_DUNGEON.name).unwrap();
+    let second = g.t.dungeon_named(SECOND_DUNGEON.name).unwrap();
+    let undercity = g.t.dungeon_named(DUNGEON.name).unwrap();
+    // The named test sees completion, not just the presence of the dungeon in the table.
+    let before = life(&g, me);
+    g.pick(cast(slot));
+    loop {
+        let d = g.decide();
+        if d.prompt.purpose == Purpose::Dungeon {
+            assert_eq!(d.len(), 2);
+            g.pick(Opt::Number(second));
+            break;
+        }
+        g.choose(Choice(0));
+    }
+    resolve_all(&mut g, None);
+    let place = g.s.dungeon_place(me);
+    assert_eq!(place.dungeon(), 0);
+    assert_eq!(place.completed(), 1);
+    assert!(place.has_completed(second));
+    assert!(!place.has_completed(first));
+    assert!(!place.has_completed(undercity));
+    cast_now(&mut g, me, &CHECK_DUNGEON, None);
+    assert_eq!(life(&g, me), before + 6);
+}
+
+#[test]
+fn unless_sacrifice_only_offers_payment_for_a_controlled_matching_permanent() {
+    let mut g = game();
+    let me = g.me;
+    let them = g.them;
+    let before = life(&g, me);
+    let _ = g.give(them, BEAR.name, Zone::Battlefield);
+    cast_now(&mut g, me, &UNLESS_SACRIFICE, None);
+    assert_eq!(life(&g, me), before + 3);
+
+    let bear = g.give(me, BEAR.name, Zone::Battlefield);
+    let spell = g.give(me, UNLESS_SACRIFICE.name, Zone::Hand);
+    g.pick(cast(spell));
+    while !g.s.stack().is_empty() {
+        let d = g.decide();
+        if d.prompt.purpose == Purpose::UnlessPays {
+            g.pick(Opt::Yes);
+        } else {
+            g.choose(Choice(0));
+        }
+    }
+    assert!(g.s.permanent_at(bear).is_none());
+    assert_eq!(life(&g, me), before + 3);
 }

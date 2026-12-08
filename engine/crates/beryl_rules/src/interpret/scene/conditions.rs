@@ -96,6 +96,11 @@ impl<L: Layout> Scene<'_, L> {
             Condition::CompletedDungeon(players) => {
                 crate::game::dungeon::completed(self.s, self.players(players))
             }
+            Condition::CompletedDungeonNamed(players, name) => {
+                self.t.dungeon_named(name).is_some_and(|dungeon| {
+                    self.every(players, |s, p| s.dungeon_place(p).has_completed(dungeon))
+                })
+            }
             // See CR 508.4: whether each of the players declared at least one creature as an
             // attacker this turn, counted in a game with a card that asks
             // (`beryl_kernel`'s `Capability::AttackersDeclared`).

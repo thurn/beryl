@@ -1,0 +1,97 @@
+//! Rollout choices for dungeons. Score the printed rooms without relying on card names.
+
+use beryl_engine::card::{Ability, Behavior, Effect, Players, Purpose};
+use beryl_engine::state::Count;
+use beryl_engine::two_player::TwoPlayerSeat as _;
+use beryl_engine::{
+    Choice, Decision, GameTable, Layout, Observation, Opt, SignedNumber as _, UnsignedNumber as _,
+};
+
+use super::{LIBRARY_LOW, Pick, Policy};
+
+/// The longest useful sequence is draining 20 life in four rooms per visit. The extra
+/// casts leave room for setup and make stalled free-cast loops yield priority.
+const CAST_LIMIT: u64 = 96;
+
+#[cold]
+#[inline(never)]
+pub(super) fn repeated_venture<L: Layout>(p: &Policy<'_, L>, slot: L::Slot) -> bool {
+    p.obs.shown().counted(Count::SpellsCast, p.me).to_u64() >= CAST_LIMIT
+        && p.obs.card(slot).is_some_and(|card| {
+            p.t.def(card).tokens.iter().any(|def| {
+                def.faces[0]
+                    .types
+                    .contains(beryl_engine::card::Types::DUNGEON)
+            })
+        })
+}
+
+#[cold]
+#[inline(never)]
+pub(super) fn choose<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    decision: &Decision<L>,
+    pick: &mut Pick<'_, '_>,
+) -> Choice {
+    let player = decision.player;
+    let current = obs.shown().dungeon_place(player);
+    let reserve = obs.library(player).len().saturating_sub(LIBRARY_LOW);
+    let opposing_life = obs.player(player.opponent()).life().to_i32_saturating();
+    let drain_is_safe =
+        usize::try_from(opposing_life).is_ok_and(|life| life <= reserve) && reserve > 0;
+    pick.choose(decision, |candidate| {
+        let Opt::Number(number) = candidate.option()? else {
+            return None;
+        };
+        let number = number.to_u8_saturating();
+        if decision.prompt.purpose == Purpose::Dungeon {
+            let (_, def) = t.dungeon::<L::Card>(number)?;
+            let abilities = def.faces[0].abilities;
+            let drains = drain_is_safe && abilities.iter().any(drains_opponents);
+            return Some(i32::from(drains) * 32 - abilities.len() as i32);
+        }
+        let (_, def) = t.dungeon::<L::Card>(current.dungeon())?;
+        let abilities = def.faces[0].abilities;
+        let room = rooms(abilities).nth(usize::from(number))?;
+        let length = path_length(abilities, room, 32);
+        Some(i32::from(drains_opponents(room)) * 64 - i32::from(length))
+    })
+}
+
+fn rooms(abilities: &[Ability]) -> impl Iterator<Item = &Ability> {
+    abilities
+        .iter()
+        .filter(|ability| ability.room_of().is_some())
+}
+
+fn path_length(abilities: &[Ability], ability: &Ability, remaining: u8) -> u8 {
+    let Some(room) = ability.room_of() else {
+        return remaining;
+    };
+    if remaining == 0 || room.is_bottommost() {
+        return 0;
+    }
+    rooms(abilities)
+        .filter(|next| {
+            next.room_of()
+                .is_some_and(|room_after| room.leads_to.contains(&room_after.name))
+        })
+        .map(|next| 1 + path_length(abilities, next, remaining - 1))
+        .min()
+        .unwrap_or(remaining)
+}
+
+fn drains_opponents(ability: &Ability) -> bool {
+    fn drains(effect: &Effect) -> bool {
+        match effect {
+            Effect::LoseLife {
+                player: Players::EachOpponent,
+                ..
+            } => true,
+            Effect::Sequence(effects) => effects.iter().any(drains),
+            _ => false,
+        }
+    }
+    matches!(ability.body(), Behavior::Data(effect) if drains(effect))
+}

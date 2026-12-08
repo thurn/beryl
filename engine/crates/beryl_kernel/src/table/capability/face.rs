@@ -60,6 +60,10 @@ impl Capability {
             .any(|def| crate::table::dungeons::is_dungeon(def))
         {
             capabilities |= Self::Dungeons.bit() | Self::PlayerMarks.bit();
+            if capabilities.contains(Self::AlternativeCostRule) {
+                // Rollouts cap repeated free casting in games that can venture.
+                capabilities |= Self::SpellsCast.bit();
+            }
         }
         if defs.iter().any(|def| gives_static_emblem(def)) {
             capabilities |= Self::EmblemStatics.bit();

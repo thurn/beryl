@@ -71,6 +71,9 @@ prompt-modes =
     .repeat = You may choose the same option more than once, { $most } options remaining
 
 # Composed: the recordings show no dungeon.
+prompt-dungeon =
+    .title = Choose a dungeon
+
 prompt-room =
     .title = Choose a room
 

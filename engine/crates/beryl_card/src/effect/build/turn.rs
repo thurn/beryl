@@ -55,6 +55,11 @@ pub const fn take_initiative(player: Players) -> Effect {
     }
 }
 
+/// [`Effect::Venture`]: "[player] ventures into the dungeon".
+pub const fn venture(player: Players) -> Effect {
+    Effect::Venture { player }
+}
+
 /// [`Effect::VentureIntoUndercity`]: "[player] ventures into Undercity".
 pub const fn venture_into_undercity(player: Players) -> Effect {
     Effect::VentureIntoUndercity { player }

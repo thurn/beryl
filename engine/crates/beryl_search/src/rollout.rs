@@ -27,6 +27,7 @@
 
 mod catalog;
 mod counters;
+mod dungeon;
 mod play;
 mod policy;
 mod reads;
@@ -446,6 +447,12 @@ impl RolloutPolicy {
             }
             DecisionKind::Mode if d.prompt.purpose == Purpose::PayAnyCounters => {
                 p.pay_any_counters(d, pick)
+            }
+            DecisionKind::Mode
+                if matches!(d.prompt.purpose, Purpose::Dungeon | Purpose::Room)
+                    && t.can(beryl_engine::table::Capability::Dungeons) =>
+            {
+                dungeon::choose(t, obs, d, pick)
             }
             DecisionKind::Mode => pick.choose(d, |_| Some(0)),
             // The most X, or as many as more colors could count for a spell reading colors spent.

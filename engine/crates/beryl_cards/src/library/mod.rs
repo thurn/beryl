@@ -15,6 +15,7 @@ pub mod continuous;
 pub mod costs;
 pub mod damage;
 pub mod delayed_triggers;
+pub mod dungeons;
 pub mod emblems;
 pub mod keywords;
 #[expect(
@@ -257,6 +258,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ("costs", names::DISRUPTOR_FLUTE, costs::NAMED_SPELL_COSTS),
     ("costs", names::DAMPING_SPHERE, costs::SPELL_TAX),
     ("costs", names::DEAFENING_SILENCE, costs::SPELL_CAP),
+    ("dungeons", names::ACERERAK_THE_ARCHLICH, dungeons::VENTURE),
     ("damage", names::MANA_CRYPT, damage::SCENARIOS),
     ("damage", names::LIGHTNING_BOLT, damage::ANY_TARGET),
     ("damage", names::MAZE_OF_ITH, damage::COMBAT_PREVENTION),

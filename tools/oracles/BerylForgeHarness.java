@@ -2299,6 +2299,28 @@ public final class BerylForgeHarness {
         }
 
         @Override
+        public forge.card.ICardFace chooseSingleCardFace(SpellAbility sa, List<forge.card.ICardFace> faces, String title) {
+            JsonObject pick = run.takeFollowingFor(player, "dungeon");
+            if (pick == null) {
+                return super.chooseSingleCardFace(sa, faces, title);
+            }
+            String name = pick.get("name").getAsString();
+            return faces.stream().filter(face -> face.getName().equals(name)).findFirst()
+                    .orElseThrow(() -> new StepFailed("dungeon " + name + " among " + faces));
+        }
+
+        @Override
+        public SpellAbility chooseSingleSpellForEffect(List<SpellAbility> options, SpellAbility sa, String title, Map<String, Object> params) {
+            JsonObject pick = run.takeFollowingFor(player, "room");
+            if (pick == null) {
+                return super.chooseSingleSpellForEffect(options, sa, title, params);
+            }
+            String name = pick.get("name").getAsString();
+            return options.stream().filter(option -> name.equals(option.getParam("RoomName"))).findFirst()
+                    .orElseThrow(() -> new StepFailed("room " + name + " among " + options));
+        }
+
+        @Override
         public boolean payCostToPreventEffect(Cost cost, SpellAbility sa, boolean alreadyPaid, FCollectionView<Player> allPayers) {
             if (payingChosenEnergy && cost.getCostParts().stream().allMatch(part -> part instanceof CostPayEnergy)) {
                 payingChosenEnergy = false;
@@ -2314,6 +2336,15 @@ public final class BerylForgeHarness {
             }
             if (!pick.get("pick").getAsString().equals("Yes")) {
                 return false;
+            }
+            if (cost.getCostParts().size() == 1 && cost.getCostParts().get(0) instanceof CostSacrifice sacrifice) {
+                JsonObject permanent = run.takeFollowingFor(player, "sacrifice");
+                if (permanent != null) {
+                    ArrayDeque<JsonObject> picks = new ArrayDeque<>();
+                    picks.add(permanent);
+                    cost = cost.copy();
+                    cost.getCostParts().set(0, run.new ScriptedSacrifice(sacrifice, picks));
+                }
             }
             forge.game.cost.CostPayment pay = new forge.game.cost.CostPayment(cost, sa);
             return pay.payComputerCosts(new AiCostDecision(player, sa, true) {

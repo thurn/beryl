@@ -102,7 +102,7 @@ pub(crate) fn room_label<L: Layout>(
     player: beryl_engine::Seat,
     index: u8,
 ) -> Option<String> {
-    let (_, def) = t.dungeon::<L::Card>(obs.shown().dungeon_place(player).dungeon)?;
+    let (_, def) = t.dungeon::<L::Card>(obs.shown().dungeon_place(player).dungeon())?;
     let face = def.face(FaceIx::FRONT);
     let room = (face.abilities.iter())
         .filter(|ability| ability.room_of().is_some())

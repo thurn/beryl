@@ -222,6 +222,10 @@ impl Holes<'_> {
                 },
                 ..Said::default()
             },
+            Purpose::Dungeon => Said {
+                title: Msg::prompt_dungeon_title(),
+                ..Said::default()
+            },
             Purpose::Room => Said {
                 title: Msg::prompt_room_title(),
                 ..Said::default()

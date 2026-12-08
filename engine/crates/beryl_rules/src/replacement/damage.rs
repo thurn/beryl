@@ -529,6 +529,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         | Effect::WinGame(_)
         | Effect::TakeDesignation { .. }
         | Effect::VentureIntoUndercity { .. }
+        | Effect::Venture { .. }
         | Effect::LoseGame(_)
         | Effect::ControlPlayer(_)
         | Effect::RestartGame { .. }

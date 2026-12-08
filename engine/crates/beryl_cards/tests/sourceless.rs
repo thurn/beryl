@@ -413,13 +413,13 @@ fn every_room_of_every_dungeon_resolves_without_a_source() {
             let _ = harness.decide();
             harness.check("dungeon completed");
             assert_eq!(
-                harness.state.dungeon_place(Seat::P0).dungeon,
+                harness.state.dungeon_place(Seat::P0).dungeon(),
                 0,
                 "{}: dungeon should complete at the end of {path:?}",
                 dungeon.name
             );
             assert_eq!(
-                harness.state.dungeon_place(Seat::P0).completed,
+                harness.state.dungeon_place(Seat::P0).completed(),
                 1,
                 "{}: completed count at the end of {path:?}",
                 dungeon.name

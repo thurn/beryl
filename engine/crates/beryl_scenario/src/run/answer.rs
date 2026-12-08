@@ -182,6 +182,19 @@ pub(super) fn pick_in<L: Layout>(
         // A plan past what the layout's index names is no option.
         Pick::Plan { i } => Opt::Plan(L::Index::try_from(usize::from(i)).ok()?),
         Pick::Named { name } => {
+            if matches!(d.prompt.purpose, Purpose::Dungeon | Purpose::Room) {
+                return option_index(d, |o| match o {
+                    Opt::Number(n) => {
+                        crate::script::value_name(
+                            t,
+                            s,
+                            d,
+                            beryl_engine::UnsignedNumber::to_u8_saturating(n),
+                        ) == Some(*name)
+                    }
+                    _ => false,
+                });
+            }
             let kind = ChosenKind::of_purpose(d.prompt.purpose)?;
             return option_index(d, |o| match o {
                 Opt::Number(n) => ChosenValue::<L>::of_number(

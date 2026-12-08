@@ -549,7 +549,7 @@ fn every_prompt_the_scenarios_reach_is_sent_with_its_shape_and_a_whole_title() {
                 "{card}: {purpose}"
             );
             let body_shape = match prompt.purpose {
-                Purpose::Modes | Purpose::Room => Some(Shape::Mode),
+                Purpose::Modes | Purpose::Room | Purpose::Dungeon => Some(Shape::Mode),
                 Purpose::DivideDamage => Some(Shape::Divide),
                 _ => None,
             };

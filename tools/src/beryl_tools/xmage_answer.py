@@ -19,6 +19,7 @@ from .xmage_java import (
     COLORS,
     YES_NO_KINDS,
     creature_type,
+    dungeon_choice,
     java_string,
     offered_cast_choices,
     return_cost_choice,
@@ -118,6 +119,9 @@ def queue_answer(
         for _ in range(n):
             exporter.emit(f"setChoice({who}, true);")
         exporter.emit(f"setChoice({who}, false);")
+        return
+    if action.get("purpose", p.purpose) in ("dungeon", "room") and what == "Named":
+        exporter.emit(dungeon_choice(who, cast(str, pick["name"])))
         return
     mode = printed_mode(action)
     if mode is not None:
@@ -339,6 +343,12 @@ def queue_answer(
         yes = "false" if card is None else "true"
         name = java_string(p.object_name(card)) if card else yes
         exporter.emit(f"setChoice({who}, {name if kind == 'ChooseObject' else yes});")
+    elif (
+        action.get("purpose", p.purpose) == "sacrifice"
+        and card is not None
+        and exporter.cards.unless_sacrifices(resolving)
+    ):
+        exporter.emit(f"addTarget({who}, {java_string(p.object_name(card))});")
     elif (kind in CHOICE_KINDS or bending) and card is not None:
         name = java_string(p.object_name(card))
         purpose = action.get("purpose", p.purpose)

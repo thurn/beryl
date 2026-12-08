@@ -17,6 +17,31 @@ pub(super) fn is_dungeon(def: &CardDef) -> bool {
 }
 
 impl GameTable {
+    /// Dungeons eligible for a generic venture. Undercity requires venturing into Undercity.
+    pub fn venture_dungeons(&self) -> impl Iterator<Item = u8> + '_ {
+        self.defs
+            .iter()
+            .filter(|def| is_dungeon(def))
+            .zip(1..=7)
+            .filter_map(|(def, number)| {
+                (!def.faces[0]
+                    .subtypes
+                    .read(&Words::NONE)
+                    .contains(Subtype::Undercity))
+                .then_some(number)
+            })
+    }
+
+    /// The table number of the dungeon with the given printed name.
+    #[cold]
+    pub fn dungeon_named(&self, name: &str) -> Option<u8> {
+        self.defs
+            .iter()
+            .filter(|def| is_dungeon(def))
+            .zip(1..=7)
+            .find_map(|(def, number)| (def.name == name).then_some(number))
+    }
+
     /// The game index of dungeon number `number` (from 1), and its definition, if the game
     /// has it. Venturing is rare, so the table keeps no list: this reads its definitions.
     #[cold]
@@ -40,6 +65,6 @@ impl GameTable {
             .iter()
             .filter(|def| is_dungeon(def))
             .position(|def| def.faces[0].subtypes.read(&Words::NONE).contains(quality))?;
-        u8::try_from(position + 1).ok()
+        (position < 7).then(|| (position + 1) as u8)
     }
 }

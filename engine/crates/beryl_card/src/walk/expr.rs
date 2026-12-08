@@ -169,6 +169,7 @@ impl Condition {
             | Condition::StartingPlayer(players)
             | Condition::Holds(players, _)
             | Condition::CompletedDungeon(players)
+            | Condition::CompletedDungeonNamed(players, _)
             | Condition::AttackedThisTurn(players)
             | Condition::LostLifeThisTurn(players)
             | Condition::CastSpellOfColor(players, _)

@@ -582,22 +582,30 @@ impl Scope<'_> {
     }
 
     /// A cost paid as an effect resolves ([`Effect::Unless`]): mana alone, an amount of life
-    /// alone, or the discard of one card from the player's hand that a filter accepts.
+    /// alone, a discard from hand, or a sacrifice from the battlefield. An object payment
+    /// takes one item accepted by its filter.
     const fn resolution_cost(self, cost: &Cost) -> Checked {
         match cost.parts() {
             [] => Ok(()),
             [CostPart::Life(n)] if *n > 0 && no_mana(cost) => Ok(()),
             [
                 CostPart::Chosen(
-                    CostAction::Discard,
+                    action,
                     Chosen {
-                        zone: Zone::Hand,
+                        zone,
                         filter,
                         other: false,
                         measure: Measure::Count(1),
                     },
                 ),
-            ] if no_mana(cost) => self.filter(filter),
+            ] if no_mana(cost)
+                && matches!(
+                    (action, zone),
+                    (CostAction::Discard, Zone::Hand) | (CostAction::Sacrifice, Zone::Battlefield)
+                ) =>
+            {
+                self.filter(filter)
+            }
             _ => Err(Malformed::Cost),
         }
     }
@@ -679,6 +687,7 @@ impl Scope<'_> {
             | Condition::StartingPlayer(players)
             | Condition::Holds(players, _)
             | Condition::CompletedDungeon(players)
+            | Condition::CompletedDungeonNamed(players, _)
             | Condition::AttackedThisTurn(players)
             | Condition::LostLifeThisTurn(players)
             | Condition::CastSpellOfColor(players, _)

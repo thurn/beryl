@@ -82,13 +82,17 @@ impl Ctx {
                 let you = players == Players::You;
                 holding(&self.player(players), designation, you, true)
             }
-            Condition::CompletedDungeon(players) => {
+            Condition::CompletedDungeon(players) | Condition::CompletedDungeonNamed(players, _) => {
+                let dungeon = match condition {
+                    Condition::CompletedDungeonNamed(_, name) => name,
+                    _ => "a dungeon",
+                };
                 let have = if players == Players::You {
                     "'ve"
                 } else {
                     " has"
                 };
-                format!("{}{have} completed a dungeon", self.player(players))
+                format!("{}{have} completed {dungeon}", self.player(players))
             }
             Condition::AttackedThisTurn(players) => {
                 format!("{} attacked this turn", self.player(players))
@@ -314,13 +318,17 @@ impl Ctx {
                 let you = players == Players::You;
                 holding(&self.player(players), designation, you, false)
             }
-            Condition::CompletedDungeon(players) => {
+            Condition::CompletedDungeon(players) | Condition::CompletedDungeonNamed(players, _) => {
+                let dungeon = match condition {
+                    Condition::CompletedDungeonNamed(_, name) => name,
+                    _ => "a dungeon",
+                };
                 let have = if players == Players::You {
                     "haven't"
                 } else {
                     "hasn't"
                 };
-                format!("{} {have} completed a dungeon", self.player(players))
+                format!("{} {have} completed {dungeon}", self.player(players))
             }
             Condition::AttackedThisTurn(players) => {
                 format!("{} didn't attack this turn", self.player(players))

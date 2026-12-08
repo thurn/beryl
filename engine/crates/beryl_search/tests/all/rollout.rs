@@ -431,3 +431,68 @@ fn rollout_policy_holds_phyrexian_activation_at_low_life() {
     }
     assert_eq!(s.player(Seat::P0).life().to_i64(), 18);
 }
+
+#[test]
+fn a_free_venture_loop_drains_or_completes_tomb_before_decking() {
+    use beryl_engine::{CardTable, Seat, TurnStep, Zone};
+    use std::sync::LazyLock;
+
+    static TEST_CARDS: &[&beryl_engine::card::CardDef] = &[&OMNI];
+    static WITH_OMNI: LazyLock<CardTable> =
+        LazyLock::new(|| CardTable::overriding(&CARDS, TEST_CARDS));
+    for (lands, drains) in [(32, true), (8, false)] {
+        let deck = &[
+            (1, OMNI.name),
+            (1, names::ACERERAK_THE_ARCHLICH),
+            (lands, names::PLAINS),
+        ];
+        let t = GameTable::new(Format::CONSTRUCTED, &WITH_OMNI, [deck, deck]).unwrap();
+        let mut s: State = State::new(&t, 0, Profile::SMART).unwrap();
+        s.board().begin_at(3, Seat::P0, TurnStep::PrecombatMain);
+        let mut acererak = None;
+        for slot in s.library(Seat::P0).to_vec() {
+            let zone = match s.definition_name(&t, slot) {
+                name if name == OMNI.name => Zone::Battlefield,
+                names::ACERERAK_THE_ARCHLICH => {
+                    acererak = Some(slot);
+                    Zone::Hand
+                }
+                _ => continue,
+            };
+            s.board().place(slot, zone).unwrap();
+        }
+
+        let acererak = acererak.unwrap();
+        let tomb = t.dungeon_named(names::TOMB_OF_ANNIHILATION).unwrap();
+        let mut x = Scratch::new();
+        let policy = RolloutPolicy::new(&t);
+        let mut finished = false;
+        for _ in 0..400 {
+            let step = next(&mut s, &t, &mut x, &mut Replay);
+            if s.player(Seat::P1).life() <= 0 {
+                assert!(drains);
+                finished = true;
+                break;
+            }
+            if s.permanent_at(acererak).is_some()
+                && s.stack().is_empty()
+                && s.triggers().is_empty()
+                && s.dungeon_place(Seat::P0).has_completed(tomb)
+            {
+                assert!(!drains);
+                finished = true;
+                break;
+            }
+            let Step::Decide(d) = step else {
+                panic!("the game ended before the dungeon policy finished");
+            };
+            let choice = policy.choose(&t, observe(&s, &t, &mut x, d.decider), &d);
+            apply(&mut s, &t, &mut x, &mut Replay, choice);
+        }
+        assert!(
+            finished,
+            "free venture loop exceeded its decision allowance"
+        );
+        assert!(!s.library(Seat::P0).is_empty());
+    }
+}

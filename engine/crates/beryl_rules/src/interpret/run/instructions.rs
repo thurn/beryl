@@ -385,9 +385,14 @@ impl<L: Layout> Run<'_, '_, L> {
                 player,
                 designation,
             } => designations::instruction(self, player, designation)?,
-            Effect::VentureIntoUndercity { player } => {
-                crate::game::dungeon::venture_instruction(self, player)?
+            Effect::Venture { player } => {
+                crate::game::dungeon::venture_instruction(self, player, None)?
             }
+            Effect::VentureIntoUndercity { player } => crate::game::dungeon::venture_instruction(
+                self,
+                player,
+                Some(beryl_card::Subtype::Undercity),
+            )?,
         })
     }
 

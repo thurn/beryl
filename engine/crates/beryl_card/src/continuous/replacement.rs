@@ -501,6 +501,7 @@ impl ChosenKind {
             | Purpose::MayDraw
             | Purpose::MayShuffle
             | Purpose::Room
+            | Purpose::Dungeon
             | Purpose::Move
             | Purpose::Fateseal
             | Purpose::TopOrBottom

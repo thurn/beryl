@@ -1,0 +1,31 @@
+//! A generic venture chooses the dungeon it enters (CR 701.49a).
+
+use beryl_engine::{DecisionKind, Zone};
+use beryl_scenario::{P0, Pick, Scenario};
+use beryl_scenario_types::{ME, Resolve, THEM};
+
+use crate::names;
+
+const ACERERAK: &str = names::ACERERAK_THE_ARCHLICH;
+
+pub const VENTURE: &[Scenario] =
+    &[
+        Scenario::new("Acererak returns to hand and chooses to enter Tomb of Annihilation")
+            .battlefield(P0, &[names::SWAMP; 3])
+            .hand(P0, &[ACERERAK])
+            .actions(&[
+                ME.casts(ACERERAK),
+                Resolve,
+                Resolve,
+                ME.answers(
+                    DecisionKind::Mode,
+                    Pick::Named {
+                        name: names::TOMB_OF_ANNIHILATION,
+                    },
+                ),
+                Resolve,
+                ME.has(Zone::Hand, ACERERAK, 1),
+                ME.life(19),
+                THEM.life(19),
+            ]),
+    ];

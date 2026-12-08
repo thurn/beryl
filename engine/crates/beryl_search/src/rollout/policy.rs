@@ -744,6 +744,15 @@ fn priority_with_special_costs<L: Layout, const RESTRICTED: bool>(
             return None;
         }
     }
+    if d.kind == DecisionKind::Priority
+        && let Opt::Cast { slot, costs, .. } = o
+        && costs.is_free()
+        && p.t.can(Capability::Dungeons)
+        && p.t.can(Capability::AlternativeCostRule)
+        && super::dungeon::repeated_venture(p, slot)
+    {
+        return None;
+    }
     if p.t.can(Capability::Phyrexian)
         && d.kind == DecisionKind::Priority
         && p.phyrexian_too_costly(o)

@@ -1,4 +1,4 @@
-//! Dungeons: venturing into Undercity, the rooms' abilities, and completing a dungeon.
+//! Dungeons: venturing, triggering room abilities, and completing dungeons.
 //!
 //! A dungeon is a card outside the game that its owner brings into the command zone as they
 //! first venture. The kernel's `PlayerMarks` store holds where each player is: the dungeon
@@ -54,8 +54,8 @@ fn place_of(t: &GameTable, card: impl beryl_kernel::ids::CardId, name: &str) -> 
     u8::try_from(at).ok()
 }
 
-/// [`Effect::VentureIntoUndercity`](beryl_card::Effect::VentureIntoUndercity): each of
-/// `players`, in turn order, ventures into Undercity ([CR 701.49d]): "If a player is
+/// Each of `players`, in turn order, ventures into the dungeon. A specified quality
+/// limits which dungeon they may bring in ([CR 701.49d]): "If a player is
 /// instructed to “venture into [quality]” while they don't own a dungeon card in the command
 /// zone, they choose a dungeon card they own from outside the game with the indicated quality
 /// and put it into the command zone. ... If they already own a dungeon card in the command
@@ -67,17 +67,18 @@ fn place_of(t: &GameTable, card: impl beryl_kernel::ids::CardId, name: &str) -> 
 pub(crate) fn venture_instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
     players: Players,
+    quality: Option<Subtype>,
 ) -> Result<Outcome<L>, Stop> {
     if !run.game().table.can(Capability::Dungeons) {
         return Ok(Outcome::NOTHING);
     }
     for player in run.in_turn_order(players) {
-        venture(run, player, Subtype::Undercity)?;
+        venture(run, player, quality)?;
     }
     Ok(Outcome::NOTHING)
 }
 
-/// `player` ventures into the dungeon with the subtype `quality`.
+/// `player` ventures into the dungeon, with an optional subtype restriction.
 ///
 /// With no dungeon in the command zone, they bring one in ([CR 701.49a]): "they choose a
 /// dungeon card they own from outside the game and put it into the command zone. They put
@@ -105,20 +106,20 @@ pub(crate) fn venture_instruction<L: Layout>(
 fn venture<L: Layout>(
     run: &mut Run<'_, '_, L>,
     player: Seat,
-    quality: Subtype,
+    quality: Option<Subtype>,
 ) -> Result<(), Stop> {
     let game = run.game();
     let place = game.state.dungeon_place(player);
-    let current = game.table.dungeon::<L::Card>(place.dungeon);
+    let current = game.table.dungeon::<L::Card>(place.dungeon());
     let Some((card, _)) = current else {
-        return Ok(enter(game, player, quality)?);
+        return enter(run, player, quality);
     };
-    let Some((_, room)) = room_at(game.table, card, place.room) else {
+    let Some((_, room)) = room_at(game.table, card, place.room()) else {
         return Ok(());
     };
     if room.is_bottommost() {
         game.state.complete_dungeon(player)?;
-        return Ok(enter(game, player, quality)?);
+        return enter(run, player, quality);
     }
     let mut next = room
         .leads_to
@@ -145,9 +146,8 @@ fn venture<L: Layout>(
     Ok(move_into(run.game(), player, card, into)?)
 }
 
-/// `player` brings the game's dungeon with the subtype `quality` into the command zone with
-/// their venture marker on its topmost room, whose ability triggers. With no such dungeon in
-/// the game, nothing happens.
+/// `player` brings an eligible dungeon into the command zone with the venture marker on
+/// its topmost room, whose ability triggers. If the table has no eligible dungeon, nothing happens.
 ///
 /// [CR 309.2a](https://yawgatog.com/resources/magic-rules/#R3092a): "If a player ventures
 /// into the dungeon while they don't own a dungeon card in the command zone, they choose a
@@ -156,15 +156,36 @@ fn venture<L: Layout>(
 /// [CR 309.4a](https://yawgatog.com/resources/magic-rules/#R3094a): "As a player puts a
 /// dungeon they own into the command zone, they put their venture marker on the topmost
 /// room."
-fn enter<L: Layout>(game: &mut Game<'_, L>, player: Seat, quality: Subtype) -> Result<(), Full> {
-    let Some(number) = game.table.dungeon_of(quality) else {
-        return Ok(());
+fn enter<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    player: Seat,
+    quality: Option<Subtype>,
+) -> Result<(), Stop> {
+    let (game, resolution) = run.resolving();
+    let number = if let Some(quality) = quality {
+        let Some(number) = game.table.dungeon_of(quality) else {
+            return Ok(());
+        };
+        number
+    } else {
+        let mut eligible = game.table.venture_dungeons();
+        match (eligible.next(), eligible.next()) {
+            (None, _) => return Ok(()),
+            (Some(only), None) => only,
+            (Some(first), Some(second)) => choices::number_among(
+                game,
+                resolution,
+                player,
+                [first, second].into_iter().chain(eligible),
+                Prompt::new(Purpose::Dungeon),
+            )?,
+        }
     };
     let Some((card, _)) = game.table.dungeon::<L::Card>(number) else {
         return Ok(());
     };
     game.state.enter_dungeon(player, number);
-    room_triggers(game, player, card, 0)
+    Ok(room_triggers(game, player, card, 0)?)
 }
 
 /// `player` moves their venture marker into the room at place `room` of their dungeon
@@ -239,10 +260,11 @@ pub(crate) fn complete_finished<L: Layout>(s: &mut State<L>, t: &GameTable) -> R
     let mut any = false;
     for player in s.players().in_seat_order() {
         let place = s.dungeon_place(player);
-        let Some((card, _)) = t.dungeon::<L::Card>(place.dungeon) else {
+        let Some((card, _)) = t.dungeon::<L::Card>(place.dungeon()) else {
             continue;
         };
-        let bottommost = room_at(t, card, place.room).is_none_or(|(_, room)| room.is_bottommost());
+        let bottommost =
+            room_at(t, card, place.room()).is_none_or(|(_, room)| room.is_bottommost());
         if bottommost
             && !crate::stack::trigger::waiting_or_on_stack(s, |of| of_dungeon(of, player, card))
         {
@@ -257,5 +279,5 @@ pub(crate) fn complete_finished<L: Layout>(s: &mut State<L>, t: &GameTable) -> R
 /// CR 309.7).
 pub(crate) fn completed<L: Layout>(s: &State<L>, players: PlayerSet) -> bool {
     let mut each = players.in_seat_order().peekable();
-    each.peek().is_some() && each.all(|p| s.dungeon_place(p).completed > 0)
+    each.peek().is_some() && each.all(|p| s.dungeon_place(p).completed() > 0)
 }

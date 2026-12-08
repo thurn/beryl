@@ -101,6 +101,13 @@ pub(crate) fn catalog_label<L: Layout>(
             beryl_engine::UnsignedNumber::to_u8_saturating(index),
         );
     }
+    if d.prompt.purpose == beryl_card::Purpose::Dungeon
+        && let Opt::Number(number) = o
+    {
+        return t
+            .dungeon::<L::Card>(beryl_engine::UnsignedNumber::to_u8_saturating(number))
+            .map(|(_, def)| def.name.to_owned());
+    }
     if d.prompt.purpose == beryl_card::Purpose::Room
         && let Opt::Number(index) = o
     {

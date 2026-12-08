@@ -143,7 +143,7 @@ pub(crate) fn pick<L: Layout>(
         }
         Opt::Number(n) => {
             let n = beryl_engine::UnsignedNumber::to_u8_saturating(n);
-            value_name(t, d, n).map_or(Pick::Number { n }, |name| Pick::Named { name })
+            value_name(t, s, d, n).map_or(Pick::Number { n }, |name| Pick::Named { name })
         }
         Opt::Plan(i) => Pick::Plan {
             i: u16::try_from(Into::<usize>::into(i)).ok()?,
@@ -158,7 +158,24 @@ pub(crate) fn pick<L: Layout>(
 /// the oracles name the type, not Beryl's number for it. A color stays a number, which they
 /// read in the rules' order, a word of a text change a number, which the harness reads in
 /// Beryl's order, and a card name a card ([`Pick::Card`]).
-fn value_name<L: Layout>(t: &GameTable, d: &Decision<L>, n: u8) -> Option<&'static str> {
+pub(crate) fn value_name<L: Layout>(
+    t: &GameTable,
+    s: &State<L>,
+    d: &Decision<L>,
+    n: u8,
+) -> Option<&'static str> {
+    if d.prompt.purpose == Purpose::Dungeon {
+        return t.dungeon::<L::Card>(n).map(|(_, def)| def.name);
+    }
+    if d.prompt.purpose == Purpose::Room {
+        let (_, def) = t.dungeon::<L::Card>(s.dungeon_place(d.player).dungeon())?;
+        return def.faces[0]
+            .abilities
+            .iter()
+            .filter_map(|ability| ability.room_of())
+            .nth(usize::from(n))
+            .map(|room| room.name);
+    }
     let kind = ChosenKind::of_purpose(d.prompt.purpose)?;
     Some(match ChosenValue::<L>::of_number(kind, n)? {
         ChosenValue::Color(_) | ChosenValue::Name(_) | ChosenValue::Word(_) => return None,

@@ -23,13 +23,31 @@ use crate::table::{Capability, GameTable};
 /// keeps dungeons.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct DungeonPlace {
-    /// One more than the index of the dungeon the player has in the command zone among the
-    /// game's dungeon definitions, or 0 with none.
-    pub dungeon: u8,
-    /// The room the player's venture marker is on, by its place among the dungeon's rooms.
-    pub room: u8,
-    /// How many dungeons the player has completed.
-    pub completed: u8,
+    place: u8,
+    completed: u8,
+    completed_mask: u8,
+}
+
+impl DungeonPlace {
+    /// The dungeon's one-based number in the game table, or zero outside a dungeon.
+    pub fn dungeon(self) -> u8 {
+        self.place >> 5
+    }
+
+    /// The venture marker's zero-based room number.
+    pub fn room(self) -> u8 {
+        self.place & 31
+    }
+
+    /// The total number of completed dungeons, counting repeats.
+    pub fn completed(self) -> u8 {
+        self.completed
+    }
+
+    /// Whether the player has ever completed this dungeon.
+    pub fn has_completed(self, dungeon: u8) -> bool {
+        (1..=7).contains(&dungeon) && self.completed_mask & (1 << (dungeon - 1)) != 0
+    }
 }
 
 /// The holder of each designation, by [`PlayerDesignation::index`], and each player's place in
@@ -100,9 +118,12 @@ impl<L: Layout> State<L> {
     #[inline(never)]
     pub fn enter_dungeon(&mut self, player: Seat, dungeon: u8) {
         let place = &mut self.player_marks.dungeons[player.index()];
-        debug_assert!(place.dungeon == 0 && dungeon != 0, "one dungeon at a time");
-        place.dungeon = dungeon;
-        place.room = 0;
+        assert!(
+            (1..=7).contains(&dungeon),
+            "dungeon number fits in three bits"
+        );
+        debug_assert_eq!(place.dungeon(), 0, "one dungeon at a time");
+        place.place = dungeon << 5;
     }
 
     /// `player` moves their venture marker onto the room `room` of their dungeon, by its place
@@ -111,8 +132,9 @@ impl<L: Layout> State<L> {
     #[inline(never)]
     pub fn move_venture_marker(&mut self, player: Seat, room: u8) {
         let place = &mut self.player_marks.dungeons[player.index()];
-        debug_assert!(place.dungeon != 0, "a venture marker on a dungeon");
-        place.room = room;
+        debug_assert_ne!(place.dungeon(), 0, "a venture marker on a dungeon");
+        assert!(room < 32, "room number fits in five bits");
+        place.place = (place.place & !31) | room;
     }
 
     /// `player`'s dungeon leaves the game, and they have completed one more dungeon. A count
@@ -122,12 +144,11 @@ impl<L: Layout> State<L> {
     #[inline(never)]
     pub fn complete_dungeon(&mut self, player: Seat) -> Result<(), Full> {
         let place = &mut self.player_marks.dungeons[player.index()];
-        debug_assert!(place.dungeon != 0, "a dungeon to complete");
-        *place = DungeonPlace {
-            dungeon: 0,
-            room: 0,
-            completed: place.completed.checked_add(1).ok_or(Full::here())?,
-        };
+        let dungeon = place.dungeon();
+        debug_assert_ne!(dungeon, 0, "a dungeon to complete");
+        place.completed = place.completed.checked_add(1).ok_or(Full::here())?;
+        place.completed_mask |= 1 << (dungeon - 1);
+        place.place = 0;
         Ok(())
     }
 
@@ -199,5 +220,6 @@ mod tests {
     #[test]
     fn the_store_is_eight_bytes() {
         assert_eq!(size_of::<PlayerMarks>(), 8);
+        assert_eq!(size_of::<DungeonPlace>(), 3);
     }
 }

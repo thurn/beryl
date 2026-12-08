@@ -390,7 +390,9 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
             if costs:
                 pick["cost"] = casting_option(cards, card, costs)
         answer_kind = action["kind"]
-        if purpose == "surveil":
+        if purpose in ("dungeon", "room") and pick["pick"] == "Named":
+            answer_kind = "DungeonChoice"
+        elif purpose == "surveil":
             answer_kind = (
                 "SurveilGraveyard" if answer_kind == "ChooseUpTo" else "SurveilTop"
             )

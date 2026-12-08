@@ -476,6 +476,11 @@ impl Ctx {
                 let (verb, words) = super::conditions::taking(designation);
                 vec![self.stated(player, verb, |_| words.to_owned())]
             }
+            Effect::Venture { player } => {
+                vec![self.stated(player, ("venture", "ventures"), |_| {
+                    "into the dungeon".to_owned()
+                })]
+            }
             Effect::VentureIntoUndercity { player } => {
                 vec![self.stated(player, ("venture", "ventures"), |_| {
                     "into Undercity".to_owned()

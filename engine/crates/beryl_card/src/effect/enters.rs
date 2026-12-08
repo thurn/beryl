@@ -186,6 +186,7 @@ impl Effect {
             | Effect::WinGame(_)
             | Effect::TakeDesignation { .. }
             | Effect::VentureIntoUndercity { .. }
+            | Effect::Venture { .. }
             | Effect::LoseGame(_)
             | Effect::ControlPlayer(_)
             | Effect::ExtraTurn(..)

@@ -83,7 +83,7 @@ pub(crate) fn prompt_view<L: Layout>(
     };
     word_revealed_pick(&mut view, &holes, worded_as, obs, d.player);
     word_hand_pick(&mut view, &holes);
-    if d.prompt.purpose == Purpose::Room {
+    if matches!(d.prompt.purpose, Purpose::Room | Purpose::Dungeon) {
         show_rooms(&mut view, t, obs, d);
     }
     if d.prompt.purpose == Purpose::Modes {
@@ -178,13 +178,14 @@ fn show_rooms<L: Layout>(
             let Some(Opt::Number(room)) = d.candidates.option(Choice(index)) else {
                 return None;
             };
+            let number = beryl_engine::UnsignedNumber::to_u8_saturating(room);
+            let label = if d.prompt.purpose == Purpose::Dungeon {
+                t.dungeon::<L::Card>(number)?.1.name.to_owned()
+            } else {
+                room_label(t, obs, d.player, number)?
+            };
             Some(ModeOption {
-                label: Msg::literal(room_label(
-                    t,
-                    obs,
-                    d.player,
-                    beryl_engine::UnsignedNumber::to_u8_saturating(room),
-                )?),
+                label: Msg::literal(label),
                 candidate: Some(index),
             })
         })

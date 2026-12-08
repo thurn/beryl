@@ -719,6 +719,8 @@ pub enum Effect {
     },
     /// "[Player] ventures into Undercity", the initiative's: nothing until a game keeps dungeons.
     VentureIntoUndercity { player: Players },
+    /// The player ventures into the dungeon (CR 701.49a–c).
+    Venture { player: Players },
     /// "[Player] wins the game" ([CR 104.2b](https://yawgatog.com/resources/magic-rules/#R1042b)):
     /// "An effect may state that a player wins the game."
     WinGame(Players),

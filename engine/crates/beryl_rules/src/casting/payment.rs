@@ -310,9 +310,8 @@ pub(crate) const UNLESS: Prompt = Prompt::new(Purpose::UnlessPays);
 /// With no such player, no one pays. The outcome is the effect's, or nothing when the cost
 /// was paid.
 ///
-/// The cost is mana alone, life alone ("unless you pay 4 life"), or the discard of one card
-/// that a filter accepts for the player ("unless you discard a basic land card"); the
-/// definition check refuses any other.
+/// The cost is mana, life, the discard of one card, or the sacrifice of one permanent.
+/// A filter describes what a player can discard or sacrifice.
 pub(crate) fn unless_instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
     effect: &'static Effect,
@@ -345,6 +344,20 @@ pub(crate) fn unless_instruction<L: Layout>(
                 ),
             ],
         ) if cost.mana.is_zero() => unless_discards(run, effect, player, *filter)?,
+        (
+            Some(player),
+            [
+                CostPart::Chosen(
+                    CostAction::Sacrifice,
+                    Chosen {
+                        zone: Zone::Battlefield,
+                        filter,
+                        other: false,
+                        measure: Measure::Count(1),
+                    },
+                ),
+            ],
+        ) if cost.mana.is_zero() => unless_sacrifices(run, player, *filter)?,
         _ => no_primitive(&cost),
     };
     run.carry_out_or_nothing((!paid).then_some(effect))
@@ -418,6 +431,45 @@ fn unless_discards<L: Layout>(
         .most(u16::from(instead_of.unwrap_or(1)))
         .part(Part::Instead);
     may_discard(game, resolution, player, cards, instead)
+}
+
+/// Offers a sacrifice only if the player can pay ([CR 118.3]): "A player can't pay
+/// a cost without having the necessary resources to pay it fully."
+///
+/// [CR 118.3]: https://yawgatog.com/resources/magic-rules/#R1183
+#[cold]
+#[inline(never)]
+fn unless_sacrifices<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    player: Seat,
+    filter: crate::filter::Filter,
+) -> Result<bool, Stop> {
+    let s = run.state();
+    let controlled = s
+        .in_zone(Zone::Battlefield)
+        .filter(|slot| s.controller(slot) == player);
+    let candidates = run.scene().passing(controlled, filter);
+    let (game, resolution) = run.resolving();
+    if candidates.is_empty() || !choices::yes_no(game, resolution, player, UNLESS, candidates)? {
+        return Ok(false);
+    }
+    let slot = if candidates.count() == 1 {
+        candidates.sole().expect("one candidate")
+    } else {
+        choices::pick(
+            game,
+            resolution,
+            player,
+            candidates,
+            Prompt::new(Purpose::Sacrifice).most(1),
+        )?
+    };
+    let permanent = game
+        .state
+        .permanent_at(slot)
+        .expect("a controlled permanent");
+    crate::actions::sacrifice::sacrifice(game, permanent)?;
+    Ok(true)
 }
 
 /// How many cards `effect` has `player` discard, when it is a discard by that player.
@@ -537,6 +589,7 @@ fn discards_of<L: Layout>(
         | Effect::WinGame(_)
         | Effect::TakeDesignation { .. }
         | Effect::VentureIntoUndercity { .. }
+        | Effect::Venture { .. }
         | Effect::LoseGame(_)
         | Effect::ControlPlayer(_)
         | Effect::RestartGame { .. }

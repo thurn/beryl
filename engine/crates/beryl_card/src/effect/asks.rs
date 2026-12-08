@@ -37,6 +37,7 @@ impl Effect {
             | Effect::AddManaOfOneColor { .. }
             // Which room to move into, where the room the marker is on leads to two.
             | Effect::VentureIntoUndercity { .. }
+            | Effect::Venture { .. }
             // The two words are chosen as it resolves.
             | Effect::ChangeText { .. }
             | Effect::PutBack { .. }
@@ -307,6 +308,7 @@ impl Effect {
             | Effect::WinGame(_)
             | Effect::TakeDesignation { .. }
             | Effect::VentureIntoUndercity { .. }
+            | Effect::Venture { .. }
             | Effect::LoseGame(_)
             | Effect::ControlPlayer(_)
             | Effect::RestartGame { .. }

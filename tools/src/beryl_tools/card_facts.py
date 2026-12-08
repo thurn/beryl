@@ -442,6 +442,20 @@ class Cards:
             for t in cast(list[Json], a.get("targets", []))
         )
 
+    def unless_sacrifices(self, card: str) -> bool:
+        """Whether one of the card's abilities offers a sacrifice as it resolves."""
+        return any(
+            instruction["kind"] == "Unless"
+            and any(
+                part["action"] == "Sacrifice"
+                for part in cast(
+                    list[Json], cast(Json, instruction.get("cost", {})).get("parts", [])
+                )
+            )
+            for ability in self.abilities(card)
+            for instruction in cast(list[Json], ability.get("instructions", []))
+        )
+
     def unless_pays(self, card: str, face: int | None = None) -> bool:
         """Whether resolving `card` asks a target's controller to pay a mana cost or have it
         countered. XMage asks even a controller who cannot pay, where Beryl asks nothing

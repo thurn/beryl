@@ -169,6 +169,7 @@ impl Effect {
             | Effect::Untap(_)
             | Effect::UntapUpTo { .. }
             | Effect::VentureIntoUndercity { .. }
+            | Effect::Venture { .. }
             | Effect::WinGame(_)
             | Effect::Wish { .. } => false,
         }

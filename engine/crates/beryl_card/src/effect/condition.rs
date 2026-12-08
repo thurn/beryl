@@ -149,6 +149,8 @@ pub enum Condition {
     ///
     /// [CR 309.7]: https://yawgatog.com/resources/magic-rules/#R3097
     CompletedDungeon(Players),
+    /// Whether the player has completed the dungeon with this printed name.
+    CompletedDungeonNamed(Players, &'static str),
     /// "If {R}{R} was spent to cast it": at least each colored or colorless mana symbol in
     /// `ManaCost`, and at least its total mana, was spent to cast this spell or the spell that
     /// became this permanent. Vibrance checks `{R}{R}` and `{G}{G}` on its enters triggers (both
@@ -189,6 +191,7 @@ impl Condition {
             | Condition::StartingPlayer(players)
             | Condition::Holds(players, _)
             | Condition::CompletedDungeon(players)
+            | Condition::CompletedDungeonNamed(players, _)
             | Condition::AttackedThisTurn(players)
             | Condition::LostLifeThisTurn(players)
             | Condition::CastSpellOfColor(players, _)
@@ -234,6 +237,7 @@ impl Condition {
             | Condition::StartingPlayer(players)
             | Condition::Holds(players, _)
             | Condition::CompletedDungeon(players)
+            | Condition::CompletedDungeonNamed(players, _)
             | Condition::AttackedThisTurn(players)
             | Condition::LostLifeThisTurn(players)
             | Condition::CastSpellOfColor(players, _)
@@ -289,6 +293,7 @@ impl Condition {
                 | Condition::StartingPlayer(_)
                 | Condition::Holds(..)
                 | Condition::CompletedDungeon(_)
+                | Condition::CompletedDungeonNamed(..)
                 | Condition::AttackedThisTurn(_)
                 | Condition::LostLifeThisTurn(_)
                 | Condition::CastSpellOfColor(..)

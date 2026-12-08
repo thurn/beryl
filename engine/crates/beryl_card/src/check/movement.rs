@@ -118,6 +118,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::WinGame(_)
         | Effect::TakeDesignation { .. }
         | Effect::VentureIntoUndercity { .. }
+        | Effect::Venture { .. }
         | Effect::LoseGame(_)
         | Effect::ControlPlayer(_)
         | Effect::RestartGame { .. }
