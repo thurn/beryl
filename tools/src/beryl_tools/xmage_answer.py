@@ -496,6 +496,9 @@ def optional_pick(exporter: Exporter, card: str) -> tuple[bool, str] | None:
                 and move["kind"] == "ReturnToHand"
                 and move.get("objects") == "Those"
             ):
+                if choose.get("objects") == "InZoneOf Graveyard":
+                    # XMage asks for up to one graveyard card in a single choice.
+                    return (False, "setChoice")
                 # XMage asks whether to return a permanent, then takes it from the
                 # target queue without treating it as a target of the ability.
                 return (True, "addTarget")
