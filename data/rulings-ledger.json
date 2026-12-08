@@ -34,6 +34,23 @@
       ]
     }
   ],
+  "Acererak the Archlich": [
+    {
+      "published_at": "2021-07-23",
+      "hash": "23fc31e7bd4e",
+      "untestable": "This ruling requires more than one opponent. Beryl plays two-player games."
+    },
+    {
+      "published_at": "2021-07-23",
+      "hash": "f45bad5204ff",
+      "covered": "Effect::Sequence and Effect::Venture"
+    },
+    {
+      "published_at": "2021-07-23",
+      "hash": "149301c7280b",
+      "covered": "Ability::only_if and Condition::CompletedDungeonNamed"
+    }
+  ],
   "Acidic Sliver": [
     {
       "published_at": "2013-07-01",
@@ -1064,7 +1081,7 @@
     {
       "published_at": "2022-06-10",
       "hash": "e28851a2fedf",
-      "untestable": "Undercity is the only dungeon implemented, so no scenario can show that a venture into Undercity refuses another dungeon."
+      "covered": "Effect::VentureIntoUndercity"
     },
     {
       "published_at": "2022-06-10",
@@ -1074,7 +1091,7 @@
     {
       "published_at": "2022-06-10",
       "hash": "22a5656ec8a4",
-      "untestable": "It needs a card that instructs a venture into \"the dungeon\" rather than into Undercity, and none is implemented."
+      "covered": "Effect::Venture"
     },
     {
       "published_at": "2022-06-10",
@@ -1962,6 +1979,18 @@
       "published_at": "2021-03-19",
       "hash": "79ab914c1f56",
       "untestable": "The vocabulary only grants flash timing to spells. Land plays have no permission for Scout's Warning or Teferi, Mage of Zhalfir to change their timing."
+    }
+  ],
+  "Dungeon of the Mad Mage": [
+    {
+      "published_at": "2021-07-23",
+      "hash": "9b0ebae17c75",
+      "covered": "Effect::Venture"
+    },
+    {
+      "published_at": "2021-07-23",
+      "hash": "f31417347a4d",
+      "covered": "GameTable::venture_dungeons and Effect::Venture"
     }
   ],
   "Eldrazi Linebreaker": [
@@ -3508,6 +3537,18 @@
     }
   ],
   "Lord of Atlantis": [],
+  "Lost Mine of Phandelver": [
+    {
+      "published_at": "2021-07-23",
+      "hash": "f31417347a4d",
+      "covered": "GameTable::venture_dungeons and Effect::Venture"
+    },
+    {
+      "published_at": "2021-07-23",
+      "hash": "9b0ebae17c75",
+      "covered": "Effect::Venture"
+    }
+  ],
   "Lure": [
     {
       "published_at": "2017-11-17",
@@ -6940,6 +6981,18 @@
       "scenario": [
         "The Vault's extra turn is taken before the earlier extra turn"
       ]
+    }
+  ],
+  "Tomb of Annihilation": [
+    {
+      "published_at": "2021-07-23",
+      "hash": "f31417347a4d",
+      "covered": "GameTable::venture_dungeons and Effect::Venture"
+    },
+    {
+      "published_at": "2021-07-23",
+      "hash": "9b0ebae17c75",
+      "covered": "Effect::Venture"
     }
   ],
   "Trinisphere": [
