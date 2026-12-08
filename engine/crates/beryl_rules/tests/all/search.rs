@@ -286,6 +286,19 @@ fn typecycling_discards_from_hand_and_searches_for_the_type_it_reads() {
         };
 
         game.pick(cycle);
+        let activation_events: Vec<_> = game
+            .x
+            .events
+            .drain()
+            .filter(|event| matches!(event, Event::Reveal { .. } | Event::LibraryShuffled { .. }))
+            .collect();
+        assert_eq!(
+            activation_events,
+            [Event::Reveal {
+                player: game.me,
+                slot: source,
+            }]
+        );
         assert_eq!(game.s.graveyard(game.me), &[source]);
         assert_eq!(game.s.stack().len(), 1);
         game.pass_both();

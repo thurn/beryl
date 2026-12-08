@@ -35,6 +35,8 @@ pub(super) enum Stimulus {
     Respond(Action),
     /// Take this action if the preceding play left it legal. Otherwise drop this run.
     Try(Action),
+    /// Try an action at the given player's priority with something on the stack.
+    TryRespond(Seat, Action),
     /// Cast a card only once an earlier action gave it permission in this zone.
     CastFrom(Seat, &'static str, Zone),
     /// Choose this target if the runner has not already chosen its sole target.
@@ -369,6 +371,17 @@ impl Walk {
                 Some(answer)
             }
             Some(Stimulus::Try(action)) if at_priority => Some(action),
+            Some(Stimulus::TryRespond(player, action))
+                if decision.kind == DecisionKind::Priority =>
+            {
+                if self.live.state().stack().is_empty() {
+                    None
+                } else if decision.player == player {
+                    Some(action)
+                } else {
+                    return false;
+                }
+            }
             Some(Stimulus::CastFrom(player, card, zone)) if at_priority => self
                 .live
                 .picks(decision)
@@ -464,6 +477,7 @@ pub(super) fn walk(
                 ),
             ) => Action::pass(P0),
             (true, Some(Stimulus::Act(action) | Stimulus::Try(action) | Stimulus::Aim(action)))
+            | (_, Some(Stimulus::TryRespond(_, action)))
             | (false, Some(Stimulus::Respond(action))) => action,
             (true, Some(Stimulus::Respond(_))) => {
                 return Err("nothing on the stack to respond to".to_owned());
@@ -497,6 +511,7 @@ pub(super) fn walk(
             // The action to take, and whether it carries out the pending stimulus.
             let (action, done) = match pending {
                 Some(Stimulus::Respond(action)) if stack && d.player == P0 => (action, true),
+                Some(Stimulus::TryRespond(..)) => (Action::pass(d.decider), false),
                 _ if stack => (Action::Resolve, false),
                 Some(Stimulus::Act(action)) => (action, true),
                 Some(Stimulus::PassPriorityTo(player)) => {

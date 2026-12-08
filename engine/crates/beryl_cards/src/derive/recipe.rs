@@ -16,6 +16,7 @@ use super::position::Place;
 
 mod designation;
 mod opening;
+mod stack;
 
 use opening::{Opening, open_recipe};
 
@@ -681,6 +682,7 @@ pub(super) fn openings(def: &'static CardDef) -> Vec<Opening> {
                 .into_iter()
                 .filter_map(move |recipe| open_recipe(def, place, recipe))
                 .chain(designation::openings(def, place))
+                .chain(stack::openings(def, place))
         })
         .collect()
 }

@@ -93,17 +93,6 @@ const UNREACHED: &[(&str, &str)] = &[
          Eldrazi Devastator with four Temples and show another spell is never offered",
     ),
     (
-        "Emrakul, the Aeons Torn: ability 0 (Static)",
-        "its own can't-be-countered rule is read only when something tries to counter it, and \
-         generated scenarios cast no counterspell at it; the card's hand-written scenario casts \
-         it into a Counterspell",
-    ),
-    (
-        "Emrakul, the Aeons Torn: ability 1 (Triggered)",
-        "the extra turn of its cast trigger ends the generated scenarios' turn before they \
-         observe it; the card's hand-written scenario plays the extra turn",
-    ),
-    (
         "Emrakul, the Aeons Torn: ability 4 (Triggered)",
         "it triggers from a graveyard when the card is put there, and generated scenarios of a \
          creature on the battlefield end with it still there; the card's hand-written scenarios \
