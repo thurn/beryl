@@ -509,7 +509,8 @@ fn miracle_may_ask_in_step<L: Layout>(s: &State<L>, t: &GameTable, sink: &Sink<L
 /// Whether the resolution of `entry` may meet a choice it did not declare it asks: a
 /// replacement effect's ([`may_ask`]; for a card with miracle, [`miracle_may_ask`]), a mana ability's choice while a spell is being cast in
 /// the resolution ([`Capability::ManaAbilityChoices`]), or a choice a permanent makes as it
-/// enters.
+/// enters. Manual payment may also choose the order of mana replacements. Automatic payment
+/// uses an outcome it already selected while planning the payment.
 ///
 /// A permanent makes such a choice only through a replacement effect of its own entering,
 /// "As this enters", "enter as a copy" or "If this would enter, you may [pay a cost]
@@ -532,10 +533,11 @@ pub(crate) fn resolution_may_ask<L: Layout>(
 ) -> bool {
     may_ask_besides_miracle(t)
         || (t.can(Capability::Miracle) && miracle_may_ask(s, entry, ability))
-        || t.can_either(
+        || (t.can_either(
             Capability::ManaAbilityChoices,
             Capability::ManaReplacementOrder,
-        )
+        ) && (t.can(Capability::ManaAbilityChoices)
+            || s.profile().payment == crate::profile::Payment::Manual))
         || (t.can(Capability::ChoosesAsEnters)
             && ability.is_some_and(|a| {
                 a.may_enter_permanent() && body_may_enter_choosing(s, t, entry, a)
