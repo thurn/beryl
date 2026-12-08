@@ -311,10 +311,7 @@ impl Ctx {
         if let Some(clauses) = self.revealed_then(effects) {
             return clauses;
         }
-        if let Some(clause) = self
-            .control_and_haste(effects)
-            .or_else(|| self.chosen_sacrifice(effects))
-        {
+        if let Some(clause) = self.chosen_sacrifice(effects) {
             return vec![clause];
         }
         let mut clauses: Vec<String> = Vec::new();

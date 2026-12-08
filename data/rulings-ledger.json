@@ -1993,47 +1993,6 @@
       "covered": "Effect::Venture"
     }
   ],
-  "Eldrazi Confluence": [
-    {
-      "published_at": "2024-06-07",
-      "hash": "276803401450",
-      "covered": "Ability::modal"
-    },
-    {
-      "published_at": "2024-06-07",
-      "hash": "41197c3b9a5a",
-      "scenario": [
-        "Two Confluence boosts kill a six-toughness creature"
-      ]
-    },
-    {
-      "published_at": "2024-06-07",
-      "hash": "e6d3874949f9",
-      "covered": "Ability::modal"
-    },
-    {
-      "published_at": "2024-06-07",
-      "hash": "4c1f2a37d780",
-      "covered": "Ability::modal"
-    },
-    {
-      "published_at": "2024-06-07",
-      "hash": "1c5489aa359a",
-      "scenario": [
-        "Confluence resolves its legal modes after a target leaves"
-      ]
-    },
-    {
-      "published_at": "2024-06-07",
-      "hash": "2b94e0b204f6",
-      "covered": "Effect::CopySpell"
-    },
-    {
-      "published_at": "2024-06-07",
-      "hash": "57aa64a760a4",
-      "covered": "Ability::modal"
-    }
-  ],
   "Eldrazi Linebreaker": [
     {
       "published_at": "2024-06-07",
@@ -2068,13 +2027,6 @@
       "published_at": "2024-06-07",
       "hash": "053cd296df1b",
       "covered": "Keywords::DEVOID"
-    }
-  ],
-  "Eldrazi Obligator": [
-    {
-      "published_at": "2016-01-22",
-      "hash": "f1f2d8a52309",
-      "covered": "TargetSpec::creature"
     }
   ],
   "Eldrazi Temple": [
@@ -7830,44 +7782,6 @@
     }
   ],
   "Wasteland": [],
-  "Wastescape Battlemage": [
-    {
-      "published_at": "2024-11-08",
-      "hash": "2e80da410020",
-      "scenario": [
-        "Eye of Ugin reduces the double-kicked Battlemage to colorless, green, and blue"
-      ]
-    },
-    {
-      "published_at": "2024-11-08",
-      "hash": "4d1e2ee049b0",
-      "covered": "CastingOption::Kicker"
-    },
-    {
-      "published_at": "2024-11-08",
-      "hash": "38de6db38f34",
-      "covered": "Effect::CopySpell"
-    },
-    {
-      "published_at": "2024-11-08",
-      "hash": "b1cd002c4a68",
-      "scenario": [
-        "The green kicker exiles only the artifact",
-        "The blue kicker returns only the creature",
-        "Both Battlemage kickers put independent triggers on the stack"
-      ]
-    },
-    {
-      "published_at": "2024-11-08",
-      "hash": "6727223542e2",
-      "covered": "CastingOption::Kicker"
-    },
-    {
-      "published_at": "2024-11-08",
-      "hash": "b44a1a964282",
-      "covered": "CastingOption::Kicker"
-    }
-  ],
   "Wear // Tear": [
     {
       "published_at": "2013-04-15",
