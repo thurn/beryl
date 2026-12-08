@@ -465,7 +465,7 @@ fn mana_tithe_asks_its_target_to_pay_one() {
         .into_iter()
         .find(|d| d.prompt.is(Purpose::UnlessPays))
         .unwrap();
-    assert_eq!(crate::common::english(&pays.prompt.words.yes), "Pay {1}");
+    assert_eq!(crate::common::english(&pays.prompt.words.yes), "Auto Pay");
     assert_eq!(crate::common::english(&pays.prompt.words.no), "Decline");
 }
 

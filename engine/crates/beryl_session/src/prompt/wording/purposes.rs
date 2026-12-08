@@ -81,7 +81,14 @@ impl Holes<'_> {
                 no: Msg::prompt_explore_no(),
                 ..Said::default()
             },
-            Purpose::UnlessPays | Purpose::PayCounters | Purpose::MayPay => Said {
+            // Paying a counterspell's tax uses the suggested mana (G-0349Izc0U 12:04.5).
+            Purpose::UnlessPays => Said {
+                title: pay_title(),
+                yes: Msg::prompt_auto_pay(),
+                no: Msg::prompt_decline(),
+                ..Said::default()
+            },
+            Purpose::PayCounters | Purpose::MayPay => Said {
                 title: if purpose == Purpose::MayPay {
                     Msg::prompt_pay_cost_optional(self.cost.unwrap_or("{0}"))
                 } else {

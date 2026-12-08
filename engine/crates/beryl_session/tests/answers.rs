@@ -128,8 +128,7 @@ fn tithed() -> Play {
     play
 }
 
-/// Whether to pay so that a spell is not countered: the cost in the title and on the button
-/// that pays, which is put forward, with the land the payment would tap marked as suggested.
+/// A counterspell's payment shows the cost above Auto Pay and marks the land it will tap.
 #[test]
 fn a_cost_to_stop_an_effect_shows_what_paying_taps() {
     let mut play = tithed();
@@ -141,7 +140,7 @@ fn a_cost_to_stop_an_effect_shows_what_paying_taps() {
         format!(
             "yesNo unless-pays: Pay {{1}}.\n\
              suggested #{}\n\
-             0[Pay {{1}}]* 1[Decline]\n",
+             0[Auto Pay]* 1[Decline]\n",
             taps[0]
         )
     );
