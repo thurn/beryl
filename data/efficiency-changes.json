@@ -20,6 +20,11 @@
     "expect": "down"
   },
   {
+    "label": "Ignite leaves a diagnosed master-lag alert with upkeep during recovery for the same freeze, addressing 15 repeat releases while both tickets investigated the stall",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
+  },
+  {
     "label": "Forge exporter edits gate changed generated cast-with-options replays before tip verification",
     "metric": "bead.agent-minutes",
     "expect": "down"

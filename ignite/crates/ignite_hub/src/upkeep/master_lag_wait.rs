@@ -18,7 +18,7 @@ use super::{
     is_master_lag_ticket, landing_unverified, named_landing, oldest_unverified_landing,
     regression_stalls, tip_can_finish_round,
 };
-use crate::upkeep::freeze::{FREEZE_SECONDS, candidate_active_rounds};
+use crate::upkeep::freeze::{FREEZE_SECONDS, candidate_active_rounds, covers_master_lag};
 use crate::upkeep::platform_wait::WAIT_SCOPE_KEY;
 
 pub(crate) const DIAGNOSIS_KEY: &str = "ignite_master_lag_diagnosis";
@@ -87,6 +87,14 @@ pub(crate) fn parked(conn: &Connection, ticket: &Ticket, now: Timestamp) -> Resu
         return Ok(false);
     }
     if !landing_unverified(conn, &diagnosis.landing)? {
+        return Ok(true);
+    }
+    // The six-hour limit wakes this alert to escalate a stall. Once an automatic freeze
+    // has taken over that stall, assigning the alert again duplicates freeze recovery.
+    if covers_master_lag(conn, now)?
+        && oldest_unverified_landing(conn, now)?
+            .is_some_and(|(_, oldest)| oldest == diagnosis.landing)
+    {
         return Ok(true);
     }
     if now >= diagnosis.until {

@@ -3,6 +3,7 @@
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
+use ignite_core::config::Rules;
 use ignite_core::protocol::hub::{ResultKey, TipCheckFailures, TipFailure, TipState, TipVerified};
 use ignite_core::protocol::tickets::Status;
 use ignite_core::time::Timestamp;
@@ -13,7 +14,7 @@ use super::super::queue::view;
 use super::super::tests::{
     Parent, at, claim, claim_reserved, file_under, free, open, post, register, release,
 };
-use crate::upkeep::freeze::FREEZE_SECONDS;
+use crate::upkeep::freeze::{self, FREEZE_SECONDS};
 use crate::upkeep::justiciar::{DIAGNOSIS_KEY, MASTER_LAG_SECONDS, master_lag};
 
 const LAG: f64 = MASTER_LAG_SECONDS + 60.0;
@@ -371,4 +372,60 @@ fn six_hours_of_lag_dispatches_the_alert_even_during_live_verification() {
     let (mut conn, ticket) = diagnosed(lag, lag);
     assert_eq!(offer(&mut conn, at(lag + 4.0)), Value::Null);
     assert_eq!(offer(&mut conn, at(FREEZE_SECONDS))["ticket"], ticket);
+}
+
+#[test]
+fn freeze_recovery_takes_over_an_already_offered_master_lag_alert() {
+    let lag = FREEZE_SECONDS - 60.0;
+    let (mut conn, ticket) = diagnosed(lag, lag);
+    assert_eq!(offer(&mut conn, at(FREEZE_SECONDS))["ticket"], ticket);
+
+    let now = at(FREEZE_SECONDS + 1.0);
+    let report = freeze::pass(&mut conn, &Rules::default(), now).unwrap();
+    assert!(report.frozen);
+    assert_eq!(offer(&mut conn, now)["ticket"], report.filed[0].ticket);
+    let still_frozen = at(FREEZE_SECONDS + TIP_STALL_SECONDS as f64 + 2.0);
+    freeze::pass(&mut conn, &Rules::default(), still_frozen).unwrap();
+    assert!(
+        view::available(&conn, still_frozen)
+            .unwrap()
+            .held
+            .iter()
+            .any(|held| held.id.as_str() == ticket && held.reason.contains("master-lag"))
+    );
+    assert_eq!(
+        tickets::load(&conn, &ticket).unwrap().unwrap().status,
+        Status::Open
+    );
+
+    finish_tip(&conn, FREEZE_SECONDS + TIP_STALL_SECONDS as f64 + 3.0, None);
+    let caught_up = at(FREEZE_SECONDS + TIP_STALL_SECONDS as f64 + 4.0);
+    assert!(
+        freeze::pass(&mut conn, &Rules::default(), caught_up)
+            .unwrap()
+            .lifted
+    );
+    assert!(
+        crate::upkeep::clearing::close_cleared(&mut conn, caught_up)
+            .unwrap()
+            .contains(&ticket)
+    );
+}
+
+#[test]
+fn a_frozen_stall_still_dispatches_a_master_lag_alert_with_saved_work() {
+    let (mut conn, ticket) = alert(LAG);
+    claim_alert(&mut conn, &ticket, LAG + 1.0);
+    release_alert(&mut conn, &ticket, LAG + 3.0, Some(1));
+
+    let now = at(FREEZE_SECONDS);
+    beat(&mut conn, CANDIDATE, None, now);
+    let report = freeze::pass(&mut conn, &Rules::default(), now).unwrap();
+    assert!(report.frozen);
+    let recovery = report.filed[0].ticket.as_str();
+    assert_eq!(
+        post(&mut conn, "/claims", &claim(recovery, "local_r"), now).0,
+        200
+    );
+    assert_eq!(offer(&mut conn, now)["ticket"], ticket);
 }
