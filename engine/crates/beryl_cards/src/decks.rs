@@ -6,8 +6,8 @@ use beryl_engine::card::{CardDef, Supertypes};
 use beryl_engine::rng::SplitMix64;
 
 pub use beryl_card_names::decks::{
-    DIMIR_HOGAAK, DIMIR_HOGAAK_SIDEBOARD, FORGETFUL_FISH, KEYSTONE_FAMILIES, VINTAGE_WU_CONTROL,
-    WU_CONTROL, default_deck,
+    DIMIR_HOGAAK, DIMIR_HOGAAK_SIDEBOARD, FORGETFUL_FISH, KEYSTONE_FAMILIES, LEGACY_OMNI_ALUREN,
+    LEGACY_OMNI_ALUREN_SIDEBOARD, VINTAGE_WU_CONTROL, WU_CONTROL, default_deck,
 };
 /// The present-cost benchmark's families, each one file in `beryl_card_names/families`, for
 /// `beryl_bench`, which names cards through this crate.

@@ -1,0 +1,31 @@
+cards = [
+    "Aluren",
+    "Acererak the Archlich",
+    "Veil of Summer",
+    "Carpet of Flowers",
+    "Boseiju, Who Endures",
+    "Force of Vigor",
+    "Lotus Petal",
+    "Hydroblast",
+    "Tropical Island",
+    "Bayou",
+    "Show and Tell",
+    "Omniscience",
+    "Atraxa, Grand Unifier",
+]
+
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Aluren", "Teferi, Hero of Dominaria"],
+    [1, "Acererak the Archlich", "Beza, the Bounding Spring"],
+    [1, "Veil of Summer", "Reprieve"],
+    [1, "Carpet of Flowers", "Currency Converter"],
+    [1, "Boseiju, Who Endures", "Seachrome Coast"],
+    [1, "Force of Vigor", "Winds of Abandon"],
+    [1, "Lotus Petal", "Mana Crypt"],
+    [1, "Hydroblast", "No More Lies"],
+    [2, "Tropical Island", "Island"],
+    [2, "Bayou", "Plains"],
+    [2, "Forest", "Plains"],
+]
