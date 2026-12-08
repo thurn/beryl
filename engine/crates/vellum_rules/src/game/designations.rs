@@ -5,7 +5,7 @@
 //! (`vellum_kernel`'s `GameTable::designation_card`), which trigger matching fires for each
 //! designation's holder (`stack::trigger`).
 //!
-//! Implements: CR 702.131, CR 726.1, CR 726.2, CR 727.1, CR 727.2, CR 727.5
+//! Implements: CR 702.131a, CR 702.131b, CR 726.1, CR 726.2, CR 727.1, CR 727.2, CR 727.5
 
 use vellum_card::{Keywords, PlayerDesignation, Players, Zone};
 
@@ -83,7 +83,7 @@ pub(crate) fn check_permanents<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
 ) -> Result<(), Full> {
-    if t.can(Capability::Ascend) && !s.all_hold(PlayerDesignation::CitysBlessing) {
+    if t.can(Capability::Ascend) {
         check_ascend(s, t, sink)?;
     }
     Ok(())
@@ -100,11 +100,14 @@ pub(crate) fn check_ascend<L: Layout>(
     t: &GameTable,
     sink: &mut Sink<L>,
 ) -> Result<(), Full> {
+    let designation = PlayerDesignation::CitysBlessing;
+    if s.all_hold(designation) {
+        return Ok(());
+    }
     let battlefield = s.in_zone(Zone::Battlefield);
     if !s.has_stacks() && battlefield.count() < 10 {
         return Ok(());
     }
-    let designation = PlayerDesignation::CitysBlessing;
     // With the blessing, a continuous effect may let the other player ascend too.
     loop {
         let eligible = s.players().filter(|p| {
@@ -152,7 +155,7 @@ fn controlled<L: Layout>(
     battlefield.filter(|slot| s.derived(slot).controller == player)
 }
 
-/// CR 702.131d: "After a player gets the city’s blessing, continuous effects are reapplied
+/// See CR 702.131d: "After a player gets the city’s blessing, continuous effects are reapplied
 /// before the game checks to see if the game state or preceding events have matched any
 /// trigger conditions."
 fn grant_blessing<L: Layout>(

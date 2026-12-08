@@ -211,13 +211,13 @@ pub(crate) fn supported(condition: &Condition) -> bool {
     match condition {
         Condition::Paid(_)
         | Condition::OnBattlefield(Objects::This)
-        | Condition::Monstrous(Objects::This) => true,
+        | Condition::Monstrous(Objects::This)
+        | Condition::Holds(Players::You, vellum_card::PlayerDesignation::CitysBlessing) => true,
         Condition::Compare(left, _, right) => counted(left).is_some() && counted(right).is_some(),
         Condition::Is(Objects::This, filter) => read_by_the_layers(*filter),
         Condition::Not(condition) => supported(condition),
         Condition::All(conditions) | Condition::Any(conditions) => conditions.iter().all(supported),
         Condition::TurnOf(players) => turn_of(*players).is_some(),
-        Condition::Holds(Players::You, vellum_card::PlayerDesignation::CitysBlessing) => true,
         Condition::AbilityNotUsedThisTurn
         | Condition::Did
         | Condition::WonFlip
@@ -252,7 +252,9 @@ pub(crate) fn supported(condition: &Condition) -> bool {
 /// turn and life.
 pub fn reads_results(condition: &Condition) -> bool {
     match condition {
-        Condition::Is(..) | Condition::TurnOf(_) => true,
+        Condition::Is(..)
+        | Condition::TurnOf(_)
+        | Condition::Holds(Players::You, vellum_card::PlayerDesignation::CitysBlessing) => true,
         Condition::Compare(left, _, right) => [left, right].into_iter().any(|amount| {
             matches!(
                 amount,
@@ -268,7 +270,6 @@ pub fn reads_results(condition: &Condition) -> bool {
                 )
             )
         }),
-        Condition::Holds(Players::You, vellum_card::PlayerDesignation::CitysBlessing) => true,
         Condition::Not(condition) => reads_results(condition),
         Condition::All(conditions) | Condition::Any(conditions) => {
             conditions.iter().any(reads_results)

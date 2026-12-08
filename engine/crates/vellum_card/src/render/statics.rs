@@ -1,6 +1,9 @@
 //! Wording for static abilities and their conditions.
 
-use crate::{Ability, Amount, Condition, LayerSpec, Modification, Objects, Types, Zone, ZoneSet};
+use crate::{
+    Ability, Amount, Condition, LayerSpec, Modification, Objects, PlayerDesignation, Types, Zone,
+    ZoneSet,
+};
 
 use super::Ctx;
 use super::filters::Kind;
@@ -66,6 +69,9 @@ impl Ctx {
             ) if ability.layer().is_some() => {
                 let condition = self.condition(condition);
                 vec![format!("{text} as long as {condition}")]
+            }
+            Some(condition @ Condition::Holds(_, PlayerDesignation::CitysBlessing)) => {
+                vec![format!("{text} as long as {}", self.condition(condition))]
             }
             Some(condition) => {
                 let condition = self.condition(condition);

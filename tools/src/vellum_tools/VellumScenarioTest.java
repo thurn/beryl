@@ -1245,6 +1245,7 @@ public abstract class VellumScenarioTest extends CardTestPlayerBase {
         SNAPSHOT_KEYWORDS.put("MENACE", MenaceAbility.class);
         SNAPSHOT_KEYWORDS.put("FLYING", FlyingAbility.class);
         SNAPSHOT_KEYWORDS.put("SHADOW", ShadowAbility.class);
+        SNAPSHOT_KEYWORDS.put("ASCEND", mage.abilities.keyword.AscendAbility.class);
         SNAPSHOT_KEYWORDS.put("REACH", ReachAbility.class);
         SNAPSHOT_KEYWORDS.put("VIGILANCE", VigilanceAbility.class);
         SNAPSHOT_KEYWORDS.put("FLASH", FlashAbility.class);

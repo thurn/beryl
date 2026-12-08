@@ -25,6 +25,7 @@ from .mana_symbols import (
 )
 
 Json = dict[str, object]
+DESIGNATIONS = ("Monarch", "Initiative", "CitysBlessing")
 
 # The instructions whose choices of cards XMage takes from the target queue, where Vellum asks
 # them as choices: a library search, and the cards put back on a library.
@@ -49,14 +50,6 @@ FACE_DOWN = 255
 def cast_assertion_card(assertion: Json, cards: Cards) -> str:
     """A cast availability assertion names the card in its source zone."""
     return cards.printed_name(cast(str, assertion["card"]))
-
-
-def designation(assertion: Json) -> str:
-    """The designation shared by the Vellum trace and the two oracle exporters."""
-    name = assertion["designation"]
-    if name not in ("Monarch", "Initiative", "CitysBlessing"):
-        raise Unsupported(f"a {name} designation")
-    return str(name)
 
 
 class Cards:

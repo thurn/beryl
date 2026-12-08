@@ -164,9 +164,8 @@ pub fn settle<L: Layout>(
     sink: &mut Sink<L>,
     e: Event<L>,
 ) -> Result<(), Full> {
-    let changed = s.is_derived_stale();
-    layers::refresh(s, t, sink)?;
-    if changed {
+    if s.is_derived_stale() {
+        layers::refresh(s, t, sink)?;
         crate::game::designations::check_permanents(s, t, sink)?;
     }
     trigger::match_event(s, t, &e)?;

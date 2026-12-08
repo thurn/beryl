@@ -117,14 +117,7 @@ impl<L: Layout> Runner<L> {
                 player,
                 life: vellum_engine::SignedNumber::to_i16_saturating(s.player(player).life()),
             });
-            let blessing = vellum_card::PlayerDesignation::CitysBlessing;
-            if self.t.can(vellum_engine::table::Capability::Ascend) {
-                out.push(Assertion::Designation {
-                    player,
-                    designation: blessing,
-                    held: s.holds_designation(player, blessing),
-                });
-            }
+            out.extend(self.blessing(player));
             out.extend(
                 s.player_counters(player)
                     .map(|(kind, count)| Assertion::PlayerCounters {
@@ -205,6 +198,17 @@ impl<L: Layout> Runner<L> {
             }));
         }
         Ok(out)
+    }
+
+    fn blessing(&self, player: Seat) -> Option<Assertion> {
+        let designation = vellum_card::PlayerDesignation::CitysBlessing;
+        self.t
+            .can(vellum_engine::table::Capability::Ascend)
+            .then(|| Assertion::Designation {
+                player,
+                designation,
+                held: self.s.holds_designation(player, designation),
+            })
     }
 
     /// The snapshot's facts about the permanents `player` controls.

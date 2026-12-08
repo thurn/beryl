@@ -94,10 +94,12 @@ impl Ctx {
     /// for as "the card" ([`Objects::Each`]). An effect unless you pay a cost is said as the
     /// choice it is, the cost first and then the effect, which CR 118.12a says means the same.
     pub(super) fn for_each_object(&mut self, objects: Objects, effect: &Effect) -> Vec<String> {
-        let (each, reference) = match objects {
-            Objects::Those => ("of those cards".to_owned(), "the card"),
-            Objects::All { zone, filter } => (self.every_object(zone, filter, false), "it"),
-            _ => (format!("of {}", self.objects(objects)), "the card"),
+        let (each, reference) = if let Objects::All { zone, filter } = objects {
+            (self.every_object(zone, filter, false), "it")
+        } else if objects == Objects::Those {
+            ("of those cards".to_owned(), "the card")
+        } else {
+            (format!("of {}", self.objects(objects)), "the card")
         };
         let saved = self.each.replace(super::EachObject {
             yours: objects == Objects::Those && self.those_yours,

@@ -3,7 +3,7 @@
 //! Nothing is written here in a game whose table lacks [`Capability::PlayerMarks`], so an
 //! ordinary game keeps it empty and hashes as it did before the store.
 //!
-//! Implements: CR 309.3, CR 702.131c, CR 726.3, CR 726.4, CR 727.3, CR 727.4
+//! Implements: CR 309.3, CR 702.131c, CR 702.131d, CR 726.3, CR 726.4, CR 727.3, CR 727.4
 
 use std::hash::{Hash, Hasher};
 
@@ -133,7 +133,9 @@ impl<L: Layout> State<L> {
     pub fn holds_designation(&self, player: Seat, designation: PlayerDesignation) -> bool {
         match designation {
             PlayerDesignation::CitysBlessing => self.player_marks.citys_blessing.contains(player),
-            _ => self.holder(designation) == Some(player),
+            PlayerDesignation::Monarch | PlayerDesignation::Initiative => {
+                self.holder(designation) == Some(player)
+            }
         }
     }
 
@@ -142,7 +144,7 @@ impl<L: Layout> State<L> {
     pub fn all_hold(&self, designation: PlayerDesignation) -> bool {
         match designation {
             PlayerDesignation::CitysBlessing => self.player_marks.citys_blessing == self.players(),
-            _ => self
+            PlayerDesignation::Monarch | PlayerDesignation::Initiative => self
                 .players()
                 .sole()
                 .is_some_and(|player| self.holds_designation(player, designation)),

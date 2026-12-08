@@ -583,9 +583,10 @@ fn body<L: Layout>(
     } else if ability.is_some_and(|b| condition_fails(s, t, &entry, b)) {
         // Removed from the stack; it does nothing.
     } else {
-        if t.can(Capability::Ascend)
+        if let Some(spell) = spell
+            && t.can(Capability::Ascend)
             && face.is_instant_or_sorcery()
-            && spell.is_some_and(|spell| s.keywords(t, spell.slot).contains(Keywords::ASCEND))
+            && s.keywords(t, spell.slot).contains(Keywords::ASCEND)
         {
             crate::game::designations::check_spell_ascend(s, t, sink, entry.controller())?;
         }

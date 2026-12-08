@@ -41,16 +41,12 @@ pub fn check<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) -> 
         return Ok(true);
     }
     layers::refresh(s, t, sink)?;
-    crate::game::designations::check_permanents(s, t, sink)?;
-    if t.can(Capability::StaticControl) {
-        note_control_changes(s)?;
-    }
-    // State triggers are no state-based actions (see CR 603.8: "Note that state triggers aren't the
-    // same as state-based actions."), but they are found at the same moments.
-    crate::stack::trigger::match_states(s, t)?;
-    // See CR 309.6: a finished dungeon leaves the game. It changes no object, so it is
-    // performed as it is found, in the same check as the actions below.
-    let dungeons = t.can(Capability::Dungeons) && crate::game::dungeon::complete_finished(s, t)?;
+    let dungeons = if t.can(Capability::PlayerMarks) {
+        check_player_marks(s, t, sink)?
+    } else {
+        check_control_and_states(s, t)?;
+        false
+    };
     let (mut graveyard, tokens, legendary) = doomed(s, t);
     // One table test skips these scans in games without these state-based actions.
     let extra = if t.can_any([
@@ -71,6 +67,31 @@ pub fn check<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) -> 
         return Ok(dungeons);
     }
     perform(s, t, sink, graveyard, tokens, extra, legends)
+}
+
+/// Checks Ascend before any state trigger or state-based action reads the battlefield, then
+/// closes any completed dungeons. Both mechanics use the player marks store.
+#[cold]
+#[inline(never)]
+fn check_player_marks<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+) -> Result<bool, Full> {
+    crate::game::designations::check_permanents(s, t, sink)?;
+    check_control_and_states(s, t)?;
+    // See CR 309.6: a finished dungeon leaves the game. It changes no object, so it is
+    // performed as it is found, in the same check as the actions below.
+    Ok(t.can(Capability::Dungeons) && crate::game::dungeon::complete_finished(s, t)?)
+}
+
+#[inline]
+fn check_control_and_states<L: Layout>(s: &mut State<L>, t: &GameTable) -> Result<(), Full> {
+    if t.can(Capability::StaticControl) {
+        note_control_changes(s)?;
+    }
+    // See CR 603.8: "Note that state triggers aren't the same as state-based actions."
+    crate::stack::trigger::match_states(s, t)
 }
 
 /// Marks the permanents whose controller a static ability changed since the last check as
