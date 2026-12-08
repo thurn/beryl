@@ -383,6 +383,7 @@ protected = [
   "source",
   "oracle",
   "oracle-generated",
+  "recording-references", # A stale name also prevents interface checks from listing.
   "client-clippy",
   "ignite-lint",
   "ignite-clippy",
@@ -695,7 +696,7 @@ families = [
   "repository", "commit", "black", "pytest", "pyre", "client-format", "client-source", "ignite-platform",
   "native-app", "native-swap", "native-package", "native-ios", "native-android",
   "allocations", "card-text", "script", "scale", "iroh", "fuzz", "exhaust",
-  "oracle", "oracle-generated",
+  "oracle", "oracle-generated", "recording-references",
   "client-clippy", "client-validation", "client-test", "client-interface", "client-autoplay", "client-autoplay-explore", "client-corpus",
   "client-interface-frame-limits", "client-frame-trend",
 ]
@@ -736,7 +737,7 @@ families = [
   "repository", "commit", "black", "pytest", "pyre", "client-format", "client-source", "ignite-platform",
   "native-app", "native-swap", "native-android",
   "counts", "allocations", "card-text", "script", "scale", "iroh", "fuzz", "exhaust",
-  "oracle", "oracle-generated",
+  "oracle", "oracle-generated", "recording-references",
   "client-clippy", "client-validation", "client-test", "client-interface", "client-autoplay", "client-autoplay-explore", "client-corpus",
   "client-gate", "client-interface-frame-limits", "client-frame-trend", "client-frame-counts",
   "client-startup-counts", "client-windows-build", "client-windows-test", "client-windows-smoke",

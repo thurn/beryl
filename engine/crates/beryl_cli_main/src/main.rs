@@ -54,6 +54,7 @@
 //!   each seat, each view whole with `--views`; `beryl_cli specs-script <card> [moment]`
 //!   prints each seat's scripts, view by view ([`specs`]).
 
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -87,6 +88,7 @@ const USAGE: &str = "usage:
   beryl_cli fit <match-dir>... [--seed N] [--out FILE]
   beryl_cli value-test <match-dir>... [--seed N] [--out DIR]
   beryl_cli specs-check [card...]
+  beryl_cli corpus-names <corpus.txt> <definitions.json>
   beryl_cli script-check <definitions.json> [--dump DIR] [check...]
   beryl_cli specs-describe [--views] <card> [moment]
   beryl_cli specs-script <card> [moment]
@@ -155,6 +157,9 @@ fn main() -> ExitCode {
         [command, rest @ ..] if command == "screen" => screen::main(c, rest),
         [command, rest @ ..] if command == "positions" => positions::main(c, rest),
         [command, cards @ ..] if command == "specs-check" => specs::check_all(c, cards),
+        [command, corpus, definitions] if command == "corpus-names" => {
+            corpus_names(c, Path::new(corpus), Path::new(definitions))
+        }
         [command, definitions, checks @ ..] if command == "script-check" => {
             script_check::main(c, Path::new(definitions), checks)
         }
@@ -241,6 +246,38 @@ impl Flags {
         }
         Ok(f)
     }
+}
+
+/// Lists the names that the recorder can generate for the cards in the corpus.
+/// Fixture names also appear in the pack, including fixtures absent from the corpus.
+fn corpus_names(
+    catalog: &'static Catalog,
+    corpus: &Path,
+    definitions: &Path,
+) -> Result<(), String> {
+    let corpus_text = std::fs::read_to_string(corpus)
+        .map_err(|error| format!("{}: {error}", corpus.display()))?;
+    let cards: BTreeSet<&str> = corpus_text
+        .lines()
+        .filter_map(|name| name.split_once('/').map(|(card, _)| card))
+        .collect();
+    let fixtures = fixture::definitions(definitions)?;
+    // The default recorder enumerates implemented specs. Use the same collection so a
+    // reference to a card available only on demand still fails corpus validation.
+    let chosen: Vec<_> = specs::cards(catalog)
+        .iter()
+        .filter(|spec| cards.contains(spec.slug.as_str()))
+        .collect();
+    specs::generate(&chosen);
+    for spec in chosen {
+        for moment in spec.moments() {
+            println!("{}/{}", spec.slug, moment.name);
+        }
+    }
+    for definition in fixtures {
+        println!("{}", definition.name());
+    }
+    Ok(())
 }
 
 fn play(f: &Flags) -> Result<(), String> {

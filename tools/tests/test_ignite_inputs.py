@@ -131,6 +131,27 @@ def test_every_in_scope_family_can_run_on_cygnus() -> None:
     assert gaps == []
 
 
+def test_scenario_edits_require_recording_references_on_linux() -> None:
+    name = "recording-references"
+    manifest = REPO / "ignite/checks/recording-references.toml"
+    family = tomllib.loads(manifest.read_text())["family"][name]
+    config = tomllib.loads((REPO / "ignite.toml").read_text())
+    assert family["platforms"] == "any"
+    assert family["always"]
+    assert name in config["machine"]["cygnus"]["families"]
+    assert name not in config["pool"]["cloud"]["skips"]
+    assert set(family["needs"]) == {"engine-bins", "python-env"}
+    assert family["list_needs"] == ["python-env"]
+    paths = [pattern(path) for path in family["always_when"]]
+    for changed in (
+        "engine/cards/cards_2018/dom/damping_sphere.rs",
+        "engine/crates/beryl_cards/src/library/costs.rs",
+        "data/client/corpus.txt",
+    ):
+        assert any(p.fullmatch(changed) for p in paths)
+    assert not any(p.fullmatch("tools/worker/intake/src/index.ts") for p in paths)
+
+
 def test_cygnus_evidence_requires_every_listed_check_and_local_measurement() -> None:
     def passed(check: str, machine: str = "cygnus-id") -> dict[str, object]:
         return {

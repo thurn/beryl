@@ -9,7 +9,46 @@ import pytest
 
 from beryl_tools.client import corpus, pack
 from beryl_tools.ignite import client as adapter
+from beryl_tools.ignite import recording_references
 from .test_client_pack import encode
+
+
+def test_a_renamed_scenario_requires_a_corpus_update(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data: Path = tmp_path / "data/client"
+    data.mkdir(parents=True)
+    index: Path = data / "corpus.txt"
+    previous = "damping-sphere/a-sphere-counts-earlier-spells-by-its-controller"
+    generated: str = "damping-sphere/a-sphere-counts-itself-as-the-third-spell"
+    index.write_text(f"{previous}\n{previous}-1\nopening\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("CARGO_TARGET_DIR", raising=False)
+    monkeypatch.delenv("IGNITE_RESULTS", raising=False)
+
+    def generate(
+        args: list[str], *, cwd: Path, **_: object
+    ) -> subprocess.CompletedProcess[str]:
+        assert Path(args[0]).parent == tmp_path / "engine/target/debug"
+        assert args[1:] == ["corpus-names", str(index), str(data / "fixtures.json")]
+        assert cwd == tmp_path / "engine"
+        return subprocess.CompletedProcess(args, 0, f"{generated}\nopening\n", "")
+
+    monkeypatch.setattr(recording_references.subprocess, "run", generate)
+    assert recording_references.main(["list"]) == 0
+    check = json.loads(capsys.readouterr().out)["check"]
+    assert recording_references.main(["run", check]) == 1
+    failed = json.loads(capsys.readouterr().out)
+    assert failed["check"] == check
+    assert failed["outcome"] == "fail"
+    assert failed["message"].splitlines() == [
+        f"data/client/corpus.txt:1: no recording named '{previous}'",
+        f"data/client/corpus.txt:2: no recording named '{previous}-1'",
+    ]
+
+    index.write_text(f"{generated}\nopening\n", encoding="utf-8")
+    assert recording_references.main(["run", check]) == 0
+    assert json.loads(capsys.readouterr().out) == {"check": check, "outcome": "pass"}
 
 
 def test_sweep_fails_when_a_pack_has_an_unrepresented_signature(
