@@ -15,9 +15,11 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use beryl_shell::Scrubber;
+use beryl_telemetry::crash::Recent;
 use beryl_telemetry::facts::Facts;
 use beryl_telemetry::{Consent, CrashReports, Event, Kind, Reporter, Telemetry};
 use flate2::read::GzDecoder;
+use sentry::protocol::Frame;
 use serde_json::{Value, json};
 use zip::ZipArchive;
 
@@ -31,8 +33,15 @@ static TURN: Mutex<()> = Mutex::new(());
 /// Reports `telemetry`'s crashes with this machine's scrubber, a journal of one record that
 /// names the home folder, and the facts of a build of [`COMMIT`].
 fn report(telemetry: &Telemetry, data: &Path) -> Reporter {
-    let scrubber = Scrubber::for_machine(data);
-    let home = home();
+    let path = format!("{}/journal.jsonl", home());
+    report_with_journal(
+        telemetry,
+        Scrubber::for_machine(data),
+        Arc::new(move || json!([{ "message": "opened the journal", "data": { "path": path } }])),
+    )
+}
+
+fn report_with_journal(telemetry: &Telemetry, scrubber: Scrubber, recent: Recent) -> Reporter {
     let mut facts = Facts::machine();
     facts.set_build(COMMIT, "test");
     telemetry
@@ -41,9 +50,7 @@ fn report(telemetry: &Telemetry, data: &Path) -> Reporter {
             channel: "test".to_owned(),
             facts,
             scrub: Arc::new(move |value| scrubber.scrub_json(value)),
-            recent: Arc::new(move || {
-                json!([{ "message": "opened the journal", "data": { "path": format!("{home}/journal.jsonl") } }])
-            }),
+            recent,
         })
         .expect("the stub is a destination")
 }
@@ -563,6 +570,127 @@ fn plant_bug_report(data: &Path, planted: &Planted) -> std::path::PathBuf {
     bugs
 }
 
+/// Checks all the ZIP entry names and contents, and returns the decoded files.
+fn scrubbed_zip(body: &[u8], planted: &Planted) -> BTreeMap<String, String> {
+    let mut zip = ZipArchive::new(Cursor::new(body)).unwrap();
+    let mut files = BTreeMap::new();
+    for i in 0..zip.len() {
+        let mut entry = zip.by_index(i).unwrap();
+        let name = entry.name().to_owned();
+        planted.assert_absent("zip entry name", &name);
+        let mut text = String::new();
+        entry.read_to_string(&mut text).unwrap();
+        planted.assert_absent(&format!("zip entry {name}"), &text);
+        assert!(files.insert(name, text).is_none(), "duplicate ZIP entry");
+    }
+    files
+}
+
+#[test]
+fn the_spool_keeps_scrubbed_stack_frames_journal_and_report() {
+    let _turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
+    let data = data_dir();
+    let planted = Planted {
+        home: "/home/crash-fixture".to_owned(),
+        user: "fixture-person".to_owned(),
+        host: "fixture-machine".to_owned(),
+        full_host: "fixture-machine.local".to_owned(),
+    };
+    let scrubber = Scrubber::new(&planted.home, &planted.user, &planted.full_host, "");
+    // The unanswered prompt holds the crash. A retryable response holds the bug report.
+    let (origin, _requests) = stub(vec![answer(503, "")]);
+    let (telemetry, _clock) = start(&data.0, Consent::default(), &origin);
+    let journal = json!({ "message": planted.sentence("journal.jsonl") });
+    let _reporter = report_with_journal(
+        &telemetry,
+        scrubber.clone(),
+        Arc::new(move || json!([journal.clone()])),
+    );
+
+    // Add a frame to the panic event before the transport serializes it. The planted path is
+    // independent of this checkout and of the symbols available in the test binary.
+    let frame = Frame {
+        abs_path: Some(format!(
+            "{}/{}/{}/src/table.rs",
+            planted.home, planted.full_host, planted.user
+        )),
+        filename: Some("table.rs".to_owned()),
+        ..Frame::default()
+    };
+    let joined = std::thread::spawn(move || {
+        sentry::configure_scope(|scope| {
+            scope.add_event_processor(move |mut event| {
+                if let Some(exception) = event.exception.values.first_mut() {
+                    exception
+                        .stacktrace
+                        .get_or_insert_default()
+                        .frames
+                        .push(frame.clone());
+                }
+                Some(event)
+            });
+        });
+        panic!("table stopped");
+    })
+    .join();
+    assert!(joined.is_err());
+
+    let bugs = data.0.join("bugs");
+    let folder = bugs.join("table-crash");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join("report.md"),
+        format!(
+            "# Table crash\n\nOpened {}.\n",
+            planted.sentence("save.json")
+        ),
+    )
+    .unwrap();
+    assert_eq!(telemetry.queue_reports_with(&bugs, COMMIT, &scrubber), 1);
+    settle(&telemetry);
+
+    let spool = telemetry.spool_folder();
+    let entries = spool.entries();
+    assert_eq!(entries.len(), 2, "{entries:?}");
+    let read_body = |kind| {
+        let entry = entries.iter().find(|entry| entry.kind == kind).unwrap();
+        let item = spool.read(entry).unwrap();
+        for (name, value) in &item.headers {
+            planted.assert_absent("spool header name", name);
+            planted.assert_absent(name, value);
+        }
+        item.body
+    };
+
+    let envelope = parse_envelope(&read_body(Kind::Envelope));
+    planted.assert_absent("spooled event", &envelope.event.to_string());
+    for (name, text) in &envelope.attachments {
+        planted.assert_absent("envelope attachment name", name);
+        planted.assert_absent(name, text);
+    }
+    let frames = envelope.event["exception"]["values"][0]["stacktrace"]["frames"]
+        .as_array()
+        .unwrap();
+    assert!(
+        frames.iter().any(|frame| {
+            frame["filename"] == "table.rs" && frame["abs_path"] == "~/HOST/USER/src/table.rs"
+        }),
+        "the scrubbed table.rs frame is missing"
+    );
+    let journal = json!({ "message": "~/journal.jsonl for USER on HOST" });
+    assert_eq!(envelope.event["extra"]["journal"], json!([journal]));
+    assert_eq!(
+        serde_json::from_str::<Value>(&envelope.attachments["journal.jsonl.gz"]).unwrap(),
+        journal
+    );
+
+    let files = scrubbed_zip(&read_body(Kind::Bundle), &planted);
+    assert_eq!(
+        files["reports/table-crash/report.md"],
+        "# Table crash\n\nOpened ~/save.json for USER on HOST.\n"
+    );
+}
+
 /// Decodes each request's body (batch JSON, envelope items, gzip, ZIP entries) and checks the
 /// decoded text too, since compression would hide a planted value from the raw-byte check.
 fn assert_decoded_absent(seen: &BTreeMap<&str, harness::Request>, planted: &Planted) {
@@ -584,16 +712,11 @@ fn assert_decoded_absent(seen: &BTreeMap<&str, harness::Request>, planted: &Plan
         .read_to_string(&mut replay)
         .unwrap();
     planted.assert_absent("replay body", &replay);
-    let mut zip = ZipArchive::new(Cursor::new(&seen["bug-report"].body)).unwrap();
-    assert!(zip.len() >= 5, "expected manifest + scrubbed files in zip");
-    for i in 0..zip.len() {
-        let mut entry = zip.by_index(i).unwrap();
-        let name = entry.name().to_owned();
-        planted.assert_absent("zip entry name", &name);
-        let mut text = String::new();
-        entry.read_to_string(&mut text).unwrap();
-        planted.assert_absent(&format!("zip entry {name}"), &text);
-    }
+    let files = scrubbed_zip(&seen["bug-report"].body, planted);
+    assert!(
+        files.len() >= 5,
+        "expected manifest + scrubbed files in zip"
+    );
 }
 
 #[test]
