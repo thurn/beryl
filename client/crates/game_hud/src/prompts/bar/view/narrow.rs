@@ -1,10 +1,160 @@
 //! Narrowing the phone's stacked prompt buttons where their words would not fit beside what
 //! they stand next to.
 
+use beryl_protocol::prompt::{ButtonId, PromptButton};
+use glam::Vec2;
 use kit_base::geometry::Rect;
-use kit_ui::element::{Element, holder};
+use kit_base::tokens::{size, space};
+use kit_scene::hit::intersection;
+use kit_ui::element::{Anchor, Element, holder};
 
-use super::{Group, PromptSlots};
+use super::{Controls, Group, PromptSlots, inset, rect, table_rows};
+use crate::hud::placement_scene::PlacementScene;
+
+/// A wide stepper can reach the life total from the row above Cancel on a short phone.
+/// Use the dock for the stepper if Cancel fits above it beside the orb.
+pub(super) fn number_in_dock(
+    slots: &PromptSlots,
+    cancel: &PromptButton,
+    controls: &Controls,
+) -> Option<(Rect, Element)> {
+    if cancel.id != ButtonId::Cancel {
+        return None;
+    }
+    let scene = slots.scene?;
+    let orb = scene.viewer_controls_bounds()?;
+    let (width, height) = controls.size;
+    let amount = controls
+        .element
+        .children
+        .iter()
+        .find(|button| button.primary)?;
+    let min_width = width - amount.style.width? + size::ICON_BUTTON;
+    let gap = slots.metrics.gap;
+    let bottom = slots.dock_bottom();
+    let right = slots.dock.x + slots.dock.width;
+    let dock_height = slots.dock.height;
+    let over = (bottom - dock_height - gap).min(slots.strip_top());
+    intersection(rect(right - width, over - height, width, height), orb)?;
+
+    let piles = scene.group(Group::Piles);
+    let stepper = right_of(
+        rect(right - width, bottom - height, width, height),
+        piles.iter().copied(),
+        gap,
+    );
+    let cancel_width = slots.label_width(cancel);
+    let above = right_of(
+        rect(
+            right - cancel_width,
+            stepper.y - gap - dock_height,
+            cancel_width,
+            dock_height,
+        ),
+        piles.into_iter().chain([orb]),
+        gap,
+    );
+    if stepper.width < min_width || above.width < slots.metrics.button_min_width {
+        return None;
+    }
+    let blocked = [Group::YourRows, Group::TheirRows, Group::Stack]
+        .into_iter()
+        .flat_map(|group| scene.group(group))
+        .chain([orb])
+        .any(|obstacle| {
+            intersection(stepper, obstacle).is_some() || intersection(above, obstacle).is_some()
+        });
+    if blocked {
+        return None;
+    }
+    let mut cancel = fit_payment_label(slots, slots.button(cancel), above.width);
+    cancel.anchor = Some(Anchor::Point(Vec2::new(right, above.y), Vec2::X));
+    Some((stepper, cancel))
+}
+
+fn right_of(bounds: Rect, obstacles: impl IntoIterator<Item = Rect>, gap: f32) -> Rect {
+    let x = obstacles
+        .into_iter()
+        .filter(|obstacle| intersection(bounds, *obstacle).is_some())
+        .map(|obstacle| obstacle.x + obstacle.width + gap)
+        .fold(bounds.x, f32::max);
+    rect(x, bounds.y, bounds.x + bounds.width - x, bounds.height)
+}
+
+fn fit_payment_label(slots: &PromptSlots, mut button: Element, width: f32) -> Element {
+    button.style.width = Some(width);
+    button.style.padding = [0.0, space::S, 0.0, space::S];
+    button.style.fit_least = slots.text_points;
+    if button.text.as_deref().is_some_and(|label| {
+        slots.metrics.text_width(label, slots.text_points) + 2.0 * space::S > width
+    }) {
+        button.style.fit = false;
+        let two_lines = slots.dock.height / (2.0 * slots.font_scale);
+        button.style.text.size = button.style.text.size.min(two_lines);
+        button = button.line_clamp(2);
+    }
+    button
+}
+
+pub(super) fn place_number(
+    slots: &PromptSlots,
+    mut element: Element,
+    bounds: Rect,
+    original_width: f32,
+) -> Element {
+    if original_width > bounds.width
+        && let Some(stepper) = element.children.first_mut()
+        && let Some(amount) = stepper.children.iter_mut().find(|button| button.primary)
+        && let Some(width) = amount.style.width
+    {
+        let width = width - (original_width - bounds.width);
+        *amount = fit_payment_label(slots, std::mem::replace(amount, holder()), width);
+    }
+    if let Some(scene) = slots.scene {
+        scene.register_prompt_stack(bounds);
+    }
+    element.anchor = Some(Anchor::Point(
+        Vec2::new(bounds.x + bounds.width, bounds.y + bounds.height),
+        Vec2::ONE,
+    ));
+    element
+}
+
+/// Use the space below the stack for a payment stepper when it fits above the dock.
+pub(super) fn number_below_stack(
+    slots: &PromptSlots,
+    (width, height): (f32, f32),
+    bottom: f32,
+) -> Option<Rect> {
+    let scene = slots.scene?;
+    let stack = scene.group(Group::Stack);
+    let front = stack
+        .iter()
+        .max_by(|a, b| (a.x + a.width).total_cmp(&(b.x + b.width)))?;
+    let gap = slots.metrics.gap;
+    let top = stack
+        .iter()
+        .map(|card| card.y + card.height)
+        .fold(0.0, f32::max)
+        + gap;
+    let right = slots.bar.x + slots.bar.width;
+    if top + height > bottom
+        || top < slots.middle.y + slots.middle.height
+        || width > slots.bar.width
+    {
+        return None;
+    }
+    let left = (front.x + (front.width - width) / 2.0).clamp(slots.bar.x, right - width);
+    let mut avoids = table_rows();
+    avoids.extend([Group::Piles.children(), PlacementScene::phase_query()]);
+    scene
+        .place(
+            "stepper below stack",
+            avoids,
+            [inset(rect(left, top, width, height), 0.0)],
+        )
+        .map(|(_, bounds)| bounds)
+}
 
 /// Like `middle_shifted` at the room's right end, but narrower than `width`: as wide as the
 /// room right of every card whose box crosses it, if that room is at least a button's least

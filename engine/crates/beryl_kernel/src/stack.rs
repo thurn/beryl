@@ -668,6 +668,19 @@ impl<L: Layout> State<L> {
         self.casting_mut().x = x;
     }
 
+    /// Records a paid casting option on the spell at the top of the stack
+    /// (see [CR 601.2i](https://yawgatog.com/resources/magic-rules/#R6012i)):
+    /// "Once the steps described in 601.2a–h are completed ... the spell becomes cast."
+    ///
+    /// # Panics
+    /// Panics when the top of the stack is not a spell or the index is out of range.
+    pub fn record_paid_option(&mut self, index: u8) {
+        let StackItem::Spell { costs, .. } = &mut self.casting_mut().item else {
+            unreachable!("only a spell has casting options");
+        };
+        *costs = costs.with(index);
+    }
+
     /// Announces a target of the spell or ability being cast, the top of the stack
     /// (see [CR 601.2c](https://yawgatog.com/resources/magic-rules/#R6012c)): "The player
     /// announces their choice of an appropriate object or player for each target the spell

@@ -314,6 +314,18 @@
       "still": false,
       "shows": "text \"{C}1\""
     },
+    "Choosing a replicate count": {
+      "recording": "choice-replicate",
+      "at": "prompt:2",
+      "do": ["press button \"+5\""],
+      "shows": "button \"Replicate 5\""
+    },
+    "Choosing an energy payment": {
+      "recording": "choice-energy-payment",
+      "at": "prompt:3",
+      "do": ["press button \"More\""],
+      "shows": "button \"Pay 1\""
+    },
     "Other numbers": {
       "recording": "mana-pool-two-colors",
       "at": "end",

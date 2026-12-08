@@ -230,6 +230,12 @@ impl CastingKinds {
         self.0 == 0
     }
 
+    /// The kinds other than replicate, for a cast trigger that records it separately.
+    #[must_use]
+    pub const fn without_replicate(self) -> CastingKinds {
+        CastingKinds(self.0 & !Self::REPLICATE)
+    }
+
     /// The compact value used to store these kinds with a cast trigger.
     pub const fn packed(self) -> u8 {
         self.0

@@ -478,6 +478,21 @@ restore the old behavior.
   stack. The two slots above Manamorphose's wheel fill one at a time as the
   player chooses (tovCPHl-gOM 44:03.17, IHPV6yRaFlk 23:04.40, 2VW6ZzmS8U4
   6:17.03).
+- **Choosing a replicate count.** Choose options. appears across the table. The
+  stepper starts at Replicate 0 and updates the amount on the confirm button.
+  The outer steps change the amount by five where available. Cancel remains a
+  separate action. After payment, the trigger shows the keyword and cost on its
+  ability card for both players. Lose Focus shows the replicate stepper below
+  the spell and Cancel in the action dock. Its trigger is a separate ability
+  card reading Replicate {U} (yvNZVakbnrQ 54:31.5, sMpAJ0HKDdg 30:21.0,
+  yvNZVakbnrQ 46:04.5).
+- **Choosing an energy payment.** Choose amount of {E} to pay. appears across
+  the table. The stepper has single steps and starts at Pay 0. The confirm
+  button shows the selected amount. The other player sees the spell and energy
+  feedback. Wrath of the Skies asks for an energy payment under the spell as it
+  resolves. The energy badge and spell flash during the exchange. From the other
+  seat, the spell resolves with the energy badge visible (Ho50lkx10Zc 14:48.0,
+  Ho50lkx10Zc 40:49.5, vh8OpGnYC1U 22:21.5).
 - **Choosing cards from two zones.** A search of a library and a graveyard
   together opens one browser headed "Choose Cards" over "Click a zone name on
   the left to view that zone. Choose a card by clicking it.", with a tab for

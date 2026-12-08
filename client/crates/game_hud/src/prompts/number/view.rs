@@ -1,14 +1,29 @@
 use crate::hud::HudIn;
 use beryl_messages::Msg;
-use beryl_protocol::prompt::{Click, CostSymbol, PromptView, ShapeBody};
+use beryl_protocol::prompt::{
+    ButtonId, Click, CostSymbol, PromptButton, PromptView, Purpose, ShapeBody,
+};
 use kit_base::tokens::{color, size, space, type_style};
 use kit_text::text::TypeStyle;
 use kit_ui::element::{Align, Element, Justify, column, row, text};
-use kit_ui::widgets::{button, icon_button, icons};
+use kit_ui::widgets::{button, icon_button, icons, primary};
 
 use super::Number;
 use crate::prompts::bar::Controls;
 pub(super) use crate::prompts::feature::bar_only as view;
+
+/// These payments show their amount on the button between the two steps.
+pub(in crate::prompts) fn inline_confirm(prompt: &PromptView) -> Option<&PromptButton> {
+    if !matches!(prompt.purpose, Purpose::Replicate | Purpose::PayAnyCounters)
+        || !matches!(prompt.body, ShapeBody::Number { .. })
+    {
+        return None;
+    }
+    prompt
+        .buttons
+        .iter()
+        .find(|button| button.id == ButtonId::Confirm)
+}
 
 /// A number's value, with what it means, between the step to the value below it and the step
 /// to the value above it, as the web's `Stepper` draws it, and about how large it is drawn. A
@@ -36,7 +51,11 @@ pub(in crate::prompts) fn stepper(prompt: &PromptView, input: &HudIn) -> Option<
         .first()
         .zip(values.last())
         .map_or(0, |(first, last)| last.saturating_sub(*first));
-    let large_steps = span >= 10;
+    let large_steps = match prompt.purpose {
+        Purpose::Replicate => true,
+        Purpose::PayAnyCounters => false,
+        _ => span >= 10,
+    };
     let offset = |n: Option<u64>| n.filter(|n| values.contains(n));
     let step = |element: Element, to: Option<u64>| {
         let element = element.enabled(to.is_some());
@@ -53,14 +72,34 @@ pub(in crate::prompts) fn stepper(prompt: &PromptView, input: &HudIn) -> Option<
         element.style.padding = [0.0; 4];
         step(element, offset(to))
     };
-    let shown = column()
-        .name("value")
-        .align_items(Align::Center)
-        .child(text(&value.to_string()).style(type_style::TITLE))
-        .children(
-            (detail.as_deref())
-                .map(|detail| text(detail).style(type_style::BODY).color(color::TEXT_DIM)),
-        );
+    let (shown, size) = if let Some(confirm) = inline_confirm(prompt) {
+        confirm_button(confirm, input, large_steps)
+    } else {
+        let value = value.to_string();
+        let shown = column()
+            .name("value")
+            .align_items(Align::Center)
+            .child(text(&value).style(type_style::TITLE))
+            .children(
+                detail
+                    .as_deref()
+                    .map(|detail| text(detail).style(type_style::BODY).color(color::TEXT_DIM)),
+            );
+        let size = input
+            .profile
+            .data()
+            .hud
+            .floating_prompt
+            .map_or((0.0, 0.0), |metrics| {
+                stepper_size(
+                    &value,
+                    detail.as_deref(),
+                    metrics.character_width,
+                    large_steps,
+                )
+            });
+        (shown, size)
+    };
     let element = row()
         .name("stepper")
         .gap(space::S)
@@ -76,22 +115,44 @@ pub(in crate::prompts) fn stepper(prompt: &PromptView, input: &HudIn) -> Option<
             above,
         ))
         .children(large_steps.then(|| jump("+5", value.checked_add(5))));
-    Some(Controls {
-        element,
-        size: input
-            .profile
-            .data()
-            .hud
-            .floating_prompt
-            .map_or((0.0, 0.0), |metrics| {
-                stepper_size(
-                    &value.to_string(),
-                    detail.as_deref(),
-                    metrics.character_width,
-                    large_steps,
-                )
-            }),
-    })
+    Some(Controls { element, size })
+}
+
+/// Fit the amount beside the step buttons without shrinking their press targets.
+fn confirm_button(
+    confirm: &PromptButton,
+    input: &HudIn,
+    large_steps: bool,
+) -> (Element, (f32, f32)) {
+    let label = input.words.format(&confirm.label);
+    let mut control = primary(&label)
+        .height(size::ICON_BUTTON)
+        .min_width(size::ICON_BUTTON)
+        .enabled(confirm.enabled)
+        .on_press(crate::prompts::bar::Message::Button(confirm.id));
+    let steps: u8 = if large_steps { 4 } else { 2 };
+    let step_width = f32::from(steps) * (size::ICON_BUTTON + space::S);
+    let width = input
+        .profile
+        .data()
+        .hud
+        .floating_prompt
+        .map_or(size::BUTTON_WIDTH, |metrics| {
+            let window = input.window;
+            let available = window.size.width
+                - window.safe_area.left
+                - window.safe_area.right
+                - 2.0 * metrics.gap
+                - step_width;
+            let text = metrics.text_width(&label, metrics.button_text * input.font_scale);
+            let width = (text + 2.0 * metrics.button_padding)
+                .clamp(size::ICON_BUTTON, available.max(size::ICON_BUTTON));
+            control.style.width = Some(width);
+            control.style.text.size = metrics.button_text;
+            control.style.padding = [0.0, metrics.button_padding, 0.0, metrics.button_padding];
+            width
+        });
+    (control, (width + step_width, size::ICON_BUTTON))
 }
 
 /// About how large a number's stepper is drawn with `value` over `detail`, from the count of

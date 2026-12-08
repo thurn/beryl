@@ -767,6 +767,7 @@ pub enum PaidCost {
     Flashback,
     /// Cast from a graveyard for a printed or granted escape cost.
     Escape,
+    Replicate,
 }
 
 /// A player or an object, as a target or a recipient of damage.

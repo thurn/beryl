@@ -481,6 +481,9 @@ pub(super) fn finish<L: Layout>(
         let x = top(s).x;
         graveyard::use_permission(s, t, c.player, t.def(card).face(face), x.to_u8_saturating())?;
     }
+    if c.replicates > 0 {
+        replicate::record_paid(s, t);
+    }
     let entry = top(s);
     if let StackItem::Spell {
         object: spell,
@@ -505,9 +508,7 @@ pub(super) fn finish<L: Layout>(
         }
         let characteristics = t.def(card).face(face);
         for (option, i) in characteristics.casting.iter().zip(0..) {
-            if costs.contains(CastingIx::new(i))
-                || (c.replicates > 0 && matches!(option, CastingOption::Replicate(_)))
-            {
+            if costs.contains(CastingIx::new(i)) {
                 crate::coverage::hit(option);
             }
         }

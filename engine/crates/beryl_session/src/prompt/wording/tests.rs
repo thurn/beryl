@@ -176,6 +176,21 @@ fn english(message: &Msg) -> String {
     Words::english().format(message)
 }
 
+#[test]
+fn optional_number_payments_open_at_zero() {
+    let energy = Holes {
+        cost: Some("{E}"),
+        ..Holes::default()
+    }
+    .said(&Prompt::new(Purpose::PayAnyCounters), None);
+    assert_eq!(english(&energy.title), "Choose amount of {E} to pay.");
+    assert_eq!(english(&energy.confirm), "Pay 0");
+
+    let replicate = Holes::default().said(&Prompt::new(Purpose::Replicate), None);
+    assert_eq!(english(&replicate.title), "Choose options.");
+    assert_eq!(english(&replicate.confirm), "Replicate 0");
+}
+
 /// The payment words say the cost, and name no mana as `{0}`; a life payment says its count.
 #[test]
 fn payment_words_say_the_cost_and_the_life() {

@@ -665,6 +665,9 @@ impl<L: Layout> Scene<'_, L> {
             return costs.kinds(face).contains(kind);
         }
         if let Some(paid) = self.subject.of.controller.cast_costs() {
+            if kind == CastingKind::Replicate {
+                return self.subject.info.replicate_paid();
+            }
             return paid.contains(kind);
         }
         kind != CastingKind::Overload && entered_with(self.s, self.subject, kind)

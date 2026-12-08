@@ -44,7 +44,7 @@ pub(super) fn split_gap(input: &crate::hud::HudIn, bar: Rect, gap: f32) -> Optio
 
 /// Where the pill with what a prompt asks stands on the phone.
 #[derive(Clone, Copy)]
-pub(super) enum PillPlace {
+enum PillPlace {
     /// Centred on the middle band's line, or at the nearest height clear of every card.
     Middle,
     /// At the same height, narrowed for buttons this wide at the middle band's left or right
@@ -56,7 +56,7 @@ pub(super) enum PillPlace {
 }
 
 impl PillPlace {
-    pub(super) fn beside_controls(held: bool, over: f32, left: f32, right: f32) -> Self {
+    fn beside_controls(held: bool, over: f32, left: f32, right: f32) -> Self {
         if held {
             Self::Over(over)
         } else if (left > 0.0) == (right > 0.0) {
@@ -68,11 +68,29 @@ impl PillPlace {
     }
 }
 
+/// Places the phone bar's question beside its controls and records the occupied box.
+pub(super) fn in_bar(
+    asks: &str,
+    prompt: &PromptView,
+    slots: &PromptSlots<'_>,
+    over: f32,
+    (left, right): (f32, f32),
+) -> Option<(Element, Rect)> {
+    (!asks.is_empty()).then(|| {
+        let place = PillPlace::beside_controls(slots.held, over, left, right);
+        let (element, bounds) = pill(asks, prompt, place, slots);
+        if let Some(scene) = slots.scene {
+            scene.register_prompt_pill(bounds);
+        }
+        (element, bounds)
+    })
+}
+
 /// The pill that says what `prompt` asks, `asks`, at `place`, with the prompt's subtitle on a
 /// line under it where it has one: a fixed width, so that a long question is laid out on as
 /// many lines as it takes. It lets the pointer through, so it never covers a card the prompt
 /// picks.
-pub(super) fn pill(
+fn pill(
     asks: &str,
     prompt: &PromptView,
     place: PillPlace,

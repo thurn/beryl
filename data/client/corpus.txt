@@ -494,6 +494,7 @@ chart-a-course/does-not-discard-if-you-attacked-this-turn
 choice-cleanup
 choice-cycling
 choice-disruptor-flute
+choice-energy-payment
 choice-enter-order
 choice-evoke
 choice-explore
@@ -509,6 +510,7 @@ choice-overload
 choice-pay
 choice-pile-order
 choice-predict
+choice-replicate
 choice-scry
 choice-search
 choice-teferi
@@ -2836,6 +2838,7 @@ stack-bounce
 stack-copy
 stack-counter
 stack-overload
+stack-replicate
 stack-tall
 stack-trigger
 stack-x

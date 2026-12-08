@@ -71,6 +71,27 @@ fn replicate_cost(face: &Face) -> Option<ManaCost> {
     })
 }
 
+/// Records the replicate option after its mana was paid so the stack keeps that
+/// choice after casting (CR 702.56a). Adding it sooner would also charge it as an
+/// ordinary additional cost.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "looks up the paid option on the face of a completed cast"
+)]
+#[cold]
+#[inline(never)]
+pub(super) fn record_paid<L: Layout>(s: &mut State<L>, t: &GameTable) {
+    let entry = top(s);
+    let index = t
+        .def(entry.card())
+        .face(entry.face())
+        .casting
+        .iter()
+        .position(|option| matches!(option, CastingOption::Replicate(_)))
+        .expect("a spell paid replicate");
+    s.record_paid_option(u8::try_from(index).expect("casting option indices fit in a byte"));
+}
+
 /// Adds `replicates` copies of `face`'s replicate cost to `cost` (see CR 601.2f and
 /// CR 702.56a).
 #[cold]

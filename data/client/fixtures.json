@@ -1400,6 +1400,26 @@
       "clicks": ["number 5", "number 0"]
     },
     {
+      "name": "choice-replicate",
+      "board": "choice-replicate",
+      "until": "first mode decision for seat 0",
+      "where": ["prompt replicate"],
+      "clicks": ["number 5", "number 0"]
+    },
+    {
+      "name": "stack-replicate",
+      "board": "stack-replicate",
+      "until": "first priority decision for seat 1",
+      "where": ["2 stack items"]
+    },
+    {
+      "name": "choice-energy-payment",
+      "board": "choice-energy-payment",
+      "until": "first mode decision for seat 0",
+      "where": ["prompt pay-any-counters"],
+      "clicks": ["number 1", "number 2", "press confirm"]
+    },
+    {
       "name": "choice-loot",
       "board": "choice-loot",
       "until": "first chooseObject decision for seat 0",

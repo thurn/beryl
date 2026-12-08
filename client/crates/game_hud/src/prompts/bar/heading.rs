@@ -10,8 +10,8 @@ use beryl_protocol::protocol::{Side, ZoneName};
 use beryl_protocol::script::Subject;
 use glam::{Vec2, Vec3};
 
-use super::view::{Controls, subtitle, turn_action};
-use super::{Message, captioned_dock, dock_sized};
+use super::view::{subtitle, turn_action};
+use super::{Controls, Message, captioned_dock, dock_sized};
 use crate::hud::{HudIn, players::face_centre};
 use crate::prompts::bar_buttons;
 use game_table::words::Words;
@@ -80,6 +80,26 @@ pub(super) fn action_button(b: &PromptButton, words: &Words, force_primary: bool
         .on_press(Message::Button(b.id))
 }
 
+/// The desktop dock's primary action, its caption, and the optional Pass On control.
+pub(super) fn dock_forward(
+    forward: &PromptButton,
+    pass_on: Option<&PromptButton>,
+    input: &HudIn,
+) -> Element {
+    let pass_on_label = pass_on.map(|button| input.words.format(&button.label));
+    turn_action(
+        dock_sized(action_button(forward, input.words, true)),
+        pass_on.zip(pass_on_label.as_deref()),
+        &input.words.format(&forward.caption),
+    )
+    .children(
+        pass_on
+            .zip(pass_on_label.as_deref())
+            .filter(|(button, _)| button.enabled)
+            .map(|(_, label)| kit_ui::widgets::tooltip(label, label, input.data.flat.tooltip)),
+    )
+}
+
 pub(super) fn candidate_button(
     b: &crate::prompts::candidates::CandidateButton,
     force_primary: bool,
@@ -134,6 +154,39 @@ pub(super) fn payment(prompt: &PromptView, asks: &str, input: &HudIn) -> Option<
     Some(line(asks, prompt, input, heading, right))
 }
 
+/// Replicate and variable counter payments put the stepper under the stack
+/// and keep Cancel in the action dock (`yvNZVakbnrQ 54:31.5`, `Ho50lkx10Zc 14:48.0`).
+fn number(
+    prompt: &PromptView,
+    asks: &str,
+    input: &HudIn,
+    controls: Controls,
+    heading: Heading,
+) -> Element {
+    let layout = input.profile.layout();
+    let stack = layout.stack_reservation(&layout.fit(input.window));
+    let mut dock = captioned_dock().children(
+        bar_buttons(prompt)
+            .filter(|button| button.id != ButtonId::Confirm)
+            .map(|button| dock_sized(action_button(button, input.words, false))),
+    );
+    let corner = dock_corner(input);
+    dock.anchor = Some(Anchor::Point(corner, Vec2::ONE));
+    let mut stepper = controls.element;
+    let at = stack.map_or(corner - Vec2::Y * size::BUTTON_HEIGHT, |(_, foot)| {
+        Vec2::new(
+            foot.x,
+            (foot.y + space::S + controls.size.1).min(corner.y - size::BUTTON_HEIGHT - space::S),
+        )
+    });
+    stepper.anchor = Some(Anchor::Point(at, Vec2::ONE));
+    holder()
+        .name("prompt")
+        .child(line(asks, prompt, input, heading, None))
+        .child(stepper)
+        .children((!dock.children.is_empty()).then_some(dock))
+}
+
 /// Whether every card `prompt` marks lies in the viewer's own hand, with at least one marked,
 /// while it holds no cards up. Priority marks the cards the player may play, and the cards put
 /// on the bottom after a mulligan and those an opening hand acts with are picked on the
@@ -166,6 +219,11 @@ pub(super) fn bar(
     controls: Option<Controls>,
     heading: Heading,
 ) -> Element {
+    if crate::prompts::number::inline_confirm(prompt).is_some()
+        && let Some(controls) = controls
+    {
+        return number(prompt, asks, input, controls, heading);
+    }
     let buttons: Vec<&PromptButton> = bar_buttons(prompt).collect();
     let foot = buttons
         .iter()
@@ -187,7 +245,15 @@ pub(super) fn bar(
             let caption = input.words.format(&foot.caption);
             turn_action(face(foot), None, &caption)
         }));
-    let corner = input.profile.slot(SlotName::PromptBar).map_or_else(
+    dock.anchor = Some(Anchor::Point(dock_corner(input), Vec2::ONE));
+    holder()
+        .name("prompt")
+        .children((!asks.is_empty()).then(|| line(asks, prompt, input, heading, None)))
+        .child(dock)
+}
+
+fn dock_corner(input: &HudIn) -> Vec2 {
+    input.profile.slot(SlotName::PromptBar).map_or_else(
         || {
             Vec2::new(
                 input.window.size.width - input.window.safe_area.right - DOCK_RIGHT,
@@ -195,12 +261,7 @@ pub(super) fn bar(
             )
         },
         |s| Vec2::new(s.rect.x + s.rect.width, s.rect.y + s.rect.height),
-    );
-    dock.anchor = Some(Anchor::Point(corner, Vec2::ONE));
-    holder()
-        .name("prompt")
-        .children((!asks.is_empty()).then(|| line(asks, prompt, input, heading, None)))
-        .child(dock)
+    )
 }
 
 /// The heading: what the prompt asks, `asks`, centred on the line across the middle of the

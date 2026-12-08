@@ -10,7 +10,7 @@ use beryl_engine::{Observation, Seat};
 use beryl_session::StopsSetting;
 use beryl_session::protocol::{Moment, PaidCost, StackItem, player_view};
 
-/// The costs each player sees on the stack after Damn is cast.
+/// The costs each player sees on the stack at the scenario's decisions.
 fn paid(scenario: &beryl_scenario::Scenario) -> Vec<Vec<PaidCost>> {
     let mut seen = Vec::new();
     beryl_scenario::visit(&CARDS, scenario, |t, s, _| {
@@ -61,5 +61,17 @@ fn a_double_kicked_spell_shows_one_kicker_badge_on_the_stack() {
     assert!(
         seen.iter().all(|p| p == &[PaidCost::Kicker]),
         "duplicate kicker badges on stack: {seen:?}"
+    );
+}
+
+#[test]
+fn a_replicated_spell_shows_the_paid_option_to_both_players() {
+    let seen = paid(&beryl_cards::library::casting::REPLICATE[0]);
+    assert!(
+        seen.as_chunks::<2>()
+            .0
+            .iter()
+            .any(|both| both.iter().all(|costs| costs == &[PaidCost::Replicate])),
+        "neither view reported the paid replicate option: {seen:?}"
     );
 }

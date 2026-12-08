@@ -604,6 +604,7 @@ fn paid_word(cost: PaidCost) -> Msg {
         PaidCost::Evoke => Msg::hud_inspector_paid_evoke(),
         PaidCost::Flashback => Msg::hud_inspector_paid_flashback(),
         PaidCost::Escape => Msg::hud_inspector_paid_escape(),
+        PaidCost::Replicate => Msg::hud_inspector_paid_replicate(),
     }
 }
 

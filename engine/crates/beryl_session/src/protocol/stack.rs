@@ -15,10 +15,17 @@ use super::{ObjectId, PaidCost, StackItem, TargetRef, side};
 /// ([CR 702.34a](https://yawgatog.com/resources/magic-rules/#R70234a)), or else the options of
 /// its face that were paid.
 fn paid_costs<L: Layout>(t: &GameTable, e: &StackEntry<L>, flashback: bool) -> Vec<PaidCost> {
-    if flashback {
-        return vec![PaidCost::Flashback];
-    }
     let face = t.def(e.card()).face(e.face());
+    if flashback {
+        let mut paid = vec![PaidCost::Flashback];
+        if e.costs()
+            .paid(face)
+            .any(|option| matches!(option, CastingOption::Replicate(_)))
+        {
+            paid.push(PaidCost::Replicate);
+        }
+        return paid;
+    }
     let mut kicked = false;
     let mut paid: Vec<_> = e
         .costs()
@@ -32,6 +39,7 @@ fn paid_costs<L: Layout>(t: &GameTable, e: &StackEntry<L>, flashback: bool) -> V
             CastingOption::Impending { .. } => Some(PaidCost::Impending),
             CastingOption::Overload { .. } => Some(PaidCost::Overload),
             CastingOption::Evoke { .. } => Some(PaidCost::Evoke),
+            CastingOption::Replicate(_) => Some(PaidCost::Replicate),
             // No keyword names it, so Arena tags nothing: Force of Will cast for its
             // alternative cost is a plain Force of Will on the stack. A mutating spell
             // shows its target instead.
@@ -45,8 +53,7 @@ fn paid_costs<L: Layout>(t: &GameTable, e: &StackEntry<L>, flashback: bool) -> V
             | CastingOption::Morph(_)
             | CastingOption::Fuse
             | CastingOption::Prototype { .. }
-            | CastingOption::Miracle(_)
-            | CastingOption::Replicate(_) => None,
+            | CastingOption::Miracle(_) => None,
         })
         .collect();
     if e.costs().pays_escape(face) {
@@ -166,7 +173,21 @@ pub(super) fn stack_item_cast<L: Layout>(
     } else {
         text
     };
-    let text = warp_trigger_text(e, face).or(text);
+    // Arena's replicate ability shows the printed keyword and cost (`yvNZVakbnrQ 46:04.5`).
+    let replicate = if ability.is_replicate() {
+        face.casting
+            .iter()
+            .copied()
+            .find_map(|option| match option {
+                CastingOption::Replicate(_) => {
+                    beryl_card::render::render_casting_option(def, e.face(), option)
+                }
+                _ => None,
+            })
+    } else {
+        None
+    };
+    let text = replicate.or_else(|| warp_trigger_text(e, face)).or(text);
     StackItem::Ability {
         source,
         ability: index,

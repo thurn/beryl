@@ -18,7 +18,7 @@
 //! is how many are paid with life, and a symbol switches only to a value the decision offers.
 
 use beryl_engine::card::{Prompt, Purpose};
-use beryl_messages::Msg;
+use beryl_messages::{Arg, Msg};
 
 use super::held::labelled;
 use super::held::{Clicked, Run, Step};
@@ -166,21 +166,25 @@ impl Number {
                 mark: Mark::Suggested,
             })
             .collect();
-        // The button says the value it answers with under its label, except under "Select
-        // Cost", whose symbols say it, as Arena's "Done" there has no caption.
+        let count = i64::try_from(value.n).unwrap_or(i64::MAX);
+        // Replicate and counter payments say the amount on the button. Phyrexian
+        // payment shows it through its symbols. Other number prompts have a caption.
         view.buttons = vec![PromptButton {
             id: ButtonId::Confirm,
-            label: if self.purpose == Purpose::Replicate && value.n != 0 {
-                Msg::prompt_replicate_confirm(i64::try_from(value.n).unwrap_or(i64::MAX))
-            } else {
-                self.confirm.clone()
+            label: match self.purpose {
+                Purpose::Replicate if value.n != 0 => Msg::prompt_replicate_confirm(count),
+                Purpose::PayAnyCounters => Msg::prompt_pay_any_counters_confirm(
+                    i64::try_from(value.n)
+                        .map_or_else(|_| Arg::from(value.n.to_string()), Arg::from),
+                ),
+                _ => self.confirm.clone(),
             },
             caption: match self.purpose {
-                Purpose::CombatDamage | Purpose::PayAnyCounters => {
-                    Msg::literal(value.n.to_string())
+                Purpose::CombatDamage => Msg::literal(value.n.to_string()),
+                Purpose::PhyrexianCost | Purpose::Replicate | Purpose::PayAnyCounters => {
+                    Msg::default()
                 }
-                Purpose::PhyrexianCost | Purpose::Replicate => Msg::default(),
-                _ => Msg::prompt_x_value(i64::try_from(value.n).unwrap_or(i64::MAX)),
+                _ => Msg::prompt_x_value(count),
             },
             enabled: true,
             primary: true,

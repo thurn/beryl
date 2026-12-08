@@ -15,6 +15,10 @@ use crate::state::{AbilityRef, ObjectRef, State, TriggeredAbility};
 
 pub(crate) const CARRIED_OBJECTS: usize = 16;
 
+// Two subject values that fit in both layouts and are reserved for a replicated cast.
+const REPLICATED_P0: usize = 254;
+const REPLICATED_P1: usize = 255;
+
 /// An ability waiting for its trigger event. Its turn restriction occupies the space that
 /// a queued [`crate::state::PendingTrigger`] uses to record captured wording.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -49,8 +53,8 @@ impl<L: Layout> Relayout for DelayedTrigger<L> {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TriggerInfo<L: Layout = Small> {
     pub object: Option<ObjectRef<L>>,
-    /// The seat of the player involved, or the handle of a carried group if greater than
-    /// the last seat. Delayed triggers that carry a group have no player from a trigger event.
+    /// The seat of the player involved, a reserved seat code for a replicated cast, or the
+    /// handle of a carried group. A trigger that carries a group has no player from the event.
     pub subject: L::Index,
     /// The event's amount, or the chapter number for a Saga chapter trigger.
     pub amount: L::Count,
@@ -68,16 +72,33 @@ impl<L: Layout> TriggerInfo<L> {
 
     #[inline]
     pub fn player(self) -> Seat {
-        if Into::<usize>::into(self.subject) == Seat::P1.index() {
+        let subject = Into::<usize>::into(self.subject);
+        if subject == Seat::P1.index() || subject == REPLICATED_P1 {
             Seat::P1
         } else {
             Seat::P0
         }
     }
 
+    /// Records that this ability triggered on its source's cast with replicate paid
+    /// (see [CR 702.56a](https://yawgatog.com/resources/magic-rules/#R70256a)):
+    /// "When you cast this spell, if a replicate cost was paid for it, copy it for each time
+    /// its replicate cost was paid."
+    #[must_use]
+    pub fn with_replicate_paid(mut self) -> Self {
+        debug_assert!(!self.carries_group());
+        self.subject = index::<L>(REPLICATED_P0 + self.player().index());
+        self
+    }
+
+    #[inline]
+    pub fn replicate_paid(self) -> bool {
+        matches!(self.subject.into(), REPLICATED_P0 | REPLICATED_P1)
+    }
+
     #[inline]
     pub fn carries_group(self) -> bool {
-        Into::<usize>::into(self.subject) >= Seat::BOTH.len()
+        Into::<usize>::into(self.subject) >= Seat::BOTH.len() && !self.replicate_paid()
     }
 }
 
@@ -86,7 +107,7 @@ impl<L: Layout> Hash for TriggerInfo<L> {
         self.object.hash(h);
         self.player().hash(h);
         self.amount.hash(h);
-        if self.carries_group() {
+        if Into::<usize>::into(self.subject) >= Seat::BOTH.len() {
             self.subject.hash(h);
         }
     }
@@ -175,6 +196,7 @@ impl<L: Layout> State<L> {
     ) -> Result<(), Full> {
         let group = (Seat::BOTH.len()..=usize::from(u16::MAX))
             .map_while(|i| L::Index::try_from(i).ok())
+            .filter(|&group| !matches!(group.into(), REPLICATED_P0 | REPLICATED_P1))
             .find(|&group| !self.carried_objects.iter().any(|row| row.group == group))
             .ok_or(Full::here())?;
         trigger.info.subject = group;

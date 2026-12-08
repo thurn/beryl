@@ -106,11 +106,12 @@ prompt-x =
     .title = Select a value for X.
     .confirm = Pay
 
-# Arena: Ho50lkx10Zc 14:48.0, 40:48.5 ("Choose amount of {E} to pay.", over a value from 0 up
-# to the energy the player has: Wrath of the Skies). `$cost` is one counter of the kind paid.
+# Arena: Ho50lkx10Zc 14:48.0, 40:48.5 ("Choose amount of {E} to pay.", "Pay 0", "Pay 1",
+# "Pay 2"). `$cost` is one counter of the kind paid. Composed: `.unnamed` omits the kind.
 prompt-pay-any-counters =
     .title = Choose amount of { $cost } to pay.
-    .confirm = Pay
+    .unnamed = Choose amount to pay.
+    .confirm = Pay { $count }
 
 # Arena: g_Oit-lEcs4 10:46.0 ("Select Cost", over "Φ represents a cost of 2 life.", with "Done"
 # and "Cancel": Dismember cast).
@@ -118,7 +119,8 @@ prompt-phyrexian-cost =
     .title = Select Cost
     .subtitle = Φ represents a cost of 2 life.
 
-# Arena: Lose Focus in yvNZVakbnrQ 54:31.5, sMpAJ0HKDdg 30:21.0, and WCknTZNbraE 46:39.5.
+# Arena: yvNZVakbnrQ 54:31.0, sMpAJ0HKDdg 30:21.0, and WCknTZNbraE 46:39.5
+# ("Choose options.", "Replicate 0").
 prompt-replicate =
     .title = Choose options.
     .confirm = Replicate { $count }

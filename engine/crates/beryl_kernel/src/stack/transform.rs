@@ -30,10 +30,11 @@ impl AbilityController {
     }
 
     /// Remembers the paid costs of the spell this ability triggered on, its own source.
+    /// Replicate is recorded in the trigger's information instead.
     #[must_use]
     pub fn with_cast_costs(self, paid: CastingKinds) -> Self {
         debug_assert!(!self.source_has_transformed());
-        let code = paid.packed() + 1;
+        let code = paid.without_replicate().packed() + 1;
         assert!(code < Self::TRANSFORMED_CODE);
         Self((self.0 & 1) | (code << Self::CAST_SHIFT))
     }

@@ -6,6 +6,12 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A spell on the stack lost its paid Replicate option.** The cast kept the
+  count for the trigger but left the paid option out of the spell's stack entry.
+  Casting records the option after payment, and cast triggers have space for the
+  replicate bit in their copy of the paid costs. The session test plays the
+  replicate scenario and checks the paid option in both players' stack views.
+
 - **A delayed trigger could miss all combat damage batches.** Combat only
   produced batches when the game table advertised a listener, and the table
   omitted abilities that wait in the delayed-trigger store. The table now

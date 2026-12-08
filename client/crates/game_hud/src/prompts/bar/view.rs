@@ -8,10 +8,11 @@ use beryl_protocol::prompt::{ButtonId, PromptButton, PromptView, Purpose, ShapeB
 use glam::Vec2;
 
 use super::question::{bar_column, question_title};
-use super::{Message, acting_for, dock_sized, title};
+use super::{Controls, Message, acting_for, dock_sized, title};
 use crate::hud::HudIn;
 use crate::hud::phase::{clear_of_shared_piles, phase_box};
 use crate::hud::placement_scene::{Group, PlacementScene, inset, rect};
+use crate::prompts::number::inline_confirm;
 use crate::prompts::{Piles, bar_buttons, covers_table, holds_up};
 use game_table::words::Words;
 use kit_base::data::profiles::{FloatingPrompt, Piece};
@@ -26,42 +27,22 @@ mod modes;
 mod narrow;
 mod pill;
 mod waiting;
-use pill::{PillPlace, pill};
 pub use waiting::OPPONENTS_TURN;
 pub(super) use waiting::waiting;
 
-/// Controls a prompt adds to its bar, such as a number's steps, and about how large they are
-/// drawn, in logical points: an estimate on the generous side, as `button_width` makes, which
-/// only decides where they stand on the phone.
-pub(in crate::prompts) struct Controls {
-    pub element: Element,
-    pub size: (f32, f32),
-}
-
-/// The prompt bar for `prompt`: on the desktop, the action dock (`captioned_dock`), with what the prompt
-/// asks at its top, its other buttons stacked under that in the order the session sent them,
-/// the first at the foot, and the button it puts forward at the dock's foot as the turn button,
-/// with the one that passes on beside it and its caption under it, as the web's `PromptDock`
-/// (`ui/src/stage/PromptBar.tsx`) lays them out. The ways to use a card stand over the table
-/// instead (`ways`).
-/// A prompt with no title, such as a priority stop's, shows only its buttons, as the web
-/// interface's prompt bar does (`ui/src/stage/PromptBar.tsx`): an empty text would still take
-/// a gap beside them.
-///
-/// While the viewer controls the opponent's turn, a decision they make for the opponent says
-/// "For opponent" before what it asks, and a priority says only that, as the web's `Asks` does
-/// ([CR 724.5]): "While controlling another player, a player makes all choices and decisions
-/// the controlled player is allowed to make or is told to make by the rules or by any objects."
-///
-/// [CR 724.5]: https://yawgatog.com/resources/magic-rules/#R7245
+/// The desktop bar stacks actions above the turn button, with Pass On beside it and
+/// its caption below. The prompt's question appears where its shape places it.
+/// A viewer controlling the opponent sees "For opponent" before that question
+/// ([CR 724.5](https://yawgatog.com/resources/magic-rules/#R7245): "While controlling
+/// another player, a player makes all choices and decisions the controlled player is
+/// allowed to make or is told to make by the rules or by any objects.").
 pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>) -> Element {
-    let acting_for = input.view.is_some_and(acting_for);
     // The opening screen writes what an opening hand's actions ask over their cards.
     let opening_writes = prompt.is(Purpose::OpeningHand);
     let asks = if opening_writes {
         String::new()
     } else {
-        title(prompt, input.words, acting_for)
+        title(prompt, input.words, input.view.is_some_and(acting_for))
     };
     let held_up = holds_up(prompt);
     let question = matches!(prompt.body, ShapeBody::YesNo { .. });
@@ -95,8 +76,10 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
     if Piles::of(prompt).is_some_and(Piles::is_reveal_pick) {
         return super::heading::reveal_bar(prompt, &asks, input);
     }
+    let inline = inline_confirm(prompt);
     if let Some(heading) = input.profile.data().hud.heading.filter(|_| {
-        (question && !held_up)
+        inline.is_some()
+            || (question && !held_up)
             || input
                 .view
                 .is_some_and(|v| super::heading::picks_in_hand(prompt, v))
@@ -122,7 +105,9 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
     if let Some(candidates) = crate::prompts::candidates::bar_buttons(prompt, input) {
         return super::heading::candidate_dock(&candidates, title, subtitle, controls, input);
     }
-    let buttons: Vec<&PromptButton> = bar_buttons(prompt).collect();
+    let buttons: Vec<&PromptButton> = bar_buttons(prompt)
+        .filter(|button| Some(button.id) != inline.map(|button| button.id))
+        .collect();
     // Retargeting puts Decline above Submit (`3SEgIYXJgdQ 44:57.5`).
     let forward = buttons
         .iter()
@@ -142,18 +127,7 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
         .children(payment_heading)
         .children(others)
         .children(controls.map(|controls| controls.element))
-        .children(forward.map(|forward| {
-            let pass_on_label = pass_on.map(|b| input.words.format(&b.label));
-            turn_action(
-                dock_sized(super::heading::action_button(forward, input.words, true)),
-                pass_on.zip(pass_on_label.as_deref()),
-                &input.words.format(&forward.caption),
-            )
-            .children(pass_on.filter(|b| b.enabled).map(|b| {
-                let label = input.words.format(&b.label);
-                widgets::tooltip(&label, &label, input.data.flat.tooltip)
-            }))
-        }));
+        .children(forward.map(|forward| super::heading::dock_forward(forward, pass_on, input)));
     if fitted_dock && input.profile.fitted_stage().is_some() {
         return widgets::fit_dock_to_stage(dock, input.profile.fitted_stage());
     }
@@ -208,8 +182,14 @@ fn floating_bar(
     input: &HudIn,
 ) -> Element {
     let candidate_buttons = crate::prompts::candidates::bar_buttons(prompt, input);
-    let buttons: Vec<&PromptButton> = bar_buttons(prompt).collect();
-    let forward = buttons.iter().copied().find(|b| b.primary);
+    let inline = inline_confirm(prompt);
+    let buttons: Vec<&PromptButton> = bar_buttons(prompt)
+        .filter(|button| Some(button.id) != inline.map(|button| button.id))
+        .collect();
+    let forward = buttons
+        .iter()
+        .copied()
+        .find(|b| b.primary || (inline.is_some() && b.id == ButtonId::Cancel));
     let forward_candidate = candidate_buttons
         .as_deref()
         .and_then(|l| l.iter().find(|b| b.primary));
@@ -226,15 +206,22 @@ fn floating_bar(
         .filter(|b| !b.primary);
     let (gap, height) = (slots.metrics.gap, slots.dock.height);
     let (mut beside_right, mut beside_left, mut dock_bottom) = (0.0, 0.0, slots.dock_bottom());
-    let dock = place_floating_dock(
-        prompt,
-        forward,
-        forward_candidate,
-        pass_on,
-        slots,
-        &mut beside_right,
-        &mut dock_bottom,
-    );
+    let (stepper_box, cancel) = inline
+        .and(forward)
+        .zip(controls.as_ref())
+        .and_then(|(cancel, controls)| narrow::number_in_dock(slots, cancel, controls))
+        .unzip();
+    let dock = cancel.or_else(|| {
+        place_floating_dock(
+            prompt,
+            forward,
+            forward_candidate,
+            pass_on,
+            slots,
+            &mut beside_right,
+            &mut dock_bottom,
+        )
+    });
     let controls_size = controls.as_ref().map(|controls| controls.size);
     let more = column()
         .name("more")
@@ -260,6 +247,9 @@ fn floating_bar(
         strip_over
     };
     let more = (!more.children.is_empty()).then(|| {
+        if let Some((bounds, (width, _))) = stepper_box.zip(controls_size) {
+            return narrow::place_number(slots, more, bounds, width);
+        }
         let size = others
             .map(|b| (slots.label_width(b), height))
             .chain(other_candidates.map(|b| (slots.button_width(&b.label), height)))
@@ -279,14 +269,7 @@ fn floating_bar(
             &mut beside_right,
         )
     });
-    let pill = (!asks.is_empty()).then(|| {
-        let place = PillPlace::beside_controls(slots.held, strip_over, beside_left, beside_right);
-        let (pill, bounds) = pill(asks, prompt, place, slots);
-        if let Some(scene) = slots.scene {
-            scene.register_prompt_pill(bounds);
-        }
-        (pill, bounds)
-    });
+    let pill = pill::in_bar(asks, prompt, slots, strip_over, (beside_left, beside_right));
     let phase = slots.phase_icon(pill.as_ref().map(|(_, bounds)| *bounds));
     // The pill comes first, so that the buttons are drawn over it where they meet.
     holder()
@@ -650,11 +633,18 @@ fn place_floating_more(
     } else {
         0.0
     };
-    let (slot, mut placed) = slots.place(
-        "stacked prompt controls",
-        "prompt.stacked",
-        rect(right - width, over - tall, width, tall),
-        slots.stacked_middles(right - beside - width, width, tall, buttons_only),
+    let below_stack =
+        inline_confirm(prompt).and_then(|_| narrow::number_below_stack(slots, (width, tall), over));
+    let (slot, mut placed) = below_stack.map_or_else(
+        || {
+            slots.place(
+                "stacked prompt controls",
+                "prompt.stacked",
+                rect(right - width, over - tall, width, tall),
+                slots.stacked_middles(right - beside - width, width, tall, buttons_only),
+            )
+        },
+        |bounds| (0, bounds),
     );
     match slot {
         1 | 3 | 4 | 7 | 8 => *beside_right = right - placed.x,

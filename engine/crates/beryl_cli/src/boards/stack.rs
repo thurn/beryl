@@ -4,12 +4,13 @@ use beryl_card_names::names::{
     AANGS_ICEBERG, ABHORRENT_OCULUS, CHROMATIC_STAR, CHROME_MOX, COUNTERSPELL, CURRENCY_CONVERTER,
     DAMN, DARK_RITUAL, ELITE_SPELLBINDER, FABLE_OF_THE_MIRROR_BREAKER, ISLAND,
     JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, JACE_WIELDER_OF_MYSTERIES, LEONIN_SCIMITAR,
-    MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_TITHE, MANAMORPHOSE, NIGHTS_WHISPER, NO_MORE_LIES,
-    OUST, PLAINS, PORTABLE_HOLE, REPRIEVE, SINK_INTO_STUPOR, SNAPCASTER_MAGE, SPARAS_HEADQUARTERS,
-    SPHINX_OF_FALSE_CONCLUSIONS, STAFF_OF_THE_STORYTELLER, STIFLE, STOCK_UP, SUBTLETY, SWAMP,
-    SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA, TEFERI_TIME_RAVELER, TENDRILS_OF_AGONY,
-    THE_WANDERING_EMPEROR, THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER,
-    TORMODS_CRYPT, TRINKET_MAGE, TUNDRA, UNDERGROUND_SEA,
+    MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_TITHE, MANAMORPHOSE, MOUNTAIN, NIGHTS_WHISPER,
+    NO_MORE_LIES, OUST, PLAINS, PORTABLE_HOLE, REPRIEVE, SHATTERING_SPREE, SINK_INTO_STUPOR,
+    SNAPCASTER_MAGE, SPARAS_HEADQUARTERS, SPHINX_OF_FALSE_CONCLUSIONS, STAFF_OF_THE_STORYTELLER,
+    STIFLE, STOCK_UP, SUBTLETY, SWAMP, SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA,
+    TEFERI_TIME_RAVELER, TENDRILS_OF_AGONY, THE_WANDERING_EMPEROR, THIEVING_SKYDIVER,
+    THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER, TORMODS_CRYPT, TRINKET_MAGE, TUNDRA,
+    UNDERGROUND_SEA, WRATH_OF_THE_SKIES,
 };
 use beryl_engine::{DecisionKind, TurnStep};
 use beryl_scenario::{Action, P0, P1, Permanent, Pick, Scenario};
@@ -67,8 +68,37 @@ const STORM_THIRTY_LIBRARY: [&str; 31] = {
     library
 };
 
+const fn replicate_board(name: &'static str) -> Scenario {
+    Scenario::new(name)
+        .at(3, P0, TurnStep::PrecombatMain)
+        .battlefield(P0, &[MOUNTAIN; 6])
+        .hand(P0, &[SHATTERING_SPREE, MOUNTAIN])
+        .library(P0, LANDS)
+        .battlefield(P1, &[ISLAND, MANA_CRYPT, TORMODS_CRYPT])
+        .hand(P1, &[STIFLE])
+        .library(P1, LANDS)
+}
+
 /// Boards that cast spells and abilities, and pay for them.
 pub(super) const STACK: &[Scenario] = &[
+    replicate_board("choice-replicate").actions(&[Action::cast(P0, SHATTERING_SPREE)]),
+    replicate_board("stack-replicate").actions(&[
+        Action::cast(P0, SHATTERING_SPREE),
+        Action::answer(P0, DecisionKind::Mode, Pick::Number { n: 1 }),
+        choose(P0, DecisionKind::Target, MANA_CRYPT),
+    ]),
+    Scenario::new("choice-energy-payment")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .battlefield(P0, &[PLAINS; 4])
+        .hand(P0, &[WRATH_OF_THE_SKIES, PLAINS])
+        .library(P0, LANDS)
+        .battlefield(P1, &[ISLAND, MANA_CRYPT])
+        .library(P1, LANDS)
+        .actions(&[
+            Action::cast(P0, WRATH_OF_THE_SKIES),
+            Action::answer(P0, DecisionKind::X, Pick::Number { n: 2 }),
+            Action::Resolve,
+        ]),
     // An instant that can counter abilities holds each chapter on the stack for inspection.
     Scenario::new("saga-chapters")
         .at(4, P1, TurnStep::PrecombatMain)

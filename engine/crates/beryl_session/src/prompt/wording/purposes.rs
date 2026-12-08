@@ -111,11 +111,11 @@ impl Holes<'_> {
                 ..Said::default()
             },
             Purpose::PayAnyCounters => Said {
-                title: self
-                    .cost
-                    .map(Msg::prompt_pay_any_counters_title)
-                    .unwrap_or_default(),
-                confirm: Msg::prompt_pay_any_counters_confirm(),
+                title: self.cost.map_or_else(
+                    Msg::prompt_pay_any_counters_unnamed,
+                    Msg::prompt_pay_any_counters_title,
+                ),
+                confirm: Msg::prompt_pay_any_counters_confirm(0),
                 ..Said::default()
             },
             Purpose::PhyrexianCost => Said {
