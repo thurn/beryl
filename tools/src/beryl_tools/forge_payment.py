@@ -159,9 +159,9 @@ def taps(
     priced_activation: bool = False,
 ) -> list[str | JsonObject]:
     """The mana sources Beryl tapped to pay for the cast or activation `action`, at
-    `actions[index]`, which the harness taps for mana before Forge's AI pays the rest: those
-    that only tap for one mana, excluding a tap that pays the ability's own cost. A land with no printed
-    mana ability can still tap for one mana when it gains a basic land type.
+    `actions[index]`, which the harness taps for mana before Forge's AI pays the rest.
+    Scripted taps include recognized abilities with a mana cost and their prerequisites
+    in trace order. A land can gain a tap ability from a basic land type.
 
     A source of restricted mana, as Cavern of Souls, is an object `{"card", "color",
     "restricted"}` with the mana the trace records it made, so that the harness activates
