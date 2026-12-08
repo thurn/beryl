@@ -180,6 +180,16 @@
       "still": false,
       "shows": "card \"Plains\" battlefield.yours.lands interactive tapped moving"
     },
+    "An optional mana payment during resolution": {
+      "recording": "choice-may-pay",
+      "at": "end",
+      "shows": "button \"Decline\""
+    },
+    "Paying both distinct kicker costs": {
+      "recording": "ways-dual-kicker",
+      "at": "end",
+      "shows": "button \"Cast Wastescape Battlemage with kicker {G} with kicker {1}{U}\" > text \"Kicker {1}{U}\""
+    },
     "A target that moves": {
       "recording": "arrow-target-leaves",
       "at": "step:5.5.0",

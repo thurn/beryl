@@ -82,7 +82,11 @@ impl Holes<'_> {
                 ..Said::default()
             },
             Purpose::UnlessPays | Purpose::PayCounters | Purpose::MayPay => Said {
-                title: pay_title(),
+                title: if purpose == Purpose::MayPay {
+                    Msg::prompt_pay_cost_optional(self.cost.unwrap_or("{0}"))
+                } else {
+                    pay_title()
+                },
                 yes: self.cost.map(Msg::prompt_pay_cost_yes).unwrap_or_default(),
                 no: Msg::prompt_decline(),
                 ..Said::default()

@@ -475,7 +475,11 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         token: o.is_token(),
         count: obs.shown().multiplicity(slot),
         tapped: o.is_tapped(),
-        summoning_sick: creature && o.is_summoning_sick(),
+        // CR 702.10b: "If a creature has haste, it can attack" even if it just entered.
+        // CR 702.10c likewise lets its controller activate abilities with tap or untap costs.
+        summoning_sick: creature
+            && o.is_summoning_sick()
+            && !derived.is_some_and(|d| d.keywords.contains(Keywords::HASTE)),
         damage: beryl_engine::Number::to_i64(o.damage()),
         counters: counter_views(obs, slot),
         saga_chapters: saga_chapters(t, obs, slot, on_battlefield && o.face() != FaceIx::DOWN),

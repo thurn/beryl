@@ -337,6 +337,12 @@ pub fn render_chosen_modes(
     picks: crate::ModePicks,
     words: &Words,
 ) -> String {
+    if modal.choose == 1 && !modal.tiered && !modal.repeat && modal.extra.is_none() {
+        let mut ctx = Ctx::of_face(def.face(face), def.face_name(face));
+        ctx.words = *words;
+        ctx.meld = def.shape.meld_pair();
+        return ctx.modal(modal, modal.chosen(picks));
+    }
     modal
         .chosen(picks)
         .map(|mode| render_mode(def, face, mode, modal.tiered, words))

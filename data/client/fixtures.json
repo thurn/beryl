@@ -11,7 +11,8 @@
     "ways-daze": "card \"Daze\"",
     "ways-channel-reduced": "card \"Otawara, Soaring City\"",
     "ways-force-of-negation": "card \"Force of Negation\"",
-    "ways-force-of-will": "card \"Force of Will\""
+    "ways-force-of-will": "card \"Force of Will\"",
+    "ways-dual-kicker": "card \"Wastescape Battlemage\""
   },
   "fixtures": [
     {
@@ -1944,6 +1945,19 @@
       "board": "named-spell-cost",
       "until": "first priority decision for seat 1 from turn 4",
       "where": ["castable Brainstorm"]
+    },
+    {
+      "name": "ways-dual-kicker",
+      "board": "ways-dual-kicker",
+      "until": "first priority decision for seat 0",
+      "where": ["ways to play Wastescape Battlemage"],
+      "clicks": ["Wastescape Battlemage"]
+    },
+    {
+      "name": "choice-may-pay",
+      "board": "choice-may-pay",
+      "until": "first yesNo decision for seat 0",
+      "where": ["resolving Eldrazi Obligator", "prompt may-pay"]
     },
     {
       "name": "revolt-fatal-push",

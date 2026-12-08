@@ -327,6 +327,7 @@ fn million_tokens_view_appear_batch_and_attack_all() {
         "1,024,000 tokens project as 1 ObjectView"
     );
     assert_eq!(soldiers[0].count, EXPECTED_TOKENS);
+    assert!(!soldiers[0].summoning_sick, "the new Soldiers have haste");
     let soldier_slot = soldiers[0].slot;
 
     assert!(view.events.iter().any(|e| matches!(

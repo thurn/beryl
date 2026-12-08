@@ -1,12 +1,13 @@
 //! Boards for conditional alternative costs, Channel, named spell costs and Revolt.
 
 use beryl_card_names::names::{
-    ADELINE_RESPLENDENT_CATHAR, BRAINSTORM, COUNTERSPELL, DISRUPTOR_FLUTE, ELITE_SPELLBINDER,
-    FATAL_PUSH, FORCE_OF_NEGATION, FOREST, ISLAND, JACE_VRYNS_PRODIGY, MALCOLM_ALLURING_SCOUNDREL,
-    ONCE_UPON_A_TIME, OTAWARA_SOARING_CITY, PLAINS, SNUFF_OUT, STOCK_UP, STRIP_MINE, SWAMP,
+    ADELINE_RESPLENDENT_CATHAR, BRAINSTORM, COUNTERSPELL, DISRUPTOR_FLUTE, ELDRAZI_OBLIGATOR,
+    ELITE_SPELLBINDER, FATAL_PUSH, FORCE_OF_NEGATION, FOREST, ISLAND, JACE_VRYNS_PRODIGY,
+    MALCOLM_ALLURING_SCOUNDREL, MOUNTAIN, ONCE_UPON_A_TIME, OTAWARA_SOARING_CITY, PLAINS,
+    SNUFF_OUT, STOCK_UP, STRIP_MINE, SWAMP, WASTESCAPE_BATTLEMAGE,
 };
 use beryl_engine::{DecisionKind, Seat, TurnStep};
-use beryl_scenario::{Action, P0, P1, Scenario};
+use beryl_scenario::{Action, P0, P1, Permanent, Scenario};
 
 use super::shorthand::{LANDS, choose};
 
@@ -82,6 +83,27 @@ pub(super) const COSTS: &[Scenario] = &[
         Action::cast(P0, DISRUPTOR_FLUTE),
         choose(P0, DecisionKind::ChooseObject, BRAINSTORM),
     ]),
+    Scenario::new("ways-dual-kicker")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .hand(P0, &[WASTESCAPE_BATTLEMAGE])
+        .battlefield(P0, &[STRIP_MINE, STRIP_MINE, STRIP_MINE, FOREST, ISLAND])
+        .battlefield(
+            P1,
+            &[ELITE_SPELLBINDER, JACE_VRYNS_PRODIGY, DISRUPTOR_FLUTE],
+        )
+        .library(P0, LANDS)
+        .library(P1, LANDS),
+    Scenario::new("choice-may-pay")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .hand(P0, &[ELDRAZI_OBLIGATOR])
+        .battlefield(
+            P0,
+            &[MOUNTAIN, STRIP_MINE, STRIP_MINE, STRIP_MINE, STRIP_MINE],
+        )
+        .permanents(P1, &[Permanent::new(ELITE_SPELLBINDER).tapped()])
+        .library(P0, LANDS)
+        .library(P1, LANDS)
+        .actions(&[Action::cast(P0, ELDRAZI_OBLIGATOR)]),
     Scenario::new("revolt-fatal-push")
         .at(3, P0, TurnStep::PrecombatMain)
         .hand(P0, &[FATAL_PUSH])

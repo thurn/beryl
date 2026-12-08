@@ -151,7 +151,15 @@ fn pill(
     {
         let needed = slots.pill_width(asks);
         if matches!(place, PillPlace::Over(_)) {
-            bounds = over_slot(scene, slots, bounds, needed, min_width);
+            let ways_width = crate::prompts::ways(prompt).next().map(|_| {
+                below_text.as_deref().map_or(needed, |subtitle| {
+                    let subtitle = slots
+                        .metrics
+                        .text_width(subtitle, below_size * slots.font_scale);
+                    needed.max(subtitle + 2.0 * padding)
+                })
+            });
+            bounds = over_slot(scene, slots, bounds, needed, min_width, ways_width);
         } else {
             bounds = pill_slot(scene, slots, bounds, needed, slots.word_width(asks));
             bounds = clear_life_orb(
@@ -299,14 +307,15 @@ fn fit_between(
     (line - padding <= room && shrunk <= gap.width).then_some((gap, line, true))
 }
 
-/// Held cards shade the battlefield. The life total still shows, so a heading that
-/// would cross its artwork moves just above it.
+/// Held cards shade the battlefield. A casting chooser keeps its heading beside the life orb
+/// when moving it above the orb would put the heading over the cards.
 fn over_slot(
     scene: &PlacementScene,
     slots: &PromptSlots,
     preferred: Rect,
     needed: f32,
     min_width: f32,
+    ways_width: Option<f32>,
 ) -> Rect {
     let Some((orb_query, orb)) = scene.viewer_orb() else {
         scene.place_named(
@@ -362,14 +371,31 @@ fn over_slot(
             ),
         }
     };
+    let beside_orb = ways_width.into_iter().flat_map(|needed| {
+        [
+            (slots.bar.x, orb.x - gap),
+            (orb.x + orb.width + gap, preferred.x + preferred.width),
+        ]
+        .into_iter()
+        .filter_map(move |(left, right)| {
+            let width = preferred.width.min(right - left);
+            (width >= needed).then(|| {
+                let x = preferred.x.min(right - width).max(left);
+                (
+                    "prompt.asked (beside life orb)",
+                    candidate(rect(x, preferred.y, width, preferred.height)),
+                )
+            })
+        })
+    });
     scene
         .place_named(
             "prompt pill",
             vec![orb_query],
-            [
-                ("prompt.asked", candidate(preferred)),
-                ("prompt.asked (above life orb)", candidate(above)),
-            ],
+            [("prompt.asked", candidate(preferred))]
+                .into_iter()
+                .chain(beside_orb)
+                .chain([("prompt.asked (above life orb)", candidate(above))]),
         )
         .map_or(above, |(_, bounds)| bounds)
 }

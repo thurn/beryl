@@ -159,9 +159,9 @@
       "shows": "text \"Target a legendary creature.\""
     },
     "Choosing how to cast": {
-      "recording": "ways-impending",
+      "recording": "ways-dual-kicker",
       "at": "end",
-      "shows": "text \"Cast With\""
+      "shows": "text \"Choose options.\""
     },
     "A conditional alternative cost": {
       "recording": "ways-force-of-negation",

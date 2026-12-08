@@ -1,7 +1,7 @@
 //! The card chooser shows one face per way, with unavailable ways dimmed.
 
 use beryl_protocol::prompt::{
-    ButtonId, Click, ModeSelection, PromptButton, PromptView, ShapeBody, WayDisplay,
+    ButtonId, Click, ModeSelection, PromptButton, PromptView, ShapeBody, WayCaption, WayDisplay,
 };
 use beryl_protocol::protocol::{Candidate, CandidateView, ObjectView, Side, Status};
 use glam::Vec2;
@@ -74,10 +74,9 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
     let upper = displays
         .iter()
         .map(|way| {
-            way.captions
-                .iter()
-                .map(|caption| {
-                    let heading = if caption.heading.is_empty() {
+            caption_lines(way)
+                .map(|(caption, starts_group)| {
+                    let heading = if !starts_group || caption.heading.is_empty() {
                         0.0
                     } else {
                         line_height(type_style::BODY)
@@ -167,6 +166,14 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
     Some(element)
 }
 
+/// Consecutive costs with the same heading share it, even when their mana costs differ.
+fn caption_lines(display: &WayDisplay) -> impl Iterator<Item = (&WayCaption, bool)> {
+    display.captions.iter().enumerate().map(|(index, caption)| {
+        let starts_group = index == 0 || display.captions[index - 1].heading != caption.heading;
+        (caption, starts_group)
+    })
+}
+
 fn draw_way(
     way: &PromptButton,
     face: Option<Showing>,
@@ -178,14 +185,19 @@ fn draw_way(
         .iter()
         .find(|display| display.button == way.id)
         .map(|display| {
-            display.captions.iter().map(|caption| {
+            caption_lines(display).map(|(caption, starts_group)| {
                 let name = words.format(&caption.name);
                 let detail = caption
                     .casting
                     .as_ref()
                     .filter(|cost| !cost.mana.is_empty())
                     .map_or_else(|| name.clone(), |cost| format!("{name} {}", cost.mana));
-                (words.format(&caption.heading), detail)
+                let heading = if starts_group {
+                    words.format(&caption.heading)
+                } else {
+                    String::new()
+                };
+                (heading, detail)
             })
         })
         .map(Iterator::collect::<Vec<_>>);

@@ -204,10 +204,15 @@ fn payment_words_say_the_cost_and_the_life() {
     assert_eq!(english(&unless.title), "Pay {2}{U}.");
     assert_eq!(english(&unless.yes), "Pay {2}{U}");
     assert_eq!(english(&unless.no), "Decline");
-    // An optional payment of mana ("you may pay {1}{C}") asks the same.
-    let may = said(Purpose::MayPay, holes);
-    assert_eq!(english(&may.title), "Pay {2}{U}.");
-    assert_eq!(english(&may.yes), "Pay {2}{U}");
+    let may = said(
+        Purpose::MayPay,
+        Holes {
+            cost: Some("{1}{C}"),
+            ..holes
+        },
+    );
+    assert_eq!(english(&may.title), "Pay {1}{C}?");
+    assert_eq!(english(&may.yes), "Pay {1}{C}");
     assert_eq!(english(&may.no), "Decline");
     let free = said(Purpose::UnlessPays, Holes::default());
     assert_eq!(english(&free.title), "Pay {0}.");

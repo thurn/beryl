@@ -78,9 +78,11 @@ prompt-explore =
 # Arena: 0VsYGs88NXA 56:48.5, 3sEoP_s4DQE 25:15.0, SswBO8aOOgc 23:48.5 ("Pay {2}{U}.", with
 # Decline and Auto Pay). Composed: `.yes`, and `.unnamed`, the title of a cost with no mana.
 # Counter payment is composed: 3SEgIYXJgdQ 10:57.0 shows the opponent's ability.
+# The optional mana payment is composed from the same buttons and the life payment's question.
 prompt-pay-cost =
     .title = Pay { $cost }.
     .unnamed = Pay { "{0}" }.
+    .optional = Pay { $cost }?
     .yes = Pay { $cost }
 
 # Arena: WCknTZNbraE 27:25.5, XYkigNjhINU 1:02:46.0 ("Pay 2 life?", over "Select whether to pay 2

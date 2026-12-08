@@ -337,8 +337,10 @@ restore the old behavior.
   casting it would cost now, after reductions such as affinity for artifacts,
   and the cost falls as the count rises. Paying for it asks for that cost.
   Thought Monitor in hand beside artifacts shows {1}{U} in its corner instead of
-  {6}{U}. Casting it with more artifacts asks "Pay {U}." (hLEgbzXzmhM 8:05.0,
-  hLEgbzXzmhM 8:09.5, hLEgbzXzmhM 39:45.5).
+  {6}{U}. Casting it with more artifacts asks "Pay {U}." With It That Heralds
+  the End on the battlefield, Devourer of Destiny in hand shows {4}{C}{C}
+  instead of {5}{C}{C} (hLEgbzXzmhM 8:05.0, hLEgbzXzmhM 8:09.5, hLEgbzXzmhM
+  39:45.5, FHDdnadkX70 8:22.0).
 - **A Saga's chapters.** A Saga shows its chapters down the left edge and its
   lore count on the right. The current chapter stands out. Each chapter ability
   shows its numeral at the foot of its stack card. The battlefield card
@@ -526,8 +528,9 @@ restore the old behavior.
   One over Choose a nonland card. and Submit 0. Lands stay in the fan with a dim
   face and no outline. Hovering over a card lifts it above the fan. On the other
   side, the targeting arc reaches the player's avatar and the chosen card leaves
-  their hand (3SEgIYXJgdQ 6:33.0, 3SEgIYXJgdQ 8:39.0, SswBO8aOOgc 28:07.8,
-  EyXrltZ1IBE 2:41.3).
+  their hand. Thought-Knot Seer puts a separate triggered ability on the stack
+  before the hand choice (3SEgIYXJgdQ 6:33.0, 3SEgIYXJgdQ 8:39.0, SswBO8aOOgc
+  28:07.8, EyXrltZ1IBE 2:41.3, GMOLhMTuijg 10:56.0, pA-b71DMGcs 26:20.5).
 - **Choosing how to cast.** A card or permanent with more than one way to cast
   or use it opens "Choose One" with one face per option and a Cancel button.
   Kicker says "Choose options." and the other casting and payment choices shown
@@ -548,37 +551,44 @@ restore the old behavior.
   (by-lzl, by-9fb). Brazen Borrower, Bonecrusher Giant and Force of Will open it
   from hand, Wasteland on the battlefield. Liliana of the Veil at 3 loyalty
   shows its +1 and −2 outlined and its −6 dimmed. Kicker and Warp show the mana
-  symbols beside their keyword. Dash and Impending show the symbols on the
-  modified face instead, and the Evoke example exiles a card. Vault of Whispers
-  offers both Improvise and its mana ability during payment. The opponent sees
-  the resulting cast without being shown the chooser. Stormchaser's Talent at
-  level 1 shows each level as an ability face with the cost and rules of that
-  level. Its level 2 option is outlined and level 3 is dimmed. The same Class at
-  level 2 activates level 3 directly. A land with a mana ability and a second
-  ability (Wasteland, Ugin's Labyrinth) and a creature whose mana ability taps
-  an artifact (Urza, Lord High Artificer) open it with the mana ability as one
-  face. Ugin, Eye of the Storms shows +2, 0 and −11 (SN9QFe2kM4Y 42:44.2,
-  3sEoP_s4DQE 50:44.3, 3sEoP_s4DQE 46:50.2, MnhyzykajXw 35:43, 2VW6ZzmS8U4
-  6:24.5, TbrYIs2juCw 1:10:20.5, FHDdnadkX70 10:59.0, mO8wiR8IHXU 24:56.66,
-  jD7VqaT8VC8 35:23.5, FHDdnadkX70 41:38, RwKoGGUmw2k 54:21, 3sEoP_s4DQE 31:59,
-  EyXrltZ1IBE 4:56.0, 6aai5sMxV1o 4:23.9, rjPyWNcNT_Y 17:27.15, 3SEgIYXJgdQ
-  8:28.0, sybcO8S7x6A 3:45.0, EyXrltZ1IBE 15:38.5, hLEgbzXzmhM 9:15.0,
-  MnhyzykajXw 31:19.7, IHPV6yRaFlk 26:50.7, SswBO8aOOgc 22:20.7, FGsR_FGChOU
-  7:08.2, hLEgbzXzmhM 9:19.4, EyXrltZ1IBE 4:05.6, TbrYIs2juCw 55:26.45,
-  3sEoP_s4DQE 26:32.3). The cards a `mode` prompt is about are the one thing on
-  screen twice: the duplicate audit allows them while it is open.
+  symbols beside their keyword. Wastescape Battlemage shows the ordinary cast
+  and one copy for each affordable single kicker, with the cost of that kicker
+  over its copy. Its opponent sees the spell and then the cast trigger above it.
+  Dash and Impending show the symbols on the modified face instead, and the
+  Evoke example exiles a card. Vault of Whispers offers both Improvise and its
+  mana ability during payment. The opponent sees the resulting cast without
+  being shown the chooser. Stormchaser's Talent at level 1 shows each level as
+  an ability face with the cost and rules of that level. Its level 2 option is
+  outlined and level 3 is dimmed. The same Class at level 2 activates level 3
+  directly. A land with a mana ability and a second ability (Wasteland, Ugin's
+  Labyrinth) and a creature whose mana ability taps an artifact (Urza, Lord High
+  Artificer) open it with the mana ability as one face. Ugin, Eye of the Storms
+  shows +2, 0 and −11 (SN9QFe2kM4Y 42:44.2, 3sEoP_s4DQE 50:44.3, 3sEoP_s4DQE
+  46:50.2, MnhyzykajXw 35:43, 2VW6ZzmS8U4 6:24.5, TbrYIs2juCw 1:10:20.5,
+  FHDdnadkX70 10:59.0, FHDdnadkX70 36:54.5, f3lG55afpgI 14:33.0, mO8wiR8IHXU
+  24:56.66, jD7VqaT8VC8 35:23.5, FHDdnadkX70 41:38, RwKoGGUmw2k 54:21,
+  3sEoP_s4DQE 31:59, EyXrltZ1IBE 4:56.0, 6aai5sMxV1o 4:23.9, rjPyWNcNT_Y
+  17:27.15, 3SEgIYXJgdQ 8:28.0, sybcO8S7x6A 3:45.0, EyXrltZ1IBE 15:38.5,
+  hLEgbzXzmhM 9:15.0, MnhyzykajXw 31:19.7, IHPV6yRaFlk 26:50.7, SswBO8aOOgc
+  22:20.7, FGsR_FGChOU 7:08.2, hLEgbzXzmhM 9:19.4, EyXrltZ1IBE 4:05.6,
+  TbrYIs2juCw 55:26.45, 3sEoP_s4DQE 26:32.3). The cards a `mode` prompt is about
+  are the one thing on screen twice: the duplicate audit allows them while it is
+  open.
 - **Choosing modes.** The caster chooses modes from copies of the spell, each
   showing one mode in printed order. Unavailable modes stay visible and dimmed.
   A chosen mode stays available when repeats are allowed, and the lower-left row
   shows a copy for each pick. The final pick closes the chooser and moves to
-  targets or payment. The stack shows the chosen mode text. Only the player
-  making the choice sees the chooser. Sheoldred's Edict shows three mode cards
-  and Cancel. Mystic Confluence counts down the remaining choices and shows a
-  disabled Done. Two picks of the return mode make two copies before the final
-  pick opens the first target prompt. From the other seat, the spell appears
-  with its announced targets and no mode chooser (gIhJjyoJ0_M 25:26.5,
-  iRr-GeSF0lI 1:04:36.83, iRr-GeSF0lI 1:04:37.50, 5UHzpVvUkfI 40:05.5,
-  FHDdnadkX70 6:12.5).
+  targets or payment. The stack shows the chosen mode text. A spell that simply
+  says "Choose one —" keeps that heading above its chosen bullet. Only the
+  player making the choice sees the chooser. Sheoldred's Edict shows three mode
+  cards and Cancel. Mystic Confluence counts down the remaining choices and
+  shows a disabled Done. Two picks of the return mode make two copies before the
+  final pick opens the first target prompt. From the other seat, the spell
+  appears with its announced targets and no mode chooser. Warping Wail
+  emphasizes the chosen bullet on the stack and fades its other two bullets
+  (gIhJjyoJ0_M 25:26.5, iRr-GeSF0lI 1:04:36.83, iRr-GeSF0lI 1:04:37.50,
+  5UHzpVvUkfI 40:05.5, FHDdnadkX70 6:12.5, zeY9X6BWXEY 14:25.0, hLEgbzXzmhM
+  6:41.0).
 - **Choosing one card of each type.** Choose Up To N gives the maximum number of
   cards that can be picked with distinct types. Choose up to one card of each
   type. appears underneath. The cards stay in one scrolling fan in reveal order.
@@ -771,12 +781,16 @@ restore the old behavior.
   2:01.0).
 - **Other numbers.** Each kind of unspent mana appears to the left of its
   player's life total as a small symbol with its count, including one. A
-  permanent's power and toughness update in its badge. The pool shows one
-  colored symbol and count per kind. The opponent's pool also shows the count. A
-  permanent's power and toughness box flashes as its numbers change. Urza's
-  Saga's Construct tokens grow from 5/5 to 6/6 on their plaques as another
-  artifact enters (2VW6ZzmS8U4 1:39.75, tovCPHl-gOM 44:02.8, IACoyoys7w8
-  37:32.6, FHDdnadkX70 7:00.05, IEXcjBn3BXk 42:34.4, mO8wiR8IHXU 38:51.5).
+  permanent's power and toughness update in its badge. Each raised number is
+  tinted against its printed value. The pool shows one colored symbol and count
+  per kind. The opponent's pool also shows the count. A permanent's power and
+  toughness box flashes as its numbers change. Urza's Saga's Construct tokens
+  grow from 5/5 to 6/6 on their plaques as another artifact enters. With It That
+  Heralds the End on the battlefield, Glaring Fleshraker shows 3/3 and Eldrazi
+  Linebreaker and Sowing Mycospawn show 4/4. Both raised numbers use blue ink
+  (2VW6ZzmS8U4 1:39.75, tovCPHl-gOM 44:02.8, IACoyoys7w8 37:32.6, FHDdnadkX70
+  7:00.05, IEXcjBn3BXk 42:34.4, mO8wiR8IHXU 38:51.5, FHDdnadkX70 8:22.0,
+  pA-b71DMGcs 32:14.0).
 - **Passing to the end step.** "End Turn" passes until the end step, or the
   player's next stop where the end step is not one, through every spell and
   ability the opponent puts on the stack meanwhile. It stops sooner only for a
@@ -1349,6 +1363,10 @@ recordings do not show them.
   SswBO8aOOgc 46:22–46:37 shows eligibility outlines, but does not distinguish
   an independent looping choice mark from ordinary selection feedback. Beryl
   keeps its chooser marks.
+- **An optional mana payment during resolution.** A resolving ability that
+  offers a mana payment asks "Pay {cost}?" with "Pay {cost}" and "Decline" in
+  the existing yes-or-no prompt. Accepting continues to mana payment when the
+  player needs to activate mana abilities.
 - **Arranging a melded or merged permanent's cards.** When a melded or merged
   permanent is put into its owner's graveyard or library, the owner picks its
   cards one at a time, the bottom one first, in the ordinary pick prompt:
@@ -1593,6 +1611,10 @@ recordings do not show them.
   zone and is not drawn on the table.
 - **Notes on manual cards.** A card shows its table note on one line, with an
   ellipsis when it runs out of room. Its inspection panel shows the full note.
+- **Paying both distinct kicker costs.** When the caster can pay both kickers,
+  the fourth face in the casting chooser puts both Kicker captions and their own
+  mana costs under one Cast With heading. On the stack the spell has one Kicker
+  marker.
 - **Paying with permanents.** For crew, the question is "Tap any number of other
   creatures you control with total power {count} or more." Cancel takes back the
   activation. Submit counts the selected creatures' power. Waterbend, convoke
