@@ -67,7 +67,8 @@ impl Capability {
         if capabilities.intersects(
             Self::SpellsCast.bit()
                 | Self::SpellsCastThisGame.bit()
-                | Self::NoncreatureSpellsCast.bit(),
+                | Self::NoncreatureSpellsCast.bit()
+                | Self::SpellColorsCast.bit(),
         ) {
             capabilities |= Self::TracksSpellCasts.bit();
         }
@@ -374,7 +375,7 @@ fn granted_keyword_capabilities(keywords: Keywords) -> Capabilities {
     if keywords.contains(Keywords::SHROUD) {
         found |= Capability::Shroud.bit();
     }
-    if keywords.contains(Keywords::HEXPROOF) {
+    if keywords.contains(Keywords::HEXPROOF) || !keywords.hexproof_colors().is_empty() {
         found |= Capability::Hexproof.bit();
     }
     found

@@ -1,7 +1,7 @@
 //! Changes to the rules of the game rather than to objects' characteristics ([`RuleChange`]).
 
 use crate::ZoneSet;
-use crate::characteristics::Types;
+use crate::characteristics::{Colors, Types};
 use crate::effect::{Amount, Objects, Players};
 use crate::filter::Filter;
 use crate::ids::Zone;
@@ -353,8 +353,8 @@ pub static AFFINITY_FOR_ARTIFACTS: RuleChange =
     }));
 
 /// What a [`Governed::Player`] changes about the players it applies to, one bit for each.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct PlayerRules(u8);
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct PlayerRules(u16);
 
 impl PlayerRules {
     /// "Your life total can't change": the players can't gain life ([CR 119.7]) and can't lose
@@ -384,6 +384,24 @@ impl PlayerRules {
     /// a replaced draw drew no card, so it is not counted. A draw that can't happen can't be
     /// replaced either (see CR 614.17c).
     pub const ONE_DRAW_EACH_TURN: PlayerRules = PlayerRules(1 << 3);
+
+    /// "You have hexproof" (CR 702.11c).
+    pub const HEXPROOF: PlayerRules = PlayerRules(1 << 4);
+    pub const HEXPROOF_FROM_WHITE: PlayerRules = Self::hexproof_from(Colors::WHITE);
+    pub const HEXPROOF_FROM_BLUE: PlayerRules = Self::hexproof_from(Colors::BLUE);
+    pub const HEXPROOF_FROM_BLACK: PlayerRules = Self::hexproof_from(Colors::BLACK);
+    pub const HEXPROOF_FROM_RED: PlayerRules = Self::hexproof_from(Colors::RED);
+    pub const HEXPROOF_FROM_GREEN: PlayerRules = Self::hexproof_from(Colors::GREEN);
+
+    /// "You have hexproof from [color]" for each supplied color.
+    pub const fn hexproof_from(colors: Colors) -> PlayerRules {
+        PlayerRules(((colors.0 & 0x1f) as u16) << 5)
+    }
+
+    /// The colors these rules give a player hexproof from.
+    pub const fn hexproof_colors(self) -> Colors {
+        Colors(((self.0 >> 5) & 0x1f) as u8)
+    }
 
     /// Both sets' changes.
     #[must_use]
@@ -596,7 +614,7 @@ impl RuleChange {
                 format!("casting {} for an alternative cost", spells(filter))
             }
             (Governed::PreventDamage, _) => "unable to prevent damage".to_owned(),
-            (Governed::Player(changes), _) => player_words(changes).to_owned(),
+            (Governed::Player(changes), _) => player_words(changes),
             (
                 what @ (Governed::MustBlock(_)
                 | Governed::MustBeBlocked(_)
@@ -639,20 +657,39 @@ fn cost_words(spells: &str, change: SpellCost) -> String {
 }
 
 /// [`RuleChange::words`] of the rules that apply to the player directly.
-fn player_words(changes: PlayerRules) -> &'static str {
-    if changes == PlayerRules::NO_MAXIMUM_HAND_SIZE {
-        return "with no maximum hand size";
-    }
+fn player_words(changes: PlayerRules) -> String {
     if changes == PlayerRules::ONE_DRAW_EACH_TURN {
-        return "unable to draw more than one card each turn";
+        return "unable to draw more than one card each turn".to_owned();
     }
-    let life = changes.contains(PlayerRules::LIFE_CANT_CHANGE);
-    let protection = changes.contains(PlayerRules::PROTECTION_FROM_EVERYTHING);
-    match (life, protection) {
-        (true, true) => "with a life total that can't change and protection from everything",
-        (true, false) => "with a life total that can't change",
-        (false, true) => "with protection from everything",
-        (false, false) => "with no change to themselves",
+    let mut rules = Vec::new();
+    for (rule, words) in [
+        (PlayerRules::NO_MAXIMUM_HAND_SIZE, "no maximum hand size"),
+        (
+            PlayerRules::ONE_DRAW_EACH_TURN,
+            "a limit of one draw each turn",
+        ),
+        (
+            PlayerRules::LIFE_CANT_CHANGE,
+            "a life total that can't change",
+        ),
+        (
+            PlayerRules::PROTECTION_FROM_EVERYTHING,
+            "protection from everything",
+        ),
+        (PlayerRules::HEXPROOF, "hexproof"),
+    ] {
+        if changes.contains(rule) {
+            rules.push(words.to_owned());
+        }
+    }
+    let colors = changes.hexproof_colors();
+    if !colors.is_empty() {
+        rules.push(crate::render::words::hexproof_from(colors));
+    }
+    if rules.is_empty() {
+        "with no change to themselves".to_owned()
+    } else {
+        format!("with {}", crate::render::words::list(&rules, "and"))
     }
 }
 

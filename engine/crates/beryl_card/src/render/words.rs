@@ -79,7 +79,7 @@ pub(super) fn plural(noun: &str) -> String {
 }
 
 /// Items joined as a list: "a", "a or b", "a, b, or c".
-pub(super) fn list(items: &[String], conjunction: &str) -> String {
+pub(crate) fn list(items: &[String], conjunction: &str) -> String {
     match items {
         [] => String::new(),
         [only] => only.clone(),
@@ -262,6 +262,15 @@ pub(super) fn colors(colors: Colors) -> Vec<String> {
     named(colors, Colors::NAMED, Colors::contains)
 }
 
+/// The wording of one or more hexproof abilities with color qualities (CR 702.11f).
+pub(crate) fn hexproof_from(set: Colors) -> String {
+    let from: Vec<_> = colors(set)
+        .into_iter()
+        .map(|color| format!("from {color}"))
+        .collect();
+    format!("hexproof {}", list(&from, "and"))
+}
+
 /// A protection ability, "protection from red and from blue" or "protection from the color
 /// of your choice" ([CR 702.16g]): "“Protection from [quality A] and from [quality B]” is
 /// shorthand for “protection from [quality A]” and “protection from [quality B]”".
@@ -293,7 +302,15 @@ pub(super) fn protection(protection: Protection, words: &Words) -> String {
 /// text tends to print them: "flash", "flying", "first strike"
 /// ([CR 702.1](https://yawgatog.com/resources/magic-rules/#R7021)).
 pub(super) fn keywords(keywords: Keywords) -> Vec<String> {
-    let mut names = named(keywords, Keywords::NAMED, Keywords::contains);
+    let hexproof = keywords.hexproof_colors();
+    let mut names = named(
+        keywords.minus(Keywords::hexproof_from(hexproof)),
+        Keywords::NAMED,
+        Keywords::contains,
+    );
+    if !hexproof.is_empty() {
+        names.push(hexproof_from(hexproof));
+    }
     // Oracle text lists indestructible after the other keywords: "hexproof and
     // indestructible", "deathtouch and indestructible".
     let rank = |name: &String| match name.as_str() {

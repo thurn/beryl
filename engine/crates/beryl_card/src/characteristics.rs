@@ -265,6 +265,12 @@ bitset! {
         /// [CR 702.114a](https://yawgatog.com/resources/magic-rules/#R702114a): "Devoid is a
         /// characteristic-defining ability. 'Devoid' means 'This object is colorless.'"
         DEVOID = 30,
+        /// A variant of hexproof that only applies to white spells and sources (CR 702.11d).
+        HEXPROOF_FROM_WHITE = 33,
+        HEXPROOF_FROM_BLUE = 34,
+        HEXPROOF_FROM_BLACK = 35,
+        HEXPROOF_FROM_RED = 36,
+        HEXPROOF_FROM_GREEN = 37,
     }
 }
 
@@ -272,6 +278,25 @@ bitset! {
 const INTRINSIC_MANA_SHIFT: u32 = 24;
 
 impl Keywords {
+    /// Whether a card or permanent has all the named abilities. A card with a color
+    /// variant of hexproof also matches a search for hexproof (CR 702.11e).
+    pub fn matches(self, required: Keywords) -> bool {
+        self.contains(required)
+            || (required.contains(Self::HEXPROOF)
+                && !self.hexproof_colors().is_empty()
+                && self.contains(required.minus(Self::HEXPROOF)))
+    }
+
+    /// The hexproof abilities for these colors, in the same order as the bits of `Colors`.
+    pub const fn hexproof_from(colors: Colors) -> Keywords {
+        Keywords(((colors.0 & 0x1f) as u64) << 33)
+    }
+
+    /// The colors this set of keywords gives hexproof from.
+    pub const fn hexproof_colors(self) -> Colors {
+        Colors(((self.0 >> 33) & 0x1f) as u8)
+    }
+
     /// A color defined by the object's copiable keyword abilities. A keyword granted in
     /// layer 6 is too late to define a color in layer 5 (see CR 613.1e, CR 613.1f).
     pub const fn color_definition(self) -> Option<Colors> {

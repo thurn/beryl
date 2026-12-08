@@ -3,7 +3,7 @@
 //!
 //! Implements: none. Reads conditions under the rules the modules they cite declare.
 
-use beryl_card::{Condition, Objects, Players};
+use beryl_card::{ColorWords, Condition, Objects, Players};
 use beryl_kernel::Number as _;
 
 use crate::fixed::Full;
@@ -110,6 +110,11 @@ impl<L: Layout> Scene<'_, L> {
             // See CR 603.6c: whether a permanent each of the players controlled left the
             // battlefield this turn, noted in a game with a card that asks
             // (`beryl_kernel`'s `Capability::LeftBattlefield`).
+            Condition::CastSpellOfColor(players, colors) => {
+                let colors = ColorWords::new(colors).read(&self.words());
+                self.players(players)
+                    .any(|p| self.s.colors_cast(p).intersects(colors))
+            }
             Condition::PermanentLeftBattlefield(players) => {
                 self.every(players, |s, p| s.turn_flagged(TurnFlag::LeftBattlefield, p))
             }

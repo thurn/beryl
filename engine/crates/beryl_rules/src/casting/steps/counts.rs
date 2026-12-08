@@ -21,6 +21,7 @@ pub(super) fn count_spell<L: Layout>(s: &mut State<L>, t: &GameTable) -> Result<
         controller,
         card,
         face,
+        object,
         ..
     } = top(s).item
     else {
@@ -36,5 +37,9 @@ pub(super) fn count_spell<L: Layout>(s: &mut State<L>, t: &GameTable) -> Result<
         s.flag_turn(t, TurnFlag::NoncreatureSpellCast, controller);
     }
     s.count(t, Count::SpellsCast, controller)?;
-    s.record_spell_cast_game(t, controller)
+    s.record_spell_cast_game(t, controller)?;
+    if t.can(Capability::SpellColorsCast) {
+        s.note_colors_cast(t, controller, s.colors(t, object.slot));
+    }
+    Ok(())
 }

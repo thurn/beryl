@@ -301,9 +301,14 @@ fn refused_on_face<L: Layout, const TARGETS: bool>(
             .and_then(beryl_card::Ability::modes)
         && modal.has_mode_costs()
     {
-        return costed_refusal(s, t, now, slot, modal, |picks| {
-            cost_refusal(0, super::costs::add_mode_costs(base(0), modal, picks))
-        });
+        return costed_refusal(
+            s,
+            t,
+            now,
+            Itself::casting(slot, face_index),
+            modal,
+            |picks| cost_refusal(0, super::costs::add_mode_costs(base(0), modal, picks)),
+        );
     }
     if let Some(refusal) = {
         let x = u64::from(least.unwrap_or(0));
@@ -321,10 +326,7 @@ fn refused_on_face<L: Layout, const TARGETS: bool>(
             t,
             face.spell_ability_with(costs),
             player,
-            Itself {
-                spell: Some(slot),
-                on_stack: false,
-            },
+            Itself::casting(slot, face_index),
             0,
             None,
         ))
@@ -340,15 +342,11 @@ fn costed_refusal<L: Layout, const TARGETS: bool>(
     s: &State<L>,
     t: &GameTable,
     now: &Situation<L, TARGETS>,
-    slot: L::Slot,
+    itself: Itself<L>,
     modal: &beryl_card::Modal,
     mut check: impl FnMut(beryl_card::ModePicks) -> Option<Refusal<L>>,
 ) -> Option<Refusal<L>> {
     use super::modal::{can_finish, legal_modes, mode_bounds};
-    let itself = Itself {
-        spell: Some(slot),
-        on_stack: false,
-    };
     let (min, _) = mode_bounds(s, t, modal, now.player, itself);
     let legal = if TARGETS {
         legal_modes(s, t, modal, now.player, itself, 0)

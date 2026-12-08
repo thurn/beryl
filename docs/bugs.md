@@ -6,6 +6,12 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **An ability could use its source's new-zone colors to bypass hexproof.**
+  Moving the source ended the color effects that applied to it on the
+  battlefield. The target check now reads the snapshot of that incarnation. The
+  regression test changes the source to red, destroys it, and verifies that the
+  pending ability still cannot target a creature with hexproof from red.
+
 - **A permanent could not restrict its opponents' casting during its
   controller's turn.** The card table rejected conditional player rules, and the
   layer recompute did not read their conditions. The rules tests check priority

@@ -104,6 +104,7 @@ fn facts_read_by_node(node: Node<'_>, works_on_stack: bool) -> Capabilities {
             Capability::LeftBattlefield.bit()
         }
         Node::Filter(Filter::AttackedThisTurn) => Capability::AttackedThisTurn.bit(),
+        Node::Condition(Condition::CastSpellOfColor(..)) => Capability::SpellColorsCast.bit(),
         Node::Condition(Condition::Cast(_)) => Capability::RemembersCast.bit(),
         Node::Filter(Filter::ManaValueAtMostPower) => Capability::ReadsSourcePower.bit(),
         Node::Filter(Filter::ManaValueIs(_) | Filter::ManaValueAtMostOf(_)) => {
@@ -127,10 +128,14 @@ fn facts_read_by_node(node: Node<'_>, works_on_stack: bool) -> Capabilities {
 /// The facts a rule change reads: a limit of one card drawn each turn reads how many cards each
 /// player it applies to drew this turn.
 pub(super) fn facts_read_by_rule(rule: &RuleChange) -> Capabilities {
-    let limits_draws = matches!(rule.what, Governed::Player(changes)
-        if changes.contains(PlayerRules::ONE_DRAW_EACH_TURN));
-    Capabilities::when(limits_draws, Capability::CardsDrawn)
-        | Capabilities::when(rule.limits_cast_mana_value(), Capability::DynamicCastLimit)
+    let mut found = Capabilities::when(rule.limits_cast_mana_value(), Capability::DynamicCastLimit);
+    if let Governed::Player(changes) = rule.what {
+        found |= Capabilities::when(
+            changes.contains(PlayerRules::ONE_DRAW_EACH_TURN),
+            Capability::CardsDrawn,
+        ) | Capabilities::when(!changes.hexproof_colors().is_empty(), Capability::Hexproof);
+    }
+    found
 }
 
 pub(super) fn is_counter_payment(part: &CostPart) -> bool {

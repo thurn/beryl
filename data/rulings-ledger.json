@@ -3241,6 +3241,27 @@
       ]
     }
   ],
+  "Knight of Grace": [
+    {
+      "published_at": "2018-04-27",
+      "hash": "bb3192550e8e",
+      "scenario": [
+        "Knight of Grace gets one extra power from multiple black permanents"
+      ]
+    },
+    {
+      "published_at": "2018-04-27",
+      "hash": "35004bfba309",
+      "untestable": "Arcane Lighthouse and Detection Tower are unimplemented. The engine test colored_permanent_hexproof_checks_spells_abilities_and_layer_six covers losing all abilities."
+    },
+    {
+      "published_at": "2018-04-27",
+      "hash": "ffbf08545e5b",
+      "scenario": [
+        "Snuff Out can target two other creatures but not Knight of Grace"
+      ]
+    }
+  ],
   "Knowledge Pool": [
     {
       "published_at": "2011-06-01",

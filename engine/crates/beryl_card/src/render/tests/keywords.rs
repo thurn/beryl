@@ -204,3 +204,40 @@ fn non_mana_cycling_renders_its_keyword_cost_and_reminder() {
         );
     }
 }
+
+#[test]
+fn hexproof_and_cast_colors_render_as_oracle_clauses() {
+    use super::render_ability;
+    use crate::effect::build::{change_rule, draw, if_then};
+    use crate::{
+        Ability, Colors, Condition, Duration, Governed, PlayerRules, Players, RuleChange, When,
+    };
+
+    const BLUE_BLACK: Colors = Colors::BLUE.union(Colors::BLACK);
+    static HEXPROOF: RuleChange = RuleChange {
+        players: Players::You,
+        what: Governed::Player(PlayerRules::HEXPROOF),
+        when: When::AsUsual,
+    };
+    static HEXPROOF_FROM_COLORS: RuleChange = RuleChange {
+        what: Governed::Player(PlayerRules::hexproof_from(BLUE_BLACK)),
+        ..HEXPROOF
+    };
+    static GRANT: crate::Effect = change_rule(&HEXPROOF_FROM_COLORS, Duration::EndOfTurn);
+    static DRAW: crate::Effect = if_then(
+        Condition::CastSpellOfColor(Players::EachOpponent, BLUE_BLACK),
+        &draw(Players::You, 1),
+    );
+    assert_eq!(
+        render_ability(&Ability::rule_change(&HEXPROOF)),
+        "You have hexproof."
+    );
+    assert_eq!(
+        render_ability(&Ability::spell().effect(&GRANT)),
+        "Until end of turn, you gain hexproof from blue and from black."
+    );
+    assert_eq!(
+        render_ability(&Ability::spell().effect(&DRAW)),
+        "Draw a card if an opponent has cast a blue or black spell this turn."
+    );
+}

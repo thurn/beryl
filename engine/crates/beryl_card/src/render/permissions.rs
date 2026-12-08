@@ -72,7 +72,12 @@ impl Ctx {
             Duration::UntilYourNextTurn => "until your next turn, ",
             Duration::Indefinite => "",
         };
-        vec![format!("{prefix}{}", self.rule_change(rule))]
+        let clause = if let Governed::Player(changes) = rule.what {
+            self.player_rules(rule.players, changes, true)
+        } else {
+            self.rule_change(rule)
+        };
+        vec![format!("{prefix}{clause}")]
     }
 
     /// A mana change clause, used by both [`Effect::ChangeMana`] and [`AbilityKind::ManaChange`].

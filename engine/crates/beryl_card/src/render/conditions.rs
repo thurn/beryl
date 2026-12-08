@@ -3,11 +3,13 @@
 use super::Ctx;
 use super::filters::{Kind, zone_name};
 use super::words::{list, number};
-use crate::CounterKind;
 use crate::effect::{Amount, Comparison, Condition, Objects, Players};
 use crate::filter::Filter;
 use crate::ids::Zone;
 use crate::target::TargetKind;
+use crate::CounterKind;
+
+mod spell_colors;
 
 impl Ctx {
     /// "[A|No] permanent left the battlefield under [whose] control this turn" (revolt).
@@ -98,6 +100,9 @@ impl Ctx {
             }
             Condition::LostLifeThisTurn(players) => {
                 format!("{} lost life this turn", self.player(players))
+            }
+            Condition::CastSpellOfColor(players, colors) => {
+                self.cast_spell_of_color(players, colors, true)
             }
             Condition::PermanentLeftBattlefield(players) => self.left_battlefield(players, "a"),
             Condition::MeldPair(partner) => {
@@ -328,6 +333,9 @@ impl Ctx {
             Condition::LostLifeThisTurn(players) => {
                 format!("{} didn't lose life this turn", self.player(players))
             }
+            Condition::CastSpellOfColor(players, colors) => {
+                self.cast_spell_of_color(players, colors, false)
+            }
             Condition::PermanentLeftBattlefield(players) => self.left_battlefield(players, "no"),
             Condition::Not(inner) => self.condition(*inner),
             Condition::HasChosenName(Objects::Those) if self.done_this_way.is_some() => {
@@ -528,9 +536,17 @@ impl Ctx {
         else {
             return None;
         };
-        let rest = without_you(filter)?;
-        let noun = self.noun(rest, Kind::Permanent).indefinite(Kind::Permanent);
-        Some(format!("you control {noun}"))
+        if let Some(rest) = without_you(filter) {
+            let noun = self.noun(rest, Kind::Permanent).indefinite(Kind::Permanent);
+            Some(format!("you control {noun}"))
+        } else if matches!(filter, Filter::ColorWords(_)) {
+            let noun = self
+                .noun(filter, Kind::Permanent)
+                .indefinite(Kind::Permanent);
+            Some(format!("any player controls {noun}"))
+        } else {
+            None
+        }
     }
 
     /// What a player has, as "[player] [controls] [lands]" says it, for an amount about

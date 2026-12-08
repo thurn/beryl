@@ -119,7 +119,7 @@ impl Evaluate for Filter {
                     },
                 }
             }
-            Filter::Keywords(keywords) => s.keywords(t, slot).contains(keywords),
+            Filter::Keywords(keywords) => s.keywords(t, slot).matches(keywords),
             Filter::ColorWords(colors) => match derived() {
                 Some(d) => d.colors,
                 None => elsewhere().map_or_else(|| face().colors, |c| c.colors),
@@ -387,8 +387,8 @@ fn matches_printed(
         }
         Filter::Keywords(keywords) => front
             .keywords
-            .union(back.map_or(beryl_card::Keywords::NONE, |f| f.keywords))
-            .contains(keywords),
+            .union(back.map_or(Keywords::NONE, |f| f.keywords))
+            .matches(keywords),
         Filter::ColorWords(colors) => {
             let colors = colors.read(words);
             let combined = front.colors.union(back.map_or(Colors::NONE, |f| f.colors));

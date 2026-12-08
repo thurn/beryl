@@ -1354,7 +1354,7 @@ public final class BerylForgeHarness {
                 Keyword.BANDING, Keyword.MENACE, Keyword.FIRST_STRIKE, Keyword.DOUBLE_STRIKE, Keyword.FLYING, Keyword.REACH,
                 Keyword.VIGILANCE,
                 Keyword.FLASH, Keyword.HASTE, Keyword.DELVE, Keyword.CONVOKE, Keyword.TRAMPLE, Keyword.LIFELINK,
-                Keyword.DEATHTOUCH, Keyword.INDESTRUCTIBLE, Keyword.SHROUD, Keyword.HEXPROOF, Keyword.CHANGELING, Keyword.DEVOID,
+                Keyword.DEATHTOUCH, Keyword.INDESTRUCTIBLE, Keyword.SHROUD, Keyword.CHANGELING, Keyword.DEVOID,
                 Keyword.SHADOW);
 
         static List<String> strings(JsonArray values) {
@@ -1392,6 +1392,18 @@ public final class BerylForgeHarness {
                     keywords.add(keyword);
                 }
             });
+            for (var hexproof : card.getKeywords(Keyword.HEXPROOF)) {
+                String original = hexproof.getOriginal();
+                if (original.equals("Hexproof")) {
+                    keywords.add("HEXPROOF");
+                    continue;
+                }
+                for (String color : List.of("White", "Blue", "Black", "Red", "Green")) {
+                    if (original.equals("Hexproof:" + color)) {
+                        keywords.add("HEXPROOF_FROM_" + color.toUpperCase(java.util.Locale.ROOT));
+                    }
+                }
+            }
             snapshotEquals("keywords", Set.copyOf(strings(state.getAsJsonArray("keywords"))), keywords);
             snapshotEquals("damage marked", state.get("damage").getAsInt(), card.getDamage());
             GameEntity host = null;

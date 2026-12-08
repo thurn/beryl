@@ -1,5 +1,6 @@
 //! Conditions: whether an instruction is carried out, or an ability triggers.
 
+use crate::Colors;
 use crate::cost::CastingKind;
 use crate::effect::{Amount, Objects, Players};
 use crate::filter::Filter;
@@ -166,6 +167,9 @@ pub enum Condition {
     /// Whether this triggered ability's source has yet to perform the action this turn.
     /// The action is recorded by [`crate::Effect::MarkAbilityUsed`].
     AbilityNotUsedThisTurn,
+    /// "If an opponent has cast a blue or black spell this turn": at least one of
+    /// the named players cast a spell with any of these colors this turn.
+    CastSpellOfColor(Players, Colors),
 }
 
 impl Condition {
@@ -187,6 +191,7 @@ impl Condition {
             | Condition::CompletedDungeon(players)
             | Condition::AttackedThisTurn(players)
             | Condition::LostLifeThisTurn(players)
+            | Condition::CastSpellOfColor(players, _)
             | Condition::PermanentLeftBattlefield(players) => players.needs_a_resolution(),
             Condition::Compare(left, _, right) => {
                 left.needs_a_resolution() || right.needs_a_resolution()
@@ -231,6 +236,7 @@ impl Condition {
             | Condition::CompletedDungeon(players)
             | Condition::AttackedThisTurn(players)
             | Condition::LostLifeThisTurn(players)
+            | Condition::CastSpellOfColor(players, _)
             | Condition::PermanentLeftBattlefield(players) => players.names_paid(),
             Condition::Compare(left, _, right) => left.names_paid() || right.names_paid(),
             Condition::Is(objects, _)
@@ -285,6 +291,7 @@ impl Condition {
                 | Condition::CompletedDungeon(_)
                 | Condition::AttackedThisTurn(_)
                 | Condition::LostLifeThisTurn(_)
+                | Condition::CastSpellOfColor(..)
                 | Condition::PermanentLeftBattlefield(_) => false,
             }
     }

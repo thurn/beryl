@@ -187,6 +187,7 @@ impl Ctx {
         // After a clause about another player, the outcome of a condition about a card says
         // who acts: "If a card with the chosen name was milled this way, you draw two cards."
         let state_you = self.other_subject && matches!(condition, Condition::HasChosenName(_));
+        let trailing = otherwise.is_none() && matches!(condition, Condition::CastSpellOfColor(..));
         let condition = self.condition(condition);
         let saved = std::mem::replace(&mut self.state_you, state_you);
         let mut clauses = self.effect(then);
@@ -200,6 +201,9 @@ impl Ctx {
             && let Some(cast) = clause.strip_prefix("that player ")
         {
             *clause = format!("if the player does, they {cast}");
+        } else if trailing && let [clause] = &mut clauses[..] {
+            clause.push_str(" if ");
+            clause.push_str(&condition);
         } else {
             prefix(&mut clauses, &format!("if {condition}, "));
         }

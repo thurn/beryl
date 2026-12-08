@@ -52,7 +52,7 @@ mod resources;
 mod rules;
 mod statics;
 mod triggers;
-mod words;
+pub(crate) mod words;
 mod zones;
 
 #[cfg(test)]

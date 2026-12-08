@@ -5,6 +5,7 @@ pub mod deathtouch;
 pub mod devoid;
 pub mod evasion;
 pub mod flashback;
+pub mod hexproof;
 pub mod indestructible;
 pub mod landwalk;
 pub mod lifelink;

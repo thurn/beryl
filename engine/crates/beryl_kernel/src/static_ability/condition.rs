@@ -50,6 +50,7 @@ pub fn watched(condition: &Condition) -> bool {
         | Condition::CompletedDungeon(_)
         | Condition::AttackedThisTurn(_)
         | Condition::LostLifeThisTurn(_)
+        | Condition::CastSpellOfColor(..)
         | Condition::PermanentLeftBattlefield(_)
         | Condition::MeldPair(_)
         | Condition::Token(_) => false,
@@ -86,6 +87,7 @@ fn condition_reads_filter(condition: &Condition, mentions: fn(Filter) -> bool) -
         | Condition::CompletedDungeon(_)
         | Condition::AttackedThisTurn(_)
         | Condition::LostLifeThisTurn(_)
+        | Condition::CastSpellOfColor(..)
         | Condition::PermanentLeftBattlefield(_)
         | Condition::MeldPair(_)
         | Condition::Token(_) => false,
@@ -122,6 +124,7 @@ fn compares(condition: &Condition, read: &dyn Fn(&Counted) -> bool) -> bool {
         | Condition::CompletedDungeon(_)
         | Condition::AttackedThisTurn(_)
         | Condition::LostLifeThisTurn(_)
+        | Condition::CastSpellOfColor(..)
         | Condition::PermanentLeftBattlefield(_) => false,
     }
 }
@@ -224,6 +227,7 @@ pub(crate) fn supported(condition: &Condition) -> bool {
         | Condition::CompletedDungeon(_)
         | Condition::AttackedThisTurn(_)
         | Condition::LostLifeThisTurn(_)
+        | Condition::CastSpellOfColor(..)
         | Condition::PermanentLeftBattlefield(_)
         | Condition::MeldPair(_)
         | Condition::Token(_) => false,
@@ -274,6 +278,7 @@ pub fn reads_results(condition: &Condition) -> bool {
         | Condition::CompletedDungeon(_)
         | Condition::AttackedThisTurn(_)
         | Condition::LostLifeThisTurn(_)
+        | Condition::CastSpellOfColor(..)
         | Condition::PermanentLeftBattlefield(_)
         | Condition::MeldPair(_)
         | Condition::Token(_) => false,
@@ -447,6 +452,7 @@ pub fn holds<L: Layout>(
         | Condition::CompletedDungeon(_)
         | Condition::AttackedThisTurn(_)
         | Condition::LostLifeThisTurn(_)
+        | Condition::CastSpellOfColor(..)
         | Condition::PermanentLeftBattlefield(_)
         | Condition::MeldPair(_)
         | Condition::Token(_) => {

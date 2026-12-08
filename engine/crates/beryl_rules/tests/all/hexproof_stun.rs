@@ -1,10 +1,14 @@
 //! Hexproof (CR 702.11b), which only an opponent's spells and abilities respect, and stun
 //! counters (CR 122.1d), each of which keeps its permanent tapped through one untap.
 
-use beryl_card::effect::build::{add_counters, modify, put_onto_battlefield, target};
+use beryl_card::effect::build::{
+    add_counters, change_rule, destroy, gain_life, if_then, modify, put_onto_battlefield, sequence,
+    target, target_player,
+};
 use beryl_card::{
-    Ability, CardDef, Cost, Duration, Effect, Face, Keywords, Modification, ObjectAbility, Objects,
-    PutOnto, TargetKind, TargetSpec, Types,
+    Ability, CardDef, ColorWords, Colors, Condition, Cost, Duration, Effect, Face, Governed,
+    Keywords, Modification, ObjectAbility, Objects, PlayerRules, Players, PutOnto, RuleChange,
+    TargetKind, TargetSpec, Types, When,
 };
 
 use super::LAND;
@@ -351,4 +355,341 @@ fn putting_a_permanent_onto_the_battlefield_with_a_keyword_counter_enables_its_c
     assert!(g.t.can(Capability::KeywordCounters));
     assert!(g.t.can(Capability::LayerInputs));
     assert!(g.t.can(Capability::Deathtouch));
+}
+
+const BLUE_BLACK: Colors = Colors::BLUE.union(Colors::BLACK);
+
+const fn instant(name: &'static str, colors: Colors) -> Face {
+    Face::EMPTY.named(name).types(Types::INSTANT).colors(colors)
+}
+
+static READ_CAST_COLORS: CardDef = instant("Read cast colors", Colors::GREEN)
+    .abilities(&[Ability::spell().effect(&if_then(
+        Condition::CastSpellOfColor(Players::EachOpponent, BLUE_BLACK),
+        &gain_life(Players::You, 3),
+    ))])
+    .card();
+
+static MULTICOLORED: CardDef = instant("Multicolored spell", Colors::RED.union(Colors::BLUE))
+    .abilities(&[Ability::spell().effect(&gain_life(Players::You, 1))])
+    .card();
+
+static BLUE_REMOVAL: CardDef = instant("Blue removal", Colors::BLUE)
+    .abilities(&[Ability::spell()
+        .targeting(ANY_CREATURE)
+        .effect(&destroy(target()))])
+    .card();
+
+static RED_REMOVAL: CardDef = instant("Red removal", Colors::RED)
+    .abilities(&[Ability::spell()
+        .targeting(ANY_CREATURE)
+        .effect(&destroy(target()))])
+    .card();
+
+static REMOVE_ABILITIES: CardDef = instant("Remove abilities", Colors::RED)
+    .abilities(&[Ability::spell().targeting(ANY_CREATURE).effect(&modify(
+        target(),
+        &[Modification::LoseAllAbilities],
+        Duration::EndOfTurn,
+    ))])
+    .card();
+
+static COLOR_HEXPROOF: CardDef = CardDef {
+    name: "Hexproof from blue and black",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::CREATURE,
+        power: Some(2),
+        toughness: Some(2),
+        keywords: Keywords::hexproof_from(BLUE_BLACK),
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+static BLUE_SOURCE: CardDef = CardDef {
+    name: "Blue source",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::CREATURE,
+        colors: Colors::BLUE,
+        power: Some(2),
+        toughness: Some(2),
+        abilities: &[Ability::activated(Cost::NONE)
+            .targeting(ANY_CREATURE)
+            .effect(&destroy(target()))],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+static PROTECT_AND_REMOVE: CardDef = instant("Protect and remove", Colors::GREEN)
+    .abilities(
+        &[Ability::spell().targeting(ANY_CREATURE).effect(&sequence(&[
+            modify(
+                beryl_card::effect::build::permanents_controlled_by(
+                    &Players::You,
+                    Filter::Types(Types::CREATURE),
+                ),
+                &[Modification::AddKeywords(Keywords::HEXPROOF_FROM_RED)],
+                Duration::EndOfTurn,
+            ),
+            destroy(target()),
+        ]))],
+    )
+    .card();
+
+static MAKE_RED: CardDef = instant("Make source red", Colors::GREEN)
+    .abilities(&[Ability::spell().targeting(ANY_CREATURE).effect(&modify(
+        target(),
+        &[Modification::SetColorWords(ColorWords::new(Colors::RED))],
+        Duration::EndOfTurn,
+    ))])
+    .card();
+
+const fn player_hexproof(rule: PlayerRules) -> RuleChange {
+    RuleChange {
+        players: Players::You,
+        what: Governed::Player(rule),
+        when: When::AsUsual,
+    }
+}
+
+static PLAYER_HEXPROOF: CardDef = CardDef {
+    name: "Player hexproof",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::ENCHANTMENT,
+        abilities: &[Ability::rule_change(&player_hexproof(
+            PlayerRules::HEXPROOF,
+        ))],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+static GRANT_PLAYER_HEXPROOF: CardDef = instant("Grant player hexproof from colors", Colors::GREEN)
+    .abilities(&[Ability::spell().effect(&change_rule(
+        &player_hexproof(PlayerRules::hexproof_from(BLUE_BLACK)),
+        Duration::EndOfTurn,
+    ))])
+    .card();
+
+static BLUE_PLAYER_SPELL: CardDef = instant("Blue player spell", Colors::BLUE)
+    .abilities(&[Ability::spell()
+        .targeting(&[TargetSpec::player()])
+        .effect(&gain_life(target_player(), 5))])
+    .card();
+static RED_PLAYER_SPELL: CardDef = instant("Red player spell", Colors::RED)
+    .abilities(&[Ability::spell()
+        .targeting(&[TargetSpec::player()])
+        .effect(&gain_life(target_player(), 5))])
+    .card();
+
+static COLOR_CARDS: CardTable = CardTable::new(&[
+    &LAND,
+    &PLAIN,
+    &READ_CAST_COLORS,
+    &MULTICOLORED,
+    &BLUE_REMOVAL,
+    &RED_REMOVAL,
+    &COLOR_HEXPROOF,
+    &BLUE_SOURCE,
+    &REMOVE_ABILITIES,
+    &MAKE_RED,
+    &PROTECT_AND_REMOVE,
+    &PLAYER_HEXPROOF,
+    &GRANT_PLAYER_HEXPROOF,
+    &BLUE_PLAYER_SPELL,
+    &RED_PLAYER_SPELL,
+]);
+
+fn color_game() -> Game {
+    Game::with(
+        &COLOR_CARDS,
+        &[
+            (12, LAND.name),
+            (2, READ_CAST_COLORS.name),
+            (1, MULTICOLORED.name),
+            (1, BLUE_REMOVAL.name),
+            (1, RED_REMOVAL.name),
+            (1, COLOR_HEXPROOF.name),
+            (1, BLUE_SOURCE.name),
+            (1, REMOVE_ABILITIES.name),
+            (1, MAKE_RED.name),
+            (1, PROTECT_AND_REMOVE.name),
+            (1, PLAYER_HEXPROOF.name),
+            (1, GRANT_PLAYER_HEXPROOF.name),
+            (2, BLUE_PLAYER_SPELL.name),
+            (1, RED_PLAYER_SPELL.name),
+            (1, PLAIN.name),
+        ],
+        Profile::EXACT,
+    )
+}
+
+#[test]
+fn cast_color_checks_the_named_players_and_only_the_current_turn() {
+    let mut g = color_game();
+    let (me, them) = (g.me, g.them);
+    assert!(g.t.can(Capability::SpellColorsCast));
+    let own = g.give(me, MULTICOLORED.name, Zone::Hand);
+    let first = g.give(me, READ_CAST_COLORS.name, Zone::Hand);
+    let second = g.give(me, READ_CAST_COLORS.name, Zone::Hand);
+    let other = g.give(them, MULTICOLORED.name, Zone::Hand);
+    let next = g.give(them, READ_CAST_COLORS.name, Zone::Hand);
+
+    g.pick(cast(own));
+    g.pass_both();
+    assert_eq!(g.s.colors_cast(me), Colors::RED.union(Colors::BLUE));
+    g.pick(cast(first));
+    g.pass_both();
+    assert_eq!(
+        g.s.player(me).life(),
+        21,
+        "your own blue spell does not qualify"
+    );
+
+    g.pick(Opt::Pass);
+    g.pick(cast(other));
+    g.pass_both();
+    assert_eq!(g.s.colors_cast(them), Colors::RED.union(Colors::BLUE));
+    g.pick(cast(second));
+    g.pass_both();
+    assert_eq!(
+        g.s.player(me).life(),
+        24,
+        "the opponent's multicolored spell qualifies"
+    );
+
+    advance(&mut g, them, TurnStep::PrecombatMain);
+    g.pick(cast(next));
+    g.pass_both();
+    assert_eq!(
+        g.s.player(them).life(),
+        21,
+        "the previous turn does not qualify"
+    );
+}
+
+#[test]
+fn colored_permanent_hexproof_checks_spells_abilities_and_layer_six() {
+    let mut g = color_game();
+    let (me, them) = (g.me, g.them);
+    assert!(g.t.can(Capability::Hexproof));
+    let shielded = g.give(them, COLOR_HEXPROOF.name, Zone::Battlefield);
+    let blue = g.give(me, BLUE_REMOVAL.name, Zone::Hand);
+    let red = g.give(me, RED_REMOVAL.name, Zone::Hand);
+    let strip = g.give(me, REMOVE_ABILITIES.name, Zone::Hand);
+    assert!(!g.offers_cast(blue));
+    assert!(g.offers_cast(red));
+
+    let mine = g.give(me, COLOR_HEXPROOF.name, Zone::Battlefield);
+    let source = g.give(me, BLUE_SOURCE.name, Zone::Battlefield);
+    g.pick(Opt::Activate {
+        slot: source,
+        ability: ObjectAbility::own(0),
+    });
+    let offers = offered(&mut g);
+    assert!(
+        offers.contains(&mine),
+        "a controller can target their own creature"
+    );
+    assert!(!offers.contains(&shielded), "the ability has a blue source");
+    g.pick_object(mine);
+    g.pass_both();
+
+    cast_at(&mut g, strip, shielded);
+    g.pass_both();
+    assert!(g.s.keywords(&g.t, shielded).hexproof_colors().is_empty());
+    cast_at(&mut g, blue, shielded);
+    g.pass_both();
+    assert_eq!(g.s.object(shielded).zone(), Zone::Graveyard);
+}
+
+#[test]
+fn colored_hexproof_rechecks_a_departed_ability_sources_last_color() {
+    let mut g = color_game();
+    let (me, them) = (g.me, g.them);
+    let source = g.give(me, BLUE_SOURCE.name, Zone::Battlefield);
+    let target = g.give(them, PLAIN.name, Zone::Battlefield);
+    let make_red = g.give(me, MAKE_RED.name, Zone::Hand);
+    let protect = g.give(them, PROTECT_AND_REMOVE.name, Zone::Hand);
+
+    cast_at(&mut g, make_red, source);
+    g.pass_both();
+    assert_eq!(g.s.colors(&g.t, source), Colors::RED);
+    g.pick(Opt::Activate {
+        slot: source,
+        ability: ObjectAbility::own(0),
+    });
+    g.pick_object(target);
+    g.pick(Opt::Pass);
+    cast_at(&mut g, protect, source);
+    g.pass_both();
+    assert_eq!(g.s.object(source).zone(), Zone::Graveyard);
+    assert_eq!(g.s.colors(&g.t, source), Colors::BLUE);
+    g.pass_both();
+    assert_eq!(g.s.object(target).zone(), Zone::Battlefield);
+}
+
+#[test]
+fn player_hexproof_allows_own_spells_and_does_not_protect_permanents() {
+    let mut g = color_game();
+    let (me, them) = (g.me, g.them);
+    g.give(them, PLAYER_HEXPROOF.name, Zone::Battlefield);
+    let creature = g.give(them, PLAIN.name, Zone::Battlefield);
+    let removal = g.give(me, BLUE_REMOVAL.name, Zone::Hand);
+    let blue = g.give(me, BLUE_PLAYER_SPELL.name, Zone::Hand);
+
+    g.pick(cast(blue));
+    assert_eq!(
+        g.s.stack().last().unwrap().targets.as_slice()[0].as_player(),
+        Some(me)
+    );
+    g.pass_both();
+    assert_eq!(g.s.player(me).life(), 25);
+    cast_at(&mut g, removal, creature);
+    g.pass_both();
+    assert_eq!(g.s.object(creature).zone(), Zone::Graveyard);
+
+    advance(&mut g, them, TurnStep::PrecombatMain);
+    let own = g.give(them, BLUE_PLAYER_SPELL.name, Zone::Hand);
+    g.pick(cast(own));
+    g.pick(Opt::Player(them));
+    g.pass_both();
+    assert_eq!(g.s.player(them).life(), 25);
+}
+
+#[test]
+fn player_hexproof_from_colors_applies_to_existing_targets_until_end_of_turn() {
+    let mut g = color_game();
+    let (me, them) = (g.me, g.them);
+    let blue = g.give(me, BLUE_PLAYER_SPELL.name, Zone::Hand);
+    let red = g.give(me, RED_PLAYER_SPELL.name, Zone::Hand);
+    let protect = g.give(them, GRANT_PLAYER_HEXPROOF.name, Zone::Hand);
+
+    g.pick(cast(blue));
+    g.pick(Opt::Player(them));
+    let priority = g.current();
+    assert_eq!(priority.player, me);
+    g.choose(index_of(&priority, Opt::Pass).unwrap());
+    assert_eq!(g.current().player, them);
+    g.pick(cast(protect));
+    g.pass_both();
+    g.pass_both();
+    assert_eq!(g.s.player(them).life(), 20);
+
+    g.pick(cast(red));
+    g.pick(Opt::Player(them));
+    g.pass_both();
+    assert_eq!(g.s.player(them).life(), 25);
+
+    advance(&mut g, them, TurnStep::PrecombatMain);
+    advance(&mut g, me, TurnStep::PrecombatMain);
+    let next = g.give(me, BLUE_PLAYER_SPELL.name, Zone::Hand);
+    g.pick(cast(next));
+    g.pick(Opt::Player(them));
+    g.pass_both();
+    assert_eq!(g.s.player(them).life(), 30);
 }

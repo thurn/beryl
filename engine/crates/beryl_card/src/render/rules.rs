@@ -187,7 +187,7 @@ impl Ctx {
                 };
                 return format!("{who} {verb} {whose} {step}s");
             }
-            Governed::Player(changes) => return self.player_rules(rule.players, changes),
+            Governed::Player(changes) => return self.player_rules(rule.players, changes, false),
             Governed::SpellCosts { spells, change } => {
                 return self.spell_cost_change(spells, change, rule.players, &who);
             }
@@ -534,7 +534,12 @@ impl Ctx {
     ///
     /// [CR 119.8]: https://yawgatog.com/resources/magic-rules/#R1198
     /// [CR 702.16j]: https://yawgatog.com/resources/magic-rules/#R70216j
-    fn player_rules(&mut self, players: Players, changes: PlayerRules) -> String {
+    pub(super) fn player_rules(
+        &mut self,
+        players: Players,
+        changes: PlayerRules,
+        grant: bool,
+    ) -> String {
         let mut clauses = Vec::new();
         if changes.contains(PlayerRules::LIFE_CANT_CHANGE) {
             let whose = self.possessive(players);
@@ -548,6 +553,20 @@ impl Ctx {
                 "gains"
             };
             clauses.push(format!("{who} {gain} protection from everything"));
+        }
+        let hexproof_colors = changes.hexproof_colors();
+        let verb = if grant {
+            ("gain", "gains")
+        } else {
+            ("have", "has")
+        };
+        if changes.contains(PlayerRules::HEXPROOF) {
+            clauses.push(self.stated(players, verb, |_| "hexproof".to_owned()));
+        }
+        if !hexproof_colors.is_empty() {
+            clauses.push(self.stated(players, verb, |_| {
+                super::words::hexproof_from(hexproof_colors)
+            }));
         }
         if changes.contains(PlayerRules::NO_MAXIMUM_HAND_SIZE) {
             clauses.push(self.stated(players, ("have", "has"), |_| {

@@ -597,6 +597,7 @@ pub(crate) fn without_a_scene<L: Layout>(
         | Condition::CompletedDungeon(_)
         | Condition::AttackedThisTurn(_)
         | Condition::LostLifeThisTurn(_)
+        | Condition::CastSpellOfColor(..)
         | Condition::PermanentLeftBattlefield(_)
         | Condition::MeldPair(_)
         | Condition::Not(_)

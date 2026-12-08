@@ -149,6 +149,40 @@ impl<L: Layout> State<L> {
         if !keywords.contains(Keywords::DEATHTOUCH) {
             return Ok(());
         }
+        self.record_source(t, slot, keywords)
+    }
+
+    /// Remembers a departing source of an ability whose targets may have hexproof from
+    /// its colors. The source may be named by a trigger waiting for its targets, as well
+    /// as an ability already on the stack (see CR 608.2b).
+    #[cold]
+    #[inline(never)]
+    pub fn record_target_source(&mut self, t: &GameTable, slot: L::Slot) -> Result<(), Full> {
+        let source = Some(self.object_ref(slot));
+        if self
+            .stack()
+            .iter()
+            .any(|entry| entry.source() == source && !entry.targets.is_empty())
+            || self
+                .triggers()
+                .iter()
+                .any(|pending| pending.of.source == source)
+            || self
+                .delayed()
+                .iter()
+                .any(|delayed| delayed.of.source == source)
+        {
+            self.record_source(t, slot, self.keywords(t, slot))?;
+        }
+        Ok(())
+    }
+
+    fn record_source(
+        &mut self,
+        t: &GameTable,
+        slot: L::Slot,
+        keywords: Keywords,
+    ) -> Result<(), Full> {
         if let Some(permanent) = self.permanent_at(slot) {
             self.record_last_known(permanent)
         } else {

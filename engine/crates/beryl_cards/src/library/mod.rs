@@ -331,6 +331,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::flashback::SCENARIOS,
     ),
     (
+        "keywords::hexproof",
+        keywords::hexproof::KNIGHT,
+        keywords::hexproof::SCENARIOS,
+    ),
+    (
         "keywords::indestructible",
         keywords::indestructible::INDESTRUCTIBLE,
         keywords::indestructible::SCENARIOS,

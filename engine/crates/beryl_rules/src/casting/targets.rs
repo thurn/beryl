@@ -1,12 +1,11 @@
 //! Choosing targets (CR 601.2c), what the target being announced is chosen for, and whether
 //! targets are still legal (CR 115.3, see CR 608.2b).
 //!
-//! Implements: CR 115.3, CR 115.5, CR 702.11b, CR 702.18
+//! Implements: CR 115.3, CR 115.5, CR 702.11b, CR 702.11d, CR 702.18
 
 use crate::PlayerSet;
 use crate::bitboard::Bitboard;
-use crate::card::{Abilities, Ability, FaceIx, Keywords, Takes, TargetKind, TargetSpec, Words};
-use crate::continuous::rule_change;
+use crate::card::{Abilities, Ability, Colors, FaceIx, Takes, TargetKind, TargetSpec, Words};
 use crate::decision::{Candidates, OPTIONS, Opt};
 use crate::engine::collapse;
 use crate::filter::{self, Evaluate, Filter};
@@ -14,12 +13,15 @@ use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue, Small, index};
 use crate::replacement::event::Sink;
-use crate::replacement::protection;
 use crate::state::{
-    AbilityTarget, CastKind, CastStep, Casting, Pending, StackEntry, StackItem, State, Target,
-    TargetPlace, Zone, placed,
+    AbilityTarget, CastKind, CastStep, Casting, ObjectRef, Pending, StackEntry, StackItem, State,
+    Target, TargetPlace, Zone, placed,
 };
 use crate::table::{Capability, GameTable};
+
+mod protected;
+
+use protected::{player_targetable, targetable_objects, targetable_players};
 
 use super::steps::{ability_event, advance, target_spec, top};
 
@@ -47,7 +49,16 @@ pub(crate) struct TargetSet<L: Layout = Small> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Itself<L: Layout = Small> {
     pub spell: Option<L::Slot>,
-    pub on_stack: bool,
+    on_stack: bool,
+    preview: Option<SpellPreview>,
+}
+
+/// The face elected before the card moves to the stack, or the colors of a copy before
+/// it has an object of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SpellPreview {
+    Cast(FaceIx),
+    Copy(Colors),
 }
 
 /// Nothing on the stack yet: an ability being activated, or a copy being made.
@@ -56,16 +67,26 @@ impl<L: Layout> Default for Itself<L> {
         Itself {
             spell: None,
             on_stack: false,
+            preview: None,
         }
     }
 }
 
 impl<L: Layout> Itself<L> {
+    pub(super) fn casting(slot: L::Slot, face: FaceIx) -> Self {
+        Self {
+            spell: Some(slot),
+            on_stack: false,
+            preview: Some(SpellPreview::Cast(face)),
+        }
+    }
+
     /// What `entry`, the top of the stack, chooses targets for.
     pub(super) fn top(entry: &StackEntry<L>) -> Itself<L> {
         Itself {
             spell: entry.spell().map(|r| r.slot),
             on_stack: true,
+            preview: None,
         }
     }
 
@@ -74,6 +95,7 @@ impl<L: Layout> Itself<L> {
         Itself {
             spell: entry.spell().map(|r| r.slot),
             on_stack: false,
+            preview: None,
         }
     }
 }
@@ -179,7 +201,7 @@ fn candidates_through<L: Layout>(
     you: Seat,
     itself: Itself<L>,
     x: u8,
-    source: Option<L::Slot>,
+    source: Option<ObjectRef<L>>,
     words: Words,
 ) -> TargetSet<L> {
     let TargetSet {
@@ -206,10 +228,10 @@ fn compared_with<L: Layout>(
     t: &GameTable,
     spec: &TargetSpec,
     x: u8,
-    source: Option<L::Slot>,
+    source: Option<ObjectRef<L>>,
 ) -> Option<u32> {
     if t.can(Capability::ReadsSourcePower) && spec.filter.reads_source_power() {
-        source_power(s, t, source)
+        source_power(s, t, source.map(|r| r.slot))
     } else {
         Some(u32::from(x))
     }
@@ -249,15 +271,11 @@ fn domain<L: Layout>(
     spec: &TargetSpec,
     you: Seat,
     itself: Itself<L>,
-    source: Option<L::Slot>,
+    source: Option<ObjectRef<L>>,
 ) -> TargetSet<L> {
     let players = match spec.kind {
         TargetKind::Player | TargetKind::PermanentOrPlayer => {
-            // See CR 702.16j: a player with protection from everything "can't be targeted by
-            // spells or abilities".
-            s.players().filter(|p| {
-                player_matches(spec, p, you) && !rule_change::protected_from_everything(s, t, p)
-            })
+            targetable_players(s, t, spec, you, itself, source)
         }
         TargetKind::Permanent
         | TargetKind::Spell
@@ -283,7 +301,7 @@ fn domain<L: Layout>(
                 within.remove(itself);
             }
             if let Some(source) = source.filter(|_| spec.other) {
-                within.remove(source);
+                within.remove(source.slot);
             }
             let below = s.stack().len() - usize::from(itself.on_stack);
             return TargetSet {
@@ -297,55 +315,16 @@ fn domain<L: Layout>(
         within.remove(itself);
     }
     if let Some(source) = source.filter(|_| spec.other) {
-        within.remove(source);
+        within.remove(source.slot);
     }
     if s.may_protect() || t.can_either(Capability::Shroud, Capability::Hexproof) {
-        within = targetable_objects(s, t, within, source, itself.spell, you);
+        within = targetable_objects(s, t, within, source, itself, you);
     }
     TargetSet {
         objects: within,
         players,
         abilities: 0,
     }
-}
-
-/// Removes permanents with protection from the source (see CR 702.16b), with shroud
-/// ([CR 702.18a]): “This permanent or player can’t be the target of spells or abilities.”, and
-/// with hexproof when `you`, who control the spell or ability, are an opponent of the
-/// permanent's controller ([CR 702.11b]): "“Hexproof” on a permanent means “This permanent
-/// can’t be the target of spells or abilities your opponents control.”"
-///
-/// Shroud and hexproof apply even when the spell or ability's source is unavailable.
-/// `source` is the source of the ability choosing targets and `spell` the spell choosing them.
-///
-/// [CR 702.11b]: https://yawgatog.com/resources/magic-rules/#R70211b
-/// [CR 702.18a]: https://yawgatog.com/resources/magic-rules/#R70218a
-#[cold]
-#[inline(never)]
-fn targetable_objects<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    objects: Bitboard<L::Slot>,
-    source: Option<L::Slot>,
-    spell: Option<L::Slot>,
-    you: Seat,
-) -> Bitboard<L::Slot> {
-    let objects = protection::targetable_by(s, t, objects, source, spell);
-    let shroud = t.can(Capability::Shroud);
-    let hexproof = t.can(Capability::Hexproof);
-    if !shroud && !hexproof {
-        return objects;
-    }
-    objects.filter(|slot| {
-        if s.permanent_at(slot).is_none() {
-            return true;
-        }
-        let keywords = s.keywords(t, slot);
-        !(shroud && keywords.contains(Keywords::SHROUD)
-            || hexproof
-                && keywords.contains(Keywords::HEXPROOF)
-                && s.opponents_of(s.controller(slot)).contains(you))
-    })
 }
 
 /// Whether [`candidates_through`] holds at least `spec.count` targets, found without testing the
@@ -358,7 +337,7 @@ pub(super) fn enough_candidates<L: Layout>(
     you: Seat,
     itself: Itself<L>,
     x: u8,
-    source: Option<L::Slot>,
+    source: Option<ObjectRef<L>>,
     words: impl FnOnce() -> Words,
 ) -> bool {
     let TargetSet {
@@ -403,9 +382,10 @@ pub(super) fn enough_candidates<L: Layout>(
 pub(super) fn printed_on<L: Layout>(
     s: &State<L>,
     itself: Itself<L>,
-    source: Option<L::Slot>,
+    source: Option<ObjectRef<L>>,
 ) -> Words {
     source
+        .map(|r| r.slot)
         .or(itself.spell)
         .map_or(Words::NONE, |slot| s.words_of(slot))
 }
@@ -443,7 +423,7 @@ pub(super) fn targetable<L: Layout>(
     you: Seat,
     itself: Itself<L>,
     x: u8,
-    source: Option<L::Slot>,
+    source: Option<ObjectRef<L>>,
 ) -> bool {
     ability.is_none_or(|ability| match ability.targets_or_modes() {
         Ok(specs) => specs.iter().all(|spec| {
@@ -468,7 +448,7 @@ pub(super) fn targetable_through<L: Layout>(
     you: Seat,
     itself: Itself<L>,
     x: u8,
-    source: Option<L::Slot>,
+    source: Option<ObjectRef<L>>,
     words: impl Fn() -> Words,
 ) -> bool {
     ability.is_none_or(|a| {
@@ -520,8 +500,7 @@ pub(crate) fn still_legal_for_spec<L: Layout>(
     let itself = Itself::resolving(entry);
     let Some(r) = target.as_object() else {
         if let Some(player) = target.as_player() {
-            return player_matches(spec, player, you)
-                && !rule_change::protected_from_everything(s, t, player);
+            return player_targetable(s, t, spec, player, you, itself, entry.source());
         }
         return ability_still_legal(s, t, entry, spec, target);
     };
@@ -568,10 +547,14 @@ pub(crate) fn new_targets<L: Layout>(
     entry: &StackEntry<L>,
     spec: &TargetSpec,
     place: TargetPlace,
+    colors: Option<Colors>,
 ) -> TargetSet<L> {
     let spec_ix = entry.targets.as_slice()[place.index()].spec();
     // Not yet on the stack, the copy is no candidate, and every entry there is below it.
-    let itself = Itself::default();
+    let itself = Itself {
+        preview: colors.map(SpellPreview::Copy),
+        ..Itself::default()
+    };
     let mut set = candidates_through(
         s,
         t,
@@ -620,7 +603,7 @@ pub(crate) fn target_trigger<L: Layout>(
         entry.controller(),
         Itself::top(entry),
         beryl_kernel::UnsignedNumber::to_u8_saturating(entry.x),
-        source_of(entry),
+        entry.source(),
         || s.entry_words(entry),
     ) {
         s.take_top_of_stack();
@@ -647,7 +630,7 @@ fn entry_candidates<L: Layout>(
         entry.controller(),
         itself,
         beryl_kernel::UnsignedNumber::to_u8_saturating(entry.x),
-        source_of(entry),
+        entry.source(),
         s.entry_words(entry),
     )
 }

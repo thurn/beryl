@@ -11,7 +11,7 @@
 //! its filter accepts, or its condition. Which permanent makes a change is found only to
 //! tell a player why.
 //!
-//! Implements: none. Reads rule changes after continuous effects have applied.
+//! Implements: CR 702.11c
 
 use beryl_card::{Governed, PlayerRules, RuleChange};
 use beryl_kernel::query::Copiable;
@@ -29,10 +29,12 @@ mod cast_limit;
 mod counter;
 mod locks;
 mod named;
+mod player_targets;
 mod zone;
 
 pub(crate) use cast_limit::{CastProbe, prohibits_cast_at_x};
 pub(crate) use locks::{mana_locked, prohibitions, unprohibited};
+pub(crate) use player_targets::{filter_player_targets, player_targeting_blocked};
 pub(crate) use zone::{prohibits_cast_from_zone, prohibits_enter_from_zone};
 
 /// Whether a rule change in force has `player` cast the spell `face` would be only when

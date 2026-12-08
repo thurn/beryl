@@ -442,9 +442,14 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
         .filter(|&&(_, from, _, _, _)| from == Zone::Graveyard)
         .map(|&(slot, _, dest, _, _)| (slot, dest, reasons.for_slot(slot)));
     trigger::match_look_back(s, t, leaving, leaving_graveyards)?;
-    if t.can(Capability::Deathtouch) {
+    if t.can_either(Capability::Deathtouch, Capability::Hexproof) {
         for &(slot, _, _, _, _) in moves.iter() {
-            s.record_deathtouch_source(t, slot)?;
+            if t.can(Capability::Deathtouch) {
+                s.record_deathtouch_source(t, slot)?;
+            }
+            if t.can(Capability::Hexproof) {
+                s.record_target_source(t, slot)?;
+            }
         }
     }
     // Revolt asks whether a permanent its controller controlled left the battlefield this

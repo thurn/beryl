@@ -111,15 +111,14 @@ fn rule_change_capabilities(effect: &Effect) -> Capabilities {
     }) {
         found |= Capability::CombatRequirements.bit();
     }
-    for capability in [Capability::CardsDrawn, Capability::DynamicCastLimit] {
-        if effect.any(&|instruction| {
-            matches!(instruction, Effect::ChangeRule { rule, .. }
-                if facts_read_by_rule(rule).contains(capability))
-        }) {
-            found |= capability.bit();
+    let facts = Cell::new(Capabilities::NONE);
+    effect.any(&|instruction| {
+        if let Effect::ChangeRule { rule, .. } = instruction {
+            facts.set(facts.get() | facts_read_by_rule(rule));
         }
-    }
-    found
+        false
+    });
+    found | facts.get()
 }
 
 /// Whether `effect`, or an instruction it holds, copies the spell whose ability it is.

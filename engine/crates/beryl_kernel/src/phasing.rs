@@ -92,6 +92,11 @@ impl<L: Layout> State<L> {
                 self.record_deathtouch_source(t, slot)?;
             }
         }
+        if t.can(Capability::Hexproof) {
+            for slot in all.iter() {
+                self.record_target_source(t, slot)?;
+            }
+        }
         // See CR 506.4: "A creature that's removed from combat stops being an attacking,
         // blocking, blocked, and/or unblocked creature." The creatures in combat with it stay
         // in combat, related to nothing, as when a permanent leaves the battlefield.

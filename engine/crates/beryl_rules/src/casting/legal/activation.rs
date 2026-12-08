@@ -170,7 +170,7 @@ fn activatable_printed<L: Layout, const TARGETS: bool, const CHECK_LIMIT: bool>(
             player,
             Itself::default(),
             0,
-            Some(slot),
+            Some(s.object_ref(slot)),
             || s.ability_words(slot, ability),
         ))
 }

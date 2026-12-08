@@ -171,6 +171,7 @@ impl Condition {
             | Condition::CompletedDungeon(players)
             | Condition::AttackedThisTurn(players)
             | Condition::LostLifeThisTurn(players)
+            | Condition::CastSpellOfColor(players, _)
             | Condition::PermanentLeftBattlefield(players) => players.walk(visit),
             Condition::Compare(left, _, right) => {
                 left.walk(visit);

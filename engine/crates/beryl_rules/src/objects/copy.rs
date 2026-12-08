@@ -41,6 +41,7 @@ use crate::resolution::Resolution;
 use crate::state::{
     AbilityTarget, DamageShares, ObjectRef, StackEntry, StackItem, State, Target, TargetPlace, Zone,
 };
+use crate::table::Capability;
 use crate::table::GameTable;
 
 /// Maximum number of individual retarget prompts offered during a large batched `CopySpell`
@@ -189,7 +190,7 @@ impl<L: Layout> Copies<L> {
                 let (game, resolution) = run.resolving();
                 let mut copy = original.clone();
                 if self.new_targets {
-                    choose_new_targets(game, resolution, self.controller, &mut copy, modes)?;
+                    choose_new_targets(game, resolution, self.controller, &mut copy, modes, what)?;
                 }
                 made.insert(put_copy(
                     game,
@@ -242,7 +243,7 @@ impl<L: Layout> Copies<L> {
         for _ in 0..total {
             let (game, resolution) = run.resolving();
             let mut copy = original.clone();
-            choose_new_targets(game, resolution, self.controller, &mut copy, modes)?;
+            choose_new_targets(game, resolution, self.controller, &mut copy, modes, what)?;
             if let Some(prev_slot) = last_slot
                 && let Some(top) = game.state.stack().last()
                 && top.spell().is_some_and(|r| r.slot == prev_slot)
@@ -281,7 +282,7 @@ impl<L: Layout> Copies<L> {
         while remaining > 0 {
             let (game, resolution) = run.resolving();
             let mut copy = original.clone();
-            choose_new_targets(game, resolution, self.controller, &mut copy, modes)?;
+            choose_new_targets(game, resolution, self.controller, &mut copy, modes, what)?;
             if copy.targets.as_slice() == original.targets.as_slice() {
                 made.insert(put_copy(
                     game,
@@ -334,6 +335,7 @@ fn choose_new_targets<L: Layout>(
     controller: Seat,
     copy: &mut StackEntry<L>,
     modes: ModePicks,
+    what: Copiable<L>,
 ) -> Result<(), Stop> {
     copy.item = StackItem::Spell {
         object: ObjectRef::default(),
@@ -345,6 +347,10 @@ fn choose_new_targets<L: Layout>(
     let Some(ability) = copy.ability_in(game.table) else {
         return Ok(());
     };
+    let colors = game
+        .table
+        .can(Capability::Hexproof)
+        .then(|| what.colors(game.table));
     for i in 0..copy.targets.len() {
         let place = TargetPlace::new(i);
         let target = copy.targets.as_slice()[i];
@@ -355,7 +361,7 @@ fn choose_new_targets<L: Layout>(
         } else {
             &ability.targets()[spec.index()]
         };
-        let others = casting::new_targets(game.state, game.table, copy, declaration, place);
+        let others = casting::new_targets(game.state, game.table, copy, declaration, place, colors);
         let kept = option_of(target);
         let chosen = choices::retarget(game, resolution, controller, kept, others)?;
         copy.targets.as_mut_slice()[i] = match chosen {

@@ -56,13 +56,17 @@ impl Ctx {
         match condition {
             Some(condition) => {
                 let condition = self.condition(condition);
-                let names_source = ability.layer().is_some() && condition.starts_with(&self.this);
-                let rest = text
-                    .strip_prefix(&self.this)
-                    .filter(|rest| names_source && rest.starts_with(' '));
-                let clause = match rest {
-                    Some(rest) => format!("as long as {condition}, it{rest}"),
-                    None => format!("as long as {condition}, {text}"),
+                let clause = if condition.starts_with("any player controls ") {
+                    format!("{text} as long as {condition}")
+                } else {
+                    let names_source = ability.layer().is_some() && condition.starts_with(&self.this);
+                    let rest = text
+                        .strip_prefix(&self.this)
+                        .filter(|rest| names_source && rest.starts_with(' '));
+                    match rest {
+                        Some(rest) => format!("as long as {condition}, it{rest}"),
+                        None => format!("as long as {condition}, {text}"),
+                    }
                 };
                 vec![clause]
             }
