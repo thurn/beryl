@@ -275,6 +275,7 @@ impl Kinds {
     const CAST: u32 = 1 << 22;
     const EXILED_FROM_PILE: u32 = 1 << 23;
     const TURNS_UP: u32 = 1 << 24;
+    // Bits 25 and 26 may be shared with the 14th and 15th casting kinds.
     const USED_THIS_TURN: u32 = 1 << 25;
     const CONTROLLED_BY: u32 = 1 << 26;
     // Bits 27..=31 may be shared with the 9th through 13th casting kinds; readers inspect variants.
@@ -305,14 +306,13 @@ impl Kinds {
     /// The bits of the kinds of cost in `paid`.
     #[inline]
     fn paid(paid: CastingKinds) -> u32 {
-        // Cost kinds added after the first eight share the mask's five highest bits; readers
-        // inspect each memo's variant.
+        // Cost kinds after the first eight share bits 27..=31, then 25 and 26, with other kinds.
         let [low, high] = paid.bits().to_le_bytes();
         debug_assert!(
-            high < 32,
-            "the memo index has room for thirteen casting kinds"
+            high < 128,
+            "the memo index has room for fifteen casting kinds"
         );
-        (u32::from(low) << 1) | (u32::from(high) << 27)
+        (u32::from(low) << 1) | (u32::from(high & 0x1f) << 27) | (u32::from(high >> 5) << 25)
     }
 }
 

@@ -331,6 +331,7 @@ fn counted(amount: &Amount) -> Option<Counted> {
         | Amount::SpellsCastThisGame(_)
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore
+        | Amount::TimesReplicated
         | Amount::ColorsSpent
         | Amount::ManaSpent(_) => None,
     }

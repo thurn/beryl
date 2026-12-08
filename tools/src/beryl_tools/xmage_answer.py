@@ -92,6 +92,13 @@ def queue_answer(
         # from an "X=" choice, and asks nothing when the player has none.
         exporter.emit(f'setChoice({who}, "X={cast(int, pick["n"])}");')
         return
+    if action.get("purpose", p.purpose) == "replicate":
+        # XMage's ReplicateAbility loops `chooseUse` until the player says false.
+        n = cast(int, pick["n"])
+        for _ in range(n):
+            exporter.emit(f"setChoice({who}, true);")
+        exporter.emit(f"setChoice({who}, false);")
+        return
     if kind == "Mode" and what == "Number":
         exporter.modes.append((who, cast(int, pick["n"])))
         max_modes = action.get("mode_max")
@@ -204,6 +211,9 @@ def queue_answer(
             exporter.emit(f"{command}({who}, TestPlayer.{skip});")
     elif action.get("purpose", p.purpose) == "return-to-hand-cost" and card is not None:
         exporter.emit(return_cost_choice(who, p.object_name(card)))
+    elif kind == "Target" and action.get("purpose") == "retarget":
+        exporter.retargeted = who
+        exporter.emit(f"setChoice({who}, false);")
     elif kind == "Target" and p.kept is not None and "purpose" not in action:
         exporter.retargeted = who
         for line in p.new_target(who, pick, exporter.player):

@@ -112,6 +112,7 @@ impl Amount {
             | Amount::ThatMany
             | Amount::Carried
             | Amount::SpellsCastBefore
+            | Amount::TimesReplicated
             | Amount::ColorsSpent => {}
             Amount::Count(objects) | Amount::CardTypesAmong(objects) => objects.walk(visit),
             Amount::Times(_, amount)

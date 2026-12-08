@@ -163,6 +163,7 @@ impl<L: Layout> State<L> {
             | Amount::SpellsCastThisGame(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
+            | Amount::TimesReplicated
             | Amount::ColorsSpent
             | Amount::ManaSpent(_) => unreachable!(
                 "the card table refuses an amount a characteristic-defining ability cannot read"

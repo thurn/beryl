@@ -1266,6 +1266,7 @@ fn an_emblem_triggers_from_the_command_zone() {
             costs: Castings::default(),
             flashback: false,
             from: Zone::Hand,
+            replicates: 0,
         },
     )
     .unwrap();
@@ -1277,6 +1278,7 @@ fn an_emblem_triggers_from_the_command_zone() {
         costs: Castings::default(),
         flashback: false,
         from: Zone::Hand,
+        replicates: 0,
     };
     event::settle(&mut s, &t, &mut x.events, them).unwrap();
     assert_eq!(s.triggers().len(), 1, "only its owner's spells");

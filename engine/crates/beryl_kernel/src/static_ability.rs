@@ -258,6 +258,7 @@ fn read_as_the_layer_applies(amount: &Amount) -> Result<(), Unapplied> {
         | Amount::SpellsCastThisGame(_)
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore
+        | Amount::TimesReplicated
         | Amount::ColorsSpent
         | Amount::ManaSpent(_) => Err(Unapplied::Amount),
     }

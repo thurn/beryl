@@ -1,0 +1,11 @@
+# Shattering Spree can copy when the mirror's artifacts are in play. Mountains
+# let both seats pay the red cost more than once.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Shattering Spree", "Oust"],
+    [1, "Shattering Spree", "Reprieve"],
+    [1, "Shattering Spree", "Winds of Abandon"],
+    [2, "Mountain", "Plains"],
+    [2, "Mountain", "Island"],
+]

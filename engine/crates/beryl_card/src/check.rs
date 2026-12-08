@@ -332,6 +332,7 @@ impl Scope<'_> {
         while i < targets.len() {
             if targets[i].required() > targets[i].count
                 || (targets[i].kind.abilities().is_some()
+                    && !matches!(targets[i].kind, TargetKind::SpellOrTriggeredAbility)
                     && !matches!(targets[i].filter, Filter::Any))
             {
                 return Err(Malformed::Target);

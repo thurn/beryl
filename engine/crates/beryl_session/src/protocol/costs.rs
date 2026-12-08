@@ -76,7 +76,7 @@ pub(super) fn casting_options(options: impl Iterator<Item = CastingOption>) -> O
                 CastingOption::Flashback { .. } => Msg::prompt_candidate_with_flashback(),
                 CastingOption::Mutate { cost, .. } => Msg::prompt_candidate_with_mutate(mana(cost)),
                 CastingOption::Morph(_) => Msg::prompt_candidate_face_down(),
-                CastingOption::Fuse => return None,
+                CastingOption::Fuse | CastingOption::Replicate(_) => return None,
                 CastingOption::Prototype { .. } => Msg::prompt_candidate_prototyped(),
             })
         })

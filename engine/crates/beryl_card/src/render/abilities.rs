@@ -699,7 +699,8 @@ pub(super) fn part_of_keyword(ability: &Ability) -> bool {
             )
         })
     };
-    ability.condition().is_some_and(keyword)
+    ability.is_replicate()
+        || ability.condition().is_some_and(keyword)
         || ability
             .layer()
             .and_then(|layer| layer.condition.as_ref())

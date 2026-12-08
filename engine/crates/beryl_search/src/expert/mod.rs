@@ -1471,6 +1471,7 @@ impl<L: Layout> Expert<'_, L> {
                     cost += i32::from(c.mana_value() + min_x);
                 }
                 CastingOption::Offspring(c) => cost += i32::from(c.mana_value()),
+                CastingOption::Replicate(_) => {}
                 // An alternative cost, instead of the mana cost.
                 CastingOption::Impending { cost: c, .. }
                 | CastingOption::Overload { cost: c, .. }

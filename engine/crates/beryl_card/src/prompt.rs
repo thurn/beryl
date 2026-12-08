@@ -446,6 +446,11 @@ purposes! {
     /// [CR 107.14]: https://yawgatog.com/resources/magic-rules/#R10714
     /// [CR 107.1c]: https://yawgatog.com/resources/magic-rules/#R1071c
     PayAnyCounters = "pay-any-counters" => Number,
+    /// How many times to pay a spell's replicate cost as an additional cost as it is cast
+    /// ([CR 702.56a](https://yawgatog.com/resources/magic-rules/#R70256a)): "As an additional
+    /// cost to cast this spell, you may pay [cost] any number of times". The prompt's cost is
+    /// the replicate cost, and `most` is the greatest number of times it can be paid.
+    Replicate = "replicate" => Number,
 }
 
 /// Which part of its prompt's shape one pick answers. Before this said so, the kind of the

@@ -675,6 +675,7 @@ def cast_answers(
             "Prototype",
             "Morph",
             "Warp",
+            "Replicate",
         ):
             answers.append(("", None))
         elif not option["alternative"]:
@@ -697,7 +698,16 @@ def cast_answers(
     return answers
 
 
-def cast_choices(cards: Cards, who: str, card: str, costs: int, face: int) -> list[str]:
+def cast_choices(
+    cards: Cards,
+    who: str,
+    card: str,
+    costs: int,
+    face: int,
+    *,
+    at: str,
+    asks_replicate: bool,
+) -> list[str]:
     """The questions XMage asks about casting options during a priority cast."""
     lines: list[str] = []
     if face == FACE_DOWN:
@@ -715,6 +725,12 @@ def cast_choices(cards: Cards, who: str, card: str, costs: int, face: int) -> li
             lines.append(f"setChoice({who}, {java_string(answer)});")
     if alternative is not None:
         lines.append(f"setCastCost({who}, {java_string(alternative)});")
+    if not asks_replicate and any(
+        option["keyword"] == "Replicate" for option in cards.casting(card, face)
+    ):
+        # XMage may ask when the replicate cost alone is payable. Beryl offers the
+        # choice only when the total, including the spell's base cost, is payable.
+        lines.append(f'setOptionalChoice({who}, {at}, "No");')
     return lines
 
 

@@ -557,6 +557,10 @@ def export(
                         in ("Attacker", "Blocker", "AttackTarget", "BlockTarget")
                         and pick != "Done"
                     )
+                    # Forge keeps a spell copy's target without asking when no other target
+                    # exists, so a forced retarget answer has no matching Forge prompt.
+                    if purpose == "retarget":
+                        continue
                     if (
                         forced["kind"] in ("Mode", "Target", "X", "DamageDivision")
                         or combat_pick

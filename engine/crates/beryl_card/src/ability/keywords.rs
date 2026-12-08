@@ -266,6 +266,42 @@ impl Ability {
             .effect(&COPY)
     }
 
+    /// Replicate's triggered ability ([CR 702.56a]): "When you cast this spell, if a replicate
+    /// cost was paid for it, copy it for each time its replicate cost was paid. If the spell
+    /// has any targets, you may choose new targets for any of the copies." The face lists
+    /// [`crate::CastingOption::Replicate`] with the replicate cost too.
+    ///
+    /// [CR 702.56a]: https://yawgatog.com/resources/magic-rules/#R70256a
+    pub const fn replicate() -> Ability {
+        const COPY: Effect = Effect::CopySpell {
+            spells: Objects::This,
+            count: Amount::TimesReplicated,
+            except: None,
+            new_targets: true,
+        };
+        Ability::triggered(&Trigger::CAST)
+            .only_if(&Condition::Compare(
+                Amount::TimesReplicated,
+                Comparison::AtLeast,
+                Amount::Fixed(1),
+            ))
+            .on_the_stack()
+            .effect(&COPY)
+    }
+
+    /// Whether this ability is replicate's cast trigger ([`Ability::replicate`]).
+    pub const fn is_replicate(&self) -> bool {
+        matches!(
+            self.body(),
+            crate::Behavior::Data(Effect::CopySpell {
+                spells: Objects::This,
+                count: Amount::TimesReplicated,
+                except: None,
+                new_targets: true,
+            })
+        )
+    }
+
     /// Storm ([CR 702.40a]): "Storm is a triggered ability that functions on the stack. 'Storm'
     /// means 'When you cast this spell, copy it for each other spell that was cast before it
     /// this turn. If the spell has any targets, you may choose new targets for any of the

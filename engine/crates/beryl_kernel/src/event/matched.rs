@@ -51,6 +51,7 @@ pub enum MatchedEvent<L: Layout> {
         controller: Seat,
         costs: Castings,
         from: Zone,
+        replicates: u8,
     },
     Discard {
         object: ObjectRef<L>,
@@ -185,12 +186,14 @@ impl<L: Layout> Event<L> {
                 controller,
                 costs,
                 from,
+                replicates,
                 ..
             } => MatchedEvent::Cast {
                 spell,
                 controller,
                 costs,
                 from,
+                replicates,
             },
             &Event::Draw { player, cards } => MatchedEvent::Draw { player, cards },
             &Event::Targeted {

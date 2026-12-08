@@ -107,6 +107,7 @@ mod remembered_mana;
 mod repeat;
 mod replace;
 mod replay;
+mod replicate;
 mod resolving_mana;
 mod restricted_mana;
 mod reveal_until;

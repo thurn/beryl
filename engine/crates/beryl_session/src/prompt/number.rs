@@ -85,7 +85,7 @@ impl Number {
             values,
             at: 0,
             confirm: decision.prompt.words.confirm.clone(),
-            cancel: (phyrexian && decision.cancellable)
+            cancel: ((phyrexian || purpose == Purpose::Replicate) && decision.cancellable)
                 .then(|| decision.prompt.words.cancel.clone()),
             symbols: if phyrexian {
                 cost_symbols(&mana_text(record.cost))
@@ -170,12 +170,16 @@ impl Number {
         // Cost", whose symbols say it, as Arena's "Done" there has no caption.
         view.buttons = vec![PromptButton {
             id: ButtonId::Confirm,
-            label: self.confirm.clone(),
+            label: if self.purpose == Purpose::Replicate {
+                Msg::prompt_replicate_confirm(i64::try_from(value.n).unwrap_or(i64::MAX))
+            } else {
+                self.confirm.clone()
+            },
             caption: match self.purpose {
                 Purpose::CombatDamage | Purpose::PayAnyCounters => {
                     Msg::literal(value.n.to_string())
                 }
-                Purpose::PhyrexianCost => Msg::default(),
+                Purpose::PhyrexianCost | Purpose::Replicate => Msg::default(),
                 _ => Msg::prompt_x_value(i64::try_from(value.n).unwrap_or(i64::MAX)),
             },
             enabled: true,

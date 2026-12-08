@@ -118,6 +118,11 @@ prompt-phyrexian-cost =
     .title = Select Cost
     .subtitle = Φ represents a cost of 2 life.
 
+# Arena: Lose Focus in yvNZVakbnrQ 54:31.5, sMpAJ0HKDdg 30:21.0, and WCknTZNbraE 46:39.5.
+prompt-replicate =
+    .title = Choose options.
+    .confirm = Replicate { $count }
+
 # Composed: the recordings' games begin with the choice made ("You Go First", 0VsYGs88NXA
 # 16:58.0).
 prompt-play-or-draw =

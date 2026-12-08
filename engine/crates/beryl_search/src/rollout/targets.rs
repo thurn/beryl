@@ -141,7 +141,7 @@ impl<L: Layout> Policy<'_, L> {
         let friendly = friendly || matches!(whose(&spec.filter), Some(Players::You));
         let min = match spec.kind {
             _ if friendly => 0,
-            TargetKind::Spell => self.weights.counter_min,
+            TargetKind::Spell | TargetKind::SpellOrTriggeredAbility => self.weights.counter_min,
             // Damage to an opponent is always worth something, as a player counts 0.
             TargetKind::Player | TargetKind::PermanentOrPlayer => 0,
             _ => self.weights.removal_min,
@@ -152,7 +152,13 @@ impl<L: Layout> Policy<'_, L> {
             .any(|best| best >= min)
         {
             v
-        } else if !require_target && spec.optional && !matches!(spec.kind, TargetKind::Spell) {
+        } else if !require_target
+            && spec.optional
+            && !matches!(
+                spec.kind,
+                TargetKind::Spell | TargetKind::SpellOrTriggeredAbility
+            )
+        {
             v / 2
         } else {
             0
@@ -187,7 +193,10 @@ impl<L: Layout> Policy<'_, L> {
             spec.kind,
             TargetKind::Permanent | TargetKind::SpellOrPermanent | TargetKind::PermanentOrPlayer
         );
-        let spells = matches!(spec.kind, TargetKind::Spell | TargetKind::SpellOrPermanent);
+        let spells = matches!(
+            spec.kind,
+            TargetKind::Spell | TargetKind::SpellOrPermanent | TargetKind::SpellOrTriggeredAbility
+        );
         let graveyard = spec.kind == TargetKind::GraveyardCard;
         let on_battlefield = if permanents {
             self.obs.battlefield()
@@ -316,5 +325,97 @@ impl<L: Layout> Policy<'_, L> {
                     TurnStep::PrecombatMain | TurnStep::PostcombatMain
                 ));
         timing && self.untapped_mana_sources(controller) >= usize::from(f.cost.mana_value())
+    }
+
+    /// Life pays for a Phyrexian symbol only where mana cannot and life stays above five;
+    /// fall back to the first option when none does because the cast has begun.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn phyrexian_mode(
+        &self,
+        d: &beryl_engine::Decision<L>,
+        pick: &mut super::Pick<'_, '_>,
+    ) -> beryl_engine::Choice {
+        use beryl_engine::{Number as _, UnsignedNumber as _};
+        let life = self.obs.player(self.me).life().to_i64();
+        let ok = |n: L::Count| n.is_zero() || life - 2 * n.to_i64() > 5;
+        pick.choose_fixed(d, |c| match c.option() {
+            Some(Opt::Number(n)) if ok(n) => Some(-n.to_i32_saturating()),
+            _ => None,
+        })
+    }
+
+    /// Chooses `min(max_replicates, legal_targets.saturating_sub(1))` so rollouts do not waste
+    /// mana replicating uselessly when only one legal target exists.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn replicate_mode(
+        &self,
+        d: &beryl_engine::Decision<L>,
+        pick: &mut super::Pick<'_, '_>,
+    ) -> beryl_engine::Choice {
+        use beryl_engine::UnsignedNumber as _;
+        let want = self.replicate_want();
+        pick.choose_fixed(d, |c| match c.option() {
+            Some(Opt::Number(n)) => Some(-(n.to_i32_saturating() - want).abs()),
+            _ => None,
+        })
+    }
+
+    fn replicate_want(&self) -> i32 {
+        let Some(entry) = self.obs.stack().last() else {
+            return 0;
+        };
+        let Some(ability) = entry.ability_in(self.t) else {
+            return 0;
+        };
+        let Some(spec) = ability.targets().first() else {
+            return i32::from(u8::MAX);
+        };
+        let printed = &beryl_engine::card::Words::NONE;
+        let below = self.obs.stack().len().saturating_sub(1);
+        let mut legal = 0usize;
+        if let Some(kinds) = spec.kind.abilities() {
+            for e in self.obs.stack().iter().take(below) {
+                let triggered = match e.item {
+                    beryl_engine::state::StackItem::Spell { .. } => continue,
+                    beryl_engine::state::StackItem::Activated { .. } => false,
+                    beryl_engine::state::StackItem::Triggered { .. } => true,
+                };
+                if kinds.include(triggered) {
+                    legal += 1;
+                }
+            }
+        }
+        if matches!(
+            spec.kind,
+            TargetKind::Spell | TargetKind::SpellOrPermanent | TargetKind::SpellOrTriggeredAbility
+        ) {
+            for e in self.obs.stack().iter().take(below) {
+                if let Some(r) = e.spell()
+                    && self.obs.matches(self.t, &spec.filter, r.slot, printed)
+                {
+                    legal += 1;
+                }
+            }
+        }
+        if matches!(
+            spec.kind,
+            TargetKind::Permanent | TargetKind::SpellOrPermanent | TargetKind::PermanentOrPlayer
+        ) {
+            legal += self
+                .obs
+                .battlefield()
+                .iter()
+                .filter(|&&slot| self.obs.matches(self.t, &spec.filter, slot, printed))
+                .count();
+        }
+        if matches!(
+            spec.kind,
+            TargetKind::Player | TargetKind::PermanentOrPlayer
+        ) {
+            legal += 2;
+        }
+        i32::try_from(legal.saturating_sub(1)).unwrap_or(i32::from(u8::MAX))
     }
 }

@@ -196,7 +196,7 @@ impl Ctx {
         }
         match self.targets.get(n.index()).map(|spec| spec.kind) {
             Some(TargetKind::GraveyardCard) => "that card",
-            Some(TargetKind::Spell) => "that spell",
+            Some(TargetKind::Spell | TargetKind::SpellOrTriggeredAbility) => "that spell",
             _ => "that permanent",
         }
         .to_owned()
@@ -462,6 +462,7 @@ impl Ctx {
             TargetKind::Permanent | TargetKind::PermanentOrPlayer => (Kind::Permanent, ""),
             TargetKind::Spell => (Kind::Spell, ""),
             TargetKind::SpellOrPermanent => (Kind::Permanent, "spell or "),
+            TargetKind::SpellOrTriggeredAbility => (Kind::Spell, "triggered ability or "),
             TargetKind::GraveyardCard => (Kind::Card(Some(Zone::Graveyard)), ""),
             TargetKind::Player => (Kind::Player, ""),
             TargetKind::Ability | TargetKind::ActivatedAbility | TargetKind::TriggeredAbility => (
@@ -585,7 +586,7 @@ impl Ctx {
     /// ([CR 702.5a](https://yawgatog.com/resources/magic-rules/#R7025a)).
     pub(super) fn target_noun(&mut self, spec: TargetSpec) -> String {
         let kind = match spec.kind {
-            TargetKind::Spell => Kind::Spell,
+            TargetKind::Spell | TargetKind::SpellOrTriggeredAbility => Kind::Spell,
             TargetKind::GraveyardCard => Kind::Card(Some(Zone::Graveyard)),
             TargetKind::Player => Kind::Player,
             TargetKind::Ability | TargetKind::ActivatedAbility | TargetKind::TriggeredAbility => {

@@ -407,6 +407,7 @@ fn casting_line(ctx: &mut Ctx, types: Types, option: CastingOption, first: bool)
             (true, line)
         }
         CastingOption::Offspring(cost) => (true, format!("Offspring {}", mana_text(cost))),
+        CastingOption::Replicate(cost) => (true, format!("Replicate {}", mana_text(cost))),
         CastingOption::Impending { cost, counters } => (
             true,
             format!("Impending {counters}\u{2014}{}", mana_text(cost)),

@@ -30,6 +30,7 @@ use super::graveyard;
 use super::mana_payment;
 use super::parts;
 use super::phyrexian;
+use super::replicate;
 use super::spent;
 use super::start;
 use super::targets::{target_candidates, target_options};
@@ -160,9 +161,7 @@ pub(crate) fn begin_cast<L: Layout>(
             && t.can(Capability::CastsFromGraveyard),
         ..Casting::new(player, kind, step)
     };
-    if matches!(c.step, CastStep::Phyrexian) {
-        phyrexian::settle(s, t, &mut c)?;
-    }
+    settle_optional_payment(s, t, &mut c)?;
     advance(s, t, sink, c)
 }
 
@@ -239,6 +238,28 @@ pub(crate) fn begin_activate<L: Layout>(
     advance(s, t, sink, c)
 }
 
+/// Advances past a payment choice when it has only one answer.
+#[inline]
+fn settle_optional_payment<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    c: &mut Casting<L>,
+) -> Result<(), Full> {
+    match c.step {
+        CastStep::Phyrexian => phyrexian::settle(s, t, c),
+        CastStep::Replicate { .. } => replicate::settle(s, t, c),
+        CastStep::X
+        | CastStep::TargetCount
+        | CastStep::Target { .. }
+        | CastStep::Plan
+        | CastStep::Manual { .. }
+        | CastStep::Objects(_)
+        | CastStep::Outlet { .. }
+        | CastStep::Modes(_)
+        | CastStep::DivideDamage { .. } => Ok(()),
+    }
+}
+
 /// The entry of the spell or ability being cast, the top of the stack. Callers borrow it
 /// rather than copy it: casting asks for it at every step, and the derived `Clone` of the
 /// generic [`StackEntry`] copies field by field.
@@ -270,6 +291,7 @@ pub(super) fn advance<L: Layout>(
         match c.step {
             CastStep::X
             | CastStep::Phyrexian
+            | CastStep::Replicate { .. }
             | CastStep::Modes(_)
             | CastStep::DivideDamage { .. }
             | CastStep::Plan
@@ -489,7 +511,9 @@ pub(super) fn finish<L: Layout>(
         }
         let characteristics = t.def(card).face(face);
         for (option, i) in characteristics.casting.iter().zip(0..) {
-            if costs.contains(CastingIx::new(i)) {
+            if costs.contains(CastingIx::new(i))
+                || (c.replicates > 0 && matches!(option, CastingOption::Replicate(_)))
+            {
                 crate::coverage::hit(option);
             }
         }
@@ -501,6 +525,7 @@ pub(super) fn finish<L: Layout>(
             costs,
             flashback: flashback::paid(s, spell),
             from: c.from,
+            replicates: c.replicates,
         };
         if face == FaceIx::BACK
             && let Some(source) = s.prepare_source(spell.slot)
@@ -599,6 +624,7 @@ pub(crate) fn decision<L: Layout>(
             Prompt::new(Purpose::X),
         ),
         CastStep::Phyrexian => phyrexian::decision(s, t, c)?,
+        CastStep::Replicate { most } => replicate::decision(t, top(s), c.player, most)?,
         CastStep::Modes(picks) => super::modal::decision(s, t, c, picks)?,
         CastStep::TargetCount => {
             let entry = top(s);
@@ -659,6 +685,7 @@ pub(crate) fn decision<L: Layout>(
 }
 
 /// Applies an answer to the machine's question: an option, or an object for a target.
+#[allow(clippy::too_many_lines)]
 pub(crate) fn perform<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
@@ -678,12 +705,17 @@ pub(crate) fn perform<L: Layout>(
             };
             s.announce_x(x);
             c.step = phyrexian::after_x(s, t, top(s), c.free());
-            if matches!(c.step, CastStep::Phyrexian) {
-                phyrexian::settle(s, t, &mut c)?;
-            }
+            settle_optional_payment(s, t, &mut c)?;
         }
         CastStep::Phyrexian => {
             c.phyrexian_life = num("Phyrexian life");
+            c.step = replicate::after_phyrexian(s, t, top(s));
+            if matches!(c.step, CastStep::Replicate { .. }) {
+                replicate::settle(s, t, &mut c)?;
+            }
+        }
+        CastStep::Replicate { .. } => {
+            c.replicates = num("replicates");
             c.step = super::modal::first(s, t, top(s));
         }
         CastStep::Modes(picks) => {

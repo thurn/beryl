@@ -156,6 +156,9 @@ pub fn stand_in(def: &'static CardDef) -> &'static CardDef {
             let casting: Vec<CastingOption> = face
                 .casting
                 .iter()
+                // Replicate adds both a cast-time choice and a trigger. The control keeps
+                // the underlying spell and removes both parts of that keyword.
+                .filter(|option| !matches!(option, CastingOption::Replicate(_)))
                 .map(|&option| match option {
                     CastingOption::Overload { cost, ability } => CastingOption::Overload {
                         cost,
@@ -358,6 +361,14 @@ pub fn control<L: Layout>(
         && s.effects()
             .iter()
             .any(|e| family.stand_in_of(e.source).is_some())
+    {
+        return None;
+    }
+    // A spell whose replicate choice or payment is already in progress has a casting
+    // step its stand-in cannot reach. Its control cannot continue from that state.
+    if let Pending::Casting(casting) = s.pending()
+        && (matches!(casting.step, CastStep::Replicate { .. }) || casting.replicates > 0)
+        && !tc.can(beryl_engine::table::Capability::Replicate)
     {
         return None;
     }

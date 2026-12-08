@@ -23,6 +23,14 @@ fixed in the same session. Newest first.
   `mana_value_discounts_can_make_x_payable_after_a_gap` checks that the discount
   uses the announced X and that the larger value can be chosen and paid for.
 
+- **A cast trigger could run out of space remembering a spell's additional and
+  alternative costs.** Adding replicate to the packed cost record moved the
+  alternative costs into bits the trigger did not have. Replicate now checks the
+  number of payments in `TriggerInfo.amount`, the same count the effect reads to
+  make its copies. The packing of the other costs keeps its previous
+  representation. The replicate tests cover the condition before the trigger is
+  queued and after the original spell has left the stack.
+
 - **Damage could panic while scanning shields in a game with 256 or more
   effects.** The shield scan counted every effect with a byte-sized index, even
   in `Large`, which can store more entries. The scan and the rules now keep the

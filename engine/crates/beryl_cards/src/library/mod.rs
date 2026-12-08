@@ -155,6 +155,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         names::SNUFF_OUT,
         casting::CONDITIONAL_ALTERNATIVE,
     ),
+    ("casting", names::SHATTERING_SPREE, casting::REPLICATE),
     ("choices", names::ELITE_SPELLBINDER, choices::SCENARIOS),
     (
         "choices",

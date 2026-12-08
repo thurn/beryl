@@ -245,6 +245,9 @@ public final class BerylForgeHarness {
         FlipRandom random;
         // The keyword cost (offspring) of the spell being cast, which Forge asks about as it casts.
         String keywordCost;
+        // How many times replicate was paid for the spell being cast, read before targets and
+        // consumed when Forge calls `chooseNumberForKeywordCost`.
+        Integer pendingReplicate;
         // The mana sources Beryl tapped to pay for the spell or ability being played, by name.
         JsonArray taps;
         ExilePayment exilePayment;
@@ -1066,6 +1069,10 @@ public final class BerylForgeHarness {
             JsonObject x = takeFollowing(player, Set.of("X"));
             if (x != null) {
                 sa.setXManaCostPaid(x.get("n").getAsInt());
+            }
+            JsonObject replicate = takeFollowingFor(player, "replicate");
+            if (replicate != null) {
+                pendingReplicate = replicate.get("n").getAsInt();
             }
             if (!scriptedModes(player, sa)) {
                 chooseTargets(player, sa, divided);
@@ -2671,6 +2678,21 @@ public final class BerylForgeHarness {
         @Override
         public List<OptionalCostValue> chooseOptionalCosts(SpellAbility chosen, List<OptionalCostValue> values) {
             return new ArrayList<>(); // the script's optional costs are added when it casts
+        }
+
+        @Override
+        public int chooseNumberForKeywordCost(SpellAbility sa, Cost cost,
+                forge.game.keyword.KeywordInterface keyword, String prompt, int max) {
+            if (run.pendingReplicate != null) {
+                int times = run.pendingReplicate;
+                run.pendingReplicate = null;
+                return times;
+            }
+            JsonObject pick = run.takeFollowingFor(player, "replicate");
+            if (pick != null) {
+                return pick.get("n").getAsInt();
+            }
+            return 0;
         }
 
         @Override

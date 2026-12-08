@@ -125,6 +125,14 @@ pub enum CastingOption {
         cost: ManaCost,
         parts: &'static [CostPart],
     },
+    /// Replicate ([CR 702.56a]): "'Replicate [cost]' means 'As an additional cost to cast
+    /// this spell, you may pay [cost] any number of times' and 'When you cast this spell, if
+    /// a replicate cost was paid for it, copy it for each time its replicate cost was paid. If
+    /// the spell has any targets, you may choose new targets for any of the copies.'" The face
+    /// lists [`crate::Ability::replicate`] for the cast trigger.
+    ///
+    /// [CR 702.56a]: https://yawgatog.com/resources/magic-rules/#R70256a
+    Replicate(ManaCost),
 }
 
 /// The part of a granted escape cost that is not mana ([`CastingOption::Escape`]): "exile
@@ -157,6 +165,7 @@ pub enum CastingKind {
     Miracle,
     /// A printed flashback cost ([`CastingOption::Flashback`]).
     Flashback,
+    Replicate,
 }
 
 impl CastingKind {
@@ -168,18 +177,22 @@ impl CastingKind {
 
 /// The kinds of cost paid for one spell, as its cast triggers and the permanent it becomes
 /// remember them.
-/// Three bits record the additional kinds. The remaining five bits encode which one alternative
+/// The low three bits and the top bit record the additional kinds, the top bit being
+/// replicate. The four bits between them encode which one alternative
 /// was paid, if any (see CR 118.9a): "Only one alternative cost can be applied to any one
 /// spell as it's being cast."
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct CastingKinds(u8);
 
 const _: () = assert!(size_of::<CastingKinds>() == 1);
+// Every alternative's code must fit in the four bits below the replicate bit.
+const _: () = assert!(CastingKind::Flashback.index() - CastingKinds::ALTERNATIVE_OFFSET < 16);
 
 impl CastingKinds {
     pub const NONE: CastingKinds = CastingKinds(0);
 
-    const ADDITIONAL_MASK: u8 = 0b111;
+    const REPLICATE: u8 = 1 << 7;
+    const ADDITIONAL_MASK: u8 = Self::REPLICATE | 0b111;
     const ALTERNATIVE_SHIFT: u8 = 3;
     const ALTERNATIVE_OFFSET: u8 = Self::ALTERNATIVE_SHIFT - 1;
 
@@ -188,7 +201,9 @@ impl CastingKinds {
     #[must_use]
     pub const fn with(self, kind: CastingKind) -> CastingKinds {
         let index = kind.index();
-        if index < Self::ALTERNATIVE_SHIFT {
+        if matches!(kind, CastingKind::Replicate) {
+            CastingKinds(self.0 | Self::REPLICATE)
+        } else if index < Self::ALTERNATIVE_SHIFT {
             CastingKinds(self.0 | (1 << index))
         } else {
             let code = index - Self::ALTERNATIVE_OFFSET;
@@ -201,7 +216,9 @@ impl CastingKinds {
     #[inline]
     pub const fn contains(self, kind: CastingKind) -> bool {
         let index = kind.index();
-        if index < Self::ALTERNATIVE_SHIFT {
+        if matches!(kind, CastingKind::Replicate) {
+            self.0 & Self::REPLICATE != 0
+        } else if index < Self::ALTERNATIVE_SHIFT {
             self.0 & (1 << index) != 0
         } else {
             self.alternative() == index - Self::ALTERNATIVE_OFFSET
@@ -226,13 +243,14 @@ impl CastingKinds {
     }
 
     const fn alternative(self) -> u8 {
-        self.0 >> Self::ALTERNATIVE_SHIFT
+        (self.0 & !Self::ADDITIONAL_MASK) >> Self::ALTERNATIVE_SHIFT
     }
 
     /// A bit for each kind in the order of the list, as a memo store indexes it.
     #[inline]
     pub const fn bits(self) -> u16 {
-        let additional = (self.0 & Self::ADDITIONAL_MASK) as u16;
+        let additional = (self.0 & 0b111) as u16
+            | (((self.0 & Self::REPLICATE) as u16) << (CastingKind::Replicate.index() - 7));
         let alternative = self.alternative();
         if alternative == 0 {
             additional
@@ -276,6 +294,7 @@ impl CastingOption {
             CastingOption::Warp(_) => Some(const { &Ability::warp() }),
             CastingOption::Kicker { .. }
             | CastingOption::Offspring(_)
+            | CastingOption::Replicate(_)
             | CastingOption::Impending { .. }
             | CastingOption::Overload { .. }
             | CastingOption::Evoke { .. }
@@ -317,6 +336,7 @@ impl CastingOption {
             }
             CastingOption::Kicker { .. }
             | CastingOption::Offspring(_)
+            | CastingOption::Replicate(_)
             | CastingOption::Impending { .. }
             | CastingOption::Evoke { .. }
             | CastingOption::Dash(_)
@@ -337,6 +357,7 @@ impl CastingOption {
         Some(match self {
             CastingOption::Kicker { .. } => CastingKind::Kicker,
             CastingOption::Offspring(_) => CastingKind::Offspring,
+            CastingOption::Replicate(_) => CastingKind::Replicate,
             CastingOption::Impending { .. } => CastingKind::Impending,
             CastingOption::Overload { .. } => CastingKind::Overload,
             CastingOption::Evoke { .. } => CastingKind::Evoke,
@@ -388,6 +409,7 @@ impl CastingOption {
         match self {
             CastingOption::Kicker { cost, .. }
             | CastingOption::Offspring(cost)
+            | CastingOption::Replicate(cost)
             | CastingOption::Impending { cost, .. }
             | CastingOption::Overload { cost, .. }
             | CastingOption::Evoke { cost, .. }
@@ -413,6 +435,7 @@ impl CastingOption {
             | CastingOption::Flashback { parts, .. } => parts,
             CastingOption::Kicker { .. }
             | CastingOption::Offspring(_)
+            | CastingOption::Replicate(_)
             | CastingOption::Impending { .. }
             | CastingOption::Overload { .. }
             | CastingOption::Dash(_)

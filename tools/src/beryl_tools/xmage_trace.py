@@ -327,16 +327,19 @@ def cast_targets(
     actions: Sequence[Json], trace: Sequence[Position], index: int
 ) -> list[Json]:
     """The target choices following this cast, or the choices Beryl made without asking."""
+    first = index + 1
+    if first < len(trace) and trace[first].purpose == "replicate":
+        first += 1
     answers: list[Json] = []
-    for action in actions[index + 1 :]:
+    for action in actions[first:]:
         if action["action"] != "Answer" or action["kind"] not in (
             "Target",
             "TargetCount",
         ):
             break
         answers.append(action)
-    if not answers and index + 1 < len(trace):
-        for forced in trace[index + 1].forced:
+    if not answers and first < len(trace):
+        for forced in trace[first].forced:
             if forced["kind"] != "Target":
                 break
             answers.append(forced)

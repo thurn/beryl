@@ -28,6 +28,7 @@ COUNTER_WORDS: dict[str, str] = {"PlusOne": "+1/+1", "MinusOne": "-1/-1"}
 # The instructions whose choices of cards XMage takes from the target queue, where Beryl asks
 # them as choices: a library search, and the cards put back on a library.
 CHOICES_AS_TARGETS = ("Search", "PutBack", "Fateseal")
+_SPELL_TARGET_KINDS = ("Spell", "SpellOrPermanent", "SpellOrTriggeredAbility")
 
 # How many words of an ability's effect follow its cost in the text that names it: enough to
 # tell two abilities of one cost apart, but not past a sentence's end (XMage's reminders).
@@ -405,10 +406,11 @@ class Cards:
 
     def targets_in_cast(self, card: str, face: int | None = None) -> bool:
         """Whether a spell's targets go in the cast command rather than the target queue:
-        TestPlayer's addTarget cannot choose a permanent for a "spell or permanent" target.
+        TestPlayer's addTarget does not handle targets that mix spells with permanents
+        or stack abilities.
         """
         return any(
-            t["kind"] == "SpellOrPermanent"
+            t["kind"] in ("SpellOrPermanent", "SpellOrTriggeredAbility")
             for a in self.abilities(card, face)
             if a["kind"] == "Spell"
             for t in cast(list[Json], a.get("targets", []))
@@ -418,7 +420,7 @@ class Cards:
         """Whether a spell targets an activated or triggered ability on the stack, which
         XMage names by its name's prefix, "stack ability (", in the cast command."""
         return any(
-            t["kind"] in ("Ability", "ActivatedAbility", "TriggeredAbility")
+            cast(str, t["kind"]).endswith("Ability")
             for a in self.abilities(card, face)
             if a["kind"] == "Spell"
             for t in cast(list[Json], a.get("targets", []))
@@ -435,7 +437,7 @@ class Cards:
             for ability in self.abilities(card, face)
             if ability["kind"] == "Spell"
             and any(
-                target["kind"] in ("Spell", "SpellOrPermanent")
+                target["kind"] in _SPELL_TARGET_KINDS
                 for target in cast(list[Json], ability.get("targets", []))
             )
             for instruction in cast(list[Json], ability.get("instructions", []))

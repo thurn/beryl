@@ -4,7 +4,7 @@ use std::cell::Cell;
 
 use beryl_engine::card::{
     Ability, AbilityKind, CastingOption, Castings, CostPart, Face, FaceIx, Keywords, ObjectAbility,
-    Players, TargetKind, TriggerEvent, Types,
+    Players, TriggerEvent, Types,
 };
 use beryl_engine::filter::Filter;
 use beryl_engine::layout::Queue;
@@ -237,9 +237,7 @@ impl<L: Layout> Policy<'_, L> {
             target
         };
         if top.is_some_and(|e| e.controller() != self.me && e.spell().is_some())
-            && response_target.is_some_and(|spec| {
-                matches!(spec.kind, TargetKind::Spell | TargetKind::SpellOrPermanent)
-            })
+            && response_target.is_some_and(|spec| spec.kind.spells())
         {
             return false;
         }
@@ -326,6 +324,7 @@ impl<L: Layout> Policy<'_, L> {
                 // a cheaper creature whose mutate ability triggers, on one already there.
                 CastingOption::Kicker { .. }
                 | CastingOption::Offspring(_)
+                | CastingOption::Replicate(_)
                 | CastingOption::Escape { .. }
                 | CastingOption::Flashback { .. }
                 | CastingOption::Mutate { .. } => 10,

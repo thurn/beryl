@@ -39,10 +39,26 @@ pub(super) fn after_x<L: Layout>(
     entry: &StackEntry<L>,
     free: bool,
 ) -> CastStep<L> {
+    if t.can_either(Capability::Phyrexian, Capability::Replicate) {
+        extra_payment(s, t, entry, free)
+    } else {
+        super::modal::first(s, t, entry)
+    }
+}
+
+/// The cast's optional Phyrexian or replicate payment, in a game with either.
+#[cold]
+#[inline(never)]
+fn extra_payment<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    entry: &StackEntry<L>,
+    free: bool,
+) -> CastStep<L> {
     if t.can(Capability::Phyrexian) && symbols(t, entry, free) > 0 {
         CastStep::Phyrexian
     } else {
-        super::modal::first(s, t, entry)
+        super::replicate::after_phyrexian(s, t, entry)
     }
 }
 
@@ -94,7 +110,10 @@ pub(super) fn settle<L: Layout>(
     if let Some(&Opt::Number(life)) = options.as_slice().first() {
         c.phyrexian_life = beryl_kernel::UnsignedNumber::to_u8_saturating(life);
     }
-    c.step = super::modal::first(s, t, top(s));
+    c.step = super::replicate::after_phyrexian(s, t, top(s));
+    if matches!(c.step, CastStep::Replicate { .. }) {
+        super::replicate::settle(s, t, c)?;
+    }
     Ok(())
 }
 

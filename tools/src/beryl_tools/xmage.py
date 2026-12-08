@@ -552,17 +552,24 @@ class Exporter:
         # an ability above a spell (a storm trigger above its spell) waits for that spell too.
         spell = p.topmost_spell()
         targets = "TestPlayer.NO_TARGET"
-        if self.cards.targets_in_cast(card, chosen.face):
-            targets = java_string("^".join(self.take_targets(action["player"])))
-        elif self.cards.targets_abilities(card, chosen.face):
+        targets_in_cast = self.cards.targets_in_cast(card, chosen.face)
+        if self.cards.targets_abilities(card, chosen.face):
             names = self.take_targets(action["player"])
-            targets = java_string("^".join(p.stack_ability(n) for n in names))
+            spells_by_name = {item["name"] for item in p.stack if item["spell"]}
+            targets = java_string(
+                "^".join(
+                    n if targets_in_cast and n in spells_by_name else p.stack_ability(n)
+                    for n in names
+                )
+            )
             # XMage names the ability by its prefix alone and takes any ability on the stack,
             # so the cast waits for the stack Beryl cast it at.
             spells = sum(1 for item in p.stack if item["spell"])
             self.emit(
                 f"waitStack({self.at(p)}, {who}, {spells}, {len(p.stack) - spells});"
             )
+        elif targets_in_cast:
+            targets = java_string("^".join(self.take_targets(action["player"])))
         if p.stack and not any(cast(bool, item["spell"]) for item in p.stack):
             # XMage's spell abilities are named "Cast <card>"; an ability's text is its rule.
             self.emit(
@@ -594,7 +601,18 @@ class Exporter:
                 )
             )
             self.taken.update(map(id, answers))
-        self.lines.extend(cast_choices(self.cards, who, card, chosen.costs, cost_face))
+        following = self.trace[self.index + 1 : self.index + 2]
+        self.lines.extend(
+            cast_choices(
+                self.cards,
+                who,
+                card,
+                chosen.costs,
+                cost_face,
+                at=self.at(p),
+                asks_replicate=bool(following and following[0].purpose == "replicate"),
+            )
+        )
         if objects is not None:
             self.emit(self.payments.for_cast(who, objects))
         if self.cards.unless_pays(card, chosen.face):

@@ -667,3 +667,24 @@ pub const FIRST_SPELL: &[Scenario] =
                 THEM.has(Zone::Graveyard, names::ONCE_UPON_A_TIME, 1),
             ]),
     ];
+
+pub const REPLICATE: &[Scenario] =
+    &[
+        Scenario::new("Replicate pays the replicate cost and retargets its copy")
+            .interaction(&[names::MANA_CRYPT])
+            .hand(P0, &[names::SHATTERING_SPREE])
+            .battlefield(P0, &[names::MOUNTAIN; 2])
+            .battlefield(P1, &[props::ARTIFACT.card, names::MANA_CRYPT])
+            .actions(&[
+                ME.casts(names::SHATTERING_SPREE),
+                ME.answers(DecisionKind::Mode, Pick::Number { n: 1 }),
+                ME.targets(props::ARTIFACT.card),
+                ME.tapped(names::MOUNTAIN, 2),
+                Resolve,
+                ME.targets(names::MANA_CRYPT),
+                Resolve,
+                Resolve,
+                THEM.has(Zone::Graveyard, props::ARTIFACT.card, 1),
+                THEM.has(Zone::Graveyard, names::MANA_CRYPT, 1),
+            ]),
+    ];

@@ -80,6 +80,7 @@ pub(in crate::continuous::layers) fn amount_reads<L: Layout>(
             | Amount::SpellsCastThisGame(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
+            | Amount::TimesReplicated
             | Amount::ColorsSpent
             | Amount::ManaSpent(_) => Characteristics::FILTERED,
         }

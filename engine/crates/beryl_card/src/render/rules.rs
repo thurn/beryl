@@ -418,6 +418,7 @@ impl Ctx {
             | Amount::SpellsCastThisGame(_)
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
+            | Amount::TimesReplicated
             | Amount::ColorsSpent
             | Amount::ManaSpent(_)
             | Amount::PlayerCounters(..)

@@ -222,6 +222,7 @@ fn cast(t: &GameTable, s: &State, player: Seat, name: &str) -> Event {
         costs: Castings::default(),
         flashback: false,
         from: Zone::Hand,
+        replicates: 0,
     }
 }
 

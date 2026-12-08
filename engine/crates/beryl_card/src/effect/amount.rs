@@ -161,6 +161,13 @@ pub enum Amount {
     ManaSpent(Objects),
     /// The nonnegative value of `of` divided by `by`, rounded down.
     DividedBy { of: &'static Amount, by: u8 },
+    /// "For each time its replicate cost was paid", replicate's copy count ([CR 702.56a]):
+    /// "When you cast this spell, if a replicate cost was paid for it, copy it for each time
+    /// its replicate cost was paid." Recorded on the cast trigger as the spell becomes cast;
+    /// in any other ability it is 0.
+    ///
+    /// [CR 702.56a]: https://yawgatog.com/resources/magic-rules/#R70256a
+    TimesReplicated,
 }
 
 impl Amount {
@@ -168,7 +175,7 @@ impl Amount {
     /// ([`Objects::needs_a_resolution`]): its X, or how much an instruction before did.
     pub const fn needs_a_resolution(&self) -> bool {
         match self {
-            Amount::Fixed(_) => false,
+            Amount::Fixed(_) | Amount::TimesReplicated => false,
             Amount::X
             | Amount::ThatMany
             | Amount::Carried
@@ -221,6 +228,7 @@ impl Amount {
             | Amount::ThatMany
             | Amount::Carried
             | Amount::SpellsCastBefore
+            | Amount::TimesReplicated
             | Amount::ColorsSpent => false,
             Amount::Count(objects) | Amount::CardTypesAmong(objects) => objects.names_paid(),
             Amount::Times(_, amount)

@@ -32,6 +32,10 @@ pub enum TargetKind {
     ActivatedAbility,
     /// A triggered ability on the stack: "target triggered ability".
     TriggeredAbility,
+    /// A triggered ability on the stack or a spell on the stack, such as "target triggered
+    /// ability or colorless spell". The filter applies to spells on the stack only; every
+    /// triggered ability on the stack may be chosen regardless of its source.
+    SpellOrTriggeredAbility,
 }
 
 impl TargetKind {
@@ -41,7 +45,9 @@ impl TargetKind {
         match self {
             TargetKind::Ability => Some(Abilities::ActivatedOrTriggered),
             TargetKind::ActivatedAbility => Some(Abilities::Activated),
-            TargetKind::TriggeredAbility => Some(Abilities::Triggered),
+            TargetKind::TriggeredAbility | TargetKind::SpellOrTriggeredAbility => {
+                Some(Abilities::Triggered)
+            }
             TargetKind::Permanent
             | TargetKind::Spell
             | TargetKind::SpellOrPermanent
@@ -49,6 +55,14 @@ impl TargetKind {
             | TargetKind::Player
             | TargetKind::PermanentOrPlayer => None,
         }
+    }
+
+    /// Whether it may be a spell on the stack.
+    pub const fn spells(self) -> bool {
+        matches!(
+            self,
+            TargetKind::Spell | TargetKind::SpellOrPermanent | TargetKind::SpellOrTriggeredAbility
+        )
     }
 }
 

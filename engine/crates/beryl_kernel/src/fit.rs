@@ -420,6 +420,7 @@ impl<L: Layout> State<L> {
                     CastStep::Outlet { remaining, .. } => remaining,
                     CastStep::X
                     | CastStep::Phyrexian
+                    | CastStep::Replicate { .. }
                     | CastStep::Modes(_)
                     | CastStep::DivideDamage { .. }
                     | CastStep::TargetCount

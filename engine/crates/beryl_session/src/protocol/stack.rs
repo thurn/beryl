@@ -45,7 +45,8 @@ fn paid_costs<L: Layout>(t: &GameTable, e: &StackEntry<L>, flashback: bool) -> V
             | CastingOption::Morph(_)
             | CastingOption::Fuse
             | CastingOption::Prototype { .. }
-            | CastingOption::Miracle(_) => None,
+            | CastingOption::Miracle(_)
+            | CastingOption::Replicate(_) => None,
         })
         .collect();
     if e.costs().pays_escape(face) {

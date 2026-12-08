@@ -23,7 +23,8 @@ impl Scope<'_> {
                     | TargetKind::GraveyardCard
                     | TargetKind::Ability
                     | TargetKind::ActivatedAbility
-                    | TargetKind::TriggeredAbility,
+                    | TargetKind::TriggeredAbility
+                    | TargetKind::SpellOrTriggeredAbility,
                 )
                 | None => Err(Malformed::Target),
             },
@@ -54,7 +55,7 @@ impl Scope<'_> {
                 }) => Ok(()),
                 _ => Err(Malformed::Carried),
             },
-            Amount::SpellsCastBefore => match self.ability.trigger() {
+            Amount::SpellsCastBefore | Amount::TimesReplicated => match self.ability.trigger() {
                 Some(Trigger {
                     event: TriggerEvent::Casts,
                     subject: Subject::This,

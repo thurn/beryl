@@ -27,6 +27,7 @@ mod outlets;
 pub(crate) mod parts;
 pub mod payment;
 mod phyrexian;
+mod replicate;
 mod spent;
 mod stack;
 pub mod start;
@@ -42,6 +43,7 @@ pub use legal::{
     castable_from_graveyard, miracle_payable, payable_responses, phyrexian_least_life, pointless,
 };
 pub(crate) use legal::{priority_options, refusal};
+pub(crate) use replicate::cast_amount;
 pub use spent::converge_x;
 pub(crate) use spent::pays as pays_from_spent;
 pub(crate) use spent::{
@@ -50,7 +52,7 @@ pub(crate) use spent::{
 };
 pub(crate) use stack::{leave_stack, unstack};
 pub(crate) use start::search_cast_options;
-pub(crate) use steps::{begin_activate, begin_cast, cast_before, decision, perform, targeted};
+pub(crate) use steps::{begin_activate, begin_cast, decision, perform, targeted};
 pub use targets::target_takes;
 pub(crate) use targets::{
     TargetSet, new_targets, player_matches, spells, still_legal, still_legal_for_spec,

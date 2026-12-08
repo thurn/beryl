@@ -386,6 +386,7 @@ impl Policy<'_> {
                 // a cheaper creature whose mutate ability triggers, on one already there.
                 CastingOption::Kicker { .. }
                 | CastingOption::Offspring(_)
+                | CastingOption::Replicate(_)
                 | CastingOption::Escape { .. }
                 | CastingOption::Flashback { .. }
                 | CastingOption::Mutate { .. } => 10,

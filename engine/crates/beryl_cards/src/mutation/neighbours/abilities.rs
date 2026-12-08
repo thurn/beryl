@@ -329,19 +329,21 @@ fn triggers(trigger: &Trigger, ability: &Ability) -> Vec<(&'static str, Kind, St
     let Some(event) = neighbour_event(trigger) else {
         return Vec::new();
     };
-    let subject = trigger_subject(trigger, ability);
-    let mut out = vec![
-        (
-            "trigger event",
-            Kind::TriggerEvent,
-            format!("{event:?}"),
-            Trigger {
-                event,
-                cast_number: None,
-                ..*trigger
-            },
-        ),
-        (
+    let mut out = vec![(
+        "trigger event",
+        Kind::TriggerEvent,
+        format!("{event:?}"),
+        Trigger {
+            event,
+            cast_number: None,
+            ..*trigger
+        },
+    )];
+    // The replicate count belongs to its own spell. The validator rejects a different
+    // subject while the ability still reads that count.
+    if !ability.is_replicate() {
+        let subject = trigger_subject(trigger, ability);
+        out.push((
             "trigger subject",
             Kind::TriggerSubject,
             format!("{subject:?}"),
@@ -349,8 +351,8 @@ fn triggers(trigger: &Trigger, ability: &Ability) -> Vec<(&'static str, Kind, St
                 subject,
                 ..*trigger
             },
-        ),
-    ];
+        ));
+    }
     if trigger.batched {
         out.push((
             "trigger frequency",

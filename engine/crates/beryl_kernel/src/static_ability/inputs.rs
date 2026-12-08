@@ -147,6 +147,7 @@ fn reads_graveyards(amount: &Amount) -> bool {
         | Amount::SpellsCastThisGame(_)
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore
+        | Amount::TimesReplicated
         | Amount::ColorsSpent
         | Amount::ManaSpent(_) => false,
     }

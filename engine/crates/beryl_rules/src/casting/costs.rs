@@ -101,8 +101,13 @@ pub(super) fn option_sets<'a, const GRAVEYARD: bool>(
         let mut from_graveyard = false;
         for option in costs.paid(face) {
             match option {
-                // Only miracle's triggered ability offers its cost ([`miracle_sets`]).
-                CastingOption::Morph(_) | CastingOption::Fuse | CastingOption::Miracle(_) => {
+                // Only miracle's triggered ability offers its cost ([`miracle_sets`]), and
+                // replicate is chosen during casting ([`CastStep::Replicate`]) rather than
+                // expanding priority options.
+                CastingOption::Morph(_)
+                | CastingOption::Fuse
+                | CastingOption::Miracle(_)
+                | CastingOption::Replicate(_) => {
                     return false;
                 }
                 CastingOption::Warp(_) if !in_own_hand() => return false,
@@ -164,7 +169,8 @@ pub(super) fn miracle_sets(face: &Face) -> impl Iterator<Item = Castings> + '_ {
                 | CastingOption::Mutate { .. }
                 | CastingOption::Morph(_)
                 | CastingOption::Fuse
-                | CastingOption::Prototype { .. } => return false,
+                | CastingOption::Prototype { .. }
+                | CastingOption::Replicate(_) => return false,
             }
         }
         miracle && !face.is_prototyped()
@@ -203,6 +209,7 @@ pub(super) fn x_range_start(face: &Face, costs: Castings, free: bool) -> Option<
             let least = match o {
                 CastingOption::Kicker { min_x, .. } => min_x,
                 CastingOption::Offspring(_)
+                | CastingOption::Replicate(_)
                 | CastingOption::Impending { .. }
                 | CastingOption::Overload { .. }
                 | CastingOption::Evoke { .. }
@@ -281,10 +288,24 @@ pub(super) fn spell_cost<L: Layout>(
     c: &Casting<L>,
 ) -> Result<ManaCost<L::Mana>, Full> {
     let mut cost = base_spell_cost(face, costs, x, increase, free);
+    // Use the existing optional-payment branch for both counts.
+    if (cost.phyrexian() | c.replicates) != 0 {
+        cost = optional_mana(face, cost, c);
+    }
+    fit_cost::<L>(rule_change::spell_cost(s, t, player, spell, face, x, cost)?)
+}
+
+/// Combines Replicate's additional mana with the chosen Phyrexian payment (see CR 601.2f).
+#[cold]
+#[inline(never)]
+fn optional_mana<L: Layout>(face: &Face, mut cost: ManaCost<u64>, c: &Casting<L>) -> ManaCost<u64> {
+    if c.replicates > 0 {
+        cost = super::replicate::add_cost(face, cost, c.replicates);
+    }
     if cost.phyrexian() > 0 {
         cost = super::phyrexian::paying_life(cost, c);
     }
-    fit_cost::<L>(rule_change::spell_cost(s, t, player, spell, face, x, cost)?)
+    cost
 }
 
 /// Checks the adjusted generic requirement after decreases and the minimum have applied.

@@ -109,6 +109,7 @@ impl<L: Layout> Scene<'_, L> {
     }
 
     /// The value of `amount` before it is used, which may be below zero.
+    #[allow(clippy::too_many_lines)]
     pub(crate) fn value(&self, amount: Amount) -> Result<i64, Full> {
         Ok(match amount {
             Amount::Fixed(n) => i64::from(n),
@@ -118,7 +119,9 @@ impl<L: Layout> Scene<'_, L> {
             // applied.
             // What a delayed trigger carries, or what a "when you cast" ability kept as it
             // triggered (`trigger::fires`), which the card table allows in no other ability.
-            Amount::Carried | Amount::SpellsCastBefore => self.subject.info.amount.to_i64(),
+            Amount::Carried | Amount::SpellsCastBefore | Amount::TimesReplicated => {
+                self.subject.info.amount.to_i64()
+            }
             // The colors of mana spent to cast this spell, which it remembers on the stack
             // while it resolves; a copy remembers none, and an ability is no spell.
             Amount::ColorsSpent => match self.source() {

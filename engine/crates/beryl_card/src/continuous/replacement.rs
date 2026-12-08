@@ -522,6 +522,7 @@ impl ChosenKind {
             | Purpose::Modes
             | Purpose::Sacrifice
             | Purpose::PhyrexianCost
+            | Purpose::Replicate
             | Purpose::TakeByType => None,
         }
     }

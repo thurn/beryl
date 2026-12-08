@@ -568,6 +568,7 @@ fn fires<L: Layout>(
             controller,
             costs,
             from,
+            replicates,
         } => {
             let ClassifiedTrigger::Cast(kind) = classified else {
                 return Ok(None);
@@ -590,11 +591,12 @@ fn fires<L: Layout>(
                 {
                     of.controller = of.controller.with_cast_costs(paid);
                 }
-                Some(info(
-                    Some(spell),
-                    controller,
-                    crate::casting::cast_before(s)?,
-                ))
+                let amount = if t.can_either(Capability::SpellsCast, Capability::Replicate) {
+                    crate::casting::cast_amount(s, t, of, spell, replicates)?
+                } else {
+                    L::Count::ZERO
+                };
+                Some(info(Some(spell), controller, amount))
             } else {
                 None
             }

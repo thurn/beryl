@@ -425,6 +425,7 @@ fn casting_capabilities(face: &Face) -> Capabilities {
                 CastingOption::Miracle(_) => {
                     Capability::Miracle.bit() | Capability::CardsDrawn.bit()
                 }
+                CastingOption::Replicate(_) => Capability::Replicate.bit(),
                 CastingOption::Kicker { .. }
                 | CastingOption::Offspring(_)
                 | CastingOption::Impending { .. }

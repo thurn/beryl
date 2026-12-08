@@ -39,8 +39,8 @@ use beryl_engine::layout::Queue;
 use beryl_engine::rng::SplitMix64;
 use beryl_engine::two_player::TwoPlayerSeat as _;
 use beryl_engine::{
-    Candidates, Choice, Decision, DecisionKind, GameTable, Layout, Number as _, Observation, Opt,
-    Seat, Small, UnsignedNumber as _, Zone,
+    Candidates, Choice, Decision, DecisionKind, GameTable, Layout, Observation, Opt, Seat, Small,
+    UnsignedNumber as _, Zone,
 };
 
 use crate::values::{CardValues, Knowledge};
@@ -438,15 +438,11 @@ impl RolloutPolicy {
                     _ => None,
                 })
             }
-            // Life pays for a Phyrexian symbol only where mana cannot and life stays above
-            // five; fall back to the first option when none does because the cast has begun.
             DecisionKind::Mode if d.prompt.purpose == Purpose::PhyrexianCost => {
-                let life = obs.player(p.me).life().to_i64();
-                let ok = |n: L::Count| n.is_zero() || life - 2 * n.to_i64() > 5;
-                pick.choose_fixed(d, |c| match c.option() {
-                    Some(Opt::Number(n)) if ok(n) => Some(-n.to_i32_saturating()),
-                    _ => None,
-                })
+                p.phyrexian_mode(d, pick)
+            }
+            DecisionKind::Mode if d.prompt.purpose == Purpose::Replicate => {
+                p.replicate_mode(d, pick)
             }
             DecisionKind::Mode if d.prompt.purpose == Purpose::PayAnyCounters => {
                 p.pay_any_counters(d, pick)
@@ -641,7 +637,7 @@ impl Pick<'_, '_> {
         choice
     }
 
-    fn choose_fixed<L: Layout>(
+    pub(super) fn choose_fixed<L: Layout>(
         &mut self,
         d: &Decision<L>,
         score: impl FnMut(Candidate<L>) -> Option<i32>,

@@ -406,6 +406,7 @@ fn option(t: &GameTable, s: &State, o: Opt) -> String {
                 text.push_str(match option {
                     CastingOption::Kicker { .. } => " kicked",
                     CastingOption::Offspring(_) => " with offspring",
+                    CastingOption::Replicate(_) => " replicated",
                     CastingOption::Impending { .. } => " for impending",
                     CastingOption::Overload { .. } => " overloaded",
                     CastingOption::Evoke { .. } => " for evoke",

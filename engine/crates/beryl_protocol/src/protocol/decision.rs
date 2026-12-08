@@ -13,6 +13,7 @@ use crate::prompt::PromptView;
 pub enum CastingName {
     Kicker,
     Offspring,
+    Replicate,
     Impending,
     Overload,
     Evoke,
@@ -37,6 +38,7 @@ impl From<CastingOption> for CastingName {
         match option {
             CastingOption::Kicker { .. } => CastingName::Kicker,
             CastingOption::Offspring(_) => CastingName::Offspring,
+            CastingOption::Replicate(_) => CastingName::Replicate,
             CastingOption::Impending { .. } => CastingName::Impending,
             CastingOption::Overload { .. } => CastingName::Overload,
             CastingOption::Evoke { .. } => CastingName::Evoke,

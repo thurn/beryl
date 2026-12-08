@@ -37,6 +37,7 @@ impl Ctx {
                 return format!("{it} {verb} kicked");
             }
             CastingKind::Offspring => "offspring",
+            CastingKind::Replicate => "replicate",
             CastingKind::Impending => "impending",
             CastingKind::Overload => "overload",
             CastingKind::Evoke => "evoke",

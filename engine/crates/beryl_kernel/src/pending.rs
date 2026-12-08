@@ -88,6 +88,9 @@ pub enum CastStep<L: Layout = Small> {
         remaining: u8,
         most: u8,
     },
+    /// Choosing how many times to pay a spell's replicate cost as an additional cost
+    /// (see CR 702.56a and see CR 601.2b), in a game whose cards have replicate.
+    Replicate { most: u8 },
 }
 
 /// The next payment decision before a special action can turn a permanent face up.
@@ -176,6 +179,9 @@ pub struct Casting<L: Layout = Small> {
     /// [`CastStep::Phyrexian`] chose (see CR 107.4f). The cost's other Phyrexian symbols
     /// are paid with mana.
     pub phyrexian_life: u8,
+    /// How many times the spell's replicate cost is paid as an additional cost, as
+    /// [`CastStep::Replicate`] chose (see CR 702.56a).
+    pub replicates: u8,
 }
 
 // `Pending::Casting` is held in the state: a field added to a casting fits in its padding.
@@ -204,6 +210,9 @@ impl<L: Layout> std::hash::Hash for Casting<L> {
         if self.phyrexian_life != 0 {
             self.phyrexian_life.hash(h);
         }
+        if self.replicates != 0 {
+            self.replicates.hash(h);
+        }
     }
 }
 
@@ -220,6 +229,7 @@ impl<L: Layout> Casting<L> {
             from: Zone::Nowhere,
             from_graveyard_permission: false,
             phyrexian_life: 0,
+            replicates: 0,
         }
     }
 

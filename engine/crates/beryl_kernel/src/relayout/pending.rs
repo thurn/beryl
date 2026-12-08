@@ -118,6 +118,7 @@ impl<L: Layout> Relayout for Pending<L> {
                 step: match c.step {
                     CastStep::X => CastStep::X,
                     CastStep::Phyrexian => CastStep::Phyrexian,
+                    CastStep::Replicate { most } => CastStep::Replicate { most },
                     CastStep::Modes(picks) => CastStep::Modes(picks),
                     CastStep::TargetCount => CastStep::TargetCount,
                     CastStep::DivideDamage {
@@ -158,6 +159,7 @@ impl<L: Layout> Relayout for Pending<L> {
                 from: c.from,
                 from_graveyard_permission: c.from_graveyard_permission,
                 phyrexian_life: c.phyrexian_life,
+                replicates: c.replicates,
             }),
             Pending::Resolving(r) => Pending::Resolving(r.relayout()),
             Pending::StepActions(r) => Pending::StepActions(r.relayout()),

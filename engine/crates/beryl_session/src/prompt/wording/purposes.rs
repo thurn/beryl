@@ -124,6 +124,10 @@ impl Holes<'_> {
                 confirm: Msg::prompt_done(),
                 ..Said::default()
             },
+            Purpose::Replicate => Said {
+                title: Msg::prompt_replicate_title(),
+                ..Said::default()
+            },
             Purpose::PlayOrDraw => Said {
                 title: Msg::prompt_play_or_draw_title(),
                 ..Said::default()

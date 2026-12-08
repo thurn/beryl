@@ -251,6 +251,7 @@ impl<L: Layout> Relayout for Event<L> {
                 costs,
                 flashback,
                 from,
+                replicates,
             } => Event::Cast {
                 spell: spell.relayout(),
                 controller: *controller,
@@ -259,6 +260,7 @@ impl<L: Layout> Relayout for Event<L> {
                 costs: *costs,
                 flashback: *flashback,
                 from: *from,
+                replicates: *replicates,
             },
             Event::Ability { entry } => Event::Ability {
                 entry: entry.relayout(),

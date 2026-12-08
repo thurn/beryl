@@ -123,7 +123,8 @@ pub(crate) fn player_matches(spec: &TargetSpec, player: Seat, you: Seat) -> bool
         | TargetKind::GraveyardCard
         | TargetKind::Ability
         | TargetKind::ActivatedAbility
-        | TargetKind::TriggeredAbility => false,
+        | TargetKind::TriggeredAbility
+        | TargetKind::SpellOrTriggeredAbility => false,
     }
 }
 
@@ -263,7 +264,8 @@ fn domain<L: Layout>(
         | TargetKind::GraveyardCard
         | TargetKind::Ability
         | TargetKind::ActivatedAbility
-        | TargetKind::TriggeredAbility => PlayerSet::NOBODY,
+        | TargetKind::TriggeredAbility
+        | TargetKind::SpellOrTriggeredAbility => PlayerSet::NOBODY,
     };
     let mut within = match spec.kind {
         TargetKind::Player => Bitboard::EMPTY,
@@ -273,6 +275,21 @@ fn domain<L: Layout>(
         TargetKind::GraveyardCard => s.in_zone(Zone::Graveyard),
         TargetKind::Ability | TargetKind::ActivatedAbility | TargetKind::TriggeredAbility => {
             return ability_domain(s, spec.kind, itself);
+        }
+        TargetKind::SpellOrTriggeredAbility => {
+            let mut within = s.in_zone(Zone::Stack);
+            if let Some(itself) = itself.spell {
+                within.remove(itself);
+            }
+            if let Some(source) = source.filter(|_| spec.other) {
+                within.remove(source);
+            }
+            let below = s.stack().len() - usize::from(itself.on_stack);
+            return TargetSet {
+                objects: within,
+                players: PlayerSet::NOBODY,
+                abilities: abilities(s, Abilities::Triggered, below),
+            };
         }
     };
     if let Some(itself) = itself.spell {
