@@ -25,7 +25,7 @@ impl Ctx {
             Players::DefendingPlayer => "defending player".to_owned(),
             Players::Target(n) => self.target(n).unwrap_or_else(|| "that player".to_owned()),
             Players::ControllerOf(Objects::Target(n)) if self.opponents_target(n) => {
-                "that opponent".to_owned()
+                "that player".to_owned()
             }
             Players::ControllerOf(objects) => {
                 format!("{} controller", self.objects_possessive(objects))
@@ -80,8 +80,8 @@ impl Ctx {
     }
 
     /// Whether the `n`th target, already said, is a permanent an opponent controls, whose
-    /// controller is then "that opponent": "Put target permanent an opponent controls on top
-    /// of its owner's library. That opponent may put ...".
+    /// controller is then "that player": "Put target permanent an opponent controls on top
+    /// of its owner's library. That player may put ...".
     fn opponents_target(&self, n: SpecIx) -> bool {
         let opponents = |filter: &Filter| matches!(filter, Filter::Whose(Players::EachOpponent));
         self.mentioned.get(n.index()).is_some_and(|&said| said)

@@ -4,11 +4,11 @@
 
 use super::Ctx;
 use super::words::{article, colors, keywords, list, plural, supertypes, types, with_article};
-use crate::Types;
 use crate::effect::{Objects, Players};
 use crate::filter::Filter;
 use crate::ids::Zone;
 use crate::target::{Abilities, TargetKind, TargetSpec};
+use crate::{BasicLandTypes, Types};
 
 /// The kind of thing a filter is read over, which names it when the filter names no type:
 /// "permanent", "card", "spell", "player".
@@ -338,6 +338,15 @@ impl Ctx {
             noun.suffix(format!("with power or toughness {power} or less"));
             return;
         }
+        if filters.len() == BasicLandTypes::SUBTYPES.len()
+            && BasicLandTypes::SUBTYPES
+                .iter()
+                .all(|&(_, subtype)| filters.contains(&Filter::Subtype(subtype)))
+            && !self.words.changes_subtypes()
+        {
+            noun.suffix("with a basic land type".to_owned());
+            return;
+        }
         let simple = filters
             .iter()
             .all(|f| matches!(f, Filter::Types(_) | Filter::SubtypeWord(_)));
@@ -498,7 +507,7 @@ impl Ctx {
         } else {
             let noun = self.noun(spec.filter, kind);
             let named = if several {
-                noun.plural(kind)
+                noun.phrase_joined(kind, true, "and/or")
             } else {
                 noun.singular(kind)
             };

@@ -195,6 +195,7 @@ impl Ctx {
         found: Found,
     ) -> Vec<String> {
         let several = !matches!(count, Amount::Fixed(1));
+        let may = self.may;
         vec![self.clause(player, ("search", "searches"), |c| {
             let noun = c.noun(filter, Kind::Card(None));
             let (one, many) = (
@@ -205,8 +206,9 @@ impl Ctx {
             let library = c.possessive(player);
             let it = if several { "them" } else { "it" };
             let that = if several { "those cards" } else { "that card" };
-            let shuffle = c.verb("shuffle", "shuffles");
-            let put = c.verb("put", "puts");
+            let verb = |base, third| if may { base } else { c.verb(base, third) };
+            let shuffle = verb("shuffle", "shuffles");
+            let put = verb("put", "puts");
             let found = match found {
                 Found::OnTopAfterShuffle => {
                     return format!(
@@ -214,7 +216,7 @@ impl Ctx {
                     );
                 }
                 Found::RevealOnTopAfterShuffle => {
-                    let reveal = c.verb("reveal", "reveals");
+                    let reveal = verb("reveal", "reveals");
                     return format!(
                         "{library} library for {cards}, {reveal} {it}, then {shuffle} and {put} {that} on top"
                     );
@@ -223,7 +225,7 @@ impl Ctx {
                 Found::ToHand => format!("{put} {that} into {library} hand"),
                 Found::RevealToHand => format!(
                     "{} {it}, {} {it} into {library} hand",
-                    c.verb("reveal", "reveals"),
+                    verb("reveal", "reveals"),
                     put
                 ),
                 Found::OntoBattlefield => {
@@ -232,7 +234,7 @@ impl Ctx {
                 Found::OntoBattlefieldTapped => {
                     format!("{put} {it} onto the battlefield tapped")
                 }
-                Found::Exile => format!("{} {it}", c.verb("exile", "exiles")),
+                Found::Exile => format!("{} {it}", verb("exile", "exiles")),
             };
             format!("{library} library for {cards}, {found}, then {shuffle}")
         })]
