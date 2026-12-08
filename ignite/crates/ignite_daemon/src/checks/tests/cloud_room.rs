@@ -271,3 +271,7 @@ fn a_rebased_mixed_gate_records_the_final_space_when_the_cache_is_too_small() {
             })
     );
 }
+
+#[cfg(unix)]
+#[path = "cloud_outside_room.rs"]
+mod outside;

@@ -564,6 +564,45 @@ fn family_gated_outside_folder_is_deferred_until_its_family_runs_and_checked_for
     assert!(super::outside::load_deferred(&f.clone).is_none());
 }
 #[test]
+fn an_evicted_outside_folder_can_be_restored_from_a_pack_without_family_tags() {
+    let f = Fixture::new("outside-evicted", false, RUSTC);
+    let donor = f.clone.with_file_name("donor");
+    let dir = f.clone.parent().unwrap();
+    make_pack_with_families(&donor, dir, &f.mirror, &f.packed, RUSTC, &[]);
+    assert!(matches!(f.unpack(None).unwrap(), Outcome::Unpacked { .. }));
+    let output = f.home.join("targets/gate");
+    assert!(output.is_dir());
+    let entry = super::outside::DeferredEntry {
+        dir: "gate".to_owned(),
+        families: vec!["bench-counts".to_owned()],
+    };
+    super::outside::defer_again(&f.clone, &f.packed, entry).unwrap();
+    fs::remove_dir_all(&output).unwrap();
+    let url = format!("file://{}", f.mirror.display());
+    let outcome = super::outside::unpack_outside(
+        &Pack {
+            url: &url,
+            checkout: &f.clone,
+            dirs: &DIRS.map(str::to_owned),
+            rustc: RUSTC,
+            cargo_home: &f.cargo_home,
+            home: &f.home,
+            built: None,
+            required: &[],
+            free: &|_| Some(10 * GB),
+            fallback: None,
+        },
+        &f.packed,
+        "bench-counts",
+        &fetch,
+    )
+    .unwrap();
+    assert!(matches!(outcome, Outcome::Unpacked { outside, .. } if outside == [output.clone()]));
+    assert!(output.join(".owner").is_file());
+    assert!(super::outside::load_deferred(&f.clone).is_none());
+}
+
+#[test]
 fn a_short_disk_leaves_out_client_target_and_outside_folder_for_fresh_checkout() {
     let f = Fixture::new("fresh-client", false, RUSTC);
     let donor = f.clone.with_file_name("donor");

@@ -152,6 +152,7 @@ impl Fixture {
             branches: vec!["main".to_owned()],
             ticket_tree_ceiling: ticket_trees,
             landing_trees,
+            outside_reclaim: None.into(),
             checkout_only,
             keep: vec!["out".to_owned()].into(),
             prebuild: vec!["bin".to_owned()].into(),
@@ -195,6 +196,15 @@ impl Fixture {
             clock,
             commits: made,
         }
+    }
+
+    #[cfg(unix)]
+    pub(crate) fn record_pack(&self) {
+        fs::write(
+            super::seed_pack::record_file(&self.repo),
+            self.tip().as_str(),
+        )
+        .unwrap();
     }
 
     pub(crate) fn tip(&self) -> Commit {

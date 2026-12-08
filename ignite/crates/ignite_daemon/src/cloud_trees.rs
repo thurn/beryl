@@ -195,22 +195,32 @@ impl Repack {
 
     /// Unpacks deferred `outside` folders from the mirror at `url` right before a check family
     /// that needs them executes uncached checks.
-    pub fn attach_outside(checks: &crate::checks::Checks, trees: &Trees, url: String) {
+    pub fn attach_outside(
+        checks: &crate::checks::Checks,
+        trees: &Trees,
+        config: &ignite_core::config::Config,
+    ) {
+        let url = config.hub.mirror.as_ref().map(|mirror| mirror.url.clone());
         let control = trees.build_control();
         checks.before_family(Box::new(move |tree, family| {
             let Some(trees) = control.trees() else {
-                return;
+                return Ok(None);
             };
-            if !trees.has_deferred_outside(tree, family) {
-                return;
-            }
+            let guard = trees.hold_outside_cache(tree, family)?;
+            let Some(url) = url
+                .as_deref()
+                .filter(|_| trees.has_deferred_outside(tree, family))
+            else {
+                return Ok(guard);
+            };
             let started = std::time::Instant::now();
             report(
                 tree,
-                &trees.unpack_cloud_outside(tree, &url, family, &trees::fetch_from_mirror),
+                &trees.unpack_cloud_outside(tree, url, family, &trees::fetch_from_mirror),
                 started,
                 &format!("unpacked {family} from"),
             );
+            Ok(guard)
         }));
     }
 

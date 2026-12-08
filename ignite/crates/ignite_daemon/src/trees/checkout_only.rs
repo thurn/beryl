@@ -40,6 +40,12 @@ impl TreeConfig {
             prebuild: Vec::new().into(),
             prebuild_outputs: std::collections::BTreeMap::new().into(),
             compiled_outputs: Self::compiled_outputs(manifest).into(),
+            outside_reclaim: config
+                .pool
+                .cloud
+                .as_ref()
+                .and_then(|cloud| super::OutsideReclaim::new(&cloud.outside_reclaim))
+                .into(),
             checkout_only: true,
         }
     }

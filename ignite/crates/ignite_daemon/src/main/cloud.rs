@@ -85,9 +85,7 @@ impl Daemon {
             Arc::new(crate::land::express::SchedulerLender(scheduler.clone())),
             |live| Box::new(live),
         )?;
-        if let Some(mirror) = &base.config.hub.mirror {
-            Repack::attach_outside(&checks, &trees, mirror.url.clone());
-        }
+        Repack::attach_outside(&checks, &trees, &base.config);
         record_verb_timing(&base)?;
         let ctx = Context {
             config: base.config.clone(),
@@ -250,9 +248,7 @@ pub(crate) fn gate_process(
         Arc::new(RemoteLender(remote.clone())),
         |live| Box::new(live),
     )?;
-    if let Some(mirror) = &base.config.hub.mirror {
-        Repack::attach_outside(&checks, &trees, mirror.url.clone());
-    }
+    Repack::attach_outside(&checks, &trees, &base.config);
     let saver = Arc::new(CloudSaver {
         trees,
         hub: cloud.clone(),

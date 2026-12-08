@@ -1890,5 +1890,10 @@
     "label": "Priority and layer recomputation reuse battlefield scans for activation locks. Together with applying locks during mana source collection, this reduced Cygnus's activation-lock ratio from 1.357 to 1.279 and WU Control rollout instructions from 367,218,784 to 364,279,157.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "Cloud gates can reclaim an idle count build before refusing their Rust tests or Clippy builds for insufficient scratch",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

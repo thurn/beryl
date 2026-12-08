@@ -389,7 +389,8 @@ pub trait HitSink: Send + Sync {
     fn hit(&self, cached: &CachedResult, commit: &Commit);
 }
 
-pub type BeforeFamily = Box<dyn Fn(&TreeId, &str) + Send + Sync>;
+pub type BeforeFamily =
+    Box<dyn Fn(&TreeId, &str) -> std::io::Result<Option<std::fs::File>> + Send + Sync>;
 
 /// Runs checks in build trees. See the module documentation.
 ///

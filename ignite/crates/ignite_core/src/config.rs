@@ -24,7 +24,7 @@ mod land;
 pub use cli::CliProgram;
 pub use cloud::{
     CLOUD_MACHINE_PREFIX, CODEX_CLIENT_VERSION, CODEX_PROTOCOL, Capabilities, CloudPool,
-    CodexDriver,
+    CodexDriver, OutsideCache,
 };
 pub use delegate::Delegate;
 pub use land::{Land, LandMode, Revert};

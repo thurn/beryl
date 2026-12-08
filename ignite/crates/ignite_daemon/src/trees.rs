@@ -72,6 +72,7 @@ pub(crate) use elastic::ticket_tree_number;
 pub use seed::{Seeded, Seeding, wait_for_seed_on_disk, wait_until_seeded, wait_until_seeded_or};
 pub(crate) use seed_pack::pack_cargo_home;
 pub use seed_pack::{Outcome as PackOutcome, PackProbe, fetch as fetch_from_mirror};
+pub(crate) use seed_pack::{OutsideCleanup, OutsideReclaim};
 pub use setup::Unfinished;
 pub(crate) use slots::{
     BuildSlot, BuildSlots, CommandOwner, SharedCommandLock, TreeBuildControl, caller_processes,
@@ -119,6 +120,7 @@ pub struct TreeConfig {
     /// ticket's files ([`TreeConfig::prebuild_order`]).
     pub prebuild_outputs: Live<BTreeMap<String, Vec<String>>>,
     pub compiled_outputs: Live<BTreeSet<String>>,
+    pub(crate) outside_reclaim: Live<Option<seed_pack::OutsideReclaim>>,
     /// The main checkout is the one ticket tree and there are no others (see
     /// [`TreeConfig::checkout_only`]).
     pub checkout_only: bool,
@@ -153,6 +155,7 @@ impl TreeConfig {
             prebuild: prebuild.into(),
             prebuild_outputs: prebuild_outputs.into(),
             compiled_outputs: Self::compiled_outputs(manifest).into(),
+            outside_reclaim: None.into(),
             checkout_only: false,
         }
     }

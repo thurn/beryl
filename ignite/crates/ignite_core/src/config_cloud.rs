@@ -135,6 +135,10 @@ pub struct CloudPool {
     /// the idle tree still lacks room after trimming replaced files and incremental caches.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub reclaim: BTreeMap<String, Vec<String>>,
+    /// Rebuildable outputs under the cloud worker's private home that may be reclaimed under
+    /// disk pressure. Keys are the folder names in the cloud build pack.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub outside_reclaim: BTreeMap<String, OutsideCache>,
     /// The model tier of the short turn that starts a session.
     pub launch_tier: String,
     /// The program the launcher runs to start sessions and send them messages.
@@ -153,6 +157,15 @@ pub struct CloudPool {
     /// launch uses. Without it, a manual launch for Codex is refused as unavailable.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub codex: Option<CodexDriver>,
+}
+
+/// An output outside the checkout that a cloud check can restore or rebuild on demand.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OutsideCache {
+    pub family: String,
+    pub home: String,
+    /// The tool's own exclusive lock, relative to its home, also held for manual runs.
+    pub lock: String,
 }
 
 /// The version of the native Codex Cloud client whose primitives the adapter program wraps:

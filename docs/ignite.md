@@ -5140,20 +5140,25 @@ build, which Beryl keeps at `$HOME/targets/count-gate` (about 2.0 GB unpacked on
 pack, its path under the home directory, the path it was built at, which is
 rewritten to that path as well, its `stamps` (files whose whole content names
 the checkout that built it, rewritten to name this checkout), and optionally
-`families`: check families that use the folder. When `families` is non-empty
-(Beryl sets `["counts"]` for `count-gate`), the initial lease unpack and any
-repack leave the folder out of the extraction and record it beside the checkout
-in `.<checkout>.cloud-pack-outside.json`. It is unpacked only when one of those
-families has uncached checks to run, after checking its unpacked size plus the 4
-GB margin against free disk, so sessions whose gates never run `counts` pay no
-disk for it. Only then are the checkout's target directories swapped for the
-unpacked ones by renames. The unpack runs before `ignite start` returns, about a
-minute, because the session's daemon ends with the command that started it, and
-builds in that daemon wait for it. It changes nothing, and leaves a normal cold
-build, when no pack is found, when the checkout's recorded build is as new as
-the pack, when the pack's `rustc` differs from the checkout's, and on any
-failure. Each outcome is a line on the command's output that starts with
-`ignite: checkout`.
+`families`, the check families that use the folder. When `families` is
+non-empty, the initial lease unpack and any repack leave the folder out of the
+extraction and record it beside the checkout in
+`.<checkout>.cloud-pack-outside.json`. The daemon restores it when one of those
+families has uncached checks to run and free disk covers its unpacked size plus
+a 4 GB margin. `[pool.cloud.outside_reclaim]` also names idle caches a compiled
+product can discard under measured disk pressure. Each entry names its check
+family, home-relative target and tool lock. The daemon uses the check family's
+lock and the tool's lock to protect active consumers. When it discards a cache,
+it records the same on-demand restore information, including for packs whose
+manifest omitted the family tags.
+
+After extraction, Ignite swaps the checkout's target directories by renaming
+them. The initial unpack runs before `ignite start` returns, about a minute,
+because the session's daemon ends with the command that started it, and builds
+in that daemon wait for it. It changes nothing, and leaves a normal cold build,
+when no pack is found, when the checkout's recorded build is as new as the pack,
+when the pack's `rustc` differs from the checkout's, and on any failure. Each
+outcome is a line on the command's output that starts with `ignite: checkout`.
 
 If the client build fails, the producer logs the failure and publishes the
 engine and count gate builds. Cloud checks that need the client can build it

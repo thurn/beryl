@@ -1,6 +1,7 @@
 //! Waiting for a build slot and for free space on the volume holding the trees.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 use std::fs::{File, TryLockError};
 use std::path::Path;
 #[cfg(test)]
@@ -19,8 +20,8 @@ use super::flight::{FlightGuard, STOP_RECHECK};
 use super::growth::{Estimate, FlightKey, gb};
 use super::{BuildManager, DISK_ADMISSION_PREFIX, NOT_STARTED, Plan};
 use crate::trees::{
-    BuildSlot, CommandOwner, RoomReclaim, SharedCommandLock, Trees, ceiling_bytes, command_lock,
-    room_candidate_bytes, volume_space,
+    BuildSlot, CommandOwner, OutsideCleanup, RoomReclaim, SharedCommandLock, Trees, ceiling_bytes,
+    command_lock, room_candidate_bytes, volume_space,
 };
 
 const DISK_WAIT: &str = "disk space:";
@@ -327,7 +328,7 @@ impl BuildManager {
         let product = own.map_or("the express build", |(request, _)| request.product.as_str());
         let cold = own.is_some_and(|(request, _)| !self.outputs_present(&request.tree, product));
         let mut waiting = None;
-        let mut retries = cleanup_retries(self.room_outputs.contains_key(product));
+        let mut retries = self.cleanup_retries(product, cleanup.map(|(trees, _)| trees));
         let mut cleanup_attempt = None;
         let result = loop {
             if stopped() {
@@ -423,6 +424,19 @@ impl BuildManager {
         result
     }
 
+    fn cleanup_retries(&self, product: &str, trees: Option<&Trees>) -> u8 {
+        let configured = self.room_outputs.contains_key(product)
+            || trees.is_some_and(|trees| trees.config().outside_reclaim.get().is_some());
+        let cloud_gate = crate::steps::current().is_some_and(
+            |activity| matches!(activity.kind(), crate::steps::Kind::Verb(verb) if is_cloud_gate(verb)),
+        );
+        if configured && cloud_gate {
+            CLEANUP_RECHECKS
+        } else {
+            0
+        }
+    }
+
     fn reclaim(
         &self,
         (trees, requested): (&Trees, &[String]),
@@ -442,19 +456,13 @@ impl BuildManager {
                 .collect();
             trees.room_candidates(outputs, requested, &other_requests)
         });
-        let result = trees.reclaim_for_room(tree, deficit, &candidates, may_discard);
-        CleanupAttempt { candidates, result }
-    }
-}
-
-fn cleanup_retries(configured: bool) -> u8 {
-    let cloud_gate = crate::steps::current().is_some_and(
-        |activity| matches!(activity.kind(), crate::steps::Kind::Verb(verb) if is_cloud_gate(verb)),
-    );
-    if configured && cloud_gate {
-        CLEANUP_RECHECKS
-    } else {
-        0
+        let result = trees.reclaim_for_room(tree, deficit, &candidates, &may_discard);
+        let outside = trees.reclaim_outside_cache(tree, &may_discard);
+        CleanupAttempt {
+            candidates,
+            result,
+            outside,
+        }
     }
 }
 
@@ -469,24 +477,40 @@ fn pause_for_room(probe: &dyn DiskRoom, stopped: &dyn Fn() -> bool) {
 struct CleanupAttempt {
     candidates: BTreeSet<String>,
     result: Result<RoomReclaim>,
+    outside: std::io::Result<OutsideCleanup>,
 }
 
 impl CleanupAttempt {
     fn blocker(&self) -> Option<&str> {
         match &self.result {
             Ok(RoomReclaim::Blocked(reason)) => Some(reason),
-            _ => None,
+            _ => self
+                .outside
+                .as_ref()
+                .ok()
+                .and_then(|cleanup| cleanup.blocked),
         }
     }
 
     fn report(self, volume: &Path) -> (u64, Option<u64>, String) {
-        let (reclaimed, reason) = match self.result {
+        let (mut reclaimed, mut reason) = match self.result {
             Ok(RoomReclaim::Cleaned(bytes)) => {
                 (bytes, "safe cleanup left insufficient space".to_owned())
             }
             Ok(RoomReclaim::Blocked(reason)) => (0, reason),
             Err(error) => (0, format!("cleanup failed: {error}")),
         };
+        match self.outside {
+            Ok(cleanup) => {
+                reclaimed = reclaimed.saturating_add(cleanup.reclaimed);
+                if let Some(blocked) = cleanup.blocked {
+                    let _ = write!(reason, "; {blocked}");
+                }
+            }
+            Err(error) => {
+                let _ = write!(reason, "; outside cache cleanup failed: {error}");
+            }
+        }
         match room_candidate_bytes(volume, &self.candidates) {
             Ok(0) => (
                 reclaimed,

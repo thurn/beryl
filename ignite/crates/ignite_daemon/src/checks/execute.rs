@@ -132,23 +132,28 @@ impl Checks {
             run.skipped += u32::try_from(pending.len()).unwrap_or(u32::MAX);
             return;
         }
-        self.run_before_family(&tree.id, name);
         let mut packages: Vec<String> = pending
             .iter()
             .filter_map(|k| k.listed.package.clone())
             .collect();
         packages.sort();
         packages.dedup();
-        let products = super::products::hold_build_products(
-            &tree.path,
-            &family.needs,
-            || {
-                self.build(ctx, tree, family, &packages, &build_for(options), run)
-                    .map_err(|_| Error::Io(super::BUILD_FAILED.to_owned()))
-            },
-            Error::from,
-        );
-        let _products = match products {
+        let products = self
+            .run_before_family(&tree.id, name)
+            .map_err(Error::from)
+            .and_then(|outside| {
+                super::products::hold_build_products(
+                    &tree.path,
+                    &family.needs,
+                    || {
+                        self.build(ctx, tree, family, &packages, &build_for(options), run)
+                            .map_err(|_| Error::Io(super::BUILD_FAILED.to_owned()))
+                    },
+                    Error::from,
+                )
+                .map(|products| (outside, products))
+            });
+        let (_outside, _products) = match products {
             Ok(guard) => guard,
             Err(error) => {
                 for keyed in &pending {

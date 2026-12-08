@@ -256,7 +256,7 @@ fn lock_for_pack(checkout: &Path, tree: &TreeId) -> Result<fs::File, String> {
 /// The file beside the checkout that names the commit of the last pack unpacked into it. The
 /// tree's recorded build (`built_commit`) moves on with each build, so it cannot say which
 /// pack the target directories came from.
-fn record_file(checkout: &Path) -> PathBuf {
+pub(super) fn record_file(checkout: &Path) -> PathBuf {
     let name = checkout
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
@@ -692,6 +692,9 @@ mod repack;
 
 #[path = "seed_outside.rs"]
 mod outside;
+#[path = "seed_outside_reclaim.rs"]
+mod outside_reclaim;
+pub(crate) use outside_reclaim::{OutsideCleanup, OutsideReclaim};
 
 #[path = "seed_stream.rs"]
 mod stream;

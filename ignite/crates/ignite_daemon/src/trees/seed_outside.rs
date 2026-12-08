@@ -128,14 +128,39 @@ pub(super) fn save_deferred(
             })
             .collect(),
     };
-    let text = serde_json::to_string(&data).map_err(|e| format!("{}: {e}", path.display()))?;
-    fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))
+    write_deferred(checkout, &data).map_err(|error| format!("{}: {error}", path.display()))
+}
+
+fn write_deferred(checkout: &Path, data: &DeferredOutside) -> std::io::Result<()> {
+    let path = deferred_file(checkout);
+    let temporary = path.with_extension("tmp");
+    fs::write(&temporary, serde_json::to_vec(data)?)?;
+    fs::rename(temporary, path)
 }
 
 /// Reads the deferred `outside` entries saved beside `checkout`, if any.
 pub(super) fn load_deferred(checkout: &Path) -> Option<DeferredOutside> {
     let text = fs::read_to_string(deferred_file(checkout)).ok()?;
     serde_json::from_str(&text).ok()
+}
+
+/// Makes an evicted output eligible for the same on-demand restore as a deferred output.
+pub(super) fn defer_again(
+    checkout: &Path,
+    commit: &Commit,
+    entry: DeferredEntry,
+) -> std::io::Result<()> {
+    let mut data = load_deferred(checkout)
+        .filter(|data| data.commit == commit.as_str())
+        .unwrap_or_else(|| DeferredOutside {
+            commit: commit.as_str().to_owned(),
+            entries: Vec::new(),
+        });
+    if !data.entries.iter().any(|prior| prior.dir == entry.dir) {
+        data.entries.push(entry);
+        write_deferred(checkout, &data)?;
+    }
+    Ok(())
 }
 
 /// Removes entries whose `dir` is in `placed` from the deferred file beside `checkout`.
@@ -148,8 +173,8 @@ fn mark_placed(checkout: &Path, placed_dirs: &HashSet<String>) {
     let path = deferred_file(checkout);
     if data.entries.is_empty() {
         let _ = fs::remove_file(&path);
-    } else if let Ok(text) = serde_json::to_string(&data) {
-        let _ = fs::write(&path, text);
+    } else {
+        let _ = write_deferred(checkout, &data);
     }
 }
 
@@ -185,10 +210,19 @@ fn unpack_outside_in(
         Ok(manifest) => manifest,
         Err(reason) => return Ok(Outcome::Skipped(reason)),
     };
+    // An older pack may lack family tags for a folder the checkout explicitly deferred.
+    let deferred = load_deferred(pack.checkout);
     let wanted: Vec<&Outside> = manifest
         .outside
         .iter()
-        .filter(|entry| entry.families.iter().any(|f| f == family))
+        .filter(|entry| {
+            entry.families.iter().any(|f| f == family)
+                || deferred.as_ref().is_some_and(|data| {
+                    data.entries.iter().any(|wanted| {
+                        wanted.dir == entry.dir && wanted.families.iter().any(|f| f == family)
+                    })
+                })
+        })
         .collect();
     if wanted.is_empty() {
         return Ok(Outcome::Skipped(format!(
@@ -291,6 +325,14 @@ impl Trees {
                 "no deferred outside folder for family {family}"
             )));
         }
+        let Some(_tools) = self
+            .lock_outside_tools(family)
+            .map_err(|error| error.to_string())?
+        else {
+            return Ok(Outcome::Skipped(format!(
+                "the tool for {family} is using its outside cache"
+            )));
+        };
         let commit = Commit::new(&data.commit).map_err(|e| e.to_string())?;
         let _step = crate::steps::during(format!(
             "unpacking the cloud build pack's folder for {family}"

@@ -32,10 +32,14 @@ impl Checks {
         let _ = self.before_family.set(step);
     }
 
-    pub(super) fn run_before_family(&self, tree: &ignite_core::ids::TreeId, family: &str) {
-        if let Some(step) = self.before_family.get() {
-            step(tree, family);
-        }
+    pub(super) fn run_before_family(
+        &self,
+        tree: &ignite_core::ids::TreeId,
+        family: &str,
+    ) -> std::io::Result<Option<std::fs::File>> {
+        self.before_family
+            .get()
+            .map_or(Ok(None), |step| step(tree, family))
     }
 }
 
