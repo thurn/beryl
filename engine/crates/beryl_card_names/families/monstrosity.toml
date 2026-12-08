@@ -2,9 +2,14 @@
 # when it gains the designation. Forests let players cast both creatures and activate them.
 [present-cost]
 ratio = 1.25
+board-groups = [["Fleecemane Lion", "Arbor Colossus"]]
 swaps = [
-    [3, "Fleecemane Lion", "No More Lies"],
-    [3, "Arbor Colossus", "Reprieve"],
+    [1, "Fleecemane Lion", "No More Lies"],
+    [1, "Fleecemane Lion", "Oust"],
+    [1, "Fleecemane Lion", "Stock Up"],
+    [1, "Arbor Colossus", "Reprieve"],
+    [1, "Arbor Colossus", "Winds of Abandon"],
+    [1, "Arbor Colossus", "Teferi, Hero of Dominaria"],
     [4, "Forest", "Island"],
     [2, "Forest", "Plains"],
 ]
