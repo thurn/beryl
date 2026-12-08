@@ -791,11 +791,10 @@ damn/for-bb-destroys-its-target-alone-0
 damn/overloaded-destroys-a-creature-with-a-regeneration-shield
 damn/overloaded-destroys-each-creature-targeting-none
 damn/overloaded-takes-tokens-and-face-down-creatures-at-once
-damping-sphere/a-sphere-counts-earlier-spells-by-its-controller
-damping-sphere/a-sphere-counts-earlier-spells-by-its-controller-1
+damping-sphere/a-sphere-counts-itself-as-the-third-spell
+damping-sphere/a-sphere-counts-itself-as-the-third-spell-2
+damping-sphere/a-spheres-tax-leaves-the-spells-mana-value-unchanged
 damping-sphere/doubling-one-mana-makes-the-threshold-replacement-apply
-damping-sphere/generated-1-cast-from-hand
-damping-sphere/generated-3-cast-from-hand-with-filter-partners
 damping-sphere/two-spheres-each-count-the-casters-earlier-spell
 damping-sphere/wild-growth-adds-green-after-the-land-makes-one-colorless
 dandn/attacks-a-player-who-controls-an-island
