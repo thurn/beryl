@@ -589,6 +589,12 @@
   },
   {
     "oracle": "xmage",
+    "card": "Devourer of Destiny",
+    "scenario": "Devourer of Destiny's cast trigger happens once, not for a spell cast in response",
+    "gap": "After the scripted resolution of Devourer's cast trigger, XMage's opponent has no Wetland Sambar in exile. The same checkpoint passes in Forge and Beryl."
+  },
+  {
+    "oracle": "xmage",
     "card": "Ugin, Eye of the Storms",
     "scenario": "Ugin's −11 exiles colorless nonland cards and leaves the rest",
     "gap": "XMage fails with a missing target definition after the scripted picks of an any-number library search: Beryl ends the choice once every candidate is picked, and the exporter scripts no skip for the further card XMage asks for."
