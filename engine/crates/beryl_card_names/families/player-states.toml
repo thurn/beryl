@@ -2,6 +2,7 @@ cards = [
     "The One Ring",
     "Guide of Souls",
     "Teferi's Protection",
+    "Wrath of the Skies",
     "Clever Impersonator",
     "Lightning Bolt",
     "Night's Whisper",
@@ -16,6 +17,7 @@ cards = [
 
 # The One Ring, Guide of Souls and Teferi's Protection exercise player-level states (protection
 # from everything, energy counters and phasing out) with WU Control's own Plains and Islands.
+# Wrath of the Skies pays any amount of energy, a number its controller chooses as it resolves.
 [present-cost]
 ratio = 1.25
 swaps = [
@@ -23,4 +25,5 @@ swaps = [
     [1, "The One Ring", "Staff of the Storyteller"],
     [1, "Guide of Souls", "Reprieve"],
     [1, "Teferi's Protection", "Fractured Identity"],
+    [1, "Wrath of the Skies", "Winds of Abandon"],
 ]

@@ -249,9 +249,11 @@ it is in play. The present-cost gate measures what it costs while one is:
   (`beryl_engine::table::Capability`) the game would have if no card of the
   family, no stand-in and no token that only they make were in it
   (`GameTable::without_capabilities_of`). A stand-in, or a token only they make,
-  that has a mana or modal ability keeps its capabilities: the control can still
-  use that ability (the control state keeps the tokens already on the
-  battlefield), and the engine needs the capability that selects its path. The
+  that has a mana or modal ability or an effect that adds or pays player
+  counters keeps its capabilities. The control can still use those abilities and
+  effects, and the engine needs the capabilities to run them. For example, Wrath
+  of the Skies still asks how much energy to pay as it resolves. The control
+  state also keeps tokens already on the battlefield. The
   engine switches a path on for every game whose cards could use it, such as
   banding's attack options or the turn plan, so a control on the present table
   would pay for every path the family switches on. A stand-in counts as out
