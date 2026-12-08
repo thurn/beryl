@@ -280,7 +280,7 @@ fn revealed_search_shows_the_found_card_then_shuffles_it_onto_the_top() {
     activate(&mut game, source, 5);
     assert_eq!(game.current().prompt.purpose, Purpose::Search);
     assert!(!game.s.knows(game.them, selected));
-    game.pick_object(selected);
+    game.pick(Opt::Object(selected));
 
     let library = game.s.library(game.me);
     let &top = library.last().unwrap();
@@ -395,8 +395,9 @@ fn conditional_dig_takes_two_only_with_both_types_in_its_players_graveyard() {
             let seat = if present { game.me } else { game.them };
             game.give(seat, card, Zone::Graveyard);
         }
-        let first = game.on_top(game.me, ISLAND.name);
+        let third = game.on_top(game.me, DEVICE.name);
         let second = game.on_top(game.me, LAND.name);
+        let first = game.on_top(game.me, ISLAND.name);
         activate(&mut game, source, 6);
         let expected = if instant && sorcery { 2 } else { 1 };
         assert_eq!(game.current().prompt.most, expected);
@@ -408,7 +409,7 @@ fn conditional_dig_takes_two_only_with_both_types_in_its_players_graveyard() {
         assert!(hand.contains(first));
         assert_eq!(hand.contains(second), instant && sorcery);
         if expected == 1 {
-            assert_eq!(game.s.library(game.me)[1], second);
+            assert_eq!(game.s.library(game.me)[..2], [third, second]);
         }
     }
 }

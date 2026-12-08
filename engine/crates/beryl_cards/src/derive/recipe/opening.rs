@@ -112,21 +112,21 @@ impl Opening {
             else {
                 return None;
             };
-            let filter = match *objects {
+            let (Objects::InZoneOf {
+                zone: Zone::Graveyard,
+                players: Players::You,
+                filter,
+            }
+            | Objects::Matching(
                 Objects::InZoneOf {
                     zone: Zone::Graveyard,
                     players: Players::You,
-                    filter,
-                }
-                | Objects::Matching(
-                    Objects::InZoneOf {
-                        zone: Zone::Graveyard,
-                        players: Players::You,
-                        filter: Filter::Any,
-                    },
-                    filter,
-                ) => filter,
-                _ => return None,
+                    filter: Filter::Any,
+                },
+                filter,
+            )) = *objects
+            else {
+                return None;
             };
             let eligible = |card: &CardDef| matches(filter, card, P0, Zone::Graveyard);
             if !graveyard
