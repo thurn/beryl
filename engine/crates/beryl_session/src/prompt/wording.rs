@@ -12,8 +12,8 @@
 //!
 //! - A browser can show a heading and a line under it. A private look that takes cards into
 //!   the hand and bottoms the rest shows "Choose One" or "Choose Two" over the instruction
-//!   (SN9QFe2kM4Y 54:07.5, 27:05.0). The heading of a sorting tray names the action, as
-//!   "Surveil" does over the instructions for dragging (iRr-GeSF0lI 1:01:36.5).
+//!   (`SN9QFe2kM4Y` 54:07.5, 27:05.0). The heading of a sorting tray names the action, as
+//!   "Surveil" does over the instructions for dragging (`iRr-GeSF0lI` 1:01:36.5).
 //! - A prompt that picks is confirmed by "Submit" and the number picked, a browser that
 //!   arranges by "Done", a "may" by "Take Action" or "Decline"; what a cast asks is taken back
 //!   by "Cancel" ([`cancel_word`]).

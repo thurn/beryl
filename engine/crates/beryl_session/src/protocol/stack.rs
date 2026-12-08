@@ -139,12 +139,10 @@ pub(super) fn stack_item_cast<L: Layout>(
     });
     // Both Mobilize triggers use the keyword and count
     // (G-0349Izc0U 3:24.0 and 3:32.5).
-    let mobilize = match id {
-        Some(FaceAbility::Own(index)) => beryl_card::render::mobilize_trigger_label(face, index),
-        _ => None,
-    };
-    let text = if mobilize.is_some() {
-        mobilize
+    let text = if let Some(FaceAbility::Own(index)) = id
+        && let Some(label) = beryl_card::render::mobilize_trigger_label(face, index)
+    {
+        Some(label)
     } else if chapter.is_some() || ability.room_of().is_some() {
         // A chapter's badge has its number, so its plate drops it; a room keeps its name.
         let mut text = beryl_card::render::render_ability_of_read(def, e.face(), ability, &words);
@@ -195,7 +193,6 @@ pub(super) fn stack_item_cast<L: Layout>(
     } else {
         None
     };
-    let text = replicate.or_else(|| warp_trigger_text(e, face)).or(text);
     StackItem::Ability {
         source,
         ability: index,
@@ -208,7 +205,7 @@ pub(super) fn stack_item_cast<L: Layout>(
         crew,
         cycling: ability.is_cycling(),
         nth,
-        text,
+        text: replicate.or_else(|| warp_trigger_text(e, face)).or(text),
         controller: side(obs, e.controller()),
         manual: None,
         targets,
