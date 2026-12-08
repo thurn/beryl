@@ -298,6 +298,14 @@ fixed in the same session. Newest first.
   Growth scenario checks the mana payment and the life total against both
   oracles.
 
+- **Doubling land mana could skip a replacement or remove the choice of order.**
+  The engine checked the threshold against the original amount and folded all
+  multipliers into one product. It now reevaluates the unused effects after
+  each replacement and offers the affected player a choice when the order can
+  change production. The Damping Sphere and Mana Reflection scenarios check a
+  land that starts at one mana and both orders for a land that starts at two.
+  The payment tests also check that the solver can use the larger outcome.
+
 - **A delayed "whenever a creature enters" ability could trigger on a discarded
   creature card.** The delayed-trigger store is offered every event that has a
   kind, and the trigger matcher's arms for "enters" and "discards"

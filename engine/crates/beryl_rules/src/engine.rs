@@ -10,7 +10,7 @@ use crate::decision::{Answers, Choice, Decision, DecisionKind, Opt, Outcome, Sta
 use crate::fixed::Full;
 use crate::game::start;
 use crate::ids::Seat;
-use crate::layout::Layout;
+use crate::layout::{Layout, Queue};
 use crate::observation::Observation;
 use crate::profile::{self, Stops};
 use crate::replacement::event::{Cause, Sink, StackIx, Tagged};
@@ -27,6 +27,7 @@ use crate::{
     stack::trigger, turn,
 };
 
+mod mana_action;
 mod questions;
 
 pub use crate::decision::interchangeable;
@@ -86,6 +87,7 @@ fn replay_paused<'a, L: Layout>(
 ) -> Option<&'a State<L>> {
     match s.pending() {
         Pending::Resolving(_) => resolve::replay_to_question(s, t, x, seen).ok(),
+        Pending::ManaAction(action) => mana_action::replay(s, t, x, action, seen).ok(),
         Pending::StepActions(_) | Pending::TurnStart(_) => {
             paused_step::replay_to_question(s, t, x, seen).ok()
         }
@@ -628,6 +630,31 @@ fn take_action<L: Layout>(
 }
 
 fn perform<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    x: &mut Scratch<L>,
+    a: &mut dyn Answers<L>,
+    d: &Decision<L>,
+    c: Choice,
+) -> Result<(), Full> {
+    if t.can(crate::table::Capability::ManaReplacementOrder) {
+        if let Pending::ManaAction(action) = s.pending() {
+            let mut action = action.clone();
+            action
+                .record
+                .push(crate::layout::index::<L>(usize::from(c.0)))?;
+            return mana_action::perform(s, t, x, a, action);
+        }
+        if s.has_mana_changes() {
+            if let Some(start) = mana_action::start(s, t, d, c) {
+                return mana_action::perform(s, t, x, a, start);
+            }
+        }
+    }
+    perform_unpaused(s, t, x, a, d, c)
+}
+
+fn perform_unpaused<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     x: &mut Scratch<L>,

@@ -11,20 +11,23 @@ use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::bitboard::Bitboard;
-use crate::card::{AbilityKind, Amount, CostAction, CostPart, Keywords, ManaCost, Timing, Types};
-use crate::filter::Evaluate;
+use crate::card::{AbilityKind, CostAction, Keywords, ManaCost, Timing, Types};
+#[cfg(test)]
+use crate::card::{Amount, CostPart};
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
-use crate::state::{Payload, State};
+use crate::state::State;
 use crate::table::{Capability, GameTable, is_hand_mana};
-use beryl_card::{Added, Behavior, ManaChange, ManaSet, Tapped, Words};
 
 use super::{UNITS, controls, reference_pays, spendable};
 use crate::mana::Paying;
 
+mod changes;
 mod production;
 
-use production::{reference_could_produce, reference_exiled_colors};
+pub(super) use changes::{
+    ReferenceChanges, activation_on, changed_activation, intrinsic_activations, live_mana_changes,
+};
 
 /// The most mana abilities with a price a position may have for the brute force to try every
 /// order of them: past it, the position is skipped and counted in [`SKIPPED`].
@@ -193,30 +196,17 @@ fn activations<L: Layout>(
             || (d.types.intersects(Types::CREATURE)
                 && o.is_summoning_sick()
                 && !d.keywords.contains(Keywords::HASTE)));
-        let (extra_terms, type_produced, multiplier, replacements) = if can_tap {
+        let changes = if can_tap {
             live_mana_changes(s, t, slot)?
         } else {
-            (Vec::new(), 0, 1, Vec::new())
+            ReferenceChanges::default()
         };
         let intrinsic = if can_tap {
             s.intrinsic_mana(t, slot)
         } else {
             0
         };
-        let mut options: Vec<Activation> = (0..6)
-            .map(|k| 1u8 << k)
-            .filter(|k| intrinsic & k != 0)
-            .map(|k| {
-                let mut terms =
-                    Vec::with_capacity(1 + extra_terms.len() + usize::from(type_produced > 0));
-                terms.push((k, multiplier, false));
-                terms.extend_from_slice(&extra_terms);
-                if type_produced > 0 {
-                    terms.push((k, type_produced, false));
-                }
-                Activation::of(ManaCost::NONE, &terms)
-            })
-            .collect();
+        let mut options = intrinsic_activations(intrinsic, &changes)?;
         for (ability, a) in s.abilities(t, slot) {
             let words = s.ability_words(slot, ability);
             if a.kind() != AbilityKind::Mana
@@ -228,288 +218,13 @@ fn activations<L: Layout>(
             {
                 continue;
             }
-            options.push(activation_on(
-                s,
-                t,
-                slot,
-                a,
-                &extra_terms,
-                type_produced,
-                multiplier,
-                &replacements,
-                words,
-            )?);
+            options.push(activation_on(s, t, slot, a, &changes, words)?);
         }
         if !options.is_empty() {
             permanents.push(options);
         }
     }
     Some(permanents)
-}
-
-pub(super) type ReferenceChanges = (Vec<(u8, u8, bool)>, u8, u8, Vec<(u8, ManaSet)>);
-
-/// Reads fixed additions, same-type additions, multipliers, and replacements independently
-/// of the engine's solver. Counts beyond the reference's byte representation are skipped.
-#[allow(
-    clippy::disallowed_methods,
-    reason = "reads the source card's printed face to look up the ChangeMana instruction data"
-)]
-pub(super) fn live_mana_changes<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    slot: L::Slot,
-) -> Option<ReferenceChanges> {
-    let mut terms = Vec::new();
-    let mut type_produced = 0u8;
-    let mut multiplier = 1u8;
-    let mut replacements = Vec::new();
-    let is_land = s.derived(slot).types.intersects(Types::LAND);
-    let tapped_controller = s.controller(slot);
-    let mut record = |added: Added| {
-        match added {
-            Added::Of(mana) => terms.push((mana.colors, mana.amount, false)),
-            Added::TypeProduced => type_produced = type_produced.checked_add(1)?,
-        }
-        Some(())
-    };
-    for entry in s.effects() {
-        let Payload::Mana(effect) = entry.payload else {
-            continue;
-        };
-        let face = t.def(entry.source).face(effect.face);
-        let ability = &face.abilities[effect.ability.index()];
-        let Behavior::Data(root) = ability.body() else {
-            continue;
-        };
-        let Some(change) = root.mana_change_at(effect.part) else {
-            continue;
-        };
-        let words = Words::of_changes(effect.colors, effect.lands);
-        match *change {
-            ManaChange::Adds {
-                tapped: Tapped::A(filter),
-                added,
-            } if filter.matches(s, t, slot, effect.controller, &words) => record(added)?,
-            ManaChange::Adds {
-                tapped: Tapped::Your(filter),
-                added,
-            } if tapped_controller == effect.controller
-                && filter.matches(s, t, slot, effect.controller, &words) =>
-            {
-                record(added)?;
-            }
-            ManaChange::Multiplies { tapped, by }
-                if tapped_controller == effect.controller
-                    && tapped.matches(s, t, slot, effect.controller, &words) =>
-            {
-                multiplier = multiplier.checked_mul(by)?;
-            }
-            ManaChange::ReplaceIfAtLeast {
-                tapped,
-                min_amount,
-                replacement,
-            } if is_land && tapped.matches(s, t, slot, effect.controller, &words) => {
-                replacements.push((min_amount, replacement));
-            }
-            ManaChange::Adds { .. }
-            | ManaChange::Multiplies { .. }
-            | ManaChange::ReplaceIfAtLeast { .. } => {}
-        }
-    }
-    for &source_slot in s.battlefield() {
-        let source_controller = s.controller(source_slot);
-        for (_, a) in s.abilities(t, source_slot) {
-            let Some(change) = a.changes_mana() else {
-                continue;
-            };
-            match *change {
-                ManaChange::Adds { tapped, added } => {
-                    let matches = match tapped {
-                        Tapped::A(filter) => {
-                            let words = s.words_of(source_slot);
-                            filter.matches(s, t, slot, source_controller, &words)
-                        }
-                        Tapped::Your(filter) => {
-                            tapped_controller == source_controller && {
-                                let words = s.words_of(source_slot);
-                                filter.matches(s, t, slot, source_controller, &words)
-                            }
-                        }
-                        Tapped::AttachedTo => s.object(source_slot).attached_to() == Some(slot),
-                    };
-                    if matches {
-                        record(added)?;
-                    }
-                }
-                ManaChange::ReplaceIfAtLeast {
-                    tapped,
-                    min_amount,
-                    replacement,
-                } => {
-                    let words = s.words_of(source_slot);
-                    if is_land && tapped.matches(s, t, slot, source_controller, &words) {
-                        replacements.push((min_amount, replacement));
-                    }
-                }
-                ManaChange::Multiplies { tapped, by } => {
-                    let words = s.words_of(source_slot);
-                    if tapped_controller == source_controller
-                        && tapped.matches(s, t, slot, source_controller, &words)
-                    {
-                        multiplier = multiplier.checked_mul(by)?;
-                    }
-                }
-            }
-        }
-    }
-    Some((terms, type_produced, multiplier, replacements))
-}
-
-/// Reads an activation with only a tap or self-sacrifice cost.
-#[allow(clippy::too_many_lines, clippy::too_many_arguments)]
-pub(super) fn activation_on<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    slot: L::Slot,
-    a: &crate::card::Ability,
-    extra_terms: &[(u8, u8, bool)],
-    type_produced: u8,
-    multiplier: u8,
-    replacements: &[(u8, ManaSet)],
-    words: Words,
-) -> Option<Activation> {
-    let tapped = a.cost().does(CostAction::Tap);
-    let payable = (tapped || a.cost().mana.is_zero())
-        && !a.cost().parts().is_empty()
-        && a.cost().parts().iter().all(|part| {
-            matches!(
-                part,
-                CostPart::This(CostAction::Tap | CostAction::Sacrifice)
-            )
-        });
-    if !payable {
-        return None;
-    }
-    let (extra_terms, type_produced, multiplier) = if tapped {
-        (extra_terms, type_produced, multiplier)
-    } else {
-        (&[][..], 0, 1)
-    };
-    let mut own_terms = Vec::new();
-    let mut base_amount = 0u64;
-    for term in a.product() {
-        let n = if let Amount::Fixed(n) = term.amount {
-            n
-        } else {
-            crate::interpret::amount_through(s, t, slot, term.amount, Some(words)).ok()?
-        };
-        if n == 0 {
-            continue;
-        }
-        let kinds = match term.kinds {
-            beryl_card::Kinds::Fixed(bits) => bits,
-            beryl_card::Kinds::CouldProduce(filter) => {
-                reference_could_produce(s, t, s.controller(slot), filter, &words)
-            }
-            beryl_card::Kinds::ColorsOfExiledWithThis => reference_exiled_colors(s, t, slot),
-        };
-        if kinds == 0 {
-            continue;
-        }
-        base_amount += u64::from(n);
-        if multiplier > 1 && !term.uniform && !kinds.is_power_of_two() && n > 1 {
-            for _ in 0..n {
-                own_terms.push((kinds, multiplier, true));
-            }
-        } else {
-            let scaled = n.checked_mul(multiplier)?;
-            let uniform = term.uniform || (multiplier > 1 && !kinds.is_power_of_two());
-            own_terms.push((kinds, scaled, uniform));
-        }
-    }
-    if tapped
-        && let Some((_, mana)) = replacements
-            .iter()
-            .find(|(min, _)| base_amount >= u64::from(*min))
-    {
-        own_terms.clear();
-        own_terms.push((mana.colors, mana.amount, false));
-    }
-    let mut price = a.cost().mana;
-    if super::reference_spends_as_any_color(s, t, s.controller(slot), slot) {
-        price = price.as_any_color();
-    }
-    // A mana ability that produces nothing triggers no additions (see CR 106.12a).
-    if own_terms.is_empty() {
-        return Some(Activation::of(price, &[]));
-    }
-    let restricted = a.spend().is_some();
-    if type_produced == 0 {
-        return Some(Activation::of_split(
-            price,
-            &own_terms,
-            extra_terms,
-            restricted,
-        ));
-    }
-    // Expand the product to concrete colors before adding triggered mana.
-    let mut makes: Vec<Vec<u8>> = vec![Vec::new()];
-    for &(kinds, amount, uniform) in &own_terms {
-        let single_kinds: Vec<u8> = (0..6)
-            .map(|k| 1u8 << k)
-            .filter(|k| kinds & k != 0)
-            .collect();
-        if uniform || amount == 1 || single_kinds.len() == 1 {
-            makes = makes
-                .iter()
-                .flat_map(|made| {
-                    single_kinds.iter().map(move |&kind| {
-                        let mut more = made.clone();
-                        more.extend(std::iter::repeat_n(kind, usize::from(amount)));
-                        more
-                    })
-                })
-                .collect();
-        } else {
-            for _ in 0..amount {
-                makes = makes
-                    .iter()
-                    .flat_map(|made| {
-                        single_kinds.iter().map(move |&kind| {
-                            let mut more = made.clone();
-                            more.push(kind);
-                            more
-                        })
-                    })
-                    .collect();
-            }
-        }
-    }
-    let mut result_makes = Vec::with_capacity(makes.len());
-    for made in makes {
-        let produced_mask = made.iter().copied().fold(0u8, |acc, k| acc | k);
-        let (mut unres, res) = if restricted {
-            (Vec::new(), made)
-        } else {
-            (made, Vec::new())
-        };
-        for &(kinds, amount, _) in extra_terms {
-            unres.extend(std::iter::repeat_n(kinds, usize::from(amount)));
-        }
-        unres.extend(std::iter::repeat_n(
-            produced_mask,
-            usize::from(type_produced),
-        ));
-        let pair = (unres, res);
-        if !result_makes.contains(&pair) {
-            result_makes.push(pair);
-        }
-    }
-    Some(Activation {
-        price,
-        makes: result_makes,
-    })
 }
 
 #[cfg(test)]

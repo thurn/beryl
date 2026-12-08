@@ -237,8 +237,11 @@ impl Capability {
                 found |= Capability::LoyaltyActivated.bit();
             }
             found |= mana_capabilities(a);
-            if a.kind() == AbilityKind::ManaChange {
+            if let Some(change) = a.changes_mana() {
                 found |= Capability::ManaChanges.bit();
+                if matches!(change, beryl_card::ManaChange::ReplaceIfAtLeast { .. }) {
+                    found |= Capability::ManaReplacementOrder.bit();
+                }
             }
             if a.kind() == AbilityKind::Activated
                 && (a.zones().contains(Zone::Graveyard) || a.zones().contains(Zone::Exile))

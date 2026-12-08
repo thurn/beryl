@@ -70,7 +70,7 @@ pub(crate) struct Extra<L: Layout = Small> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) struct Step<M> {
     pub(super) extra: u8,
-    pub(super) activation: u8,
+    pub(super) activation: usize,
     pub(super) price_spend: [u32; KINDS],
     /// Unrestricted mana added to the pool by this activation.
     pub(super) made: [M; KINDS],
@@ -95,8 +95,7 @@ impl<M> Sequence<M> {
     #[inline(never)]
     pub(super) fn sacrificed<L: Layout>(&self, extras: &[Extra<L>]) -> u16 {
         self.steps.iter().fold(0, |count, step| {
-            let activation =
-                &extras[usize::from(step.extra)].activations[usize::from(step.activation)];
+            let activation = &extras[usize::from(step.extra)].activations[step.activation];
             count + u16::from(activation.consumed)
         })
     }
@@ -111,7 +110,7 @@ pub(super) fn has_rider<L: Layout>(extras: &[Extra<L>]) -> bool {
 pub(super) fn rides<L: Layout>(extras: &[Extra<L>], sequence: Option<&Sequence<L::Mana>>) -> bool {
     sequence.is_some_and(|seq| {
         seq.steps.iter().any(|st| {
-            extras[usize::from(st.extra)].activations[usize::from(st.activation)].rider
+            extras[usize::from(st.extra)].activations[st.activation].rider
                 && st
                     .restricted_made
                     .iter()

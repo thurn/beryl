@@ -11,38 +11,7 @@ use crate::decision::Decision;
 use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
 use crate::layout::{Layout, Number, Queue, Small};
-use crate::object::ObjectRef;
 use crate::state::State;
-
-/// The mana still to add from an ability activated at priority.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct ManaProduction<L: Layout = Small> {
-    /// Text changes of the ability while its source was still in play.
-    pub words: beryl_card::Words,
-    /// The colors linked to the source before paying any sacrifice cost.
-    pub exiled_colors: u8,
-    pub terms: &'static [beryl_card::Term],
-    pub multiplier: L::Mana,
-    pub fixed: [L::Mana; 6],
-    pub type_produced: L::Mana,
-    pub produced: u8,
-}
-
-/// A choice among the mana kinds an activated or triggered mana ability can add.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct ManaType<L: Layout> {
-    /// The original source, which may have been sacrificed to activate the ability.
-    pub source: ObjectRef<L>,
-    pub player: Seat,
-    /// The offered kinds, a bit per mana color index.
-    pub kinds: u8,
-    /// The number of choices left for this term or for triggered additions.
-    pub remaining: L::Mana,
-    /// The units of the chosen kind added by each answer.
-    pub per_choice: L::Mana,
-    /// The rest of the activated ability, when this choice contributes to its product.
-    pub production: Option<ManaProduction<L>>,
-}
 
 /// The step a spell's casting or an ability's activation has reached
 /// (see CR 601.2 and see CR 602.2). The spell or ability is already on top of the stack.
@@ -417,6 +386,9 @@ pub struct DamageDivision<L: Layout = Small> {
 
 impl Copy for DamageDivision<Small> {}
 
+mod mana_action;
+pub use mana_action::{ManaAction, ManaActionStart, ManaProduction, ManaType};
+
 /// The open question when it belongs to a machine step rather than to priority. Flat, like
 /// the rest of the state. Its slots are bare, as [`crate::decision::Opt`]'s are: they are
 /// written as the question is asked and read as it is answered, in the same state.
@@ -557,6 +529,8 @@ pub enum Pending<L: Layout = Small> {
         pay_life: bool,
         picked: Option<Bitboard<L::Slot>>,
     },
+    /// An explicit mana activation paused at a replacement choice.
+    ManaAction(ManaAction<L>),
 }
 
 // The original derived hash wrote each variant's tag as an isize. The enum now has a
@@ -622,6 +596,7 @@ impl<L: Layout> std::hash::Hash for Pending<L> {
                 ability,
                 paid,
             } => (25_isize, slot, ability, paid).hash(state),
+            Self::ManaAction(action) => (27_isize, action).hash(state),
             Self::EnterPaying {
                 slot,
                 pay_life,
@@ -654,6 +629,7 @@ impl<L: Layout> Pending<L> {
             | Pending::OrderEntered { .. }
             | Pending::EnterChoosing { .. }
             | Pending::EnterPaying { .. }
+            | Pending::ManaAction(_)
             | Pending::ManaColor { .. }
             | Pending::Outlet { .. }
             | Pending::ManaType(_)

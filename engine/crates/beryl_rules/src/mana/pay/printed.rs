@@ -3,9 +3,13 @@
 //! Implements: none. Reads characteristics and checks activation conditions.
 
 use crate::card::{Ability, FaceAbility, FaceIx, ManaColor, ObjectAbility};
+use crate::fixed::Full;
+use crate::ids::Seat;
 use crate::layout::Layout;
+use crate::replacement::event::Sink;
 use crate::state::{State, TriggeredAbility};
 use crate::table::{GameTable, is_instant_mana, is_sacrificed, is_simple};
+use beryl_kernel::Number as _;
 
 use super::super::{changes, sources::allowed};
 
@@ -86,4 +90,71 @@ pub(super) fn makes_now<L: Layout>(
     makes_color
         && ((a.only_if_you_control().is_none() && a.condition().is_none())
             || allowed(s, t, slot, a, s.controller(slot), words))
+}
+
+/// Resolves the product of an ability whose original kind was already chosen.
+#[cold]
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+pub(in crate::mana) fn resolve_changed<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    activation: impl FnOnce() -> crate::state::PendingTrigger<L>,
+    ability: &'static Ability,
+    color: ManaColor,
+    words: Option<crate::card::Words>,
+    changes: &changes::MatchingChanges<L::Slot>,
+    product: changes::Product,
+) -> Result<(), Full> {
+    let activation = activation();
+    let (source, player) = (activation.of.source, activation.of.controller.seat());
+    let color = if let Some(mana) = product.mana {
+        let color = ManaColor::ALL[super::super::solver::lowest_kind(mana.colors)];
+        let amount = u64::from(mana.amount)
+            .checked_mul(product.multiplier)
+            .ok_or(Full::here())?;
+        let amount = L::Mana::try_from_u64(amount).ok_or(Full::here())?;
+        crate::coverage::hit(ability);
+        let added = s.add_mana(player, source, color, amount)?;
+        sink.note_from(source, added);
+        crate::interpret::after_mana(s, t, sink, activation, ability, words)?;
+        color
+    } else {
+        if product.multiplier > 1 {
+            crate::interpret::mana_ability_multiplied(
+                s,
+                t,
+                sink,
+                || activation,
+                ability,
+                color,
+                product.multiplier,
+                words,
+            )?;
+        } else {
+            crate::interpret::mana_ability(s, t, sink, || activation, ability, color, words)?;
+        }
+        color
+    };
+    changes::add_extra(
+        s,
+        sink,
+        source.expect("a mana source"),
+        player,
+        changes.add_for_single_color(color)?,
+    )
+}
+
+/// Chooses among the replacements of a tap ability whose original kinds and amount are fixed
+/// by the activation. An ability with dynamic kinds on this path produces exactly one mana.
+pub(in crate::mana) fn choose_product<L: Layout>(
+    s: &State<L>,
+    sink: &mut Sink<L>,
+    player: Seat,
+    ability: &Ability,
+    changes: &changes::MatchingChanges<L::Slot>,
+) -> Result<changes::Product, Full> {
+    let amount = u64::from(ability.produces().amount.max(1));
+    changes.choose(s, sink, player, amount)
 }

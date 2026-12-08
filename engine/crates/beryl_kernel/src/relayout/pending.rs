@@ -4,7 +4,7 @@
 
 use crate::layout::{Layout, Queue};
 use crate::pending::LethalAssignment;
-use crate::state::{CastStep, Casting, PayingObjects, Pending};
+use crate::state::{CastStep, Casting, ManaAction, ManaActionStart, PayingObjects, Pending};
 
 use super::{Relayout, bits, number, queue, slot};
 
@@ -162,6 +162,17 @@ impl<L: Layout> Relayout for Pending<L> {
                 phyrexian_life: c.phyrexian_life,
                 replicates: c.replicates,
                 activation_reduction: number(c.activation_reduction),
+            }),
+            Pending::ManaAction(action) => Pending::ManaAction(ManaAction {
+                start: if let ManaActionStart::Priority(player, option) = action.start {
+                    ManaActionStart::Priority(player, option.relayout())
+                } else {
+                    ManaActionStart::of(&action.start.pending().relayout()).expect("a mana action")
+                },
+                choice: action.choice,
+                record: queue(action.record.as_slice(), |&i| {
+                    crate::layout::index::<M>(i.into())
+                }),
             }),
             Pending::Resolving(r) => Pending::Resolving(r.relayout()),
             Pending::StepActions(r) => Pending::StepActions(r.relayout()),

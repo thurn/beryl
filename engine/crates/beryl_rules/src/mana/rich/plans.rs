@@ -162,7 +162,7 @@ fn run_search<L: Layout>(
             act.each_made_split(&mut |made, restricted_made| {
                 options.push(Priced {
                     extra: u8::try_from(ei).expect("fits u8"),
-                    activation: u8::try_from(ai).expect("fits u8"),
+                    activation: usize::try_from(ai).expect("fits u8"),
                     price: act.price,
                     made,
                     restricted_made,
@@ -191,7 +191,7 @@ fn run_search<L: Layout>(
 #[derive(Clone, Copy)]
 struct Priced<M> {
     extra: u8,
-    activation: u8,
+    activation: usize,
     price: ManaCost,
     made: [M; KINDS],
     restricted_made: [M; KINDS],

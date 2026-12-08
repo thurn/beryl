@@ -393,9 +393,11 @@ pub enum Capability {
     DesignatedAbilities,
     /// Any card reads how many spells were cast this turn or whether a spell was cast.
     TracksSpellCasts,
+    /// A mana production event may need its controller to choose a replacement effect.
+    ManaReplacementOrder,
 }
 
-const _: () = assert!((Capability::TracksSpellCasts as u32) < Capabilities::BITS);
+const _: () = assert!((Capability::ManaReplacementOrder as u32) < Capabilities::BITS);
 
 
 impl super::GameTable {

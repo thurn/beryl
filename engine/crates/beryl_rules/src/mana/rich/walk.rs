@@ -24,7 +24,7 @@ type FreeOutcome<M> = ([M; KINDS], [M; KINDS], bool);
 
 pub(super) struct Free<M> {
     /// The extra's index in [`Sources::extras`] and the activation for each of `outcomes`.
-    members: Vec<(u8, Vec<u8>)>,
+    members: Vec<(u8, Vec<usize>)>,
     outcomes: Vec<FreeOutcome<M>>,
     /// The most mana one activation makes.
     most: u64,
@@ -34,14 +34,14 @@ pub(super) struct Free<M> {
 impl<M: UnsignedNumber> Free<M> {
     pub(super) fn of<L: Layout<Mana = M>>(sources: &Sources<L>) -> Result<Vec<Self>, Full> {
         let mut free: Vec<Self> = Vec::new();
-        let mut made_by: Vec<(FreeOutcome<M>, u8)> = Vec::new();
+        let mut made_by: Vec<(FreeOutcome<M>, usize)> = Vec::new();
         for (ei, extra) in sources.extras.iter().enumerate() {
             if !is_free(sources, ei) {
                 continue;
             }
             made_by.clear();
             extra.each_outcome(|outcome| {
-                let act = &extra.activations[usize::from(outcome.activation)];
+                let act = &extra.activations[outcome.activation];
                 let key = (outcome.unrestricted, outcome.restricted, act.rider);
                 if !made_by.iter().any(|&(m, _)| m == key) {
                     made_by.push((key, outcome.activation));
@@ -49,7 +49,7 @@ impl<M: UnsignedNumber> Free<M> {
             })?;
             made_by.sort_unstable();
             let consumed = extra.activations.iter().any(|a| a.consumed);
-            let acts: Vec<u8> = made_by.iter().map(|&(_, a)| a).collect();
+            let acts: Vec<usize> = made_by.iter().map(|&(_, a)| a).collect();
             let member = (u8::try_from(ei).expect("fits u8"), acts);
             let outcomes = made_by.iter().map(|&(made, _)| made);
             if let Some(group) = free

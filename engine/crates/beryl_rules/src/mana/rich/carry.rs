@@ -5,13 +5,13 @@
 
 use beryl_kernel::{Number, UnsignedNumber};
 
-use crate::card::{AbilityIx, INTRINSIC_MANA, ManaColor, ObjectAbility};
+use crate::card::{AbilityIx, ManaColor, ObjectAbility};
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
 use crate::replacement::event::{self, Sink};
 use crate::state::{AbilityRef, PendingTrigger, State, TriggeredAbility};
-use crate::table::{Capability, GameTable};
+use crate::table::GameTable;
 
 use super::super::pay::{activate_consuming, activate_restricted, human_taps, tapped_source};
 use super::super::remembered::{self, Paying};
@@ -81,8 +81,7 @@ pub(in crate::mana) fn pay<L: Layout>(
     // activated before any source is sacrificed: the plain sources' sacrifices below, or a
     // later step's. One with no price needs no mana made before it.
     let early = |step: &Step<L::Mana>| {
-        let act =
-            &sources.extras[usize::from(step.extra)].activations[usize::from(step.activation)];
+        let act = &sources.extras[usize::from(step.extra)].activations[step.activation];
         act.conditional && act.price.is_zero()
     };
     for step in seq.steps.iter().filter(|step| early(step)) {
@@ -145,7 +144,7 @@ impl<L: Layout> Steps<'_, L> {
         let ei = usize::from(step.extra);
         let slot = self.slots[ei][self.used[ei]];
         self.used[ei] += 1;
-        let act = &self.sources.extras[ei].activations[usize::from(step.activation)];
+        let act = &self.sources.extras[ei].activations[step.activation];
         // The plan read the condition before the payment began; nothing it did since may have
         // broken it (see CR 602.5).
         debug_assert!(
@@ -210,13 +209,6 @@ pub(in crate::mana) fn activate_extra_step<L: Layout>(
     }
     let slot = crate::zones::tokens::stack::split_one(s, slot)?;
     let permanent = tapped_source(s, slot);
-    let has_changes =
-        act.ability.is_none() && t.can(Capability::ManaChanges) && s.has_mana_changes();
-    let changes = if has_changes {
-        super::super::changes::matching(s, t, slot)?
-    } else {
-        super::super::changes::MatchingChanges::default()
-    };
     let ability = act.ability.map(|id| {
         s.abilities(t, slot)
             .find(|&(candidate, _)| candidate == id)
@@ -256,94 +248,42 @@ pub(in crate::mana) fn activate_extra_step<L: Layout>(
         )?;
     }
     let source: crate::state::ObjectRef<L> = permanent.into();
-    match ability {
-        None => activate_intrinsic(
+    if let Some(ability) = ability {
+        crate::coverage::hit(ability);
+        if act.restricted {
+            for (k, &n) in restricted_made.iter().enumerate() {
+                for _ in 0..n.to_u64() {
+                    remembered::add(s, t, sink, permanent, ability, ManaColor::ALL[k])?;
+                }
+            }
+        }
+    }
+    if ability.is_none() {
+        // Keep the intrinsic ability's production before its triggered additions.
+        let term = act.terms()[0];
+        let color = ManaColor::ALL[term.kinds.trailing_zeros() as usize];
+        let added = s.add_mana(player, Some(source), color, term.amount)?;
+        sink.note_from(Some(source), added);
+        let mut extra = made;
+        extra[color.index()] -= term.amount;
+        super::super::changes::add_extra(
             s,
-            t,
             sink,
             source,
             player,
-            card,
-            face,
-            act,
-            &changes,
-            has_changes,
-        ),
-        Some(ability) => {
-            crate::coverage::hit(ability);
-            if act.restricted {
-                for (k, &n) in restricted_made.iter().enumerate() {
-                    for _ in 0..n.to_u64() {
-                        remembered::add(s, t, sink, permanent, ability, ManaColor::ALL[k])?;
-                    }
-                }
-            }
-            for (k, &n) in made.iter().enumerate() {
-                if !n.is_zero() {
-                    let added = s.add_mana(player, Some(source), ManaColor::ALL[k], n)?;
-                    sink.note_from(Some(source), added);
-                }
-            }
-            if let Some((trigger, ability, words)) = follow_up {
-                crate::interpret::after_mana(s, t, sink, trigger, ability, Some(words))
-            } else {
-                crate::continuous::layers::refresh(s, t, sink)
-            }
-        }
-    }
-}
-
-/// Carries out the intrinsic tap ability and the triggered mana it produces.
-#[allow(clippy::too_many_arguments)]
-fn activate_intrinsic<L: Layout>(
-    s: &mut State<L>,
-    t: &GameTable,
-    sink: &mut Sink<L>,
-    source: crate::state::ObjectRef<L>,
-    player: Seat,
-    card: L::Card,
-    face: crate::card::FaceIx,
-    act: &RichActivation<L::Mana>,
-    changes: &super::super::changes::MatchingChanges,
-    has_changes: bool,
-) -> Result<(), Full> {
-    let color_ix = act.terms()[0].kinds.trailing_zeros() as usize;
-    let color = ManaColor::ALL[color_ix];
-    let intrinsic = &INTRINSIC_MANA[color_ix];
-    let activation = || PendingTrigger {
-        of: AbilityRef {
-            source: Some(source),
-            controller: player.into(),
-            ability: TriggeredAbility::own(AbilityIx::new(u8::MAX)),
-            card,
-            face,
-        },
-        ..PendingTrigger::default()
-    };
-    if changes.multiplier > 1 {
-        crate::interpret::mana_ability_multiplied(
-            s,
-            t,
-            sink,
-            activation,
-            intrinsic,
-            color,
-            changes.multiplier,
-            None,
+            extra.map(UnsignedNumber::to_u64),
         )?;
     } else {
-        crate::interpret::mana_ability(s, t, sink, activation, intrinsic, color, None)?;
-    }
-    if has_changes {
-        if let Ok(extra) = changes.add_for_single_color(color) {
-            super::super::changes::add_extra(s, sink, source, player, extra)?;
-        } else {
-            // The fixed and type-produced additions can total more than one event holds.
-            super::super::changes::add_extra(s, sink, source, player, changes.fixed)?;
-            let extra = L::Mana::try_from_u64(changes.type_produced).ok_or(Full::here())?;
-            let added = s.add_mana(player, Some(source), color, extra)?;
-            sink.note_from(Some(source), added);
+        for (k, &n) in made.iter().enumerate() {
+            if !n.is_zero() {
+                let added = s.add_mana(player, Some(source), ManaColor::ALL[k], n)?;
+                sink.note_from(Some(source), added);
+            }
         }
     }
-    Ok(())
+    if let Some((trigger, ability, words)) = follow_up {
+        crate::interpret::after_mana(s, t, sink, trigger, ability, Some(words))
+    } else {
+        crate::continuous::layers::refresh(s, t, sink)
+    }
 }

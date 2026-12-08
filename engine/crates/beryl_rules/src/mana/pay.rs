@@ -23,7 +23,7 @@ use super::solver::{Plan, PlanRef, lowest_kind, spent_by_class};
 use super::sources::{Class, Sources};
 use super::units::fixed_units;
 
-mod printed;
+pub(super) mod printed;
 use printed::{granted_mana, lent_mana, makes_now, merged_mana};
 
 /// Pays `cost` by `plan`: activates the mana abilities of its sources and spends their mana.
@@ -630,15 +630,23 @@ fn activate_as<L: Layout, const RESTRICTED: bool>(
     {
         // Its only cost is {T} (see CR 602.2b, see CR 601.2h).
         let has_changes = t.can(Capability::ManaChanges) && s.has_mana_changes();
-        let (multiplier, extra) = if has_changes {
-            let changes = super::changes::matching(s, t, slot)?;
-            (changes.multiplier, changes.add_for_single_color(color)?)
-        } else {
-            (1, [0; KINDS])
-        };
         let controller = s.controller(slot);
+        let (color, amount, extra) = if has_changes {
+            let changes = super::changes::matching(s, t, slot)?;
+            let product = printed::choose_product(s, sink, controller, ability, &changes)?;
+            let (color, base) = product.mana.map_or((color, 1), |mana| {
+                (
+                    ManaColor::ALL[lowest_kind(mana.colors)],
+                    u64::from(mana.amount),
+                )
+            });
+            let amount = base.checked_mul(product.multiplier).ok_or(Full::here())?;
+            (color, amount, changes.add_for_single_color(color)?)
+        } else {
+            (color, 1, [0; KINDS])
+        };
         event::set_tapped(s, t, sink, permanent, true)?;
-        for _ in 0..multiplier {
+        for _ in 0..amount {
             remembered::add(s, t, sink, permanent, ability, color)?;
         }
         if has_changes {
@@ -678,17 +686,12 @@ fn activate_as<L: Layout, const RESTRICTED: bool>(
         .map(|ability| s.ability_words(slot, ability));
     let tapped = ability.cost().does(CostAction::Tap);
     let has_changes = tapped && t.can(Capability::ManaChanges) && s.has_mana_changes();
-    let (multiplier, extra, replacement) = if has_changes {
+    let changed = if has_changes {
         let changes = super::changes::matching(s, t, slot)?;
-        let replacement = changes.replacement(u64::from(ability.produces().amount));
-        let produced = replacement.map_or(color, |mana| ManaColor::ALL[lowest_kind(mana.colors)]);
-        (
-            changes.multiplier,
-            changes.add_for_single_color(produced)?,
-            replacement,
-        )
+        let product = printed::choose_product(s, sink, controller, ability, &changes)?;
+        Some((changes, product))
     } else {
-        (1, [0; KINDS], None)
+        None
     };
     if tapped {
         event::set_tapped(s, t, sink, permanent, true)?;
@@ -714,25 +717,11 @@ fn activate_as<L: Layout, const RESTRICTED: bool>(
         },
         ..PendingTrigger::default()
     };
-    if let Some(mana) = replacement {
-        crate::coverage::hit(ability);
-        let added = s.add_mana(
-            controller,
-            Some(source),
-            ManaColor::ALL[lowest_kind(mana.colors)],
-            L::Mana::from(mana.amount),
-        )?;
-        sink.note_from(Some(source), added);
-        crate::interpret::after_mana(s, t, sink, activation(), ability, words)?;
-    } else if multiplier > 1 {
-        crate::interpret::mana_ability_multiplied(
-            s, t, sink, activation, ability, color, multiplier, words,
-        )?;
+    if let Some((changes, product)) = changed {
+        printed::resolve_changed(
+            s, t, sink, activation, ability, color, words, &changes, product,
+        )
     } else {
-        crate::interpret::mana_ability(s, t, sink, activation, ability, color, words)?;
+        crate::interpret::mana_ability(s, t, sink, activation, ability, color, words)
     }
-    if has_changes {
-        super::changes::add_extra(s, sink, permanent, controller, extra)?;
-    }
-    Ok(())
 }

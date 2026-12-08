@@ -393,7 +393,23 @@ impl<L: Layout> State<L> {
     }
 
     fn pending_fits<M: Layout>(&self) -> Result<(), Misfit> {
-        match &self.pending {
+        Self::fits_pending::<M>(&self.pending)
+    }
+
+    fn fits_pending<M: Layout>(pending: &Pending<L>) -> Result<(), Misfit> {
+        match pending {
+            Pending::ManaAction(action) => {
+                Self::fits_pending::<M>(&action.start.pending())?;
+                room(
+                    "a mana action's answers",
+                    action.record.len(),
+                    capacity(|r: &Resolving<M>| &r.record),
+                )?;
+                for &i in action.record.iter() {
+                    named::<L, M>(i)?;
+                }
+                Ok(())
+            }
             Pending::Resolving(paused)
             | Pending::StepActions(paused)
             | Pending::TurnStart(paused) => Self::fits_paused::<M>(paused),

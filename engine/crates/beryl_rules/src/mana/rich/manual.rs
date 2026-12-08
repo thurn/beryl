@@ -70,14 +70,17 @@ pub(in crate::mana) fn manual_extra_options<L: Layout, N: beryl_kernel::Unsigned
             if !ok {
                 continue;
             }
-            if let Some(ability) = act.ability {
-                out.push(Opt::Activate { slot, ability })?;
+            let option = if let Some(ability) = act.ability {
+                Opt::Activate { slot, ability }
             } else {
-                let kind = act.terms()[0].kinds.trailing_zeros() as usize;
-                out.push(Opt::Mana {
+                let kind = act.intrinsic.trailing_zeros() as usize;
+                Opt::Mana {
                     slot,
                     color: ManaColor::ALL[kind],
-                })?;
+                }
+            };
+            if !out.as_slice().contains(&option) {
+                out.push(option)?;
             }
         }
     }
@@ -130,21 +133,72 @@ pub(in crate::mana) fn manual_pay_extra<L: Layout, N: beryl_kernel::UnsignedNumb
 ) -> Result<(ManaCost<N>, Option<ManaColor>), Full> {
     let sources = Sources::of(s, t, player, exclude, paying)?;
     let pool = s.player(player).mana().amounts();
-    let (ei, act) = sources
+    let (ei, extra) = sources
         .extras
         .iter()
         .enumerate()
-        .find_map(|(ei, e)| {
-            e.members.contains(slot).then(|| {
-                e.activations
-                    .iter()
-                    .find(|a| a.ability == Some(ability))
-                    .map(|a| (ei, *a))
-            })?
-        })
-        .expect("an offered extra mana ability");
+        .find(|(_, extra)| extra.members.contains(slot))
+        .expect("an offered extra mana source");
+    let mut activations = extra
+        .activations
+        .iter()
+        .filter(|a| a.ability == Some(ability));
+    let first = activations.next().expect("an offered extra mana ability");
     let mut extra_used = [0u8; CLASSES];
     extra_used[ei] = 1;
+    let payment = |act: &super::RichActivation<L::Mana>| {
+        payment_after_activation(act, pool, &sources, &extra_used, remaining)
+    };
+    let (act, (price_spend, made, restricted_made)) = if let Some((base, _)) = first.replacement {
+        let mut choices = Vec::new();
+        let mut allowed = Vec::new();
+        for act in std::iter::once(first).chain(activations) {
+            let (_, product) = act
+                .replacement
+                .expect("the ability uses the same replacements");
+            let (payable, plan) = payment(act)?;
+            if payable {
+                allowed.push(product);
+            }
+            choices.push((act, product, plan));
+        }
+        let changes = super::super::changes::matching(s, t, slot)?;
+        let product = changes.choose_from(s, sink, player, base, &allowed)?;
+        let (act, _, plan) = choices
+            .into_iter()
+            .find(|&(_, result, _)| result == product)
+            .expect("every legal replacement outcome is planned");
+        (act, plan)
+    } else {
+        (first, payment(first)?.1)
+    };
+    sink.together();
+    let activated = activate_extra_step(
+        s,
+        t,
+        sink,
+        player,
+        slot,
+        act,
+        price_spend,
+        made,
+        restricted_made,
+    );
+    sink.apart();
+    activated?;
+    Ok((remaining, None))
+}
+
+type ActivationPayment<M> = ([u32; KINDS], [M; KINDS], [M; KINDS]);
+
+/// Finds a pool payment and production that leave the rest of the cost payable.
+fn payment_after_activation<L: Layout, N: beryl_kernel::UnsignedNumber>(
+    act: &super::RichActivation<L::Mana>,
+    pool: [L::Mana; KINDS],
+    sources: &Sources<L>,
+    extra_used: &[u8; CLASSES],
+    remaining: ManaCost<N>,
+) -> Result<(bool, ActivationPayment<L::Mana>), Full> {
     let mut chosen = None;
     // A payment with outlets tries each option and keeps those after which the rest is still
     // payable (`casting::outlets`), which the test below cannot see: there, any way to pay the
@@ -165,10 +219,10 @@ pub(in crate::mana) fn manual_pay_extra<L: Layout, N: beryl_kernel::UnsignedNumb
             }
             if pays_from_state_with(
                 after,
-                &sources,
+                sources,
                 &Table::filled(0),
                 0,
-                &extra_used,
+                extra_used,
                 None,
                 remaining,
                 &spare,
@@ -179,21 +233,8 @@ pub(in crate::mana) fn manual_pay_extra<L: Layout, N: beryl_kernel::UnsignedNumb
             Ok(true)
         })
     })?;
-    let (price_spend, made, restricted_made) =
-        chosen.or(first).expect("a pool payment of the price");
-    sink.together();
-    let activated = activate_extra_step(
-        s,
-        t,
-        sink,
-        player,
-        slot,
-        &act,
-        price_spend,
-        made,
-        restricted_made,
-    );
-    sink.apart();
-    activated?;
-    Ok((remaining, None))
+    Ok((
+        chosen.is_some(),
+        chosen.or(first).expect("a pool payment of the price"),
+    ))
 }

@@ -192,14 +192,32 @@ fn colors<L: Layout>(
 ) -> Result<u8, Full> {
     let mut out = 0;
     for color in kinds(o) {
-        let after = simulate(s, t, |after, sink| {
-            mana::activate_outlet(after, t, sink, o.slot, o.ability, paid, color)
-        })?;
-        if keeps(&after, cost)? {
+        if outcome_keeping(s, t, o, paid, color, cost, keeps)?.is_some() {
             out |= 1 << color.index();
         }
     }
     Ok(out)
+}
+
+/// A replacement outcome for this activation that still lets the spell be paid.
+fn outcome_keeping<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    o: &Outlet<L>,
+    paid: L::Slot,
+    color: ManaColor,
+    cost: ManaCost<L::Mana>,
+    keeps: Keeps<'_, L>,
+) -> Result<Option<Option<mana::ManaProduct>>, Full> {
+    for product in mana::outlet_products(s, t, o.slot, o.printed)? {
+        let after = simulate(s, t, |after, sink| {
+            mana::activate_outlet(after, t, sink, o.slot, o.ability, paid, color, product)
+        })?;
+        if keeps(&after, cost)? {
+            return Ok(Some(product));
+        }
+    }
+    Ok(None)
 }
 
 /// The permanents outlet `o` may take, one for each set of interchangeable ones, with `cost`
@@ -439,7 +457,15 @@ fn activate<L: Layout>(
     color: ManaColor,
     remaining: Option<ManaCost<L::Mana>>,
 ) -> Result<(), Full> {
-    mana::activate_outlet(s, t, sink, slot, ability, paid, color)?;
+    let product = if remaining.is_none() {
+        let cost = total_cost(s, t, top(s), &c)?;
+        let o = outlet(s, t, c.player, slot, ability, paid_with_itself(s, t));
+        outcome_keeping(s, t, &o, paid, color, cost, &casting_keeps(t))?
+            .expect("an offered outlet has an outcome that pays the cost")
+    } else {
+        None
+    };
+    mana::activate_outlet(s, t, sink, slot, ability, paid, color, product)?;
     if let Some(remaining) = remaining {
         c.step = CastStep::Manual { remaining };
         s.ask(Pending::Casting(c));
@@ -673,9 +699,15 @@ pub(super) fn pay_resolving<L: Layout>(
                 let c = resolution.answer(game, &d)?;
                 color_of(d.candidates.option(c))
             };
+            let product = if payment == Payment::Manual {
+                None
+            } else {
+                outcome_keeping(game.state, t, &o, paid, color, remaining, &keeps)?
+                    .expect("an offered outlet has an outcome that pays the cost")
+            };
             let (s, sink) = (&mut *game.state, &mut *game.sink);
             sink.enter_action(player);
-            let done = mana::activate_outlet(s, t, sink, slot, ability, paid, color);
+            let done = mana::activate_outlet(s, t, sink, slot, ability, paid, color, product);
             sink.leave();
             done?;
         } else {

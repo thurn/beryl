@@ -23,7 +23,10 @@ use crate::mana::Paying;
 use crate::state::{State, Zone};
 use crate::table::GameTable;
 
-use super::sequences::{Activation, activation_on, live_mana_changes, payments};
+use super::sequences::{
+    Activation, ReferenceChanges, activation_on, changed_activation, intrinsic_activations,
+    live_mana_changes, payments,
+};
 use super::{UNITS, controls, reference_pays, spendable};
 
 /// The most permanents of the player's the brute force simulates: past it, it says nothing.
@@ -45,8 +48,7 @@ struct OutletCost {
     action: CostAction,
     chosen: Chosen,
     words: crate::card::Words,
-    kinds: u8,
-    amount: u8,
+    makes: Vec<Vec<u8>>,
 }
 
 /// One of the player's permanents: whether its {T} abilities may be activated, the mana
@@ -128,17 +130,12 @@ fn permanent<L: Layout>(
     let can_tap = !(d.types.intersects(Types::CREATURE)
         && o.is_summoning_sick()
         && !d.keywords.contains(Keywords::HASTE));
-    let (extra_terms, type_produced, multiplier, replacements) = live_mana_changes(s, t, slot)?;
-    let mut own_mana = Vec::new();
+    let changes = live_mana_changes(s, t, slot)?;
     let intrinsic = s.intrinsic_mana(t, slot);
-    for k in (0..6).map(|k| 1u8 << k).filter(|k| intrinsic & k != 0) {
-        let mut terms = vec![(k, multiplier, false)];
-        terms.extend_from_slice(&extra_terms);
-        if type_produced > 0 {
-            terms.push((k, type_produced, false));
-        }
-        own_mana.push((Activation::of(ManaCost::NONE, &terms), true, false));
-    }
+    let mut own_mana: Vec<_> = intrinsic_activations(intrinsic, &changes)?
+        .into_iter()
+        .map(|act| (act, true, false))
+        .collect();
     let mut outlets = Vec::new();
     for (ability, a) in s.abilities(t, slot) {
         let words = s.ability_words(slot, ability);
@@ -150,22 +147,12 @@ fn permanent<L: Layout>(
             continue;
         }
         if is_outlet(a) {
-            outlets.push(outlet_cost(a, words)?);
+            outlets.push(outlet_cost(a, words, &changes)?);
             continue;
         }
         let sacrifices = (a.cost().parts().iter())
             .any(|part| matches!(part, CostPart::This(CostAction::Sacrifice)));
-        let activation = activation_on(
-            s,
-            t,
-            slot,
-            a,
-            &extra_terms,
-            type_produced,
-            multiplier,
-            &replacements,
-            words,
-        )?;
+        let activation = activation_on(s, t, slot, a, &changes, words)?;
         own_mana.push((activation, a.cost().does(CostAction::Tap), sacrifices));
     }
     Some(Permanent {
@@ -178,7 +165,11 @@ fn permanent<L: Layout>(
 
 /// An outlet's cost: `None` for one with mana in its cost, a part besides {T} and one
 /// permanent chosen on the battlefield, or mana of several kinds at once.
-fn outlet_cost(a: &Ability, words: crate::card::Words) -> Option<OutletCost> {
+fn outlet_cost(
+    a: &Ability,
+    words: crate::card::Words,
+    changes: &ReferenceChanges,
+) -> Option<OutletCost> {
     if !a.cost().mana.is_zero() {
         return None;
     }
@@ -200,13 +191,23 @@ fn outlet_cost(a: &Ability, words: crate::card::Words) -> Option<OutletCost> {
     }
     let (action, chosen) = chosen?;
     let product = a.produces();
+    let unchanged = ReferenceChanges::default();
+    let makes = changed_activation(
+        ManaCost::NONE,
+        &[(product.colors, product.amount, false)],
+        false,
+        if taps_itself { changes } else { &unchanged },
+    )?
+    .makes
+    .into_iter()
+    .map(|(unrestricted, _)| unrestricted)
+    .collect();
     Some(OutletCost {
         taps_itself,
         action,
         chosen,
         words,
-        kinds: product.colors,
-        amount: product.amount,
+        makes,
     })
 }
 
@@ -298,7 +299,7 @@ impl<L: Layout> Brute<'_, L> {
                     } else {
                         TAPPED
                     };
-                    for made in made_by(outlet) {
+                    for made in &outlet.makes {
                         let mut p2 = pool.clone();
                         p2.extend(made);
                         if try_next(self, next.clone(), p2, spare.clone()) {
@@ -323,18 +324,4 @@ impl<L: Layout> Brute<'_, L> {
                 .filter
                 .matches(self.s, self.t, slot, self.player, &outlet.words)
     }
-}
-
-/// Each list of units `outlet` may add: its amount of one kind, or of each of its kinds where it
-/// adds several of one kind chosen, or one unit of any of them.
-fn made_by(outlet: &OutletCost) -> Vec<Vec<u8>> {
-    let amount = usize::from(outlet.amount);
-    if outlet.kinds.is_power_of_two() || outlet.amount == 1 {
-        return vec![vec![outlet.kinds; amount]];
-    }
-    (0..6)
-        .map(|k| 1u8 << k)
-        .filter(|k| outlet.kinds & k != 0)
-        .map(|k| vec![k; amount])
-        .collect()
 }

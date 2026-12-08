@@ -20,7 +20,8 @@ use crate::table::{Capability, GameTable, outlet_part};
 use beryl_kernel::chosen::ChosenValue;
 use beryl_kernel::reference::Permanent;
 
-use super::KINDS;
+use super::changes::{self, Product};
+use super::pay::printed::{choose_product, resolve_changed};
 use super::solver::lowest_kind;
 
 /// The permanents `player` may choose to pay `a`'s outlet cost part: those
@@ -91,7 +92,7 @@ fn finish_outlet_pick<L: Layout>(
     let kinds = printed.produces().colors;
     if kinds.is_power_of_two() {
         let color = ManaColor::ALL[lowest_kind(kinds)];
-        return activate_outlet(s, t, sink, permanent, ability, printed, paid, color);
+        return activate_outlet(s, t, sink, permanent, ability, printed, paid, color, None);
     }
     s.ask(Pending::Outlet {
         slot: permanent.slot(),
@@ -175,7 +176,9 @@ pub(crate) fn answer_outlet<L: Layout>(
                 unreachable!("a color among a color's candidates");
             };
             let color = ManaColor::ALL[lowest_kind(colors.0)];
-            activate_outlet(s, t, sink, permanent, ability, printed, paid_slot, color)
+            activate_outlet(
+                s, t, sink, permanent, ability, printed, paid_slot, color, None,
+            )
         }
     }
 }
@@ -185,6 +188,7 @@ pub(crate) fn answer_outlet<L: Layout>(
 /// payment's steps chose both.
 #[cold]
 #[inline(never)]
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn activate_paid<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
@@ -193,6 +197,7 @@ pub(crate) fn activate_paid<L: Layout>(
     ability: ObjectAbility,
     paid: L::Slot,
     color: ManaColor,
+    product: Option<Product>,
 ) -> Result<(), Full> {
     let permanent = s.permanent_at(slot).expect("an outlet on the battlefield");
     let printed = s
@@ -200,7 +205,33 @@ pub(crate) fn activate_paid<L: Layout>(
         .find(|&(a, _)| a == ability)
         .map(|(_, a)| a)
         .expect("the outlet ability chosen");
-    activate_outlet(s, t, sink, permanent, ability, printed, paid, color)
+    activate_outlet(
+        s, t, sink, permanent, ability, printed, paid, color, product,
+    )
+}
+
+/// Replacement outcomes for an outlet. `None` lets the ordinary activation apply any
+/// fixed multiplier or triggered additions.
+pub(crate) fn products<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    a: &Ability,
+) -> Result<Vec<Option<Product>>, Full> {
+    if t.can(Capability::ManaReplacementOrder)
+        && s.has_mana_changes()
+        && a.cost().does(CostAction::Tap)
+    {
+        let changes = changes::matching(s, t, slot)?;
+        if changes.can_replace() {
+            return Ok(changes
+                .products(u64::from(a.produces().amount))
+                .into_iter()
+                .map(Some)
+                .collect());
+        }
+    }
+    Ok(vec![None])
 }
 
 /// Pays an outlet mana ability's cost and adds its mana in one event group (see CR 605.3b).
@@ -216,9 +247,12 @@ fn activate_outlet<L: Layout>(
     printed: &'static Ability,
     paid: L::Slot,
     color: ManaColor,
+    product: Option<Product>,
 ) -> Result<(), Full> {
     sink.together();
-    let done = activate_outlet_whole(s, t, sink, permanent, ability, printed, paid, color);
+    let done = activate_outlet_whole(
+        s, t, sink, permanent, ability, printed, paid, color, product,
+    );
     sink.apart();
     done
 }
@@ -233,6 +267,7 @@ fn activate_outlet_whole<L: Layout>(
     printed: &'static Ability,
     paid: L::Slot,
     color: ManaColor,
+    product: Option<Product>,
 ) -> Result<(), Full> {
     let permanent = crate::zones::tokens::stack::split_permanent(s, permanent)?;
     let paid = crate::zones::tokens::stack::split_one(s, paid)?;
@@ -244,13 +279,15 @@ fn activate_outlet_whole<L: Layout>(
     let (action, chosen) = outlet_part(printed).expect("an outlet mana ability");
     let tapped = printed.cost().does(CostAction::Tap);
     let has_changes = tapped && t.can(Capability::ManaChanges) && s.has_mana_changes();
-    let (extra, replacement) = if has_changes {
+    let changed = if has_changes {
         let changes = super::changes::matching(s, t, slot)?;
-        let replacement = changes.replacement(u64::from(printed.produces().amount));
-        let produced = replacement.map_or(color, |mana| ManaColor::ALL[lowest_kind(mana.colors)]);
-        (changes.add_for_single_color(produced)?, replacement)
+        let product = match product {
+            Some(product) => product,
+            None => choose_product(s, sink, controller, printed, &changes)?,
+        };
+        Some((changes, product))
     } else {
-        ([0; KINDS], None)
+        None
     };
     if tapped {
         event::set_tapped(s, t, sink, permanent, true)?;
@@ -294,21 +331,19 @@ fn activate_outlet_whole<L: Layout>(
         },
         ..PendingTrigger::default()
     };
-    if let Some(mana) = replacement {
-        crate::coverage::hit(printed);
-        let added = s.add_mana(
-            controller,
-            Some(source),
-            ManaColor::ALL[lowest_kind(mana.colors)],
-            L::Mana::from(mana.amount),
-        )?;
-        sink.note_from(Some(source), added);
-        crate::interpret::after_mana(s, t, sink, activation(), printed, Some(words))?;
+    if let Some((changes, product)) = changed {
+        resolve_changed(
+            s,
+            t,
+            sink,
+            activation,
+            printed,
+            color,
+            Some(words),
+            &changes,
+            product,
+        )
     } else {
-        crate::interpret::mana_ability(s, t, sink, activation, printed, color, Some(words))?;
+        crate::interpret::mana_ability(s, t, sink, activation, printed, color, Some(words))
     }
-    if has_changes {
-        super::changes::add_extra(s, sink, permanent, controller, extra)?;
-    }
-    Ok(())
 }

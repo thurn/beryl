@@ -2,12 +2,12 @@
 
 use beryl_card::prelude::{
     Ability, Amount, CardDef, Cost, Face, Filter, Governed, ManaChange, ManaColor, ManaSet,
-    Players, RuleChange, SpellCost, Types, When, card, mana,
+    Players, Purpose, RuleChange, SpellCost, Types, When, card, mana,
 };
 
 use super::LAND;
 use super::cast::{Game, cast};
-use crate::facade::state::{ManaPool, Zone};
+use crate::facade::state::{CastStep, ManaPool, Pending, Zone};
 use crate::facade::{CardTable, Decklist, Opt, Profile};
 use beryl_card::prelude::{permanents, yours};
 
@@ -39,6 +39,24 @@ static SPHERE: CardDef = card(
             SpellCost::MoreBy(&Amount::SpellsCast(Players::You)),
         )),
     ])],
+);
+
+static DOUBLER: CardDef = card(
+    "Test Mana Doubler",
+    &[Face::EMPTY
+        .types(Types::ENCHANTMENT)
+        .abilities(&[Ability::mana_change(&ManaChange::Multiplies {
+            tapped: Filter::Any,
+            by: 2,
+        })])],
+);
+
+static UNTAPPED_COST: CardDef = card(
+    "Test Sacrificed Land",
+    &[Face::EMPTY.types(Types::LAND).abilities(&[Ability::mana(
+        Cost::part(&beryl_card::CostPart::SACRIFICE),
+        ManaSet::of(ManaColor::Green, 2),
+    )])],
 );
 
 static LAND_MANA: CardDef = card(
@@ -91,10 +109,16 @@ static COLORLESS: CardDef = card(
     "Test Colorless Spell",
     &[Face::EMPTY.types(Types::ARTIFACT).cost(mana("{C}"))],
 );
+static TWO_COLORLESS: CardDef = card(
+    "Test Two Colorless Spell",
+    &[Face::EMPTY.types(Types::ARTIFACT).cost(mana("{C}{C}"))],
+);
 static CARDS: CardTable = CardTable::new(&[
     &LAND,
     &SILENCE,
     &SPHERE,
+    &DOUBLER,
+    &UNTAPPED_COST,
     &LAND_MANA,
     &ARTIFACT_MANA,
     &COUNTED_LAND,
@@ -102,11 +126,14 @@ static CARDS: CardTable = CardTable::new(&[
     &SPELL,
     &CREATURE,
     &COLORLESS,
+    &TWO_COLORLESS,
 ]);
 const DECK: &Decklist = &[
     (30, "Test Land"),
     (1, "Test Silence"),
     (2, "Test Sphere"),
+    (2, "Test Mana Doubler"),
+    (1, "Test Sacrificed Land"),
     (2, "Test Two Green Land"),
     (1, "Test Two Green Artifact"),
     (2, "Test Counted Green Land"),
@@ -114,6 +141,7 @@ const DECK: &Decklist = &[
     (4, "Test Permanent Spell"),
     (2, "Test Creature Spell"),
     (1, "Test Colorless Spell"),
+    (1, "Test Two Colorless Spell"),
 ];
 
 #[test]
@@ -210,4 +238,127 @@ fn counted_mana_is_replaced_before_the_attached_mana_trigger() {
     });
     assert_eq!(g.s.player(me).mana()[ManaColor::Green], 2);
     assert_eq!(g.s.player(me).mana()[ManaColor::Colorless], 1);
+}
+
+#[test]
+fn mana_replacements_are_rechecked_after_doubling_one() {
+    let mut g = Game::with(&CARDS, DECK, Profile::EXACT);
+    let me = g.me;
+    g.s.set_profile(Profile {
+        taps_mana: Some(me),
+        ..Profile::EXACT
+    });
+    g.give(g.them, SPHERE.name, Zone::Battlefield);
+    g.give(me, DOUBLER.name, Zone::Battlefield);
+    g.give(me, CREATURE.name, Zone::Hand);
+    let basic = g.give(me, LAND.name, Zone::Battlefield);
+    let counted = g.give(me, COUNTED_LAND.name, Zone::Battlefield);
+    g.give(me, CREATURE.name, Zone::Battlefield);
+    g.pick(Opt::Mana {
+        slot: basic,
+        color: ManaColor::White,
+    });
+    g.pick(Opt::Activate {
+        slot: counted,
+        ability: beryl_card::ObjectAbility::own(0),
+    });
+    assert_eq!(g.s.player(me).mana().amounts(), [0, 0, 0, 0, 0, 2]);
+
+    let sacrifice = g.give(me, UNTAPPED_COST.name, Zone::Battlefield);
+    g.pick(Opt::Mana {
+        slot: sacrifice,
+        color: ManaColor::Green,
+    });
+    assert_eq!(g.s.player(me).mana()[ManaColor::Green], 2);
+    assert_eq!(g.s.player(me).mana()[ManaColor::Colorless], 2);
+}
+
+#[test]
+fn affected_player_chooses_mana_replacement_order() {
+    for (sphere_first, expected) in [(false, 1), (true, 2)] {
+        let mut g = Game::with(&CARDS, DECK, Profile::EXACT);
+        let me = g.me;
+        g.s.set_profile(Profile {
+            taps_mana: Some(me),
+            ..Profile::EXACT
+        });
+        let sphere = g.give(g.them, SPHERE.name, Zone::Battlefield);
+        let doubler = g.give(me, DOUBLER.name, Zone::Battlefield);
+        let land = g.give(me, LAND_MANA.name, Zone::Battlefield);
+        let aura = g.give(me, EXTRA_MANA.name, Zone::Battlefield);
+        g.s.attach(
+            g.s.permanent_at(aura).unwrap(),
+            g.s.permanent_at(land).unwrap(),
+        );
+        g.give(me, CREATURE.name, Zone::Hand);
+        g.pick(Opt::Mana {
+            slot: land,
+            color: ManaColor::Green,
+        });
+        let d = g.decide();
+        assert_eq!(d.player, me);
+        assert_eq!(d.prompt.purpose, Purpose::Replace);
+        assert_eq!(d.len(), 2);
+        g.pick(Opt::Object(if sphere_first { sphere } else { doubler }));
+        assert_eq!(g.s.player(me).mana()[ManaColor::Colorless], expected);
+        assert_eq!(g.s.player(me).mana()[ManaColor::Green], 1);
+    }
+}
+
+#[test]
+fn payment_can_use_the_larger_replacement_outcome() {
+    for (land, spell) in [
+        (LAND.name, COLORLESS.name),
+        (LAND_MANA.name, TWO_COLORLESS.name),
+    ] {
+        let mut g = Game::with(&CARDS, DECK, Profile::EXACT);
+        g.give(g.them, SPHERE.name, Zone::Battlefield);
+        g.give(g.me, DOUBLER.name, Zone::Battlefield);
+        let source = g.give(g.me, land, Zone::Battlefield);
+        let spell = g.give(g.me, spell, Zone::Hand);
+        let reference = crate::facade::reference::reference_sequences;
+        assert_eq!(
+            reference(&g.s, &g.t, g.me, mana("{C}{C}")),
+            Some(land == LAND_MANA.name)
+        );
+        assert_eq!(reference(&g.s, &g.t, g.me, mana("{G}")), Some(false));
+        g.pick(cast(spell));
+        g.pass_both();
+        assert!(g.s.object(source).is_tapped());
+        assert_eq!(g.s.object(spell).zone(), Zone::Battlefield);
+        assert_eq!(g.s.player(g.me).mana().amounts(), [0; 6]);
+    }
+}
+
+#[test]
+fn manual_payment_can_choose_replacement_order() {
+    for sphere_first in [false, true] {
+        let mut g = Game::with(&CARDS, DECK, Profile::EXACT);
+        let me = g.me;
+        g.s.set_profile(Profile {
+            payment: crate::facade::profile::Payment::Manual,
+            taps_mana: Some(me),
+            ..Profile::EXACT
+        });
+        let sphere = g.give(g.them, SPHERE.name, Zone::Battlefield);
+        let doubler = g.give(me, DOUBLER.name, Zone::Battlefield);
+        let land = g.give(me, LAND_MANA.name, Zone::Battlefield);
+        let spell = g.give(me, COLORLESS.name, Zone::Hand);
+        g.pick(cast(spell));
+        if let Pending::Casting(casting) = g.s.pending() {
+            assert!(matches!(casting.step, CastStep::Manual { .. }));
+            g.pick(Opt::Activate {
+                slot: land,
+                ability: beryl_card::ObjectAbility::own(0),
+            });
+        }
+        assert_eq!(g.decide().prompt.purpose, Purpose::Replace);
+        g.pick(Opt::Object(if sphere_first { sphere } else { doubler }));
+        g.pass_both();
+        assert_eq!(g.s.object(spell).zone(), Zone::Battlefield);
+        assert_eq!(
+            g.s.player(me).mana()[ManaColor::Colorless],
+            u8::from(sphere_first)
+        );
+    }
 }

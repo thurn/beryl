@@ -272,7 +272,14 @@ fn manual_step<L: Layout, N: beryl_kernel::UnsignedNumber, const SPEND: bool>(
                 .find(|&(id, _)| id == ability)
                 .map(|(_, a)| a)
                 .expect("an ability offered");
-            if rich && (is_priced(a) || a.produces() == crate::card::ManaSet::NONE) {
+            if rich
+                && (is_priced(a)
+                    || a.produces() == crate::card::ManaSet::NONE
+                    || (t.can(Capability::ManaReplacementOrder)
+                        && a.cost().does(crate::card::CostAction::Tap)
+                        && super::changes::matches_any(s, t, slot)
+                        && super::changes::matching(s, t, slot)?.can_replace()))
+            {
                 return super::rich::manual_pay_extra(
                     s, t, sink, player, remaining, slot, ability, exclude, paying,
                 );

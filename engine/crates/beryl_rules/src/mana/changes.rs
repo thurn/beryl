@@ -7,17 +7,18 @@
 
 use std::cell::OnceCell;
 
+use crate::decision::{Decision, DecisionKind, OPTIONS, Opt};
 use crate::filter::Evaluate;
 use crate::fixed::Full;
-use crate::ids::{CardId, Seat};
-use crate::layout::Layout;
+use crate::ids::{CardId, Seat, SlotId};
+use crate::layout::{Layout, Queue};
 use crate::objects::linked::exiled_colors;
 use crate::replacement::event::Sink;
 use crate::state::{ManaEffect, ObjectRef, State};
 use crate::table::{Capability, GameTable, ManaFace, has_dynamic_kinds};
 use beryl_card::{
     Ability, AbilityKind, Added, Amount, Behavior, CostAction, Filter, Kinds, ManaChange,
-    ManaColor, ManaSet, Tapped, Types, Words,
+    ManaColor, ManaSet, Prompt, Purpose, Tapped, Types, Words,
 };
 use beryl_kernel::Number as _;
 use beryl_kernel::event::Replaces;
@@ -31,7 +32,7 @@ const MAX_CHANGE_AMOUNT: u64 = i64::MAX as u64;
 /// Additional mana and multipliers contributed by all live mana-changing effects and permanent
 /// abilities when a permanent is tapped for mana.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct MatchingChanges {
+pub(super) struct MatchingChanges<S> {
     /// Fixed additional mana of each kind ([`Added::Of`]).
     pub(super) fixed: [u64; KINDS],
     /// Count of triggered mana abilities that add one mana of any type the tap produced
@@ -39,10 +40,10 @@ pub(super) struct MatchingChanges {
     pub(super) type_produced: u64,
     /// Product of all matching [`ManaChange::Multiplies`] replacement effects (1 when none).
     pub(super) multiplier: u64,
-    replacements: Vec<(u8, ManaSet)>,
+    replacements: Vec<(Option<S>, Replacement)>,
 }
 
-impl Default for MatchingChanges {
+impl<S> Default for MatchingChanges<S> {
     fn default() -> Self {
         Self {
             fixed: [0; KINDS],
@@ -53,19 +54,158 @@ impl Default for MatchingChanges {
     }
 }
 
-impl MatchingChanges {
-    /// The replacement for the ability's own product, before triggered mana is added.
-    /// [CR 106.12b](https://yawgatog.com/resources/magic-rules/#R10612b): these effects
-    /// modify "the mana production event while that ability is resolving."
-    pub(super) fn replacement(&self, amount: u64) -> Option<ManaSet> {
-        self.replacements
-            .iter()
-            .find(|(minimum, _)| amount >= u64::from(*minimum))
-            .map(|&(_, mana)| mana)
-    }
+/// A replacement of the ability's own production, before triggered mana is added.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Replacement {
+    Multiply(u8),
+    Replace(u8, ManaSet),
+}
 
+/// The resulting product. If a threshold effect replaced the original kinds, subsequent
+/// multipliers scale the replacement amount.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(crate) struct Product {
+    pub(super) mana: Option<ManaSet>,
+    pub(super) multiplier: u64,
+}
+
+impl Replacement {
+    fn apply(self, base: u64, product: Product) -> Option<Product> {
+        let amount = product.mana.map_or(base, |mana| u64::from(mana.amount));
+        let total = amount.saturating_mul(product.multiplier);
+        if total == 0 {
+            return None;
+        }
+        match self {
+            Self::Multiply(by) => Some(Product {
+                multiplier: product.multiplier.saturating_mul(u64::from(by)),
+                ..product
+            }),
+            Self::Replace(minimum, mana) if total >= u64::from(minimum) => Some(Product {
+                mana: Some(mana),
+                multiplier: 1,
+            }),
+            Self::Replace(..) => None,
+        }
+    }
+}
+
+impl<S: SlotId> MatchingChanges<S> {
     pub(super) fn can_replace(&self) -> bool {
         !self.replacements.is_empty()
+    }
+
+    /// Applies one effect at a time. [CR 106.12b] says these effects modify
+    /// "the mana production event while such an ability is resolving".
+    /// See [CR 616.1]: "the affected player chooses one to apply".
+    /// See [CR 616.1f]: "taking into account only replacement or prevention effects that
+    /// would now be applicable".
+    /// See [CR 614.5]: a replacement effect "gets only one opportunity to affect an event".
+    ///
+    /// [CR 106.12b]: https://yawgatog.com/resources/magic-rules/#R10612b
+    /// [CR 616.1]: https://yawgatog.com/resources/magic-rules/#R6161
+    /// [CR 616.1f]: https://yawgatog.com/resources/magic-rules/#R6161f
+    /// [CR 614.5]: https://yawgatog.com/resources/magic-rules/#R6145
+    pub(super) fn choose<L: Layout<Slot = S>>(
+        &self,
+        s: &State<L>,
+        sink: &mut Sink<L>,
+        player: Seat,
+        amount: u64,
+    ) -> Result<Product, Full> {
+        self.choose_from(s, sink, player, amount, &[])
+    }
+
+    /// During a manual payment, only orders that let the rest of the cost be paid are offered.
+    pub(super) fn choose_from<L: Layout<Slot = S>>(
+        &self,
+        s: &State<L>,
+        sink: &mut Sink<L>,
+        player: Seat,
+        amount: u64,
+        allowed: &[Product],
+    ) -> Result<Product, Full> {
+        let mut product = Product {
+            mana: None,
+            multiplier: self.multiplier,
+        };
+        if self.replacements.is_empty() {
+            return Ok(product);
+        }
+        let mut unused = self.replacements.clone();
+        loop {
+            let mut candidates = Vec::new();
+            for (i, &(_, effect)) in unused.iter().enumerate() {
+                if candidates
+                    .iter()
+                    .any(|&(j, _): &(usize, Product)| unused[j].1 == effect)
+                {
+                    continue;
+                }
+                if let Some(next) = effect.apply(amount, product) {
+                    candidates.push((i, next));
+                }
+            }
+            if candidates.len() > 1 && !allowed.is_empty() {
+                candidates.retain(|&(chosen, product)| {
+                    let remaining = unused
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, &(_, effect))| (i != chosen).then_some(effect));
+                    outcomes(amount, product, remaining)
+                        .iter()
+                        .any(|p| allowed.contains(p))
+                });
+            }
+            let Some(&(first, next)) = candidates.first() else {
+                return Ok(product);
+            };
+            // Multipliers commute once no threshold effect remains. An inapplicable
+            // threshold still matters because multiplying can make it apply.
+            let (i, next) = if candidates.len() == 1
+                || unused
+                    .iter()
+                    .all(|&(_, effect)| matches!(effect, Replacement::Multiply(_)))
+            {
+                (first, next)
+            } else {
+                let mut options = <L::Queue<Opt<L>, OPTIONS>>::default();
+                for &(i, _) in &candidates {
+                    let option = unused[i].0.map(Opt::Object);
+                    let option = match option {
+                        Some(option) if !options.as_slice().contains(&option) => option,
+                        _ => Opt::Number(L::Count::try_from_u64(i as u64).ok_or(Full::here())?),
+                    };
+                    options.push(option)?;
+                }
+                let d = Decision::options(
+                    player,
+                    DecisionKind::ChooseObject,
+                    options,
+                    Prompt::new(Purpose::Replace),
+                );
+                let choice = crate::replacement::answer(s, sink, &d)?;
+                candidates[usize::from(choice.0)]
+            };
+            unused.remove(i);
+            product = next;
+        }
+    }
+
+    /// All distinct products the affected player can obtain under the same replacement rules.
+    pub(super) fn products(&self, amount: u64) -> Vec<Product> {
+        let initial = Product {
+            mana: None,
+            multiplier: self.multiplier,
+        };
+        if self.replacements.is_empty() {
+            return vec![initial];
+        }
+        outcomes(
+            amount,
+            initial,
+            self.replacements.iter().map(|&(_, effect)| effect),
+        )
     }
 
     /// Total extra mana when the tapped ability produced only `color`.
@@ -79,6 +219,53 @@ impl MatchingChanges {
                 .ok_or(Full::here())?;
         }
         Ok(fixed)
+    }
+}
+
+fn outcomes(
+    amount: u64,
+    initial: Product,
+    effects: impl IntoIterator<Item = Replacement>,
+) -> Vec<Product> {
+    let mut groups: Vec<(Replacement, usize)> = Vec::new();
+    for effect in effects {
+        if let Some((_, n)) = groups.iter_mut().find(|(existing, _)| *existing == effect) {
+            *n += 1;
+        } else {
+            groups.push((effect, 1));
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut products = Vec::new();
+    product_outcomes(amount, initial, &mut groups, &mut seen, &mut products);
+    products
+}
+
+/// Identical effects are interchangeable, but each instance can still apply once.
+fn product_outcomes(
+    amount: u64,
+    product: Product,
+    groups: &mut [(Replacement, usize)],
+    seen: &mut std::collections::HashSet<(Product, Vec<usize>)>,
+    products: &mut Vec<Product>,
+) {
+    if !seen.insert((product, groups.iter().map(|&(_, n)| n).collect())) {
+        return;
+    }
+    let mut applied = false;
+    for i in 0..groups.len() {
+        let (effect, count) = groups[i];
+        if count > 0
+            && let Some(next) = effect.apply(amount, product)
+        {
+            applied = true;
+            groups[i].1 -= 1;
+            product_outcomes(amount, next, groups, seen, products);
+            groups[i].1 += 1;
+        }
+    }
+    if !applied && !products.contains(&product) {
+        products.push(product);
     }
 }
 
@@ -127,9 +314,9 @@ impl<L: Layout> ChangeScan<L> {
         s: &State<L>,
         t: &GameTable,
         slot: L::Slot,
-    ) -> Result<MatchingChanges, Full> {
+    ) -> Result<MatchingChanges<L::Slot>, Full> {
         let active = self.active.get_or_init(|| active(s, t).collect());
-        apply(s, t, slot, active.iter())
+        apply(s, t, slot, || active.iter())
     }
 
     pub(super) fn matches(&self, s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
@@ -152,10 +339,35 @@ struct ActiveChange<L: Layout> {
     matcher: TapMatcher<L>,
     controller: Seat,
     printed: Option<&'static Ability>,
+    source: Option<L::Slot>,
 }
 
 impl<L: Layout> ActiveChange<L> {
     fn applies(&self, s: &State<L>, t: &GameTable, slot: L::Slot, controller: Seat) -> bool {
+        if let ManaChange::ReplaceIfAtLeast { min_amount, .. } = self.change {
+            let d = s.derived(slot);
+            if !d.types.intersects(Types::LAND)
+                || (matches!(
+                    s.definition(slot).facts(t).mana,
+                    ManaFace::Plain { amount, other: false, .. } if amount < *min_amount
+                ) && d.supertypes.contains(beryl_card::Supertypes::BASIC)
+                    && s.makes_card_mana_with(slot, d))
+                || !(*min_amount <= 1 && s.intrinsic_mana(t, slot) != 0
+                    || s.abilities(t, slot).any(|(_, ability)| {
+                        ability.kind() == AbilityKind::Mana
+                            && ability.cost().does(CostAction::Tap)
+                            && (ability.produces().amount >= *min_amount
+                                || (ability.produces() == ManaSet::NONE
+                                    && !ability.product().is_empty()))
+                    }))
+            {
+                return false;
+            }
+        }
+        self.matches_source(s, t, slot, controller)
+    }
+
+    fn matches_source(&self, s: &State<L>, t: &GameTable, slot: L::Slot, controller: Seat) -> bool {
         // A multiplier and "whenever you tap" are only of the change's controller's own taps,
         // read before the filter.
         let yours = matches!(
@@ -169,24 +381,10 @@ impl<L: Layout> ActiveChange<L> {
         if yours && self.controller != controller {
             return false;
         }
-        if let ManaChange::ReplaceIfAtLeast { min_amount, .. } = self.change {
-            let d = s.derived(slot);
-            if !d.types.intersects(Types::LAND)
-                || (matches!(
-                    s.definition(slot).facts(t).mana,
-                    ManaFace::Plain { amount, other: false, .. } if amount < *min_amount
-                ) && d.supertypes.contains(beryl_card::Supertypes::BASIC)
-                    && s.makes_card_mana_with(slot, d))
-                || !s.abilities(t, slot).any(|(_, ability)| {
-                    ability.kind() == AbilityKind::Mana
-                        && ability.cost().does(CostAction::Tap)
-                        && (ability.produces().amount >= *min_amount
-                            || (ability.produces() == ManaSet::NONE
-                                && !ability.product().is_empty()))
-                })
-            {
-                return false;
-            }
+        if matches!(self.change, ManaChange::ReplaceIfAtLeast { .. })
+            && !s.derived(slot).types.intersects(Types::LAND)
+        {
+            return false;
         }
         match &self.matcher {
             TapMatcher::Filter(filter, words) => filter.matches(s, t, slot, self.controller, words),
@@ -218,6 +416,7 @@ fn active<'a, L: Layout>(
             matcher: TapMatcher::Filter(filter, Words::of_changes(effect.colors, effect.lands)),
             controller: effect.controller,
             printed: None,
+            source: None,
         })
     });
     let permanents = if s.replacing().is_some_and(Replaces::has_mana_change) {
@@ -252,6 +451,7 @@ fn active<'a, L: Layout>(
                 matcher,
                 controller: s.controller(slot),
                 printed: Some(a),
+                source: Some(slot),
             })
         });
     continuous.chain(abilities)
@@ -272,21 +472,21 @@ pub(super) fn matching<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     slot: L::Slot,
-) -> Result<MatchingChanges, Full> {
-    apply(s, t, slot, active(s, t))
+) -> Result<MatchingChanges<L::Slot>, Full> {
+    apply(s, t, slot, || active(s, t))
 }
 
-fn apply<L: Layout>(
+fn apply<L: Layout, I: IntoIterator<Item = impl std::borrow::Borrow<ActiveChange<L>>>>(
     s: &State<L>,
     t: &GameTable,
     slot: L::Slot,
-    active: impl IntoIterator<Item = impl std::borrow::Borrow<ActiveChange<L>>>,
-) -> Result<MatchingChanges, Full> {
+    active: impl Fn() -> I,
+) -> Result<MatchingChanges<L::Slot>, Full> {
     let controller = s.controller(slot);
     let mut out = MatchingChanges::default();
-    for change in active {
+    for change in active() {
         let change = change.borrow();
-        if !change.applies(s, t, slot, controller) {
+        if !change.matches_source(s, t, slot, controller) {
             continue;
         }
         if let Some(a) = change.printed {
@@ -299,23 +499,31 @@ fn apply<L: Layout>(
                 replacement,
                 ..
             } => {
-                if !out.replacements.contains(&(min_amount, replacement)) {
-                    out.replacements.push((min_amount, replacement));
-                }
+                out.replacements
+                    .push((change.source, Replacement::Replace(min_amount, replacement)));
             }
             ManaChange::Multiplies { by, .. } => {
-                out.multiplier = out
-                    .multiplier
-                    .checked_mul(u64::from(by))
-                    .filter(|&m| m <= MAX_CHANGE_AMOUNT)
-                    .ok_or(Full::here())?;
+                out.multiplier = out.multiplier.saturating_mul(u64::from(by));
             }
         }
+    }
+    if out.can_replace() && out.multiplier != 1 {
+        out.multiplier = 1;
+        out.replacements
+            .extend(active().into_iter().filter_map(|change| {
+                let change = change.borrow();
+                let ManaChange::Multiplies { by, .. } = *change.change else {
+                    return None;
+                };
+                change
+                    .matches_source(s, t, slot, controller)
+                    .then_some((change.source, Replacement::Multiply(by)))
+            }));
     }
     Ok(out)
 }
 
-fn record_added(out: &mut MatchingChanges, added: Added) -> Result<(), Full> {
+fn record_added<S>(out: &mut MatchingChanges<S>, added: Added) -> Result<(), Full> {
     match added {
         Added::Of(mana) => {
             let k = mana.colors.trailing_zeros() as usize;

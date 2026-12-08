@@ -70,6 +70,17 @@ pub(super) fn body_capabilities(body: Behavior) -> Capabilities {
             }
             if effect.any(&|instruction| matches!(instruction, Effect::ChangeMana { .. })) {
                 found |= Capability::ManaChanges.bit();
+                if effect.any(&|instruction| {
+                    matches!(
+                        instruction,
+                        Effect::ChangeMana {
+                            change: beryl_card::ManaChange::ReplaceIfAtLeast { .. },
+                            ..
+                        }
+                    )
+                }) {
+                    found |= Capability::ManaReplacementOrder.bit();
+                }
             }
             if effect.any(&|instruction| {
                 matches!(

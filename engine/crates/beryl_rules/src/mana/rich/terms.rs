@@ -13,7 +13,7 @@ use crate::objects::linked::exiled_colors;
 use crate::state::{Derived, State};
 use crate::table::{Capability, GameTable, is_sacrificed, is_tap_for_mana, is_tap_with_mana_price};
 
-use super::super::changes::{self, MatchingChanges};
+use super::super::changes::{self, MatchingChanges, Product};
 use super::super::remembered::{self, Paying};
 use super::super::sources::{allowed, can_tap};
 use super::super::{CLASSES, KINDS};
@@ -33,6 +33,10 @@ pub(in crate::mana) struct EvaluatedTerm<M> {
 pub(in crate::mana) struct RichActivation<M> {
     /// `None` for the intrinsic mana ability of a basic land type (see CR 305.6).
     pub(super) ability: Option<ObjectAbility>,
+    /// The original kind of an intrinsic ability, even when its output changes.
+    pub(super) intrinsic: u8,
+    /// The original amount and the selected result when threshold replacements are live.
+    pub(super) replacement: Option<(u64, Product)>,
     pub(super) price: ManaCost,
     pub(super) terms: [EvaluatedTerm<M>; 8],
     /// Leading terms produced by the tapped ability itself (`terms[..own_term_count]`);
@@ -165,7 +169,7 @@ impl<M: UnsignedNumber> RichActivation<M> {
 /// A concrete outcome of activating one member of an extra class.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Outcome<M> {
-    pub(super) activation: u8,
+    pub(super) activation: usize,
     pub(super) unrestricted: [M; KINDS],
     pub(super) restricted: [M; KINDS],
 }
@@ -180,8 +184,7 @@ impl<L: Layout> Extra<L> {
             }
             return Ok(());
         }
-        for (i, act) in self.activations.iter().enumerate() {
-            let activation = u8::try_from(i).expect("a permanent has few abilities");
+        for (activation, act) in self.activations.iter().enumerate() {
             act.each_made_split(&mut |unrestricted, restricted| {
                 f(Outcome {
                     activation,
@@ -220,7 +223,7 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
     slot: L::Slot,
     d: &Derived<L>,
     paying: Paying<L>,
-    changes: Option<Result<MatchingChanges, Full>>,
+    changes: Option<Result<MatchingChanges<L::Slot>, Full>>,
     extras: &mut Vec<Extra<L>>,
     activations: &mut Vec<RichActivation<L::Mana>>,
 ) -> Result<bool, Full> {
@@ -240,27 +243,51 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
     } else {
         0
     };
+    let intrinsic_products = if intrinsic != 0 && changes.can_replace() {
+        changes.products(1)
+    } else {
+        Vec::new()
+    };
+    let plain_product = Product {
+        mana: None,
+        multiplier: changes.multiplier,
+    };
     for k in (0..KINDS).filter(|k| intrinsic & (1 << k) != 0) {
-        let mut terms = [EvaluatedTerm::default(); 8];
-        terms[0] = EvaluatedTerm {
-            kinds: 1 << k,
-            amount: L::Mana::try_from_u64(changes.multiplier).ok_or(Full::here())?,
-            uniform: false,
-        };
-        let mut count = 1usize;
-        super::super::changes::append_extra_mana(&mut terms, 1, &mut count, changes.fixed)?;
-        activations.push(RichActivation {
+        let act = RichActivation {
             ability: None,
+            intrinsic: 1 << k,
+            replacement: None,
             price: ManaCost::NONE,
-            terms,
-            own_term_count: 1,
-            term_count: u8::try_from(count).expect("fits u8"),
-            type_produced: L::Mana::try_from_u64(changes.type_produced).ok_or(Full::here())?,
+            terms: [EvaluatedTerm::default(); 8],
+            own_term_count: 0,
+            term_count: 0,
+            type_produced: L::Mana::ZERO,
             consumed: false,
             restricted: false,
             rider: false,
             conditional: false,
-        });
+        };
+        if changes.can_replace() {
+            for &product in &intrinsic_products {
+                record_activation(
+                    act,
+                    &[(1 << k, 1, false)],
+                    &changes,
+                    Some(1),
+                    product,
+                    activations,
+                )?;
+            }
+        } else {
+            record_activation(
+                act,
+                &[(1 << k, 1, false)],
+                &changes,
+                None,
+                plain_product,
+                activations,
+            )?;
+        }
     }
     let reads_restrictions = paying.reads_restrictions(t);
     let mut has_restricted = false;
@@ -286,12 +313,19 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
         } else {
             (false, false)
         };
-        let Some(act) = eval_activation(s, t, slot, obj_ability, a, &changes, restricted, rider)?
-        else {
-            continue;
-        };
-        has_restricted |= restricted;
-        activations.push(act);
+        let before = activations.len();
+        eval_activation(
+            s,
+            t,
+            slot,
+            obj_ability,
+            a,
+            &changes,
+            restricted,
+            rider,
+            activations,
+        )?;
+        has_restricted |= restricted && activations.len() != before;
     }
     if activations.is_empty() {
         return Ok(false);
@@ -337,21 +371,16 @@ fn eval_activation<L: Layout>(
     slot: L::Slot,
     obj_ability: ObjectAbility,
     a: &Ability,
-    changes: &MatchingChanges,
+    changes: &MatchingChanges<L::Slot>,
     restricted: bool,
     rider: bool,
-) -> Result<Option<RichActivation<L::Mana>>, Full> {
+    activations: &mut Vec<RichActivation<L::Mana>>,
+) -> Result<(), Full> {
     if !is_sacrificed(a) && !is_tap_for_mana(a) && !is_tap_with_mana_price(a) {
-        return Ok(None);
+        return Ok(());
     }
-    let mut terms = [EvaluatedTerm::default(); 8];
-    let mut count = 0usize;
-    let tapped = a.cost().does(CostAction::Tap);
-    let replaceable = tapped && changes.can_replace();
-    let multiplier = if tapped { changes.multiplier } else { 1 };
-    let mut base_amount = 0u64;
-    // Read only for an amount or kinds that depend on the game: most mana abilities make fixed
-    // mana.
+    let mut terms = [(0, 0, false); 8];
+    let mut count = 0;
     let words = || s.ability_words(slot, obj_ability);
     for term in a.product() {
         let amount = if let Amount::Fixed(n) = term.amount {
@@ -365,82 +394,102 @@ fn eval_activation<L: Layout>(
         let kinds = match term.kinds {
             beryl_card::Kinds::Fixed(bits) => bits,
             beryl_card::Kinds::CouldProduce(filter) => {
-                super::super::changes::could_produce(s, t, s.controller(slot), filter, &words())
+                changes::could_produce(s, t, s.controller(slot), filter, &words())
             }
             beryl_card::Kinds::ColorsOfExiledWithThis => exiled_colors(s, t, s.object_ref(slot)),
         };
-        if kinds == 0 {
-            continue;
-        }
-        if replaceable {
-            base_amount = base_amount.saturating_add(amount);
-        }
-        if multiplier > 1 && !term.uniform && !kinds.is_power_of_two() && amount > 1 {
-            for _ in 0..amount {
-                if count >= terms.len() {
-                    return Err(Full::here());
-                }
-                terms[count] = EvaluatedTerm {
-                    kinds,
-                    amount: L::Mana::try_from_u64(multiplier).ok_or(Full::here())?,
-                    uniform: true,
-                };
-                count += 1;
-            }
-        } else {
-            let scaled = amount.checked_mul(multiplier).ok_or(Full::here())?;
-            let uniform = term.uniform || (multiplier > 1 && !kinds.is_power_of_two());
-            if count >= terms.len() {
-                return Err(Full::here());
-            }
-            terms[count] = EvaluatedTerm {
-                kinds,
-                amount: L::Mana::try_from_u64(scaled).ok_or(Full::here())?,
-                uniform,
-            };
+        if kinds != 0 {
+            *terms.get_mut(count).ok_or(Full::here())? = (kinds, amount, term.uniform);
             count += 1;
         }
     }
     // An activation that makes no mana contributes no triggered additions (see CR 106.12a).
     if count == 0 {
-        return Ok(None);
+        return Ok(());
     }
-    if replaceable && let Some(mana) = changes.replacement(base_amount) {
-        terms[0] = EvaluatedTerm {
-            kinds: mana.colors,
-            amount: L::Mana::from(mana.amount),
-            uniform: false,
-        };
-        count = 1;
-    }
-    let own_term_count = count;
-    let type_produced = if tapped {
-        super::super::changes::append_extra_mana(
-            &mut terms,
-            own_term_count,
-            &mut count,
-            changes.fixed,
-        )?;
-        L::Mana::try_from_u64(changes.type_produced).ok_or(Full::here())?
-    } else {
-        L::Mana::ZERO
-    };
     let mut price = a.cost().mana;
     if crate::continuous::rule_change::spends_as_any_color(s, t, s.controller(slot), slot) {
         price = price.as_any_color();
     }
-    Ok(Some(RichActivation {
+    let act = RichActivation {
         ability: Some(obj_ability),
+        intrinsic: 0,
+        replacement: None,
         price,
-        terms,
-        own_term_count: u8::try_from(own_term_count).expect("fits u8"),
-        term_count: u8::try_from(count).expect("fits u8"),
-        type_produced,
+        terms: [EvaluatedTerm::default(); 8],
+        own_term_count: 0,
+        term_count: 0,
+        type_produced: L::Mana::ZERO,
         consumed: a.cost().does(CostAction::Sacrifice),
         restricted,
         rider,
         conditional: a.condition().is_some(),
-    }))
+    };
+    let no_changes = MatchingChanges::default();
+    let changes = if a.cost().does(CostAction::Tap) {
+        changes
+    } else {
+        &no_changes
+    };
+    let terms = &terms[..count];
+    if changes.can_replace() {
+        let base = terms
+            .iter()
+            .fold(0u64, |total, &(_, n, _)| total.saturating_add(n));
+        for product in changes.products(base) {
+            record_activation(act, terms, changes, Some(base), product, activations)?;
+        }
+        Ok(())
+    } else {
+        let product = Product {
+            mana: None,
+            multiplier: changes.multiplier,
+        };
+        record_activation(act, terms, changes, None, product, activations)
+    }
+}
+
+/// Records one replacement outcome as an alternative activation of the same permanent.
+fn record_activation<M: UnsignedNumber, S>(
+    mut act: RichActivation<M>,
+    terms: &[(u8, u64, bool)],
+    changes: &MatchingChanges<S>,
+    base: Option<u64>,
+    product: Product,
+    activations: &mut Vec<RichActivation<M>>,
+) -> Result<(), Full> {
+    let replacement = product
+        .mana
+        .map(|mana| [(mana.colors, u64::from(mana.amount), false)]);
+    let terms = replacement.as_ref().map_or(terms, |term| &term[..]);
+    let multiplier = product.multiplier;
+    let mut count = 0;
+    for &(kinds, amount, uniform) in terms {
+        let copies = if multiplier > 1 && !uniform && !kinds.is_power_of_two() {
+            amount
+        } else {
+            1
+        };
+        let scaled = (amount / copies)
+            .checked_mul(multiplier)
+            .ok_or(Full::here())?;
+        let term = EvaluatedTerm {
+            kinds,
+            amount: M::try_from_u64(scaled).ok_or(Full::here())?,
+            uniform: uniform || (multiplier > 1 && !kinds.is_power_of_two()),
+        };
+        for _ in 0..copies {
+            *act.terms.get_mut(count).ok_or(Full::here())? = term;
+            count += 1;
+        }
+    }
+    act.own_term_count = u8::try_from(count).expect("fits u8");
+    changes::append_extra_mana(&mut act.terms, count, &mut count, changes.fixed)?;
+    act.term_count = u8::try_from(count).expect("fits u8");
+    act.type_produced = M::try_from_u64(changes.type_produced).ok_or(Full::here())?;
+    act.replacement = base.map(|base| (base, product));
+    activations.push(act);
+    Ok(())
 }
 
 fn assign_terms<M: UnsignedNumber>(

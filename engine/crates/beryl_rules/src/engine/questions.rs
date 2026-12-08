@@ -177,6 +177,7 @@ pub fn decision<L: Layout>(
         Pending::CompanionPayment { player, remaining } => {
             companion::payment_decision(s, t, sink, player, remaining)
         }
+        Pending::ManaAction(ref action) => super::mana_action::decision(s, t, action),
         Pending::Resolving(ref r) | Pending::StepActions(ref r) | Pending::TurnStart(ref r) => {
             Ok(r.question.clone())
         }
@@ -405,6 +406,7 @@ pub(super) fn perform_machine<L: Layout>(
 ) -> Option<Result<(), Full>> {
     let object = || d.candidates.object(c).expect("an object choice");
     Some(match *s.pending() {
+        Pending::ManaAction(_) => unreachable!("mana actions are replayed before the machine"),
         Pending::Resolving(ref r) => {
             let answer = resolve::recorded(d, index::<L>(usize::from(c.0)), r.asks_hidden());
             s.record_answer(answer)

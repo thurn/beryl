@@ -532,7 +532,10 @@ pub(crate) fn resolution_may_ask<L: Layout>(
 ) -> bool {
     may_ask_besides_miracle(t)
         || (t.can(Capability::Miracle) && miracle_may_ask(s, entry, ability))
-        || t.can(Capability::ManaAbilityChoices)
+        || t.can_either(
+            Capability::ManaAbilityChoices,
+            Capability::ManaReplacementOrder,
+        )
         || (t.can(Capability::ChoosesAsEnters)
             && ability.is_some_and(|a| {
                 a.may_enter_permanent() && body_may_enter_choosing(s, t, entry, a)

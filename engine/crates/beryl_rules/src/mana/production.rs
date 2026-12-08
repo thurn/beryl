@@ -73,20 +73,28 @@ pub(super) fn activate_product<L: Layout>(
     for (dst, &n) in fixed.iter_mut().zip(&changes.fixed) {
         *dst = L::Mana::try_from_u64(n).ok_or(Full::here())?;
     }
-    let replacement = if changes.can_replace() {
+    let product = if changes.can_replace() {
         let total = product_amount(s, t, source, player, terms, words, linked_colors)?;
-        changes.replacement(total)
+        changes.choose(s, sink, player, total)?
     } else {
-        None
+        changes::Product {
+            mana: None,
+            multiplier: changes.multiplier,
+        }
     };
-    let (terms, produced) = if let Some(mana) = replacement {
+    let (terms, produced) = if let Some(mana) = product.mana {
         add(
             s,
             sink,
             source,
             player,
             ManaColor::ALL[lowest_kind(mana.colors)],
-            L::Mana::from(mana.amount),
+            L::Mana::try_from_u64(
+                u64::from(mana.amount)
+                    .checked_mul(product.multiplier)
+                    .ok_or(Full::here())?,
+            )
+            .ok_or(Full::here())?,
         )?;
         if !printed.after_mana().is_empty() {
             let index = match ability {
@@ -119,7 +127,7 @@ pub(super) fn activate_product<L: Layout>(
             words,
             exiled_colors: linked_colors,
             terms,
-            multiplier: L::Mana::try_from_u64(changes.multiplier).ok_or(Full::here())?,
+            multiplier: L::Mana::try_from_u64(product.multiplier).ok_or(Full::here())?,
             fixed,
             type_produced: L::Mana::try_from_u64(changes.type_produced).ok_or(Full::here())?,
             produced,
