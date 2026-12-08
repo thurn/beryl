@@ -4125,6 +4125,20 @@
       "covered": "Effect::Amass"
     }
   ],
+  "Otawara, Soaring City": [
+    {
+      "published_at": "2022-02-18",
+      "hash": "76734c841631",
+      "scenario": [
+        "A legendary creature reduces the generic cost of Channel"
+      ]
+    },
+    {
+      "published_at": "2022-02-18",
+      "hash": "3db9a82c9190",
+      "covered": "TargetSpec::permanent requires a legal target before activation can begin."
+    }
+  ],
   "Overlord of the Balemurk": [
     {
       "published_at": "2024-09-20",
