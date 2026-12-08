@@ -43,6 +43,8 @@ pub(crate) use game::StandIn;
 pub use installed::record_commit;
 pub(crate) use installed::{Installed, platform};
 pub use run::run;
+#[cfg(feature = "tools")]
+pub use run::run_windowless_with_telemetry;
 
 /// The window the app opens, and the windowless host stands in for, in logical points: the
 /// size `just client` draws a recording at unless told otherwise.
@@ -160,6 +162,7 @@ impl AppFeed {
         inbox: Inbox,
         window: crate::options::Window,
         settings: Option<&app_client::settings::Settings>,
+        dirs: Option<&beryl_shell::Dirs>,
     ) -> Result<(), String> {
         self.bugs.attach(inbox.clone());
         #[cfg(all(feature = "tools", any(unix, windows)))]
@@ -172,6 +175,7 @@ impl AppFeed {
             &self.telemetry,
             window,
             settings,
+            dirs,
         )?);
         Ok(())
     }

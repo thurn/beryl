@@ -143,7 +143,7 @@ pub(crate) fn surface_live_feed(
     }
     let replays = telemetry.replays();
     let calibrate = installed.is_some() && stand_in.is_none();
-    let analytics = telemetry.calibration_recorder();
+    let analytics = telemetry.weak_telemetry();
     let resolved = stand_in.map(|stand_in| {
         let deck = stand_in
             .deck

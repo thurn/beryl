@@ -73,7 +73,7 @@ impl PlayedMatch {
             urls,
             clock.clone(),
         );
-        let analytics = hooks.calibration_recorder().unwrap();
+        let analytics = hooks.weak_telemetry().unwrap();
         let telemetry = analytics.upgrade().unwrap();
         let replays = hooks.replays();
         let (sender, inputs) = channel();

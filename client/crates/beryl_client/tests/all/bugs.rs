@@ -4,12 +4,20 @@
 //! recording's moment in `ui.json` and the files every report holds. With local filing enabled,
 //! it also hands that report's ID to the filing command.
 
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
+use app_client::settings::{Locale, Settings};
+use beryl_client::app::telemetry::Hooks;
 use beryl_client::bugs::SAVED;
-use beryl_session::bugs::filing::FINISHED;
+use beryl_client::options::Options;
+use beryl_client::settings::Unknown;
+use beryl_session::bugs::{archive, filing::FINISHED};
+use beryl_telemetry::{Consent, FakeClock, Kind, ReceiptStatus, Urls};
 use kit_ui::input::Size;
 
 /// The app, stopped when dropped.
@@ -22,27 +30,26 @@ impl Drop for App {
     }
 }
 
-/// Submits two reports after the replay starts. Only the first Cmd+B has a time, because the
-/// frozen moment is checked. Each `still` waits for the report to finish capturing, or for the
-/// save and the "Saved" notice to end, so that a slow machine cannot press Cmd+B while the first
-/// report is still open, which does nothing. The last line keeps the run going while they are
-/// saved and filed. It bounds a missing save or filing outcome by closing stdout.
-const SCRIPT: &str = "\
-at 1000ms key Cmd+B
-still
-key space
-still
-type field \"description\" \"the pay bar never filled\"
-press button \"Submit\"
-still
-key Cmd+B
-still
-key space
-still
-type field \"description\" \"another report in this run\"
-press button \"Submit\"
-at 60000ms move 10,10
-";
+/// Opens the report, waits for its capture, takes the whole window, and submits it.
+fn submit_report(description: &str) -> [String; 6] {
+    [
+        "key Cmd+B".to_owned(),
+        "still".to_owned(),
+        "key space".to_owned(),
+        "still".to_owned(),
+        format!("type field \"description\" \"{description}\""),
+        "press button \"Submit\"".to_owned(),
+    ]
+}
+
+/// Only the first Cmd+B has a time, because the frozen moment is checked. The next `still`
+/// waits for the save and its notice to finish before opening the second report. The last
+/// line keeps the run going while the reports are saved and filed.
+fn replay_script() -> String {
+    let first = submit_report("the pay bar never filled").join("\n");
+    let second = submit_report("another report in this run").join("\n");
+    format!("at 1000ms {first}\nstill\n{second}\nat 60000ms move 10,10\n")
+}
 
 #[test]
 fn a_report_saved_from_a_replay_holds_the_picture_the_tree_and_the_logs() {
@@ -51,7 +58,7 @@ fn a_report_saved_from_a_replay_holds_the_picture_the_tree_and_the_logs() {
     std::fs::create_dir_all(&temp).expect("a temporary folder");
     let bugs = temp.join("bugs");
     let script = temp.join("report.drive");
-    std::fs::write(&script, SCRIPT).expect("the script is written");
+    std::fs::write(&script, replay_script()).expect("the script is written");
     let mut command = Command::new(env!("CARGO_BIN_EXE_beryl"));
     stub_filing(&mut command, &temp);
     let mut child = command
@@ -123,6 +130,165 @@ fn a_report_saved_from_a_replay_holds_the_picture_the_tree_and_the_logs() {
     // Keep stdout open until the app stops.
     drop(app);
     let _ = std::fs::remove_dir_all(&temp);
+}
+
+#[test]
+fn a_windowless_report_retries_and_shows_its_worker_receipt_with_collection_off() {
+    const DESCRIPTION: &str = "The start screen stopped responding";
+    let temp = tempfile::tempdir().expect("an isolated desktop profile");
+    let dirs = beryl_shell::Dirs {
+        data: temp.path().to_owned(),
+        logs: temp.path().join("logs"),
+        bugs: temp.path().join("bugs"),
+    };
+    let settings = Settings {
+        analytics_answered: true,
+        locale: Some(Locale::English),
+        ..Settings::default()
+    };
+    beryl_client::settings::save(&dirs.data, settings.clone(), &Unknown::new())
+        .expect("save the player's settings");
+    let worker = TcpListener::bind("127.0.0.1:0").expect("bind a loopback Worker");
+    worker.set_nonblocking(true).expect("bound the accept wait");
+    let urls = Urls {
+        worker_base: format!("http://{}", worker.local_addr().unwrap()),
+        ..Urls::none()
+    };
+    let clock = Arc::new(FakeClock::default());
+    let hooks = Hooks::start_with_clock(dirs.data.clone(), Some(&settings), urls, clock.clone());
+    let uploader = hooks
+        .weak_telemetry()
+        .and_then(|telemetry| telemetry.upgrade())
+        .expect("the report uploader is enabled");
+    assert_eq!(uploader.consent(), Consent::NO);
+    let socket =
+        beryl_client::live::socket_path(&beryl_client::live::socket_dir(), std::process::id());
+    let options = Options::parse(
+        &[
+            "--window", "none", "--for", "30s", "--scale", "1", "--images", "nowhere",
+        ]
+        .map(str::to_owned),
+        true,
+    )
+    .expect("windowless options");
+
+    std::thread::scope(|scope| {
+        let driver = scope.spawn(|| {
+            until("the desktop live socket opens", || {
+                socket.exists().then_some(())
+            });
+            let socket = socket.to_str().expect("a UTF-8 socket path");
+            let ask = |request: &str| {
+                let reply = super::live::exchange(socket, request);
+                assert!(reply.starts_with("ok\n"), "{request}: {reply}");
+                reply
+            };
+            assert!(!ask("tree").contains("report receipts"));
+            // Finish the startup scan before filing. The new report can only be picked up by
+            // the scan that receiving the save result schedules.
+            uploader.flush(PATIENCE);
+            for action in submit_report(DESCRIPTION) {
+                ask(&format!("do {action}"));
+            }
+
+            let first = worker_reply(&worker, "429 Too Many Requests", "");
+            uploader.flush(PATIENCE);
+            let retry_in =
+                uploader.status().waits[Kind::Bundle.index()].expect("a 429 schedules a retry");
+            let reports = archive::active(&dirs.bugs).expect("read the saved reports");
+            let [report] = reports.as_slice() else {
+                panic!("expected one saved report, got {reports:?}");
+            };
+            let markdown = std::fs::read_to_string(report.join("report.md")).unwrap();
+            assert!(markdown.contains(DESCRIPTION));
+            assert!(report.join("screenshot.png").is_file());
+            let entry = format!("reports/{}/report.md", report_id(report));
+            assert!(first.starts_with(b"PK\x03\x04"));
+            assert!(
+                first
+                    .windows(entry.len())
+                    .any(|bytes| bytes == entry.as_bytes())
+            );
+            assert_eq!(uploader.spool_folder().entries().len(), 1);
+            assert!(beryl_telemetry::receipts(&dirs.data).is_empty());
+            assert!(!ask("tree").contains("report receipts"));
+
+            clock.advance(retry_in);
+            let second = worker_reply(&worker, "201 Created", r#"{"id":"wrk-9"}"#);
+            assert!(second == first, "the retry sends the same bundle");
+            uploader.flush(PATIENCE);
+            assert!(uploader.spool_folder().entries().is_empty());
+            let receipts = beryl_telemetry::receipts(&dirs.data);
+            let [receipt] = receipts.as_slice() else {
+                panic!("expected one stored receipt, got {receipts:?}");
+            };
+            assert_eq!(receipt.status, ReceiptStatus::Accepted);
+            assert_eq!(receipt.report.as_deref(), Some(report_id(report)));
+            let tree = ask("tree");
+            assert!(tree.contains("report receipts"), "{tree}");
+            assert!(tree.contains("Sent 2026-01-01 00:00 · ID wrk-9"), "{tree}");
+            ask("quit");
+        });
+        let run = beryl_client::app::run_windowless_with_telemetry(&options, &dirs, hooks);
+        driver
+            .join()
+            .expect("the desktop report reaches the Worker");
+        run.expect("the desktop app exits cleanly");
+    });
+}
+
+const PATIENCE: Duration = Duration::from_secs(20);
+
+fn until<T>(what: &str, mut ready: impl FnMut() -> Option<T>) -> T {
+    let start = Instant::now();
+    loop {
+        if let Some(result) = ready() {
+            return result;
+        }
+        assert!(start.elapsed() < PATIENCE, "timed out waiting for {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// Reads the entire request before answering so the test observes the upload itself.
+fn worker_reply(worker: &TcpListener, status: &str, body: &str) -> Vec<u8> {
+    let mut stream = until("a POST to the Worker", || match worker.accept() {
+        Ok((stream, _)) => Some(stream),
+        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => None,
+        Err(error) => panic!("the Worker cannot accept a connection: {error}"),
+    });
+    stream.set_read_timeout(Some(PATIENCE)).unwrap();
+    let mut reader = BufReader::new(&mut stream);
+    let mut line = String::new();
+    reader.read_line(&mut line).unwrap();
+    assert_eq!(line.trim_end(), "POST /bug-reports HTTP/1.1");
+    let mut length = None;
+    let mut content_type = None;
+    loop {
+        line.clear();
+        assert_ne!(reader.read_line(&mut line).unwrap(), 0, "truncated headers");
+        if line.trim().is_empty() {
+            break;
+        }
+        let (name, value) = line.split_once(':').expect("an HTTP header");
+        if name.eq_ignore_ascii_case("content-length") {
+            length = Some(value.trim().parse().unwrap());
+        }
+        if name.eq_ignore_ascii_case("content-type") {
+            content_type = Some(value.trim().to_owned());
+        }
+        assert!(!name.eq_ignore_ascii_case("x-beryl-install"));
+    }
+    assert_eq!(content_type.as_deref(), Some("application/zip"));
+    let mut request = vec![0; length.expect("the ZIP body length")];
+    reader.read_exact(&mut request).expect("read the ZIP body");
+    write!(
+        stream,
+        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )
+    .expect("write the Worker response");
+    request
 }
 
 #[test]

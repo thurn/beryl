@@ -15,6 +15,7 @@ use beryl_host::{Inbox, Windowless, WindowlessOptions};
 use beryl_host::{WindowMode, WinitHost};
 #[cfg(feature = "tools")]
 use beryl_session::protocol::Side;
+use beryl_shell::Dirs;
 
 #[cfg(all(feature = "tools", any(unix, windows)))]
 use super::LIVE_SOCKET;
@@ -38,8 +39,32 @@ use crate::session::{self, Live};
 /// When an option's value names nothing, the host cannot start, or the frame log cannot be
 /// written.
 pub fn run(options: &Options) -> Result<Finished, String> {
+    run_in(options, Installed::for_run(options), None)
+}
+
+/// Runs the windowless desktop app with an isolated profile and caller-supplied telemetry.
+///
+/// # Errors
+///
+/// When `options` requests a window or the app cannot run.
+#[cfg(feature = "tools")]
+pub fn run_windowless_with_telemetry(
+    options: &Options,
+    dirs: &Dirs,
+    telemetry: telemetry::Hooks,
+) -> Result<Finished, String> {
+    if options.window != Some(Window::None) {
+        return Err("this run requires --window none".to_owned());
+    }
+    run_in(options, Installed::in_dirs(dirs), Some((dirs, telemetry)))
+}
+
+fn run_in(
+    options: &Options,
+    mut installed: Installed,
+    isolated: Option<(&Dirs, telemetry::Hooks)>,
+) -> Result<Finished, String> {
     let pause_at = pause_at(options)?;
-    let mut installed = Installed::for_run(options);
     let settings = installed.settings.clone();
     let window = saved::window_of(options, settings.as_ref());
     let run = game::run_of(options, window, pause_at);
@@ -54,7 +79,10 @@ pub fn run(options: &Options) -> Result<Finished, String> {
         .map(crate::options::drive_script)
         .transpose()?;
     let slow_gpu = options.slow_gpu.unwrap_or_default();
-    let telemetry = telemetry::Hooks::for_run(options, settings.as_ref());
+    let (dirs, telemetry) = isolated.map_or_else(
+        || (None, telemetry::Hooks::for_run(options, settings.as_ref())),
+        |(dirs, telemetry)| (Some(dirs), telemetry),
+    );
     telemetry.queue_reports(installed.bugs.folder());
     let data = crate::data::embedded()?;
     #[cfg(feature = "tools")]
@@ -73,7 +101,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
     let mut feed = AppFeed {
         source: None,
         log: Rc::clone(&log),
-        log_dir: frames_dir(),
+        log_dir: dirs.map_or_else(frames_dir, |dirs| dirs.logs.clone()),
         finish: if options.exit_at_first_frame {
             Finish::AtFirstFrame
         } else if options.agent.is_some() {
@@ -111,7 +139,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
             });
             #[cfg(feature = "tools")]
             let host = host.driven(drive).with_images(options.images);
-            feed.attach(options, host.inbox(), window, settings.as_ref())?;
+            feed.attach(options, host.inbox(), window, settings.as_ref(), dirs)?;
             #[cfg(feature = "tools")]
             let _watch = crate::data::start_watch(reload, host.inbox())?;
             host.run(client, Box::new(feed), setup)
@@ -134,7 +162,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
             let host = winit_host(options, window, saver_present, saved, pause_at, slow_gpu)?;
             #[cfg(feature = "tools")]
             let host = host.driven(drive);
-            feed.attach(options, host.inbox(), window, settings.as_ref())?;
+            feed.attach(options, host.inbox(), window, settings.as_ref(), dirs)?;
             #[cfg(feature = "tools")]
             let _watch = crate::data::start_watch(reload, host.inbox())?;
             host.run(client, Box::new(feed), setup)
@@ -273,6 +301,7 @@ pub(super) fn source(
     telemetry: &telemetry::Hooks,
     window: Window,
     settings: Option<&Settings>,
+    dirs: Option<&Dirs>,
 ) -> Result<Source, String> {
     #[cfg(feature = "tools")]
     if let Some(name) = &options.fixture {
@@ -283,7 +312,7 @@ pub(super) fn source(
     let resume = options.replay.clone();
     let resume_table = options.table.clone();
     // A resumed replay or table, like a game an agent plays, keeps no replay or ledger.
-    let data = journal::folders_for(options, saved::data_dirs);
+    let data = journal::folders_for(options, || dirs.cloned().or_else(saved::data_dirs));
     journal::report_write_failures(inbox.clone());
     let played_by = options.agent.as_ref().map(|agent| {
         (
@@ -296,7 +325,7 @@ pub(super) fn source(
     let offer = options.offer.clone();
     let calibrate = window != Window::None && data.is_some();
     let settings = settings.cloned();
-    let analytics = telemetry.calibration_recorder();
+    let analytics = telemetry.weak_telemetry();
     let replays = telemetry.replays();
     Ok(Source::Live(session::spawn(
         options.search_class,

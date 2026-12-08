@@ -340,7 +340,8 @@ impl Hooks {
         self.telemetry.as_deref()
     }
 
-    pub(super) fn calibration_recorder(&self) -> Option<Weak<Telemetry>> {
+    /// A weak reference that lets callers use telemetry while the feed owns it.
+    pub fn weak_telemetry(&self) -> Option<Weak<Telemetry>> {
         self.telemetry.as_ref().map(Arc::downgrade)
     }
 
