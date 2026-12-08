@@ -12,10 +12,7 @@ use crate::derive::play::Stimulus;
 use crate::derive::position::{LAST_TURN, Place};
 use crate::{names, props};
 
-pub(super) fn openings(def: &'static CardDef, place: Place) -> Vec<Opening> {
-    if place != Place::Hand {
-        return Vec::new();
-    }
+pub(in crate::derive) fn openings(def: &'static CardDef) -> Vec<Opening> {
     let mut openings = Vec::new();
     for face_ix in def.printed_face_ixs() {
         let face = def.face(face_ix);
@@ -64,11 +61,12 @@ pub(super) fn openings(def: &'static CardDef, place: Place) -> Vec<Opening> {
                 opening.stimuli.push(Stimulus::TryRespond(P0, cast));
                 opening
             } else {
-                let mut opening = Opening::new(def, place, "cast a spell that can't be countered");
+                let mut opening =
+                    Opening::new(def, Place::Hand, "cast a spell that can't be countered");
                 let setup = &mut opening.start.setup.players[P0.index()];
                 let mut permanents = setup.permanents.to_vec();
-                let cost = usize::from(face.cost.mana_value());
-                let extra = cost.saturating_sub(permanents.len());
+                let required_mana = usize::from(face.cost.mana_value());
+                let extra = required_mana.saturating_sub(permanents.len());
                 permanents.extend(std::iter::repeat_n(Permanent::new(names::PLAINS), extra));
                 setup.permanents = Vec::leak(permanents);
                 opening.stimuli.push(Stimulus::Try(cast));

@@ -201,15 +201,8 @@ pub(super) fn for_card_with(cards: &'static CardTable, def: &'static CardDef) ->
             }
         }
     }
-    for opening in recipe::openings(def) {
-        generator.opening(
-            opening.place,
-            &opening.start,
-            &[],
-            &opening.label,
-            &opening.stimuli,
-            &mut BTreeSet::new(),
-        );
+    for opening in &recipe::openings(def) {
+        generator.play_recipe(opening);
     }
     for place in Place::of(def) {
         let base = start(def, place, None);
@@ -233,6 +226,10 @@ pub(super) fn for_card_with(cards: &'static CardTable, def: &'static CardDef) ->
                 }
             }
         }
+    }
+    // Oracle exporter gaps refer to existing generated scenarios by number.
+    for opening in &recipe::stack_openings(def) {
+        generator.play_recipe(opening);
     }
     generated
 }
@@ -282,6 +279,17 @@ impl Generator<'_> {
                 }
             }
         }
+    }
+
+    fn play_recipe(&mut self, opening: &recipe::Opening) {
+        self.opening(
+            opening.place,
+            &opening.start,
+            &[],
+            &opening.label,
+            &opening.stimuli,
+            &mut BTreeSet::new(),
+        );
     }
 
     /// Play one opening and its alternate answers. Return whether a mana opening has
