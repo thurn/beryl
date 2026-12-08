@@ -40,6 +40,44 @@ pub mod scenarios {
     }
 
     pub const SCENARIOS: &[Scenario] = &[
+        removal("Sacrificing Misty Rainforest enables Fatal Push revolt")
+            .interaction(&[Card::MistyRainforest, Card::SowingMycospawn])
+            .battlefield(P0, &[Card::Swamp, Card::MistyRainforest])
+            .battlefield(P1, &[Card::SowingMycospawn])
+            .library(P0, &[Card::Island])
+            .actions(&[
+                ME.activates(Card::MistyRainforest, 0),
+                Resolve,
+                ME.picks_up_to(Card::Island),
+                ME.casts(PUSH),
+                Resolve,
+                THEM.has(Zone::Graveyard, Card::SowingMycospawn, 1),
+            ]),
+        removal("Sacrificing Verdant Catacombs enables Fatal Push revolt")
+            .interaction(&[Card::VerdantCatacombs, Card::SowingMycospawn])
+            .battlefield(P0, &[Card::Swamp, Card::VerdantCatacombs])
+            .battlefield(P1, &[Card::SowingMycospawn])
+            .library(P0, &[Card::Swamp])
+            .actions(&[
+                ME.activates(Card::VerdantCatacombs, 0),
+                Resolve,
+                ME.picks_up_to(Card::Swamp),
+                ME.casts(PUSH),
+                Resolve,
+                THEM.has(Zone::Graveyard, Card::SowingMycospawn, 1),
+            ]),
+        removal("Sacrificing Wasteland enables Fatal Push revolt")
+            .interaction(&[Card::Wasteland, Card::UndergroundSea, Card::SowingMycospawn])
+            .battlefield(P0, &[Card::Swamp, Card::Wasteland])
+            .battlefield(P1, &[Card::UndergroundSea, Card::SowingMycospawn])
+            .actions(&[
+                ME.activates(Card::Wasteland, 1),
+                ME.targets(Card::UndergroundSea),
+                Resolve,
+                ME.casts(PUSH),
+                Resolve,
+                THEM.has(Zone::Graveyard, Card::SowingMycospawn, 1),
+            ]),
         removal("Fatal Push destroys a creature with mana value two without revolt")
             .battlefield(P1, &[Prop::Vanilla])
             .actions(&[

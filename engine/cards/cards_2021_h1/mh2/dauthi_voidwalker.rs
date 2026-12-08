@@ -53,7 +53,125 @@ pub mod scenarios {
 
     const VOIDWALKER: &str = Card::DauthiVoidwalker;
 
+    const fn dimir_mill(
+        partners: &'static [&'static str],
+        library: &'static [&'static str],
+    ) -> Scenario {
+        Scenario::setup()
+            .interaction(partners)
+            .battlefield(P0, &[VOIDWALKER])
+            .battlefield(P1, &[Card::Swamp])
+            .hand(P1, &[Card::DarkMatterManipulator])
+            .library(P1, library)
+            .library(
+                P0,
+                &[
+                    Card::Swamp,
+                    Card::Island,
+                    Card::Forest,
+                    Card::Plains,
+                    Card::Swamp,
+                ],
+            )
+            .at(2, P1, TurnStep::PrecombatMain)
+    }
+
     pub const SCENARIOS: &[Scenario] = &[
+        dimir_mill(
+            &[Card::DarkMatterManipulator, Card::Brainstorm],
+            &[Card::Brainstorm, Card::Island, Card::Swamp, Card::Forest],
+        )
+        .titled("Voidwalker casts a milled Brainstorm without blue mana")
+        .actions(&[
+            THEM.casts(Card::DarkMatterManipulator),
+            Resolve,
+            Resolve,
+            THEM.has(Zone::Exile, Card::Brainstorm, 1),
+            advance_to(3, TurnStep::PrecombatMain),
+            ME.activates(VOIDWALKER, 1),
+            Resolve,
+            ME.picks(Card::Brainstorm),
+            ME.casts(Card::Brainstorm),
+            Resolve,
+            ME.picks(Card::Swamp),
+            ME.picks(Card::Island),
+            ME.has_cards(Zone::Hand, 2),
+        ]),
+        dimir_mill(
+            &[Card::DarkMatterManipulator, Card::MistyRainforest],
+            &[
+                Card::MistyRainforest,
+                Card::Island,
+                Card::Swamp,
+                Card::Forest,
+            ],
+        )
+        .titled("Voidwalker lets its controller play a milled Misty Rainforest")
+        .actions(&[
+            THEM.casts(Card::DarkMatterManipulator),
+            Resolve,
+            Resolve,
+            THEM.has(Zone::Exile, Card::MistyRainforest, 1),
+            advance_to(3, TurnStep::PrecombatMain),
+            ME.activates(VOIDWALKER, 1),
+            Resolve,
+            ME.picks(Card::MistyRainforest),
+            ME.plays(Card::MistyRainforest),
+            ME.controls(Card::MistyRainforest, 1),
+        ]),
+        Scenario::new("An opposing Orc Army still dies under Voidwalker")
+            .interaction(&[
+                Card::OrcishBowmasters,
+                Card::BloodArtist,
+                Card::VillageRites,
+            ])
+            .battlefield(P0, &[VOIDWALKER, Card::BloodArtist])
+            .battlefield(P1, &[Card::Swamp; 3])
+            .hand(P1, &[Card::OrcishBowmasters, Card::VillageRites])
+            .library(P1, &[Card::Swamp; 4])
+            .at(2, P1, TurnStep::PrecombatMain)
+            .actions(&[
+                THEM.casts(Card::OrcishBowmasters),
+                Resolve,
+                THEM.targets_player(ME),
+                Resolve,
+                THEM.casts(Card::VillageRites),
+                THEM.chooses(DecisionKind::ChooseObject, "Orc Army Token"),
+                ME.targets_player(THEM),
+                Resolve,
+                Resolve,
+                THEM.controls("Orc Army Token", 0),
+                THEM.life(19),
+                ME.life(20),
+            ]),
+        Scenario::new("Voidwalker casts a milled Force of Will without mana or a pitch card")
+            .interaction(&[
+                Card::DarkMatterManipulator,
+                Card::ForceOfWill,
+                Card::Brainstorm,
+            ])
+            .battlefield(P0, &[VOIDWALKER])
+            .battlefield(P1, &[Card::Swamp, Card::Island])
+            .hand(P1, &[Card::DarkMatterManipulator, Card::Brainstorm])
+            .library(
+                P1,
+                &[Card::ForceOfWill, Card::Island, Card::Island, Card::Island],
+            )
+            .at(2, P1, TurnStep::PrecombatMain)
+            .actions(&[
+                THEM.casts(Card::DarkMatterManipulator),
+                Resolve,
+                Resolve,
+                THEM.has(Zone::Exile, Card::ForceOfWill, 1),
+                THEM.casts(Card::Brainstorm),
+                ME.activates(VOIDWALKER, 1),
+                Resolve,
+                ME.picks(Card::ForceOfWill),
+                ME.casts(Card::ForceOfWill),
+                THEM.has(Zone::Graveyard, Card::Brainstorm, 1),
+                THEM.has(Zone::Graveyard, Card::ForceOfWill, 1),
+                ME.life(20),
+            ]),
         Scenario::new("Voidwalker exiles a destroyed creature and casts it for free")
             .interaction(&[Card::GetLost])
             .battlefield(P0, &[VOIDWALKER, Card::Plains, Card::Plains])

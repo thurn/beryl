@@ -1674,6 +1674,7 @@
       ]
     }
   ],
+  "Dark Matter Manipulator": [],
   "Dark Ritual": [],
   "Dauthi Voidwalker": [
     {
@@ -2607,6 +2608,7 @@
       "covered": "Amount::SpellsCastBefore"
     }
   ],
+  "Force of Negation": [],
   "Force of Will": [
     {
       "published_at": "2022-12-08",
@@ -3172,7 +3174,9 @@
     {
       "published_at": "2024-01-12",
       "hash": "7ac32ca0de6c",
-      "covered": "a creature that entered this turn convokes"
+      "scenario": [
+        "Supplier mills Hogaak and feeds a graveyard cast with Dryad Arbor"
+      ]
     },
     {
       "published_at": "2024-01-12",
@@ -3446,6 +3450,7 @@
       ]
     }
   ],
+  "Karakas": [],
   "Karn Liberated": [
     {
       "published_at": "2020-08-07",
@@ -4392,6 +4397,7 @@
   ],
   "Mishra's Bauble": [],
   "Mister Immortal": [],
+  "Misty Rainforest": [],
   "Mockingbird": [
     {
       "published_at": "2024-07-26",
@@ -4539,6 +4545,7 @@
       "covered": "Trigger::casts"
     }
   ],
+  "Moonshadow": [],
   "Mother of Runes": [],
   "Mox Diamond": [
     {
@@ -6283,6 +6290,7 @@
       "untestable": "Limited deck construction is outside the scenario runner."
     }
   ],
+  "Snuff Out": [],
   "Solitude": [
     {
       "published_at": "2021-06-18",
@@ -6441,6 +6449,7 @@
       "covered": "TargetSpec::ability"
     }
   ],
+  "Stitcher's Supplier": [],
   "Stoke the Flames": [
     {
       "published_at": "2024-01-12",
@@ -7990,6 +7999,7 @@
       ]
     }
   ],
+  "Verdant Catacombs": [],
   "Vibrance": [
     {
       "published_at": "2025-11-17",

@@ -38,6 +38,31 @@ pub mod scenarios {
     }
 
     pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Replicated Consign counters the Supplier and Bowmasters enters triggers")
+            .interaction(&[Card::StitchersSupplier, Card::OrcishBowmasters])
+            .hand(P0, &[CONSIGN])
+            .battlefield(P0, &[Card::Island; 2])
+            .hand(P1, &[Card::StitchersSupplier, Card::OrcishBowmasters])
+            .battlefield(P1, &[Card::Swamp; 3])
+            .library(P1, &[Card::Swamp; 4])
+            .at(2, P1, TurnStep::PrecombatMain)
+            .actions(&[
+                THEM.casts(Card::StitchersSupplier),
+                Resolve,
+                THEM.casts(Card::OrcishBowmasters),
+                Resolve,
+                THEM.targets_player(ME),
+                ME.casts(CONSIGN),
+                ME.answers(DecisionKind::Mode, Pick::Number { n: 1 }),
+                ME.targets(Card::OrcishBowmasters),
+                Resolve,
+                ME.targets(Card::StitchersSupplier),
+                Resolve,
+                Resolve,
+                ME.life(20),
+                THEM.has_cards(Zone::Graveyard, 0),
+                THEM.controls("Orc Army Token", 0),
+            ]),
         chalice_response("Consign counters a triggered ability", &[Card::Island])
             .hand(P1, &[Prop::ColorlessCreature])
             .actions(&[

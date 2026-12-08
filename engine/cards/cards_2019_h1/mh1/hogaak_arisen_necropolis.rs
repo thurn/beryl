@@ -30,6 +30,53 @@ pub mod scenarios {
     const HOGAAK: &str = Card::HogaakArisenNecropolis;
 
     pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Supplier mills Hogaak and feeds a graveyard cast with Dryad Arbor")
+            .interaction(&[Card::StitchersSupplier, Card::Moonshadow, Card::DryadArbor])
+            .permanents(
+                P0,
+                &[
+                    Permanent::new(Card::Moonshadow)
+                        .counters(CounterKind::MinusOne, 6)
+                        .tapped(),
+                    Permanent::new(Card::Swamp),
+                ],
+            )
+            .hand(P0, &[Card::StitchersSupplier, Card::DryadArbor])
+            .graveyard(P0, &[Card::Island; 3])
+            .library(P1, &[Card::Island; 3])
+            .library(
+                P0,
+                &[
+                    HOGAAK,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                ],
+            )
+            .actions(&[
+                ME.casts(Card::StitchersSupplier),
+                Resolve,
+                Resolve,
+                Resolve,
+                ME.counters(Card::Moonshadow, CounterKind::MinusOne, 5),
+                ME.has(Zone::Graveyard, HOGAAK, 1),
+                advance_to(3, TurnStep::PrecombatMain),
+                ME.plays(Card::DryadArbor),
+                advance_to(3, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(Card::Moonshadow),
+                ME.done_attacking(),
+                advance_to(3, TurnStep::PostcombatMain),
+                ME.casts(HOGAAK),
+                ME.chooses(DecisionKind::ManaPayment, Card::DryadArbor),
+                ME.tapped(Card::StitchersSupplier, 1),
+                ME.tapped(Card::DryadArbor, 1),
+                ME.has_cards(Zone::Exile, 5),
+                Resolve,
+                ME.controls(HOGAAK, 1),
+                advance_to(3, TurnStep::End),
+            ]),
         Scenario::new("Hogaak delves and convokes green creatures from hand")
             .battlefield(P0, &[Prop::GreenCreature; 2])
             .graveyard(P0, &[Card::Swamp; 5])

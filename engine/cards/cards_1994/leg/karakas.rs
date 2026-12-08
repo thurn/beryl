@@ -28,6 +28,15 @@ pub mod scenarios {
     const RAGAVAN: &str = Card::RagavanNimblePilferer;
 
     pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Karakas returns Hogaak to its owner's hand")
+            .interaction(&[Card::HogaakArisenNecropolis])
+            .battlefield(P0, &[KARAKAS])
+            .battlefield(P1, &[Card::HogaakArisenNecropolis])
+            .actions(&[
+                ME.activates(KARAKAS, 1),
+                Resolve,
+                THEM.has(Zone::Hand, Card::HogaakArisenNecropolis, 1),
+            ]),
         Scenario::new("Karakas can return only the legendary creature")
             .interaction(&[RAGAVAN, Card::ThaliaGuardianOfThraben])
             .battlefield(P0, &[KARAKAS, Card::ThaliaGuardianOfThraben])

@@ -42,6 +42,22 @@ pub mod scenarios {
     const WINDS: &str = Card::WindsOfAbandon;
 
     pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Mockingbird copies Orcish Bowmasters as a flying Bird and amasses")
+            .interaction(&[Card::OrcishBowmasters])
+            .hand(P0, &[MOCKINGBIRD])
+            .battlefield(P0, &[Card::Island; 2])
+            .battlefield(P1, &[Card::OrcishBowmasters])
+            .actions(&[
+                ME.casts(MOCKINGBIRD),
+                ME.x(1),
+                Resolve,
+                ME.picks_up_to(Card::OrcishBowmasters),
+                ME.has_subtype(Card::OrcishBowmasters, Subtype::Bird, true),
+                ME.targets_player(THEM),
+                Resolve,
+                THEM.life(19),
+                ME.controls("Orc Army Token", 1),
+            ]),
         Scenario::new("Mockingbird copies a one-mana creature for X = 0")
             .interaction(&[MOTHER])
             .hand(P0, &[MOCKINGBIRD])
