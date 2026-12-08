@@ -62,7 +62,7 @@ impl Capability {
             capabilities |= Self::Dungeons.bit() | Self::PlayerMarks.bit();
             if capabilities.contains(Self::AlternativeCostRule) {
                 // Rollouts cap repeated free casting in games that can venture.
-                capabilities |= Self::SpellsCast.bit();
+                capabilities |= Self::SpellsCast.bit() | Self::LifeLost.bit();
             }
         }
         if defs.iter().any(|def| gives_static_emblem(def)) {

@@ -327,6 +327,13 @@ impl RolloutPolicy {
                         life - i64::from(d.prompt.count) > 5
                     }
                     Purpose::Miracle => miracle_castable(t, obs, d),
+                    Purpose::Discard
+                        if d.prompt.part == beryl_engine::card::Part::Instead
+                            && t.can(beryl_engine::table::Capability::Dungeons)
+                            && t.can(beryl_engine::table::Capability::AlternativeCostRule) =>
+                    {
+                        !dungeon::keep_venturer(t, obs, d)
+                    }
                     _ => true,
                 };
                 pick.choose_fixed(d, |c| {

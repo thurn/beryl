@@ -1,29 +1,52 @@
 //! Rollout choices for dungeons. Score the printed rooms without relying on card names.
 
-use beryl_engine::card::{Ability, Behavior, Effect, Players, Purpose};
+use beryl_engine::card::{Ability, Behavior, Effect, Players, Purpose, Types};
 use beryl_engine::state::Count;
 use beryl_engine::two_player::TwoPlayerSeat as _;
 use beryl_engine::{
     Choice, Decision, GameTable, Layout, Observation, Opt, SignedNumber as _, UnsignedNumber as _,
+    Zone, ZoneKey,
 };
 
 use super::{LIBRARY_LOW, Pick, Policy};
 
-/// The longest useful sequence is draining 20 life in four rooms per visit. The extra
-/// casts leave room for setup and make stalled free-cast loops yield priority.
+/// Allow four ventures for each point drained, with room for setup and a stalled loop.
+const CAST_SLACK: u64 = 12;
+const VENTURES_PER_DRAIN: u64 = 4;
 const CAST_LIMIT: u64 = 96;
 
 #[cold]
 #[inline(never)]
 pub(super) fn repeated_venture<L: Layout>(p: &Policy<'_, L>, slot: L::Slot) -> bool {
-    p.obs.shown().counted(Count::SpellsCast, p.me).to_u64() >= CAST_LIMIT
-        && p.obs.card(slot).is_some_and(|card| {
-            p.t.def(card).tokens.iter().any(|def| {
-                def.faces[0]
-                    .types
-                    .contains(beryl_engine::card::Types::DUNGEON)
-            })
-        })
+    let shown = p.obs.shown();
+    let lost = shown.counted(Count::LifeLost, p.me.opponent()).to_u64();
+    let limit = CAST_LIMIT.min(CAST_SLACK + VENTURES_PER_DRAIN * lost);
+    shown.counted(Count::SpellsCast, p.me).to_u64() >= limit && ventures(p.t, p.obs, slot)
+}
+
+fn ventures<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot) -> bool {
+    obs.card(slot).is_some_and(|card| {
+        t.def(card)
+            .tokens
+            .iter()
+            .any(|def| def.faces[0].types.contains(Types::DUNGEON))
+    })
+}
+
+/// Keep the only way to venture again if the player can survive declining the discard.
+#[cold]
+#[inline(never)]
+pub(super) fn keep_venturer<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    decision: &Decision<L>,
+) -> bool {
+    obs.shown().dungeon_place(decision.player).dungeon() != 0
+        && obs.player(decision.player).life() > L::Life::from(2u8)
+        && decision
+            .about
+            .sole()
+            .is_some_and(|slot| ventures(t, obs, slot))
 }
 
 #[cold]
@@ -55,7 +78,15 @@ pub(super) fn choose<L: Layout>(
         let abilities = def.faces[0].abilities;
         let room = rooms(abilities).nth(usize::from(number))?;
         let length = path_length(abilities, room, 32);
-        Some(i32::from(drains_opponents(room)) * 64 - i32::from(length))
+        let hand = obs.zone(ZoneKey::Of(player, Zone::Hand));
+        let must_discard = matches!(room.body(), Behavior::Data(Effect::Sequence(effects))
+            if effects.iter().any(|effect| matches!(effect, Effect::Discard { .. })));
+        let costs_venturer = must_discard && hand.sole().is_some_and(|slot| ventures(t, obs, slot));
+        Some(
+            i32::from(drains_opponents(room)) * 64
+                - i32::from(length)
+                - 32 * i32::from(costs_venturer),
+        )
     })
 }
 
