@@ -57,6 +57,11 @@ pub mod decks {
                 shared: false,
                 sideboard: DIMIR_HOGAAK_SIDEBOARD,
             }),
+            "legacy-omni-aluren" => Some(NamedDeck {
+                list: LEGACY_OMNI_ALUREN,
+                shared: false,
+                sideboard: LEGACY_OMNI_ALUREN_SIDEBOARD,
+            }),
             "forgetful-fish" => Some(NamedDeck {
                 list: FORGETFUL_FISH,
                 shared: true,
@@ -102,6 +107,43 @@ pub mod decks {
         (1, names::FORCE_OF_NEGATION),
         (1, names::KARAKAS),
         (1, names::SNUFF_OUT),
+    ];
+
+    /// Filippo Chiappini’s Legacy main deck from Eternal Weekend 2026 Europe.
+    pub const LEGACY_OMNI_ALUREN: &[(u8, &str)] = &[
+        (4, names::ACERERAK_THE_ARCHLICH),
+        (4, names::ATRAXA_GRAND_UNIFIER),
+        (4, names::LOTUS_PETAL),
+        (4, names::BRAINSTORM),
+        (4, names::FORCE_OF_WILL),
+        (2, names::VEIL_OF_SUMMER),
+        (4, names::PONDER),
+        (4, names::SHOW_AND_TELL),
+        (4, names::STOCK_UP),
+        (4, names::ALUREN),
+        (2, names::OMNISCIENCE),
+        (4, names::ANCIENT_TOMB),
+        (4, names::MISTY_RAINFOREST),
+        (3, names::POLLUTED_DELTA),
+        (3, names::TROPICAL_ISLAND),
+        (2, names::HEDGE_MAZE),
+        (1, names::BAYOU),
+        (1, names::BOSEIJU_WHO_ENDURES),
+        (1, names::CITY_OF_TRAITORS),
+        (1, names::ISLAND),
+    ];
+
+    /// The sideboard for [`LEGACY_OMNI_ALUREN`].
+    pub const LEGACY_OMNI_ALUREN_SIDEBOARD: &[(u8, &str)] = &[
+        (2, names::VEIL_OF_SUMMER),
+        (1, names::BOSEIJU_WHO_ENDURES),
+        (4, names::CARPET_OF_FLOWERS),
+        (3, names::CONSIGN_TO_MEMORY),
+        (1, names::DISMEMBER),
+        (1, names::FORCE_OF_NEGATION),
+        (1, names::FORCE_OF_VIGOR),
+        (1, names::FOREST),
+        (1, names::HYDROBLAST),
     ];
 
     /// The 40-card main deck of `docs/sample-decks/2025-11-18-17lands-cb8d5d5f-wu-control.txt`, the

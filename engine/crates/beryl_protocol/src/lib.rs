@@ -213,7 +213,7 @@ pub struct DeckChoice {
 
 /// The decks the start screen offers, in the order it lists them. The first is
 /// [`default_deck`].
-pub const DECKS: [DeckChoice; 3] = [
+pub const DECKS: [DeckChoice; 4] = [
     DeckChoice {
         key: "wu-control",
         title: "WU Control",
@@ -230,6 +230,12 @@ pub const DECKS: [DeckChoice; 3] = [
         key: "dimir-hogaak",
         title: "Dimir Hogaak",
         subtitle: "Dimir Hogaak mirror",
+        shared: false,
+    },
+    DeckChoice {
+        key: "legacy-omni-aluren",
+        title: "Omni-Aluren",
+        subtitle: "Omni-Aluren mirror",
         shared: false,
     },
 ];

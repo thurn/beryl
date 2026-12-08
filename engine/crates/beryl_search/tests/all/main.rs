@@ -24,6 +24,7 @@ mod hold;
 mod identical_triggers;
 mod long;
 mod mcts;
+mod omni_aluren;
 mod outgrow;
 mod overlay;
 mod random_discard;
