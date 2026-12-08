@@ -6,7 +6,7 @@
 
 use super::Ctx;
 use super::abilities::{a_types, land_types, other_types, possessive};
-use super::filters::zone_name;
+use super::filters::{Kind, zone_name};
 use super::references::mentions_owner;
 use super::words::{
     colors, keywords, list, number, plural, protection, pt_change, types, with_article,
@@ -110,6 +110,40 @@ impl Ctx {
             ));
         }
         Some(format!("one {}", self.one_of_counted(objects)))
+    }
+
+    /// Sets base stats and adds a creature type to each member of a battlefield group.
+    pub(super) fn set_base_pt_and_add_creature_type(
+        &mut self,
+        objects: Objects,
+        modifications: &[Modification],
+    ) -> Option<String> {
+        let Objects::All {
+            zone: Zone::Battlefield,
+            filter,
+        } = objects
+        else {
+            return None;
+        };
+        let [
+            Modification::SetBasePt(power, toughness),
+            Modification::AddSubtypeWord(word),
+        ] = modifications
+        else {
+            return None;
+        };
+        let subtype = word.read(&self.words);
+        if subtype.card_type() != Types::CREATURE {
+            return None;
+        }
+        let kind = Kind::Permanent;
+        let creature = self.noun(filter, kind).every(kind, false);
+        let base = self.base_pt(**power, **toughness);
+        let subtype = with_article(subtype.name());
+        self.plural = true;
+        Some(format!(
+            "until end of turn, each {creature} has {base} and becomes {subtype} in addition to its other creature types"
+        ))
     }
 
     /// What a resolving spell's continuous effect does, its parts in one sentence with its

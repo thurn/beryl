@@ -416,6 +416,12 @@ impl Ctx {
                         duration_suffix(duration)
                     )];
                 }
+                if duration == Duration::EndOfTurn
+                    && let Some(text) =
+                        self.set_base_pt_and_add_creature_type(objects, modifications)
+                {
+                    return vec![text];
+                }
                 let text = self.modify(objects, modifications);
                 let duration = duration_suffix(duration);
                 if let Some((change, amount)) = text.split_once(", where ") {

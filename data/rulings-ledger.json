@@ -188,6 +188,36 @@
     }
   ],
   "Alley Strangler": [],
+  "Allosaurus Shepherd": [
+    {
+      "published_at": "2020-06-23",
+      "hash": "34f6cdd7668b",
+      "scenario": [
+        "The Shepherd sets base stats and keeps counters and Elf abilities"
+      ]
+    },
+    {
+      "published_at": "2020-06-23",
+      "hash": "b637fc4a11da",
+      "scenario": [
+        "Dissolve still scries when it targets a protected green spell"
+      ]
+    },
+    {
+      "published_at": "2020-06-23",
+      "hash": "c4b467482eb0",
+      "scenario": [
+        "The Shepherd sets base stats and keeps counters and Elf abilities"
+      ]
+    },
+    {
+      "published_at": "2020-06-23",
+      "hash": "ff70e299b7e3",
+      "scenario": [
+        "The Shepherd sets base stats and keeps counters and Elf abilities"
+      ]
+    }
+  ],
   "Ancient Tomb": [],
   "Animate Dead": [
     {
@@ -1228,6 +1258,34 @@
       "hash": "9f38307e7a9c",
       "scenario": [
         "playing the land itself does not sacrifice it"
+      ]
+    }
+  ],
+  "Collector Ouphe": [
+    {
+      "published_at": "2019-06-14",
+      "hash": "538000d30633",
+      "scenario": [
+        "An artifact can't sacrifice the Ouphe to activate its ability"
+      ]
+    },
+    {
+      "published_at": "2019-06-14",
+      "hash": "ad9f58ebb344",
+      "scenario": [
+        "Neither Mana Crypt nor Treasure can pay for a spell"
+      ]
+    },
+    {
+      "published_at": "2019-06-14",
+      "hash": "e06a5f90db0d",
+      "covered": "AbilitySources::Matching"
+    },
+    {
+      "published_at": "2019-06-14",
+      "hash": "f2b434c81f52",
+      "scenario": [
+        "Chalice of the Void still triggers and counters a spell"
       ]
     }
   ],
@@ -4520,6 +4578,15 @@
       "hash": "b665c8871aec",
       "scenario": [
         "Omniscience casts a creature spell from hand for free"
+      ]
+    }
+  ],
+  "Once Upon a Time": [
+    {
+      "published_at": "2019-10-04",
+      "hash": "d4884b56e8bf",
+      "scenario": [
+        "The free first spell takes a creature before a land can be played"
       ]
     }
   ],
