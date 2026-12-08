@@ -357,36 +357,7 @@ impl Ctx {
             let joined_gain = and && matches!(effect, Effect::AddPlayerCounters { .. });
             self.continued =
                 (then || joined_gain) && previous.and_then(subject_of) == subject_of(effect);
-            let mut more = match (previous, effect) {
-                (
-                    Some(
-                        Effect::CreateCopies { count, .. }
-                        | Effect::CreateTokens { count, .. }
-                        | Effect::CreateAttackingTokens { count, .. },
-                    ),
-                    Effect::Delay {
-                        ability,
-                        object: Some(Objects::Those),
-                        ..
-                    },
-                ) => self.delay(*ability, Some(*count != Amount::Fixed(1))),
-                (
-                    Some(Effect::CreateTokens { token, .. }),
-                    Effect::Reflexive {
-                        condition: Some(Condition::Is(Objects::Those, Filter::Named(name))),
-                        ability,
-                    },
-                ) if token.name == *name => self.reflexive(Some(Condition::Did), *ability),
-                (
-                    _,
-                    Effect::If {
-                        condition,
-                        then,
-                        otherwise,
-                    },
-                ) => self.conditional(*condition, then, *otherwise, previous),
-                _ => self.effect(effect),
-            };
+            let mut more = self.sequence_step(previous, effect);
             self.continued = false;
             if then
                 && let Some(last) = clauses.last_mut()
@@ -412,6 +383,40 @@ impl Ctx {
             previous = Some(effect);
         }
         clauses
+    }
+
+    /// Render an instruction whose wording can depend on the preceding instruction.
+    fn sequence_step(&mut self, previous: Option<&Effect>, effect: &Effect) -> Vec<String> {
+        match (previous, effect) {
+            (
+                Some(
+                    Effect::CreateCopies { count, .. }
+                    | Effect::CreateTokens { count, .. }
+                    | Effect::CreateAttackingTokens { count, .. },
+                ),
+                Effect::Delay {
+                    ability,
+                    object: Some(Objects::Those),
+                    ..
+                },
+            ) => self.delay(*ability, Some(*count != Amount::Fixed(1))),
+            (
+                Some(Effect::CreateTokens { token, .. }),
+                Effect::Reflexive {
+                    condition: Some(Condition::Is(Objects::Those, Filter::Named(name))),
+                    ability,
+                },
+            ) if token.name == *name => self.reflexive(Some(Condition::Did), *ability),
+            (
+                _,
+                Effect::If {
+                    condition,
+                    then,
+                    otherwise,
+                },
+            ) => self.conditional(*condition, then, *otherwise, previous),
+            _ => self.effect(effect),
+        }
     }
 
     /// "Exile cards until one shares a type with that spell, then put all cards exiled
