@@ -1910,5 +1910,10 @@
     "label": "Reusing front-face layer rows and skipping a second battlefield walk when no power or toughness counters apply reduced the Cygnus activation-lock count from 56,722,824 to 54,150,956 instructions with the family and from 44,341,876 to 43,231,309 on the controls. The ratio fell from 1.279 to 1.253 across 2,685 paired steps with zero skips.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "Walking consecutive printed layer rows together lowered the calibrated Cygnus activation-lock ratio to 1.248 with 53,491,674 present and 42,850,856 control instructions across 2,685 paired steps with zero skips.",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]

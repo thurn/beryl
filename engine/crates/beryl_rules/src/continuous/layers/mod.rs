@@ -366,61 +366,57 @@ fn apply_layers<L: Layout>(
     let can_merge_permanents = t.can(Capability::Merges);
     // The rows of the table of grants are written again as the changes that grant apply.
     s.clear_grants();
-    for i in 0..s.battlefield().len() {
-        // Layer 1: the copiable values (CR 613.2a). A copy's are those of what it copies,
-        // with the exceptions it was made with (see CR 707.9b).
-        let (slot, object, front) = s.initialize_printed(t, i);
+    let mut start = 0;
+    // Layer 1 starts from the copiable values (CR 613.2a). Copy exceptions and
+    // the effects that need listing are handled in battlefield order.
+    while let Some(i) = s.initialize_printed_until(t, start, |slot, object, front| {
+        listening |= front.listening;
+        replacing |= front.replacing;
+        rules_for_all = rules_for_all.union(front.rules_for_all);
+        if front.deferred_rules {
+            rule_makers.insert(slot);
+        }
+        let counters = object.counters();
+        has_pt_counters |= counters.plus_one != counters.minus_one;
+    }) {
+        start = i + 1;
+        let slot = s.battlefield()[i];
+        let object = s.object(slot);
         let copy = object.flags().has(Flag::Copy);
         let counters = object.counters();
         has_pt_counters |= counters.plus_one != counters.minus_one;
-        if let Some(front) = front.filter(|_| !copy) {
-            listening |= front.listening;
-            replacing |= front.replacing;
-            rules_for_all = rules_for_all.union(front.rules_for_all);
-            if front.deferred_rules {
-                rule_makers.insert(slot);
-            }
-            if !front.facts.has_layer_effect() {
-                continue;
-            }
-        } else {
-            if object.face() == FaceIx::DOWN {
-                face_down.insert(slot);
-            }
-            let what = s.definition(slot);
-            let masks = (what.may_listen(t), what.may_replace(t));
-            let (listens, replaces) = if can_merge_permanents && copy {
-                merged::masks(s, t, slot, masks)
-            } else {
-                masks
-            };
-            listening |= listens;
-            replacing |= replaces;
-            if replaces.changes_player_rules() {
-                let facts = if copy { None } else { what.printed_facts(t) };
-                if !cfg!(debug_assertions)
-                    && facts.is_some_and(FaceFacts::unconditional_rules_for_all)
-                {
-                    rules_for_all = rules_for_all.union(what.player_rules(t));
-                } else {
-                    rule_makers.insert(slot);
-                }
-            }
-            if copy {
-                let (omits_ability, is_merged, full) = copied::list(s, t, &mut list, i);
-                omitted |= omits_ability;
-                merged |= is_merged;
-                listed = listed.and(full);
-                continue;
-            }
-            if !what
-                .printed_facts(t)
-                .is_some_and(FaceFacts::has_layer_effect)
-            {
-                continue;
-            }
+        if object.face() == FaceIx::DOWN {
+            face_down.insert(slot);
         }
         let what = s.definition(slot);
+        let masks = (what.may_listen(t), what.may_replace(t));
+        let (listens, replaces) = if can_merge_permanents && copy {
+            merged::masks(s, t, slot, masks)
+        } else {
+            masks
+        };
+        listening |= listens;
+        replacing |= replaces;
+        let facts = if copy { None } else { what.printed_facts(t) };
+        if replaces.changes_player_rules() {
+            // Debug builds record each rule ability when it takes effect.
+            if !cfg!(debug_assertions) && facts.is_some_and(FaceFacts::unconditional_rules_for_all)
+            {
+                rules_for_all = rules_for_all.union(what.player_rules(t));
+            } else {
+                rule_makers.insert(slot);
+            }
+        }
+        if copy {
+            let (omits_ability, is_merged, full) = copied::list(s, t, &mut list, i);
+            omitted |= omits_ability;
+            merged |= is_merged;
+            listed = listed.and(full);
+            continue;
+        }
+        if !facts.is_some_and(FaceFacts::has_layer_effect) {
+            continue;
+        }
         let f = what.face(t);
         let (source, face) = what.record(t);
         for (ability, n) in f.abilities.iter().zip(0..) {

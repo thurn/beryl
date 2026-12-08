@@ -18,7 +18,7 @@ use crate::definition::Definition;
 use crate::event::{Listens, Replaces};
 use crate::ids::SlotId;
 use crate::layout::{Layout, PerSeat, Queue, Table};
-use crate::object::{AbilityMask, Derived, GrantRow, Object};
+use crate::object::{AbilityMask, Derived, Flag, GrantRow, Object};
 use crate::rule_changes::Rules;
 use crate::state::State;
 use crate::static_ability::Inputs;
@@ -161,26 +161,35 @@ impl<L: Layout> Rederive<'_, L> {
         lends || !self.0.grants.mana.is_empty()
     }
 
-    /// Starts the row at the permanent's printed values and returns the face to list.
-    /// Copy exceptions and other changes apply afterward.
+    /// Starts each row at the permanent's printed values. Visits ordinary front faces
+    /// without layer effects and stops at the first permanent that needs individual listing.
+    /// The row at that position is initialized too, ready for copy exceptions.
     #[inline]
-    pub fn initialize_printed<'t>(
+    pub fn initialize_printed_until(
         &mut self,
-        t: &'t GameTable,
-        at: usize,
-    ) -> (L::Slot, &Object<L>, Option<&'t LayerFace>) {
+        t: &GameTable,
+        start: usize,
+        mut visit: impl FnMut(L::Slot, &Object<L>, &LayerFace),
+    ) -> Option<usize> {
         let s = &mut *self.0;
-        let slot = s.battlefield.as_slice()[at];
-        let object = &s.objects[slot.index()];
-        if object.face() == FaceIx::FRONT {
-            let face = t.front_layer_face(object.card);
-            s.derived[at] = face.row();
-            s.derived[at].controller = object.base_controller;
-            (slot, object, Some(face))
-        } else {
-            s.derived[at] = Self::other_printed_row(t, object);
-            (slot, object, None)
+        let slots = s.battlefield.as_slice();
+        let rows = &mut s.derived.as_mut_slice()[start..slots.len()];
+        for (offset, (&slot, row)) in slots[start..].iter().zip(rows).enumerate() {
+            let object = &s.objects[slot.index()];
+            if object.face() == FaceIx::FRONT {
+                let face = t.front_layer_face(object.card);
+                *row = face.row();
+                row.controller = object.base_controller;
+                if !object.flags().has(Flag::Copy) && !face.facts.has_layer_effect() {
+                    visit(slot, object, face);
+                    continue;
+                }
+            } else {
+                *row = Self::other_printed_row(t, object);
+            }
+            return Some(start + offset);
         }
+        None
     }
 
     #[cold]
