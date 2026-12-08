@@ -616,8 +616,8 @@ fn cast_candidate<L: Layout>(
     )
 }
 
-/// The cost of activating ability `ability` of the object in `slot`, as its text reads
-/// ([`cost_text`]), if the viewer knows the card.
+/// The effective cost of activating the ability in the current position, if the viewer knows
+/// the card.
 fn activated_cost<L: Layout>(
     t: &GameTable,
     obs: Observation<'_, L>,

@@ -447,9 +447,7 @@ pub(super) fn total_cost<L: Layout>(
             }
             cost.x = 0;
             if t.can(Capability::AbilityCostReduction) {
-                cost.generic = cost
-                    .generic
-                    .saturating_sub(c.activation_reduction.to_u64());
+                cost.generic = cost.generic.saturating_sub(c.activation_reduction.to_u64());
             }
             cost.generic -= u64::from(c.substituted);
             fit_cost::<L>(cost)?
