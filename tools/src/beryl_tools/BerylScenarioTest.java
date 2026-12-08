@@ -24,6 +24,7 @@ import mage.MageObject;
 import mage.Mana;
 import mage.ObjectColor;
 import mage.abilities.Ability;
+import mage.abilities.OpeningHandAction;
 import mage.abilities.SpellAbility;
 import mage.abilities.TriggeredAbility;
 import mage.abilities.common.SagaAbility;
@@ -341,6 +342,13 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
          */
         @Override
         public boolean chooseTarget(Outcome outcome, Cards cards, TargetCard target, Ability source, Game game) {
+            if (source == null && game.getTurnStepType() == null
+                    && "card for opening hand action".equals(target.getTargetName())) {
+                // The setup already reflects opening-hand decisions. XMage still needs a card
+                // to consider before the test player can decline its pregame action.
+                target.addTarget(cards.iterator().next(), null, game);
+                return true;
+            }
             if (target instanceof mage.target.common.TargetCardInLibrary) {
                 if (target.possibleTargets(target.getAffectedAbilityControllerId(getId()), source, game, cards).isEmpty()) {
                     return false;
@@ -499,6 +507,10 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
                 String falseText, Ability source, Game game) {
             if (INFINITE_LOOP.equals(message)) {
                 return true;
+            }
+            if (source instanceof OpeningHandAction && game.getTurnStepType() == null) {
+                // The hand in a replay represents the position after pregame choices.
+                return false;
             }
             if (source != null && source.getModes().size() > 1
                     && source.getEffects().stream().anyMatch(CounterUnlessPaysEffect.class::isInstance)) {

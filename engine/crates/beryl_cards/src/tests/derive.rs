@@ -136,6 +136,16 @@ const UNREACHED: &[(&str, &str)] = &[
          generated scenarios stop before combat; the card's hand-written scenarios activate it",
     ),
     (
+        "Leyline of Abundance: ability 0 (Static)",
+        "the opening-hand action is taken between the mulligans and the first turn, which generated \
+         scenarios begin after; the card's hand-written scenarios exercise it",
+    ),
+    (
+        "Leyline of Abundance: ability 1 (ManaChange)",
+        "its extra mana requires tapping a creature for mana, and the generated positions pay \
+         with basic lands; a hand-written scenario uses Gold Myr to pay for the Leyline's ability",
+    ),
+    (
         "Leyline of the Void: ability 0 (Static)",
         "the opening-hand action is taken between the mulligans and the first turn, which generated \
          scenarios begin after; the card's hand-written scenarios exercise it",

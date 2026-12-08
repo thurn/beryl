@@ -47,10 +47,11 @@ pub mod scenarios {
     const MYR: &str = Card::GoldMyr;
 
     pub const SCENARIOS: &[Scenario] = &[
+        // On the draw, the Leyline has to enter untapped to be untapped on the first turn.
         Scenario::new(
             "a Leyline of Abundance in the opening hand begins on the battlefield untapped",
         )
-        .pregame(P0)
+        .pregame(P1)
         .library(
             P0,
             &[
@@ -59,8 +60,8 @@ pub mod scenarios {
         )
         .library(P1, &[FOREST; 8])
         .actions(&[
-            Action::answer(P0, DecisionKind::KeepOrMulligan, Pick::Keep),
             Action::answer(P1, DecisionKind::KeepOrMulligan, Pick::Keep),
+            Action::answer(P0, DecisionKind::KeepOrMulligan, Pick::Keep),
             ME.picks_up_to(LEYLINE),
             ME.controls(LEYLINE, 1),
             ME.tapped(LEYLINE, 0),

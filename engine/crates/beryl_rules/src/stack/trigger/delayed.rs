@@ -47,8 +47,8 @@ pub(super) fn match_delayed<L: Layout>(
     let mut i = 0;
     while i < s.delayed().len() {
         let d = s.delayed()[i];
-        // Earthbend's waits for its land to leave, which only `fire_on_leaving` matches.
-        if d.of.ability.is_earthbend() {
+        // Earthbend waits for its land to leave, which only `fire_on_leaving` matches.
+        if d.of.ability.is_earthbend() || d.turn.is_some_and(|due| due.get() != turn) {
             i += 1;
             continue;
         }
@@ -61,10 +61,6 @@ pub(super) fn match_delayed<L: Layout>(
             continue;
         };
         if classified.kind() != e.kind() {
-            i += 1;
-            continue;
-        }
-        if d.turn.is_some_and(|due| due.get() != turn) {
             i += 1;
             continue;
         }
