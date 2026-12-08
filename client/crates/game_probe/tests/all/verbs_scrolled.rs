@@ -283,6 +283,64 @@ fn tucked_exile_leaves_view_with_its_host_when_the_row_fills() {
     assert!(checked, "the filled row was drawn during the dwell");
 }
 
+#[test]
+fn scrolling_another_row_while_a_script_is_compiling() {
+    let (mut before, _, _) = tucked_exile_case();
+    let slot = ObjectId(u16::try_from(before.view.objects.len()).expect("few cards"));
+    let mut land = object(slot, ZoneName::Battlefield, Side::You, Some("Island"));
+    land.types = vec![CardType::Land];
+    before.view.objects.push(land.clone());
+    before.view.battlefield.push(slot);
+    // These steps leave the opponent's row alone, so the script keeps its previous placement.
+    let acts = (0..13)
+        .map(|_| {
+            land.tapped = !land.tapped;
+            Act::Tap {
+                object: land.clone(),
+            }
+        })
+        .collect();
+    let after = scripted(&before, acts, |view| {
+        view.objects
+            .iter_mut()
+            .find(|object| object.slot == land.slot)
+            .expect("the Island")
+            .tapped = land.tapped;
+    });
+    let script = after.view.script.as_ref().expect("a script");
+    let timings = time_script(script, &Played::of(&before.view));
+    let steps = timings.len();
+
+    let window = window(1440.0, 900.0);
+    let row = Scroller::Row(Side::Opponent, RowName::Others);
+    let mut show = Show::new(Table::new(crate::test_data::data(), window));
+    let mut scratch = empty_frame();
+    show.push(Box::new(before), Vec::new());
+    frame(&mut show, &mut scratch, 0);
+    assert!(show.table().row_window(row).scrolls());
+    show.record();
+    show.take_compiled();
+    show.push(Box::new(after), timings);
+    frame(&mut show, &mut scratch, 10 * MS);
+    let compiled = usize::try_from(show.take_compiled()).expect("few steps compiled");
+    assert!(
+        compiled > 0 && compiled < steps,
+        "the script is still compiling"
+    );
+    assert!(!show.scroll_row(row, 0));
+    assert_eq!(show.take_compiled(), 0, "the row did not move");
+    assert!(show.scroll_row(row, 1));
+    assert_eq!(show.table().row_window(row).first(), 1);
+    show.advance_slide(10 * MS);
+    frame(&mut show, &mut scratch, 20 * MS);
+    frame(&mut show, &mut scratch, 10_000 * MS);
+
+    let record = show.history().last().expect("the script was recorded");
+    assert_eq!(record.steps.len(), steps);
+    assert_eq!(no_jumps(record), Vec::new());
+    assert_eq!(rest_equals_placement(record), Vec::new());
+}
+
 fn lands_case() -> (GameUpdate, GameUpdate) {
     let mut view = ViewBuilder::new();
     let lands: Vec<ObjectId> = (0..8)

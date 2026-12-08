@@ -67,4 +67,11 @@ impl RowWindow {
     pub fn clamp(&self, first: isize) -> usize {
         usize::try_from(first.max(0)).unwrap_or(0).min(self.last())
     }
+
+    /// The clamped start of a scroll that would change the groups in view.
+    #[must_use]
+    pub fn scroll_target(&self, first: isize) -> Option<usize> {
+        let first = self.clamp(first);
+        (self.scrolls() && first != self.first()).then_some(first)
+    }
 }

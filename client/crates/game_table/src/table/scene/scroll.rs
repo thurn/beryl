@@ -89,10 +89,9 @@ impl Table {
     /// line that fits never scrolls.
     pub fn scroll_row(&mut self, scroller: Scroller, first: isize) -> bool {
         let window = self.row_window(scroller);
-        let first = window.clamp(first);
-        if !window.scrolls() || first == window.first() {
+        let Some(first) = window.scroll_target(first) else {
             return false;
-        }
+        };
         match scroller {
             Scroller::Row(side, row) => {
                 self.scroll.battlefield[side_index(side)][row_index(row)] = first;

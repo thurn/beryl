@@ -37,8 +37,9 @@ impl Show {
         if self.table.hand_away() == away {
             return false;
         }
+        self.complete();
         self.table.set_hand_away(away);
-        self.resize(window);
+        self.relayout(window);
         true
     }
 
@@ -47,6 +48,12 @@ impl Show {
     /// the script before it ends with, compiled again.
     pub fn resize(&mut self, window: Window) {
         self.complete();
+        self.relayout(window);
+    }
+
+    /// Places the table and recompiles outstanding scripts after the caller finishes any
+    /// partial scripts under the previous layout.
+    pub(super) fn relayout(&mut self, window: Window) {
         let shown = self.shown.as_ref().map(|update| &update.view);
         self.table.resize(window, shown);
         let mut before = shown;

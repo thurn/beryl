@@ -12,10 +12,17 @@ impl Show {
     /// Scrolls `row` so that the first group in view is `first`, or as near to it as the row's
     /// ends allow. Returns whether the row scrolled; a row that fits never does.
     pub fn scroll_row(&mut self, row: Scroller, first: isize) -> bool {
-        if !self.table.scroll_row(row, first) {
+        if self.table.row_window(row).scroll_target(first).is_none() {
             return false;
         }
-        self.resize(self.table.camera().window);
+        // A partially compiled script still holds resting places from before the scroll.
+        self.complete();
+        let scrolled = self.table.scroll_row(row, first);
+        debug_assert!(
+            scrolled,
+            "compiling a script does not change the table's row window"
+        );
+        self.relayout(self.table.camera().window);
         true
     }
 
