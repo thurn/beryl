@@ -490,4 +490,4 @@ fn newest_write(folder: &Path) -> SystemTime {
 }
 
 mod ceiling;
-pub(super) use ceiling::{Measurement, Size, clean, directories, reclaim, size};
+pub(super) use ceiling::{CleanupMode, Measurement, Size, clean, directories, reclaim, size};

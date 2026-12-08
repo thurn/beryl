@@ -638,11 +638,13 @@ fn prepare_build_preserves_built_commit_until_a_destructive_cleanup_pass() {
     let profile = lease.path.join("out/debug");
     write(&profile, ".fingerprint/pkg-aaaa/lib-pkg", "1234567890");
     write(&profile, "deps/libpkg-aaaa.rlib", &"x".repeat(100));
-    write(
-        &profile,
-        "incremental/cache/s-session/query-cache.bin",
-        &"x".repeat(100),
-    );
+    for cache in ["first-aaaa", "second-bbbb"] {
+        write(
+            &profile,
+            &format!("incremental/{cache}/s-session/query-cache.bin"),
+            &"x".repeat(50),
+        );
+    }
     store::release(
         &f.trees.lock().db,
         lease.tree.as_str(),
@@ -651,19 +653,32 @@ fn prepare_build_preserves_built_commit_until_a_destructive_cleanup_pass() {
     )
     .unwrap();
 
-    // 210 bytes against a 150-byte ceiling (120-byte target): trimming the 100-byte incremental
-    // cache suffices, so the compiled outputs and `built_commit` stay intact.
-    f.trees
-        .prepare_build_with_headroom(&lease.tree, 150, true, disk::Size::Logical, &|| false)
-        .unwrap();
-    assert!(!profile.join("incremental/cache").exists());
-    assert!(profile.join("deps/libpkg-aaaa.rlib").is_file());
-    assert_eq!(
-        f.trees.row(&lease.tree).unwrap().built_commit.as_deref(),
-        Some(f.tip().as_str())
-    );
+    // One cache brings 210 bytes below the routine ceiling of 180. Under pressure,
+    // the other cache must go to bring 160 bytes below the pressure target of 120.
+    for (has_headroom, ceiling, remaining) in [(true, 180, 160), (false, 150, 110)] {
+        f.trees
+            .prepare_build_with_headroom(
+                &lease.tree,
+                ceiling,
+                has_headroom,
+                disk::Size::Logical,
+                &|| false,
+            )
+            .unwrap();
+        assert_eq!(
+            disk::Size::Logical
+                .measure(&[lease.path.join("out")])
+                .unwrap(),
+            remaining
+        );
+        assert!(profile.join("deps/libpkg-aaaa.rlib").is_file());
+        assert_eq!(
+            f.trees.row(&lease.tree).unwrap().built_commit.as_deref(),
+            Some(f.tip().as_str())
+        );
+    }
 
-    // 110 bytes against a 50-byte ceiling (40-byte target): deleting the profile is required,
+    // 110 bytes against a 50-byte ceiling: deleting the profile is required,
     // which invalidates the cached `built_commit`.
     f.trees
         .prepare_build_with_headroom(&lease.tree, 50, true, disk::Size::Logical, &|| false)

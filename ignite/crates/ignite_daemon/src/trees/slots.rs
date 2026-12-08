@@ -639,6 +639,11 @@ impl Trees {
             return Ok(());
         }
         let _step = crate::steps::during(format!("cleaning {tree} under its build ceiling"));
+        let mode = if has_headroom {
+            disk::CleanupMode::Routine
+        } else {
+            disk::CleanupMode::DiskPressure
+        };
         let mut passes = Vec::new();
         let mut released = 0_u64;
         let result = disk::clean(
@@ -646,6 +651,7 @@ impl Trees {
             ceiling,
             &measured.fingerprints,
             size,
+            mode,
             || -> Result<()> {
                 invalidate_artifacts(&mut guard)?;
                 // Clear cached successes before deleting outputs their builds may need.

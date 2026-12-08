@@ -227,19 +227,32 @@ impl Pass {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(in crate::trees) enum CleanupMode {
+    Routine,
+    DiskPressure,
+}
+
 pub(in crate::trees) fn clean<E: From<io::Error>>(
     dirs: &[PathBuf],
     ceiling: u64,
     used: &BTreeSet<PathBuf>,
     size: Size,
+    mode: CleanupMode,
     mut before_invalidate: impl FnMut() -> Result<(), E>,
     mut log: impl FnMut(&'static str, u64),
 ) -> Result<(), E> {
-    let target = ceiling.saturating_sub(ceiling / 5);
     let mut before = size.measure(dirs)?;
     if before <= ceiling {
         return Ok(());
     }
+    // Below the ceiling is enough when the volume has headroom. Under disk pressure,
+    // leave room for the next build to write outputs before cleanup is needed again.
+    let target = match mode {
+        CleanupMode::Routine => ceiling,
+        CleanupMode::DiskPressure => ceiling - ceiling / 5,
+    }
+    .saturating_sub(1);
     // Keep recorded builds when only replaced outputs or incremental caches are removed.
     let mut invalidated = false;
     let mut before_delete = || -> Result<(), E> {
@@ -261,11 +274,11 @@ pub(in crate::trees) fn clean<E: From<io::Error>>(
         Pass::RemainingProfiles,
         Pass::All,
     ] {
-        if before < target {
+        if before <= target {
             break;
         }
         // Record space recovered even when a pass stops partway through on an error.
-        let result = pass.clean(dirs, used, before - target + 1, size, &mut before_delete);
+        let result = pass.clean(dirs, used, before - target, size, &mut before_delete);
         let after = size.measure(dirs)?;
         if after < before || !matches!(result, Ok(false)) {
             log(pass.label(), before.saturating_sub(after));

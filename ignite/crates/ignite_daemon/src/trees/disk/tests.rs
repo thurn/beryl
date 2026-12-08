@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
 use std::{fs, io};
 
-use super::{Size, sweep_superseded, sweep_unused};
+use super::{CleanupMode, Size, sweep_superseded, sweep_unused};
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
@@ -152,6 +152,7 @@ fn a_cloned_output_stays_under_the_ceiling_while_its_donor_holds_the_blocks() {
         ceiling,
         &BTreeSet::new(),
         Size::Private,
+        CleanupMode::Routine,
         || -> io::Result<()> { panic!("shared blocks invalidated recorded builds") },
         |stage, _| panic!("shared blocks triggered {stage}"),
     )
@@ -360,6 +361,7 @@ fn ceiling_cleanup_stops_after_the_first_stage_that_makes_room() {
             ceiling,
             &build.fingerprints,
             Size::Logical,
+            CleanupMode::DiskPressure,
             || -> io::Result<()> {
                 assert!(unused.is_file());
                 invalidations += 1;
@@ -397,34 +399,43 @@ fn measure_traced_build(target: &Target, fingerprint: &Path) -> super::Measureme
 }
 
 #[test]
-fn ceiling_cleanup_keeps_the_incremental_caches_compiled_last() {
-    let target = Target::new();
-    let incremental = target.profile().join("incremental");
-    fs::create_dir_all(target.profile().join(".fingerprint")).unwrap();
-    // Three crates' caches of 100 bytes, compiled at times 1, 2 and 3.
-    for (name, age) in [("old-aaaa", 1), ("middle-bbbb", 2), ("new-cccc", 3)] {
-        let session = incremental.join(name).join("s-session");
-        fs::create_dir_all(&session).unwrap();
-        fs::write(session.join("query-cache.bin"), vec![b'x'; 100]).unwrap();
-        for dir in [session, incremental.join(name)] {
-            set_dir_modified(&dir, age);
+fn routine_cleanup_keeps_recent_incremental_caches_that_disk_pressure_reclaims() {
+    for (mode, freed, keeps_middle) in [
+        (CleanupMode::Routine, 100, true),
+        (CleanupMode::DiskPressure, 200, false),
+    ] {
+        let target = Target::new();
+        let incremental = target.profile().join("incremental");
+        // Three crates' caches of 100 bytes, compiled at times 1, 2 and 3.
+        for (name, age) in [("old-aaaa", 1), ("middle-bbbb", 2), ("new-cccc", 3)] {
+            let session = incremental.join(name).join("s-session");
+            fs::create_dir_all(&session).unwrap();
+            fs::write(session.join("query-cache.bin"), vec![b'x'; 100]).unwrap();
+            for dir in [session, incremental.join(name)] {
+                set_dir_modified(&dir, age);
+            }
         }
+        // Routine cleanup needs fewer than 250 bytes. Disk pressure needs fewer than 200.
+        let dirs = std::slice::from_ref(&target.0);
+        let mut stages = Vec::new();
+        super::clean(
+            dirs,
+            250,
+            &BTreeSet::new(),
+            Size::Logical,
+            mode,
+            || -> io::Result<()> {
+                panic!("trimming incremental caches invalidated recorded builds")
+            },
+            |stage, bytes| stages.push((stage, bytes)),
+        )
+        .unwrap();
+        assert_eq!(stages, [("incremental caches", freed)]);
+        assert_eq!(Size::Logical.measure(dirs).unwrap(), 300 - freed);
+        assert!(!incremental.join("old-aaaa").exists());
+        assert_eq!(incremental.join("middle-bbbb").exists(), keeps_middle);
+        assert!(incremental.join("new-cccc").exists());
     }
-    // 300 bytes against a ceiling of 260 and a target of 208: one cache must go.
-    let mut stages = Vec::new();
-    super::clean(
-        std::slice::from_ref(&target.0),
-        260,
-        &BTreeSet::new(),
-        Size::Logical,
-        || -> io::Result<()> { panic!("trimming incremental caches invalidated recorded builds") },
-        |stage, _| stages.push(stage.to_owned()),
-    )
-    .unwrap();
-    assert_eq!(stages, ["incremental caches"]);
-    assert!(!incremental.join("old-aaaa").exists());
-    assert!(incremental.join("middle-bbbb").exists());
-    assert!(incremental.join("new-cccc").exists());
 }
 
 #[test]
@@ -463,6 +474,7 @@ fn ceiling_cleanup_deletes_the_profile_built_longest_ago_and_keeps_the_rest() {
         300,
         &BTreeSet::new(),
         Size::Logical,
+        CleanupMode::DiskPressure,
         || -> io::Result<()> {
             assert!(oldest.is_dir());
             invalidations += 1;

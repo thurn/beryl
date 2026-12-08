@@ -1765,5 +1765,10 @@
     "label": "Windows checks reuse cached passes after edits to unrelated Python adapters, client data, and Rust crates.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "When the filesystem has headroom, Ignite trims a build tree to just below its ceiling so more incremental caches survive for the next compile. Disk pressure still triggers the 80% cleanup target.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]
