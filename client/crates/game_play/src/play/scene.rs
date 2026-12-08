@@ -30,6 +30,11 @@ pub enum Focused {
 }
 
 impl Show {
+    /// Advances playback to `now` and writes the table with both hands visible.
+    pub fn frame(&mut self, now: u64, builder: &mut FrameBuilder) {
+        self.frame_with_hands(now, true, builder);
+    }
+
     /// Draws `focused` as focused (`StateBits::FOCUSED` and focus ring) from the next frame, or
     /// no table target with `None`.
     pub fn set_focused(&mut self, focused: Option<Focused>) {
@@ -51,6 +56,7 @@ impl Show {
         shown: &PlayerView,
         motion: Option<Motion<'_>>,
         now: u64,
+        show_hands: bool,
         builder: &mut FrameBuilder<'_>,
     ) {
         let data = self.table.data();
@@ -80,6 +86,7 @@ impl Show {
                 _ => None,
             },
             tabletop: self.tabletop,
+            hands_hidden: !show_hands,
         };
         let revealed = self.lit.open().iter().filter_map(|open| match open.span {
             Span::Revealed { slot, .. } if open.ends.is_none() => Some((slot, open.begins)),

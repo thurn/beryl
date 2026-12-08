@@ -1,4 +1,4 @@
-//! When the Analytics prompt opens, and what its answer saves. It opens over the opening hand
+//! When the Analytics prompt opens, and what its answer saves. It opens before the opening hand
 //! of the first match the player starts from the start screen on this install, when the host
 //! has somewhere to send telemetry and the prompt has not been answered. Yes turns both
 //! collection switches on and No turns both off; either is saved with the prompt marked as
@@ -16,9 +16,8 @@ impl Client {
     }
 
     /// After a view has been taken: when it is the first view of a session the player has just
-    /// started from the start screen, opens the prompt if it is still to be asked. The table
-    /// waits under it, and since an open sheet takes every press, the mulligan cannot be
-    /// answered until the prompt is.
+    /// started from the start screen, opens the prompt if it is still to be asked. The client
+    /// keeps the game view so it can show the opening hand and mulligan controls after the answer.
     pub(super) fn ask_analytics(&mut self, new_session: bool) {
         let state = self.features.analytics();
         if !new_session || !state.match_chosen {

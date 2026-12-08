@@ -50,7 +50,8 @@ impl Client {
         }
         self.features.inspect(&Inspect::Invalidate);
         self.refresh_screen_state();
-        let under_visible = sheet != Some(Sheet::Settings) && !self.bug_hides_screen();
+        let under_visible =
+            !matches!(sheet, Some(Sheet::Settings | Sheet::Analytics)) && !self.bug_hides_screen();
         let mut furniture = self.game_furniture(under_visible);
         let placement_scene = self.placement_scene();
         let MountedViews {
@@ -75,11 +76,10 @@ impl Client {
         let read_whole = view
             .filter(|_| input.profile.data().table_style.full_card_faces)
             .map(|view| self.show.faces().list().read_whole(view));
-        // The settings sheet takes the screen's place in the flat layer; the bug report and the
-        // Analytics prompt are drawn over the screen. Before a game has a view and with no prompt
-        // open, the game screen shows nothing, so that no empty panel is drawn over the table.
-        // Once a game has a view it shows the players' furniture, and once the game has ended,
-        // the result.
+        // Analytics shades the table before the opening screen appears. The bug report keeps
+        // the screen it captured. Before the first view and prompt, the game screen leaves the
+        // table clear. The first view supplies the players' furniture, and the final view
+        // supplies the result.
         let under = if !under_visible
             || (self.features.screen == Screen::Game
                 && input.prompt.is_none()
@@ -151,7 +151,10 @@ impl Client {
     fn refresh_screen_state(&mut self) {
         let played = self.show.shown();
         self.features.opening.update(
-            played.filter(|_| self.features.screen == Screen::Game),
+            played.filter(|_| {
+                self.features.screen == Screen::Game
+                    && self.features.sheet != Some(Sheet::Analytics)
+            }),
             self.features.bug().table_time(self.now),
             self.show.table().data().shown.opening.flip_ms,
         );

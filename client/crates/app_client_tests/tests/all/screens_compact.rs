@@ -285,7 +285,7 @@ fn keep_or_mulligan() -> PromptView {
 
 /// A game before its first turn, with seven cards in your hand, you on the play and the
 /// decision on your hand open.
-fn opening(size: Size) -> Page {
+pub(super) fn opening_update() -> GameUpdate {
     let mut builder = ViewBuilder::new();
     for name in [
         "Plains",
@@ -323,7 +323,11 @@ fn opening(size: Size) -> Page {
             acting_for: None,
         },
     };
-    let mut messages = vec![FixtureMessage::game_update(&update)];
+    update
+}
+
+fn opening(size: Size) -> Page {
+    let mut messages = vec![FixtureMessage::game_update(&opening_update())];
     messages.insert(0, fixture_message(&messages, TokenMakers::NONE));
     page(messages, size)
 }

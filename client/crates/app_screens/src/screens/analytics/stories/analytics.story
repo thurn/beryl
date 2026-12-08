@@ -1,6 +1,5 @@
 story table 1600x900 desktop
-// The Analytics prompt over the opening hand of the first match, before the mulligan can be
-// answered.
+// The first match asks for consent before revealing the opening hand and mulligan controls.
 card "Portable Hole" #33 hand.yours
 card "Snapcaster Mage" #34 hand.yours
 card "Island" #35 hand.yours

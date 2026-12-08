@@ -4,7 +4,7 @@
 use std::cell::Cell;
 use std::sync::Arc;
 
-use beryl_protocol::protocol::{ObjectId, ObjectView, PlayerView, Side};
+use beryl_protocol::protocol::{ObjectId, ObjectView, PlayerView, Side, ZoneName};
 use std::f32::consts::FRAC_PI_4;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
@@ -414,7 +414,7 @@ impl Table {
                 (object, drawn) = (resting, record);
             }
             under_way = self.shown_look(slot, &mut object, dress.now) || under_way;
-            if !object.visible {
+            if !object.visible || (dress.hands_hidden && drawn.zone == ZoneName::Hand) {
                 self.fights.forget(slot);
                 continue;
             }

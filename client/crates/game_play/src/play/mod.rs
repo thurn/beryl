@@ -553,8 +553,9 @@ impl Show {
     }
 
     /// Advances the clock to `now`, ending each script whose time is up and starting the next,
-    /// and writes the table as it is at `now`. Allocates nothing.
-    pub fn frame(&mut self, now: u64, builder: &mut FrameBuilder) {
+    /// and writes the table as it is at `now`. `show_hands` controls whether either hand is
+    /// drawn. Allocates nothing.
+    pub fn frame_with_hands(&mut self, now: u64, show_hands: bool, builder: &mut FrameBuilder) {
         self.prepare(now);
         self.take_recompiled(now);
         // When the script before ended, so that the next starts then and not at a later frame.
@@ -639,7 +640,7 @@ impl Show {
                 .cloned(),
         );
         self.table.settle_cover(self.settled());
-        self.write_table(shown, motion, now, builder);
+        self.write_table(shown, motion, now, show_hands, builder);
         // The view shown, its scripts played out, asks something other than priority, as the
         // web stage's `#prompt` says: the line from an ability to its source is hidden then.
         let prompt = self.settled()

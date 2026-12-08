@@ -1,4 +1,4 @@
-//! The Analytics prompt: asked over the opening hand of the first match the player starts, when
+//! The Analytics prompt: asked before the opening hand of the first match the player starts, when
 //! the host has somewhere to send telemetry, and never again once answered. Yes saves both
 //! collection switches on, No saves both off.
 
@@ -9,11 +9,12 @@ use app_client::settings::Settings;
 use app_screens::screens::start;
 use beryl_messages::Msg;
 use beryl_protocol::AgentView;
-use kit_frame::frame::Role;
+use kit_frame::frame::{Frame, Role};
 use kit_ui::element::Action;
-use kit_ui::input::PointerPhase;
+use kit_ui::input::{Input as DeviceInput, Insets, PointerPhase, Size};
 
-use super::flat_layer::{centre, client, deciding, find, pointer, prompt};
+use super::flat_layer::{centre, client, find, pointer};
+use super::screens_compact::opening_update;
 
 /// The prompt's title and question, as the owner wrote them.
 const TITLE: &str = "Analytics";
@@ -22,8 +23,7 @@ const BODY: &str = "Is it ok if we collect anonymized crash reports and gameplay
 
 /// What the player sees of the prompt in the latest frame: its title, its question and the
 /// buttons it offers, or `None` when its title is not drawn.
-fn shown(client: &mut Client) -> Option<(Vec<String>, Vec<String>)> {
-    let frame = client.frame(1);
+fn shown(frame: &Frame) -> Option<(Vec<String>, Vec<String>)> {
     let named = |role: Role| -> Vec<String> {
         (frame.resolved.iter())
             .filter(|element| element.role == role)
@@ -37,8 +37,33 @@ fn shown(client: &mut Client) -> Option<(Vec<String>, Vec<String>)> {
         .then(|| (texts, named(Role::Button)))
 }
 
+fn hand_cards(frame: &Frame) -> usize {
+    frame
+        .resolved
+        .iter()
+        .filter(|element| element.role == Role::Card && element.place.label() == "hand.yours")
+        .count()
+}
+
+fn mulligan_buttons(frame: &Frame) -> impl Iterator<Item = &str> {
+    frame
+        .resolved
+        .iter()
+        .filter(|element| element.role == Role::Button)
+        .map(|element| frame.name(element.name))
+        .filter(|name| matches!(*name, "Keep 7" | "Mulligan"))
+}
+
+fn assert_opening(frame: &Frame) {
+    assert!(shown(frame).is_none(), "Analytics is closed");
+    assert_eq!(hand_cards(frame), 7, "the opening hand is shown");
+    let mut buttons: Vec<_> = mulligan_buttons(frame).collect();
+    buttons.sort_unstable();
+    assert_eq!(buttons, ["Keep 7", "Mulligan"]);
+}
+
 fn press(client: &mut Client, name: &str) {
-    let frame = client.frame(1);
+    let frame = client.last_frame();
     let at = centre(frame, find(frame, Role::Button, name));
     client.handle(pointer(PointerPhase::Down, at));
     client.handle(pointer(PointerPhase::Up, at));
@@ -71,7 +96,7 @@ fn start_match(client: &mut Client) {
             .any(|command| matches!(command, SessionCommand::Start(_))),
         "Start sends the start command"
     );
-    client.handle(deciding(prompt("Pay {1}{U}")));
+    client.handle(Input::Update(Box::new(opening_update())));
 }
 
 /// Every settings save the client asked for since the last call.
@@ -84,70 +109,62 @@ fn saved(client: &mut Client) -> Vec<Settings> {
         .collect()
 }
 
+// The interface stories check the open panel's layout. Drive the client to check what appears
+// after each answer and what a new client shows with the saved settings.
 #[test]
-fn the_first_match_asks_over_its_opening_decision_with_the_owners_words() {
-    let mut client = on_start(Settings::default());
-    start_match(&mut client);
-    let (texts, buttons) = shown(&mut client).expect("the prompt opens");
-    assert!(texts.iter().any(|text| text == BODY), "{texts:?}");
-    assert!(buttons.contains(&"Yes".to_owned()), "{buttons:?}");
-    assert!(buttons.contains(&"No".to_owned()), "{buttons:?}");
-    // The game's own prompt waits under it: its button takes no press.
-    press(&mut client, "Auto Pay");
-    assert_eq!(client.next_command(), None, "the prompt takes the press");
-    assert!(
-        shown(&mut client).is_some(),
-        "the prompt stays open until answered"
-    );
-}
+fn analytics_precedes_the_opening_hand_and_saves_either_answer() {
+    for (width, height) in [(1440.0, 900.0), (393.0, 759.0)] {
+        let surface = DeviceInput::Surface {
+            size: Size { width, height },
+            scale: 2.0,
+            safe_area: Insets::default(),
+        };
+        for (answer, collect) in [("Yes", true), ("No", false)] {
+            let mut client = on_start(Settings::default());
+            client.handle(Input::Device(surface.clone()));
+            start_match(&mut client);
+            for now in [1, 16_000_000, 500_000_000] {
+                let frame = client.frame(now);
+                assert_eq!(hand_cards(frame), 0, "the hand waits for Analytics");
+                assert!(mulligan_buttons(frame).next().is_none());
+            }
+            let (texts, buttons) = shown(client.last_frame()).expect("Analytics opens");
+            assert!(texts.iter().any(|text| text == BODY), "{texts:?}");
+            assert!(buttons.contains(&"Yes".to_owned()), "{buttons:?}");
+            assert!(buttons.contains(&"No".to_owned()), "{buttons:?}");
 
-#[test]
-fn no_saves_both_switches_off_and_closes_the_prompt() {
-    let mut client = on_start(Settings::default());
-    start_match(&mut client);
-    saved(&mut client);
-    press(&mut client, "No");
-    let saves = saved(&mut client);
-    let last = saves.last().expect("No saves the settings");
-    assert!(last.analytics_answered);
-    assert!(!last.collect_crash_reports);
-    assert!(!last.collect_gameplay_logs);
-    assert!(shown(&mut client).is_none(), "the prompt closes");
-}
+            saved(&mut client);
+            press(&mut client, answer);
+            let mut saves = saved(&mut client);
+            let settings = saves.pop().expect("the answer saves the settings");
+            assert!(settings.analytics_answered);
+            assert_eq!(settings.collect_crash_reports, collect);
+            assert_eq!(settings.collect_gameplay_logs, collect);
+            assert_eq!(client.next_command(), None, "the hand is still undecided");
+            client.frame(516_000_000);
+            assert_opening(client.frame(1_000_000_000));
 
-#[test]
-fn yes_saves_both_switches_on_and_a_later_start_never_asks_again() {
-    let mut client = on_start(Settings::default());
-    start_match(&mut client);
-    saved(&mut client);
-    press(&mut client, "Yes");
-    let saves = saved(&mut client);
-    let last = saves.last().expect("Yes saves the settings").clone();
-    assert!(last.analytics_answered);
-    assert!(last.collect_crash_reports);
-    assert!(last.collect_gameplay_logs);
-    assert!(shown(&mut client).is_none(), "the prompt closes");
-
-    // The app starts again with what was saved.
-    let mut restarted = on_start(last);
-    start_match(&mut restarted);
-    assert!(
-        shown(&mut restarted).is_none(),
-        "an answered prompt is not asked again"
-    );
+            let mut restarted = on_start(settings);
+            restarted.handle(Input::Device(surface.clone()));
+            start_match(&mut restarted);
+            assert!(shown(restarted.frame(1)).is_none());
+            restarted.frame(16_000_000);
+            assert_opening(restarted.frame(500_000_000));
+        }
+    }
 }
 
 #[test]
 fn a_game_resumed_at_launch_is_not_asked_about() {
     let mut client = on_start(Settings::default());
     // The session resumes the newest game: its views arrive with no Start pressed.
-    client.handle(deciding(prompt("Pay {1}{U}")));
-    assert!(shown(&mut client).is_none());
+    client.handle(Input::Update(Box::new(opening_update())));
+    assert!(shown(client.frame(1)).is_none());
 }
 
 #[test]
 fn a_build_with_no_destination_never_asks() {
     let mut client = with_agents(client(), Settings::default());
     start_match(&mut client);
-    assert!(shown(&mut client).is_none());
+    assert!(shown(client.frame(1)).is_none());
 }

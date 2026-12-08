@@ -1572,9 +1572,9 @@ recordings do not show them.
   install plays, a panel over the shaded table asks "Is it ok if we collect
   anonymized crash reports and gameplay logs in order to help with debugging?
   You can change this at any time in the Settings." under the title "Analytics",
-  with No and Yes side by side. The mulligan waits until it is answered, and it
-  is never asked again. The words are the owner's. It is built from the settings
-  panel and its buttons.
+  with No and Yes side by side. The opening hand and mulligan controls appear
+  after either answer, and the panel never opens again. The words are the
+  owner's. It is built from the settings panel and its buttons.
 - **The build at the Settings sheet's foot.** The foot of the Settings sheet
   ends with one line of small, dim text holding the first seven characters of
   the commit the app was built from, with no label. A build whose commit is

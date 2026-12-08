@@ -1,6 +1,7 @@
 //! `Client::frame`, which builds the frame at a time from the table, the HUD and the flat layer,
 //! and the helpers that draw the HUD's parts into it.
 
+use app_screens::screens::Sheet;
 use game_hud::hud::banner;
 use game_hud::hud::{counts, notices, piles};
 use game_manual::features::table::RefusalSound;
@@ -55,7 +56,9 @@ impl Client {
         // game view writes the table, as on the start screen (the "layer drawn" check).
         builder.camera(self.show.table().camera().view_projection);
         builder.sounds(self.features.update_table(RefusalSound));
-        self.show.frame(table_now, &mut builder);
+        let show_hands = self.features.sheet != Some(Sheet::Analytics);
+        self.show
+            .frame_with_hands(table_now, show_hands, &mut builder);
         // The frame may have played its scripts out, which opens the layer (`PromptCover`).
         let covers = self.show.table().prompt_covers();
         // Elements anchored to a card, an ability or a player stand where the table drew it.
@@ -78,11 +81,11 @@ impl Client {
         Tree::solve_float_anchors(&mut self.layer, &builder);
         let (layout_nodes, text_runs) = self.layer.take_work();
         builder.layout_work(layout_nodes, text_runs);
-        builder.placement_work(self.show.table().take_placed(), self.show.take_compiled());
+        builder.placement_work(table.take_placed(), self.show.take_compiled());
         builder.focus_work(self.features.navigation.take_probes());
         // The bug report is drawn whether or not the table has settled (`bug`). Hold back prompts
         // that wait for the table until `viewing_frame` has rebuilt the opening screen for any
-        // script that just finished in `show.frame`, so Keep cannot be pressed before the opening
+        // script that just finished playing, so Keep cannot be pressed before the opening
         // places the hand's cards in its boxes.
         let settled = self.show.settled() && !self.features.opening.view_pending(&self.show);
         self.features.layer_open = reporting || settled || seen_cards;
@@ -97,7 +100,6 @@ impl Client {
             back: CARD_BACK,
             layer: &face_layers,
         };
-        let table = self.show.table();
         let plane = table.camera().screen_plane();
         let orbs = visible && !manual;
         self.layer.write_with(
@@ -108,7 +110,7 @@ impl Client {
             |builder| {
                 draw_orb_effects(&self.show, &self.features, (table_now, orbs), builder);
                 result::write(&self.show, &self.features, table_now, &plane, builder);
-                if visible && !manual {
+                if orbs {
                     game_hud::hud::orb_marks::write(
                         self.show.lit(),
                         self.show.focused_player(),

@@ -27,4 +27,6 @@ pub struct Dress<'a> {
     pub focused_pile: Option<usize>,
     /// The image layer chosen for the game, when the host supplies a seed.
     pub tabletop: Option<u16>,
+    /// Whether both hands are out of view while a sheet covers the game.
+    pub hands_hidden: bool,
 }
