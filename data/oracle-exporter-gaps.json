@@ -1264,5 +1264,11 @@
     "card": "Hogaak, Arisen Necropolis",
     "scenario": "Hogaak convokes black creatures and obeys the legend rule",
     "gap": "XMage requests a choice of which legendary permanent to keep. The exporter does not queue that state-based choice."
+  },
+  {
+    "oracle": "forge",
+    "card": "Dungeon of the Mad Mage",
+    "scenario": "Goblin Bazaar and Runestone Caverns make a Treasure and exile two cards",
+    "gap": "The Forge replay reports one Plains in exile after Runestone Caverns and offers no scripted land play for it. Beryl observes two Plains in exile and plays one."
   }
 ]
