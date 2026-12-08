@@ -439,5 +439,12 @@
     "scenario": "Taking the initiative finishes Lost Mine and lets Caves of Chaos Adventurer cast for free",
     "cr": "CR 309.7 (https://yawgatog.com/resources/magic-rules/#R3097): \"A player completes a dungeon as that dungeon card is removed from the game.\"",
     "reason": "After the last Lost Mine room resolves, the dungeon is complete. Caves of Chaos Adventurer therefore allows the exiled Wetland Sambar to be cast without paying its mana cost. Beryl and XMage cast it, but Forge leaves it in exile and offers no cast action."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Grafdigger's Cage",
+    "scenario": "Grafdigger's Cage prevents manifesting the only card in the library",
+    "cr": "CR 701.62a (https://yawgatog.com/resources/magic-rules/#R70162a): \"'Manifest dread' means 'Look at the top two cards of your library. Manifest one of them, then put the cards you looked at that were not manifested this way into your graveyard.' See rule 701.40, 'Manifest.'\"",
+    "reason": "Grafdigger’s Cage prohibits the only looked-at card from entering as a face-down creature under CR 701.40f. XMage does not put that unmanifested Plains into its owner’s graveyard as manifest dread requires."
   }
 ]
