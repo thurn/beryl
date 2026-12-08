@@ -16,9 +16,11 @@ use beryl_scenario::{Counters, Live, P0, P1};
 use super::position::Place;
 
 mod designation;
+mod graveyard;
 mod opening;
 mod stack;
 
+use graveyard::graveyard_recipe;
 use opening::open_recipe;
 pub(super) use opening::{Opening, priced_mana_openings, spent_mana_openings};
 pub(super) use stack::openings as stack_openings;
@@ -620,30 +622,6 @@ fn small_hand(condition: &Condition) -> Option<u8> {
     match comparison {
         Comparison::AtMost => Some(count),
         Comparison::LessThan => count.checked_sub(1),
-        _ => None,
-    }
-}
-
-fn graveyard_recipe(condition: &Condition) -> Option<Recipe> {
-    match condition {
-        Condition::Compare(
-            Amount::CardTypesAmong(Objects::InZoneOf {
-                zone: Zone::Graveyard,
-                players: Players::You,
-                filter: Filter::Any,
-            }),
-            Comparison::AtLeast,
-            Amount::Fixed(count),
-        ) => Some(Recipe::WithGraveyardTypes(*count)),
-        Condition::Compare(
-            Amount::Count(Objects::InZoneOf {
-                zone: Zone::Graveyard,
-                players: Players::You,
-                filter,
-            }),
-            Comparison::AtLeast,
-            Amount::Fixed(count),
-        ) => Some(Recipe::WithGraveyardCards(*filter, *count)),
         _ => None,
     }
 }

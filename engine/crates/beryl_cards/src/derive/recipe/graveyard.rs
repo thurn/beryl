@@ -1,11 +1,36 @@
-//! Graveyard setups that satisfy the card-type conditions of a scenario.
+//! Scenario recipes and setups that satisfy graveyard conditions.
 
 use beryl_card::{Amount, CardDef, Comparison, Condition, Filter, Objects, Players, Types};
 use beryl_engine::Zone;
 use beryl_scenario::P0;
 
-use super::{Opening, matches};
+use super::Recipe;
+use super::opening::{Opening, matches};
 use crate::{CARDS, props};
+
+pub(super) fn graveyard_recipe(condition: &Condition) -> Option<Recipe> {
+    match condition {
+        Condition::Compare(
+            Amount::CardTypesAmong(Objects::InZoneOf {
+                zone: Zone::Graveyard,
+                players: Players::You,
+                filter: Filter::Any,
+            }),
+            Comparison::AtLeast,
+            Amount::Fixed(count),
+        ) => Some(Recipe::WithGraveyardTypes(*count)),
+        Condition::Compare(
+            Amount::Count(Objects::InZoneOf {
+                zone: Zone::Graveyard,
+                players: Players::You,
+                filter,
+            }),
+            Comparison::AtLeast,
+            Amount::Fixed(count),
+        ) => Some(Recipe::WithGraveyardCards(*filter, *count)),
+        _ => None,
+    }
+}
 
 impl Opening {
     /// Add props of different types until the controller's graveyard meets the threshold.
