@@ -1188,7 +1188,7 @@ def test_filter_payment_keeps_prerequisite_taps_in_trace_order() -> None:
         },
     ]
     assert forge.taps(cast, actions, trace, 0, cards, set()) == [
-        "Prerequisite",
+        {"card": "Prerequisite", "color": "W", "restricted": False},
         {
             "card": "Filter",
             "ability": "{W/U}, {T}: Add {W}{W}, {W}{U}, or {U}{U}",

@@ -155,6 +155,8 @@ def taps(
     index: int,
     cards: Cards,
     lands: set[str],
+    *,
+    priced_activation: bool = False,
 ) -> list[str | JsonObject]:
     """The mana sources Beryl tapped to pay for the cast or activation `action`, at
     `actions[index]`, which the harness taps for mana before Forge's AI pays the rest: those
@@ -171,7 +173,7 @@ def taps(
     )
     if at is None:
         return []
-    found = payment(action, actions, trace, index)
+    found = payment(action, actions, trace, index, own_mana_tap=priced_activation)
     # Cost substitutions also tap permanents, but they must remain untapped until
     # Forge asks for convoke or improvise. This includes mana-producing creatures and
     # artifacts: remove one occurrence per pick, leaving any identical mana source.
@@ -188,8 +190,12 @@ def taps(
     mana = cast(list[JsonObject], trace[at].get("mana", []))
     land_types_change = cards.change_land_types()
     tapped: list[str | JsonObject] = []
-    for name, produced in zip(found, made_for_taps(found, mana), strict=True):
-        selector = cards.priced_made_text(name, produced)
+    payments = [
+        (name, made, cards.priced_made_text(name, made))
+        for name, made in zip(found, made_for_taps(found, mana), strict=True)
+    ]
+    ordered = priced_activation or any(selector for _, _, selector in payments)
+    for name, produced, selector in payments:
         if selector is not None:
             colors = " ".join(
                 SYMBOLS[cast(str, m["color"])].strip("{}")
@@ -204,7 +210,9 @@ def taps(
             tapped.append(
                 {"card": name, "color": color, "restricted": made["restricted"]}
             )
-        elif cards.mana_choice(name) and (tap := recorded_tap(cards, name, produced)):
+        elif (ordered or cards.mana_choice(name)) and (
+            tap := recorded_tap(cards, name, produced)
+        ):
             tapped.append(tap)
         elif name in lands and cards.replaced_mana_source_text(name) is not None:
             tapped.append({"card": name, "printed_tap": True})
@@ -254,6 +262,8 @@ def payment(
     actions: Sequence[JsonObject],
     trace: Sequence[JsonObject],
     index: int,
+    *,
+    own_mana_tap: bool = False,
 ) -> list[str]:
     """The names of the permanents Beryl tapped to pay for the cast or activation `action`,
     at `actions[index]`, excluding a tap that pays the ability's own cost."""
@@ -264,6 +274,9 @@ def payment(
     if action["action"] == "Activate" and at is not None:
         name = cast(str, action["card"])
         made = cast(list[JsonObject], trace[at].get("mana", []))
-        if found.count(name) > sum(m.get("source") == name for m in made):
-            found.remove(name)
+        if name in found and (
+            own_mana_tap
+            or found.count(name) > sum(m.get("source") == name for m in made)
+        ):
+            del found[len(found) - 1 - found[::-1].index(name)]
     return found

@@ -65,7 +65,10 @@ def priced_ability_text(ability: Json, paragraphs: list[str]) -> str | None:
     cost = cast(Json, ability.get("cost", {}))
     if not cost.get("mana"):
         return None
-    prefix = cost_text(ability, cost, cast(list[Json], cost.get("parts", [])))
+    parts = cast(list[Json], cost.get("parts", []))
+    if parts != [{"action": "Tap", "of": "This"}]:
+        return None
+    prefix = cost_text(ability, cost, parts)
     if prefix is None:
         return None
     produces = cast(Json, ability["produces"])
@@ -113,7 +116,7 @@ def priced_made_text(
 
 
 def made_for_taps(taps: list[str], mana: list[Json]) -> list[list[Json]]:
-    """Group production by tap, keeping separate activations of identically named sources."""
+    """Group production by tap. For repeated names, each earlier tap takes one entry."""
     remaining = list(mana)
     result: list[list[Json]] = []
     for i, source in enumerate(taps):

@@ -684,7 +684,15 @@ def export(
                     paying = (
                         converted if converted["op"] in ("cast", "activate") else None
                     )
-                    tapped = taps(action, actions, trace, i, described, lands)
+                    tapped = taps(
+                        action,
+                        actions,
+                        trace,
+                        i,
+                        described,
+                        lands,
+                        priced_activation=bool(converted.get("priced_mana")),
+                    )
                     if tapped:
                         destination = (
                             cast(JsonObject, converted["pick"])
