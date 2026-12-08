@@ -63,15 +63,29 @@ const fn is_stack_overflow_exception(code: i32) -> bool {
 }
 
 /// The app's side: the crash handler and its connection to the monitor. Dropping it detaches
-/// the handler and closes the connection, after which the monitor exits.
+/// the handler, closes the connection, and reaps the monitor and its socket, so a library swap
+/// that unloads the client leaves no monitor behind in the host.
 pub struct Watch {
-    // The handlers detach and the monitor's stdin closes before the connection closes.
+    // The handlers detach before the connection closes and the monitor is stopped.
     #[cfg(windows)]
     _stack_overflow: Option<windows::StackOverflow>,
     _handler: CrashHandler,
-    _monitor: Child,
     client: Arc<Client>,
     journal: Journal,
+    _monitor: MonitorProcess,
+}
+
+struct MonitorProcess {
+    child: Child,
+    socket: PathBuf,
+}
+
+impl Drop for MonitorProcess {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        let _ = std::fs::remove_file(&self.socket);
+    }
 }
 
 impl Watch {
@@ -149,14 +163,13 @@ fn start(
     journal: Journal,
 ) -> Result<Watch, String> {
     let socket = socket_path();
-    let mut monitor = monitor_command(executable, &socket, args)
+    let child = monitor_command(executable, &socket, args)
         .spawn()
         .map_err(|error| format!("the monitor could not be started: {error}"))?;
-    let client =
-        Arc::new(connect(&socket, &mut monitor).inspect_err(|_| stop_monitor(&mut monitor))?);
-    let handler = send(&client, state)
-        .and_then(|()| attach(Arc::clone(&client)))
-        .inspect_err(|_| stop_monitor(&mut monitor))?;
+    let mut monitor = MonitorProcess { child, socket };
+    let client = Arc::new(connect(&monitor.socket, &mut monitor.child)?);
+    send(&client, state)?;
+    let handler = attach(Arc::clone(&client))?;
     Ok(Watch {
         #[cfg(windows)]
         _stack_overflow: windows::StackOverflow::attach(&client)
@@ -169,16 +182,10 @@ fn start(
             })
             .ok(),
         _handler: handler,
-        _monitor: monitor,
         client,
         journal,
+        _monitor: monitor,
     })
-}
-
-/// Stops a monitor that failed to initialize before the socket is dropped.
-fn stop_monitor(monitor: &mut Child) {
-    let _ = monitor.kill();
-    let _ = monitor.wait();
 }
 
 /// Connects to the monitor at `socket`, waiting up to [`CONNECT_WAIT`] for it to listen.

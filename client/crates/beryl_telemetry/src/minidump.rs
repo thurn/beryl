@@ -227,12 +227,15 @@ fn boundary() -> String {
     format!("beryl-minidump-{:032x}", u128::from_le_bytes(bits))
 }
 
-/// Where the monitor's socket goes: the system's temporary folder, under a short name unique to
-/// this process. On macOS a socket's path must be under 104 bytes, which a temporary folder that
-/// a test or a sandbox chose can exceed, so there `/tmp` stands in for a long one.
+/// Where a monitor's socket goes. The name is unique per launch, not only per process, so that
+/// after a library swap the old monitor's cleanup cannot remove the new monitor's socket. On
+/// macOS a socket's path must be under 104 bytes, which a temporary folder that a test or a
+/// sandbox chose can exceed, so there `/tmp` stands in for a long one.
 #[must_use]
 pub fn socket_path() -> PathBuf {
-    let name = format!("beryl-crash-{}.sock", std::process::id());
+    static LAUNCHES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let launch = LAUNCHES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let name = format!("beryl-crash-{}-{launch}.sock", std::process::id());
     let temporary = std::env::temp_dir().join(&name);
     if cfg!(unix) && temporary.as_os_str().len() >= 100 {
         return PathBuf::from("/tmp").join(name);
@@ -270,7 +273,9 @@ mod tests {
 
     #[test]
     fn the_socket_path_fits_a_unix_socket() {
-        assert!(socket_path().as_os_str().len() < 104);
+        let first = socket_path();
+        assert!(first.as_os_str().len() < 104);
+        assert_ne!(first, socket_path());
     }
 
     #[test]

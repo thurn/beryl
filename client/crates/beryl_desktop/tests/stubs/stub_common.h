@@ -7,6 +7,7 @@
 #define BERYL_STUB_COMMON_H
 
 #include <stddef.h>
+#include <stdio.h>
 #include <stdlib.h>
 
 #ifdef _WIN32
@@ -37,6 +38,18 @@ static struct BerylClient stub_client = {0};
 
 BERYL_API uint32_t beryl_interface_version(void) {
     return ((uint32_t)STUB_INTERFACE_MAJOR << 16) | BERYL_INTERFACE_MINOR;
+}
+
+/* Records that the host reached the library's monitor, by creating a file beside the socket. */
+BERYL_API uint32_t beryl_crash_monitor(const char *socket) {
+    char marker[4096];
+    snprintf(marker, sizeof marker, "%s.served", socket);
+    FILE *file = fopen(marker, "w");
+    if (file == NULL) {
+        return BERYL_STATUS_FAILED;
+    }
+    fclose(file);
+    return 0;
 }
 
 BERYL_API const char *beryl_build_info(void) {
