@@ -92,14 +92,19 @@ pub mod scenarios {
             ]),
         Scenario::new("Chalice at one counters Firaga")
             .interaction(&[CHALICE])
-            .hand(P0, &[SPELL])
-            .battlefield(P0, &[MOUNTAIN; 6])
-            .battlefield(P1, &[THREE])
-            .permanents(
-                P1,
-                &[Permanent::new(CHALICE).counters(CounterKind::Charge, 1)],
+            .hand(P0, &[CHALICE, SPELL])
+            .battlefield(
+                P0,
+                &[
+                    MOUNTAIN, MOUNTAIN, MOUNTAIN, MOUNTAIN, MOUNTAIN, MOUNTAIN, ISLAND, ISLAND,
+                ],
             )
+            .battlefield(P1, &[THREE])
             .actions(&[
+                ME.casts(CHALICE),
+                ME.x(1),
+                Resolve,
+                ME.counters(CHALICE, CounterKind::Charge, 1),
                 ME.casts(SPELL),
                 mode(2),
                 Resolve,
