@@ -23,7 +23,7 @@ use crate::decision::{Answers, Choice, Decision, Outcome, StallReason};
 use crate::fixed::Full;
 use crate::game::Game;
 use crate::ids::Seat;
-use crate::layout::{Layout, Queue, index};
+use crate::layout::{Layout, Queue};
 use crate::observation::Observation;
 use crate::replacement::event::{self, Entry, Event, Reason, Sink, Tagged};
 use crate::resolution::Resolution;
