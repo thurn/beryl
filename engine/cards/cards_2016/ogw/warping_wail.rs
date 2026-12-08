@@ -75,29 +75,34 @@ pub mod scenarios {
                 THEM.has(Zone::Exile, Card::RegathanFirecat, 1),
                 THEM.controls(Prop::GreenCreature, 1),
             ]),
-        Scenario::new("Wail counters a sorcery underneath an instant")
+        Scenario::new("Wail counters a sorcery spell")
             .interaction(&[Card::StripMine])
-            .hand(P0, &[SPELL, Prop::Instant])
-            .battlefield(
-                P0,
-                &[
-                    Card::StripMine,
-                    Card::StripMine,
-                    Card::Island,
-                    Card::Island,
-                    Prop::GreenCreature,
-                ],
-            )
+            .hand(P0, &[SPELL])
+            .battlefield(P0, &[Card::StripMine, Card::StripMine, Prop::GreenCreature])
             .hand(P1, &[Prop::Sorcery])
             .battlefield(P1, &[Card::Plains])
             .at(2, P1, TurnStep::PrecombatMain)
             .actions(&[
                 THEM.casts(Prop::Sorcery),
-                ME.casts(Prop::Instant),
                 ME.casts(SPELL),
                 mode(1),
                 Resolve,
                 THEM.has(Zone::Graveyard, Prop::Sorcery, 1),
+            ]),
+        Scenario::new("Wail cannot counter an instant spell")
+            .interaction(&[Card::StripMine])
+            .hand(P0, &[SPELL])
+            .battlefield(P0, &[Card::StripMine, Card::StripMine, Prop::GreenCreature])
+            .hand(P1, &[Prop::Removal])
+            .battlefield(P1, &[Card::Island; 3])
+            .at(2, P1, TurnStep::PrecombatMain)
+            .actions(&[
+                THEM.casts(Prop::Removal),
+                ME.casts(SPELL),
+                Resolve,
+                ME.controls(SCION, 1),
+                advance_to(2, TurnStep::BeginningOfCombat),
+                ME.has(Zone::Hand, Prop::GreenCreature, 1),
             ]),
         Scenario::new("Wail creates a Scion that sacrifices for colorless mana")
             .interaction(&[Card::StripMine, Card::SpatialContortion])
