@@ -59,7 +59,7 @@ fn outcome_for(
     )
 }
 
-fn snapshot_from<L: Layout>(
+pub(super) fn snapshot_from<L: Layout>(
     mut runner: Runner<L>,
     scenario: &Scenario,
     oracle: bool,
@@ -221,10 +221,20 @@ impl<L: Layout> Runner<L> {
             .copied()
             .filter(|&slot| s.controller(slot) == player)
             .collect();
-        out.extend(mine.iter().map(|&slot| Assertion::PermanentState {
-            object: self.snapshot_ref(slot),
-            state: self.permanent_state(slot),
-        }));
+        // A token stack of N is N permanents to a player, so it gets N facts, numbered on from
+        // the stack's first index as `snapshot_permanent` reads them back.
+        for &slot in &mine {
+            let first = self.snapshot_ref(slot);
+            let state = self.permanent_state(slot);
+            let tokens = u16::try_from(s.multiplicity(slot)).unwrap_or(u16::MAX);
+            out.extend((0..tokens).map(|k| Assertion::PermanentState {
+                object: SnapshotRef {
+                    index: first.index.saturating_add(k),
+                    ..first
+                },
+                state,
+            }));
+        }
         let (down, up): (Vec<L::Slot>, Vec<L::Slot>) = mine
             .into_iter()
             .partition(|&slot| s.object(slot).face() == FaceIx::DOWN);

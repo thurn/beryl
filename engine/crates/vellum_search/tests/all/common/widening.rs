@@ -92,7 +92,7 @@ pub fn play_watched(
         }
     }
     let _game = Game(seed);
-    let mut comparison = compare.then(|| LayoutComparison::new(&s));
+    let mut comparison = compare.then(|| LayoutComparison::new(&s, t));
     let mut asked = [AgentDecision(0); 2];
     let mut decisions = 0;
     let mut same_state = SameState::default();
@@ -112,9 +112,9 @@ pub fn play_watched(
         if let Some(comparison) = &mut comparison {
             match (&step, c) {
                 (Some(step), _) => comparison
-                    .check_next(t, &s, step)
+                    .check_next(&s, step)
                     .unwrap_or_else(|error| panic!("seed {seed}: {error}")),
-                (None, Call::Apply(choice)) => comparison.apply(t, choice),
+                (None, Call::Apply(choice)) => comparison.apply(choice),
                 (None, Call::Next) => unreachable!("next returns a step"),
             }
         }

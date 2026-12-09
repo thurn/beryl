@@ -185,7 +185,7 @@ impl<L: Layout> Copies<L> {
         if let Some(addition) = self.addition {
             what = what.with_addition_read(addition, run.game().table, &self.words)?;
         }
-        if !L::Batch::SUPPORTED || total == 1 {
+        if !L::Batch::SUPPORTED || total == 1 || !run.game().table.batches() {
             for _ in 0..total {
                 let (game, resolution) = run.resolving();
                 let mut copy = original.clone();

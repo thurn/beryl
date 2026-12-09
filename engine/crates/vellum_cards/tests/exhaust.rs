@@ -210,7 +210,7 @@ fn pool_game(seed: u64, bounds: Bounds) -> Result<Pooled, String> {
         State::new(&t, seed, TRACED).map_err(|e| format!("pool seed {seed}: {e:?}"))?;
     let mut rng = SplitMix64::new(seed);
     let turn = 3 + u16::try_from(rng.below(6)).expect("a turn");
-    let mut comparison = LayoutComparison::new(&s);
+    let mut comparison = LayoutComparison::new(&s, &t);
     let mut x = Scratch::new();
     let mut choices: Vec<u16> = Vec::new();
     let failed =
@@ -226,7 +226,7 @@ fn pool_game(seed: u64, bounds: Bounds) -> Result<Pooled, String> {
             }
             invariants(&t, &s).map_err(|why| failed(&choices, why))?;
             comparison
-                .check_next(&t, &s, &step)
+                .check_next(&s, &step)
                 .map_err(|why| failed(&choices, why))?;
             let d = match step {
                 Step::Decide(d) => d,
@@ -265,7 +265,7 @@ fn pool_game(seed: u64, bounds: Bounds) -> Result<Pooled, String> {
             }
             let c = Choice(u16::try_from(rng.below(d.len() as u64)).expect("a candidate"));
             choices.push(c.index());
-            comparison.apply(&t, c);
+            comparison.apply(c);
             apply(&mut s, &t, &mut x, &mut Replay, c);
         }
     }));

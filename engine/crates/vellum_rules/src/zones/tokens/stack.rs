@@ -15,7 +15,8 @@ use crate::table::GameTable;
 /// Whether a batch of identical tokens with copiable values `what` may be represented as one
 /// stacked pool slot in layout `L`.
 ///
-/// Always `false` in `Small`. In `Large`, plain, keyword, activated, triggered, and self-only
+/// Always `false` in `Small`, and in a `Large` game whose table has token stacks switched off
+/// ([`GameTable::without_batches`]). Otherwise, in `Large`, plain, keyword, activated, triggered, and self-only
 /// static (`Objects::This`) tokens stack; tokens with non-self layer static abilities,
 /// replacement effects, rule changes, or `Capability::ChoosesAsEnters` (such as Auras) allocate
 /// individual slots.
@@ -24,7 +25,7 @@ use crate::table::GameTable;
     reason = "inspecting a token's definition before creation to check stackability"
 )]
 pub(crate) fn can_stack<L: Layout>(t: &GameTable, what: &Copiable<L>) -> bool {
-    if !L::Multiplicity::SUPPORTED {
+    if !L::Multiplicity::SUPPORTED || !t.batches() {
         return false;
     }
     if !what.may_replace(t).is_empty() || !what.rules(t).is_empty() {

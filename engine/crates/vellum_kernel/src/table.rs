@@ -208,6 +208,8 @@ pub struct GameTable {
     /// designation's abilities ([`vellum_card::Shape::Designation`]), in the width of each
     /// layout, if the game has it.
     designations: [Option<(CardIx, LargeCardIx)>; PlayerDesignation::ALL.len()],
+    /// [`GameTable::batches`].
+    batches: bool,
 }
 
 /// A card's replacement mask ([`Replaces`]), with the rule changes its abilities name numbered
@@ -485,6 +487,7 @@ impl GameTable {
             designations,
             names,
             additional_face_names,
+            batches: true,
         })
     }
 
@@ -603,6 +606,24 @@ impl GameTable {
     #[inline]
     pub fn needy(&self) -> bool {
         self.needy
+    }
+
+    /// Whether a [`crate::Large`] game may keep identical tokens as one token stack, and
+    /// identical copies of a spell as one batched stack entry ([`crate::stacks`]). True but in
+    /// the layout comparison ([`GameTable::without_batches`]).
+    #[inline]
+    pub fn batches(&self) -> bool {
+        self.batches
+    }
+
+    /// This table, with each token and spell copy in a slot of its own as in [`crate::Small`], for
+    /// tests that compare the layouts slot by slot. Triggers still batch, in the kernel.
+    #[must_use]
+    pub fn without_batches(&self) -> Self {
+        Self {
+            batches: false,
+            ..self.clone()
+        }
     }
 
     /// Allows a scenario to start with player counters even when its cards never use them.

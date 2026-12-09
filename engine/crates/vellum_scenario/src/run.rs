@@ -19,7 +19,7 @@ use crate::setup::{Slots, setup, with_layout};
 use crate::{Action, AutomaticTake, Failure, Forced, Pick, Position, Scenario};
 pub use answer::{answer, describe};
 use answer::{option_index, pick_in, takes, taking};
-pub use layouts::{LayoutComparison, plays_alike_in_both_layouts};
+pub use layouts::{LayoutComparison, plays_alike_in_both_layouts, plays_alike_with_batches};
 pub use live::Live;
 pub(crate) use snapshot::oracle_outcome;
 pub use snapshot::{mana_activation, outcome, outcome_with};
@@ -366,7 +366,7 @@ impl<L: Layout> Runner<L> {
         loop {
             let step = next(&mut self.s, &self.t, &mut self.x, &mut Replay);
             if let Some(comparison) = &mut self.comparison {
-                comparison.check_next(&self.t, &self.s, &step)?;
+                comparison.check_next(&self.s, &step)?;
             }
             self.enter_as_copy = self.x.events.asking.take_enter_as_copy();
             vellum_engine::check_references(&self.s, &self.t)
@@ -500,7 +500,7 @@ impl<L: Layout> Runner<L> {
         apply(&mut self.s, &self.t, &mut self.x, &mut Replay, c);
         self.note_mana_sources();
         if let Some(comparison) = &mut self.comparison {
-            comparison.apply(&self.t, c);
+            comparison.apply(c);
         }
         self.position = None;
     }

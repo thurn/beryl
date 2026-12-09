@@ -24,8 +24,8 @@ use vellum_engine::{DecisionKind, Seat, TurnStep, Zone};
 pub use json::{Json, to_json};
 pub use run::{
     DecisionVisitor, LayoutComparison, Live, TRACED, answer, describe, mana_activation, outcome,
-    outcome_with, plays_alike_in_both_layouts, run, trace, trace_with, visit, visit_with_layout,
-    watch, watch_tagged, watch_with,
+    outcome_with, plays_alike_in_both_layouts, plays_alike_with_batches, run, trace, trace_with,
+    visit, visit_with_layout, watch, watch_tagged, watch_with,
 };
 pub use script::{script, setup_source, source};
 pub use setup::{Slots, position, with_layout};
