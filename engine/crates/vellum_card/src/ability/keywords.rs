@@ -688,6 +688,27 @@ impl Ability {
         }
     }
 
+    /// Split second ([CR 702.61a]): "Split second is a static ability that functions only
+    /// while the spell with split second is on the stack. “Split second” means “As long as
+    /// this spell is on the stack, players can't cast other spells or activate abilities that
+    /// aren't mana abilities.”" Krosan Grip, Sudden Shock and Trickbind have it. It works
+    /// only on the stack, so a permanent that was a split-second spell locks nothing, and the
+    /// rules find it on a spell with [`Ability::is_split_second`].
+    ///
+    /// [CR 702.61a]: https://yawgatog.com/resources/magic-rules/#R70261a
+    pub const fn split_second() -> Ability {
+        Ability {
+            of_kind: OfKind::SplitSecond,
+            zones: ZoneSet::STACK,
+            ..Ability::of(AbilityKind::Static)
+        }
+    }
+
+    /// Whether this is split second ([`Ability::split_second`]).
+    pub const fn is_split_second(&self) -> bool {
+        matches!(self.of_kind, OfKind::SplitSecond)
+    }
+
     /// Evoke's triggered ability
     /// ([CR 702.74a](https://yawgatog.com/resources/magic-rules/#R70274a)): "When this
     /// permanent enters, if its evoke cost was paid, its controller sacrifices it." The face

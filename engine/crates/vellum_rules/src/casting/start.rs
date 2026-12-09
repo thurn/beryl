@@ -32,7 +32,7 @@ use crate::table::{Capability, GameTable};
 
 use super::costs::From;
 use super::legal::special::face_down_casts;
-use super::legal::{Situation, cast_options};
+use super::legal::{Situation, cast_options, split_second};
 use super::steps;
 
 /// Offers `player` one cast from `cards` during the resolution, with the option to decline.
@@ -164,6 +164,10 @@ fn offer_options<L: Layout>(
 ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
     out.push(Opt::Pass)?;
+    // A spell with split second on the stack stops the cast (see CR 702.61a).
+    if split_second::locks(s, t) {
+        return Ok(out);
+    }
     let now = Situation::of(player);
     let from = From::Resolution { free, miracle };
     cast_options::<L, true, false>(s, t, &now, cards, from, &mut out)?;
@@ -183,6 +187,10 @@ fn face_down_offer_options<L: Layout>(
 ) -> Result<L::Queue<Opt<L>, OPTIONS>, Full> {
     let mut out: L::Queue<Opt<L>, OPTIONS> = Default::default();
     out.push(Opt::Pass)?;
+    // A spell with split second on the stack stops the cast (see CR 702.61a).
+    if split_second::locks(s, t) {
+        return Ok(out);
+    }
     let now = Situation::of(player);
     let from = From::Resolution {
         free,
@@ -202,6 +210,10 @@ pub(crate) fn search_cast_options<L: Layout>(
     player: Seat,
     out: &mut L::Queue<Opt<L>, OPTIONS>,
 ) -> Result<(), Full> {
+    // A spell with split second on the stack stops the cast (see CR 702.61a).
+    if split_second::locks(s, t) {
+        return Ok(());
+    }
     let now = Situation::of(player);
     let from = From::Resolution {
         free: false,

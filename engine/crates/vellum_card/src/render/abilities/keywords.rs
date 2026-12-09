@@ -79,6 +79,9 @@ impl Ctx {
         if let Some(line) = self.commander_line(ability, reminder) {
             return Some(line);
         }
+        if ability.is_split_second() {
+            return Some(split_second(reminder));
+        }
         if ability.kind() != AbilityKind::Activated {
             return self.mobilize(ability, reminder);
         }
@@ -222,6 +225,17 @@ fn annihilator(n: u8, reminder: bool) -> String {
         )
     } else {
         format!("Annihilator {n}")
+    }
+}
+
+/// Split second's whole ability (CR 702.61a), with Oracle's reminder text.
+fn split_second(reminder: bool) -> String {
+    if reminder {
+        "Split second (As long as this spell is on the stack, players can't cast spells or \
+         activate abilities that aren't mana abilities.)"
+            .to_owned()
+    } else {
+        "Split second".to_owned()
     }
 }
 

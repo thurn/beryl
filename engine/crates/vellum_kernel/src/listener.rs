@@ -368,7 +368,7 @@ pub(crate) fn given(def: &CardDef) -> Result<Listens, Unmatched> {
 /// ability is matched on the battlefield and in the zones of [`AWAY`] ([`listens_to`]).
 /// Priority decisions find activated abilities on the battlefield and in hands, graveyards,
 /// and exile, and a card's own permissions in its graveyard. Casting reads a spell's own
-/// cost changes and mana spending prohibition on the stack. A search finds the casting permissions
+/// cost changes and mana spending prohibition on the stack, and priority its split second. A search finds the casting permissions
 /// of cards in the library. The mana solver finds a mana ability that exiles its card from its
 /// owner's hand ([`crate::table::is_hand_mana`]) in the payer's hand. Other abilities are found
 /// in the usual zone for their kind.
@@ -393,8 +393,11 @@ pub fn found_where_it_works(ability: &Ability) -> bool {
                     && ability.zones() == ZoneSet::GRAVEYARD)
                 // A spell's own change to what it costs is read of its face as its cost is
                 // determined, when it is on the stack (see CR 601.2a).
+                // Priority reads a spell's split second while it is on the stack (see
+                // CR 702.61a).
                 || (ability.zones() == ZoneSet::STACK
                     && (ability.forbids_spending_mana()
+                        || ability.is_split_second()
                         || ability.rule().is_some_and(|rule| {
                             matches!(rule.what, Governed::SpellCosts { .. })
                         })))

@@ -36,6 +36,7 @@ mod payment;
 mod preparation;
 mod refusal;
 pub(super) mod special;
+pub(crate) mod split_second;
 mod ways;
 
 use activation::activation_options;
@@ -733,13 +734,17 @@ pub fn phyrexian_least_life<L: Layout>(
     }
 }
 
-/// Appends the priority actions casting and activation add: spells and abilities.
+/// Appends the priority actions casting and activation add: spells and abilities, none while
+/// a spell with split second is on the stack ([`split_second`]).
 pub(crate) fn priority_options<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
     out: &mut L::Queue<Opt<L>, OPTIONS>,
 ) -> Result<(), Full> {
+    if split_second::locks(s, t) {
+        return Ok(());
+    }
     let now = Situation::of(player);
     cast_options::<L, true, false>(s, t, &now, cast_sources(s, t, player), From::Priority, out)?;
     activation_options(s, t, &now, out)?;
@@ -768,6 +773,9 @@ pub fn payable_responses<L: Layout>(
     // A spell or ability with no legal target yet still counts.
     let now = Situation::<L, false>::of(player);
     let mut out = Default::default();
+    if split_second::locks(s, t) {
+        return Ok(out);
+    }
     cast_options::<L, false, false>(
         s,
         t,
