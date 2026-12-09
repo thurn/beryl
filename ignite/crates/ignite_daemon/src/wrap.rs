@@ -199,7 +199,7 @@ pub fn rustc_wrap(args: &[String]) -> i32 {
             cpu_s: usage.cpu_s,
             rebuilt,
         };
-        record(&compiled, started);
+        record(&compiled, started, None);
     }
     code
 }
@@ -229,7 +229,7 @@ pub fn runner(args: &[String]) -> i32 {
         cpu_s: usage.cpu_s,
         rebuilt: false,
     };
-    record(&ran, started);
+    record(&ran, started, exact_test(rest));
     code
 }
 
@@ -264,11 +264,24 @@ struct UnitLine<'a> {
     unit: &'a CompileUnit,
     started_ms: i64,
     ended_ms: i64,
+    /// The test a runner process ran, when cargo-nextest named exactly one (`--exact <name>`),
+    /// so the daemon can charge the process to that test's check.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    test: Option<&'a str>,
+}
+
+/// The test that a test process was asked to run: the argument after `--exact`, which is how
+/// cargo-nextest runs each test in a process of its own.
+pub(crate) fn exact_test(args: &[String]) -> Option<&str> {
+    let at = args.iter().position(|arg| arg == "--exact")?;
+    args.get(at + 1)
+        .map(String::as_str)
+        .filter(|name| !name.starts_with('-'))
 }
 
 /// Appends one unit line, for a unit that started at `started` and ends now, to the file
 /// `IGNITE_UNITS` names. A failed write loses the line and never fails the compile.
-fn record(unit: &CompileUnit, started: Timestamp) {
+fn record(unit: &CompileUnit, started: Timestamp, test: Option<&str>) {
     let Some(path) = std::env::var_os(UNITS_ENV) else {
         return;
     };
@@ -276,6 +289,7 @@ fn record(unit: &CompileUnit, started: Timestamp) {
         unit,
         started_ms: started.millis(),
         ended_ms: SystemClock.now().millis(),
+        test,
     };
     let Ok(mut line) = serde_json::to_vec(&line) else {
         return;

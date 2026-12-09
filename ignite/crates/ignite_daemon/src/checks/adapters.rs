@@ -27,7 +27,7 @@ use serde_json::Value;
 
 use ignite_core::ids::CheckName;
 use ignite_core::protocol::Outcome;
-use ignite_core::protocol::hub::IncompleteReason;
+use ignite_core::protocol::hub::{IncompleteReason, ResultCost};
 
 /// The variable that names the file a `jsonl` family's `run` command writes its results to.
 pub const RESULTS_ENV: &str = "IGNITE_RESULTS";
@@ -94,6 +94,9 @@ pub struct Reported {
     /// A failure the command blamed on a signal from outside the check, such as the SIGTERM
     /// that cancels a whole cargo-nextest run, rather than on the check itself.
     pub interrupted: bool,
+    /// What this check's own test process cost, when the run recorded it. `None` makes the
+    /// caller charge the check an equal share of the command's usage.
+    pub cost: Option<ResultCost>,
 }
 
 /// A command as arguments: split on whitespace.
@@ -303,6 +306,7 @@ fn parsed_results(text: &str) -> (Vec<Reported>, Option<CheckName>) {
             },
             reason: if unfinished { None } else { line.reason },
             interrupted: false,
+            cost: None,
         });
     }
     (reported, last)
@@ -419,6 +423,7 @@ pub fn nextest_results(text: &str, listed: &[Listed]) -> Vec<Reported> {
             message,
             reason: None,
             interrupted,
+            cost: None,
         });
     }
     reported

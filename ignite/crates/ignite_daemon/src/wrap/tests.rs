@@ -222,3 +222,11 @@ fn concurrent_write_shims_calls_do_not_race() {
     }
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_test_process_names_the_test_nextest_asked_for() {
+    let args = strings(&["--exact", "tiers::draws", "--nocapture"]);
+    assert_eq!(exact_test(&args), Some("tiers::draws"));
+    assert_eq!(exact_test(&strings(&["--list", "--format", "terse"])), None);
+    assert_eq!(exact_test(&strings(&["--exact", "--nocapture"])), None);
+}

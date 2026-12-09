@@ -269,12 +269,15 @@ impl Checks {
             let shares = pending.len();
             for keyed in pending {
                 let check = keyed.listed.check.clone();
+                let report = reported.iter().find(|r| r.check == check);
                 let cost = {
                     let total = costs.entry(check.clone()).or_default();
-                    *total = total.plus(ResultCost::share_of(&output.usage, shares));
+                    let attempt = report
+                        .and_then(|r| r.cost)
+                        .unwrap_or_else(|| ResultCost::share_of(&output.usage, shares));
+                    *total = total.plus(attempt);
                     *total
                 };
-                let report = reported.iter().find(|r| r.check == check);
                 let unfinished =
                     report.is_some_and(|r| r.outcome == Outcome::Incomplete && r.reason.is_none());
                 let gave_up = match report.map(|r| (r.outcome, r.reason)) {
@@ -587,7 +590,7 @@ impl Checks {
                 let args = adapters::jsonl_run(family.run.as_deref().unwrap_or_default(), &names);
                 let mut env = vec![(adapters::RESULTS_ENV.to_owned(), path_text(&file))];
                 env.extend(base_env(ctx));
-                let (result, record, _) = self
+                let (result, record, _, _) = self
                     .launch_recorded(ctx, tree, name, family, RUN, args, &tree.path, env, options);
                 let text = fs::read_to_string(&file).unwrap_or_default();
                 let _ = fs::remove_file(&file);
@@ -631,11 +634,21 @@ impl Checks {
                     env.push((super::run_reads::READS_ENV.to_owned(), path_text(dir)));
                 }
                 let cwd = self.nextest_dir(tree, family);
-                let (result, record, _) =
+                let (result, record, _, tests) =
                     self.launch_recorded(ctx, tree, name, family, RUN, args, &cwd, env, options);
                 let text = fs::read_to_string(&result.output).unwrap_or_default();
                 let listed: Vec<Listed> = checks.iter().map(|k| k.listed.clone()).collect();
-                let reported = adapters::nextest_results(&text, &listed);
+                let mut reported = adapters::nextest_results(&text, &listed);
+                // Each test ran in a process of its own, so its check is charged what that
+                // process cost rather than an equal share of the whole command.
+                for report in &mut reported {
+                    report.cost = checks
+                        .iter()
+                        .find(|k| k.listed.check == report.check)
+                        .and_then(|k| k.listed.target.as_ref())
+                        .and_then(|t| tests.get(&format!("{}::{}", t.binary_id, t.test)))
+                        .copied();
+                }
                 if let Some(dir) = &reads {
                     self.note_run_reads(dir, name, checks, &reported);
                 }
@@ -699,7 +712,7 @@ impl Checks {
         env: Vec<(String, String)>,
         options: &RunOptions,
     ) -> (RunResult, Option<CompileSpan>) {
-        let (result, _, span) =
+        let (result, _, span, _) =
             self.launch_recorded(ctx, tree, name, family, command, args, cwd, env, options);
         (result, span)
     }
@@ -718,7 +731,12 @@ impl Checks {
         cwd: &Path,
         mut env: Vec<(String, String)>,
         options: &RunOptions,
-    ) -> (RunResult, Option<RecordId>, Option<CompileSpan>) {
+    ) -> (
+        RunResult,
+        Option<RecordId>,
+        Option<CompileSpan>,
+        units::TestCosts,
+    ) {
         env.push((CLASS_ENV.to_owned(), options.class.as_str().to_owned()));
         env.push(("IGNITE_MACHINE".to_owned(), ctx.machine.to_string()));
         env.push((supervise::HANG_ON_OUTPUT_IDLE.to_owned(), "1".to_owned()));
@@ -755,7 +773,7 @@ impl Checks {
             },
         });
         // The units the command's test processes and compiles recorded, if it was set up to.
-        let (units, span) = units::env_units_file(&spec_env)
+        let (units, span, tests) = units::env_units_file(&spec_env)
             .map(|file| units::take(&file))
             .unwrap_or_default();
         let outcome = (result.exit == Some(0) && !result.hung).then_some(Outcome::Pass);
@@ -772,7 +790,7 @@ impl Checks {
             outcome,
             units,
         );
-        (result, record, span)
+        (result, record, span, tests)
     }
 }
 

@@ -11,11 +11,12 @@
 //! `ignite test`, `ignite check` and the landing gate reports the slowest families (see "The
 //! threshold and the gate's budget" in `docs/ignite.md`).
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
-use ignite_core::protocol::hub::CompileUnit;
+use ignite_core::protocol::hub::{CompileUnit, ResultCost};
 use ignite_core::traits::RunResult;
 use serde::Deserialize;
 
@@ -126,11 +127,60 @@ pub(super) fn parse(text: &str) -> (Vec<CompileUnit>, Option<CompileSpan>) {
     (units, span)
 }
 
+/// What each test process of a command cost, by the test's binary and name: the key is
+/// `<binary id>::<test>`, the check's name without its family.
+pub(super) type TestCosts = BTreeMap<String, ResultCost>;
+
+#[derive(Deserialize)]
+struct TestLine {
+    mode: String,
+    #[serde(rename = "crate")]
+    crate_name: String,
+    test: Option<String>,
+    instructions: Option<f64>,
+    cpu_s: f64,
+}
+
+/// The cost of each test process in a units file's text. A test that ran in more than one
+/// process (a retry) has the processes' costs added. The cost is exactly that of the test's
+/// process, so `shared_by` is 0: no share of the command's start-up is taken off it.
+pub(super) fn test_costs(units_text: &str) -> TestCosts {
+    let mut costs = TestCosts::new();
+    for line in units_text
+        .lines()
+        .filter_map(|line| serde_json::from_str::<TestLine>(line).ok())
+        .filter(|line| line.mode == crate::wrap::RUN_MODE)
+    {
+        let Some(test) = line.test else { continue };
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let cost = ResultCost {
+            instructions: line.instructions.map(|n| n.max(0.0) as u64),
+            cpu_ms: (line.cpu_s.max(0.0) * 1000.0).round() as u64,
+            wall_ms: 0,
+            shared_by: 0,
+        };
+        let entry = costs
+            .entry(format!("{}::{test}", line.crate_name))
+            .or_default();
+        *entry = if *entry == ResultCost::default() {
+            cost
+        } else {
+            ResultCost {
+                instructions: entry.instructions.zip(cost.instructions).map(|(a, b)| a + b),
+                cpu_ms: entry.cpu_ms + cost.cpu_ms,
+                ..cost
+            }
+        };
+    }
+    costs
+}
+
 /// Reads and deletes a command's units file.
-pub(super) fn take(file: &Path) -> (Vec<CompileUnit>, Option<CompileSpan>) {
+pub(super) fn take(file: &Path) -> (Vec<CompileUnit>, Option<CompileSpan>, TestCosts) {
     let text = fs::read_to_string(file).unwrap_or_default();
     let _ = fs::remove_file(file);
-    parse(&text)
+    let (units, span) = parse(&text);
+    (units, span, test_costs(&text))
 }
 
 /// The units file a command's environment names, if it names one.
@@ -197,6 +247,29 @@ mod tests {
                 crates: 3,
             })
         );
+    }
+
+    #[test]
+    fn each_test_process_is_charged_to_its_own_test() {
+        let text = concat!(
+            r#"{"crate":"p::all","mode":"run","instructions":2000.0,"cpu_s":2.0,"rebuilt":false,"test":"a::slow"}"#,
+            "\n",
+            r#"{"crate":"p::all","mode":"run","instructions":10.0,"cpu_s":0.5,"rebuilt":false,"test":"a::fast"}"#,
+            "\n",
+            r#"{"crate":"p::all","mode":"run","instructions":10.0,"cpu_s":0.5,"rebuilt":false,"test":"a::fast"}"#,
+            "\n",
+            r#"{"crate":"p::all","mode":"run","instructions":99.0,"cpu_s":9.0,"rebuilt":false}"#,
+            "\n",
+            r#"{"crate":"p::all","mode":"build","instructions":7.0,"cpu_s":7.0,"rebuilt":false,"test":"a::x"}"#,
+            "\n",
+        );
+        let costs = test_costs(text);
+        assert_eq!(costs.len(), 2);
+        let slow = costs["p::all::a::slow"];
+        assert_eq!((slow.instructions, slow.cpu_ms, slow.shared_by), (Some(2000), 2000, 0));
+        // A retry's process adds to the first.
+        let fast = costs["p::all::a::fast"];
+        assert_eq!((fast.instructions, fast.cpu_ms), (Some(20), 1000));
     }
 
     fn result(wall_s: f64, output: &str, name: &str) -> RunResult {
