@@ -190,7 +190,7 @@ pub(super) fn classes<L: Layout>(
         out.has_consumed = true;
         out.has_several |= made.amount > 1;
         let card = s.definition(slot).key();
-        let same = |c: &Class<L>| c.is_hand() && c.least == card && c.has_room();
+        let same = |c: &Class<L>| c.is_hand() && c.least == card && c.has_room(1);
         if let Some(i) = out.classes.iter().position(same) {
             let c = &mut out.classes.as_mut_slice()[i];
             c.members.insert(slot);

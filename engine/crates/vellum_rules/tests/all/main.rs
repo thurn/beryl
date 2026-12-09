@@ -91,6 +91,7 @@ mod library;
 mod life_costs;
 mod life_lost;
 mod mana_spent;
+mod mana_stacks;
 mod many_layers;
 mod may_pay;
 mod miracle;

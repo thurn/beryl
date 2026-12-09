@@ -169,11 +169,7 @@ pub(super) fn still_payable<L: Layout>(
             }
             // The permanent taps for the ability, so it cannot also make mana for it.
             let mut without = plan.taps.clone();
-            for (i, c) in sources.classes().iter().enumerate() {
-                if c.members.contains(slot) && !c.is_twin() {
-                    without[i] += 1;
-                }
-            }
+            sources.tap_one(&mut without, slot);
             if sources.units(plan.left, &without).pays(l.cost) {
                 return true;
             }
@@ -481,11 +477,7 @@ impl<L: Layout> Lookahead<'_, L> {
         let (without, without_extra) = tapping.fold(
             (self.plan.taps.clone(), self.extra_used),
             |(mut without, mut without_extra), slot| {
-                for (i, c) in self.sources.classes().iter().enumerate() {
-                    if c.members.contains(slot) && !c.is_twin() {
-                        without[i] += 1;
-                    }
-                }
+                self.sources.tap_one(&mut without, slot);
                 for (i, e) in self.sources.extras.iter().enumerate() {
                     if e.members.contains(slot) {
                         without_extra[i] += 1;

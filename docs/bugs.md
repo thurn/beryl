@@ -6,6 +6,20 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A stack of 300 mana tokens paid for only 255 mana.** In a `Large` game,
+  `Sources::of` in `vellum_rules/src/mana/sources.rs` gave a token stack's class
+  a `u8` count, clamping the stack's multiplicity to 255, and merged a second
+  stack into a class with a saturating add. A player with 300 Treasures in one
+  stack, or two stacks of 200, could not cast a spell for X of 300. The
+  payability prefilter in `mana/pool.rs` clamped the same way. A stack of more
+  than 255 now forms several classes of at most 255 that hold the same slot and
+  take no other source, `Class::has_room` takes the incoming count, and the
+  prefilter counts the whole stack. The guard is the `mana_stacks` engine tests,
+  which pay an X of 300 or 400 from one stack and from two stacks of rocks and
+  of Treasures. A stack whose source also has a twin class (restricted mana or a
+  sacrifice alternative) still counts as 255, which never says it pays what it
+  cannot.
+
 - **The cards a library look recorded depended on slot order.** When a look
   showed cards to a player without a pick (Flow State with only two cards left),
   `record_look` listed their faces in the bitboard's slot order, so the scenario

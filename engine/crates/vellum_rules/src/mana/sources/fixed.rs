@@ -20,7 +20,7 @@ impl Sources<Large> {
             if let Some(class) = out
                 .classes
                 .iter_mut()
-                .find(|class| class.kinds == kinds && class.amount == amount && class.has_room())
+                .find(|class| class.kinds == kinds && class.amount == amount && class.has_room(1))
             {
                 class.members.insert(slot);
                 class.count += 1;

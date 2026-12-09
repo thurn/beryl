@@ -7,6 +7,7 @@ mod costly;
 mod fixed;
 mod production;
 mod restricted;
+mod split;
 
 pub use production::mana_contribution;
 pub(super) use production::{
@@ -23,12 +24,14 @@ use crate::ids::Seat;
 use crate::layout::{Layout, Queue, Small, Table};
 use crate::state::{Derived, State};
 use crate::table::{Capability, GameTable, is_sacrificed};
+use vellum_kernel::stacks::TokenMultiplicity as _;
 
 use super::changes::ChangeScan;
 use super::remembered::{self, Paying};
 use super::rich::Extra;
 use super::solver::PlanRef;
 use super::{CLASSES, KINDS, Taps, units::Supply};
+use split::{link_twins, push_stack, twin_count};
 
 /// Interchangeable sources: the same mana, and nothing else to do with them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -68,6 +71,12 @@ const CLASS_RIDER: u8 = 4;
 const CLASS_COSTLY: u8 = 8;
 /// Cards in the payer's hand whose mana ability exiles them (`mana::hand`): consumed too.
 pub(super) const CLASS_HAND: u8 = 16;
+/// One of the classes that a single slot's stack of more than 255 tokens is split into
+/// ([`push_stack`]). No other source joins such a class: a payment takes a class's taps from
+/// its members in card order, counting each member's whole stack, so a second slot beside a
+/// part of a stack could be tapped for the part's taps while the stack's other classes tap
+/// the same tokens again.
+const CLASS_SPLIT: u8 = 32;
 
 /// [`Class::twin`] of a class with none.
 pub(super) const NO_TWIN: u8 = u8::MAX;
@@ -104,10 +113,14 @@ impl<L: Layout> Class<L> {
         self.flags & CLASS_HAND != 0
     }
 
-    /// Whether another source fits: a plan counts a class's taps in a `u8`, so in a layout of
-    /// more slots than that, sources past 255 interchangeable ones form another class.
-    pub(super) fn has_room(&self) -> bool {
-        self.count < u8::MAX
+    /// Whether `mult` more sources fit: a plan counts a class's taps in a `u8`, so sources past
+    /// 255 interchangeable ones, whether from many slots or from one stack of tokens, form
+    /// another class. A part of a split stack takes no other source ([`CLASS_SPLIT`]).
+    #[inline]
+    pub(super) fn has_room(&self, mult: u64) -> bool {
+        // Only a layout with stacks splits one, and there a class holds one source at a time.
+        (!L::Multiplicity::SUPPORTED || self.flags & CLASS_SPLIT == 0)
+            && mult <= u64::from(u8::MAX - self.count)
     }
 
     /// Whether it is a restricted or consumed class whose member has another class: its taps
@@ -386,15 +399,15 @@ impl<L: Layout> Sources<L> {
             if amount > 1 {
                 out.has_several = true;
             }
-            let mult = u8::try_from(s.multiplicity(slot)).unwrap_or(u8::MAX);
+            let stack = s.multiplicity(slot);
             if consumed {
                 debug_assert!(!other);
                 out.has_consumed = true;
-                let class = Class {
+                let class = Class::<L> {
                     kinds,
                     amount,
                     rank: CONSUMED_RANK,
-                    count: mult,
+                    count: 0,
                     members: Bitboard::single(slot),
                     least: s.definition(slot).key(),
                     flags: CLASS_CONSUMED,
@@ -405,7 +418,7 @@ impl<L: Layout> Sources<L> {
                 let same = |c: &Class<L>| {
                     c.is_consumed()
                         && !c.is_hand()
-                        && c.has_room()
+                        && c.has_room(stack)
                         && c.least == s.definition(slot).key()
                         && {
                             // A twin's class has its one member.
@@ -416,15 +429,17 @@ impl<L: Layout> Sources<L> {
                 if let Some(i) = classes.iter().position(same) {
                     let c = &mut classes.as_mut_slice()[i];
                     c.members.insert(slot);
-                    c.count = c.count.saturating_add(mult);
+                    c.count += u8::try_from(stack).expect("`has_room` bounds the count");
                 } else {
-                    classes.push(class)?;
+                    push_stack(classes, class, stack, true)?;
                 }
                 continue;
             }
             // A source that may also sacrifice itself for mana has a consumed class of its
             // own beside its other class, its twin: a plan taps it for one or the other.
-            if let Some((kinds, amount)) = sacrifice_alternative(s, t, player, slot, alternatives) {
+            let alternative_mana = sacrifice_alternative(s, t, player, slot, alternatives);
+            let alternative = alternative_mana.is_some();
+            if let Some((kinds, amount)) = alternative_mana {
                 debug_assert!(
                     other,
                     "a source with a second mana ability is a class of its own"
@@ -437,7 +452,7 @@ impl<L: Layout> Sources<L> {
                     kinds,
                     amount,
                     rank: CONSUMED_RANK,
-                    count: mult,
+                    count: twin_count(stack),
                     members: Bitboard::single(slot),
                     least: s.definition(slot).key(),
                     flags: CLASS_CONSUMED,
@@ -461,25 +476,28 @@ impl<L: Layout> Sources<L> {
                     && c.kinds == kinds
                     && c.amount == amount
                     && c.rank == rank
-                    && c.has_room()
+                    && c.has_room(stack)
             }) {
                 let c = &mut classes.as_mut_slice()[i];
                 c.members.insert(slot);
-                c.count = c.count.saturating_add(mult);
+                c.count += u8::try_from(stack).expect("`has_room` bounds the count");
                 c.least = c.least.min(s.definition(slot).key());
             } else {
                 let mut members = Bitboard::EMPTY;
                 members.insert(slot);
-                classes.push(Class {
+                let class = Class::<L> {
                     kinds,
                     amount,
                     rank,
-                    count: mult,
+                    count: 0,
                     members,
                     least: s.definition(slot).key(),
                     flags: if costly { CLASS_COSTLY } else { 0 },
                     twin: NO_TWIN,
-                })?;
+                };
+                // A source with a sacrifice alternative is one class beside its twin, which
+                // counts its taps against this one's ([`Class::twin`]), so it is never split.
+                push_stack(classes, class, stack, !alternative)?;
                 any_costly |= costly;
             }
         }
@@ -703,6 +721,23 @@ impl<L: Layout> Sources<L> {
         class_total + plan.sequence.map_or(0, |seq| seq.sacrificed(&self.extras))
     }
 
+    /// Adds to `tapped` one tap of the source in `slot`, in the class that counts its taps: the
+    /// one class that holds it and is no twin ([`Class::is_twin`]), or of a stack split into
+    /// several classes ([`CLASS_SPLIT`]), the first with a source left.
+    pub(super) fn tap_one(&self, tapped: &mut Taps<L>, slot: L::Slot) {
+        for (i, c) in self.classes().iter().enumerate() {
+            if c.members.contains(slot)
+                && !c.is_twin()
+                && (!L::Multiplicity::SUPPORTED
+                    || c.flags & CLASS_SPLIT == 0
+                    || tapped[i] < c.count)
+            {
+                tapped[i] += 1;
+                return;
+            }
+        }
+    }
+
     /// Whether the source in `slot` is tapped by a plan.
     pub(super) fn taps_slot(&self, tapped: &Taps<L>, slot: L::Slot) -> bool {
         self.classes()
@@ -741,20 +776,4 @@ pub(crate) fn available<L: Layout>(
 ) -> Result<Supply<L>, Full> {
     let sources = Sources::of(s, t, player, exclude, paying)?;
     Ok(sources.units(s.player(player).mana().amounts(), &Table::filled(0)))
-}
-
-/// Links each restricted class with the class of its member's unrestricted mana, if it has one,
-/// and each consumed class with the class of its member's mana for {T} alone
-/// ([`Class::twin`]), once the classes are in their order.
-fn link_twins<L: Layout>(classes: &mut [Class<L>]) {
-    for i in 0..classes.len() {
-        if !classes[i].is_restricted() && !classes[i].is_consumed() {
-            continue;
-        }
-        let member = classes[i].members;
-        if let Some(j) = (0..classes.len()).find(|&j| j != i && classes[j].members == member) {
-            classes[i].twin = u8::try_from(j).expect("a class index");
-            classes[j].twin = u8::try_from(i).expect("a class index");
-        }
-    }
 }

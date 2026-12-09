@@ -37,7 +37,9 @@ pub(super) fn restricted_classes<L: Layout>(
             continue;
         }
         let rider = u8::from(t.restriction(r.restriction).rider.is_some()) * CLASS_RIDER;
-        let mult = u8::try_from(s.multiplicity(r.slot)).unwrap_or(u8::MAX);
+        // A restricted class is the twin of its source's unrestricted one, if it has one, and the
+        // two count their taps together: a stack is never split ([`super::split::twin_count`]).
+        let mult = super::split::twin_count(s.multiplicity(r.slot));
         classes.push(Class {
             kinds: r.kinds,
             amount: r.amount,

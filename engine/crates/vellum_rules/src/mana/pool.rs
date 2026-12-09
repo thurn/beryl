@@ -204,8 +204,7 @@ impl<L: Layout> Funds<L> {
                 }
                 let (most, n) = capacity(kinds, amount, alternative);
                 let total = if s.has_stacks() {
-                    let mult = u8::try_from(s.multiplicity(slot)).unwrap_or(u8::MAX);
-                    (u16::from(n) * u16::from(mult)).into()
+                    stack_units::<L>(n, s.multiplicity(slot))
                 } else {
                     n.into()
                 };
@@ -273,8 +272,7 @@ impl<L: Layout> Funds<L> {
             let (kinds, total) = self.shares.of(slot).unwrap_or_else(|| {
                 let (kinds, amount) = self.source_capacity(s, t, slot, alternatives);
                 let total = if s.has_stacks() {
-                    let mult = u8::try_from(s.multiplicity(slot)).unwrap_or(u8::MAX);
-                    (u16::from(amount) * u16::from(mult)).into()
+                    stack_units::<L>(amount, s.multiplicity(slot))
                 } else {
                     amount.into()
                 };
@@ -664,6 +662,15 @@ const BOTH_WAYS: usize = 10;
 pub(crate) enum Outlets {
     Count,
     Skip,
+}
+
+/// The mana a stack of `stack` tokens makes, `amount` each, in one count of units. Only a
+/// `Large` game holds stacks, and its count is an `i64`, so a stack of any size counts whole.
+#[cold]
+#[inline(never)]
+fn stack_units<L: Layout>(amount: u8, stack: u64) -> L::ManaSupply {
+    let total = u64::from(amount).saturating_mul(stack);
+    L::ManaSupply::saturating_from_i64(i64::try_from(total).unwrap_or(i64::MAX))
 }
 
 /// The payability prefilter: whether `player` can pay `cost` for what `paying` is for at all.
