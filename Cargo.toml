@@ -306,6 +306,14 @@ lto = false
 # backtraces.
 [profile.test.package.vellum_search]
 debug = 0
+# The inspector library and its three binaries carry no debug info in the test profile. A cold
+# rebuild of `vellum_inspect` (`cargo build -p vellum_inspect --profile test`, two runs at load
+# 27) took 146.5 and 140.9 user CPU-seconds with line tables and 126.5 and 101.5 without; warm
+# rebuilds after touching `lib.rs` stayed at 5.2 to 6.0. `client test aangs-iceberg` took 16.1,
+# 19.4 and 20.4 user CPU-seconds before and 23.2, 17.2 and 15.2 after, so playback cost did not
+# change. Developer and release builds keep line tables for backtraces.
+[profile.test.package.vellum_inspect]
+debug = 0
 
 # Upper-layer application, asset, telemetry, updater, desktop, and recorder crates are not linked
 # by the `client` inspector binary (`client-interface`), and their tests are I/O- or harness-bound
