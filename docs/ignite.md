@@ -4885,6 +4885,25 @@ Not every ticket is offered:
   pending. The hub also opens an existing report when a later tip begins waiting
   on it.
 - A ticket marked `needs:person` is never offered.
+- The hub refuses a ticket that no machine could ever take, with exit code 1
+  from `ignite ticket create` or `ignite ticket update`. Dispatch infers the
+  check families a ticket needs from the paths its text names, and one machine
+  must run them all. A ticket that names, by full path, a file that brings in a
+  macOS-only family and a Linux-only family therefore fits no machine. The hub
+  tests each new ticket, and each update that changes a ticket's body,
+  acceptance, labels, `needs_os` or parent, against every registered machine in
+  any state and against `[pool.cloud]`. The refusal names each conflicting
+  family, the systems it runs on, and the path or label that brought it in. To
+  fix the ticket, name the file by its file name instead of its path, drop or
+  change the OS requirement or the pin, or split the ticket. Pass
+  `--allow-unplaceable` for a ticket that is meant to wait for a machine that
+  does not exist yet. The hub then records the ticket in the fleet change log.
+  Tickets labeled `needs:person` skip the test. A ticket filed with
+  `--automatic` gets the same refusal, because an automatic filer that files a
+  ticket no machine can take has a bug. A check manifest change can still strand
+  a ticket filed earlier. Stuck-epic upkeep counts such a ready ticket as not
+  moving. `ignite ticket show` prints the reason on its `ready` line, and the
+  Available page puts a red chip on its card.
 
 ### Machine and provider pins
 

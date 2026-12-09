@@ -57,7 +57,7 @@ pub fn reserve(
         CloudProvider::Claude => format!("cloud launch {ticket}"),
         CloudProvider::Codex => format!("cloud launch {ticket} on codex"),
     };
-    note(conn, actor, &summary, now)?;
+    fleet_settings::note(conn, actor, &summary, now)?;
     Ok(reservation)
 }
 
@@ -201,22 +201,10 @@ pub fn hold_until(conn: &Connection, ticket: &TicketId, until: Timestamp) -> Res
 
 /// Records in the change log that the manual launch of `ticket` lapsed unclaimed.
 pub(super) fn lapsed(conn: &Connection, ticket: &str, now: Timestamp) -> Result<()> {
-    note(
+    fleet_settings::note(
         conn,
         "ignite",
         &format!("cloud launch {ticket} lapsed unclaimed"),
         now,
     )
-}
-
-/// Adds an entry to the fleet's change log that changes no setting: it holds the current
-/// settings, so the log's history of each setting is unbroken.
-fn note(conn: &Connection, actor: &str, summary: &str, now: Timestamp) -> Result<()> {
-    let settings = serde_json::to_string(&fleet_settings::settings(conn)?)
-        .map_err(|error| StoreError::Invalid(format!("fleet settings: {error}")))?;
-    conn.execute(
-        "INSERT INTO fleet_changes (at, actor, summary, settings) VALUES (?1, ?2, ?3, ?4)",
-        params![now.to_string(), actor, summary, settings],
-    )?;
-    Ok(())
 }

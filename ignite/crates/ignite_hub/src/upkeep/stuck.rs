@@ -10,8 +10,9 @@
 //!   are filed released;
 //! - an epic with open tickets of which none is ready or in progress, nor waits (through any
 //!   chain of dependencies and epics) on a ticket that is. A ready ticket that no machine can
-//!   take (it has an unknown pin or is labeled `needs:person`)
-//!   does not count as ready. An epic with a ticket still `pending_approval` is
+//!   take (it has an unknown pin, is labeled `needs:person`, or no declared machine or the
+//!   cloud could ever take it, as [`crate::routes::dispatch::placeable`] judges) does not count
+//!   as ready. An epic with a ticket still `pending_approval` is
 //!   waiting for a person, not stuck;
 //! - a loop of tickets that wait on one another and are under no epic;
 //!
@@ -32,6 +33,8 @@ use ignite_core::protocol::tickets::{
 use ignite_core::time::Timestamp;
 use ignite_store::Result;
 use ignite_store::hub::{checks, fleet, fleet_settings, tickets, tips};
+
+use crate::routes::dispatch::placeable::Placement;
 
 use super::filing::{self, Author, Filed, Filing, UPKEEP};
 use super::platform_wait::PlatformWait;
@@ -238,7 +241,7 @@ fn unrunnable_filing(report: &TipWaiting, listed: &str) -> Filing {
 /// reported, since the outer one waits on it.
 pub fn stuck_epics(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
     let graph = tickets::graph(conn, false, now)?;
-    let stranded = super::machines::unassignable(conn)?.into_iter().collect();
+    let stranded = stranded(conn, &graph, now)?;
     let mut filings: Vec<Filing> = find_stuck(&graph, now, &stranded)
         .into_iter()
         .map(|(epic, lines)| epic_filing(&epic, &lines))
@@ -263,7 +266,7 @@ pub(super) struct StuckNow {
 /// The stuck epics and loops, and the stale claims [`release_held`] gives back, at `now`.
 pub(super) fn stuck_now(conn: &Connection, now: Timestamp) -> Result<StuckNow> {
     let graph = tickets::graph(conn, false, now)?;
-    let stranded = super::machines::unassignable(conn)?.into_iter().collect();
+    let stranded = stranded(conn, &graph, now)?;
     Ok(StuckNow {
         epics: find_stuck(&graph, now, &stranded)
             .into_iter()
@@ -275,6 +278,35 @@ pub(super) fn stuck_now(conn: &Connection, now: Timestamp) -> Result<StuckNow> {
             .collect(),
         held: held::stale_now(conn, now)?,
     })
+}
+
+/// The live tickets no machine can take, each with the reason: those with an unknown machine or
+/// provider pin ([`super::machines::unassignable`]), and the ready ones that no declared machine
+/// or the cloud could ever take ([`crate::routes::dispatch::placeable`]). A change to the check
+/// manifest or the fleet can leave a ticket filed earlier in the second group, and without this
+/// its epic looked as if it were moving while every machine reported no eligible ticket.
+fn stranded(conn: &Connection, graph: &Graph, now: Timestamp) -> Result<BTreeMap<String, String>> {
+    let mut stranded: BTreeMap<String, String> =
+        super::machines::unassignable(conn)?.into_iter().collect();
+    let ready: Vec<&TicketId> = graph
+        .tickets
+        .iter()
+        .filter(|t| t.ready && !stranded.contains_key(t.ticket.id.as_str()))
+        .map(|t| &t.ticket.id)
+        .collect();
+    if ready.is_empty() {
+        return Ok(stranded);
+    }
+    let placement = Placement::load(conn, now)?;
+    if placement.declares_nothing() {
+        return Ok(stranded);
+    }
+    for id in ready {
+        if let Some(reason) = placement.refusal(conn, id, now)? {
+            stranded.insert(id.to_string(), reason);
+        }
+    }
+    Ok(stranded)
 }
 
 /// What a waiting ticket requires that the fleet cannot provide.

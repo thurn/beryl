@@ -98,6 +98,68 @@ fn an_epic_waiting_only_on_a_person_or_an_absent_machine_is_stuck() {
     );
 }
 
+/// A manifest change can leave a ready ticket filed earlier with no machine that could take it:
+/// here its named path becomes an input of a Linux-only family while the fleet has only a Mac.
+/// Its epic is reported with the reason, as for an unknown pin.
+#[test]
+fn an_epic_whose_only_ready_ticket_no_machine_could_take_is_stuck() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let mut upkeep = Upkeep::new(None).unwrap();
+    conn.execute(
+        "INSERT INTO machines (id, name, os, cores, memory_mb, families, version, last_seen)
+         VALUES ('m-1', 'mac', 'macos', 8, 1, '[]', 'v', '2026-11-17T12:00:00Z')",
+        [],
+    )
+    .unwrap();
+    let epic = apply(
+        &mut conn,
+        vec![create("Epic", TicketType::Epic, None, &[])],
+        clock.now(),
+    );
+    let mut inside = create("Pack it", TicketType::Task, Some(&epic[0]), &[]);
+    if let Operation::Create { fields, .. } = &mut inside {
+        fields.body = Some("Change `tools/pack/windows.py`.".to_owned());
+    }
+    let inside = apply(&mut conn, vec![inside], clock.now());
+    assert!(
+        upkeep
+            .pass(&mut conn, clock.now())
+            .unwrap()
+            .tickets_filed
+            .is_empty()
+    );
+
+    let manifest = ignite_core::manifest::Manifest::from_files(&[(
+        std::path::PathBuf::from("pack.toml"),
+        r#"
+[family.windows-package]
+kind = "regression"
+adapter = "jsonl"
+platforms = ["linux"]
+list = "list"
+run = "run"
+inputs = ["tools/pack/**"]
+"#
+        .to_owned(),
+    )])
+    .unwrap();
+    crate::routes::dispatch::publish_check_families(&conn, &manifest).unwrap();
+    clock.advance(600.0);
+    let report = upkeep.pass(&mut conn, clock.now()).unwrap();
+    assert_eq!(report.tickets_filed.len(), 1, "{report:?}");
+    let filed = ticket(&conn, &report.tickets_filed[0]);
+    assert!(filed.title.contains(&epic[0]));
+    assert!(filed.body.contains(&inside[0]), "{}", filed.body);
+    assert!(
+        filed
+            .body
+            .contains("`windows-package` (linux only, from `tools/pack/windows.py`)"),
+        "{}",
+        filed.body
+    );
+}
+
 #[test]
 fn an_epic_whose_children_await_approval_is_not_stuck() {
     let clock = start();

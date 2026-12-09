@@ -496,6 +496,19 @@ pub fn changes(conn: &Connection, limit: u32) -> Result<Vec<FleetChange>> {
         .collect()
 }
 
+/// Adds an entry to the fleet's change log that changes no setting, such as a manual cloud
+/// launch or a ticket filed with `--allow-unplaceable`. It holds the current settings, so the
+/// log's history of each setting is unbroken.
+pub fn note(conn: &Connection, actor: &str, summary: &str, now: Timestamp) -> Result<()> {
+    let settings = serde_json::to_string(&settings(conn)?)
+        .map_err(|error| StoreError::Invalid(format!("fleet settings: {error}")))?;
+    conn.execute(
+        "INSERT INTO fleet_changes (at, actor, summary, settings) VALUES (?1, ?2, ?3, ?4)",
+        params![now.to_string(), actor, summary, settings],
+    )?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

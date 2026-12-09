@@ -755,7 +755,8 @@ fn automatic_filing_adds_a_machine_pin_and_preserves_explicit_pins() {
         .unwrap()
         .execute(
             "INSERT INTO machines (id, name, os, cores, memory_mb, families, version, last_seen)
-             VALUES ('m-1', 'cygnus', 'windows', 8, 1, '[]', 'v', '2026-01-01T00:00:00Z')",
+             VALUES ('m-1', 'cygnus', 'windows', 8, 1, '[]', 'v', '2026-01-01T00:00:00Z'),
+                    ('m-2', 'jarvis', 'macos', 8, 1, '[]', 'v', '2026-01-01T00:00:00Z')",
             [],
         )
         .unwrap();

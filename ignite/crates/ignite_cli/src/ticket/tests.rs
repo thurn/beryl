@@ -622,3 +622,52 @@ fn undefer_clears_defer_until() {
     assert_eq!(undeferred.text, format!("undeferred {id}"));
     assert_eq!(hub.json(&format!("show {id}"))["defer_until"], Value::Null);
 }
+
+/// A ticket pinned to a machine the fleet does not declare could never be taken, so `create`
+/// and `update` refuse it with the reason and exit 1, unless `--allow-unplaceable` is given;
+/// `show` then names the reason on its `ready` line.
+#[test]
+fn create_and_update_refuse_an_unplaceable_ticket_unless_allowed() {
+    let hub = Fixture::new("unplaceable");
+    hub::open(&hub.dir.join("hub.sqlite"))
+        .unwrap()
+        .execute(
+            "INSERT INTO machines (id, name, os, cores, memory_mb, families, version, last_seen)
+             VALUES ('m-1', 'mac', 'macos', 8, 1, '[]', 'v', '2026-01-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+
+    let refused = hub.run("create Elsewhere --labels machine:gone");
+    assert_eq!(refused.exit, Exit::Usage, "{}", refused.text);
+    for part in [
+        "pinned to machine gone, which the fleet does not declare",
+        "--allow-unplaceable",
+    ] {
+        assert!(refused.text.contains(part), "{part}: {}", refused.text);
+    }
+    let filed = hub.json("create Elsewhere --labels machine:gone --allow-unplaceable");
+    let pinned = filed["results"][0]["id"].as_str().unwrap().to_owned();
+    let shown = hub.run(&format!("show {pinned}"));
+    assert!(
+        shown
+            .text
+            .contains("ready, but no declared machine or the cloud could ever take it"),
+        "{}",
+        shown.text
+    );
+
+    let plain = hub.json("create Here")["results"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let update = format!("update {plain} --add-label machine:gone");
+    assert_eq!(hub.run(&update).exit, Exit::Usage);
+    assert_eq!(hub.json(&format!("show {plain}"))["labels"], json!([]));
+    hub.json(&format!("{update} --allow-unplaceable"));
+    assert!(
+        hub.run(&format!("show {plain}"))
+            .text
+            .contains("machine:gone")
+    );
+}

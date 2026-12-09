@@ -6,6 +6,7 @@
 //! for a failed precondition or a lease someone else holds, and 304 for an unchanged graph. Each
 //! decodes its request, calls `ignite_store::hub` and encodes the reply.
 
+mod placement;
 mod transfer;
 
 use std::{collections::BTreeSet, fmt::Write as _};
@@ -77,7 +78,7 @@ fn route(conn: &mut Connection, request: &Request, now: Timestamp) -> Result<Res
                 let comments = flag(request, "comments")?;
                 let history = flag(request, "history")?;
                 match tickets::get(conn, id, comments, history, now) {
-                    Ok(Some(detail)) => with_releases(conn, &detail),
+                    Ok(Some(detail)) => with_releases(conn, &detail, now),
                     Ok(None) => Err(failure(404, &format!("Ticket {id} not found"))),
                     Err(error) => Err(store_failure(&error)),
                 }
@@ -170,6 +171,13 @@ pub(crate) fn apply_batch_as(
     };
     match outcome {
         Ok(BatchOutcome::Applied(reply)) => {
+            let allow = raw.get(ALLOW_UNPLACEABLE).and_then(Value::as_bool) == Some(true);
+            if let Some(refusal) = placement::check(&tx, &batch, &reply, actor, allow, now)
+                .map_err(|e| store_failure(&e))?
+            {
+                // Dropping the transaction undoes the whole batch.
+                return Ok(failure(400, &refusal));
+            }
             forget_releases(&tx, &batch).map_err(|e| store_failure(&e))?;
             tx.commit().map_err(|e| store_failure(&e.into()))?;
             let mut value = json!(reply);
@@ -238,11 +246,13 @@ fn forget_releases(conn: &Connection, batch: &BatchRequest) -> Result<(), StoreE
 
 /// `GET /tickets/<id>`'s reply: the ticket, with its counted releases under `releases` when it
 /// has any, why it is held back under `held_back` when it is, the capabilities it needs with
-/// their sources under `needs` when it needs any, and its image attachments under
-/// `attachments` when it has any. `ignite ticket show` prints all four.
+/// their sources under `needs` when it needs any, why no machine could ever take it under
+/// `unplaceable` when it is ready and none could, and its image attachments under
+/// `attachments` when it has any. `ignite ticket show` prints all five.
 fn with_releases(
     conn: &Connection,
     detail: &ignite_core::protocol::tickets::TicketDetail,
+    now: Timestamp,
 ) -> Result<Response, Response> {
     let counted = releases::of(conn, detail.ticket.id.as_str()).map_err(|e| store_failure(&e))?;
     let mut value = json!(detail);
@@ -259,6 +269,12 @@ fn with_releases(
         super::dispatch::ticket_needs(conn, &detail.ticket.id).map_err(|e| store_failure(&e))?;
     if !needs.is_empty() {
         value["needs"] = json!(needs);
+    }
+    if detail.ready
+        && let Some(reason) =
+            placement::ready_refusal(conn, &detail.ticket.id, now).map_err(|e| store_failure(&e))?
+    {
+        value["unplaceable"] = json!(reason);
     }
     let attached =
         attachments::list(conn, detail.ticket.id.as_str()).map_err(|e| store_failure(&e))?;
@@ -280,6 +296,11 @@ pub const FILER_DEPENDENCIES: &str = "filer_dependencies";
 /// as a check (`ignite ticket create --automatic`). The hub adds a pin for the writing machine
 /// to each created ticket without a machine pin of its own.
 pub const AUTOMATIC: &str = "automatic";
+
+/// The key of `POST /batch`'s body that is `true` when the filer files or edits a ticket that no
+/// declared machine or the cloud could take, on purpose (`--allow-unplaceable`), such as one
+/// meant to wait for a machine that does not exist yet. See `placement`.
+pub const ALLOW_UNPLACEABLE: &str = "allow_unplaceable";
 
 /// The key of `POST /batch`'s body holding the title of the session writing, if it has one.
 pub const ACTOR_TITLE: &str = "actor_title";

@@ -2,7 +2,9 @@
 //! will offer them, each with a chip saying where it goes next or why it waits, then the ready
 //! tickets the pool is never offered. A waiting ticket's chip opens a card with what each
 //! machine makes of it, such as no idle worker, no free ticket tree or too few cores; the
-//! reasons come from `crate::routes::dispatch::view`, which follows `POST /next`.
+//! reasons come from `crate::routes::dispatch::view`, which follows `POST /next`. A waiting
+//! ticket that no declared machine or the cloud could ever take has a red chip whose tip says
+//! why (`crate::routes::dispatch::placeable`).
 // Pages are built from many small fragments; building them with `format!` reads better than
 // the allocation-free forms these lints suggest.
 #![allow(clippy::format_collect, clippy::format_push_string)]
@@ -19,6 +21,7 @@ use super::common::{status_dot, ticket_heading};
 use super::components::{self as c, PageOptions, Tone, esc};
 use super::data::{Card, ReadError, cards_by_id};
 use super::references::{display_id, ticket_url};
+use crate::routes::dispatch::placeable;
 use crate::routes::dispatch::view::{self, Available};
 
 /// The page's path under the dashboard's root, and its label in the links between pages.
@@ -84,6 +87,7 @@ pub(crate) fn page(
     seq: &str,
     available: &Available,
     cards: &HashMap<String, Card>,
+    unplaceable: &HashMap<String, String>,
     now: Timestamp,
 ) -> PageOptions {
     let mut templates = String::new();
@@ -177,8 +181,11 @@ pub(crate) fn page(
                         &c::mono(&format!("#{}", index + 1)),
                         "Its place in the order the pool offers tickets",
                     );
+                    let never = unplaceable.get(id).map_or_else(String::new, |reason| {
+                        c::chip("No machine could ever take it", Tone::Red, Some(reason))
+                    });
                     let foot = format!(
-                        "{place}{}{}",
+                        "{place}{}{never}{}",
                         stage_chip(waiting.stage),
                         summary_chips(&waiting.summary, tone, &key)
                     );
@@ -279,5 +286,30 @@ pub(crate) fn options(
         .chain(available.held.iter().map(|h| h.id.as_str()))
         .collect();
     let cards = cards_by_id(conn, &ids)?;
-    Ok(page(root, seq, &available, &cards, now))
+    let unplaceable = unplaceable(conn, &available, now).map_err(|e| ReadError(e.to_string()))?;
+    Ok(page(root, seq, &available, &cards, &unplaceable, now))
+}
+
+/// Why no declared machine or the cloud could ever take each waiting ticket that none could
+/// ([`placeable`]), by ticket, so that a vizier round reading the page sees it without working
+/// it out from the machines' answers.
+fn unplaceable(
+    conn: &Connection,
+    available: &Available,
+    now: Timestamp,
+) -> ignite_store::Result<HashMap<String, String>> {
+    let mut reasons = HashMap::new();
+    if available.waiting.is_empty() {
+        return Ok(reasons);
+    }
+    let placement = placeable::Placement::load(conn, now)?;
+    if placement.declares_nothing() {
+        return Ok(reasons);
+    }
+    for waiting in &available.waiting {
+        if let Some(reason) = placement.refusal(conn, &waiting.id, now)? {
+            reasons.insert(waiting.id.to_string(), reason);
+        }
+    }
+    Ok(reasons)
 }

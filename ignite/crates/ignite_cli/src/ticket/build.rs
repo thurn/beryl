@@ -101,6 +101,14 @@ pub fn filed(mut body: Value, automatic: bool, independent: bool) -> Value {
     body
 }
 
+/// Marks `body` so that the hub saves a ticket no declared machine or the cloud could ever take
+/// (`--allow-unplaceable`), noting it in the fleet change log rather than refusing it.
+pub fn allow_unplaceable(body: &mut Value, allow: bool) {
+    if allow {
+        body["allow_unplaceable"] = Value::Bool(true);
+    }
+}
+
 /// The status `--release` or `--pending` asks a new ticket to be filed with, if either.
 pub fn filing_status(release: bool, pending: bool) -> Option<&'static str> {
     if release {

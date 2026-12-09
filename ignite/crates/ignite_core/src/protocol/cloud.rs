@@ -183,7 +183,7 @@ impl CloudProvider {
     /// The provider's name, as a reservation's `provider` and a [`ProviderOffer`] hold it.
     ///
     /// [`ProviderOffer`]: crate::protocol::hub::ProviderOffer
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Claude => "claude",
             Self::Codex => "codex",

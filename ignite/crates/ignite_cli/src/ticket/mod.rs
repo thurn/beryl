@@ -122,6 +122,7 @@ pub fn execute(hub: &Hub, command: &TicketCommand) -> Result<Reply> {
             pending,
             automatic,
             attach,
+            allow_unplaceable,
         } => {
             let status = build::filing_status(*release, *pending);
             let mut op = build::create(title, fields, labels, deps, status)?;
@@ -131,11 +132,9 @@ pub fn execute(hub: &Hub, command: &TicketCommand) -> Result<Reply> {
             if let Some(filer) = &hub.actor_title {
                 op["fields"]["metadata"] = json!({ CREATED_BY_TITLE: filer });
             }
-            let created = write(
-                hub,
-                "created",
-                build::filed(build::single(op), *automatic, *independent),
-            )?;
+            let mut body = build::filed(build::single(op), *automatic, *independent);
+            build::allow_unplaceable(&mut body, *allow_unplaceable);
+            let created = write(hub, "created", body)?;
             attach::after_create(hub, created, attach)
         }
         TicketCommand::Attach(args) => attach::attach(hub, args),
@@ -148,6 +147,7 @@ pub fn execute(hub: &Hub, command: &TicketCommand) -> Result<Reply> {
             add_label,
             remove_label,
             release,
+            allow_unplaceable,
         } => {
             let changes = build::Changes {
                 title: title.as_deref(),
@@ -162,7 +162,9 @@ pub fn execute(hub: &Hub, command: &TicketCommand) -> Result<Reply> {
             };
             // The hub releases the pending descendants of a ticket this update releases.
             let op = build::update(id, fields, &changes)?;
-            write(hub, &build::update_verb(id, fields), build::single(op))
+            let mut body = build::single(op);
+            build::allow_unplaceable(&mut body, *allow_unplaceable);
+            write(hub, &build::update_verb(id, fields), body)
         }
         TicketCommand::Comment { id, text } => write(
             hub,

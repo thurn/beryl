@@ -332,6 +332,34 @@ impl Requirements {
         }
     }
 
+    /// What brought `family` into the ticket's requirements, for a reason the placement test
+    /// gives ([`ignite_core::placeable`]): a failing regression, a `check:` label, other
+    /// check-repair data, or the first of `files` that matches the family's dispatch paths.
+    pub(super) fn family_source(&self, ticket: &Ticket, family: &str, files: &[String]) -> String {
+        if let Some(check) = self
+            .regressions
+            .get(ticket.id.as_str())
+            .and_then(|checks| checks.iter().find(|check| check.family() == family))
+        {
+            return format!("its failing regression `{}`", check.as_str());
+        }
+        let label = format!("check:{family}");
+        if ticket.labels.contains(&label) {
+            return format!("label `{label}`");
+        }
+        if explicit_check_families(ticket).contains(family) {
+            return "its check-repair metadata".to_owned();
+        }
+        self.declarations
+            .get(family)
+            .and_then(|declared| {
+                files
+                    .iter()
+                    .find(|file| declared.paths.iter().any(|p| path_matches(p, file)))
+            })
+            .map_or_else(|| "its named files".to_owned(), |file| format!("`{file}`"))
+    }
+
     pub(super) fn for_ticket(
         &self,
         ticket: &Ticket,

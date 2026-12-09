@@ -66,6 +66,8 @@ pub mod choice;
 use choice::{Candidate, Cap, Choice, Pick, reserve};
 #[path = "dispatch_snapshot.rs"]
 pub(super) mod machine_snapshot;
+#[path = "dispatch_placeable.rs"]
+pub mod placeable;
 #[path = "dispatch_view.rs"]
 pub mod view;
 

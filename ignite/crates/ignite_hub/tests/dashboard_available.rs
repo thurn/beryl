@@ -434,3 +434,30 @@ fn a_saved_branch_ticket_shows_the_resuming_chip_ahead_of_new_work() {
         "saved branch e1.3 should appear before fresh e1.2: {waiting}"
     );
 }
+
+/// A waiting ticket that no declared machine or the cloud could ever take says so, with the
+/// reason in its chip's tip; a ticket some machine could take has no such chip.
+#[test]
+fn a_ticket_no_machine_could_ever_take_says_why() {
+    let conn = seeded();
+    conn.execute(
+        "INSERT INTO tickets (id, parent, title, type, status, priority, labels, created_at,
+                              updated_at, created_by, version)
+         VALUES ('e1.4', 'e1', 'Pinned away', 'task', 'open', 2, '[\"machine:gone\"]',
+                 '2026-11-16T00:00:00.000Z', '2026-11-16T00:00:00.000Z', 'x', 1)",
+        [],
+    )
+    .unwrap();
+    let body = page(&conn, "/available");
+    let waiting = section(&body, "waiting");
+    let pinned = waiting.find("Pinned away").expect("e1.4 waits");
+    let chip = waiting
+        .find("No machine could ever take it")
+        .expect("its chip");
+    assert!(chip > pinned, "the chip is on e1.4's card");
+    assert!(
+        waiting.contains("pinned to machine gone, which the fleet does not declare"),
+        "{waiting}"
+    );
+    assert_eq!(waiting.matches("No machine could ever take it").count(), 1);
+}

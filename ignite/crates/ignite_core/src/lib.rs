@@ -27,6 +27,7 @@ pub mod mix;
 pub mod needs;
 pub mod output;
 pub mod pins;
+pub mod placeable;
 pub mod placement;
 pub mod plan_usage;
 pub mod prime;

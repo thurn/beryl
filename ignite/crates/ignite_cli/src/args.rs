@@ -578,6 +578,11 @@ pub enum TicketCommand {
         /// the machine running this command if the ticket has no machine pin.
         #[arg(long)]
         automatic: bool,
+        /// File it even if no declared machine or the cloud could ever take it, such as a ticket
+        /// meant to wait for a machine that does not exist yet. The hub notes it in the fleet
+        /// change log. Without it the hub refuses such a ticket and says why.
+        #[arg(long)]
+        allow_unplaceable: bool,
         /// An image file to attach once the ticket is filed (repeatable). The text can show it
         /// with `![caption](attachment:<file name>)`.
         #[arg(long)]
@@ -645,6 +650,11 @@ pub enum TicketCommand {
         /// implementation: each becomes `open`, so the pool may be offered it.
         #[arg(long, conflicts_with = "status")]
         release: bool,
+        /// Save the change even if no declared machine or the cloud could ever take it, such as a ticket
+        /// meant to wait for a machine that does not exist yet. The hub notes it in the fleet
+        /// change log. Without it the hub refuses such a ticket and says why.
+        #[arg(long)]
+        allow_unplaceable: bool,
     },
     /// Close a ticket.
     Close {

@@ -62,6 +62,14 @@ fn shown_alias(alias: &str) -> String {
     }
 }
 
+/// The `ready` line of a ready ticket, with the reason when no machine could ever take it.
+fn ready(ticket: &Value) -> Option<String> {
+    (ticket["ready"] == true).then(|| match ticket["unplaceable"].as_str() {
+        Some(reason) => format!("ready, but {reason}"),
+        None => "ready".to_owned(),
+    })
+}
+
 /// The line listing the capabilities the ticket needs, each with its source, if it needs any.
 fn needs(ticket: &Value) -> Option<String> {
     let needs: Vec<ignite_core::needs::Need> =
@@ -118,9 +126,7 @@ pub fn detail(ticket: &Value) -> String {
     if let Some(reason) = ticket["close_reason"].as_str() {
         out.push(format!("closed: {reason}"));
     }
-    if ticket["ready"] == true {
-        out.push("ready".to_owned());
-    }
+    out.extend(ready(ticket));
     if let Some(count) = ticket["releases"]["count"].as_u64() {
         out.push(format!(
             "releases: {count} counted since the ticket last changed"

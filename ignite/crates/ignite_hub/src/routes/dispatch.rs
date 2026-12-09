@@ -85,8 +85,8 @@ pub use cloud_work::{
 use releasing::free_worker;
 
 pub use queue::{
-    crate_directories, edit_crates, named_files, named_files_in_repository, resolve_named_file,
-    ticket_needs, view,
+    crate_directories, edit_crates, named_files, named_files_in_repository, placeable,
+    resolve_named_file, ticket_needs, view,
 };
 
 /// The label on a ticket filed by `ignite start "<summary>"`.
