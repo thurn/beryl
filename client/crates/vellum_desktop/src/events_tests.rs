@@ -398,7 +398,11 @@ fn host_only_shortcuts_are_not_forwarded() {
     let translator = translator();
     assert!(is_fullscreen_key(PhysicalKey::Code(KeyCode::F11), 0));
     assert_eq!(
-        translator.key(PhysicalKey::Code(KeyCode::F11), ElementState::Pressed, false),
+        translator.key(
+            PhysicalKey::Code(KeyCode::F11),
+            ElementState::Pressed,
+            false
+        ),
         None
     );
 }
