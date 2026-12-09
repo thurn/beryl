@@ -20,8 +20,8 @@ from ..system import exe
 from . import Listed, Result, listed, report
 from .script import card_files, used_files
 
-PREFIX = "recording-references:"
-FIXTURE_LINES = PREFIX + "fixture-lines"
+PREFIX: str = "recording-references:"
+FIXTURE_LINES: str = PREFIX + "fixture-lines"
 
 
 def group(line: str) -> str:
