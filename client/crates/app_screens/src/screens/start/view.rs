@@ -92,9 +92,10 @@ pub(super) fn start(state: &State, input: &Inputs) -> Element {
             .margin([-subtitle_pull, 0.0, 0.0, 0.0]),
     ];
     // On a 640-point window two decks to a line take four lines for eight decks, which pushes
-    // "New Game" under the top-edge failure notice. Three to a line fit there; on taller windows
-    // at 150% scale three to a line wrap the deck names, so those keep two.
-    let columns = if short { 3 } else { DECK_COLUMNS };
+    // "New Game" under the top-edge failure notice. Five to a line fit ten decks in two lines
+    // there; on taller windows at 150% scale three or more to a line wrap the deck names, so
+    // those keep two.
+    let columns = if short { 5 } else { DECK_COLUMNS };
     let decks = decks_list(words, state, None, columns);
     let seed_row = seed_row(words, &seed_state, seed_ok);
     let buttons = buttons(words, going_on, state, startable, input.session);
