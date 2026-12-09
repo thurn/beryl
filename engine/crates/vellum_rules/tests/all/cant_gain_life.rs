@@ -22,12 +22,7 @@ use crate::facade::state::Zone;
 use crate::facade::{CardTable, DecisionKind, Decklist, Opt, Profile, turn};
 
 const fn card(name: &'static str, face: &'static Face) -> CardDef {
-    CardDef {
-        name,
-        shape: vellum_card::definition::Shape::Single,
-        faces: std::slice::from_ref(face),
-        tokens: &[],
-    }
+    vellum_card::prelude::card(name, std::slice::from_ref(face))
 }
 
 const fn rule(players: Players, what: PlayerRules) -> RuleChange {
@@ -42,6 +37,7 @@ const fn rule(players: Players, what: PlayerRules) -> RuleChange {
 static LOCK: CardDef = card(
     "Test Life Lock",
     &Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::rule_change(
             &const { rule(Players::EachPlayer, PlayerRules::CANT_GAIN_LIFE) },
@@ -52,6 +48,7 @@ static LOCK: CardDef = card(
 static OPPONENTS_LOCK: CardDef = card(
     "Test Opponents Lock",
     &Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::rule_change(
             &const { rule(Players::EachOpponent, PlayerRules::CANT_GAIN_LIFE) },
@@ -62,6 +59,7 @@ static OPPONENTS_LOCK: CardDef = card(
 static STILL: CardDef = card(
     "Test Still Life",
     &Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::rule_change(
             &const { rule(Players::You, PlayerRules::LIFE_CANT_CHANGE) },
@@ -72,6 +70,7 @@ static STILL: CardDef = card(
 static HEAL: CardDef = card(
     "Test Heal",
     &Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&sequence(&[gain_life(you(), 3), draw(you(), 1)]))]),
 );
@@ -80,6 +79,7 @@ static HEAL: CardDef = card(
 static DRAIN: CardDef = card(
     "Test Drain",
     &Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&lose_life(you(), 2))]),
 );
@@ -87,15 +87,19 @@ static DRAIN: CardDef = card(
 /// "Players can't gain life this turn."
 static TURN_BAN: CardDef = card(
     "Test Turn Ban",
-    &Face::EMPTY.types(Types::SORCERY).abilities(&[
-        Ability::spell().effect(&cant_gain_life(Players::EachPlayer, Duration::EndOfTurn))
-    ]),
+    &Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::SORCERY)
+        .abilities(&[
+            Ability::spell().effect(&cant_gain_life(Players::EachPlayer, Duration::EndOfTurn))
+        ]),
 );
 
 /// Stigma Lasher's shape: "{T}: Target player can't gain life for the rest of the game."
 static BRANDER: CardDef = card(
     "Test Brander",
     &Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::CREATURE)
         .power_toughness(1, 1)
         .abilities(&[Ability::activated(Cost::TAP)
@@ -107,6 +111,7 @@ static BRANDER: CardDef = card(
 static LIFELINKER: CardDef = card(
     "Test Lifelinker",
     &Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::CREATURE)
         .power_toughness(1, 1)
         .keywords(Keywords::LIFELINK)
@@ -120,6 +125,7 @@ static LIFELINKER: CardDef = card(
 static SCORCH: CardDef = card(
     "Test Scorch",
     &Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell()
             .target(&TargetSpec::any_target())
@@ -138,7 +144,10 @@ static SCORCH: CardDef = card(
 /// A 3/3 creature, which 2 damage does not destroy.
 static BEAR: CardDef = card(
     "Test Big Bear",
-    &Face::EMPTY.types(Types::CREATURE).power_toughness(3, 3),
+    &Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::CREATURE)
+        .power_toughness(3, 3),
 );
 
 static CARDS: CardTable = CardTable::new(&[
