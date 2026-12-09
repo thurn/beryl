@@ -2741,3 +2741,23 @@ fixed in the same session. Newest first.
   counts, creature counts, and `SnapshotRef` indices. Prevention:
   `snapshot::tests::stacked_tokens_count_by_multiplicity_in_snapshots_and_assertions`
   and `oracle:Generated/Generated+79/forge`.
+
+- **A spell cap with any filter but "noncreature" capped the wrong spells.**
+  `Governed::SpellCap { spells, limit }` reads as "at most `limit` `spells` each
+  turn", but `prohibits_cast_at_x` in
+  `vellum_rules/src/continuous/rule_change/cast_limit.rs` counted only all
+  spells (`Filter::Any`) or, for every other filter, whether the player had cast
+  a noncreature spell, and treated any limit above zero as one. A cap of one
+  instant would have stopped an instant after a sorcery, and a cap of two
+  noncreature spells would have stopped the second. Only Deafening Silence used
+  the entry, and its shape is one the engine counts. Prevention: the card check
+  refuses any other shape with `Malformed::SpellCap`
+  (`check::tests::a_spell_cap_the_engine_cannot_count_is_refused`), so such a
+  card fails to build and is escalated instead.
+
+- **Saved games wrote number answers above 255 as 255.** `Act::number` in
+  `vellum_session/src/save.rs` saturated every number answer except a counter
+  payment to a byte, so a `Large` game's replicate count or X of 256 or more was
+  saved as 255 and replayed only through the recorded index. It now writes the
+  full number. No guard stops the class beyond review: a save names an answer
+  through `Act`, and `Act::Number` already holds a `u64`.

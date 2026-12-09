@@ -620,18 +620,21 @@ impl Act {
         })
     }
 
+    /// A number answer, written in full: a `Large` game offers answers past 255 (a replicate
+    /// count, an X, counters paid), and a save must tell them apart. A number that names a
+    /// chosen value is written as that value.
     fn number<L: Layout>(t: &GameTable, purpose: Purpose, n: L::Count) -> Act {
-        if purpose == Purpose::PayAnyCounters {
-            return Act::Number { n: n.to_u64() };
-        }
-        let n = n.to_u8_saturating();
-        let chosen =
-            ChosenKind::of_purpose(purpose).and_then(|kind| ChosenValue::<L>::of_number(kind, n));
+        let n = n.to_u64();
+        let chosen = (purpose != Purpose::PayAnyCounters)
+            .then(|| ChosenKind::of_purpose(purpose))
+            .flatten()
+            .zip(u8::try_from(n).ok())
+            .and_then(|(kind, n)| ChosenValue::<L>::of_number(kind, n));
         match chosen {
             Some(value) => Act::Chosen {
                 value: value.name(t),
             },
-            None => Act::Number { n: u64::from(n) },
+            None => Act::Number { n },
         }
     }
 

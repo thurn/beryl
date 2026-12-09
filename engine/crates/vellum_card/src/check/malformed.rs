@@ -112,6 +112,10 @@ pub enum Malformed {
     Cost,
     /// [`Effect::Fateseal`] of a number of cards other than one, which is all the engine fateseals.
     Fateseal,
+    /// A [`crate::Governed::SpellCap`] the engine cannot count. The engine counts every spell
+    /// a player cast this turn, so it can cap all spells at any number, and it notes whether
+    /// the player cast a noncreature spell, so it can cap noncreature spells at one.
+    SpellCap,
     /// A prohibition on casting from a zone or entering from one lacks a valid source zone
     /// or uses permissive timing.
     Rules,
@@ -227,6 +231,9 @@ impl Malformed {
             }
             Malformed::Fateseal => {
                 "`Effect::Fateseal` takes only `Amount::Fixed(1)`: escalate any other count in `data/card-escalations.json`"
+            }
+            Malformed::SpellCap => {
+                "`Governed::SpellCap` caps either `Filter::Any` at any limit or noncreature spells (`Filter::Not(&Filter::Types(Types::CREATURE))`) at one: escalate any other cap in `data/card-escalations.json`"
             }
             Malformed::Rules => {
                 "a prohibition on casting or entering from a zone needs valid source zones and `When::Never`"

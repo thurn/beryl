@@ -15,6 +15,7 @@ use crate::mana::mana;
 use crate::mana::{ManaColor, ManaCost, ManaSet};
 use crate::target::TargetSpec;
 use crate::trigger::Trigger;
+use crate::{Governed, RuleChange, Types, When};
 
 const A_CREATURE: TargetSpec = TargetSpec::one(TargetKind::Permanent, Filter::Any);
 const A_PLAYER: TargetSpec = TargetSpec::one(TargetKind::Player, Filter::Any);
@@ -382,6 +383,27 @@ fn a_fateseal_of_more_than_one_card_is_refused() {
     const ONE: &[Ability] = &[Ability::spell().effect(&fateseal(you(), Players::EachOpponent))];
     assert_eq!(checked(TWO), Err(Malformed::Fateseal));
     assert_eq!(checked(ONE), Ok(()));
+}
+
+/// A spell cap the engine cannot count is refused: it would otherwise cap the wrong spells.
+#[test]
+fn a_spell_cap_the_engine_cannot_count_is_refused() {
+    const fn cap(spells: Filter, limit: u8) -> RuleChange {
+        RuleChange {
+            players: Players::EachPlayer,
+            what: Governed::SpellCap { spells, limit },
+            when: When::Never,
+        }
+    }
+    const NONCREATURE: Filter = Filter::Not(&Filter::Types(Types::CREATURE));
+    const ONE_NONCREATURE: &[Ability] = &[Ability::rule_change(&cap(NONCREATURE, 1))];
+    const TWO_NONCREATURE: &[Ability] = &[Ability::rule_change(&cap(NONCREATURE, 2))];
+    const ONE_INSTANT: &[Ability] = &[Ability::rule_change(&cap(Filter::Types(Types::INSTANT), 1))];
+    const TWO_SPELLS: &[Ability] = &[Ability::rule_change(&cap(Filter::Any, 2))];
+    assert_eq!(checked(ONE_NONCREATURE), Ok(()));
+    assert_eq!(checked(TWO_SPELLS), Ok(()));
+    assert_eq!(checked(TWO_NONCREATURE), Err(Malformed::SpellCap));
+    assert_eq!(checked(ONE_INSTANT), Err(Malformed::SpellCap));
 }
 
 /// The operands of the entries a card port added are walked as any other's.

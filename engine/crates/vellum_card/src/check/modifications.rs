@@ -9,6 +9,17 @@ use crate::effect::Objects;
 use crate::filter::Filter;
 use crate::ids::Zone;
 
+/// Whether the engine can count the spells a [`Governed::SpellCap`] caps: every spell, which
+/// `Count::SpellsCast` counts, or noncreature spells at one, which
+/// `TurnFlag::NoncreatureSpellCast` notes.
+const fn spell_cap_counted(spells: &Filter, limit: u8) -> bool {
+    match spells {
+        Filter::Any => true,
+        Filter::Not(Filter::Types(types)) => types.0 == crate::Types::CREATURE.0 && limit <= 1,
+        _ => false,
+    }
+}
+
 impl Scope<'_> {
     /// Filters for rules that read a spell on the stack or as a player proposes casting it.
     pub(super) const fn rule_filter(self) -> Checked {
@@ -25,11 +36,17 @@ impl Scope<'_> {
         if !super::valid_rule(Some(rule)) {
             return Err(Malformed::Rules);
         }
+        if let Governed::SpellCap { spells, limit } = rule.what {
+            return if spell_cap_counted(&spells, limit) {
+                self.filter(&spells)
+            } else {
+                Err(Malformed::SpellCap)
+            };
+        }
         if let Governed::Counter(Objects::All {
             zone: Zone::Stack,
             filter,
-        })
-        | Governed::SpellCap { spells: filter, .. } = rule.what
+        }) = rule.what
         {
             return self.filter(&filter);
         }
