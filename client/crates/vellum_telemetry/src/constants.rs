@@ -1,8 +1,8 @@
 //! Everything that names a place data is sent to, and the limits of the spool and the uploader.
 //!
 //! The `PostHog` project key and the Sentry DSN are public by design (a build carries them), and
-//! they are the only keys in the repository. Both are empty until the owner's projects exist, and
-//! the Worker's address is a placeholder until it is deployed. A destination whose value is empty,
+//! they are the only keys in the repository. The Worker's address is a placeholder until it is
+//! deployed. A destination whose value is empty,
 //! or whose host ends in `.invalid`, is switched off: nothing is spooled or sent for it.
 
 use std::time::Duration;
@@ -10,10 +10,10 @@ use std::time::Duration;
 /// `PostHog`'s US ingestion host, which analytics batches are posted to.
 pub const POSTHOG_HOST: &str = "https://us.i.posthog.com";
 /// The `PostHog` project's public key. Empty turns analytics off.
-pub const POSTHOG_PROJECT_KEY: &str = "";
+pub const POSTHOG_PROJECT_KEY: &str = "phc_vDj2NowdUCp9FNytqCbsU7nm9J78QzNbUqCrqnTE9MZ9";
 /// The Sentry project's DSN, of the form `https://<key>@<host>/<project>`. Empty turns crash
 /// reports off.
-pub const SENTRY_DSN: &str = "";
+pub const SENTRY_DSN: &str = "https://b370359d0b4e6ee5fd8086a4383adaef@o4512572790538240.ingest.us.sentry.io/4512572814721024";
 /// The intake Worker, which receives replays and bug reports. Empty or a `.invalid` host turns
 /// both off.
 pub const WORKER_BASE: &str = "https://intake.invalid";
@@ -203,5 +203,11 @@ mod tests {
         );
         assert_eq!(Dsn::parse(""), None);
         assert_eq!(Dsn::parse("https://k@x.invalid/1"), None);
+    }
+
+    #[test]
+    fn the_built_in_keys_are_well_formed_or_empty() {
+        assert!(POSTHOG_PROJECT_KEY.is_empty() || POSTHOG_PROJECT_KEY.starts_with("phc_"));
+        assert!(SENTRY_DSN.is_empty() || Dsn::parse(SENTRY_DSN).is_some());
     }
 }
