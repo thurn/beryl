@@ -51,8 +51,7 @@ def cygnus_inventory(root: Path) -> tuple[set[str], list[str]]:
     expected = {
         name
         for name, family in families.items()
-        if name not in RETIRED
-        and runs_on(family["platforms"], os)
+        if name not in RETIRED and runs_on(family["platforms"], os)
     }
     gaps = [f"{name}: missing {os} enrollment" for name in sorted(expected - enabled)]
     gaps.extend(
