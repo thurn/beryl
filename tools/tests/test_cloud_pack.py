@@ -482,7 +482,10 @@ fi
             },
             capture_output=True,
             text=True,
-            timeout=10,
+            # The script finishes in well under a second. This only ends a hang: on a loaded
+            # machine the many small processes it starts can take far longer than 10 seconds,
+            # and a slow run must not fail.
+            timeout=120,
         )
         assert (result.returncode == 0) == succeeds, result.stdout + result.stderr
 
