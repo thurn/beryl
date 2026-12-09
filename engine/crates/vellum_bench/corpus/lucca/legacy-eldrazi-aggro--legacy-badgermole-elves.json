@@ -1,0 +1,137 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-eldrazi-aggro",
+    "legacy-badgermole-elves"
+  ],
+  "positions": [
+    {
+      "seed": 12641262,
+      "turn": 4,
+      "kind": "turn",
+      "board": {
+        "turn": 4,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Abundant Countryside",
+              "Ancient Tomb",
+              "Ancient Tomb",
+              "Eye of Ugin",
+              "Eye of Ugin",
+              "Glaring Fleshraker",
+              "Reality Smasher"
+            ],
+            "graveyard": [],
+            "library": 52
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Allosaurus Shepherd",
+              "Bayou",
+              "Green Sun's Zenith",
+              "Natural Order",
+              "Wooded Foothills"
+            ],
+            "graveyard": [
+              "Misty Rainforest"
+            ],
+            "library": 51
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Eldrazi Temple",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Dryad Arbor",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Verdant Catacombs",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Elvish Mystic",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12641262,
+      "turn": 4,
+      "kind": "reply",
+      "board": {
+        "turn": 4,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Abundant Countryside",
+              "Ancient Tomb",
+              "Ancient Tomb",
+              "Eye of Ugin",
+              "Eye of Ugin",
+              "Glaring Fleshraker",
+              "Reality Smasher"
+            ],
+            "graveyard": [],
+            "library": 52
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Allosaurus Shepherd",
+              "Bayou",
+              "Green Sun's Zenith",
+              "Natural Order",
+              "Wooded Foothills"
+            ],
+            "graveyard": [
+              "Misty Rainforest"
+            ],
+            "library": 51
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Eldrazi Temple",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Dryad Arbor",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Verdant Catacombs",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Elvish Mystic",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

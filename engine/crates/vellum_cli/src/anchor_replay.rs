@@ -35,7 +35,7 @@ use vellum_search::{ANCHOR_ERRORS, Family, LongSearch, PAIRED_ERRORS, Settings, 
 use crate::Catalog;
 use crate::game::{mirror, parse_work};
 use crate::match_log::AnchorRecord;
-use crate::positions::{self, Position};
+use crate::positions::Position;
 use crate::transcript::Transcript;
 
 /// The margins reported, in mean reward.
@@ -98,7 +98,7 @@ pub fn start(dir: &Path, t: &GameTable, g: &GameLine) -> Result<State, String> {
             let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
             let p: Position =
                 serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-            positions::start(t, &p, g.seed)
+            vellum_session::checkpoint::start(t, &p.board, g.seed)
         }
         None => State::new(t, g.seed, Profile::SMART).map_err(|e| e.to_string()),
     }

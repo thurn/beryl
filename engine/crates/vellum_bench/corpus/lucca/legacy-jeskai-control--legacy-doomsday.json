@@ -1,0 +1,476 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-jeskai-control",
+    "legacy-doomsday"
+  ],
+  "positions": [
+    {
+      "seed": 12643310,
+      "turn": 4,
+      "kind": "turn",
+      "board": {
+        "turn": 4,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Flooded Strand",
+              "Island",
+              "Island",
+              "Island",
+              "Plains",
+              "Prismatic Vista",
+              "Thundertrap Trainer"
+            ],
+            "graveyard": [],
+            "library": 52
+          },
+          {
+            "life": 8,
+            "hand": [
+              "Brainstorm",
+              "Flow State",
+              "Personal Tutor",
+              "Polluted Delta"
+            ],
+            "graveyard": [
+              "Doomsday"
+            ],
+            "exile": [
+              {
+                "card": "Brainstorm"
+              },
+              {
+                "card": "Brainstorm"
+              },
+              {
+                "card": "Brainstorm"
+              },
+              {
+                "card": "Cavern of Souls"
+              },
+              {
+                "card": "Consider"
+              },
+              {
+                "card": "Dark Ritual"
+              },
+              {
+                "card": "Dark Ritual"
+              },
+              {
+                "card": "Dark Ritual"
+              },
+              {
+                "card": "Dark Ritual"
+              },
+              {
+                "card": "Daze"
+              },
+              {
+                "card": "Daze"
+              },
+              {
+                "card": "Daze"
+              },
+              {
+                "card": "Doomsday"
+              },
+              {
+                "card": "Doomsday"
+              },
+              {
+                "card": "Doomsday"
+              },
+              {
+                "card": "Duress"
+              },
+              {
+                "card": "Edge of Autumn"
+              },
+              {
+                "card": "Edge of Autumn"
+              },
+              {
+                "card": "Flow State"
+              },
+              {
+                "card": "Flow State"
+              },
+              {
+                "card": "Flow State"
+              },
+              {
+                "card": "Force of Will"
+              },
+              {
+                "card": "Force of Will"
+              },
+              {
+                "card": "Force of Will"
+              },
+              {
+                "card": "Force of Will"
+              },
+              {
+                "card": "Lion's Eye Diamond"
+              },
+              {
+                "card": "Lotus Petal"
+              },
+              {
+                "card": "Marsh Flats"
+              },
+              {
+                "card": "Misty Rainforest"
+              },
+              {
+                "card": "Personal Tutor"
+              },
+              {
+                "card": "Polluted Delta"
+              },
+              {
+                "card": "Polluted Delta"
+              },
+              {
+                "card": "Polluted Delta"
+              },
+              {
+                "card": "Ponder"
+              },
+              {
+                "card": "Ponder"
+              },
+              {
+                "card": "Ponder"
+              },
+              {
+                "card": "Scalding Tarn"
+              },
+              {
+                "card": "Scalding Tarn"
+              },
+              {
+                "card": "Street Wraith"
+              },
+              {
+                "card": "Street Wraith"
+              },
+              {
+                "card": "Street Wraith"
+              },
+              {
+                "card": "Thoughtseize"
+              },
+              {
+                "card": "Thoughtseize"
+              },
+              {
+                "card": "Thoughtseize"
+              },
+              {
+                "card": "Undercity Sewers"
+              },
+              {
+                "card": "Underground Sea"
+              },
+              {
+                "card": "Underground Sea"
+              },
+              {
+                "card": "Underground Sea"
+              }
+            ],
+            "library": 5,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Thassa's Oracle",
+                "by": [
+                  1
+                ]
+              },
+              {
+                "depth": 1,
+                "card": "Lotus Petal",
+                "by": [
+                  1
+                ]
+              },
+              {
+                "depth": 2,
+                "card": "Thassa's Oracle",
+                "by": [
+                  1
+                ]
+              },
+              {
+                "depth": 3,
+                "card": "Island",
+                "by": [
+                  1
+                ]
+              },
+              {
+                "depth": 4,
+                "card": "Ponder",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Plateau",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Underground Sea",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Swamp",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12643310,
+      "turn": 6,
+      "kind": "reply",
+      "board": {
+        "turn": 6,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Flame of Anor",
+              "Flooded Strand",
+              "Island",
+              "Island",
+              "Plains",
+              "Prismatic Vista"
+            ],
+            "graveyard": [],
+            "library": 51
+          },
+          {
+            "life": 8,
+            "hand": [
+              "Brainstorm",
+              "Flow State",
+              "Thassa's Oracle"
+            ],
+            "graveyard": [
+              "Personal Tutor",
+              "Doomsday"
+            ],
+            "exile": [
+              {
+                "card": "Brainstorm"
+              },
+              {
+                "card": "Brainstorm"
+              },
+              {
+                "card": "Brainstorm"
+              },
+              {
+                "card": "Cavern of Souls"
+              },
+              {
+                "card": "Consider"
+              },
+              {
+                "card": "Dark Ritual"
+              },
+              {
+                "card": "Dark Ritual"
+              },
+              {
+                "card": "Dark Ritual"
+              },
+              {
+                "card": "Dark Ritual"
+              },
+              {
+                "card": "Daze"
+              },
+              {
+                "card": "Daze"
+              },
+              {
+                "card": "Daze"
+              },
+              {
+                "card": "Doomsday"
+              },
+              {
+                "card": "Doomsday"
+              },
+              {
+                "card": "Doomsday"
+              },
+              {
+                "card": "Duress"
+              },
+              {
+                "card": "Edge of Autumn"
+              },
+              {
+                "card": "Edge of Autumn"
+              },
+              {
+                "card": "Flow State"
+              },
+              {
+                "card": "Flow State"
+              },
+              {
+                "card": "Flow State"
+              },
+              {
+                "card": "Force of Will"
+              },
+              {
+                "card": "Force of Will"
+              },
+              {
+                "card": "Force of Will"
+              },
+              {
+                "card": "Force of Will"
+              },
+              {
+                "card": "Lion's Eye Diamond"
+              },
+              {
+                "card": "Lotus Petal"
+              },
+              {
+                "card": "Marsh Flats"
+              },
+              {
+                "card": "Misty Rainforest"
+              },
+              {
+                "card": "Personal Tutor"
+              },
+              {
+                "card": "Polluted Delta"
+              },
+              {
+                "card": "Polluted Delta"
+              },
+              {
+                "card": "Polluted Delta"
+              },
+              {
+                "card": "Ponder"
+              },
+              {
+                "card": "Ponder"
+              },
+              {
+                "card": "Ponder"
+              },
+              {
+                "card": "Scalding Tarn"
+              },
+              {
+                "card": "Scalding Tarn"
+              },
+              {
+                "card": "Street Wraith"
+              },
+              {
+                "card": "Street Wraith"
+              },
+              {
+                "card": "Street Wraith"
+              },
+              {
+                "card": "Thoughtseize"
+              },
+              {
+                "card": "Thoughtseize"
+              },
+              {
+                "card": "Thoughtseize"
+              },
+              {
+                "card": "Undercity Sewers"
+              },
+              {
+                "card": "Underground Sea"
+              },
+              {
+                "card": "Underground Sea"
+              },
+              {
+                "card": "Underground Sea"
+              }
+            ],
+            "library": 4,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Ponder",
+                "by": [
+                  0,
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Plateau",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Underground Sea",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Swamp",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Thundertrap Trainer",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Polluted Delta",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

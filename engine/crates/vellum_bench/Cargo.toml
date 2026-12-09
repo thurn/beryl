@@ -18,6 +18,10 @@ vellum_search = { path = "../vellum_search" }
 # The present-cost benchmark matches the rollout's choice among the control state's candidates
 # as a save matches an answer (`vellum_session::save::Chosen`).
 vellum_session = { path = "../vellum_session" }
+# The champion benchmark's corpus files are JSON, as the ladder's start positions are, holding
+# serialized `vellum_session` checkpoints. It replaces a hand-written file format.
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2.191"
@@ -33,6 +37,8 @@ vellum_cards = { path = "../vellum_cards", features = ["scenarios"] }
 # Every shared dependency with the whole workspace's features, so that a build of this
 # package's tests alone builds what the whole workspace's does (vellum_workspace_hack).
 vellum_workspace_hack = { path = "../vellum_workspace_hack" }
+# The corpus tests record the files they read, so Ignite reruns them when one changes.
+vellum_test_files = { path = "../vellum_test_files" }
 
 # Timing benchmarks run on the host, never as static musl binaries. Excluding `criterion` on musl
 # drops its transitive `alloca` C build script so musl count builds need no C cross-compiler.
@@ -81,6 +87,10 @@ harness = false
 [[bench]]
 name = "subgame_steps"
 harness = false
+
+[[bin]]
+name = "lucca-corpus"
+path = "src/bin/lucca_corpus.rs"
 
 [[test]]
 name = "allocations"

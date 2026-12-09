@@ -1,0 +1,133 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "dimir-hogaak",
+    "legacy-omni-aluren"
+  ],
+  "positions": [
+    {
+      "seed": 12648174,
+      "turn": 4,
+      "kind": "turn",
+      "board": {
+        "turn": 4,
+        "active": 1,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Atraxa, Grand Unifier",
+              "Boseiju, Who Endures",
+              "Force of Will",
+              "Polluted Delta",
+              "Polluted Delta"
+            ],
+            "graveyard": [
+              "Misty Rainforest"
+            ],
+            "library": 51
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Dark Matter Manipulator",
+              "Mockingbird",
+              "Moonshadow",
+              "Moonshadow",
+              "Ponder",
+              "Thoughtseize",
+              "Wasteland"
+            ],
+            "graveyard": [],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Lotus Petal",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Misty Rainforest",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Tropical Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Bayou",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12648174,
+      "turn": 4,
+      "kind": "reply",
+      "board": {
+        "turn": 4,
+        "active": 1,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Atraxa, Grand Unifier",
+              "Boseiju, Who Endures",
+              "Force of Will",
+              "Polluted Delta",
+              "Polluted Delta"
+            ],
+            "graveyard": [
+              "Misty Rainforest"
+            ],
+            "library": 51
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Dark Matter Manipulator",
+              "Mockingbird",
+              "Moonshadow",
+              "Moonshadow",
+              "Ponder",
+              "Thoughtseize",
+              "Wasteland"
+            ],
+            "graveyard": [],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Lotus Petal",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Misty Rainforest",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Tropical Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Bayou",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

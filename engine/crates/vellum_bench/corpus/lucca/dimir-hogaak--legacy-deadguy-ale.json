@@ -1,0 +1,171 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "dimir-hogaak",
+    "legacy-deadguy-ale"
+  ],
+  "positions": [
+    {
+      "seed": 12647662,
+      "turn": 6,
+      "kind": "turn",
+      "board": {
+        "turn": 6,
+        "active": 1,
+        "players": [
+          {
+            "life": 16,
+            "hand": [
+              "Arid Mesa",
+              "Swords to Plowshares"
+            ],
+            "graveyard": [
+              "Arid Mesa",
+              "Thoughtseize"
+            ],
+            "library": 51
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Daze",
+              "Force of Will",
+              "Kaito, Bane of Nightmares",
+              "Mockingbird",
+              "Stitcher's Supplier",
+              "Stitcher's Supplier"
+            ],
+            "shown": [
+              "Daze",
+              "Force of Will",
+              "Kaito, Bane of Nightmares",
+              "Stitcher's Supplier"
+            ],
+            "graveyard": [
+              "Verdant Catacombs",
+              "Dark Matter Manipulator"
+            ],
+            "library": 51
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Dryad Arbor",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Shadowy Backstreet",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Ocelot Pride",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          },
+          {
+            "card": "Karakas",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Ajani, Nacatl Pariah",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          },
+          {
+            "card": "Cat Warrior Token",
+            "owner": 0,
+            "controller": 0,
+            "token": true,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12647662,
+      "turn": 4,
+      "kind": "reply",
+      "board": {
+        "turn": 4,
+        "active": 1,
+        "players": [
+          {
+            "life": 18,
+            "hand": [
+              "Arid Mesa",
+              "Karakas",
+              "Ocelot Pride",
+              "Swords to Plowshares"
+            ],
+            "graveyard": [
+              "Thoughtseize"
+            ],
+            "library": 53,
+            "known": [
+              {
+                "depth": 52,
+                "card": "Thoughtseize",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Daze",
+              "Force of Will",
+              "Kaito, Bane of Nightmares",
+              "Stitcher's Supplier",
+              "Stitcher's Supplier"
+            ],
+            "shown": [
+              "Daze",
+              "Force of Will",
+              "Kaito, Bane of Nightmares",
+              "Stitcher's Supplier"
+            ],
+            "graveyard": [
+              "Verdant Catacombs",
+              "Dark Matter Manipulator"
+            ],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Dryad Arbor",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Arid Mesa",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

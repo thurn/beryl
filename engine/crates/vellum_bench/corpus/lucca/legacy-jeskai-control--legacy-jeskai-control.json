@@ -1,0 +1,183 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-jeskai-control",
+    "legacy-jeskai-control"
+  ],
+  "positions": [
+    {
+      "seed": 12644590,
+      "turn": 5,
+      "kind": "turn",
+      "board": {
+        "turn": 5,
+        "active": 0,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Island",
+              "Prismatic Vista",
+              "Prismatic Vista",
+              "Thundertrap Trainer",
+              "Thundertrap Trainer"
+            ],
+            "graveyard": [
+              "Flooded Strand",
+              "Ponder"
+            ],
+            "library": 50
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Plateau",
+              "Prismatic Ending",
+              "Scalding Tarn",
+              "Swords to Plowshares",
+              "Teferi, Time Raveler",
+              "Thundertrap Trainer"
+            ],
+            "graveyard": [
+              "Brainstorm",
+              "Prismatic Vista"
+            ],
+            "library": 50,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Flooded Strand",
+                "by": [
+                  1
+                ]
+              },
+              {
+                "depth": 1,
+                "card": "Island",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Tamiyo, Inquisitive Student",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Prismatic Vista",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Volcanic Island",
+            "owner": 0,
+            "controller": 0
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12644590,
+      "turn": 5,
+      "kind": "reply",
+      "board": {
+        "turn": 5,
+        "active": 0,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Island",
+              "Prismatic Vista",
+              "Prismatic Vista",
+              "Thundertrap Trainer",
+              "Thundertrap Trainer"
+            ],
+            "graveyard": [
+              "Flooded Strand",
+              "Ponder"
+            ],
+            "library": 50
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Plateau",
+              "Prismatic Ending",
+              "Scalding Tarn",
+              "Swords to Plowshares",
+              "Teferi, Time Raveler",
+              "Thundertrap Trainer"
+            ],
+            "graveyard": [
+              "Brainstorm",
+              "Prismatic Vista"
+            ],
+            "library": 50,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Flooded Strand",
+                "by": [
+                  1
+                ]
+              },
+              {
+                "depth": 1,
+                "card": "Island",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Tamiyo, Inquisitive Student",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Prismatic Vista",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Volcanic Island",
+            "owner": 0,
+            "controller": 0
+          }
+        ]
+      }
+    }
+  ]
+}

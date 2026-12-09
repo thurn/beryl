@@ -1,0 +1,202 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "dimir-hogaak",
+    "legacy-eldrazi-aggro"
+  ],
+  "positions": [
+    {
+      "seed": 12647406,
+      "turn": 4,
+      "kind": "turn",
+      "board": {
+        "turn": 4,
+        "active": 0,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Brainstorm",
+              "Mockingbird",
+              "Ponder",
+              "Stitcher's Supplier",
+              "Underground Sea"
+            ],
+            "graveyard": [
+              "Ponder",
+              "Dark Matter Manipulator",
+              "Dark Matter Manipulator",
+              "Verdant Catacombs"
+            ],
+            "library": 49
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Eldrazi Linebreaker",
+              "Eldrazi Obligator",
+              "Glaring Fleshraker",
+              "Thought-Knot Seer",
+              "Wasteland"
+            ],
+            "graveyard": [],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Wasteland",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Dark Matter Manipulator",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Abundant Countryside",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Wastescape Battlemage",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12647406,
+      "turn": 6,
+      "kind": "reply",
+      "board": {
+        "turn": 6,
+        "active": 0,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Brainstorm",
+              "Kaito, Bane of Nightmares",
+              "Ponder"
+            ],
+            "graveyard": [
+              "Mockingbird",
+              "Force of Will",
+              "Hogaak, Arisen Necropolis",
+              "Verdant Catacombs"
+            ],
+            "exile": [
+              {
+                "card": "Dark Matter Manipulator"
+              },
+              {
+                "card": "Dark Matter Manipulator"
+              },
+              {
+                "card": "Force of Will"
+              },
+              {
+                "card": "Orcish Bowmasters"
+              },
+              {
+                "card": "Ponder"
+              }
+            ],
+            "library": 42
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Eldrazi Linebreaker",
+              "Eldrazi Obligator",
+              "Thought-Knot Seer",
+              "Wasteland"
+            ],
+            "graveyard": [],
+            "library": 51
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Wasteland",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Dark Matter Manipulator",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Abundant Countryside",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Wastescape Battlemage",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Stitcher's Supplier",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Hogaak, Arisen Necropolis",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Mockingbird",
+            "owner": 0,
+            "controller": 0,
+            "excepts": [
+              {
+                "card": "Mockingbird",
+                "except": 0
+              }
+            ],
+            "copyOf": "Dark Matter Manipulator"
+          },
+          {
+            "card": "Eldrazi Temple",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Glaring Fleshraker",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

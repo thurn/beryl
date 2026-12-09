@@ -1,0 +1,99 @@
+use super::generate::{Job, file};
+use super::*;
+use vellum_engine::two_player::TwoPlayerSeat as _;
+
+/// The corpus as committed, each file recorded as read so Ignite reruns these tests when one
+/// changes.
+fn corpus() -> Vec<Set> {
+    let dir = Path::new("engine/crates/vellum_bench/corpus");
+    for p in (0..PAIRINGS.len()).map(Some).chain([None]) {
+        let relative = path(dir, p);
+        vellum_test_files::read(&relative)
+            .unwrap_or_else(|e| panic!("{}: {e}", relative.display()));
+    }
+    load(&corpus_dir()).unwrap()
+}
+
+/// FNV-1a, folding `bytes` into `h`.
+fn fold(h: u64, bytes: &[u8]) -> u64 {
+    bytes
+        .iter()
+        .fold(h, |h, &b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
+}
+
+const FNV: u64 = 0xcbf2_9ce4_8422_2325;
+
+/// The corpus is the champion benchmark's input: if a file or the decision a position
+/// reaches changed, every saved count would silently measure something else. A change to the
+/// engine, the cards or the rollout policy that moves a reached state updates this pin on
+/// purpose, and the trend's earlier counts are void.
+#[test]
+fn corpus_never_changes() {
+    let mut files = FNV;
+    let mut states = FNV;
+    for set in corpus() {
+        files = fold(files, to_text(&set.file).unwrap().as_bytes());
+        for position in &set.file.positions {
+            let reached = reach(&set.table, position).unwrap();
+            states = fold(states, &reached.canonical_hash().to_le_bytes());
+        }
+    }
+    assert_eq!(
+        (files, states),
+        (0x7bd0_f4dc_f9a9_9ccf, 0x3a7f_0dcd_bb90_b53b)
+    );
+}
+
+/// Each position stops at a decision of its kind with a real choice, in the seat its kind
+/// names: a turn in deck `i`'s seat, a reply in the other.
+#[test]
+fn every_position_reaches_its_kind() {
+    let sets = corpus();
+    let positions: usize = sets.iter().map(|s| s.file.positions.len()).sum();
+    assert_eq!(positions, 80);
+    for set in &sets {
+        for (k, position) in set.file.positions.iter().enumerate() {
+            assert_eq!(position.kind, Kind::BOTH[k % 2], "{:?}", set.file.decks);
+            assert!(position.turn >= FIRST_TURN);
+            let active = Seat::try_new(position.board.active).unwrap();
+            if let Some(p) = set.pairing {
+                assert_eq!(active, first_deck_seat(p), "{}", file_name(p));
+            }
+            let reached = reach(&set.table, position).unwrap();
+            assert!(reached.candidates() >= 2);
+            let expected = match position.kind {
+                Kind::Turn => active,
+                Kind::Reply => active.opponent(),
+            };
+            assert_eq!(
+                reached.seat(),
+                expected,
+                "{:?} {position:?}",
+                set.file.decks
+            );
+        }
+    }
+}
+
+/// Two pairings regenerated into a temporary directory are byte for byte the committed files.
+#[test]
+#[ignore = "plays the champion's games: minutes of CPU"]
+fn the_generator_is_deterministic() {
+    let dir = std::env::temp_dir().join(format!("lucca-corpus-{}", std::process::id()));
+    for p in [0, 9] {
+        let out = path(&dir, Some(p));
+        std::fs::create_dir_all(out.parent().unwrap()).unwrap();
+        std::fs::write(&out, to_text(&file(Job::Pairing(p)).unwrap()).unwrap()).unwrap();
+        let committed = vellum_test_files::read(path(
+            Path::new("engine/crates/vellum_bench/corpus"),
+            Some(p),
+        ))
+        .unwrap();
+        assert!(
+            std::fs::read(&out).unwrap() == committed,
+            "{}",
+            file_name(p)
+        );
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}

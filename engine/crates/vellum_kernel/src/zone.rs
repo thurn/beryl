@@ -598,11 +598,13 @@ impl<L: Layout> State<L> {
     /// it, nor a creature that is bigger until end of turn one that is as big for good, nor
     /// a card a player may cast from where it is one they may not. With nothing stored
     /// about the object, its memos, the counters it keeps in no field and its effects cost
-    /// one bit test ([`Stored`]).
+    /// one bit test ([`Stored`]). A phased-out permanent has none of a permanent's parts
+    /// ([`Object::on_battlefield`]); its phased-out flag tells it from one phased in.
     pub fn signature(&self, slot: L::Slot) -> Signature<'_, L> {
         let o = self.object(slot);
-        let permanent =
-            (o.zone == Zone::Battlefield).then(|| (*self.derived(slot), self.trackers(slot)));
+        let permanent = o
+            .on_battlefield()
+            .then(|| (*self.derived(slot), self.trackers(slot)));
         (
             Object {
                 incarnation: 0,

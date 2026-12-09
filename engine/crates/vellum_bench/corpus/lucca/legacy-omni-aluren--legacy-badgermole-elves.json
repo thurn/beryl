@@ -1,0 +1,211 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-omni-aluren",
+    "legacy-badgermole-elves"
+  ],
+  "positions": [
+    {
+      "seed": 12645102,
+      "turn": 5,
+      "kind": "turn",
+      "board": {
+        "turn": 5,
+        "active": 1,
+        "players": [
+          {
+            "life": 13,
+            "hand": [
+              "Boseiju, Who Endures",
+              "Gaea's Cradle",
+              "Natural Order",
+              "Wirewood Symbiote"
+            ],
+            "graveyard": [],
+            "library": 51
+          },
+          {
+            "life": 23,
+            "hand": [
+              "Acererak the Archlich",
+              "Aluren",
+              "Atraxa, Grand Unifier",
+              "Force of Will",
+              "Ponder",
+              "Stock Up",
+              "Tropical Island"
+            ],
+            "shown": [
+              "Acererak the Archlich",
+              "Aluren",
+              "Atraxa, Grand Unifier",
+              "Force of Will",
+              "Stock Up"
+            ],
+            "graveyard": [
+              "Veil of Summer",
+              "Show and Tell",
+              "Lotus Petal"
+            ],
+            "library": 47,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Stock Up",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Ancient Tomb",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Atraxa, Grand Unifier",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Quirion Ranger",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Gaea's Cradle",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Allosaurus Shepherd",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Bayou",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Llanowar Elves",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          },
+          {
+            "card": "Misty Rainforest",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12645102,
+      "turn": 5,
+      "kind": "reply",
+      "board": {
+        "turn": 5,
+        "active": 1,
+        "players": [
+          {
+            "life": 13,
+            "hand": [
+              "Boseiju, Who Endures",
+              "Gaea's Cradle",
+              "Natural Order",
+              "Wirewood Symbiote"
+            ],
+            "graveyard": [],
+            "library": 51
+          },
+          {
+            "life": 23,
+            "hand": [
+              "Acererak the Archlich",
+              "Aluren",
+              "Atraxa, Grand Unifier",
+              "Force of Will",
+              "Ponder",
+              "Stock Up",
+              "Tropical Island"
+            ],
+            "shown": [
+              "Acererak the Archlich",
+              "Aluren",
+              "Atraxa, Grand Unifier",
+              "Force of Will",
+              "Stock Up"
+            ],
+            "graveyard": [
+              "Veil of Summer",
+              "Show and Tell",
+              "Lotus Petal"
+            ],
+            "library": 47,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Stock Up",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Ancient Tomb",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Atraxa, Grand Unifier",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Quirion Ranger",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Gaea's Cradle",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Allosaurus Shepherd",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Bayou",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Llanowar Elves",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          },
+          {
+            "card": "Misty Rainforest",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

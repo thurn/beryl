@@ -1,0 +1,178 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-lands",
+    "legacy-doomsday"
+  ],
+  "positions": [
+    {
+      "seed": 12640238,
+      "turn": 8,
+      "kind": "turn",
+      "board": {
+        "turn": 8,
+        "active": 0,
+        "players": [
+          {
+            "life": 18,
+            "hand": [
+              "Crop Rotation",
+              "Crop Rotation",
+              "Elvish Reclaimer",
+              "Karakas",
+              "Life from the Loam",
+              "Talon Gates of Madara",
+              "Thespian's Stage",
+              "Urza's Saga"
+            ],
+            "shown": [
+              "Talon Gates of Madara"
+            ],
+            "graveyard": [
+              "Expedition Map",
+              "Urza's Saga"
+            ],
+            "library": 49
+          },
+          {
+            "life": 18,
+            "hand": [
+              "Dark Ritual",
+              "Daze",
+              "Force of Will",
+              "Force of Will",
+              "Ponder",
+              "Thassa's Oracle",
+              "Thoughtseize"
+            ],
+            "graveyard": [
+              "Dark Ritual",
+              "Ponder",
+              "Street Wraith"
+            ],
+            "library": 49,
+            "known": [
+              {
+                "depth": 48,
+                "card": "Scalding Tarn",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Ancient Tomb",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Maze of Ith",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Undercity Sewers",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12640238,
+      "turn": 10,
+      "kind": "reply",
+      "board": {
+        "turn": 10,
+        "active": 0,
+        "players": [
+          {
+            "life": 18,
+            "hand": [
+              "Crop Rotation",
+              "Karakas",
+              "Talon Gates of Madara",
+              "Thespian's Stage",
+              "Urza's Saga"
+            ],
+            "shown": [
+              "Crop Rotation",
+              "Karakas",
+              "Talon Gates of Madara",
+              "Thespian's Stage",
+              "Urza's Saga"
+            ],
+            "graveyard": [
+              "Crop Rotation",
+              "Life from the Loam",
+              "Expedition Map",
+              "Urza's Saga"
+            ],
+            "library": 48
+          },
+          {
+            "life": 16,
+            "hand": [
+              "Dark Ritual",
+              "Daze",
+              "Force of Will",
+              "Force of Will",
+              "Ponder",
+              "Thassa's Oracle",
+              "Thassa's Oracle"
+            ],
+            "graveyard": [
+              "Thoughtseize",
+              "Dark Ritual",
+              "Ponder",
+              "Street Wraith"
+            ],
+            "library": 48,
+            "known": [
+              {
+                "depth": 47,
+                "card": "Scalding Tarn",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Ancient Tomb",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Maze of Ith",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Undercity Sewers",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Yavimaya, Cradle of Growth",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 0,
+            "controller": 0
+          }
+        ]
+      }
+    }
+  ]
+}

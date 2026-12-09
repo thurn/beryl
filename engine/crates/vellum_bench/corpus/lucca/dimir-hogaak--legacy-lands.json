@@ -1,0 +1,271 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "dimir-hogaak",
+    "legacy-lands"
+  ],
+  "positions": [
+    {
+      "seed": 12647150,
+      "turn": 4,
+      "kind": "turn",
+      "board": {
+        "turn": 4,
+        "active": 1,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Dark Depths",
+              "Exploration",
+              "Mox Diamond",
+              "Thespian's Stage"
+            ],
+            "graveyard": [],
+            "library": 55,
+            "known": [
+              {
+                "depth": 53,
+                "card": "Crop Rotation",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 54,
+                "card": "Urza's Saga",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Brainstorm",
+              "Brainstorm",
+              "Moonshadow",
+              "Orcish Bowmasters",
+              "Verdant Catacombs"
+            ],
+            "graveyard": [
+              "Hogaak, Arisen Necropolis",
+              "Moonshadow",
+              "Moonshadow"
+            ],
+            "library": 50,
+            "known": [
+              {
+                "depth": 49,
+                "card": "Daze",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Dark Depths",
+            "owner": 0,
+            "controller": 0,
+            "counters": [
+              {
+                "kind": "ice",
+                "count": 10
+              }
+            ]
+          },
+          {
+            "card": "Underground Sea",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Dark Matter Manipulator",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Thespian's Stage",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12647151,
+      "turn": 11,
+      "kind": "reply",
+      "board": {
+        "turn": 11,
+        "active": 1,
+        "players": [
+          {
+            "life": 14,
+            "hand": [],
+            "graveyard": [
+              "Life from the Loam",
+              "Disruptor Flute",
+              "Malevolent Rumble",
+              "Life from the Loam",
+              "Dark Depths",
+              "Crop Rotation",
+              "Urza's Saga",
+              "Dark Depths",
+              "Exploration",
+              "Crop Rotation",
+              "Exploration",
+              "Malevolent Rumble"
+            ],
+            "library": 40
+          },
+          {
+            "life": 17,
+            "hand": [
+              "Daze",
+              "Hogaak, Arisen Necropolis"
+            ],
+            "shown": [
+              "Hogaak, Arisen Necropolis"
+            ],
+            "graveyard": [
+              "Force of Will"
+            ],
+            "exile": [
+              {
+                "card": "Brainstorm"
+              },
+              {
+                "card": "Daze"
+              },
+              {
+                "card": "Misty Rainforest"
+              },
+              {
+                "card": "Mockingbird"
+              },
+              {
+                "card": "Ponder"
+              },
+              {
+                "card": "Verdant Catacombs"
+              }
+            ],
+            "library": 45
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Underground Sea",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Yavimaya, Cradle of Growth",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Undercity Sewers",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Orcish Bowmasters",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Orc Army Token",
+            "owner": 1,
+            "controller": 1,
+            "token": true,
+            "counters": [
+              {
+                "kind": "+1/+1",
+                "count": 2
+              }
+            ]
+          },
+          {
+            "card": "Karakas",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Underground Sea",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Orcish Bowmasters",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Exploration",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Exploration",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Thespian's Stage",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Dryad Arbor",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Glacial Chasm",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true,
+            "counters": [
+              {
+                "kind": "age",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "card": "Wasteland",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          },
+          {
+            "card": "Dark Depths",
+            "owner": 0,
+            "controller": 0,
+            "sick": true,
+            "counters": [
+              {
+                "kind": "ice",
+                "count": 10
+              }
+            ]
+          },
+          {
+            "card": "Ghost Quarter",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

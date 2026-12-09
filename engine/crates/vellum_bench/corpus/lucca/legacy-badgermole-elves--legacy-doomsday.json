@@ -1,0 +1,129 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-badgermole-elves",
+    "legacy-doomsday"
+  ],
+  "positions": [
+    {
+      "seed": 12639726,
+      "turn": 5,
+      "kind": "turn",
+      "board": {
+        "turn": 5,
+        "active": 0,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Badgermole Cub",
+              "Collector Ouphe",
+              "Craterhoof Behemoth",
+              "Elvish Mystic",
+              "Forest",
+              "Green Sun's Zenith"
+            ],
+            "graveyard": [
+              "Wooded Foothills"
+            ],
+            "library": 51
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Dark Ritual",
+              "Dark Ritual",
+              "Doomsday",
+              "Flow State",
+              "Flow State",
+              "Ponder",
+              "Thassa's Oracle"
+            ],
+            "graveyard": [
+              "Thoughtseize",
+              "Ponder",
+              "Polluted Delta"
+            ],
+            "library": 49
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Dryad Arbor",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Forest",
+            "owner": 0,
+            "controller": 0
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12639727,
+      "turn": 4,
+      "kind": "reply",
+      "board": {
+        "turn": 4,
+        "active": 0,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Atraxa, Grand Unifier",
+              "Badgermole Cub",
+              "Badgermole Cub",
+              "Quirion Ranger",
+              "Vibrance",
+              "Windswept Heath",
+              "Wirewood Symbiote"
+            ],
+            "graveyard": [
+              "Wooded Foothills"
+            ],
+            "library": 51
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Daze",
+              "Force of Will",
+              "Island",
+              "Ponder",
+              "Ponder",
+              "Underground Sea"
+            ],
+            "graveyard": [],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Scalding Tarn",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Polluted Delta",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Forest",
+            "owner": 0,
+            "controller": 0
+          }
+        ]
+      }
+    }
+  ]
+}

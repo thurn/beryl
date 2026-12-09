@@ -1,0 +1,225 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "dimir-hogaak",
+    "legacy-badgermole-elves"
+  ],
+  "positions": [
+    {
+      "seed": 12646894,
+      "turn": 5,
+      "kind": "turn",
+      "board": {
+        "turn": 5,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Dark Matter Manipulator",
+              "Dark Matter Manipulator",
+              "Force of Will",
+              "Moonshadow",
+              "Orcish Bowmasters",
+              "Stitcher's Supplier"
+            ],
+            "graveyard": [
+              "Brainstorm",
+              "Moonshadow",
+              "Force of Will",
+              "Wasteland"
+            ],
+            "library": 48,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Stitcher's Supplier",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 1,
+                "card": "Brainstorm",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Atraxa, Grand Unifier",
+              "Badgermole Cub",
+              "Badgermole Cub"
+            ],
+            "graveyard": [],
+            "library": 53,
+            "known": [
+              {
+                "depth": 51,
+                "card": "Quirion Ranger",
+                "by": [
+                  1
+                ]
+              },
+              {
+                "depth": 52,
+                "card": "Formidable Speaker",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Dark Matter Manipulator",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Dryad Arbor",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Fyndhorn Elves",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Gaea's Cradle",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Allosaurus Shepherd",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12646894,
+      "turn": 5,
+      "kind": "reply",
+      "board": {
+        "turn": 5,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Dark Matter Manipulator",
+              "Dark Matter Manipulator",
+              "Force of Will",
+              "Moonshadow",
+              "Orcish Bowmasters",
+              "Stitcher's Supplier"
+            ],
+            "graveyard": [
+              "Brainstorm",
+              "Moonshadow",
+              "Force of Will",
+              "Wasteland"
+            ],
+            "library": 48,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Stitcher's Supplier",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 1,
+                "card": "Brainstorm",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Atraxa, Grand Unifier",
+              "Badgermole Cub",
+              "Badgermole Cub"
+            ],
+            "graveyard": [],
+            "library": 53,
+            "known": [
+              {
+                "depth": 51,
+                "card": "Quirion Ranger",
+                "by": [
+                  1
+                ]
+              },
+              {
+                "depth": 52,
+                "card": "Formidable Speaker",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Dark Matter Manipulator",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Dryad Arbor",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Fyndhorn Elves",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Gaea's Cradle",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Allosaurus Shepherd",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

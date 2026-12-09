@@ -1,0 +1,153 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "dimir-hogaak",
+    "legacy-doomsday"
+  ],
+  "positions": [
+    {
+      "seed": 12646638,
+      "turn": 5,
+      "kind": "turn",
+      "board": {
+        "turn": 5,
+        "active": 1,
+        "players": [
+          {
+            "life": 16,
+            "hand": [
+              "Brainstorm",
+              "Dark Ritual",
+              "Doomsday",
+              "Edge of Autumn",
+              "Marsh Flats",
+              "Thassa's Oracle"
+            ],
+            "graveyard": [
+              "Duress",
+              "Street Wraith",
+              "Ponder",
+              "Street Wraith"
+            ],
+            "library": 48
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Dark Matter Manipulator",
+              "Mockingbird",
+              "Stitcher's Supplier",
+              "Stitcher's Supplier"
+            ],
+            "shown": [
+              "Dark Matter Manipulator",
+              "Mockingbird",
+              "Stitcher's Supplier",
+              "Stitcher's Supplier"
+            ],
+            "graveyard": [
+              "Misty Rainforest"
+            ],
+            "library": 53
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Verdant Catacombs",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Scalding Tarn",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          },
+          {
+            "card": "Underground Sea",
+            "owner": 1,
+            "controller": 1
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12646638,
+      "turn": 5,
+      "kind": "reply",
+      "board": {
+        "turn": 5,
+        "active": 1,
+        "players": [
+          {
+            "life": 16,
+            "hand": [
+              "Brainstorm",
+              "Dark Ritual",
+              "Doomsday",
+              "Edge of Autumn",
+              "Marsh Flats",
+              "Thassa's Oracle"
+            ],
+            "graveyard": [
+              "Duress",
+              "Street Wraith",
+              "Ponder",
+              "Street Wraith"
+            ],
+            "library": 48
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Dark Matter Manipulator",
+              "Mockingbird",
+              "Stitcher's Supplier",
+              "Stitcher's Supplier"
+            ],
+            "shown": [
+              "Dark Matter Manipulator",
+              "Mockingbird",
+              "Stitcher's Supplier",
+              "Stitcher's Supplier"
+            ],
+            "graveyard": [
+              "Misty Rainforest"
+            ],
+            "library": 53
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Verdant Catacombs",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Scalding Tarn",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          },
+          {
+            "card": "Underground Sea",
+            "owner": 1,
+            "controller": 1
+          }
+        ]
+      }
+    }
+  ]
+}

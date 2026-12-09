@@ -1,0 +1,223 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-omni-aluren",
+    "legacy-lands"
+  ],
+  "positions": [
+    {
+      "seed": 12645358,
+      "turn": 5,
+      "kind": "turn",
+      "board": {
+        "turn": 5,
+        "active": 0,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Acererak the Archlich",
+              "Aluren",
+              "City of Traitors",
+              "Force of Will",
+              "Hedge Maze",
+              "Misty Rainforest"
+            ],
+            "graveyard": [
+              "Brainstorm",
+              "Misty Rainforest"
+            ],
+            "library": 50,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Lotus Petal",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Life from the Loam",
+              "Malevolent Rumble",
+              "Thespian's Stage",
+              "Wasteland"
+            ],
+            "graveyard": [
+              "Urza's Saga"
+            ],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Dark Depths",
+            "owner": 1,
+            "controller": 1,
+            "counters": [
+              {
+                "kind": "ice",
+                "count": 10
+              }
+            ]
+          },
+          {
+            "card": "Tropical Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Ancient Tomb",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Forest",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Mox Diamond",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12645358,
+      "turn": 9,
+      "kind": "reply",
+      "board": {
+        "turn": 9,
+        "active": 0,
+        "players": [
+          {
+            "life": 14,
+            "hand": [
+              "Acererak the Archlich",
+              "Aluren",
+              "City of Traitors",
+              "Force of Will",
+              "Island",
+              "Lotus Petal"
+            ],
+            "graveyard": [
+              "Misty Rainforest"
+            ],
+            "exile": [
+              {
+                "card": "Brainstorm"
+              },
+              {
+                "card": "Hedge Maze"
+              },
+              {
+                "card": "Misty Rainforest"
+              },
+              {
+                "card": "Ponder"
+              },
+              {
+                "card": "Veil of Summer"
+              }
+            ],
+            "library": 45
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Life from the Loam",
+              "Life from the Loam",
+              "Thespian's Stage"
+            ],
+            "shown": [
+              "Life from the Loam"
+            ],
+            "graveyard": [
+              "Urza's Saga",
+              "Thespian's Stage",
+              "Dark Depths",
+              "Wasteland",
+              "Malevolent Rumble",
+              "Yavimaya, Cradle of Growth",
+              "Glacial Chasm",
+              "Wasteland",
+              "Urza's Saga"
+            ],
+            "library": 44
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Dark Depths",
+            "owner": 1,
+            "controller": 1,
+            "counters": [
+              {
+                "kind": "ice",
+                "count": 10
+              }
+            ]
+          },
+          {
+            "card": "Tropical Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Ancient Tomb",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Forest",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Elvish Reclaimer",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Mox Diamond",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Eldrazi Spawn Token",
+            "owner": 1,
+            "controller": 1,
+            "token": true
+          },
+          {
+            "card": "Bojuka Bog",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Bayou",
+            "owner": 0,
+            "controller": 0
+          }
+        ]
+      }
+    }
+  ]
+}

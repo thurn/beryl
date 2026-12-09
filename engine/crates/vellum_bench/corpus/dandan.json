@@ -1,0 +1,866 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "forgetful-fish"
+  ],
+  "positions": [
+    {
+      "seed": 12648430,
+      "turn": 5,
+      "kind": "turn",
+      "board": {
+        "turn": 5,
+        "ordinal": 2,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Capture of Jingzhou",
+              "Crystal Spray",
+              "Island",
+              "Lonely Sandbar",
+              "Memory Lapse",
+              "Memory Lapse"
+            ],
+            "graveyard": [
+              "Chart a Course",
+              "Mental Note",
+              "Predict",
+              "Lonely Sandbar"
+            ],
+            "library": 59
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Dandân",
+              "Day's Undoing",
+              "Island",
+              "Island",
+              "Magical Hack",
+              "Memory Lapse",
+              "Memory Lapse"
+            ],
+            "shown": [
+              "Island"
+            ],
+            "graveyard": [
+              "Chart a Course",
+              "Mental Note",
+              "Predict",
+              "Lonely Sandbar"
+            ],
+            "library": 59
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Halimar Depths",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12648430,
+      "turn": 11,
+      "kind": "reply",
+      "board": {
+        "turn": 11,
+        "ordinal": 2,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Capture of Jingzhou",
+              "Day's Undoing",
+              "Day's Undoing",
+              "Island",
+              "Memory Lapse",
+              "Metamorphose"
+            ],
+            "shown": [
+              "Day's Undoing"
+            ],
+            "graveyard": [
+              "Accumulated Knowledge",
+              "The Surgical Bay",
+              "Memory Lapse",
+              "Memory Lapse",
+              "Svyelunite Temple",
+              "Lonely Sandbar",
+              "Dandân",
+              "Crystal Spray",
+              "Chart a Course",
+              "Mental Note",
+              "Predict",
+              "Lonely Sandbar"
+            ],
+            "library": 50
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Capture of Jingzhou",
+              "Magical Hack",
+              "Memory Lapse",
+              "Memory Lapse"
+            ],
+            "graveyard": [
+              "Accumulated Knowledge",
+              "The Surgical Bay",
+              "Memory Lapse",
+              "Memory Lapse",
+              "Svyelunite Temple",
+              "Lonely Sandbar",
+              "Dandân",
+              "Crystal Spray",
+              "Chart a Course",
+              "Mental Note",
+              "Predict",
+              "Lonely Sandbar"
+            ],
+            "library": 50
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Halimar Depths",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12648174,
+      "turn": 4,
+      "kind": "turn",
+      "board": {
+        "turn": 4,
+        "ordinal": 2,
+        "active": 1,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Accumulated Knowledge",
+              "Dandân",
+              "Day's Undoing",
+              "Haunted Fengraf",
+              "Metamorphose",
+              "Unsubstantiate"
+            ],
+            "graveyard": [],
+            "library": 66,
+            "known": [
+              {
+                "depth": 64,
+                "card": "Dandân",
+                "by": [
+                  1
+                ]
+              },
+              {
+                "depth": 65,
+                "card": "The Surgical Bay",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Chart a Course",
+              "Crystal Spray",
+              "Island",
+              "Memory Lapse",
+              "Metamorphose"
+            ],
+            "graveyard": [],
+            "library": 66,
+            "known": [
+              {
+                "depth": 64,
+                "card": "Dandân",
+                "by": [
+                  1
+                ]
+              },
+              {
+                "depth": 65,
+                "card": "The Surgical Bay",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Svyelunite Temple",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "The Surgical Bay",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12648174,
+      "turn": 10,
+      "kind": "reply",
+      "board": {
+        "turn": 10,
+        "ordinal": 2,
+        "active": 1,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Day's Undoing",
+              "Magical Hack",
+              "Unsubstantiate"
+            ],
+            "graveyard": [
+              "Accumulated Knowledge",
+              "Dandân",
+              "Crystal Spray",
+              "Chart a Course",
+              "Telling Time",
+              "Metamorphose",
+              "Mental Note",
+              "Memory Lapse",
+              "Unsubstantiate"
+            ],
+            "library": 54,
+            "known": [
+              {
+                "depth": 52,
+                "card": "Dandân",
+                "by": [
+                  1
+                ]
+              },
+              {
+                "depth": 53,
+                "card": "The Surgical Bay",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Crystal Spray",
+              "Dandân",
+              "Memory Lapse",
+              "Metamorphose"
+            ],
+            "graveyard": [
+              "Accumulated Knowledge",
+              "Dandân",
+              "Crystal Spray",
+              "Chart a Course",
+              "Telling Time",
+              "Metamorphose",
+              "Mental Note",
+              "Memory Lapse",
+              "Unsubstantiate"
+            ],
+            "library": 54,
+            "known": [
+              {
+                "depth": 52,
+                "card": "Dandân",
+                "by": [
+                  1
+                ]
+              },
+              {
+                "depth": 53,
+                "card": "The Surgical Bay",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Svyelunite Temple",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "The Surgical Bay",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Haunted Fengraf",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Lonely Sandbar",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Svyelunite Temple",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Dandân",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12647918,
+      "turn": 5,
+      "kind": "turn",
+      "board": {
+        "turn": 5,
+        "ordinal": 2,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Capture of Jingzhou",
+              "Day's Undoing",
+              "Island",
+              "Island",
+              "Island",
+              "Magical Hack"
+            ],
+            "graveyard": [
+              "Mental Note",
+              "Dandân",
+              "Island"
+            ],
+            "library": 60
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Control Magic",
+              "Control Magic",
+              "Crystal Spray",
+              "Memory Lapse",
+              "Memory Lapse",
+              "Unsubstantiate"
+            ],
+            "shown": [
+              "Memory Lapse"
+            ],
+            "graveyard": [
+              "Mental Note",
+              "Dandân",
+              "Island"
+            ],
+            "library": 60
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Halimar Depths",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Dandân",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12647918,
+      "turn": 18,
+      "kind": "reply",
+      "board": {
+        "turn": 18,
+        "ordinal": 2,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Capture of Jingzhou",
+              "Dandân",
+              "Magical Hack",
+              "Memory Lapse",
+              "Memory Lapse",
+              "Memory Lapse",
+              "Unsubstantiate"
+            ],
+            "graveyard": [
+              "Mental Note",
+              "Predict",
+              "Dandân",
+              "Remote Isle",
+              "Dandân",
+              "Crystal Spray",
+              "Telling Time"
+            ],
+            "exile": [
+              {
+                "card": "Day's Undoing"
+              }
+            ],
+            "library": 47,
+            "known": [
+              {
+                "depth": 46,
+                "card": "Dandân",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Capture of Jingzhou",
+              "Control Magic",
+              "Island",
+              "Island",
+              "Magical Hack",
+              "Memory Lapse"
+            ],
+            "graveyard": [
+              "Mental Note",
+              "Predict",
+              "Dandân",
+              "Remote Isle",
+              "Dandân",
+              "Crystal Spray",
+              "Telling Time"
+            ],
+            "library": 47,
+            "known": [
+              {
+                "depth": 46,
+                "card": "Dandân",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Halimar Depths",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Svyelunite Temple",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12647662,
+      "turn": 5,
+      "kind": "turn",
+      "board": {
+        "turn": 5,
+        "ordinal": 2,
+        "active": 1,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Crystal Spray",
+              "Island",
+              "Island",
+              "Island",
+              "Memory Lapse",
+              "Mental Note"
+            ],
+            "graveyard": [
+              "Mental Note",
+              "Crystal Spray",
+              "Dandân",
+              "Lonely Sandbar"
+            ],
+            "library": 60,
+            "known": [
+              {
+                "depth": 59,
+                "card": "Unsubstantiate",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Accumulated Knowledge",
+              "Capture of Jingzhou",
+              "Haunted Fengraf",
+              "Island",
+              "Island"
+            ],
+            "graveyard": [
+              "Mental Note",
+              "Crystal Spray",
+              "Dandân",
+              "Lonely Sandbar"
+            ],
+            "library": 60,
+            "known": [
+              {
+                "depth": 59,
+                "card": "Unsubstantiate",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Mystic Sanctuary",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Dandân",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12647662,
+      "turn": 9,
+      "kind": "reply",
+      "board": {
+        "turn": 9,
+        "ordinal": 2,
+        "active": 1,
+        "players": [
+          {
+            "life": 16,
+            "hand": [
+              "Island",
+              "Island",
+              "Island",
+              "Memory Lapse",
+              "Mental Note"
+            ],
+            "graveyard": [
+              "Accumulated Knowledge",
+              "Dandân",
+              "Crystal Spray",
+              "Mental Note",
+              "Crystal Spray",
+              "Dandân",
+              "Lonely Sandbar"
+            ],
+            "library": 54,
+            "known": [
+              {
+                "depth": 53,
+                "card": "Unsubstantiate",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Capture of Jingzhou",
+              "Haunted Fengraf",
+              "Island",
+              "Island"
+            ],
+            "graveyard": [
+              "Accumulated Knowledge",
+              "Dandân",
+              "Crystal Spray",
+              "Mental Note",
+              "Crystal Spray",
+              "Dandân",
+              "Lonely Sandbar"
+            ],
+            "library": 54,
+            "known": [
+              {
+                "depth": 53,
+                "card": "Unsubstantiate",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Mystic Sanctuary",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Dandân",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          },
+          {
+            "card": "Dandân",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

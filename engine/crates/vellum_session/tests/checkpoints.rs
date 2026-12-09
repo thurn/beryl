@@ -4,7 +4,9 @@
 
 use crate::common::english;
 use vellum_cards::CARDS;
-use vellum_cards::decks::{VINTAGE_WU_CONTROL, WU_CONTROL};
+use vellum_cards::decks::{
+    FORGETFUL_FISH, LEGACY_JESKAI_CONTROL_SIDEBOARD, VINTAGE_WU_CONTROL, WU_CONTROL,
+};
 use vellum_engine::Decklist;
 use vellum_session::checkpoint::Checkpoint;
 use vellum_session::replay::Entry;
@@ -19,10 +21,9 @@ fn owned(deck: &Decklist) -> Vec<(u8, String)> {
     deck.iter().map(|&(n, name)| (n, name.to_owned())).collect()
 }
 
-/// Plays a game between the two control decks from `seed` to its end, or for 600 of the
-/// human's decisions: the random agent in both seats, answering for the human as a stand-in.
-fn played(seed: u64) -> (Game, PlayerView) {
-    let start = StartGame {
+/// A game between the two control decks from `seed`, with the random agent in both seats.
+fn control(seed: u64) -> StartGame {
+    StartGame {
         format: vellum_session::Format::CONSTRUCTED,
         seed,
         decks: [owned(VINTAGE_WU_CONTROL), owned(WU_CONTROL)],
@@ -30,8 +31,18 @@ fn played(seed: u64) -> (Game, PlayerView) {
         opponent: "random".to_owned(),
         stops: StopsSetting::EXACT,
         sideboards: Default::default(),
-    };
-    let mut game = Game::new(&CARDS, &start, SESSION).unwrap();
+    }
+}
+
+/// Plays a game between the two control decks from `seed` to its end, or for 600 of the
+/// human's decisions: the random agent in both seats, answering for the human as a stand-in.
+fn played(seed: u64) -> (Game, PlayerView) {
+    played_from(&control(seed))
+}
+
+/// Plays the game `start` begins as [`played`] does.
+fn played_from(start: &StartGame) -> (Game, PlayerView) {
+    let mut game = Game::new(&CARDS, start, SESSION).unwrap();
     game.set_stand_in("random").unwrap();
     let mut last = None;
     for _ in 0..600 {
@@ -109,11 +120,11 @@ fn each_turn_s_board_is_recorded_and_replays() {
     assert_eq!(again.replay().from, None);
 }
 
-#[test]
-fn every_board_rebuilds_as_it_was() {
-    let (game, _) = played(5);
+/// Rebuilds the game from each board of `game` that loses nothing off the board, checking
+/// that it starts as the board stood. The boards rebuilt.
+fn rebuild_each_board(game: &Game) -> Vec<Checkpoint> {
     let file = game.replay();
-    let mut rebuilt = 0;
+    let mut rebuilt = Vec::new();
     for (_, board) in checkpoints(file) {
         if board.lingering.is_some() {
             continue;
@@ -126,8 +137,55 @@ fn every_board_rebuilds_as_it_was() {
         let (again, view) = Game::from_replay(&CARDS, &from, SESSION).unwrap();
         assert_eq!(first_board(&again), board, "turn {}", board.turn);
         assert_eq!(view.turn.number, board.turn);
-        rebuilt += 1;
+        rebuilt.push(board.clone());
     }
+    rebuilt
+}
+
+#[test]
+fn every_board_rebuilds_as_it_was() {
+    let (game, _) = played(5);
+    let rebuilt = rebuild_each_board(&game).len();
+    assert!(rebuilt >= 10, "{rebuilt}");
+}
+
+/// In the shared-deck format both sides of a board list the one library and graveyard. A
+/// rebuild that placed the graveyard once for each side took its cards out of the library
+/// twice, and one that ordered the library before the second side's exile was placed found
+/// a card too many in it. A card of the shared library put into a player's hand, or onto the
+/// battlefield or into exile under them, must be claimed for that player, or it goes to the
+/// first player's zone.
+#[test]
+fn every_shared_deck_board_rebuilds_as_it_was() {
+    let start = StartGame {
+        format: vellum_session::Format::SHARED_DECK,
+        decks: [owned(FORGETFUL_FISH), Vec::new()],
+        ..control(8)
+    };
+    let (game, _) = played_from(&start);
+    let rebuilt = rebuild_each_board(&game);
+    let graveyards = rebuilt
+        .iter()
+        .filter(|b| !b.players[0].graveyard.is_empty())
+        .count();
+    assert!(
+        rebuilt.len() >= 10 && graveyards >= 5,
+        "{} {graveyards}",
+        rebuilt.len()
+    );
+}
+
+/// A rebuilt game is dealt with every sideboard card outside the game, so a board loses
+/// nothing to a sideboard none of whose cards has entered the game.
+#[test]
+fn a_sideboard_outside_the_game_does_not_refuse_a_rebuild() {
+    let sideboard = owned(LEGACY_JESKAI_CONTROL_SIDEBOARD);
+    let start = StartGame {
+        sideboards: [sideboard.clone(), sideboard],
+        ..control(5)
+    };
+    let (game, _) = played_from(&start);
+    let rebuilt = rebuild_each_board(&game).len();
     assert!(rebuilt >= 10, "{rebuilt}");
 }
 

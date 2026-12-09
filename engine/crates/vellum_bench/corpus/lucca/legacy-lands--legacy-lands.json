@@ -1,0 +1,141 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-lands",
+    "legacy-lands"
+  ],
+  "positions": [
+    {
+      "seed": 12640750,
+      "turn": 4,
+      "kind": "turn",
+      "board": {
+        "turn": 4,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Life from the Loam",
+              "Life from the Loam",
+              "Maze of Ith",
+              "Thespian's Stage",
+              "Wasteland"
+            ],
+            "graveyard": [
+              "Dark Depths"
+            ],
+            "library": 53
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Boseiju, Who Endures",
+              "Karakas"
+            ],
+            "graveyard": [
+              "Crop Rotation",
+              "Ghost Quarter",
+              "Urza's Saga"
+            ],
+            "library": 53
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Mox Diamond",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Mox Diamond",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Boseiju, Who Endures",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Boseiju, Who Endures",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Talon Gates of Madara",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12640750,
+      "turn": 4,
+      "kind": "reply",
+      "board": {
+        "turn": 4,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Life from the Loam",
+              "Life from the Loam",
+              "Maze of Ith",
+              "Thespian's Stage",
+              "Wasteland"
+            ],
+            "graveyard": [
+              "Dark Depths"
+            ],
+            "library": 53
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Boseiju, Who Endures",
+              "Karakas"
+            ],
+            "graveyard": [
+              "Crop Rotation",
+              "Ghost Quarter",
+              "Urza's Saga"
+            ],
+            "library": 53
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Mox Diamond",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Mox Diamond",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Boseiju, Who Endures",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Boseiju, Who Endures",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Talon Gates of Madara",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

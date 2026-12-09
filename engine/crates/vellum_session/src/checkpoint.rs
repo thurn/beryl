@@ -18,17 +18,21 @@ use vellum_engine::additions::Addition;
 use vellum_engine::card::{CastingKind, CastingKinds, ExceptIx, FaceIx, Types};
 use vellum_engine::layout::Queue;
 use vellum_engine::query::Copiable;
-use vellum_engine::rng::SplitMix64;
 use vellum_engine::state::{Flag, Link, LinkKind, Memo, ObjectMarks};
 use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::{
-    CardId as _, CardIx, GameTable, Layout, Number as _, Seat, State, Zone, ZoneKey,
+    CardId as _, CardIx, GameTable, Layout, Number as _, Seat, State, Zone, ZoneKey, ZoneRule,
 };
 
 mod counters;
 mod diff;
+mod library;
+mod start;
 
 pub use counters::{CounterName, PlayerCounter};
+pub use start::{clean, start};
+
+use library::{arrange_library, from_library, take_out};
 
 /// The board as a turn begins.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -355,7 +359,7 @@ impl Checkpoint {
             }
             let mut shown = side.shown.clone();
             for name in &side.hand {
-                let slot = from_library(t, s, p, name)?;
+                let slot = take_out(t, s, p, name)?;
                 s.board().place(slot, Zone::Hand).map_err(full)?;
                 if let Some(i) = shown.iter().position(|n| n == name) {
                     shown.swap_remove(i);
@@ -382,7 +386,7 @@ impl Checkpoint {
                     .place_token(owner, game_index_for(t, &b.card)?, b.face.ix(), &additions)
                     .map_err(full)?
             } else {
-                let slot = from_library(t, s, owner, &b.card)?;
+                let slot = take_out(t, s, owner, &b.card)?;
                 s.board().place(slot, Zone::Battlefield).map_err(full)?;
                 slot
             };
@@ -468,14 +472,18 @@ impl Checkpoint {
                 (Some(_), Some(_)) => return Err("an attachment has more than one host".to_owned()),
             }
         }
+        // In the shared-deck format both sides list the one shared library and graveyard, so
+        // they are arranged once, from the first side.
+        let shared = t.format().zones() == ZoneRule::SharedLibraryAndGraveyard;
         for (p, side) in Seat::BOTH.into_iter().zip(&self.players) {
+            let own_piles = !shared || p == Seat::P0;
             // Top first: the last placed is on top.
-            for name in side.graveyard.iter().rev() {
+            for name in side.graveyard.iter().rev().filter(|_| own_piles) {
                 let slot = from_library(t, s, p, name)?;
                 s.board().place(slot, Zone::Graveyard).map_err(full)?;
             }
             for x in &side.exile {
-                let slot = from_library(t, s, p, &x.card)?;
+                let slot = take_out(t, s, p, &x.card)?;
                 s.board().place(slot, Zone::Exile).map_err(full)?;
                 if let Some(i) = x.with {
                     let with = Memo::linked(LinkKind::ExiledWith, s.object_ref(permanent(i)?));
@@ -486,7 +494,13 @@ impl Checkpoint {
                     s.board().remember(slot, until).map_err(full)?;
                 }
             }
-            arrange_library(t, s, p, side, seed)?;
+        }
+        // The libraries go last: in the shared-deck format the other side's exile comes out of
+        // the one library too.
+        for (p, side) in Seat::BOTH.into_iter().zip(&self.players) {
+            if !shared || p == Seat::P0 {
+                arrange_library(t, s, p, side, seed)?;
+            }
         }
         Ok(())
     }
@@ -694,75 +708,6 @@ fn permanent<L: Layout>(
             Vec::new()
         },
     }
-}
-
-/// Puts the cards left in `p`'s library in order, top first: those some player knows where
-/// `side` says, the rest as `seed` shuffles them.
-fn arrange_library<L: Layout>(
-    t: &GameTable,
-    s: &mut State<L>,
-    p: Seat,
-    side: &Side,
-    seed: u64,
-) -> Result<(), String> {
-    let mut rest = s.library(p).to_vec();
-    if rest.len() != usize::from(side.library) {
-        return Err(format!(
-            "player {}'s library holds {} cards, not {}",
-            p.get(),
-            rest.len(),
-            side.library
-        ));
-    }
-    let mut order = vec![None; rest.len()];
-    for k in &side.known {
-        let i = rest
-            .iter()
-            .position(|&slot| s.definition_name(t, slot) == k.card)
-            .ok_or_else(|| format!("player {}'s library has no {}", p.get(), k.card))?;
-        let slot = rest.swap_remove(i);
-        let at = order
-            .get_mut(usize::from(k.depth))
-            .ok_or_else(|| format!("no depth {} in player {}'s library", k.depth, p.get()))?;
-        if at.replace(slot).is_some() {
-            return Err(format!("two cards at depth {}", k.depth));
-        }
-        for q in Seat::BOTH {
-            s.board().set_known(q, slot, k.by.contains(&q.get()));
-        }
-    }
-    rest.sort_unstable();
-    let mut shuffle = SplitMix64::new(seed ^ u64::from(p.get()));
-    shuffle.shuffle(&mut rest);
-    for slot in &rest {
-        for q in Seat::BOTH {
-            s.board().set_known(q, *slot, false);
-        }
-    }
-    let mut rest = rest.into_iter();
-    let order: Vec<_> = order
-        .into_iter()
-        .map(|slot| {
-            slot.or_else(|| rest.next())
-                .expect("as many slots as places")
-        })
-        .collect();
-    s.board().order_library(p, &order);
-    Ok(())
-}
-
-/// A slot of `player`'s library holding the card `name`.
-fn from_library<L: Layout>(
-    t: &GameTable,
-    s: &State<L>,
-    player: Seat,
-    name: &str,
-) -> Result<L::Slot, String> {
-    s.library(player)
-        .iter()
-        .copied()
-        .find(|&slot| s.definition_name(t, slot) == name)
-        .ok_or_else(|| format!("player {}'s deck has no {name} left", player.get()))
 }
 
 /// The game index of the card or token `name`.

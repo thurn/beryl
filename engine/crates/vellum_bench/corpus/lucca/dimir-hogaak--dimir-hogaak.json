@@ -1,0 +1,367 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "dimir-hogaak",
+    "dimir-hogaak"
+  ],
+  "positions": [
+    {
+      "seed": 12648430,
+      "turn": 5,
+      "kind": "turn",
+      "board": {
+        "turn": 5,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Dark Matter Manipulator",
+              "Hogaak, Arisen Necropolis",
+              "Kaito, Bane of Nightmares",
+              "Orcish Bowmasters",
+              "Underground Sea",
+              "Wasteland"
+            ],
+            "graveyard": [
+              "Thoughtseize",
+              "Brainstorm",
+              "Brainstorm"
+            ],
+            "library": 49,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Brainstorm",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Dark Matter Manipulator",
+              "Misty Rainforest",
+              "Moonshadow",
+              "Thoughtseize"
+            ],
+            "graveyard": [],
+            "exile": [
+              {
+                "card": "Brainstorm"
+              },
+              {
+                "card": "Misty Rainforest"
+              },
+              {
+                "card": "Ponder"
+              },
+              {
+                "card": "Stitcher's Supplier"
+              },
+              {
+                "card": "Thoughtseize"
+              }
+            ],
+            "library": 46
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Undercity Sewers",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Underground Sea",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Swamp",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Moonshadow",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true,
+            "counters": [
+              {
+                "kind": "-1/-1",
+                "count": 5
+              }
+            ]
+          },
+          {
+            "card": "Dark Matter Manipulator",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Hogaak, Arisen Necropolis",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12648430,
+      "turn": 11,
+      "kind": "reply",
+      "board": {
+        "turn": 11,
+        "active": 0,
+        "players": [
+          {
+            "life": 9,
+            "hand": [
+              "Force of Will"
+            ],
+            "graveyard": [
+              "Brainstorm"
+            ],
+            "exile": [
+              {
+                "card": "Brainstorm"
+              },
+              {
+                "card": "Brainstorm"
+              },
+              {
+                "card": "Dark Matter Manipulator"
+              },
+              {
+                "card": "Daze"
+              },
+              {
+                "card": "Kaito, Bane of Nightmares"
+              },
+              {
+                "card": "Moonshadow"
+              },
+              {
+                "card": "Orcish Bowmasters"
+              },
+              {
+                "card": "Thoughtseize"
+              },
+              {
+                "card": "Verdant Catacombs"
+              }
+            ],
+            "library": 42,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Swamp",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 1,
+                "card": "Underground Sea",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 15,
+            "hand": [
+              "Force of Will"
+            ],
+            "graveyard": [
+              "Thoughtseize",
+              "Brainstorm",
+              "Moonshadow",
+              "Misty Rainforest",
+              "Dryad Arbor",
+              "Mockingbird"
+            ],
+            "exile": [
+              {
+                "card": "Brainstorm"
+              },
+              {
+                "card": "Brazen Borrower"
+              },
+              {
+                "card": "Daze"
+              },
+              {
+                "card": "Force of Will"
+              },
+              {
+                "card": "Misty Rainforest"
+              },
+              {
+                "card": "Ponder"
+              },
+              {
+                "card": "Stitcher's Supplier"
+              },
+              {
+                "card": "Thoughtseize"
+              }
+            ],
+            "library": 36
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Undercity Sewers",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Underground Sea",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Swamp",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Moonshadow",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "counters": [
+              {
+                "kind": "-1/-1",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "card": "Dark Matter Manipulator",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Orc Army Token",
+            "owner": 0,
+            "controller": 0,
+            "token": true,
+            "tapped": true,
+            "counters": [
+              {
+                "kind": "+1/+1",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Moonshadow",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "counters": [
+              {
+                "kind": "-1/-1",
+                "count": 2
+              }
+            ]
+          },
+          {
+            "card": "Dark Matter Manipulator",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Undercity Sewers",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Wasteland",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Stitcher's Supplier",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Hogaak, Arisen Necropolis",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "counters": [
+              {
+                "kind": "stun",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "card": "Moonshadow",
+            "owner": 0,
+            "controller": 0,
+            "counters": [
+              {
+                "kind": "-1/-1",
+                "count": 5
+              }
+            ]
+          },
+          {
+            "card": "Mockingbird",
+            "owner": 0,
+            "controller": 0,
+            "excepts": [
+              {
+                "card": "Mockingbird",
+                "except": 0
+              }
+            ],
+            "copyOf": "Moonshadow",
+            "counters": [
+              {
+                "kind": "-1/-1",
+                "count": 6
+              }
+            ]
+          },
+          {
+            "card": "Hogaak, Arisen Necropolis",
+            "owner": 0,
+            "controller": 0
+          }
+        ]
+      }
+    }
+  ]
+}

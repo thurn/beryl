@@ -13,7 +13,7 @@
 
 // The game state and everything that writes it are the kernel's.
 pub use vellum_kernel::copiable::additions;
-pub use vellum_kernel::format::Format;
+pub use vellum_kernel::format::{Format, ZoneRule};
 pub use vellum_kernel::repeats::{SAME_STATE_LIMIT, SameState};
 pub use vellum_kernel::{
     bitboard, chance, chosen, decision, definition, filter, fixed, ids, observation, query,

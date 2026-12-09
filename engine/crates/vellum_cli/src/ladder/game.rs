@@ -23,8 +23,8 @@ use crate::game::mirror;
 use crate::match_log::files::{self, Log};
 use crate::match_log::game::{self as arena, Entrant, Game, GameDecision, Line, Resume};
 use crate::match_log::{GameRecord, Verdict as GameVerdict};
-use crate::positions::start;
 use crate::tournament::game_seed;
+use vellum_session::checkpoint::start;
 
 /// The exit code of a finished game, whose record is in `results/`.
 pub const FINISHED: u8 = 0;
@@ -234,7 +234,7 @@ pub(super) fn play_one(
     let seed = game_seed(m.seed, 0, g / 2);
     let start = m
         .position(g / 2)
-        .map(|(_, p)| start(t, p, seed))
+        .map(|(_, p)| start(t, &p.board, seed))
         .transpose()?;
     let key = key(g);
     let path = log_path(&m.out, g);

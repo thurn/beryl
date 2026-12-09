@@ -1,0 +1,143 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-jeskai-control",
+    "legacy-badgermole-elves"
+  ],
+  "positions": [
+    {
+      "seed": 12643566,
+      "turn": 5,
+      "kind": "turn",
+      "board": {
+        "turn": 5,
+        "active": 1,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Badgermole Cub",
+              "Boseiju, Who Endures",
+              "Elvish Mystic",
+              "Forest",
+              "Formidable Speaker",
+              "Fyndhorn Elves",
+              "Temur Sabertooth"
+            ],
+            "graveyard": [
+              "Windswept Heath"
+            ],
+            "library": 50
+          },
+          {
+            "life": 17,
+            "hand": [
+              "Force of Negation",
+              "Island",
+              "Plains",
+              "Prismatic Ending",
+              "Tundra",
+              "Wrath of the Skies"
+            ],
+            "graveyard": [
+              "Flooded Strand",
+              "Scalding Tarn"
+            ],
+            "library": 50
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Dryad Arbor",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Misty Rainforest",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          },
+          {
+            "card": "Mountain",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Plateau",
+            "owner": 1,
+            "controller": 1
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12643566,
+      "turn": 5,
+      "kind": "reply",
+      "board": {
+        "turn": 5,
+        "active": 1,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Badgermole Cub",
+              "Boseiju, Who Endures",
+              "Elvish Mystic",
+              "Forest",
+              "Formidable Speaker",
+              "Fyndhorn Elves",
+              "Temur Sabertooth"
+            ],
+            "graveyard": [
+              "Windswept Heath"
+            ],
+            "library": 50
+          },
+          {
+            "life": 17,
+            "hand": [
+              "Force of Negation",
+              "Island",
+              "Plains",
+              "Prismatic Ending",
+              "Tundra",
+              "Wrath of the Skies"
+            ],
+            "graveyard": [
+              "Flooded Strand",
+              "Scalding Tarn"
+            ],
+            "library": 50
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Dryad Arbor",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Misty Rainforest",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          },
+          {
+            "card": "Mountain",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Plateau",
+            "owner": 1,
+            "controller": 1
+          }
+        ]
+      }
+    }
+  ]
+}

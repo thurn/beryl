@@ -1,0 +1,198 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-jeskai-control",
+    "legacy-lands"
+  ],
+  "positions": [
+    {
+      "seed": 12643822,
+      "turn": 5,
+      "kind": "turn",
+      "board": {
+        "turn": 5,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Flame of Anor",
+              "Flow State",
+              "Forth Eorlingas!",
+              "Island",
+              "Mountain",
+              "Tamiyo, Inquisitive Student"
+            ],
+            "graveyard": [],
+            "library": 52
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Karakas",
+              "Malevolent Rumble",
+              "Urza's Saga"
+            ],
+            "graveyard": [
+              "Yavimaya, Cradle of Growth"
+            ],
+            "library": 53,
+            "known": [
+              {
+                "depth": 52,
+                "card": "Glacial Chasm",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Talon Gates of Madara",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Mox Diamond",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Expedition Map",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Tamiyo, Inquisitive Student",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Exploration",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12643822,
+      "turn": 7,
+      "kind": "reply",
+      "board": {
+        "turn": 7,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Flame of Anor",
+              "Flow State",
+              "Forth Eorlingas!",
+              "Mountain"
+            ],
+            "graveyard": [
+              "Tamiyo, Inquisitive Student",
+              "Tamiyo, Inquisitive Student"
+            ],
+            "library": 51
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Thespian's Stage",
+              "Urza's Saga"
+            ],
+            "shown": [
+              "Thespian's Stage"
+            ],
+            "graveyard": [
+              "Malevolent Rumble",
+              "Malevolent Rumble",
+              "Boseiju, Who Endures",
+              "Thespian's Stage",
+              "Yavimaya, Cradle of Growth"
+            ],
+            "library": 48,
+            "known": [
+              {
+                "depth": 47,
+                "card": "Glacial Chasm",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Talon Gates of Madara",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Mox Diamond",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Expedition Map",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Exploration",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Tamiyo, Inquisitive Student",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Karakas",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Eldrazi Spawn Token",
+            "owner": 1,
+            "controller": 1,
+            "token": true,
+            "sick": true
+          },
+          {
+            "card": "The Tabernacle at Pendrell Vale",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

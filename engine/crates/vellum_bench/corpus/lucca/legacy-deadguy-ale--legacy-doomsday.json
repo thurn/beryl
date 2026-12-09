@@ -1,0 +1,161 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-deadguy-ale",
+    "legacy-doomsday"
+  ],
+  "positions": [
+    {
+      "seed": 12642030,
+      "turn": 5,
+      "kind": "turn",
+      "board": {
+        "turn": 5,
+        "active": 1,
+        "players": [
+          {
+            "life": 18,
+            "hand": [
+              "Consider",
+              "Doomsday",
+              "Doomsday",
+              "Personal Tutor",
+              "Polluted Delta",
+              "Thassa's Oracle"
+            ],
+            "shown": [
+              "Consider",
+              "Doomsday",
+              "Personal Tutor",
+              "Polluted Delta",
+              "Thassa's Oracle"
+            ],
+            "graveyard": [
+              "Thoughtseize"
+            ],
+            "library": 51
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Ocelot Pride",
+              "Orcish Bowmasters",
+              "Swords to Plowshares",
+              "Wasteland"
+            ],
+            "shown": [
+              "Ocelot Pride",
+              "Orcish Bowmasters",
+              "Wasteland"
+            ],
+            "graveyard": [
+              "Arid Mesa",
+              "Cabal Therapy",
+              "Orcish Bowmasters"
+            ],
+            "library": 51
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Scrubland",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Marsh Flats",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          },
+          {
+            "card": "Plains",
+            "owner": 1,
+            "controller": 1
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12642030,
+      "turn": 5,
+      "kind": "reply",
+      "board": {
+        "turn": 5,
+        "active": 1,
+        "players": [
+          {
+            "life": 18,
+            "hand": [
+              "Consider",
+              "Doomsday",
+              "Doomsday",
+              "Personal Tutor",
+              "Polluted Delta",
+              "Thassa's Oracle"
+            ],
+            "shown": [
+              "Consider",
+              "Doomsday",
+              "Personal Tutor",
+              "Polluted Delta",
+              "Thassa's Oracle"
+            ],
+            "graveyard": [
+              "Thoughtseize"
+            ],
+            "library": 51
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Ocelot Pride",
+              "Orcish Bowmasters",
+              "Swords to Plowshares",
+              "Wasteland"
+            ],
+            "shown": [
+              "Ocelot Pride",
+              "Orcish Bowmasters",
+              "Wasteland"
+            ],
+            "graveyard": [
+              "Arid Mesa",
+              "Cabal Therapy",
+              "Orcish Bowmasters"
+            ],
+            "library": 51
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Scrubland",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Marsh Flats",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          },
+          {
+            "card": "Plains",
+            "owner": 1,
+            "controller": 1
+          }
+        ]
+      }
+    }
+  ]
+}

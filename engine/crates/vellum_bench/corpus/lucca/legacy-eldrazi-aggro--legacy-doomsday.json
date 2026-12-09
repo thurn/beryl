@@ -1,0 +1,169 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-eldrazi-aggro",
+    "legacy-doomsday"
+  ],
+  "positions": [
+    {
+      "seed": 12641006,
+      "turn": 4,
+      "kind": "turn",
+      "board": {
+        "turn": 4,
+        "active": 1,
+        "players": [
+          {
+            "life": 17,
+            "hand": [
+              "Doomsday",
+              "Force of Will",
+              "Thassa's Oracle"
+            ],
+            "graveyard": [
+              "Ponder",
+              "Polluted Delta",
+              "Thoughtseize",
+              "Lotus Petal"
+            ],
+            "library": 52,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Polluted Delta",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 1,
+                "card": "Ponder",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Glaring Fleshraker",
+              "Glaring Fleshraker",
+              "It That Heralds the End",
+              "Lotus Petal",
+              "Wastescape Battlemage"
+            ],
+            "shown": [
+              "Glaring Fleshraker",
+              "Glaring Fleshraker",
+              "Lotus Petal",
+              "Wastescape Battlemage"
+            ],
+            "graveyard": [
+              "Reality Smasher"
+            ],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Eldrazi Temple",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Wastescape Battlemage",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12641006,
+      "turn": 4,
+      "kind": "reply",
+      "board": {
+        "turn": 4,
+        "active": 1,
+        "players": [
+          {
+            "life": 17,
+            "hand": [
+              "Doomsday",
+              "Force of Will",
+              "Thassa's Oracle"
+            ],
+            "graveyard": [
+              "Ponder",
+              "Polluted Delta",
+              "Thoughtseize",
+              "Lotus Petal"
+            ],
+            "library": 52,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Polluted Delta",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 1,
+                "card": "Ponder",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Glaring Fleshraker",
+              "Glaring Fleshraker",
+              "It That Heralds the End",
+              "Lotus Petal",
+              "Wastescape Battlemage"
+            ],
+            "shown": [
+              "Glaring Fleshraker",
+              "Glaring Fleshraker",
+              "Lotus Petal",
+              "Wastescape Battlemage"
+            ],
+            "graveyard": [
+              "Reality Smasher"
+            ],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Eldrazi Temple",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Wastescape Battlemage",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          }
+        ]
+      }
+    }
+  ]
+}

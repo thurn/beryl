@@ -1,0 +1,127 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-omni-aluren",
+    "legacy-doomsday"
+  ],
+  "positions": [
+    {
+      "seed": 12644846,
+      "turn": 4,
+      "kind": "turn",
+      "board": {
+        "turn": 4,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Aluren",
+              "Bayou",
+              "Brainstorm",
+              "Force of Will",
+              "Stock Up",
+              "Stock Up"
+            ],
+            "graveyard": [],
+            "library": 53,
+            "known": [
+              {
+                "depth": 52,
+                "card": "Acererak the Archlich",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Dark Ritual",
+              "Dark Ritual",
+              "Dark Ritual",
+              "Flow State",
+              "Force of Will",
+              "Thassa's Oracle",
+              "Thoughtseize"
+            ],
+            "graveyard": [],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Cavern of Souls",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Misty Rainforest",
+            "owner": 0,
+            "controller": 0
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12644846,
+      "turn": 4,
+      "kind": "reply",
+      "board": {
+        "turn": 4,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Aluren",
+              "Bayou",
+              "Brainstorm",
+              "Force of Will",
+              "Stock Up",
+              "Stock Up"
+            ],
+            "graveyard": [],
+            "library": 53,
+            "known": [
+              {
+                "depth": 52,
+                "card": "Acererak the Archlich",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Dark Ritual",
+              "Dark Ritual",
+              "Dark Ritual",
+              "Flow State",
+              "Force of Will",
+              "Thassa's Oracle",
+              "Thoughtseize"
+            ],
+            "graveyard": [],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Cavern of Souls",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Misty Rainforest",
+            "owner": 0,
+            "controller": 0
+          }
+        ]
+      }
+    }
+  ]
+}

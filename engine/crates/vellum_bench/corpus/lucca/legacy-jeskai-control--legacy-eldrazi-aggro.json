@@ -1,0 +1,197 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-jeskai-control",
+    "legacy-eldrazi-aggro"
+  ],
+  "positions": [
+    {
+      "seed": 12644078,
+      "turn": 4,
+      "kind": "turn",
+      "board": {
+        "turn": 4,
+        "active": 1,
+        "players": [
+          {
+            "life": 18,
+            "hand": [
+              "City of Traitors",
+              "Eldrazi Obligator",
+              "Eldrazi Obligator",
+              "Glaring Fleshraker"
+            ],
+            "graveyard": [],
+            "exile": [
+              {
+                "card": "It That Heralds the End"
+              }
+            ],
+            "library": 52
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Flame of Anor",
+              "Flooded Strand",
+              "Forth Eorlingas!",
+              "Island",
+              "Tamiyo, Inquisitive Student"
+            ],
+            "graveyard": [
+              "Swords to Plowshares"
+            ],
+            "library": 53,
+            "known": [
+              {
+                "depth": 52,
+                "card": "Ponder",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Ancient Tomb",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Plains",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Eldrazi Temple",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true,
+            "sick": true
+          },
+          {
+            "card": "Glaring Fleshraker",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12644078,
+      "turn": 8,
+      "kind": "reply",
+      "board": {
+        "turn": 8,
+        "active": 1,
+        "players": [
+          {
+            "life": 16,
+            "hand": [
+              "Chalice of the Void",
+              "City of Traitors",
+              "Eldrazi Obligator",
+              "Eldrazi Obligator"
+            ],
+            "graveyard": [],
+            "exile": [
+              {
+                "card": "Glaring Fleshraker"
+              },
+              {
+                "card": "It That Heralds the End"
+              }
+            ],
+            "library": 49
+          },
+          {
+            "life": 6,
+            "hand": [
+              "Flame of Anor",
+              "Island",
+              "Scalding Tarn",
+              "Tamiyo, Inquisitive Student"
+            ],
+            "graveyard": [
+              "Forth Eorlingas!",
+              "Swords to Plowshares",
+              "Flooded Strand",
+              "Swords to Plowshares"
+            ],
+            "library": 49
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Ancient Tomb",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Plains",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Eldrazi Temple",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Glaring Fleshraker",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Eye of Ugin",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Eldrazi Spawn Token",
+            "owner": 0,
+            "controller": 0,
+            "token": true
+          },
+          {
+            "card": "Plateau",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Karakas",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Human Knight Token",
+            "owner": 1,
+            "controller": 1,
+            "token": true
+          },
+          {
+            "card": "Eldrazi Spawn Token",
+            "owner": 0,
+            "controller": 0,
+            "token": true,
+            "sick": true
+          },
+          {
+            "card": "Reality Smasher",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

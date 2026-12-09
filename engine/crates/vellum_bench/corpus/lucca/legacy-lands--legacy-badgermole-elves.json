@@ -1,0 +1,177 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-lands",
+    "legacy-badgermole-elves"
+  ],
+  "positions": [
+    {
+      "seed": 12640494,
+      "turn": 4,
+      "kind": "turn",
+      "board": {
+        "turn": 4,
+        "active": 1,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Allosaurus Shepherd",
+              "Badgermole Cub",
+              "Elvish Mystic",
+              "Formidable Speaker"
+            ],
+            "graveyard": [],
+            "library": 53,
+            "known": [
+              {
+                "depth": 52,
+                "card": "Fyndhorn Elves",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Crop Rotation",
+              "Elvish Reclaimer",
+              "Forest",
+              "Icetill Explorer",
+              "Mox Diamond",
+              "Thespian's Stage"
+            ],
+            "graveyard": [],
+            "library": 54,
+            "known": [
+              {
+                "depth": 53,
+                "card": "Ancient Tomb",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Dryad Arbor",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Dark Depths",
+            "owner": 1,
+            "controller": 1,
+            "counters": [
+              {
+                "kind": "ice",
+                "count": 10
+              }
+            ]
+          },
+          {
+            "card": "Fyndhorn Elves",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          },
+          {
+            "card": "Misty Rainforest",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12640494,
+      "turn": 4,
+      "kind": "reply",
+      "board": {
+        "turn": 4,
+        "active": 1,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Allosaurus Shepherd",
+              "Badgermole Cub",
+              "Elvish Mystic",
+              "Formidable Speaker"
+            ],
+            "graveyard": [],
+            "library": 53,
+            "known": [
+              {
+                "depth": 52,
+                "card": "Fyndhorn Elves",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Crop Rotation",
+              "Elvish Reclaimer",
+              "Forest",
+              "Icetill Explorer",
+              "Mox Diamond",
+              "Thespian's Stage"
+            ],
+            "graveyard": [],
+            "library": 54,
+            "known": [
+              {
+                "depth": 53,
+                "card": "Ancient Tomb",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Dryad Arbor",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Dark Depths",
+            "owner": 1,
+            "controller": 1,
+            "counters": [
+              {
+                "kind": "ice",
+                "count": 10
+              }
+            ]
+          },
+          {
+            "card": "Fyndhorn Elves",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          },
+          {
+            "card": "Misty Rainforest",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

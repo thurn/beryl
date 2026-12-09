@@ -1,0 +1,179 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-omni-aluren",
+    "legacy-jeskai-control"
+  ],
+  "positions": [
+    {
+      "seed": 12646126,
+      "turn": 4,
+      "kind": "turn",
+      "board": {
+        "turn": 4,
+        "active": 1,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Force of Will",
+              "Magus of the Moon",
+              "Mountain",
+              "Tamiyo, Inquisitive Student"
+            ],
+            "graveyard": [
+              "Prismatic Vista"
+            ],
+            "library": 52
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Acererak the Archlich",
+              "Aluren",
+              "Ancient Tomb",
+              "Atraxa, Grand Unifier",
+              "Stock Up",
+              "Stock Up"
+            ],
+            "graveyard": [
+              "Ponder"
+            ],
+            "library": 51,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Tropical Island",
+                "by": [
+                  1
+                ]
+              },
+              {
+                "depth": 1,
+                "card": "Island",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Lotus Petal",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Tropical Island",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Flooded Strand",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          },
+          {
+            "card": "Tamiyo, Inquisitive Student",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12646126,
+      "turn": 4,
+      "kind": "reply",
+      "board": {
+        "turn": 4,
+        "active": 1,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Force of Will",
+              "Magus of the Moon",
+              "Mountain",
+              "Tamiyo, Inquisitive Student"
+            ],
+            "graveyard": [
+              "Prismatic Vista"
+            ],
+            "library": 52
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Acererak the Archlich",
+              "Aluren",
+              "Ancient Tomb",
+              "Atraxa, Grand Unifier",
+              "Stock Up",
+              "Stock Up"
+            ],
+            "graveyard": [
+              "Ponder"
+            ],
+            "library": 51,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Tropical Island",
+                "by": [
+                  1
+                ]
+              },
+              {
+                "depth": 1,
+                "card": "Island",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Lotus Petal",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Tropical Island",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0,
+            "tapped": true
+          },
+          {
+            "card": "Flooded Strand",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          },
+          {
+            "card": "Tamiyo, Inquisitive Student",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

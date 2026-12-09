@@ -1,0 +1,201 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-jeskai-control",
+    "legacy-deadguy-ale"
+  ],
+  "positions": [
+    {
+      "seed": 12644334,
+      "turn": 5,
+      "kind": "turn",
+      "board": {
+        "turn": 5,
+        "active": 0,
+        "players": [
+          {
+            "life": 17,
+            "hand": [
+              "Flame of Anor",
+              "Force of Will",
+              "Force of Will",
+              "Prismatic Ending",
+              "Tamiyo, Inquisitive Student",
+              "Tundra"
+            ],
+            "graveyard": [
+              "Scalding Tarn",
+              "Prismatic Vista"
+            ],
+            "library": 50
+          },
+          {
+            "life": 22,
+            "hand": [
+              "Cabal Therapy",
+              "Orcish Bowmasters",
+              "Staff of the Storyteller",
+              "Thoughtseize"
+            ],
+            "graveyard": [],
+            "library": 52,
+            "known": [
+              {
+                "depth": 51,
+                "card": "Thoughtseize",
+                "by": [
+                  1
+                ]
+              }
+            ],
+            "counters": [
+              {
+                "kind": "energy",
+                "count": 2
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Scrubland",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Guide of Souls",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Ocelot Pride",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Marsh Flats",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Mountain",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Cat Token",
+            "owner": 1,
+            "controller": 1,
+            "token": true,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12644334,
+      "turn": 5,
+      "kind": "reply",
+      "board": {
+        "turn": 5,
+        "active": 0,
+        "players": [
+          {
+            "life": 17,
+            "hand": [
+              "Flame of Anor",
+              "Force of Will",
+              "Force of Will",
+              "Prismatic Ending",
+              "Tamiyo, Inquisitive Student",
+              "Tundra"
+            ],
+            "graveyard": [
+              "Scalding Tarn",
+              "Prismatic Vista"
+            ],
+            "library": 50
+          },
+          {
+            "life": 22,
+            "hand": [
+              "Cabal Therapy",
+              "Orcish Bowmasters",
+              "Staff of the Storyteller",
+              "Thoughtseize"
+            ],
+            "graveyard": [],
+            "library": 52,
+            "known": [
+              {
+                "depth": 51,
+                "card": "Thoughtseize",
+                "by": [
+                  1
+                ]
+              }
+            ],
+            "counters": [
+              {
+                "kind": "energy",
+                "count": 2
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Scrubland",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Guide of Souls",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Ocelot Pride",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Marsh Flats",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Mountain",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Cat Token",
+            "owner": 1,
+            "controller": 1,
+            "token": true,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

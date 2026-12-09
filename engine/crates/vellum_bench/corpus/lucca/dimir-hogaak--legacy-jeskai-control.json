@@ -1,0 +1,167 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "dimir-hogaak",
+    "legacy-jeskai-control"
+  ],
+  "positions": [
+    {
+      "seed": 12647918,
+      "turn": 5,
+      "kind": "turn",
+      "board": {
+        "turn": 5,
+        "active": 0,
+        "players": [
+          {
+            "life": 18,
+            "hand": [
+              "Brazen Borrower",
+              "Force of Will",
+              "Kaito, Bane of Nightmares",
+              "Misty Rainforest",
+              "Stitcher's Supplier"
+            ],
+            "graveyard": [
+              "Misty Rainforest",
+              "Moonshadow",
+              "Verdant Catacombs"
+            ],
+            "library": 50
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Flame of Anor",
+              "Force of Negation",
+              "Thundertrap Trainer",
+              "Thundertrap Trainer",
+              "Wrath of the Skies"
+            ],
+            "graveyard": [
+              "Force of Will",
+              "Brainstorm"
+            ],
+            "exile": [
+              {
+                "card": "Force of Negation"
+              }
+            ],
+            "library": 50,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Ponder",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Flooded Strand",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Dryad Arbor",
+            "owner": 0,
+            "controller": 0
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12647918,
+      "turn": 5,
+      "kind": "reply",
+      "board": {
+        "turn": 5,
+        "active": 0,
+        "players": [
+          {
+            "life": 18,
+            "hand": [
+              "Brazen Borrower",
+              "Force of Will",
+              "Kaito, Bane of Nightmares",
+              "Misty Rainforest",
+              "Stitcher's Supplier"
+            ],
+            "graveyard": [
+              "Misty Rainforest",
+              "Moonshadow",
+              "Verdant Catacombs"
+            ],
+            "library": 50
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Flame of Anor",
+              "Force of Negation",
+              "Thundertrap Trainer",
+              "Thundertrap Trainer",
+              "Wrath of the Skies"
+            ],
+            "graveyard": [
+              "Force of Will",
+              "Brainstorm"
+            ],
+            "exile": [
+              {
+                "card": "Force of Negation"
+              }
+            ],
+            "library": 50,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Ponder",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Island",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Underground Sea",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Flooded Strand",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Dryad Arbor",
+            "owner": 0,
+            "controller": 0
+          }
+        ]
+      }
+    }
+  ]
+}

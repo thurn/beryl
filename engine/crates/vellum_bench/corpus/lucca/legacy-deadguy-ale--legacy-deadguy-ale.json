@@ -1,0 +1,143 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-deadguy-ale",
+    "legacy-deadguy-ale"
+  ],
+  "positions": [
+    {
+      "seed": 12643054,
+      "turn": 4,
+      "kind": "turn",
+      "board": {
+        "turn": 4,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Ajani, Nacatl Pariah",
+              "Guide of Souls",
+              "Ocelot Pride",
+              "Swamp",
+              "Thoughtseize",
+              "Wasteland"
+            ],
+            "graveyard": [
+              "Karakas"
+            ],
+            "library": 52
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Marsh Flats",
+              "Ocelot Pride",
+              "Orcish Bowmasters",
+              "Plains"
+            ],
+            "graveyard": [
+              "Wasteland"
+            ],
+            "library": 53,
+            "known": [
+              {
+                "depth": 52,
+                "card": "Marsh Flats",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Shadowy Backstreet",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Guide of Souls",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Guide of Souls",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12643054,
+      "turn": 4,
+      "kind": "reply",
+      "board": {
+        "turn": 4,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Ajani, Nacatl Pariah",
+              "Guide of Souls",
+              "Ocelot Pride",
+              "Swamp",
+              "Thoughtseize",
+              "Wasteland"
+            ],
+            "graveyard": [
+              "Karakas"
+            ],
+            "library": 52
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Marsh Flats",
+              "Ocelot Pride",
+              "Orcish Bowmasters",
+              "Plains"
+            ],
+            "graveyard": [
+              "Wasteland"
+            ],
+            "library": 53,
+            "known": [
+              {
+                "depth": 52,
+                "card": "Marsh Flats",
+                "by": [
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Shadowy Backstreet",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Guide of Souls",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Guide of Souls",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

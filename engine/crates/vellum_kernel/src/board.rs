@@ -52,8 +52,8 @@ impl<L: Layout> State<L> {
     /// What of the game, beyond what a turn-start checkpoint records of its board, rebuilding
     /// from that board before this turn began would lose, in words, if anything: an effect
     /// lasting past the turn's beginning, a delayed trigger waiting, a permission to cast, a
-    /// phased-out permanent or the cards of a merged permanent. Call
-    /// it as a turn begins, once the active player's permanents have untapped. The abilities
+    /// phased-out permanent, the cards of a merged permanent, a sideboard card brought into the
+    /// game or a revealed companion. Call it as a turn begins, once the active player's permanents have untapped. The abilities
     /// the turn's beginning triggered are no loss: beginning the turn again triggers them
     /// again. Nothing else on [`State`] outlasts a turn: the stack is empty between turns,
     /// combat and per-turn counts end with the turn, and summoning sickness is on the board.
@@ -101,11 +101,14 @@ impl<L: Layout> State<L> {
             let name = t.def(self.object(slot).card).name;
             return Some(format!("{name} merged with other cards"));
         }
-        if Seat::BOTH
-            .into_iter()
-            .any(|player| t.sideboard::<L::Card>(player).len() > 0)
-        {
-            return Some("a sideboard outside the game".to_owned());
+        // A game rebuilt from the board is dealt again with every sideboard card outside the
+        // game (see CR 400.11a), so the board loses only the sideboard cards that have entered
+        // this game and a companion revealed before it began.
+        if !self.sideboard_taken.is_empty() {
+            return Some("a sideboard card brought into the game".to_owned());
+        }
+        if self.sideboard_taken.has_companion() {
+            return Some("a revealed companion".to_owned());
         }
         self.stores_lingering(t)
     }

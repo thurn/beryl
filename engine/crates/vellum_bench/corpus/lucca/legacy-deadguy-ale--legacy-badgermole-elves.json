@@ -1,0 +1,161 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-deadguy-ale",
+    "legacy-badgermole-elves"
+  ],
+  "positions": [
+    {
+      "seed": 12642287,
+      "turn": 4,
+      "kind": "turn",
+      "board": {
+        "turn": 4,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Ajani, Nacatl Pariah",
+              "Arid Mesa",
+              "Ocelot Pride",
+              "Orcish Bowmasters",
+              "Wasteland"
+            ],
+            "graveyard": [],
+            "library": 53,
+            "known": [
+              {
+                "depth": 52,
+                "card": "Orcish Bowmasters",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Allosaurus Shepherd",
+              "Badgermole Cub",
+              "Gaea's Cradle",
+              "Wooded Foothills",
+              "Wooded Foothills"
+            ],
+            "graveyard": [
+              "Misty Rainforest"
+            ],
+            "library": 51
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Scrubland",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Guide of Souls",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Dryad Arbor",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Verdant Catacombs",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Llanowar Elves",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12642287,
+      "turn": 4,
+      "kind": "reply",
+      "board": {
+        "turn": 4,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Ajani, Nacatl Pariah",
+              "Arid Mesa",
+              "Ocelot Pride",
+              "Orcish Bowmasters",
+              "Wasteland"
+            ],
+            "graveyard": [],
+            "library": 53,
+            "known": [
+              {
+                "depth": 52,
+                "card": "Orcish Bowmasters",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 19,
+            "hand": [
+              "Allosaurus Shepherd",
+              "Badgermole Cub",
+              "Gaea's Cradle",
+              "Wooded Foothills",
+              "Wooded Foothills"
+            ],
+            "graveyard": [
+              "Misty Rainforest"
+            ],
+            "library": 51
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Scrubland",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Guide of Souls",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Dryad Arbor",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Verdant Catacombs",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Llanowar Elves",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

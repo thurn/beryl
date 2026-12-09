@@ -1,0 +1,186 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-doomsday",
+    "legacy-doomsday"
+  ],
+  "positions": [
+    {
+      "seed": 12639470,
+      "turn": 5,
+      "kind": "turn",
+      "board": {
+        "turn": 5,
+        "active": 0,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Doomsday",
+              "Flow State",
+              "Island"
+            ],
+            "graveyard": [
+              "Force of Will",
+              "Brainstorm",
+              "Lotus Petal"
+            ],
+            "exile": [
+              {
+                "card": "Brainstorm"
+              }
+            ],
+            "library": 53,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Thoughtseize",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 1,
+                "card": "Brainstorm",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 51,
+                "card": "Polluted Delta",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 52,
+                "card": "Underground Sea",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 18,
+            "hand": [
+              "Force of Will",
+              "Undercity Sewers"
+            ],
+            "shown": [
+              "Undercity Sewers"
+            ],
+            "graveyard": [
+              "Edge of Autumn",
+              "Underground Sea",
+              "Daze",
+              "Scalding Tarn",
+              "Flow State",
+              "Scalding Tarn"
+            ],
+            "library": 51
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Thassa's Oracle",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12639470,
+      "turn": 7,
+      "kind": "reply",
+      "board": {
+        "turn": 7,
+        "active": 0,
+        "players": [
+          {
+            "life": 18,
+            "hand": [
+              "Doomsday",
+              "Flow State",
+              "Thoughtseize"
+            ],
+            "graveyard": [
+              "Force of Will",
+              "Brainstorm",
+              "Lotus Petal"
+            ],
+            "exile": [
+              {
+                "card": "Brainstorm"
+              }
+            ],
+            "library": 52,
+            "known": [
+              {
+                "depth": 0,
+                "card": "Brainstorm",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 50,
+                "card": "Polluted Delta",
+                "by": [
+                  0
+                ]
+              },
+              {
+                "depth": 51,
+                "card": "Underground Sea",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 18,
+            "hand": [
+              "Daze",
+              "Force of Will"
+            ],
+            "graveyard": [
+              "Personal Tutor",
+              "Edge of Autumn",
+              "Underground Sea",
+              "Daze",
+              "Scalding Tarn",
+              "Flow State",
+              "Scalding Tarn"
+            ],
+            "library": 49
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Thassa's Oracle",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Undercity Sewers",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

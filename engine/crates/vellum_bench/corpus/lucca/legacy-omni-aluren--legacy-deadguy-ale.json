@@ -1,0 +1,135 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-omni-aluren",
+    "legacy-deadguy-ale"
+  ],
+  "positions": [
+    {
+      "seed": 12645870,
+      "turn": 4,
+      "kind": "turn",
+      "board": {
+        "turn": 4,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Ancient Tomb",
+              "Atraxa, Grand Unifier",
+              "Atraxa, Grand Unifier",
+              "Misty Rainforest",
+              "Misty Rainforest",
+              "Ponder",
+              "Stock Up"
+            ],
+            "graveyard": [],
+            "library": 52
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Ajani, Nacatl Pariah",
+              "Ajani, Nacatl Pariah",
+              "Karakas",
+              "Staff of the Storyteller",
+              "Wasteland"
+            ],
+            "shown": [
+              "Ajani, Nacatl Pariah",
+              "Ajani, Nacatl Pariah",
+              "Staff of the Storyteller",
+              "Wasteland"
+            ],
+            "graveyard": [
+              "Cabal Therapy"
+            ],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Scrubland",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "City of Traitors",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Marsh Flats",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12645870,
+      "turn": 4,
+      "kind": "reply",
+      "board": {
+        "turn": 4,
+        "active": 0,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Ancient Tomb",
+              "Atraxa, Grand Unifier",
+              "Atraxa, Grand Unifier",
+              "Misty Rainforest",
+              "Misty Rainforest",
+              "Ponder",
+              "Stock Up"
+            ],
+            "graveyard": [],
+            "library": 52
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Ajani, Nacatl Pariah",
+              "Ajani, Nacatl Pariah",
+              "Karakas",
+              "Staff of the Storyteller",
+              "Wasteland"
+            ],
+            "shown": [
+              "Ajani, Nacatl Pariah",
+              "Ajani, Nacatl Pariah",
+              "Staff of the Storyteller",
+              "Wasteland"
+            ],
+            "graveyard": [
+              "Cabal Therapy"
+            ],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Scrubland",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "City of Traitors",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Marsh Flats",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

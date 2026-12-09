@@ -1,0 +1,167 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-eldrazi-aggro",
+    "legacy-lands"
+  ],
+  "positions": [
+    {
+      "seed": 12641518,
+      "turn": 5,
+      "kind": "turn",
+      "board": {
+        "turn": 5,
+        "active": 1,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Disruptor Flute",
+              "Icetill Explorer",
+              "Thespian's Stage",
+              "Thespian's Stage"
+            ],
+            "graveyard": [
+              "Mox Diamond"
+            ],
+            "library": 53,
+            "known": [
+              {
+                "depth": 52,
+                "card": "Urza's Saga",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Eldrazi Linebreaker",
+              "Reality Smasher",
+              "Reality Smasher",
+              "Thought-Knot Seer"
+            ],
+            "graveyard": [
+              "Chalice of the Void"
+            ],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Eye of Ugin",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Chalice of the Void",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Wasteland",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Expedition Map",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Cavern of Souls",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Wasteland",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12641518,
+      "turn": 5,
+      "kind": "reply",
+      "board": {
+        "turn": 5,
+        "active": 1,
+        "players": [
+          {
+            "life": 20,
+            "hand": [
+              "Disruptor Flute",
+              "Icetill Explorer",
+              "Thespian's Stage",
+              "Thespian's Stage"
+            ],
+            "graveyard": [
+              "Mox Diamond"
+            ],
+            "library": 53,
+            "known": [
+              {
+                "depth": 52,
+                "card": "Urza's Saga",
+                "by": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Eldrazi Linebreaker",
+              "Reality Smasher",
+              "Reality Smasher",
+              "Thought-Knot Seer"
+            ],
+            "graveyard": [
+              "Chalice of the Void"
+            ],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Eye of Ugin",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Chalice of the Void",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Wasteland",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Expedition Map",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Cavern of Souls",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Wasteland",
+            "owner": 0,
+            "controller": 0,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

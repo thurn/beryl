@@ -34,7 +34,7 @@ use vellum_engine::{
     view,
 };
 use vellum_search::{Agent, AgentDecision, DEEP_SEARCHER, LongSearch, Settings};
-use vellum_session::checkpoint::Checkpoint;
+use vellum_session::checkpoint::{Checkpoint, clean, start};
 
 use crate::Catalog;
 use crate::game::{mirror, parse_work, seat_seeds};
@@ -182,22 +182,6 @@ pub fn default_dir() -> PathBuf {
     cache().join("ladder").join("positions")
 }
 
-/// Whether a game can start from a cut: nothing lasts past the turn's beginning off the board,
-/// which a checkpoint does not record ([`Checkpoint::lingering`]).
-pub fn clean(board: &Checkpoint) -> bool {
-    board.lingering.is_none()
-}
-
-/// The state a game of `seed` starts from at `position`, before its turn begins.
-pub fn start(t: &GameTable, position: &Position, seed: u64) -> Result<State, String> {
-    let mut s = State::new(t, seed, Profile::SMART).map_err(|e| e.to_string())?;
-    position
-        .board
-        .arrange(t, &mut s, seed)
-        .map_err(|e| format!("a position of turn {}: {e}", position.turn))?;
-    Ok(s)
-}
-
 /// Builds a set, calling `progress` with the games cut so far as each finishes.
 pub fn build(
     catalog: &'static Catalog,
@@ -315,7 +299,7 @@ fn estimates(
     seed: u64,
     settings: Settings,
 ) -> Result<Option<[f64; 2]>, String> {
-    let mut s = start(t, position, seed)?;
+    let mut s = start(t, &position.board, seed)?;
     let mut x = Scratch::new();
     let mut searches =
         seat_seeds(seed).map(|s| LongSearch::<vellum_engine::Small>::new(t, settings, s));
@@ -402,7 +386,7 @@ pub fn sample(catalog: &'static Catalog, dir: &Path, count: usize) -> Result<Str
              (player 1)",
             p.seed, p.turn, p.board.active, p.estimates[0], p.estimates[1]
         );
-        let mut s = start(&t, p, p.seed)?;
+        let mut s = start(&t, &p.board, p.seed)?;
         let mut x = Scratch::recording();
         let Step::Decide(d) = next(&mut s, &t, &mut x, &mut Replay) else {
             out.push_str("(the game ends before a decision)\n\n");

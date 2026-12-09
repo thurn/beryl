@@ -1,0 +1,222 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-deadguy-ale",
+    "legacy-eldrazi-aggro"
+  ],
+  "positions": [
+    {
+      "seed": 12642798,
+      "turn": 4,
+      "kind": "turn",
+      "board": {
+        "turn": 4,
+        "active": 0,
+        "players": [
+          {
+            "life": 18,
+            "hand": [
+              "Ajani, Nacatl Pariah",
+              "Cabal Therapy",
+              "Scrubland",
+              "Thoughtseize"
+            ],
+            "shown": [
+              "Ajani, Nacatl Pariah",
+              "Cabal Therapy",
+              "Scrubland",
+              "Thoughtseize"
+            ],
+            "graveyard": [
+              "Solitude",
+              "Thoughtseize"
+            ],
+            "exile": [
+              {
+                "card": "Guide of Souls"
+              },
+              {
+                "card": "Orcish Bowmasters"
+              }
+            ],
+            "library": 51
+          },
+          {
+            "life": 22,
+            "hand": [
+              "Reality Smasher",
+              "Thought-Knot Seer",
+              "Wasteland",
+              "Wasteland"
+            ],
+            "shown": [
+              "Reality Smasher",
+              "Thought-Knot Seer",
+              "Wasteland"
+            ],
+            "graveyard": [
+              "Reality Smasher"
+            ],
+            "exile": [
+              {
+                "card": "Thought-Knot Seer"
+              }
+            ],
+            "library": 52
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Ancient Tomb",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Swamp",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Eldrazi Temple",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true,
+            "sick": true
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12642798,
+      "turn": 12,
+      "kind": "reply",
+      "board": {
+        "turn": 12,
+        "active": 0,
+        "players": [
+          {
+            "life": 5,
+            "hand": [
+              "Orcish Bowmasters"
+            ],
+            "graveyard": [
+              "Scrubland",
+              "Thoughtseize",
+              "Marsh Flats",
+              "Guide of Souls",
+              "Solitude",
+              "Thoughtseize"
+            ],
+            "exile": [
+              {
+                "card": "Cabal Therapy"
+              },
+              {
+                "card": "Guide of Souls"
+              },
+              {
+                "card": "Orcish Bowmasters"
+              },
+              {
+                "card": "Staff of the Storyteller"
+              }
+            ],
+            "library": 45
+          },
+          {
+            "life": 16,
+            "hand": [],
+            "graveyard": [
+              "Wasteland",
+              "Thought-Knot Seer",
+              "Reality Smasher",
+              "Reality Smasher"
+            ],
+            "exile": [
+              {
+                "card": "Thought-Knot Seer"
+              }
+            ],
+            "library": 48
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Ancient Tomb",
+            "owner": 1,
+            "controller": 1
+          },
+          {
+            "card": "Swamp",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Eldrazi Temple",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Scrubland",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Cavern of Souls",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Ajani, Nacatl Pariah",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Cat Warrior Token",
+            "owner": 0,
+            "controller": 0,
+            "token": true
+          },
+          {
+            "card": "Snow-Covered Mountain",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Plains",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Reality Smasher",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Spirit Token",
+            "owner": 0,
+            "controller": 0,
+            "token": true
+          },
+          {
+            "card": "Wasteland",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Wastescape Battlemage",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          }
+        ]
+      }
+    }
+  ]
+}

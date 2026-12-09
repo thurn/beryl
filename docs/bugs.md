@@ -6,6 +6,34 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A trigger whose source had phased out crashed the game as it resolved.**
+  When Talon Gates of Madara phased out a Spirit token whose trigger was on the
+  stack above an identical trigger, `same_trigger_again` compared the two
+  sources' `State::signature`. `signature` read the derived characteristics of
+  any object whose zone is the battlefield, but a phased-out permanent keeps
+  that zone and has no derived characteristics, so `State::derived` panicked.
+  `signature` now reads them only for an object that `Object::on_battlefield`
+  says is phased in. The game was legacy-deadguy-ale against legacy-lands, found
+  by 100 seeded rollout games of each Lucca deck pairing. No type stops the
+  class: the zone and the battlefield index are separate fields. The guard is
+  that games of the pairing now run, and `corpus_never_changes` in
+  `vellum_bench` reaches positions of that pairing.
+
+- **A shared-deck game rebuilt from a turn's beginning put cards in the wrong
+  zones.** `Checkpoint::arrange` in `vellum_session/src/checkpoint.rs` rebuilt
+  each side's graveyard and library on its own. In the shared-deck format both
+  sides list the one shared graveyard and library, so the graveyard's cards were
+  taken out of the library twice. The first library was also ordered before the
+  second player's exile had been placed, and the cards put into the second
+  player's hand, battlefield or exile went to the first player's, because a
+  shared-library card that nobody has claimed belongs to the first seat. A
+  Dandân save could not be rebuilt from any board after the first card reached
+  the graveyard, and a rebuilt board gave the first player both hands. `arrange`
+  now places the shared graveyard and orders the shared library once, after both
+  sides' exiles, and claims each card a player takes out (`State::claim`). The
+  guard is `every_shared_deck_board_rebuilds_as_it_was` in `vellum_session`,
+  which rebuilds every board of a Dandân game and compares it with the record.
+
 - **A card with no mana cost could be cast for {0}.** `option_sets` in
   `vellum_rules/src/casting/costs.rs` offered the plain cast of every face, so a
   face with `has_mana_cost: false` (Ancestral Vision, Living End, a suspend

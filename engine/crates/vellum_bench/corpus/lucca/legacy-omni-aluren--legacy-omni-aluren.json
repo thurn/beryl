@@ -1,0 +1,143 @@
+{
+  "fixture": "lucca-champion-decisions/v1",
+  "decks": [
+    "legacy-omni-aluren",
+    "legacy-omni-aluren"
+  ],
+  "positions": [
+    {
+      "seed": 12646382,
+      "turn": 5,
+      "kind": "turn",
+      "board": {
+        "turn": 5,
+        "active": 0,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Acererak the Archlich",
+              "Force of Will",
+              "Misty Rainforest",
+              "Omniscience",
+              "Polluted Delta"
+            ],
+            "graveyard": [
+              "Brainstorm",
+              "Polluted Delta",
+              "Ponder"
+            ],
+            "library": 50
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Acererak the Archlich",
+              "Atraxa, Grand Unifier",
+              "Hedge Maze",
+              "Omniscience",
+              "Show and Tell",
+              "Stock Up"
+            ],
+            "graveyard": [
+              "Veil of Summer",
+              "Ponder"
+            ],
+            "library": 50
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Tropical Island",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Polluted Delta",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Hedge Maze",
+            "owner": 0,
+            "controller": 0
+          }
+        ]
+      }
+    },
+    {
+      "seed": 12646382,
+      "turn": 5,
+      "kind": "reply",
+      "board": {
+        "turn": 5,
+        "active": 0,
+        "players": [
+          {
+            "life": 19,
+            "hand": [
+              "Acererak the Archlich",
+              "Force of Will",
+              "Misty Rainforest",
+              "Omniscience",
+              "Polluted Delta"
+            ],
+            "graveyard": [
+              "Brainstorm",
+              "Polluted Delta",
+              "Ponder"
+            ],
+            "library": 50
+          },
+          {
+            "life": 20,
+            "hand": [
+              "Acererak the Archlich",
+              "Atraxa, Grand Unifier",
+              "Hedge Maze",
+              "Omniscience",
+              "Show and Tell",
+              "Stock Up"
+            ],
+            "graveyard": [
+              "Veil of Summer",
+              "Ponder"
+            ],
+            "library": 50
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Island",
+            "owner": 0,
+            "controller": 0
+          },
+          {
+            "card": "Tropical Island",
+            "owner": 1,
+            "controller": 1,
+            "tapped": true
+          },
+          {
+            "card": "Polluted Delta",
+            "owner": 1,
+            "controller": 1,
+            "sick": true
+          },
+          {
+            "card": "Hedge Maze",
+            "owner": 0,
+            "controller": 0
+          }
+        ]
+      }
+    }
+  ]
+}
