@@ -92,7 +92,9 @@ def run() -> None:
     print(report(names, sizes, host.executable.stat().st_size, result))
 
 
-def report(names: list[str], sizes: list[int], host_bytes: int, result: RunResult) -> str:
+def report(
+    names: list[str], sizes: list[int], host_bytes: int, result: RunResult
+) -> str:
     sha = subprocess.run(
         ["git", "rev-parse", "HEAD"],
         cwd=repo_paths.REPO,
