@@ -207,6 +207,31 @@ pub const REFLEXIVE: &[Scenario] = &[
         ]),
 ];
 
+const CRYOMANCER: &str = names::SEASONED_CRYOMANCER;
+
+/// A reflexive trigger that carries a count (`Effect::Reflexive`'s `carrying`, CR 603.12):
+/// Seasoned Cryomancer discards a land and a nonland card, so "up to that many target
+/// creatures" is up to one, and the creature chosen is tapped with a stun counter.
+pub const REFLEXIVE_COUNT: &[Scenario] = &[Scenario::new(
+    "A reflexive trigger carrying one nonland discard taps and stuns up to one creature",
+)
+.hand(P0, &[CRYOMANCER, names::PLAINS])
+.battlefield(P0, &[names::ISLAND, names::ISLAND, names::ISLAND])
+.battlefield(P1, &[props::VANILLA.card])
+.library(P0, &[names::ISLAND, props::ARTIFACT.card, names::ISLAND])
+.actions(&[
+    ME.casts(CRYOMANCER),
+    Resolve,
+    Resolve,
+    ME.picks(names::ISLAND),
+    ME.picks(props::ARTIFACT.card),
+    ME.target_count(1),
+    ME.targets(props::VANILLA.card),
+    Resolve,
+    THEM.tapped(props::VANILLA.card, 1),
+    THEM.counters(props::VANILLA.card, CounterKind::Stun, 1),
+])];
+
 const SIDISI: &str = names::SIDISI_BROOD_TYRANT;
 const ZOMBIE: &str = "Zombie Token";
 

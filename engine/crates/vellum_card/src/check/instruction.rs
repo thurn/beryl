@@ -303,7 +303,11 @@ impl Scope<'_> {
                 }
             }
             // A reflexive ability is one of the face's own, written with `Trigger::REFLEXIVE`.
-            Effect::Reflexive { condition, ability } => {
+            Effect::Reflexive {
+                condition,
+                ability,
+                carrying,
+            } => {
                 let abilities = self.face.abilities;
                 let reflexive = ability.index() < abilities.len()
                     && matches!(
@@ -312,8 +316,12 @@ impl Scope<'_> {
                     );
                 if !reflexive {
                     Err(Malformed::Delayed)
-                } else if let Some(condition) = condition {
-                    self.condition(condition)
+                } else if let Some(condition) = condition
+                    && let Err(malformed) = self.condition(condition)
+                {
+                    Err(malformed)
+                } else if let Some(carrying) = carrying {
+                    self.amount(&carrying)
                 } else {
                     Ok(())
                 }

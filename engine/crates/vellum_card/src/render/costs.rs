@@ -134,6 +134,15 @@ impl Ctx {
             {
                 "exile this card from your hand".to_owned()
             }
+            // And one that works only in a graveyard: "Exile this card from your graveyard:
+            // Draw two cards."
+            CostPart::This(CostAction::Exile)
+                if self
+                    .ability
+                    .is_some_and(|a| a.zones() == crate::ZoneSet::GRAVEYARD) =>
+            {
+                "exile this card from your graveyard".to_owned()
+            }
             CostPart::This(CostAction::Exile) => format!("exile {}", self.this),
             CostPart::This(CostAction::Reveal) => "reveal this card".to_owned(),
             CostPart::This(CostAction::RemoveCounter(kind)) => {

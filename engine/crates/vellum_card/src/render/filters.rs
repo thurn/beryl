@@ -543,6 +543,7 @@ impl Ctx {
         };
         let count = match (spec.optional, spec.count) {
             (true, _) if spec.up_to_x => "up to X ".to_owned(),
+            (true, _) if spec.up_to_carried => "up to that many ".to_owned(),
             (true, n) => format!("up to {} ", super::words::number(n)),
             (false, 1) => String::new(),
             (false, n) => format!("{} ", super::words::number(n)),

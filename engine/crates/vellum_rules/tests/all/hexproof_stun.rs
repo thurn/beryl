@@ -155,7 +155,7 @@ fn cast_at(g: &mut Game, spell: Slot, at: Slot) {
 }
 
 /// Passes until it is `active`'s turn, in `step`, with priority and an empty stack.
-fn advance(g: &mut Game, active: Seat, step: TurnStep) {
+pub(super) fn advance(g: &mut Game, active: Seat, step: TurnStep) {
     loop {
         let d = g.decide();
         if g.s.turn().active() == active
@@ -706,4 +706,65 @@ fn player_hexproof_from_colors_applies_to_existing_targets_until_end_of_turn() {
     g.pick(Opt::Player(them));
     g.pass_both();
     assert_eq!(g.s.player(them).life(), 30);
+}
+
+/// "This creature enters tapped with a stun counter on it", as Tonberry says
+/// ([`vellum_card::phrases::enters_tapped_with_counters`]).
+static STUNNED_ENTRY: CardDef = CardDef {
+    name: "Test Stunned Entry",
+    shape: vellum_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::CREATURE,
+        power: Some(2),
+        toughness: Some(1),
+        abilities: &vellum_card::phrases::enters_tapped_with_counters(
+            &vellum_card::Replacement::enters_with_counters(
+                CounterKind::Stun,
+                &vellum_card::Amount::Fixed(1),
+            ),
+        ),
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+static ENTRY_CARDS: CardTable = CardTable::new(&[&LAND, &STUNNED_ENTRY]);
+
+/// It enters tapped with its counter (CR 614.1c), keeps the game's stun rules, stays tapped
+/// through its controller's next untap step while the counter comes off, and untaps in the
+/// one after (CR 122.1d).
+#[test]
+fn a_creature_that_enters_tapped_with_a_stun_counter_untaps_on_the_second_untap_step() {
+    let mut g = Game::with(
+        &ENTRY_CARDS,
+        &[(19, LAND.name), (1, STUNNED_ENTRY.name)],
+        Profile::EXACT,
+    );
+    assert!(g.t.can(Capability::Stun));
+    let creature = g.give(g.me, STUNNED_ENTRY.name, Zone::Hand);
+    g.pick(cast(creature));
+    g.pass_both();
+    let stun = |g: &Game| {
+        (
+            g.s.object(creature).zone(),
+            g.s.object(creature).is_tapped(),
+            g.s.counters_of(creature, CounterKind::Stun),
+        )
+    };
+    assert_eq!(stun(&g), (Zone::Battlefield, true, 1));
+    let (me, them) = (g.me, g.them);
+    advance(&mut g, them, TurnStep::PrecombatMain);
+    advance(&mut g, me, TurnStep::PrecombatMain);
+    assert_eq!(
+        stun(&g),
+        (Zone::Battlefield, true, 0),
+        "the first untap step removes it"
+    );
+    advance(&mut g, them, TurnStep::PrecombatMain);
+    advance(&mut g, me, TurnStep::PrecombatMain);
+    assert_eq!(
+        stun(&g),
+        (Zone::Battlefield, false, 0),
+        "the second untaps it"
+    );
 }

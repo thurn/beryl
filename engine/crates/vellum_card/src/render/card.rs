@@ -161,7 +161,20 @@ fn render_face_with(def: &CardDef, face: FaceIx, words: &Words, costs: Option<Ca
                 last.push(' ');
                 last.push_str(&ctx.paragraph(ability));
             }
-            _ => lines.push(ctx.paragraph(ability)),
+            _ => {
+                let text = ctx.paragraph(ability);
+                lines.push(
+                    match face
+                        .flavor_words
+                        .iter()
+                        .find(|f| f.ability.index() == index)
+                    {
+                        // A flavor word begins its ability's paragraph (see CR 207.2d).
+                        Some(flavor) => format!("{} — {text}", flavor.word),
+                        None => text,
+                    },
+                );
+            }
         }
         previous = Some(ability);
     }
@@ -465,10 +478,14 @@ fn printed(ability: &Ability) -> bool {
     !(ability.is_escape() || ability.is_miracle() || part_of_keyword(ability) || delayed || silent)
 }
 
-/// Two triggered abilities of the object with one effect, printed as one paragraph:
-/// "Whenever this permanent enters or attacks, create two ..."
+/// Two abilities printed as one paragraph: two triggered abilities of the object with one
+/// effect, "Whenever this permanent enters or attacks, create two ...", or "enters tapped" and
+/// "enters with counters", "This creature enters tapped with a stun counter on it."
 /// ([CR 603.2](https://yawgatog.com/resources/magic-rules/#R6032)).
 fn merged(ctx: &mut Ctx, before: &Ability, ability: &Ability) -> Option<String> {
+    if let Some(text) = ctx.enters_tapped_with_counters(before, ability) {
+        return Some(text);
+    }
     let (Some(first), Some(second)) = (before.trigger(), ability.trigger()) else {
         return None;
     };

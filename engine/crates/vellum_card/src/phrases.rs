@@ -1,5 +1,6 @@
 //! Prelude functions that compose the card vocabulary.
 
+use crate::continuous::{Replacement, Rewrite};
 use crate::effect::build::{its_controller, unless_pays};
 use crate::{
     Ability, Amount, CardDef, Cost, CostPart, Duration, Effect, Filter, Governed, KeywordEffect,
@@ -195,4 +196,21 @@ pub const fn cant_gain_life(players: Players, duration: Duration) -> Effect {
         }
     };
     Effect::ChangeRule { rule, duration }
+}
+
+/// "This creature enters tapped with [count] [kind] counters on it" (see CR 614.1c), as
+/// Tonberry ("enters tapped with a stun counter on it"), Sleep-Cursed Faerie and Baloth Prime
+/// say: the two replacement effects [`Replacement::ENTERS_TAPPED`] and `counters`, a
+/// [`Replacement::enters_with_counters`], printed as one sentence. Put both in the face's
+/// abilities: `const ENTERS: [Ability; 2] = enters_tapped_with_counters(&...)`, then
+/// `ENTERS[0], ENTERS[1]`.
+pub const fn enters_tapped_with_counters(counters: &'static Replacement) -> [Ability; 2] {
+    assert!(
+        matches!(counters.rewrite, Rewrite::EntersWithCounters(..)),
+        "an enters-with-counters replacement"
+    );
+    [
+        Ability::replacing(&Replacement::ENTERS_TAPPED),
+        Ability::replacing(counters).in_paragraph_before(),
+    ]
 }

@@ -6,7 +6,7 @@ use crate::TurnPhase;
 use crate::ability::Behavior;
 use crate::continuous::Duration;
 use crate::definition::CardDef;
-use crate::effect::{Amount, Condition, Effect, Objects, Players};
+use crate::effect::{Amount, Comparison, Condition, Effect, Objects, Players};
 use crate::index::AbilityIx;
 use crate::trigger::TriggerEvent;
 
@@ -108,13 +108,24 @@ impl Ctx {
     }
 
     /// The condition of a reflexive ability: "a creature card is exiled this way" of what the
-    /// instruction before moved, and otherwise the condition as it follows "if".
+    /// instruction before moved, "you discard one or more nonland cards this way" of what it
+    /// discarded, and otherwise the condition as it follows "if".
     fn reflexive_condition(&mut self, condition: Condition) -> String {
+        let kind = super::filters::Kind::Card(None);
         if let (Condition::Is(Objects::Those, filter), Some(done)) = (condition, self.done_this_way)
         {
-            let kind = super::filters::Kind::Card(None);
             let noun = self.noun(filter, kind).indefinite(kind);
             return format!("{noun} is {done} this way");
+        }
+        if let Condition::Compare(
+            Amount::Count(Objects::Matching(Objects::Those, filter)),
+            Comparison::AtLeast,
+            Amount::Fixed(1),
+        ) = condition
+            && self.discarded.is_some()
+        {
+            let noun = self.noun(*filter, kind).plural(kind);
+            return format!("you discard one or more {noun} this way");
         }
         self.condition(condition)
     }

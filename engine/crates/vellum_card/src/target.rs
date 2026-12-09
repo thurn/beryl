@@ -113,7 +113,7 @@ pub enum Takes {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[allow(
     clippy::struct_excessive_bools,
-    reason = "each flag is a separate word of Oracle text: up to, other, put with this, up to X"
+    reason = "each flag is a separate word of Oracle text: up to, other, put with this, up to X, up to that many"
 )]
 pub struct TargetSpec {
     pub kind: TargetKind,
@@ -134,6 +134,9 @@ pub struct TargetSpec {
     /// "Up to X target": at most the X announced for the spell or ability, in place of
     /// `count` ([`TargetSpec::up_to_x`]).
     pub up_to_x: bool,
+    /// "Up to that many target": at most the number its triggered ability carries, in place of
+    /// `count` ([`TargetSpec::up_to_carried`]).
+    pub up_to_carried: bool,
 }
 
 impl TargetSpec {
@@ -148,6 +151,7 @@ impl TargetSpec {
             other: false,
             put_with_this: false,
             up_to_x: false,
+            up_to_carried: false,
         }
     }
 
@@ -183,15 +187,40 @@ impl TargetSpec {
         }
     }
 
-    /// The most targets it may choose, with `x` the X announced for its spell or ability.
-    pub const fn most(self, x: u8) -> u8 {
-        if self.up_to_x { x } else { self.count }
+    /// "Up to that many target": from none to the number its triggered ability carries, as
+    /// Seasoned Cryomancer's "when you discard one or more nonland cards this way, tap up to
+    /// that many target creatures" says of a reflexive ability's `carrying`
+    /// ([`crate::Effect::Reflexive`]) and Cephalid Constable's "return up to that many target
+    /// permanents" of the damage its trigger carries. The number is settled as the ability
+    /// triggers, before its targets are chosen (see [CR 601.2c]): "Once the number of targets
+    /// the spell has is determined, that number doesn't change, even if the information used
+    /// to determine the number of targets does." `count` is 1 and stands for no number:
+    /// [`TargetSpec::most`] reads the carried number in its place.
+    ///
+    /// [CR 601.2c]: https://yawgatog.com/resources/magic-rules/#R6012c
+    pub const fn up_to_carried(kind: TargetKind, filter: Filter) -> TargetSpec {
+        TargetSpec {
+            up_to_carried: true,
+            ..TargetSpec::up_to_one(kind, filter)
+        }
+    }
+
+    /// The most targets it may choose, with `x` the X announced for its spell or ability and
+    /// `carried` the number its triggered ability carries.
+    pub const fn most(self, x: u8, carried: u8) -> u8 {
+        if self.up_to_x {
+            x
+        } else if self.up_to_carried {
+            carried
+        } else {
+            self.count
+        }
     }
 
     /// Whether it may choose more than one, which Oracle text says in the plural ("target
     /// creatures", "them").
     pub const fn several(self) -> bool {
-        self.count > 1 || self.up_to_x
+        self.count > 1 || self.up_to_x || self.up_to_carried
     }
 
     /// A variable number of targets, from `minimum` to `maximum`, inclusive.

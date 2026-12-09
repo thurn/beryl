@@ -35,6 +35,37 @@ impl Ctx {
     }
 }
 
+impl Ctx {
+    /// Joins tapping several targets and putting counters on them: "tap up to that many target
+    /// creatures and put a stun counter on each of them", as Seasoned Cryomancer says. One
+    /// target keeps two sentences, as Kaito, Bane of Nightmares's "Tap target creature. Put two
+    /// stun counters on it."
+    pub(super) fn tap_and_counters(&mut self, effects: &[Effect]) -> Option<String> {
+        let [
+            tap @ Effect::Tap(Objects::Target(spec)),
+            Effect::AddCounters {
+                objects: Objects::Target(on),
+                kind,
+                count,
+            },
+        ] = effects
+        else {
+            return None;
+        };
+        if on != spec || !self.targets.get(spec.index()).is_some_and(|t| t.several()) {
+            return None;
+        }
+        let tap = self.effect(tap).join(" ");
+        let name = kind.name();
+        let counters = self.count_of(
+            *count,
+            &format!("{name} counter"),
+            &format!("{name} counters"),
+        );
+        Some(format!("{tap} and put {counters} on each of them"))
+    }
+}
+
 /// Whether Oracle text joins two instructions with ", then": "draw a card, then discard a
 /// card", "shuffles ... into their library, then draws seven cards".
 pub(super) fn joined_by_then(before: &Effect, after: &Effect) -> bool {

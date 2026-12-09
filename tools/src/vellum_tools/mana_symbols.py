@@ -172,6 +172,9 @@ def cost_text(ability: Json, cost: Json, parts: list[Json]) -> str | None:
             continue
         if action == "Sacrifice":
             return ", ".join([*words, "Sacrifice"])
+        if action == "Exile":
+            # "Exile this card from your graveyard", as the card's text goes on.
+            return ", ".join([*words, "Exile"])
         if action == "RemoveCounter":
             kind = cast(str, part["counter"])
             counter = _COUNTER_WORDS.get(kind, kind.lower())

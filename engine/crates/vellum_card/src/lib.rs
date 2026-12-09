@@ -73,7 +73,7 @@ pub use cost::{
 pub use counter::CounterKind;
 pub use decision::DecisionKind;
 pub use definition::{
-    CardDef, FACE_DOWN, FACE_DOWN_COPY, Face, FaceAbility, FaceIx, ObjectAbility, card,
+    CardDef, FACE_DOWN, FACE_DOWN_COPY, Face, FaceAbility, FaceIx, FlavorWord, ObjectAbility, card,
     card_with_shape,
 };
 pub use effect::{
@@ -107,16 +107,16 @@ pub mod prelude {
     pub use crate::effect::build::*;
     pub use crate::phrases::cant_gain_life;
     pub use crate::phrases::{
-        amass, bolster, creature_you_control, earthbend_target, instant_or_sorcery, nonbasic_land,
-        partner_with_search, partner_with_trigger, tap_and_sacrifice, unless_its_controller_pays,
-        when_enters, when_leaves, whenever_attacks,
+        amass, bolster, creature_you_control, earthbend_target, enters_tapped_with_counters,
+        instant_or_sorcery, nonbasic_land, partner_with_search, partner_with_trigger,
+        tap_and_sacrifice, unless_its_controller_pays, when_enters, when_leaves, whenever_attacks,
     };
     pub use crate::{
         AFFINITY_FOR_ARTIFACTS, Ability, AbilitySources, Added, Amount, Army, Attacking,
         BasicLandTypes, CardDef, CastFace, CastNumber, CastTerms, CastingKind, CastingOption,
         Castings, ChosenKind, Colors, CommanderKeyword, Comparison, Condition, CopyChange,
         CopyException, Cost, CostAction, CostPart, CounterKind, DeckCondition, Duration, Effect,
-        ExceptIx, ExileMatch, ExtraModes, Face, FaceIx, Filter, Found, Governed, GrantIx,
+        ExceptIx, ExileMatch, ExtraModes, Face, FaceIx, Filter, FlavorWord, Found, Governed, GrantIx,
         KeywordEffect, Keywords, Kinds, LayerSpec, Lends, Lent, LentFrom, LibraryOrder,
         LibraryPosition, LibraryRest, ManaChange, ManaColor, ManaCost, ManaRestriction, ManaSet,
         Modal, Mode, Modification, Named, Objects, OpeningHand, Place, PlayerDesignation,

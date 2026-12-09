@@ -1,8 +1,8 @@
 //! Neighbouring values of instructions that may be done, or done again.
 
-use vellum_card::{Condition, Effect, Objects, Players, Stop};
+use vellum_card::{AbilityIx, Amount, Condition, Effect, Objects, Players, Stop};
 
-use super::{Kind, chooser, leak, objects, players};
+use super::{Kind, amounts, chooser, leak, objects, players};
 
 /// An [`Effect::May`]'s neighbours: the effect done without the choice, and another player to
 /// choose.
@@ -77,6 +77,44 @@ pub(super) fn for_each_object(
             Kind::EffectObjects,
             name,
             Effect::ForEachObject { objects, effect },
+        );
+    }
+}
+
+/// An [`Effect::Reflexive`]'s neighbours: its condition negated, and another number carried.
+/// The reflexive ability's own neighbours are that ability's.
+pub(super) fn reflexive(
+    condition: Option<Condition>,
+    ability: AbilityIx,
+    carrying: Option<Amount>,
+    add: &mut impl FnMut(Kind, String, Effect),
+) {
+    if let Some(condition) = condition {
+        let negated = match condition {
+            Condition::Not(inner) => *inner,
+            _ => Condition::Not(leak(condition)),
+        };
+        let condition = Some(negated);
+        add(
+            Kind::EffectCondition,
+            "condition negated".to_owned(),
+            Effect::Reflexive {
+                condition,
+                ability,
+                carrying,
+            },
+        );
+    }
+    for (name, amount) in carrying.map(amounts).unwrap_or_default() {
+        let carrying = Some(amount);
+        add(
+            Kind::Amount,
+            name,
+            Effect::Reflexive {
+                condition,
+                ability,
+                carrying,
+            },
         );
     }
 }

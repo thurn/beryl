@@ -673,13 +673,14 @@ pub enum Effect {
     /// [`Condition::Is`] of [`Objects::Those`], which reads what the instruction before did.
     /// It then waits with the other triggers and goes on the stack the next time a player
     /// would receive priority, choosing its targets then, as any triggered ability does.
-    ///
     /// As for [`Effect::Delay`], the ability is one of its face's, written with
-    /// [`crate::Trigger::REFLEXIVE`] and named here by its place among them, and its controller and
-    /// source are a delayed ability's (CR 603.7d and CR 603.7e, which CR 603.12 applies to it).
+    /// [`crate::Trigger::REFLEXIVE`] and named by its place, its controller and source are a
+    /// delayed ability's (CR 603.7d, CR 603.7e), and `carrying` is a number settled now that it
+    /// reads as [`Amount::Carried`]: Seasoned Cryomancer's "up to that many target creatures".
     Reflexive {
         condition: Option<Condition>,
         ability: AbilityIx,
+        carrying: Option<Amount>,
     },
     /// "[Player] gets an emblem with [abilities]"
     /// ([CR 114.2](https://yawgatog.com/resources/magic-rules/#R1142)): "This means that

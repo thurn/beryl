@@ -2,7 +2,7 @@
 //! decision names one of a face's abilities.
 
 mod face;
-pub use face::{FACE_DOWN, Face, FaceAbility, FaceUse, ObjectAbility};
+pub use face::{FACE_DOWN, Face, FaceAbility, FaceUse, FlavorWord, ObjectAbility};
 
 /// How a card's printed characteristics are divided. Sagas, Classes, Cases and levelers
 /// have one face with abilities that depend on counters or designations. A prototype card is

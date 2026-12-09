@@ -272,9 +272,10 @@ const OWN_CREATURE: Witness = Witness {
     prelude: &[],
 };
 
-/// `Effect::SkipNextUntap`: a tapped creature of player 1's, beside the untapped ones the
-/// starting positions give them, so that the effect meets a permanent already tapped, which
-/// still skips its controller's next untap step, as well as one the card itself taps.
+/// `Effect::SkipNextUntap`, and stun counters put by an effect: a tapped creature of player
+/// 1's, beside the untapped ones the starting positions give them, so that the effect meets a
+/// permanent already tapped, which still skips its controller's next untap step (or loses a
+/// stun counter there), as well as one the card itself taps.
 const TAPPED_CREATURE: Witness = Witness {
     words: "with a tapped creature",
     mine: &[],
@@ -320,16 +321,44 @@ const COUNTERS: Witness = Witness {
 };
 
 /// Whether an instruction of `def` keeps permanents from untapping in their controller's next
-/// untap step, so that its runs go on past that step (`play.rs`).
+/// untap step, by skipping it or with stun counters, so that its runs go on past that step
+/// (`play.rs`). A stun counter makes the untap step remove it instead (CR 122.1d).
 pub(super) fn skips_untap(def: &CardDef) -> bool {
     (def.faces
         .iter()
         .flat_map(|face| face.abilities.iter().chain(face.grants)))
     .any(|a| {
         matches!(a.body(), Behavior::Data(effect)
-            if effect.any(&|e| matches!(e, Effect::SkipNextUntap(_))))
+            if effect.any(&|e| matches!(e, Effect::SkipNextUntap(_)) || stuns(e)))
     })
 }
+
+/// Whether the instruction puts stun counters on permanents.
+fn stuns(effect: &Effect) -> bool {
+    matches!(
+        effect,
+        Effect::AddCounters {
+            kind: CounterKind::Stun,
+            ..
+        }
+    )
+}
+
+/// `TargetSpec::up_to_carried`: two more creatures of player 1's, so that "up to that many
+/// target creatures" has three to choose from and the number the ability carries, from none
+/// to two in the openings, decides how many it takes.
+const THREE_TARGETS: Witness = Witness {
+    words: "with three creatures to target",
+    mine: &[],
+    theirs: &[
+        Permanent::new(props::FLIER.card),
+        Permanent::new(props::GREEN_CREATURE.card),
+    ],
+    hand: &[],
+    theirs_graveyard: &[],
+    mine_graveyard: &[],
+    prelude: &[],
+};
 
 /// A casting option can exile a card from hand. Supply a card of the color the cost asks
 /// for, separately from the blue creature spell used to set up a response.
@@ -473,6 +502,7 @@ fn of(effect: &Effect) -> Vec<&'static Witness> {
             out.extend([&TIED_CREATURES, &CHANGED_TOUGHNESS]);
         }
         Effect::Proliferate => out.push(&COUNTERS),
+        effect if stuns(effect) => out.push(&TAPPED_CREATURE),
         _ => {}
     }
     let operands = effect.operands();
@@ -519,6 +549,12 @@ pub(super) fn witnesses(def: &'static CardDef) -> Vec<&'static Witness> {
             .any(|t| t.kind == TargetKind::Permanent && requires_aura(t.filter))
     }) {
         found.borrow_mut().push(&ATTACHED_AURA);
+    }
+    if abilities
+        .clone()
+        .any(|a| a.targets().iter().any(|t| t.up_to_carried))
+    {
+        found.borrow_mut().push(&THREE_TARGETS);
     }
     found.borrow_mut().extend(exile_witnesses(def));
     if abilities.clone().any(targets_a_creature_card) {

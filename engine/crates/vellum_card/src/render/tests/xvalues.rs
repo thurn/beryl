@@ -94,3 +94,25 @@ fn a_prompt_names_x_as_its_announced_value() {
         "a green creature card with mana value 3 or less"
     );
 }
+
+/// "Up to that many target": Seasoned Cryomancer's reflexive ability, and its target prompt,
+/// which names the number the ability carries in figures as Arena's "Target up to 2
+/// creatures." does.
+#[test]
+fn up_to_that_many_targets_render_as_that_many() {
+    static TARGETS: [TargetSpec; 1] = [TargetSpec::up_to_carried(
+        TargetKind::Permanent,
+        Filter::Types(Types::CREATURE),
+    )];
+    static SPELL: Ability = Ability::spell()
+        .targeting(&TARGETS)
+        .effect(&return_to_hand(target()));
+    assert_eq!(
+        render_ability(&SPELL),
+        "Return up to that many target creatures to their owners' hands."
+    );
+    let prompt =
+        |n| crate::render::render_divided_recipients(TARGETS[0], n, &crate::Words::NONE, false);
+    assert_eq!(prompt(2), "up to 2 creatures");
+    assert_eq!(prompt(1), "up to one creature");
+}

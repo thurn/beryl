@@ -333,6 +333,7 @@ impl Ctx {
         }
         if let Some(clause) = self
             .control_and_haste(effects)
+            .or_else(|| self.tap_and_counters(effects))
             .or_else(|| self.chosen_sacrifice(effects))
         {
             return vec![clause];
@@ -424,6 +425,7 @@ impl Ctx {
                 Effect::Reflexive {
                     condition: Some(Condition::Is(Objects::Those, Filter::Named(name))),
                     ability,
+                    ..
                 },
             ) if token.name == *name => self.reflexive(Some(Condition::Did), *ability),
             (
@@ -557,7 +559,7 @@ impl Ctx {
         if first_graveyard_target && !said.ends_with(" graveyard") {
             // "Exile up to X target cards from graveyards": X targets may come from several.
             let several = matches!(objects, Objects::Target(spec)
-                if self.targets.get(spec.index()).is_some_and(|t| t.up_to_x));
+                if self.targets.get(spec.index()).is_some_and(|t| t.up_to_x || t.up_to_carried));
             said.push_str(if several {
                 " from graveyards"
             } else {

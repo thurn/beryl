@@ -592,16 +592,18 @@ pub(crate) fn decision<L: Layout>(
         CastStep::TargetCount => {
             let entry = top(s);
             let spec = target_spec(s, t, entry, c.spec).expect("the pending target spec");
-            // "Up to X" reads the X announced before the targets (see CR 601.2c).
-            let most = spec.most(entry.x.to_u8_saturating());
+            // "Up to X" reads the X announced before the targets, and "up to that many" the
+            // number its triggered ability carries (see CR 601.2c).
+            let carried = entry.info().map_or(0, |i| i.amount.to_u8_saturating());
+            let up_to = spec.most(entry.x.to_u8_saturating(), carried);
             let candidates = u8::try_from(target_options(s, t, c).count(s)).unwrap_or(u8::MAX);
-            let most = candidates.min(most);
+            let most = candidates.min(up_to);
             let mut list: L::Queue<Opt<L>, OPTIONS> = Default::default();
             for n in spec.minimum..=most {
                 list.push(Opt::Number(L::Count::from(n)))?;
             }
             let count = Prompt::new(Purpose::Target)
-                .most(u16::from(spec.most(entry.x.to_u8_saturating())))
+                .most(u16::from(up_to))
                 .part(Part::Count);
             options(DecisionKind::TargetCount, list, count)
         }

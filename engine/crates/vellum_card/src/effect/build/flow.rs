@@ -245,6 +245,19 @@ pub const fn reflexive(condition: Condition, ability: u8) -> Effect {
     Effect::Reflexive {
         condition: Some(condition),
         ability: AbilityIx::new(ability),
+        carrying: None,
+    }
+}
+
+/// [`reflexive`] that carries a number settled as this instruction is reached, which the
+/// reflexive ability reads as [`Amount::Carried`]: Seasoned Cryomancer's "when you discard one
+/// or more nonland cards this way, tap up to that many target creatures" carries the count of
+/// nonland cards discarded, for [`crate::TargetSpec::up_to_carried`].
+pub const fn reflexive_carrying(condition: Condition, ability: u8, carrying: Amount) -> Effect {
+    Effect::Reflexive {
+        condition: Some(condition),
+        ability: AbilityIx::new(ability),
+        carrying: Some(carrying),
     }
 }
 
@@ -254,5 +267,6 @@ pub const fn reflexive_always(ability: u8) -> Effect {
     Effect::Reflexive {
         condition: None,
         ability: AbilityIx::new(ability),
+        carrying: None,
     }
 }

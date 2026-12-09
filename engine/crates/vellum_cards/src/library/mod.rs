@@ -520,6 +520,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         names::AGATHAS_SOUL_CAULDRON,
         triggers::REFLEXIVE,
     ),
+    (
+        "triggers",
+        names::SEASONED_CRYOMANCER,
+        triggers::REFLEXIVE_COUNT,
+    ),
     ("turn", names::MINDSLAVER, turn::CONTROLLED_TURN),
     ("turn", names::ISLAND, turn::FIRST_DRAW),
     ("turn", names::ISLAND, turn::LAND_PLAY),

@@ -63,22 +63,10 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
             );
         }
         Effect::Reflexive {
-            condition: Some(condition),
+            condition,
             ability,
-        } => {
-            let negated = match condition {
-                Condition::Not(inner) => *inner,
-                _ => Condition::Not(leak(condition)),
-            };
-            add(
-                Kind::EffectCondition,
-                "condition negated".to_owned(),
-                Effect::Reflexive {
-                    condition: Some(negated),
-                    ability,
-                },
-            );
-        }
+            carrying,
+        } => flow::reflexive(condition, ability, carrying, &mut add),
         Effect::May { player, effect } => flow::may(player, effect, &mut add),
         Effect::Unless { effect, .. } => {
             add(Kind::Unless, "without the unless".to_owned(), *effect);
@@ -790,10 +778,7 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
         | Effect::ChangeMana { .. }
         | Effect::GetEmblem { .. }
         // Its ability's neighbours are that ability's own.
-        | Effect::GrantTrigger { .. }
-        | Effect::Reflexive {
-            condition: None, ..
-        } => {}
+        | Effect::GrantTrigger { .. } => {}
     }
     out
 }

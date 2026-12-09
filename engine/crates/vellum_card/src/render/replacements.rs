@@ -351,6 +351,33 @@ impl Ctx {
 
     /// "This creature enters with N +1/+1 counters on it", or "with a +1/+1 counter on it for
     /// each instant and sorcery card exiled with it", where the count follows "on it".
+    /// "This creature enters tapped with a stun counter on it": an "enters tapped" replacement
+    /// and, in the same paragraph after it, an "enters with counters" one
+    /// ([`crate::phrases::enters_tapped_with_counters`]).
+    pub(super) fn enters_tapped_with_counters(
+        &mut self,
+        before: &Ability,
+        ability: &Ability,
+    ) -> Option<String> {
+        let (
+            Some(Replacement {
+                rewrite: Rewrite::EntersTapped,
+                ..
+            }),
+            Some(Replacement {
+                rewrite: Rewrite::EntersWithCounters(kind, n),
+                ..
+            }),
+        ) = (before.replacement(), ability.replacement())
+        else {
+            return None;
+        };
+        let this = self.this.clone();
+        let text = self.enters_with_counters(&this, *kind, **n);
+        let text = text.replacen(" enters with ", " enters tapped with ", 1);
+        Some(super::abilities::sentences(&[text]))
+    }
+
     fn enters_with_counters(&mut self, this: &str, kind: CounterKind, n: Amount) -> String {
         let singular = format!("{} counter", kind.name());
         if let Amount::Count(objects) = n {

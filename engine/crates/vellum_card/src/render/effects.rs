@@ -498,7 +498,9 @@ impl Ctx {
             // Turns, later events and the game.
             Effect::Delay { ability, .. } => self.delay(ability, None),
             Effect::GrantTrigger { ability } => self.grant_trigger(ability),
-            Effect::Reflexive { condition, ability } => self.reflexive(condition, ability),
+            Effect::Reflexive {
+                condition, ability, ..
+            } => self.reflexive(condition, ability),
             Effect::GetEmblem { player, emblem } => self.get_emblem(player, emblem),
             Effect::WinGame(player) => {
                 vec![self.stated(player, ("win", "wins"), |_| "the game".to_owned())]

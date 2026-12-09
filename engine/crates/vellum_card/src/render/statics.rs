@@ -1,8 +1,8 @@
 //! Wording for static abilities and their conditions.
 
 use crate::{
-    Ability, Amount, Condition, LayerSpec, Modification, Objects, PlayerDesignation, Types, Zone,
-    ZoneSet,
+    Ability, Amount, Condition, LayerSpec, Modification, Objects, PlayerDesignation, Players,
+    Types, Zone, ZoneSet,
 };
 
 use super::Ctx;
@@ -69,6 +69,10 @@ impl Ctx {
             ) if ability.layer().is_some() => {
                 let condition = self.condition(condition);
                 vec![format!("{text} as long as {condition}")]
+            }
+            // "During your turn, this creature has first strike and deathtouch."
+            Some(Condition::TurnOf(Players::You)) if ability.layer().is_some() => {
+                vec![format!("during your turn, {text}")]
             }
             Some(condition @ Condition::Holds(_, PlayerDesignation::CitysBlessing)) => {
                 vec![format!("{text} as long as {}", self.condition(condition))]

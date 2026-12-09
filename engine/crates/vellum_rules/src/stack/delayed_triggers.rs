@@ -156,17 +156,21 @@ pub(crate) fn expire<L: Layout>(s: &mut State<L>, t: &GameTable, ended: Duration
 /// the stack the next time a player would receive priority and chooses its targets then, and
 /// one with no legal target is removed from the stack (see [CR 603.3d]): "If a choice is required
 /// when the triggered ability goes on the stack but no legal choices can be made for it ...
-/// the ability is simply removed from the stack." It acts on nothing, so its outcome is
-/// nothing.
+/// the ability is simply removed from the stack." The number it carries, as "up to that many
+/// target creatures" reads it, is settled now, like a delayed ability's (see [CR 608.2h]):
+/// "the answer is determined only once, when the effect is applied." It acts on nothing, so
+/// its outcome is nothing.
 ///
 /// [CR 603.12]: https://yawgatog.com/resources/magic-rules/#R60312
 /// [CR 603.3d]: https://yawgatog.com/resources/magic-rules/#R6033d
+/// [CR 608.2h]: https://yawgatog.com/resources/magic-rules/#R6082h
 #[cold]
 #[inline(never)]
 pub(crate) fn reflexive<L: Layout>(
     run: &mut Run<'_, '_, L>,
     condition: Option<Condition>,
     ability: AbilityIx,
+    carrying: Option<Amount>,
 ) -> Result<Outcome<L>, Full> {
     let (game, resolution) = run.resolving();
     let of = source(resolution, ability);
@@ -188,11 +192,18 @@ pub(crate) fn reflexive<L: Layout>(
         Some(condition) => u64::from(run.scene().try_holds(&condition)?),
         None => 1,
     };
+    let info = match carrying {
+        Some(carrying) if occurrences > 0 => TriggerInfo {
+            amount: run.scene().amount(carrying)?,
+            ..TriggerInfo::default()
+        },
+        _ => TriggerInfo::default(),
+    };
     let game = run.game();
     for _ in 0..occurrences {
         let reflexive = PendingTrigger {
             of,
-            info: TriggerInfo::default(),
+            info,
             words: None,
             batch: Default::default(),
         };

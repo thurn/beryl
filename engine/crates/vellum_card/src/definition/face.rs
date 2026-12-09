@@ -65,6 +65,31 @@ pub struct Face {
     /// modify a characteristic as part of the copying process. The final set of values for
     /// that characteristic becomes part of the copiable values of the copy."
     pub excepts: &'static [CopyException],
+    /// The flavor words its abilities begin with, each naming one of [`Face::abilities`] by its
+    /// place ([CR 207.2d]): "Flavor words appear in italics at the beginning of some abilities
+    /// ... Like ability words, flavor words have no special rules meaning", as Tonberry's
+    /// "Chef's Knife — During your turn, this creature has first strike and deathtouch." and
+    /// Forgotten Realms cards' "Wild Magic Surge —" say. Only the card's text reads them.
+    ///
+    /// [CR 207.2d]: https://yawgatog.com/resources/magic-rules/#R2072d
+    pub flavor_words: &'static [FlavorWord],
+}
+
+/// A flavor word and the ability it begins ([`Face::flavor_words`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FlavorWord {
+    pub ability: AbilityIx,
+    pub word: &'static str,
+}
+
+impl FlavorWord {
+    /// "[word] —" before the `ability`th of the face's abilities, counting from 0.
+    pub const fn new(ability: u8, word: &'static str) -> FlavorWord {
+        FlavorWord {
+            ability: AbilityIx::new(ability),
+            word,
+        }
+    }
 }
 
 /// Rules derived from a card's shape for readers that already have one of its faces.
@@ -186,6 +211,7 @@ impl Face {
                     additional_cost: self.additional_cost,
                     grants: self.grants,
                     excepts: self.excepts,
+                    flavor_words: self.flavor_words,
                 };
             }
             i += 1;
@@ -470,6 +496,15 @@ impl Face {
     pub const fn excepts(self, excepts: &'static [CopyException]) -> Face {
         Face { excepts, ..self }
     }
+
+    /// The flavor words its abilities begin with ([`Face::flavor_words`]).
+    #[must_use]
+    pub const fn flavor_words(self, flavor_words: &'static [FlavorWord]) -> Face {
+        Face {
+            flavor_words,
+            ..self
+        }
+    }
 }
 
 impl Face {
@@ -506,6 +541,7 @@ impl Face {
         additional_cost: &[],
         grants: &[],
         excepts: &[],
+        flavor_words: &[],
     };
 
     /// One of this face's own abilities or of those it grants.

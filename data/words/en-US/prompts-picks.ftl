@@ -52,7 +52,9 @@ prompt-take-action = Take Action
 # TbrYIs2juCw 26:58.5, rjPyWNcNT_Y 17:37.5). Earthbend's land reads "Target a land you
 # control." (IACoyoys7w8 6:43.5). `.unnamed` is composed. `.up-to-one` is a pick that may take
 # no target, over "Submit 0" (Arena: FGsR_FGChOU 7:26.5, "Target up to one player.";
-# IHPV6yRaFlk 35:30.0, "Target up to one nonland permanent you control.").
+# IHPV6yRaFlk 35:30.0, "Target up to one nonland permanent you control."). "Up to that many
+# target creatures" names its number in figures as `.title`'s `what` (Arena: SswBO8aOOgc
+# 36:55.5, "Target up to 2 creatures.").
 prompt-target =
     .title = Target { $what }.
     .unnamed = Choose a target.
@@ -127,7 +129,8 @@ prompt-discard-up-to =
            *[other] Discard up to { prompt-number-word } cards?
         }
 
-# Arena: 3sEoP_s4DQE 39:01.5 ("Discard a card.", "Discard two cards."). Composed:
+# Arena: 3sEoP_s4DQE 39:01.5 ("Discard a card.", "Discard two cards."), 5UHzpVvUkfI 27:36.5
+# ("Discard two cards.", the discard of Seasoned Cryomancer's enters ability). Composed:
 # `.instead`, which folds Arena's two screens into one (UrGalw_f35w 21:13.5).
 # Arena: bJQDi6NIrZA 23:29.0, 57:20.5 ("(Mox Diamond) Discard a land card?", over Decline and
 # Submit 0): `.whether`, the question a card asks as it enters; `.whether-unnamed` is composed.
