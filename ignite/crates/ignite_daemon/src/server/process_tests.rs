@@ -624,20 +624,25 @@ fn a_client_hears_a_verb_processs_steps_and_gets_its_reply() {
     let machine = Machine::new("steps", false);
     let server = machine.daemon();
     machine.switch.set(Some(server.clone()));
+    // The command is finished only once the client has heard the step. Finishing it as soon as
+    // it began raced the client's polling: under load the reply came before any poll saw the
+    // step, and the client heard nothing.
+    let heard = Arc::new(Mutex::new(Vec::<String>::new()));
     let finisher = {
-        let commands = machine.commands.clone();
+        let (commands, heard) = (machine.commands.clone(), heard.clone());
         std::thread::spawn(move || {
             assert!(until(|| commands.begun() == 1));
+            assert!(until(|| lock(&heard).iter().any(|l| l == "running cargo test")));
             commands.finish_all();
         })
     };
-    let mut heard = Vec::new();
     let mut progress = |line: &str| {
-        heard.push(line.to_owned());
+        lock(&heard).push(line.to_owned());
         true
     };
     let reply = server.handle_streaming(&request("test", 20), None, Some(&mut progress));
     finisher.join().unwrap();
+    let heard = lock(&heard).clone();
     assert_eq!(reply.text, "test: Some(0)");
     assert!(
         heard.iter().any(|line| line == "running cargo test"),
