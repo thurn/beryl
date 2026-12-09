@@ -34,8 +34,9 @@ use super::targets::{target_candidates, target_options};
 use super::timing::activated;
 
 mod counts;
+use super::targeted::targeted;
+pub(crate) use counts::cast_before;
 use counts::count_spell;
-pub(crate) use counts::{cast_before, targeted};
 
 /// Begins casting a spell: moves it to the stack and starts the machine.
 ///

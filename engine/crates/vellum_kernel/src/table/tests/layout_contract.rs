@@ -19,19 +19,8 @@ use crate::table::{Capabilities, Capability};
 use crate::trackers::TurnFlag;
 
 /// The discriminant a derived `Hash` writes first: an enum's variant number.
-fn variant(memo: Memo) -> isize {
-    struct First(Vec<u8>);
-    impl Hasher for First {
-        fn finish(&self) -> u64 {
-            0
-        }
-        fn write(&mut self, bytes: &[u8]) {
-            self.0.extend_from_slice(bytes);
-        }
-    }
-    let mut first = First(Vec::new());
-    memo.hash(&mut first);
-    let bytes: [u8; size_of::<isize>()] = first.0[..size_of::<isize>()]
+fn variant(value: &impl Hash) -> isize {
+    let bytes: [u8; size_of::<isize>()] = hashed(value)[..size_of::<isize>()]
         .try_into()
         .expect("a discriminant");
     isize::from_ne_bytes(bytes)
@@ -111,7 +100,7 @@ fn numbers() {
     assert_eq!(CastingKinds::NONE.with(CastingKind::Gift).packed(), 0);
 
     // Memo variants, in the order their hashes number them.
-    let link = Link::to(crate::object::ObjectRef::default());
+    let link: Link<Small> = Link::to(crate::object::ObjectRef::default());
     let memos = [
         (Memo::AbilityUsedThisTurn(0), 29),
         (Memo::Marks(ObjectMarks::SKIPS_NEXT_UNTAP), 30),
@@ -127,7 +116,31 @@ fn numbers() {
         (Memo::AbilityUsedOnce(0), 40),
     ];
     for (memo, number) in memos {
-        assert_eq!(variant(memo), number, "{memo:?}");
+        assert_eq!(variant(&memo), number, "{memo:?}");
+    }
+
+    // Event variants, in the order their hashes number them.
+    let object = crate::object::ObjectRef::default();
+    let events: [(Event<Small>, isize); 3] = [
+        (
+            Event::Cycled {
+                player: Seat::P0,
+                card: object,
+                x: 0,
+            },
+            47,
+        ),
+        (Event::Crime { player: Seat::P0 }, 48),
+        (
+            Event::SpellCopied {
+                copy: object,
+                controller: Seat::P0,
+            },
+            49,
+        ),
+    ];
+    for (event, number) in events {
+        assert_eq!(variant(&event), number, "{event:?}");
     }
 }
 

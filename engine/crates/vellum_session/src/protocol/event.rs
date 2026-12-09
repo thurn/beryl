@@ -497,7 +497,10 @@ fn game_event<L: Layout>(t: &GameTable, obs: Observation<'_, L>, e: &Event<L>) -
         | Event::Mutated { .. }
         | Event::TurnedFaceUp { .. }
         | Event::BecomesMonstrous { .. }
-        | Event::Blocked { .. } => {
+        | Event::Blocked { .. }
+        | Event::Cycled { .. }
+        | Event::Crime { .. }
+        | Event::SpellCopied { .. } => {
             unreachable!("only trigger matching reads this event")
         }
     }

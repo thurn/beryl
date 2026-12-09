@@ -299,6 +299,16 @@ impl<L: Layout> Relayout for Event<L> {
                 first_for_attacker,
                 first_for_blocker,
             },
+            &Event::Cycled { player, card, x } => Event::Cycled {
+                player,
+                card: card.relayout(),
+                x: number(x),
+            },
+            &Event::Crime { player } => Event::Crime { player },
+            &Event::SpellCopied { copy, controller } => Event::SpellCopied {
+                copy: copy.relayout(),
+                controller,
+            },
             &Event::TurnPlanChanged(change) => Event::TurnPlanChanged(change),
             &Event::StepBegins { turn, step, active } => Event::StepBegins { turn, step, active },
             &Event::GainControl { object, player } => Event::GainControl {

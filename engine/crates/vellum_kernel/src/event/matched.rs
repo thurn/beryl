@@ -130,6 +130,45 @@ pub enum MatchedEvent<L: Layout> {
         amount: L::Count,
         combat: bool,
     },
+    /// `object` became tapped ([`Event::Tap`]): from [`Event::matched_secondary`] only.
+    Tapped {
+        object: ObjectRef<L>,
+    },
+    /// `object` became untapped ([`Event::Untap`]): from [`Event::matched_secondary`] only.
+    Untapped {
+        object: ObjectRef<L>,
+    },
+    /// `player` gained `amount` life ([`Event::LifeGain`]): from [`Event::matched_secondary`]
+    /// only.
+    LifeGained {
+        player: Seat,
+        amount: L::Life,
+    },
+    /// `count` counters of `kind` were put on `object` ([`Event::CountersAdded`]): from
+    /// [`Event::matched_secondary`] only.
+    CountersPut {
+        object: ObjectRef<L>,
+        kind: CounterKind,
+        count: L::Count,
+    },
+    /// `player` cycled `card`, paying `x` for X ([`Event::Cycled`]).
+    Cycled {
+        player: Seat,
+        card: ObjectRef<L>,
+        x: L::Count,
+    },
+    /// `player` committed a crime ([`Event::Crime`]).
+    Crime {
+        player: Seat,
+    },
+    /// `spell`, which `controller` controls, was cast (`cast`, from
+    /// [`Event::as_cast_or_copy`]) or is a copy of a spell put on the stack
+    /// ([`Event::SpellCopied`]), for a trigger on either ("whenever you cast or copy").
+    Copied {
+        spell: ObjectRef<L>,
+        controller: Seat,
+        cast: bool,
+    },
 }
 
 impl<L: Layout> MatchedEvent<L> {
@@ -158,6 +197,13 @@ impl<L: Layout> MatchedEvent<L> {
             Self::Blocked { .. } => EventKind::Blocked,
             Self::CountersRemoved { .. } => EventKind::CountersRemoved,
             Self::DealtDamage { .. } => EventKind::DealtDamage,
+            Self::Tapped { .. } => EventKind::Tapped,
+            Self::Untapped { .. } => EventKind::Untapped,
+            Self::LifeGained { .. } => EventKind::LifeGained,
+            Self::CountersPut { .. } => EventKind::CountersPut,
+            Self::Cycled { .. } => EventKind::Cycled,
+            Self::Crime { .. } => EventKind::Crime,
+            Self::Copied { .. } => EventKind::SpellCopied,
         }
     }
 }
@@ -286,6 +332,13 @@ impl<L: Layout> Event<L> {
                 kind,
                 amount,
             },
+            &Event::Cycled { player, card, x } => MatchedEvent::Cycled { player, card, x },
+            &Event::Crime { player } => MatchedEvent::Crime { player },
+            &Event::SpellCopied { copy, controller } => MatchedEvent::Copied {
+                spell: copy,
+                controller,
+                cast: false,
+            },
             Event::ZoneChange { .. }
             | Event::DrawCard { .. }
             | Event::Scry { .. }
@@ -318,6 +371,94 @@ impl<L: Layout> Event<L> {
             | Event::Lose { .. }
             | Event::Win { .. } => return None,
         })
+    }
+
+    /// Classifies the events [`Self::matched`] returns `None` for that a trigger may still
+    /// listen to ([`super::Listens::SECONDARY`]): a permanent tapping or untapping, a player gaining
+    /// life and counters put on an object. Out of line, as the trigger matcher asks it only in
+    /// a game whose cards listen to one of those kinds.
+    #[cold]
+    pub fn matched_secondary(&self) -> Option<MatchedEvent<L>> {
+        Some(match *self {
+            Event::Tap { object } => MatchedEvent::Tapped { object },
+            Event::Untap { object } => MatchedEvent::Untapped { object },
+            Event::LifeGain { player, amount } => MatchedEvent::LifeGained { player, amount },
+            Event::CountersAdded {
+                object,
+                kind,
+                amount,
+                ..
+            } => MatchedEvent::CountersPut {
+                object,
+                kind,
+                count: amount,
+            },
+            Event::ZoneChange { .. }
+            | Event::Damage { .. }
+            | Event::Draw { .. }
+            | Event::DrawCard { .. }
+            | Event::Scry { .. }
+            | Event::Surveil { .. }
+            | Event::TopOrBottom { .. }
+            | Event::ValueChosen { .. }
+            | Event::PermanentAffected { .. }
+            | Event::Attached { .. }
+            | Event::LibraryShuffled { .. }
+            | Event::Reveal { .. }
+            | Event::LookedAt(_)
+            | Event::LifeLoss { .. }
+            | Event::PlayerCounters { .. }
+            | Event::CountersRemoved { .. }
+            | Event::Mana { .. }
+            | Event::ManaTapPayment { .. }
+            | Event::ResolutionPayment { .. }
+            | Event::AbilityFinished
+            | Event::StackArrival { .. }
+            | Event::StackDeparture { .. }
+            | Event::TokensCreated { .. }
+            | Event::Cast { .. }
+            | Event::Ability { .. }
+            | Event::Attack { .. }
+            | Event::Block { .. }
+            | Event::StepBegins { .. }
+            | Event::TurnPlanChanged(_)
+            | Event::GainControl { .. }
+            | Event::CoinFlip { .. }
+            | Event::Lose { .. }
+            | Event::Targeted { .. }
+            | Event::Win { .. }
+            | Event::Mutated { .. }
+            | Event::TurnedFaceUp { .. }
+            | Event::ClassLevel { .. }
+            | Event::BecomesMonstrous { .. }
+            | Event::DesignationTaken { .. }
+            | Event::CombatDamageBatch { .. }
+            | Event::GameRestarted
+            | Event::LibraryCardPlacedOnTop { .. }
+            | Event::Blocked { .. }
+            | Event::Cycled { .. }
+            | Event::Crime { .. }
+            | Event::SpellCopied { .. } => return None,
+        })
+    }
+
+    /// A spell cast ([`Event::Cast`]) as [`MatchedEvent::Copied`] with `cast` set, for a
+    /// trigger on a spell cast or copied, which [`Self::matched`] classified as
+    /// [`MatchedEvent::Cast`] first.
+    #[inline]
+    pub const fn as_cast_or_copy(&self) -> Option<MatchedEvent<L>> {
+        if let Event::Cast {
+            spell, controller, ..
+        } = *self
+        {
+            Some(MatchedEvent::Copied {
+                spell,
+                controller,
+                cast: true,
+            })
+        } else {
+            None
+        }
     }
 
     /// A damage event as its recipient sees it, [`MatchedEvent::DealtDamage`], for the
@@ -367,10 +508,10 @@ impl<L: Layout> Event<L> {
 
 #[cfg(test)]
 mod tests {
-    use vellum_card::Zone;
+    use vellum_card::{Castings, CounterKind, Zone};
 
     use super::*;
-    use crate::ids::Slot;
+    use crate::ids::{Seat, Slot};
     use crate::layout::Small;
     use crate::object::ObjectRef;
 
@@ -430,5 +571,104 @@ mod tests {
         assert_eq!(exiled.kind(), None);
         assert!(exiled.matched().is_none());
         assert!(exiled.as_put_into_graveyard().is_none());
+    }
+
+    #[test]
+    fn new_trigger_events_classify_to_their_kinds() {
+        let object = ObjectRef {
+            slot: Slot::new(0),
+            incarnation: 1,
+        };
+        let cycled = Event::<Small>::Cycled {
+            player: Seat::P0,
+            card: object,
+            x: 2,
+        };
+        assert_eq!(cycled.kind(), Some(EventKind::Cycled));
+        assert!(matches!(
+            cycled.matched(),
+            Some(MatchedEvent::Cycled { x: 2, .. })
+        ));
+        let crime = Event::<Small>::Crime { player: Seat::P1 };
+        assert_eq!(crime.kind(), Some(EventKind::Crime));
+        let copied = Event::<Small>::SpellCopied {
+            copy: object,
+            controller: Seat::P1,
+        };
+        assert_eq!(copied.kind(), Some(EventKind::SpellCopied));
+        assert!(matches!(
+            copied.matched(),
+            Some(MatchedEvent::Copied { cast: false, .. })
+        ));
+        for event in [cycled, crime, copied] {
+            assert!(event.matched_secondary().is_none());
+            assert!(event.as_cast_or_copy().is_none());
+        }
+    }
+
+    #[test]
+    fn secondary_events_classify_only_through_matched_secondary() {
+        let object = ObjectRef {
+            slot: Slot::new(0),
+            incarnation: 1,
+        };
+        let events: [(Event<Small>, EventKind); 4] = [
+            (Event::Tap { object }, EventKind::Tapped),
+            (Event::Untap { object }, EventKind::Untapped),
+            (
+                Event::LifeGain {
+                    player: Seat::P0,
+                    amount: 3,
+                },
+                EventKind::LifeGained,
+            ),
+            (
+                Event::CountersAdded {
+                    object,
+                    kind: CounterKind::PlusOne,
+                    amount: 2,
+                    amass: false,
+                },
+                EventKind::CountersPut,
+            ),
+        ];
+        for (event, kind) in events {
+            assert!(event.matched().is_none(), "{event:?}");
+            assert_eq!(event.kind(), None, "{event:?}");
+            let secondary = event.matched_secondary().expect("classified");
+            assert_eq!(secondary.kind(), kind, "{event:?}");
+            assert!(super::super::Listens::SECONDARY.hears(kind), "{kind:?}");
+        }
+        assert!(matches!(
+            events[3].0.matched_secondary(),
+            Some(MatchedEvent::CountersPut { count: 2, .. })
+        ));
+    }
+
+    #[test]
+    fn a_cast_is_also_a_cast_or_copy() {
+        let spell = ObjectRef {
+            slot: Slot::new(3),
+            incarnation: 1,
+        };
+        let cast = Event::<Small>::Cast {
+            spell,
+            controller: Seat::P1,
+            from: Zone::Hand,
+            targets: crate::fixed::Fixed::default(),
+            x: 0,
+            costs: Castings::default(),
+            flashback: false,
+            replicates: 0,
+        };
+        assert_eq!(cast.kind(), Some(EventKind::Cast));
+        assert!(matches!(
+            cast.as_cast_or_copy(),
+            Some(MatchedEvent::Copied {
+                controller: Seat::P1,
+                cast: true,
+                ..
+            })
+        ));
     }
 }

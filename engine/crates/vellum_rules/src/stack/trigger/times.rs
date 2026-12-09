@@ -42,7 +42,14 @@ pub(super) fn times<L: Layout>(s: &State<L>, trigger: &Trigger, e: &MatchedEvent
         | MatchedEvent::CombatDamageBatch { .. }
         | MatchedEvent::Blocked { .. }
         | MatchedEvent::CountersRemoved { .. }
-        | MatchedEvent::DealtDamage { .. } => 1,
+        | MatchedEvent::DealtDamage { .. }
+        | MatchedEvent::Tapped { .. }
+        | MatchedEvent::Untapped { .. }
+        | MatchedEvent::LifeGained { .. }
+        | MatchedEvent::CountersPut { .. }
+        | MatchedEvent::Cycled { .. }
+        | MatchedEvent::Crime { .. }
+        | MatchedEvent::Copied { .. } => 1,
     }
 }
 
@@ -131,7 +138,14 @@ pub(super) fn batch<L: Layout>(
         | MatchedEvent::DesignationTaken { .. }
         | MatchedEvent::CombatDamageBatch { .. }
         | MatchedEvent::Blocked { .. }
-        | MatchedEvent::CountersRemoved { .. } => ms.saturating_mul(base),
+        | MatchedEvent::CountersRemoved { .. }
+        | MatchedEvent::Tapped { .. }
+        | MatchedEvent::Untapped { .. }
+        | MatchedEvent::LifeGained { .. }
+        | MatchedEvent::CountersPut { .. }
+        | MatchedEvent::Cycled { .. }
+        | MatchedEvent::Crime { .. }
+        | MatchedEvent::Copied { .. } => ms.saturating_mul(base),
     };
     L::Batch::of(total, ms > 1)
 }

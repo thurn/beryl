@@ -33,6 +33,7 @@ use crate::table::{Capability, GameTable};
 use crate::zone::Place;
 use crate::zones::piles;
 
+mod leaving;
 mod left;
 mod shared;
 mod tapping;
@@ -442,20 +443,7 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
     if SHARED {
         disown_unmoved(s, ordered, moves.as_slice());
     }
-    // The permanents of the batch, each with where it goes. Read from the moves rather than
-    // kept in a queue of their own, which every zone move would fill even in a game where
-    // nothing looks back.
-    let leaving = moves
-        .iter()
-        .filter(|&&(_, from, _, _, _)| from == Zone::Battlefield)
-        .map(|&(slot, _, dest, _, _)| (slot, dest));
-    // The cards of the batch leaving a graveyard, each with where it goes and why, which only a
-    // game with an ability that triggers on one reads.
-    let leaving_graveyards = moves
-        .iter()
-        .filter(|&&(_, from, _, _, _)| from == Zone::Graveyard)
-        .map(|&(slot, _, dest, _, _)| (slot, dest, reasons.for_slot(slot)));
-    trigger::match_look_back(s, t, leaving, leaving_graveyards)?;
+    leaving::look_back(s, t, moves.as_slice(), reasons)?;
     if t.can_either(Capability::Deathtouch, Capability::Hexproof) {
         for &(slot, _, _, _, _) in moves.iter() {
             if t.can(Capability::Deathtouch) {
@@ -475,7 +463,7 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
     // The cards of merged or melded permanents going to a graveyard or library, which their
     // owners arrange once the batch has moved ([`piles`]): one AND while no permanent is made
     // of several cards, read before the moves end what the stores hold of them.
-    let piles = leaving_piles(s, moves.as_slice());
+    let piles = leaving::piles(s, moves.as_slice());
     // A card that enters a shared graveyard has no owner after the move, so the player who
     // put it there is read now.
     let putters = SHARED.then(|| putters::<L, N>(s, moves.as_slice()));
@@ -569,22 +557,6 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
         return_exiled(s, t, sink, returning)?;
     }
     Ok(())
-}
-
-/// The cards of merged or melded permanents among `moves` going to a graveyard or library,
-/// which their owners arrange once the batch has moved ([`piles`]): one AND while no permanent
-/// is made of several cards.
-#[inline]
-fn leaving_piles<L: Layout>(s: &State<L>, moves: &[PreparedMove<L>]) -> Bitboard<L::Slot> {
-    if !s.has_piles() {
-        return Bitboard::EMPTY;
-    }
-    piles::leaving(
-        s,
-        moves
-            .iter()
-            .map(|&(slot, from, dest, _, _)| (slot, from, dest)),
-    )
 }
 
 /// Returns objects exiled until a permanent leaves. See [CR 610.3c]: "An object returned

@@ -164,6 +164,15 @@ impl Listens {
     pub const NONE: Listens = Listens(0);
     /// The kinds of event matched before a permanent leaves the battlefield.
     pub const LEAVING: Listens = Listens(EventKind::Dies.bit() | EventKind::Leaves.bit());
+    /// The kinds classified from events that [`Event::matched`] classifies as nothing, by
+    /// [`Event::matched_secondary`]: the trigger matcher asks for them only in a game whose
+    /// cards listen to one.
+    pub const SECONDARY: Listens = Listens(
+        EventKind::Tapped.bit()
+            | EventKind::Untapped.bit()
+            | EventKind::LifeGained.bit()
+            | EventKind::CountersPut.bit(),
+    );
 
     /// The mask of one kind of event.
     #[inline]
