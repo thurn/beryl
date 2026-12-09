@@ -101,6 +101,21 @@ fn named_jeskai_control_builds_a_constructed_mirror() {
 }
 
 #[test]
+fn named_deadguy_ale_builds_a_constructed_mirror() {
+    let deck = vellum_card_names::decks::named("legacy-deadguy-ale").unwrap();
+    assert!(!deck.shared);
+    assert_eq!(deck.list, decks::DEADGUY_ALE);
+    assert_eq!(deck.sideboard, decks::DEADGUY_ALE_SIDEBOARD);
+    GameTable::with_sideboards(
+        Format::CONSTRUCTED,
+        &CARDS,
+        [deck.list; 2],
+        [deck.sideboard; 2],
+    )
+    .unwrap();
+}
+
+#[test]
 fn every_card_file_is_in_the_table_under_its_own_name() {
     let mut names: Vec<_> = CARDS.cards().iter().map(|c| c.name).collect();
     names.sort_unstable();

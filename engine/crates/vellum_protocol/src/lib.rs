@@ -245,6 +245,12 @@ pub const DECKS: [DeckChoice; 7] = [
         shared: false,
     },
     DeckChoice {
+        key: "legacy-deadguy-ale",
+        title: "Deadguy Ale",
+        subtitle: "Deadguy Ale mirror",
+        shared: false,
+    },
+    DeckChoice {
         key: "legacy-eldrazi-aggro",
         title: "Eldrazi Aggro",
         subtitle: "Eldrazi Aggro mirror",

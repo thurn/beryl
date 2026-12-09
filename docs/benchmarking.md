@@ -332,6 +332,13 @@ the new `counts:family/<name>`, and the tests in `family/tests.rs` check every
 family's corpus and pairing. Swap out cards the family's positions can do
 without; the count of copies decides how often a card of the family is in play.
 
+`legacy-deadguy-ale` adds Ocelot Pride and Ajani, whose tokens trigger the
+city's blessing, with Phelia's end-step blink, Damping Sphere and Deafening
+Silence limiting spells and mana, and black and white fetchlands, Wasteland and
+Karakas. Guide of Souls and Wrath of the Skies are left out: both use player
+counters, which the control table drops, so with Guide 19.7% of the steps were
+skipped (ratio 1.277) and the ratio said little.
+
 `legacy-dimir-hogaak` adds black mana and fetchlands to the WU Control workload.
 Milling and sacrificing lands add graveyard cards for Hogaak's delve payment and
 Dark Matter Manipulator's seven-card threshold. Dauthi Voidwalker redirects

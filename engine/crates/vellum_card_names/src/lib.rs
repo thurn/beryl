@@ -67,6 +67,11 @@ pub mod decks {
                 shared: false,
                 sideboard: LEGACY_JESKAI_CONTROL_SIDEBOARD,
             }),
+            "legacy-deadguy-ale" => Some(NamedDeck {
+                list: DEADGUY_ALE,
+                shared: false,
+                sideboard: DEADGUY_ALE_SIDEBOARD,
+            }),
             "legacy-eldrazi-aggro" => Some(NamedDeck {
                 list: ELDRAZI_AGGRO,
                 shared: false,
@@ -212,6 +217,40 @@ pub mod decks {
         (1, names::LAVINIA_AZORIUS_RENEGADE),
         (1, names::WRATH_OF_THE_SKIES),
         (1, names::MAGUS_OF_THE_MOON),
+    ];
+
+    /// Lemure90’s Legacy main deck (3-4) from Eternal Weekend Lucca 2026, the BW Energy deck
+    /// Deadguy Ale.
+    pub const DEADGUY_ALE: &[(u8, &str)] = &[
+        (4, names::STAFF_OF_THE_STORYTELLER),
+        (4, names::SWORDS_TO_PLOWSHARES),
+        (4, names::CABAL_THERAPY),
+        (4, names::THOUGHTSEIZE),
+        (2, names::OVERLORD_OF_THE_BALEMURK),
+        (2, names::PHELIA_EXUBERANT_SHEPHERD),
+        (3, names::SOLITUDE),
+        (4, names::GUIDE_OF_SOULS),
+        (4, names::OCELOT_PRIDE),
+        (4, names::ORCISH_BOWMASTERS),
+        (4, names::AJANI_NACATL_PARIAH),
+        (1, names::SWAMP),
+        (1, names::SHADOWY_BACKSTREET),
+        (1, names::BLOODSTAINED_MIRE),
+        (2, names::ARID_MESA),
+        (2, names::KARAKAS),
+        (2, names::PLAINS),
+        (4, names::MARSH_FLATS),
+        (4, names::SCRUBLAND),
+        (4, names::WASTELAND),
+    ];
+
+    /// The sideboard for [`DEADGUY_ALE`].
+    pub const DEADGUY_ALE_SIDEBOARD: &[(u8, &str)] = &[
+        (1, names::DAMPING_SPHERE),
+        (4, names::DISRUPTOR_FLUTE),
+        (4, names::LEYLINE_OF_THE_VOID),
+        (3, names::DEAFENING_SILENCE),
+        (3, names::WRATH_OF_THE_SKIES),
     ];
 
     /// Erik34’s Legacy main deck from Eternal Weekend 2026 Europe.

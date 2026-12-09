@@ -29,6 +29,24 @@ fn owned(deck: &[(u8, &str)]) -> Vec<(u8, String)> {
 }
 
 #[test]
+fn deadguy_ale_can_start_from_the_client_deck_picker() {
+    use vellum_cards::decks::{DEADGUY_ALE, DEADGUY_ALE_SIDEBOARD};
+
+    let choice = vellum_protocol::DECKS
+        .iter()
+        .find(|choice| choice.title == "Deadguy Ale")
+        .unwrap();
+    assert!(!choice.shared);
+    let game = vellum_session::start_game(choice.key, "greedy", 11).unwrap();
+    assert_eq!(game.format, vellum_session::Format::CONSTRUCTED);
+    assert_eq!(game.decks, [(); 2].map(|()| owned(DEADGUY_ALE)));
+    assert_eq!(
+        game.sideboards,
+        [(); 2].map(|()| owned(DEADGUY_ALE_SIDEBOARD))
+    );
+}
+
+#[test]
 fn jeskai_control_can_start_from_the_client_deck_picker() {
     use vellum_cards::decks::{LEGACY_JESKAI_CONTROL, LEGACY_JESKAI_CONTROL_SIDEBOARD};
 

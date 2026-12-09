@@ -6,9 +6,9 @@ use vellum_engine::card::{CardDef, Supertypes};
 use vellum_engine::rng::SplitMix64;
 
 pub use vellum_card_names::decks::{
-    DIMIR_HOGAAK, DIMIR_HOGAAK_SIDEBOARD, FORGETFUL_FISH, KEYSTONE_FAMILIES, LEGACY_JESKAI_CONTROL,
-    LEGACY_JESKAI_CONTROL_SIDEBOARD, LEGACY_OMNI_ALUREN, LEGACY_OMNI_ALUREN_SIDEBOARD,
-    VINTAGE_WU_CONTROL, WU_CONTROL, default_deck,
+    DEADGUY_ALE, DEADGUY_ALE_SIDEBOARD, DIMIR_HOGAAK, DIMIR_HOGAAK_SIDEBOARD, FORGETFUL_FISH,
+    KEYSTONE_FAMILIES, LEGACY_JESKAI_CONTROL, LEGACY_JESKAI_CONTROL_SIDEBOARD, LEGACY_OMNI_ALUREN,
+    LEGACY_OMNI_ALUREN_SIDEBOARD, VINTAGE_WU_CONTROL, WU_CONTROL, default_deck,
 };
 /// The present-cost benchmark's families, each one file in `vellum_card_names/families`, for
 /// `vellum_bench`, which names cards through this crate.
@@ -241,6 +241,19 @@ mod tests {
             (LEGACY_JESKAI_CONTROL, 60, 24),
             (LEGACY_JESKAI_CONTROL_SIDEBOARD, 15, 11),
         ] {
+            assert_eq!(
+                list.iter().map(|&(n, _)| usize::from(n)).sum::<usize>(),
+                total
+            );
+            let names: std::collections::BTreeSet<_> = list.iter().map(|&(_, name)| name).collect();
+            assert_eq!(list.len(), distinct);
+            assert_eq!(names.len(), distinct);
+        }
+    }
+
+    #[test]
+    fn deadguy_ale_has_sixty_main_and_fifteen_sideboard_cards() {
+        for (list, total, distinct) in [(DEADGUY_ALE, 60, 20), (DEADGUY_ALE_SIDEBOARD, 15, 5)] {
             assert_eq!(
                 list.iter().map(|&(n, _)| usize::from(n)).sum::<usize>(),
                 total
