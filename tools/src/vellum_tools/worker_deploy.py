@@ -91,12 +91,15 @@ def lifecycle_rules() -> list[dict[str, Any]]:
 
 def worker_modules() -> dict[str, bytes]:
     """Every module the Worker is made of: the `.mjs` files beside `MODULE` (the main module
-    imports the others, and Cloudflare rejects an upload that lacks one), main module first."""
+    imports the others, and Cloudflare rejects an upload that lacks one), main module first.
+    """
     names = sorted(p.name for p in WORKER_FILE.parent.glob("*.mjs") if p.name != MODULE)
     return {n: (WORKER_FILE.parent / n).read_bytes() for n in [MODULE, *names]}
 
 
-def multipart_body(metadata: dict[str, Any], modules: dict[str, bytes]) -> tuple[str, bytes]:
+def multipart_body(
+    metadata: dict[str, Any], modules: dict[str, bytes]
+) -> tuple[str, bytes]:
     """The upload's content type and body: the `metadata` part, then one part per module, each
     named and filed under its file name."""
     top = MIMEMultipart("form-data", policy=email.policy.HTTP)
