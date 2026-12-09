@@ -1,18 +1,14 @@
 //! The `tips` page: the newest `staging` commit, the last verified one, where the last rounds'
 //! time went, the batches each machine holds, open regressions, the checks tip verification
-//! missed in the last seven days by family, and the checks switched off as flaky. On the private
-//! listener it also shows the newest release candidate: each platform's verdict with its failing
-//! checks, and the size of the release build.
+//! missed in the last seven days by family, and the checks switched off as flaky.
 // Pages are built from many small fragments; building them with `format!` reads better than
 // the allocation-free forms these lints suggest.
 #![allow(clippy::format_collect, clippy::format_push_string)]
 
 use rusqlite::Connection;
 
-use ignite_core::ids::CheckName;
-use ignite_core::protocol::hub::CandidateOutcome;
 use ignite_core::time::Timestamp;
-use ignite_store::hub::{candidates, tip_misses, tip_rounds};
+use ignite_store::hub::{tip_misses, tip_rounds};
 
 use super::attention::{age, frame};
 use super::components::{self as c, PageOptions, Tone, esc};
@@ -65,50 +61,6 @@ fn claims_section(conn: &Connection, now: Timestamp) -> Result<(String, usize), 
     };
 
     Ok((running, claims.len()))
-}
-
-/// The newest release candidate commit (`ignite candidate`): a row per platform with its
-/// verdict, the checks that failed or had no result, and the release build's total size raw and
-/// compressed. `None` when no candidate has run.
-fn candidate_section(conn: &Connection, now: Timestamp) -> Result<Option<String>, ReadError> {
-    let Some(commit) = candidates::newest_commit(conn)? else {
-        return Ok(None);
-    };
-    let records = candidates::for_commit(conn, &commit)?;
-    let rows = c::rows(records.iter().map(|record| {
-        let verdict = &record.verdict;
-        let (tone, label) = match verdict.outcome {
-            CandidateOutcome::Pass => (Tone::Green, "pass"),
-            CandidateOutcome::Fail => (Tone::Red, "fail"),
-            CandidateOutcome::Incomplete => (Tone::Amber, "incomplete"),
-        };
-        let mut main = c::dot(tone, label, None) + " " + &esc(verdict.platform.as_str());
-        if !verdict.failing.is_empty() {
-            let failing: Vec<&str> = verdict.failing.iter().map(CheckName::as_str).collect();
-            main += &(c::muted(" · failed ") + &esc(&failing.join(", ")));
-        }
-        if !verdict.missing.is_empty() {
-            main += &(c::muted(" · no result ") + &esc(&verdict.missing.join(", ")));
-        }
-        if let Some(size) = &record.size {
-            let (raw, compressed) = size.totals();
-            main += &c::muted(&format!(
-                " · {} raw, {} compressed",
-                megabytes(raw),
-                megabytes(compressed)
-            ));
-        }
-        let at = verdict.at.to_string();
-        c::row(&main, &format!("{} ago", esc(&age(now, Some(&at)))), None)
-    }));
-    Ok(Some(c::mono(&short(&commit)) + &rows))
-}
-
-/// Bytes as megabytes with one decimal, such as `31.5 MB`.
-#[allow(clippy::cast_precision_loss)]
-fn megabytes(bytes: u64) -> String {
-    let megabytes = bytes as f64 / 1_000_000.0;
-    format!("{megabytes:.1} MB")
 }
 
 /// How many recent rounds the page shows.
@@ -246,7 +198,6 @@ pub(crate) fn options(
     conn: &Connection,
     root: &str,
     seq: &str,
-    private: bool,
     now: Timestamp,
 ) -> Result<PageOptions, ReadError> {
     let mut statement =
@@ -297,15 +248,7 @@ pub(crate) fn options(
     let (open, regression_count) = regressions_section(conn, root)?;
     let (off, flaky_count) = flaky_section(conn)?;
     let (missed, miss_count) = misses_section(conn, now)?;
-    let candidate = if private {
-        candidate_section(conn, now)?
-            .map(|rows| c::section("Release candidate", &rows, None, None, 3))
-            .unwrap_or_default()
-    } else {
-        String::new()
-    };
     let body = summary
-        + &candidate
         + &c::section("Recent tips", &recent, Some(tips.len()), None, 3)
         + &c::section("Recent rounds", &rounds, Some(round_count), None, 3)
         + &c::section("Batches machines hold", &running, Some(held), None, 3)

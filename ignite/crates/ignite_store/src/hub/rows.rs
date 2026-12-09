@@ -430,7 +430,10 @@ crate::tables! {
         at: String,
     }
 
-    /// A release candidate run's verdict for one commit on one platform.
+    /// A release candidate run's verdict for one commit on one platform, from the retired
+    /// `ignite candidate` verb. Nothing reads or writes the table any more. It is kept because
+    /// dropping it would be a breaking migration, and an older hub that a rollback restores
+    /// would then refuse the database.
     Candidate = "candidates" {
         commit_sha: String,
         /// `macos`, `windows` or `linux`.

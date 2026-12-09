@@ -14,8 +14,8 @@ use crate::protocol::Class;
 use crate::protocol::Usage;
 use crate::protocol::cli::{TranscriptAppend, TranscriptPage};
 use crate::protocol::hub::{
-    AuditReport, BaselineFailure, BaselineResolution, CachedResult, CandidateVerdict, Claim,
-    CompileUnit, CulpritSearcher, ExplorationFind, FlakyReport, IncompleteReport, JusticiarCleared,
+    AuditReport, BaselineFailure, BaselineResolution, CachedResult, Claim, CompileUnit,
+    CulpritSearcher, ExplorationFind, FlakyReport, IncompleteReport, JusticiarCleared,
     JusticiarReport, Landed, LandedCommit, LandedReply, LandingAttribution, LandingRegression,
     ListingKey, MachineFree, MetricsImport, NewResult, OpenRegression, Pause, Record,
     RegressionAttribution, RegressionFiled, RegressionReport, ReportFiled, Reservation, ResultKey,
@@ -472,11 +472,6 @@ pub trait Hub: Send + Sync {
     fn tip_check_failures(&self, failures: &TipCheckFailures) -> Result<()> {
         let _ = failures;
         Ok(())
-    }
-    /// Stores a release candidate run's verdict for its commit and platform
-    /// (`POST /candidates`). Returns false when the hub does not store verdicts yet.
-    fn candidate_verdict(&self, _verdict: &CandidateVerdict) -> Result<bool> {
-        Err(not_supported("store a candidate verdict"))
     }
     /// The candidate automatic tip rounds share (`GET /tips/candidate`).
     fn tip_candidate(&self) -> Result<Option<TipCandidate>>;

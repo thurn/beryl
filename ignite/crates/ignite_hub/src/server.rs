@@ -753,7 +753,6 @@ fn api_route(
         .or_else(|| routes::listings::handle(conn, request, now))
         .or_else(|| routes::verdicts::handle(conn, request, now))
         .or_else(|| routes::tip_rounds::handle(conn, request, now))
-        .or_else(|| routes::candidates::handle(conn, request))
         .or_else(|| routes::versions::handle(conn, request, now))
         .or_else(|| routes::emergency_now::handle(conn, request, now))
         .or_else(|| routes::check_state::handle(conn, request, now))

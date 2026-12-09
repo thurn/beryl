@@ -412,21 +412,10 @@ pub fn verb_side(
         }),
         false,
     ));
-    verbs.push((
-        candidate_verb(
-            &base.options.hostname,
-            &checks,
-            landing_trees.clone(),
-            trees.landing_count(),
-        ),
-        false,
-    ));
     let tip_work = CheckTipWork {
         checks: checks.clone(),
         trees: landing_trees,
         landing_trees: trees.landing_count(),
-        class: ignite_core::protocol::Class::Tip,
-        keep_free: CheckTipWork::tip_keep_free(trees.landing_count()),
     };
     let round = TipRoundVerb::new(
         Arc::new(tip_work),
@@ -437,37 +426,6 @@ pub fn verb_side(
     .with_native_clocks();
     verbs.push((Box::new(round), false));
     Ok((ctx, verbs))
-}
-
-/// `ignite candidate`, over `landing` trees, of which the machine has `count`, with its work in
-/// the `batch` class. The daemon registers it so that it knows the verb, and a verb process
-/// runs it (see `crate::candidate`).
-fn candidate_verb(
-    hostname: &str,
-    checks: &Arc<Checks>,
-    landing: Arc<dyn LandTrees>,
-    count: usize,
-) -> Box<dyn Verb> {
-    Box::new(crate::candidate::CandidateVerb {
-        work: Arc::new(CheckTipWork {
-            checks: checks.clone(),
-            trees: landing,
-            landing_trees: count,
-            class: ignite_core::protocol::Class::Batch,
-            keep_free: CheckTipWork::candidate_keep_free(count),
-        }),
-        host: hostname.to_owned(),
-    })
-}
-
-/// [`candidate_verb`] over the daemon's own landing trees, so that the daemon knows the verb.
-fn candidate_of(parts: &loops::Parts) -> Box<dyn Verb> {
-    candidate_verb(
-        &parts.hostname,
-        &parts.checks,
-        parts.landing.trees.clone(),
-        parts.trees.landing_count(),
-    )
 }
 
 /// Claims, headless dispatch, and the server links they receive after construction.
@@ -675,11 +633,9 @@ pub fn long_verbs(checks: &Arc<Checks>, landing: &Arc<Landing>, idle: &Arc<Idle>
 }
 
 /// The verbs that pause the fleet's work, put one session's ahead of it, or take resources back
-/// in an emergency (`pool`, `emergency`, `rush` and `trees`), and `candidate`, which runs every
-/// regression check at a commit over the machine's landing trees.
-fn machine_verbs(parts: &loops::Parts) -> [Box<dyn Verb>; 5] {
+/// in an emergency (`pool`, `emergency`, `rush` and `trees`).
+fn machine_verbs(parts: &loops::Parts) -> [Box<dyn Verb>; 4] {
     [
-        candidate_of(parts),
         Box::new(PoolVerb::new(parts.headless_dispatch.clone())),
         Box::new(crate::emergency::EmergencyVerb(parts.emergencies.clone())),
         Box::new(crate::rush::RushVerb(parts.rushes.clone())),

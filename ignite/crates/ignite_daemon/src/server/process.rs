@@ -63,14 +63,12 @@ pub(super) use process_watch::watch;
 
 /// The verbs that run in verb processes, the internal ones included: `idle-job` runs one idle
 /// job (see `crate::idle`) and `tip-round` one round of tip verification (see
-/// [`crate::tip::TipLoop`]). `candidate` runs every regression check at a commit (see
-/// `crate::candidate`).
+/// [`crate::tip::TipLoop`]).
 pub const PROCESS_VERBS: &[&str] = &[
     "land",
     "test",
     "check",
     "run",
-    crate::candidate::NAME,
     "rebuild",
     "audit",
     "idle-job",

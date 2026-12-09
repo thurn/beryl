@@ -95,7 +95,7 @@ pub trait LandTrees: Send + Sync {
         self.lease_landing(holder, at)
     }
     /// [`LandTrees::lease_landing_for_products`] while more than `keep_free` other trees stay
-    /// free, as a release candidate run leases them so that a landing still finds one.
+    /// free, so that a landing still finds one.
     fn lease_landing_for_products_keeping(
         &self,
         holder: &str,

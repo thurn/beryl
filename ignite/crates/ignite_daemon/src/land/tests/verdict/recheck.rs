@@ -118,8 +118,6 @@ fn attribution_and_tip_checks_leave_a_tree_for_the_exact_replay_recheck() {
         checks,
         trees: world.trees.clone(),
         landing_trees: 3,
-        class: Class::Tip,
-        keep_free: CheckTipWork::tip_keep_free(3),
     };
     let callbacks = BatchCallbacks {
         claim: &|_| {

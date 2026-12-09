@@ -624,10 +624,6 @@ impl Hub for FakeHub {
         self.fake_handoff_regression(failure)
     }
 
-    fn candidate_verdict(&self, verdict: &crate::protocol::hub::CandidateVerdict) -> Result<bool> {
-        self.fake_candidate_verdict(verdict)
-    }
-
     fn regression_repairs(
         &self,
         failures: &crate::protocol::hub::TipCheckFailures,

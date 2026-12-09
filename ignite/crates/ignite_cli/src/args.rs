@@ -15,7 +15,7 @@ pub struct Cli {
     /// Print the result as one JSON object.
     #[arg(long, global = true)]
     pub json: bool,
-    /// Return immediately for a run, test, check, land, candidate or wait.
+    /// Return immediately for a run, test, check, land or wait.
     #[arg(long)]
     pub detach: bool,
     #[command(subcommand)]
@@ -290,9 +290,6 @@ pub enum Command {
         #[command(subcommand)]
         command: crate::flaky::FlakyCommand,
     },
-    /// Run every regression check at a commit for this machine's platform, and print and
-    /// store the verdict; or read stored verdicts, or send a build's size report.
-    Candidate(crate::candidate::CandidateArgs),
     /// Measure the rebuild cost of a named edit.
     Rebuild {
         name: Option<String>,
@@ -828,7 +825,6 @@ impl Command {
             Command::Gate { .. } => "gate",
             Command::Flaky { .. } => "flaky",
             Command::Ledger { .. } => "ledger",
-            Command::Candidate(_) => "candidate",
             Command::Rebuild { .. } => "rebuild",
             Command::Audit { .. } => "audit",
             Command::Manifest { .. } => "manifest",

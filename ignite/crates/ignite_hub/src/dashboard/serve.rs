@@ -469,7 +469,7 @@ fn fleet_options(
         "pool" => pool::options(conn, root, seq, site.private, now, editor),
         "epics" => pool::epics(conn, root, seq, now),
         "landings" => landings::options(conn, root, seq, now),
-        "tips" => tips::options(conn, root, seq, site.private, now),
+        "tips" => tips::options(conn, root, seq, now),
         vizier::PATH => vizier::options(conn, root, site.project, seq, now),
         efficiency::PATH => {
             efficiency::options(conn, root, seq, now, None).map(Option::unwrap_or_default)

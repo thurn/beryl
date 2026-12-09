@@ -759,9 +759,6 @@ mod machine_settings_tests;
 #[path = "dashboard_fleet/cloud.rs"]
 mod cloud;
 
-#[path = "dashboard_fleet/candidates.rs"]
-mod candidates;
-
 /// A machine reinstalled under its name registers with a new ID. Its old record, which never
 /// reports again, raises no attention card and is not listed on the pool page.
 #[test]

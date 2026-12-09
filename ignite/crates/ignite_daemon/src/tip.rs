@@ -79,7 +79,6 @@ mod split;
 mod state;
 mod sweep;
 mod verify;
-mod whole;
 mod work;
 
 #[cfg(test)]
@@ -105,7 +104,6 @@ pub(crate) use bisect::bisect;
 pub(crate) use candidate::CHECKING_GRACE_S;
 pub(crate) use culprit::with_culprit;
 pub use round::{ROUND_VERB, TipLoop, TipRoundVerb};
-pub use whole::{WholeRun, run_whole};
 pub use work::{BatchTree, CheckTipWork, ticketed_landings};
 
 /// The most runs one culprit search may make before it reports a range.
@@ -354,8 +352,7 @@ pub trait TipWork: Send + Sync {
         BTreeMap::new()
     }
     /// The families of kind exploration, which search for new bugs and verify no commit. A
-    /// listing of regression checks has none of their checks, and a release candidate run
-    /// drops any it is given.
+    /// listing of regression checks has none of their checks.
     fn exploration_families(&self) -> BTreeSet<String> {
         BTreeSet::new()
     }

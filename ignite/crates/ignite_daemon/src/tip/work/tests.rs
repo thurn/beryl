@@ -1,4 +1,4 @@
-//! Tests of leasing landing trees for tip rounds, landings and candidate runs.
+//! Tests of leasing landing trees for tip rounds and landings.
 
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -28,8 +28,6 @@ fn tip_work(landing_trees: usize) -> (Context, CheckTipWork) {
         checks,
         trees: Arc::new(trees),
         landing_trees,
-        class: Class::Tip,
-        keep_free: CheckTipWork::tip_keep_free(landing_trees),
     };
     (ctx, work)
 }
@@ -149,7 +147,6 @@ fn a_round_waits_for_a_busy_landing_tree() {
     let asks = Cell::new(0);
     let tree = wait_for_tree(
         &clock,
-        TreeWait::GiveUp,
         |_| {
             asks.set(asks.get() + 1);
             Ok((asks.get() == 3).then_some("landing-2"))
@@ -166,7 +163,6 @@ fn a_round_gives_up_on_a_tree_that_stays_busy() {
     let naps = Cell::new(0);
     let tree: Result<&str> = wait_for_tree(
         &clock,
-        TreeWait::GiveUp,
         |_| Ok(None),
         || {
             naps.set(naps.get() + 1);
@@ -177,77 +173,15 @@ fn a_round_gives_up_on_a_tree_that_stays_busy() {
     assert_eq!(naps.get(), 180);
 }
 
-/// A candidate at `batch` class held two of a machine's three landing trees, and a tip
-/// round could not lease the third without its replay reserve, so `master` stopped moving.
-#[test]
-fn a_candidate_leaves_a_tree_for_a_tip_round_on_a_three_tree_machine() {
-    let (ctx, round) = tip_work(3);
-    let candidate = CheckTipWork {
-        checks: round.checks.clone(),
-        trees: round.trees.clone(),
-        landing_trees: 3,
-        class: Class::Batch,
-        keep_free: CheckTipWork::candidate_keep_free(3),
-    };
-    let tip = ctx.git.tip("staging").unwrap();
-    let products = ["deps".to_owned()];
-
-    assert_eq!(candidate.parallel(), 1);
-    let first = candidate.try_lease("candidate unit", &tip, &products);
-    assert!(first.unwrap().is_some());
-    let second = candidate.try_lease("candidate rs", &tip, &products);
-    assert!(second.unwrap().is_none());
-    assert!(
-        round
-            .try_lease("tip unit", &tip, &products)
-            .unwrap()
-            .is_some()
-    );
-}
-
-/// A candidate's wait for a tree is not urgent: it outlasts a tip round's limit and ends
-/// only when a tree comes free or the verb is stopped.
-#[test]
-fn a_candidate_waits_past_the_tip_round_limit_for_a_tree() {
-    let clock = FakeClock::new(Timestamp::from_millis(0));
-    let asks = Cell::new(0);
-    let tree = wait_for_tree(
-        &clock,
-        TreeWait::UntilStopped,
-        |_| {
-            asks.set(asks.get() + 1);
-            Ok((asks.get() == 1000).then_some("landing-3"))
-        },
-        || clock.advance(5.0),
-    );
-    assert_eq!(tree.unwrap(), "landing-3");
-    assert!(clock.now().seconds_since(Timestamp::from_millis(0)) > TREE_WAIT_S);
-}
-
-/// On 2026-12-09 a candidate held one of cygnus's two landing trees for an hour. A tip round
-/// keeps one tree free for a replay recheck, so it leased nothing until it may take that one too.
-/// A candidate never takes the tree it leaves free, however long it waits.
+/// On 2026-12-09 a release candidate run held one of cygnus's two landing trees for an hour. A
+/// tip round keeps one tree free for a replay recheck, so it leased nothing until it may take that
+/// one too.
 #[test]
 fn a_tip_round_takes_its_reserved_tree_after_waiting() {
     let (ctx, round) = tip_work(2);
-    let candidate = CheckTipWork {
-        checks: round.checks.clone(),
-        trees: round.trees.clone(),
-        landing_trees: 2,
-        class: Class::Batch,
-        keep_free: CheckTipWork::candidate_keep_free(2),
-    };
     let tip = ctx.git.tip("staging").unwrap();
-    let held = candidate.lease_after("candidate", &tip, &[], 0.0).unwrap();
-    assert!(held.is_some());
+    assert!(round.trees.lease_landing("other", &tip).unwrap().is_some());
 
-    let late = 10.0 * RESERVE_WAIT_S;
-    assert!(
-        candidate
-            .lease_after("candidate rs", &tip, &[], late)
-            .unwrap()
-            .is_none()
-    );
     assert!(
         round
             .lease_after("tip unit", &tip, &[], 0.0)

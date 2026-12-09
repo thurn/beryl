@@ -136,13 +136,6 @@ impl Hub for SpyHub {
         self.gate("reverted")?;
         self.inner.reverted(reverted)
     }
-    fn candidate_verdict(
-        &self,
-        verdict: &ignite_core::protocol::hub::CandidateVerdict,
-    ) -> Result<bool> {
-        self.gate("candidate_verdict")?;
-        self.inner.candidate_verdict(verdict)
-    }
     fn open_regressions(&self) -> Result<Vec<OpenRegression>> {
         self.gate("open_regressions")?;
         self.inner.open_regressions()

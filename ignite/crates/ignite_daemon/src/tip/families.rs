@@ -119,20 +119,13 @@ pub(super) enum RunPhase {
     /// landing and never verified, while an unbounded run can pin a verifier for hours and
     /// stall `master`.
     Owed,
-    /// A release candidate run (see `crate::candidate`): every check of the commit that has no
-    /// stored result, with nothing to promote. No newer tip ends it and no failure stops it, so
-    /// every family runs to the end.
-    Candidate,
 }
 
 impl RunPhase {
     /// Whether the phase runs nothing that `master` waits for, so a failure stops no other
     /// family and nothing draws on the tip reserve.
     fn after_master(self) -> bool {
-        matches!(
-            self,
-            Self::AfterMaster | Self::Owed | Self::Sweep | Self::Candidate
-        )
+        matches!(self, Self::AfterMaster | Self::Owed | Self::Sweep)
     }
 }
 
@@ -307,9 +300,7 @@ impl Round<'_> {
         {
             return true;
         }
-        let ended = if self.phase == RunPhase::Candidate
-            || (self.phase == RunPhase::Owed && !self.owed_cap_reached())
-        {
+        let ended = if self.phase == RunPhase::Owed && !self.owed_cap_reached() {
             None
         } else if self.phase == RunPhase::Sweep {
             // `master` reaches the tip only by moving from where the round found it.

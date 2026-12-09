@@ -3,7 +3,6 @@
 
 mod args;
 mod artifact;
-mod candidate;
 mod client;
 mod cloud;
 mod cloud_version;
@@ -111,15 +110,10 @@ fn ticket_shorthand(command: &Command) -> args::TicketCommand {
 
 fn answer(cli: &Cli, raw: &[String]) -> Reply {
     let verb = cli.command.verb();
-    if cli.detach
-        && !matches!(
-            verb,
-            "run" | "test" | "check" | "land" | "candidate" | "wait"
-        )
-    {
+    if cli.detach && !matches!(verb, "run" | "test" | "check" | "land" | "wait") {
         return Reply::text(
             Exit::Usage,
-            "usage    ignite --detach <run|test|check|land|candidate|wait> ...",
+            "usage    ignite --detach <run|test|check|land|wait> ...",
         );
     }
     if let Some(reply) = client::not_built(verb) {
@@ -147,11 +141,6 @@ fn answer(cli: &Cli, raw: &[String]) -> Reply {
         // Answered here from the hub, like the ticket verbs.
         Command::Flaky { command } => flaky::run(command),
         Command::Ledger { hours } => ledger::run(*hours),
-        // Answered here from the hub; `ignite candidate <commit>` goes to the daemon.
-        Command::Candidate(candidate::CandidateArgs {
-            command: Some(command),
-            ..
-        }) => candidate::run(command),
         Command::Artifact { command } => artifact::run(command),
         // Answered here: it talks to the hub's cloud listener with the session's token.
         Command::Delegate { name, args } => delegate::run(name, args),

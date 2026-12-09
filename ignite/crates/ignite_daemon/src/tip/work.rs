@@ -23,8 +23,8 @@ use crate::server::Context;
 const TREE_WAIT_S: f64 = 900.0;
 
 /// How long a tip round waits for a landing tree while it keeps one free before it may take that
-/// one too. On 2026-12-09 an `ignite candidate` run held one of cygnus's two landing trees for an
-/// hour. A tip round leaves one tree free for a replay recheck, so it could lease neither, and
+/// one too. On 2026-12-09 a release candidate run (a verb since removed) held one of cygnus's two
+/// landing trees for an hour. A tip round leaves one tree free for a replay recheck, so it could lease neither, and
 /// each round ended after [`TREE_WAIT_S`] with nothing run. A replay recheck or a landing that
 /// finds no tree waits for one of the round's families to finish, but a round that runs nothing
 /// keeps `master` where it is.
@@ -41,13 +41,6 @@ pub struct CheckTipWork {
     pub trees: Arc<dyn LandTrees>,
     /// How many landing trees the machine has.
     pub landing_trees: usize,
-    /// The class its listings, builds and runs ask for cores in: `tip` for tip rounds, whose
-    /// work may draw on the tip reserve before `master` moves, and `batch` for a release
-    /// candidate run (see `crate::candidate`), which never does.
-    pub class: Class,
-    /// How many landing trees each lease leaves free for other work: see
-    /// [`CheckTipWork::tip_keep_free`] and [`CheckTipWork::candidate_keep_free`].
-    pub keep_free: usize,
 }
 
 /// A landing tree held until every worker in the phase has finished using it.
@@ -78,21 +71,8 @@ impl CheckTipWork {
     /// The trees a tip round's or landing's lease leaves free: one, so that a replay recheck
     /// can still run while attribution probes and the round's families hold the rest. On a
     /// one-tree machine, tip checks need the only tree to make progress.
-    pub const fn tip_keep_free(landing_trees: usize) -> usize {
-        if landing_trees > 1 { 1 } else { 0 }
-    }
-
-    /// The trees a release candidate run's lease leaves free: two on a machine with three or
-    /// more landing trees (one for a tip round's family and one for its replay reserve), and
-    /// one on a two-tree machine.
-    ///
-    /// A candidate leased trees as a tip round does, leaving only one free. On 2026-12-09 a
-    /// candidate at `batch` class held two of jarvis's three landing trees for 94 minutes, so
-    /// every tip round found no tree it could lease without the replay reserve, gave up after
-    /// 15 minutes, and `master` stopped moving for over six hours.
-    pub const fn candidate_keep_free(landing_trees: usize) -> usize {
-        let spare = landing_trees.saturating_sub(1);
-        if spare < 2 { spare } else { 2 }
+    const fn keep_free(&self) -> usize {
+        if self.landing_trees > 1 { 1 } else { 0 }
     }
 
     /// Leases a landing tree at `commit` for `holder`, calls `f` with it and frees it again.
@@ -124,22 +104,9 @@ impl CheckTipWork {
     ) -> Result<GateTree> {
         wait_for_tree(
             ctx.clock.as_ref(),
-            self.tree_wait(),
             |waited| self.lease_after(holder, commit, products, waited),
             || std::thread::sleep(TREE_POLL),
         )
-    }
-
-    /// How long a lease waits. A tip round or landing gives up after [`TREE_WAIT_S`] and leaves
-    /// the checks for a later round. A release candidate run is not urgent, so it waits until a
-    /// tree is free past [`CheckTipWork::keep_free`] or the verb is stopped, instead of reporting
-    /// an incomplete run.
-    fn tree_wait(&self) -> TreeWait {
-        if self.class == Class::Tip {
-            TreeWait::GiveUp
-        } else {
-            TreeWait::UntilStopped
-        }
     }
 
     /// Leases a landing tree after `waited` seconds of waiting for one. A tip round or landing
@@ -152,23 +119,23 @@ impl CheckTipWork {
         products: &[String],
         waited: f64,
     ) -> Result<Option<GateTree>> {
-        let keep_free = if self.tree_wait() == TreeWait::GiveUp && waited >= RESERVE_WAIT_S {
+        let keep_free = if waited >= RESERVE_WAIT_S {
             0
         } else {
-            self.keep_free
+            self.keep_free()
         };
         self.try_lease_keeping(holder, commit, products, keep_free)
     }
 
     /// Leases a landing tree while more than [`CheckTipWork::keep_free`] trees are free, so
-    /// that attribution probes, a replay recheck or a tip round can still lease one.
+    /// that attribution probes or a replay recheck can still lease one.
     fn try_lease(
         &self,
         holder: &str,
         commit: &Commit,
         products: &[String],
     ) -> Result<Option<GateTree>> {
-        self.try_lease_keeping(holder, commit, products, self.keep_free)
+        self.try_lease_keeping(holder, commit, products, self.keep_free())
     }
 
     /// Leases a landing tree while more than `keep_free` trees are free. A tip round that has
@@ -247,7 +214,7 @@ impl TipWork for CheckTipWork {
         let products = self.products_for(|_| true);
         self.at(ctx, commit, &products, |tree| {
             self.checks
-                .regression_checks_for(ctx, tree, phase, self.class)
+                .regression_checks_for(ctx, tree, phase, Class::Tip)
         })?
     }
 
@@ -276,7 +243,7 @@ impl TipWork for CheckTipWork {
         rerun: bool,
         pre_move: bool,
     ) -> Vec<TipRun> {
-        let options = options(rerun, pre_move, self.class);
+        let options = options(rerun, pre_move);
         let products =
             self.products_for(|family| checks.iter().any(|check| check.family() == family));
         match self.at(ctx, commit, &products, |tree| {
@@ -293,9 +260,6 @@ impl TipWork for CheckTipWork {
         commit: &Commit,
         families: &[String],
     ) -> Result<Option<BatchTree>> {
-        if self.class != Class::Tip {
-            return Ok(None);
-        }
         let products = self.products_for(|name| families.iter().any(|family| family == name));
         let lease =
             self.wait_for_lease(ctx, &format!("tip batches {commit}"), commit, &products)?;
@@ -315,7 +279,7 @@ impl TipWork for CheckTipWork {
         callbacks: &crate::checks::BatchCallbacks<'_>,
         pre_move: bool,
     ) -> (Vec<TipRun>, usize) {
-        let options = options(false, pre_move, self.class);
+        let options = options(false, pre_move);
         let needs = self.family_needs();
         let run = |tree: &TreeId| {
             self.checks
@@ -367,7 +331,7 @@ impl TipWork for CheckTipWork {
     /// Families compete for the same cores, and a run that planned for more families than it may
     /// lease trees would leave the extra families waiting.
     fn parallel(&self) -> usize {
-        self.landing_trees.saturating_sub(self.keep_free).max(1)
+        self.landing_trees.saturating_sub(self.keep_free()).max(1)
     }
 
     /// The paths the commits after `from` changed, read with git, and the hub's record of each
@@ -451,16 +415,15 @@ pub fn ticketed_landings(ctx: &Context, commits: Vec<CommitPaths>) -> Result<Vec
 /// on the cores the machine keeps for tip work (`Reserve::TipRound`), so that agents holding
 /// every other core cannot hold `master` back. So do culprit searches and reverts
 /// (`TipVerifier::probe`), which the tip loop waits for. Checks past the budget, after `master`
-/// moves, take free cores like any other `tip` work. Work in another class, such as a release
-/// candidate run's, never draws on the reserve.
-fn options(rerun: bool, pre_move: bool, class: Class) -> RunOptions {
+/// moves, take free cores like any other `tip` work.
+fn options(rerun: bool, pre_move: bool) -> RunOptions {
     RunOptions {
         verb: "tip".to_owned(),
-        class,
+        class: Class::Tip,
         rerun,
         ticket: None,
         session: None,
-        reserve: (pre_move && class == Class::Tip).then_some(Reserve::TipRound),
+        reserve: pre_move.then_some(Reserve::TipRound),
     }
 }
 
@@ -579,18 +542,8 @@ pub(super) fn not_run<'a>(
         .collect()
 }
 
-/// Whether a wait for a landing tree gives up.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum TreeWait {
-    /// After [`TREE_WAIT_S`], with a conflict: a tip round's or landing's wait.
-    GiveUp,
-    /// Only when the verb is stopped: a release candidate run's wait.
-    UntilStopped,
-}
-
 /// Calls `lease` with the seconds waited so far until it gives a landing tree, calling `nap`
-/// between asks. With
-/// [`TreeWait::GiveUp`] it stops after [`TREE_WAIT_S`] by `clock`.
+/// between asks. It stops after [`TREE_WAIT_S`] by `clock`, with a conflict.
 ///
 /// A family that found every landing tree busy used to give up at once, and its checks came
 /// back incomplete with no reason, so the round waited on them and rested ten minutes before
@@ -598,7 +551,6 @@ enum TreeWait {
 /// round ran one family of six and `master` stayed put.
 fn wait_for_tree<T>(
     clock: &dyn Clock,
-    wait: TreeWait,
     mut lease: impl FnMut(f64) -> Result<Option<T>>,
     mut nap: impl FnMut(),
 ) -> Result<T> {
@@ -608,21 +560,12 @@ fn wait_for_tree<T>(
         if let Some(tree) = lease(clock.now().seconds_since(start))? {
             return Ok(tree);
         }
-        match wait {
-            TreeWait::GiveUp => {
-                if clock.now().seconds_since(start) >= TREE_WAIT_S {
-                    return Err(Error::Conflict(
-                        "no landing tree became available for the check run".to_owned(),
-                    ));
-                }
-                crate::steps::step("waiting for an available landing tree");
-            }
-            TreeWait::UntilStopped => {
-                crate::steps::step(
-                    "waiting for a landing tree a tip round or landing is not using",
-                );
-            }
+        if clock.now().seconds_since(start) >= TREE_WAIT_S {
+            return Err(Error::Conflict(
+                "no landing tree became available for the check run".to_owned(),
+            ));
         }
+        crate::steps::step("waiting for an available landing tree");
         nap();
     }
 }
