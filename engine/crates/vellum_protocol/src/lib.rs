@@ -213,7 +213,7 @@ pub struct DeckChoice {
 
 /// The decks the start screen offers, in the order it lists them. The first is
 /// [`default_deck`].
-pub const DECKS: [DeckChoice; 7] = [
+pub const DECKS: [DeckChoice; 8] = [
     DeckChoice {
         key: "wu-control",
         title: "WU Control",

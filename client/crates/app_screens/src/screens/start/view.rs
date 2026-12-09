@@ -63,7 +63,8 @@ pub(super) fn start(state: &State, input: &Inputs) -> Element {
         startable,
     } = Chosen::of(state, input);
 
-    let (gap, padding, subtitle_pull) = if input.window.size.height < size::START_COMPACT_HEIGHT {
+    let short = input.window.size.height < size::START_COMPACT_HEIGHT;
+    let (gap, padding, subtitle_pull) = if short {
         // On a 640-point desktop window the full gaps push the panel past the screen edges and
         // put the title under the top-edge failure notice.
         (
@@ -90,7 +91,11 @@ pub(super) fn start(state: &State, input: &Inputs) -> Element {
             .color(color::TEXT_DIM)
             .margin([-subtitle_pull, 0.0, 0.0, 0.0]),
     ];
-    let decks = decks_list(words, state, None);
+    // On a 640-point window two decks to a line take four lines for eight decks, which pushes
+    // "New Game" under the top-edge failure notice. Three to a line fit there; on taller windows
+    // at 150% scale three to a line wrap the deck names, so those keep two.
+    let columns = if short { 3 } else { DECK_COLUMNS };
+    let decks = decks_list(words, state, None, columns);
     let seed_row = seed_row(words, &seed_state, seed_ok);
     let buttons = buttons(words, going_on, state, startable, input.session);
     let export_label = words.format(&Msg::screen_export_bug_reports());
@@ -200,7 +205,7 @@ fn start_column(state: &State, input: &Inputs, layout: ScreenColumn) -> Element 
         .align_items(Align::Start)
         .justify_content(Justify::End)
         .gap(metrics.agent_gap)
-        .child(decks_list(words, state, Some(metrics)).grow(1.0))
+        .child(decks_list(words, state, Some(metrics), DECK_COLUMNS).grow(1.0))
         .child(sound);
     let label = TypeStyle {
         size: metrics.label,
@@ -490,15 +495,16 @@ fn fair_box(words: &Words, on: bool) -> Element {
     checkbox(&words.format(&Msg::screen_fair_deal()), on).on_press(Message::FairDeal)
 }
 
-/// How many decks the start screen puts side by side on one line.
+/// How many decks the start screen puts side by side on one line, unless the window is short.
 const DECK_COLUMNS: usize = 2;
 
-/// The legend and rows that offer `DECKS`, as radio rows. A phone passes its
-/// `compact` metrics.
+/// The legend and rows that offer `DECKS`, as radio rows, `columns` to a line. A phone passes
+/// its `compact` metrics.
 fn decks_list(
     words: &Words,
     state: &State,
     compact: Option<kit_base::data::profiles::StartScreen>,
+    columns: usize,
 ) -> Element {
     let rows = DECKS.iter().enumerate().map(|(at, deck)| {
         agent_row(
@@ -508,11 +514,10 @@ fn decks_list(
             compact,
         )
     });
-    // The decks stand two to a line, so six decks take the height three took in one column:
-    // on a 640-point desktop window a column of six pushed the panel past the window's top and
-    // bottom. A phone has no room for a legend, so its decks stand under no label of their
+    // The decks stand two or more to a line: on a 640-point desktop window a column of six
+    // pushed the panel past the window's top and bottom. A phone has no room for a legend, so its decks stand under no label of their
     // own, beside the sound button.
-    let columns = vec![Track::Fraction(1.0); DECK_COLUMNS];
+    let columns = vec![Track::Fraction(1.0); columns];
     let choices = if let Some(metrics) = compact {
         row()
             .name(&words.format(&Msg::screen_deck()))
