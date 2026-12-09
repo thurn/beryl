@@ -667,7 +667,7 @@ a.c-row:hover {
 .c-quota-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
+  gap: var(--space-1) var(--space-3);
   margin: var(--space-2) 0;
   font-size: var(--text-xs);
 }
@@ -675,14 +675,10 @@ a.c-row:hover {
 .c-quota {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   padding: 2px 0;
   color: var(--ink-2);
   text-decoration: none;
-}
-
-.c-quota:hover .c-quota-name {
-  color: var(--ink);
 }
 
 .c-quota-off {
@@ -693,6 +689,28 @@ a.c-row:hover {
   width: 14px;
   height: 14px;
   flex: none;
+}
+
+.c-quota-pair {
+  position: relative;
+  margin-right: 3px;
+}
+
+.c-quota-model {
+  width: 100%;
+  height: 100%;
+}
+
+/* How the model is reached, in the icon's lower right corner on a disc of the page colour. */
+.c-quota-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  width: 9px;
+  height: 9px;
+  padding: 1px;
+  border-radius: 50%;
+  background: var(--bg);
 }
 
 .c-quota-initial {

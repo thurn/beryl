@@ -32,6 +32,7 @@ fn the_home_page_shows_each_providers_fullest_plan_window() {
         17.0,
         "2026-11-20T00:00:00Z",
     );
+    sample("agy-claude", "Weekly · all models", 4.0, "2026-11-20T00:00:00Z");
     sample(
         "codex",
         "Weekly · all models",
@@ -58,6 +59,11 @@ fn the_home_page_shows_each_providers_fullest_plan_window() {
     assert!(claude.contains("c-tone-green"), "{claude}");
     assert!(claude.contains(">17%<"), "{claude}");
     assert!(claude.contains("fill=\"#d97757\""), "{claude}");
+    assert!(!claude.contains("c-quota-badge"), "{claude}");
+    // Claude reached through Antigravity pairs Claude's mark with a Google badge.
+    let agy = item("agy-claude");
+    assert!(agy.contains("c-quota-badge") && agy.contains("fill=\"#4285f4\""), "{agy}");
+    assert!(!agy.contains(">agy-claude<"), "the name is not shown: {agy}");
     let codex = item("codex");
     assert!(codex.contains("c-tone-red"), "{codex}");
     assert!(codex.contains(">100%<"), "{codex}");
