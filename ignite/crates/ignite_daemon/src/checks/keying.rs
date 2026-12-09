@@ -9,7 +9,7 @@ use ignite_core::hash;
 use ignite_core::ids::{CheckName, InputHash, Oid};
 use ignite_core::inputs;
 use ignite_core::manifest::{Family, InputPattern};
-use ignite_core::protocol::hub::ResultKey;
+use ignite_core::protocol::hub::{NO_CALIBRATION_DIGEST, ResultKey};
 use ignite_core::traits::{Error, Result};
 
 use super::listings::Listing;
@@ -82,7 +82,16 @@ impl Checks {
         for listed in wanted {
             if let Some(why) = &listed.refused {
                 eprintln!("ignite: {why}");
-                broken.push(invalid_entry(&listed.check, &Error::Invalid(why.clone())));
+                let error = Error::Invalid(why.clone());
+                // A missing calibration digest says the machine could not be measured when the
+                // family was listed, which a later listing usually can. Reporting it as an
+                // invalid manifest entry filed tickets that workers closed with nothing to
+                // change, so it is reported as an incomplete check instead.
+                broken.push(if why.ends_with(NO_CALIBRATION_DIGEST) {
+                    incomplete(&listed.check, &error)
+                } else {
+                    invalid_entry(&listed.check, &error)
+                });
                 continue;
             }
             match self.key_paths(

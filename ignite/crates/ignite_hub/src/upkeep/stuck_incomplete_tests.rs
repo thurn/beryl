@@ -182,6 +182,28 @@ fn invalid_manifest_entries_file_one_ticket_per_family_and_message() {
     assert_eq!((d.ticket, d.change), (a.ticket, Change::Commented));
 }
 
+/// An older daemon reported a check listed without a calibration digest as an invalid manifest
+/// entry, and workers closed three such tickets with nothing to change, because the next listing
+/// printed a digest. Such a report now files the ticket for checks left unreported, which waits
+/// before a worker may claim it and closes when the checks report again.
+#[test]
+fn an_older_daemons_missing_calibration_digest_is_not_an_invalid_entry() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let uncalibrated = report(
+        "counts:rollouts",
+        IncompleteReason::InvalidEntry,
+        "invalid: counts:rollouts has no calibration digest",
+    );
+    let filed = incomplete(&mut conn, UPKEEP, &uncalibrated, clock.now()).unwrap();
+    let filed = ticket(&conn, &filed.ticket);
+    assert_eq!(filed.title, "Checks stay incomplete: counts");
+    assert_eq!(
+        filed.defer_until,
+        Some(clock.now().plus_seconds(SETTLE_SECONDS))
+    );
+}
+
 #[test]
 fn a_command_that_leaves_checks_unreported_files_one_ticket_per_family() {
     let clock = start();

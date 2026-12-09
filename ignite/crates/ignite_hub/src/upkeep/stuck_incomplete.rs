@@ -31,6 +31,15 @@
 //! tickets give upkeep an hour to see a new result, listing, or verified tip before workers
 //! can claim them. Other incomplete causes can be worked as soon as their tickets are open.
 //!
+//! A check of a machine-relative family that is listed without a calibration digest is
+//! refused (`NO_CALIBRATION_DIGEST`). An older daemon reported that refusal as an invalid manifest
+//! entry, and workers closed three such tickets in a row (`counts`, `client-frame-counts`,
+//! `client-startup-counts`, all from one machine) with nothing to change: the family's listing
+//! prints no digest when it cannot measure the machine at that moment, such as when its benchmark
+//! guest is not running, and the next listing printed one. The alert was wrong, not the workers.
+//! Such a report is now read as `Unreported`, so its ticket waits [`SETTLE_SECONDS`] and closes
+//! when the checks report again, like any other cause that is often gone by the next tip.
+//!
 //! As a second guard, one run (one family's command, on one machine, at one commit) files at
 //! most [`ROUND_LIMIT`] tickets. Each cause past that is a comment on one more ticket, which says
 //! how many causes were left out and lists them.
@@ -42,7 +51,7 @@ use serde_json::Value;
 
 use ignite_core::ids::CheckName;
 use ignite_core::pins::machine_label;
-use ignite_core::protocol::hub::{IncompleteReason, IncompleteReport};
+use ignite_core::protocol::hub::{IncompleteReason, IncompleteReport, NO_CALIBRATION_DIGEST};
 use ignite_core::protocol::tickets::{TicketFields, TicketType};
 use ignite_core::time::Timestamp;
 use ignite_store::Result;
@@ -193,9 +202,13 @@ fn count(report: &IncompleteReport, checks: &[&CheckName]) -> usize {
 }
 
 /// The reason a report gives, or for an older daemon's report the one its output shows: it sent
-/// a failed build and an invalid entry as `Unreported`.
+/// a failed build and an invalid entry as `Unreported`, and a check listed without a calibration
+/// digest as `InvalidEntry`.
 fn reason(report: &IncompleteReport) -> IncompleteReason {
     match report.reason {
+        IncompleteReason::InvalidEntry if report.output.contains(NO_CALIBRATION_DIGEST) => {
+            IncompleteReason::Unreported
+        }
         IncompleteReason::Unreported
             if report.output.contains(BUILD_FAILED)
                 || report.check.as_str().ends_with(":build") =>

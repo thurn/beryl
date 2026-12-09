@@ -433,6 +433,27 @@ fn a_measurement_check_without_a_calibration_digest_is_incomplete() {
     assert!(world.launcher.commands("runner").is_empty());
 }
 
+/// Workers closed three tickets titled "Manifest entry is invalid" in a row with nothing to
+/// change: each family's listing had printed no calibration digest because the machine could not
+/// be measured at that moment, and the next listing printed one. A missing digest is now an
+/// incomplete check, not an invalid manifest entry, so tip verification reports it as a cause
+/// that settles before anyone works it.
+#[test]
+fn a_missing_calibration_digest_is_not_an_invalid_manifest_entry() {
+    let world = measurement_world();
+    measurement_listing(&world, "");
+    let check = run(&world, &["meter:a"]);
+    assert_eq!(check.failures[0].reason, None, "{:?}", check.failures[0]);
+
+    let set = world.checks.regression_checks(&world.ctx, &tree()).unwrap();
+    let meter = set
+        .unlisted
+        .iter()
+        .find(|u| u.name == name("meter:a"))
+        .expect("the uncalibrated check is unlisted");
+    assert!(!meter.message.contains(UNRESOLVED), "{}", meter.message);
+}
+
 #[test]
 fn a_check_whose_inputs_cannot_be_resolved_is_unlisted_and_the_rest_are_kept() {
     let manifest = family("unit", "\"any\"", "lister", "");
