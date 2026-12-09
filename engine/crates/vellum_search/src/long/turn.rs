@@ -144,7 +144,8 @@ fn search<L: Layout>(
     let mean = |xs: &Vec<f64>| (!xs.is_empty()).then(|| xs.iter().sum::<f64>() / xs.len() as f64);
     let means: Vec<_> = rewards.iter().map(mean).collect();
     let best = best(&roots, &rewards, &means, default);
-    let comparable = rewards[usize::from(default.index())].len() >= usize::from(least_worlds(agent));
+    let comparable =
+        rewards[usize::from(default.index())].len() >= usize::from(least_worlds(agent));
     let anchor = (comparable && guarded(best)).then(|| {
         let leads: Vec<_> = rewards[usize::from(best.index())]
             .iter()
@@ -728,10 +729,7 @@ impl<L: Layout> TurnSearch<'_, L> {
             DEFAULT_SCORING_WORLDS
         };
         for scored in 0..worlds {
-            if race
-                && scored >= least
-                && (scored - least).is_multiple_of(RACE_INTERVAL)
-            {
+            if race && scored >= least && (scored - least).is_multiple_of(RACE_INTERVAL) {
                 self.report.dropped += race_out(&mut racing, rewards, default);
                 // The default alone is left: another world would compare nothing.
                 if racing.len() == 1 {

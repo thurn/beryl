@@ -25,7 +25,7 @@ const LIBRARY: &[&str] = &[
     names::MANA_DRAIN,
     names::SNAPCASTER_MAGE,
 ];
-const OPENING: Scenario = Scenario::new("own main")
+pub(crate) const OPENING: Scenario = Scenario::new("own main")
     .at(4, P0, TurnStep::PrecombatMain)
     .hand(P0, &[names::ISLAND, names::SNAPCASTER_MAGE])
     .permanents(P0, &[ISLAND; 2])
