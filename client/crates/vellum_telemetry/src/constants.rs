@@ -7,8 +7,8 @@
 
 use std::time::Duration;
 
-/// `PostHog`'s EU ingestion host, which analytics batches are posted to.
-pub const POSTHOG_HOST: &str = "https://eu.i.posthog.com";
+/// `PostHog`'s US ingestion host, which analytics batches are posted to.
+pub const POSTHOG_HOST: &str = "https://us.i.posthog.com";
 /// The `PostHog` project's public key. Empty turns analytics off.
 pub const POSTHOG_PROJECT_KEY: &str = "";
 /// The Sentry project's DSN, of the form `https://<key>@<host>/<project>`. Empty turns crash

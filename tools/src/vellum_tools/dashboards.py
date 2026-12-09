@@ -26,7 +26,7 @@ from typing import Any, Callable
 from . import paths, secrets
 
 TAG = "vellum-managed"
-DEFAULT_APP_HOST = "https://eu.posthog.com"
+DEFAULT_APP_HOST = "https://us.posthog.com"
 DEFINITION = Path("data/telemetry/posthog-insights.json")
 PAGE = 100
 # The events the client sends, in snake_case (the epic's event table).
