@@ -48,6 +48,7 @@ from typing import cast
 
 from . import card_images, card_store, catalogs, paths, scryfall, set_groups
 from .deck_printings import DeckPrinting, deck_printings
+from .unprinted_tokens import UNPRINTED_TOKENS
 
 # Scryfall's card back images: /<size>/<id[0]>/<id[1]>/<card_back_id>.jpg.
 DATA: Path = paths.REPO / "data"
@@ -123,37 +124,6 @@ TOKEN_PRINTINGS = {
 }
 
 Json = dict[str, object]
-
-# Tokens that were never printed, so Scryfall has no record of them, by the name of the card
-# that makes them. Each is the record a printing would give, read from the maker's Oracle
-# text, under fixed ids of its own (uuid5 of its name), which name no Scryfall image, so the
-# app draws it without art.
-UNPRINTED_TOKENS: dict[str, list[Json]] = {
-    "Master of the Hunt": [
-        {
-            "name": "Wolves of the Hunt",
-            "oracle_id": "3b9bc0a5-3cb7-54f1-b5eb-dbc73164d8e8",
-            "scryfall_id": "dc63a476-da19-5dbb-a22b-abdbefa52afb",
-            "set": "leg",
-            "collector_number": "",
-            "layout": "token",
-            "artist": "",
-            "keywords": [],
-            "faces": [
-                {
-                    "name": "Wolves of the Hunt",
-                    "mana_cost": "",
-                    "type_line": "Token Creature — Wolf",
-                    "oracle_text": "Bands with other creatures named Wolves of the Hunt.",
-                    "power": "1",
-                    "toughness": "1",
-                    "colors": ["G"],
-                    "side": "front",
-                }
-            ],
-        }
-    ],
-}
 
 # Designations no card makes as a token, drawn from the Scryfall token printing of the same
 # name less "The": the engine's definition of the designation (CR 702.131c) is named
