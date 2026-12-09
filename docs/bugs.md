@@ -6,6 +6,19 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **The payability reference check panicked on a stack of mana tokens.** In a
+  `Large` game where a player controlled two identical Eldrazi Scion tokens held
+  as one stack, the debug check `check_payments`
+  (`vellum_rules/src/reference.rs`) failed with "the payability prefilter
+  disagrees with the reference" for a `{2}{U}` cost. `reference_units` in
+  `reference/payment.rs` counted one unit of mana per permanent and ignored the
+  stack's multiplicity, so the reference saw two mana where the prefilter,
+  correctly, saw three. The engine's payment was right; the checker was wrong.
+  `reference_units` now pushes one unit per token in the stack. The guard is
+  `every_lucca_pairing_finishes_a_seeded_game`, which plays every pair of the
+  eight Lucca decks with invariants checked at every decision, and the reference
+  check itself, which runs in every debug game.
+
 - **A status the layers read did not refresh them when it joined another
   status.** `State::mark` and `State::unmark` in
   `vellum_kernel/src/memos/marks.rs` change a permanent's one `Memo::Marks` in
