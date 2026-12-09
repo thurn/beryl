@@ -17,7 +17,7 @@
 // End of the generated card header.
 
 use crate::prelude::*;
-use beryl_card::{SpecIx, Subject};
+use vellum_card::{SpecIx, Subject};
 
 static CAT_WARRIOR: CardDef = Token::CatWarriorToken.card();
 const CREATE_CAT: Effect = create_tokens(you(), &CAT_WARRIOR, 1);
