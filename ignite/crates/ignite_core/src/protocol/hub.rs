@@ -739,6 +739,14 @@ fn is_zero(value: &u32) -> bool {
     *value == 0
 }
 
+/// The words that end the refusal of a machine-relative check listed without a calibration
+/// digest (`<check> has no calibration digest`). The listing command prints no digest when it
+/// cannot measure the machine at that moment, such as when a benchmark guest is not running, so
+/// the refusal is the machine's state and not a fault in the check's manifest entry: the daemon
+/// reports it as [`IncompleteReason::Unreported`], and the hub reads an older daemon's
+/// [`IncompleteReason::InvalidEntry`] report with these words the same way.
+pub const NO_CALIBRATION_DIGEST: &str = " has no calibration digest";
+
 /// Why a run left a check without a verdict. New values are appended, so that an older hub's
 /// reading of the ones it knows is unchanged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

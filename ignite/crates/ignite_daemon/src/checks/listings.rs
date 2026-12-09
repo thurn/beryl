@@ -33,7 +33,7 @@ use ignite_core::ids::InputHash;
 use ignite_core::inputs;
 use ignite_core::manifest::{Adapter, Family, InputPattern};
 use ignite_core::protocol::Class;
-use ignite_core::protocol::hub::ListingKey;
+use ignite_core::protocol::hub::{ListingKey, NO_CALIBRATION_DIGEST};
 
 use super::observed::{self, Reads};
 use super::{
@@ -505,7 +505,7 @@ impl Checks {
                             );
                         } else if check.refused.is_none() {
                             check.refused =
-                                Some(format!("{} has no calibration digest", check.check));
+                                Some(format!("{}{NO_CALIBRATION_DIGEST}", check.check));
                         }
                     }
                 }
