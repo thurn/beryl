@@ -77,7 +77,10 @@ pub(super) fn decision_view<L: Layout>(
     };
     // What the asker's filter says its candidates are, for the prompt to name them.
     let what = decision_what(t, obs, d, resolving);
-    let prompt = prompt_view(t, obs, d, asker, what.as_deref());
+    // Whether the spell or ability that asks is another player's, as Boseiju's search asks
+    // the controller of the land it destroyed.
+    let foreign = resolving.is_some_and(|e| e.controller() != d.player);
+    let prompt = prompt_view(t, obs, d, asker, what.as_deref(), foreign);
     // A target on a stack ability uses the fallback candidate buttons. The first candidate
     // keeps the original target, just as Decline does on a table pick.
     if d.prompt.purpose == Purpose::Retarget

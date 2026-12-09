@@ -676,3 +676,50 @@ fn flashback_therapy_asks_for_a_sacrifice_after_its_target() {
         .collect();
     assert_eq!(buttons, vec!["Cancel", "Submit 0"]);
 }
+
+/// A venture into a new dungeon asks "Choose a dungeon", with each dungeon named with how many
+/// rooms its venture marker passes through to complete it: one number for a dungeon whose
+/// paths are all as long, the fewest and most for one whose paths differ.
+#[test]
+fn a_dungeon_is_offered_with_the_rooms_to_complete_it() {
+    use vellum_cards::names::ACERERAK_THE_ARCHLICH;
+
+    const ACERERAK: Scenario = Scenario::new("Acererak cast with three Swamps")
+        .at(1, P0, TurnStep::PrecombatMain)
+        .battlefield(P0, &[SWAMP, SWAMP, SWAMP])
+        .hand(P0, &[ACERERAK_THE_ARCHLICH])
+        .library(P0, &[PLAINS; 6])
+        .library(P1, &[PLAINS; 6]);
+    let mut play = Play::scenario(&ACERERAK);
+    let card = play.named(ACERERAK_THE_ARCHLICH, ZoneName::Hand, Side::You)[0];
+    play.on(card);
+    for _ in 0..4 {
+        if play.decision().prompt.purpose == Purpose::Dungeon {
+            break;
+        }
+        play.press(ButtonId::Confirm);
+    }
+    let prompt = &play.decision().prompt;
+    assert_eq!(crate::common::english(&prompt.title), "Choose a dungeon");
+    let ShapeBody::Mode {
+        selection: Some(selection),
+        ..
+    } = &prompt.body
+    else {
+        panic!(
+            "the venture should offer its dungeons as modes: {}",
+            play.prompt()
+        );
+    };
+    let labels: Vec<String> = (selection.options.iter())
+        .map(|option| crate::common::english(&option.label))
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            "Lost Mine of Phandelver (4 rooms)",
+            "Dungeon of the Mad Mage (7 rooms)",
+            "Tomb of Annihilation (3–4 rooms)",
+        ]
+    );
+}

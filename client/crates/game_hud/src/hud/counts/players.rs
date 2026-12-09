@@ -23,7 +23,7 @@ use crate::hud::anchors::anchor_target;
 use game_art::badges::compact_unsigned;
 use glam::Vec2;
 use kit_base::data::profiles::SlotName;
-use vellum_protocol::protocol::{Combat, PlayerView, Side, Step};
+use vellum_protocol::protocol::{Combat, PlayerState, PlayerView, Side, Step};
 use vellum_protocol::script::Subject;
 
 use super::orb;
@@ -129,7 +129,7 @@ fn inspect_counters(view: &PlayerView, side: Side, input: &HudIn) -> Option<Elem
                 .words
                 .format(&Msg::hud_counts_counter(count, counter.name.as_str()))
         })
-        .chain(completed_dungeons(player.completed_dungeons, input.words))
+        .chain(completed_dungeons(player, input.words))
         .collect::<Vec<_>>();
     (!listed.is_empty()).then(|| {
         let name = match side {
@@ -163,10 +163,17 @@ fn inspect_counters(view: &PlayerView, side: Side, input: &HudIn) -> Option<Elem
     })
 }
 
-/// The count of dungeons a player has completed (CR 309.7), as the inspection of their life
-/// total lists it beside their counters, once they have completed one.
-fn completed_dungeons(count: u8, words: &Words) -> Option<String> {
-    (count > 0).then(|| words.format(&Msg::hud_counts_dungeons(i64::from(count))))
+/// The count and names of the dungeons a player has completed (CR 309.7), as the inspection
+/// of their life total lists them beside their counters, once they have completed one, so a
+/// player can see whether Acererak the Archlich's Tomb of Annihilation is among them.
+fn completed_dungeons(player: &PlayerState, words: &Words) -> Option<String> {
+    let count = player.completed_dungeons;
+    (count > 0).then(|| {
+        words.format(&Msg::hud_counts_dungeons(
+            i64::from(count),
+            player.completed_dungeon_names.join(", "),
+        ))
+    })
 }
 
 /// The middle of `side`'s core in a window, in logical points: where the life total and the

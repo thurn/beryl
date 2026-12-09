@@ -64,6 +64,7 @@ impl PlayerState {
             companion: None,
             dungeon: None,
             completed_dungeons: 0,
+            completed_dungeon_names: Vec::new(),
         }
     }
 }

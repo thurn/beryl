@@ -13,9 +13,10 @@ hud-counts-incoming = −{ $damage }
 
 # Composed: one counter in the list the pointer over a life total shows.
 hud-counts-counter = { $count } { $name }
-# Composed: as `hud-counts-counter`, for the dungeons a player completed (CR 309.7).
+# Composed: as `hud-counts-counter`, for the dungeons a player completed (CR 309.7), with
+# their names, each once, so a player can tell which ones.
 hud-counts-dungeons =
     { $count ->
-        [one] { $count } dungeon completed
-       *[other] { $count } dungeons completed
+        [one] { $count } dungeon completed: { $name }
+       *[other] { $count } dungeons completed: { $name }
     }

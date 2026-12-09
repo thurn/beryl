@@ -91,7 +91,26 @@ pub(super) fn player_state<L: Layout>(
             .collect(),
         dungeon: dungeon(t, obs, p),
         completed_dungeons: obs.shown().dungeon_place(p).completed(),
+        completed_dungeon_names: completed_dungeon_names(t, obs, p),
     }
+}
+
+/// The names of the dungeons `p` has completed (CR 309.7), each once, in the game table's
+/// order; empty in a game with no dungeon, without looking at the table's cards.
+fn completed_dungeon_names<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    p: Seat,
+) -> Vec<String> {
+    let place = obs.shown().dungeon_place(p);
+    if place.completed() == 0 {
+        return Vec::new();
+    }
+    (1..=u8::MAX)
+        .map_while(|number| Some((number, t.dungeon::<L::Card>(number)?.1)))
+        .filter(|&(number, _)| place.has_completed(number))
+        .map(|(_, def)| def.name.to_owned())
+        .collect()
 }
 
 /// The dungeon `p` has in the command zone, its rooms and the one their venture marker is on.

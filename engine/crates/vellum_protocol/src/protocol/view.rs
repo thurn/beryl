@@ -8,7 +8,7 @@ use crate::card_records::PrintingIx;
 
 use super::{
     CardType, CompanionView, Counter, DecisionView, Declaration, DungeonView, FaceName, GameEvent,
-    Keyword, ManualAbility, NamedCounter, OutcomeView, PlayerDesignation, RowName, Step,
+    Keyword, ManaPool, ManualAbility, NamedCounter, OutcomeView, PlayerDesignation, RowName, Step,
     StopsSetting, TableView, ZoneName,
 };
 
@@ -341,18 +341,9 @@ pub struct PlayerState {
     /// How many dungeons the player has completed (CR 309.7), kept once `dungeon` is gone.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub completed_dungeons: u8,
-}
-
-/// Mana by type.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ManaPool {
-    pub white: u64,
-    pub blue: u64,
-    pub black: u64,
-    pub red: u64,
-    pub green: u64,
-    pub colorless: u64,
+    /// The names of the dungeons the player has completed, each once, in the game's order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub completed_dungeon_names: Vec<String>,
 }
 
 /// How far a permanent is from satisfying a counted condition.

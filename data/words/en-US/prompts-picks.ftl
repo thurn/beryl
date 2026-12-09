@@ -81,6 +81,15 @@ prompt-tiered =
 # Composed: the recordings show no dungeon.
 prompt-dungeon =
     .title = Choose a dungeon
+# Composed: an option of `prompt-dungeon`, the dungeon's name and how many rooms its venture
+# marker passes through to complete it.
+prompt-dungeon-option =
+    { $name } ({ $count ->
+        [one] { $count } room
+       *[other] { $count } rooms
+    })
+# Composed: as `prompt-dungeon-option`, for a dungeon whose paths differ in length.
+prompt-dungeon-option-range = { $name } ({ $fewest }–{ $most } rooms)
 
 # Composed: the recordings show no dungeon, so no venture into one of its rooms.
 prompt-room =
@@ -360,10 +369,13 @@ prompt-may-draw =
     .title = Draw a card?
 
 # Arena: MnhyzykajXw 28:13.5, I3Te0m1bBFw 19:13.0 ("Search your library for a basic land
-# card?"). Composed: `.unnamed`.
+# card?"). Composed: `.unnamed`. `.with-source` is asked by another player's ability:
+# gh2t8ZP9wXM 29:28.5 ("(Boseiju, Who Endures) Search your library for a land card with a
+# basic land type?").
 prompt-may-search =
     .title = Search your library for { $what }?
     .unnamed = Search your library?
+    .with-source = ({ $source }) Search your library for { $what }?
 
 # Composed: no recording shows a card revealed for miracle.
 prompt-miracle =

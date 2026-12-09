@@ -406,11 +406,20 @@ impl Holes<'_> {
             )),
             Purpose::MayShuffle => Said::may(Msg::prompt_may_shuffle_title()),
             Purpose::MayDraw => Said::may(Msg::prompt_may_draw_title()),
-            Purpose::MaySearch => Said::may(named(
-                what,
-                |what| Msg::prompt_may_search_title(what),
-                Msg::prompt_may_search_unnamed(),
-            )),
+            // Another player's ability that lets the chooser search names itself first, as
+            // "(Boseiju, Who Endures) Search your library for a land card with a basic land
+            // type?" (`gh2t8ZP9wXM 29:28.5`); the chooser's own does not (`gh2t8ZP9wXM
+            // 28:49.0`, "Search your library for a Goblin card?").
+            Purpose::MaySearch => Said::may(match (self.foreign, self.source, what) {
+                (true, Some(source), Some(what)) => {
+                    Msg::prompt_may_search_with_source(source, what)
+                }
+                _ => named(
+                    what,
+                    |what| Msg::prompt_may_search_title(what),
+                    Msg::prompt_may_search_unnamed(),
+                ),
+            }),
             Purpose::Miracle => Said::may(Msg::prompt_miracle_title()),
             Purpose::Move => {
                 let from = from_zone(self.from);

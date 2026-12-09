@@ -47,6 +47,7 @@ fn said_entries(purpose: Purpose) -> impl Iterator<Item = (Said, Said)> {
         optional: false,
         cost: Some("{2}{U}"),
         source: Some("Subtlety"),
+        foreign: true,
         what: Some("an artifact card"),
         from: Some(Zone::Graveyard),
     };
@@ -307,6 +308,30 @@ fn exile_cost_words_follow_whether_the_cost_excludes_its_source() {
     assert_eq!(
         english(&said(&one, Some(Zone::Graveyard), nameless).subtitle),
         "Exile a card."
+    );
+}
+
+/// A "may search" names the ability that asks only when it is another player's, as Arena
+/// asks the controller of the land Boseiju, Who Endures destroyed.
+#[test]
+fn another_players_search_question_names_its_source() {
+    let holes = Holes {
+        source: Some("Boseiju, Who Endures"),
+        what: Some("a land card with a basic land type"),
+        ..Holes::default()
+    };
+    let may = Prompt::new(Purpose::MaySearch);
+    assert_eq!(
+        english(&holes.said(&may, Some(Zone::Library)).title),
+        "Search your library for a land card with a basic land type?"
+    );
+    let foreign = Holes {
+        foreign: true,
+        ..holes
+    };
+    assert_eq!(
+        english(&foreign.said(&may, Some(Zone::Library)).title),
+        "(Boseiju, Who Endures) Search your library for a land card with a basic land type?"
     );
 }
 

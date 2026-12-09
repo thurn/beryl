@@ -110,6 +110,43 @@ pub(crate) fn room_label<L: Layout>(
     Some(render_ability_of(def, FaceIx::FRONT, room))
 }
 
+/// The fewest and most rooms a player's venture marker passes through in dungeon `def`, from
+/// its topmost room to its bottommost, counting both: what the chooser of a dungeon says of
+/// each option. Each venture moves the marker along one arrow ([CR 309.5a]): "they move their
+/// venture marker from the room it is on to the next room, following the direction of an
+/// arrow pointing away from the room their venture marker is on." A dungeon whose arrows
+/// lead nowhere it has, which the card check rejects, counts as `(0, 0)`.
+///
+/// [CR 309.5a]: https://yawgatog.com/resources/magic-rules/#R3095a
+pub(crate) fn dungeon_path_rooms(def: &vellum_engine::card::CardDef) -> (u8, u8) {
+    let rooms: Vec<_> = (def.face(FaceIx::FRONT).abilities.iter())
+        .filter_map(vellum_card::Ability::room_of)
+        .collect();
+    path_rooms_from(&rooms, 0, 0).unwrap_or_default()
+}
+
+/// The fewest and most rooms from room `at` of `rooms` to the bottommost, `depth` rooms into
+/// the walk; none for a room an arrow names that the dungeon lacks.
+fn path_rooms_from(rooms: &[&vellum_card::Room], at: usize, depth: u8) -> Option<(u8, u8)> {
+    // A room's arrows point only downward, so a walk longer than the rooms is malformed.
+    if usize::from(depth) > rooms.len() {
+        return None;
+    }
+    let room = rooms.get(at)?;
+    if room.is_bottommost() {
+        return Some((1, 1));
+    }
+    let mut fewest = u8::MAX;
+    let mut most = 0;
+    for name in room.leads_to {
+        let next = rooms.iter().position(|r| r.name == *name)?;
+        let (low, high) = path_rooms_from(rooms, next, depth + 1)?;
+        fewest = fewest.min(low + 1);
+        most = most.max(high + 1);
+    }
+    Some((fewest, most))
+}
+
 /// What a modal spell on the stack will do, after its modes have been announced.
 fn chosen_modes<L: Layout>(
     t: &GameTable,

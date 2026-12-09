@@ -29,6 +29,7 @@ pub(crate) fn prompt_view<L: Layout>(
     d: &Decision<L>,
     asker: Option<&str>,
     what: Option<&str>,
+    foreign: bool,
 ) -> PromptView {
     // The card the question is about, and the first of the cards the prompt shows.
     let about = d.about.min(|slot| slot);
@@ -48,6 +49,7 @@ pub(crate) fn prompt_view<L: Layout>(
         optional: d.kind == DecisionKind::ChooseUpTo,
         cost: cost.as_deref(),
         source: asker,
+        foreign,
         what,
         from: about.map(|slot| obs.object(slot).zone()),
     };
@@ -196,7 +198,7 @@ fn show_rooms<L: Layout>(
     obs: Observation<'_, L>,
     d: &Decision<L>,
 ) {
-    use crate::protocol::rules_text::room_label;
+    use crate::protocol::rules_text::{dungeon_path_rooms, room_label};
     let options: Vec<ModeOption> = (0..d.len())
         .filter_map(|i| {
             let index = u16::try_from(i).ok()?;
@@ -204,13 +206,25 @@ fn show_rooms<L: Layout>(
                 return None;
             };
             let number = vellum_engine::UnsignedNumber::to_u8_saturating(room);
+            // A dungeon is named with how many rooms its venture marker passes through to
+            // complete it, the length of each path from its topmost room to its bottommost.
             let label = if d.prompt.purpose == Purpose::Dungeon {
-                t.dungeon::<L::Card>(number)?.1.name.to_owned()
+                let def = t.dungeon::<L::Card>(number)?.1;
+                match dungeon_path_rooms(def) {
+                    (fewest, most) if fewest == most => {
+                        Msg::prompt_dungeon_option(def.name, i64::from(most))
+                    }
+                    (fewest, most) => Msg::prompt_dungeon_option_range(
+                        def.name,
+                        i64::from(fewest),
+                        i64::from(most),
+                    ),
+                }
             } else {
-                room_label(t, obs, d.player, number)?
+                Msg::literal(room_label(t, obs, d.player, number)?)
             };
             Some(ModeOption {
-                label: Msg::literal(label),
+                label,
                 candidate: Some(index),
                 additional_cost: None,
             })

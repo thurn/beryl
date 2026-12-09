@@ -504,6 +504,15 @@ fn both_seats_see_the_dungeon_and_the_count_of_completed_ones() {
         "the completed dungeon has left, and both seats count it"
     );
     assert_eq!(last[0].players.opponent.completed_dungeons, 0);
+    assert_eq!(
+        venturer(last).map(|state| state.completed_dungeon_names.clone()),
+        [
+            vec![names::UNDERCITY.to_owned()],
+            vec![names::UNDERCITY.to_owned()]
+        ],
+        "both seats name the completed dungeon"
+    );
+    assert!(last[0].players.opponent.completed_dungeon_names.is_empty());
 }
 
 /// Mox Opal's mana ability is activated only with three or more artifacts. Beside one other

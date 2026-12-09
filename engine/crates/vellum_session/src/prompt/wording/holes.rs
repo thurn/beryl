@@ -13,6 +13,8 @@ pub(crate) struct Holes<'a> {
     /// The record's mana cost, if it has one.
     pub cost: Option<&'a str>,
     pub source: Option<&'a str>,
+    /// The spell or ability that asks is another player's, not the deciding player's.
+    pub foreign: bool,
     /// One card the filter of the asking spell or ability describes, with its article.
     pub what: Option<&'a str>,
     /// The zone the card asked about lies in.

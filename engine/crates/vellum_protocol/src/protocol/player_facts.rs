@@ -1,7 +1,19 @@
-//! What the player view says of each player beyond their life and zones: a dungeon, a revealed
-//! companion and the rule effects shown on them.
+//! What the player view says of each player beyond their life and zones: their mana, a
+//! dungeon, a revealed companion and the rule effects shown on them.
 
 use serde::{Deserialize, Serialize};
+
+/// Mana by type.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManaPool {
+    pub white: u64,
+    pub blue: u64,
+    pub black: u64,
+    pub red: u64,
+    pub green: u64,
+    pub colorless: u64,
+}
 
 /// A dungeon a player has in the command zone (CR 309.2b): its rooms and the one their
 /// venture marker is on.
