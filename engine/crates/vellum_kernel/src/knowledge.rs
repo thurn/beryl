@@ -110,7 +110,24 @@ impl<L: Layout> State<L> {
         automatic: bool,
     ) {
         let sharer = self.sharer(viewer);
-        for (i, slot) in cards.iter().enumerate() {
+        // The faces are recorded top of the library first. Slot numbers are only handles
+        // (a rules result never depends on which slot an object occupies), so the order must
+        // come from the libraries, not from the bitboard's slot order. Cards outside a
+        // library follow in slot order.
+        let mut ordered: Vec<L::Slot> = Vec::new();
+        for seat in Seat::BOTH {
+            for &slot in self.library(seat).iter().rev() {
+                if cards.contains(slot) && !ordered.contains(&slot) {
+                    ordered.push(slot);
+                }
+            }
+        }
+        for slot in cards.iter() {
+            if !ordered.contains(&slot) {
+                ordered.push(slot);
+            }
+        }
+        for (i, slot) in ordered.into_iter().enumerate() {
             let object = self.object(slot);
             sink.note(Event::LookedAt(LookedAt {
                 viewer,
