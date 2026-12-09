@@ -301,6 +301,15 @@ inputs = [
 # folder: it must select the seed, load its library, present frames and exit 0. Nothing is
 # uploaded and no secret is read. Windows and Linux have no `Vellum.app`: the Windows installer is
 # checked by `client-windows-package`.
+#
+# No part of this family can usefully run on Linux. Building the host and library links AppKit,
+# Metal and QuartzCore, which needs Apple's macOS SDK, and the Xcode and Apple SDKs Agreement
+# (sections 2.2.A and 2.7) allows that SDK only on Apple-branded computers, so osxcross or
+# `cargo-zigbuild` with a copied SDK is not allowed and Zig ships no framework stubs. Running the
+# packaged host needs AppKit and Metal, which no Linux compatibility layer runs (Darling's GUI
+# support is experimental). `rcodesign` could sign and verify a bundle on Linux, but the dmg step
+# needs `hdiutil`, the bundle would have to travel from a Mac and back for the run step, and
+# packing and signing take seconds against the build's minutes, so the Mac would save nothing.
 [family.native-package]
 kind = "regression"
 adapter = "jsonl"
