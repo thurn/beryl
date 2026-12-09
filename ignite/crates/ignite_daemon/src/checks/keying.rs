@@ -82,16 +82,7 @@ impl Checks {
         for listed in wanted {
             if let Some(why) = &listed.refused {
                 eprintln!("ignite: {why}");
-                let error = Error::Invalid(why.clone());
-                // A missing calibration digest says the machine could not be measured when the
-                // family was listed, which a later listing usually can. Reporting it as an
-                // invalid manifest entry filed tickets that workers closed with nothing to
-                // change, so it is reported as an incomplete check instead.
-                broken.push(if why.ends_with(NO_CALIBRATION_DIGEST) {
-                    incomplete(&listed.check, &error)
-                } else {
-                    invalid_entry(&listed.check, &error)
-                });
+                broken.push(refusal(&listed.check, why));
                 continue;
             }
             match self.key_paths(
@@ -319,5 +310,18 @@ impl Checks {
             inputs: ids,
             reads,
         }
+    }
+}
+
+/// The failure of a check its listing refused for `why`. A missing calibration digest says the
+/// machine could not be measured when the family was listed, which a later listing usually can.
+/// Reporting it as an invalid manifest entry filed tickets that workers closed with nothing to
+/// change, so it is an incomplete check instead.
+fn refusal(check: &CheckName, why: &str) -> Failure {
+    let error = Error::Invalid(why.to_owned());
+    if why.ends_with(NO_CALIBRATION_DIGEST) {
+        incomplete(check, &error)
+    } else {
+        invalid_entry(check, &error)
     }
 }
