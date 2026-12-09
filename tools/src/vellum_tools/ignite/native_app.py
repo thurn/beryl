@@ -13,6 +13,7 @@ CHECKS = {
     "native-app": "native-app:smoke",
     "client-windows-smoke": "client-windows-smoke:smoke",
     "native-swap": "native-swap:swap",
+    "client-windows-swap": "client-windows-swap:swap",
     "native-package": "native-package:package",
     "client-windows-package": "client-windows-package:package",
     "native-ios": "native-ios:simulator-build",
@@ -47,6 +48,13 @@ def swap() -> None:
     swap_check.run()
 
 
+def windows_swap() -> None:
+    # Imported here so that only this family declares the cross-build module as an input.
+    from ..client import swap_windows
+
+    swap_windows.run()
+
+
 def ios() -> None:
     bundle = phone_build.ios_app(
         phone_build.IOS_SIMULATOR,
@@ -68,6 +76,7 @@ RUN: dict[str, Callable[[], None]] = {
     "native-app": desktop,
     "client-windows-smoke": windows_smoke,
     "native-swap": swap,
+    "client-windows-swap": windows_swap,
     "native-package": package,
     "client-windows-package": windows_package,
     "native-ios": ios,

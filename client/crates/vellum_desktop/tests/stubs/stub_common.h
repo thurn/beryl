@@ -6,6 +6,12 @@
 #ifndef VELLUM_STUB_COMMON_H
 #define VELLUM_STUB_COMMON_H
 
+/* The stubs are compiled with warnings as errors, and the Windows C runtime's headers mark `fopen`
+ * as deprecated in favor of `fopen_s`, which only that runtime has. */
+#ifdef _WIN32
+#define _CRT_SECURE_NO_WARNINGS
+#endif
+
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>

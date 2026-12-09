@@ -553,6 +553,7 @@ skips.native-swap = "its Linux results are deferred, and in a 4-core container w
 skips.native-android = "its Linux results are deferred, and a container has no Android SDK or NDK, whose `just mobile-setup` download is several GB"
 skips.client-windows-build = "its Linux results are deferred, and a container has no cargo-xwin or Windows SDK from `just windows-setup`"
 skips.client-windows-test = "its Linux results are deferred, and a container lacks the Windows cross-build tools and Wine prefix from `just windows-setup`"
+skips.client-windows-swap = "its Linux results are deferred, and a container lacks the Windows cross-build tools, Wine prefix, and GPU needed to run the host under Wine"
 skips.client-windows-package = "its Linux results are deferred, and a container lacks the Windows cross-build tools, Wine prefix, and GPU needed to start the installed host under Wine"
 skips.client-windows-smoke = "its Linux results are deferred, and a container lacks the Windows cross-build tools, Wine prefix, and GPU needed to start `vellum.exe` under Wine"
 # The cloud is not offered a ticket that names a file under these paths, and a session's
@@ -749,14 +750,14 @@ families = [
   "client-clippy", "client-validation", "client-test", "client-interface", "client-autoplay", "client-autoplay-explore", "client-corpus",
   "client-gate", "client-interface-frame-limits", "client-frame-trend", "client-frame-counts",
   "client-startup-counts", "client-windows-build", "client-windows-test", "client-windows-smoke",
-  "client-windows-package",
+  "client-windows-package", "client-windows-swap",
 ]
 tip_families = [
   "counts", "ignite-platform", "ignite-clippy", "native-app", "native-swap", "native-android", "pyre",
   "client-clippy", "client-validation", "client-test", "client-interface", "client-autoplay", "client-autoplay-explore", "client-corpus",
   "client-gate", "client-interface-frame-limits", "client-frame-trend", "client-frame-counts",
   "client-startup-counts", "client-windows-build", "client-windows-test", "client-windows-smoke",
-  "client-windows-package",
+  "client-windows-package", "client-windows-swap",
 ]
 
 [machine.cygnus.resources]

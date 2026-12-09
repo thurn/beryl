@@ -26,6 +26,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -34,9 +35,11 @@ from .. import audio, paths as repo_paths, system
 from ..publish import minisign
 from . import paths, phone_build
 from .swap_run import (  # noqa: F401
+    NATIVE,
     PROCESS_TIMEOUT_S,
     RunResult,
     SwapCheckError,
+    Target,
     run_host,
 )
 
@@ -45,7 +48,6 @@ COMMIT_SECOND = "2222222222222222222222222222222222222222"
 # Matches the default `STUB_COMMIT` in `client/crates/vellum_desktop/tests/stubs/stub_common.h`.
 COMMIT_STUB = "0000000000000000000000000000000000000000"
 
-BUNDLE_ID = "com.playvellum"
 CARD_STORE: Path = repo_paths.REPO / "data" / "card-store.tsv"
 CLIENT_HEADER: Path = (
     repo_paths.REPO
@@ -83,36 +85,9 @@ class HostBuild:
     stub_abort_frame: Path
 
 
-def library_filename() -> str:
-    if sys.platform == "darwin":
-        return "libvellum_game.dylib"
-    if sys.platform == "win32":
-        return "vellum_game.dll"
-    return "libvellum_game.so"
-
-
-def platform_name() -> str:
-    if sys.platform == "darwin":
-        return "macos-arm64"
-    if sys.platform == "win32":
-        return "windows-x64"
-    return "linux-x64"
-
-
-def stub_filename(name: str) -> str:
-    if sys.platform == "darwin":
-        return f"libstub_{name}.dylib"
-    if sys.platform == "win32":
-        return f"stub_{name}.dll"
-    return f"libstub_{name}.so"
-
-
-def build_host() -> HostBuild:
-    """Builds `vellum_desktop` with `test-hooks` and locates the executable and C test stubs."""
-    # Cargo's top-level executable is shared by both feature sets. Keep this host in its
-    # own target directory so a regular build cannot replace it before the swap runs.
-    target_dir = paths.WORKSPACE / "target" / "native-swap-host"
-    command = [
+def host_build_command(target_dir: Path) -> list[str]:
+    """The native `cargo build` of `vellum_desktop` with `test-hooks`."""
+    return [
         "cargo",
         "build",
         "-p",
@@ -125,10 +100,25 @@ def build_host() -> HostBuild:
         "--message-format",
         "json-render-diagnostics",
     ]
+
+
+def build_host(
+    command: list[str] | None = None,
+    env: dict[str, str] | None = None,
+    target: Target = NATIVE,
+) -> HostBuild:
+    """Builds `vellum_desktop` with `test-hooks` and locates the executable and C test stubs.
+    `command` is the cargo command that builds it, which must print JSON messages, and by
+    default builds for this system in its own target directory."""
+    if command is None:
+        # Cargo's top-level executable is shared by both feature sets. Keep this host in its
+        # own target directory so a regular build cannot replace it before the swap runs.
+        command = host_build_command(paths.WORKSPACE / "target" / "native-swap-host")
     with system.file_lock(paths.build_lock()):
         built = subprocess.run(
             command,
             cwd=paths.WORKSPACE,
+            env=env,
             stdout=subprocess.PIPE,
             text=True,
         )
@@ -138,6 +128,8 @@ def build_host() -> HostBuild:
     stub_env: dict[str, str] = {}
     out_dir: Path | None = None
     for line in built.stdout.splitlines():
+        if not line.startswith("{"):
+            continue
         message: dict[str, Any] = json.loads(line)
         reason = message.get("reason")
         if (
@@ -163,7 +155,7 @@ def build_host() -> HostBuild:
             if candidate.is_file():
                 return candidate
         if out_dir is not None:
-            candidate = out_dir / "stubs" / stub_filename(stub_name)
+            candidate = out_dir / "stubs" / target.stub_filename(stub_name)
             if candidate.is_file():
                 return candidate
         raise SwapCheckError(f"could not locate stub library {stub_name}")
@@ -187,15 +179,6 @@ def build_game_library(commit: str, dest: Path) -> Path:
     )
     shutil.copy2(built, dest)
     return dest
-
-
-def data_dir_for_home(home: Path) -> Path:
-    """Matches `vellum_update::installed_base()` for a temporary `HOME` or `APPDATA`."""
-    if sys.platform == "win32":
-        return home / BUNDLE_ID
-    if sys.platform == "darwin":
-        return home / "Library" / "Application Support" / BUNDLE_ID
-    return home / ".local" / "share" / BUNDLE_ID
 
 
 def link_or_copy(src: Path, dst: Path) -> None:
@@ -223,11 +206,12 @@ def install_version(
     *,
     with_assets: bool,
     secret_key: minisign.SecretKey,
+    target: Target,
 ) -> Path:
     """Creates `update/versions/<sha>/` with its library, assets, and signed manifest."""
     version_dir = data_dir / "update" / "versions" / sha
     version_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(library, version_dir / library_filename())
+    shutil.copy2(library, version_dir / target.library_filename)
     if with_assets:
         link_or_copy(CARD_STORE, version_dir / "card-store.tsv")
         shutil.copytree(
@@ -259,7 +243,7 @@ def install_version(
         "serial": serial,
         "sha": sha,
         "built_at": "2026-12-01T00:00:00Z",
-        "platform": platform_name(),
+        "platform": target.platform_name,
         "interface": interface_version(),
         "save_format": 1,
         "files": files,
@@ -325,11 +309,12 @@ def check_happy_swap(
     layer: bool,
     secret_key: minisign.SecretKey,
     public_key_path: Path,
+    target: Target,
 ) -> int | None:
     """Case 1: swap from `COMMIT_FIRST` to `COMMIT_SECOND` and verify build info, handoff,
     unchanged `settings.json`, and zero closed threads."""
     label = "layer" if layer else "offscreen"
-    data_dir = data_dir_for_home(home)
+    data_dir = target.data_dir_for_home(home)
     write_settings(data_dir)
     install_version(
         data_dir,
@@ -338,6 +323,7 @@ def check_happy_swap(
         lib_first,
         with_assets=True,
         secret_key=secret_key,
+        target=target,
     )
     install_version(
         data_dir,
@@ -346,6 +332,7 @@ def check_happy_swap(
         lib_second,
         with_assets=True,
         secret_key=secret_key,
+        target=target,
     )
     write_current(data_dir, COMMIT_FIRST, serial=1)
 
@@ -361,6 +348,7 @@ def check_happy_swap(
             "--for",
             str(SWAP_RUN_MS),
         ],
+        target,
     )
     if settle.returncode != 0:
         raise SwapCheckError(
@@ -382,7 +370,7 @@ def check_happy_swap(
         "--start-handoff",
         json.dumps({"screen": "start", "start": START_FORM}),
     ]
-    result = run_host(host, home, args)
+    result = run_host(host, home, args, target)
     if result.returncode != 0:
         raise SwapCheckError(
             f"{label} swap exited with status {result.returncode}:\n{result.output}"
@@ -443,10 +431,11 @@ def check_null_start(
     *,
     secret_key: minisign.SecretKey,
     public_key_path: Path,
+    target: Target,
 ) -> None:
     """Case 2: second library returns NULL on start; host falls back to the first library and
     marks the failing commit `bad` in `current.json`."""
-    data_dir = data_dir_for_home(home)
+    data_dir = target.data_dir_for_home(home)
     write_settings(data_dir)
     install_version(
         data_dir,
@@ -455,6 +444,7 @@ def check_null_start(
         lib_first,
         with_assets=True,
         secret_key=secret_key,
+        target=target,
     )
     install_version(
         data_dir,
@@ -463,6 +453,7 @@ def check_null_start(
         stub_null,
         with_assets=False,
         secret_key=secret_key,
+        target=target,
     )
     write_current(data_dir, COMMIT_FIRST, serial=1)
 
@@ -477,7 +468,7 @@ def check_null_start(
         "--after-frames",
         str(AFTER_FRAMES),
     ]
-    result = run_host(host, home, args)
+    result = run_host(host, home, args, target)
     if result.returncode != 0:
         raise SwapCheckError(
             f"null-start case exited with status {result.returncode}:\n{result.output}"
@@ -510,10 +501,11 @@ def check_abort_recovery(
     *,
     secret_key: minisign.SecretKey,
     public_key_path: Path,
+    target: Target,
 ) -> None:
     """Case 3: second library aborts on its first frame, leaving `pending` set; the next
     launch marks it `bad` and runs `current`."""
-    data_dir = data_dir_for_home(home)
+    data_dir = target.data_dir_for_home(home)
     write_settings(data_dir)
     install_version(
         data_dir,
@@ -522,6 +514,7 @@ def check_abort_recovery(
         lib_first,
         with_assets=True,
         secret_key=secret_key,
+        target=target,
     )
     install_version(
         data_dir,
@@ -530,6 +523,7 @@ def check_abort_recovery(
         stub_abort,
         with_assets=False,
         secret_key=secret_key,
+        target=target,
     )
     write_current(data_dir, COMMIT_FIRST, serial=1)
 
@@ -547,6 +541,7 @@ def check_abort_recovery(
             "--after-frames",
             str(AFTER_FRAMES),
         ],
+        target,
     )
     if crash.returncode == 0:
         raise SwapCheckError(
@@ -568,6 +563,7 @@ def check_abort_recovery(
             "--for",
             str(RECOVERY_RUN_MS),
         ],
+        target,
     )
     if recovery.returncode != 0:
         raise SwapCheckError(
@@ -601,10 +597,11 @@ def check_tampered_swap(
     *,
     secret_key: minisign.SecretKey,
     public_key_path: Path,
+    target: Target,
 ) -> None:
     """Case 4: swap target has an invalid signature (even with an aborting library); host refuses
     it before calling the loader, marks it `bad`, and falls back to `COMMIT_FIRST`."""
-    data_dir = data_dir_for_home(home)
+    data_dir = target.data_dir_for_home(home)
     write_settings(data_dir)
     install_version(
         data_dir,
@@ -613,6 +610,7 @@ def check_tampered_swap(
         lib_first,
         with_assets=True,
         secret_key=secret_key,
+        target=target,
     )
     bad_dir = install_version(
         data_dir,
@@ -621,6 +619,7 @@ def check_tampered_swap(
         stub_abort,
         with_assets=False,
         secret_key=secret_key,
+        target=target,
     )
     (bad_dir / "manifest.sig").unlink()
     write_current(data_dir, COMMIT_FIRST, serial=1)
@@ -639,6 +638,7 @@ def check_tampered_swap(
             "--after-frames",
             str(AFTER_FRAMES),
         ],
+        target,
     )
     if result.returncode != 0:
         raise SwapCheckError(
@@ -662,18 +662,28 @@ def check_tampered_swap(
 
 def run() -> None:
     """Builds the host and two distinct game libraries and runs all swap check cases."""
-    host = build_host()
+    run_cases(build_host(), build_game_library, NATIVE, "native-swap")
+
+
+def run_cases(
+    host: HostBuild,
+    build_library: Callable[[str, Path], Path],
+    target: Target,
+    name: str,
+) -> None:
+    """Runs the swap cases against `host` for `target`, building each of the two game libraries
+    with `build_library(commit, destination)`, and prints a summary line that starts with `name`.
+    """
     with tempfile.TemporaryDirectory(prefix="vellum-swap-check-") as scratch_str:
         scratch = Path(scratch_str)
         secret_key = minisign.generate()
         public_key_path = scratch / "public.key"
         public_key_path.write_text(secret_key.public().file_text(), encoding="utf-8")
-
-        lib_first = build_game_library(
-            COMMIT_FIRST, scratch / f"first-{library_filename()}"
+        lib_first = build_library(
+            COMMIT_FIRST, scratch / f"first-{target.library_filename}"
         )
-        lib_second = build_game_library(
-            COMMIT_SECOND, scratch / f"second-{library_filename()}"
+        lib_second = build_library(
+            COMMIT_SECOND, scratch / f"second-{target.library_filename}"
         )
         host_mb = host.executable.stat().st_size / 1e6
         lib_mb = lib_first.stat().st_size / 1e6
@@ -686,9 +696,10 @@ def run() -> None:
             layer=False,
             secret_key=secret_key,
             public_key_path=public_key_path,
+            target=target,
         )
         layer_ms: int | None = None
-        if sys.platform == "darwin":
+        if target.os == "darwin":
             layer_ms = check_happy_swap(
                 host.executable,
                 lib_first,
@@ -696,7 +707,8 @@ def run() -> None:
                 scratch / "case-layer",
                 layer=True,
                 secret_key=secret_key,
-                public_key_path=public_key_path,
+            public_key_path=public_key_path,
+            target=target,
             )
         check_null_start(
             host.executable,
@@ -705,6 +717,7 @@ def run() -> None:
             scratch / "case-null",
             secret_key=secret_key,
             public_key_path=public_key_path,
+            target=target,
         )
         check_abort_recovery(
             host.executable,
@@ -713,6 +726,7 @@ def run() -> None:
             scratch / "case-abort",
             secret_key=secret_key,
             public_key_path=public_key_path,
+            target=target,
         )
         check_tampered_swap(
             host.executable,
@@ -721,13 +735,14 @@ def run() -> None:
             scratch / "case-tampered",
             secret_key=secret_key,
             public_key_path=public_key_path,
+            target=target,
         )
 
         timings = [f"offscreen swap {offscreen_ms} ms"]
         if layer_ms is not None:
             timings.append(f"layer swap {layer_ms} ms")
         print(
-            f"native-swap: host {host_mb:.1f} MB, library {lib_mb:.1f} MB; "
+            f"{name}: host {host_mb:.1f} MB, library {lib_mb:.1f} MB; "
             + ", ".join(timings),
             flush=True,
         )

@@ -201,7 +201,7 @@ def macos() -> None:
             env,
         )
         frames = check_run(
-            "the packaged host", code, lines, swap_check.data_dir_for_home(home)
+            "the packaged host", code, lines, swap_check.NATIVE.data_dir_for_home(home)
         )
         print(f"native-package: {frames} frames from the seed library in Vellum.app")
 
