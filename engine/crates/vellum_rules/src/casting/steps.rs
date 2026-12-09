@@ -592,7 +592,7 @@ pub(crate) fn decision<L: Layout>(
         CastStep::TargetCount => {
             let entry = top(s);
             let spec = target_spec(s, t, entry, c.spec).expect("the pending target spec");
-            // See CR 601.2c: "up to X" reads the X announced, "up to that many" what it carries.
+            // "Up to X" reads the X announced, "up to that many" the number carried (see CR 601.2c).
             let carried = (spec.up_to_carried.then(|| entry.info()).flatten())
                 .map_or(0, |i| i.amount.to_u8_saturating());
             let up_to = spec.most(entry.x.to_u8_saturating(), carried);
