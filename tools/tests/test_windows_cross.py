@@ -226,7 +226,12 @@ def test_macos_setup_downloads_the_pinned_wine_into_the_app_bundle(
     monkeypatch.setattr(windows_cross, "have_rosetta", lambda: True)
     monkeypatch.setattr(windows_cross.paths, "cache_root", lambda: tmp_path)
     assert windows_cross.wine_home() == (
-        tmp_path / "wine" / windows_cross.WINE_VERSION / "Contents" / "Resources" / "wine"
+        tmp_path
+        / "wine"
+        / windows_cross.WINE_VERSION
+        / "Contents"
+        / "Resources"
+        / "wine"
     )
     assert windows_cross.wine_download() == (
         f"{windows_cross.WINE_MACOS_RELEASE}/{windows_cross.WINE_VERSION}/"
