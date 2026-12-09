@@ -8,10 +8,9 @@ use ed25519_dalek::VerifyingKey;
 
 /// The release channel's public key: the base64 line of a minisign public key.
 ///
-/// It is empty until the owner creates the signing key. While it is empty no manifest verifies
-/// and the updater does not poll. Tests pass their own key through [`Keys`]; a test key is never
+/// While it is empty no manifest verifies and the updater does not poll. Tests pass their own key through [`Keys`]; a test key is never
 /// compiled in, because its secret half is in the repository.
-pub const RELEASE_PUBLIC_KEY: &str = "";
+pub const RELEASE_PUBLIC_KEY: &str = "RWTY5aNOsSlkd5JfIDPhDn3DugEqTmKI0L92IcYDwXjnWFROjkMfl5nk";
 
 /// The algorithm tag of a minisign key, and of a signature over the message itself (legacy
 /// minisign). Minisign's default signature tag `ED` signs a `BLAKE2b` hash of the message instead,

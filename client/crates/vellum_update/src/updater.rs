@@ -36,9 +36,9 @@ pub use groups::{GroupOptions, ReadyFile, ReadyGroup};
 
 /// The update server's host name. Manifests and files are fetched from `https://<host>/`.
 ///
-/// It is empty until the owner's domain exists. While it is empty the updater does not start;
-/// a test passes its own origin through [`Config`].
-pub const UPDATE_HOST: &str = "";
+/// A build whose host is empty does not start the updater; a test passes its own origin through
+/// [`Config`].
+pub const UPDATE_HOST: &str = "releases.playvellum.com";
 
 /// How long the updater waits between two polls when nothing asks it to check sooner.
 pub const POLL_INTERVAL: Duration = Duration::from_mins(30);
