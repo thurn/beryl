@@ -343,12 +343,13 @@ inputs = [
 # a Windows-only compile or link error that `cargo check` would not. It does not run anything on
 # Windows. Without `cargo-xwin` or the SDK it fails with a message that names `just
 # windows-setup`.
-# Linux only, and deferred like the other Linux families, because cygnus, the only Linux fleet
-# machine, is not yet trusted to hold `master` back.
+# Runs on Linux or macOS. Tip verification runs it on cygnus only (`defer_platforms`), and a Mac
+# runs it only for a ticket that edits its `dispatch_paths`, because the Macs are not yet trusted
+# to hold `master` back for it.
 [family.client-windows-build]
 kind = "regression"
 adapter = "jsonl"
-platforms = ["linux"]
+platforms = { any_of = ["linux", "macos"] }
 defer_platforms = ["linux"]
 # A worker needs this family only when its ticket edits the cross-build itself. Tip verification
 # runs it on cygnus for every other change to its inputs. Dispatch requires a family deferred on
@@ -415,6 +416,12 @@ inputs = [
 # Runs each Windows test suite with Wine. The Windows build product provides the target directory
 # so Cargo can reuse its Windows dependencies.
 # The native client product supplies the recordings pack used by vellum_client's tests.
+# Linux only and deferred, because cygnus is the only Linux fleet
+# machine. A Mac cannot run it yet: on macOS 26 with Gcenx's Wine Staging 11.23 (x86-64 through
+# Rosetta 2), `wine` and the installer ran, but `client-windows-package`'s installed host exited 1 in all
+# three runs, because MoltenVK (Wine's Vulkan driver there) failed to compile a fragment shader
+# ("Shader library compile failed (Error code 3)", from SPIRV-Cross's `spvUnsafeArray` constant
+# array) and wgpu lost the device. That is Wine on macOS, not the product.
 [family.client-windows-test]
 kind = "regression"
 adapter = "jsonl"

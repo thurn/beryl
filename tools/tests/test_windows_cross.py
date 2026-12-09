@@ -209,6 +209,52 @@ def test_system_wine_must_support_windows_unix_sockets(
     assert windows_cross.system_wine() == (Path(wine) if compatible else None)
 
 
+def test_macos_wine_is_a_pinned_staging_build_that_supports_unix_sockets() -> None:
+    version = tuple(int(part) for part in windows_cross.WINE_VERSION.split("."))
+    assert version >= (11, 16)
+    assert windows_cross.WINE_MACOS_ARCHIVE == (
+        f"wine-staging-{windows_cross.WINE_VERSION}-macos-x64.tar.xz"
+    )
+    assert len(windows_cross.WINE_MACOS_SHA256) == 64
+
+
+def test_macos_setup_downloads_the_pinned_wine_into_the_app_bundle(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(windows_cross.sys, "platform", "darwin")
+    monkeypatch.setattr(windows_cross.platform, "machine", lambda: "arm64")
+    monkeypatch.setattr(windows_cross, "have_rosetta", lambda: True)
+    monkeypatch.setattr(windows_cross.paths, "cache_root", lambda: tmp_path)
+    assert windows_cross.wine_home() == (
+        tmp_path / "wine" / windows_cross.WINE_VERSION / "Contents" / "Resources" / "wine"
+    )
+    assert windows_cross.wine_download() == (
+        f"{windows_cross.WINE_MACOS_RELEASE}/{windows_cross.WINE_VERSION}/"
+        f"{windows_cross.WINE_MACOS_ARCHIVE}",
+        windows_cross.WINE_MACOS_SHA256,
+    )
+
+
+def test_macos_setup_without_rosetta_prints_the_install_command(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(windows_cross.sys, "platform", "darwin")
+    monkeypatch.setattr(windows_cross, "have_rosetta", lambda: False)
+    assert windows_cross.wine_download() is None
+    assert windows_cross.ROSETTA_COMMAND in capsys.readouterr().err
+
+
+def test_linux_wine_download_is_the_kron4ek_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(windows_cross.sys, "platform", "linux")
+    monkeypatch.setattr(windows_cross.platform, "machine", lambda: "x86_64")
+    download = windows_cross.wine_download()
+    assert download is not None
+    assert download[1] == windows_cross.WINE_SHA256
+    assert "Kron4ek" in download[0]
+
+
 def test_windows_test_runs_the_requested_crates_under_wine(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

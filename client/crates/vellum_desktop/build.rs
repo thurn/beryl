@@ -66,6 +66,9 @@ fn compile_shared(
             .arg("/LD")
             .arg("/W4")
             .arg("/WX")
+            // The stubs call `fopen`, which the Windows SDK marks deprecated, and `clang-cl`
+            // (the cross-build's compiler) turns that warning into an error under `/WX`.
+            .arg("/D_CRT_SECURE_NO_WARNINGS")
             .arg(format!("/I{}", include.display()))
             .arg(src)
             .arg(format!("/Fo{}", obj.display()))

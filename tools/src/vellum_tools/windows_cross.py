@@ -4,7 +4,7 @@
 `lld-link` and compile C and C++ with `clang-cl`. `just windows-setup` installs what it needs
 without sudo, `just bundle --target windows` builds and packages the release app, and the
 `client-windows-build` check builds the debug app, so a Windows-only compile or link error is
-found on a machine that does not run Windows. On Linux, setup also installs Wine so the
+found on a machine that does not run Windows. On Linux and macOS, setup also installs Wine so the
 `client-windows-test` check can run the Windows tests.
 """
 
@@ -60,6 +60,14 @@ WINE_VERSION = "11.23"
 WINE_ARCHIVE = f"wine-{WINE_VERSION}-staging-amd64-wow64.tar.xz"
 WINE_RELEASE = "https://github.com/Kron4ek/Wine-Builds/releases/download"
 WINE_SHA256 = "fc14d129e6c8944b2f0bfe92740ca114ddfd4c6c4b513703fb7eff6b050fcfc8"
+# On macOS, Gcenx's Wine Staging build of the same version: x86-64 binaries that run on Apple
+# silicon through Rosetta 2. The archive holds `Wine Staging.app`, with Wine under
+# `Contents/Resources/wine`.
+WINE_MACOS_ARCHIVE = f"wine-staging-{WINE_VERSION}-macos-x64.tar.xz"
+WINE_MACOS_RELEASE = "https://github.com/Gcenx/macOS_Wine_builds/releases/download"
+WINE_MACOS_SHA256 = "a0ed1eb91bdb90e255c62c4ad60521ac4b7b88bbb8759775c61d8921ef5eed63"
+WINE_MACOS_HOME = Path("Contents") / "Resources" / "wine"
+ROSETTA_COMMAND = "softwareupdate --install-rosetta --agree-to-license"
 WINE_RUNNER = "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER"
 
 JSIGN_VERSION = "7.3"
@@ -122,11 +130,26 @@ def wine_root() -> Path:
     return wine_prefix().parent / WINE_VERSION
 
 
+def wine_home() -> Path:
+    """The folder of the portable Wine that holds `bin/wine`."""
+    return wine_root() / WINE_MACOS_HOME if sys.platform == "darwin" else wine_root()
+
+
+def have_rosetta() -> bool:
+    """Whether this Mac runs x86-64 programs, which the macOS Wine build is. Intel Macs do."""
+    if platform.machine().lower() != "arm64":
+        return True
+    ran = subprocess.run(
+        ["arch", "-x86_64", "/usr/bin/true"], capture_output=True, check=False
+    )
+    return ran.returncode == 0
+
+
 def wine_executable() -> Path | None:
     """Use the system's compatible Wine, or the portable build that setup installed."""
     return system_wine() or (
-        wine_root() / "bin" / "wine"
-        if shutil.which("wine", path=str(wine_root() / "bin"))
+        wine_home() / "bin" / "wine"
+        if shutil.which("wine", path=str(wine_home() / "bin"))
         else None
     )
 
@@ -454,9 +477,34 @@ def setup_llvm() -> int:
     return download_llvm()
 
 
+def wine_download() -> tuple[str, str] | None:
+    """The URL and SHA-256 of the pinned Wine archive for this host, or `None` with the reason
+    printed when no pinned build runs here."""
+    machine = platform.machine().lower()
+    if sys.platform == "darwin":
+        if not have_rosetta():
+            print(
+                f"windows-setup: Wine runs through Rosetta 2. Run `{ROSETTA_COMMAND}`"
+                f" (it asks for your password), then `{SETUP_COMMAND}` again",
+                file=sys.stderr,
+            )
+            return None
+        return (
+            f"{WINE_MACOS_RELEASE}/{WINE_VERSION}/{WINE_MACOS_ARCHIVE}",
+            WINE_MACOS_SHA256,
+        )
+    if machine not in {"x86_64", "amd64"}:
+        print(
+            "windows-setup: install Wine Staging 11.16 or later on this Linux host",
+            file=sys.stderr,
+        )
+        return None
+    return f"{WINE_RELEASE}/{WINE_VERSION}/{WINE_ARCHIVE}", WINE_SHA256
+
+
 def setup_wine() -> int:
-    if sys.platform != "linux":
-        print("windows-setup: Windows tests run on Linux only")
+    if sys.platform not in {"linux", "darwin"}:
+        print("windows-setup: Windows tests run on Linux and macOS only")
         return 0
 
     # A second setup must wait until the first has installed Wine and initialized its prefix.
@@ -468,20 +516,13 @@ def setup_wine() -> int:
         fcntl.flock(lock, fcntl.LOCK_EX)
         wine = wine_executable()
         if wine is None:
-            if platform.machine().lower() not in {"x86_64", "amd64"}:
-                print(
-                    "windows-setup: install Wine Staging 11.16 or later on this Linux host",
-                    file=sys.stderr,
-                )
+            download = wine_download()
+            if download is None:
                 return 1
-            code = download_archive(
-                f"{WINE_RELEASE}/{WINE_VERSION}/{WINE_ARCHIVE}",
-                wine_root(),
-                WINE_SHA256,
-            )
+            code = download_archive(download[0], wine_root(), download[1])
             if code != 0:
                 return code
-            wine = wine_root() / "bin" / "wine"
+            wine = wine_home() / "bin" / "wine"
         if (prefix / "system.reg").is_file():
             return 0
         print(f"windows-setup: initializing Wine in {prefix}")
@@ -492,7 +533,7 @@ def setup_wine() -> int:
 
 
 def setup(_args: argparse.Namespace) -> int:
-    """Set up jsign, the cross-build and, on Linux, Wine without sudo."""
+    """Set up jsign, the cross-build and, on Linux and macOS, Wine without sudo."""
     code = setup_jsign()
     if code != 0:
         return code
@@ -535,6 +576,6 @@ def setup(_args: argparse.Namespace) -> int:
 def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     p = sub.add_parser(
         "windows-setup",
-        help="install the Windows cross-build tools and Wine on Linux (no sudo)",
+        help="install the Windows cross-build tools and Wine on Linux or macOS (no sudo)",
     )
     p.set_defaults(func=setup)
