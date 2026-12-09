@@ -36,6 +36,7 @@ static THERAPY: CardDef = CardDef {
     shape: CardShape::Single,
     tokens: &[],
     faces: &[Face::EMPTY
+        .cost(vellum_engine::card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell()
             .target(&TargetSpec::opponent())
@@ -56,6 +57,7 @@ static ANY_NAMER: CardDef = CardDef {
     shape: CardShape::Single,
     tokens: &[],
     faces: &[Face::EMPTY
+        .cost(vellum_engine::card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&Effect::ChooseValue {
             player: Players::You,
@@ -90,7 +92,9 @@ static SPELLS: [CardDef; 3] = [
 ];
 
 const fn spell(name: &'static str) -> CardDef {
-    const SORCERY: &[Face] = &[Face::EMPTY.types(Types::SORCERY)];
+    const SORCERY: &[Face] = &[Face::EMPTY
+        .cost(vellum_engine::card::ManaCost::NONE)
+        .types(Types::SORCERY)];
     CardDef {
         name,
         shape: CardShape::Single,

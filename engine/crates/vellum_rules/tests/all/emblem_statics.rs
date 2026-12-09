@@ -45,6 +45,7 @@ static NINJA_EMBLEM: CardDef = CardDef {
             condition: None,
             modifications: &[Modification::ModifyPt(1, 1)],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -60,6 +61,7 @@ static HAND_EMBLEM: CardDef = CardDef {
             what: Governed::Player(PlayerRules::NO_MAXIMUM_HAND_SIZE),
             when: When::AsUsual,
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -75,6 +77,7 @@ static THIS_EMBLEM: CardDef = CardDef {
             condition: None,
             modifications: &[Modification::ModifyPt(1, 1)],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -94,6 +97,7 @@ static SET_EMBLEM: CardDef = CardDef {
                 &Amount::Fixed(1),
             )],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -115,6 +119,7 @@ static RULE_EMBLEM: CardDef = CardDef {
             },
             when: When::Never,
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -178,6 +183,7 @@ static REPLACING_EMBLEM: CardDef = CardDef {
             Ability::replacing(&Replacement::draws(Players::EachOpponent))
                 .effect(&gain_life(you(), 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -218,6 +224,7 @@ static NINJA: CardDef = CardDef {
         subtypes: SubtypeWords::new(Subtypes::of(&[Subtype::Ninja])),
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

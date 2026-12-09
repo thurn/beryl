@@ -15,6 +15,7 @@ const fn army_face(subtypes: Subtypes, size: i8, keywords: Keywords) -> Face {
         power: Some(size),
         toughness: Some(size),
         keywords,
+        has_mana_cost: true,
         ..Face::EMPTY
     }
 }
@@ -57,6 +58,7 @@ static SPELL: CardDef = card(
     &[Face {
         types: Types::SORCERY,
         abilities: &[Ability::spell().effect(&amass(Army::new(Subtype::Orc, &TOKEN), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 )
@@ -74,6 +76,7 @@ static OBSERVER: CardDef = card(
             ])),
         ))
         .effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );

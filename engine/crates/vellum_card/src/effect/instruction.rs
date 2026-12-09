@@ -1,18 +1,10 @@
 //! The [`Effect`] enum: every instruction a spell or ability can give as it resolves.
 
-use crate::characteristics::Types;
-use crate::continuous::{ChosenKind, Duration, Modification, RuleChange};
-use crate::cost::Cost;
-use crate::counter::CounterKind;
-use crate::definition::CardDef;
-use crate::ids::{TurnPhase, Zone};
-use crate::index::{AbilityIx, ExceptIx};
-use crate::mana::{ManaColor, ManaCost, ManaSet};
-use crate::{Filter, Prompt};
-
-use crate::effect::{
-    Amount, CastFace, CastTerms, Condition, ExileMatch, Found, LibraryPosition, LibraryRest,
-    Objects, Players, PreventSide, Prevention, PutOnto, Recipients, Regeneration, Stop, Taken,
+use crate::{
+    AbilityIx, Amount, CardDef, CastFace, CastTerms, ChosenKind, Condition, Cost, CounterKind,
+    Duration, ExceptIx, ExileMatch, Filter, Found, LibraryPosition, LibraryRest, ManaColor,
+    ManaCost, ManaSet, Modification, Objects, Players, PreventSide, Prevention, Prompt, PutOnto,
+    Recipients, Regeneration, RuleChange, Stop, Taken, TurnPhase, Types, Zone,
 };
 
 /// One or more instructions (CR 609.1). An effect does as much as possible (CR 609.3).

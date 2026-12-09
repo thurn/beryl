@@ -70,6 +70,16 @@ pub enum Timing {
     AsInstant,
     /// "Activate only during your turn": while its controller is the active player.
     YourTurn,
+    /// A special action from the hand that may be taken only when its card could be cast,
+    /// as suspend's ([CR 116.2f]): "A player can take this action any time they have
+    /// priority, but only if they could begin to cast that card by putting it onto the
+    /// stack." Effects that would prohibit casting the card count ([CR 702.62c]): "While
+    /// determining if you could begin to cast a card with suspend, take into consideration any
+    /// effects that would prohibit that card from being cast."
+    ///
+    /// [CR 116.2f]: https://yawgatog.com/resources/magic-rules/#R1162f
+    /// [CR 702.62c]: https://yawgatog.com/resources/magic-rules/#R70262c
+    AsCastable,
 }
 
 /// The most mana of one kind [`Ability::tap_for_mana`] makes.

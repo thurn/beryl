@@ -33,6 +33,7 @@ static DELVER: CardDef = vellum_card::card(
         toughness: Some(2),
         keywords: Keywords::DELVE,
         abilities: &[Ability::triggered(&Trigger::ENTERS).effect(&GAIN_PER_EXILED)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -70,21 +71,28 @@ static ESCAPER: CardDef = vellum_card::card(
             }),
             Ability::escape(),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
 
 static INSTANT: CardDef = vellum_card::card(
     "Test Graveyard Instant",
-    &[Face::EMPTY.types(Types::INSTANT)],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::INSTANT)],
 );
 static SORCERY: CardDef = vellum_card::card(
     "Test Graveyard Sorcery",
-    &[Face::EMPTY.types(Types::SORCERY)],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::SORCERY)],
 );
 static ENCHANTMENT: CardDef = vellum_card::card(
     "Test Graveyard Enchantment",
-    &[Face::EMPTY.types(Types::ENCHANTMENT)],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::ENCHANTMENT)],
 );
 static ARTIFACT_CREATURE: CardDef = vellum_card::card(
     "Test Graveyard Artifact Creature",
@@ -92,6 +100,7 @@ static ARTIFACT_CREATURE: CardDef = vellum_card::card(
         types: Types::ARTIFACT.union(Types::CREATURE),
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );

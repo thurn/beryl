@@ -24,6 +24,7 @@ static SPAWN: CardDef = vellum_card::definition::card(
             Cost::of_parts(&[CostPart::SACRIFICE]),
             ManaSet::one(COLOR),
         )],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -35,6 +36,7 @@ static CREATE_SPAWN: CardDef = CardDef {
         &[Face {
             types: Types::SORCERY,
             abilities: &[Ability::spell().effect(&create_tokens(you(), &SPAWN, 1))],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
     )
@@ -46,6 +48,7 @@ static PAY_COLORLESS: CardDef = vellum_card::definition::card(
         types: Types::ARTIFACT,
         cost: vellum_card::mana("{C}"),
         abilities: &[Ability::activated(Cost::mana(vellum_card::mana("{C}")))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -58,6 +61,7 @@ static MANA_BONUS: CardDef = vellum_card::definition::card(
             tapped: vellum_card::Tapped::A(vellum_card::Filter::Types(Types::CREATURE)),
             added: vellum_card::Added::TypeProduced,
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -164,6 +168,7 @@ static PRICED_SOURCE: CardDef = vellum_card::definition::card(
             Ability::triggered(&Trigger::DIES).effect(&draw(you(), 1)),
             Ability::tap_for_mana(ManaSet::one(ManaColor::Blue)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -173,6 +178,7 @@ static RED_SPELL: CardDef = vellum_card::definition::card(
     &[Face {
         types: Types::SORCERY,
         cost: vellum_card::mana("{R}"),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -191,6 +197,7 @@ static TWO_COLOR_PRICE: CardDef = vellum_card::definition::card(
             ),
             Ability::tap_for_mana(ManaSet::one(ManaColor::Blue)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );

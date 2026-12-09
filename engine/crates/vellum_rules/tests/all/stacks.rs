@@ -43,6 +43,7 @@ static ARTIFACT_TOKEN_SOURCE: CardDef = CardDef {
     shape: Shape::Single,
     faces: &[Face {
         types: Types::ARTIFACT,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -56,6 +57,7 @@ static LEGENDARY_TOKEN_SOURCE: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -83,6 +85,7 @@ static CONSTRUCT: CardDef = CardDef {
         power: Some(0),
         toughness: Some(0),
         abilities: &[Ability::static_ability(&CONSTRUCT_LAYER)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -151,6 +154,7 @@ static QUERY_ARTIFACT: CardDef = CardDef {
                 2,
             )),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[
@@ -176,6 +180,7 @@ static THREE_SAC_SPELL: CardDef = CardDef {
             },
         )],
         abilities: &[Ability::spell().effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -192,6 +197,7 @@ static TWO_TARGET_SPELL: CardDef = CardDef {
                 ..TargetSpec::creature()
             }])
             .effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

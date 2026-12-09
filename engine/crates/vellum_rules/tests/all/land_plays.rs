@@ -30,6 +30,7 @@ use vellum_kernel::table::GameTable;
 static EXPLORER: CardDef = card(
     "Test Explorer",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::rule_change(&RuleChange {
             players: Players::You,
@@ -54,6 +55,7 @@ static TRAITOR: CardDef = card(
 static CRUCIBLE: CardDef = card(
     "Test Crucible",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::CREATURE)
         .power_toughness(2, 4)
         .abilities(&[Ability::rule_change(&RuleChange {
@@ -67,6 +69,7 @@ static CRUCIBLE: CardDef = card(
 static HUMBLE: CardDef = card(
     "Test Humble",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::static_ability(&LayerSpec {
             affected: Objects::All {

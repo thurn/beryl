@@ -16,6 +16,7 @@ use super::cast::{Game, cast};
 static SPELL: CardDef = card(
     "Test Color Spell",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::INSTANT)
         .abilities(&[Ability::spell().effect(&sequence(&[
             add_mana_in_any_combination(you(), Amount::Fixed(2)),
@@ -26,6 +27,7 @@ static SPELL: CardDef = card(
 static DRAW_REPLACEMENT: CardDef = card(
     "Test Color Spell Draw Replacement",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[
             Ability::replacing(&Replacement::draws(Players::You)).effect(&gain_life(you(), 2))

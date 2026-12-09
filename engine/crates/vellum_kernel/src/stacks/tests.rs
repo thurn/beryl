@@ -34,6 +34,7 @@ static TEST_CARDS: CardTable = CardTable::new(&[&CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

@@ -30,6 +30,7 @@ impl Ctx {
                 | CopyChange::AddSubtype(_)
                 | CopyChange::WithoutSupertypes(_)
                 | CopyChange::Has(_)
+                | CopyChange::WithoutManaCost
                 | CopyChange::AddKeywords(_) => None,
             });
             let mut text = match (pt, count) {
@@ -92,6 +93,7 @@ impl Ctx {
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::TimesReplicated
+            | Amount::TimesKicked
             | Amount::ColorsSpent
             | Amount::ManaSpent(_)) => format!(" for each of {}", self.amount(other)),
         };
@@ -105,6 +107,7 @@ impl Ctx {
             | CopyChange::AddSubtype(_)
             | CopyChange::WithoutSupertypes(_)
             | CopyChange::Has(_)
+            | CopyChange::WithoutManaCost
             | CopyChange::AddKeywords(_) => None,
         });
         let without = changes
@@ -115,6 +118,7 @@ impl Ctx {
                 | CopyChange::Colors(_)
                 | CopyChange::AddSubtype(_)
                 | CopyChange::Has(_)
+                | CopyChange::WithoutManaCost
                 | CopyChange::AddKeywords(_) => all,
             });
         let the_copy = if count == Amount::Fixed(1) {
@@ -179,6 +183,7 @@ impl Ctx {
                 "{has} {}",
                 super::words::list(&super::words::keywords(keywords), "and")
             ),
+            CopyChange::WithoutManaCost => format!("{has} no mana cost"),
             CopyChange::Has(ix) if self.is_this_ability(ix) => format!("{has} this ability"),
             CopyChange::Has(ix) => format!("{has} {}", self.granted(ix)),
         }

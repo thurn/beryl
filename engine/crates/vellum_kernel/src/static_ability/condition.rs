@@ -364,6 +364,7 @@ fn counted(amount: &Amount) -> Option<Counted> {
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore
         | Amount::TimesReplicated
+        | Amount::TimesKicked
         | Amount::ColorsSpent
         | Amount::ManaSpent(_) => None,
     }

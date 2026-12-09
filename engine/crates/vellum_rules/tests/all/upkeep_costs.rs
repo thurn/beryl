@@ -22,6 +22,7 @@ use crate::facade::{CardTable, Choice, Decision, DecisionKind, Decklist, Opt, Pr
 static REMORA: CardDef = card(
     "Test Remora",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::cumulative_upkeep(Cost::mana(ManaCost::generic(1)))])],
 );
@@ -38,6 +39,7 @@ static CHASM: CardDef = card(
 static TITHE: CardDef = card(
     "Test Tithe",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[
             Ability::triggered(&Trigger::step(TurnStep::Upkeep, Players::You)).effect(
@@ -54,6 +56,7 @@ static TITHE: CardDef = card(
 static SHELTER: CardDef = card(
     "Test Shelter",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::replacing(&Replacement::prevents_damage_to(
             Players::You,
@@ -64,6 +67,7 @@ static SHELTER: CardDef = card(
 static UNPREVENTABLE: CardDef = card(
     "Test Unpreventable",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::rule_change(&RuleChange {
             players: Players::EachPlayer,
@@ -76,6 +80,7 @@ static UNPREVENTABLE: CardDef = card(
 static STANDSTILL: CardDef = card(
     "Test Standstill",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::rule_change(&RuleChange {
             players: Players::You,
@@ -94,6 +99,7 @@ static STANDSTILL: CardDef = card(
 static QUAKE: CardDef = card(
     "Test Quake",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&deal_damage_to(Players::EachPlayer, 3))])],
 );
@@ -102,6 +108,7 @@ static QUAKE: CardDef = card(
 static DRAIN: CardDef = card(
     "Test Drain",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&lose_life(Players::EachPlayer, 3))])],
 );
@@ -113,6 +120,7 @@ static BEAR: CardDef = card(
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );

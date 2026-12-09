@@ -60,6 +60,7 @@ macro_rules! card {
                 toughness: $pt,
                 keywords: $keywords,
                 abilities: $abilities,
+                has_mana_cost: true,
                 ..Face::EMPTY
             }],
             tokens: &[],
@@ -158,6 +159,7 @@ static WALKER: CardDef = CardDef {
     faces: &[Face {
         types: Types::PLANESWALKER,
         loyalty: Some(3),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

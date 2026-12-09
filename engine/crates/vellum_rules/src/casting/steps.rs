@@ -15,9 +15,8 @@ use crate::layout::{Layout, Number as _, Queue, UnsignedNumber as _, index};
 use crate::mana;
 use crate::profile::Payment;
 use crate::replacement::event::{self, Event, EventKind, Reason, Sink};
-use crate::stack::trigger;
 use crate::state::{
-    AbilityRef, CastKind, CastStep, Casting, Count, Pending, StackEntry, StackItem, State, Target,
+    AbilityRef, CastKind, CastStep, Casting, Pending, StackEntry, StackItem, State, Target,
     Tracker, Zone,
 };
 use crate::table::{Capability, GameTable};
@@ -36,6 +35,7 @@ use super::timing::activated;
 
 mod counts;
 use counts::count_spell;
+pub(crate) use counts::{cast_before, targeted};
 
 /// Begins casting a spell: moves it to the stack and starts the machine.
 ///
@@ -252,7 +252,9 @@ fn settle_optional_payment<L: Layout>(
         | CastStep::Objects(_)
         | CastStep::Outlet { .. }
         | CastStep::Modes(_)
-        | CastStep::DivideDamage { .. } => Ok(()),
+        | CastStep::DivideDamage { .. }
+        | CastStep::Splice
+        | CastStep::Emerge => Ok(()),
     }
 }
 
@@ -293,7 +295,9 @@ pub(super) fn advance<L: Layout>(
             | CastStep::Plan
             | CastStep::Manual { .. }
             | CastStep::Objects(_)
-            | CastStep::Outlet { .. } => {
+            | CastStep::Outlet { .. }
+            | CastStep::Splice
+            | CastStep::Emerge => {
                 break;
             }
             CastStep::TargetCount | CastStep::Target { .. } => {
@@ -539,54 +543,6 @@ pub(super) fn finish<L: Layout>(
     Ok(())
 }
 
-/// Matches the triggers of the objects the spell or ability on top of the stack targets, now
-/// that its targets are chosen and it is cast, activated or put on the stack (see [CR 603.2e]):
-/// "Some trigger events use the word 'becomes' ... These trigger only at the time the named
-/// event happens". Each object once, however many of the targets it is. Asked only in a game
-/// whose cards listen to such an event, so others pay one AND.
-///
-/// [CR 603.2e]: https://yawgatog.com/resources/magic-rules/#R6032e
-#[cold]
-#[inline(never)]
-pub(crate) fn targeted<L: Layout>(s: &mut State<L>, t: &GameTable) -> Result<(), Full> {
-    let entry = top(s);
-    let controller = entry.controller();
-    let spell = entry.spell();
-    let objects: Bitboard<L::Slot> = (entry.targets.iter())
-        .filter_map(|target| target.as_object())
-        .filter(|&object| s.is_current(object))
-        .map(|object| object.slot)
-        .collect();
-    for &slot in s.in_game_order(t, objects)?.iter() {
-        let object = s.object_ref(slot);
-        trigger::match_event(
-            s,
-            t,
-            &Event::Targeted {
-                object,
-                controller,
-                spell,
-            },
-        )?;
-    }
-    Ok(())
-}
-
-/// The number of other spells cast before the spell just cast this turn, by every player, which
-/// a "when you cast" ability keeps as it triggers, for storm (see [CR 702.40a]): "copy it for each
-/// other spell that was cast before it this turn." The spell itself was counted as it became
-/// cast, before its Cast event. Zero in a game that keeps no count of spells cast.
-///
-/// [CR 702.40a]: https://yawgatog.com/resources/magic-rules/#R70240a
-pub(crate) fn cast_before<L: Layout>(s: &State<L>) -> Result<L::Count, Full> {
-    use vellum_kernel::Number as _;
-    let mut total = 0_i64;
-    for p in s.players().in_seat_order() {
-        total += s.counted(Count::SpellsCast, p).to_i64();
-    }
-    L::Count::try_from_i64((total - 1).max(0)).ok_or(Full::here())
-}
-
 /// The [`Event::Ability`] that says `entry`, an ability on the stack. It goes straight to the
 /// sink: no trigger listens to it and it changes nothing.
 pub(super) fn ability_event<L: Layout>(entry: &StackEntry<L>) -> Event<L> {
@@ -620,6 +576,8 @@ pub(crate) fn decision<L: Layout>(
         ),
         CastStep::Phyrexian => phyrexian::decision(s, t, c)?,
         CastStep::Replicate { most } => replicate::decision(t, top(s), c.player, most)?,
+        // No casting reaches these until splice and emerge are built.
+        CastStep::Splice | CastStep::Emerge => crate::interpret::no_primitive(&c.step),
         CastStep::Modes(picks) => super::modal::decision(s, t, c, picks)?,
         CastStep::TargetCount => {
             let entry = top(s);
@@ -716,6 +674,8 @@ pub(crate) fn perform<L: Layout>(
             c.replicates = count;
             c.step = super::modal::first(s, t, top(s));
         }
+        // No casting reaches these until splice and emerge are built.
+        CastStep::Splice | CastStep::Emerge => crate::interpret::no_primitive(&c.step),
         CastStep::Modes(picks) => {
             let x = super::costs::announces_x(t, top(s), c.free());
             c.step = super::modal::answer(s, t, &c, picks, option, x)?;

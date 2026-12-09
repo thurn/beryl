@@ -12,19 +12,23 @@ use crate::facade::{CardTable, DecisionKind, Opt, Profile, turn};
 
 static OUTLET: CardDef = card(
     "Test Once Each Turn",
-    &[Face::EMPTY.types(Types::ENCHANTMENT).abilities(&[
-        Ability::activated(Cost::NONE)
-            .effect(&gain_life(you(), 1))
-            .once_each_turn(),
-        Ability::activated(Cost::NONE)
-            .effect(&gain_life(you(), 2))
-            .once_each_turn(),
-    ])],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::ENCHANTMENT)
+        .abilities(&[
+            Ability::activated(Cost::NONE)
+                .effect(&gain_life(you(), 1))
+                .once_each_turn(),
+            Ability::activated(Cost::NONE)
+                .effect(&gain_life(you(), 2))
+                .once_each_turn(),
+        ])],
 );
 
 static MANA: CardDef = card(
     "Test Once Each Turn Mana",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::triggered(&Trigger::main_phase(Players::You))
             .only_if(&Condition::AbilityNotUsedThisTurn)

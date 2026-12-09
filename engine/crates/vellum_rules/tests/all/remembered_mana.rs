@@ -77,6 +77,7 @@ static HASTY_ELF: CardDef = CardDef {
             amount: 1,
         })
         .spent_only(&CREATURE_SPELLS)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

@@ -87,6 +87,7 @@ fn a_bauble_look_shows_only_its_viewer_either_library() {
 static LOOK_AND_SHUFFLE: CardDef = vellum_card::definition::card(
     "Test Private Look",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&sequence(&[
             look_at(you(), top_of_library(&Players::EachOpponent, 1)),

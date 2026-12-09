@@ -13,5 +13,7 @@ pub(super) fn keyword(effect: KeywordEffect, add: &mut impl FnMut(Kind, String, 
             |player, count| Effect::Keyword(leak(KeywordEffect::Bolster { player, count })),
             add,
         ),
+        // No card has them until face-down exile and unearth are built.
+        KeywordEffect::ExileFaceDown(_) | KeywordEffect::ExiledIfItLeaves(_) => {}
     }
 }

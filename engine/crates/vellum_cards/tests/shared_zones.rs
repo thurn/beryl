@@ -573,6 +573,7 @@ fn shared_controller_game(
             abilities: &[Ability::spell()
                 .targeting(&[A_GRAVEYARD_CARD])
                 .effect(&gain_life(its_controller(), 3))],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -589,6 +590,7 @@ fn shared_controller_game(
                     lose_life(controller_of(those()), 1),
                     gain_life(its_controller(), 4),
                 ]))],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -612,6 +614,7 @@ fn shared_controller_game(
                     exile(those()),
                 ]),
             ))],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],

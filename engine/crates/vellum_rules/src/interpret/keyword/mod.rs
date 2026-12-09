@@ -22,5 +22,9 @@ pub(crate) fn keyword<L: Layout>(
 ) -> Result<Outcome<L>, Stop> {
     match *effect {
         KeywordEffect::Bolster { player, count } => bolster::instruction(run, player, count),
+        // The definition check refuses both until face-down exile and unearth are built.
+        KeywordEffect::ExileFaceDown(_) | KeywordEffect::ExiledIfItLeaves(_) => {
+            crate::interpret::no_primitive(effect)
+        }
     }
 }

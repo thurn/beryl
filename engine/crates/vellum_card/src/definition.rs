@@ -193,6 +193,12 @@ impl FaceIx {
     /// The prototyped characteristics of a prototype card, which has one printed face
     /// ([`Face::prototyped`]).
     pub const PROTOTYPE: FaceIx = FaceIx(1);
+    /// The bestowed characteristics of a single-faced card with bestow, an Aura with enchant
+    /// creature ([`crate::CastingOption::Bestow`]), as [`FaceIx::PROTOTYPE`] is for prototype
+    /// ([CR 702.103b](https://yawgatog.com/resources/magic-rules/#R702103b)): "As a spell cast
+    /// bestowed is put onto the stack, it becomes an Aura enchantment and gains enchant
+    /// creature."
+    pub const BESTOWED: FaceIx = FaceIx(1);
     /// Face down: a permanent whose card is turned face down
     /// ([CR 110.5](https://yawgatog.com/resources/magic-rules/#R1105)): "A permanent's status
     /// is its physical state. There are four status categories, each of which has two possible

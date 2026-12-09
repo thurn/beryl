@@ -43,20 +43,24 @@ static CREATURE: CardDef = vellum_card::card(
                 .effect(&Effect::Sacrifice(Objects::This)),
             Ability::escape(),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
 
 static GRAVEYARD_SUPPORT: CardDef = vellum_card::card(
     "Test Graveyard Support",
-    &[Face::EMPTY.types(Types::ENCHANTMENT).abilities(&[
-        Ability::cast_from_graveyard_each_turn(&Filter::Any),
-        Ability::static_ability(&LayerSpec {
-            affected: Objects::Everywhere(Filter::InZone(Zone::Graveyard)),
-            condition: None,
-            modifications: &[Modification::GrantEscape],
-        }),
-    ])],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::ENCHANTMENT)
+        .abilities(&[
+            Ability::cast_from_graveyard_each_turn(&Filter::Any),
+            Ability::static_ability(&LayerSpec {
+                affected: Objects::Everywhere(Filter::InZone(Zone::Graveyard)),
+                condition: None,
+                modifications: &[Modification::GrantEscape],
+            }),
+        ])],
 );
 
 static CARDS: CardTable =

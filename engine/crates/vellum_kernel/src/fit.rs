@@ -492,7 +492,9 @@ impl<L: Layout> State<L> {
             | CastStep::TargetCount
             | CastStep::Target { .. }
             | CastStep::Plan
-            | CastStep::Objects(_) => None,
+            | CastStep::Objects(_)
+            | CastStep::Splice
+            | CastStep::Emerge => None,
         };
         if let Some(cost) = remaining {
             fits_number::<M::Mana>("remaining mana cost", cost.generic.to_i64())?;

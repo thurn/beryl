@@ -235,6 +235,7 @@ impl Ctx {
                     format!("{put} {it} onto the battlefield tapped")
                 }
                 Found::Exile => format!("{} {it}", verb("exile", "exiles")),
+                Found::ExileFaceDown => format!("{} {it} face down", verb("exile", "exiles")),
             };
             format!("{library} library for {cards}, {found}, then {shuffle}")
         })]
@@ -268,6 +269,7 @@ impl Ctx {
             let it = if several { "them" } else { "it" };
             let found = match found {
                 Found::Exile => format!("{} {it}", c.verb("exile", "exiles")),
+                Found::ExileFaceDown => format!("{} {it} face down", c.verb("exile", "exiles")),
                 Found::ToHand => format!("{} {it} into {whose} hand", c.verb("put", "puts")),
                 Found::RevealToHand => format!(
                     "{} {it}, {} {it} into {whose} hand",

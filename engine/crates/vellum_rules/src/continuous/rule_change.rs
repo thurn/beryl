@@ -17,7 +17,7 @@ use vellum_card::{Governed, PlayerRules, RuleChange};
 use vellum_kernel::query::Copiable;
 use vellum_kernel::reference::Spell;
 
-use crate::card::{Ability, AbilityKind, Face, ObjectAbility, Words};
+use crate::card::{Ability, AbilityKind, Face, ObjectAbility};
 use crate::filter::{self, Evaluate, Filter};
 use crate::ids::Seat;
 use crate::interpret;
@@ -26,11 +26,14 @@ use crate::state::{Count, RuleId, RuleKind, Rules, State};
 use crate::table::{Capability, GameTable};
 
 mod cast_limit;
+mod composed;
 mod counter;
 mod locks;
 mod named;
 mod player_targets;
 mod zone;
+
+use composed::accepts_composed;
 
 pub(crate) use cast_limit::{CastProbe, prohibits_cast_at_x};
 pub(crate) use locks::{Lock, mana_locked, prohibitions, simple_lock_types, unprohibited};
@@ -299,6 +302,7 @@ pub(crate) fn accepts(filter: Filter, face: &Face, x: u64) -> bool {
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
+        | Filter::PowerAtLeast(_)
         | Filter::ToughnessAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
@@ -312,58 +316,6 @@ pub(crate) fn accepts(filter: Filter, face: &Face, x: u64) -> bool {
         | Filter::All(_)
         | Filter::AnyOf(_)
         | Filter::InZone(_)) => accepts_composed(filter, face, x),
-    }
-}
-
-/// [`accepts`], for a filter made of others: out of line, as it calls itself.
-fn accepts_composed(filter: Filter, face: &Face, x: u64) -> bool {
-    match filter {
-        Filter::Any => true,
-        Filter::Types(types) => face.types.intersects(types),
-        Filter::Supertypes(supertypes) => face.supertypes.intersects(supertypes),
-        // A rule in force is known by its card, not by the permanent whose text says it, and
-        // the spell is not yet an object, so both read as printed.
-        Filter::SubtypeWord(word) => face
-            .subtypes
-            .read(&Words::NONE)
-            .contains(word.read(&Words::NONE)),
-        Filter::ColorWords(colors) => face.defined_colors().intersects(colors.read(&Words::NONE)),
-        Filter::Colorless => face.defined_colors().is_empty(),
-        Filter::Colored => !face.defined_colors().is_empty(),
-        Filter::Not(filter) => !accepts_composed(*filter, face, x),
-        Filter::All(filters) => filters
-            .iter()
-            .all(|&filter| accepts_composed(filter, face, x)),
-        Filter::AnyOf(filters) => filters
-            .iter()
-            .any(|&filter| accepts_composed(filter, face, x)),
-        // See CR 202.3e: "X is treated as the number chosen for it while the object is on
-        // the stack." A caller evaluating a card outside the stack passes zero.
-        Filter::ManaValueAtMost(n) => face.cost.total(x) <= u64::from(n),
-        Filter::ManaCostIs(costs) => face.has_mana_cost && costs.contains(&face.cost),
-        Filter::Named(name) => face.name == name,
-        Filter::Whose(_)
-        | Filter::Owned(_)
-        | Filter::Attacking
-        | Filter::Unblocked
-        | Filter::EnteredThisTurn
-        | Filter::AttackedThisTurn
-        | Filter::WithCounter(_)
-        | Filter::Tapped
-        | Filter::Token
-        | Filter::PowerAtMost(_)
-        | Filter::ToughnessAtMost(_)
-        | Filter::ManaValueAtMostX
-        | Filter::Keywords(_)
-        | Filter::ManaValueAtMostPower
-        | Filter::ManaValueIs(_)
-        | Filter::ManaValueGreaterThan(_)
-        | Filter::ManaValueAtMostOf(_)
-        | Filter::SameNameAs(_)
-        | Filter::HasChosenName
-        | Filter::InZone(_) => {
-            unreachable!("the card table refuses a filter that is not of a spell's own")
-        }
     }
 }
 

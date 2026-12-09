@@ -35,6 +35,7 @@ static PRAYER: CardDef = CardDef {
                 colors: Colors::WHITE,
             },
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -47,6 +48,7 @@ static SHRINE: CardDef = CardDef {
     faces: &[Face {
         types: Types::ENCHANTMENT,
         cost: vellum_card::mana("{1}{W}{W}{B}"),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -59,6 +61,7 @@ static HYBRID: CardDef = CardDef {
     faces: &[Face {
         types: Types::ENCHANTMENT,
         cost: vellum_card::mana("{W/B}{W/B}{U/R}"),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -129,6 +132,7 @@ static LABYRINTH: CardDef = CardDef {
                 )],
             ),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -153,6 +157,7 @@ static MOX: CardDef = CardDef {
                 Amount::Fixed(3),
             )),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -164,6 +169,7 @@ static TRINKET: CardDef = CardDef {
     shape: Shape::Single,
     faces: &[Face {
         types: Types::ARTIFACT,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -384,6 +390,7 @@ fn sacrificing_the_third_artifact_first_leaves_the_condition_unmet() {
 static COLOR_SPELL: CardDef = vellum_card::prelude::card(
     "Test One Color Spell",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::INSTANT)
         .abilities(&[Ability::spell().effect(&sequence(&[
             add_mana_of_one_color(

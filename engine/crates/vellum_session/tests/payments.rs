@@ -64,6 +64,7 @@ fn returning_a_permanent_cost_uses_an_on_table_picker_for_either_seat() {
             cost: ManaCost::generic(4),
             casting: &[ALTERNATIVE],
             abilities: &[Ability::spell()],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
     );

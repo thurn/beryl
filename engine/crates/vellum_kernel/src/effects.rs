@@ -253,6 +253,11 @@ pub enum MoveReplacement {
     /// cost was paid, exile this card instead of putting it anywhere else any time it would
     /// leave the stack."
     Flashback,
+    /// "If it would leave the battlefield, exile it instead of putting it anywhere else", as
+    /// unearth (see [CR 702.84a](https://yawgatog.com/resources/magic-rules/#R70284a)) and Whip of
+    /// Erebos say of the permanent they return: "If it would leave the battlefield, exile it
+    /// instead of putting it anywhere else."
+    ExileInsteadOfLeaving,
 }
 
 /// A change to what the affected spell costs, applied as its total cost is determined

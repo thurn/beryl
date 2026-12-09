@@ -17,6 +17,7 @@ use crate::facade::state::TurnFlag;
 static ASCEND: CardDef = card(
     "Test Ascend",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::CREATURE)
         .power_toughness(1, 1)
         .keywords(Keywords::ASCEND.union(Keywords::LIFELINK))
@@ -30,21 +31,29 @@ static ASCEND: CardDef = card(
 static LEGEND: CardDef = card(
     "Test Legend",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::CREATURE)
         .supertypes(Supertypes::LEGENDARY)
         .power_toughness(1, 1)],
 );
 static ZERO: CardDef = card(
     "Test Zero Toughness",
-    &[Face::EMPTY.types(Types::CREATURE).power_toughness(1, 0)],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::CREATURE)
+        .power_toughness(1, 0)],
 );
 static CAT: CardDef = card(
     "Test Cat Token",
-    &[Face::EMPTY.types(Types::CREATURE).power_toughness(1, 1)],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::CREATURE)
+        .power_toughness(1, 1)],
 );
 static LOCK: CardDef = card(
     "Test Life Lock",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::rule_change(&RuleChange {
             players: you(),
@@ -56,6 +65,7 @@ static LOCK: CardDef = card(
 static SPELL: CardDef = card(
     "Test Ascend Sorcery",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .keywords(Keywords::ASCEND)
         .abilities(&[Ability::spell().effect(&if_then(
@@ -67,6 +77,7 @@ static SPELL: CardDef = card(
 static GAIN_CHECK: CardDef = card(
     "Test Life Gained This Turn",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&if_then(
             Condition::GainedLifeThisTurn(you()),
@@ -77,6 +88,7 @@ static GAIN_CHECK: CardDef = card(
 static DOUBLE: CardDef = card(
     "Test New Cat Copies",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&sequence(&[
             create_tokens(you(), &CAT, 2),
@@ -97,6 +109,7 @@ static DOUBLE: CardDef = card(
 static ONE_CAT: CardDef = card(
     "Test One Cat",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&create_tokens(you(), &CAT, 1))])],
 )

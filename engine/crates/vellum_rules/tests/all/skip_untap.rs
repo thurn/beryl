@@ -22,6 +22,7 @@ static PLAIN: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -43,6 +44,7 @@ static FREEZE: CardDef = CardDef {
             Effect::Tap(target()),
             skip_next_untap(target()),
         ]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -57,6 +59,7 @@ static HOLD: CardDef = CardDef {
         abilities: &[Ability::spell()
             .targeting(ANY_CREATURE)
             .effect(&skip_next_untap(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -71,6 +74,7 @@ static STUN: CardDef = CardDef {
         abilities: &[Ability::spell()
             .targeting(ANY_CREATURE)
             .effect(&add_counters(target(), CounterKind::Stun, 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

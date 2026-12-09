@@ -362,7 +362,8 @@ fn graveyard(event: Trigger, from: Option<Zone>, filter: Filter) -> Vec<Recipe> 
 /// Exhaustive for the same reason as `trigger`. There is no event for `Replaced::None`.
 fn replacement(event: Replaced) -> Vec<Recipe> {
     match event {
-        Replaced::None => vec![],
+        // No card replaces its own discard until madness is built.
+        Replaced::None | Replaced::Discarded => vec![],
         Replaced::BeginTurn => vec![Recipe::BeginTurnWithTappedSource],
         Replaced::ThisEnters => vec![Recipe::PlaySource],
         Replaced::Draw(whose, _) | Replaced::DrawOfAny(whose) => {

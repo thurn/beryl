@@ -19,6 +19,7 @@ use vellum_kernel::{CardId as _, Observation};
 static HAND_ATTACK: CardDef = vellum_card::definition::card(
     "Test Hand Attack",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell()
             .target(&TargetSpec::opponent())
@@ -37,6 +38,7 @@ static HAND_ATTACK: CardDef = vellum_card::definition::card(
 static LOOT: CardDef = vellum_card::definition::card(
     "Test Optional Discard",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&sequence(&[
             discard_up_to(you(), 2),
@@ -56,6 +58,7 @@ static LOOT: CardDef = vellum_card::definition::card(
 static WATCHER: CardDef = vellum_card::definition::card(
     "Test Discard Watcher",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[
             Ability::triggered(&Trigger::discards(each_player())).effect(&gain_life(you(), 2))

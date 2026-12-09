@@ -8,7 +8,10 @@ use crate::ids::Zone;
 use crate::mana::ManaCost;
 
 mod casting;
-pub use casting::{CastingKind, CastingKinds, CastingOption, Castings, ESCAPE_EXILES};
+pub use casting::{
+    BARGAIN_PARTS, CASUALTY_PARTS, CastingKind, CastingKinds, CastingOption, Castings,
+    ESCAPE_EXILES, OptionKind, OptionTrigger, RETRACE_PARTS,
+};
 
 /// A cost ([CR 118.1](https://yawgatog.com/resources/magic-rules/#R1181)): "A cost is an
 /// action or payment necessary to take another action or to stop another action from taking

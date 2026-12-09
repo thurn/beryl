@@ -622,6 +622,7 @@ fn a_planeswalkers_off_battlefield_power_and_toughness_follow_card_visibility() 
     static WALKER: CardDef = card(
         WALKER_NAME,
         &[Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
             .types(Types::PLANESWALKER)
             .loyalty(3)
             .abilities(&[Ability::static_ability(&LayerSpec {

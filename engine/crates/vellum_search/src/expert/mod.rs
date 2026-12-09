@@ -1471,8 +1471,15 @@ impl<L: Layout> Expert<'_, L> {
                 CastingOption::Kicker { cost: c, min_x } => {
                     cost += i32::from(c.mana_value() + min_x);
                 }
-                CastingOption::Offspring(c) => cost += i32::from(c.mana_value()),
-                CastingOption::Replicate(_) => {}
+                CastingOption::Offspring(c)
+                | CastingOption::Multikicker(c)
+                | CastingOption::Buyback(c)
+                | CastingOption::Entwine { cost: c, .. } => cost += i32::from(c.mana_value()),
+                CastingOption::Replicate(_)
+                | CastingOption::Retrace
+                | CastingOption::Bargain
+                | CastingOption::Casualty(_)
+                | CastingOption::Aftermath => {}
                 // An alternative cost, instead of the mana cost.
                 CastingOption::Impending { cost: c, .. }
                 | CastingOption::Overload { cost: c, .. }
@@ -1483,7 +1490,13 @@ impl<L: Layout> Expert<'_, L> {
                 | CastingOption::Escape { cost: c, .. }
                 | CastingOption::Flashback { cost: c, .. }
                 | CastingOption::Mutate { cost: c, .. }
-                | CastingOption::Miracle(c) => cost = i32::from(c.mana_value()),
+                | CastingOption::Miracle(c)
+                | CastingOption::Madness(c)
+                | CastingOption::Foretell(c)
+                | CastingOption::Blitz { cost: c, .. }
+                | CastingOption::Emerge { cost: c, .. }
+                | CastingOption::Bestow(c)
+                | CastingOption::Disturb(c) => cost = i32::from(c.mana_value()),
                 CastingOption::Morph(_) => cost = 3,
                 CastingOption::Fuse | CastingOption::Prototype { .. } => (),
             }

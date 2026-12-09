@@ -32,6 +32,7 @@ static EQUIPMENT: CardDef = CardDef {
             condition: None,
             modifications: &[Modification::ModifyPt(1, -1)],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

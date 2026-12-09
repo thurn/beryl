@@ -184,6 +184,7 @@ fn a_defined_power_and_toughness_may_read_the_graveyards() {
     );
     let face = |abilities| Face {
         abilities,
+        has_mana_cost: true,
         ..Face::EMPTY
     };
     assert_eq!(Inputs::of(&face(READS_GRAVEYARDS)), Inputs::GRAVEYARDS);
@@ -212,7 +213,9 @@ fn a_granted_ability_cannot_define_power_and_toughness() {
         condition: None,
         modifications: &[Modification::SetPt(&Amount::Fixed(1), &Amount::Fixed(2))],
     };
-    static FACES: &[Face] = &[Face::EMPTY.grants(&[vellum_card::Ability::static_ability(&SPEC)])];
+    static FACES: &[Face] = &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .grants(&[vellum_card::Ability::static_ability(&SPEC)])];
     let card = CardDef {
         name: "Test",
         shape: vellum_card::definition::Shape::Single,
@@ -261,6 +264,7 @@ fn a_state_trigger_that_compares_counters_reads_them() {
     static ABILITIES: &[vellum_card::Ability] = &[vellum_card::Ability::triggered(&TRIGGER)];
     let face = Face {
         abilities: ABILITIES,
+        has_mana_cost: true,
         ..Face::EMPTY
     };
     assert_eq!(Inputs::of(&face), Inputs::COUNTERS);
@@ -325,6 +329,7 @@ fn large_life_and_counters_compare_in_i64() {
         faces: &[Face {
             name: "Test Static",
             types: Types::CREATURE,
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],

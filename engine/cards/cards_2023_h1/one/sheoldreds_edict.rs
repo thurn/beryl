@@ -69,6 +69,7 @@ pub static CARD: CardDef = Printed::SheoldredsEdict
                 &[],
             ),
         ],
+        spree: false,
     })])
     .card();
 

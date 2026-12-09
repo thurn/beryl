@@ -37,6 +37,7 @@ static X_ARTIFACT: CardDef = card(
 static ROCK: CardDef = card(
     "Test Stack Rock",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ARTIFACT)
         .abilities(&[Ability::tap_for_mana(ManaSet::one(ManaColor::Colorless))])],
 );

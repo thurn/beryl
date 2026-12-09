@@ -55,6 +55,7 @@ const REPEATED_MODES: &[Mode] = &[
 
 const INSTANT: Face = Face {
     types: Types::INSTANT,
+    has_mana_cost: true,
     ..Face::EMPTY
 };
 
@@ -76,6 +77,7 @@ static ONE: CardDef = instant(
             repeat: false,
             modes: MODES,
             extra: None,
+            spree: false,
         })],
         ..INSTANT
     }],
@@ -89,6 +91,7 @@ static THREE: CardDef = instant(
             repeat: true,
             modes: REPEATED_MODES,
             extra: None,
+            spree: false,
         })],
         ..INSTANT
     }],
@@ -120,6 +123,7 @@ static COSTED_PAIR: CardDef = instant(
             repeat: false,
             modes: PAIR_MODES,
             extra: None,
+            spree: false,
         })],
         ..INSTANT
     }],
@@ -133,6 +137,7 @@ static FREE_CASTS: CardDef = instant(
             Filter::Any,
             Some(Zone::Hand),
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -166,6 +171,7 @@ static CREATURE_A: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -201,6 +207,7 @@ static OPTIONAL_EXTRA: CardDef = instant(
                 max: 2,
                 optional: true,
             }),
+            spree: false,
         })],
         ..INSTANT
     }],
@@ -218,6 +225,7 @@ static MANDATORY_EXTRA: CardDef = instant(
                 max: 2,
                 optional: false,
             }),
+            spree: false,
         })],
         ..INSTANT
     }],
@@ -235,6 +243,7 @@ static OPTIONAL_LAND_EXTRA: CardDef = instant(
                 max: 2,
                 optional: true,
             }),
+            spree: false,
         })],
         ..INSTANT
     }],
@@ -252,6 +261,7 @@ static MANDATORY_LAND_EXTRA: CardDef = instant(
                 max: 2,
                 optional: false,
             }),
+            spree: false,
         })],
         ..INSTANT
     }],
@@ -264,6 +274,7 @@ static WIZARD: CardDef = CardDef {
         subtypes: SubtypeWords::new(Subtypes::of(&[Subtype::Wizard])),
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

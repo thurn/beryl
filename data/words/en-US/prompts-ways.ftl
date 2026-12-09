@@ -94,6 +94,34 @@ prompt-way-miracle = Miracle
 prompt-way-flashback = Flashback
 # Arena: sybcO8S7x6A 3:44.67, EyXrltZ1IBE 15:38.5, 9-iWvWANENU 38:06.0.
 prompt-way-alternative = Alternate Cost
+# Arena: sybcO8S7x6A 14:21.0, IACoyoys7w8 14:43.5, kvVLJ_cS_KE 29:56.5 (the caption).
+prompt-way-bestow = Bestow
+# Arena: TbrYIs2juCw 54:26.0, TbrYIs2juCw 54:30.0 (the caption).
+prompt-way-emerge = Emerge
+# Arena: _R14oAqrau4 16:01.0, _R14oAqrau4 20:18.0 (the caption).
+prompt-way-bargain = Bargain
+# Composed: no recording shows a disturb cast; the keyword, as the other captions name theirs.
+prompt-way-disturb = Disturb
+# Composed: no recording shows the way chooser for a retrace cast; the keyword, as the other
+# captions name theirs.
+prompt-way-retrace = Retrace
+# Composed: no recording shows a blitz cast; the keyword, as the other captions name theirs.
+prompt-way-blitz = Blitz
+# Composed: no recording shows a foretold card cast; the keyword, as the other captions name
+# theirs.
+prompt-way-foretell = Foretell
+# Composed: no recording shows the owner's madness cast; the keyword, as the other captions
+# name theirs.
+prompt-way-madness = Madness
+# Composed: no recording shows a multikicker cast; the keyword, as the other captions name
+# theirs.
+prompt-way-multikicker = Multikicker
+# Composed: no recording shows a buyback cast; the keyword, as the other captions name theirs.
+prompt-way-buyback = Buyback
+# Composed: no recording shows an entwine cast; the keyword, as the other captions name theirs.
+prompt-way-entwine = Entwine
+# Composed: no recording shows a casualty cast; the keyword, as the other captions name theirs.
+prompt-way-casualty = Casualty
 
 # Arena: RwKoGGUmw2k 36:22.5, xc8o0M3H124 32:44.5 (the label over Boseiju's ability).
 prompt-way-channel = Channel

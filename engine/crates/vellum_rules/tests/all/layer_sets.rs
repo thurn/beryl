@@ -31,6 +31,7 @@ static TRINKET: CardDef = CardDef {
     shape: vellum_card::definition::Shape::Single,
     faces: &[Face {
         types: Types::ARTIFACT,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -44,6 +45,7 @@ static BEAR: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -54,6 +56,7 @@ const fn enchantment(abilities: &'static [Ability]) -> Face {
     Face {
         types: Types::ENCHANTMENT,
         abilities,
+        has_mana_cost: true,
         ..Face::EMPTY
     }
 }
@@ -135,6 +138,7 @@ static CAPTAIN: CardDef = CardDef {
                 modifications: &[Modification::ModifyPt(0, 1)],
             }),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

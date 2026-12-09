@@ -81,6 +81,7 @@ pub(in crate::continuous::layers) fn amount_reads<L: Layout>(
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::TimesReplicated
+            | Amount::TimesKicked
             | Amount::ColorsSpent
             | Amount::ManaSpent(_) => Characteristics::FILTERED,
         }
@@ -108,6 +109,7 @@ pub(in crate::continuous::layers) fn amount_reads<L: Layout>(
         | LayerChange::DefinedPt(..)
         | LayerChange::AddProtection(_)
         | LayerChange::GrantEscape
+        | LayerChange::GrantRetrace
         | LayerChange::AddEveryCreatureType
         | LayerChange::Lend { .. } => return Characteristics::NONE,
     };

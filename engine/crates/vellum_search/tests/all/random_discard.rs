@@ -18,6 +18,7 @@ static DISCARD: CardDef = CardDef {
     shape: CardShape::Single,
     tokens: &[],
     faces: &[Face::EMPTY
+        .cost(vellum_engine::card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().target(&TargetSpec::opponent()).effect(
             &Effect::DiscardAtRandom {

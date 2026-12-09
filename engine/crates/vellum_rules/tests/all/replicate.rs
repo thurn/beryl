@@ -55,6 +55,7 @@ static COUNTER: CardDef = CardDef {
         abilities: &[Ability::spell()
             .targeting(&[TargetSpec::spell()])
             .effect(&counter(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -74,6 +75,7 @@ static PING: CardDef = CardDef {
                 .targeting(&[TargetSpec::any_target()])
                 .effect(&deal_damage_to_any_target(1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -96,6 +98,7 @@ static CONSIGN: CardDef = CardDef {
                 )])
                 .effect(&counter(target())),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -112,6 +115,7 @@ static ELF: CardDef = CardDef {
         power: Some(1),
         toughness: Some(1),
         abilities: &[Ability::triggered(&Trigger::ENTERS).effect(&draw(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -124,6 +128,7 @@ static RELIC: CardDef = CardDef {
     faces: &[Face {
         cost: mana("{1}"),
         types: Types::ARTIFACT,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -138,6 +143,7 @@ static CONSTRUCT: CardDef = CardDef {
         types: Types::ARTIFACT.union(Types::CREATURE),
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -152,6 +158,7 @@ static RED_REPLICATE: CardDef = vellum_card::card(
             Ability::replicate(),
             Ability::spell().effect(&gain_life(you(), 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -166,6 +173,7 @@ static HYBRID_REPLICATE: CardDef = vellum_card::card(
             Ability::replicate(),
             Ability::spell().effect(&gain_life(you(), 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );

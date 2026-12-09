@@ -22,6 +22,7 @@ use vellum_card::Filter;
 static SPY: CardDef = vellum_card::definition::card(
     "Test Reveal Spy",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell()
             .target(&TargetSpec::opponent())
@@ -37,6 +38,7 @@ static SPY: CardDef = vellum_card::definition::card(
 static DRUID: CardDef = vellum_card::definition::card(
     "Test Reveal Druid",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&sequence(&[
             reveal_until(you(), Filter::Types(Types::LAND)),

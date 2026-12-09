@@ -21,6 +21,10 @@ pub struct Modal {
     pub repeat: bool,
     pub modes: &'static [Mode],
     pub extra: Option<&'static ExtraModes>,
+    /// Spree ([CR 702.172a](https://yawgatog.com/resources/magic-rules/#R702172a)): "Spree
+    /// means 'Choose one or more modes. As an additional cost to cast this spell, pay the costs
+    /// associated with those modes.'"
+    pub spree: bool,
 }
 
 /// One bulleted instruction, with its own instances of the word "target".
@@ -134,6 +138,7 @@ impl Modal {
             repeat: false,
             modes,
             extra: None,
+            spree: false,
         }
     }
 

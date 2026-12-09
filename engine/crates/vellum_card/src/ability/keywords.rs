@@ -2,6 +2,11 @@
 //! offspring, storm, cascade, impending, evoke, dash, warp, escape, miracle, affinity,
 //! cumulative upkeep, annihilator and mobilize.
 
+mod graveyard_returns;
+mod hand_casts;
+mod permanent_costs;
+mod special_actions;
+
 use crate::characteristics::{Keywords, Types};
 use crate::continuous::{Duration, Governed, LayerSpec, Modification, RuleChange, SpellCost};
 use crate::cost::{CastingKind, Cost, CostAction, CostPart};

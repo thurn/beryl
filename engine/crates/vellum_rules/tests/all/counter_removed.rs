@@ -25,6 +25,7 @@ static FADER: CardDef = vellum_card::definition::card(
             &const { Trigger::last_counter_removed(CounterKind::Time) },
         )
         .effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -39,6 +40,7 @@ static SUSPENDED: CardDef = vellum_card::definition::card(
         )
         .in_zones(ZoneSet::of(Zone::Exile))
         .effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -47,6 +49,7 @@ static SUSPENDED: CardDef = vellum_card::definition::card(
 static WALKER: CardDef = vellum_card::definition::card(
     "Test Walker",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::PLANESWALKER)
         .loyalty(1)
         .abilities(&[

@@ -32,6 +32,7 @@ macro_rules! watcher {
                     Filter::Types(Types::CREATURE),
                 ))
                 .effect(&gain_life(you(), 1))],
+                has_mana_cost: true,
                 ..Face::EMPTY
             }],
             tokens: &[],
@@ -58,6 +59,7 @@ static BEAR: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -70,6 +72,7 @@ static SPARK: CardDef = CardDef {
         cost: ManaCost::new(1, [0; 6]),
         types: Types::INSTANT,
         abilities: &[Ability::spell().effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

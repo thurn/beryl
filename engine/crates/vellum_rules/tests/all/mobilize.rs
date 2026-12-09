@@ -25,6 +25,7 @@ static WARRIOR: CardDef = vellum_card::definition::card(
         toughness: Some(1),
         // This trigger must not fire when the tokens enter attacking.
         abilities: &[Ability::triggered(&Trigger::ATTACKS).effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -39,6 +40,7 @@ static MOBILIZER: CardDef = vellum_card::definition::card(
             Ability::mobilize(&sequence(&Ability::mobilize_steps(2, 1, &WARRIOR))),
             Ability::mobilize_sacrifice(),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 )
@@ -49,6 +51,7 @@ static WALKER: CardDef = vellum_card::definition::card(
     &[Face {
         types: Types::PLANESWALKER,
         loyalty: Some(3),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );

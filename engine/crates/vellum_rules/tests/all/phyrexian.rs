@@ -37,6 +37,7 @@ static RENDER: CardDef = CardDef {
         cost: mana("{1}{B/P}{B/P}"),
         types: Types::INSTANT,
         abilities: &[Ability::spell().effect(&draw(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -50,6 +51,7 @@ static PROBE: CardDef = CardDef {
         cost: mana("{B/P}"),
         types: Types::SORCERY,
         abilities: &[Ability::spell().effect(&draw(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -64,6 +66,7 @@ static TAX: CardDef = CardDef {
     faces: &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::rule_change(&TAX_RULE)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -78,6 +81,7 @@ static FLOOR: CardDef = CardDef {
     faces: &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::rule_change(&FLOOR_RULE)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };

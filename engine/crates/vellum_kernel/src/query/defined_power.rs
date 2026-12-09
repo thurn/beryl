@@ -102,6 +102,7 @@ impl<L: Layout> State<L> {
                     | Modification::SwitchPt
                     | Modification::AddProtection(_)
                     | Modification::GrantEscape
+                    | Modification::GrantRetrace
                     | Modification::AddEveryCreatureType
                     | Modification::Lend(_) => {}
                 }
@@ -188,6 +189,7 @@ impl<L: Layout> State<L> {
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::TimesReplicated
+            | Amount::TimesKicked
             | Amount::ColorsSpent
             | Amount::ManaSpent(_) => unreachable!(
                 "the card table refuses an amount a characteristic-defining ability cannot read"
@@ -334,6 +336,7 @@ fn depends_on_you(filter: Filter) -> bool {
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
+        | Filter::PowerAtLeast(_)
         | Filter::ToughnessAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)

@@ -452,16 +452,35 @@ fn casting_capabilities(face: &Face) -> Capabilities {
             | match option {
                 CastingOption::Mutate { .. } => Capability::Merges.bit(),
                 CastingOption::Morph(_) => Capability::Morph.bit(),
-                CastingOption::Escape { .. } | CastingOption::Flashback { .. } => {
-                    Capability::GraveyardCasts.bit()
-                }
+                CastingOption::Escape { .. }
+                | CastingOption::Flashback { .. }
+                | CastingOption::Disturb(_)
+                | CastingOption::Retrace
+                | CastingOption::Aftermath => Capability::GraveyardCasts.bit(),
                 // Miracle asks only of the first card a player draws each turn, so the cards
                 // each player drew this turn are counted.
                 CastingOption::Miracle(_) => {
                     Capability::Miracle.bit() | Capability::CardsDrawn.bit()
                 }
-                CastingOption::Replicate(_) => Capability::Replicate.bit(),
-                CastingOption::Kicker { .. }
+                // Multikicker is paid any number of times, counted as replicate's is.
+                CastingOption::Replicate(_) | CastingOption::Multikicker(_) => {
+                    Capability::Replicate.bit()
+                }
+                // Emerge sacrifices a permanent as part of the spell's cost.
+                CastingOption::Emerge { .. } => Capability::MovesPermanentToCast.bit(),
+                // Madness's exile trigger, blitz's end-step sacrifice and casualty's copy are
+                // abilities the paid option supplies.
+                CastingOption::Madness(_)
+                | CastingOption::Blitz { .. }
+                | CastingOption::Casualty(_) => Capability::CastResolutionTriggers.bit(),
+                // Buyback reads, as the spell resolves, whether its cost was paid.
+                CastingOption::Buyback(_) => Capability::RemembersCast.bit(),
+                // A bestowed Aura becomes unattached and stops being bestowed (see CR 702.103f).
+                CastingOption::Bestow(_) => Capability::AttachmentStateChecks.bit(),
+                CastingOption::Foretell(_)
+                | CastingOption::Bargain
+                | CastingOption::Entwine { .. }
+                | CastingOption::Kicker { .. }
                 | CastingOption::Offspring(_)
                 | CastingOption::Impending { .. }
                 | CastingOption::Overload { .. }
@@ -472,12 +491,10 @@ fn casting_capabilities(face: &Face) -> Capabilities {
                 | CastingOption::Dash(_)
                 | CastingOption::Warp(_) => Capabilities::NONE,
             }
-            | option
-                .resolution_trigger()
-                .map_or(Capabilities::NONE, |ability| {
-                    Capability::CastResolutionTriggers.bit()
-                        | body_capabilities(ability.body())
-                        | facts_read_by(ability)
-                })
+            | option.trigger().map_or(Capabilities::NONE, |(_, ability)| {
+                Capability::CastResolutionTriggers.bit()
+                    | body_capabilities(ability.body())
+                    | facts_read_by(ability)
+            })
     })
 }

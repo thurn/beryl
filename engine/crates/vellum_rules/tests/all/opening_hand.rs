@@ -50,6 +50,7 @@ static LEYLINE_FACE: [Face; 1] = [Face {
         only_if: None,
         action: &BEGIN_ON_BATTLEFIELD,
     })],
+    has_mana_cost: true,
     ..Face::EMPTY
 }];
 
@@ -78,6 +79,7 @@ static RELIC: CardDef = CardDef {
             only_if: None,
             action: &put_onto_battlefield(&ONTO_LUCKY),
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -128,6 +130,7 @@ static REVEALER: CardDef = CardDef {
             Ability::triggered(&Trigger::step(TurnStep::Upkeep, Players::You).next())
                 .effect(&gain_life(you(), 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -145,6 +148,7 @@ static RESTART: CardDef = CardDef {
             exile_linked(permanents(Filter::Types(Types::LAND))),
             restart_game(Filter::Types(Types::PERMANENT)),
         ]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

@@ -52,6 +52,7 @@ static LORD: CardDef = CardDef {
             condition: None,
             modifications: &[Modification::ModifyPt(1, 1)],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -74,6 +75,7 @@ static MOON: CardDef = CardDef {
             condition: None,
             modifications: &[Modification::SetLandTypes(BasicLandTypes::MOUNTAIN)],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -93,6 +95,7 @@ static NEXUS: CardDef = CardDef {
             condition: None,
             modifications: &[Modification::AddEveryCreatureType],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

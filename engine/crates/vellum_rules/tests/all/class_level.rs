@@ -19,6 +19,7 @@ static CLASS: CardDef = CardDef {
             Ability::level(2, Cost::mana(ManaCost::generic(1))),
             Ability::level(3, Cost::mana(ManaCost::generic(2))),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

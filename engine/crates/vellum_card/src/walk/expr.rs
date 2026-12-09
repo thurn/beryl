@@ -29,6 +29,7 @@ impl Filter {
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
+            | Filter::PowerAtLeast(_)
             | Filter::ToughnessAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::Keywords(_)
@@ -116,6 +117,7 @@ impl Amount {
             | Amount::Carried
             | Amount::SpellsCastBefore
             | Amount::TimesReplicated
+            | Amount::TimesKicked
             | Amount::ColorsSpent => {}
             Amount::Count(objects) | Amount::CardTypesAmong(objects) => objects.walk(visit),
             Amount::Times(_, amount)

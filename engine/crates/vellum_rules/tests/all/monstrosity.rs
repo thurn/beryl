@@ -17,6 +17,7 @@ use crate::facade::{CardTable, Opt, Profile};
 static MONSTER: CardDef = card(
     "Test Monster",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::CREATURE)
         .power_toughness(2, 2)
         .abilities(&[
@@ -37,6 +38,7 @@ static MONSTER: CardDef = card(
 static HUMBLING: CardDef = card(
     "Test Humbling",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::static_ability(&LayerSpec {
             affected: Objects::All {
@@ -51,7 +53,10 @@ static HUMBLING: CardDef = card(
 /// A vanilla 1/1, to become a copy of the monster.
 static BEAR: CardDef = card(
     "Test Copying Bear",
-    &[Face::EMPTY.types(Types::CREATURE).power_toughness(1, 1)],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::CREATURE)
+        .power_toughness(1, 1)],
 );
 
 static CARDS: CardTable = CardTable::new(&[&LAND, &MONSTER, &HUMBLING, &BEAR]);

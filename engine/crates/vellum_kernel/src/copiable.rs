@@ -305,6 +305,7 @@ impl<L: Layout> Copiable<L> {
             CopyChange::Has(grant) => interchangeable(&grants[grant.index()]),
             CopyChange::AddSubtype(_)
             | CopyChange::WithoutSupertypes(_)
+            | CopyChange::WithoutManaCost
             | CopyChange::AddKeywords(_) => true,
             CopyChange::PowerToughness(..) => last,
             CopyChange::Colors(_) => last && self.read.at(place) == read,
@@ -434,6 +435,7 @@ impl<L: Layout> Copiable<L> {
                 | CopyChange::Colors(_)
                 | CopyChange::WithoutSupertypes(_)
                 | CopyChange::Has(_)
+                | CopyChange::WithoutManaCost
                 | CopyChange::AddKeywords(_) => subtypes,
             })
     }
@@ -455,6 +457,7 @@ impl<L: Layout> Copiable<L> {
                 | CopyChange::Colors(_)
                 | CopyChange::AddSubtype(_)
                 | CopyChange::Has(_)
+                | CopyChange::WithoutManaCost
                 | CopyChange::AddKeywords(_) => supertypes,
             })
     }
@@ -482,6 +485,7 @@ impl<L: Layout> Copiable<L> {
                         | CopyChange::Colors(_)
                         | CopyChange::WithoutSupertypes(_)
                         | CopyChange::AddSubtype(_)
+                        | CopyChange::WithoutManaCost
                         | CopyChange::AddKeywords(_) => None,
                     })
             })
@@ -719,6 +723,7 @@ impl<L: Layout> Copiable<L> {
                 | CopyChange::AddSubtype(_)
                 | CopyChange::WithoutSupertypes(_)
                 | CopyChange::Has(_)
+                | CopyChange::WithoutManaCost
                 | CopyChange::AddKeywords(_) => pt,
             })
     }

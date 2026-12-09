@@ -14,6 +14,7 @@ use vellum_card::prelude::{permanents, yours};
 static SILENCE: CardDef = card(
     "Test Silence",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::rule_change(&RuleChange {
             players: Players::EachPlayer,
@@ -27,23 +28,27 @@ static SILENCE: CardDef = card(
 
 static SPHERE: CardDef = card(
     "Test Sphere",
-    &[Face::EMPTY.types(Types::ARTIFACT).abilities(&[
-        Ability::mana_change(&ManaChange::ReplaceIfAtLeast {
-            tapped: Filter::Types(Types::LAND),
-            min_amount: 2,
-            replacement: ManaSet::one(ManaColor::Colorless),
-        }),
-        Ability::rule_change(&RuleChange::spell_costs(
-            Players::EachPlayer,
-            Filter::Any,
-            SpellCost::MoreBy(&Amount::SpellsCast(Players::You)),
-        )),
-    ])],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::ARTIFACT)
+        .abilities(&[
+            Ability::mana_change(&ManaChange::ReplaceIfAtLeast {
+                tapped: Filter::Types(Types::LAND),
+                min_amount: 2,
+                replacement: ManaSet::one(ManaColor::Colorless),
+            }),
+            Ability::rule_change(&RuleChange::spell_costs(
+                Players::EachPlayer,
+                Filter::Any,
+                SpellCost::MoreBy(&Amount::SpellsCast(Players::You)),
+            )),
+        ])],
 );
 
 static DOUBLER: CardDef = card(
     "Test Mana Doubler",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::mana_change(&ManaChange::Multiplies {
             tapped: Filter::Any,
@@ -83,6 +88,7 @@ static COUNTED_LAND: CardDef = card(
 static EXTRA_MANA: CardDef = card(
     "Test Extra Mana",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::mana_change(&ManaChange::Adds {
             tapped: vellum_card::Tapped::AttachedTo,
@@ -93,17 +99,23 @@ static EXTRA_MANA: CardDef = card(
 static ARTIFACT_MANA: CardDef = card(
     "Test Two Green Artifact",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ARTIFACT)
         .abilities(&[Ability::mana(Cost::TAP, ManaSet::of(ManaColor::Green, 2))])],
 );
 
 static SPELL: CardDef = card(
     "Test Permanent Spell",
-    &[Face::EMPTY.types(Types::ARTIFACT)],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::ARTIFACT)],
 );
 static CREATURE: CardDef = card(
     "Test Creature Spell",
-    &[Face::EMPTY.types(Types::CREATURE).power_toughness(1, 1)],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::CREATURE)
+        .power_toughness(1, 1)],
 );
 static COLORLESS: CardDef = card(
     "Test Colorless Spell",

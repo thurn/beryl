@@ -82,9 +82,10 @@ impl TriggeredAbility {
         if self.is_earthbend() {
             return &vellum_card::EARTHBEND_RETURN;
         }
-        face.casting[usize::from(self.0 - Self::CASTING_START)]
-            .resolution_trigger()
-            .expect("the casting option creates the delayed ability")
+        match face.casting[usize::from(self.0 - Self::CASTING_START)].trigger() {
+            Some((vellum_card::OptionTrigger::Resolution, ability)) => ability,
+            _ => unreachable!("the casting option creates the delayed ability"),
+        }
     }
 
     /// The ability on the face, if this reference names an own or granted ability.

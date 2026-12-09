@@ -28,6 +28,7 @@ pub static CARD: CardDef = Printed::RedElementalBlast
                 &[TargetSpec::permanent(Filter::Colors(Colors::BLUE))],
             ),
         ],
+        spree: false,
     })])
     .card();
 

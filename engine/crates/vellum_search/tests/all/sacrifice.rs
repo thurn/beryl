@@ -24,6 +24,7 @@ static EDICT: CardDef = CardDef {
     shape: CardShape::Single,
     tokens: &[],
     faces: &[Face::EMPTY
+        .cost(vellum_engine::card::ManaCost::NONE)
         .types(Types::ARTIFACT)
         .abilities(&[
             Ability::activated(Cost::NONE).effect(&Effect::SacrificeChosen {
@@ -38,7 +39,10 @@ static BEAR: CardDef = CardDef {
     name: "Test Bear",
     shape: CardShape::Single,
     tokens: &[],
-    faces: &[Face::EMPTY.types(Types::CREATURE).power_toughness(2, 2)],
+    faces: &[Face::EMPTY
+        .cost(vellum_engine::card::ManaCost::NONE)
+        .types(Types::CREATURE)
+        .power_toughness(2, 2)],
 };
 static WASTE: CardDef = CardDef {
     name: "Test Waste",
@@ -131,6 +135,7 @@ static EXILE_PLAYER: CardDef = CardDef {
     shape: CardShape::Single,
     tokens: &[],
     faces: &[Face::EMPTY
+        .cost(vellum_engine::card::ManaCost::NONE)
         .types(Types::CREATURE)
         .power_toughness(3, 2)
         .abilities(&[

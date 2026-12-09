@@ -24,6 +24,7 @@ const LOYALTY_PROCESS: Effect = repeat_while_then(
 static WALKER: CardDef = card(
     "Test Walker",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::PLANESWALKER)
         .supertypes(Supertypes::LEGENDARY)
         .loyalty(3)
@@ -45,6 +46,7 @@ static WALKER: CardDef = card(
 static SEARCH: CardDef = card(
     "Test Creature Search",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&search(you(), CREATURE, Found::OntoBattlefield))])],
 );
@@ -52,6 +54,7 @@ static SEARCH: CardDef = card(
 static CREATURE_COUNTER: CardDef = card(
     "Test Creature Counter",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::INSTANT)
         .abilities(&[Ability::spell()
             .target(&TargetSpec::one(TargetKind::Spell, CREATURE))
@@ -61,6 +64,7 @@ static CREATURE_COUNTER: CardDef = card(
 static NONCREATURE_COUNTER: CardDef = card(
     "Test Noncreature Counter",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::INSTANT)
         .abilities(&[Ability::spell()
             .target(&TargetSpec::one(TargetKind::Spell, Filter::Not(&CREATURE)))
@@ -70,6 +74,7 @@ static NONCREATURE_COUNTER: CardDef = card(
 static WATCHER: CardDef = card(
     "Test Creature Watcher",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::triggered(&Trigger::of(
             TriggerEvent::Enters,
@@ -81,6 +86,7 @@ static WATCHER: CardDef = card(
 static COLORER: CardDef = card(
     "Test Colorer",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::static_ability(&LayerSpec {
             affected: Objects::Everywhere(Filter::Any),

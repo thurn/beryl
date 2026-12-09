@@ -32,6 +32,7 @@ static INSECT: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -45,6 +46,7 @@ static SAGE: CardDef = CardDef {
         cost: W,
         types: Types::SORCERY,
         abilities: &[Ability::spell().effect(&draw(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -58,6 +60,7 @@ static LOOT: CardDef = CardDef {
         cost: W,
         types: Types::SORCERY,
         abilities: &[Ability::spell().effect(&sequence(&[draw(you(), 1), discard(you(), 1)]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -76,6 +79,7 @@ static SHOCK: CardDef = CardDef {
                 to: Recipients::Permanents(target()),
                 amount: Amount::Fixed(2),
             })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -91,6 +95,7 @@ static DENY: CardDef = CardDef {
         abilities: &[Ability::spell()
             .targeting(&[TargetSpec::one(TargetKind::Spell, Filter::Any)])
             .effect(&counter(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -110,6 +115,7 @@ static TITHE: CardDef = CardDef {
                 its_controller(),
                 ManaCost::generic(1),
             ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -123,6 +129,7 @@ static BEAR: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -142,6 +149,7 @@ static HATCHER: CardDef = CardDef {
             &INSECT,
             1,
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[&INSECT],
@@ -162,6 +170,7 @@ static STINGER: CardDef = CardDef {
                 Filter::All(&[CREATURE, Filter::Whose(&Players::EachOpponent)]),
             )])
             .effect(&destroy(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -196,6 +205,7 @@ static MOURNER: CardDef = CardDef {
         power: Some(1),
         toughness: Some(1),
         abilities: &[Ability::triggered(&Trigger::DIES).effect(&draw(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -211,6 +221,7 @@ static DOOM: CardDef = CardDef {
         abilities: &[Ability::spell()
             .targeting(&[TargetSpec::one(TargetKind::Permanent, CREATURE)])
             .effect(&destroy(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

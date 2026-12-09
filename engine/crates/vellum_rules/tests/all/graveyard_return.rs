@@ -47,6 +47,7 @@ static REVENANT: CardDef = CardDef {
         ))
         .in_graveyard()
         .effect(&return_to_battlefield(Objects::This))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

@@ -30,6 +30,7 @@ pub(super) static PAINTER: CardDef = CardDef {
         abilities: &[Ability::replacing(&Replacement::choose_as_enters(
             ChosenKind::Color,
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -44,6 +45,7 @@ pub(super) static NEEDLE: CardDef = CardDef {
         abilities: &[Ability::replacing(&Replacement::choose_as_enters(
             ChosenKind::CardName,
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -72,6 +74,7 @@ pub(super) static GOBLIN: CardDef = CardDef {
         subtypes: crate::facade::card::SubtypeWords::new(Subtypes::of(&[Subtype::Goblin])),
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[&GOBLIN_TOKEN],
@@ -85,6 +88,7 @@ static GOBLIN_TOKEN: CardDef = CardDef {
         subtypes: crate::facade::card::SubtypeWords::new(Subtypes::of(&[Subtype::Goblin])),
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

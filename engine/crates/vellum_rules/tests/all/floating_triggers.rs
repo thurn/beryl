@@ -22,26 +22,32 @@ use crate::facade::{CardTable, Choice, DecisionKind, Decklist, Profile};
 /// gets -1/-0 until end of turn", for no mana.
 static WATCH: CardDef = vellum_card::definition::card(
     "Test Watch",
-    &[Face::EMPTY.types(Types::SORCERY).abilities(&[
-        Ability::spell().effect(&grant_trigger(1)),
-        Ability::triggered(
-            &Trigger::of(
-                TriggerEvent::Attacks,
-                Subject::AttackingYouOrYourPlaneswalkers,
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::SORCERY)
+        .abilities(&[
+            Ability::spell().effect(&grant_trigger(1)),
+            Ability::triggered(
+                &Trigger::of(
+                    TriggerEvent::Attacks,
+                    Subject::AttackingYouOrYourPlaneswalkers,
+                )
+                .until(Duration::UntilYourNextTurn),
             )
-            .until(Duration::UntilYourNextTurn),
-        )
-        .effect(&modify(
-            that_card(),
-            &[Modification::ModifyPt(-1, 0)],
-            Duration::EndOfTurn,
-        )),
-    ])],
+            .effect(&modify(
+                that_card(),
+                &[Modification::ModifyPt(-1, 0)],
+                Duration::EndOfTurn,
+            )),
+        ])],
 );
 
 static WALKER: CardDef = vellum_card::definition::card(
     "Test Walker",
-    &[Face::EMPTY.types(Types::PLANESWALKER).loyalty(4)],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::PLANESWALKER)
+        .loyalty(4)],
 );
 
 static CARDS: CardTable = CardTable::new(&[&LAND, &BEAR, &WATCH, &WALKER]);

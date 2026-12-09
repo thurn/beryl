@@ -32,6 +32,7 @@ static BEAR: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -44,6 +45,7 @@ static OGRE: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(3),
         toughness: Some(3),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -55,6 +57,7 @@ static AURA: CardDef = CardDef {
     faces: &[Face {
         types: Types::ENCHANTMENT,
         subtypes: crate::facade::card::SubtypeWords::new(Subtypes::of(&[Subtype::Aura])),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -68,6 +71,7 @@ static WRATH: CardDef = CardDef {
         cost: WW,
         types: Types::SORCERY,
         abilities: &[Ability::spell().effect(&destroy(EACH_CREATURE))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -84,6 +88,7 @@ static QUAKE: CardDef = CardDef {
             to: Recipients::Permanents(EACH_CREATURE),
             amount: Amount::Fixed(2),
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -97,6 +102,7 @@ static INSIGHT: CardDef = CardDef {
         cost: W,
         types: Types::SORCERY,
         abilities: &[Ability::spell().effect(&draw(you(), 2))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -118,6 +124,7 @@ static JAILER: CardDef = CardDef {
                 Filter::All(&[CREATURE, Filter::Whose(&Players::EachOpponent)]),
             )])
             .effect(&exile_until_this_leaves(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -132,6 +139,7 @@ static DELVER: CardDef = CardDef {
         cost: W,
         types: Types::SORCERY,
         abilities: &[Ability::spell().effect(&draw(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }
     .additional_cost(&[CostPart::exile(2, Zone::Graveyard, Filter::Any)])],
@@ -146,6 +154,7 @@ static STORM: CardDef = CardDef {
         cost: W,
         types: Types::SORCERY,
         abilities: &[Ability::spell().effect(&put_back(you(), 2))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -165,6 +174,7 @@ static REPLACE_HAND: CardDef = CardDef {
                 count: Amount::Plus(1, &Amount::ThatMany),
             },
         ]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

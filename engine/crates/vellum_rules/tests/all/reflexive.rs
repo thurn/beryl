@@ -40,6 +40,7 @@ static URN: CardDef = CardDef {
                 .target(&TargetSpec::permanent(creature_you_control()))
                 .effect(&add_counters(target(), CounterKind::PlusOne, 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -192,6 +193,7 @@ const OTHER_RED: Condition = Condition::Compare(
 static SIGNALER: CardDef = vellum_card::definition::card(
     "Test Signaler",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ARTIFACT)
         .colors(vellum_card::Colors::RED)
         .abilities(&[
@@ -210,6 +212,7 @@ static SIGNALER: CardDef = vellum_card::definition::card(
 static FLARE: CardDef = vellum_card::definition::card(
     "Test Flare",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ARTIFACT)
         .colors(vellum_card::Colors::RED)
         .abilities(&[Ability::activated(Cost::NONE).effect(

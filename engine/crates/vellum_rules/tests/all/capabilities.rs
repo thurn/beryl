@@ -23,6 +23,7 @@ static GUARD: CardDef = CardDef {
             &[Modification::AddKeywords(Keywords::SHROUD)],
             Duration::EndOfTurn,
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

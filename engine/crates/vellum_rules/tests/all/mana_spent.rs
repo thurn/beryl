@@ -39,6 +39,7 @@ static MOCKING: CardDef = CardDef {
             Some(ExceptIx::new(0)),
         ))],
         excepts: &[CopyException(&[CopyChange::AddSubtype(Subtype::Bird)])],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -60,6 +61,7 @@ static FREE_MOCKING: CardDef = CardDef {
         }],
         abilities: MOCKING.faces[0].abilities,
         excepts: MOCKING.faces[0].excepts,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -78,6 +80,7 @@ static TAXER: CardDef = CardDef {
         power: Some(2),
         toughness: Some(1),
         abilities: &[Ability::rule_change(&TAX_RULE)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -92,6 +95,7 @@ static MV0: CardDef = CardDef {
         cost: vellum_card::mana("{0}"),
         power: Some(0),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -106,6 +110,7 @@ static MV1: CardDef = CardDef {
         cost: vellum_card::mana("{U}"),
         power: Some(1),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -120,6 +125,7 @@ static MV2: CardDef = CardDef {
         cost: vellum_card::mana("{1}{U}"),
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -134,6 +140,7 @@ static MV3: CardDef = CardDef {
         cost: vellum_card::mana("{2}{U}"),
         power: Some(3),
         toughness: Some(3),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -168,6 +175,7 @@ static VIBRANT: CardDef = CardDef {
                     amount: Amount::Fixed(5),
                 }),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -193,6 +201,7 @@ static LARGE_HYBRID: CardDef = CardDef {
                 player: Players::You,
                 amount: Amount::Fixed(3),
             })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -216,6 +225,7 @@ static LAVINIA_TRIGGER: CardDef = CardDef {
                 ))
                 .effect(&Effect::Counter(Objects::TriggeredOn)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -236,6 +246,7 @@ static FREE_SPELL: CardDef = CardDef {
             player: Players::You,
             amount: Amount::Fixed(4),
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -251,6 +262,7 @@ static ONE_MANA_SPELL: CardDef = CardDef {
             player: Players::You,
             amount: Amount::Fixed(4),
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

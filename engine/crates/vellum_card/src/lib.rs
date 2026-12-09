@@ -67,7 +67,7 @@ pub use continuous::{
 };
 pub use cost::{
     CastingKind, CastingKinds, CastingOption, Castings, Chosen, Cost, CostAction, CostPart,
-    ESCAPE_EXILES, Measure,
+    ESCAPE_EXILES, Measure, OptionKind, OptionTrigger,
 };
 pub use counter::CounterKind;
 pub use decision::DecisionKind;
@@ -78,7 +78,8 @@ pub use definition::{
 pub use effect::{
     Amount, Attacking, CastFace, CastTerms, Comparison, Condition, CopyChange, CopyException,
     Drawers, Effect, ExileMatch, Found, KeywordEffect, LibraryOrder, LibraryPosition, LibraryRest,
-    Objects, Players, PreventSide, Prevention, PutOnto, Recipients, Regeneration, Stop, Taken,
+    Objects, PermitStatus, Players, PreventSide, Prevention, PutOnto, Recipients, Regeneration,
+    Stop, Taken,
 };
 pub use filter::Filter;
 pub use ids::{Seat, TurnPhase, TurnStep, Zone, ZoneSet};

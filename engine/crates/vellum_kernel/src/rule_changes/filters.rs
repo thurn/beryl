@@ -35,6 +35,7 @@ pub(super) fn of_a_permanent(filter: Filter) -> bool {
         | Filter::Tapped
         | Filter::Token
         | Filter::PowerAtMost(_)
+        | Filter::PowerAtLeast(_)
         | Filter::ToughnessAtMost(_)
         | Filter::Keywords(_)
         | Filter::ManaValueIs(_)
@@ -74,6 +75,7 @@ pub(super) fn reads_block_rule_source(filter: Filter) -> bool {
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
+        | Filter::PowerAtLeast(_)
         | Filter::ToughnessAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower

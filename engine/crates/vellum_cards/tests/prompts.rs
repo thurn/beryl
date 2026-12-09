@@ -228,6 +228,7 @@ fn a_foldable_choice_in_the_same_resolution_is_rejected() {
     use vellum_card::prelude::*;
     const CHOOSER_NAME: &str = "Test Optional Choice";
     static CHOOSER: CardDef = Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .named(CHOOSER_NAME)
         .types(Types::ARTIFACT)
         .abilities(&[Ability::activated(Cost::NONE).effect(&may(

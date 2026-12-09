@@ -110,6 +110,7 @@ static STING: CardDef = CardDef {
         types: Types::INSTANT,
         keywords: Keywords::DEATHTOUCH,
         abilities: &[Ability::spell().effect(&STING_EFFECT)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -126,6 +127,7 @@ static DARTER: CardDef = CardDef {
             Ability::activated(Cost::of(ManaCost::generic(0), &[CostPart::SACRIFICE]))
                 .effect(&STING_EFFECT),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

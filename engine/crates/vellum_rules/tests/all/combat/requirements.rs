@@ -24,6 +24,7 @@ macro_rules! rule_card {
                 toughness: Some(2),
                 keywords: $keywords,
                 abilities: $abilities,
+                has_mana_cost: true,
                 ..Face::EMPTY
             }],
             tokens: &[],
@@ -222,6 +223,7 @@ static ARBITER_ATK: CardDef = CardDef {
     faces: &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::rule_change(&LIMIT_ONE_ATTACKER)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -232,6 +234,7 @@ static ARBITER_BLK1: CardDef = CardDef {
     faces: &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::rule_change(&LIMIT_ONE_BLOCKER)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -242,6 +245,7 @@ static ARBITER_BLK2: CardDef = CardDef {
     faces: &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::rule_change(&LIMIT_TWO_BLOCKERS)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

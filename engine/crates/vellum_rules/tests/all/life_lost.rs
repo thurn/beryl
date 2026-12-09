@@ -30,6 +30,7 @@ static BOLT: CardDef = CardDef {
         abilities: &[Ability::spell()
             .targeting(&[TargetSpec::any_target()])
             .effect(&deal_damage_to_any_target(3))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -42,6 +43,7 @@ static DRAIN: CardDef = CardDef {
     faces: &[Face {
         types: Types::SORCERY,
         abilities: &[Ability::spell().effect(&lose_life(each_opponent(), 2))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -54,6 +56,7 @@ static BLOODLETTER: CardDef = CardDef {
     faces: &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::activated(Cost::part(&CostPart::Life(2))).effect(&draw(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -76,6 +79,7 @@ static RECKONER: CardDef = CardDef {
             },
             if_then(Condition::LostLifeThisTurn(you()), &gain_life(you(), 10)),
         ]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };

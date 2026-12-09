@@ -34,6 +34,7 @@ macro_rules! listener {
             faces: &[Face {
                 types: Types::ARTIFACT,
                 abilities: &[Ability::triggered(&$trigger).effect(&gain_life(you(), 1))],
+                has_mana_cost: true,
                 ..Face::EMPTY
             }],
             tokens: &[],
@@ -57,6 +58,7 @@ static BEAR: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -69,6 +71,7 @@ static KNIGHT: CardDef = CardDef {
         subtypes: crate::facade::card::SubtypeWords::new(Subtypes::of(&[Subtype::Knight])),
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -78,6 +81,7 @@ static ARTIFACT: CardDef = CardDef {
     shape: vellum_card::definition::Shape::Single,
     faces: &[Face {
         types: Types::ARTIFACT,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -134,6 +138,7 @@ static CAPTAIN: CardDef = CardDef {
             .whose(Players::You),
         )
         .effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -158,6 +163,7 @@ static MOURNER: CardDef = CardDef {
             Subject::A(Filter::Types(Types::CREATURE)),
         ))
         .effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -565,6 +571,7 @@ static WARCRY: CardDef = CardDef {
             modifications: &[Modification::grant(0)],
         })],
         grants: &[Ability::triggered(&Trigger::ATTACKS).effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -583,6 +590,7 @@ static HUSH: CardDef = CardDef {
             condition: None,
             modifications: &[Modification::LoseAllAbilities],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

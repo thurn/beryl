@@ -33,6 +33,7 @@ static FIRE_NATION_WARSHIP: CardDef = CardDef {
             Ability::triggered(&Trigger::DIES).effect(&create_tokens(you(), &CLUE, 1)),
             Ability::crew(2),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[&CLUE],
@@ -47,6 +48,7 @@ static CLUE: CardDef = CardDef {
             Ability::activated(Cost::of(mana("{2}"), &[CostPart::SACRIFICE]))
                 .effect(&draw(you(), 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -73,6 +75,7 @@ static SERENE_OFFERING: CardDef = CardDef {
                     amount: Amount::ManaValue(target()),
                 },
             ]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -94,6 +97,7 @@ static DEMONIC_LORE: CardDef = CardDef {
                 amount: Amount::Times(2, &Amount::Count(&CARDS_IN_YOUR_HAND)),
             }),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -115,6 +119,7 @@ static AZURE_DRAKE: CardDef = CardDef {
         power: Some(2),
         toughness: Some(4),
         keywords: Keywords::FLYING,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -132,6 +137,7 @@ static FUGITIVE_WIZARD: CardDef = CardDef {
         colors: Colors::BLUE,
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -159,6 +165,7 @@ static SLAGDRILL_SCRAPPER: CardDef = CardDef {
             ],
         ))
         .effect(&draw(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -190,6 +197,7 @@ static SEVERED_STRANDS: CardDef = CardDef {
                 },
                 destroy(target()),
             ]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -221,6 +229,7 @@ static TEFERIS_CARE: CardDef = CardDef {
                 )])
                 .effect(&counter(target())),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

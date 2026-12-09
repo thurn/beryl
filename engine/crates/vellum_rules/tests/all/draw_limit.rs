@@ -21,6 +21,7 @@ use crate::facade::{CardTable, Decklist, Profile};
 static LIMIT: CardDef = card(
     "Test Draw Limit",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::rule_change(&RuleChange {
             players: Players::EachOpponent,
@@ -33,6 +34,7 @@ static LIMIT: CardDef = card(
 static TOLL: CardDef = card(
     "Test Draw Toll",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[
             Ability::replacing(&Replacement::draws(Players::EachOpponent))
@@ -44,6 +46,7 @@ static TOLL: CardDef = card(
 static DRAW_ONE: CardDef = card(
     "Test Draw One",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&draw(you(), 1))])],
 );
@@ -52,6 +55,7 @@ static DRAW_ONE: CardDef = card(
 static DRAW_THREE: CardDef = card(
     "Test Draw Three",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&draw(you(), 3))])],
 );
@@ -60,6 +64,7 @@ static DRAW_THREE: CardDef = card(
 static MAY_DRAW: CardDef = card(
     "Test May Draw",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&may(you(), &draw(you(), 1)))])],
 );

@@ -4,7 +4,9 @@ use super::{Checked, Malformed, Scope, both};
 use crate::PutOnto;
 use crate::ability::AbilityKind;
 use crate::continuous::Duration;
-use crate::effect::{Amount, Effect, Objects, Operands, Players, Recipients};
+use crate::effect::{
+    Amount, CastTerms, Effect, Found, Objects, Operands, PermitStatus, Players, Recipients,
+};
 use crate::ids::Zone;
 use crate::prompt::Shape;
 
@@ -41,6 +43,42 @@ impl Scope<'_> {
         };
         let entry = match effect {
             Effect::Keyword(keyword) => keyword.check(),
+            Effect::Search {
+                found: Found::ExileFaceDown,
+                ..
+            }
+            | Effect::SearchZones {
+                found: Found::ExileFaceDown,
+                ..
+            } => Err(Malformed::NotYet("Found::ExileFaceDown")),
+            Effect::PermitCast {
+                terms:
+                    CastTerms {
+                        status: PermitStatus::Plotted | PermitStatus::Foretold,
+                        ..
+                    },
+                ..
+            } => Err(Malformed::NotYet("PermitStatus")),
+            Effect::Modify {
+                duration: Duration::WhileControlled,
+                ..
+            }
+            | Effect::ChangeText {
+                duration: Duration::WhileControlled,
+                ..
+            }
+            | Effect::ChangeRule {
+                duration: Duration::WhileControlled,
+                ..
+            }
+            | Effect::ChangeMana {
+                duration: Duration::WhileControlled,
+                ..
+            }
+            | Effect::PermitCast {
+                duration: Duration::WhileControlled,
+                ..
+            } => Err(Malformed::NotYet("Duration::WhileControlled")),
             Effect::ChangeRule { rule, .. } => self.rule(rule),
             Effect::DealDamage {
                 to: Recipients::Divided { spec, total },
@@ -213,6 +251,7 @@ impl Scope<'_> {
                 | Amount::CardsDrawn(_)
                 | Amount::SpellsCastBefore
                 | Amount::TimesReplicated
+                | Amount::TimesKicked
                 | Amount::ColorsSpent
                 | Amount::ManaSpent(_) => Err(Malformed::Fateseal),
             },

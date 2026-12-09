@@ -58,6 +58,7 @@ static REORDER: CardDef = CardDef {
             Ability::triggered(&Trigger::step(TurnStep::Upkeep, Players::EachPlayer).next())
                 .effect(&gain_life(you(), 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -74,6 +75,7 @@ static WATCH_DRAWS: CardDef = CardDef {
             ))
             .effect(&draw(you(), 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -87,6 +89,7 @@ static VIGILANT_CREATURE: CardDef = CardDef {
         keywords: Keywords::VIGILANCE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -343,6 +346,7 @@ static SKIP_UNTAP: CardDef = CardDef {
             what: Governed::TakeStep(TurnStep::Untap),
             when: When::Never,
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -356,6 +360,7 @@ static SKIP_UPKEEP: CardDef = CardDef {
             what: Governed::TakeStep(TurnStep::Upkeep),
             when: When::Never,
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     ..SKIP_UNTAP
@@ -369,6 +374,7 @@ static UNTAP_ON_UPKEEP: CardDef = CardDef {
             Ability::triggered(&Trigger::first_step(TurnStep::Upkeep, Players::You))
                 .effect(&untap_up_to(you(), 1, this())),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     ..SKIP_UNTAP

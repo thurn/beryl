@@ -26,6 +26,7 @@ static GUIDE: CardDef = vellum_card::definition::card(
             ManaSet::one(ManaColor::Red),
         )
         .in_hand()],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -36,6 +37,7 @@ static RED: CardDef = vellum_card::definition::card(
     &[Face {
         cost: vellum_card::mana("{R}"),
         types: Types::INSTANT,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -44,6 +46,7 @@ static ONE: CardDef = vellum_card::definition::card(
     &[Face {
         cost: vellum_card::mana("{1}"),
         types: Types::INSTANT,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -52,6 +55,7 @@ static WHITE: CardDef = vellum_card::definition::card(
     &[Face {
         cost: vellum_card::mana("{W}"),
         types: Types::INSTANT,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -60,6 +64,7 @@ static BLUE_RED: CardDef = vellum_card::definition::card(
     &[Face {
         cost: vellum_card::mana("{U}{R}"),
         types: Types::INSTANT,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -129,6 +134,7 @@ fn hand_mana_can_pay_the_price_of_a_mana_ability() {
                     vellum_card::Term::one(ManaColor::Blue),
                 ],
             )],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
     );

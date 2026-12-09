@@ -242,6 +242,7 @@ fn surveil_with_dynamic_amount_256_on_two_card_library_completes_and_draws() {
         shape: Shape::Single,
         faces: &[Face {
             types: Types::ARTIFACT,
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],

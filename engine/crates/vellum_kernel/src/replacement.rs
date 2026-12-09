@@ -168,6 +168,7 @@ pub(crate) fn check(def: &CardDef) -> Result<Replaces, Unreplaced> {
                 | Replaced::DrawOfAny(_)
                 | Replaced::PutInto(..)
                 | Replaced::Enters { .. }
+                | Replaced::Discarded
                 | Replaced::BeginTurn
                 | Replaced::Damage
                 | Replaced::DamageTo(_)
@@ -188,6 +189,7 @@ pub(crate) fn check(def: &CardDef) -> Result<Replaces, Unreplaced> {
                 | Rewrite::Choose(..)
                 | Rewrite::Multiply(_)
                 | Rewrite::Plus(_)
+                | Rewrite::Madness
                 | Rewrite::PreventAll
                 | Rewrite::EntersUnless { .. }
                 | Rewrite::EnterAsCopy { .. },

@@ -39,6 +39,7 @@ static BEAR: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -54,6 +55,7 @@ static GHOST: CardDef = CardDef {
         abilities: &[Ability::triggered(&Trigger::draws(Players::You))
             .in_graveyard()
             .effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -72,6 +74,7 @@ static MOURNER: CardDef = CardDef {
         ))
         .in_graveyard()
         .effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -91,6 +94,7 @@ static LONER: CardDef = CardDef {
             Amount::Fixed(0),
         )))
         .effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -237,6 +241,7 @@ static WATCHER: CardDef = CardDef {
             Amount::Fixed(0),
         )))
         .effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -293,6 +298,7 @@ static WANDERER: CardDef = CardDef {
         abilities: &[Ability::triggered(&Trigger::draws(Players::You))
             .everywhere()
             .effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

@@ -279,6 +279,7 @@ static MODIFY_THEN_SCRY: CardDef = CardDef {
             ),
             scry(you(), 1),
         ]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

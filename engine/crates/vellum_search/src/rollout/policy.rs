@@ -333,7 +333,21 @@ impl<L: Layout> Policy<'_, L> {
                 CastingOption::Morph(_)
                 | CastingOption::Fuse
                 | CastingOption::Prototype { .. }
-                | CastingOption::Miracle(_) => 0,
+                | CastingOption::Miracle(_)
+                // Not offered until each mechanism is built, and unvalued until then.
+                | CastingOption::Madness(_)
+                | CastingOption::Foretell(_)
+                | CastingOption::Blitz { .. }
+                | CastingOption::Emerge { .. }
+                | CastingOption::Bestow(_)
+                | CastingOption::Disturb(_)
+                | CastingOption::Retrace
+                | CastingOption::Bargain
+                | CastingOption::Casualty(_)
+                | CastingOption::Buyback(_)
+                | CastingOption::Entwine { .. }
+                | CastingOption::Multikicker(_)
+                | CastingOption::Aftermath => 0,
                 // Dash trades a lasting blocker for an immediate attacker and keeps the card.
                 CastingOption::Impending { .. }
                 | CastingOption::Overload { .. }

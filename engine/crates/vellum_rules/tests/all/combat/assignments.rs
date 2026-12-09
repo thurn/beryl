@@ -25,6 +25,7 @@ static GUARD: CardDef = CardDef {
         power: Some(2),
         toughness: Some(6),
         abilities: &[Ability::rule_change(&ANY_NUMBER)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -37,6 +38,7 @@ static WEAK: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(1),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

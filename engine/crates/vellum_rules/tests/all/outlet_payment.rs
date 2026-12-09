@@ -29,6 +29,7 @@ static SAC_ARTIFACT: CardDef = CardDef {
             Cost::of_parts(&[CostPart::sacrifice(Filter::Types(Types::ARTIFACT))]),
             ManaSet::of(ManaColor::Colorless, 2),
         )],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -44,6 +45,7 @@ static SAC_CREATURE: CardDef = CardDef {
             Cost::of_parts(&[CostPart::sacrifice(Filter::Types(Types::CREATURE))]),
             ManaSet::any_color(1),
         )],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -70,6 +72,7 @@ static TAP_CREATURE: CardDef = CardDef {
             ]),
             ManaSet::any_color(1),
         )],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -82,6 +85,7 @@ static ROCK: CardDef = CardDef {
     faces: &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::tap_for_mana(ManaSet::of(ManaColor::Colorless, 2))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -97,6 +101,7 @@ static PETAL: CardDef = CardDef {
             Cost::of_parts(&[CostPart::TAP, CostPart::This(CostAction::Sacrifice)]),
             ManaSet::any_color(1),
         )],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -108,6 +113,7 @@ static TRINKET: CardDef = CardDef {
     shape: vellum_card::definition::Shape::Single,
     faces: &[Face {
         types: Types::ARTIFACT,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -121,6 +127,7 @@ static THOPTER: CardDef = CardDef {
         types: Types::ARTIFACT.union(Types::CREATURE),
         power: Some(0),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -135,6 +142,7 @@ static ELF: CardDef = CardDef {
         power: Some(1),
         toughness: Some(1),
         abilities: &[Ability::tap_for_mana(ManaSet::one(ManaColor::Green))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -147,6 +155,7 @@ static SPELL_3: CardDef = CardDef {
     faces: &[Face {
         cost: vellum_card::mana("{3}"),
         types: Types::SORCERY,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -157,6 +166,7 @@ static SPELL_5: CardDef = CardDef {
     faces: &[Face {
         cost: vellum_card::mana("{5}"),
         types: Types::SORCERY,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -167,6 +177,7 @@ static SPELL_2U: CardDef = CardDef {
     faces: &[Face {
         cost: vellum_card::mana("{2}{U}"),
         types: Types::SORCERY,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -177,6 +188,7 @@ static SPELL_1GW: CardDef = CardDef {
     faces: &[Face {
         cost: vellum_card::mana("{1}{G}{W}"),
         types: Types::SORCERY,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

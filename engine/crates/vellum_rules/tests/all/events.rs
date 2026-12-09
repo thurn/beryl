@@ -174,6 +174,7 @@ static EMBLEM: CardDef = CardDef {
             Ability::triggered(&Trigger::casts(Players::You, Filter::Any))
                 .effect(&lose_life(each_opponent(), 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -197,6 +198,7 @@ pub(super) static BEAR: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -214,6 +216,7 @@ static SPHINX: CardDef = CardDef {
         abilities: &[Ability::triggered(&Trigger::DIES)
             .only_if(&Condition::Not(&Condition::Token(this())))
             .effect(&create_copy(you(), this()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -229,6 +232,7 @@ static TRAINER: CardDef = CardDef {
         toughness: Some(3),
         abilities: &[Ability::triggered(&Trigger::ENTERS).effect(&gain_life(you(), 1))],
         excepts: &[CopyException::ONE_ONE],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -245,6 +249,7 @@ static RAIDER: CardDef = CardDef {
             Ability::triggered(&Trigger::ATTACKS).effect(&gain_life(you(), 1)),
             Ability::triggered(&Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER).effect(&draw(you(), 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -257,6 +262,7 @@ static HUMAN: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -307,6 +313,7 @@ static ADELINE: CardDef = CardDef {
             Ability::triggered(&Trigger::attack(Players::You))
                 .custom(custom_body::<HumanAttacking>()),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[&HUMAN],
@@ -319,6 +326,7 @@ pub(super) static INSECT: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -329,6 +337,7 @@ static MAP: CardDef = CardDef {
     shape: vellum_card::definition::Shape::Single,
     faces: &[Face {
         types: Types::ARTIFACT,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -356,6 +365,7 @@ static OVERLORD: CardDef = CardDef {
             }),
             Ability::triggered(&Trigger::ENTERS).effect(&create_tokens_of_kind(you(), &INSECT, 2)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[&INSECT],
@@ -377,6 +387,7 @@ static STAFF: CardDef = CardDef {
             Ability::triggered(&Trigger::main_phase(Players::You).next())
                 .effect(&create_tokens_of_kind(you(), &MAP, 2)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[&MAP],
@@ -388,6 +399,7 @@ static WALKER: CardDef = CardDef {
     faces: &[Face {
         types: Types::PLANESWALKER,
         loyalty: Some(3),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -422,6 +434,7 @@ static RECONFIG: CardDef = CardDef {
             }),
         ],
         grants: &[CREW],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -458,6 +471,7 @@ static ICEBERG: CardDef = CardDef {
         abilities: &[
             Ability::triggered(&Trigger::ENTERS).custom(custom_body::<ExileAnOpposingCreature>())
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -2071,6 +2085,7 @@ static CATHAR: CardDef = CardDef {
         power: Some(1),
         toughness: Some(1),
         abilities: &[Ability::triggered(&Trigger::attack(Players::You)).effect(&A_HUMAN_ATTACKING)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[&HUMAN],
@@ -2170,6 +2185,7 @@ static PRODIGY: CardDef = CardDef {
             types: Types::CREATURE,
             power: Some(0),
             toughness: Some(2),
+            has_mana_cost: true,
             ..Face::EMPTY
         },
         Face {
@@ -2177,6 +2193,7 @@ static PRODIGY: CardDef = CardDef {
             types: Types::PLANESWALKER,
             loyalty: Some(5),
 
+            has_mana_cost: true,
             ..Face::EMPTY.for_shape(vellum_card::definition::Shape::Transforming, FaceIx::BACK)
         },
     ],

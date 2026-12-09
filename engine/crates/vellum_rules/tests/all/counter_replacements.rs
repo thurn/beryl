@@ -35,6 +35,7 @@ static BEAR: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -53,6 +54,7 @@ static DOUBLER: CardDef = CardDef {
             true,
             Rewrite::Multiply(2),
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -71,6 +73,7 @@ static SCALES: CardDef = CardDef {
             false,
             Rewrite::Plus(1),
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -87,6 +90,7 @@ static GROW: CardDef = CardDef {
             CounterKind::PlusOne,
             1,
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -100,6 +104,7 @@ static SAGA: CardDef = CardDef {
         types: Types::ENCHANTMENT,
         subtypes: SubtypeWords::new(Subtypes::of(&[Subtype::Saga])),
         abilities: &[Ability::chapters::<1, 4>().effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

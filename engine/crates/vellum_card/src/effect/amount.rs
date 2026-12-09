@@ -168,6 +168,13 @@ pub enum Amount {
     ///
     /// [CR 702.56a]: https://yawgatog.com/resources/magic-rules/#R70256a
     TimesReplicated,
+    /// "For each time it was kicked", a multikicker spell's or its permanent's count
+    /// ([CR 702.33d]): "If a spell has two kicker costs or has multikicker, it may be kicked
+    /// multiple times." Gnarlid Colony-style and Everflowing Chalice's "enters with a charge
+    /// counter on it for each time it was kicked".
+    ///
+    /// [CR 702.33d]: https://yawgatog.com/resources/magic-rules/#R70233d
+    TimesKicked,
 }
 
 impl Amount {
@@ -197,7 +204,7 @@ impl Amount {
     /// ([`Objects::needs_a_resolution`]): its X, or how much an instruction before did.
     pub const fn needs_a_resolution(&self) -> bool {
         match self {
-            Amount::Fixed(_) | Amount::TimesReplicated => false,
+            Amount::Fixed(_) | Amount::TimesReplicated | Amount::TimesKicked => false,
             Amount::X
             | Amount::ThatMany
             | Amount::Carried
@@ -251,6 +258,7 @@ impl Amount {
             | Amount::Carried
             | Amount::SpellsCastBefore
             | Amount::TimesReplicated
+            | Amount::TimesKicked
             | Amount::ColorsSpent => false,
             Amount::Count(objects) | Amount::CardTypesAmong(objects) => objects.names_paid(),
             Amount::Times(_, amount)

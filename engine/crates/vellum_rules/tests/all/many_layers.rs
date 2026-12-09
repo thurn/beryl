@@ -45,6 +45,7 @@ static ELKIFY: CardDef = CardDef {
                 Types::ARTIFACT.union(Types::CREATURE),
             )))
             .effect(&modify(target(), &ELK, vellum_card::Duration::Indefinite))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -62,6 +63,7 @@ static GOLEM: CardDef = CardDef {
         power: Some(2),
         toughness: Some(2),
         keywords: Keywords::FLYING,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -82,6 +84,7 @@ static BANNER: CardDef = CardDef {
                 Modification::AddKeywords(Keywords::VIGILANCE),
             ],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -220,6 +223,7 @@ static COUNTERS: CardDef = CardDef {
     faces: &[Face {
         types: Types::SORCERY,
         abilities: &[GIVE_KEYWORD_COUNTERS],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

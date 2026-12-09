@@ -28,6 +28,7 @@ macro_rules! creature {
                 toughness: Some($toughness),
                 keywords: $keywords,
                 abilities: $abilities,
+                has_mana_cost: true,
                 ..Face::EMPTY
             }],
         )

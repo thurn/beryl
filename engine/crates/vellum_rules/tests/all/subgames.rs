@@ -48,6 +48,7 @@ static SUBGAME: CardDef = CardDef {
     faces: &[Face {
         types: Types::SORCERY,
         abilities: &[Ability::spell().custom(custom_body::<PlaySubgame>())],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -320,6 +321,7 @@ fn a_subgame_carries_library_cards_from_the_pool_and_offers_no_wish() {
         faces: &[Face {
             types: Types::SORCERY,
             abilities: &[Ability::spell().effect(&wish(Filter::Types(Types::SORCERY)))],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
     };

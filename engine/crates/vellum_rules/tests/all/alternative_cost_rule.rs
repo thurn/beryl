@@ -34,6 +34,7 @@ static OMNI: CardDef = CardDef {
         cost: ManaCost::new(7, [2, 0, 0, 0, 0, 0]),
         types: Types::ENCHANTMENT,
         abilities: &[Ability::rule_change(&FROM_HAND)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -49,6 +50,7 @@ static TAX: CardDef = CardDef {
     faces: &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::rule_change(&TAX_RULE)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -63,6 +65,7 @@ static BEAR: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -77,6 +80,7 @@ static GIANT: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(7),
         toughness: Some(7),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -96,6 +100,7 @@ static SURGE: CardDef = CardDef {
             player: Players::You,
             count: Amount::X,
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -114,6 +119,7 @@ static KICKED: CardDef = CardDef {
             cost: ManaCost::new(0, [1, 0, 0, 0, 0, 0]),
             min_x: 0,
         }],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -134,6 +140,7 @@ static AMBUSHER: CardDef = CardDef {
             cost: ManaCost::new(0, [1, 0, 0, 0, 0, 0]),
             parts: &[],
         }],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -153,6 +160,7 @@ static LOOKOUT: CardDef = CardDef {
     faces: &[Face {
         types: Types::SORCERY,
         abilities: &[Ability::spell().effect(&LOOK_AHEAD)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -166,6 +174,7 @@ static FREE_LOOKOUT: CardDef = CardDef {
             exile(top_of_library(&Players::You, 1)),
             permit_cast(you(), those(), Duration::EndOfTurn, CastTerms::PLAIN.free()),
         ]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     ..LOOKOUT
@@ -183,6 +192,7 @@ static FLASH_GRANT: CardDef = CardDef {
     faces: &[Face {
         types: Types::ENCHANTMENT,
         abilities: &[Ability::rule_change(&FREE_FLASH)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     ..OMNI
@@ -197,6 +207,7 @@ static SORCERY_LIMIT: CardDef = CardDef {
             what: Governed::CastSpells(Filter::Any),
             when: When::OnlyAsSorcery,
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     ..OMNI
@@ -212,6 +223,7 @@ static X_CREATURE: CardDef = CardDef {
         },
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     ..BEAR

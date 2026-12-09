@@ -52,5 +52,6 @@ pub static CARD: CardDef = Printed::SoulTransfer
                 ]))],
             ),
         ],
+        spree: false,
     })])
     .card();

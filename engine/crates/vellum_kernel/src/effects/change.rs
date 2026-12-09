@@ -107,6 +107,9 @@ pub enum LayerChange<L: Layout = Small> {
     /// ([`Modification::AddEveryCreatureType`]). Last, for the same reason as
     /// [`LayerChange::SetSubtype`].
     AddEveryCreatureType,
+    /// Layer 6: "has retrace", of a card in a graveyard ([`Modification::GrantRetrace`]). It
+    /// changes nothing of a permanent, as [`LayerChange::GrantEscape`] doesn't.
+    GrantRetrace,
 }
 
 impl<L: Layout> LayerChange<L> {
@@ -177,6 +180,7 @@ impl<L: Layout> LayerChange<L> {
                 LayerChange::AddProtection(Colors::NONE)
             }
             Modification::GrantEscape => LayerChange::GrantEscape,
+            Modification::GrantRetrace => LayerChange::GrantRetrace,
             Modification::AddEveryCreatureType => LayerChange::AddEveryCreatureType,
         }))
     }
@@ -200,6 +204,7 @@ impl<L: Layout> LayerChange<L> {
             | LayerChange::AddProtection(_)
             | LayerChange::Grant(..)
             | LayerChange::GrantEscape
+            | LayerChange::GrantRetrace
             | LayerChange::Lend { .. }
             | LayerChange::LoseAllAbilities
             | LayerChange::LoseAbility(_) => Layer::Ability,
@@ -240,6 +245,7 @@ impl<L: Layout> LayerChange<L> {
             | LayerChange::Read { .. }
             | LayerChange::AddProtection(_)
             | LayerChange::GrantEscape
+            | LayerChange::GrantRetrace
             | LayerChange::AddEveryCreatureType
             | LayerChange::Lend { .. } => Ok(()),
         }
@@ -279,6 +285,7 @@ impl<L: Layout> LayerChange<L> {
             LayerChange::DefinedPt(p, t) => LayerChange::DefinedPt(number(p), number(t)),
             LayerChange::AddProtection(c) => LayerChange::AddProtection(c),
             LayerChange::GrantEscape => LayerChange::GrantEscape,
+            LayerChange::GrantRetrace => LayerChange::GrantRetrace,
             LayerChange::AddEveryCreatureType => LayerChange::AddEveryCreatureType,
             LayerChange::Lend {
                 face,
@@ -324,6 +331,7 @@ impl<L: Layout> LayerChange<L> {
                     | LayerChange::AddProtection(_)
                     | LayerChange::Grant(..)
                     | LayerChange::GrantEscape
+                    | LayerChange::GrantRetrace
                     | LayerChange::AddEveryCreatureType
                     | LayerChange::Lend { .. }
                     | LayerChange::AddColors(_)
@@ -365,6 +373,7 @@ impl<L: Layout> LayerChange<L> {
             | LayerChange::AddProtection(_)
             | LayerChange::Grant(..)
             | LayerChange::GrantEscape
+            | LayerChange::GrantRetrace
             | LayerChange::Lend { .. } => Characteristics::ADDS_ABILITIES,
             LayerChange::LoseAllAbilities | LayerChange::LoseAbility(_) => {
                 Characteristics::REMOVES_ABILITIES
@@ -406,6 +415,7 @@ pub fn read_layer(modification: Modification) -> Layer {
         | Modification::SwitchPt
         | Modification::AddProtection(_)
         | Modification::GrantEscape
+        | Modification::GrantRetrace
         | Modification::AddEveryCreatureType
         | Modification::Lend(_) => Layer::PtSetting,
     }

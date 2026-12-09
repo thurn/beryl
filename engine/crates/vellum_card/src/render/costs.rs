@@ -32,7 +32,8 @@ impl Ctx {
         match ability.timing() {
             Timing::Sorcery => text.push_str(" Activate only as a sorcery."),
             Timing::YourTurn => text.push_str(" Activate only during your turn."),
-            Timing::Instant | Timing::AsInstant => {}
+            // Suspend's special action says its timing in the keyword's own words.
+            Timing::Instant | Timing::AsInstant | Timing::AsCastable => {}
         }
         if ability.is_once_each_turn() {
             text.push_str(" Activate only once each turn.");

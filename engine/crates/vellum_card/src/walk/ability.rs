@@ -129,7 +129,11 @@ impl Ability {
                 filter.walk(visit);
             }
             Some(
-                Replaced::None | Replaced::ThisEnters | Replaced::BeginTurn | Replaced::Damage,
+                Replaced::None
+                | Replaced::ThisEnters
+                | Replaced::BeginTurn
+                | Replaced::Damage
+                | Replaced::Discarded,
             )
             | None => {}
         }
@@ -155,6 +159,7 @@ impl Ability {
                 | Rewrite::Multiply(_)
                 | Rewrite::Plus(_)
                 | Rewrite::EntersPrepared
+                | Rewrite::Madness
                 | Rewrite::PreventAll => {}
             }
         }

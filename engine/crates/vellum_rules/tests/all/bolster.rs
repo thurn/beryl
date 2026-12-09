@@ -13,6 +13,7 @@ const fn creature(toughness: i8) -> Face {
         types: Types::CREATURE,
         power: Some(1),
         toughness: Some(toughness),
+        has_mana_cost: true,
         ..Face::EMPTY
     }
 }
@@ -68,6 +69,7 @@ static SPELL: CardDef = card(
         types: Types::SORCERY,
         colors: Colors::GREEN,
         abilities: &[Ability::spell().effect(&BOLSTER_TWO)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -83,6 +85,7 @@ static SPELL_X: CardDef = card(
                 count: Amount::X,
             })),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }
     .cost(mana("{X}"))],

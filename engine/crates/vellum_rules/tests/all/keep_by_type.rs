@@ -23,36 +23,50 @@ const DIES: Trigger = Trigger::of(TriggerEvent::Dies, Subject::A(Filter::Any)).b
 
 static WATCHER: CardDef = vellum_card::definition::card(
     "Test Enchantment",
-    &[Face::EMPTY.types(Types::ENCHANTMENT).abilities(&[
-        Ability::activated(Cost::NONE).effect(&keep_by_type_sacrifice_rest(
-            Players::EachPlayer,
-            NONLAND,
-            CATEGORIES,
-        )),
-        Ability::triggered(&DIES).effect(&gain_life(you(), 1)),
-    ])],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::ENCHANTMENT)
+        .abilities(&[
+            Ability::activated(Cost::NONE).effect(&keep_by_type_sacrifice_rest(
+                Players::EachPlayer,
+                NONLAND,
+                CATEGORIES,
+            )),
+            Ability::triggered(&DIES).effect(&gain_life(you(), 1)),
+        ])],
 );
-static RELIC: CardDef =
-    vellum_card::definition::card("Test Relic", &[Face::EMPTY.types(Types::ARTIFACT)]);
+static RELIC: CardDef = vellum_card::definition::card(
+    "Test Relic",
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::ARTIFACT)],
+);
 static MACHINE: CardDef = vellum_card::definition::card(
     "Test Machine",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ARTIFACT.union(Types::CREATURE))
         .power_toughness(2, 2)],
 );
 static ANIMATED_LAND: CardDef = vellum_card::definition::card(
     "Test Animated Land",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::CREATURE.union(Types::LAND))
         .power_toughness(2, 2)],
 );
 static ARTIFACT_LAND: CardDef = vellum_card::definition::card(
     "Test Artifact Land",
-    &[Face::EMPTY.types(Types::ARTIFACT.union(Types::LAND))],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::ARTIFACT.union(Types::LAND))],
 );
 static BEAR: CardDef = vellum_card::definition::card(
     "Test Bear",
-    &[Face::EMPTY.types(Types::CREATURE).power_toughness(2, 2)],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::CREATURE)
+        .power_toughness(2, 2)],
 );
 
 static CARDS: CardTable = CardTable::new(&[

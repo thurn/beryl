@@ -25,6 +25,7 @@ static LOCK: CardDef = vellum_card::definition::card(
             when: When::Never,
         })
         .only_if(&Condition::TurnOf(Players::You))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -44,6 +45,7 @@ static ARTIFACT: CardDef = vellum_card::definition::card(
     &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::activated(Cost::NONE).effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );

@@ -329,6 +329,7 @@ const TEST_CREATURE: Face = Face {
     types: Types::CREATURE,
     power: Some(1),
     toughness: Some(5),
+    has_mana_cost: true,
     ..Face::EMPTY
 };
 static ENTER_DIVIDER: CardDef = CardDef {

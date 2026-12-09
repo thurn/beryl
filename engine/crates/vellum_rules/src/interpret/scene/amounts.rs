@@ -115,9 +115,10 @@ impl<L: Layout> Scene<'_, L> {
             // applied.
             // What a delayed trigger carries, or what a "when you cast" ability kept as it
             // triggered (`trigger::fires`), which the card table allows in no other ability.
-            Amount::Carried | Amount::SpellsCastBefore | Amount::TimesReplicated => {
-                self.subject.info.amount.to_i64()
-            }
+            Amount::Carried
+            | Amount::SpellsCastBefore
+            | Amount::TimesReplicated
+            | Amount::TimesKicked => self.subject.info.amount.to_i64(),
             // The colors of mana spent to cast this spell, which it remembers on the stack
             // while it resolves; a copy remembers none, and an ability is no spell.
             Amount::ColorsSpent => match self.source() {

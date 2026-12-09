@@ -93,6 +93,7 @@ fn of_spell_characteristics(filter: Filter, allow_mana_value_at_most: bool) -> b
         | Filter::Tapped
         | Filter::Token
         | Filter::PowerAtMost(_)
+        | Filter::PowerAtLeast(_)
         | Filter::ToughnessAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)

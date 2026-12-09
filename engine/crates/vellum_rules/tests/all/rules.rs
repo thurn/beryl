@@ -336,6 +336,7 @@ mod combat_rules {
             power: Some(2),
             toughness: Some(2),
             abilities,
+            has_mana_cost: true,
             ..Face::EMPTY
         }
     }
@@ -344,6 +345,7 @@ mod combat_rules {
         Face {
             types: Types::ENCHANTMENT,
             abilities,
+            has_mana_cost: true,
             ..Face::EMPTY
         }
     }

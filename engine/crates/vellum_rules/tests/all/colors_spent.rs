@@ -26,6 +26,7 @@ static CONVERGE: CardDef = CardDef {
             player: Players::You,
             amount: Amount::ColorsSpent,
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -42,6 +43,7 @@ static PLAIN: CardDef = CardDef {
             player: Players::You,
             amount: Amount::Fixed(1),
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -55,6 +57,7 @@ static CONVERGE_X: CardDef = CardDef {
         types: Types::INSTANT,
         cost: vellum_card::mana("{X}{W}"),
         abilities: CONVERGE.faces[0].abilities,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -74,6 +77,7 @@ static COPY: CardDef = CardDef {
                 except: None,
                 new_targets: false,
             })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -99,6 +103,7 @@ static CONVERGE_SEVEN: CardDef = CardDef {
         types: Types::INSTANT,
         cost: vellum_card::mana("{6}{W}"),
         abilities: CONVERGE.faces[0].abilities,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

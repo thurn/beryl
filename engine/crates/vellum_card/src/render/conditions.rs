@@ -529,6 +529,7 @@ impl Ctx {
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::TimesReplicated
+            | Amount::TimesKicked
             | Amount::ColorsSpent => None,
         }
     }
@@ -592,6 +593,7 @@ impl Ctx {
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::TimesReplicated
+            | Amount::TimesKicked
             | Amount::ColorsSpent
             | Amount::ManaSpent(_) => None,
         }
@@ -711,6 +713,7 @@ fn without_you(filter: Filter) -> Option<Filter> {
         | Filter::ManaValueAtMost(_)
         | Filter::ManaCostIs(_)
         | Filter::PowerAtMost(_)
+        | Filter::PowerAtLeast(_)
         | Filter::ToughnessAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)

@@ -28,10 +28,13 @@ static CANT_CAST_NAMED: RuleChange = RuleChange {
 /// Meddling Mage's text, as a creature with no cost.
 static MAGE: CardDef = vellum_card::definition::card(
     "Test Mage",
-    &[Face::EMPTY.types(Types::CREATURE).abilities(&[
-        Ability::replacing(&Replacement::choose_name_as_enters_among(&NONLAND)),
-        Ability::rule_change(&CANT_CAST_NAMED),
-    ])],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::CREATURE)
+        .abilities(&[
+            Ability::replacing(&Replacement::choose_name_as_enters_among(&NONLAND)),
+            Ability::rule_change(&CANT_CAST_NAMED),
+        ])],
 );
 
 /// A land that chooses a nonland card name as it enters, and stops spells with that name.

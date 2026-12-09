@@ -60,6 +60,12 @@ pub enum CastStep<L: Layout = Small> {
     /// Choosing how many times to pay a spell's replicate cost as an additional cost
     /// (see CR 702.56a and see CR 601.2b), in a game whose cards have replicate.
     Replicate { most: L::Count },
+    /// Revealing the cards with splice to splice onto the spell (see CR 702.47a and see
+    /// CR 601.2b), in a game whose cards have splice.
+    Splice,
+    /// Choosing the permanent to sacrifice for the spell's emerge cost, whose mana value
+    /// reduces its total cost (see CR 702.119a), before the total is determined.
+    Emerge,
 }
 
 /// The next payment decision before a special action can turn a permanent face up.
@@ -148,10 +154,11 @@ pub struct Casting<L: Layout = Small> {
     /// [`CastStep::Phyrexian`] chose (see CR 107.4f). The cost's other Phyrexian symbols
     /// are paid with mana.
     pub phyrexian_life: u8,
-    /// How many times the spell's replicate cost is paid as an additional cost, as
-    /// [`CastStep::Replicate`] chose (see CR 702.56a).
+    /// Times a repeatable additional cost is paid: replicate or multikicker, as
+    /// [`CastStep::Replicate`] chose (see CR 702.56a and see CR 702.33c).
     pub replicates: L::Count,
-    /// The generic mana reduction determined before any activation costs are paid.
+    /// The generic mana reduction determined before any activation costs are paid, and a
+    /// spell's emerge reduction (see CR 702.119a).
     pub activation_reduction: L::Mana,
 }
 

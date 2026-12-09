@@ -20,12 +20,16 @@ use vellum_kernel::SlotId as _;
 
 static COUNTER_SOURCE: CardDef = card(
     "Test Large Counter Source",
-    &[Face::EMPTY.types(Types::CREATURE).power_toughness(1, 1)],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::CREATURE)
+        .power_toughness(1, 1)],
 );
 
 static DOUBLE_COUNTERS: CardDef = card(
     "Test Large Double Counters",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&Effect::DoubleCounters {
             objects: Objects::All {
@@ -39,6 +43,7 @@ static DOUBLE_COUNTERS: CardDef = card(
 static REMOVE_ALL_COUNTERS: CardDef = card(
     "Test Large Remove All Counters",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[
             Ability::spell().effect(&Effect::RemoveAllCounters(Objects::All {
@@ -51,6 +56,7 @@ static REMOVE_ALL_COUNTERS: CardDef = card(
 static DRAW_COUNTERS: CardDef = card(
     "Test Large Draw Counters",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&Effect::Draw {
             player: Players::You,
@@ -67,6 +73,7 @@ static DRAW_COUNTERS: CardDef = card(
 static MILL_COUNTERS: CardDef = card(
     "Test Large Mill Counters",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&Effect::Mill {
             player: Players::You,
@@ -107,6 +114,7 @@ static TRIPLE_MANA_CHANGE: ManaChange = ManaChange::Multiplies {
 static TRIPLE_MANA: CardDef = card(
     "Test Large Triple Mana",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::mana_change(&TRIPLE_MANA_CHANGE)])],
 );
@@ -114,6 +122,7 @@ static TRIPLE_MANA: CardDef = card(
 static BIG_MANA_RITUAL: CardDef = card(
     "Test Large Mana Ritual",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&Effect::AddManaOfKind {
             player: Players::You,

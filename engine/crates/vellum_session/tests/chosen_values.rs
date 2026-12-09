@@ -25,6 +25,7 @@ static NEEDLE: CardDef = CardDef {
         abilities: &[Ability::replacing(&Replacement::choose_as_enters(
             ChosenKind::CardName,
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -51,6 +52,7 @@ static GOBLIN: CardDef = CardDef {
         subtypes: vellum_card::SubtypeWords::new(Subtypes::of(&[Subtype::Goblin])),
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -64,6 +66,7 @@ static ELF: CardDef = CardDef {
         subtypes: vellum_card::SubtypeWords::new(Subtypes::of(&[Subtype::Elf])),
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -217,6 +220,7 @@ const fn make_def(name: &'static str) -> CardDef {
         shape: vellum_card::definition::Shape::Single,
         faces: &[Face {
             types: Types::SORCERY,
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -307,6 +311,7 @@ static NAMER: CardDef = CardDef {
                 Types::LAND,
             ))),
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

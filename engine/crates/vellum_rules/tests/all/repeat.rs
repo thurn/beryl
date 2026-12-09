@@ -29,6 +29,7 @@ macro_rules! spell {
                 cost: ManaCost::new($generic, [0; 6]),
                 types: Types::INSTANT,
                 abilities: &[Ability::spell().effect(&$effect)],
+                has_mana_cost: true,
                 ..Face::EMPTY
             }],
         }

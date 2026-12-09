@@ -51,6 +51,7 @@ static MOEBA: CardDef = CardDef {
         ))
         .in_graveyard()
         .effect(&return_to_battlefield(Objects::This))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -69,6 +70,7 @@ static TITAN: CardDef = CardDef {
                 .in_graveyard()
                 .effect(&gain_life(you(), 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -86,6 +88,7 @@ static WATCHER: CardDef = CardDef {
             Ability::triggered(&Trigger::leaves_graveyard(Players::You, Filter::Any))
                 .effect(&gain_life(you(), 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -105,6 +108,7 @@ static GHOST: CardDef = CardDef {
         )
         .in_graveyard()
         .effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -128,6 +132,7 @@ static COLLECTOR: CardDef = CardDef {
         )
         .in_graveyard()
         .effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -155,6 +160,7 @@ static HERALD: CardDef = CardDef {
             )
             .effect(&gain_life(you(), 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -171,6 +177,7 @@ static REST: CardDef = CardDef {
             Zone::Graveyard,
             Zone::Exile,
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

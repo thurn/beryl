@@ -61,6 +61,7 @@ macro_rules! creature {
                 types: Types::CREATURE,
                 power: Some($power),
                 toughness: Some(1),
+                has_mana_cost: true,
                 ..Face::EMPTY
             }],
         );

@@ -282,7 +282,7 @@ fn choose_destination<L: Layout>(
 fn effect_destination(r: MoveReplacement, to: Zone) -> Option<Zone> {
     let applies = match r {
         MoveReplacement::ExileInsteadOfGraveyard => to == Zone::Graveyard,
-        MoveReplacement::Flashback => to != Zone::Exile,
+        MoveReplacement::Flashback | MoveReplacement::ExileInsteadOfLeaving => to != Zone::Exile,
     };
     applies.then_some(Zone::Exile)
 }

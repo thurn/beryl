@@ -36,6 +36,7 @@ static COMPANION: CardDef = CardDef {
             }),
             Ability::cast_from_graveyard_each_turn(&SMALL_PERMANENT),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -58,6 +59,7 @@ const fn vanilla(cost: ManaCost) -> Face {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }
 }
@@ -71,6 +73,7 @@ static FLASH: CardDef = CardDef {
     faces: &[Face {
         cost: mana("{W}"),
         types: Types::INSTANT,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

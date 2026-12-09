@@ -34,6 +34,7 @@ macro_rules! creature_card {
                 power: Some(1),
                 toughness: Some(1),
                 abilities: $abilities,
+                has_mana_cost: true,
                 ..Face::EMPTY
             }],
             tokens: &[],
@@ -49,6 +50,7 @@ macro_rules! ench_card {
             faces: &[Face {
                 types: Types::ENCHANTMENT,
                 abilities: $abilities,
+                has_mana_cost: true,
                 ..Face::EMPTY
             }],
             tokens: &[],
@@ -87,6 +89,7 @@ static SCUTE_SWARM: CardDef = CardDef {
             &create_copy(you(), Objects::This),
             &create_tokens(you(), &INSECT_TOKEN, 1),
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[&INSECT_TOKEN],

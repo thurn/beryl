@@ -33,6 +33,7 @@ macro_rules! creature {
                 keywords: $keywords,
                 abilities: $abilities,
                 grants: $grants,
+                has_mana_cost: true,
                 ..Face::EMPTY
             }],
         )
@@ -306,6 +307,7 @@ fn flanking_has_both_halves_or_its_definition_is_refused() {
         shape: vellum_card::definition::Shape::Single,
         faces: &const {
             [Face::EMPTY
+                .cost(vellum_card::ManaCost::NONE)
                 .types(Types::CREATURE)
                 .keywords(Keywords::FLANKING)]
         },

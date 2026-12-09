@@ -3,13 +3,15 @@
 use super::Ctx;
 use super::abilities::{part_of_keyword, sentences};
 use super::effects::says_nothing;
+use super::filters::Kind;
 use super::words::{capitalized, keywords, list, mana_set, mana_text, mana_text_in_pair_order};
 use crate::CastingIx;
 use crate::ability::{Ability, AbilityKind, Behavior};
 use crate::characteristics::{Keywords, Types};
-use crate::cost::{CastingOption, Castings, Cost};
+use crate::cost::{CastingOption, Castings, Cost, CostPart};
 use crate::definition::{CardDef, Face, FaceIx};
-use crate::mana::ManaSet;
+use crate::filter::Filter;
+use crate::mana::{ManaCost, ManaSet};
 use crate::trigger::{Subject, TriggerEvent};
 use crate::words::Words;
 
@@ -518,6 +520,7 @@ fn merged(ctx: &mut Ctx, before: &Ability, ability: &Ability) -> Option<String> 
 /// [CR 702.96a](https://yawgatog.com/resources/magic-rules/#R70296a),
 /// [CR 702.74a](https://yawgatog.com/resources/magic-rules/#R70274a),
 /// [CR 118.9](https://yawgatog.com/resources/magic-rules/#R1189)).
+#[allow(clippy::too_many_lines)] // One exhaustive match, a line or a few per option.
 fn casting_line(ctx: &mut Ctx, types: Types, option: CastingOption, first: bool) -> Option<String> {
     let line = match option {
         CastingOption::Fuse => return None,
@@ -617,8 +620,65 @@ fn casting_line(ctx: &mut Ctx, types: Types, option: CastingOption, first: bool)
                 mana_text(cost)
             ),
         ),
+        CastingOption::Madness(cost) => (false, format!("Madness {}", mana_text(cost))),
+        CastingOption::Foretell(cost) => (false, format!("Foretell {}", mana_text(cost))),
+        CastingOption::Blitz { cost, parts } => (
+            false,
+            format!("Blitz\u{2014}{}", dashed_cost(ctx, cost, parts)),
+        ),
+        CastingOption::Emerge { cost, parts } => (true, emerge_line(ctx, cost, parts)),
+        CastingOption::Bestow(cost) => (true, format!("Bestow {}", mana_text(cost))),
+        CastingOption::Disturb(cost) => (false, format!("Disturb {}", mana_text(cost))),
+        CastingOption::Retrace => (false, "Retrace".to_owned()),
+        CastingOption::Bargain => (true, "Bargain".to_owned()),
+        CastingOption::Casualty(n) => (true, format!("Casualty {n}")),
+        CastingOption::Buyback(cost) => (true, format!("Buyback {}", mana_text(cost))),
+        CastingOption::Entwine { cost, parts } => (
+            false,
+            if parts.is_empty() {
+                format!("Entwine {}", mana_text(cost))
+            } else {
+                format!("Entwine\u{2014}{}", dashed_cost(ctx, cost, parts))
+            },
+        ),
+        CastingOption::Multikicker(cost) => (true, format!("Multikicker {}", mana_text(cost))),
+        CastingOption::Aftermath => (true, "Aftermath".to_owned()),
     };
     (line.0 == first).then_some(line.1)
+}
+
+/// A keyword cost written after a dash, its mana first and each other part capitalized
+/// after it: blitz's "{2}{B}{B}, Pay 2 life" ([CR 702.152a]).
+///
+/// [CR 702.152a]: https://yawgatog.com/resources/magic-rules/#R702152a
+fn dashed_cost(ctx: &mut Ctx, cost: ManaCost, parts: &'static [CostPart]) -> String {
+    let mut actions: Vec<String> = ctx
+        .cost_actions(Cost::of_parts(parts))
+        .iter()
+        .map(|action| capitalized(action))
+        .collect();
+    if !cost.is_zero() {
+        actions.insert(0, mana_text(cost));
+    }
+    actions.join(", ")
+}
+
+/// Emerge's keyword line: "Emerge {5}{U}{U}" when it sacrifices a creature, and "Emerge from
+/// artifact {5}{B}{B}" when it sacrifices a permanent of another quality ([CR 702.119b]):
+/// "'Emerge from [quality] [cost]' means 'You may cast this spell by paying [cost] and
+/// sacrificing a [quality] permanent rather than paying its mana cost'".
+///
+/// [CR 702.119b]: https://yawgatog.com/resources/magic-rules/#R702119b
+fn emerge_line(ctx: &mut Ctx, cost: ManaCost, parts: &'static [CostPart]) -> String {
+    match parts {
+        [CostPart::Chosen(_, chosen)] if chosen.filter != Filter::Types(Types::CREATURE) => {
+            let quality = ctx
+                .noun(chosen.filter, Kind::Permanent)
+                .singular(Kind::Permanent);
+            format!("Emerge from {quality} {}", mana_text(cost))
+        }
+        _ => format!("Emerge {}", mana_text(cost)),
+    }
 }
 
 /// A cost for casting the card from a graveyard, with its reminder text: "Escape--{R}{R},

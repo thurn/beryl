@@ -91,10 +91,12 @@ static HERALD: CardDef = CardDef {
                     .effect(&Effect::NOTHING),
                 Ability::triggered(&Trigger::ENTERS).effect(&Effect::NOTHING),
             ],
+            has_mana_cost: true,
             ..Face::EMPTY
         },
         Face {
             abilities: &[Ability::triggered(&Trigger::draws(Players::You)).effect(&Effect::NOTHING)],
+            has_mana_cost: true,
             ..Face::EMPTY
         },
     ],
@@ -111,6 +113,7 @@ static GREETER: CardDef = CardDef {
             Subject::A(Filter::Types(Types::CREATURE)),
         ))
         .effect(&Effect::NOTHING)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -180,6 +183,7 @@ static ANTHEM: CardDef = CardDef {
             condition: None,
             modifications: &[Modification::AddKeywords(Keywords::FLYING)],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -202,6 +206,7 @@ static TOLL: CardDef = CardDef {
                 }),
             }),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -224,6 +229,7 @@ static HERALDRY: CardDef = CardDef {
             modifications: &[Modification::grant(0)],
         })],
         grants: &[Ability::triggered(&Trigger::DIES).effect(&Effect::NOTHING)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -269,6 +275,7 @@ static MAKER: CardDef = CardDef {
                 count: vellum_card::Amount::Fixed(1),
             }),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -568,6 +575,7 @@ mod combat {
                 power: Some(1),
                 toughness: Some(1),
                 abilities: std::slice::from_ref(ability),
+                has_mana_cost: true,
                 ..Face::EMPTY
             }])),
             tokens: &[],

@@ -30,6 +30,7 @@ static MIRACLE: CardDef = CardDef {
             Ability::spell().effect(&gain_life(you(), 5)),
             Ability::miracle(),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -42,6 +43,7 @@ static QUICK_DRAW: CardDef = CardDef {
     faces: &[Face {
         types: Types::INSTANT,
         abilities: &[Ability::spell().effect(&draw(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -54,6 +56,7 @@ static DRAW_THREE: CardDef = CardDef {
     faces: &[Face {
         types: Types::SORCERY,
         abilities: &[Ability::spell().effect(&draw(you(), 3))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -68,6 +71,7 @@ static TAX: CardDef = CardDef {
     faces: &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::rule_change(&TAX_RULE)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };

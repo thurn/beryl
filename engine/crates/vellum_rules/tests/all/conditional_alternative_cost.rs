@@ -33,6 +33,7 @@ static FIRST: CardDef = CardDef {
             ManaCost::NONE,
             &[],
         )],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };

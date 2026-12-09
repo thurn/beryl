@@ -58,6 +58,7 @@ static SHIFTER: CardDef = CardDef {
             Ability::loyalty(1).effect(&gain_life(you(), 1)),
             Ability::loyalty(-4).effect(&gain_life(you(), 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -81,6 +82,7 @@ static AVATAR: CardDef = CardDef {
         types: Types::PLANESWALKER,
         loyalty: Some(4),
         abilities: &[Ability::static_ability(&STILL_A_PLANESWALKER)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -95,6 +97,7 @@ static BOLT: CardDef = CardDef {
         abilities: &[Ability::spell()
             .targeting(&[TargetSpec::any_target()])
             .effect(&deal_damage_to_any_target(2))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -109,6 +112,7 @@ static BANE: CardDef = CardDef {
         abilities: &[Ability::spell()
             .targeting(&[TargetSpec::permanent(Filter::Types(Types::PLANESWALKER))])
             .effect(&destroy_it(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -127,6 +131,7 @@ static STEAL: CardDef = CardDef {
                 &[Modification::Control],
                 Duration::Indefinite,
             ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -154,6 +159,7 @@ static IDOL: CardDef = CardDef {
     faces: &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::static_ability(&WHILE_HEALTHY)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

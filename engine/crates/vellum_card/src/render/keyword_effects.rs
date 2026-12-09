@@ -9,6 +9,16 @@ impl Ctx {
     pub(super) fn keyword_effect(&mut self, effect: &KeywordEffect) -> Vec<String> {
         match *effect {
             KeywordEffect::Bolster { player, count } => vec![self.bolster(player, count)],
+            KeywordEffect::ExileFaceDown(objects) => {
+                vec![self.acts(("exile", "exiles"), objects, " face down")]
+            }
+            KeywordEffect::ExiledIfItLeaves(objects) => {
+                let them = self.objects(objects);
+                vec![format!(
+                    "if {them} would leave the battlefield, exile it instead of putting it \
+                     anywhere else"
+                )]
+            }
         }
     }
 

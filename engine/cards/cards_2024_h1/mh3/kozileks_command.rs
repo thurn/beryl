@@ -50,6 +50,7 @@ pub static CARD: CardDef = Printed::KozileksCommand
                 &[TargetSpec::up_to_x(TargetKind::GraveyardCard, Filter::Any)],
             ),
         ],
+        spree: false,
     })])
     .card()
     .creating(&[&ELDRAZI_SPAWN]);

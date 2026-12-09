@@ -43,6 +43,7 @@ static DREDGER: CardDef = CardDef {
         power: Some(1),
         toughness: Some(1),
         abilities: &[Ability::replacing(&Replacement::dredge(2))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -88,6 +89,7 @@ static CAST_THEN_SCRY: CardDef = CardDef {
     faces: &[Face {
         types: Types::INSTANT,
         abilities: &[Ability::spell().effect(&sequence(&[CAST_A_SORCERY, scry(you(), 1)]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -102,6 +104,7 @@ static CAST_THEN_SCRY_REPEATEDLY: CardDef = CardDef {
             CAST_A_SORCERY,
             sequence(&[scry(you(), 1); 33]),
         ]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -128,6 +131,7 @@ static TARGETED_X: CardDef = CardDef {
                 .on_the_stack()
                 .effect(&gain_life(you(), 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -393,6 +397,7 @@ static DRAW_WATCHER: CardDef = CardDef {
     faces: &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::triggered(&Trigger::draws(Players::You)).effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -410,6 +415,7 @@ static SCRY_THEN_END_TURN: CardDef = CardDef {
             end_turn(),
             gain_life(you(), 10),
         ]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -592,6 +598,7 @@ fn mid_resolution_cast_triggers_stack_in_apnap_order_and_spell_is_counted_once()
                 player: you(),
                 amount: Amount::SpellsCast(Players::EachPlayer),
             })],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
     };

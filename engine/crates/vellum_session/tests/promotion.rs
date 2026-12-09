@@ -133,6 +133,7 @@ static OPEN_VAULT: CardDef = CardDef {
         types: Types::SORCERY,
         colors: Colors::NONE,
         abilities: &[Ability::spell().effect(&sequence(&[PERMIT; EFFECTS + 1]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -451,6 +452,7 @@ static PEBBLE: CardDef = CardDef {
         cost: ManaCost::NONE,
         types: Types::ARTIFACT,
         colors: Colors::NONE,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -465,6 +467,7 @@ const fn chorus(name: &'static str) -> CardDef {
             types: Types::ARTIFACT,
             colors: Colors::NONE,
             abilities: &[VOICE; VOICES],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -598,6 +601,7 @@ static HOARD: CardDef = CardDef {
             &TREASURE,
             TREASURES,
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[&TREASURE],

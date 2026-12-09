@@ -28,6 +28,7 @@ use vellum_kernel::DungeonPlace;
 static DUNGEON: CardDef = vellum_card::definition::card(
     "Test Undercity",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::DUNGEON)
         .subtypes(Subtypes::of(&[Subtype::Undercity]))
         .abilities(&[
@@ -45,6 +46,7 @@ static DUNGEON: CardDef = vellum_card::definition::card(
 static VENTURE: CardDef = vellum_card::definition::card(
     "Test Venture",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&venture_into_undercity(you()))])],
 )
@@ -55,6 +57,7 @@ static VENTURE: CardDef = vellum_card::definition::card(
 static INITIATIVE: CardDef = vellum_card::definition::card(
     "Test Initiative",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&take_initiative(you()))])],
 )
@@ -64,19 +67,19 @@ static INITIATIVE: CardDef = vellum_card::definition::card(
 static STIFLE: CardDef = vellum_card::definition::card(
     "Test Stifle",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::INSTANT)
         .abilities(&[Ability::spell()
             .target(&TargetSpec::ability())
             .effect(&counter(target()))])],
 );
 
-static TEST_DUNGEON_FACES: &[Face] =
-    &[Face::EMPTY
-        .types(Types::DUNGEON)
-        .abilities(
-            &[Ability::room(&Trigger::room(&Room::new("Only Room", &[])))
-                .effect(&gain_life(you(), 1))],
-        )];
+static TEST_DUNGEON_FACES: &[Face] = &[Face::EMPTY
+    .cost(vellum_card::ManaCost::NONE)
+    .types(Types::DUNGEON)
+    .abilities(&[
+        Ability::room(&Trigger::room(&Room::new("Only Room", &[]))).effect(&gain_life(you(), 1))
+    ])];
 static FIRST_DUNGEON: CardDef =
     vellum_card::definition::card("First Test Dungeon", TEST_DUNGEON_FACES);
 static SECOND_DUNGEON: CardDef =
@@ -85,6 +88,7 @@ static SECOND_DUNGEON: CardDef =
 static GENERIC_VENTURE: CardDef = vellum_card::definition::card(
     "Test Generic Venture",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&venture(you()))])],
 )
@@ -93,6 +97,7 @@ static GENERIC_VENTURE: CardDef = vellum_card::definition::card(
 static CHECK_DUNGEON: CardDef = vellum_card::definition::card(
     "Test Named Dungeon",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[
             Ability::spell().effect(&vellum_card::effect::build::if_then(
@@ -105,6 +110,7 @@ static CHECK_DUNGEON: CardDef = vellum_card::definition::card(
 static UNLESS_SACRIFICE: CardDef = vellum_card::definition::card(
     "Test Unless Sacrifice",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(
             &[Ability::spell().effect(&vellum_card::effect::build::unless(
@@ -123,6 +129,7 @@ static ARTIFACT_CREATURE: CardDef = vellum_card::definition::card(
         types: Types::ARTIFACT.union(Types::CREATURE),
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -130,6 +137,7 @@ static ARTIFACT_CREATURE: CardDef = vellum_card::definition::card(
 static SACRIFICE_ONE_OF_EACH: CardDef = vellum_card::definition::card(
     "Test Sacrifice One of Each",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(
             &vellum_card::effect::build::sacrifice_one_of_each_type(

@@ -28,6 +28,7 @@ static HEXED: CardDef = CardDef {
         power: Some(2),
         toughness: Some(2),
         keywords: Keywords::HEXPROOF,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -41,6 +42,7 @@ static PLAIN: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -59,6 +61,7 @@ static WARDED: CardDef = CardDef {
             &[Modification::AddKeywords(Keywords::HEXPROOF)],
             Duration::EndOfTurn,
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -78,6 +81,7 @@ static STUNNER: CardDef = CardDef {
         abilities: &[Ability::spell()
             .targeting(ANY_CREATURE)
             .effect(&add_counters(target(), CounterKind::Stun, 2))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -92,6 +96,7 @@ static UNTAPPER: CardDef = CardDef {
         abilities: &[Ability::spell()
             .targeting(ANY_CREATURE)
             .effect(&Effect::Untap(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -304,6 +309,7 @@ static STUNNED_ARRIVAL: CardDef = CardDef {
             attacking: None,
             counters: Some((CounterKind::Stun, 1)),
         }))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -336,6 +342,7 @@ static DEATHTOUCH_ARRIVAL: CardDef = CardDef {
             attacking: None,
             counters: Some((CounterKind::Deathtouch, 1)),
         }))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -360,7 +367,11 @@ fn putting_a_permanent_onto_the_battlefield_with_a_keyword_counter_enables_its_c
 const BLUE_BLACK: Colors = Colors::BLUE.union(Colors::BLACK);
 
 const fn instant(name: &'static str, colors: Colors) -> Face {
-    Face::EMPTY.named(name).types(Types::INSTANT).colors(colors)
+    Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .named(name)
+        .types(Types::INSTANT)
+        .colors(colors)
 }
 
 static READ_CAST_COLORS: CardDef = instant("Read cast colors", Colors::GREEN)
@@ -402,6 +413,7 @@ static COLOR_HEXPROOF: CardDef = CardDef {
         power: Some(2),
         toughness: Some(2),
         keywords: Keywords::hexproof_from(BLUE_BLACK),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -418,6 +430,7 @@ static BLUE_SOURCE: CardDef = CardDef {
         abilities: &[Ability::activated(Cost::NONE)
             .targeting(ANY_CREATURE)
             .effect(&destroy(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -463,6 +476,7 @@ static PLAYER_HEXPROOF: CardDef = CardDef {
         abilities: &[Ability::rule_change(&player_hexproof(
             PlayerRules::HEXPROOF,
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

@@ -25,6 +25,7 @@ static SOURCE: CardDef = CardDef {
             Ability::mana_of(Cost::TAP, &[Term::colors_of_exiled_with_this()]),
             Ability::activated(Cost::NONE).effect(&return_to_hand(exiled_with_this())),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -36,6 +37,7 @@ static TWO_COLORS: CardDef = CardDef {
     faces: &[Face {
         types: Types::SORCERY,
         colors: Colors(Colors::RED.0 | Colors::GREEN.0),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -47,6 +49,7 @@ static BLUE_CARD: CardDef = CardDef {
     faces: &[Face {
         types: Types::SORCERY,
         colors: Colors::BLUE,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -57,6 +60,7 @@ static NO_COLORS: CardDef = CardDef {
     shape: Shape::Single,
     faces: &[Face {
         types: Types::ARTIFACT,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

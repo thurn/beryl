@@ -28,6 +28,7 @@ use crate::facade::{CardTable, Choice, DecisionKind, Decklist, Profile};
 static CROWN: CardDef = vellum_card::definition::card(
     "Test Crown",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&become_monarch(you()))])],
 )
@@ -37,6 +38,7 @@ static CROWN: CardDef = vellum_card::definition::card(
 static VENTURE: CardDef = vellum_card::definition::card(
     "Test Venture",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&take_initiative(you()))])],
 )
@@ -46,6 +48,7 @@ static VENTURE: CardDef = vellum_card::definition::card(
 static RIVAL: CardDef = vellum_card::definition::card(
     "Test Rival",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::triggered(&Trigger::takes(
             PlayerDesignation::Initiative,
@@ -58,6 +61,7 @@ static RIVAL: CardDef = vellum_card::definition::card(
 static HERALD: CardDef = vellum_card::definition::card(
     "Test Herald",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::triggered(&Trigger::takes(
             PlayerDesignation::Monarch,
@@ -73,6 +77,7 @@ static HERALD: CardDef = vellum_card::definition::card(
 static JAILER: CardDef = vellum_card::definition::card(
     "Test Jailer",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::CREATURE)
         .power_toughness(1, 1)
         .abilities(&[
@@ -93,6 +98,7 @@ static JAILER: CardDef = vellum_card::definition::card(
 static SNUFF: CardDef = vellum_card::definition::card(
     "Test Snuff",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::INSTANT)
         .abilities(&[Ability::spell()
             .target(&TargetSpec::permanent(Filter::Types(Types::CREATURE)))

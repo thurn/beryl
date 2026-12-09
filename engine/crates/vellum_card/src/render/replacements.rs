@@ -103,6 +103,7 @@ impl Ctx {
                 | Replaced::DrawOfAny(_)
                 | Replaced::PutInto(..)
                 | Replaced::Enters { .. }
+                | Replaced::Discarded
                 | Replaced::BeginTurn
                 | Replaced::Damage
                 | Replaced::DamageTo(_)
@@ -116,6 +117,7 @@ impl Ctx {
                 | Rewrite::Dredge(_)
                 | Rewrite::Multiply(_)
                 | Rewrite::Plus(_)
+                | Rewrite::Madness
                 | Rewrite::PreventAll,
             ) => self.body(ability.body()),
         };
@@ -271,6 +273,7 @@ impl Ctx {
             | Replaced::DrawOfAny(_)
             | Replaced::PutInto(..)
             | Replaced::Enters { .. }
+            | Replaced::Discarded
             | Replaced::BeginTurn
             | Replaced::Damage
             | Replaced::DamageTo(_) => String::new(),
@@ -388,6 +391,7 @@ impl Count {
             | Rewrite::Instead
             | Rewrite::Dredge(_)
             | Rewrite::Choose(..)
+            | Rewrite::Madness
             | Rewrite::PreventAll
             | Rewrite::EntersUnless { .. }
             | Rewrite::EnterAsCopy { .. } => Count::Plus(0),

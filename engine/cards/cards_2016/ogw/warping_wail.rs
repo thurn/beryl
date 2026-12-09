@@ -35,6 +35,7 @@ pub static CARD: CardDef = Printed::WarpingWail
             ),
             Mode::new(&create_tokens(you(), &ELDRAZI_SCION, 1), &[]),
         ],
+        spree: false,
     })])
     .card()
     .creating(&[&ELDRAZI_SCION]);

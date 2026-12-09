@@ -25,6 +25,7 @@ const fn face(keywords: Keywords) -> Face {
         power: Some(2),
         toughness: Some(2),
         keywords,
+        has_mana_cost: true,
         ..Face::EMPTY
     }
 }

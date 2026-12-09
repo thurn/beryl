@@ -289,6 +289,7 @@ fn enters_untapped<L: Layout>(s: &State<L>, t: &GameTable, player: Seat, face: &
             | Rewrite::Choose(..)
             | Rewrite::MaySkipTurnToUntap
             | Rewrite::Multiply(_)
+            | Rewrite::Madness
             | Rewrite::PreventAll
             | Rewrite::Plus(_)
             | Rewrite::EntersUnless { .. }
@@ -325,6 +326,8 @@ fn ahead<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Ahead<L> {
         Timing::Instant => true,
         Timing::YourTurn => s.turn().active() == player,
         Timing::Sorcery | Timing::AsInstant => sorcery,
+        // A special action, which makes no mana (see CR 116.2f).
+        Timing::AsCastable => false,
     };
     // The hand by card, not by slot: [`Lookahead::together`]'s search is bounded, so the order
     // it meets the costs in can decide, and the slots are where the game's randomness dealt

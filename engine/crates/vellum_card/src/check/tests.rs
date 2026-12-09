@@ -681,6 +681,7 @@ fn dungeon_rooms_refuse_instructions_that_need_a_source() {
         let face: &'static Face = Box::leak(Box::new(Face {
             types: Types::DUNGEON,
             abilities,
+            has_mana_cost: true,
             ..Face::EMPTY
         }));
         CardDef {
@@ -731,6 +732,7 @@ fn emblems_and_designations_refuse_instructions_that_need_a_source() {
                 }),
             ],
             grants: &[Ability::triggered(&Trigger::ENTERS).effect(&DAMAGE)],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -744,6 +746,7 @@ fn emblems_and_designations_refuse_instructions_that_need_a_source() {
             abilities: &[
                 Ability::triggered(&Trigger::step(TurnStep::End, Players::You)).effect(&DAMAGE),
             ],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -758,6 +761,7 @@ fn emblems_and_designations_refuse_instructions_that_need_a_source() {
             abilities: &[
                 Ability::triggered(&Trigger::step(TurnStep::End, Players::You)).effect(&DAMAGE),
             ],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],

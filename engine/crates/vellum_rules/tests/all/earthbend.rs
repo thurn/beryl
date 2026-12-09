@@ -19,6 +19,7 @@ static EARTHBEND: CardDef = card(
         abilities: &[Ability::spell()
             .target(&earthbend_target())
             .effect(&earthbend(target(), Amount::Fixed(2)))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -32,6 +33,7 @@ static CUB: CardDef = card(
         abilities: &[
             when_enters(&earthbend(target(), Amount::Fixed(1))).target(&earthbend_target())
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -45,6 +47,7 @@ static KILL: CardDef = card(
         abilities: &[Ability::spell()
             .target(&ANY_PERMANENT)
             .effect(&destroy(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -55,6 +58,7 @@ static BANISH: CardDef = card(
         abilities: &[Ability::spell()
             .target(&ANY_PERMANENT)
             .effect(&exile(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -65,6 +69,7 @@ static BOUNCE: CardDef = card(
         abilities: &[Ability::spell()
             .target(&ANY_PERMANENT)
             .effect(&return_to_hand(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -75,6 +80,7 @@ static DIG_UP: CardDef = card(
         abilities: &[Ability::spell()
             .target(&GRAVEYARD_LAND)
             .effect(&exile(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -88,6 +94,7 @@ static BONUS: CardDef = card(
     &[Face {
         types: Types::ENCHANTMENT,
         abilities: &[Ability::mana_change(&EXTRA_GREEN)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -98,6 +105,7 @@ static DORK: CardDef = card(
         power: Some(1),
         toughness: Some(1),
         abilities: &[Ability::tap_for_mana(ManaSet::one(ManaColor::Green))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -112,6 +120,7 @@ static SPAWN: CardDef = card(
             Cost::of_parts(&[CostPart::SACRIFICE]),
             ManaSet::one(ManaColor::Green),
         )],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );

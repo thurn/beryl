@@ -24,6 +24,7 @@ static BEAR: CardDef = vellum_card::card(
         cost: ManaCost::generic(2),
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -45,6 +46,7 @@ static RETURN: CardDef = vellum_card::card(
                 Filter::All(&[CREATURE, Filter::Whose(&Players::You)]),
             )])
             .effect(&return_to_battlefield(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -60,6 +62,7 @@ static MANA_FLASHBACK: CardDef = vellum_card::card(
             parts: &[],
         }],
         abilities: &[Ability::spell()],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -73,6 +76,7 @@ static COUNTER: CardDef = vellum_card::card(
         abilities: &[Ability::spell()
             .targeting(&[TargetSpec::one(TargetKind::Spell, Filter::Any)])
             .effect(&counter(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -88,6 +92,7 @@ static TAX: CardDef = vellum_card::card(
     &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::rule_change(&TAX_RULE)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );

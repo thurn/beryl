@@ -244,6 +244,7 @@ fn last_drop_in_filter(
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
         | Filter::PowerAtMost(_)
+        | Filter::PowerAtLeast(_)
         | Filter::ToughnessAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower

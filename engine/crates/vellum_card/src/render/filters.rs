@@ -11,6 +11,10 @@ use crate::ids::Zone;
 use crate::target::{Abilities, TargetKind, TargetSpec};
 use crate::{BasicLandTypes, Types};
 
+mod zone;
+use zone::in_stack;
+pub(super) use zone::zone_of;
+
 /// The kind of thing a filter is read over, which names it when the filter names no type:
 /// "permanent", "card", "spell", "player".
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -290,6 +294,7 @@ impl Ctx {
                 noun.suffix(format!("with mana value less than or equal to {amount}"));
             }
             Filter::PowerAtMost(n) => noun.suffix(format!("with power {n} or less")),
+            Filter::PowerAtLeast(n) => noun.suffix(format!("with power {n} or greater")),
             Filter::ToughnessAtMost(n) => noun.suffix(format!("with toughness {n} or less")),
             // "With mana cost {0} or {1}", as Urza's Saga says.
             Filter::ManaCostIs(costs) => {
@@ -426,6 +431,7 @@ impl Ctx {
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
+            | Filter::PowerAtLeast(_)
             | Filter::ToughnessAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::Keywords(_)
@@ -779,22 +785,5 @@ impl Noun {
         }
         let phrase = self.singular(kind);
         format!("{} {phrase}", article(&phrase))
-    }
-}
-
-/// Whether `filter` restricts its matches to the stack (`Filter::InZone(Zone::Stack)`), directly
-/// or inside a conjunction.
-fn in_stack(filter: Filter) -> bool {
-    zone_of(filter) == Some(Zone::Stack)
-}
-
-/// The zone `filter` names its objects in ([`Filter::InZone`]), itself or in a conjunction.
-pub(super) fn zone_of(filter: Filter) -> Option<Zone> {
-    if let Filter::InZone(zone) = filter {
-        Some(zone)
-    } else if let Filter::All(filters) = filter {
-        filters.iter().find_map(|&f| zone_of(f))
-    } else {
-        None
     }
 }

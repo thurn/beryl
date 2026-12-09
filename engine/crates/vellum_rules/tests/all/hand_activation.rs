@@ -34,6 +34,7 @@ static DISCARD: CardDef = CardDef {
     name: "Test Discard",
     shape: vellum_card::definition::Shape::Single,
     faces: &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::INSTANT)
         .abilities(&[Ability::spell().effect(&discard(Players::EachOpponent, 1))])],
     tokens: &[],

@@ -20,6 +20,7 @@ static ATTACKER: CardDef = card(
         power: Some(2),
         toughness: Some(4),
         keywords: Keywords::DOUBLE_STRIKE,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -50,6 +51,7 @@ static LAND: CardDef = card(
 static UNPREVENTABLE: CardDef = card(
     "Test Unpreventable Damage",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::rule_change(&RuleChange {
             players: Players::EachPlayer,

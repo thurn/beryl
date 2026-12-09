@@ -22,6 +22,7 @@ static WARPER: CardDef = CardDef {
         power: Some(2),
         toughness: Some(2),
         casting: &[CastingOption::Warp(ManaCost::new(0, [1, 0, 0, 0, 0, 0]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };

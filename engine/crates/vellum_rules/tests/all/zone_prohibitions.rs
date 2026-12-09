@@ -17,24 +17,27 @@ const ZONES: ZoneSet = ZoneSet::GRAVEYARD.union(ZoneSet::of(Zone::Library));
 
 pub(super) static LOCK: CardDef = vellum_card::card(
     "Test Zone Lock",
-    &[Face::EMPTY.types(Types::ARTIFACT).abilities(&[
-        Ability::rule_change(&RuleChange {
-            players: Players::EachPlayer,
-            what: Governed::CastFromZone {
-                zones: ZONES,
-                spells: Filter::Any,
-            },
-            when: When::Never,
-        }),
-        Ability::rule_change(&RuleChange {
-            players: Players::EachPlayer,
-            what: Governed::EnterFromZone {
-                objects: Filter::Types(Types::CREATURE),
-                from: ZONES,
-            },
-            when: When::Never,
-        }),
-    ])],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::ARTIFACT)
+        .abilities(&[
+            Ability::rule_change(&RuleChange {
+                players: Players::EachPlayer,
+                what: Governed::CastFromZone {
+                    zones: ZONES,
+                    spells: Filter::Any,
+                },
+                when: When::Never,
+            }),
+            Ability::rule_change(&RuleChange {
+                players: Players::EachPlayer,
+                what: Governed::EnterFromZone {
+                    objects: Filter::Types(Types::CREATURE),
+                    from: ZONES,
+                },
+                when: When::Never,
+            }),
+        ])],
 );
 
 static FLASHBACK: CardDef = vellum_card::card(
@@ -47,6 +50,7 @@ static FLASHBACK: CardDef = vellum_card::card(
             parts: &[],
         }],
         abilities: &[Ability::spell()],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -61,6 +65,7 @@ static ESCAPE: CardDef = vellum_card::card(
             parts: &[],
         }],
         abilities: &[Ability::spell(), Ability::escape()],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -71,13 +76,16 @@ static LAND_CREATURE: CardDef = vellum_card::card(
         types: Types::LAND.union(Types::CREATURE),
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
 
 static ENCHANTMENT: CardDef = vellum_card::card(
     "Test Zone Enchantment",
-    &[Face::EMPTY.types(Types::ENCHANTMENT)],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::ENCHANTMENT)],
 );
 
 static PERSIST: CardDef = vellum_card::card(
@@ -96,6 +104,7 @@ static PERSIST: CardDef = vellum_card::card(
 static GRAVEYARD_LANDS: CardDef = vellum_card::card(
     "Test Graveyard Land Permission",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ARTIFACT)
         .abilities(&[Ability::rule_change(&RuleChange {
             players: Players::You,

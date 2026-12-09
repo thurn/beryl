@@ -81,6 +81,52 @@ pub(super) enum OfKind {
     ///
     /// [CR 602.5]: https://yawgatog.com/resources/magic-rules/#R6025
     Mana(Option<&'static Filter>, Option<&'static ManaRestriction>),
+    /// Activated abilities from the hand that are special actions and don't use the stack:
+    /// plot, foretell and suspend ([CR 116.2](https://yawgatog.com/resources/magic-rules/#R1162)):
+    /// "There are twelve special actions".
+    #[expect(
+        dead_code,
+        reason = "built by its mechanism's keyword builder, not yet written"
+    )]
+    SpecialAction,
+    /// "Splice onto [spells the filter accepts] [cost]", a static ability that works from the
+    /// hand ([CR 702.47a](https://yawgatog.com/resources/magic-rules/#R70247a)): "Splice is a
+    /// static ability that functions while a card is in your hand."
+    #[expect(
+        dead_code,
+        reason = "built by its mechanism's keyword builder, not yet written"
+    )]
+    Splice(&'static Filter),
+    /// Rebound ([CR 702.88a](https://yawgatog.com/resources/magic-rules/#R70288a)): "If this
+    /// spell was cast from your hand, instead of putting it into your graveyard as it resolves,
+    /// exile it".
+    #[expect(
+        dead_code,
+        reason = "built by its mechanism's keyword builder, not yet written"
+    )]
+    Rebound,
+    /// Echo's upkeep ability ([CR 702.30a](https://yawgatog.com/resources/magic-rules/#R70230a)):
+    /// "At the beginning of your upkeep, if this permanent came under your control since the
+    /// beginning of your last upkeep, sacrifice it unless you pay [cost]."
+    #[expect(
+        dead_code,
+        reason = "built by its mechanism's keyword builder, not yet written"
+    )]
+    Echo,
+    /// Unearth's replacement ([CR 702.84a](https://yawgatog.com/resources/magic-rules/#R70284a)):
+    /// "If it would leave the battlefield, exile it instead of putting it anywhere else."
+    #[expect(
+        dead_code,
+        reason = "built by its mechanism's keyword builder, not yet written"
+    )]
+    UnearthExile,
+    /// Static abilities: permission to cast this card from the named zone using one of its
+    /// casting options, as disturb and retrace say from a graveyard.
+    #[expect(
+        dead_code,
+        reason = "built by its mechanism's keyword builder, not yet written"
+    )]
+    CastSelfUsing(Zone, crate::cost::OptionKind),
 }
 
 impl OfKind {
@@ -104,7 +150,13 @@ impl OfKind {
             | OfKind::Companion(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
-            | OfKind::BandsWithOther(_) => (None, None),
+            | OfKind::BandsWithOther(_)
+            | OfKind::SpecialAction
+            | OfKind::Splice(_)
+            | OfKind::Rebound
+            | OfKind::Echo
+            | OfKind::UnearthExile
+            | OfKind::CastSelfUsing(..) => (None, None),
         }
     }
 }
@@ -154,6 +206,12 @@ impl Ability {
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
+            | OfKind::SpecialAction
+            | OfKind::Splice(_)
+            | OfKind::Rebound
+            | OfKind::Echo
+            | OfKind::UnearthExile
+            | OfKind::CastSelfUsing(..)
             | OfKind::Replacement(_)
             | OfKind::ManaChange(_)
             | OfKind::Mana(..) => None,
@@ -207,6 +265,12 @@ impl Ability {
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
+            | OfKind::SpecialAction
+            | OfKind::Splice(_)
+            | OfKind::Rebound
+            | OfKind::Echo
+            | OfKind::UnearthExile
+            | OfKind::CastSelfUsing(..)
             | OfKind::Replacement(_)
             | OfKind::ManaChange(_)
             | OfKind::Mana(..) => None,
@@ -263,6 +327,12 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
+            | OfKind::SpecialAction
+            | OfKind::Splice(_)
+            | OfKind::Rebound
+            | OfKind::Echo
+            | OfKind::UnearthExile
+            | OfKind::CastSelfUsing(..)
             | OfKind::Replacement(_)
             | OfKind::ManaChange(_)
             | OfKind::Mana(..) => None,
@@ -331,6 +401,12 @@ impl Ability {
             | OfKind::Companion(_)
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
+            | OfKind::SpecialAction
+            | OfKind::Splice(_)
+            | OfKind::Rebound
+            | OfKind::Echo
+            | OfKind::UnearthExile
+            | OfKind::CastSelfUsing(..)
             | OfKind::Replacement(_)
             | OfKind::ManaChange(_)
             | OfKind::Mana(..) => None,
@@ -369,6 +445,12 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::Companion(_)
             | OfKind::OpeningHand
+            | OfKind::SpecialAction
+            | OfKind::Splice(_)
+            | OfKind::Rebound
+            | OfKind::Echo
+            | OfKind::UnearthExile
+            | OfKind::CastSelfUsing(..)
             | OfKind::Replacement(_)
             | OfKind::ManaChange(_)
             | OfKind::Mana(..) => None,
@@ -417,6 +499,12 @@ impl Ability {
             | OfKind::Companion(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
+            | OfKind::SpecialAction
+            | OfKind::Splice(_)
+            | OfKind::Rebound
+            | OfKind::Echo
+            | OfKind::UnearthExile
+            | OfKind::CastSelfUsing(..)
             | OfKind::Replacement(_)
             | OfKind::ManaChange(_)
             | OfKind::Mana(..) => None,
@@ -498,7 +586,13 @@ impl Ability {
             | OfKind::Companion(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
-            | OfKind::BandsWithOther(_) => None,
+            | OfKind::BandsWithOther(_)
+            | OfKind::SpecialAction
+            | OfKind::Splice(_)
+            | OfKind::Rebound
+            | OfKind::Echo
+            | OfKind::UnearthExile
+            | OfKind::CastSelfUsing(..) => None,
         }
     }
 
@@ -523,7 +617,13 @@ impl Ability {
             | OfKind::Companion(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
-            | OfKind::BandsWithOther(_) => None,
+            | OfKind::BandsWithOther(_)
+            | OfKind::SpecialAction
+            | OfKind::Splice(_)
+            | OfKind::Rebound
+            | OfKind::Echo
+            | OfKind::UnearthExile
+            | OfKind::CastSelfUsing(..) => None,
         }
     }
 
@@ -548,7 +648,13 @@ impl Ability {
             | OfKind::Companion(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
-            | OfKind::BandsWithOther(_) => None,
+            | OfKind::BandsWithOther(_)
+            | OfKind::SpecialAction
+            | OfKind::Splice(_)
+            | OfKind::Rebound
+            | OfKind::Echo
+            | OfKind::UnearthExile
+            | OfKind::CastSelfUsing(..) => None,
         }
     }
 
@@ -573,7 +679,13 @@ impl Ability {
             | OfKind::Companion(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
-            | OfKind::BandsWithOther(_) => None,
+            | OfKind::BandsWithOther(_)
+            | OfKind::SpecialAction
+            | OfKind::Splice(_)
+            | OfKind::Rebound
+            | OfKind::Echo
+            | OfKind::UnearthExile
+            | OfKind::CastSelfUsing(..) => None,
         }
     }
 

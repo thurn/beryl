@@ -54,6 +54,7 @@ static EXTRACTOR: CardDef = CardDef {
                     filter: Filter::SameNameAs(&THAT_CARD),
                 })),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -64,6 +65,7 @@ const BODY: &[Face] = &[Face {
     types: Types::CREATURE,
     power: Some(2),
     toughness: Some(2),
+    has_mana_cost: true,
     ..Face::EMPTY
 }];
 
@@ -84,6 +86,7 @@ static ICE: CardDef = creature("Test Ice");
 const SPLIT: Shape = Shape::Split { fuse: false };
 const HALF: Face = Face {
     types: Types::INSTANT,
+    has_mana_cost: true,
     ..Face::EMPTY
 };
 static FIRE_ICE: CardDef = CardDef {

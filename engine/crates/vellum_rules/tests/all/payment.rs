@@ -31,6 +31,7 @@ static RETURN_SPELL: CardDef = vellum_card::definition::card(
                 vellum_card::SubtypeWord::new(vellum_card::Subtype::Island),
             ))],
         }],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -151,6 +152,7 @@ fn zero_mana_activation_skips_the_payment_solver() {
             abilities: &[
                 Ability::activated(Cost::of_parts(&[CostPart::TAP])).effect(&DRAW_ONE_EFFECT)
             ],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -426,6 +428,7 @@ fn a_tap_ability_keeps_the_plains(sick: bool) -> bool {
                 &[CostPart::TAP],
             ))
             .effect(&draw(you(), 1))],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
     );
@@ -776,6 +779,7 @@ fn mana_payment_leaves_an_artifact_for_the_sacrifice_cost() {
                 Types::ARTIFACT,
             ))],
             abilities: &[Ability::spell()],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
     );
@@ -1030,6 +1034,7 @@ static INSTANT_ELF: CardDef = CardDef {
             amount: 1,
         })
         .as_an_instant()],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -1081,6 +1086,7 @@ static TEST_SIGNET: CardDef = CardDef {
                 vellum_card::Term::one(ManaColor::Blue),
             ],
         )],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -1523,6 +1529,7 @@ static TEST_HIGH_TIDE: CardDef = CardDef {
         types: Types::INSTANT,
         cost: vellum_card::mana("{U}"),
         abilities: &[Ability::spell().effect(&TEST_HIGH_TIDE_EFFECT)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -1773,6 +1780,7 @@ fn table_refuses_unimplemented_mana_changes() {
             types: Types::INSTANT,
             cost: vellum_card::mana("{G}"),
             abilities: &[Ability::spell().effect(&ATTACHED_EFFECT)],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -1784,6 +1792,7 @@ fn table_refuses_unimplemented_mana_changes() {
             types: Types::INSTANT,
             cost: vellum_card::mana("{G}"),
             abilities: &[Ability::spell().effect(&BAD_MULTIPLIER_EFFECT)],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -1795,6 +1804,7 @@ fn table_refuses_unimplemented_mana_changes() {
             types: Types::ENCHANTMENT,
             cost: vellum_card::mana("{G}"),
             abilities: &[Ability::mana_change(&BAD_MULTIPLIER)],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -1834,6 +1844,7 @@ static COLOR_CAULDRON: CardDef = CardDef {
     faces: &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::rule_change(&SPEND_AS_ANY_COLOR_RULE)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -1865,6 +1876,7 @@ static COLORED_CREATURE: CardDef = CardDef {
             Ability::activated(Cost::mana(ManaCost::new(0, [0, 0, 0, 0, 0, 1])))
                 .effect(&DRAW_ONE_EFFECT),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -1878,6 +1890,7 @@ static COLORED_ARTIFACT: CardDef = CardDef {
             Ability::activated(Cost::mana(ManaCost::new(0, [1, 0, 0, 0, 0, 0])))
                 .effect(&DRAW_ONE_EFFECT),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -1889,6 +1902,7 @@ static WHITE_SPELL: CardDef = CardDef {
         types: Types::SORCERY,
         cost: ManaCost::new(0, [1, 0, 0, 0, 0, 0]),
         abilities: &[Ability::spell().effect(&DRAW_ONE_EFFECT)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -2035,6 +2049,7 @@ static TEST_FLARE_CREATURE: CardDef = CardDef {
         power: Some(2),
         toughness: Some(2),
         abilities: &[Ability::mana_change(&TEST_FLARE_CHANGE)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -2048,6 +2063,7 @@ static TEST_ARTIFACT_FLARE: CardDef = vellum_card::definition::card(
             tapped: vellum_card::Tapped::A(vellum_card::Filter::Types(Types::ARTIFACT)),
             added: vellum_card::Added::TypeProduced,
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -2057,6 +2073,7 @@ static TEST_TWO_SPELL: CardDef = vellum_card::definition::card(
     &[Face {
         cost: ManaCost::generic(2),
         types: Types::SORCERY,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -2110,6 +2127,7 @@ fn mana_changed_treasure_cannot_pay_both_mana_and_an_artifact_sacrifice() {
             additional_cost: &[CostPart::sacrifice(vellum_card::Filter::Types(
                 Types::ARTIFACT,
             ))],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
     );
@@ -2151,6 +2169,7 @@ fn replacing_a_plain_plan_uses_the_rich_plans_own_score() {
                     vellum_card::Term::one(ManaColor::Green),
                 ],
             )],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
     );
@@ -2223,6 +2242,7 @@ static TEST_WILD_GROWTH_AURA: CardDef = CardDef {
             )),
             Ability::mana_change(&TEST_WILD_GROWTH_CHANGE),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -2598,6 +2618,7 @@ static TEST_MANA_REFLECTION: CardDef = CardDef {
         types: Types::ENCHANTMENT,
         cost: vellum_card::mana("{4}{G}{G}"),
         abilities: &[Ability::mana_change(&TEST_REFLECTION_CHANGE)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -2633,6 +2654,7 @@ static TEST_CRYPT: CardDef = CardDef {
             ManaColor::Colorless,
             2,
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -2756,6 +2778,7 @@ fn rich_plans_can_pay_more_than_255_symbols_of_one_color_across_prices() {
     static CONVERTER: CardDef = vellum_card::card(
         "Test Blue Converter",
         &[Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
             .types(Types::ARTIFACT)
             .abilities(&[Ability::mana(
                 Cost::of(ManaCost::new(0, [0, 2, 0, 0, 0, 0]), &[CostPart::TAP]),
@@ -3099,6 +3122,7 @@ fn reference_agrees_with_granted_mana_on_200_seeded_boards() {
                 modifications: &[Modification::grant(0)],
             })],
             grants: &[Ability::tap_for_mana(ManaSet::any_color(1))],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -3117,6 +3141,7 @@ fn reference_agrees_with_granted_mana_on_200_seeded_boards() {
                 modifications: &[Modification::grant(0)],
             })],
             grants: &[Ability::tap_for_mana(ManaSet::any_color(1))],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -3129,6 +3154,7 @@ fn reference_agrees_with_granted_mana_on_200_seeded_boards() {
             subtypes: SubtypeWords::new(Subtypes::of(&[Subtype::Sliver])),
             power: Some(1),
             toughness: Some(1),
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -3138,6 +3164,7 @@ fn reference_agrees_with_granted_mana_on_200_seeded_boards() {
         shape: vellum_card::definition::Shape::Single,
         faces: &[Face {
             types: Types::ARTIFACT,
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -3387,6 +3414,7 @@ static TEST_ONE_SPELL: CardDef = CardDef {
     faces: &[Face {
         cost: vellum_card::mana("{1}"),
         types: Types::SORCERY,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -3398,6 +3426,7 @@ static TEST_WG_SPELL: CardDef = CardDef {
     faces: &[Face {
         cost: vellum_card::mana("{W}{G}"),
         types: Types::SORCERY,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -3409,6 +3438,7 @@ static TEST_WU_SPELL: CardDef = CardDef {
     faces: &[Face {
         cost: vellum_card::mana("{W}{U}"),
         types: Types::SORCERY,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -3420,6 +3450,7 @@ static TEST_U_SPELL: CardDef = CardDef {
     faces: &[Face {
         cost: vellum_card::mana("{U}"),
         types: Types::SORCERY,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -3577,6 +3608,7 @@ static TEST_U_TO_WG_SIGNET: CardDef = CardDef {
                 vellum_card::Term::one(ManaColor::Green),
             ],
         )],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -3996,6 +4028,7 @@ static TEST_SACRIFICE_OUTLET: CardDef = CardDef {
             ))]),
             vellum_card::ManaSet::of(ManaColor::Colorless, 2),
         )],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -4021,6 +4054,7 @@ static TEST_TAP_OUTLET: CardDef = CardDef {
             ]),
             vellum_card::ManaSet::any_color(1),
         )],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -4033,6 +4067,7 @@ static TEST_CREATURE_A: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -4045,6 +4080,7 @@ static TEST_CREATURE_B: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

@@ -25,6 +25,7 @@ static SOLDIER: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -39,6 +40,7 @@ static BEAR: CardDef = CardDef {
         power: Some(2),
         toughness: Some(3),
         excepts: &[CopyException::ONE_ONE],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[&SOLDIER],
@@ -54,6 +56,7 @@ static PRODIGY: CardDef = CardDef {
             types: Types::CREATURE,
             power: Some(0),
             toughness: Some(2),
+            has_mana_cost: true,
             ..Face::EMPTY
         },
         Face {
@@ -61,6 +64,7 @@ static PRODIGY: CardDef = CardDef {
             types: Types::PLANESWALKER,
             loyalty: Some(5),
 
+            has_mana_cost: true,
             ..Face::EMPTY.for_shape(vellum_card::definition::Shape::Transforming, FaceIx::BACK)
         },
     ],
@@ -79,6 +83,7 @@ static BLAST: CardDef = CardDef {
             hybrid: vellum_card::Hybrid::NONE,
         },
         types: Types::SORCERY,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -95,6 +100,7 @@ static SPLIT: CardDef = CardDef {
             types: Types::INSTANT,
             colors: Colors::RED,
             abilities: &[Ability::spell()],
+            has_mana_cost: true,
             ..Face::EMPTY
         },
         Face {
@@ -104,6 +110,7 @@ static SPLIT: CardDef = CardDef {
             colors: Colors::BLUE,
             abilities: &[Ability::spell(), Ability::spell()],
             keywords: Keywords::FLASH,
+            has_mana_cost: true,
             ..Face::EMPTY.for_shape(
                 vellum_card::definition::Shape::Split { fuse: false },
                 FaceIx::BACK,

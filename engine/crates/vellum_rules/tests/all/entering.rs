@@ -42,6 +42,7 @@ static MOON: CardDef = CardDef {
             condition: None,
             modifications: &[Modification::SetLandTypes(BasicLandTypes::MOUNTAIN)],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -61,6 +62,7 @@ static OPAL: CardDef = CardDef {
             condition: None,
             modifications: &[Modification::AddTypes(Types::CREATURE)],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -107,6 +109,7 @@ static MIRROR: CardDef = CardDef {
             &Filter::Types(Types::ENCHANTMENT),
             None,
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -119,6 +122,7 @@ static SHIFTING_AURA: CardDef = CardDef {
     faces: &[
         Face {
             types: Types::ARTIFACT,
+            has_mana_cost: true,
             ..Face::EMPTY
         },
         Face {
@@ -130,6 +134,7 @@ static SHIFTING_AURA: CardDef = CardDef {
                 Filter::Types(Types::LAND),
             ))],
 
+            has_mana_cost: true,
             ..Face::EMPTY.for_shape(vellum_card::definition::Shape::Transforming, FaceIx::BACK)
         },
     ],

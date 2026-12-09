@@ -14,6 +14,7 @@ static PREPARATION: CardDef = card_with_shape(
     Shape::Prepared,
     &[
         Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
             .types(Types::CREATURE)
             .power_toughness(2, 2)
             .excepts(&[CopyException::RED])
@@ -28,6 +29,7 @@ static PREPARATION: CardDef = card_with_shape(
 );
 
 static PREPARE: CardDef = Face::EMPTY
+    .cost(vellum_card::ManaCost::NONE)
     .named("Test Prepare")
     .types(Types::SORCERY)
     .abilities(&[Ability::spell()
@@ -36,6 +38,7 @@ static PREPARE: CardDef = Face::EMPTY
     .card();
 
 static UNPREPARE: CardDef = Face::EMPTY
+    .cost(vellum_card::ManaCost::NONE)
     .named("Test Unprepare")
     .types(Types::SORCERY)
     .abilities(&[Ability::spell()

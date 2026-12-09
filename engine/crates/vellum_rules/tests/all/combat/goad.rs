@@ -42,6 +42,7 @@ macro_rules! creature {
                 power: Some(1),
                 toughness: Some(1),
                 abilities: $abilities,
+                has_mana_cost: true,
                 ..Face::EMPTY
             }],
             tokens: &[],
@@ -66,6 +67,7 @@ static WALKER: CardDef = CardDef {
     faces: &[Face {
         types: Types::PLANESWALKER,
         loyalty: Some(3),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -77,6 +79,7 @@ static ARBITER: CardDef = CardDef {
     faces: &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::rule_change(&ONE_ATTACKER)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

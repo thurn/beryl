@@ -23,6 +23,7 @@ const CREATURE: Face = Face {
     types: Types::CREATURE,
     power: Some(1),
     toughness: Some(5),
+    has_mana_cost: true,
     ..Face::EMPTY
 };
 const DIVIDES: Face = Face {
@@ -47,6 +48,7 @@ const ANY_NUMBER_SPELL: Face = Face {
             .range(0, 4),
         )
         .effect(&deal_divided(4))],
+    has_mana_cost: true,
     ..Face::EMPTY
 };
 static ZERO_OR_MORE: CardDef = card("Test Any Number Divider", &ANY_NUMBER_SPELL);
@@ -56,6 +58,7 @@ static THIRD: CardDef = card("Test Third Recipient", &CREATURE);
 static FOURTH: CardDef = card("Test Fourth Recipient", &CREATURE);
 const INSTANT: Face = Face {
     types: Types::INSTANT,
+    has_mana_cost: true,
     ..Face::EMPTY
 };
 static SPELL: CardDef = card(
@@ -76,6 +79,7 @@ static SPELL: CardDef = card(
                 ),
                 Mode::new(&deal_divided(4), &[TargetSpec::creature().range(1, 4)]),
             ],
+            spree: false,
         })],
         ..INSTANT
     },

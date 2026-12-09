@@ -171,7 +171,10 @@ fn casting_during_a_search_preserves_the_library_and_ends_at_the_first_find() {
     );
     static CREATURE: CardDef = card(
         "Search Creature",
-        &[Face::EMPTY.types(Types::CREATURE).power_toughness(1, 1)],
+        &[Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
+            .types(Types::CREATURE)
+            .power_toughness(1, 1)],
     );
     use super::zone_prohibitions::LOCK;
     static CATALOG: CardTable = CardTable::new(&[&CASTER, &CREATURE, &LOCK]);
@@ -276,7 +279,10 @@ fn search_for_any_card_cannot_end_early_while_cards_remain() {
     );
     static BEAR: CardDef = card(
         "Search Bear",
-        &[Face::EMPTY.types(Types::CREATURE).power_toughness(2, 2)],
+        &[Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
+            .types(Types::CREATURE)
+            .power_toughness(2, 2)],
     );
     static CATALOG: CardTable = CardTable::new(&[&CASTER, &BEAR]);
     let deck = [(1, CASTER.name), (1, BEAR.name)];
@@ -524,7 +530,10 @@ fn a_second_instruction_from_the_same_ability_cannot_transform_its_source_again(
 fn returning_transformed_keeps_a_flip_card_and_an_instant_back_face_in_exile() {
     use crate::facade::card::{CardDef, CardShape, Face};
 
-    const FRONT: Face = Face::EMPTY.types(Types::CREATURE).power_toughness(1, 1);
+    const FRONT: Face = Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::CREATURE)
+        .power_toughness(1, 1);
     static FLIP: CardDef = vellum_card::card_with_shape(
         "Test Flip",
         CardShape::Flip,
@@ -540,7 +549,10 @@ fn returning_transformed_keeps_a_flip_card_and_an_instant_back_face_in_exile() {
         CardShape::Modal,
         &[
             FRONT,
-            Face::EMPTY.named("Test Instant").types(Types::INSTANT),
+            Face::EMPTY
+                .cost(vellum_card::ManaCost::NONE)
+                .named("Test Instant")
+                .types(Types::INSTANT),
         ],
     );
     static CARDS: CardTable = CardTable::new(&[&FLIP, &MODAL]);

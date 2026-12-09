@@ -41,6 +41,7 @@ static DISCOUNT: CardDef = CardDef {
     faces: &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::rule_change(&DISCOUNT_RULE)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -51,6 +52,7 @@ static TAX: CardDef = CardDef {
     faces: &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::rule_change(&TAX_RULE)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -64,6 +66,7 @@ static FLOOR: CardDef = CardDef {
     faces: &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::rule_change(&FLOOR_RULE)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -73,10 +76,12 @@ static CARDS: CardTable = CardTable::new(&[&LAND, &DISCOUNT, &TAX, &FLOOR]);
 /// An instant and a sorcery, as faces a rule change is asked about.
 static INSTANT: Face = Face {
     types: Types::INSTANT,
+    has_mana_cost: true,
     ..Face::EMPTY
 };
 static SORCERY: Face = Face {
     types: Types::SORCERY,
+    has_mana_cost: true,
     ..Face::EMPTY
 };
 
@@ -157,10 +162,13 @@ static NAMED_TAX_RULE: RuleChange = RuleChange::spell_costs(
 );
 static NAMED_TAX: CardDef = vellum_card::definition::card(
     "Test Named Tax",
-    &[Face::EMPTY.types(Types::ARTIFACT).abilities(&[
-        Ability::replacing(&Replacement::choose_as_enters(ChosenKind::CardName)),
-        Ability::rule_change(&NAMED_TAX_RULE),
-    ])],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::ARTIFACT)
+        .abilities(&[
+            Ability::replacing(&Replacement::choose_as_enters(ChosenKind::CardName)),
+            Ability::rule_change(&NAMED_TAX_RULE),
+        ])],
 );
 
 static NAMED_SPELL: CardDef = vellum_card::definition::card(

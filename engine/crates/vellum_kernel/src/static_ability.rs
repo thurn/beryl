@@ -260,6 +260,7 @@ fn read_as_the_layer_applies(amount: &Amount) -> Result<(), Unapplied> {
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore
         | Amount::TimesReplicated
+        | Amount::TimesKicked
         | Amount::ColorsSpent
         | Amount::ManaSpent(_) => Err(Unapplied::Amount),
     }
@@ -299,6 +300,7 @@ pub fn read_by_the_layers(filter: Filter) -> bool {
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
         | Filter::PowerAtMost(_)
+        | Filter::PowerAtLeast(_)
         | Filter::ToughnessAtMost(_)
         | Filter::Attacking
         | Filter::Unblocked

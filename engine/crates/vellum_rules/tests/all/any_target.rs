@@ -25,6 +25,7 @@ static BOLT: CardDef = CardDef {
         abilities: &[Ability::spell()
             .targeting(&[TargetSpec::any_target()])
             .effect(&deal_damage_to_any_target(3))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -46,6 +47,7 @@ static DRAIN: CardDef = CardDef {
                     amount: that_many(),
                 },
             ]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };

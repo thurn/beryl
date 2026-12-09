@@ -31,6 +31,7 @@ pub static CARD: CardDef = Printed::Pyroblast
                 &[TargetSpec::permanent(Filter::Any)],
             ),
         ],
+        spree: false,
     })])
     .card();
 

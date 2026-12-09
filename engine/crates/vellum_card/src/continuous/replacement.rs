@@ -335,6 +335,11 @@ pub enum Replaced {
     /// An instruction for these players to draw one or more cards, before its individual
     /// draws (see CR 121.2a).
     DrawOfAny(Players),
+    /// The card the ability is on being discarded, from its owner's hand: madness's first
+    /// ability ([CR 702.35a](https://yawgatog.com/resources/magic-rules/#R70235a)): "If a
+    /// player would discard this card, that player discards it, but exiles it instead of
+    /// putting it into their graveyard", as Fiery Temper and Anje's Ravager's cards say.
+    Discarded,
 }
 
 impl crate::Ability {
@@ -433,6 +438,11 @@ pub enum Rewrite {
     /// Prevents all of the damage ([`Replaced::DamageTo`]): "Prevent all damage that would be
     /// dealt to you." Damage that can't be prevented is still dealt (see CR 615.12).
     PreventAll,
+    /// Madness's discard ([`Replaced::Discarded`]): the card is discarded but put into exile
+    /// rather than its owner's graveyard, and madness's triggered ability triggers
+    /// ([CR 702.35a](https://yawgatog.com/resources/magic-rules/#R70235a)): "that player
+    /// discards it, but exiles it instead of putting it into their graveyard".
+    Madness,
 }
 
 /// The kind of value a permanent chooses as it enters ([`Rewrite::Choose`]): one entry of a

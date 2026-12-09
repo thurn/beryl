@@ -14,7 +14,7 @@
 //! `Effect::branches`, so a new vocabulary entry is described once for both.
 
 use crate::ability::{Ability, Behavior};
-use crate::continuous::{LayerSpec, Modification, Rewrite};
+use crate::continuous::{LayerSpec, Modification, Replaced, Rewrite};
 use crate::cost::{CastingKind, CastingOption, Chosen, Cost, CostAction, CostPart, Measure};
 use crate::definition::{CardDef, Face, FaceUse, Shape};
 use crate::effect::{Amount, Branches, Condition, CopyChange, Effect, Objects};
@@ -55,6 +55,7 @@ const fn reaches_every_zone(modifications: &[Modification]) -> bool {
                 | Modification::AddColorWords(_)
                 | Modification::AddChosenColor
                 | Modification::GrantEscape
+                | Modification::GrantRetrace
                 | Modification::AddEveryCreatureType
         ) {
             return false;
@@ -111,7 +112,7 @@ impl CardDef {
                 && face.types.0 & crate::Types::DUNGEON.0 == 0;
             if let Err(malformed) = both(
                 both(
-                    check_casting(face),
+                    casting::check_casting(face),
                     check_abilities(face, face.abilities, has_source),
                 ),
                 both(
@@ -130,23 +131,6 @@ impl CardDef {
         }
         Ok(())
     }
-}
-
-/// Whether a face's casting options are within the vocabulary's limits: at most two
-/// [`CastingOption::Kicker`] entries (`Kicker [cost1] and/or [cost2]`).
-const fn check_casting(face: &Face) -> Checked {
-    let mut kickers = 0u8;
-    let mut i = 0;
-    while i < face.casting.len() {
-        if matches!(face.casting[i], CastingOption::Kicker { .. }) {
-            kickers += 1;
-            if kickers > 2 {
-                return Err(Malformed::Paid);
-            }
-        }
-        i += 1;
-    }
-    Ok(())
 }
 
 /// Whether each copy exception of `face` that gives an ability names one the face lists in
@@ -306,6 +290,9 @@ impl Scope<'_> {
             Behavior::Custom(_) => Ok(()),
         };
         let copy = match self.ability.replacement() {
+            Some(replacement) if matches!(replacement.replaces, Replaced::Discarded) => {
+                Err(Malformed::NotYet("Replaced::Discarded"))
+            }
             Some(replacement) => match replacement.rewrite {
                 Rewrite::EnterAsCopy {
                     except: Some(ix), ..
@@ -336,6 +323,7 @@ impl Scope<'_> {
                 | Rewrite::EntersUnless { .. }
                 | Rewrite::EnterAsCopy { .. } => Ok(()),
                 Rewrite::EntersWithCounters(..) => Err(Malformed::EntersWith),
+                Rewrite::Madness => Err(Malformed::NotYet("Rewrite::Madness")),
             },
             None => Ok(()),
         };
@@ -423,6 +411,7 @@ impl Scope<'_> {
                 | Modification::SwitchPt
                 | Modification::AddProtection(_)
                 | Modification::GrantEscape
+                | Modification::GrantRetrace
                 | Modification::AddEveryCreatureType
                 | Modification::Lend(_)) => self.modification(modification),
             };
@@ -777,6 +766,7 @@ impl Scope<'_> {
             | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
             | Filter::InZone(_) => Ok(()),
+            Filter::PowerAtLeast(_) => Err(Malformed::NotYet("Filter::PowerAtLeast")),
         }
     }
 }

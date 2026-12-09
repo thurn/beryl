@@ -5,8 +5,9 @@
 
 use std::hash::{Hash, Hasher};
 
-use vellum_card::{CastingKind, CastingKinds, PlayerDesignation};
+use vellum_card::{CastingKind, CastingKinds, Castings, PermitStatus, PlayerDesignation};
 
+use crate::effects::Permission;
 use crate::event::{Event, EventKind};
 use crate::ids::Seat;
 use crate::layout::Small;
@@ -40,6 +41,7 @@ fn variant(memo: Memo) -> isize {
 fn layout_contract() {
     numbers();
     store_bits();
+    casting_values();
     assert_eq!(size_of::<PlayerMarks>(), 8);
     assert_eq!(size_of::<CastingKinds>(), 2);
     assert!(size_of::<Remembered<Small>>() <= 4);
@@ -167,4 +169,47 @@ fn store_bits() {
     assert_eq!(bytes(|m| m.set_day_night(DayNight::Night)), [0, 2]);
     assert_eq!(bytes(|m| m.set_speed(Seat::P0, 4)), [0, 4 << 2]);
     assert_eq!(bytes(|m| m.set_speed(Seat::P1, 4)), [0, 4 << 5]);
+}
+
+/// The bytes a value's `Hash` writes.
+fn hashed(value: &impl Hash) -> Vec<u8> {
+    struct Bytes(Vec<u8>);
+    impl Hasher for Bytes {
+        fn finish(&self) -> u64 {
+            0
+        }
+        fn write(&mut self, bytes: &[u8]) {
+            self.0.extend_from_slice(bytes);
+        }
+    }
+    let mut bytes = Bytes(Vec::new());
+    value.hash(&mut bytes);
+    bytes.0
+}
+
+/// The casting values M5's mechanisms share: granted retrace, the one cast with both the free
+/// and the granted-escape bits, and a permission's plotted or foretold status, which a
+/// permission without one doesn't hash.
+fn casting_values() {
+    let retrace = Castings::GRANTED_RETRACE;
+    assert!(retrace.retraces() && !retrace.is_free() && !retrace.escapes());
+    assert!(Castings::FREE.is_free() && !Castings::FREE.retraces());
+    assert!(Castings::ESCAPE.escapes() && !Castings::ESCAPE.retraces());
+    assert_eq!(
+        retrace.bits(),
+        Castings::FREE.bits() | Castings::ESCAPE.bits()
+    );
+
+    let plain = Permission::new(Seat::P1);
+    assert_eq!(plain.status, PermitStatus::None);
+    let before = (
+        plain.player,
+        plain.increase,
+        plain.on_adventure,
+        plain.replacement,
+    );
+    assert_eq!(hashed(&plain), hashed(&before));
+    for status in [PermitStatus::Plotted, PermitStatus::Foretold] {
+        assert_ne!(hashed(&Permission { status, ..plain }), hashed(&plain));
+    }
 }

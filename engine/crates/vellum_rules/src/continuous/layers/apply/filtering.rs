@@ -56,6 +56,7 @@ pub(super) fn passes<L: Layout>(
         | Filter::SameNameAs(_)
         | Filter::HasChosenName
         | Filter::PowerAtMost(_)
+        | Filter::PowerAtLeast(_)
         | Filter::ToughnessAtMost(_)
         | Filter::Attacking
         | Filter::Unblocked
@@ -120,7 +121,9 @@ pub(crate) fn filter_reads(filter: Filter) -> Characteristics {
         Filter::ColorWords(_) | Filter::Colorless | Filter::Colored => Characteristics::COLORS,
         Filter::Whose(_) => Characteristics::CONTROLLER,
         // The card table refuses it in a layer effect ([`passes`]), but these filters would read power or toughness.
-        Filter::PowerAtMost(_) | Filter::ToughnessAtMost(_) => Characteristics::PT,
+        Filter::PowerAtMost(_) | Filter::PowerAtLeast(_) | Filter::ToughnessAtMost(_) => {
+            Characteristics::PT
+        }
         Filter::Not(filter) => filter_reads(*filter),
         Filter::All(filters) | Filter::AnyOf(filters) => filters
             .iter()

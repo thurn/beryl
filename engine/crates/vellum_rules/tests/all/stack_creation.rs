@@ -30,6 +30,7 @@ static SOLDIER_TOKEN: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -57,6 +58,7 @@ static SELF_STATIC_TOKEN: CardDef = CardDef {
         power: Some(0),
         toughness: Some(0),
         abilities: &[Ability::static_ability(&SELF_STATIC_LAYER)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -79,6 +81,7 @@ static NON_SELF_STATIC_TOKEN: CardDef = CardDef {
         power: Some(1),
         toughness: Some(1),
         abilities: &[Ability::static_ability(&ANTHEM_LAYER)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -92,6 +95,7 @@ static REPLACEMENT_TOKEN: CardDef = CardDef {
         power: Some(1),
         toughness: Some(1),
         abilities: &[Ability::replacing(&Replacement::ENTERS_TAPPED)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -111,6 +115,7 @@ static RULE_TOKEN: CardDef = CardDef {
         power: Some(1),
         toughness: Some(1),
         abilities: &[Ability::rule_change(&NO_MAX_HAND_RULE)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -123,6 +128,7 @@ static AURA_TOKEN: CardDef = CardDef {
         types: Types::ENCHANTMENT,
         subtypes: SubtypeWords::new(Subtypes::of(&[Subtype::Aura])),
         abilities: &[Ability::spell().targeting(&[TargetSpec::creature()])],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -137,6 +143,7 @@ static TREASURE_TOKEN: CardDef = CardDef {
             Cost::of_parts(&[CostPart::TAP, CostPart::SACRIFICE]),
             ManaSet::one(ManaColor::Red),
         )],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -198,6 +205,7 @@ static SPAWNER_ARTIFACT: CardDef = CardDef {
             Ability::activated(Cost::NONE).effect(&MAKE_TWO_AURAS),
             Ability::activated(Cost::NONE).effect(&MAKE_HUNDRED_TREASURES),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[
@@ -226,6 +234,7 @@ static KILL_ONE_SPELL: CardDef = CardDef {
         abilities: &[Ability::spell()
             .targeting(&[TargetSpec::creature()])
             .effect(&DESTROY_ONE_TARGET)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -242,6 +251,7 @@ static KILL_TWO_SPELL: CardDef = CardDef {
                 ..TargetSpec::creature()
             }])
             .effect(&DESTROY_ONE_TARGET)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -262,6 +272,7 @@ static SAC_THREE_SPELL: CardDef = CardDef {
             },
         )],
         abilities: &[Ability::spell().effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -270,6 +281,7 @@ static SAC_THREE_SPELL: CardDef = CardDef {
 static OPTIONAL_SACRIFICE: CardDef = vellum_card::definition::card(
     "Test Optional Sacrifice",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&unless(
             &gain_life(you(), 1),
@@ -285,6 +297,7 @@ static AURA_SPELL: CardDef = CardDef {
         types: Types::ENCHANTMENT,
         subtypes: SubtypeWords::new(Subtypes::of(&[Subtype::Aura])),
         abilities: &[Ability::spell().targeting(&[TargetSpec::creature()])],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -296,6 +309,7 @@ static WRATH_SPELL: CardDef = CardDef {
     faces: &[Face {
         types: Types::SORCERY,
         abilities: &[Ability::spell().effect(&DESTROY_ALL_CREATURES)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -309,6 +323,7 @@ static TAP_ONE_SPELL: CardDef = CardDef {
         abilities: &[Ability::spell()
             .targeting(&[TargetSpec::creature()])
             .effect(&TAP_ONE_TARGET)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

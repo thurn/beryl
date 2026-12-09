@@ -367,6 +367,7 @@ fn apply(t: &GameTable, so_far: &mut SoFar, change: LayerChange) {
         | LayerChange::DefinedPt(..)
         | LayerChange::AddProtection(_)
         | LayerChange::GrantEscape
+        | LayerChange::GrantRetrace
         | LayerChange::Lend { .. } => {
             unreachable!("the card table admits only changes of types and colors here")
         }
@@ -387,6 +388,7 @@ pub fn reaches<L: Layout>(change: LayerChange<L>) -> bool {
             | LayerChange::SetColors(_)
             | LayerChange::AddColors(_)
             | LayerChange::GrantEscape
+            | LayerChange::GrantRetrace
             | LayerChange::AddEveryCreatureType
     )
 }

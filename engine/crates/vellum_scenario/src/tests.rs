@@ -40,6 +40,7 @@ static BEAR: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -52,6 +53,7 @@ static CYCLER: CardDef = CardDef {
         cost: ManaCost::generic(5),
         types: Types::SORCERY,
         abilities: &[Ability::cycling(ManaCost::generic(1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -567,6 +569,7 @@ fn the_snapshot_keeps_a_spell_on_the_stack_and_unspent_mana() {
                 ManaColor::White,
                 Amount::Fixed(3),
             ))],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -604,6 +607,7 @@ fn the_oracle_snapshot_counts_random_discards_without_naming_the_picks() {
     static DISCARD: CardDef = vellum_card::card(
         SPELL,
         &[Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
             .types(Types::SORCERY)
             .abilities(&[Ability::spell()
                 .target(&TargetSpec::player())
@@ -694,6 +698,7 @@ fn player_counter_assertions_and_snapshots_distinguish_seats_kinds_and_counts() 
     static COUNTERS: CardDef = vellum_card::card(
         SPELL,
         &[Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
             .types(Types::SORCERY)
             .abilities(&[Ability::spell().effect(&sequence(&[
                 add_player_counters(you(), Energy, 2),
@@ -778,6 +783,7 @@ fn any_number_of_hand_cards_to_the_bottom_is_exported_as_a_resolution_choice() {
     static CARD: CardDef = vellum_card::card(
         "Test Bottom",
         &[Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
             .types(Types::SORCERY)
             .abilities(&[Ability::spell().effect(&put_any_on_bottom(you()))])],
     );
@@ -800,6 +806,7 @@ fn transformed_returns_keep_their_exported_instruction_names() {
     static CARD: CardDef = vellum_card::card(
         "Test Returns",
         &[Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
             .types(Types::SORCERY)
             .abilities(&[Ability::spell().effect(&sequence(&[
                 return_transformed(those()),
@@ -823,10 +830,13 @@ fn triggers_in_one_oracle_paragraph_keep_their_ability_indices() {
 
     static CARD: CardDef = vellum_card::card(
         "Test Trigger",
-        &[Face::EMPTY.types(Types::CREATURE).abilities(&[
-            when_enters(&draw(you(), 1)),
-            whenever_attacks(&draw(you(), 1)).in_paragraph_before(),
-        ])],
+        &[Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
+            .types(Types::CREATURE)
+            .abilities(&[
+                when_enters(&draw(you(), 1)),
+                whenever_attacks(&draw(you(), 1)).in_paragraph_before(),
+            ])],
     );
     let json = serde_json::to_value(crate::facts::card_facts(&CARD)).unwrap();
     let abilities = &json["faces"][0]["abilities"];

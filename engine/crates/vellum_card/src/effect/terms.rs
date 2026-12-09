@@ -114,6 +114,27 @@ pub struct CastTerms {
     /// ([CR 118.9](https://yawgatog.com/resources/magic-rules/#R1189)), so the face's own
     /// alternative costs can't be chosen with it, and X is zero.
     pub free: bool,
+    /// Whether the card is plotted or foretold while the permission lasts, as plot and
+    /// foretell make it ([`PermitStatus`]).
+    pub status: PermitStatus,
+}
+
+/// What a permission to cast makes the exiled card it is about: nothing more, plotted or
+/// foretold. A card is plotted or foretold only while such a permission is on it.
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum PermitStatus {
+    #[default]
+    None,
+    /// A plotted card ([CR 702.170d](https://yawgatog.com/resources/magic-rules/#R702170d)):
+    /// "A plotted card's owner may cast it from exile without paying its mana cost during their
+    /// main phase while the stack is empty during any turn after the turn in which it became
+    /// plotted."
+    Plotted,
+    /// A foretold card ([CR 702.143a](https://yawgatog.com/resources/magic-rules/#R702143a)):
+    /// "They may cast that card after the current turn has ended by paying any foretell cost it
+    /// has rather than paying that spell's mana cost."
+    Foretold,
 }
 
 impl CastTerms {
@@ -124,6 +145,24 @@ impl CastTerms {
         played: false,
         later_turns: false,
         free: false,
+        status: PermitStatus::None,
+    };
+
+    /// A plotted card's permission: on a later turn, without paying its mana cost (see
+    /// CR 702.170d).
+    pub const PLOTTED: CastTerms = CastTerms {
+        later_turns: true,
+        free: true,
+        status: PermitStatus::Plotted,
+        ..CastTerms::PLAIN
+    };
+
+    /// A foretold card's permission: on a later turn, for its foretell cost (see
+    /// CR 702.143a).
+    pub const FORETOLD: CastTerms = CastTerms {
+        later_turns: true,
+        status: PermitStatus::Foretold,
+        ..CastTerms::PLAIN
     };
 
     /// These terms, with "on a later turn".
@@ -240,6 +279,11 @@ pub enum CopyChange {
     Has(GrantIx),
     /// "Except it has [keywords]", such as haste. These abilities are copiable (CR 707.9a).
     AddKeywords(crate::Keywords),
+    /// "Except it has no mana cost", as embalm's and eternalize's tokens are made
+    /// ([CR 702.128a](https://yawgatog.com/resources/magic-rules/#R702128a)): "Create a token
+    /// that's a copy of this card, except it's white, it has no mana cost, and it's a Zombie in
+    /// addition to its other types."
+    WithoutManaCost,
 }
 
 /// Which of the cards a player looks at they take into their hand ([`Effect::Dig`]).
@@ -322,6 +366,11 @@ pub enum Found {
     /// number of colorless nonland cards, exile them, then shuffle" and Surgical Extraction's
     /// search.
     Exile,
+    /// "Exile it face down", as Beseech the Mirror's search does
+    /// ([CR 406.3](https://yawgatog.com/resources/magic-rules/#R4063)): "if a player is
+    /// instructed to look at a card and then exile it face down, ... that player may continue
+    /// to look at that card until it leaves the exile zone".
+    ExileFaceDown,
 }
 
 /// "Put [objects] onto the battlefield", or "return" them there from a graveyard or exile:

@@ -16,6 +16,7 @@ const CREATURE: Face = Face {
     colors: Colors::GREEN,
     power: Some(2),
     toughness: Some(2),
+    has_mana_cost: true,
     ..Face::EMPTY
 };
 static DEVOID: CardDef = card("Test Devoid", &[CREATURE.keywords(Keywords::DEVOID)]);
@@ -26,7 +27,9 @@ static PLAIN: CardDef = card(
     )])])],
 );
 
-const ENCHANTMENT: Face = Face::EMPTY.types(Types::ENCHANTMENT);
+const ENCHANTMENT: Face = Face::EMPTY
+    .cost(vellum_card::ManaCost::NONE)
+    .types(Types::ENCHANTMENT);
 
 const CREATURES: Objects = Objects::All {
     zone: Zone::Battlefield,

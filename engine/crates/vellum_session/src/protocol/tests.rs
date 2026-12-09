@@ -71,6 +71,7 @@ fn counter_game() -> (vellum_engine::GameTable, vellum_engine::State) {
                     count: Amount::Fixed(1),
                 }),
             ],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -207,7 +208,9 @@ fn modal_spell_choices_and_stack_text_from_both_seats() {
                 repeat: true,
                 modes: MODES,
                 extra: None,
+                spree: false,
             })],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -386,7 +389,9 @@ fn optional_extra_mode_enables_done_button_and_submits_pass() {
                     max: 2,
                     optional: true,
                 }),
+                spree: false,
             })],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -540,6 +545,7 @@ fn game_at_surveil() -> (
         faces: &[Face {
             types: Types::SORCERY,
             abilities: &[Ability::spell().effect(&surveil(you(), 2))],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -833,11 +839,13 @@ fn transformed_flag_marks_only_visible_transformed_battlefield_permanents() {
         faces: &[
             Face {
                 types: Types::CREATURE,
+                has_mana_cost: true,
                 ..Face::EMPTY
             },
             Face {
                 name: "Back Face",
                 types: Types::CREATURE,
+                has_mana_cost: true,
                 ..Face::EMPTY
             },
         ],
@@ -849,6 +857,7 @@ fn transformed_flag_marks_only_visible_transformed_battlefield_permanents() {
         faces: &[
             Face {
                 types: Types::CREATURE,
+                has_mana_cost: true,
                 ..Face::EMPTY
             },
             Face {
@@ -931,6 +940,7 @@ fn large_damage_and_life_gain_events_are_preserved() {
         shape: Shape::Single,
         faces: &[Face {
             types: Types::CREATURE,
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],

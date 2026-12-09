@@ -63,6 +63,7 @@ static WARDEN: CardDef = CardDef {
         power: Some(2),
         toughness: Some(4),
         abilities: &[Ability::static_ability(&FROM_COLORED_SPELLS)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -78,6 +79,7 @@ static CHAPLAIN: CardDef = CardDef {
         power: Some(2),
         toughness: Some(4),
         abilities: &[Ability::static_ability(&FROM_CREATURES)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -91,6 +93,7 @@ static RED_BOLT: CardDef = CardDef {
         types: Types::INSTANT,
         colors: Colors::RED,
         abilities: &[Ability::spell().targeting(ANY_CREATURE).effect(&TO_TARGET)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -103,6 +106,7 @@ static GREY_BOLT: CardDef = CardDef {
     faces: &[Face {
         types: Types::INSTANT,
         abilities: &[Ability::spell().targeting(ANY_CREATURE).effect(&TO_TARGET)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -116,6 +120,7 @@ static RED_SWEEP: CardDef = CardDef {
         types: Types::SORCERY,
         colors: Colors::RED,
         abilities: &[Ability::spell().effect(&TO_EACH)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -137,6 +142,7 @@ static PINGER: CardDef = CardDef {
                 .effect(&TO_TARGET),
             Ability::activated(Cost::NONE).effect(&TO_EACH),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -151,6 +157,7 @@ static RED_AURA: CardDef = CardDef {
         colors: Colors::RED,
         subtypes: SubtypeWords::new(Subtypes::of(&[Subtype::Aura])),
         abilities: &[Ability::spell().targeting(ANY_CREATURE)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -315,6 +322,7 @@ static SHELTER: CardDef = CardDef {
             ))],
             Duration::EndOfTurn,
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -333,6 +341,7 @@ static BANNER: CardDef = CardDef {
                 SourceClass::Creatures,
             ))],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

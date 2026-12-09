@@ -54,6 +54,7 @@ static TWO: CardDef = vellum_card::definition::card(
     &[Face {
         types: Types::SORCERY,
         cost: vellum_card::mana("{2}"),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -63,6 +64,7 @@ static THREE: CardDef = vellum_card::definition::card(
     &[Face {
         types: Types::SORCERY,
         cost: vellum_card::mana("{3}"),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -72,6 +74,7 @@ static WHITE_TWO: CardDef = vellum_card::definition::card(
     &[Face {
         types: Types::SORCERY,
         cost: vellum_card::mana("{W}{W}"),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -88,6 +91,7 @@ static SHIELD: CardDef = vellum_card::definition::card(
             side: vellum_card::PreventSide::To,
             combat_only: false,
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );

@@ -29,6 +29,7 @@ static ONE_CARD: CardTable = CardTable::new(&[&CardDef {
         types: Types::CREATURE,
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

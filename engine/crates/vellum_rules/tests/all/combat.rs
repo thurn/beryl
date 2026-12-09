@@ -35,6 +35,7 @@ macro_rules! creature {
                 power: Some($power),
                 toughness: Some($toughness),
                 keywords: $keywords,
+                has_mana_cost: true,
                 ..Face::EMPTY
             }],
             tokens: &[],
@@ -72,6 +73,7 @@ static WALKER: CardDef = CardDef {
     faces: &[Face {
         types: Types::PLANESWALKER,
         loyalty: Some(3),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -91,6 +93,7 @@ static RAIDER: CardDef = CardDef {
             Ability::triggered(&Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER)
                 .effect(&gain_life(you(), 10)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -105,6 +108,7 @@ static RECRUIT: CardDef = CardDef {
         power: Some(1),
         toughness: Some(1),
         abilities: &[Ability::triggered(&Trigger::ATTACKS).effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -124,6 +128,7 @@ static CAPTAIN: CardDef = CardDef {
                 &create_attacking_tokens(you(), &RECRUIT, 1, that_player()),
             )),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[&RECRUIT],
@@ -139,6 +144,7 @@ static WAGON: CardDef = CardDef {
         power: Some(3),
         toughness: Some(3),
         abilities: &[Ability::crew(3)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -160,6 +166,7 @@ static GHOUL: CardDef = CardDef {
         power: Some(2),
         toughness: Some(1),
         abilities: &[Ability::rule_change(&CANT_BLOCK)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

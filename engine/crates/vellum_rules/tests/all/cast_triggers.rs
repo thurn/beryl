@@ -29,6 +29,7 @@ static CHALICE: CardDef = CardDef {
             Filter::ManaValueIs(&CHARGE),
         ))
         .effect(&counter(Objects::TriggeredOn))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -42,6 +43,7 @@ static ONE_DROP: CardDef = CardDef {
         cost: ManaCost::new(1, [0; 6]),
         types: Types::INSTANT,
         abilities: &[Ability::spell().effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -55,6 +57,7 @@ static X_SPELL: CardDef = CardDef {
         cost: ManaCost::X,
         types: Types::INSTANT,
         abilities: &[Ability::spell().effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -70,6 +73,7 @@ static COUNTERSPELL: CardDef = CardDef {
         abilities: &[Ability::spell()
             .target(&TargetSpec::spell())
             .effect(&counter(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -88,6 +92,7 @@ static EXILER: CardDef = CardDef {
             .on_the_stack()
             .target(&TargetSpec::permanent(Filter::Types(Types::LAND)))
             .effect(&exile(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -110,6 +115,7 @@ static UNCOUNTERABLE: CardDef = CardDef {
         power: Some(1),
         toughness: Some(1),
         abilities: &[Ability::rule_change(&CANT_BE_COUNTERED)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -294,6 +300,7 @@ fn mana_value_is_is_refused_outside_cast_trigger_subjects() {
             abilities: &[Ability::spell()
                 .target(&TargetSpec::permanent(Filter::ManaValueIs(&CHARGE)))
                 .effect(&exile(target()))],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -308,6 +315,7 @@ fn mana_value_is_is_refused_outside_cast_trigger_subjects() {
                 zone: Zone::Battlefield,
                 filter: Filter::ManaValueIs(&CHARGE),
             }))],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -321,6 +329,7 @@ fn mana_value_is_is_refused_outside_cast_trigger_subjects() {
             abilities: &[Ability::triggered(&Trigger::ENTERS)
                 .only_if(&Condition::Is(Objects::This, Filter::ManaValueIs(&CHARGE)))
                 .effect(&gain_life(you(), 1))],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],

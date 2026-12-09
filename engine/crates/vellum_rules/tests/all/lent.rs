@@ -56,6 +56,7 @@ static CAULDRON: CardDef = CardDef {
                 .target(&TargetSpec::one(TargetKind::GraveyardCard, Filter::Any))
                 .effect(&exile_linked(target())),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -74,6 +75,7 @@ static OOZE: CardDef = CardDef {
             condition: None,
             modifications: &[Modification::Lend(&GRAVEYARD_CREATURES)],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -97,6 +99,7 @@ static DONOR_A: CardDef = CardDef {
             when_enters(&draw(you(), 1)),
             Ability::activated(Cost::TAP).effect(&add_counters(this(), CounterKind::PlusOne, 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -111,6 +114,7 @@ static DONOR_B: CardDef = CardDef {
         power: Some(1),
         toughness: Some(1),
         abilities: &[Ability::activated(Cost::NONE).effect(&gain_life(you(), 2))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -125,6 +129,7 @@ static MANA_DONOR: CardDef = CardDef {
         power: Some(1),
         toughness: Some(1),
         abilities: &[Ability::tap_for_mana(ManaSet::one(ManaColor::Green))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -139,6 +144,7 @@ static FONT: CardDef = CardDef {
         abilities: &[
             Ability::activated(Cost::mana(ManaCost::generic(1))).effect(&gain_life(you(), 2))
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -152,6 +158,7 @@ static BORROWER: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -171,6 +178,7 @@ static PLAIN: CardDef = CardDef {
             condition: None,
             modifications: &[Modification::LoseAllAbilities],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

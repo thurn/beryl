@@ -6,6 +6,19 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A card with no mana cost could be cast for {0}.** `option_sets` in
+  `vellum_rules/src/casting/costs.rs` offered the plain cast of every face, so a
+  face with `has_mana_cost: false` (Ancestral Vision, Living End, a suspend
+  card) was offered from its owner's hand as if its cost were {0}. CR 118.6 says
+  a missing mana cost is an unpayable cost, which only an alternative cost
+  replaces (CR 118.6a). `option_sets` now refuses a set that pays no alternative
+  cost for such a face unless the cast is already free, and a cast without
+  paying the mana cost still works. The guard is the `no_mana_cost` engine
+  tests, which check both the refused cast from hand and the free cast through
+  an effect. Tests that build a spell face from `Face::EMPTY` must now say
+  `has_mana_cost: true` (or use `Face::cost`) to be castable, as printed faces
+  from the card store already do.
+
 - **The payability reference check panicked on a stack of mana tokens.** In a
   `Large` game where a player controlled two identical Eldrazi Scion tokens held
   as one stack, the debug check `check_payments`

@@ -17,6 +17,7 @@ use vellum_kernel::two_player::TwoPlayerSeat as _;
 static EQUIPMENT: CardDef = vellum_card::definition::card(
     "Test Equipment",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ARTIFACT)
         .subtypes(Subtypes::of(&[Subtype::Equipment]))
         .abilities(&[
@@ -32,6 +33,7 @@ static BLOCKER: CardDef = vellum_card::definition::card(
         power: Some(2),
         toughness: Some(4),
         abilities: &[Ability::triggered(&Trigger::BLOCKS).effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -48,13 +50,17 @@ static STRIKER: CardDef = vellum_card::definition::card(
             Ability::triggered(&Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER)
                 .effect(&gain_life(you(), 2)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
 
 static WALKER: CardDef = vellum_card::definition::card(
     "Test Walker",
-    &[Face::EMPTY.types(Types::PLANESWALKER).loyalty(4)],
+    &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::PLANESWALKER)
+        .loyalty(4)],
 );
 
 static CARDS: CardTable = CardTable::new(&[&LAND, &BEAR, &EQUIPMENT, &BLOCKER, &STRIKER, &WALKER]);

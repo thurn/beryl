@@ -24,24 +24,34 @@ const REVEAL_DECK: &crate::facade::Decklist = &[
 static REVEAL_CARDS: CardTable = CardTable::new(&[
     &vellum_card::card(
         "Test Creature",
-        &[vellum_card::Face::EMPTY.types(Types::CREATURE)],
+        &[vellum_card::Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
+            .types(Types::CREATURE)],
     ),
     &vellum_card::card(
         "Test Other Creature",
-        &[vellum_card::Face::EMPTY.types(Types::CREATURE)],
+        &[vellum_card::Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
+            .types(Types::CREATURE)],
     ),
     &vellum_card::card(
         "Test Artifact Creature",
-        &[vellum_card::Face::EMPTY.types(Types::ARTIFACT.union(Types::CREATURE))],
+        &[vellum_card::Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
+            .types(Types::ARTIFACT.union(Types::CREATURE))],
     ),
     &vellum_card::card(
         "Test Artifact",
-        &[vellum_card::Face::EMPTY.types(Types::ARTIFACT)],
+        &[vellum_card::Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
+            .types(Types::ARTIFACT)],
     ),
     &vellum_card::card("Test Land", &[vellum_card::Face::EMPTY.types(Types::LAND)]),
     &vellum_card::card(
         "Test Instant",
-        &[vellum_card::Face::EMPTY.types(Types::INSTANT)],
+        &[vellum_card::Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
+            .types(Types::INSTANT)],
     ),
     &vellum_card::card(
         "Test Unrevealed Land",

@@ -50,6 +50,7 @@ static FLICKERWISP: CardDef = CardDef {
             Ability::triggered(&Trigger::step(TurnStep::End, Players::EachPlayer).next())
                 .effect(&return_to_battlefield(carried_object())),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -140,10 +141,12 @@ static COPIER: CardDef = CardDef {
     tokens: &[],
     faces: &[
         Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
             .for_shape(Shape::Transforming, FaceIx::FRONT)
             .types(Types::CREATURE)
             .power_toughness(2, 2),
         Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
             .for_shape(Shape::Transforming, FaceIx::BACK)
             .types(Types::CREATURE)
             .power_toughness(2, 2)
@@ -166,6 +169,7 @@ static DOUBLER: CardDef = CardDef {
     shape: Shape::Single,
     tokens: &[],
     faces: &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::replacing(&Replacement::tokens_created(
             Players::You,

@@ -34,6 +34,7 @@ static DIAMOND: CardDef = vellum_card::card(
             Ability::replacing(&Replacement::enters_unless_you_may(&DISCARD_LAND)),
             Ability::triggered(&Trigger::ENTERS).effect(&GAIN_ONE),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -65,6 +66,7 @@ static REANIMATE: CardDef = vellum_card::card(
                 Filter::All(&[Filter::Types(Types::ARTIFACT), Filter::Whose(&Players::You)]),
             )])
             .effect(&return_to_battlefield(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -88,6 +90,7 @@ static DUPLICATE: CardDef = vellum_card::card(
                 Filter::Types(Types::ARTIFACT),
             )])
             .effect(&COPY_TARGET)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );

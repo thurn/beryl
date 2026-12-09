@@ -22,6 +22,7 @@ static SPINNER: CardDef = card(
         types: Types::ARTIFACT,
         abilities: &[Ability::activated(Cost::mana(ManaCost::new(0, [0; 6])))
             .effect(&Effect::Untap(Objects::This))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );

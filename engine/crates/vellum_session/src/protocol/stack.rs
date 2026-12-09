@@ -53,7 +53,21 @@ fn paid_costs<L: Layout>(t: &GameTable, e: &StackEntry<L>, flashback: bool) -> V
             | CastingOption::Morph(_)
             | CastingOption::Fuse
             | CastingOption::Prototype { .. }
-            | CastingOption::Miracle(_) => None,
+            | CastingOption::Miracle(_)
+            // No tag until each mechanism is built.
+            | CastingOption::Madness(_)
+            | CastingOption::Foretell(_)
+            | CastingOption::Blitz { .. }
+            | CastingOption::Emerge { .. }
+            | CastingOption::Bestow(_)
+            | CastingOption::Disturb(_)
+            | CastingOption::Retrace
+            | CastingOption::Bargain
+            | CastingOption::Casualty(_)
+            | CastingOption::Buyback(_)
+            | CastingOption::Entwine { .. }
+            | CastingOption::Multikicker(_)
+            | CastingOption::Aftermath => None,
         })
         .collect();
     if e.costs().pays_escape(face) {

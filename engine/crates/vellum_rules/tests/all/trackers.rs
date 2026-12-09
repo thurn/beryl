@@ -103,6 +103,7 @@ static TALLY: CardDef = CardDef {
             if_then(Condition::DrewInDrawStep(you()), &gain_life(you(), 10)),
             if_then(Condition::AttackedThisTurn(you()), &gain_life(you(), 1)),
         ]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };

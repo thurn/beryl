@@ -26,6 +26,7 @@ static OUTLET: CardDef = card(
             )))
             .effect(&gain_life(you(), 2)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -44,6 +45,7 @@ const LEGENDARY_FACE: Face = Face {
     types: Types::CREATURE,
     power: Some(2),
     toughness: Some(2),
+    has_mana_cost: true,
     ..Face::EMPTY
 };
 static LEGEND: CardDef = card("Test Legendary Creature", &[LEGENDARY_FACE]);
@@ -62,6 +64,7 @@ static DISCOUNTED: CardDef = card(
                 .in_hand()
                 .effect(&gain_life(you(), 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );

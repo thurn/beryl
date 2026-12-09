@@ -26,6 +26,7 @@ static BLOODLETTER: CardDef = CardDef {
     faces: &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::activated(Cost::part(&CostPart::Life(3))).effect(&draw(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };

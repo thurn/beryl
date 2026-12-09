@@ -1,7 +1,7 @@
 //! What a spell or ability costs (CR 601.2f, CR 601.2h): its casting options, X and the total
 //! cost.
 //!
-//! Implements: CR 107.3b, CR 118.9a, CR 702.102c, CR 702.185a
+//! Implements: CR 107.3b, CR 118.6, CR 118.6a, CR 118.9a, CR 702.102c, CR 702.185a
 
 use crate::bitboard::Bitboard;
 use crate::card::{
@@ -26,6 +26,9 @@ use super::legal::spent_by_cost;
 use super::mana_payment::PermanentCost;
 use super::steps::top;
 use super::targets::source_of;
+
+mod miracle;
+pub(super) use miracle::miracle_sets;
 
 /// Where a card is cast from, and what that changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -90,6 +93,17 @@ impl From {
 /// paying [cost] rather than its mana cost".
 ///
 /// [CR 702.185a]: https://yawgatog.com/resources/magic-rules/#R702185a
+///
+/// A face with no mana cost is cast only for an alternative cost ([CR 118.6]): "Some objects
+/// have no mana cost. This represents an unpayable cost. ... attempting to pay an unpayable
+/// cost is an illegal action." An alternative cost may still be paid for it ([CR 118.6a]):
+/// "If an alternative cost is applied to an unpayable cost, including an effect that allows a
+/// player to cast a spell without paying its mana cost, the alternative cost may be paid." So
+/// such a face is never cast for {0}: a set that pays none of the face's alternative costs,
+/// with no other alternative paid (`alternative`), is refused.
+///
+/// [CR 118.6]: https://yawgatog.com/resources/magic-rules/#R1186
+/// [CR 118.6a]: https://yawgatog.com/resources/magic-rules/#R1186a
 pub(super) fn option_sets<'a, const GRAVEYARD: bool>(
     face: &'a Face,
     alternative: bool,
@@ -98,7 +112,7 @@ pub(super) fn option_sets<'a, const GRAVEYARD: bool>(
 ) -> impl Iterator<Item = Castings> + 'a {
     Castings::subsets(face).filter(move |&costs| {
         if costs.is_empty() {
-            return !GRAVEYARD && !face.is_prototyped();
+            return !GRAVEYARD && !face.is_prototyped() && (face.has_mana_cost || alternative);
         }
         let mut alternatives = 0;
         let mut prototyped = false;
@@ -139,45 +153,30 @@ pub(super) fn option_sets<'a, const GRAVEYARD: bool>(
                 | CastingOption::Warp(_)
                 | CastingOption::Alternative { .. }
                 | CastingOption::Mutate { .. } => {}
+                // Not offered until each mechanism is built: madness (only through its
+                // trigger), foretell (only from a foretold card), blitz, emerge, bestow,
+                // disturb, retrace, bargain, casualty, buyback, entwine, multikicker and
+                // aftermath. Each mechanism's change removes its option from this arm.
+                CastingOption::Madness(_)
+                | CastingOption::Foretell(_)
+                | CastingOption::Blitz { .. }
+                | CastingOption::Emerge { .. }
+                | CastingOption::Bestow(_)
+                | CastingOption::Disturb(_)
+                | CastingOption::Retrace
+                | CastingOption::Bargain
+                | CastingOption::Casualty(_)
+                | CastingOption::Buyback(_)
+                | CastingOption::Entwine { .. }
+                | CastingOption::Multikicker(_)
+                | CastingOption::Aftermath => return false,
             }
             alternatives += usize::from(option.is_alternative());
         }
         alternatives <= usize::from(!alternative)
             && prototyped == face.is_prototyped()
             && from_graveyard == GRAVEYARD
-    })
-}
-
-/// The sets of a face's casting options that miracle's triggered ability lets its card be
-/// cast with (see [CR 702.94a]): "you may cast it by paying [cost] rather than its mana
-/// cost." The miracle cost is an alternative cost, so no other alternative cost joins it (see
-/// CR 118.9a), and the additional costs may.
-///
-/// [CR 702.94a]: https://yawgatog.com/resources/magic-rules/#R70294a
-pub(super) fn miracle_sets(face: &Face) -> impl Iterator<Item = Castings> + '_ {
-    Castings::subsets(face).filter(move |&costs| {
-        let mut miracle = false;
-        for option in costs.paid(face) {
-            match option {
-                CastingOption::Miracle(_) if !miracle => miracle = true,
-                CastingOption::Kicker { .. } | CastingOption::Offspring(_) => {}
-                CastingOption::Miracle(_)
-                | CastingOption::Impending { .. }
-                | CastingOption::Overload { .. }
-                | CastingOption::Evoke { .. }
-                | CastingOption::Dash(_)
-                | CastingOption::Warp(_)
-                | CastingOption::Alternative { .. }
-                | CastingOption::Escape { .. }
-                | CastingOption::Flashback { .. }
-                | CastingOption::Mutate { .. }
-                | CastingOption::Morph(_)
-                | CastingOption::Fuse
-                | CastingOption::Prototype { .. }
-                | CastingOption::Replicate(_) => return false,
-            }
-        }
-        miracle && !face.is_prototyped()
+            && (face.has_mana_cost || alternative || alternatives > 0)
     })
 }
 
@@ -226,7 +225,20 @@ pub(super) fn x_range_start(face: &Face, costs: Castings, free: bool) -> Option<
                 | CastingOption::Morph(_)
                 | CastingOption::Fuse
                 | CastingOption::Prototype { .. }
-                | CastingOption::Miracle(_) => 0,
+                | CastingOption::Miracle(_)
+                | CastingOption::Madness(_)
+                | CastingOption::Foretell(_)
+                | CastingOption::Blitz { .. }
+                | CastingOption::Emerge { .. }
+                | CastingOption::Bestow(_)
+                | CastingOption::Disturb(_)
+                | CastingOption::Retrace
+                | CastingOption::Bargain
+                | CastingOption::Casualty(_)
+                | CastingOption::Buyback(_)
+                | CastingOption::Entwine { .. }
+                | CastingOption::Multikicker(_)
+                | CastingOption::Aftermath => 0,
             };
             min = Some(min.map_or(least, |m: u8| m.max(least)));
         }

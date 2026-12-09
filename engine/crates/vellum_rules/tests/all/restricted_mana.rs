@@ -88,6 +88,7 @@ static SPAWNER: CardDef = vellum_card::card(
                 .effect(&gain_life(you(), 1))
                 .in_graveyard(),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -101,6 +102,7 @@ static SCION: CardDef = vellum_card::card(
         cost: vellum_card::mana("{1}"),
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -113,6 +115,7 @@ static CONSTRUCT: CardDef = vellum_card::card(
         cost: vellum_card::mana("{2}"),
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -121,6 +124,7 @@ static CONSTRUCT: CardDef = vellum_card::card(
 static PAINT: CardDef = vellum_card::card(
     "Test Blue Artifacts",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::static_ability(&LayerSpec {
             affected: Objects::All {

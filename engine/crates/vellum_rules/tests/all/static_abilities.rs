@@ -46,6 +46,7 @@ const fn creature(abilities: &'static [Ability]) -> Face {
         power: Some(0),
         toughness: Some(3),
         abilities,
+        has_mana_cost: true,
         ..Face::EMPTY
     }
 }
@@ -111,6 +112,7 @@ static REFORGE: CardDef = CardDef {
                 Duration::EndOfTurn,
             ),
         ]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -170,6 +172,7 @@ const fn face(abilities: &'static [Ability]) -> Face {
     Face {
         types: Types::ARTIFACT,
         abilities,
+        has_mana_cost: true,
         ..Face::EMPTY
     }
 }
@@ -310,6 +313,7 @@ fn a_table_refuses_a_draw_replacement_the_engine_cannot_do() {
 const fn spell(types: Types) -> Face {
     Face {
         types,
+        has_mana_cost: true,
         ..Face::EMPTY
     }
 }
@@ -613,6 +617,7 @@ const fn granter(abilities: &'static [Ability], grants: &'static [Ability]) -> F
         types: Types::ENCHANTMENT,
         abilities,
         grants,
+        has_mana_cost: true,
         ..Face::EMPTY
     }
 }

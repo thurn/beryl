@@ -27,6 +27,7 @@ static LAND_COUNT: Amount = Amount::Count(&Objects::All {
 static LIMIT: CardDef = card(
     "Test Land Cast Limit",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ARTIFACT)
         .abilities(&[Ability::rule_change(&RuleChange {
             players: Players::EachOpponent,
@@ -43,6 +44,7 @@ static CREATURE: CardDef = card(
     &[Face {
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
             .types(Types::CREATURE)
             .cost(ManaCost::generic(2))
@@ -75,6 +77,7 @@ static ADVENTURE: CardDef = card_with_shape(
         Face {
             power: Some(2),
             toughness: Some(2),
+            has_mana_cost: true,
             ..Face::EMPTY.types(Types::CREATURE).cost(mana("{1}{U}{U}"))
         },
         Face::EMPTY
@@ -313,6 +316,7 @@ static FIXED_LIMIT: CardDef = CardDef {
             what: Governed::CastSpells(Filter::ManaValueGreaterThan(&Amount::Fixed(3))),
             when: When::Never,
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     ..ISLAND

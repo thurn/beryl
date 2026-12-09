@@ -30,6 +30,7 @@ static SILENCE: CardDef = vellum_card::definition::card(
             },
             when: When::Never,
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -50,6 +51,7 @@ static DAMPER: CardDef = vellum_card::definition::card(
             },
             when: When::Never,
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -71,6 +73,7 @@ static KARN: CardDef = vellum_card::definition::card(
             },
             when: When::Never,
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -81,6 +84,7 @@ static MOX: CardDef = vellum_card::definition::card(
     &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::tap_for_mana(ManaSet::one(ManaColor::White))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -94,6 +98,7 @@ static PETAL: CardDef = vellum_card::definition::card(
             tap_and_sacrifice(),
             ManaSet::one(ManaColor::White),
         )],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -104,6 +109,7 @@ static VAULT: CardDef = vellum_card::definition::card(
     &[Face {
         types: Types::ARTIFACT.union(Types::LAND),
         abilities: &[Ability::tap_for_mana(ManaSet::one(ManaColor::White))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -114,6 +120,7 @@ static LAMP: CardDef = vellum_card::definition::card(
     &[Face {
         types: Types::ARTIFACT,
         abilities: &[Ability::activated(Cost::TAP).effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -124,6 +131,7 @@ static TWO: CardDef = vellum_card::definition::card(
     &[Face {
         types: Types::SORCERY,
         cost: vellum_card::mana("{2}"),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );

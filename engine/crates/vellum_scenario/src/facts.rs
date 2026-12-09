@@ -174,7 +174,8 @@ pub struct ManaFacts {
 #[derive(Debug, Serialize)]
 pub struct CastingFacts {
     pub bit: usize,
-    /// The keyword: Kicker, Offspring, Impending, Overload or Evoke.
+    /// The keyword, the option's `OptionKind`: Kicker, Offspring, Impending, Overload, Evoke and
+    /// so on.
     pub keyword: String,
     /// Paid rather than the mana cost; else on top of it.
     pub alternative: bool,
@@ -712,12 +713,7 @@ fn part_facts(part: &CostPart) -> PartFacts {
 fn casting_facts(bit: usize, option: CastingOption) -> CastingFacts {
     CastingFacts {
         bit,
-        keyword: match option {
-            CastingOption::Fuse => "Fuse".to_owned(),
-            CastingOption::Morph(_) => "Morph".to_owned(),
-            CastingOption::Prototype { .. } => "Prototype".to_owned(),
-            _ => variant(&option.kind().expect("a casting cost kind")),
-        },
+        keyword: variant(&option.option_kind()),
         alternative: option.is_alternative(),
         conditional: matches!(
             option,

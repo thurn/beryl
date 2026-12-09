@@ -26,6 +26,7 @@ static EXTRACTION: CardDef = CardDef {
     shape: CardShape::Single,
     tokens: &[],
     faces: &[Face::EMPTY
+        .cost(vellum_engine::card::ManaCost::NONE)
         .types(Types::INSTANT)
         .abilities(&[Ability::spell()
             .target(&TargetSpec::graveyard_card(Filter::Any))

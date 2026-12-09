@@ -132,6 +132,8 @@ impl<L: Layout> Relayout for Pending<L> {
                     },
                     CastStep::Target { left } => CastStep::Target { left },
                     CastStep::Plan => CastStep::Plan,
+                    CastStep::Splice => CastStep::Splice,
+                    CastStep::Emerge => CastStep::Emerge,
                     CastStep::Manual { remaining } => CastStep::Manual {
                         remaining: remaining
                             .map_generic(number)

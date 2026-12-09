@@ -216,6 +216,7 @@ pub(crate) fn instruction<L: Layout>(
             | Modification::SwitchPt
             | Modification::AddProtection(_)
             | Modification::GrantEscape
+            | Modification::GrantRetrace
             | Modification::AddEveryCreatureType
             | Modification::Lend(_)) => {
                 // The definition check refuses "the chosen color" in a resolving effect.
@@ -372,6 +373,8 @@ pub(crate) fn lasting(duration: vellum_card::Duration, you: Seat) -> Duration {
         vellum_card::Duration::EndOfTurn => Duration::EndOfTurn,
         vellum_card::Duration::UntilYourNextTurn => Duration::UntilYourNextTurn(you),
         vellum_card::Duration::Indefinite => Duration::Indefinite,
+        // The definition check refuses it until suspend's haste is built.
+        vellum_card::Duration::WhileControlled => crate::interpret::no_primitive(&duration),
     }
 }
 

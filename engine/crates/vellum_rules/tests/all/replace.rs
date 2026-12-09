@@ -47,6 +47,7 @@ pub(super) static REST: CardDef = CardDef {
             Zone::Graveyard,
             Zone::Exile,
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -66,6 +67,7 @@ pub(super) static VOID: CardDef = CardDef {
             Zone::Exile,
             CounterKind::Void,
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -78,6 +80,7 @@ static BEAR: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -92,6 +95,7 @@ static WATCH: CardDef = CardDef {
         abilities: &[
             Ability::replacing(&Replacement::draws(Players::EachOpponent)).effect(&win_game(you())),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -107,6 +111,7 @@ static TANGLE: CardDef = CardDef {
             replaces: Replaced::PutInto(&Filter::Any, Zone::Graveyard),
             rewrite: Rewrite::EntersTapped,
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -123,6 +128,7 @@ static ECHO: CardDef = CardDef {
             Zone::Graveyard,
             Zone::Graveyard,
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -140,6 +146,7 @@ static PRIEST: CardDef = CardDef {
             &Filter::All(&[Filter::Not(&Filter::Token), Filter::Types(Types::CREATURE)]),
             Zone::Exile,
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -153,6 +160,7 @@ static TOKEN: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -169,6 +177,7 @@ static DOUBLE_TOKENS: CardDef = CardDef {
             Players::You,
             Rewrite::Multiply(2),
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -185,6 +194,7 @@ static PLUS_ONE_TOKEN: CardDef = CardDef {
             Players::You,
             Rewrite::Plus(1),
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -197,6 +207,7 @@ static MAKE_TOKEN: CardDef = CardDef {
     faces: &[Face {
         types: Types::SORCERY,
         abilities: &[Ability::spell().effect(&create_tokens(you(), &TOKEN, 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[&TOKEN],
@@ -309,6 +320,7 @@ static EXTRA_DRAW: CardDef = CardDef {
                 ),
             ),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -325,6 +337,7 @@ static TAKE_DRAW: CardDef = CardDef {
             ))
             .effect(&draw(you(), 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -336,6 +349,7 @@ static DOUBLE_DRAW: CardDef = CardDef {
     faces: &[Face {
         types: Types::ENCHANTMENT,
         abilities: &[Ability::replacing(&Replacement::draws(Players::You)).effect(&draw(you(), 2))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

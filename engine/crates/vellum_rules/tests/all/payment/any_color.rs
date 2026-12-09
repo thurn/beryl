@@ -94,6 +94,7 @@ fn any_color_activation_requires_funding_that_preserves_permission_or_produces_w
         faces: &[Face {
             types: Types::ENCHANTMENT,
             abilities: TEST_SACRIFICE_OUTLET.faces[0].abilities,
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -165,6 +166,7 @@ fn any_color_activation_spends_before_removing_the_qualifying_counter() {
                 .effect(&DRAW_ONE_EFFECT),
                 Ability::rule_change(&RULE),
             ],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -206,6 +208,7 @@ fn any_color_plan_checks_a_mana_source_that_sacrifices_itself() {
                     vellum_card::ManaSet::one(ManaColor::Blue),
                 ),
             ],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],

@@ -185,6 +185,8 @@ pub(crate) fn instruction<L: Layout>(
             Found::Exile => {
                 zones::move_all_by(game, player, cards, Zone::Exile, Reason::Effect)?;
             }
+            // The definition check refuses it until face-down exile is built.
+            Found::ExileFaceDown => crate::interpret::no_primitive(&found),
             Found::OnTopAfterShuffle | Found::RevealOnTopAfterShuffle => {
                 let show = (found == Found::RevealOnTopAfterShuffle).then_some(player);
                 all |= shuffle_then_put_on_top(game, resolution, player, cards, show)?;
@@ -282,7 +284,7 @@ pub(crate) fn zones_instruction<L: Layout>(
     // The prompt says where the cards found go where that is exile, which a UI words as its
     // own browser (Arena's "Exile").
     let place = match found {
-        Found::Exile => prompt::Place::Exile,
+        Found::Exile | Found::ExileFaceDown => prompt::Place::Exile,
         Found::ToHand
         | Found::RevealToHand
         | Found::OntoBattlefield
@@ -299,6 +301,8 @@ pub(crate) fn zones_instruction<L: Layout>(
     })?;
     match found {
         Found::Exile => zones::move_all_by(game, searcher, cards, Zone::Exile, Reason::Effect)?,
+        // The definition check refuses it until face-down exile is built.
+        Found::ExileFaceDown => crate::interpret::no_primitive(&found),
         Found::IntoGraveyard => {
             zones::move_all_by(game, searcher, cards, Zone::Graveyard, Reason::Effect)?;
         }

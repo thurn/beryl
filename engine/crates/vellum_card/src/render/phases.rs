@@ -47,6 +47,9 @@ impl Ctx {
             | (Some(Duration::Indefinite) | None, _) => return clauses,
             (Some(Duration::EndOfTurn), _) => "until end of turn",
             (Some(Duration::UntilYourNextTurn), _) => "until your next turn",
+            (Some(Duration::WhileControlled), _) => {
+                "until you lose control of the spell or the permanent it becomes"
+            }
         };
         match clauses.first_mut() {
             Some(first) => *first = format!("{lead}, {}", super::words::uncapitalized(first)),

@@ -198,6 +198,7 @@ pub(crate) static ELF: CardDef = CardDef {
         power: Some(1),
         toughness: Some(1),
         abilities: &[Ability::tap_for_mana(ManaSet::one(ManaColor::White))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -211,6 +212,7 @@ pub(crate) static SAGE: CardDef = CardDef {
         cost: mana(0, 0, 2),
         types: Types::SORCERY,
         abilities: &[Ability::spell().effect(&draw(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -225,6 +227,7 @@ pub(crate) static CRYPT: CardDef = CardDef {
             colors: 1 << ManaColor::Colorless as u8,
             amount: 2,
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -244,6 +247,7 @@ pub(crate) static TREASURE: CardDef = CardDef {
                 amount: 1,
             },
         )],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -287,6 +291,7 @@ pub(crate) static BEAR: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -301,6 +306,7 @@ pub(crate) static REMOVAL: CardDef = CardDef {
         abilities: &[Ability::spell()
             .targeting(&[TargetSpec::one(TargetKind::Permanent, CREATURE)])
             .custom(custom_body::<DestroyTarget>())],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -315,6 +321,7 @@ pub(crate) static TITHE: CardDef = CardDef {
         abilities: &[Ability::spell()
             .targeting(&[TargetSpec::one(TargetKind::Spell, Filter::Any)])
             .effect(&COUNTER_UNLESS_PAID)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -329,6 +336,7 @@ pub(crate) static LIES: CardDef = CardDef {
         abilities: &[Ability::spell()
             .targeting(&[TargetSpec::one(TargetKind::Spell, Filter::Any)])
             .effect(&counter_and_exile(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -341,6 +349,7 @@ pub(crate) static PONDER: CardDef = CardDef {
         cost: mana(0, 0, 1),
         types: Types::SORCERY,
         abilities: &[Ability::spell().custom(custom_body::<Ponder>())],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -353,6 +362,7 @@ pub(crate) static RUMMAGE: CardDef = CardDef {
         cost: mana(0, 0, 0),
         types: Types::SORCERY,
         abilities: &[Ability::spell().effect(&DRAW_THEN_DISCARD_TWO)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -367,6 +377,7 @@ pub(crate) static FLASHER: CardDef = CardDef {
         keywords: Keywords::FLASH,
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -384,6 +395,7 @@ pub(crate) static DIVER: CardDef = CardDef {
             cost: ManaCost::X,
             min_x: 1,
         }],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -399,6 +411,7 @@ pub(crate) static TRAINER: CardDef = CardDef {
         toughness: Some(2),
         casting: &[CastingOption::Offspring(ManaCost::generic(1))],
         excepts: &[CopyException::ONE_ONE],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -416,6 +429,7 @@ pub(crate) static OVERLORD: CardDef = CardDef {
             cost: mana(1, 1, 0),
             counters: 4,
         }],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -434,6 +448,7 @@ pub(crate) static STUPOR: CardDef = CardDef {
                     Filter::All(&[Filter::Not(&LANDS), Filter::Whose(&Players::EachOpponent)]),
                 )])
                 .effect(&return_to_hand(target()))],
+            has_mana_cost: true,
             ..Face::EMPTY
         },
         Face {
@@ -485,6 +500,7 @@ pub(crate) static RAVELER: CardDef = CardDef {
                 .targeting(&[TargetSpec::up_to_one(TargetKind::Permanent, CREATURE)])
                 .effect(&return_to_hand(target())),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -509,6 +525,7 @@ pub(crate) static EMPEROR: CardDef = CardDef {
                 )])
                 .effect(&destroy_it(target())),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -529,6 +546,7 @@ pub(crate) static FLASHBACK: CardDef = CardDef {
                 ]),
             )])
             .effect(&CAST_THIS_TURN)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -549,6 +567,7 @@ pub(crate) static SNAPBACK: CardDef = CardDef {
                 ]),
             )])
             .effect(&gain_flashback(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -563,6 +582,7 @@ pub(crate) static BOUNCE: CardDef = CardDef {
         abilities: &[Ability::spell()
             .targeting(&[TargetSpec::one(TargetKind::Spell, Filter::Any)])
             .effect(&return_to_hand(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -580,6 +600,7 @@ pub(crate) static BINDER: CardDef = CardDef {
                 Filter::Whose(&Players::EachOpponent),
             )])
             .custom(custom_body::<Binder>())],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -592,6 +613,7 @@ pub(crate) static LOOTER: CardDef = CardDef {
         cost: mana(0, 0, 1),
         types: Types::INSTANT,
         abilities: &[Ability::spell().custom(custom_body::<LootAndCast>())],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -611,6 +633,7 @@ pub(crate) static STINGER: CardDef = CardDef {
                 TargetKind::Permanent,
                 Filter::All(&[CREATURE, Filter::Whose(&Players::EachOpponent)]),
             )])],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };

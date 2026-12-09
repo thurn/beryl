@@ -33,6 +33,7 @@ const fn enchantment(abilities: &'static [Ability]) -> Face {
     Face {
         types: Types::ENCHANTMENT,
         abilities,
+        has_mana_cost: true,
         ..Face::EMPTY
     }
 }
@@ -103,6 +104,7 @@ static KNIGHT: CardDef = CardDef {
                 modifications: &[Modification::ModifyPt(1, 1)],
             }),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -132,6 +134,7 @@ static ODDITY: CardDef = CardDef {
             }),
             Ability::tap_for_mana(ManaSet::one(ManaColor::White)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -146,6 +149,7 @@ static HYDRA: CardDef = CardDef {
         power: Some(1),
         toughness: Some(1),
         abilities: &[Ability::tap_for_mana(ManaSet::one(ManaColor::White)); 17],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

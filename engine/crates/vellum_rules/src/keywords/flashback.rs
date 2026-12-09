@@ -36,6 +36,7 @@ pub fn grant<L: Layout>(
         unavailable_on_turn: None,
         free: false,
         plays_land: false,
+        status: vellum_card::PermitStatus::None,
         replacement: Some(MoveReplacement::Flashback),
     };
     start::permit(game, resolution, object, terms, Duration::EndOfTurn)

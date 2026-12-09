@@ -3,6 +3,7 @@ use vellum_card::prelude::*;
 pub const PAYER_NAME: &str = "Test Counter Payer";
 
 pub static PAYER: CardDef = Face::EMPTY
+    .cost(vellum_card::ManaCost::NONE)
     .named(PAYER_NAME)
     .types(Types::CREATURE)
     .power_toughness(2, 2)

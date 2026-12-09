@@ -495,6 +495,7 @@ impl Ctx {
                 "the number of other spells cast before it this turn".to_owned()
             }
             Amount::TimesReplicated => "the number of times its replicate cost was paid".to_owned(),
+            Amount::TimesKicked => "the number of times it was kicked".to_owned(),
             Amount::ColorsSpent => "the number of colors of mana spent to cast this spell".into(),
             Amount::ManaSpent(objects) => {
                 format!("the amount of mana spent to cast {}", self.objects(objects))
@@ -628,6 +629,7 @@ impl Ctx {
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::TimesReplicated
+            | Amount::TimesKicked
             | Amount::ColorsSpent
             | Amount::ManaSpent(_)) => {
                 format!("a number of {plural} equal to {}", self.amount(other))
@@ -678,6 +680,7 @@ impl Ctx {
             | Amount::CardsDrawn(_)
             | Amount::SpellsCastBefore
             | Amount::TimesReplicated
+            | Amount::TimesKicked
             | Amount::ColorsSpent
             | Amount::ManaSpent(_)) => format!("{unit} equal to {}", self.amount(other)),
         }

@@ -747,6 +747,9 @@ pub(super) fn duration_suffix(duration: Duration) -> &'static str {
     match duration {
         Duration::EndOfTurn => " until end of turn",
         Duration::UntilYourNextTurn => " until your next turn",
+        Duration::WhileControlled => {
+            " until you lose control of the spell or the permanent it becomes"
+        }
         Duration::Indefinite => "",
     }
 }

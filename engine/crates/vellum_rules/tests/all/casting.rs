@@ -179,11 +179,13 @@ fn an_adventure_permission_ends_when_the_card_is_exiled_again() {
                 types: Types::CREATURE,
                 power: Some(2),
                 toughness: Some(2),
+                has_mana_cost: true,
                 ..Face::EMPTY
             },
             Face {
                 cost: ManaCost::generic(1),
                 types: Types::INSTANT,
+                has_mana_cost: true,
                 ..Face::EMPTY.named("Test Errand")
             },
         ],
@@ -222,6 +224,7 @@ fn an_adventure_permission_ends_when_the_card_is_exiled_again() {
                     unavailable_on_turn: None,
                     free: false,
                     plays_land: false,
+                    status: vellum_card::PermitStatus::None,
                     replacement: None,
                 },
             ),

@@ -32,6 +32,7 @@ static GRUNT: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -60,6 +61,7 @@ static BANNER: CardDef = CardDef {
         types: Types::ENCHANTMENT,
         abilities: &CREATURES_HAVE,
         grants: &TAP_TO_DRAW,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -85,6 +87,7 @@ static PLAIN: CardDef = CardDef {
             condition: None,
             modifications: &[Modification::LoseAllAbilities],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -288,6 +291,7 @@ static WORD_BANNER: CardDef = CardDef {
                 modifications: &[Modification::AddTypes(Types::ARTIFACT)],
             }),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     ..BANNER

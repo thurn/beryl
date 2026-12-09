@@ -30,6 +30,7 @@ static SOLDIER_TOKEN: CardDef = CardDef {
         power: Some(1),
         toughness: Some(1),
         keywords: Keywords::HASTE,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -49,6 +50,7 @@ static LEGION_MAKER: CardDef = CardDef {
                 count: Amount::Fixed(200),
             }),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[&SOLDIER_TOKEN],
@@ -69,6 +71,7 @@ static SOUL_WATCHER: CardDef = CardDef {
             player: you(),
             amount: Amount::Fixed(1),
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

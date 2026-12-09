@@ -77,6 +77,7 @@ static COMMAND: CardDef = CardDef {
             repeat: false,
             modes: MODES,
             extra: None,
+            spree: false,
         })],
         ..Face::EMPTY
     }],
@@ -136,6 +137,7 @@ static HUMBLING: CardDef = CardDef {
             condition: None,
             modifications: &[Modification::SetBasePt(&ONE, &ONE)],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -193,6 +195,7 @@ static FINDER: CardDef = CardDef {
                 Found::OntoBattlefield,
             )),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -205,6 +208,7 @@ static CREATURE: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -218,6 +222,7 @@ static REDUCTION: RuleChange = RuleChange::spell_costs(
 static REDUCER: CardDef = CardDef {
     name: "Test High Mana Value Discount",
     faces: &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ARTIFACT)
         .abilities(&[Ability::rule_change(&REDUCTION)])],
     ..LAND

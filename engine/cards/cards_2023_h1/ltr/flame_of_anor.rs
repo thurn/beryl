@@ -37,6 +37,7 @@ pub static CARD: CardDef = Printed::FlameOfAnor
                 &[TargetSpec::creature()],
             ),
         ],
+        spree: false,
     })])
     .card();
 

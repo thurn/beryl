@@ -57,6 +57,7 @@ static COLORLESS: CardDef = card("Test Colorless Creature", &[body(Colors::NONE)
 static PERMITTER: CardDef = card(
     "Test Graveyard Permission",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::cast_from_graveyard_each_turn(&Filter::Any)])],
 );
@@ -66,6 +67,7 @@ static NONCREATURE: Filter = Filter::Not(&Filter::Types(Types::CREATURE));
 static TAX: CardDef = card(
     "Test Noncreature Tax",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::rule_change(&RuleChange::spell_costs(
             Players::EachPlayer,
@@ -76,6 +78,7 @@ static TAX: CardDef = card(
 static REDUCTION: CardDef = card(
     "Test Cost Reduction",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ARTIFACT)
         .abilities(&[Ability::rule_change(&RuleChange::spell_costs(
             Players::EachPlayer,
@@ -86,6 +89,7 @@ static REDUCTION: CardDef = card(
 static FREE: CardDef = card(
     "Test Free Spells",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[Ability::rule_change(&RuleChange::cast_without_paying(
             Players::You,

@@ -16,7 +16,7 @@
 use crate::bitboard::Bitboard;
 use vellum_card::definition::Shape;
 
-use crate::card::{Ability, AbilityKind, CastingOption, Face, FaceIx, Stop};
+use crate::card::{Ability, AbilityKind, CastingOption, Face, FaceIx, OptionTrigger, Stop};
 use crate::casting;
 use crate::chance;
 use crate::decision::{Answers, Choice, Decision, Outcome, StallReason};
@@ -769,7 +769,7 @@ fn settle_cast_memories<L: Layout>(
     }
     if t.can(Capability::CastResolutionTriggers) {
         for index in entry.costs().indices() {
-            if face.casting[index.index()].resolution_trigger().is_some() {
+            if let Some((OptionTrigger::Resolution, _)) = face.casting[index.index()].trigger() {
                 // See CR 603.7d: "If a spell creates a delayed triggered ability, the source of that
                 // delayed triggered ability is that spell."
                 s.delay_trigger(

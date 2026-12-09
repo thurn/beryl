@@ -36,6 +36,7 @@ static GUARD: CardDef = card(
         abilities: &[Ability::rule_change(&protection(Filter::Colors(
             Colors::GREEN,
         )))],
+        has_mana_cost: true,
         ..Face::EMPTY
     },
 );
@@ -48,6 +49,7 @@ static TURN_GUARD: CardDef = card(
         abilities: &[
             Ability::spell().effect(&change_rule(&protection(Filter::Any), Duration::EndOfTurn))
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     },
 );
@@ -57,6 +59,7 @@ const GREEN_FACE: Face = Face {
     types: Types::INSTANT,
     colors: Colors::GREEN,
     abilities: &[Ability::spell().effect(&gain_life(you(), 1))],
+    has_mana_cost: true,
     ..Face::EMPTY
 };
 
@@ -86,6 +89,7 @@ static COUNTER: CardDef = card(
         abilities: &[Ability::spell()
             .target(&TargetSpec::spell())
             .effect(&sequence(&[counter(target()), draw(you(), 1)]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     },
 );

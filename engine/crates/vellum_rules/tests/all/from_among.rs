@@ -47,6 +47,7 @@ static THRONE: CardDef = CardDef {
         cost: ManaCost::new(0, [1, 0, 0, 0, 0, 0]),
         types: Types::SORCERY,
         abilities: &[Ability::spell().effect(&EFFECT)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -60,6 +61,7 @@ static BEAR: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -74,6 +76,7 @@ static WOLF: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(3),
         toughness: Some(3),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -87,6 +90,7 @@ static GIANT: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(4),
         toughness: Some(4),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };

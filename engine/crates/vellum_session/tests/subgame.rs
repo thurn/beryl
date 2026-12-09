@@ -31,6 +31,7 @@ static SPELL: CardDef = CardDef {
     faces: &[Face {
         types: Types::SORCERY,
         abilities: &[Ability::spell().custom(custom_body::<Subgame>())],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -232,6 +233,7 @@ static RESTART: CardDef = CardDef {
             vellum_card::prelude::restart_game(vellum_card::Filter::Any),
             vellum_card::prelude::lose_life(vellum_card::Players::You, 20),
         ]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

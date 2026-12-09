@@ -42,6 +42,7 @@ static GOYF: CardDef = CardDef {
                 &Amount::Plus(1, &CARD_TYPES),
             )],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -69,6 +70,7 @@ static GRAVEYARD_READER: CardDef = CardDef {
                 Modification::ModifyPt(2, 2),
             ],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -86,6 +88,7 @@ static SCOPED_POWER: CardDef = CardDef {
             condition: None,
             modifications: &[Modification::SetPower(&OWN_TYPES)],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -262,6 +265,7 @@ static PLUS_ONE_LORD: CardDef = CardDef {
             condition: None,
             modifications: &[Modification::ModifyPt(1, 1)],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -285,6 +289,7 @@ static CHARGE_LORD: CardDef = CardDef {
             condition: None,
             modifications: &[Modification::ModifyPt(1, 1)],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -298,6 +303,7 @@ static TEST_BEAR: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

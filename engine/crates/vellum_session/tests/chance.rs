@@ -417,6 +417,7 @@ fn a_random_pick_replays_to_the_same_card_under_another_seed() {
 static RANDOM_DISCARD: CardDef = vellum_card::definition::card(
     "Test Random Discard",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell()
             .target(&TargetSpec::opponent())

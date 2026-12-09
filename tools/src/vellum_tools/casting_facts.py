@@ -1,0 +1,102 @@
+"""What the oracle exporters need to know of a face's casting options, read from the
+description `vellum_scenario dump` gives of each card (each face's `casting`): which option
+each bit of a `Cast`'s `costs` names, and the facts about each keyword the exporters read.
+
+Each option's `keyword` is the name of Vellum's `OptionKind` for it.
+"""
+
+from __future__ import annotations
+
+from typing import cast
+
+Json = dict[str, object]
+
+# Bits in a Cast's `costs` for a rule that waives its mana cost or grants escape. Both are
+# alternative costs, so no cast has both, and both together are the retrace an effect grants.
+FREE = 1 << 6
+ESCAPE = 1 << 7
+GRANTED_RETRACE: int = FREE | ESCAPE
+
+# The scenario wire value of Vellum's FaceIx::DOWN.
+FACE_DOWN = 255
+
+# Every keyword a casting option's description may have, in the order of `OptionKind`.
+OPTION_KEYWORDS: tuple[str, ...] = (
+    "Kicker",
+    "Offspring",
+    "Impending",
+    "Overload",
+    "Evoke",
+    "Alternative",
+    "Escape",
+    "Mutate",
+    "Morph",
+    "Fuse",
+    "Prototype",
+    "Dash",
+    "Warp",
+    "Miracle",
+    "Flashback",
+    "Replicate",
+    "Madness",
+    "Foretell",
+    "Blitz",
+    "Emerge",
+    "Bestow",
+    "Disturb",
+    "Retrace",
+    "Bargain",
+    "Casualty",
+    "Buyback",
+    "Entwine",
+    "Multikicker",
+    "Aftermath",
+)
+
+# The options that cast a card from its owner's graveyard (`CastingOption::from_graveyard`).
+GRAVEYARD_KEYWORDS: frozenset[str] = frozenset(
+    {"Escape", "Flashback", "Disturb", "Retrace", "Aftermath"}
+)
+
+# The options paid any number of times, whose count the cast asks after choosing them.
+REPEATED_KEYWORDS: frozenset[str] = frozenset({"Replicate", "Multikicker"})
+
+# The options whose mechanisms Vellum declares but does not play yet: no game offers them, so
+# no scenario casts with one, and an exporter refuses a card that lists one.
+UNBUILT_KEYWORDS: frozenset[str] = frozenset(
+    {
+        "Madness",
+        "Foretell",
+        "Blitz",
+        "Emerge",
+        "Bestow",
+        "Disturb",
+        "Retrace",
+        "Bargain",
+        "Casualty",
+        "Buyback",
+        "Entwine",
+        "Multikicker",
+        "Aftermath",
+    }
+)
+
+
+def casting_options(faces: list[Json], face: int = 0) -> list[Json]:
+    """The casting options of `faces[face]`, in the order of Vellum's `costs` bits. A morph
+    spell uses the option its printed front face grants."""
+    index = 0 if face == FACE_DOWN else face
+    options = (
+        cast(list[Json], faces[index].get("casting", []))
+        if 0 <= index < len(faces)
+        else []
+    )
+    return sorted(options, key=lambda c: cast(int, c["bit"]))
+
+
+def casting_bit(options: list[Json], keyword: str) -> int | None:
+    """The bit of the first of `options` with `keyword`, or None."""
+    return next(
+        (cast(int, o["bit"]) for o in options if o["keyword"] == keyword),
+        None,
+    )

@@ -41,6 +41,7 @@ static BASIC_LAND: CardDef = vellum_card::definition::card(
 static CREATURE: CardDef = vellum_card::definition::card(
     "Sourceless Test Shapeshifter",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::CREATURE)
         .keywords(Keywords::CHANGELING)
         .power_toughness(2, 2)
@@ -56,6 +57,7 @@ static CREATURE: CardDef = vellum_card::definition::card(
 static INSTANT: CardDef = vellum_card::definition::card(
     "Sourceless Test Instant",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::INSTANT)
         .abilities(&[Ability::spell().effect(&gain_life(you(), 1))])],
 );
@@ -388,7 +390,13 @@ fn every_room_of_every_dungeon_resolves_without_a_source() {
         let abilities: &'static [Ability] =
             Box::leak(vec![Ability::spell().effect(venture_effect)].into_boxed_slice());
         let faces: &'static [Face] = Box::leak(
-            vec![Face::EMPTY.types(Types::SORCERY).abilities(abilities)].into_boxed_slice(),
+            vec![
+                Face::EMPTY
+                    .cost(vellum_card::ManaCost::NONE)
+                    .types(Types::SORCERY)
+                    .abilities(abilities),
+            ]
+            .into_boxed_slice(),
         );
         let creating: &'static [&'static CardDef] = Box::leak(vec![dungeon].into_boxed_slice());
         let driver: &'static CardDef = Box::leak(Box::new(
@@ -461,7 +469,13 @@ fn every_emblem_ability_resolves_without_a_source() {
         let abilities: &'static [Ability] =
             Box::leak(vec![Ability::spell().effect(effect)].into_boxed_slice());
         let faces: &'static [Face] = Box::leak(
-            vec![Face::EMPTY.types(Types::SORCERY).abilities(abilities)].into_boxed_slice(),
+            vec![
+                Face::EMPTY
+                    .cost(vellum_card::ManaCost::NONE)
+                    .types(Types::SORCERY)
+                    .abilities(abilities),
+            ]
+            .into_boxed_slice(),
         );
         let creating: &'static [&'static CardDef] = Box::leak(vec![emblem].into_boxed_slice());
         let driver: &'static CardDef = Box::leak(Box::new(
@@ -555,7 +569,13 @@ fn every_designation_ability_resolves_without_a_source() {
         let abilities: &'static [Ability] =
             Box::leak(vec![Ability::spell().effect(effect)].into_boxed_slice());
         let faces: &'static [Face] = Box::leak(
-            vec![Face::EMPTY.types(Types::SORCERY).abilities(abilities)].into_boxed_slice(),
+            vec![
+                Face::EMPTY
+                    .cost(vellum_card::ManaCost::NONE)
+                    .types(Types::SORCERY)
+                    .abilities(abilities),
+            ]
+            .into_boxed_slice(),
         );
         let creating: &'static [&'static CardDef] = Box::leak(creating.into_boxed_slice());
         let driver: &'static CardDef = Box::leak(Box::new(

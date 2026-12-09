@@ -106,6 +106,7 @@ mod mulligan;
 mod named;
 mod named_entering;
 mod ninjutsu;
+mod no_mana_cost;
 mod off_battlefield_static;
 mod once_each_turn;
 mod opening_hand;
@@ -244,6 +245,7 @@ pub(crate) static SPELL_A: CardDef = CardDef {
     faces: &[Face {
         cost: UNPAYABLE,
         types: Types::SORCERY,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -255,6 +257,7 @@ pub(crate) static SPELL_B: CardDef = CardDef {
     faces: &[Face {
         cost: UNPAYABLE,
         types: Types::INSTANT,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

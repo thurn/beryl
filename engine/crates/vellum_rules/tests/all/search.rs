@@ -71,6 +71,7 @@ static DEVICE: CardDef = CardDef {
                 LibraryOrder::Any,
             )),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -84,6 +85,7 @@ static CYCLER: CardDef = CardDef {
             ManaCost::generic(1),
             &typecycling_search(Filter::Subtype(Subtype::Plains)),
         )],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     ..DEVICE
@@ -96,6 +98,7 @@ const fn in_graveyard(cards: &'static vellum_card::Objects) -> Condition {
 static LIFE_CYCLER: CardDef = CardDef {
     name: "Test Life Cycler",
     faces: &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::CREATURE)
         .abilities(&[Ability::cycling_cost(Cost::of_parts(&[
             CostPart::Life(2),
@@ -106,6 +109,7 @@ static LIFE_CYCLER: CardDef = CardDef {
 static LAND_CYCLER: CardDef = CardDef {
     name: "Test Land Cycler",
     faces: &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::cycling_cost(Cost::of_parts(&[
             CostPart::sacrifice(Filter::Types(Types::LAND)),
@@ -115,7 +119,9 @@ static LAND_CYCLER: CardDef = CardDef {
 };
 static INSTANT: CardDef = CardDef {
     name: "Test Instant",
-    faces: &[Face::EMPTY.types(Types::INSTANT)],
+    faces: &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::INSTANT)],
     ..DEVICE
 };
 static CARDS: CardTable = CardTable::new(&[

@@ -2,7 +2,7 @@
 //!
 //! Implements: none. Records which card each player may cast and on what terms.
 
-use vellum_card::FaceIx;
+use vellum_card::{FaceIx, PermitStatus};
 
 use crate::ids::Seat;
 use crate::layout::{Layout, Small};
@@ -49,10 +49,12 @@ pub struct Permission {
     /// player puts that land onto the battlefield from the zone it was in (usually that
     /// player's hand)."
     pub plays_land: bool,
+    /// Whether the card is plotted or foretold while the permission lasts.
+    pub status: PermitStatus,
 }
 
-// A permission that opens immediately, and costs its mana cost and plays no land, hashes as it
-// did before permissions kept those.
+// A permission that opens immediately, costs its mana cost, plays no land and makes the card
+// neither plotted nor foretold hashes as it did before permissions kept those.
 impl std::hash::Hash for Permission {
     fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
         self.player.hash(h);
@@ -64,6 +66,9 @@ impl std::hash::Hash for Permission {
         }
         if self.free || self.plays_land {
             (self.free, self.plays_land).hash(h);
+        }
+        if self.status != PermitStatus::None {
+            self.status.hash(h);
         }
     }
 }
@@ -80,6 +85,7 @@ impl Permission {
             unavailable_on_turn: None,
             free: false,
             plays_land: false,
+            status: PermitStatus::None,
         }
     }
 

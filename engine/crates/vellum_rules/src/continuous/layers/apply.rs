@@ -241,6 +241,7 @@ pub(super) fn settle<L: Layout>(
         | LayerChange::DefinedPt(..)
         | LayerChange::AddProtection(_)
         | LayerChange::GrantEscape
+        | LayerChange::GrantRetrace
         | LayerChange::AddEveryCreatureType
         | LayerChange::Lend { .. }) => Ok(change),
     }
@@ -315,6 +316,7 @@ fn read<L: Layout>(
         | Modification::SwitchPt
         | Modification::AddProtection(_)
         | Modification::GrantEscape
+        | Modification::GrantRetrace
         | Modification::AddEveryCreatureType
         | Modification::Lend(_) => {
             unreachable!("the layers read the amounts of a part that has some")
@@ -366,6 +368,7 @@ pub(super) fn apply<L: Layout>(
         | LayerChange::DefinedPt(..)
         | LayerChange::AddProtection(_)
         | LayerChange::GrantEscape
+        | LayerChange::GrantRetrace
         | LayerChange::AddEveryCreatureType
         | LayerChange::Lend { .. } => {}
     }
@@ -458,7 +461,9 @@ fn modify<L: Layout>(
         LayerChange::AddProtection(colors) => d.protection = d.protection.union(colors),
         // see CR 702.138a: escape "functions while the card with escape is in a player's
         // graveyard", so a permanent that has it gets nothing a rule reads.
-        LayerChange::GrantEscape => {}
+        // Retrace, like escape, functions only while the card is in a graveyard (see
+        // CR 702.81a).
+        LayerChange::GrantEscape | LayerChange::GrantRetrace => {}
         LayerChange::Grant(..) | LayerChange::Lend { .. } => {
             unreachable!("applied by `apply_to_members`")
         }
@@ -586,6 +591,7 @@ fn defined<L: Layout>(
         | Amount::CardsDrawn(_)
         | Amount::SpellsCastBefore
         | Amount::TimesReplicated
+        | Amount::TimesKicked
         | Amount::ColorsSpent
         | Amount::ManaSpent(_) => {
             unreachable!("the card table refuses an amount the layers cannot read")

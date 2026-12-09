@@ -41,6 +41,7 @@ static DESIRE: CardDef = CardDef {
         cost: ManaCost::new(0, [1, 0, 0, 0, 0, 0]),
         types: Types::SORCERY,
         abilities: &[Ability::spell().effect(&DESIRE_ONE)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -54,6 +55,7 @@ static DOUBLE_DESIRE: CardDef = CardDef {
         cost: ManaCost::new(0, [1, 0, 0, 0, 0, 0]),
         types: Types::SORCERY,
         abilities: &[Ability::spell().effect(&DESIRE_TWO)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -68,6 +70,7 @@ static GIANT: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(7),
         toughness: Some(7),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -87,6 +90,7 @@ static SURGE: CardDef = CardDef {
             player: Players::You,
             count: Amount::X,
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -118,6 +122,7 @@ static EXILE_PLAYER: CardDef = CardDef {
             Ability::activated(Cost::of_parts(&[CostPart::TAP, CostPart::SACRIFICE]))
                 .effect(&CHOOSE_VOID),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };

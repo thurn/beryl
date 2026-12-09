@@ -34,6 +34,7 @@ const fn enchantment(abilities: &'static [Ability]) -> Face {
     Face {
         types: Types::ENCHANTMENT,
         abilities,
+        has_mana_cost: true,
         ..Face::EMPTY
     }
 }
@@ -107,6 +108,7 @@ static ARBOR: CardDef = CardDef {
         ])),
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -155,6 +157,7 @@ static MIMIC: CardDef = CardDef {
     faces: &[Face {
         types: Types::CREATURE,
         excepts: &[CopyException(&[CopyChange::AddSubtype(Subtype::Illusion)])],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

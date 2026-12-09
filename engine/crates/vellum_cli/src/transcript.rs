@@ -403,24 +403,7 @@ fn option(t: &GameTable, s: &State, o: Opt) -> String {
             let spell = s.copiable(slot).turned(t, face);
             let mut text = format!("cast {}", spell.name(t));
             for option in costs.paid(spell.face(t)) {
-                text.push_str(match option {
-                    CastingOption::Kicker { .. } => " kicked",
-                    CastingOption::Offspring(_) => " with offspring",
-                    CastingOption::Replicate(_) => " replicated",
-                    CastingOption::Impending { .. } => " for impending",
-                    CastingOption::Overload { .. } => " overloaded",
-                    CastingOption::Evoke { .. } => " for evoke",
-                    CastingOption::Dash(_) => " for dash",
-                    CastingOption::Warp(_) => " for warp",
-                    CastingOption::Alternative { .. } => " for its alternative cost",
-                    CastingOption::Escape { .. } => " with escape",
-                    CastingOption::Flashback { .. } => " with flashback",
-                    CastingOption::Mutate { .. } => " for mutate",
-                    CastingOption::Morph(_) => " face down",
-                    CastingOption::Fuse => " fused",
-                    CastingOption::Prototype { .. } => " prototyped",
-                    CastingOption::Miracle(_) => " for miracle",
-                });
+                text.push_str(option_words(option));
             }
             text
         }
@@ -454,5 +437,40 @@ fn option(t: &GameTable, s: &State, o: Opt) -> String {
         },
         Opt::TurnFaceUp(slot) => format!("turn {} face up", named(slot)),
         Opt::Companion => "put their companion into their hand".to_owned(),
+    }
+}
+
+/// How a cast that pays `option` reads after "cast <name>": " kicked", " for dash".
+fn option_words(option: CastingOption) -> &'static str {
+    match option {
+        CastingOption::Kicker { .. } => " kicked",
+        CastingOption::Offspring(_) => " with offspring",
+        CastingOption::Replicate(_) => " replicated",
+        CastingOption::Impending { .. } => " for impending",
+        CastingOption::Overload { .. } => " overloaded",
+        CastingOption::Evoke { .. } => " for evoke",
+        CastingOption::Dash(_) => " for dash",
+        CastingOption::Warp(_) => " for warp",
+        CastingOption::Alternative { .. } => " for its alternative cost",
+        CastingOption::Escape { .. } => " with escape",
+        CastingOption::Flashback { .. } => " with flashback",
+        CastingOption::Mutate { .. } => " for mutate",
+        CastingOption::Morph(_) => " face down",
+        CastingOption::Fuse => " fused",
+        CastingOption::Prototype { .. } => " prototyped",
+        CastingOption::Miracle(_) => " for miracle",
+        CastingOption::Madness(_) => " for madness",
+        CastingOption::Foretell(_) => " for foretell",
+        CastingOption::Blitz { .. } => " for blitz",
+        CastingOption::Emerge { .. } => " for emerge",
+        CastingOption::Bestow(_) => " bestowed",
+        CastingOption::Disturb(_) => " for disturb",
+        CastingOption::Retrace => " with retrace",
+        CastingOption::Bargain => " bargained",
+        CastingOption::Casualty(_) => " with casualty",
+        CastingOption::Buyback(_) => " with buyback",
+        CastingOption::Entwine { .. } => " entwined",
+        CastingOption::Multikicker(_) => " multikicked",
+        CastingOption::Aftermath => " with aftermath",
     }
 }

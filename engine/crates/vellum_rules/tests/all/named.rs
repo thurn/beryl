@@ -29,6 +29,7 @@ pub(super) const NONLAND: Filter = Filter::Not(&Filter::Types(Types::LAND));
 static THERAPY: CardDef = vellum_card::definition::card(
     "Test Therapy",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell()
             .target(&TargetSpec::opponent())
@@ -135,7 +136,9 @@ fn naming_another_card_discards_nothing() {
 
 /// A nonland card of its own name, which only sits in a library.
 const fn named(name: &'static str) -> CardDef {
-    const SORCERY: &[Face] = &[Face::EMPTY.types(Types::SORCERY)];
+    const SORCERY: &[Face] = &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
+        .types(Types::SORCERY)];
     vellum_card::definition::card(name, SORCERY)
 }
 

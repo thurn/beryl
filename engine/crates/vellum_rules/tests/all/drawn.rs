@@ -19,6 +19,7 @@ use crate::facade::{CardTable, Choice, DecisionKind, Decklist, Profile};
 static READER: CardDef = card(
     "Test Drawn Reader",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&Effect::LoseLife {
             player: each_opponent(),
@@ -30,6 +31,7 @@ static READER: CardDef = card(
 static UPKEEP_DRAW: CardDef = card(
     "Test Upkeep Draw",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[
             Ability::triggered(&Trigger::step(TurnStep::Upkeep, Players::You))
@@ -41,6 +43,7 @@ static UPKEEP_DRAW: CardDef = card(
 static DRAW_ONE: CardDef = card(
     "Test Draw One",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&draw(you(), 1))])],
 );
@@ -49,6 +52,7 @@ static DRAW_ONE: CardDef = card(
 static DRAW_FOUR: CardDef = card(
     "Test Draw Four",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::SORCERY)
         .abilities(&[Ability::spell().effect(&draw(you(), 4))])],
 );
@@ -57,6 +61,7 @@ static DRAW_FOUR: CardDef = card(
 static THIRD_DRAW: CardDef = card(
     "Test Third Draw",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[
             Ability::triggered(&Trigger::draws_nth(Players::You, 3)).effect(&gain_life(you(), 5))
@@ -67,6 +72,7 @@ static THIRD_DRAW: CardDef = card(
 static DRAW_WARD: CardDef = card(
     "Test Draw Ward",
     &[Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .types(Types::ENCHANTMENT)
         .abilities(&[
             Ability::replacing(&Replacement::draws(Players::You)).effect(&gain_life(you(), 1))

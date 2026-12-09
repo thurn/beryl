@@ -501,6 +501,7 @@ fn generated_scenarios_resolve_delays_created_by_spells_and_activations() {
         ])
         .card();
     static ARTIFACT: CardDef = Face::EMPTY
+        .cost(vellum_card::ManaCost::NONE)
         .named("Test Artifact with a Delayed Draw")
         .types(Types::ARTIFACT)
         .abilities(&[

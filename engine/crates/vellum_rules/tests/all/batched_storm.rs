@@ -31,6 +31,7 @@ static GOBLIN_TOKEN: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -45,6 +46,7 @@ static EMPTY_THE_WARRENS: CardDef = CardDef {
             Ability::spell().effect(&create_tokens(you(), &GOBLIN_TOKEN, 2)),
             Ability::storm(),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[&GOBLIN_TOKEN],
@@ -64,6 +66,7 @@ static TENDRILS_OF_AGONY: CardDef = CardDef {
                 ])),
             Ability::storm(),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -83,6 +86,7 @@ static GRAPESHOT: CardDef = CardDef {
                 }),
             Ability::storm(),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -99,6 +103,7 @@ static BRAIN_FREEZE: CardDef = CardDef {
                 .effect(&mill(target_player(), 3)),
             Ability::storm(),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -112,6 +117,7 @@ static COUNTERSPELL: CardDef = CardDef {
         abilities: &[Ability::spell()
             .target(&TargetSpec::spell())
             .effect(&counter(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -130,6 +136,7 @@ static LIFE_ENCHANTMENT: CardDef = CardDef {
             ])),
         ))
         .effect(&gain_life(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

@@ -30,6 +30,7 @@ static NINJA: CardDef = CardDef {
             Ability::triggered(&Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER)
                 .effect(&gain_life(you(), 10)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -43,6 +44,7 @@ static RELIC: CardDef = CardDef {
         cost: ManaCost::new(2, [0, 0, 0, 0, 0, 0]),
         types: Types::ARTIFACT,
         abilities: &[Ability::ninjutsu(ManaCost::new(1, [0, 0, 0, 0, 0, 0]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -55,6 +57,7 @@ static BEAR: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -68,6 +71,7 @@ static OX: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(3),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -79,6 +83,7 @@ static WALKER: CardDef = CardDef {
     faces: &[Face {
         types: Types::PLANESWALKER,
         loyalty: Some(5),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

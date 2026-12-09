@@ -137,6 +137,9 @@ impl Ctx {
         let prefix = match duration {
             Duration::EndOfTurn => "until end of turn, ",
             Duration::UntilYourNextTurn => "until your next turn, ",
+            Duration::WhileControlled => {
+                "until you lose control of the spell or the permanent it becomes, "
+            }
             Duration::Indefinite => "",
         };
         let clause = if let Governed::Player(changes) = rule.what {
@@ -216,6 +219,9 @@ impl Ctx {
         let prefix = match duration {
             Duration::EndOfTurn => "until end of turn, ",
             Duration::UntilYourNextTurn => "until your next turn, ",
+            Duration::WhileControlled => {
+                "until you lose control of the spell or the permanent it becomes, "
+            }
             Duration::Indefinite => "",
         };
         vec![format!("{prefix}{}", self.mana_change_clause(change))]
@@ -262,6 +268,11 @@ impl Ctx {
             }
             Duration::EndOfTurn => (String::new(), what, " this turn"),
             Duration::UntilYourNextTurn => (String::new(), what, " until your next turn"),
+            Duration::WhileControlled => (
+                String::new(),
+                what,
+                " until you lose control of the spell or the permanent it becomes",
+            ),
         };
         self.may = true;
         let verb = if terms.played {

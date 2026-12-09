@@ -79,6 +79,9 @@ pub enum FaceUse {
     Prototype,
     /// The combined back face of a meld pair ([`Shape::Melded`]).
     Melded,
+    /// The bestowed characteristics of a single-faced card with bestow, at
+    /// [`crate::FaceIx::BESTOWED`].
+    Bestowed,
 }
 
 impl FaceUse {

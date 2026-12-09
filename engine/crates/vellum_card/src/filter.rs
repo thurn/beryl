@@ -171,6 +171,10 @@ pub enum Filter {
     ToughnessAtMost(i8),
     /// Entered the battlefield this turn and is still the same permanent.
     EnteredThisTurn,
+    /// Power N or greater, as casualty's "a creature with power N or greater" and Ruthless
+    /// Technomancer's "a creature with power 2 or greater" say. It reads power as
+    /// [`Filter::PowerAtMost`] does.
+    PowerAtLeast(i8),
 }
 
 impl Filter {
@@ -212,6 +216,7 @@ impl Filter {
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
+            | Filter::PowerAtLeast(_)
             | Filter::ToughnessAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::ManaValueIs(_)
@@ -270,6 +275,7 @@ impl Filter {
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
+            | Filter::PowerAtLeast(_)
             | Filter::ToughnessAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::ManaValueAtMostPower
@@ -305,6 +311,7 @@ impl Filter {
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
+            | Filter::PowerAtLeast(_)
             | Filter::ToughnessAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::Keywords(_)
@@ -354,6 +361,7 @@ impl Filter {
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
+            | Filter::PowerAtLeast(_)
             | Filter::ToughnessAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::ManaValueAtMostPower
@@ -401,6 +409,7 @@ impl Filter {
             | Filter::ManaValueAtMost(_)
             | Filter::ManaCostIs(_)
             | Filter::PowerAtMost(_)
+            | Filter::PowerAtLeast(_)
             | Filter::ToughnessAtMost(_)
             | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower

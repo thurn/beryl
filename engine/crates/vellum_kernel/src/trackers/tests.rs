@@ -22,6 +22,7 @@ static BEAR: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -39,6 +40,7 @@ static WALKER: CardDef = CardDef {
             Ability::rule_change(&LOYALTY).only_if(&Condition::EnteredThisTurn(Objects::This)),
             Ability::loyalty(1).effect(&Effect::Untap(permanents(Filter::AttackedThisTurn))),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -66,6 +68,7 @@ static TALLY: CardDef = CardDef {
             if_then(Condition::AttackedThisTurn(you()), &gain_life(you(), 1)),
             if_then(Condition::LostLifeThisTurn(you()), &gain_life(you(), 1)),
         ]))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

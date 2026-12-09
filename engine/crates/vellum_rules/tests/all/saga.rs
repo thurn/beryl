@@ -27,6 +27,7 @@ static SAGA: CardDef = CardDef {
                 .target(&TargetSpec::permanent(Filter::Any))
                 .effect(&add_counters(target(), CounterKind::PlusOne, 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -112,9 +113,11 @@ static TRANSFORMING_SAGA: CardDef = vellum_card::card_with_shape(
                 exile(this()),
                 return_transformed_under(those(), you()),
             ]))],
+            has_mana_cost: true,
             ..Face::EMPTY
         },
         Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
             .named("Test Back Face")
             .types(Types::CREATURE)
             .power_toughness(2, 2)

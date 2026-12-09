@@ -44,6 +44,7 @@ static OWN_READER: CardDef = CardDef {
                 &Amount::Fixed(0),
             )],
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -73,6 +74,7 @@ static GIFT: CardDef = CardDef {
             player: Players::You,
             amount: OWN_GROUPS,
         })],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

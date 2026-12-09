@@ -846,6 +846,7 @@ fn a_wide_generic_cost_combines_floating_and_restricted_mana() {
     static SOURCE: CardDef = vellum_card::card(
         "Test Mana Converter",
         &[Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
             .types(Types::ARTIFACT)
             .abilities(&[Ability::mana(
                 Cost::of(vellum_card::mana("{U}"), &[CostPart::TAP]),
@@ -853,8 +854,12 @@ fn a_wide_generic_cost_combines_floating_and_restricted_mana() {
             )
             .spent_only(&CREATURES)])],
     );
-    static SPELL: CardDef =
-        vellum_card::card("Test Creature", &[Face::EMPTY.types(Types::CREATURE)]);
+    static SPELL: CardDef = vellum_card::card(
+        "Test Creature",
+        &[Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
+            .types(Types::CREATURE)],
+    );
     static CARDS: crate::facade::CardTable = crate::facade::CardTable::new(&[&SOURCE, &SPELL]);
 
     let deck = &[(1, SOURCE.name), (1, SPELL.name)];
@@ -956,6 +961,7 @@ fn two_cost_increases_charge_two_hundred_eighty_generic_mana() {
         faces: &[Face {
             types: Types::ARTIFACT,
             abilities: &[Ability::rule_change(&INCREASE)],
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],
@@ -965,6 +971,7 @@ fn two_cost_increases_charge_two_hundred_eighty_generic_mana() {
         shape: vellum_card::definition::Shape::Single,
         faces: &[Face {
             types: Types::INSTANT,
+            has_mana_cost: true,
             ..Face::EMPTY
         }],
         tokens: &[],

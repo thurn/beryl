@@ -58,6 +58,7 @@ static ENERGY_DEVICE: CardDef = CardDef {
                 ]),
             ),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

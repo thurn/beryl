@@ -24,6 +24,7 @@ pub static CARD: CardDef = Printed::MysticConfluence
             Mode::new(&return_to_hand(target()), &[TargetSpec::creature()]),
             Mode::new(&draw(you(), 1), &[]),
         ],
+        spree: false,
     })])
     .card();
 

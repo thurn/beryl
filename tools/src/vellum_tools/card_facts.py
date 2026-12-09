@@ -15,6 +15,10 @@ from collections.abc import Iterable, Sequence
 from itertools import pairwise
 from typing import cast
 
+from .casting_facts import ESCAPE as ESCAPE
+from .casting_facts import FACE_DOWN as FACE_DOWN
+from .casting_facts import FREE as FREE
+from .casting_facts import casting_bit, casting_options
 from .mana_symbols import (
     SELF_REFERENCE,
     SYMBOLS,
@@ -39,13 +43,6 @@ _SPELL_TARGET_KINDS = ("Spell", "SpellOrPermanent", "SpellOrTriggeredAbility")
 # How many words of an ability's effect follow its cost in the text that names it: enough to
 # tell two abilities of one cost apart, but not past a sentence's end (XMage's reminders).
 EFFECT_WORDS = 3
-
-# Bits in a Cast's `costs` for a rule that waives its mana cost or grants escape.
-FREE = 1 << 6
-ESCAPE = 1 << 7
-
-# The scenario wire value of Vellum's FaceIx::DOWN.
-FACE_DOWN = 255
 
 
 class Cards:
@@ -409,26 +406,11 @@ class Cards:
         raise Unsupported(f"no castable face {face} of {card}")
 
     def casting(self, card: str, face: int = 0) -> list[Json]:
-        """The chosen face's casting options, in the order of Vellum's `costs` bits.
-        A morph spell uses the option its printed front face grants."""
-        faces = self.faces.get(card, [])
-        index = 0 if face == FACE_DOWN else face
-        options = (
-            cast(list[Json], faces[index].get("casting", []))
-            if 0 <= index < len(faces)
-            else []
-        )
-        return sorted(options, key=lambda c: cast(int, c["bit"]))
+        """The chosen face's casting options, in the order of Vellum's `costs` bits."""
+        return casting_options(self.faces.get(card, []), face)
 
     def casting_bit(self, card: str, keyword: str, face: int = 0) -> int | None:
-        return next(
-            (
-                cast(int, o["bit"])
-                for o in self.casting(card, face)
-                if o["keyword"] == keyword
-            ),
-            None,
-        )
+        return casting_bit(self.casting(card, face), keyword)
 
     def targets_in_cast(self, card: str, face: int | None = None) -> bool:
         """Whether a spell's targets go in the cast command rather than the target queue:

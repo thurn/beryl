@@ -47,6 +47,7 @@ impl Scope<'_> {
     pub(super) const fn amount(self, amount: &Amount) -> Checked {
         match amount {
             Amount::Fixed(_) | Amount::X | Amount::ThatMany | Amount::ColorsSpent => Ok(()),
+            Amount::TimesKicked => Err(Malformed::NotYet("Amount::TimesKicked")),
             Amount::Carried => match self.ability.trigger() {
                 Some(trigger) if trigger.delayed => Ok(()),
                 Some(Trigger {

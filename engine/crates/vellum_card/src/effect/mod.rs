@@ -50,7 +50,8 @@ pub use operands::Operands;
 pub use reference::{Objects, Players, Recipients};
 pub use terms::{
     Attacking, CastFace, CastTerms, CopyChange, CopyException, ExileMatch, Found, LibraryOrder,
-    LibraryPosition, LibraryRest, PreventSide, Prevention, PutOnto, Regeneration, Stop, Taken,
+    LibraryPosition, LibraryRest, PermitStatus, PreventSide, Prevention, PutOnto, Regeneration,
+    Stop, Taken,
 };
 pub(crate) use traversal::Branches;
 

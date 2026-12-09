@@ -22,6 +22,7 @@ static RUNNER: CardDef = CardDef {
         toughness: Some(2),
         casting: &[CastingOption::Dash(ManaCost::new(0, [1, 0, 0, 0, 0, 0]))],
         abilities: &[Ability::dash()],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };

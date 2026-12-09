@@ -264,6 +264,7 @@ impl Ctx {
                 | Modification::SwitchPt
                 | Modification::AddProtection(_)
                 | Modification::GrantEscape
+                | Modification::GrantRetrace
                 | Modification::Lend(_)
                 | Modification::AddEveryCreatureType => return None,
             }
@@ -321,6 +322,7 @@ impl Ctx {
                 | Modification::SwitchPt
                 | Modification::AddProtection(_)
                 | Modification::GrantEscape
+                | Modification::GrantRetrace
                 | Modification::AddEveryCreatureType
                 | Modification::Lend(_) => {}
             }
@@ -415,7 +417,9 @@ impl Ctx {
                 )
             }
             Modification::Grant(ix) => format!("{} {}", verb("gains", "gain"), self.granted(ix)),
-            Modification::GrantEscape | Modification::AddEveryCreatureType => {
+            Modification::GrantEscape
+            | Modification::GrantRetrace
+            | Modification::AddEveryCreatureType => {
                 format!("{} {}", verb("gains", "gain"), gained(modification))
             }
             Modification::Lend(lent) => format!("{} {}", verb("has", "have"), self.lent(lent)),
@@ -451,11 +455,13 @@ impl Ctx {
     }
 }
 
-/// What a part that gains something with no value of its own gains: "gains escape", or "gain
-/// all creature types" as Mirror Entity says.
+/// What a part that gains something with no value of its own gains: "gains escape", "gains
+/// retrace", or "gain all creature types" as Mirror Entity says.
 fn gained(modification: Modification) -> &'static str {
     if let Modification::AddEveryCreatureType = modification {
         "all creature types"
+    } else if let Modification::GrantRetrace = modification {
+        "retrace"
     } else {
         "escape"
     }

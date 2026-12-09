@@ -31,6 +31,19 @@ pub enum CastingName {
     /// Without paying the mana cost, the alternative cost a rule change gives, as
     /// Omniscience's "You may cast spells from your hand without paying their mana costs."
     WithoutPaying,
+    Madness,
+    Foretell,
+    Blitz,
+    Emerge,
+    Bestow,
+    Disturb,
+    Retrace,
+    Bargain,
+    Casualty,
+    Buyback,
+    Entwine,
+    Multikicker,
+    Aftermath,
 }
 
 impl From<CastingOption> for CastingName {
@@ -52,6 +65,19 @@ impl From<CastingOption> for CastingName {
             CastingOption::Prototype { .. } => CastingName::Prototype,
             CastingOption::Miracle(_) => CastingName::Miracle,
             CastingOption::Flashback { .. } => CastingName::Flashback,
+            CastingOption::Madness(_) => CastingName::Madness,
+            CastingOption::Foretell(_) => CastingName::Foretell,
+            CastingOption::Blitz { .. } => CastingName::Blitz,
+            CastingOption::Emerge { .. } => CastingName::Emerge,
+            CastingOption::Bestow(_) => CastingName::Bestow,
+            CastingOption::Disturb(_) => CastingName::Disturb,
+            CastingOption::Retrace => CastingName::Retrace,
+            CastingOption::Bargain => CastingName::Bargain,
+            CastingOption::Casualty(_) => CastingName::Casualty,
+            CastingOption::Buyback(_) => CastingName::Buyback,
+            CastingOption::Entwine { .. } => CastingName::Entwine,
+            CastingOption::Multikicker(_) => CastingName::Multikicker,
+            CastingOption::Aftermath => CastingName::Aftermath,
         }
     }
 }

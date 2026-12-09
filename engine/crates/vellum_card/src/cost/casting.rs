@@ -1,347 +1,17 @@
 //! The ways a spell may be cast besides paying its mana cost: alternative and additional
 //! costs, and which of them a cast paid.
 
-use crate::Ability;
-use crate::cost::{Cost, CostPart};
 use crate::definition::Face;
-use crate::filter::Filter;
-use crate::ids::Zone;
-use crate::index::{AbilityIx, CastingIx};
-use crate::mana::ManaCost;
+use crate::index::CastingIx;
 
 mod kinds;
+mod option;
 
 pub use kinds::{CastingKind, CastingKinds};
-
-/// An alternative or additional cost printed on a face, which its caster may choose to pay as
-/// they cast it ([CR 601.2b](https://yawgatog.com/resources/magic-rules/#R6012b)).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum CastingOption {
-    /// [CR 702.33a](https://yawgatog.com/resources/magic-rules/#R70233a): "'Kicker [cost]'
-    /// means 'You may pay an additional [cost] as you cast this spell.'" `min_x` is the
-    /// least X a kicker of {X} allows, 1 for "X can't be 0".
-    Kicker { cost: ManaCost, min_x: u8 },
-    /// [CR 702.175a](https://yawgatog.com/resources/magic-rules/#R702175a): "'Offspring
-    /// [cost]' means 'You may pay an additional [cost] as you cast this spell'".
-    Offspring(ManaCost),
-    /// [CR 702.176a](https://yawgatog.com/resources/magic-rules/#R702176a): "'Impending
-    /// N--[cost]' means 'You may choose to pay [cost] rather than pay this spell's mana
-    /// cost,' 'If you chose to pay this permanent's impending cost, it enters with N time
-    /// counters on it,'".
-    Impending { cost: ManaCost, counters: u8 },
-    /// [CR 702.96a](https://yawgatog.com/resources/magic-rules/#R70296a): "Overload [cost]"
-    /// means "You may choose to pay [cost] rather than pay this spell's mana cost" and "If you
-    /// chose to pay this spell's overload cost, change its text by replacing all instances of
-    /// the word 'target' with the word 'each.'" The changed text is the face's spell ability
-    /// at index `ability`, an untargeted [`AbilityKind::Spell`](crate::AbilityKind::Spell) the face lists after its own.
-    Overload { cost: ManaCost, ability: AbilityIx },
-    /// [CR 702.74a](https://yawgatog.com/resources/magic-rules/#R70274a): "Evoke [cost]" means
-    /// "You may cast this card by paying [cost] rather than paying its mana cost" and "When
-    /// this permanent enters, if its evoke cost was paid, its controller sacrifices it." The
-    /// cost is `cost` and `parts`, as Subtlety's "Evoke--Exile a blue card from your hand."
-    /// The face lists [`Ability::evoke`](crate::Ability::evoke) too.
-    Evoke {
-        cost: ManaCost,
-        parts: &'static [CostPart],
-    },
-    /// An alternative cost no keyword names
-    /// ([CR 118.9](https://yawgatog.com/resources/magic-rules/#R1189)): "Some spells have
-    /// alternative costs. An alternative cost is a cost listed in a spell's text, or applied
-    /// to it from another effect, that its controller may pay rather than paying the spell's
-    /// mana cost." The cost is `cost` and `parts`, as Force of Will's "You may pay 1 life and
-    /// exile a blue card from your hand rather than pay this spell's mana cost."
-    Alternative {
-        condition: Option<&'static crate::Condition>,
-        cost: ManaCost,
-        parts: &'static [CostPart],
-    },
-    /// Escape ([CR 702.138a]): "Escape represents a static ability that functions while the
-    /// card with escape is in a player's graveyard. 'Escape [cost]' means 'You may cast this
-    /// card from your graveyard by paying [cost] rather than paying its mana cost.'" A face
-    /// lists its printed escape cost here, with [`crate::Ability::escape`] for the keyword
-    /// ability. For escape granted by an effect, [`Castings::ESCAPE`] selects the face's
-    /// mana cost and [`ESCAPE_EXILES`].
-    ///
-    /// [CR 702.138a]: https://yawgatog.com/resources/magic-rules/#R702138a
-    Escape {
-        cost: ManaCost,
-        parts: &'static [CostPart],
-    },
-    /// Mutate ([CR 702.140a]): "'Mutate [cost]' means 'You may pay [cost] rather than pay this
-    /// spell's mana cost. If you do, it becomes a mutating creature spell and targets a
-    /// non-Human creature with the same owner as this spell.'" The mutating creature spell's target and what it does as it resolves are the
-    /// face's spell ability at index `ability` ([`crate::Effect::Mutate`]), which the face
-    /// lists after its own and which only a spell cast for its mutate cost has.
-    ///
-    /// [CR 702.140a]: https://yawgatog.com/resources/magic-rules/#R702140a
-    Mutate { cost: ManaCost, ability: AbilityIx },
-    /// Morph ([CR 702.37a]): "You may cast this card as a 2/2 face-down creature with
-    /// no text, no name, no subtypes, and no mana cost by paying {3} rather than paying
-    /// its mana cost." The listed cost turns the permanent face up (see CR 702.37e).
-    ///
-    /// [CR 702.37a]: https://yawgatog.com/resources/magic-rules/#R70237a
-    Morph(Cost),
-    /// Choose both halves of a split card when casting it from hand.
-    Fuse,
-    /// Prototype ([CR 702.160a]): "A player who casts a spell with prototype can choose to
-    /// cast that card 'prototyped.' If they do, the alternative set of its power, toughness,
-    /// and mana cost characteristics are used." The face lists it with that set, and the
-    /// definition supplies the face it makes ([`crate::Face::prototyped`]) after the printed
-    /// one, at [`crate::FaceIx::PROTOTYPE`]. A prototyped spell is cast as that face with
-    /// this option chosen, so it is not an alternative cost (see [CR 719.3]) and adds none.
-    ///
-    /// [CR 702.160a]: https://yawgatog.com/resources/magic-rules/#R702160a
-    /// [CR 719.3]: https://yawgatog.com/resources/magic-rules/#R7193
-    Prototype {
-        cost: ManaCost,
-        power: i8,
-        toughness: i8,
-    },
-    /// Dash ([CR 702.109a]): "You may cast this card by paying [cost] rather than its
-    /// mana cost". The face lists [`crate::Ability::dash`] for the permanent's haste.
-    ///
-    /// [CR 702.109a]: https://yawgatog.com/resources/magic-rules/#R702109a
-    Dash(ManaCost),
-    /// Warp ([CR 702.185a]): "You may cast this card from your hand by paying [cost]
-    /// rather than its mana cost". The paid option supplies the delayed ability.
-    ///
-    /// [CR 702.185a]: https://yawgatog.com/resources/magic-rules/#R702185a
-    Warp(ManaCost),
-    /// Miracle ([CR 702.94a]): "'Miracle [cost]' means 'You may reveal this card from your
-    /// hand as you draw it if it's the first card you've drawn this turn. When you reveal this
-    /// card this way, you may cast it by paying [cost] rather than its mana cost.'" Priority
-    /// never offers it: only the linked trigger's cast does. The face lists
-    /// [`crate::Ability::miracle`] for that trigger.
-    ///
-    /// [CR 702.94a]: https://yawgatog.com/resources/magic-rules/#R70294a
-    Miracle(ManaCost),
-    /// Flashback printed on a face ([CR 702.34a]): "'Flashback [cost]' means 'You may cast
-    /// this card from your graveyard if the resulting spell is an instant or sorcery spell by
-    /// paying [cost] rather than paying its mana cost' and 'If the flashback cost was paid,
-    /// exile this card instead of putting it anywhere else any time it would leave the
-    /// stack.'" The cost is `cost` and `parts`, as Dread Return's "Flashback--Sacrifice three
-    /// creatures" or Faithless Looting's "Flashback {2}{R}". Flashback an effect grants
-    /// for the card's mana cost is a casting permission instead
-    /// ([`crate::Effect::GainFlashback`]).
-    ///
-    /// [CR 702.34a]: https://yawgatog.com/resources/magic-rules/#R70234a
-    Flashback {
-        cost: ManaCost,
-        parts: &'static [CostPart],
-    },
-    /// Replicate ([CR 702.56a]): "'Replicate [cost]' means 'As an additional cost to cast
-    /// this spell, you may pay [cost] any number of times' and 'When you cast this spell, if
-    /// a replicate cost was paid for it, copy it for each time its replicate cost was paid. If
-    /// the spell has any targets, you may choose new targets for any of the copies.'" The face
-    /// lists [`crate::Ability::replicate`] for the cast trigger.
-    ///
-    /// [CR 702.56a]: https://yawgatog.com/resources/magic-rules/#R70256a
-    Replicate(ManaCost),
-}
-
-/// The part of a granted escape cost that is not mana ([`CastingOption::Escape`]): "exile
-/// three other cards from your graveyard". The one card that grants escape says three, so the
-/// number is fixed here rather than carried by every cast.
-pub static ESCAPE_EXILES: [CostPart; 1] = [CostPart::exile_other(3, Zone::Graveyard, Filter::Any)];
-
-impl CastingOption {
-    /// An unconditional alternative to the spell's mana cost.
-    pub const fn alternative(cost: ManaCost, parts: &'static [CostPart]) -> Self {
-        Self::Alternative {
-            condition: None,
-            cost,
-            parts,
-        }
-    }
-
-    /// An alternative cost available when the condition holds for the caster.
-    pub const fn alternative_if(
-        condition: &'static crate::Condition,
-        cost: ManaCost,
-        parts: &'static [CostPart],
-    ) -> Self {
-        Self::Alternative {
-            condition: Some(condition),
-            cost,
-            parts,
-        }
-    }
-
-    /// The delayed ability the paid option creates when its spell becomes a permanent
-    /// (see [CR 608.3g]). The ability receives the new permanent as
-    /// [`crate::Objects::TriggeredOn`].
-    ///
-    /// [CR 608.3g]: https://yawgatog.com/resources/magic-rules/#R6083g
-    pub const fn resolution_trigger(self) -> Option<&'static Ability> {
-        match self {
-            CastingOption::Dash(_) => Some(&Ability::DASH_RETURN),
-            CastingOption::Warp(_) => Some(const { &Ability::warp() }),
-            CastingOption::Kicker { .. }
-            | CastingOption::Offspring(_)
-            | CastingOption::Replicate(_)
-            | CastingOption::Impending { .. }
-            | CastingOption::Overload { .. }
-            | CastingOption::Evoke { .. }
-            | CastingOption::Alternative { .. }
-            | CastingOption::Escape { .. }
-            | CastingOption::Mutate { .. }
-            | CastingOption::Morph(_)
-            | CastingOption::Fuse
-            | CastingOption::Prototype { .. }
-            | CastingOption::Miracle(_)
-            | CastingOption::Flashback { .. } => None,
-        }
-    }
-
-    /// "Overload [cost]", whose changed text is the face's ability at `ability`, counting
-    /// from 0: [`CastingOption::Overload`], as a card file writes it.
-    pub const fn overload(cost: ManaCost, ability: u8) -> CastingOption {
-        CastingOption::Overload {
-            cost,
-            ability: AbilityIx::new(ability),
-        }
-    }
-
-    /// "Mutate [cost]", whose mutating creature spell's ability is the face's ability at
-    /// `ability`, counting from 0: [`CastingOption::Mutate`], as a card file writes it.
-    pub const fn mutate(cost: ManaCost, ability: u8) -> CastingOption {
-        CastingOption::Mutate {
-            cost,
-            ability: AbilityIx::new(ability),
-        }
-    }
-
-    /// The face's ability that only a spell cast with this option paid has: an overloaded
-    /// spell's changed text, or a mutating creature spell's target and merge.
-    pub const fn ability(self) -> Option<AbilityIx> {
-        match self {
-            CastingOption::Overload { ability, .. } | CastingOption::Mutate { ability, .. } => {
-                Some(ability)
-            }
-            CastingOption::Kicker { .. }
-            | CastingOption::Offspring(_)
-            | CastingOption::Replicate(_)
-            | CastingOption::Impending { .. }
-            | CastingOption::Evoke { .. }
-            | CastingOption::Dash(_)
-            | CastingOption::Warp(_)
-            | CastingOption::Alternative { .. }
-            | CastingOption::Escape { .. }
-            | CastingOption::Morph(_)
-            | CastingOption::Fuse
-            | CastingOption::Prototype { .. }
-            | CastingOption::Miracle(_)
-            | CastingOption::Flashback { .. } => None,
-        }
-    }
-
-    /// The kind of cost paid by choosing this option. Morph, fuse and prototype select a
-    /// different set of spell characteristics, which supply the base cost.
-    pub const fn kind(self) -> Option<CastingKind> {
-        Some(match self {
-            CastingOption::Kicker { .. } => CastingKind::Kicker,
-            CastingOption::Offspring(_) => CastingKind::Offspring,
-            CastingOption::Replicate(_) => CastingKind::Replicate,
-            CastingOption::Impending { .. } => CastingKind::Impending,
-            CastingOption::Overload { .. } => CastingKind::Overload,
-            CastingOption::Evoke { .. } => CastingKind::Evoke,
-            CastingOption::Dash(_) => CastingKind::Dash,
-            CastingOption::Warp(_) => CastingKind::Warp,
-            CastingOption::Alternative { .. } => CastingKind::Alternative,
-            CastingOption::Escape { .. } => CastingKind::Escape,
-            CastingOption::Mutate { .. } => CastingKind::Mutate,
-            CastingOption::Miracle(_) => CastingKind::Miracle,
-            CastingOption::Flashback { .. } => CastingKind::Flashback,
-            CastingOption::Morph(_) | CastingOption::Fuse | CastingOption::Prototype { .. } => {
-                return None;
-            }
-        })
-    }
-
-    /// Whether it is paid rather than the mana cost
-    /// ([CR 118.9](https://yawgatog.com/resources/magic-rules/#R1189)) instead of on top of
-    /// it.
-    pub fn is_alternative(self) -> bool {
-        matches!(
-            self,
-            CastingOption::Impending { .. }
-                | CastingOption::Overload { .. }
-                | CastingOption::Evoke { .. }
-                | CastingOption::Dash(_)
-                | CastingOption::Warp(_)
-                | CastingOption::Alternative { .. }
-                | CastingOption::Escape { .. }
-                | CastingOption::Mutate { .. }
-                | CastingOption::Morph(_)
-                | CastingOption::Miracle(_)
-                | CastingOption::Flashback { .. }
-        )
-    }
-
-    /// Whether it is a cost printed on a face for casting the card from a graveyard: escape
-    /// (see CR 702.138a) or flashback (see CR 702.34a). Only a card in its caster's graveyard
-    /// may be cast for one, and only for one.
-    pub const fn from_graveyard(self) -> bool {
-        matches!(
-            self,
-            CastingOption::Escape { .. } | CastingOption::Flashback { .. }
-        )
-    }
-
-    /// Its mana cost: all of it, or the mana part of an evoke or alternative cost.
-    pub fn cost(self) -> ManaCost {
-        match self {
-            CastingOption::Kicker { cost, .. }
-            | CastingOption::Offspring(cost)
-            | CastingOption::Replicate(cost)
-            | CastingOption::Impending { cost, .. }
-            | CastingOption::Overload { cost, .. }
-            | CastingOption::Evoke { cost, .. }
-            | CastingOption::Dash(cost)
-            | CastingOption::Warp(cost)
-            | CastingOption::Alternative { cost, .. }
-            | CastingOption::Escape { cost, .. }
-            | CastingOption::Mutate { cost, .. }
-            | CastingOption::Flashback { cost, .. }
-            | CastingOption::Miracle(cost) => cost,
-            CastingOption::Morph(_) => ManaCost::generic(3),
-            // The prototyped face's own mana cost is the spell's: nothing is added to it.
-            CastingOption::Fuse | CastingOption::Prototype { .. } => ManaCost::NONE,
-        }
-    }
-
-    /// The parts of its cost that are not mana.
-    pub fn parts(self) -> &'static [CostPart] {
-        match self {
-            CastingOption::Evoke { parts, .. }
-            | CastingOption::Alternative { parts, .. }
-            | CastingOption::Escape { parts, .. }
-            | CastingOption::Flashback { parts, .. } => parts,
-            CastingOption::Kicker { .. }
-            | CastingOption::Offspring(_)
-            | CastingOption::Replicate(_)
-            | CastingOption::Impending { .. }
-            | CastingOption::Overload { .. }
-            | CastingOption::Dash(_)
-            | CastingOption::Warp(_)
-            | CastingOption::Mutate { .. }
-            | CastingOption::Morph(_)
-            | CastingOption::Fuse
-            | CastingOption::Prototype { .. }
-            | CastingOption::Miracle(_) => &[],
-        }
-    }
-
-    /// "Prototype [cost] -- [power]/[toughness]" ([`CastingOption::Prototype`]), as the card
-    /// store's generated face writes it.
-    pub const fn prototype(cost: ManaCost, power: i8, toughness: i8) -> CastingOption {
-        CastingOption::Prototype {
-            cost,
-            power,
-            toughness,
-        }
-    }
-}
+pub use option::{
+    BARGAIN_PARTS, CASUALTY_PARTS, CastingOption, ESCAPE_EXILES, OptionKind, OptionTrigger,
+    RETRACE_PARTS,
+};
 
 /// A set of a face's casting options ([`Face::casting`]): those chosen for one cast, as its
 /// decision option and stack entry record them. A bit for each option the face lists, at
@@ -377,6 +47,15 @@ impl Castings {
     /// the card's mana cost and [`ESCAPE_EXILES`].
     pub const ESCAPE: Castings = Castings(1 << (Castings::MOST + 1));
 
+    /// Cast with the retrace an effect grants the card, as Six's "nonland permanent cards in
+    /// your graveyard have retrace" and Wrenn and Six's emblem grant it: from a graveyard, for
+    /// its mana cost, with [`crate::cost::RETRACE_PARTS`] as an additional cost
+    /// ([CR 702.81a](https://yawgatog.com/resources/magic-rules/#R70281a)): "'Retrace' means
+    /// 'You may cast this card from your graveyard by discarding a land card as an additional
+    /// cost to cast it.'" [`Castings::FREE`] and [`Castings::ESCAPE`] are both alternative
+    /// costs, so no cast has both of their bits, and this is the value with both set.
+    pub const GRANTED_RETRACE: Castings = Castings(Castings::FREE.0 | Castings::ESCAPE.0);
+
     /// The option at index `i` in [`Face::casting`] alone, counting from 0, as a scenario
     /// writes it.
     pub const fn only(i: u8) -> Castings {
@@ -410,14 +89,21 @@ impl Castings {
         Castings(self.0 | Castings::FREE.0)
     }
 
-    /// Whether it is a cast without paying the mana cost under a rule ([`Castings::FREE`]).
+    /// Whether it is a cast without paying the mana cost under a rule ([`Castings::FREE`]),
+    /// and not [`Castings::GRANTED_RETRACE`], which sets that bit too.
     pub const fn is_free(self) -> bool {
-        self.0 & Castings::FREE.0 != 0
+        self.0 & Castings::GRANTED_RETRACE.0 == Castings::FREE.0
     }
 
-    /// Whether it is a cast with the escape an effect grants ([`Castings::ESCAPE`]).
+    /// Whether it is a cast with the escape an effect grants ([`Castings::ESCAPE`]), and not
+    /// [`Castings::GRANTED_RETRACE`], which sets that bit too.
     pub const fn escapes(self) -> bool {
-        self.0 & Castings::ESCAPE.0 != 0
+        self.0 & Castings::GRANTED_RETRACE.0 == Castings::ESCAPE.0
+    }
+
+    /// Whether it is a cast with the retrace an effect grants ([`Castings::GRANTED_RETRACE`]).
+    pub const fn retraces(self) -> bool {
+        self.0 & Castings::GRANTED_RETRACE.0 == Castings::GRANTED_RETRACE.0
     }
 
     /// Whether it pays either a printed or a granted escape cost.

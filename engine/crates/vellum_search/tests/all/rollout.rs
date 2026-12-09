@@ -230,6 +230,7 @@ static OMNI: vellum_engine::card::CardDef = vellum_engine::card::CardDef {
     shape: vellum_engine::card::CardShape::Single,
     tokens: &[],
     faces: &[vellum_engine::card::Face::EMPTY
+        .cost(vellum_engine::card::ManaCost::NONE)
         .types(vellum_engine::card::Types::ENCHANTMENT)
         .abilities(&[vellum_engine::card::Ability::rule_change(&FREE_FROM_HAND)])],
 };
@@ -319,6 +320,7 @@ static PHYREXIAN_ARTIFACT: vellum_engine::card::CardDef =
         shape: vellum_engine::card::CardShape::Single,
         tokens: &[],
         faces: &[vellum_engine::card::Face::EMPTY
+            .cost(vellum_engine::card::ManaCost::NONE)
             .types(vellum_engine::card::Types::ARTIFACT)
             .abilities(&[vellum_engine::card::Ability::activated(
                 vellum_engine::card::Cost::mana(vellum_engine::card::mana("{B/P}")),

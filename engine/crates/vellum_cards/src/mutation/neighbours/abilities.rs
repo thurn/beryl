@@ -144,7 +144,9 @@ pub(super) fn preserve(ability: &Ability, mut changed: Ability) -> Ability {
         Timing::YourTurn => changed.during_your_turn(),
         Timing::Sorcery => changed.as_a_sorcery(),
         Timing::AsInstant => changed.as_an_instant(),
-        Timing::Instant => changed,
+        // Suspend's special action, the only one with this timing, has no builder of its
+        // own to carry it over yet.
+        Timing::Instant | Timing::AsCastable => changed,
     };
     changed = match ability.designation() {
         Designation::AtLevel(level) => changed.at_class_level(level),
@@ -245,6 +247,7 @@ fn duration(trigger: &Trigger) -> Option<(&'static str, Kind, String, Trigger)> 
     let other = match trigger.until? {
         Duration::UntilYourNextTurn => Duration::EndOfTurn,
         Duration::EndOfTurn | Duration::Indefinite => Duration::UntilYourNextTurn,
+        Duration::WhileControlled => return None,
     };
     Some((
         "trigger duration",

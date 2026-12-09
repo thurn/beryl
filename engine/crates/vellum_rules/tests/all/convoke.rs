@@ -49,6 +49,7 @@ static WHITE: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -62,6 +63,7 @@ static GREEN: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -75,6 +77,7 @@ static GREEN_WHITE: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -87,6 +90,7 @@ static THOPTER: CardDef = CardDef {
         types: Types::ARTIFACT.union(Types::CREATURE),
         power: Some(0),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -101,6 +105,7 @@ static ELF: CardDef = CardDef {
         power: Some(1),
         toughness: Some(1),
         abilities: &[Ability::tap_for_mana(ManaSet::one(ManaColor::Green))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -112,6 +117,7 @@ static RELIC: CardDef = CardDef {
     faces: &[Face {
         cost: cost(1, 0, 0),
         types: Types::ARTIFACT,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -125,6 +131,7 @@ static CHORUS: CardDef = CardDef {
         types: Types::SORCERY,
         keywords: Keywords::CONVOKE,
         abilities: &[Ability::spell().effect(&draw(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -141,6 +148,7 @@ static GATHER: CardDef = CardDef {
         types: Types::SORCERY,
         keywords: Keywords::CONVOKE,
         abilities: &[Ability::spell().effect(&draw(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -154,6 +162,7 @@ static IMPROV: CardDef = CardDef {
         types: Types::SORCERY,
         keywords: Keywords::IMPROVISE,
         abilities: &[Ability::spell().effect(&draw(you(), 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -394,6 +403,7 @@ static CONVOKE_READER: CardDef = CardDef {
             CounterKind::PlusOne,
             1,
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };

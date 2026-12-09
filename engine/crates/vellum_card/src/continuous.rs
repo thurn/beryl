@@ -210,6 +210,14 @@ pub enum Modification {
     /// [CR 702.73a]: https://yawgatog.com/resources/magic-rules/#R70273a
     /// [CR 205.3d]: https://yawgatog.com/resources/magic-rules/#R2053d
     AddEveryCreatureType,
+    /// Layer 6: "has retrace", of a card in a graveyard, as Six's "nonland permanent cards in
+    /// your graveyard have retrace" ([CR 702.81a]): "Retrace is a static ability that
+    /// functions while the card with retrace is in a player's graveyard." Like
+    /// [`Modification::GrantEscape`], only an effect on [`crate::Objects::Everywhere`] reaches
+    /// it. Cast for it, the card is cast with [`crate::Castings::GRANTED_RETRACE`].
+    ///
+    /// [CR 702.81a]: https://yawgatog.com/resources/magic-rules/#R70281a
+    GrantRetrace,
 }
 
 /// Which abilities a lending effect ([`Modification::Lend`]) gives to the affected permanents
@@ -276,6 +284,7 @@ impl Modification {
             | Modification::SwitchPt
             | Modification::AddProtection(_)
             | Modification::GrantEscape
+            | Modification::GrantRetrace
             | Modification::AddEveryCreatureType
             | Modification::Lend(_) => None,
         }
@@ -308,6 +317,7 @@ impl Modification {
             | Modification::SwitchPt
             | Modification::AddProtection(_)
             | Modification::GrantEscape
+            | Modification::GrantRetrace
             | Modification::AddEveryCreatureType
             | Modification::Lend(_) => false,
         }
@@ -338,6 +348,7 @@ impl Modification {
             | Modification::SwitchPt
             | Modification::AddProtection(_)
             | Modification::GrantEscape
+            | Modification::GrantRetrace
             | Modification::AddEveryCreatureType
             | Modification::Lend(_) => None,
         }
@@ -498,6 +509,11 @@ pub enum Duration {
     UntilYourNextTurn,
     /// No duration stated.
     Indefinite,
+    /// "Until you lose control of the spell or the permanent it becomes", as suspend gives a
+    /// creature spell haste ([CR 702.62a](https://yawgatog.com/resources/magic-rules/#R70262a)):
+    /// "If you cast a creature spell this way, it gains haste until you lose control of the
+    /// spell or the permanent it becomes."
+    WhileControlled,
 }
 
 #[cfg(test)]

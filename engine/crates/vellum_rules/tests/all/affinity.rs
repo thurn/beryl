@@ -23,6 +23,7 @@ static AFFINITY: CardDef = vellum_card::definition::card(
         types: Types::SORCERY,
         cost: ManaCost::new(7, [0, 1, 0, 0, 0, 0]),
         abilities: &[Ability::affinity(&AFFINITY_FOR_ARTIFACTS)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -36,6 +37,7 @@ static AFFINITY_CREATURE: CardDef = vellum_card::definition::card(
         power: Some(2),
         toughness: Some(2),
         abilities: &[Ability::affinity(&AFFINITY_FOR_ARTIFACTS)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -46,6 +48,7 @@ static PLAIN: CardDef = vellum_card::definition::card(
     &[Face {
         types: Types::SORCERY,
         cost: ManaCost::generic(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -55,6 +58,7 @@ static TRINKET: CardDef = vellum_card::definition::card(
     "Test Trinket",
     &[Face {
         types: Types::ARTIFACT,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -68,6 +72,7 @@ static MANA_TRINKET: CardDef = vellum_card::definition::card(
             Cost::of_parts(&[CostPart::TAP, CostPart::SACRIFICE]),
             ManaSet::one(ManaColor::Colorless),
         )],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );
@@ -80,6 +85,7 @@ static FLOOR: CardDef = vellum_card::definition::card(
     &[Face {
         types: Types::ENCHANTMENT,
         abilities: &[Ability::rule_change(&FLOOR_RULE)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 );

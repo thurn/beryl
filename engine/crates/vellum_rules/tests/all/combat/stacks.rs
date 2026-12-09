@@ -49,6 +49,7 @@ static SOLDIER: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -61,6 +62,7 @@ static KNIGHT_TOKEN: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -73,6 +75,7 @@ static BLOCKER_3_3: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(3),
         toughness: Some(3),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -85,6 +88,7 @@ static BIG_BLOCKER_4_4: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(4),
         toughness: Some(4),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -98,6 +102,7 @@ static TRAMPLER_10: CardDef = CardDef {
         power: Some(10),
         toughness: Some(10),
         keywords: Keywords::TRAMPLE,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -111,6 +116,7 @@ static TRAMPLER_5: CardDef = CardDef {
         power: Some(5),
         toughness: Some(5),
         keywords: Keywords::TRAMPLE,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -124,6 +130,7 @@ static DEATHTOUCH_TRAMPLER_10: CardDef = CardDef {
         power: Some(10),
         toughness: Some(10),
         keywords: Keywords::TRAMPLE.union(Keywords::DEATHTOUCH),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -137,6 +144,7 @@ static DEATHTOUCH_2_2: CardDef = CardDef {
         power: Some(2),
         toughness: Some(2),
         keywords: Keywords::DEATHTOUCH,
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -153,6 +161,7 @@ static LIFELINK_TRIGGER_TOKEN: CardDef = CardDef {
         abilities: &[
             Ability::triggered(&Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER).effect(&draw(you(), 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -187,6 +196,7 @@ static ATTACK_AND_BATCH_WATCHER: CardDef = CardDef {
                 amount: Amount::Carried,
             }),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -204,6 +214,7 @@ static PRISON: CardDef = CardDef {
     faces: &[Face {
         types: Types::ENCHANTMENT,
         abilities: &[Ability::rule_change(&ATTACK_TAX_RULE)],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],
@@ -219,6 +230,7 @@ static RAID_CHECKER: CardDef = CardDef {
                 .only_if(&vellum_card::Condition::AttackedThisTurn(Players::You))
                 .effect(&gain_life(you(), 1)),
         ],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
     tokens: &[],

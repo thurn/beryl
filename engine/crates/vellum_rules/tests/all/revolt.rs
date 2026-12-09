@@ -45,6 +45,7 @@ static BEAR: CardDef = CardDef {
         types: Types::CREATURE,
         power: Some(2),
         toughness: Some(2),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -57,6 +58,7 @@ static SERVO: CardDef = CardDef {
         types: Types::ARTIFACT.union(Types::CREATURE),
         power: Some(1),
         toughness: Some(1),
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -69,6 +71,7 @@ static FABRICATE: CardDef = CardDef {
     faces: &[Face {
         types: Types::SORCERY,
         abilities: &[Ability::spell().effect(&create_tokens(you(), &SERVO, 1))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -83,6 +86,7 @@ static BOUNCE: CardDef = CardDef {
         abilities: &[Ability::spell()
             .targeting(&[TargetSpec::permanent(Filter::Any)])
             .effect(&return_to_hand(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -97,6 +101,7 @@ static BANISH: CardDef = CardDef {
         abilities: &[Ability::spell()
             .targeting(&[TargetSpec::permanent(Filter::Any)])
             .effect(&exile(target()))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };
@@ -113,6 +118,7 @@ static REBEL: CardDef = CardDef {
             Condition::PermanentLeftBattlefield(Players::You),
             &gain_life(you(), 10),
         ))],
+        has_mana_cost: true,
         ..Face::EMPTY
     }],
 };

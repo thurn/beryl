@@ -308,6 +308,8 @@ impl Ctx {
                 "{has} escape. The escape cost is equal to the card's mana cost plus {}",
                 list(&self.cost_actions(Cost::of_parts(&ESCAPE_EXILES)), "and")
             ),
+            // "Nonland permanent cards in your graveyard have retrace", as Six says.
+            Modification::GrantRetrace => format!("{has} retrace"),
             Modification::Lend(lent) => format!("{has} {}", self.lent(lent)),
             // "Creatures you control are every creature type", as Maskwood Nexus says.
             Modification::AddEveryCreatureType => format!("{is} every creature type"),
