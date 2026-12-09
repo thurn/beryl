@@ -5030,9 +5030,10 @@ the capabilities the cloud offers (exactly those listed, none by default) and
 its cores. The fleet's cloud policy, `{enabled, max_sessions, codex_sessions}`,
 governs automatic cloud dispatch: `enabled` and `max_sessions` govern Claude
 sessions only (off with a cap of 1 until the operator turns it on), while
-`codex_sessions` (default 0) independently sets how many Codex Cloud sessions
-dispatch keeps open. A fleet write that omits the cloud policy or
-`codex_sessions` keeps the stored value.
+`codex_sessions` (default 0) caps how many Codex Cloud sessions dispatch keeps
+open, and automatic Codex dispatch also obeys the `codex` provider's settings
+(see below). A fleet write that omits the cloud policy or `codex_sessions` keeps
+the stored value.
 
 The launcher's daemon asks `POST /next` with `cloud: true` on the cloud's
 behalf, and only the machine `[pool.cloud] launcher` names may. The hub then
@@ -5086,13 +5087,20 @@ prompt is never sent twice. A Codex session is named by its thread's UUID
 everywhere, as its machine `cloud-<uuid>` and in its link. When `codex_sessions`
 is positive, the launcher's ask offers Codex, and fewer Codex sessions are open
 than `codex_sessions`, dispatch reserves the next ready cloud-eligible ticket in
-queue order for `cloud` with provider `codex`, independent of `enabled`,
-`max_sessions` and the `codex` provider's fleet share. Tickets pinned
-`provider:codex` come before unpinned ones, tickets pinned to another provider
-are skipped, and a ticket released by a Codex Cloud session in the last 24 hours
-goes to the back of this choice so one failing ticket cannot hold the slot.
-Manual Codex launches count as open Codex sessions, but `codex_sessions` never
-refuses a manual launch.
+queue order for `cloud` with provider `codex`, independent of `enabled` and
+`max_sessions`. It also needs the `codex` provider switched on with a positive
+share, as a local codex worker does: at share 0 only tickets pinned
+`provider:codex` go, and with the provider off none do. While any usage hold is
+in force on `codex`, whatever its window, no automatic session starts, because
+the hub doesn't know which model a Codex Cloud task runs. When this is the
+reason nothing starts and Claude cloud dispatch also refuses, the Fleet page
+names it (`codex is pinned only (share 0)`, `codex is on a usage hold (...)`).
+Tickets pinned `provider:codex` come before unpinned ones, tickets pinned to
+another provider are skipped, and a ticket released by a Codex Cloud session in
+the last 24 hours goes to the back of this choice so one failing ticket cannot
+hold the slot. Manual Codex launches count as open Codex sessions, but neither
+`codex_sessions`, the provider's switch and share nor a usage hold refuses a
+manual launch.
 
 `ignite pool pause --all` and a full emergency hold automatic cloud dispatch of
 both providers, as they hold every fleet machine, whatever the cloud policy

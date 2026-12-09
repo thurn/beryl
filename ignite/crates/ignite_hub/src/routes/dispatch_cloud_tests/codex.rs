@@ -6,7 +6,7 @@ use ignite_core::protocol::tickets::{BatchRequest, Operation, TicketFields, Tick
 fn maintenance_rounds_require_the_fleet_while_ordinary_refactors_go_to_cloud() {
     for ticket_type in [TicketType::Meta, TicketType::Task] {
         let mut conn = hub_with_cloud();
-        add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
+        add_codex(&mut conn, ignite_core::config::CODEX_CLIENT_VERSION);
         set_cloud_policy(&mut conn, true, 1, 1);
 
         let scheduled = ticket_type == TicketType::Meta;
@@ -66,7 +66,7 @@ fn maintenance_rounds_require_the_fleet_while_ordinary_refactors_go_to_cloud() {
 #[test]
 fn graph_repairs_are_reserved_by_the_fleet_while_both_cloud_providers_take_ordinary_work() {
     let mut conn = hub_with_cloud();
-    add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    add_codex(&mut conn, ignite_core::config::CODEX_CLIENT_VERSION);
     set_cloud_policy(&mut conn, true, 1, 1);
     file(&mut conn, &[("needs sign-off", &["needs:person"], &[])]);
     let filed = crate::upkeep::Upkeep::new(None)
@@ -98,17 +98,12 @@ fn graph_repairs_are_reserved_by_the_fleet_while_both_cloud_providers_take_ordin
 }
 
 #[test]
-fn codex_sessions_reserves_an_eligible_ticket_independently_of_claude_policy_and_provider_share() {
+fn codex_sessions_reserves_an_eligible_ticket_independently_of_the_claude_policy() {
     let mut conn = hub_with_cloud();
-    add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
-    // Cloud Claude dispatch is off with cap 0, and codex's fleet CLI share is 0 ("pinned only").
+    add_codex(&mut conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    // Cloud Claude dispatch is off with cap 0, while codex is on with a positive share.
     let mut settings = hub::fleet_settings::settings(&conn).unwrap();
     let version = settings.version;
-    settings
-        .providers
-        .entry("codex".to_owned())
-        .or_default()
-        .share = 0;
     settings.cloud = Some(CloudPolicy {
         enabled: false,
         max_sessions: 0,
@@ -180,7 +175,7 @@ fn codex_sessions_reserves_an_eligible_ticket_independently_of_claude_policy_and
 #[test]
 fn codex_dispatch_prefers_provider_codex_pins_and_skips_other_provider_pins() {
     let mut conn = hub_with_cloud();
-    add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    add_codex(&mut conn, ignite_core::config::CODEX_CLIENT_VERSION);
     set_cloud_policy(&mut conn, false, 0, 1);
 
     let claude_only = ticket(
@@ -217,7 +212,7 @@ fn codex_dispatch_prefers_provider_codex_pins_and_skips_other_provider_pins() {
 #[test]
 fn a_ticket_released_by_a_codex_session_in_the_last_24_hours_goes_to_the_back() {
     let mut conn = hub_with_cloud();
-    add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    add_codex(&mut conn, ignite_core::config::CODEX_CLIENT_VERSION);
     set_cloud_policy(&mut conn, false, 0, 1);
 
     let ids = file(
@@ -269,7 +264,7 @@ fn a_ticket_released_by_a_codex_session_in_the_last_24_hours_goes_to_the_back() 
 #[test]
 fn preclaim_codex_releases_back_off_exponentially_and_recover_after_cooldown() {
     let mut conn = hub_with_cloud();
-    add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    add_codex(&mut conn, ignite_core::config::CODEX_CLIENT_VERSION);
     set_cloud_policy(&mut conn, false, 0, 1);
 
     let solo = ticket(&mut conn, "solo engine work", &[], "engine/src/solo.rs");
@@ -348,7 +343,7 @@ fn preclaim_codex_releases_back_off_exponentially_and_recover_after_cooldown() {
 #[test]
 fn manual_codex_launch_bypasses_preclaim_backoff() {
     let mut conn = hub_with_cloud();
-    add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    add_codex(&mut conn, ignite_core::config::CODEX_CLIENT_VERSION);
     set_cloud_policy(&mut conn, false, 1, 1);
 
     let solo = ticket(&mut conn, "solo engine work", &[], "engine/src/solo.rs");
@@ -392,7 +387,7 @@ fn manual_codex_launch_bypasses_preclaim_backoff() {
 #[test]
 fn claimed_codex_release_does_not_trigger_preclaim_backoff() {
     let mut conn = hub_with_cloud();
-    add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    add_codex(&mut conn, ignite_core::config::CODEX_CLIENT_VERSION);
     set_cloud_policy(&mut conn, false, 0, 1);
 
     let solo = ticket(&mut conn, "solo engine work", &[], "engine/src/solo.rs");
@@ -433,4 +428,154 @@ fn claimed_codex_release_does_not_trigger_preclaim_backoff() {
     let next = ask_offering(&mut conn, &["codex"], at(20.0));
     assert_eq!(next["ticket"], solo.as_str(), "{next}");
     assert_eq!(next["provider"], "codex");
+}
+
+/// A weekly usage sample that holds codex until `resets` seconds after the test's start.
+fn hold_codex(conn: &Connection, resets: f64) {
+    hub::provider_usage::record(
+        conn,
+        &ignite_core::fleet::ProviderSample {
+            provider: "codex".to_owned(),
+            at: at(0.5),
+            machine: "m-1".parse().unwrap(),
+            status: "ok".to_owned(),
+            label: Some("Weekly · all models".to_owned()),
+            percent_used: Some(100.0),
+            resets_at: Some(at(resets).to_string()),
+            note: None,
+        },
+    )
+    .unwrap();
+}
+
+/// Files an unpinned and a `provider:codex` ticket, and returns them in that order.
+fn unpinned_and_pinned(conn: &mut Connection) -> (TicketId, TicketId) {
+    let unpinned = ticket(conn, "unpinned work", &[], "engine/src/a.rs");
+    let pinned = ticket(conn, "codex pinned", &["provider:codex"], "engine/src/b.rs");
+    (unpinned, pinned)
+}
+
+#[test]
+fn codex_at_share_zero_takes_only_tickets_pinned_to_it() {
+    let mut conn = hub_with_cloud();
+    add_codex(&mut conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    set_cloud_policy(&mut conn, false, 0, 2);
+    set_codex(&mut conn, true, 0);
+    let (unpinned, pinned) = unpinned_and_pinned(&mut conn);
+
+    let first = ask_offering(&mut conn, &["codex"], at(1.0));
+    assert_eq!(first["ticket"], pinned.as_str(), "{first}");
+    assert_eq!(first["provider"], "codex");
+
+    // The unpinned ticket stays unreserved, and the refusal names codex, not the cloud switch.
+    let second = ask_offering(&mut conn, &["codex"], at(2.0));
+    assert!(second["ticket"].is_null(), "{second}");
+    assert_eq!(refusal(&second), "codex is pinned only (share 0)");
+    assert!(
+        hub::fleet::reservation_of(&conn, unpinned.as_str())
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[test]
+fn codex_switched_off_takes_no_ticket_even_when_pinned() {
+    let mut conn = hub_with_cloud();
+    add_codex(&mut conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    set_cloud_policy(&mut conn, false, 0, 2);
+    set_codex(&mut conn, false, 5);
+    unpinned_and_pinned(&mut conn);
+
+    let reply = ask_offering(&mut conn, &["codex"], at(1.0));
+    assert!(reply["ticket"].is_null(), "{reply}");
+    assert_eq!(refusal(&reply), "codex is off");
+}
+
+#[test]
+fn a_codex_usage_hold_stops_codex_dispatch_until_its_reset_time_passes() {
+    let mut conn = hub_with_cloud();
+    add_codex(&mut conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    set_cloud_policy(&mut conn, false, 0, 2);
+    let solo = ticket(&mut conn, "solo engine work", &[], "engine/src/solo.rs");
+    hold_codex(&conn, 100.0);
+
+    let held = ask_offering(&mut conn, &["codex"], at(1.0));
+    assert!(held["ticket"].is_null(), "{held}");
+    assert!(
+        refusal(&held).starts_with("codex is on a usage hold"),
+        "{held}"
+    );
+
+    let resumed = ask_offering(&mut conn, &["codex"], at(101.0));
+    assert_eq!(resumed["ticket"], solo.as_str(), "{resumed}");
+    assert_eq!(resumed["provider"], "codex");
+}
+
+#[test]
+fn reserve_codex_refuses_when_the_share_drops_or_a_hold_appears_after_the_ask() {
+    let mut conn = hub_with_cloud();
+    add_codex(&mut conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    set_cloud_policy(&mut conn, false, 0, 3);
+    let (unpinned, pinned) = unpinned_and_pinned(&mut conn);
+    let reserve = |conn: &Connection, ticket: &TicketId| {
+        super::super::machines::cloud::reserve_codex(conn, ticket, at(1.0)).unwrap()
+    };
+
+    // The share drops to 0 after the ask chose the unpinned ticket: it is refused, and a
+    // pinned ticket is still taken.
+    set_codex(&mut conn, true, 0);
+    assert!(reserve(&conn, &unpinned).is_none());
+    assert!(reserve(&conn, &pinned).is_some());
+
+    // The switch goes off: even a pinned ticket is refused.
+    set_codex(&mut conn, false, 1);
+    assert!(reserve(&conn, &unpinned).is_none());
+
+    // A hold appears: nothing is reserved. Once it is gone, the ticket is.
+    set_codex(&mut conn, true, 1);
+    hold_codex(&conn, 100.0);
+    assert!(reserve(&conn, &unpinned).is_none());
+    assert!(
+        super::super::machines::cloud::reserve_codex(&conn, &unpinned, at(101.0))
+            .unwrap()
+            .is_some()
+    );
+}
+
+#[test]
+fn a_codex_refusal_never_blocks_claude_cloud_dispatch() {
+    let mut conn = hub_with_cloud();
+    add_codex(&mut conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    set_cloud_policy(&mut conn, true, 1, 1);
+    set_codex(&mut conn, true, 0);
+    hold_codex(&conn, 100.0);
+    let solo = ticket(&mut conn, "solo engine work", &[], "engine/src/solo.rs");
+
+    let reply = ask_offering(&mut conn, &["codex", "claude"], at(1.0));
+    assert_eq!(reply["ticket"], solo.as_str(), "{reply}");
+    assert_eq!(reply["provider"], "claude");
+}
+
+#[test]
+fn manual_codex_launch_bypasses_the_codex_share_and_usage_hold() {
+    let mut conn = hub_with_cloud();
+    add_codex(&mut conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    set_cloud_policy(&mut conn, false, 1, 0);
+    set_codex(&mut conn, true, 0);
+    hold_codex(&conn, 100.0);
+    let solo = ticket(&mut conn, "solo engine work", &[], "engine/src/solo.rs");
+
+    let auto = ask_offering(&mut conn, &["codex"], at(1.0));
+    assert!(auto["ticket"].is_null(), "{auto}");
+
+    let (status, reply) = private_call(
+        &mut conn,
+        "/fleet/cloud/launch",
+        &json!({"ticket": solo, "provider": "codex"}),
+        at(2.0),
+    );
+    assert_eq!(status, 200, "{reply}");
+    let manual = ask_offering(&mut conn, &["codex"], at(3.0));
+    assert_eq!(manual["ticket"], solo.as_str(), "{manual}");
+    assert_eq!(manual["provider"], "codex");
 }

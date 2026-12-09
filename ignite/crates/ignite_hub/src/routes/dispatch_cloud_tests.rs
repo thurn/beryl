@@ -646,7 +646,7 @@ const THREAD: &str = "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
 const OTHER_THREAD: &str = "0199a1b2-c3d4-7e5f-8a9b-ffffffffffff";
 
 /// Gives the cloud a Codex driver for `client`.
-fn add_codex(conn: &Connection, client: &str) {
+fn add_codex(conn: &mut Connection, client: &str) {
     let mut routing = Routing::load(conn).unwrap();
     if let Some(cloud) = routing.cloud.as_mut() {
         cloud.codex = Some(ignite_core::config::CodexDriver {
@@ -658,6 +658,19 @@ fn add_codex(conn: &Connection, client: &str) {
         });
     }
     routing.publish(conn).unwrap();
+    // Automatic Codex dispatch needs the provider to take new work; tests of the refusals set
+    // the switch and share themselves with `set_codex`.
+    set_codex(conn, true, 1);
+}
+
+/// Sets the codex provider's switch and share, leaving the rest of the fleet settings alone.
+fn set_codex(conn: &mut Connection, enabled: bool, share: u32) {
+    let mut settings = hub::fleet_settings::settings(conn).unwrap();
+    let version = settings.version;
+    let setting = settings.providers.entry("codex".to_owned()).or_default();
+    setting.enabled = enabled;
+    setting.share = share;
+    hub::fleet_settings::put(conn, version, settings, "operator", start()).unwrap();
 }
 
 /// An ask from the launcher whose room offers `providers`.
@@ -727,14 +740,14 @@ fn a_codex_launch_is_given_minted_and_registered_only_for_codex_and_its_thread()
     };
     let (status, reply) = launch(&mut conn, start());
     assert_eq!(status, 503, "{reply}");
-    add_codex(&conn, "0.172.0");
+    add_codex(&mut conn, "0.172.0");
     let (status, reply) = launch(&mut conn, at(1.0));
     assert_eq!(status, 503, "{reply}");
     assert!(
         reply["error"].as_str().unwrap().contains("0.172.0"),
         "{reply}"
     );
-    add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    add_codex(&mut conn, ignite_core::config::CODEX_CLIENT_VERSION);
     let (status, reply) = launch(&mut conn, at(2.0));
     assert_eq!(
         (status, &reply["provider"]),
@@ -804,7 +817,7 @@ fn a_codex_launch_is_given_minted_and_registered_only_for_codex_and_its_thread()
 #[test]
 fn ordinary_cloud_dispatch_stays_claudes_when_the_launcher_offers_codex() {
     let mut conn = hub_with_cloud();
-    add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    add_codex(&mut conn, ignite_core::config::CODEX_CLIENT_VERSION);
     set_cloud(&mut conn, true, 1);
     let engine = ticket(
         &mut conn,

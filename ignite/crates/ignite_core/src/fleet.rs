@@ -35,8 +35,10 @@ pub struct FleetSettings {
 /// Whether dispatch starts cloud sessions, and how many may be open at once. A session is open
 /// from its reservation until its token is revoked. `enabled` and `max_sessions` govern Claude
 /// sessions only (off with a cap of 1 until the operator turns it on; on with a cap of 0 starts
-/// nothing). `codex_sessions` is independent and sets how many Codex Cloud sessions dispatch
-/// keeps open (0 by default).
+/// nothing). `codex_sessions` caps how many Codex Cloud sessions dispatch keeps open (0 by
+/// default). Automatic Codex dispatch also needs the `codex` provider switched on with a
+/// positive share (or a `provider:codex` pin on the ticket) and no usage hold on it, as for a
+/// local codex worker; it does not depend on `enabled` or `max_sessions`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CloudPolicy {

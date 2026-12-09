@@ -4,7 +4,7 @@ use crate::routes::dispatch::{CloudWorker, claim_for_cloud};
 #[test]
 fn startup_release_matches_its_launch_revokes_credentials_and_preserves_a_claim() {
     let mut conn = hub_with_cloud();
-    add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    add_codex(&mut conn, ignite_core::config::CODEX_CLIENT_VERSION);
     let ticket = ticket(&mut conn, "engine work", &[], "engine/src/rules.rs");
     let start_launch = |conn: &mut Connection, thread, offset| {
         let (_, reply) = private_call(

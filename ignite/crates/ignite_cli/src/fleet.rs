@@ -105,8 +105,9 @@ pub enum FleetCommand {
         /// The most Claude cloud sessions open at once. Zero starts none while the cloud is on.
         #[arg(long)]
         max_sessions: Option<u32>,
-        /// How many Codex Cloud sessions dispatch keeps open. Independent of --on/--off and
-        /// --max-sessions.
+        /// The most Codex Cloud sessions dispatch keeps open. Independent of --on/--off and
+        /// --max-sessions, but automatic dispatch also needs the codex provider switched on with
+        /// a positive share (or a `provider:codex` ticket) and no usage hold.
         #[arg(long)]
         codex_sessions: Option<u32>,
     },

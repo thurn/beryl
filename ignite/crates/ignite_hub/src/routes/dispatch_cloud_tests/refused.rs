@@ -337,7 +337,7 @@ const COUNTS: &str = "pytest:tools/tests/test_autoplay.py::test_counts";
 fn a_pytest_repair_with_a_known_refused_path_stays_off_the_cloud_while_a_tools_only_one_goes() {
     let mut conn = hub_with_cloud();
     declare_with_pytest(&conn);
-    add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    add_codex(&mut conn, ignite_core::config::CODEX_CLIENT_VERSION);
     set_cloud_policy(&mut conn, true, 4, 1);
 
     // The cloud runs `pytest`, but the fix changes the fixture the test reads, which its text

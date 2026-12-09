@@ -3,8 +3,12 @@
 //! cores come from `[pool.cloud]`, and which runs every regression family whose platforms
 //! include Linux except those `[pool.cloud] skips` names. Whether it starts anything is the fleet's
 //! cloud policy ([`ignite_core::fleet::CloudPolicy`]): `enabled` and `max_sessions` govern Claude
-//! sessions only, while `codex_sessions` independently sets how many Codex Cloud sessions
-//! dispatch keeps open.
+//! sessions only, while `codex_sessions` caps how many Codex Cloud sessions dispatch keeps open.
+//! Automatic Codex dispatch also obeys the `codex` provider's settings, as a local codex worker
+//! does: the provider must be switched on with a positive share (at share 0 only tickets pinned
+//! `provider:codex` go), and no usage hold may be in force on any of its windows. Codex Cloud
+//! tasks draw on the same plan as local codex workers, so share 0 and a hold both mean "don't
+//! spend this provider".
 //!
 //! A manual launch (`ignite fleet cloud launch <ticket>`, in `dispatch_cloud_manual.rs`) comes
 //! first: while the cloud holds a manual reservation the launcher has not launched, each ask is
@@ -12,7 +16,9 @@
 //! the off switch nor `codex_sessions` refuses it. The launcher is given only manual reservations
 //! of the providers its ask offers (each `room.providers` name that is a [`CloudProvider`]; an
 //! ask without room is Claude's). Next, if the ask offers Codex and fewer Codex sessions are open
-//! than `codex_sessions`, dispatch picks the next cloud-eligible ready ticket for Codex. Ordinary
+//! than `codex_sessions`, and the `codex` provider takes new work, dispatch picks the next
+//! cloud-eligible ready ticket the provider's settings allow for Codex. A manual launch bypasses
+//! the provider's settings and holds. Ordinary
 //! queue dispatch for the cloud remains Claude's alone: it sees only the Claude offer.
 //!
 //! The operator's fleet-wide hand-off pause and a full emergency hold automatic cloud dispatch
@@ -35,6 +41,7 @@ use rusqlite::{Connection, params};
 
 use ignite_core::config::{CloudPool, Os};
 use ignite_core::dispatch_pressure::DispatchPressure;
+use ignite_core::fleet::FleetSettings;
 use ignite_core::ids::{CloudSessionId, MachineId, SessionId, TicketId};
 use ignite_core::protocol::cloud::{
     CloudProvider, CloudStatus, MISROUTE_DAYS, Misroutes, OpenCloudSession,
@@ -101,6 +108,7 @@ pub(in crate::routes::dispatch) fn ask(
         return Ok(Ok(Ask::Manual(Box::new(reservation))));
     }
     let hold = fleet_hold(conn, now)?;
+    let settings = fleet_settings::settings(conn)?;
     // Each session has a container of its own, so a ticket always has the whole container's
     // cores and its own build: with no `admit_cores` the cores are not shared among the
     // cloud's tickets, and each free session is a free build slot.
@@ -135,29 +143,40 @@ pub(in crate::routes::dispatch) fn ask(
             machine: Box::new(machine),
         }));
     }
+    let mut codex_refusal = None;
     if providers.contains(&CloudProvider::Codex)
         && hold == Hold::None
         && open_codex < policy.codex_sessions
         && cloud.listener.is_some()
         && cloud.codex_driver().is_ok()
-        && let Some(ticket) = pick_codex(conn, &routing, cloud, &families, now)?
     {
-        return Ok(Ok(Ask::Codex {
-            ticket,
-            machine: Box::new(machine),
-        }));
+        match codex_choice(conn, &settings, &routing, cloud, &families, now)? {
+            CodexChoice::Ticket(ticket) => {
+                return Ok(Ok(Ask::Codex {
+                    ticket,
+                    machine: Box::new(machine),
+                }));
+            }
+            CodexChoice::Refused(reason) => codex_refusal = Some(reason),
+            CodexChoice::Nothing => {}
+        }
     }
     let refusal = if !policy.enabled {
-        Some("the cloud is off".to_owned())
+        Some(codex_refusal.unwrap_or_else(|| "the cloud is off".to_owned()))
     } else if cloud.listener.is_none() {
         Some("[pool.cloud] names no listener, so no cloud session could reach the hub".to_owned())
     } else if policy.max_sessions == 0 {
-        Some("the cloud's cap is 0 sessions, so none start".to_owned())
+        Some(
+            codex_refusal
+                .unwrap_or_else(|| "the cloud's cap is 0 sessions, so none start".to_owned()),
+        )
     } else if open_claude >= policy.max_sessions {
-        Some(format!(
-            "the cloud is at its cap: {open_claude} of {} sessions open",
-            policy.max_sessions
-        ))
+        Some(codex_refusal.unwrap_or_else(|| {
+            format!(
+                "the cloud is at its cap: {open_claude} of {} sessions open",
+                policy.max_sessions
+            )
+        }))
     } else {
         None
     };
@@ -168,6 +187,39 @@ pub(in crate::routes::dispatch) fn ask(
         },
         None => Ask::Machine(Box::new(machine)),
     }))
+}
+
+/// What automatic Codex dispatch decides when its counts and the cloud's own settings allow it.
+enum CodexChoice {
+    Ticket(TicketId),
+    /// The codex provider's own settings or a usage hold refuse, and why.
+    Refused(String),
+    /// Nothing is ready for Codex, for a reason that is not the provider's settings.
+    Nothing,
+}
+
+/// Picks a ticket for Codex, or says that the codex provider's usage hold, switch or share
+/// is why none is taken.
+fn codex_choice(
+    conn: &Connection,
+    settings: &FleetSettings,
+    routing: &Routing,
+    cloud: &CloudPool,
+    families: &[String],
+    now: Timestamp,
+) -> Result<CodexChoice> {
+    if let Some(reason) = codex_hold(conn, now)? {
+        return Ok(CodexChoice::Refused(reason));
+    }
+    if let Some(ticket) = pick_codex(conn, settings, routing, cloud, families, now)? {
+        return Ok(CodexChoice::Ticket(ticket));
+    }
+    let setting = settings.provider(CloudProvider::Codex.as_str());
+    Ok(if setting.takes_ticket(false) {
+        CodexChoice::Nothing
+    } else {
+        CodexChoice::Refused(format!("codex is {}", setting.state()))
+    })
 }
 
 /// What the operator's fleet-wide pause or an emergency holds of automatic cloud dispatch.
@@ -199,22 +251,36 @@ fn fleet_hold(conn: &Connection, now: Timestamp) -> Result<Hold> {
 }
 
 /// Reserves `ticket` for `cloud` with provider `codex` inside `/next`'s write transaction,
-/// re-checking that it is still open, unclaimed and unreserved and that open Codex sessions are
-/// still below `codex_sessions`. Returns `Ok(None)` if another ask took the ticket or filled the
-/// slot in between.
+/// re-checking that it is still open, unclaimed and unreserved, that open Codex sessions are
+/// still below `codex_sessions`, and that the `codex` provider still takes this ticket and has no
+/// usage hold. Returns `Ok(None)` if another ask took the ticket or filled the slot in between,
+/// or if the operator's settings or a usage sample changed since `ask`.
 pub(in crate::routes::dispatch) fn reserve_codex(
     conn: &Connection,
     ticket: &TicketId,
     now: Timestamp,
 ) -> Result<Option<Reservation>> {
-    let policy = fleet_settings::settings(conn)?.cloud();
+    let settings = fleet_settings::settings(conn)?;
+    let policy = settings.cloud();
     let open_codex = count_provider(&open_sessions(conn, now)?, CloudProvider::Codex);
-    if open_codex >= policy.codex_sessions || fleet_hold(conn, now)? != Hold::None {
+    if open_codex >= policy.codex_sessions
+        || fleet_hold(conn, now)? != Hold::None
+        || codex_hold(conn, now)?.is_some()
+    {
         return Ok(None);
     }
     let Some(row) = tickets::load(conn, ticket.as_str())? else {
         return Ok(None);
     };
+    if !settings
+        .provider(CloudProvider::Codex.as_str())
+        .takes_ticket(
+            ignite_store::hub::pins::of(conn, ticket.as_str())?
+                .pinned_to_provider(CloudProvider::Codex.as_str()),
+        )
+    {
+        return Ok(None);
+    }
     if row.status != Status::Open
         || row.assignee.is_some()
         || fleet::reservation_of(conn, ticket.as_str())?.is_some()
@@ -234,6 +300,17 @@ pub(in crate::routes::dispatch) fn reserve_codex(
     };
     fleet::reserve(conn, &reservation)?;
     Ok(Some(reservation))
+}
+
+/// Why the codex provider is on a usage hold, if any window holds it. Any hold counts, whatever
+/// its model family, because the hub does not know which model a Codex Cloud task runs.
+/// `provider_usage::held` already leaves out holds that `ignore_usage_threshold` waives.
+fn codex_hold(conn: &Connection, now: Timestamp) -> Result<Option<String>> {
+    let holds = super::super::usage::holds(conn, now)?;
+    Ok(holds
+        .get(CloudProvider::Codex.as_str())
+        .and_then(|windows| windows.first())
+        .map(|hold| format!("codex is on a usage hold ({})", hold.describe())))
 }
 
 fn count_provider(sessions: &[OpenCloudSession], provider: CloudProvider) -> u32 {
@@ -271,11 +348,13 @@ impl CodexPreclaimReleases {
 }
 
 /// Picks the next ready ticket in queue order that the cloud can run on Codex: tickets in
-/// pre-claim release backoff are skipped, tickets pinned `provider:codex` come before unpinned
+/// pre-claim release backoff are skipped, tickets the `codex` provider's switch and share do not
+/// take are skipped (at share 0 only `provider:codex` pins stay), tickets pinned `provider:codex` come before unpinned
 /// ones, and tickets released by a Codex session in the last 24 hours go to the back so one
 /// failing ticket cannot hold the slot.
 fn pick_codex(
     conn: &Connection,
+    settings: &FleetSettings,
     routing: &Routing,
     cloud: &CloudPool,
     families: &[String],
@@ -285,10 +364,15 @@ fn pick_codex(
     let preclaim = codex_preclaim_releases(conn, now)?;
     let mut recent_releases = codex_released_recently(conn, now)?;
     recent_releases.extend(preclaim.keys().cloned());
+    let setting = settings.provider(CloudProvider::Codex.as_str());
     let mut eligible: Vec<_> = ready
         .into_iter()
         .filter(|ticket| {
-            !preclaim
+            setting.takes_ticket(
+                ticket
+                    .pins
+                    .pinned_to_provider(CloudProvider::Codex.as_str()),
+            ) && !preclaim
                 .get(ticket.id.as_str())
                 .is_some_and(|releases| releases.in_cooldown(now))
                 && super::super::cloud_manual::ready_refusal(

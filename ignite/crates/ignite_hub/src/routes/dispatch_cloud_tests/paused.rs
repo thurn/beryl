@@ -22,7 +22,7 @@ fn assert_held(conn: &mut Connection, ticket: &TicketId, now: Timestamp, reason:
 #[test]
 fn a_fleet_pause_or_a_full_emergency_holds_both_cloud_providers() {
     let mut conn = hub_with_cloud();
-    add_codex(&conn, ignite_core::config::CODEX_CLIENT_VERSION);
+    add_codex(&mut conn, ignite_core::config::CODEX_CLIENT_VERSION);
     // The fleet's settings during the rename: the cloud off for Claude, Codex keeping four open.
     set_cloud_policy(&mut conn, false, 1, 4);
     let work = ticket(&mut conn, "rules update", &[], "engine/src/rules.rs");
