@@ -258,16 +258,16 @@ fn doomsday_voice_of_victory_stops_every_counterspell_on_the_controllers_turn() 
 
 const WARRIOR_TOKEN: &str = "Warrior Token";
 
+/// A decklist as owned entries.
+type Cards = Vec<(u8, &'static str)>;
+
 fn size(deck: &[(u8, &str)]) -> usize {
     deck.iter().map(|&(n, _)| usize::from(n)).sum()
 }
 
 /// `main` and `side` after taking `out` from the main deck and putting `into` there, the two
 /// lists the next game of a match starts with.
-fn board(
-    out: &[(u8, &'static str)],
-    into: &[(u8, &'static str)],
-) -> (Vec<(u8, &'static str)>, Vec<(u8, &'static str)>) {
+fn board(out: &[(u8, &'static str)], into: &[(u8, &'static str)]) -> (Cards, Cards) {
     let mut main = LEGACY_DOOMSDAY.to_vec();
     let mut side = LEGACY_DOOMSDAY_SIDEBOARD.to_vec();
     for &(count, card) in out {
