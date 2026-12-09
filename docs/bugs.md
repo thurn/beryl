@@ -6,8 +6,8 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
-- **The cards a library look recorded depended on slot order.** When a look showed
-  cards to a player without a pick (Flow State with only two cards left),
+- **The cards a library look recorded depended on slot order.** When a look
+  showed cards to a player without a pick (Flow State with only two cards left),
   `record_look` listed their faces in the bitboard's slot order, so the scenario
   trace differed when the deck's slots were numbered in reverse. The faces are
   now recorded top of the library first. The guard is the existing slot-order
