@@ -123,9 +123,10 @@ pub fn run(
     let tick = Duration::from_secs_f64(1.0 / f64::from(HZ));
     while Instant::now() < end {
         let now = clock.now();
-        let wake = client.frame(now, false);
+        let (wake, drawn) = client.frame(now, false);
         frames += 1;
-        swapper.after_frame(&mut libraries, &mut client, now)?;
+        let drawn_at = drawn.then(|| clock.now());
+        swapper.after_frame(&mut libraries, &mut client, drawn_at)?;
         let mut asked = None;
         if frames == run.after_frames {
             asked = run.swap_to.take().map(Kind::Swap);

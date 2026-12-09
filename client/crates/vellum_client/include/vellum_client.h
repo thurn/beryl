@@ -532,4 +532,10 @@ VELLUM_API uint32_t vellum_crash_monitor(const char *socket);
 VELLUM_API VellumWake vellum_client_frame_window(VellumClient *app, uint64_t now_nanoseconds,
                                              bool fullscreen);
 
+/* Optional since 2.5. How many frames the client has drawn and presented since it
+ * started; 0 for a failed client. A frame call that drew nothing, or whose present
+ * the system skipped, leaves it unchanged, so a host compares it before and after
+ * vellum_client_frame to learn whether that call put a frame on screen. */
+VELLUM_API uint64_t vellum_client_frames_shown(VellumClient *app);
+
 #endif

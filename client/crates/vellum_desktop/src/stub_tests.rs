@@ -43,7 +43,7 @@ fn ok_stub_loads_and_runs_frames() {
     )
     .expect("start ok stub");
     client.offscreen(800, 600).expect("attach offscreen");
-    let wake = client.frame(0, true);
+    let (wake, _) = client.frame(0, true);
     assert_eq!(wake.kind, VELLUM_WAKE_NEVER);
     assert!(client.next_request().is_none());
     assert!(!client.failed());

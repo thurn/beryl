@@ -314,15 +314,23 @@ impl Client {
         }
     }
 
-    /// Draws a frame if one is wanted at `now`, and says when the next is.
-    pub fn frame(&mut self, now: u64, fullscreen: bool) -> VellumWake {
+    /// Draws a frame if one is wanted at `now`, and says when the next is and whether this call
+    /// put a frame on screen. A library older than `vellum_client_frames_shown` cannot say, so
+    /// each of its frame calls is taken as drawn, as hosts did before that function.
+    pub fn frame(&mut self, now: u64, fullscreen: bool) -> (VellumWake, bool) {
+        let shown = self.api.vellum_client_frames_shown;
         // SAFETY: `app` is live.
         unsafe {
-            if let Some(frame) = self.api.vellum_client_frame_window {
+            let before = shown.map(|shown| shown(self.app));
+            let wake = if let Some(frame) = self.api.vellum_client_frame_window {
                 frame(self.app, now, fullscreen)
             } else {
                 (self.api.vellum_client_frame)(self.app, now)
-            }
+            };
+            let drawn = shown
+                .zip(before)
+                .is_none_or(|(shown, before)| shown(self.app) > before);
+            (wake, drawn)
         }
     }
 

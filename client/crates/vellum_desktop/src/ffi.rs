@@ -391,6 +391,7 @@ api! {
         vellum_client_pad(*mut VellumClient, VellumPadEvent) -> u32;
         vellum_crash_monitor(*const c_char) -> u32;
         vellum_client_frame_window(*mut VellumClient, u64, bool) -> VellumWake;
+        vellum_client_frames_shown(*mut VellumClient) -> u64;
     }
 }
 

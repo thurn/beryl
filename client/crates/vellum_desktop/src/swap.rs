@@ -223,14 +223,17 @@ impl Swapper {
         }
     }
 
-    /// Called after each frame of `client` at `now`. A failed client on trial is replaced by
-    /// the previous version; one that has drawn for [`TRIAL_NS`] becomes current. An error
-    /// means no version could be started again.
+    /// Called after each frame call of `client`, with `drawn` the host's clock read after the
+    /// call when it put a frame on screen, or `None` when it drew nothing or its draw or present
+    /// was skipped. A failed client on trial is replaced by the previous version whether or not
+    /// it drew. The trial is timed from the first frame drawn, and one that has drawn for
+    /// [`TRIAL_NS`] since then becomes current at the next drawn frame. An error means no
+    /// version could be started again.
     pub fn after_frame<L: Library + ?Sized>(
         &mut self,
         library: &mut L,
         client: &mut L::Client,
-        now: u64,
+        drawn: Option<u64>,
     ) -> Result<(), String> {
         let Some(trial) = &mut self.trial else {
             return Ok(());
@@ -248,6 +251,9 @@ impl Swapper {
             };
             return self.fall_back(library, client, trial.commit, failed);
         }
+        let Some(now) = drawn else {
+            return Ok(());
+        };
         let first = *trial.first_frame.get_or_insert_with(|| {
             let ms = now.saturating_sub(trial.asked) / 1_000_000;
             let what = trial.commit.as_deref().unwrap_or("the reload");

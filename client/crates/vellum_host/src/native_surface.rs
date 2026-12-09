@@ -43,6 +43,8 @@ pub struct NativeSurface {
     /// The platform's time of the first frame asked for, in nanoseconds: the client's clock
     /// counts from it.
     started: Option<u64>,
+    /// How many frames the renderer has drawn and presented (`frames_shown`).
+    shown: u64,
     /// The client's time of the latest tick, in nanoseconds since `started`, and when that tick
     /// came by this process's clock, from which a pointer event between ticks is timed
     /// (`pointer`).
@@ -100,6 +102,7 @@ impl NativeSurface {
             fullscreen: false,
             last_drawn: None,
             started: None,
+            shown: 0,
             ticked: None,
             automatic: Tier::Baseline,
             setup: None,
@@ -499,6 +502,13 @@ impl NativeSurface {
         }
     }
 
+    /// How many frames the renderer has drawn and presented. A tick that drew nothing, or
+    /// whose present was skipped, does not count.
+    #[must_use]
+    pub fn frames_shown(&self) -> u64 {
+        self.shown
+    }
+
     /// The display is ready for a frame at `now`, the platform's monotonic time in
     /// nanoseconds. Gives the client the inputs other threads sent, draws a frame if one is
     /// wanted, and says when the next is.
@@ -542,8 +552,9 @@ impl NativeSurface {
             frames.ticks_ref().hz(),
             self.display_hz,
         ) {
-            if frames.tick(since, screen).is_some() {
+            if let Some(ticked) = frames.tick(since, screen) {
                 self.last_drawn = Some(since);
+                self.shown += u64::from(ticked.shown.is_some());
             }
             if screen.reload_requested {
                 return Wake::Never;

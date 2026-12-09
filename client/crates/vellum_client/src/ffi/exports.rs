@@ -351,6 +351,20 @@ pub unsafe extern "C" fn vellum_client_frame_window(
     unsafe { with_client(app, NO_WAKE, |app| app.frame(now_nanoseconds, fullscreen)) }
 }
 
+/// How many frames the client has drawn and presented since it started, or 0 for a failed
+/// client. A host compares it before and after a frame call to learn whether the call put a
+/// frame on screen, since a skipped draw or present leaves the client's status OK.
+///
+/// # Safety
+///
+/// `app` must come from `vellum_client_new`.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vellum_client_frames_shown(app: *mut VellumClient) -> u64 {
+    // SAFETY: `app` is the host's pointer from `vellum_client_new`, used on one thread.
+    unsafe { with_client(app, 0, |app| app.surface_host.frames_shown()) }
+}
+
 /// A mouse, touch or pen event. One whose id is over 255 or whose kind, phase, button or
 /// modifier bits name nothing is dropped, as is any before the first surface.
 ///

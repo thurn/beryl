@@ -233,9 +233,12 @@ impl App {
         let generation = wake_cell.generation();
         running.sample_pointer();
         let fullscreen = window_settings::is_fullscreen(&running.window);
-        let wake = running.client.frame(now, fullscreen);
+        let (wake, drawn) = running.client.frame(now, fullscreen);
+        // The trial is timed from when frames reached the screen, so it reads the clock again
+        // after the frame call rather than using the tick's time.
+        let drawn_at = self.clock.now();
         let mut result = running.swap(launch, wake_cell, |libraries, client| {
-            swapper.after_frame(libraries, client, now)
+            swapper.after_frame(libraries, client, drawn.then_some(drawn_at))
         });
         let mut asked = None;
         while result.is_ok()

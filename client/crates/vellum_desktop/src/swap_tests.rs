@@ -224,12 +224,14 @@ fn the_new_version_becomes_current_after_drawing_for_ten_seconds() {
     swap(&mut swapper, &mut fake, &mut client).unwrap();
     let first = 6 * SECOND;
     for at in [first, first + SECOND, first + TRIAL_NS - 1] {
-        swapper.after_frame(&mut fake, &mut client, at).unwrap();
+        swapper
+            .after_frame(&mut fake, &mut client, Some(at))
+            .unwrap();
         assert_eq!(read(&layout).current, OLD, "still on trial at {at}");
         assert_eq!(read(&layout).pending.as_deref(), Some(NEW));
     }
     swapper
-        .after_frame(&mut fake, &mut client, first + TRIAL_NS)
+        .after_frame(&mut fake, &mut client, Some(first + TRIAL_NS))
         .unwrap();
     assert_eq!(read(&layout), current(NEW, Some(OLD), &[], 41));
     assert!(!swapper.on_trial());
@@ -238,6 +240,56 @@ fn the_new_version_becomes_current_after_drawing_for_ten_seconds() {
         6,
         "a commit makes no call to the library"
     );
+}
+
+#[test]
+fn frames_that_drew_nothing_neither_start_nor_finish_the_trial() {
+    let scratch = Scratch::new("skipped");
+    let (layout, mut swapper, mut fake, mut client) = setup(&scratch);
+    swap(&mut swapper, &mut fake, &mut client).unwrap();
+    // Twenty seconds of frame calls whose draw or present was skipped: no first frame is
+    // recorded, so the trial's ten seconds have not begun.
+    for second in 6..=26 {
+        swapper.after_frame(&mut fake, &mut client, None).unwrap();
+        assert!(
+            swapper.on_trial(),
+            "still on trial after skipped draw {second}"
+        );
+    }
+    assert_eq!(read(&layout).current, OLD);
+    let first = 27 * SECOND;
+    swapper
+        .after_frame(&mut fake, &mut client, Some(first))
+        .unwrap();
+    swapper
+        .after_frame(&mut fake, &mut client, Some(first + TRIAL_NS - 1))
+        .unwrap();
+    // Skipped draws after the interval has passed do not promote: only a drawn frame does.
+    swapper.after_frame(&mut fake, &mut client, None).unwrap();
+    assert!(swapper.on_trial());
+    assert_eq!(read(&layout).pending.as_deref(), Some(NEW));
+    swapper
+        .after_frame(&mut fake, &mut client, Some(first + TRIAL_NS))
+        .unwrap();
+    assert_eq!(read(&layout), current(NEW, Some(OLD), &[], 41));
+    assert!(!swapper.on_trial());
+}
+
+#[test]
+fn a_client_that_fails_without_drawing_falls_back() {
+    let scratch = Scratch::new("skipped-failed");
+    let (layout, mut swapper, mut fake, mut client) = setup(&scratch);
+    swap(&mut swapper, &mut fake, &mut client).unwrap();
+    swapper.after_frame(&mut fake, &mut client, None).unwrap();
+    fake.failed.push(client.id);
+    fake.take();
+    swapper.after_frame(&mut fake, &mut client, None).unwrap();
+    assert!(!swapper.on_trial());
+    assert_eq!(client.id, 2, "the old version started again");
+    let current = read(&layout);
+    assert_eq!(current.current, OLD);
+    assert!(current.pending.is_none());
+    assert!(current.is_bad(NEW));
 }
 
 /// Writes `current.json` as [`setup`] does, with the updater's record that it accepted a
@@ -262,10 +314,10 @@ fn a_rollback_to_a_commit_on_disk_records_the_serial_the_updater_accepted() {
     let accepted = accept_rollback(&layout);
     swap(&mut swapper, &mut fake, &mut client).unwrap();
     swapper
-        .after_frame(&mut fake, &mut client, 6 * SECOND)
+        .after_frame(&mut fake, &mut client, Some(6 * SECOND))
         .unwrap();
     swapper
-        .after_frame(&mut fake, &mut client, 6 * SECOND + TRIAL_NS)
+        .after_frame(&mut fake, &mut client, Some(6 * SECOND + TRIAL_NS))
         .unwrap();
     let mut expected = current(NEW, Some(OLD), &[], 50);
     expected.accepted = Some(accepted);
@@ -356,12 +408,12 @@ fn a_new_version_that_fails_on_trial_is_marked_bad_and_the_old_one_resumes() {
     let (layout, mut swapper, mut fake, mut client) = setup(&scratch);
     swap(&mut swapper, &mut fake, &mut client).unwrap();
     swapper
-        .after_frame(&mut fake, &mut client, 6 * SECOND)
+        .after_frame(&mut fake, &mut client, Some(6 * SECOND))
         .unwrap();
     fake.take();
     fake.failed.push(1);
     swapper
-        .after_frame(&mut fake, &mut client, 7 * SECOND)
+        .after_frame(&mut fake, &mut client, Some(7 * SECOND))
         .unwrap();
     assert_eq!(
         fake.take(),
@@ -378,7 +430,7 @@ fn a_new_version_that_fails_on_trial_is_marked_bad_and_the_old_one_resumes() {
     assert!(!swapper.on_trial());
     // The old version is running again, and a later frame changes nothing.
     swapper
-        .after_frame(&mut fake, &mut client, 30 * SECOND)
+        .after_frame(&mut fake, &mut client, Some(30 * SECOND))
         .unwrap();
     assert_eq!(read(&layout), current(OLD, None, &[NEW], 40));
 }
@@ -413,7 +465,9 @@ fn a_reload_starts_the_same_version_again_and_writes_nothing() {
         ]
     );
     for at in [SECOND, SECOND + TRIAL_NS] {
-        swapper.after_frame(&mut fake, &mut client, at).unwrap();
+        swapper
+            .after_frame(&mut fake, &mut client, Some(at))
+            .unwrap();
     }
     assert_eq!(std::fs::read(layout.current_file()).unwrap(), before);
 }
@@ -485,14 +539,14 @@ fn a_revoked_trial_is_never_promoted() {
     let (layout, mut swapper, mut fake, mut client) = setup(&scratch);
     swap(&mut swapper, &mut fake, &mut client).unwrap();
     swapper
-        .after_frame(&mut fake, &mut client, 6 * SECOND)
+        .after_frame(&mut fake, &mut client, Some(6 * SECOND))
         .unwrap();
 
     let mut state = read(&layout);
     state.mark_bad(NEW);
     state.write(&layout.current_file()).unwrap();
     swapper
-        .after_frame(&mut fake, &mut client, 6 * SECOND + TRIAL_NS)
+        .after_frame(&mut fake, &mut client, Some(6 * SECOND + TRIAL_NS))
         .unwrap();
 
     assert_eq!(swapper.running.commit.as_deref(), Some(OLD));

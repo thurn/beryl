@@ -22,10 +22,10 @@ use vellum_client::ffi::{
     VELLUM_MODE_COMPUTER, VELLUM_PAD_DISCONNECTED, VELLUM_STATUS_OK, VELLUM_UNFOCUSED,
     VellumClient, VellumConfig, VellumKey, VellumPadEvent, VellumRequest, VellumWindowSettings,
     render_dimensions, vellum_client_close, vellum_client_frame, vellum_client_frame_window,
-    vellum_client_fullscreen, vellum_client_handoff, vellum_client_key, vellum_client_lifecycle,
-    vellum_client_new, vellum_client_new_with_language, vellum_client_next_request,
-    vellum_client_offscreen, vellum_client_pad, vellum_client_status, vellum_client_text_insert,
-    vellum_client_window_settings, vellum_client_window_size,
+    vellum_client_frames_shown, vellum_client_fullscreen, vellum_client_handoff, vellum_client_key,
+    vellum_client_lifecycle, vellum_client_new, vellum_client_new_with_language,
+    vellum_client_next_request, vellum_client_offscreen, vellum_client_pad, vellum_client_status,
+    vellum_client_text_insert, vellum_client_window_settings, vellum_client_window_size,
 };
 use vellum_client::frame_log::{self, InputLine};
 use vellum_client::settings::{self, Unknown};
@@ -55,7 +55,10 @@ fn fullscreen_resolution_survives_resize_and_library_restart() {
         let app = vellum_client_new(&raw const config);
         assert!(!app.is_null());
         assert_eq!(vellum_client_offscreen(app, 1600, 900), VELLUM_STATUS_OK);
+        // The desktop host times a swap's trial from the frames this count says were drawn.
+        let shown = vellum_client_frames_shown(app);
         vellum_client_frame_window(app, 0, true);
+        assert_eq!(vellum_client_frames_shown(app), shown + 1);
         assert_eq!(render_dimensions(app), Some(([1600, 900], [1120, 630])));
         assert_eq!(vellum_client_offscreen(app, 1440, 1000), VELLUM_STATUS_OK);
         vellum_client_frame_window(app, 20_000_000, true);
