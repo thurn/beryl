@@ -257,46 +257,6 @@ machine = "jarvis"
 command = ["just", "ios-device", "--user-asked", "--live", "--ipad"]
 steps = ["Building", "Installing", "Launching"]
 
-# The nightlies build the newest `master` on jarvis for macOS and on cygnus for Windows at 01:30 in
-# the hub's local time, after the day's landings. Each publishes its own platform's canary. The
-# time is unverified against the owner's timezone. `class = "batch"` keeps the build from taking
-# cores granted to other work, and the 8-hour limit covers a cold build. `promote` runs every 30
-# minutes: it publishes to the public channel the canary version that has been on canary for
-# twelve hours, when no hold is set and Sentry reports no crash, so it does nothing most runs.
-# The commands use the form of the Python checks in `ignite/checks/python.toml`, which runs the
-# same on Windows, and `vellum_tools.cli` runs `vl` when run as a module. Each entry is also a
-# button in the settings menu, and a press runs the same command as the schedule.
-[[actions.run]]
-id = "nightly-macos"
-label = "Nightly release (macOS)"
-machine = "jarvis"
-at = "01:30"
-ref = "master"
-class = "batch"
-limit_minutes = 480
-command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "vellum_tools.cli", "publish", "nightly"]
-steps = ["Candidate", "Building", "Signing", "Uploading", "Publishing"]
-
-[[actions.run]]
-id = "nightly-windows"
-label = "Nightly release (Windows)"
-machine = "cygnus"
-at = "01:30"
-ref = "master"
-class = "batch"
-limit_minutes = 480
-command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "vellum_tools.cli", "publish", "nightly", "--platform", "windows-x64"]
-steps = ["Candidate", "Building", "Signing", "Uploading", "Publishing"]
-
-[[actions.run]]
-id = "promote"
-label = "Promote canary"
-machine = "jarvis"
-every_minutes = 30
-ref = "master"
-limit_minutes = 20
-command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "vellum_tools.cli", "publish", "promote", "--due"]
-
 # Files a ticket for each bug report players sent to the intake Worker's bucket, pending the
 # owner's approval unless it came from one of his installs (`tools/src/vellum_tools/intake/`).
 # With the bucket's keys missing from jarvis's secrets file it prints `not configured` and

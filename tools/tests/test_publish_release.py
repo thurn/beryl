@@ -1,0 +1,236 @@
+"""Tests for `publish push` and `publish installer`: what reaches the bucket and in what shape.
+Git, the release build, signing, the packer and the bucket are fakes."""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import hashlib
+import json
+import subprocess
+from datetime import datetime, timezone
+from pathlib import Path
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+
+from vellum_tools import secrets
+from vellum_tools.publish import manifest, minisign, release
+from vellum_tools.publish.store import MemoryStore
+
+MAC = "macos-arm64"
+SHA = "c" * 40
+SHA_2 = "d" * 40
+NOW = datetime(2026, 12, 9, 20, 0, tzinfo=timezone.utc)
+KEY = minisign.SecretKey(b"\x01" * 8, b"\x02" * 32)
+IDENTITY = "Developer ID Application: Test (TEAMID)"
+
+
+class FakeGit:
+    """Answers git. `head` is what `origin/staging` resolves to."""
+
+    def __init__(self, head: str = SHA) -> None:
+        self.head = head
+        self.commands: list[list[str]] = []
+
+    def __call__(
+        self, command: list[str], cwd: Path
+    ) -> subprocess.CompletedProcess[str]:
+        self.commands.append(command)
+        out = ""
+        if command[:2] == ["git", "rev-parse"]:
+            ref = command[-1].removesuffix("^{commit}")
+            out = self.head if ref == "origin/staging" else ref
+        return subprocess.CompletedProcess(command, 0, out, "")
+
+
+def fake_build(commit: str, tree: Path, out: Path) -> dict[str, dict[str, Any]]:
+    files = {
+        "libvellum_game.dylib": b"library " + commit.encode(),
+        "vellum_desktop": b"host",
+        "libvellum_game.dylib.dSYM/Contents/dwarf": b"dwarf",
+        "data/card-store.tsv": b"cards",
+        "data/audio/a.m4a": b"audio a",
+    }
+    for name, data in files.items():
+        (out / name).parent.mkdir(parents=True, exist_ok=True)
+        (out / name).write_bytes(data)
+    return {
+        name: {"raw": len(d), "gzip": len(d), "group": "base"}
+        for name, d in files.items()
+    }
+
+
+def sign_in_place(built: Path, identity: str) -> None:
+    library = built / "libvellum_game.dylib"
+    library.write_bytes(library.read_bytes() + b" signed by " + identity.encode())
+
+
+def fake_pack(
+    commit: str,
+    built: Path,
+    body: bytes,
+    signature: bytes,
+    identity: str,
+    notary_profile: str | None,
+) -> Path:
+    installer = built.parent / f"Vellum-{commit[:12]}.dmg"
+    installer.write_bytes(b"dmg " + body + signature + str(notary_profile).encode())
+    return installer
+
+
+def make_release(
+    tmp_path: Path, head: str = SHA, save_format: int = 16
+) -> release.Release:
+    return release.Release(
+        MAC,
+        tmp_path / "cache",
+        runner=FakeGit(head),
+        build=fake_build,
+        facts=lambda _: ((3, 1), save_format),
+        sign_library=sign_in_place,
+        pack=fake_pack,
+        clock=lambda: NOW,
+        repo=tmp_path,
+        out=lambda _: None,
+    )
+
+
+def push(
+    r: release.Release, store: MemoryStore, installer: bool = False
+) -> manifest.Manifest:
+    return release.publish(
+        r,
+        store,
+        release.Signer(KEY),
+        secrets.fake({}),
+        commit=None,
+        installer=installer,
+        identity=IDENTITY,
+        notary_profile="profile" if installer else None,
+    )
+
+
+def test_a_push_publishes_staging_to_the_public_channel(tmp_path: Path) -> None:
+    store = MemoryStore()
+    m = push(make_release(tmp_path), store)
+
+    key = manifest.channel_key("public", MAC)
+    body, signature = store.objects[key][0], store.objects[key + ".sig"][0]
+    minisign.verify(KEY.public(), body, signature)
+    assert manifest.parse(body) == m
+    assert (m.sha, m.serial, m.save_format) == (SHA, 1, 16)
+    # The host only ships in an installer, and debug files go to Sentry, not the bucket.
+    assert [f.path for f in m.files] == [
+        "data/audio/a.m4a",
+        "data/card-store.tsv",
+        "libvellum_game.dylib",
+    ]
+    for f in m.files:
+        assert (
+            hashlib.sha256(store.objects[f"files/{f.sha256}"][0]).hexdigest()
+            == f.sha256
+        )
+    # The library is listed as signed, so the bytes the updater verifies are the signed ones.
+    library = next(f for f in m.files if f.path == "libvellum_game.dylib")
+    assert store.objects[f"files/{library.sha256}"][0].endswith(IDENTITY.encode())
+    assert not any(k.startswith("installers/") for k in store.objects)
+
+
+def test_each_push_takes_the_next_serial_and_uploads_only_new_files(
+    tmp_path: Path,
+) -> None:
+    store = MemoryStore()
+    first = push(make_release(tmp_path), store)
+    puts: list[str] = []
+    original: Callable[..., str] = store.put
+
+    def recording_put(key: str, *args: Any, **kwargs: Any) -> str:
+        puts.append(key)
+        return original(key, *args, **kwargs)
+
+    store.put = recording_put  # pyre-ignore[8]
+    second = push(make_release(tmp_path, head=SHA_2), store)
+
+    assert (second.sha, second.serial) == (SHA_2, first.serial + 1)
+    uploaded = [k for k in puts if k.startswith("files/")]
+    library = next(f for f in second.files if f.path == "libvellum_game.dylib")
+    assert uploaded == [f"files/{library.sha256}"]
+
+
+def test_an_installer_uploads_the_disk_image_and_points_latest_at_it(
+    tmp_path: Path,
+) -> None:
+    store = MemoryStore()
+    m = push(make_release(tmp_path), store, installer=True)
+
+    latest = json.loads(store.objects[release.latest_key(MAC)][0])
+    assert latest == {
+        "platform": MAC,
+        "sha": SHA,
+        "serial": 1,
+        "installer": f"installers/{MAC}/{SHA[:12]}/1/Vellum-{SHA[:12]}.dmg",
+    }
+    image = store.objects[latest["installer"]][0]
+    # The disk image's seed is the same signed manifest the channel serves.
+    assert image.startswith(b"dmg " + manifest.to_bytes(m))
+    assert image.endswith(b"profile")
+    assert manifest.current(store, "public", MAC) == m
+
+
+def test_a_lower_save_format_is_refused_and_the_channel_is_unchanged(
+    tmp_path: Path,
+) -> None:
+    store = MemoryStore()
+    first = push(make_release(tmp_path, save_format=16), store)
+    with pytest.raises(release.Stop, match="save format"):
+        push(make_release(tmp_path, head=SHA_2, save_format=15), store)
+    assert manifest.current(store, "public", MAC) == first
+
+
+def test_a_newer_serial_on_the_channel_is_built_upon(tmp_path: Path) -> None:
+    store = MemoryStore()
+    first = push(make_release(tmp_path), store)
+    newer = dataclasses.replace(first, serial=40)
+    store.put(manifest.channel_key("public", MAC), manifest.to_bytes(newer), "", "")
+    assert push(make_release(tmp_path, head=SHA_2), store).serial == 41
+
+
+def args(verb: str, dry_run: bool) -> argparse.Namespace:
+    return argparse.Namespace(verb=verb, commit=None, platform=MAC, dry_run=dry_run)
+
+
+def test_a_dry_run_uploads_nothing_and_needs_no_secrets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def no_secrets() -> secrets.Secrets:
+        raise AssertionError("a dry run reads no secrets")
+
+    monkeypatch.setattr(secrets, "load", no_secrets)
+    r = make_release(tmp_path)
+    assert release.command(args("installer", dry_run=True), r) == 0
+    assert r.lines[-1].startswith("dry run: ")
+
+
+def test_a_real_push_refuses_the_ad_hoc_identity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    key_path = tmp_path / "manifest.key"
+    key_path.write_text(KEY.file_text())
+    key_path.chmod(0o600)
+    have = secrets.fake(
+        {
+            "manifest_key_path": str(key_path),
+            "apple_identity": "-",
+            "r2_account_id": "a",
+            "r2_bucket": "b",
+            "r2_access_key_id": "c",
+            "r2_secret_access_key": "d",
+        }
+    )
+    monkeypatch.setattr(secrets, "load", lambda: have)
+    r = make_release(tmp_path)
+    assert release.command(args("push", dry_run=False), r) == 1
+    assert "ad hoc" in capsys.readouterr().err
+    assert not r.lines

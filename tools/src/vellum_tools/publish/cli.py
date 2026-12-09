@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import importlib
-import json
 import os
 import sys
 import time
@@ -14,21 +13,14 @@ from typing import Callable
 
 from .. import secrets
 from . import (
-    limits,
     manifest,
     minisign,
-    nightly,
     pack_macos as pack_macos_module,
     pack_windows as pack_windows_module,
     page as page_module,
-    promote,
-    retention as retention_module,
-    sentry,
+    release,
     symbols as symbols_module,
-    versions,
 )
-from .rollback import rollback as rollback_to
-from .state import ChannelState
 from .store import Store
 
 
@@ -106,7 +98,7 @@ def sign(args: argparse.Namespace, now: float | None = None) -> int:
         return 0
     target = Path(args.file)
     try:
-        secret = versions.secret_key(path)
+        secret = release.secret_key(path)
     except secrets.SecretsError as e:
         print(f"publish sign: {e}", file=sys.stderr)
         return 1
@@ -129,7 +121,7 @@ def verify_key() -> int:
         print(e)
         return 0
     try:
-        secret = versions.secret_key(path)
+        secret = release.secret_key(path)
     except secrets.SecretsError as e:
         print(f"publish status: {e}", file=sys.stderr)
         return 1
@@ -183,111 +175,27 @@ def _with_store(run: Callable[[secrets.Secrets, Store], int]) -> int:
     except secrets.NotConfigured as e:
         print(e)
         return 0
-    except promote.Refused as e:
-        print(f"publish: refused: {e}", file=sys.stderr)
-        return 2
     except secrets.SecretsError as e:
         print(f"publish: {e}", file=sys.stderr)
         return 1
 
 
-def _signer(have: secrets.Secrets) -> promote.Signer:
-    return promote.Signer(versions.secret_key(_key_path(have)))
-
-
-def promote_command(args: argparse.Namespace) -> int:
-    if bool(args.due) == bool(args.sha):
-        print("publish promote: give either --due or a commit", file=sys.stderr)
-        return 2
-
-    def run(have: secrets.Secrets, store: Store) -> int:
-        state = ChannelState(store)
-        signer = _signer(have)
-        if args.due:
-            # Every Sentry key is required up front, so an unconfigured Sentry stops the
-            # scheduled run as `not configured` rather than skipping each platform.
-            have.require("sentry_org", "sentry_project", "sentry_token")
-            promote.due(
-                store,
-                state,
-                signer,
-                promote.system_clock,
-                lambda sha: sentry.crash_reported(sha, have),
-            )
-        else:
-            promote.promote_now(
-                store, state, signer, args.sha, promote.system_clock, args.force
-            )
-        return 0
-
-    return _with_store(run)
-
-
-def hold(args: argparse.Namespace) -> int:
-    def run(have: secrets.Secrets, store: Store) -> int:
-        ChannelState(store).set_hold(True, args.reason)
-        print(f"hold set: {args.reason}")
-        return 0
-
-    return _with_store(run)
-
-
-def unhold(args: argparse.Namespace) -> int:
-    def run(have: secrets.Secrets, store: Store) -> int:
-        ChannelState(store).set_hold(False)
-        print("hold cleared")
-        return 0
-
-    return _with_store(run)
-
-
-def public(args: argparse.Namespace) -> int:
-    def run(have: secrets.Secrets, store: Store) -> int:
-        ChannelState(store).set_public(args.state == "on")
-        print(f"public channel: {args.state}")
-        return 0
-
-    return _with_store(run)
-
-
 def status(args: argparse.Namespace) -> int:
+    """Prints the commit and serial each platform's public channel serves and, with
+    `--verify-key`, checks the manifest signing key instead."""
     if args.verify_key:
         return verify_key()
 
     def run(have: secrets.Secrets, store: Store) -> int:
-        lines = promote.status_lines(ChannelState(store).read(), promote.system_clock())
-        print("\n".join(lines))
-        return 0
-
-    return _with_store(run)
-
-
-def rollback(args: argparse.Namespace) -> int:
-    """Publishes an older commit to every channel that names a newer one. A refusal exits 2
-    having written nothing."""
-
-    def run(have: secrets.Secrets, store: Store) -> int:
-        written = rollback_to(
-            store, ChannelState(store), _signer(have), args.sha, promote.system_clock()
-        )
-        if not written:
-            print(f"no channel names a commit newer than {args.sha}")
-        for m in written:
-            print(f"{m.platform}: published {m.sha[:12]} as serial {m.serial}")
-        return 0
-
-    return _with_store(run)
-
-
-def retention(args: argparse.Namespace) -> int:
-    """Deletes objects no recent version needs, or with `--dry-run` prints them."""
-
-    def run(have: secrets.Secrets, store: Store) -> int:
-        try:
-            retention_module.run(store, ChannelState(store), args.dry_run)
-        except retention_module.RetentionError as e:
-            print(f"publish retention: stopped: {e}", file=sys.stderr)
-            return 1
+        for platform in manifest.PLATFORMS:
+            served = manifest.current(store, release.CHANNEL, platform)
+            if served is None:
+                print(f"{platform}: nothing published")
+            else:
+                print(
+                    f"{platform}: {served.sha[:12]} serial {served.serial}, "
+                    f"built {served.built_at}"
+                )
         return 0
 
     return _with_store(run)
@@ -380,91 +288,20 @@ def page_command(args: argparse.Namespace) -> int:
     return _with_store(run)
 
 
-def size_check(args: argparse.Namespace) -> int:
-    platform = args.platform or nightly.this_platform()
-    available = limits.load_limits()["platforms"]
-    if platform not in available:
-        print("publish size-check: specify a supported --platform", file=sys.stderr)
-        return 1
-    try:
-        report = json.loads(Path(args.report).read_text())
-        breaches = limits.check_sizes(report, available[platform])
-    except (OSError, ValueError, KeyError, TypeError) as e:
-        print(f"publish size-check: {e}", file=sys.stderr)
-        return 1
-    for breach in breaches:
-        print(breach)
-    if not breaches and not available[platform].get("unmeasured"):
-        print(f"{platform}: size check passed")
-    return 1 if breaches else 0
-
-
-def not_implemented(args: argparse.Namespace) -> int:
-    print(f"publish {args.verb}: not implemented")
-    return 1
-
-
-COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
-    "page": page_command,
-    "promote": promote_command,
-    "hold": hold,
-    "unhold": unhold,
-    "public": public,
-    "status": status,
-    "rollback": rollback,
-    "retention": retention,
-    "symbols": symbols,
-}
-
-
 def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    p = sub.add_parser("publish", help="build, sign and publish the app's channels")
+    p = sub.add_parser(
+        "publish", help="build staging and send it to the installed apps"
+    )
     verbs = p.add_subparsers(dest="verb", required=True)
-    v = verbs.add_parser("size-check", help="check a release size report")
-    v.add_argument("report")
-    v.add_argument("--platform", choices=manifest.PLATFORMS)
-    v.set_defaults(func=size_check)
+    release.register(verbs)
+    v = verbs.add_parser("status", help="what the public channel serves")
+    v.add_argument("--verify-key", action="store_true")
+    v.set_defaults(func=status)
+    v = verbs.add_parser("page", help="upload the download page to the bucket root")
+    v.add_argument("--dry-run", action="store_true")
+    v.set_defaults(func=page_command)
     v = verbs.add_parser("check-secrets", help="which secrets keys are present")
     v.set_defaults(func=check_secrets)
-    v = verbs.add_parser("nightly", help="publish the newest master to canary")
-    v.add_argument("--dry-run", action="store_true")
-    v.add_argument("--commit", metavar="SHA")
-    v.add_argument("--platform", choices=manifest.PLATFORMS)
-    v.set_defaults(func=nightly.command)
-    stubs: list[tuple[str, str, list[tuple[str, dict[str, object]]]]] = [
-        (
-            "page",
-            "upload the download page to the bucket root",
-            [("--dry-run", {"action": "store_true"})],
-        ),
-        (
-            "promote",
-            "publish a canary version to public",
-            [
-                ("sha", {"nargs": "?"}),
-                ("--due", {"action": "store_true"}),
-                ("--force", {"action": "store_true"}),
-            ],
-        ),
-        ("hold", "set the hold flag", [("reason", {})]),
-        ("unhold", "clear the hold flag", []),
-        ("rollback", "publish an older commit again", [("sha", {})]),
-        (
-            "retention",
-            "delete files no recent version needs",
-            [("--dry-run", {"action": "store_true"})],
-        ),
-        (
-            "public",
-            "switch the public channel on or off",
-            [("state", {"choices": ["on", "off"]})],
-        ),
-        (
-            "status",
-            "channels, serials, hold and canary ages",
-            [("--verify-key", {"action": "store_true"})],
-        ),
-    ]
     v = verbs.add_parser("symbols", help="upload a commit's debug files to Sentry")
     v.add_argument("commit")
     v.add_argument("dir")
@@ -499,8 +336,3 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     v = verbs.add_parser("sign", help="write <file>.sig for a file")
     v.add_argument("file")
     v.set_defaults(func=sign)
-    for name, help_text, arguments in stubs:
-        v = verbs.add_parser(name, help=help_text)
-        for arg, kwargs in arguments:
-            v.add_argument(arg, **kwargs)  # pyre-ignore[6]
-        v.set_defaults(func=COMMANDS.get(name, not_implemented))

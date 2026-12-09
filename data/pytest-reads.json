@@ -134,9 +134,6 @@
       "data/phase-coverage-82bf5613ea79a221.json.gz",
       "data/phase-data.json"
     ],
-    "tools/src/vellum_tools/publish/limits.py": [
-      "data/size-limits.json"
-    ],
     "tools/src/vellum_tools/publish/pack_macos.py": [
       "client/crates/vellum_client/macos/icon.icns"
     ],

@@ -12,12 +12,10 @@ import json
 import re
 import struct
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from .state import ATTEMPTS, ChannelState, PublishLease, Refused as Refused
-from .store import MUST_NOT_EXIST, PreconditionFailed, Store
+from .store import Store
 
 FORMAT: int = 1
 PLATFORMS: tuple[str, ...] = ("macos-arm64", "linux-x64", "windows-x64")
@@ -302,87 +300,42 @@ def channel_key(channel: str, platform: str, suffix: str = ".json") -> str:
     return f"channel/{channel}/{platform}{suffix}"
 
 
-def publish_to_channel(
-    store: Store,
-    state: ChannelState,
-    channel: str,
-    platform: str,
-    manifest_bytes: bytes,
-    signature: bytes,
-    published_at: str | None = None,
-    *,
-    now: datetime | None = None,
-) -> None:
-    """Publishes a signed version to a channel that has no download pointer."""
-    with state.publishing(
-        channel, platform, now or datetime.now(timezone.utc)
-    ) as lease:
-        m = write_channel(
-            store, state, lease, channel, platform, manifest_bytes, signature
-        )
-        state.record_publish(
-            channel,
-            platform,
-            m.serial,
-            m.sha,
-            published_at or m.built_at,
-            m.save_format,
-            lease=lease,
-        )
+class Refused(Exception):
+    """The channel holds a version that the new one must not replace. The message says why."""
+
+
+def current(store: Store, channel: str, platform: str) -> Manifest | None:
+    """The manifest the channel serves for `platform`, unverified, or None when it serves none."""
+    found = store.get(channel_key(channel, platform))
+    return None if found is None else parse(found[0])
 
 
 def write_channel(
-    store: Store,
-    state: ChannelState,
-    lease: PublishLease,
-    channel: str,
-    platform: str,
-    body: bytes,
-    signature: bytes,
+    store: Store, channel: str, platform: str, body: bytes, signature: bytes
 ) -> Manifest:
-    """Writes the pair under the lease. Only an unfinished, identical body may reuse its serial."""
+    """Makes the channel serve the signed manifest `body`.
+
+    Refuses a serial that is not newer than the one the channel serves, because the updater
+    ignores it, and a lower save format, because the installs on the channel could not read
+    their own saves. The manifest is written before its signature: a client that polls between
+    the two writes finds a signature that does not match, rejects the pair and polls again later.
+    """
     m = parse(body)
     if m.platform != platform:
         raise ManifestError(f"manifest is for {m.platform}, not {platform}")
+    served = current(store, channel, platform)
+    if served is not None:
+        if m.serial <= served.serial:
+            raise Refused(
+                f"{channel_key(channel, platform)} already serves serial {served.serial}; "
+                f"serial {m.serial} is not newer"
+            )
+        if m.save_format < served.save_format:
+            raise Refused(
+                f"{channel_key(channel, platform)} serves save format {served.save_format}; "
+                f"{m.sha[:12]} has {m.save_format} and could not read its saves"
+            )
     key = channel_key(channel, platform)
-    found = store.get(key)
-    history = state.read()["history"].get(channel, {}).get(platform, [])
-    if history and m.serial <= history[-1]["serial"]:
-        raise Refused(f"{key} already completed serial {history[-1]['serial']}")
-    if found is not None:
-        current = parse(found[0])
-        if m.serial < current.serial or (
-            m.serial == current.serial and body != found[0]
-        ):
-            raise Refused(
-                f"{key} already holds serial {current.serial}; serial {m.serial} is not newer"
-            )
-        if m.save_format < current.save_format:
-            raise Refused(
-                f"{key} holds save format {current.save_format}; {m.sha[:12]} has "
-                f"{m.save_format} and could not read its saves"
-            )
-    lease.check()
-    if found is None or body != found[0]:
-        tag = MUST_NOT_EXIST if found is None else found[1]
-        try:
-            store.put(key, body, "application/json", CACHE_CONTROL, if_match=tag)
-        except PreconditionFailed:
-            raise Refused(f"{key} changed during this publish; run it again") from None
-
-    # Read the etag before checking ownership so a replacement's write fences this one.
-    signature_key = key + ".sig"
-    for _ in range(ATTEMPTS):
-        previous = store.get(signature_key)
-        lease.check()
-        if previous is not None and previous[0] == signature:
-            return m
-        tag = MUST_NOT_EXIST if previous is None else previous[1]
-        try:
-            store.put(
-                signature_key, signature, "text/plain", CACHE_CONTROL, if_match=tag
-            )
-        except PreconditionFailed:
-            continue
-        return m
-    raise Refused(f"{signature_key} kept changing during this publish")
+    store.put(key, body, "application/json", CACHE_CONTROL)
+    store.put(key + ".sig", signature, "text/plain", CACHE_CONTROL)
+    return m

@@ -18,10 +18,8 @@ import pytest
 
 from vellum_tools import secrets
 from vellum_tools.client import release_build
-from vellum_tools.publish import manifest, minisign, nightly, pack_macos
+from vellum_tools.publish import manifest, minisign, pack_macos
 from vellum_tools.publish.manifest import FileEntry
-from vellum_tools.publish.store import MemoryStore
-from vellum_tools.publish.versions import Signer
 
 COMMIT = "a" * 40
 NOW = datetime(2026, 12, 3, 2, 5, tzinfo=timezone.utc)
@@ -349,41 +347,6 @@ def test_missing_secrets_raises_not_configured(tmp_path: Path) -> None:
             runner=FakeRunner(),
             icon=icon,
         )
-
-
-def test_nightly_refuses_adhoc_identity_without_dry_run(tmp_path: Path) -> None:
-    built, _, _ = _make_built(tmp_path)
-
-    class StubRunner:
-        def __call__(
-            self, command: list[str], cwd: Path
-        ) -> subprocess.CompletedProcess[str]:
-            out = COMMIT if command[:2] == ["git", "rev-parse"] else ""
-            return _done(command, 0, out)
-
-    def stub_build(
-        commit: str, tree: Path, out: Path, source: Path = built
-    ) -> dict[str, dict[str, int | str]]:
-        shutil.copytree(source, out)
-        return {
-            name: {"raw": 10, "gzip": 10, "group": "base"}
-            for name in ("libvellum_game.dylib", "vellum_desktop")
-        }
-
-    n = nightly.Nightly(
-        "macos-arm64",
-        tmp_path / "cache",
-        runner=StubRunner(),
-        build=stub_build,
-        facts=lambda _: ((3, 1), 16),
-        clock=lambda: NOW,
-        repo=tmp_path,
-        out=lambda _: None,
-    )
-    have = secrets.fake({"apple_identity": "-", "apple_notary_profile": PROFILE})
-    key = minisign.SecretKey(b"\x01" * 8, b"\x02" * 32)
-    with pytest.raises(nightly.Stop, match="ad-hoc"):
-        nightly.publish(n, MemoryStore(), Signer(key), have, COMMIT, False)
 
 
 NOT_MACOS: bool = sys.platform != "darwin"

@@ -12,7 +12,6 @@ import pytest
 
 from vellum_tools import secrets
 from vellum_tools.publish import cli, manifest, minisign
-from vellum_tools.publish.state import ChannelState
 from vellum_tools.publish.store import MemoryStore
 
 ROOT: Path = Path(__file__).resolve().parents[2]
@@ -127,132 +126,27 @@ def test_reads_release_facts_without_loading_the_library(tmp_path: Path) -> None
             manifest.read_embedded_library_facts(str(library))
 
 
-def test_publish_to_channel_writes_both_files_then_history() -> None:
+def test_write_channel_writes_the_manifest_and_its_signature() -> None:
     store = MemoryStore()
-    state = ChannelState(store)
     data = (FIXTURES / "manifest.json").read_bytes()
     sig = (FIXTURES / "manifest.json.sig").read_bytes()
-    manifest.publish_to_channel(store, state, "canary", "macos-arm64", data, sig)
-    assert store.objects["channel/canary/macos-arm64.json"][0] == data
-    assert store.objects["channel/canary/macos-arm64.json"][2] == "application/json"
-    assert store.objects["channel/canary/macos-arm64.json"][3] == "max-age=300"
-    assert store.objects["channel/canary/macos-arm64.json.sig"][0] == sig
-    assert store.objects["channel/canary/macos-arm64.json.sig"][2] == "text/plain"
-    assert store.objects["channel/canary/macos-arm64.json.sig"][3] == "max-age=300"
-    entry = state.read()["history"]["canary"]["macos-arm64"][0]
-    assert (entry["serial"], entry["save_format"]) == (42, 16)
+    manifest.write_channel(store, "public", "macos-arm64", data, sig)
+    assert store.objects["channel/public/macos-arm64.json"][0] == data
+    assert store.objects["channel/public/macos-arm64.json"][2] == "application/json"
+    assert store.objects["channel/public/macos-arm64.json"][3] == "max-age=300"
+    assert store.objects["channel/public/macos-arm64.json.sig"][0] == sig
+    assert store.objects["channel/public/macos-arm64.json.sig"][2] == "text/plain"
+    assert manifest.current(store, "public", "macos-arm64") == sample()
     with pytest.raises(manifest.ManifestError):
-        manifest.publish_to_channel(store, state, "canary", "windows-x64", data, sig)
+        manifest.write_channel(store, "public", "windows-x64", data, sig)
 
 
-def test_overlapping_publish_leaves_a_verifiable_pair() -> None:
-    current = sample()
-    rival = dataclasses.replace(current, serial=current.serial + 1)
-    data = (FIXTURES / "manifest.json").read_bytes()
-    sig = (FIXTURES / "manifest.json.sig").read_bytes()
-    manifest_key = manifest.channel_key("canary", current.platform)
-    now = datetime(2026, 12, 1, tzinfo=timezone.utc)
-    refusals: list[str] = []
-
-    class OverlappingStore(MemoryStore):
-        def put(
-            self,
-            key: str,
-            data: bytes,
-            content_type: str,
-            cache_control: str,
-            if_match: str | None = None,
-        ) -> str:
-            tag = super().put(key, data, content_type, cache_control, if_match)
-            if key == manifest_key:
-                before = dict(self.objects)
-                with pytest.raises(
-                    manifest.Refused, match="already has a publisher"
-                ) as error:
-                    manifest.publish_to_channel(
-                        self,
-                        ChannelState(self),
-                        "canary",
-                        rival.platform,
-                        manifest.to_bytes(rival),
-                        b"rival signature",
-                        now=now,
-                    )
-                refusals.append(str(error.value))
-                assert self.objects == before
-            return tag
-
-    store = OverlappingStore()
-    state = ChannelState(store)
-    manifest.publish_to_channel(
-        store, state, "canary", current.platform, data, sig, now=now
-    )
-
-    assert len(refusals) == 1
-    public = minisign.parse_public_key((FIXTURES / "public.key").read_text())
-    minisign.verify(
-        public, store.objects[manifest_key][0], store.objects[manifest_key + ".sig"][0]
-    )
-    assert state.read()["publishing"] == {}
-
-
-def test_expired_publisher_cannot_overwrite_the_replacement_signature() -> None:
-    current = sample()
-    previous = dataclasses.replace(current, serial=current.serial - 1)
-    signed_data = (FIXTURES / "manifest.json").read_bytes()
-    sig = (FIXTURES / "manifest.json.sig").read_bytes()
-    manifest_key = manifest.channel_key("canary", current.platform)
-    now = datetime(2026, 12, 1, tzinfo=timezone.utc)
-    previous_signature = b"previous signature"
-
-    class TakeoverStore(MemoryStore):
-        def put(
-            self,
-            key: str,
-            data: bytes,
-            content_type: str,
-            cache_control: str,
-            if_match: str | None = None,
-        ) -> str:
-            if key == manifest_key + ".sig" and data == previous_signature:
-                manifest.publish_to_channel(
-                    self,
-                    ChannelState(self),
-                    "canary",
-                    current.platform,
-                    signed_data,
-                    sig,
-                    now=now + timedelta(minutes=10),
-                )
-            return super().put(key, data, content_type, cache_control, if_match)
-
-    store = TakeoverStore()
-    state = ChannelState(store)
-    with pytest.raises(manifest.Refused, match="lease was replaced"):
-        manifest.publish_to_channel(
-            store,
-            state,
-            "canary",
-            previous.platform,
-            manifest.to_bytes(previous),
-            previous_signature,
-            now=now,
-        )
-
-    public = minisign.parse_public_key((FIXTURES / "public.key").read_text())
-    minisign.verify(
-        public, store.objects[manifest_key][0], store.objects[manifest_key + ".sig"][0]
-    )
-    assert state.read()["publishing"] == {}
-
-
-def test_publish_to_channel_refuses_an_older_serial_or_save_format() -> None:
+def test_write_channel_refuses_an_older_serial_or_save_format() -> None:
     store = MemoryStore()
-    state = ChannelState(store)
     current = sample()
     sig = b"sig"
-    manifest.publish_to_channel(
-        store, state, "canary", current.platform, manifest.to_bytes(current), sig
+    manifest.write_channel(
+        store, "public", current.platform, manifest.to_bytes(current), sig
     )
     for older in (
         dataclasses.replace(current, serial=current.serial),
@@ -262,41 +156,15 @@ def test_publish_to_channel_refuses_an_older_serial_or_save_format() -> None:
         ),
     ):
         with pytest.raises(manifest.Refused):
-            manifest.publish_to_channel(
-                store, state, "canary", older.platform, manifest.to_bytes(older), sig
+            manifest.write_channel(
+                store, "public", older.platform, manifest.to_bytes(older), sig
             )
-    assert (
-        manifest.parse(store.objects["channel/canary/macos-arm64.json"][0]) == current
-    )
-    assert len(state.read()["history"]["canary"]["macos-arm64"]) == 1
+    assert manifest.current(store, "public", current.platform) == current
     newer = dataclasses.replace(current, serial=current.serial + 1)
-    manifest.publish_to_channel(
-        store, state, "canary", newer.platform, manifest.to_bytes(newer), sig
+    manifest.write_channel(
+        store, "public", newer.platform, manifest.to_bytes(newer), sig
     )
-    assert manifest.parse(store.objects["channel/canary/macos-arm64.json"][0]) == newer
-
-
-def test_incomplete_manifest_serial_can_only_be_reused_for_identical_bytes() -> None:
-    current = sample()
-    key = manifest.channel_key("canary", current.platform)
-    data = manifest.to_bytes(current)
-    sig = (FIXTURES / "manifest.json.sig").read_bytes()
-    store = MemoryStore()
-    state = ChannelState(store)
-    store.put(key, data, "application/json", "max-age=60")
-
-    other = dataclasses.replace(current, sha="b" * 40)
-    with pytest.raises(manifest.Refused, match="serial"):
-        manifest.publish_to_channel(
-            store, state, "canary", current.platform, manifest.to_bytes(other), sig
-        )
-    assert store.get(key + ".sig") is None
-    manifest.publish_to_channel(store, state, "canary", current.platform, data, sig)
-    assert store.objects[key + ".sig"][0] == sig
-    assert (
-        state.read()["history"]["canary"][current.platform][0]["serial"]
-        == current.serial
-    )
+    assert manifest.current(store, "public", current.platform) == newer
 
 
 def configured(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

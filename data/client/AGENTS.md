@@ -8,8 +8,6 @@ profiles.
 - `autoplay-seeds.json` lists passing autoplay regression runs as objects with a
   `seed`, `deck` and `seat`. A fault fix adds its seed only after that run
   passes.
-- `../size-limits.json` records release artifact and nightly base download size
-  limits.
 - `budgets.json` sets each gated board's worst-frame and total work limits,
   handle allocations, peak draws and fragment limits for both visual tiers,
   `memory.peak_bytes` for the peak live heap bytes of a recorded game, and under

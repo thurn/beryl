@@ -2005,5 +2005,10 @@
     "label": "Build the client's toolkit and game crates (`kit_*`, `game_*`, `app_screens`) at opt-level 2 in the test profile, and `kit_frame` and `kit_scene` at 3, and write `kit_frame`'s point-in-quadrilateral test as four edge tests instead of a loop. A `client-interface` tip batch averaged 20 CPU-seconds, half of it in the focus listing's hit tests; 60 checks drawn at random took 55.3 billion instructions instead of 77.6 (29% fewer), with identical results, and a rebuild after an edit to one of these crates stays at 21 to 25 CPU-seconds.",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "The nightly release ran `ignite candidate` (every regression check at a commit, over 2.5 hours, holding two of jarvis's three landing trees) before each macOS build, and froze `master` for six hours on 2026-12-09; `publish push` and `publish installer` build `staging` with no checks, and the nightly, promotion and size-limit jobs are deleted",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

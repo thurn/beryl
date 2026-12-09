@@ -1,5 +1,5 @@
 """Packages, signs, notarizes and verifies the macOS release disk image (`Vellum.app` inside a
-`.dmg`) and submits the nightly game library as a zip for notarization on record.
+`.dmg`) and submits the game library as a zip for notarization on record.
 
 All external commands go through one injectable `Runner` so tests can record and assert the
 exact command order without invoking macOS signing or notarization tools. Passing `identity="-"`
@@ -312,7 +312,7 @@ def pack(
 ) -> Package:
     """Builds, signs, notarizes (unless `identity="-"`) and verifies `Vellum.app` and its `.dmg`.
 
-    Nightly prepares the library before hashing it and sets `library_signed` to preserve
+    `publish installer` signs the library before hashing it and sets `library_signed` to preserve
     those bytes in the app and the notarization zip.
 
     Raises `PackError` on any missing input or failed signing, notarization, stapling or
@@ -404,7 +404,7 @@ def pack(
                 str(dmg_path),
             ],
         )
-        # Submit the signed nightly library as a zip so its notarization is on record
+        # Submit the signed library as a zip so its notarization is on record
         # (a bare library cannot be stapled).
         lib_name = release_build.library_name("darwin")
         signed_lib = app_path / "Contents" / "Frameworks" / lib_name

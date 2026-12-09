@@ -1,0 +1,449 @@
+"""`vl publish push` and `vl publish installer`: build a commit of `staging` and send it to the
+installed copies of the app.
+
+`push` checks the commit out in a reused tree under `$VELLUM_CACHE/publish/<platform>/tree`, runs
+the release build there, signs the game library with the Developer ID identity, and writes a
+manifest one serial above the one the public channel serves, signed with the manifest key. It
+uploads each listed file the bucket does not hold yet to `files/<sha256>`, uploads the debug files
+to Sentry when Sentry is configured, and then replaces the public channel's manifest. Each install
+follows the public channel unless it was started with `--channel canary`, and downloads the new
+version at its next poll. Nothing is tested before the upload: the host's launch guard returns an
+install to its previous version when a new one crashes at launch, and pushing an older commit
+again (with `--commit`) undoes a bad push.
+
+`installer` does the same, and also packs, signs and notarizes the macOS disk image, whose seed is
+that same manifest, uploads it to `installers/<platform>/<sha12>/<serial>/` and points
+`installers/<platform>/latest.json`, which the download page reads, at it. A host refuses a library
+built for another C interface major version, so run `installer` for the first install and again
+whenever that version changes; the installs made before it then need the new disk image.
+
+One person publishes, by hand, so nothing guards against two publishers at once beyond a lock on
+this machine's tree, and nothing deletes old files from the bucket. Only macOS is published for
+now; the manifest, the bucket layout and the packers already have Windows and Linux entries.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import http.client
+import json
+import shutil
+import subprocess
+import sys
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from .. import fonts, paths, secrets, system
+from ..client import release_build
+from . import manifest, minisign, pack_macos, symbols as symbols_module
+from .manifest import FileEntry
+from .store import MemoryStore, Store
+
+# The platforms `push` and `installer` publish. The others gain an entry when testers need them.
+PLATFORMS: tuple[str, ...] = ("macos-arm64",)
+# The channel every push goes to. The client's `canary` channel exists but nothing publishes it.
+CHANNEL: str = "public"
+# What `files/` and an installer folder hold never changes, so a client may cache it for a year.
+IMMUTABLE: str = "public, max-age=31536000, immutable"
+# The download page reads `latest.json` on every visit, so browsers may cache it for five minutes.
+LATEST_CACHE_CONTROL: str = "public, max-age=300"
+
+# Runs a command in a folder and returns its result, never raising for a non-zero exit.
+Runner = Callable[[list[str], Path], "subprocess.CompletedProcess[str]"]
+# Runs the release build of a commit from a checkout into a folder and returns the size report.
+Builder = Callable[[str, Path, Path], dict[str, dict[str, Any]]]
+# `(interface, save_format)` of the library at a path.
+Facts = Callable[[str], tuple[tuple[int, int], int]]
+# Signs the game library in the release build's folder in place: `sign(built, identity)`.
+LibrarySigner = Callable[[Path, str], None]
+# Packs the installer from the release build's folder with the signed manifest as its seed:
+# `pack(commit, built, manifest_bytes, signature, identity, notary_profile)`.
+Packer = Callable[[str, Path, bytes, bytes, str, str | None], Path]
+# Uploads a commit's debug files.
+SymbolsUpload = Callable[[str, list[Path], secrets.Secrets], bool]
+
+
+class Stop(Exception):
+    """The publish cannot go on; the channel was not changed. The message says why."""
+
+
+def secret_key(path: Path) -> minisign.SecretKey:
+    """The manifest signing key in the file at `path`. Raises `secrets.SecretsError` when group
+    or others can read the file: the key is stored unencrypted, so its mode is all that keeps it
+    private."""
+    return minisign.parse_secret_key(secrets.read_private(path))
+
+
+@dataclass(frozen=True)
+class Signer:
+    """Signs manifests with the key at the secrets file's `manifest_key_path`."""
+
+    secret: minisign.SecretKey
+
+    def sign(self, data: bytes, name: str, now: datetime) -> bytes:
+        comment = f"timestamp:{int(now.timestamp())}\tfile:{name}"
+        return minisign.sign(self.secret, data, comment)
+
+
+def system_clock() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def format_time(when: datetime) -> str:
+    return when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def run_command(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(
+            command, cwd=cwd, check=False, capture_output=True, text=True
+        )
+    except FileNotFoundError:
+        return subprocess.CompletedProcess(command, 127, "", f"{command[0]}: not found")
+
+
+def default_build(commit: str, tree: Path, out_dir: Path) -> dict[str, dict[str, Any]]:
+    """The release build of the checkout `tree`, with its target folder beside the tree so that
+    cleaning the tree keeps the build warm."""
+    return release_build.build_release_artifacts(
+        commit,
+        out_dir,
+        root=tree,
+        workspace=tree / "client",
+        target_dir=tree.parent / "target",
+        data_files=release_build.default_data_files(tree),
+    )
+
+
+def default_sign_library(built: Path, identity: str) -> None:
+    pack_macos.prepare_library(built, identity=identity)
+
+
+def default_pack(
+    commit: str,
+    built: Path,
+    body: bytes,
+    signature: bytes,
+    identity: str,
+    notary_profile: str | None,
+) -> Path:
+    return pack_macos.pack(
+        commit,
+        built,
+        body,
+        signature,
+        library_signed=True,
+        identity=identity,
+        notary_profile=notary_profile,
+    ).installer
+
+
+def default_symbols(commit: str, found: list[Path], have: secrets.Secrets) -> bool:
+    return symbols_module.upload_symbols(commit, found, have)
+
+
+@dataclass
+class Release:
+    """Everything a publish reaches outside itself, so that a test can replace each part."""
+
+    platform: str
+    cache: Path
+    runner: Runner = run_command
+    build: Builder = default_build
+    facts: Facts = manifest.read_library_facts
+    sign_library: LibrarySigner = default_sign_library
+    pack: Packer = default_pack
+    upload_symbols: SymbolsUpload = default_symbols
+    clock: Callable[[], datetime] = system_clock
+    repo: Path = paths.REPO
+    out: Callable[[str], None] = print
+    lines: list[str] = field(default_factory=list)
+
+    @property
+    def root(self) -> Path:
+        return self.cache / "publish" / self.platform
+
+    def step(self, line: str) -> None:
+        self.lines.append(line)
+        self.out(line)
+
+    def git(self, *args: str, cwd: Path | None = None) -> str:
+        result = self.runner(["git", *args], cwd or self.repo)
+        if result.returncode != 0:
+            raise Stop(f"git {' '.join(args)} failed: {result.stderr.strip()}")
+        return result.stdout.strip()
+
+
+def resolve_commit(r: Release, commit: str | None) -> str:
+    """The full hash of `commit`, or of the remote's newest `staging` after fetching it."""
+    if commit is None:
+        r.git("fetch", "origin", "staging")
+        commit = "origin/staging"
+    return r.git("rev-parse", "--verify", f"{commit}^{{commit}}")
+
+
+def prepare_tree(r: Release, sha: str) -> Path:
+    """A clean detached checkout of `sha` at the platform's reused tree."""
+    tree = r.root / "tree"
+    if (tree / ".git").exists():
+        r.git("checkout", "--detach", "--force", sha, cwd=tree)
+        r.git("clean", "-ffdx", cwd=tree)
+    else:
+        if tree.exists():
+            shutil.rmtree(tree)
+        tree.parent.mkdir(parents=True, exist_ok=True)
+        r.git("worktree", "prune")
+        r.git("worktree", "add", "--detach", str(tree), sha)
+    return tree
+
+
+def prepare_fonts(r: Release, tree: Path) -> None:
+    """Stages the pinned Japanese font group into `tree` after cleaning it, before the build."""
+    manifest_path = tree / "data" / "fonts.json"
+    if not manifest_path.is_file():
+        return
+    target_root = tree / "data" / "fonts"
+    try:
+        installed = fonts.install_group(
+            "ja",
+            manifest_path=manifest_path,
+            target_root=target_root,
+            cache_root=r.cache / "fonts",
+        )
+    except (KeyError, ValueError, OSError, http.client.HTTPException) as error:
+        shutil.rmtree(target_root / "ja", ignore_errors=True)
+        r.step(f"optional group font-ja left out: {error}")
+        return
+    r.step(f"staged optional group font-ja ({len(installed)} files)")
+
+
+def _debug(path: Path, built: Path) -> bool:
+    parts = path.relative_to(built).parts
+    return path.suffix == ".pdb" or any(p.endswith(".dSYM") for p in parts)
+
+
+def version_files(built: Path) -> list[Path]:
+    """Every file of the version in the release build's folder: not a debug file, not the size
+    report and not the host executable, which only an installer carries."""
+    hosts = {release_build.host_name(platform) for platform in ("linux", "win32")}
+    return sorted(
+        p
+        for p in built.rglob("*")
+        if p.is_file()
+        and not _debug(p, built)
+        and p.relative_to(built).as_posix() not in hosts
+        and p.name != release_build.SIZE_REPORT
+    )
+
+
+def debug_paths(built: Path) -> list[Path]:
+    """The `.dSYM` folders and `.pdb` files of the release build, outermost only."""
+    found = sorted(p for p in built.rglob("*") if p.name.endswith((".dSYM", ".pdb")))
+    return [p for p in found if not any(q != p and q in p.parents for q in found)]
+
+
+def entries(built: Path, files: list[Path]) -> list[FileEntry]:
+    out = []
+    for path in files:
+        rel = path.relative_to(built).as_posix()
+        data = path.read_bytes()
+        out.append(
+            FileEntry(
+                rel,
+                hashlib.sha256(data).hexdigest(),
+                len(data),
+                group=release_build.file_group(rel),
+            )
+        )
+    return out
+
+
+def put_absent(store: Store, key: str, data: bytes) -> bool:
+    """Uploads `data` to a content-addressed key unless it is there. True when uploaded."""
+    if store.exists(key):
+        return False
+    store.put(key, data, "application/octet-stream", IMMUTABLE)
+    return True
+
+
+def installer_prefix(m: manifest.Manifest) -> str:
+    return f"installers/{m.platform}/{m.sha[:12]}/{m.serial}/"
+
+
+def latest_key(platform: str) -> str:
+    return f"installers/{platform}/latest.json"
+
+
+def publish(
+    r: Release,
+    store: Store,
+    signer: Signer,
+    have: secrets.Secrets,
+    *,
+    commit: str | None,
+    installer: bool,
+    identity: str,
+    notary_profile: str | None,
+) -> manifest.Manifest:
+    """Builds `commit` (or `origin/staging`) and makes the public channel serve it, packing and
+    uploading the installer first when `installer` is set. Raises `Stop`."""
+    platform = r.platform
+    sha = resolve_commit(r, commit)
+    r.step(f"{platform}: commit {sha}")
+    tree = prepare_tree(r, sha)
+    prepare_fonts(r, tree)
+    built = r.root / "out" / sha[:12]
+    if built.exists():
+        shutil.rmtree(built)
+    report = r.build(sha, tree, built)
+    r.step(f"built {len(report)} files into {built}")
+    library = built / manifest.LIBRARY_NAMES[platform]
+    if not library.exists():
+        raise Stop(f"the release build has no {library.name}")
+    interface, save_format = r.facts(str(library))
+    r.sign_library(built, identity)
+    files = version_files(built)
+    listed = entries(built, files)
+    served = manifest.current(store, CHANNEL, platform)
+    serial = 1 if served is None else served.serial + 1
+    now = r.clock()
+    m = manifest.build(
+        serial=serial,
+        sha=sha,
+        built_at=format_time(now),
+        platform=platform,
+        interface=interface,
+        save_format=save_format,
+        files=listed,
+        bad=[],
+    )
+    body = manifest.to_bytes(m)
+    signature = signer.sign(body, f"{platform}.json", now)
+    r.step(f"manifest signed: {len(listed)} files, serial {serial}")
+    packed = (
+        r.pack(sha, built, body, signature, identity, notary_profile)
+        if installer
+        else None
+    )
+    by_path = {f.relative_to(built).as_posix(): f for f in files}
+    uploaded = sum(
+        put_absent(store, f"files/{e.sha256}", by_path[e.path].read_bytes())
+        for e in listed
+    )
+    r.step(f"uploaded {uploaded} of {len(listed)} files (the bucket held the rest)")
+    if have.missing(symbols_module.KEYS):
+        r.step("symbols not uploaded: Sentry is not configured")
+    else:
+        r.upload_symbols(sha, debug_paths(built), have)
+        r.step("symbols uploaded")
+    if packed is not None:
+        key = installer_prefix(m) + packed.name
+        store.put(key, packed.read_bytes(), "application/x-apple-diskimage", IMMUTABLE)
+        latest = {"platform": platform, "sha": sha, "serial": serial, "installer": key}
+        store.put(
+            latest_key(platform),
+            (json.dumps(latest, indent=2) + "\n").encode(),
+            "application/json",
+            LATEST_CACHE_CONTROL,
+        )
+        host = have.get("public_host") if have.has("public_host") else None
+        r.step(f"installer at {f'https://{host}/{key}' if host else key}")
+    try:
+        manifest.write_channel(store, CHANNEL, platform, body, signature)
+    except manifest.Refused as e:
+        raise Stop(str(e)) from None
+    r.step(f"published {sha[:12]} to {CHANNEL} on {platform} as serial {serial}")
+    return m
+
+
+def command(args: argparse.Namespace, r: Release | None = None) -> int:
+    """`vl publish push` and `vl publish installer`. Exits 1 when a secret is missing or the
+    publish stopped."""
+    installer = args.verb == "installer"
+    name = f"publish {args.verb}"
+    if r is None:
+        if sys.platform != "darwin":
+            print(f"{name}: only macOS is published for now", file=sys.stderr)
+            return 1
+        r = Release(args.platform, paths.cache_root())
+    store: Store
+    if args.dry_run:
+        store = MemoryStore()
+        signer = Signer(minisign.generate())
+        have = secrets.fake({})
+        identity, profile = pack_macos.ADHOC_IDENTITY, None
+    else:
+        from .cli import open_store
+
+        try:
+            have = secrets.load()
+            have.require("manifest_key_path", "apple_identity")
+            if installer:
+                have.require("apple_notary_profile")
+            opened = open_store(have)
+            if opened is None:
+                return 1
+            store = opened
+            signer = Signer(secret_key(Path(have.get("manifest_key_path"))))
+            identity = str(have.get("apple_identity"))
+            profile = str(have.get("apple_notary_profile")) if installer else None
+            if identity == pack_macos.ADHOC_IDENTITY:
+                # The installed host runs with the hardened runtime, which refuses a library
+                # that is not signed with its own Team ID, so every install would stay behind.
+                print(
+                    f"{name}: apple_identity is ad hoc ('-'); use --dry-run",
+                    file=sys.stderr,
+                )
+                return 1
+        except (secrets.NotConfigured, secrets.SecretsError) as e:
+            print(f"{name}: {e}", file=sys.stderr)
+            return 1
+    r.root.mkdir(parents=True, exist_ok=True)
+    try:
+        with system.file_lock(r.root / "publish.lock"):
+            publish(
+                r,
+                store,
+                signer,
+                have,
+                commit=args.commit,
+                installer=installer,
+                identity=identity,
+                notary_profile=profile,
+            )
+    except (
+        Stop,
+        release_build.Refused,
+        manifest.ManifestError,
+        pack_macos.PackError,
+        symbols_module.SymbolsError,
+    ) as e:
+        print(f"{name}: stopped: {e}", file=sys.stderr)
+        return 1
+    if args.dry_run:
+        r.step(
+            "dry run: the uploads above went to a bucket in memory; nothing left this machine"
+        )
+    return 0
+
+
+def register(verbs: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    for verb, help_text in (
+        ("push", "build staging and send it to every installed copy"),
+        ("installer", "push, and also upload a notarized macOS disk image"),
+    ):
+        v = verbs.add_parser(verb, help=help_text)
+        v.add_argument(
+            "--commit", metavar="SHA", help="a commit other than origin/staging"
+        )
+        v.add_argument("--platform", choices=PLATFORMS, default=PLATFORMS[0])
+        v.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="build and sign ad hoc into memory; upload nothing",
+        )
+        v.set_defaults(func=command)

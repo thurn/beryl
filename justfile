@@ -117,7 +117,7 @@ intake *args:
 worker *args:
     {{ vl }} worker "$@"
 
-# Publish the app: nightly, promote, hold, unhold, rollback, public, status, check-secrets
+# Publish the app from staging: push (an update), installer (also a notarized .dmg), status, page
 [group('app')]
 publish *args:
     {{ vl }} publish "$@"
