@@ -25,6 +25,7 @@ use crate::PlayerSet;
 use crate::additions::Addition;
 use crate::bitboard::Bitboard;
 use crate::card::Stop;
+use crate::filter;
 use crate::fixed::Full;
 use crate::game::Game;
 use crate::ids::Seat;
@@ -456,7 +457,14 @@ pub(crate) fn change_rule_instruction<L: Layout>(
         }
         return Ok(Outcome::acted_on(run.state(), about));
     }
-    let players = run.scene().players(rule.players);
+    // The players read for the controller are found without a scene, which only a rule
+    // change on a target or "that player" needs.
+    let players = if matches!(rule.players, Players::Target(_) | Players::ThatPlayer) {
+        run.scene().players(rule.players)
+    } else {
+        let you = run.resolution().entry.controller();
+        (run.state().players()).filter(|player| filter::is_for(&rule.players, player, you))
+    };
     let (game, resolution) = run.resolving();
     change_rule(game, resolution, rule, players, duration)?;
     Outcome::of(Bitboard::EMPTY, 1)
