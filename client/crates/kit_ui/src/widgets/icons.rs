@@ -31,7 +31,13 @@ pub const LOCK: IconId = IconId(42);
 pub const BOOK: IconId = IconId(43);
 /// A rift star corner badge (`table::badges`).
 pub const WARP: IconId = IconId(44);
-/// The atlas size of the lock, book, and warp badges, in logical points: large enough that a
+/// Two stone peaks, the corner badge of an earthbent land (`table::badges`).
+pub const EARTHBEND: IconId = IconId(46);
+/// Three claw marks, the corner badge of a monstrous permanent (`table::badges`).
+pub const MONSTROUS: IconId = IconId(47);
+/// The corner badges' icons, each drawn at [`LOCK_SIDE`].
+pub const CORNER_MARKS: [IconId; 5] = [LOCK, BOOK, WARP, EARTHBEND, MONSTROUS];
+/// The atlas size of the corner badges' icons, in logical points: large enough that a
 /// table card drawn big on a Retina display still samples it at about one texel a pixel.
 pub const LOCK_SIDE: u16 = 24;
 
@@ -66,13 +72,25 @@ pub const FULL_CONTROL_SIDE: u16 = 28;
 pub const fn atlas_size(icon: IconId) -> u16 {
     if icon.0 == FULL_CONTROL.0 {
         FULL_CONTROL_SIDE
-    } else if icon.0 == LOCK.0 || icon.0 == BOOK.0 || icon.0 == WARP.0 {
+    } else if is_corner_mark(icon) {
         LOCK_SIDE
     } else if icon.0 >= PHASES[0].0 && icon.0 <= PHASES[4].0 {
         PHASE_SIDE
     } else {
         BUTTON_SIDE
     }
+}
+
+/// Whether `icon` is one of [`CORNER_MARKS`].
+const fn is_corner_mark(icon: IconId) -> bool {
+    let mut i = 0;
+    while i < CORNER_MARKS.len() {
+        if CORNER_MARKS[i].0 == icon.0 {
+            return true;
+        }
+        i += 1;
+    }
+    false
 }
 
 /// The step icons from id 11, filled and outlined in turn, offset by `outlined`.

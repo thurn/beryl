@@ -37,6 +37,12 @@
       "at": "end",
       "shows": "card \"Mutavault\" battlefield.yours.creatures"
     },
+    "An earthbent land": {
+      "recording": "badgermole-cub/stifling-earthbends-return-leaves-the-land-in-the-graveyard",
+      "seat": "opponent",
+      "at": "end",
+      "shows": "ability \"Mountain\""
+    },
     "A planeswalker that becomes a creature": {
       "recording": "kaito-emblem-their-turn",
       "at": "end",

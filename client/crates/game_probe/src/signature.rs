@@ -17,7 +17,7 @@ use vellum_protocol::GameUpdate;
 use vellum_protocol::ipc::{CLICK, FixtureMessage, GAME_UPDATE};
 use vellum_protocol::prompt::{ClickReply, PromptView, ShapeBody, shape_name};
 use vellum_protocol::protocol::{
-    ObjectView, PlayerState, PlayerView, Side, StackItem, Status, ZoneName,
+    DesignationView, ObjectView, PlayerState, PlayerView, Side, StackItem, Status, ZoneName,
 };
 use vellum_protocol::script::{Act, Fact, Notice, Script, Subject};
 
@@ -453,6 +453,9 @@ fn object_shape(object: &ObjectView, words: &mut Words) -> Value {
         object.owner != object.controller,
         object.pt.is_some(),
         object.controller == Side::Opponent,
+        // The corner marks of the designations a permanent wears (`table::badges`).
+        object.designations.contains(&DesignationView::Earthbent),
+        object.designations.contains(&DesignationView::Monstrous),
     ];
     let bits = flags
         .iter()

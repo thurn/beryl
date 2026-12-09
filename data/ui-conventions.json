@@ -1118,6 +1118,32 @@
     },
     {
       "kind": "settled",
+      "name": "An earthbent land",
+      "rule": "Earthbend asks \"Target a land you control.\" The land then slides into the creatures' row like any land that becomes a creature, with its power and toughness at the lower right, its +1/+1 counters down the right edge, and a stone-peaks badge in its top-left corner while earthbend's return waits for it. When it dies or is exiled, the return goes on the stack drawn over the land's picture, reading \"When this dies or is exiled, return it to the battlefield tapped under your control.\" (\"Opponent's control\" for the other seat), and a prompt that targets it calls it the land's ability. Vellum's plate keeps the land's printed name where Arena titles the plate \"Earthbend\", and Vellum shows no haste icon, as its cards print their keywords.",
+      "arena": {
+        "does": "The target prompt reads \"Target a land you control.\" with Submit 0. The earthbent Windswept Heath stands in the creature row with a blue +1/+1 counter disc, a 1/1 plaque, and a haste icon beside an amber earthbend badge at the lower left. Sacrificed, it bursts in light and a stack plate titled \"Earthbend\" with the land's art and the words \"When this dies or is exiled, return it to the battlefield tapped under <player>'s control.\" goes above the land's own ability.",
+        "evidence": [
+          {
+            "recording": "IACoyoys7w8",
+            "time": "6:43.5"
+          },
+          {
+            "recording": "IACoyoys7w8",
+            "time": "6:55.0"
+          },
+          {
+            "recording": "IEXcjBn3BXk",
+            "time": "57:06.0"
+          },
+          {
+            "recording": "IEXcjBn3BXk",
+            "time": "57:07.5"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "An opponent's spell returned to hand",
       "rule": "It breaks up in place on the stack over 0.5 to 1 s; it does not fly or flip toward their hand.",
       "reports": [
@@ -2965,6 +2991,11 @@
       "kind": "not-seen",
       "name": "A modal blast that targets only blue",
       "rule": "Red Elemental Blast uses the modal chooser with the counter and destroy modes available according to which blue targets are present. It uses the usual target prompts and counter or destroy animations."
+    },
+    {
+      "kind": "not-seen",
+      "name": "A monstrous permanent",
+      "rule": "A permanent that has become monstrous wears a claw-marks badge in its top-left corner, beside the lock when it has one, for as long as it stays on the battlefield, even after it loses its abilities. The badge is the corner badge the lock, the adventure book and the warp mark use. No monstrosity card is in the recordings."
     },
     {
       "kind": "not-seen",

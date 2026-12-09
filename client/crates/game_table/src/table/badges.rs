@@ -17,7 +17,7 @@ pub use named::counter_label;
 
 use game_art::badges::{Disc, GLYPHS, Label, Tone, counters, plaque};
 use glam::{Affine3A, Quat, Vec2};
-use vellum_protocol::protocol::{ExileCastKind, ObjectView, PlayerView, ZoneName};
+use vellum_protocol::protocol::{DesignationView, ExileCastKind, ObjectView, PlayerView, ZoneName};
 
 use crate::faces::ListedFace;
 use crate::words::Words;
@@ -27,7 +27,7 @@ use kit_base::tokens::{badge, color, type_style};
 use kit_frame::frame::{Band, Draw, FrameBuilder, RECORDS_PER_OBJECT, Sprite};
 use kit_text::text::{Block, Glyphs, PlacedGlyph, Text, TypeStyle, glyph_key};
 use kit_ui::input::{GlyphCell, IconCell};
-use kit_ui::widgets::icons::{BOOK, LOCK, LOCK_SIDE, WARP};
+use kit_ui::widgets::icons::{BOOK, EARTHBEND, LOCK, LOCK_SIDE, MONSTROUS, WARP};
 
 /// The style every badge's number is shaped in: the card font's bold, at the size in points a
 /// plaque's numerals have on a battlefield card of the web interface (`numeral_points`).
@@ -96,10 +96,12 @@ pub struct Badges {
     /// sorted by it: the name itself, or its first five letters and an ellipsis if it is longer
     /// than six, as the web's `NamedCounterBadge` cuts it.
     names: Vec<(Box<str>, Block)>,
-    /// Where the atlas holds the lock, adventure book, and warp icons.
+    /// Where the atlas holds the lock, adventure book, warp, earthbend and monstrous icons.
     lock: Option<Sprite>,
     book: Option<Sprite>,
     warp: Option<Sprite>,
+    earthbend: Option<Sprite>,
+    monstrous: Option<Sprite>,
     /// The lines of text of the permanents of the views so far.
     tags: tags::Tags,
 }
@@ -191,6 +193,8 @@ impl Badges {
             (LOCK, &mut self.lock),
             (BOOK, &mut self.book),
             (WARP, &mut self.warp),
+            (EARTHBEND, &mut self.earthbend),
+            (MONSTROUS, &mut self.monstrous),
         ] {
             if let Some(c) = cells
                 .iter()
@@ -358,7 +362,9 @@ impl Badges {
                 _ => None,
             };
             match icon {
-                Some(icon) => self.write_corner_icon(icon, corner, (card, on), &mut left, builder),
+                Some(icon) => {
+                    self.write_corner_icon(icon, (corner, 0), (card, on), &mut left, builder);
+                }
                 // A creature card whose power and toughness its ability defines (the protocol
                 // tells them outside the battlefield only then) wears the plaque with the
                 // numbers it has now, not the `*` its face prints.
@@ -380,8 +386,23 @@ impl Badges {
         if copies > 1 {
             self.write_copies_badge(copies, corner, (card, on), &mut left, builder);
         }
-        if object.doesnt_untap {
-            self.write_corner_icon(self.lock, corner, (card, on), &mut left, builder);
+        // The lock, then the marks of designations, side by side from the top-left corner. An
+        // earthbent land wears its mark while earthbend's ability waits for it, as MTG Arena
+        // badges it (`IEXcjBn3BXk` 57:06.0); a monstrous permanent wears its own.
+        let marks = [
+            (object.doesnt_untap, self.lock),
+            (
+                designated(object, DesignationView::Earthbent),
+                self.earthbend,
+            ),
+            (
+                designated(object, DesignationView::Monstrous),
+                self.monstrous,
+            ),
+        ];
+        let shown = marks.into_iter().filter(|(shown, _)| *shown);
+        for ((_, icon), nth) in shown.zip(0..) {
+            self.write_corner_icon(icon, (corner, nth), (card, on), &mut left, builder);
         }
         // A copy's label on the foot, at its left.
         let x = -corner.x + self.tuning().counter.left * self.em();
@@ -463,13 +484,13 @@ impl Badges {
         }
     }
 
-    /// Writes a `MarkBadge` icon (untap lock, adventure book, or warp mark) onto `card` in its
-    /// top-left corner: a counter's panel with the icon in gold. Nothing is written before the
-    /// icon's sprite arrives.
+    /// Writes a `MarkBadge` icon (untap lock, adventure book, warp, earthbend or monstrous mark)
+    /// onto `card` in its top-left corner, or `nth` badges to the right of it: a counter's panel
+    /// with the icon in gold. Nothing is written before the icon's sprite arrives.
     fn write_corner_icon(
         &self,
         sprite: Option<Sprite>,
-        corner: Vec2,
+        (corner, nth): (Vec2, u8),
         (card, on): (Affine3A, &On),
         left: &mut usize,
         builder: &mut FrameBuilder,
@@ -490,7 +511,7 @@ impl Badges {
             lock.height * self.em(),
         );
         let top_left = Vec2::new(
-            -corner.x + lock.left * self.em(),
+            -corner.x + lock.left * self.em() + f32::from(nth) * (size.x + lock.left * self.em()),
             corner.y - lock.top * self.em(),
         );
         let at = top_left + Vec2::new(size.x, -size.y) / 2.0;
@@ -770,4 +791,9 @@ fn faded(color: [u8; 4], opacity: f32) -> [u8; 4] {
     let [red, green, blue, alpha] = color;
     let alpha = (f32::from(alpha) * opacity.clamp(0.0, 1.0)).round() as u8;
     [red, green, blue, alpha]
+}
+
+/// Whether `object` has `designation`.
+fn designated(object: &ObjectView, designation: DesignationView) -> bool {
+    object.designations.contains(&designation)
 }

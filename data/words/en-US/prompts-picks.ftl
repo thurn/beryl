@@ -49,7 +49,8 @@ prompt-take-action = Take Action
 # target); the title is composed from "Target a creature." (0VsYGs88NXA 25:33.5, 30:48.0) and
 # "Choose any target." (I3Te0m1bBFw 32:12.0). The named title can ask for one permanent
 # (UrGalw_f35w 44:59.0, iRr-GeSF0lI 28:50.0) or several targets (3sEoP_s4DQE 28:30.0,
-# TbrYIs2juCw 26:58.5, rjPyWNcNT_Y 17:37.5). `.unnamed` is composed.
+# TbrYIs2juCw 26:58.5, rjPyWNcNT_Y 17:37.5). Earthbend's land reads "Target a land you
+# control." (IACoyoys7w8 6:43.5). `.unnamed` is composed.
 prompt-target =
     .title = Target { $what }.
     .unnamed = Choose a target.

@@ -640,6 +640,9 @@ pub enum DesignationView {
     Solved,
     /// A monstrous permanent ([CR 701.37b](https://yawgatog.com/resources/magic-rules/#R70137b)).
     Monstrous,
+    /// A land whose earthbend return waits for it to die or be exiled ([CR 701.66a](https://yawgatog.com/resources/magic-rules/#R70166a)),
+    /// not a rules designation; Arena badges it (`IEXcjBn3BXk` 57:06.0).
+    Earthbent,
     /// A prepared creature ([CR 723.1](https://yawgatog.com/resources/magic-rules/#R7231)),
     /// whose controller may cast the copy of its prepare spell in exile.
     Prepared,

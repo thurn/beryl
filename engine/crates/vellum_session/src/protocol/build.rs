@@ -604,8 +604,8 @@ fn class_bars<L: Layout>(
 }
 
 /// The designations of the permanent in `slot` that the view shows ([`DesignationView`]): a
-/// Class's level, from its memo or 1 without one, when `class` says it is a Class, solved and
-/// prepared; none off the battlefield, as `on_battlefield` says. Designations are public.
+/// Class's level, from its memo or 1 without one, when `class` says it is a Class, solved,
+/// monstrous, prepared and earthbent; none off the battlefield, as `on_battlefield` says. Designations are public.
 fn designations<L: Layout>(
     obs: Observation<'_, L>,
     slot: L::Slot,
@@ -636,7 +636,24 @@ fn designations<L: Layout>(
     if memos.iter().any(|memo| matches!(memo, Memo::Prepared(_))) {
         out.push(DesignationView::Prepared);
     }
+    if earthbent(obs, slot) {
+        out.push(DesignationView::Earthbent);
+    }
     out
+}
+
+/// Whether an earthbend's delayed ability waits for the permanent in `slot` to leave
+/// ([CR 701.66a]): "When that land dies or is put into exile, return it to the battlefield
+/// tapped under your control." The waiting ability is the only record of it, so a game
+/// without earthbend reads an empty list.
+///
+/// [CR 701.66a]: https://yawgatog.com/resources/magic-rules/#R70166a
+fn earthbent<L: Layout>(obs: Observation<'_, L>, slot: L::Slot) -> bool {
+    let s = obs.shown();
+    let object = s.object_ref(slot);
+    s.delayed()
+        .iter()
+        .any(|d| d.of.ability.is_earthbend() && d.info.object == Some(object))
 }
 
 /// The name of the card the permanent in `slot` really is, when a copy effect shows another

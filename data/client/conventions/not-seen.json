@@ -1,5 +1,10 @@
 {
   "entries": {
+    "A monstrous permanent": {
+      "recording": "alpha-deathclaw/stays-monstrous-after-dress-down-removes-its-abilities",
+      "at": "end",
+      "shows": "card \"Alpha Deathclaw\" battlefield.yours.creatures"
+    },
     "Cycling by sacrificing a land": {
       "recording": "edge-of-autumn/sacrifices-a-land-to-cycle-during-upkeep-0",
       "at": "end",

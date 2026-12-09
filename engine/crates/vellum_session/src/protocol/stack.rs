@@ -8,7 +8,7 @@ use vellum_engine::stacks::TriggerBatch as _;
 use vellum_engine::state::{AbilityTarget, StackEntry};
 use vellum_engine::{GameTable, Layout, Observation, SlotId, UnsignedNumber as _};
 
-use super::build::ability_order;
+use super::build::{ability_order, name};
 use super::{ObjectId, PaidCost, StackItem, TargetRef, side};
 
 /// The costs the spell `e` was cast with: a flashback cost, which is an alternative cost
@@ -179,25 +179,16 @@ pub(super) fn stack_item_cast<L: Layout>(
     } else {
         text
     };
-    // Arena's replicate ability shows the printed keyword and cost (`yvNZVakbnrQ 46:04.5`).
-    let replicate = if ability.is_replicate() {
-        face.casting
-            .iter()
-            .copied()
-            .find_map(|option| match option {
-                CastingOption::Replicate(_) => {
-                    vellum_card::render::render_casting_option(def, e.face(), option)
-                }
-                _ => None,
-            })
-    } else {
-        None
-    };
+    let replicate = replicate_text(def, e.face(), ability);
+    let (source, name, text) = earthbend_plate(t, obs, e).map_or_else(
+        || (source, def.face_name(e.face()).to_owned(), text),
+        |(land, name, words)| (Some(land), name, Some(words)),
+    );
     StackItem::Ability {
         source,
         ability: index,
         granted,
-        name: def.face_name(e.face()).to_owned(),
+        name,
         triggered,
         taps_to_pay: matches!(ability.cost().measure(), Some(Measure::ForGeneric(_)))
             .then_some(true),
@@ -214,6 +205,27 @@ pub(super) fn stack_item_cast<L: Layout>(
     }
 }
 
+/// Arena's replicate ability shows the printed keyword and cost (`yvNZVakbnrQ 46:04.5`).
+fn replicate_text(
+    def: &vellum_engine::card::CardDef,
+    face_ix: vellum_engine::card::FaceIx,
+    ability: &vellum_engine::card::Ability,
+) -> Option<String> {
+    if !ability.is_replicate() {
+        return None;
+    }
+    def.face(face_ix)
+        .casting
+        .iter()
+        .copied()
+        .find_map(|option| match option {
+            CastingOption::Replicate(_) => {
+                vellum_card::render::render_casting_option(def, face_ix, option)
+            }
+            _ => None,
+        })
+}
+
 /// Arena uses warp's reminder words for its delayed trigger (`EyXrltZ1IBE` 5:48).
 fn warp_trigger_text<L: Layout>(
     e: &StackEntry<L>,
@@ -228,4 +240,39 @@ fn warp_trigger_text<L: Layout>(
                 of.ability == vellum_engine::state::TriggeredAbility::from_casting(CastingIx::new(index))
             })
     }).then(|| "Exile this at the beginning of the next end step. You may cast it from exile on a later turn.".to_owned())
+}
+
+/// The land earthbend's delayed ability returns, if `e` is that ability: the card the ability
+/// carries, in the graveyard or exile it went to. The stack shows the ability as that land's,
+/// and a prompt that targets the ability names it so.
+pub(super) fn earthbent_land<L: Layout>(e: &StackEntry<L>) -> Option<L::Slot> {
+    match e.item {
+        vellum_engine::state::StackItem::Triggered { of, info } if of.ability.is_earthbend() => {
+            info.object.map(|land| land.slot)
+        }
+        _ => None,
+    }
+}
+
+/// Earthbend's delayed ability, shown as MTG Arena shows it: over the picture of the land it
+/// returns ([`earthbent_land`]), which it names as its source, with Arena's words for it
+/// (`IACoyoys7w8` 6:55.0, `IEXcjBn3BXk` 57:07.5). Arena names the controller where these words
+/// say "Opponent". `None` for every other entry.
+fn earthbend_plate<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    e: &StackEntry<L>,
+) -> Option<(ObjectId, String, String)> {
+    let land = earthbent_land(e)?;
+    let whose = match side(obs, e.controller()) {
+        super::Side::You => "your",
+        super::Side::Opponent => "Opponent's",
+    };
+    Some((
+        ObjectId(land.num()),
+        name(t, obs, land)?.to_owned(),
+        format!(
+            "When this dies or is exiled, return it to the battlefield tapped under {whose} control."
+        ),
+    ))
 }

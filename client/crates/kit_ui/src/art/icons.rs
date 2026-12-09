@@ -4,9 +4,9 @@ use kit_base::atlas::IconId;
 use kit_base::atlas::artwork::{Artwork, Fill, Outline, Shape};
 
 use crate::widgets::icons::{
-    BOOK, BUG, BUTTON_SIDE, CLOSE, FULL_CONTROL, FULL_CONTROL_SIDE, GEAR, INFO, LOCK, LOCK_SIDE,
-    LOG, MENU, MINUS, PASS_ON, PHASE_SIDE, PHASES, PLUS, SPEAKER, SPEAKER_OFF, STEPS,
-    STEPS_OUTLINED, UNDO, WARP, WHOLE,
+    BOOK, BUG, BUTTON_SIDE, CLOSE, EARTHBEND, FULL_CONTROL, FULL_CONTROL_SIDE, GEAR, INFO, LOCK,
+    LOCK_SIDE, LOG, MENU, MINUS, MONSTROUS, PASS_ON, PHASE_SIDE, PHASES, PLUS, SPEAKER,
+    SPEAKER_OFF, STEPS, STEPS_OUTLINED, UNDO, WARP, WHOLE,
 };
 
 /// The view box of the web's 24-unit icons.
@@ -128,7 +128,7 @@ const PEAK: [Shape; 3] = [
 ];
 
 /// The count of widget icons, whose IDs precede feature-supplied icons.
-pub const COUNT: u16 = 46;
+pub const COUNT: u16 = 48;
 
 /// Every widget icon, in ID order.
 pub const ALL: [Artwork; COUNT as usize] = [
@@ -536,4 +536,35 @@ pub const ALL: [Artwork; COUNT as usize] = [
             1.8,
         )],
     ),
+    // Two stone peaks, the corner badge of an earthbent land (`table::badges`). It stands for
+    // the badge MTG Arena puts beside the land's haste icon while earthbend's ability waits.
+    Artwork {
+        icon: EARTHBEND,
+        size: LOCK_SIDE,
+        view: BOX_16,
+        shapes: &[Shape {
+            data: "M0.5 14.5 L5.5 4 L8 8.5 L10.5 2 L15.5 14.5 Z M5.5 7.5 L3.4 12 H7.6 Z",
+            fill: Some(Fill {
+                ink: 1.0,
+                even_odd: true,
+            }),
+            stroke: None,
+            rotate: None,
+        }],
+    },
+    // Three claw marks, the corner badge of a monstrous permanent (`table::badges`).
+    Artwork {
+        icon: MONSTROUS,
+        size: LOCK_SIDE,
+        view: BOX_16,
+        shapes: &[Shape {
+            data: "M2 3 L4 2 L8 14 L6.2 14.6 Z M6.5 2 L8.5 1.4 L11.6 12.6 L9.8 13.2 Z M11 2.6 L13 2.2 L15 10.6 L13.3 11 Z",
+            fill: Some(Fill {
+                ink: 1.0,
+                even_odd: false,
+            }),
+            stroke: None,
+            rotate: None,
+        }],
+    },
 ];

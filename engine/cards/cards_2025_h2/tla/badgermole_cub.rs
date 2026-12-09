@@ -29,6 +29,8 @@ pub mod scenarios {
     const HEATH: &str = Card::WindsweptHeath;
     const VAULT: &str = Card::Mutavault;
     const UNMAKE: &str = Card::Unmake;
+    const STIFLE: &str = Card::Stifle;
+    const DAMN: &str = Card::Damn;
     const BOUNCE: &str = Card::Unsubstantiate;
     const CHORD: &str = Card::ChordOfCalling;
 
@@ -142,6 +144,32 @@ pub mod scenarios {
             ME.controls(Card::Mountain, 1),
             ME.tapped(Card::Mountain, 1),
             ME.creature(Card::Mountain, false),
+        ]),
+        // Earthbend's return is a delayed triggered ability on the stack, so Stifle can counter
+        // it, and the land then stays in the graveyard.
+        ready_to_earthbend(
+            "Stifling earthbend's return leaves the land in the graveyard",
+            MOUNTAIN_LANDS,
+        )
+        .interaction(&[DAMN, STIFLE])
+        .battlefield(P1, &[Card::Swamp, Card::Swamp, Card::Island])
+        .hand(P1, &[DAMN])
+        .library(P1, &[STIFLE])
+        .actions(&[
+            ME.casts(CUB),
+            Resolve,
+            ME.targets(Card::Mountain),
+            Resolve,
+            ME.passes(),
+            ME.done_attacking(),
+            advance_to(2, TurnStep::PrecombatMain),
+            THEM.casts(DAMN),
+            THEM.targets(Card::Mountain),
+            stack(1),
+            THEM.casts(STIFLE),
+            stack(0),
+            ME.has(Zone::Graveyard, Card::Mountain, 1),
+            ME.controls(Card::Mountain, 0),
         ]),
         ready_to_earthbend(
             "An earthbent land returned to hand stays there",
