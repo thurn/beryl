@@ -274,14 +274,30 @@ def reexec_if_changed(commit: str) -> None:
     os.execv(sys.executable, [sys.executable, str(checked_out), *sys.argv[1:]])
 
 
+# `ignite artifact list` exits 4 when the hub cannot be reached, which on cygnus has been brief.
+# The first run that hit it gave up with no output, so the build never started.
+LIST_ATTEMPTS: int = 4
+LIST_PAUSE: float = 60.0
+
+
 def hub_has(name: str) -> bool:
-    listed = subprocess.run(
-        ["ignite", "artifact", "list", "--json"],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-    return any(a["name"] == name for a in json.loads(listed)["artifacts"])
+    """Whether the hub stores an artifact called `name`. Tries `ignite artifact list` up to
+    [`LIST_ATTEMPTS`] times, [`LIST_PAUSE`] s apart, and raises [`Failed`] with its error
+    output when every attempt fails."""
+    for attempt in range(LIST_ATTEMPTS):
+        listed = subprocess.run(
+            ["ignite", "artifact", "list", "--json"], capture_output=True, text=True
+        )
+        if listed.returncode == 0:
+            artifacts = json.loads(listed.stdout)["artifacts"]
+            return any(a["name"] == name for a in artifacts)
+        if attempt + 1 == LIST_ATTEMPTS:
+            raise Failed(
+                f"ignite artifact list exited with status {listed.returncode}",
+                (listed.stderr or listed.stdout).splitlines()[-OUTPUT_LINES:],
+            )
+        time.sleep(LIST_PAUSE)
+    raise AssertionError("unreachable")
 
 
 def batch(command: list[str], env: Mapping[str, str] | None = None) -> list[str]:
