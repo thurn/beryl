@@ -593,6 +593,33 @@ impl Ctx {
         format!("{} {phase} out", self.objects(objects))
     }
 
+    /// Renders a skipped untap ([`Effect::SkipNextUntap`](crate::Effect::SkipNextUntap)):
+    /// "target creature doesn't untap during its controller's next untap step", or, of
+    /// targets named before, "those creatures don't untap during their controller's next
+    /// untap step".
+    pub(super) fn skip_next_untap(&mut self, objects: Objects) -> String {
+        let plural = self.is_plural(objects);
+        let (verb, their) = if plural {
+            ("don't", "their")
+        } else {
+            ("doesn't", "its")
+        };
+        let subject = if let Objects::Target(n) = objects
+            && self.mentioned.get(n.index()) == Some(&true)
+        {
+            let filter = self.targets[n.index()].filter;
+            let that = self.noun(filter, Kind::Permanent).that_permanent();
+            if plural {
+                format!("those {}s", that.trim_start_matches("that "))
+            } else {
+                that
+            }
+        } else {
+            self.objects(objects)
+        };
+        format!("{subject} {verb} untap during {their} controller's next untap step")
+    }
+
     /// Renders goading ([`Effect::Goad`](crate::Effect::Goad)): "goad target creature".
     pub(super) fn goad(&mut self, objects: Objects) -> String {
         format!("goad {}", self.objects(objects))

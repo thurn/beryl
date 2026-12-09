@@ -68,14 +68,17 @@ pub(super) fn body_capabilities(body: Behavior) -> Capabilities {
             {
                 found |= Capability::SpentOnX.bit();
             }
-            let mana = Cell::new(Capabilities::NONE);
+            // Mana changes and skipped untaps, found in one walk.
+            let walked = Cell::new(Capabilities::NONE);
             effect.any(&|instruction| {
                 if let Effect::ChangeMana { change, .. } = instruction {
-                    mana.set(mana.get() | super::mana_change_capabilities(change));
+                    walked.set(walked.get() | super::mana_change_capabilities(change));
+                } else if let Effect::SkipNextUntap(_) = instruction {
+                    walked.set(walked.get() | Capability::SkipsUntap.bit());
                 }
                 false
             });
-            found |= mana.get();
+            found |= walked.get();
             if effect.any(&|instruction| {
                 matches!(
                     instruction,

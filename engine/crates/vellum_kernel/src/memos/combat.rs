@@ -120,6 +120,7 @@ impl<L: Layout> State<L> {
                 | Memo::ClassLevel(_)
                 | Memo::Solved
                 | Memo::Monstrous
+                | Memo::Marks(_)
                 | Memo::CombatBand(_)
                 | Memo::Prepared(_)
                 | Memo::AbilityUsedThisTurn(_)

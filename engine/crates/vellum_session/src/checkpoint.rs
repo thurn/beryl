@@ -19,7 +19,7 @@ use vellum_engine::card::{CastingKind, CastingKinds, ExceptIx, FaceIx, Types};
 use vellum_engine::layout::Queue;
 use vellum_engine::query::Copiable;
 use vellum_engine::rng::SplitMix64;
-use vellum_engine::state::{Flag, Link, LinkKind, Memo};
+use vellum_engine::state::{Flag, Link, LinkKind, Memo, ObjectMarks};
 use vellum_engine::two_player::TwoPlayerSeat as _;
 use vellum_engine::{
     CardId as _, CardIx, GameTable, Layout, Number as _, Seat, State, Zone, ZoneKey,
@@ -170,6 +170,9 @@ pub struct Permanent {
     pub solved: bool,
     #[serde(default, skip_serializing_if = "is_default")]
     pub monstrous: bool,
+    /// Doesn't untap during its controller's next untap step.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub skips_next_untap: bool,
     /// Who knows a face-down permanent's card.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub known: Vec<u8>,
@@ -435,6 +438,9 @@ impl Checkpoint {
             if b.monstrous {
                 s.make_monstrous(slot).map_err(full)?;
             }
+            if b.skips_next_untap {
+                s.mark(slot, ObjectMarks::SKIPS_NEXT_UNTAP).map_err(full)?;
+            }
             if b.face == Face::Down {
                 for p in Seat::BOTH {
                     s.board().set_known(p, slot, b.known.contains(&p.get()));
@@ -681,6 +687,7 @@ fn permanent<L: Layout>(
         class_level: (class_level > 1).then_some(class_level),
         solved: s.is_solved(slot),
         monstrous: s.is_monstrous(slot),
+        skips_next_untap: s.marks(slot).contains(ObjectMarks::SKIPS_NEXT_UNTAP),
         known: if face == Face::Down {
             knowers(s, slot)
         } else {

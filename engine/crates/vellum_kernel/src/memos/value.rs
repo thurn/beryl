@@ -25,7 +25,7 @@ impl<L: Layout> Memo<L> {
             Memo::TurnsUpWhenUsed => Kinds::TURNS_UP,
             Memo::Cast => Kinds::CAST,
             Memo::ClassLevel(_) => Kinds::CLASS_LEVEL,
-            Memo::Solved | Memo::Monstrous => Kinds::SOLVED,
+            Memo::Solved | Memo::Monstrous | Memo::Marks(_) => Kinds::SOLVED,
             Memo::CombatBand(_) => Kinds::COMBAT_BAND,
             Memo::Prepared(_) => Kinds::PREPARED,
             Memo::CastFromGraveyard | Memo::AbilityUsedThisTurn(_) => Kinds::USED_THIS_TURN,
@@ -60,6 +60,7 @@ impl<L: Layout> Memo<L> {
             | Memo::CombatBand(_)
             | Memo::Solved
             | Memo::Monstrous
+            | Memo::Marks(_)
             | Memo::Prepared(_)
             | Memo::Convoked(_)
             | Memo::ManaSpent(_)
@@ -117,6 +118,7 @@ impl<L: Layout> Memo<L> {
             | Memo::CombatBand(_)
             | Memo::Solved
             | Memo::Monstrous
+            | Memo::Marks(_)
             | Memo::Modes(_)
             | Memo::ColorsSpent(_)
             | Memo::ManaSpent(_)
@@ -142,6 +144,7 @@ impl<L: Layout> Memo<L> {
             Memo::X(x) | Memo::ManaSpent(x) | Memo::ColorSpent(_, x) => !x.is_zero(),
             Memo::ClassLevel(level) => level > 1,
             Memo::Paid(paid) => !paid.is_empty(),
+            Memo::Marks(marks) => !marks.is_empty(),
             Memo::Modes(picks) => !picks.is_empty(),
             // Some color, and only the five.
             Memo::ColorsSpent(colors) => colors != 0 && colors < 1 << 5,
@@ -203,6 +206,7 @@ impl<L: Layout> Memo<L> {
             Memo::ClassLevel(level) => Memo::ClassLevel(level),
             Memo::Solved => Memo::Solved,
             Memo::Monstrous => Memo::Monstrous,
+            Memo::Marks(marks) => Memo::Marks(marks),
             Memo::CombatBand(band) => Memo::CombatBand(slot(band)),
             Memo::Prepared(copy) => Memo::Prepared(copy.map(slot)),
             Memo::CastFromGraveyard => Memo::CastFromGraveyard,

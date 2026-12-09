@@ -1,6 +1,6 @@
 //! Builders for instructions that change the turn or end the game.
 
-use crate::{AbilityIx, Effect, Filter, PlayerDesignation, Players};
+use crate::{AbilityIx, Effect, Filter, Objects, PlayerDesignation, Players};
 
 /// [`Effect::ControlPlayer`]: "you control [player] during that player's next turn".
 pub const fn control_player(player: Players) -> Effect {
@@ -63,4 +63,10 @@ pub const fn venture(player: Players) -> Effect {
 /// [`Effect::VentureIntoUndercity`]: "[player] ventures into Undercity".
 pub const fn venture_into_undercity(player: Players) -> Effect {
     Effect::VentureIntoUndercity { player }
+}
+
+/// [`Effect::SkipNextUntap`]: "[objects] don't untap during their controller's next untap
+/// step".
+pub const fn skip_next_untap(objects: Objects) -> Effect {
+    Effect::SkipNextUntap(objects)
 }

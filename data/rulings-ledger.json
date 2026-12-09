@@ -3032,6 +3032,15 @@
       ]
     }
   ],
+  "Frost Breath": [
+    {
+      "published_at": "2020-06-23",
+      "hash": "822201936ee9",
+      "scenario": [
+        "Frost Breath's tapped target stays tapped through its next untap step"
+      ]
+    }
+  ],
   "Furnace of Rath": [
     {
       "published_at": "2004-10-04",

@@ -187,6 +187,7 @@ impl Effect {
             | Effect::Regenerate(objects)
             | Effect::Tap(objects)
             | Effect::Untap(objects)
+            | Effect::SkipNextUntap(objects)
             | Effect::PhaseOut(objects)
             | Effect::Goad(objects)
             | Effect::SetPrepared { objects, .. }

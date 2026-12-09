@@ -111,8 +111,10 @@ fn leads(
 
 /// Keeps the end-step opening for triggers that can fire after the main-phase play. An Aura
 /// watching its enchanted player or an ability tied to an extra turn may need the next turn.
-/// The walk follows delays still pending after these steps.
+/// The walk follows delays still pending after these steps. A card that keeps permanents from
+/// untapping waits for the opponent's next upkeep, past the untap step it skips.
 fn wait_for_step_trigger(def: &CardDef, place: Place) -> Option<Stimulus> {
+    let skips = super::witness::skips_untap(def).then_some((LAST_TURN, TurnStep::Upkeep));
     def.faces
         .iter()
         .flat_map(|face| face.abilities)
@@ -125,15 +127,13 @@ fn wait_for_step_trigger(def: &CardDef, place: Place) -> Option<Stimulus> {
             _ => false,
         })
         .map(|trigger| {
-            if trigger.exact_turn || trigger.whose == Players::Enchanted {
-                LAST_TURN
-            } else {
-                TURN
-            }
+            let late = trigger.exact_turn || trigger.whose == Players::Enchanted;
+            (if late { LAST_TURN } else { TURN }, TurnStep::End)
         })
+        .chain(skips)
         .max()
         .filter(|_| !matches!(place, Place::Mana(..)))
-        .map(|turn| Stimulus::PassUntil(turn, TurnStep::End))
+        .map(|(turn, step)| Stimulus::PassUntil(turn, step))
 }
 
 /// Every opening of a scenario of `def` starting in `place`, labelled: each action naming the

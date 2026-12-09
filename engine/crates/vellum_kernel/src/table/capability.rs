@@ -405,9 +405,13 @@ pub enum Capability {
     BeforeStateActions,
     /// Gaining life may be prevented by a player rule or tracked for a condition.
     LifeGainRules,
+    /// An effect or ability can stop a permanent from untapping in its controller's next
+    /// untap step (`vellum_card`'s `Effect::SkipNextUntap`), so the untap step reads the
+    /// permanents' marks ([`crate::memos::ObjectMarks::SKIPS_NEXT_UNTAP`]).
+    SkipsUntap,
 }
 
-const _: () = assert!((Capability::LifeGainRules as u32) < Capabilities::BITS);
+const _: () = assert!((Capability::SkipsUntap as u32) < Capabilities::BITS);
 
 pub(super) fn before_state_actions(capabilities: Capabilities, listens: Listens) -> Capabilities {
     let special =

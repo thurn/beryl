@@ -133,6 +133,7 @@ mod search_zones;
 mod shadow;
 mod shared_zones;
 mod shroud;
+mod skip_untap;
 mod spell_costs;
 mod stack_creation;
 mod stacks;

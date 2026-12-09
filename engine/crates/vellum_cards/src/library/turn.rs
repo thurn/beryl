@@ -1,7 +1,7 @@
 //! Turn structure ([CR 500](https://yawgatog.com/resources/magic-rules/#R500)).
 
 use vellum_engine::{DecisionKind, TurnStep, Zone};
-use vellum_scenario::{P0, P1, Scenario};
+use vellum_scenario::{P0, P1, Permanent, Scenario};
 use vellum_scenario_types::{ME, Resolve, THEM, advance_to};
 
 use crate::{names, props};
@@ -110,5 +110,52 @@ pub const CLEANUP: &[Scenario] = &[
             ME.has_cards(Zone::Graveyard, 2),
             THEM.has_cards(Zone::Hand, 8),
             THEM.has_cards(Zone::Graveyard, 0),
+        ]),
+];
+
+/// "Those creatures don't untap during their controller's next untap step" ([CR 502.3]):
+/// "effects can keep one or more of a player's permanents from untapping." Frost Breath taps
+/// both of the opponent's creatures in their own turn. Their controller's next untap step,
+/// in turn 4, leaves them tapped, and the one after, in turn 6, untaps them as usual. A
+/// target that was tapped already stays tapped and skips that untap step all the same, as
+/// the card's ruling says.
+///
+/// [CR 502.3]: https://yawgatog.com/resources/magic-rules/#R5023
+pub const SKIPPED_UNTAP: &[Scenario] = &[
+    Scenario::new("Frost Breath's creatures skip one untap step and untap in the next")
+        .at(2, P1, TurnStep::PrecombatMain)
+        .battlefield(P0, &[names::ISLAND, names::ISLAND, names::ISLAND])
+        .hand(P0, &[names::FROST_BREATH])
+        .battlefield(P1, &[props::VANILLA.card, props::FLIER.card])
+        .library(P0, &[names::ISLAND, names::ISLAND, names::ISLAND])
+        .library(P1, &[names::ISLAND, names::ISLAND, names::ISLAND])
+        .actions(&[
+            ME.casts(names::FROST_BREATH),
+            ME.target_count(2),
+            ME.targets(props::VANILLA.card),
+            THEM.tapped(props::VANILLA.card, 1),
+            THEM.tapped(props::FLIER.card, 1),
+            advance_to(4, TurnStep::Upkeep),
+            THEM.tapped(props::VANILLA.card, 1),
+            THEM.tapped(props::FLIER.card, 1),
+            advance_to(6, TurnStep::Upkeep),
+            THEM.tapped(props::VANILLA.card, 0),
+            THEM.tapped(props::FLIER.card, 0),
+        ]),
+    Scenario::new("Frost Breath's tapped target stays tapped through its next untap step")
+        .at(2, P1, TurnStep::PrecombatMain)
+        .battlefield(P0, &[names::ISLAND, names::ISLAND, names::ISLAND])
+        .hand(P0, &[names::FROST_BREATH])
+        .permanents(P1, &[Permanent::new(props::VANILLA.card).tapped()])
+        .library(P0, &[names::ISLAND, names::ISLAND, names::ISLAND])
+        .library(P1, &[names::ISLAND, names::ISLAND, names::ISLAND])
+        .actions(&[
+            ME.casts(names::FROST_BREATH),
+            ME.target_count(1),
+            THEM.tapped(props::VANILLA.card, 1),
+            advance_to(4, TurnStep::Upkeep),
+            THEM.tapped(props::VANILLA.card, 1),
+            advance_to(6, TurnStep::Upkeep),
+            THEM.tapped(props::VANILLA.card, 0),
         ]),
 ];

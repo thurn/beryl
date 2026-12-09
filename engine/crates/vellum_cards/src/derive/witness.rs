@@ -234,6 +234,31 @@ const OWN_CREATURE: Witness = Witness {
     prelude: &[],
 };
 
+/// `Effect::SkipNextUntap`: a tapped creature of player 1's, beside the untapped ones the
+/// starting positions give them, so that the effect meets a permanent already tapped, which
+/// still skips its controller's next untap step, as well as one the card itself taps.
+const TAPPED_CREATURE: Witness = Witness {
+    words: "with a tapped creature",
+    mine: &[],
+    theirs: &[Permanent::new(props::VANILLA.card).tapped()],
+    hand: &[],
+    theirs_graveyard: &[],
+    mine_graveyard: &[],
+    prelude: &[],
+};
+
+/// Whether an instruction of `def` keeps permanents from untapping in their controller's next
+/// untap step, so that its runs go on past that step (`play.rs`).
+pub(super) fn skips_untap(def: &CardDef) -> bool {
+    (def.faces
+        .iter()
+        .flat_map(|face| face.abilities.iter().chain(face.grants)))
+    .any(|a| {
+        matches!(a.body(), Behavior::Data(effect)
+            if effect.any(&|e| matches!(e, Effect::SkipNextUntap(_))))
+    })
+}
+
 /// A casting option can exile a card from hand. Supply a card of the color the cost asks
 /// for, separately from the blue creature spell used to set up a response.
 const fn exile_witness(words: &'static str, hand: &'static [&'static str]) -> Witness {
@@ -371,6 +396,7 @@ fn of(effect: &Effect) -> Vec<&'static Witness> {
         Effect::Destroy { .. } => out.push(&REGENERATION_SHIELD),
         Effect::KeepByTypeSacrificeRest { .. } => out.push(&KEEP_CHOICES),
         Effect::ExchangeControl(..) => out.push(&OWN_ARTIFACT),
+        Effect::SkipNextUntap(_) => out.push(&TAPPED_CREATURE),
         _ => {}
     }
     let operands = effect.operands();

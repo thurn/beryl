@@ -165,6 +165,7 @@ impl<L: Layout> Run<'_, '_, L> {
             Effect::Regenerate(objects) => regenerate::instruction(self, objects)?,
             Effect::Tap(objects) => crate::actions::tap::instruction(self, objects)?,
             Effect::Untap(objects) => tap::untap_instruction(self, objects)?,
+            Effect::SkipNextUntap(objects) => tap::skip_next_untap_instruction(self, objects)?,
             Effect::PhaseOut(objects) => crate::objects::phasing::instruction(self, objects)?,
             Effect::Goad(objects) => crate::actions::goad::instruction(self, objects)?,
             Effect::SetPrepared { objects, prepared } => {

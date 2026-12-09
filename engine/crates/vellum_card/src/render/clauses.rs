@@ -671,6 +671,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::Regenerate(_)
         | Effect::Tap(_)
         | Effect::Untap(_)
+        | Effect::SkipNextUntap(_)
         | Effect::PhaseOut(_)
         | Effect::Goad(_)
         | Effect::SetPrepared { .. }

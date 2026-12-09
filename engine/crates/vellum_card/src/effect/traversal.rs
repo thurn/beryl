@@ -69,6 +69,7 @@ impl Effect {
             | Effect::Regenerate(_)
             | Effect::Tap(_)
             | Effect::Untap(_)
+            | Effect::SkipNextUntap(_)
             | Effect::PhaseOut(_)
             | Effect::Goad(_)
             | Effect::SetPrepared { .. }
@@ -228,6 +229,7 @@ impl Effect {
             | Effect::Regenerate(_)
             | Effect::Tap(_)
             | Effect::Untap(_)
+            | Effect::SkipNextUntap(_)
             | Effect::PhaseOut(_)
             | Effect::Goad(_)
             | Effect::SetPrepared { .. }
@@ -445,6 +447,7 @@ impl Effect {
             | Effect::Regenerate(_)
             | Effect::Tap(_)
             | Effect::Untap(_)
+            | Effect::SkipNextUntap(_)
             | Effect::PhaseOut(_)
             | Effect::SetPrepared { .. }
             | Effect::Exile(_)

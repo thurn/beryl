@@ -192,6 +192,7 @@ impl<L: Layout> crate::state::State<L> {
             | Memo::Drawn
             | Memo::Solved
             | Memo::Monstrous
+            | Memo::Marks(_)
             | Memo::CombatBand(_)
             | Memo::Prepared(_)
             | Memo::CostAttackedPlayer(_)

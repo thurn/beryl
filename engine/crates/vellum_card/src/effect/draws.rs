@@ -165,6 +165,7 @@ impl Effect {
             | Effect::Surveil { .. }
             | Effect::TakeDesignation { .. }
             | Effect::Tap(_)
+            | Effect::SkipNextUntap(_)
             | Effect::Transform(_)
             | Effect::Unless { .. }
             | Effect::Untap(_)

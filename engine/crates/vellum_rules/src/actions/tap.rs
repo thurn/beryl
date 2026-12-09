@@ -14,6 +14,7 @@ use crate::interpret::{Outcome, Run};
 use crate::layout::{Layout, Queue};
 use crate::replacement::event;
 use crate::resolution::Resolution;
+use crate::state::ObjectMarks;
 use vellum_kernel::reference::{Permanent, Permanents};
 
 /// Taps a permanent ([CR 701.26a](https://yawgatog.com/resources/magic-rules/#R70126a)): "To
@@ -38,6 +39,27 @@ pub(crate) fn instruction<L: Layout>(
         }
     }
     Ok(Outcome::acted_on(run.state(), tapped))
+}
+
+/// [`Effect::SkipNextUntap`](vellum_card::Effect::SkipNextUntap): "[permanents] don't untap
+/// during their controller's next untap step", a mark on each permanent the instruction names
+/// that the untap step reads (`turn`'s `skip_marked_untaps`). A second such effect before
+/// that step adds nothing: the permanent still skips one untap step. The outcome is the
+/// permanents marked.
+#[cold]
+#[inline(never)]
+pub(crate) fn skip_next_untap_instruction<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    objects: Objects,
+) -> Result<Outcome<L>, Full> {
+    let mut left = run.permanents(objects);
+    let mut marked = Bitboard::EMPTY;
+    while let Some(permanent) = run.state().next_permanent(&mut left) {
+        let slot = permanent.slot();
+        run.game().state.mark(slot, ObjectMarks::SKIPS_NEXT_UNTAP)?;
+        marked.insert(slot);
+    }
+    Ok(Outcome::acted_on(run.state(), marked))
 }
 
 /// Untaps a permanent ([CR 701.26b](https://yawgatog.com/resources/magic-rules/#R70126b)):

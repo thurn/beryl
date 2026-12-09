@@ -936,6 +936,12 @@
     "gap": "The exporter taps Plains before Azorius Signet. XMage spends the white mana on the Signet's activation and leaves only one white mana for Adeline, Resplendent Cathar. Tapping Plains after the Signet lets XMage cast Adeline."
   },
   {
+    "oracle": "forge",
+    "card": "Generated",
+    "scenario": "Generated 70",
+    "gap": "The random scenario casts Frost Breath with no targets. Vellum pays {2}{U} with Snow-Covered Island and City of Traitors's {C}{C}. The exporter scripts only sources that make one mana, so it taps the Island and leaves the {2} to Forge's AI, whose payment leaves one colorless mana in the pool."
+  },
+  {
     "oracle": "xmage",
     "card": "Ad Nauseam",
     "scenario": "Ad Nauseam: three reveals, then the player stops",

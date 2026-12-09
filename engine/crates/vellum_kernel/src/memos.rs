@@ -43,13 +43,17 @@ mod control;
 mod designation;
 mod face_down;
 mod graveyard_cast;
+mod kinds;
 mod link;
+mod marks;
 mod piles;
 mod preparation;
 mod spell;
 mod value;
 
+use kinds::Kinds;
 pub use link::{Link, LinkKind};
+pub use marks::ObjectMarks;
 
 /// The memos a [`Small`] game holds at once. One past it stalls the game into
 /// [`crate::Large`], whose store grows.
@@ -249,71 +253,11 @@ pub enum Memo<L: Layout = Small> {
     CostAttackedPlaneswalker(Link<L>),
     /// The permanent used the ability at this index in the current turn.
     AbilityUsedThisTurn(u8),
-}
-
-/// The kinds of memo among a store's entries: its index by kind, so that a reader of a kind
-/// with nothing live stops at one AND.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Kinds(u32);
-
-impl Kinds {
-    const X: u32 = 1 << 0;
-    const EXILED_WITH: u32 = 1 << 9;
-    const EXILED_UNTIL: u32 = 1 << 10;
-    const CHOSEN: u32 = 1 << 11;
-    const REALLY: u32 = 1 << 12;
-    const PUT_WITH: u32 = 1 << 13;
-    const PHASED_OUT_UNDER: u32 = 1 << 14;
-    const PART_OF: u32 = 1 << 15;
-    const FACE_DOWN_UNDER: u32 = 1 << 16;
-    const MORPHED: u32 = 1 << 17;
-    const CLASS_LEVEL: u32 = 1 << 18;
-    /// Shared by [`Memo::Solved`] and [`Memo::Monstrous`], two designations.
-    const SOLVED: u32 = 1 << 19;
-    const COMBAT_BAND: u32 = 1 << 20;
-    const PREPARED: u32 = 1 << 21;
-    const CAST: u32 = 1 << 22;
-    const EXILED_FROM_PILE: u32 = 1 << 23;
-    const TURNS_UP: u32 = 1 << 24;
-    // Bits 25 and 26 may be shared with the 14th and 15th casting kinds.
-    const USED_THIS_TURN: u32 = 1 << 25;
-    const CONTROLLED_BY: u32 = 1 << 26;
-    // Bits 27..=31 may be shared with the 9th through 13th casting kinds; readers inspect variants.
-    const CONVOKED: u32 = 1 << 27;
-    const MODES: u32 = 1 << 28;
-    /// Shared by [`Memo::ColorsSpent`], [`Memo::ManaSpent`], and [`Memo::ColorSpent`].
-    const MANA_SPENT: u32 = 1 << 29;
-    const DRAWN: u32 = 1 << 30;
-    const COST_ATTACKED: u32 = 1 << 31;
-    /// The kinds whose memo names a slot ([`Memo::names`]).
-    const NAMING: u32 = Kinds::EXILED_WITH
-        | Kinds::EXILED_UNTIL
-        | Kinds::PUT_WITH
-        | Kinds::PART_OF
-        | Kinds::PREPARED
-        | Kinds::EXILED_FROM_PILE
-        | Kinds::CONVOKED
-        | Kinds::COST_ATTACKED;
-    /// The kinds whose memo may end as a new object arrives in the slot it names
-    /// ([`State::forget_links_to`]).
-    const LINKS: u32 = Kinds::EXILED_WITH
-        | Kinds::PUT_WITH
-        | Kinds::EXILED_UNTIL
-        | Kinds::EXILED_FROM_PILE
-        | Kinds::CONVOKED
-        | Kinds::COST_ATTACKED;
-
-    /// The bits of the kinds of cost in `paid`.
-    #[inline]
-    fn paid(paid: CastingKinds) -> u32 {
-        // Cost kinds after the first eight share bits 27..=31, then 25 and 26, with other kinds.
-        let [low, high] = paid.bits().to_le_bytes();
-        debug_assert!(
-            high < 128,
-            "the memo index has room for fifteen casting kinds"
-        );
-        (u32::from(low) << 1) | (u32::from(high & 0x1f) << 27) | (u32::from(high >> 5) << 25)
-    }
+    /// Statuses of the permanent that no copy effect copies and that end with it, a bit each
+    /// ([`ObjectMarks`]), such as "doesn't untap during its controller's next untap step".
+    /// Never empty, and at most one on a permanent: a new status joins the one memo
+    /// ([`State::mark`]).
+    Marks(ObjectMarks),
 }
 
 /// An entry: a memo of the object now in a slot.

@@ -1,0 +1,13 @@
+cards = ["Frost Breath", "Balduvian Bears"]
+
+# The bears give Frost Breath creatures to tap, and Forests pay for them.
+[present-cost]
+ratio = 1.25
+board-groups = [["Balduvian Bears"]]
+swaps = [
+    [1, "Frost Breath", "Stock Up"],
+    [1, "Frost Breath", "Thirst for Discovery"],
+    [1, "Balduvian Bears", "Oust"],
+    [1, "Balduvian Bears", "Reprieve"],
+    [2, "Forest", "Island"],
+]

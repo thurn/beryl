@@ -22,7 +22,7 @@ use crate::layout::{Layout, Queue};
 use crate::objects::phasing;
 use crate::replacement::event::{self, Event, Reason, ReplacementKind, Sink};
 use crate::replacement::{self, turns};
-use crate::state::{Duration, ObjectRef, Pending, State, TurnStep, Zone, ZoneKey};
+use crate::state::{Duration, ObjectMarks, ObjectRef, Pending, State, TurnStep, Zone, ZoneKey};
 use crate::table::{Capability, GameTable};
 use crate::zones::drawing;
 use vellum_card::TurnPhase;
@@ -219,10 +219,11 @@ pub(crate) fn step_actions<L: Layout>(
 fn untap<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) -> Result<(), Full> {
     phasing::untap_step(s, t, sink)?;
     sink.together();
-    let untapped = if t.rules_of(RuleKind::StaysTapped).is_empty() {
-        untap_all::<L, false>(s, t, sink)
+    let untapped = if t.rules_of(RuleKind::StaysTapped).is_empty() && !t.can(Capability::SkipsUntap)
+    {
+        untap_all::<L, false>(s, t, sink, Bitboard::EMPTY, false)
     } else {
-        untap_all::<L, true>(s, t, sink)
+        untap_restricted(s, t, sink)
     };
     sink.apart();
     untapped?;
@@ -235,12 +236,65 @@ fn untap<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) -> Resu
     Ok(())
 }
 
-/// [`untap`], inside the group it opens.
+/// [`untap_all`] in a game where a rule or effect can keep a permanent tapped: a permanent's
+/// own "doesn't untap during your untap step", or a mark from "doesn't untap during its
+/// controller's next untap step" ([`skip_marked_untaps`]).
+#[cold]
+#[inline(never)]
+fn untap_restricted<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+) -> Result<(), Full> {
+    let skipped = if t.can(Capability::SkipsUntap) {
+        skip_marked_untaps(s)
+    } else {
+        Bitboard::EMPTY
+    };
+    let stays_tapped = !t.rules_of(RuleKind::StaysTapped).is_empty();
+    untap_all::<L, true>(s, t, sink, skipped, stays_tapped)
+}
+
+/// The active player's permanents that the effect "doesn't untap during its controller's
+/// next untap step" keeps tapped in this one ([CR 502.3]): "Normally, all of a player's
+/// permanents untap, but effects can keep one or more of a player's permanents from
+/// untapping." The mark is read in the untap step of whoever controls the permanent then,
+/// and this step clears it on each of them, tapped or not, so a permanent that was untapped
+/// already untaps normally the step after. The untap is not replaced, it does not happen, so
+/// a stun counter on a marked permanent stays. Called only in a game with
+/// [`Capability::SkipsUntap`].
+///
+/// [CR 502.3]: https://yawgatog.com/resources/magic-rules/#R5023
+fn skip_marked_untaps<L: Layout>(s: &mut State<L>) -> Bitboard<L::Slot> {
+    let marked = s.marked(ObjectMarks::SKIPS_NEXT_UNTAP);
+    if marked.is_empty() {
+        return Bitboard::EMPTY;
+    }
+    let active = s.turn().active();
+    let mut skipped = Bitboard::EMPTY;
+    let mut i = 0;
+    while i < s.battlefield().len() {
+        let slot = s.battlefield()[i];
+        if marked.contains(slot) && s.controller(slot) == active && s.permanent_at(slot).is_some() {
+            s.unmark(slot, ObjectMarks::SKIPS_NEXT_UNTAP);
+            if s.object(slot).is_tapped() {
+                skipped.insert(slot);
+            }
+        }
+        i += 1;
+    }
+    skipped
+}
+
+/// [`untap`], inside the group it opens. With `RESTRICTED`, the permanents in `skipped` stay
+/// tapped, and with `stays_tapped` so do those whose own rule says they don't untap.
 #[inline]
 fn untap_all<L: Layout, const RESTRICTED: bool>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
+    skipped: Bitboard<L::Slot>,
+    stays_tapped: bool,
 ) -> Result<(), Full> {
     let active = s.turn().active();
     let mut i = 0;
@@ -248,7 +302,10 @@ fn untap_all<L: Layout, const RESTRICTED: bool>(
         let slot = s.battlefield()[i];
         if s.controller(slot) == active
             && let Some(permanent) = s.permanent_at(slot)
-            && (!RESTRICTED || !rule_change::own_rule_holds(s, t, slot, RuleKind::StaysTapped))
+            && (!RESTRICTED
+                || !(skipped.contains(slot)
+                    || stays_tapped
+                        && rule_change::own_rule_holds(s, t, slot, RuleKind::StaysTapped)))
         {
             event::untap(s, t, sink, permanent)?;
         }

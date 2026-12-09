@@ -501,6 +501,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ("turn", names::ISLAND, turn::FIRST_DRAW),
     ("turn", names::ISLAND, turn::LAND_PLAY),
     ("turn", names::PLAINS, turn::CLEANUP),
+    ("turn", names::FROST_BREATH, turn::SKIPPED_UNTAP),
     (
         "zones",
         names::CURRENCY_CONVERTER,

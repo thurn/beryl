@@ -56,6 +56,7 @@ impl<L: Layout> State<L> {
                 | Memo::Drawn
                 | Memo::Solved
                 | Memo::Monstrous
+                | Memo::Marks(_)
                 | Memo::CombatBand(_)
                 | Memo::Prepared(_)
                 | Memo::Cast

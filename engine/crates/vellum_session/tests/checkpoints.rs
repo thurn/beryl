@@ -200,7 +200,7 @@ fn class_levels_solved_cases_and_monstrous_creatures_survive_checkpoint_recovery
     use vellum_cards::names::{CASE_OF_THE_CRIMSON_PULSE, FLEECEMANE_LION, ISLAND, WIZARD_CLASS};
     use vellum_engine::event::Sink;
     use vellum_engine::profile::Profile;
-    use vellum_engine::state::{Memo, Zone, ZoneKey};
+    use vellum_engine::state::{Memo, ObjectMarks, Zone, ZoneKey};
     use vellum_engine::zone::Place;
     use vellum_engine::{Format, GameTable, Slot, State};
 
@@ -221,6 +221,7 @@ fn class_levels_solved_cases_and_monstrous_creatures_survive_checkpoint_recovery
         (WIZARD_CLASS, Memo::ClassLevel(3)),
         (CASE_OF_THE_CRIMSON_PULSE, Memo::Solved),
         (FLEECEMANE_LION, Memo::Monstrous),
+        (ISLAND, Memo::Marks(ObjectMarks::SKIPS_NEXT_UNTAP)),
     ] {
         let library = initial.zone(ZoneKey::Of(Seat::P0, Zone::Library));
         let slot = Slot::all()
