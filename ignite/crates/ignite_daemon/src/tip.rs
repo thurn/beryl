@@ -52,8 +52,8 @@
 //!   once, and the round's outcome names the family.
 
 mod ancestor;
-mod cache;
 mod bisect;
+mod cache;
 mod candidate;
 mod coverage;
 mod covered;
@@ -97,9 +97,9 @@ use ignite_core::traits::Result;
 use crate::checks::Scoring;
 use crate::server::Context;
 
+pub(crate) use bisect::bisect;
 #[cfg(test)]
 pub(crate) use candidate::CHECKING_GRACE_S;
-pub(crate) use bisect::bisect;
 pub(crate) use culprit::with_culprit;
 pub use round::{ROUND_VERB, TipLoop, TipRoundVerb};
 pub use whole::{WholeRun, run_whole};

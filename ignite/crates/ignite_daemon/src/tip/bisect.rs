@@ -221,9 +221,7 @@ fn confirm_good(
     probe: &mut impl FnMut(&Commit) -> Option<Outcome>,
 ) -> GoodRun {
     if bounds.runs >= MAX_RUNS {
-        return GoodRun::Unknown(format!(
-            "the search had used its limit of {MAX_RUNS} runs"
-        ));
+        return GoodRun::Unknown(format!("the search had used its limit of {MAX_RUNS} runs"));
     }
     bounds.runs += 1;
     match probe(good) {

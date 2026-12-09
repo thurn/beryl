@@ -3535,8 +3535,8 @@ and what each commit changed:
   once at the last verified commit, and that run counts toward the 10. If the
   check fails there too, the failure is older than the range or comes from
   outside the repository, so the regression names no culprit and links no
-  landing. If that run is incomplete, the oldest landing is still named, and
-  the ticket says the last verified commit was not confirmed to pass.
+  landing. If that run is incomplete, the oldest landing is still named, and the
+  ticket says the last verified commit was not confirmed to pass.
 - The unit of blame is one landing, which is one ticket's commits. A commit that
   no landing recorded, such as a push by hand, is a landing of its own.
 - The regression ticket says how the search ended: the only candidate with

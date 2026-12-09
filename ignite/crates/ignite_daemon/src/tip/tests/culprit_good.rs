@@ -17,7 +17,9 @@ fn unexplained_world() -> (World, Context, Commit, TipCheck) {
     let failing = check("a", 'a');
     world.work.set_checks(&tip, vec![failing.clone()]);
     for at in ["bbbb000", "cccc000", "dddd000"] {
-        world.work.set_outcome(&commit(at), &failing.check, Outcome::Fail);
+        world
+            .work
+            .set_outcome(&commit(at), &failing.check, Outcome::Fail);
     }
     (world, ctx, tip, failing)
 }
@@ -54,7 +56,10 @@ fn a_failure_older_than_the_range_blames_no_landing() {
         )
     );
     let words = report.search.as_ref().unwrap().words();
-    assert!(words.contains("no landing between the commits below"), "{words}");
+    assert!(
+        words.contains("no landing between the commits below"),
+        "{words}"
+    );
     // The tip's own run, one run that narrows to the oldest landing, then one at `good`.
     assert_eq!(run_commits(&world), vec![tip, commit("bbbb000"), good]);
 }
@@ -71,7 +76,11 @@ fn a_pass_at_the_last_good_commit_still_blames_the_oldest_landing() {
     assert_eq!(report.last_good, good);
     assert_eq!(report.search, Some(CulpritSearch::Bisected { runs: 2 }));
     assert_eq!(run_commits(&world).last(), Some(&good));
-    assert!(!report.output.contains("not confirmed"), "{}", report.output);
+    assert!(
+        !report.output.contains("not confirmed"),
+        "{}",
+        report.output
+    );
 }
 
 #[test]
@@ -102,7 +111,9 @@ fn an_incomplete_run_at_the_last_good_commit_keeps_the_culprit_and_says_so() {
 fn a_landing_that_changed_the_inputs_needs_no_run_at_the_last_good_commit() {
     let world = World::new();
     let ctx = world.ctx("m-1");
-    world.work.add_landing("tk.1", &["bbbb000"], &["src/a/lib.rs"]);
+    world
+        .work
+        .add_landing("tk.1", &["bbbb000"], &["src/a/lib.rs"]);
     world.work.add_landing("tk.2", &["cccc000"], &["docs/y"]);
     let tip = commit("cccc000");
     world.land(&tip);
