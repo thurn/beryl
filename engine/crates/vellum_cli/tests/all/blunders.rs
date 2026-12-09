@@ -33,6 +33,7 @@ fn sure_plays_the_policy_at_free_choices() {
         family,
         work: 100_000,
         threads: 1,
+        miniature: None,
     };
     for (name, kind) in [
         ("decline-mana-crypt", DecisionKind::YesNo),
@@ -69,6 +70,7 @@ fn sure_still_searches_other_decisions() {
             family,
             work: 100_000,
             threads: 1,
+            miniature: None,
         };
         let mut agent = vellum_search::LongSearch::new(&at.t, settings, 0);
         let choice = agent.choose(obs, &at.d, AgentDecision(0));
@@ -131,6 +133,7 @@ fn first_keeps_teferis_plus_one_when_search_prefers_to_pass() {
         family,
         work: 300_000,
         threads: 1,
+        miniature: None,
     };
     let seed = run_seed(name, 14);
     let mut default = build(&at.t, "greedy", seed).unwrap();
@@ -157,6 +160,7 @@ fn paired_search_keeps_the_default_at_reported_blunders() {
             family,
             work: 300_000,
             threads: 1,
+            miniature: None,
         };
         let seed = run_seed(name, index);
         let mut agent = vellum_search::LongSearch::new(&at.t, settings, seed);
@@ -299,6 +303,7 @@ fn walker_sends_both_attackers_at_the_planeswalker_that_can_win() {
         family,
         work: 0,
         threads: 1,
+        miniature: None,
     };
     let mut search = vellum_search::LongSearch::new(&at.t, settings, seed);
     assert!(passes(&e, &play(&e, &at, &mut search)));
@@ -336,6 +341,7 @@ fn combat_planner_holds_back_at_the_two_blocker_positions() {
             family,
             work,
             threads: 1,
+            miniature: None,
         };
 
         // With no budget for an iteration, the guarded decision uses the default.

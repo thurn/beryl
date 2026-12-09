@@ -93,6 +93,7 @@ fn positions_start_four_pairs_in_five() {
                 family: "pimc2/hidden/rollout/tuned".parse().unwrap(),
                 work: 2_000,
                 threads: 1,
+                miniature: None,
             },
             band: [0.0, 1.0],
         },

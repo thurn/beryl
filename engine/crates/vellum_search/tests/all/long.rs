@@ -32,6 +32,7 @@ fn settings(family: &str, work: u64, threads: u32) -> Settings {
         family: family.parse().unwrap(),
         work,
         threads,
+        miniature: None,
     }
 }
 

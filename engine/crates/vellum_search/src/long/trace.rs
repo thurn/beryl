@@ -1,10 +1,140 @@
-//! The first four decisions below a root choice, grouped by what each world showed.
+//! What a decision's search did: the steps it spent in each phase ([`Phases`]), and the
+//! first four decisions below a root choice, grouped by what each world showed.
 
 use std::collections::BTreeMap;
 
 use super::{
-    Choice, Decision, DecisionKind, GameTable, Layout, LongSearch, Observation, Seat, State, Tree,
+    Choice, Decision, DecisionKind, EVAL_STEPS, GameTable, ITERATION_STEPS, Layout, LongSearch,
+    Observation, Seat, State, Tree, WORLD_STEPS,
 };
+
+/// The engine steps a long-think decision spent, by what it spent them on. The phases add up
+/// to the decision's [`crate::Search::work`] ([`Phases::steps`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Phases {
+    /// Engine steps in the rollouts that score the trees' leaves and the turn search's lines.
+    pub rollout: u64,
+    /// The other engine steps: walking the trees down to their leaves, or playing the turn
+    /// search's lines to the end of the turn.
+    pub tree: u64,
+    /// Worlds dealt, each charged [`WORLD_STEPS`].
+    pub worlds: u64,
+    /// Positions evaluated instead of played out, each charged [`EVAL_STEPS`].
+    pub evaluations: u64,
+    /// Iterations of a tree or lines started by the turn search, each charged
+    /// [`ITERATION_STEPS`] for its copy of the root.
+    pub iterations: u64,
+    /// Every step of the paired check of the search's choice against the default answer,
+    /// its worlds and rollouts included ([`super::Options::paired`]).
+    pub paired: u64,
+}
+
+impl Phases {
+    /// The steps charged for dealing worlds.
+    pub fn world_steps(self) -> u64 {
+        self.worlds * WORLD_STEPS
+    }
+
+    /// The steps charged for evaluations.
+    pub fn evaluation_steps(self) -> u64 {
+        self.evaluations * EVAL_STEPS
+    }
+
+    /// The steps charged for the iterations' copies of the root.
+    pub fn iteration_steps(self) -> u64 {
+        self.iterations * ITERATION_STEPS
+    }
+
+    /// Every step the decision spent.
+    pub fn steps(self) -> u64 {
+        self.rollout
+            + self.tree
+            + self.world_steps()
+            + self.evaluation_steps()
+            + self.iteration_steps()
+            + self.paired
+    }
+
+    /// What was spent since `before`, a reading of the same search.
+    pub(super) fn since(self, before: Self) -> Self {
+        Self {
+            rollout: self.rollout - before.rollout,
+            tree: self.tree - before.tree,
+            worlds: self.worlds - before.worlds,
+            evaluations: self.evaluations - before.evaluations,
+            iterations: self.iterations - before.iterations,
+            paired: self.paired - before.paired,
+        }
+    }
+
+    pub(super) fn add(&mut self, other: Self) {
+        self.rollout += other.rollout;
+        self.tree += other.tree;
+        self.worlds += other.worlds;
+        self.evaluations += other.evaluations;
+        self.iterations += other.iterations;
+        self.paired += other.paired;
+    }
+}
+
+/// The steps a tree or turn search charges beyond its scratch's engine counts (worlds,
+/// evaluations and iterations), counted where it charges them, and how many of the engine's
+/// steps were spent in rollouts.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Charges {
+    steps: u64,
+    worlds: u64,
+    evaluations: u64,
+    iterations: u64,
+    rollout: u64,
+}
+
+impl Charges {
+    /// The steps charged beyond the scratch's counts.
+    pub(super) fn steps(&self) -> u64 {
+        self.steps
+    }
+
+    pub(super) fn world(&mut self) {
+        self.steps += WORLD_STEPS;
+        self.worlds += 1;
+    }
+
+    pub(super) fn evaluation(&mut self) {
+        self.steps += EVAL_STEPS;
+        self.evaluations += 1;
+    }
+
+    pub(super) fn iteration(&mut self) {
+        self.steps += ITERATION_STEPS;
+        self.iterations += 1;
+    }
+
+    /// Records that `steps` of the engine's counted steps were a rollout's.
+    pub(super) fn rollout(&mut self, steps: u64) {
+        self.rollout += steps;
+    }
+
+    pub(super) fn add(&mut self, other: &Self) {
+        self.steps += other.steps;
+        self.worlds += other.worlds;
+        self.evaluations += other.evaluations;
+        self.iterations += other.iterations;
+        self.rollout += other.rollout;
+    }
+
+    /// The phases of a search whose scratch counted `engine` steps, these charges' included.
+    pub(super) fn phases(&self, engine: u64) -> Phases {
+        Phases {
+            rollout: self.rollout,
+            tree: engine - self.rollout,
+            worlds: self.worlds,
+            evaluations: self.evaluations,
+            iterations: self.iterations,
+            paired: 0,
+        }
+    }
+}
 
 const LEVELS: usize = 4;
 

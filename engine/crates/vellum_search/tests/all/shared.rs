@@ -139,6 +139,7 @@ fn hidden_searches_decide_the_same_on_a_redeterminized_shared_state() {
             family: family.parse().unwrap(),
             work: 4_000,
             threads: 1,
+            miniature: None,
         };
         let mut a = LongSearch::new(&t, set, 3);
         let mut b = LongSearch::new(&t, set, 3);

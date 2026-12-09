@@ -36,7 +36,7 @@ pub use greedy::GreedyAgent;
 pub use long::{
     ANCHOR_ERRORS, ANCHOR_MARGIN, AnchorCheck, EVAL_STEPS, Family, Leaf, LongSearch, Method,
     Options, PAIRED_ERRORS, PairedRollouts, PairedScores, ROLLOUT_TEMPERATURE, RolloutPair,
-    Settings, TURN_DISCOUNT, TreeReport, TurnReport, Visits, WORLD_STEPS, guarded,
+    Miniature, Phases, Settings, TURN_DISCOUNT, TreeReport, TurnReport, Visits, WORLD_STEPS, guarded,
     value as outcome_value,
 };
 pub use mcts::{Budget, Mcts, Search, Sight, rollouts_run};
@@ -523,10 +523,24 @@ pub fn deep_family(
     family: Family,
     work: u64,
 ) -> Box<dyn GameAgent + Send> {
+    deep_family_on(t, seed, family, work, decision_threads(), None)
+}
+
+/// [`deep_family`] on `threads` threads, and for a benchmark, as a `miniature` search
+/// ([`Settings::miniature`]). The moves do not depend on the thread count.
+pub fn deep_family_on(
+    t: &GameTable,
+    seed: u64,
+    family: Family,
+    work: u64,
+    threads: u32,
+    miniature: Option<Miniature>,
+) -> Box<dyn GameAgent + Send> {
     let settings = Settings {
         family,
         work,
-        threads: decision_threads(),
+        threads,
+        miniature,
     };
     Box::new(Widening::new(LongSearch::<Small>::new(t, settings, seed)))
 }

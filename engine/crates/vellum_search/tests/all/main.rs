@@ -30,6 +30,7 @@ mod legacy_lands;
 mod long;
 mod lucca_pairings;
 mod main_two;
+mod miniature;
 mod mcts;
 mod omni_aluren;
 mod outgrow;

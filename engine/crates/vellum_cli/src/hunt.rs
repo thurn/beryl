@@ -85,6 +85,7 @@ impl Config {
             family: DEEP_SEARCHER,
             work: self.work,
             threads: self.threads,
+            miniature: None,
         }
     }
 }

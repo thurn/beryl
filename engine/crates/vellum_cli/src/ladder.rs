@@ -225,6 +225,7 @@ fn entrant(name: &str) -> Result<Entrant, String> {
             family: family.parse()?,
             work: parse_work(work).ok_or_else(|| format!("{name:?}: no budget {work:?}"))?,
             threads: 1,
+            miniature: None,
         })),
         None => Err(format!(
             "no agent {name:?}: a registered agent, a family or family@budget"

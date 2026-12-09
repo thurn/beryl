@@ -306,6 +306,7 @@ fn replay(
         family,
         work,
         threads,
+        miniature: None,
     };
     let fresh = rechecked(&t, settings, &differs, recheck);
     Ok(report(
