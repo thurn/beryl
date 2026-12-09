@@ -693,3 +693,18 @@ class Combat:
             raise Unsupported("exact combat damage among more than two creatures")
         joined = ", ".join(map(str, amounts))
         export.emit(f"setChoiceAmount({who}, {joined});")
+
+
+def resolved_above(trace: list[Position], index: int, at: str, who: str) -> list[str]:
+    """A wait for the stack at `trace[index]`, if an earlier position had its topmost spell
+    under more objects: XMage's stack clause asks only that the spell be on the stack, so a
+    cast in answer to it would run while what Vellum resolved above it is still there."""
+    p = trace[index]
+    spell = p.topmost_spell()
+    if spell is None or not any(
+        len(q.stack) > len(p.stack) and any(i["name"] == spell for i in q.stack)
+        for q in trace[:index]
+    ):
+        return []
+    spells = sum(1 for item in p.stack if item["spell"])
+    return [f"waitStack({at}, {who}, {spells}, {len(p.stack) - spells});"]

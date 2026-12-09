@@ -397,6 +397,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::flanking::SCENARIOS,
     ),
     (
+        "keywords::split_second",
+        names::KROSAN_GRIP,
+        keywords::split_second::SCENARIOS,
+    ),
+    (
         "keywords::flashback",
         names::SNAPCASTER_MAGE,
         keywords::flashback::INSTANT_RESPONSE,
