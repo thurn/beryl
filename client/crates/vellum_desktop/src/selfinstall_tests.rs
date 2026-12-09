@@ -4,7 +4,9 @@ use std::io::Cursor;
 use sha2::{Digest, Sha256};
 
 use super::zip::ZipEntry;
-use super::{TRAILER_MAGIC, Trailer, commit_staging, extract_archive, is_in_install_dir, parse_trailer};
+use super::{
+    TRAILER_MAGIC, Trailer, commit_staging, extract_archive, is_in_install_dir, parse_trailer,
+};
 use crate::support::Scratch;
 
 /// Builds a minimal valid PE32+ image, appends `payload` and an optional Authenticode
@@ -660,7 +662,10 @@ fn failed_commit_leaves_the_old_install_intact() {
     assert!(commit_staging(&staging, &target, &entries).is_err());
 
     assert_eq!(fs::read(target.join("Vellum.exe")).unwrap(), b"old-host");
-    assert_eq!(fs::read(target.join("seed").join("a.bin")).unwrap(), b"old-a");
+    assert_eq!(
+        fs::read(target.join("seed").join("a.bin")).unwrap(),
+        b"old-a"
+    );
     let mut names: Vec<_> = fs::read_dir(&target)
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
