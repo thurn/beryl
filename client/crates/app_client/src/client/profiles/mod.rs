@@ -126,7 +126,14 @@ fn project(
             ZoneName::Battlefield => Group::TheirRows,
             ZoneName::Stack => Group::Stack,
             ZoneName::Hand if object.zone_side.unwrap_or(object.owner) == Side::You => Group::Hand,
-            _ if game_table::table::in_hand_fan(object) => Group::Hand,
+            // Only the viewer's own hand row bounds the dock. The opponent's playable graveyard
+            // cards lie in the opponent's hand row at the top of the table.
+            _ if game_table::table::in_hand_fan(object)
+                && game_table::table::Group::of_in(object, view.shared.is_some())
+                    == Some(game_table::table::Group::Hand(Side::You)) =>
+            {
+                Group::Hand
+            }
             _ => continue,
         };
         // A raised card keeps its zone in the view, but its tray pose is not a hand or row
