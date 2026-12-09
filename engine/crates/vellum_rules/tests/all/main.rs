@@ -150,6 +150,7 @@ mod shroud;
 mod skip_untap;
 mod special_actions;
 mod spell_costs;
+mod split_second;
 mod stack_creation;
 mod stacks;
 mod stall;

@@ -72,6 +72,8 @@ pub(super) enum OfKind {
     BandsWithOther(&'static Filter),
     /// Static abilities: toxic N, with its N ([`Ability::toxic`]).
     Toxic(u8),
+    /// Static abilities on the stack: split second ([`Ability::split_second`]).
+    SplitSecond,
     /// Replacement abilities: what they replace and how.
     Replacement(&'static Replacement),
     /// Permanent mana-changing abilities ([`Ability::mana_change`]).
@@ -149,6 +151,7 @@ impl OfKind {
             | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
             | OfKind::Toxic(_)
+            | OfKind::SplitSecond
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::OpeningHand
@@ -206,6 +209,7 @@ impl Ability {
             | OfKind::CantSpendMana
             | OfKind::Affinity
             | OfKind::Toxic(_)
+            | OfKind::SplitSecond
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::OpeningHand
@@ -267,6 +271,7 @@ impl Ability {
             | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
             | OfKind::Toxic(_)
+            | OfKind::SplitSecond
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::OpeningHand
@@ -334,6 +339,7 @@ impl Ability {
             | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
             | OfKind::Toxic(_)
+            | OfKind::SplitSecond
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
             | OfKind::SpecialAction
@@ -408,6 +414,7 @@ impl Ability {
             | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
             | OfKind::Toxic(_)
+            | OfKind::SplitSecond
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::CastFromGraveyard(_)
@@ -455,6 +462,7 @@ impl Ability {
             | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
             | OfKind::Toxic(_)
+            | OfKind::SplitSecond
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::OpeningHand
@@ -510,6 +518,7 @@ impl Ability {
             | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
             | OfKind::Toxic(_)
+            | OfKind::SplitSecond
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::OpeningHand
@@ -599,6 +608,7 @@ impl Ability {
             | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
             | OfKind::Toxic(_)
+            | OfKind::SplitSecond
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::OpeningHand
@@ -632,6 +642,7 @@ impl Ability {
             | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
             | OfKind::Toxic(_)
+            | OfKind::SplitSecond
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::OpeningHand
@@ -665,6 +676,7 @@ impl Ability {
             | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
             | OfKind::Toxic(_)
+            | OfKind::SplitSecond
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::OpeningHand
@@ -698,6 +710,7 @@ impl Ability {
             | OfKind::CastSelfFrom(_)
             | OfKind::Affinity
             | OfKind::Toxic(_)
+            | OfKind::SplitSecond
             | OfKind::Companion(_)
             | OfKind::Commander(_)
             | OfKind::OpeningHand

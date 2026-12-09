@@ -152,6 +152,11 @@ impl Capability {
             if a.toxic_value().is_some() {
                 found |= Capability::DamageKeywords.bit() | Capability::PlayerCounters.bit();
             }
+            // A spell with split second limits what players may do while it is on the stack
+            // (see CR 702.61a), which priority reads only in a game with such a spell.
+            if a.is_split_second() {
+                found |= Capability::StackStatics.bit();
+            }
             if a.chapter_numbers().is_some() {
                 found |= Capability::Saga.bit();
             }
