@@ -9,7 +9,9 @@ use super::{
 };
 
 /// The engine steps a long-think decision spent, by what it spent them on. The phases add up
-/// to the decision's [`crate::Search::work`] ([`Phases::steps`]).
+/// to the decision's [`crate::Search::work`] ([`Phases::steps`]), except when a search is
+/// stopped or held before a new tree's first iteration: the tree's world is counted here, but
+/// a tree's work starts counting only at its first iteration.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Phases {
     /// Engine steps in the rollouts that score the trees' leaves and the turn search's lines.
