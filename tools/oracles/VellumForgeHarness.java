@@ -1370,7 +1370,7 @@ public final class VellumForgeHarness {
                 Keyword.VIGILANCE,
                 Keyword.FLASH, Keyword.HASTE, Keyword.DELVE, Keyword.CONVOKE, Keyword.TRAMPLE, Keyword.LIFELINK,
                 Keyword.DEATHTOUCH, Keyword.INDESTRUCTIBLE, Keyword.SHROUD, Keyword.CHANGELING, Keyword.DEVOID,
-                Keyword.SHADOW, Keyword.ASCEND);
+                Keyword.SHADOW, Keyword.ASCEND, Keyword.FLANKING);
 
         static List<String> strings(JsonArray values) {
             List<String> result = new ArrayList<>();

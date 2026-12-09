@@ -247,6 +247,23 @@ const TAPPED_CREATURE: Witness = Witness {
     prelude: &[],
 };
 
+/// Flanking's "a creature without flanking" (CR 702.25a): player 1 gets an untapped Benalish
+/// Cavalry, which has flanking, beside Balduvian Bears, which has none, so that a flanking
+/// attacker meets a blocker its trigger ignores as well as one it shrinks. A mutant that drops
+/// the filter shrinks the Cavalry too.
+const FLANKING_BLOCKER: Witness = Witness {
+    words: "with a blocker with flanking",
+    mine: &[],
+    theirs: &[
+        Permanent::new(names::BENALISH_CAVALRY),
+        Permanent::new(names::BALDUVIAN_BEARS),
+    ],
+    hand: &[],
+    theirs_graveyard: &[],
+    mine_graveyard: &[],
+    prelude: &[],
+};
+
 /// Whether an instruction of `def` keeps permanents from untapping in their controller's next
 /// untap step, so that its runs go on past that step (`play.rs`).
 pub(super) fn skips_untap(def: &CardDef) -> bool {
@@ -428,6 +445,9 @@ pub(super) fn witnesses(def: &'static CardDef) -> Vec<&'static Witness> {
         .any(|ability| affects_own_creatures(ability) || copies_as_it_enters(ability))
     {
         found.borrow_mut().push(&OWN_CREATURE);
+    }
+    if abilities.clone().any(Ability::is_flanking) {
+        found.borrow_mut().push(&FLANKING_BLOCKER);
     }
     let targets_abilities =
         |a: &Ability| (a.targets().iter()).any(|t| t.kind.abilities().is_some());

@@ -186,6 +186,9 @@ impl Ctx {
         let mut predicates = Vec::new();
         let mut said_becoming = false;
         for &modification in modifications {
+            if self.said_by_keyword_grant(modification, modifications) {
+                continue;
+            }
             if becoming && part_of_becoming(modification) {
                 if !said_becoming {
                     predicates.push(self.becomes(modifications, plural));

@@ -2,7 +2,7 @@
 
 A pool card is complete from the store when it is a single-faced creature, with a mana cost and
 power and toughness the engine can hold, whose Oracle text, with its reminder text removed, is
-empty or only keyword abilities the engine has. The engine's
+empty or only keyword abilities the engine has, or "Bushido N". The engine's
 keywords are the constants of `Keywords` in `vellum_card`'s `characteristics.rs`, read from that
 source as the build scripts read it (`vellum_card_build`'s `complete.rs`), so no second list of
 keywords is kept. A set crate's build script writes each such card's definition; a card with a
@@ -29,6 +29,10 @@ CONSTANT: re.Pattern[str] = re.compile(r"^\s*([A-Z][A-Z0-9_]*) = \d+,\s*$")
 COST: re.Pattern[str] = re.compile(r"^(?:\{(?:\d+|[WUBRGCX])\})*$")
 # A power or toughness the engine can hold: a number, or `*`, which needs rules text anyway.
 STRENGTH: re.Pattern[str] = re.compile(r"^-?\d+$")
+# A keyword ability with a number, "Bushido 2", which `complete.rs` writes as an ability.
+NUMBERED: re.Pattern[str] = re.compile(r"^bushido (\d+)$")
+# The largest N of a numbered keyword: `vellum_card`'s `BUSHIDO_MOST`.
+NUMBERED_MOST = 15
 # Reminder text, in parentheses (CR 207.2a).
 REMINDER: re.Pattern[str] = re.compile(r"\([^()]*\)")
 
@@ -49,8 +53,8 @@ def keywords(source: Path = KEYWORDS_SOURCE) -> dict[str, str]:
 
 
 def complete(record: Json, known: dict[str, str] | None = None) -> list[str] | None:
-    """The keyword constants of the card of `record` when it is complete from the store; None
-    when it needs a file."""
+    """The keyword constants of the card of `record` when it is complete from the store, with
+    "BUSHIDO_2" for a "Bushido 2" line; None when it needs a file."""
     known = keywords() if known is None else known
     faces = cast(list[Json], record.get("faces", []))
     if len(faces) != 1 or not record.get("first_set") or record["layout"] != "normal":
@@ -68,6 +72,11 @@ def complete(record: Json, known: dict[str, str] | None = None) -> list[str] | N
     for words in re.split(r"[\n,]", text):
         words = words.strip().lower()
         if not words:
+            continue
+        if (numbered := NUMBERED.match(words)) and 1 <= int(
+            numbered[1]
+        ) <= NUMBERED_MOST:
+            found.append(f"BUSHIDO_{int(numbered[1])}")
             continue
         if words not in known:
             return None

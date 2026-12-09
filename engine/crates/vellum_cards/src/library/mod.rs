@@ -378,6 +378,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::evasion::SCENARIOS,
     ),
     (
+        "keywords::flanking",
+        keywords::flanking::CAVALRY,
+        keywords::flanking::SCENARIOS,
+    ),
+    (
         "keywords::flashback",
         names::SNAPCASTER_MAGE,
         keywords::flashback::INSTANT_RESPONSE,

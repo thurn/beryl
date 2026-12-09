@@ -25,6 +25,7 @@ use crate::target::TargetKind;
 
 mod casting;
 mod expressions;
+mod flanking;
 mod instruction;
 mod malformed;
 mod modifications;
@@ -120,7 +121,9 @@ impl CardDef {
             ) {
                 return Err(malformed);
             }
-            if let Err(malformed) = casting::conditions(face, has_source) {
+            if let Err(malformed) =
+                both(casting::conditions(face, has_source), flanking::face(face))
+            {
                 return Err(malformed);
             }
             i += 1;
@@ -372,7 +375,7 @@ impl Scope<'_> {
         let mut modifications = if layer.modifications.is_empty() {
             Err(Malformed::NoModification)
         } else {
-            Ok(())
+            flanking::grant(self.face, layer.modifications)
         };
         let mut i = 0;
         while i < layer.modifications.len() {

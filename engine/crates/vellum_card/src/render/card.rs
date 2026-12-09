@@ -104,6 +104,7 @@ fn render_face_with(def: &CardDef, face: FaceIx, words: &Words, costs: Option<Ca
         if !printed(ability)
             || overloaded.contains(&index)
             || combined && ability.forbids_spending_mana()
+            || super::block_keywords::said_by_keywords(face, ability)
         {
             continue;
         }

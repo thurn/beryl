@@ -1301,6 +1301,7 @@ public abstract class VellumScenarioTest extends CardTestPlayerBase {
         SNAPSHOT_KEYWORDS.put("SWAMPWALK", SwampwalkAbility.class);
         SNAPSHOT_KEYWORDS.put("MOUNTAINWALK", MountainwalkAbility.class);
         SNAPSHOT_KEYWORDS.put("FORESTWALK", ForestwalkAbility.class);
+        SNAPSHOT_KEYWORDS.put("FLANKING", mage.abilities.keyword.FlankingAbility.class);
     }
 
     private static Set<String> snapshotNames(String names) {

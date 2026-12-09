@@ -211,6 +211,9 @@ impl Ctx {
         {
             return Some("Prowess".to_owned());
         }
+        if let Some(line) = super::block_keywords::block_keyword(ability, reminder) {
+            return Some(line);
+        }
         // Storm's whole ability (CR 702.40a).
         if let Behavior::Data(Effect::CopySpell {
             spells: Objects::This,
@@ -347,6 +350,9 @@ impl Ctx {
         let mut clauses = Vec::new();
         let mut predicates = Vec::new();
         for &modification in layer.modifications {
+            if self.said_by_keyword_grant(modification, layer.modifications) {
+                continue;
+            }
             match self.layered_part(modification, &who, plural) {
                 Part::Clause(clause) => clauses.push(clause),
                 Part::Predicate(predicate) => predicates.push(predicate),

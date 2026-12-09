@@ -93,7 +93,7 @@ impl Scope<'_> {
         let mut checked = match modifications.len() {
             0 => Err(Malformed::NoModification),
             n if n > MODIFY_PARTS => Err(Malformed::Parts),
-            _ => Ok(()),
+            _ => super::flanking::grant(self.face, modifications),
         };
         let mut i = 0;
         while i < modifications.len() {

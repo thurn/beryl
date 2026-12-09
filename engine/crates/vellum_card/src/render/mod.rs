@@ -27,6 +27,7 @@
 
 mod abilities;
 mod auras;
+mod block_keywords;
 mod card;
 mod clauses;
 mod conditions;

@@ -25,6 +25,7 @@ mod any_target;
 mod banned;
 mod batched_storm;
 mod batched_triggers;
+mod block_keywords;
 mod block_triggers;
 mod capabilities;
 mod cascade;

@@ -9,6 +9,7 @@ use crate::target::TargetSpec;
 use crate::trigger::Trigger;
 
 mod behavior;
+mod block_keywords;
 mod chapter;
 mod designation;
 mod inspect;
@@ -20,6 +21,7 @@ mod then;
 mod zones;
 
 pub use behavior::{Behavior, Custom, Says};
+pub use block_keywords::BUSHIDO_MOST;
 pub use designation::Designation;
 pub(crate) use keywords::{CASCADE, PROWESS_BONUS};
 pub use keywords::{EARTHBEND_BECOMES, EARTHBEND_RETURN};

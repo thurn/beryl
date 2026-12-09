@@ -2,7 +2,7 @@
 //! crate's build writes for them.
 
 use super::{Scratch, face, record};
-use crate::complete::{Group, Keywords, complete_from_store, group_sets};
+use crate::complete::{Group, Keywords, complete_from_store, face_source, group_sets};
 use crate::files::card_files;
 use crate::names::set_module;
 use crate::printed::faces;
@@ -41,19 +41,64 @@ fn the_rule_reads_the_engines_keywords_from_its_source() {
             .unwrap();
     let engine = Keywords::parse(&source).unwrap();
     let flyer = card("Wind Drake", "Creature — Drake", "{2}{U}", "Flying");
-    assert_eq!(complete_from_store(&flyer, &engine), Some(vec!["FLYING"]));
+    assert_eq!(
+        complete_from_store(&flyer, &engine).map(|c| c.keywords),
+        Some(vec!["FLYING"])
+    );
     let striker = card("Fencer", "Creature — Human", "{W}", "First strike");
     assert_eq!(
-        complete_from_store(&striker, &engine),
+        complete_from_store(&striker, &engine).map(|c| c.keywords),
         Some(vec!["FIRST_STRIKE"])
     );
+}
+
+/// A keyword that is also an ability writes the ability after the keywords, and a "Bushido N"
+/// line is an ability with its number.
+#[test]
+fn keywords_with_abilities_and_bushido_are_complete() {
+    let source =
+        vellum_test_files::read_to_string("engine/crates/vellum_card/src/characteristics.rs")
+            .unwrap();
+    let engine = Keywords::parse(&source).unwrap();
+    let cavalry = card(
+        "Benalish Cavalry",
+        "Creature — Human Knight",
+        "{1}{W}",
+        "Flanking (Whenever a creature without flanking blocks this creature, the blocking creature gets -1/-1 until end of turn.)",
+    );
+    let completed = complete_from_store(&cavalry, &engine).unwrap();
+    assert_eq!(completed.keywords, vec!["FLANKING"]);
+    assert_eq!(
+        face_source("BENALISH_CAVALRY", &completed),
+        "printed::BENALISH_CAVALRY.keywords(vellum_card::Keywords::FLANKING)\
+         .abilities(&[vellum_card::Ability::flanking()])"
+    );
+    let samurai = card(
+        "Samurai",
+        "Creature — Human Samurai",
+        "{W}{W}",
+        "Bushido 2\\nFlying",
+    );
+    let completed = complete_from_store(&samurai, &engine).unwrap();
+    assert_eq!(
+        face_source("SAMURAI", &completed),
+        "printed::SAMURAI.keywords(vellum_card::Keywords::FLYING)\
+         .abilities(&[vellum_card::Ability::bushido(2)])"
+    );
+    for text in ["Bushido 0", "Bushido 16", "Bushido X"] {
+        let samurai = card("Samurai", "Creature — Human Samurai", "{W}", text);
+        assert_eq!(complete_from_store(&samurai, &engine), None, "{text}");
+    }
 }
 
 #[test]
 fn a_creature_with_no_text_or_only_keywords_is_complete() {
     let k = keywords();
     let bear = card("Bear", "Creature — Bear", "{1}{G}", "");
-    assert_eq!(complete_from_store(&bear, &k), Some(vec![]));
+    assert_eq!(
+        complete_from_store(&bear, &k).map(|c| c.keywords),
+        Some(vec![])
+    );
     let angel = card(
         "Angel",
         "Creature — Angel",
@@ -61,7 +106,7 @@ fn a_creature_with_no_text_or_only_keywords_is_complete() {
         "Flying, vigilance",
     );
     assert_eq!(
-        complete_from_store(&angel, &k),
+        complete_from_store(&angel, &k).map(|c| c.keywords),
         Some(vec!["FLYING", "VIGILANCE"])
     );
     // Reminder text is no ability (CR 207.2a); a keyword per line reads as a list.
@@ -72,14 +117,20 @@ fn a_creature_with_no_text_or_only_keywords_is_complete() {
         "Flying (It can't be blocked except by creatures with flying or reach.)\\nVigilance",
     );
     assert_eq!(
-        complete_from_store(&reminded, &k),
+        complete_from_store(&reminded, &k).map(|c| c.keywords),
         Some(vec!["FLYING", "VIGILANCE"])
     );
     // A two-color hybrid cost is one the engine holds, and so is a Phyrexian one.
     let hybrid = card("Hybrid", "Creature — Elf", "{1}{G/W}", "");
-    assert_eq!(complete_from_store(&hybrid, &k), Some(vec![]));
+    assert_eq!(
+        complete_from_store(&hybrid, &k).map(|c| c.keywords),
+        Some(vec![])
+    );
     let phyrexian = card("Phyrexian", "Creature — Elf", "{1}{G/P}", "");
-    assert_eq!(complete_from_store(&phyrexian, &k), Some(vec![]));
+    assert_eq!(
+        complete_from_store(&phyrexian, &k).map(|c| c.keywords),
+        Some(vec![])
+    );
 }
 
 #[test]
@@ -101,11 +152,16 @@ fn anything_more_needs_a_file() {
         card("Wall Art", "Artifact", "{1}", ""),
     ];
     for record in &needs_file {
-        assert_eq!(complete_from_store(record, &k), None, "{}", record.name);
+        assert_eq!(
+            complete_from_store(record, &k).map(|c| c.keywords),
+            None,
+            "{}",
+            record.name
+        );
     }
     let mut token = card("Bear Token", "Token Creature — Bear", "", "");
     token.first_set = None;
-    assert_eq!(complete_from_store(&token, &k), None);
+    assert_eq!(complete_from_store(&token, &k).map(|c| c.keywords), None);
 }
 
 /// A set crate writes a definition for each complete card of its sets that has no file, and

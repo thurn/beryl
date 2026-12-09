@@ -145,12 +145,40 @@ pub(crate) fn without_reminders(text: &str) -> String {
     out
 }
 
-/// The keyword constants of `record` when the card is complete from the store: a card (not a
-/// token) of one face and the `normal` layout, a creature with a mana cost the engine can
-/// hold, whose Oracle text without its reminder text is empty or a list of keywords
-/// `keywords` has, one per line or separated by commas. None when the card needs a file.
+/// The keyword constants that also need an ability, each with the ability as a set crate
+/// writes it after the face's keywords. Flanking is a bit, because "a creature without
+/// flanking" asks it, and a triggered ability, which does what flanking does.
+pub const KEYWORD_ABILITIES: &[(&str, &str)] = &[("FLANKING", "vellum_card::Ability::flanking()")];
+
+/// The largest N of a "Bushido N" line: `vellum_card`'s `BUSHIDO_MOST`.
+const BUSHIDO_MOST: u8 = 15;
+
+/// What a card complete from the store has: its keyword constants and the abilities written
+/// after them, each as Rust source.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Completed<'k> {
+    pub keywords: Vec<&'k str>,
+    pub abilities: Vec<String>,
+}
+
+/// The ability source of a keyword line that is an ability with a number, "Bushido 2".
+fn numbered_ability(words: &str) -> Option<String> {
+    let n: u8 = words
+        .to_lowercase()
+        .strip_prefix("bushido ")?
+        .parse()
+        .ok()?;
+    (1..=BUSHIDO_MOST)
+        .contains(&n)
+        .then(|| format!("vellum_card::Ability::bushido({n})"))
+}
+
+/// What `record` has when the card is complete from the store: a card (not a token) of one
+/// face and the `normal` layout, a creature with a mana cost the engine can hold, whose Oracle
+/// text without its reminder text is empty or a list of keywords `keywords` has or "Bushido
+/// N" lines, one per line or separated by commas. None when the card needs a file.
 #[must_use]
-pub fn complete_from_store<'k>(record: &Record, keywords: &'k Keywords) -> Option<Vec<&'k str>> {
+pub fn complete_from_store<'k>(record: &Record, keywords: &'k Keywords) -> Option<Completed<'k>> {
     let [face] = &record.faces[..] else {
         return None;
     };
@@ -163,30 +191,41 @@ pub fn complete_from_store<'k>(record: &Record, keywords: &'k Keywords) -> Optio
         return None;
     }
     let text = without_reminders(face.oracle_text.as_deref().unwrap_or_default());
-    let mut found: Vec<&str> = Vec::new();
+    let mut found = Completed::default();
     for words in text.split(['\n', ',']).map(str::trim) {
         if words.is_empty() {
             continue;
         }
+        if let Some(ability) = numbered_ability(words) {
+            found.abilities.push(ability);
+            continue;
+        }
         let constant = keywords.constant(words)?;
-        if !found.contains(&constant) {
-            found.push(constant);
+        if !found.keywords.contains(&constant) {
+            found.keywords.push(constant);
+            if let Some((_, ability)) = KEYWORD_ABILITIES.iter().find(|(k, _)| *k == constant) {
+                found.abilities.push((*ability).to_string());
+            }
         }
     }
     Some(found)
 }
 
 /// The face source of a card complete from the store: its `printed::` constant with its
-/// keywords.
+/// keywords and abilities.
 #[must_use]
-pub fn face_source(spelled: &str, constants: &[&str]) -> String {
+pub fn face_source(spelled: &str, completed: &Completed) -> String {
     let mut out = format!("printed::{spelled}");
-    let mut flags = constants
+    let mut flags = completed
+        .keywords
         .iter()
         .map(|constant| format!("vellum_card::Keywords::{constant}"));
     if let Some(first) = flags.next() {
         let all = flags.fold(first, |all, next| format!("{all}.union({next})"));
         write!(out, ".keywords({all})").unwrap();
+    }
+    if !completed.abilities.is_empty() {
+        write!(out, ".abilities(&[{}])", completed.abilities.join(", ")).unwrap();
     }
     out
 }

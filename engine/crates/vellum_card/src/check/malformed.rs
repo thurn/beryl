@@ -159,6 +159,14 @@ pub enum Malformed {
     /// ability that has no source: a dungeon room (CR 309.4c), an emblem's ability, or a
     /// designation's ability.
     NeedsSource,
+    /// A face with [`crate::Keywords::FLANKING`] that lists no [`Ability::flanking`], or one
+    /// that lists the ability without the bit: "a creature without flanking" asks the bit,
+    /// and the ability is what flanking does, so a face with flanking has both.
+    Flanking,
+    /// A continuous effect that adds [`crate::Keywords::FLANKING`] without granting an
+    /// [`Ability::flanking`] of its face's [`Face::grants`], or grants that ability without
+    /// adding the bit.
+    FlankingGrant,
 }
 
 impl Malformed {
@@ -168,6 +176,12 @@ impl Malformed {
     #[allow(clippy::too_many_lines)] // One exhaustive match, a message per variant.
     pub const fn says(self) -> &'static str {
         match self {
+            Malformed::Flanking => {
+                "a face with flanking has both halves: add `Keywords::FLANKING` to `.keywords(...)` and `Ability::flanking()` to `.abilities(...)`, or neither"
+            }
+            Malformed::FlankingGrant => {
+                "a grant of flanking has both halves: list `Modification::AddKeywords(Keywords::FLANKING)` beside a `Modification::grant(n)` of an `Ability::flanking()` in the face's `.grants(...)`, or neither"
+            }
             Malformed::ZeroDivisor => "`Amount::DividedBy` requires a positive divisor in `by`",
             Malformed::ExpectedOneFace => {
                 "this card's shape takes exactly one `Face`: remove the extra faces from `card(...)`, or pass the card's printed shape to `card_with_shape`"

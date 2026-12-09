@@ -70,6 +70,10 @@ def test_a_creature_with_no_text_or_only_keywords_is_complete(
     assert store_cards.complete(angel, known) == ["FLYING", "VIGILANCE"]
     drake = creature("Drake", "Flying (It can't be blocked.)\nFirst strike")
     assert store_cards.complete(drake, known) == ["FLYING", "FIRST_STRIKE"]
+    samurai = creature("Samurai", "Bushido 2 (Whenever this creature blocks.)\nFlying")
+    assert store_cards.complete(samurai, known) == ["BUSHIDO_2", "FLYING"]
+    for text in ("Bushido 0", "Bushido 16"):
+        assert store_cards.complete(creature("Samurai", text), known) is None
 
 
 def test_anything_more_needs_a_file(known: dict[str, str]) -> None:

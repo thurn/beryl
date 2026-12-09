@@ -274,6 +274,12 @@ bitset! {
         HEXPROOF_FROM_BLACK = 35,
         HEXPROOF_FROM_RED = 36,
         HEXPROOF_FROM_GREEN = 37,
+        /// [CR 702.25a](https://yawgatog.com/resources/magic-rules/#R70225a): "'Flanking'
+        /// means 'Whenever this creature becomes blocked by a creature without flanking, the
+        /// blocking creature gets -1/-1 until end of turn.'" The bit answers "a creature
+        /// without flanking"; the trigger is [`crate::Ability::flanking`], which a face with
+        /// the bit also lists.
+        FLANKING = 43,
     }
 }
 

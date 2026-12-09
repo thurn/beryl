@@ -5,6 +5,7 @@ pub mod banding;
 pub mod deathtouch;
 pub mod devoid;
 pub mod evasion;
+pub mod flanking;
 pub mod flashback;
 pub mod hexproof;
 pub mod indestructible;

@@ -438,7 +438,8 @@ pub fn granted_kind(ability: &Ability) -> Option<EventKind> {
             | EventKind::Discard
             | EventKind::Draw
             | EventKind::Targeted
-            | EventKind::TurnedFaceUp),
+            | EventKind::TurnedFaceUp
+            | EventKind::Blocked),
         )) => Some(kind),
         Ok(
             Some(
@@ -453,7 +454,6 @@ pub fn granted_kind(ability: &Ability) -> Option<EventKind> {
                 | EventKind::CombatDamageBatch
                 | EventKind::PutIntoGraveyard
                 | EventKind::LeavesGraveyard
-                | EventKind::Blocked
                 | EventKind::CountersRemoved
                 | EventKind::DealtDamage
                 | EventKind::Tapped
