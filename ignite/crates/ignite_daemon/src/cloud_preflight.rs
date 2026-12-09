@@ -14,15 +14,23 @@
 //!    (preferring `staging`, falling back to `green`, then the checkout), plus any family the
 //!    ticket requires that is skipped or unsupported on Linux, or any refused path.
 //! 2. **Calibrated runtime** for every `machine_relative` JSONL regression family in that
-//!    post-rebase gate list, by running its `list` command without building and verifying that it
-//!    exits zero and reports a calibration digest on every listed check.
+//!    post-rebase gate list, by running its `list` command in the leased tree and verifying that it exits zero and
+//!    reports a calibration digest on every listed check. Before the listing, preflight makes
+//!    current each product in the family's `needs` that compiles nothing (such as a Python
+//!    environment), because the container's snapshot may hold one built from older inputs. It
+//!    builds no compiling product, since the build pack is not unpacked yet. The command and
+//!    products come from the leased tree's own declaration of the family, since they run
+//!    against that tree's sources.
 //! 3. **Build pack existence and disk fit** against `[hub.mirror]` (`seed_fit::fit`): when the
 //!    fast checks pass, the pack is unpacked in the same pass; when a fast check already failed,
 //!    only the manifest and disk fit are probed so the verdict still reports pack status without
 //!    extracting.
 //!
 //! When the verdict fails, [`CloudStartVerb`] releases the ticket immediately with the failure
-//! reasons and prints the verdict.
+//! reasons and prints the verdict. A failure of the pack or runtime check is the container's,
+//! not the ticket's, so it is released with [`ReleaseCause::CloudEnvironment`], which the hub
+//! does not count toward holding the ticket back. A failure of the gate check says the ticket
+//! cannot run on cloud, and is released as the worker giving up.
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -36,7 +44,7 @@ use ignite_core::protocol::Class;
 use ignite_core::protocol::client::{Exit, Reply, Request};
 use ignite_core::protocol::hub::ReleaseCause;
 use ignite_core::protocol::tickets::Ticket;
-use ignite_core::traits::CommandSpec;
+use ignite_core::traits::{BuildResult, CommandSpec};
 use serde_json::{Value, json};
 
 use crate::checks::adapters;
@@ -90,6 +98,16 @@ impl Verdict {
     /// Whether every preflight check passed and the session can proceed to build and land.
     pub fn passed(&self) -> bool {
         self.pack.ok && self.gate.ok && self.runtime.ok
+    }
+
+    /// The release cause for a failed verdict: a gate failure says the ticket cannot run in a
+    /// cloud container, and any other failure is the container's own.
+    pub fn release_cause(&self) -> ReleaseCause {
+        if self.gate.ok {
+            ReleaseCause::CloudEnvironment
+        } else {
+            ReleaseCause::GaveUp
+        }
     }
 
     /// All concrete failure reasons across the three checks, in display order.
@@ -199,7 +217,18 @@ pub fn run(
     packs: &dyn PackBackend,
 ) -> Verdict {
     let (gate, manifest, gate_families, required_paths) = check_gate(ctx, held, fallback_manifest);
-    let runtime = check_runtime(ctx, &held.tree, &held.path, &manifest, &gate_families);
+    // The listing runs against the leased tree's sources, which may be a saved branch from
+    // before `staging`, so it uses the tree's own declaration of each family.
+    let tree_manifest = in_tree(&held.path, &ctx.config.repository.checks)
+        .ok()
+        .flatten();
+    let runtime = check_runtime(
+        ctx,
+        &held.tree,
+        &held.path,
+        tree_manifest.as_ref().unwrap_or(&manifest),
+        &gate_families,
+    );
     let fast_ok = gate.ok && runtime.ok;
     let pack = check_pack(ctx, &held.tree, &required_paths, fast_ok, packs);
     Verdict {
@@ -364,9 +393,21 @@ fn check_ticket_fit(
     }
 }
 
-/// Probes every `machine_relative` JSONL family in `gate_families` by running its `list` command
-/// without building, verifying that the runtime matches its calibration profile and emits a
-/// calibration digest.
+/// Probes every `machine_relative` JSONL family in `gate_families` by running its `list` command,
+/// verifying that the runtime matches its calibration profile and emits a calibration digest.
+///
+/// `manifest` is the leased tree's own, not `staging`'s. A ticket with saved work checks out its
+/// saved branch, which can predate `staging`. When the project's Python package was renamed,
+/// two cloud sessions on a saved branch from before the rename ran `staging`'s listing command,
+/// which imports the new package name, against a tree that held only the old one, and both
+/// failed preflight. A family the tree does not declare is not probed: the tree cannot run it,
+/// and the gate after rebasing will list it with `staging`'s sources.
+///
+/// Each product in the family's `needs` that compiles nothing is made current first. A cloud
+/// container starts from an environment snapshot whose build outputs (a Python virtual
+/// environment, say) were made from the inputs of the day it was taken. When those inputs have
+/// changed since, the listing would otherwise run against stale outputs and fail for a reason
+/// that is the container's, not the calibration's.
 fn check_runtime(
     ctx: &Context,
     tree: &TreeId,
@@ -396,6 +437,10 @@ fn check_runtime(
         let args = adapters::words(list_cmd);
         if args.is_empty() {
             problems.push(format!("{name}: has an empty list command"));
+            continue;
+        }
+        if let Err(problem) = build_listing_products(ctx, tree, manifest, name, family) {
+            problems.push(problem);
             continue;
         }
         let spec = CommandSpec {
@@ -473,6 +518,35 @@ fn check_runtime(
         };
         CheckVerdict::fail(summary, problems)
     }
+}
+
+/// Makes current each product in `family.needs` that takes no build slot (compiles nothing),
+/// so that the listing does not run against outputs left from the container's snapshot.
+/// Compiling products are left to the checks, after the build pack is unpacked.
+fn build_listing_products(
+    ctx: &Context,
+    tree: &TreeId,
+    manifest: &Manifest,
+    name: &str,
+    family: &ignite_core::manifest::Family,
+) -> Result<(), String> {
+    for product in &family.needs {
+        let Some(declared) = manifest.products.get(product) else {
+            continue;
+        };
+        if declared.uses_build_slot() {
+            continue;
+        }
+        if let BuildResult::Failed { output, .. } = ctx.builds.ensure(tree, product, &[]) {
+            let text = std::fs::read_to_string(&output).unwrap_or_default();
+            let last = text.lines().map(str::trim).rfind(|line| !line.is_empty());
+            return Err(with_diagnostic(
+                format!("{name}: {product} failed to build"),
+                last,
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Extracts non-JSON diagnostic lines (such as a calibration setup error written to stderr) from
@@ -636,7 +710,7 @@ impl Verb for CloudStartVerb {
             &held.session,
             &held.ticket,
             &reason,
-            ReleaseCause::GaveUp,
+            verdict.release_cause(),
         );
         let mut text = verdict.render();
         text.push('\n');

@@ -100,9 +100,9 @@ pub struct Close {
 /// itself, a worker giving up or Ignite taking the ticket back from a worker, and two counted
 /// releases by different sessions stop the hub offering the ticket until a justiciar has looked
 /// at it. A release caused by the worker's circumstances (its plan limit, a hold on its app, its
-/// machine going offline, an emergency, a machine holding more build tickets than its limit, a
-/// person stopping that one worker) is not counted, because the next worker would not meet the
-/// same obstacle.
+/// machine going offline, its cloud container's setup, an emergency, a machine holding more
+/// build tickets than its limit, a person stopping that one worker) is not counted, because the
+/// next worker would not meet the same obstacle.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ReleaseCause {
@@ -138,6 +138,11 @@ pub enum ReleaseCause {
     /// `ignite start`. The hub puts a cloud ticket in progress when its session launches, so a
     /// launch that fails is released like a claim; the failure was the cloud's, not the ticket's.
     NotStarted,
+    /// A cloud session's preflight in `ignite start` failed for a reason in the container, not
+    /// in the ticket: a missing or oversized build pack, a calibrated runtime whose listing
+    /// failed, or a product the listing needs that would not build. Another container (or the
+    /// same one after its setup is fixed) would not meet the ticket the same way.
+    CloudEnvironment,
     /// A cause a newer build sent that this one does not know. It is not counted.
     #[serde(other)]
     Unknown,
@@ -166,6 +171,7 @@ impl ReleaseCause {
             ReleaseCause::Shed => "shed",
             ReleaseCause::Stopped => "stopped",
             ReleaseCause::NotStarted => "not-started",
+            ReleaseCause::CloudEnvironment => "cloud-environment",
             ReleaseCause::Unknown => "unknown",
         }
     }
@@ -203,6 +209,7 @@ mod tests {
             ReleaseCause::Shed,
             ReleaseCause::Stopped,
             ReleaseCause::NotStarted,
+            ReleaseCause::CloudEnvironment,
             ReleaseCause::Unknown,
         ]
         .into_iter()
@@ -220,6 +227,7 @@ mod tests {
             ReleaseCause::AwaitTip,
             ReleaseCause::Stopped,
             ReleaseCause::NotStarted,
+            ReleaseCause::CloudEnvironment,
         ] {
             let text = serde_json::to_string(&cause).unwrap();
             assert_eq!(text, format!("\"{}\"", cause.as_str()));

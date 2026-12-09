@@ -5,12 +5,12 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use ignite_core::config::Config;
-use ignite_core::fakes::FakeLauncher;
+use ignite_core::fakes::{FakeBuilds, FakeLauncher};
 use ignite_core::ids::{Commit, TreeId};
 use ignite_core::manifest::Manifest;
 use ignite_core::protocol::Usage;
 use ignite_core::protocol::client::Exit;
-use ignite_core::traits::RunResult;
+use ignite_core::traits::{BuildResult, RunResult};
 
 use super::*;
 use crate::claim::fakes::{World, ticket};
@@ -177,11 +177,24 @@ list = "list-unit"
 run = "run-unit {checks}"
 inputs = ["core/**"]
 
+[product.py-env]
+build = "sync-env"
+inputs = ["tools/pyproject.toml"]
+outputs = ["tools/.venv"]
+
+[product.meter-bin]
+build = "build-meter"
+compiles = true
+inputs = ["core/**"]
+outputs = ["core/target"]
+
 [family.meter]
 kind = "regression"
 adapter = "jsonl"
 machine_relative = true
 platforms = ["macos", "linux"]
+needs = ["py-env", "meter-bin"]
+list_needs = []
 list = "list-meter"
 run = "run-meter {checks}"
 inputs = ["core/**"]
@@ -575,6 +588,165 @@ fn preflight_passes_green_commit_as_pack_fallback() {
         packs.last_fallback(),
         Some(Commit::new("ccccccc333333333333333333333333333333333").unwrap())
     );
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// A container's snapshot holds a Python environment built from the inputs of the day it was
+/// taken. When those inputs have changed, the calibrated family's listing fails with the stale
+/// environment unless preflight makes the product current first, even though the family's
+/// `list_needs` is empty. The compiling product waits for the build pack.
+#[test]
+fn listing_builds_the_non_compiling_products_its_family_needs_first() {
+    let toml = cloud_config_toml(r#"desktop = "needs fleet""#, "", true);
+    let (mut world, launcher, dir) = cloud_world(&toml, Some(&toml), None);
+    let builds = Arc::new(FakeBuilds::default());
+    world.ctx.builds = builds.clone();
+    world
+        .desk
+        .add(ticket("T.8", "Docs", "Edit `docs/readme.md`."));
+    launcher.script(
+        &["list-meter"],
+        script_output(
+            &dir,
+            "meter.out",
+            r#"{"check":"meter:rollouts","inputs":[],"digest":"d3700cb3ecde9999"}"#,
+            0,
+        ),
+    );
+
+    let reply = run_start(&world, FakePacks::fitting(), "T.8");
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    let built: Vec<String> = builds.requests().into_iter().map(|(_, p, _)| p).collect();
+    assert_eq!(built, ["py-env"]);
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// A product the listing needs that fails to build is the container's failure: the listing
+/// does not run, and the release is not counted toward holding the ticket back.
+#[test]
+fn a_listing_product_that_fails_to_build_releases_as_the_containers_failure() {
+    let toml = cloud_config_toml(r#"desktop = "needs fleet""#, "", true);
+    let (mut world, launcher, dir) = cloud_world(&toml, Some(&toml), None);
+    let builds = Arc::new(FakeBuilds::default());
+    world.ctx.builds = builds.clone();
+    world
+        .desk
+        .add(ticket("T.9", "Docs", "Edit `docs/readme.md`."));
+    let output = dir.join("py-env.out");
+    fs::write(&output, "Resolved 40 packages\nerror: no network\n").unwrap();
+    // The fake world leases its first free tree to the claim.
+    let tree = TreeId::new("tree-01").unwrap();
+    builds.script(
+        &tree,
+        "py-env",
+        BuildResult::Failed {
+            output,
+            usage: Usage::default(),
+        },
+    );
+
+    let reply = run_start(&world, FakePacks::fitting(), "T.9");
+    assert_eq!(reply.exit, Exit::CheckFailed, "{}", reply.text);
+    assert!(
+        reply
+            .text
+            .contains("meter: py-env failed to build (error: no network)"),
+        "{}",
+        reply.text
+    );
+    assert!(
+        launcher.runs().iter().all(|run| run.args[0] != "list-meter"),
+        "the listing ran after its product failed"
+    );
+    let releases = world.desk.releases.lock().unwrap();
+    assert_eq!(releases.len(), 1);
+    assert_eq!(releases[0].cause, ReleaseCause::CloudEnvironment);
+    assert!(!releases[0].cause.counts());
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// A gate failure says the ticket cannot run in a cloud container, so it still counts.
+#[test]
+fn a_gate_failure_releases_as_giving_up() {
+    let toml = cloud_config_toml(r#"desktop = "needs fleet""#, r#""app/**""#, true);
+    let (world, _launcher, dir) = cloud_world(&toml, Some(&toml), None);
+    world
+        .desk
+        .add(ticket("T.10", "App work", "Edit `app/main.rs`."));
+
+    let reply = run_start(&world, FakePacks::fitting(), "T.10");
+    assert_eq!(reply.exit, Exit::CheckFailed, "{}", reply.text);
+    let releases = world.desk.releases.lock().unwrap();
+    assert_eq!(releases.len(), 1);
+    assert_eq!(releases[0].cause, ReleaseCause::GaveUp);
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// A ticket's saved branch can predate `staging`. When the project's Python package was
+/// renamed, `staging`'s listing imported the new name and a saved branch's tree held only the
+/// old one, so the probe failed. The probe now runs the tree's own declaration of the family.
+#[test]
+fn runtime_probe_runs_the_leased_trees_own_listing() {
+    let toml = cloud_config_toml(r#"desktop = "needs fleet""#, "", true);
+    let (world, launcher, dir) = cloud_world(&toml, Some(&toml), None);
+    fs::create_dir_all(dir.join("checks")).unwrap();
+    fs::write(
+        dir.join("checks/families.toml"),
+        r#"[family.meter]
+kind = "regression"
+adapter = "jsonl"
+machine_relative = true
+platforms = ["macos", "linux"]
+list = "list-meter-old"
+run = "run-meter-old {checks}"
+inputs = ["core/**"]
+"#,
+    )
+    .unwrap();
+    launcher.script(
+        &["list-meter"],
+        script_output(
+            &dir,
+            "new.out",
+            "No module named 'renamed_tools'\n",
+            1,
+        ),
+    );
+    launcher.script(
+        &["list-meter-old"],
+        script_output(
+            &dir,
+            "old.out",
+            r#"{"check":"meter:rollouts","inputs":[],"digest":"0123456789abcdef"}"#,
+            0,
+        ),
+    );
+    let held = HeldInfo {
+        ticket: ignite_core::ids::TicketId::new("T.11").unwrap(),
+        session: ignite_core::ids::SessionId::new("cse_1").unwrap(),
+        tree: TreeId::new("tree-01").unwrap(),
+        path: dir.clone(),
+        detail: None,
+    };
+
+    let verdict = run(
+        &world.ctx,
+        &held,
+        &LiveManifest::new(test_manifest()),
+        FakePacks::fitting().as_ref(),
+    );
+    assert!(verdict.passed(), "{}", verdict.render());
+    assert!(
+        verdict.runtime.summary.contains("meter calibrated (0123456789ab)"),
+        "{}",
+        verdict.render()
+    );
+    let listed: Vec<String> = launcher.runs().iter().map(|r| r.args[0].clone()).collect();
+    assert_eq!(listed, ["list-meter-old"]);
 
     let _ = fs::remove_dir_all(&dir);
 }
