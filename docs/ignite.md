@@ -1936,6 +1936,15 @@ The fields:
   listing with no checks, with a digest, or with refused checks is never kept,
   so `list` must read nothing beyond the family's inputs, the products it needs
   and what its checks print as their own inputs.
+- A family with `machine_relative = true` measures this machine, and each check's
+  digest names the machine's calibration. Tip verification keeps its listing
+  under a hash that also names the commit and the operating system, so other
+  verifiers can key its checks. The machine that runs the checks lists the
+  family itself, to observe its own calibration, but only once per commit: a
+  later tip round at the same commit uses the listing this daemon made there.
+  Each round lists every family again while a commit waits, and listing the
+  frame counts needs the whole client build. In a landing tree that idle work
+  had moved to another commit in between, each round rebuilt the client.
 - `list_needs` names the products `list` reads, when that is fewer than `needs`.
   A family whose `list` reads no build output says `list_needs = []` or names
   only its Python environment, so listing it never waits for a build: Vellum's
@@ -2300,7 +2309,10 @@ guards against that with reruns, which need no tracing of file access:
 
 - In the `idle` class, the daemon reruns a random 0.5% of each day's cache hits
   in a landing tree at the commit that produced the hit. `ignite audit --now`
-  runs a sample at once.
+  runs a sample at once. An idle job reruns every sampled hit at one commit
+  before it yields. When it yielded after each hit, tip verification took the
+  landing tree in between and moved it to its own commit, and both sides rebuilt
+  the client: 30 hits sampled at one commit rebuilt it 30 times in one tree.
 - A rerun that disagrees with the cache switches caching off for that check and
   files a P1 ticket naming both runs, the cached run's record and the rerun's.
   The cause is an undeclared input or a check that is not deterministic.

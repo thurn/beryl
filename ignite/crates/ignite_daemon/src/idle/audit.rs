@@ -1,5 +1,5 @@
 //! Cache audits: a random 0.5% of each day's cache hits is run again in a landing tree at the
-//! commit the hit answered a check at. A rerun that disagrees with the cached result is reported
+//! commit the hit answered a check at, one commit's hits after another. A rerun that disagrees with the cached result is reported
 //! to the hub, which switches caching off for the check and files a P1 naming both runs.
 //!
 //! The sample is drawn as hits happen: a hit is sampled when a hash of its key and the day falls
@@ -133,7 +133,12 @@ impl Idle {
             })?;
         }
         let mut summary = AuditSummary::default();
-        while let Some((day, hit)) = self.next_hit() {
+        let mut at: Option<Commit> = None;
+        while let Some((day, hit)) = at
+            .as_ref()
+            .and_then(|commit| self.next_hit_at(commit))
+            .or_else(|| self.next_hit())
+        {
             let Some((tree, _)) = self.host.lease(&hit.commit)? else {
                 summary.busy = true;
                 break;
@@ -166,9 +171,14 @@ impl Idle {
             summary.rerun += 1;
             summary.disagreed.extend(report);
             released?;
-            if !now {
+            // Idle time yields after one commit's hits, not after each hit. A landing tree is
+            // leased again for each hit, and tip verification took the tree between two hits
+            // at one commit and moved it to its own commit: 30 hits sampled at one commit
+            // rebuilt the client 30 times in one landing tree, and the tip round as often.
+            if !now && self.next_hit_at(&hit.commit).is_none() {
                 break;
             }
+            at = Some(hit.commit);
         }
         self.send_reports(ctx);
         Ok(summary)
@@ -180,6 +190,16 @@ impl Idle {
             hits.sampled
                 .iter()
                 .find(|h| !h.audited)
+                .map(|h| (day.clone(), h.clone()))
+        })
+    }
+
+    /// The oldest sampled hit at `commit` not yet audited, with its day.
+    fn next_hit_at(&self, commit: &Commit) -> Option<(String, Hit)> {
+        self.state().hits.iter().find_map(|(day, hits)| {
+            hits.sampled
+                .iter()
+                .find(|h| !h.audited && h.commit == *commit)
                 .map(|h| (day.clone(), h.clone()))
         })
     }

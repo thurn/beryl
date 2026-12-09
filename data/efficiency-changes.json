@@ -1950,5 +1950,10 @@
     "label": "The gate indexes a change's paths once instead of testing each listed check and each family's patterns against every changed path: for 156,838 interface checks and the rename's 3,443 files the per-check tests fell from 2.1 s to 0.14 s, and a synthetic plan of 5,000 files, 2,000 checks and 300 families from 6.75 million path matches to 11,201",
     "metric": "ignite.gate-seconds",
     "expect": "down"
+  },
+  {
+    "label": "Tip rounds reuse this machine's listing of a machine-relative family at the same commit, and idle cache audits rerun one commit's hits before yielding, so a landing tree no longer rebuilds the client for each tip round while idle audits and tip verification take turns in it (30 audit builds and 8 tip builds of one commit in one tree on 2026-12-08)",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

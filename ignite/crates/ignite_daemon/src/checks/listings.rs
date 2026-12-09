@@ -19,7 +19,8 @@
 //! Listings with refused checks are also never kept. A listing with check digests is reused
 //! when the family declares `digest_inputs`, which says what determines those digests. A
 //! machine-relative listing is published for other tip verifiers at its commit, and the
-//! machine running those checks lists them afresh to observe its calibration.
+//! machine running those checks lists them afresh to observe its calibration, once per commit:
+//! a later round at the same commit uses the listing this daemon made there.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
@@ -357,6 +358,30 @@ impl Checks {
         remember(&mut memory, key, Arc::new(kept));
     }
 
+    /// Remembers a machine-relative listing made here, replacing the family's older one.
+    pub(crate) fn keep_measured(&self, key: &ListingKey, kept: &Kept) {
+        let mut own = self
+            .own_measured
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        own.insert(key.family.clone(), (key.clone(), Arc::new(kept.clone())));
+    }
+
+    /// The machine-relative listing of `family` made here under `hash`, if it is the newest.
+    pub(crate) fn own_measured(
+        &self,
+        family: &str,
+        hash: &InputHash,
+    ) -> Option<(ListingKey, Arc<Kept>)> {
+        let own = self
+            .own_measured
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        own.get(family)
+            .filter(|(key, _)| key.hash == *hash)
+            .map(|(key, kept)| (key.clone(), Arc::clone(kept)))
+    }
+
     /// Stores, on this machine only, a listing that must not be kept for its inputs, such as one
     /// whose checks carry digests, so that [`Checks::latest_listing`] names its checks. Without
     /// it, `ignite test <word>` found no listing of such a family and listed it every time. Two
@@ -373,6 +398,11 @@ impl Checks {
     pub(crate) fn forget(&self, key: &ListingKey) {
         let mut memory = self.listings.lock().unwrap_or_else(PoisonError::into_inner);
         memory.remove(key);
+        let mut own = self
+            .own_measured
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        own.retain(|_, (held, _)| held != key);
     }
 
     /// The family's checks: `kept` when there is a kept listing, or else a new listing, to be

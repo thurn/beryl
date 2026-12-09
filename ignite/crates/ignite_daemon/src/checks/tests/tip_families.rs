@@ -113,3 +113,76 @@ inputs = ["src"]
     );
     assert_eq!(lists(&world, "rust").len(), rust_lists);
 }
+
+/// Tip verification lists every family again on each round while a commit waits. A
+/// machine-relative family (the frame counts) was listed afresh on each one to observe the
+/// machine's calibration, and its listing needs the client build: in a landing tree that idle
+/// work had moved to another commit in between, each round rebuilt the client, eight times for
+/// one commit. The listing this daemon made at the commit is used again instead, so neither
+/// family that needs the product asks for it on the second round, and new inputs list it again.
+#[test]
+fn a_machine_relative_family_is_listed_and_built_once_per_commit_in_tip_rounds() {
+    let manifest = r#"
+[product.binary]
+build = "builder"
+inputs = ["src"]
+outputs = ["out"]
+
+[family.meter]
+kind = "regression"
+adapter = "jsonl"
+platforms = ["macos"]
+machine_relative = true
+needs = ["binary"]
+list = "lister meter"
+run = "runner {checks}"
+inputs = ["src"]
+
+[family.frames]
+kind = "regression"
+adapter = "jsonl"
+platforms = ["macos"]
+needs = ["binary"]
+list = "lister frames"
+run = "runner {checks}"
+inputs = ["src"]
+"#;
+    let world = world(manifest, &[], FakeHistory::default());
+    *world.launcher.listing.lock().unwrap() =
+        "{\"check\": \"meter:a\", \"digest\": \"calibration-1\"}\n{\"check\": \"frames:a\"}\n"
+            .to_owned();
+    let round = || world.checks.regression_checks(&world.ctx, &tree()).unwrap();
+
+    let first = round();
+    assert!(first.unlisted.is_empty(), "{:?}", first.unlisted);
+    assert_eq!(first.checks.len(), 2);
+    assert_eq!(lists(&world, "meter").len(), 1);
+    let builds = world.builds.requests().len();
+    assert!(builds > 0);
+
+    let second = round();
+    assert_eq!(second.checks, first.checks);
+    assert_eq!(lists(&world, "meter").len(), 1, "listed once at the commit");
+    assert_eq!(lists(&world, "frames").len(), 1);
+    assert_eq!(world.builds.requests().len(), builds, "nothing was built");
+
+    // New inputs, as at the next commit, list the family again and observe the calibration.
+    world
+        .git
+        .set_object("src", ignite_core::ids::Oid::new("b".repeat(40)).unwrap());
+    *world.launcher.listing.lock().unwrap() =
+        "{\"check\": \"meter:a\", \"digest\": \"calibration-2\"}\n{\"check\": \"frames:a\"}\n"
+            .to_owned();
+    let next = round();
+    assert_eq!(lists(&world, "meter").len(), 2);
+    assert!(world.builds.requests().len() > builds);
+    let key = |set: &crate::tip::TipSet| {
+        set.checks
+            .iter()
+            .find(|c| c.family == "meter")
+            .unwrap()
+            .key
+            .clone()
+    };
+    assert_ne!(key(&next), key(&first));
+}

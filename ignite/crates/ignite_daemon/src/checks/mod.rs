@@ -416,6 +416,14 @@ pub struct Shared {
     /// Listings made here that must not be kept (see [`listings`]), which nobody else has
     /// either, so they are not asked for.
     not_kept: Mutex<HashSet<ListingKey>>,
+    /// The newest listing this daemon made of each machine-relative family, under its key (see
+    /// [`listings`]). Such a family is listed afresh by the machine that runs it, to observe its
+    /// own calibration, but its listing hash names the commit, so a listing made here at the
+    /// same commit already observed it. Tip verification lists every family again on each
+    /// round while a commit waits, and the listing of a family such as the frame counts first
+    /// builds the whole client: a landing tree that other work had moved to another commit
+    /// rebuilt the client for each round.
+    own_measured: Mutex<HashMap<String, (ListingKey, Arc<Kept>)>>,
     /// The `jsonl` families that have listed at least one check since the daemon started. A
     /// listing that later comes back empty is taken for a broken `list` command.
     listed_before: Mutex<HashSet<String>>,
@@ -463,6 +471,7 @@ impl Checks {
                 history,
                 listings: Mutex::new(HashMap::new()),
                 not_kept: Mutex::new(HashSet::new()),
+                own_measured: Mutex::new(HashMap::new()),
                 listed_before: Mutex::new(HashSet::new()),
                 foreign_listings: Mutex::new(HashMap::new()),
                 next_file: AtomicU64::new(0),

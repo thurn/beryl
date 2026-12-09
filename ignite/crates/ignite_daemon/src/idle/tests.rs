@@ -608,14 +608,33 @@ fn about_one_hit_in_two_hundred_is_sampled_and_audited_in_idle_time() {
         );
     }
     assert_eq!(*idle.state(), before);
-    // Idle time audits one hit per job.
+    // Idle time audits one commit's hits per job, so the landing tree it leases for them is
+    // not moved to another commit and built again between two of them.
     let mut jobs = 0;
     while idle.next_job(&f.ctx) == Some(IdleJob::Audit) {
         idle.run(&f.ctx, &IdleJob::Audit).unwrap();
         jobs += 1;
     }
-    assert_eq!(jobs, sampled);
+    assert_eq!(jobs, 1);
     assert_eq!(f.reruns.runs.lock().unwrap().len(), sampled);
+}
+
+#[test]
+fn idle_time_audits_one_commits_hits_per_job() {
+    let f = Fixture::new();
+    let idle = f.idle();
+    // Hits at two commits, sampled in turn.
+    for n in 0..4000 {
+        let at = if n % 2 == 0 { "ccccccc" } else { "ddddddd" };
+        idle.hit(&cached(&format!("rust:a::t{n}"), Outcome::Pass), &commit(at));
+    }
+    let mut jobs = 0;
+    while idle.next_job(&f.ctx) == Some(IdleJob::Audit) {
+        idle.run(&f.ctx, &IdleJob::Audit).unwrap();
+        jobs += 1;
+    }
+    assert_eq!(jobs, 2);
+    assert!(f.reruns.runs.lock().unwrap().len() > 2);
 }
 
 #[test]

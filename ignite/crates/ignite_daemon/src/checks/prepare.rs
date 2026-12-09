@@ -201,14 +201,21 @@ impl Checks {
         run.slow(ctx, "hashing the families' inputs", hashing);
         let reading = Stopwatch::start(ctx);
         // A published measurement listing can tell other verifiers what this OS must pass.
-        // A runner must list locally to observe its own current calibration.
+        // A runner must list locally to observe its own current calibration, unless tip
+        // verification already listed the family here at this commit (see `own_measured`).
         let mut reusable = hashes.clone();
+        let mut measured = HashMap::new();
         for &(name, family) in among {
-            if family.machine_relative {
-                reusable.remove(name);
+            if family.machine_relative
+                && let Some(hash) = reusable.remove(name)
+                && options.class == Class::Tip
+                && let Some(own) = self.own_measured(name, &hash)
+            {
+                measured.insert(name.to_owned(), own);
             }
         }
         let mut kept = self.kept_for(reusable);
+        kept.extend(measured);
         run.slow(ctx, "reading kept listings", reading);
         // A `nextest` family that misses its kept listing may reuse its newest listing for the
         // packages whose test names cannot have changed (see `package_listings`).
@@ -412,6 +419,9 @@ impl Checks {
                     packages: None,
                 };
                 kept.packages = self.packages_of(ctx, tree, family, &kept);
+                if family.machine_relative {
+                    self.keep_measured(key, &kept);
+                }
                 self.keep(key.clone(), kept);
                 run.slow(ctx, format!("keeping the listing of {name}"), keeping);
             }
