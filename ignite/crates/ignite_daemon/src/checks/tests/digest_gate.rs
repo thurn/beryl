@@ -224,7 +224,11 @@ inputs = ["src/export.py", "src/other.py"]
 "#;
 
 fn exporter_gate(changed: &[&str], keep_base: bool) -> World {
-    let mut w = world(EXPORT_MANIFEST, changed, FakeHistory::default());
+    exporter_gate_on(EXPORT_MANIFEST, changed, keep_base)
+}
+
+fn exporter_gate_on(manifest: &str, changed: &[&str], keep_base: bool) -> World {
+    let mut w = world(manifest, changed, FakeHistory::default());
     w.ctx.config.gate.seconds = 0.0;
     w.ctx.config.gate.threshold = 0.5;
     let base = Commit::new("ba5e123").unwrap();
@@ -367,6 +371,38 @@ fn without_a_base_listing_a_retry_still_gates_the_exporter_scope() {
     let second = w.checks.gate(&w.ctx, &tree, &options(false));
     assert_eq!(second.run.outcomes, expected);
     assert_eq!(second.run.from_cache, 2);
+}
+
+#[test]
+fn without_a_base_listing_a_key_over_every_check_compares_with_the_latest_listing() {
+    // Forcing every check of a large family because the base listing is missing would cost far
+    // more than the gate's budget, so a `**` key falls back to the latest listing.
+    let manifest = EXPORT_MANIFEST.replace(
+        r#"{ "replay:*/forge" = ["src/export.py"] }"#,
+        r#"{ "replay:*/forge" = ["src/export.py"], "**" = ["cards/**"] }"#,
+    );
+    let w = exporter_gate_on(&manifest, &["cards/card.rs"], false);
+    let latest = serde_json::json!({
+        "checks": [
+            {"check": "replay:affected/forge", "digest": "before"},
+            {"check": "replay:stable/forge", "digest": "same"},
+            {"check": "replay:affected/xmage", "digest": "before"}
+        ],
+        "sources": "0".repeat(64),
+    });
+    w.checks
+        .cache
+        .store_unkept_listing("replay", &latest.to_string());
+    let tree = TreeId::new("tree-01").unwrap();
+    let gated = w.checks.gate(&w.ctx, &tree, &options(false));
+    assert_eq!(
+        gated.run.outcomes,
+        [
+            (name("replay:affected/forge"), Outcome::Pass),
+            (name("replay:affected/xmage"), Outcome::Pass),
+        ]
+    );
+    assert_eq!(gated.left, 1);
 }
 
 /// Two scenes whose digests come from their own profile files, a client build that embeds the

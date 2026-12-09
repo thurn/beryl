@@ -658,7 +658,9 @@ adapter = "jsonl"
 platforms = ["macos", "windows", "linux"]
 defer_platforms = ["windows", "linux"]
 needs = ["python-env", "client"]
-# New windows and changed allowances or layouts need coverage outside the scored gate.
+# A check whose allowance in `data/client/test-faults/` or whose profile changes runs in the
+# landing gate, outside the budget, because its record was earned on other limits or another
+# layout. `digest_gate_inputs` below says which checks a profile edit forces.
 digest_changes_run_in_gate = true
 digest_inputs = [
   "data/client/test-faults/*.json",
@@ -760,6 +762,32 @@ inputs = [
   "tools/src/vellum_tools/vocabulary.py",
   "tools/src/vellum_tools/xmage_classes.py",
 ]
+
+# A check's digest covers its window's whole profile, so one edit to `data/client/profiles/`
+# changed the digest of every check at that profile's windows and forced them all into the gate.
+# In the week to 2026-12-08 the family cost about 6,700 billion instructions a landing on jarvis,
+# against a whole gate budget of about 1,050 billion. `ignite check --plan` on a one-line edit to
+# `desktop.json` forced 94,580 checks, about 133,000 billion at their recorded median costs
+# (1.44 billion each). A profile edit now forces only a fixed sample of its own checks: each
+# fixture (a recording that is not a card scenario) and each story at the profile's usual window
+# (`test_matrix.usual_window`). That is 512 + 198 checks for `desktop.json`, 512 + 77 for
+# `phone.json` and 512 + 10 for `landscape.json`, so the same desktop edit forces 710 checks,
+# about 1,020 billion. Each file names only its own windows: an edit to one profile's selection
+# rules changes every profile's digests, and the other profiles' checks are left to the score and
+# to tip verification, which still runs every scene at every window. When a profile's usual
+# window changes, move its keys with it.
+#
+# An allowance edit forces every check whose own allowance changed. Its key is `**`, so when the
+# base commit's listing is missing the gate compares with the family's latest listing instead of
+# forcing all 157,000 checks.
+[family.client-interface.digest_gate_inputs]
+"**" = ["data/client/test-faults/*.json"]
+"client-interface:*/*/1600x900@2" = ["data/client/profiles/desktop.json"]
+"client-interface:story/*/*/*/1600x900@2" = ["data/client/profiles/desktop.json"]
+"client-interface:*/*/393x759" = ["data/client/profiles/phone.json"]
+"client-interface:story/*/*/*/393x759" = ["data/client/profiles/phone.json"]
+"client-interface:*/*/852x393@3" = ["data/client/profiles/landscape.json"]
+"client-interface:story/*/*/*/852x393@3" = ["data/client/profiles/landscape.json"]
 
 # Seeded headless games check the same interface rules while playing a live session.
 #

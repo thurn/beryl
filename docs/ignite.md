@@ -1997,7 +1997,11 @@ The fields:
 - `digest_gate_inputs` narrows that comparison to check-name globs mapped to the
   path patterns that trigger them. A scoped gate runs its matching checks when
   the base listing is unavailable, so a retry cannot compare the candidate with
-  its own listing.
+  its own listing. A triggered key of `**` (every check) compares with the
+  family's latest listing instead, as the default trigger does, because running
+  every check of a large family would cost far more than the gate's budget.
+  Vellum's interface family uses `**` for its fault allowances and a fixed
+  sample of each profile's checks for an edit to that profile.
 - `always = true` marks a family that blocks every landing its inputs touch. See
   [Where regression checks run](#where-regression-checks-run).
 - `always_when` narrows `always` to changes that touch one of its path patterns.

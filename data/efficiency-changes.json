@@ -1940,5 +1940,10 @@
     "label": "Building the search package's tests with 16 codegen units cut a cold rebuild from 74.7 to 68.9 CPU seconds (three runs each) with unchanged test execution CPU and line tables kept",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "An edit to an interface profile forces only that profile's fixtures and stories at its usual window into the landing gate (710 checks for the desktop profile, about 1,020 billion instructions), instead of every check at its windows (94,580 checks, about 133,000 billion); a missing base listing on a fault-allowance edit compares with the latest listing instead of forcing all 157,000 checks.",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]

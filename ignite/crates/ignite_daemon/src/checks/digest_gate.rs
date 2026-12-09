@@ -65,10 +65,13 @@ impl<'a> DigestBaselines<'a> {
             let listing = base
                 .as_ref()
                 .and_then(|commit| base_listing(checks, ctx, tree, name, family, commit, changed))
-                // A scoped gate can afford to run its checks without a baseline. The latest
-                // listing may already describe the candidate after an earlier gate attempt.
+                // A gate scoped to a few checks can afford to run them all without a baseline,
+                // which also keeps a retry from comparing the candidate with its own listing (the
+                // latest listing may already describe it after an earlier gate attempt). A gate
+                // over every check (`**`, the default trigger or an explicit key) cannot, so it
+                // compares with the latest listing.
                 .or_else(|| {
-                    if family.digest_gate_inputs.is_empty() {
+                    if patterns.contains(&"**") {
                         checks.latest_listing(name)
                     } else {
                         None
