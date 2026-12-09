@@ -82,6 +82,11 @@ pub mod decks {
                 shared: false,
                 sideboard: LEGACY_BADGERMOLE_ELVES_SIDEBOARD,
             }),
+            "legacy-doomsday" => Some(NamedDeck {
+                list: LEGACY_DOOMSDAY,
+                shared: false,
+                sideboard: LEGACY_DOOMSDAY_SIDEBOARD,
+            }),
             "forgetful-fish" => Some(NamedDeck {
                 list: FORGETFUL_FISH,
                 shared: true,
@@ -323,6 +328,47 @@ pub mod decks {
         (1, names::ALPHA_DEATHCLAW),
         (1, names::GRIST_THE_HUNGER_TIDE),
         (1, names::RECLAMATION_SAGE),
+    ];
+
+    /// Hans Jacob Goddik's second-place Doomsday main deck from Eternal Weekend 2026 Europe
+    /// (`MTGTop8` #920864).
+    pub const LEGACY_DOOMSDAY: &[(u8, &str)] = &[
+        (3, names::STREET_WRAITH),
+        (2, names::THASSAS_ORACLE),
+        (2, names::LOTUS_PETAL),
+        (1, names::LIONS_EYE_DIAMOND),
+        (4, names::BRAINSTORM),
+        (4, names::DARK_RITUAL),
+        (4, names::FORCE_OF_WILL),
+        (3, names::DAZE),
+        (1, names::CONSIDER),
+        (4, names::DOOMSDAY),
+        (4, names::FLOW_STATE),
+        (4, names::PONDER),
+        (3, names::THOUGHTSEIZE),
+        (2, names::EDGE_OF_AUTUMN),
+        (2, names::PERSONAL_TUTOR),
+        (1, names::DURESS),
+        (4, names::POLLUTED_DELTA),
+        (4, names::UNDERGROUND_SEA),
+        (2, names::SCALDING_TARN),
+        (1, names::CAVERN_OF_SOULS),
+        (1, names::ISLAND),
+        (1, names::MARSH_FLATS),
+        (1, names::MISTY_RAINFOREST),
+        (1, names::SWAMP),
+        (1, names::UNDERCITY_SEWERS),
+    ];
+
+    /// The sideboard for [`LEGACY_DOOMSDAY`].
+    pub const LEGACY_DOOMSDAY_SIDEBOARD: &[(u8, &str)] = &[
+        (3, names::FATAL_PUSH),
+        (3, names::FORCE_OF_NEGATION),
+        (3, names::LEYLINE_OF_THE_VOID),
+        (2, names::FLUSTERSTORM),
+        (2, names::MURKTIDE_REGENT),
+        (1, names::JACE_WIELDER_OF_MYSTERIES),
+        (1, names::VOICE_OF_VICTORY),
     ];
 
     /// The 40-card main deck of `docs/sample-decks/2025-11-18-17lands-cb8d5d5f-wu-control.txt`, the

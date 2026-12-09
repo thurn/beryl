@@ -1,0 +1,31 @@
+cards = [
+    "Doomsday",
+    "Thassa's Oracle",
+    "Flow State",
+    "Flusterstorm",
+    "Voice of Victory",
+    "Street Wraith",
+    "Edge of Autumn",
+    "Personal Tutor",
+    "Consider",
+    "Duress",
+]
+
+# The Doomsday deck's new mechanics: a dig that counts graveyard types, storm copies of a
+# counterspell, Mobilize tokens with a turn-based casting restriction, and cycling paid with life
+# or a land. Swamps pay for Doomsday, Duress and Street Wraith. Plains pay for Voice of Victory.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Doomsday", "Reprieve"],
+    [1, "Thassa's Oracle", "Oust"],
+    [1, "Flow State", "Stock Up"],
+    [1, "Flusterstorm", "Counterspell"],
+    [1, "Voice of Victory", "Damn"],
+    [1, "Street Wraith", "Trinket Mage"],
+    [1, "Edge of Autumn", "Winds of Abandon"],
+    [1, "Personal Tutor", "Thirst for Discovery"],
+    [1, "Consider", "No More Lies"],
+    [1, "Duress", "Fractured Identity"],
+    [3, "Swamp", "Island"],
+]
