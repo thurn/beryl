@@ -504,8 +504,7 @@ impl Checks {
                                     .to_string(),
                             );
                         } else if check.refused.is_none() {
-                            check.refused =
-                                Some(format!("{}{NO_CALIBRATION_DIGEST}", check.check));
+                            check.refused = Some(format!("{}{NO_CALIBRATION_DIGEST}", check.check));
                         }
                     }
                 }
