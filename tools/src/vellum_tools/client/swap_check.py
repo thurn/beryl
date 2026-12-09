@@ -65,7 +65,7 @@ SAVED_EFFORT = 50
 # player's slider setting is always saved, and the library shows the saved level whenever the
 # settings arrive, so a different level could not be held (the saved 50 differs from the
 # default 75).
-START_FORM = {
+START_FORM: dict[str, int | str | bool] = {
     "deck": "dimir-hogaak",
     "effort": SAVED_EFFORT,
     "fair": True,
