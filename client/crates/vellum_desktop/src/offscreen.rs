@@ -121,7 +121,13 @@ pub fn run(
     let mut clipboard = Clipboard::default();
     let mut frames = 0_u64;
     let tick = Duration::from_secs_f64(1.0 / f64::from(HZ));
-    while Instant::now() < end {
+    // `--for` bounds how long the host idles, not the swap: on a loaded machine the first
+    // library can use the whole budget before frame `--after-frames`, and the run then ended
+    // before the second library drew anything. So a swap that is asked for, or whose new version
+    // has not drawn its first frame, keeps the run going. A swap that fails ends its trial, and
+    // a version that never draws is ended by the caller's timeout.
+    let mut waiting = true;
+    while waiting || Instant::now() < end {
         let now = clock.now();
         let (wake, drawn) = client.frame(now, false);
         frames += 1;
@@ -148,6 +154,7 @@ pub fn run(
         if client.failed() {
             return Err("the library failed; its error log says why".into());
         }
+        waiting = run.swap_to.is_some() || swapper.awaiting_first_frame();
         let until = match plan(wake, now, HZ) {
             _ if swapper.on_trial() || run.swap_to.is_some() => Instant::now() + tick,
             frames::Plan::Run => Instant::now() + tick,
@@ -156,7 +163,8 @@ pub fn run(
         };
         let (flag, signal) = &*woken;
         let mut signalled = flag.lock().map_err(|_| "the wake lock is poisoned")?;
-        let timeout = until.min(end).saturating_duration_since(Instant::now());
+        let until = if waiting { until } else { until.min(end) };
+        let timeout = until.saturating_duration_since(Instant::now());
         if !*signalled {
             signalled = signal
                 .wait_timeout(signalled, timeout)

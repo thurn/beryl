@@ -128,6 +128,13 @@ impl Swapper {
         self.trial.is_some()
     }
 
+    /// Whether a version is on trial and has not yet drawn a frame.
+    pub fn awaiting_first_frame(&self) -> bool {
+        self.trial
+            .as_ref()
+            .is_some_and(|trial| trial.first_frame.is_none())
+    }
+
     /// Carries out `kind`, asked for at `now`, replacing `client`. An error means no version
     /// could be started again, and the host must end.
     pub fn request<L: Library + ?Sized>(
