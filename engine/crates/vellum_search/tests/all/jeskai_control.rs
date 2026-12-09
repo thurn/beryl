@@ -455,8 +455,9 @@ fn jeskai_swords_exiles_magus_and_restores_nonbasic_lands() {
     }
 }
 
-#[test]
-fn jeskai_seeded_mirrors_and_cross_deck_games_finish() {
+/// The Jeskai list after sideboarding, as `(main, sideboard)`: Swords to
+/// Plowshares comes out for the Pyroblasts and Flusterstorms.
+fn jeskai_postboard() -> (Vec<(u8, &'static str)>, Vec<(u8, &'static str)>) {
     let mut main = LEGACY_JESKAI_CONTROL.to_vec();
     let mut side = LEGACY_JESKAI_CONTROL_SIDEBOARD.to_vec();
     let swords = main.iter().position(|&(_, name)| name == SWORDS).unwrap();
@@ -474,7 +475,12 @@ fn jeskai_seeded_mirrors_and_cross_deck_games_finish() {
         main.push(side.swap_remove(index));
     }
     side.push((4, SWORDS));
+    (main, side)
+}
 
+#[test]
+fn jeskai_seeded_mirrors_and_cross_deck_games_finish() {
+    let (main, side) = jeskai_postboard();
     for (postboard, (jeskai, board)) in [
         (LEGACY_JESKAI_CONTROL, LEGACY_JESKAI_CONTROL_SIDEBOARD),
         (&main, &side),
@@ -512,4 +518,45 @@ fn jeskai_seeded_mirrors_and_cross_deck_games_finish() {
             );
         }
     }
+}
+
+#[test]
+fn jeskai_seeded_sideboarded_match_against_dimir_finishes() {
+    let (postboard, remaining) = jeskai_postboard();
+    let mut wins = [0; 2];
+    let mut games = 0;
+    for (seed, main, side) in [
+        (21, LEGACY_JESKAI_CONTROL, LEGACY_JESKAI_CONTROL_SIDEBOARD),
+        (22, postboard.as_slice(), remaining.as_slice()),
+        (23, postboard.as_slice(), remaining.as_slice()),
+    ] {
+        let table = GameTable::with_sideboards(
+            Format::CONSTRUCTED,
+            &CARDS,
+            [main, DIMIR_HOGAAK],
+            [side, DIMIR_HOGAAK_SIDEBOARD],
+        )
+        .unwrap();
+        let mut state = State::new(&table, seed, Profile::SMART).unwrap();
+        let outcome = play(
+            &table,
+            &mut state,
+            &mut Scratch::new(),
+            &mut Seat::BOTH.map(|_| GreedyAgent::new(&table)),
+            |state, decision| {
+                assert!(!decision.is_empty(), "seed {seed}");
+                state.check_invariants(&table).unwrap();
+            },
+        );
+        games += 1;
+        match outcome {
+            Outcome::Win(seat) => wins[seat.index()] += 1,
+            Outcome::Draw => {}
+            other => panic!("seed {seed}: {other:?}"),
+        }
+        if wins.contains(&2) {
+            break;
+        }
+    }
+    assert!(wins.contains(&2), "{games} games, wins {wins:?}");
 }
