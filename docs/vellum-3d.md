@@ -313,14 +313,14 @@ with the host's Team ID but not notarized, and one signed ad hoc. Each library
 was loaded from a file the host had just written itself (`plain`) and from a
 copy of that file with a quarantine attribute added (`quarantined`).
 
-| Library | Mode | `host-strict` | `host-dlv` |
-| --- | --- | --- | --- |
-| Same Team ID, notarized | `plain` | loaded | loaded |
-| Same Team ID, notarized | `quarantined` | loaded | loaded |
-| Same Team ID, not notarized | `plain` | loaded | loaded |
-| Same Team ID, not notarized | `quarantined` | `library load disallowed by system policy` | `library load disallowed by system policy` |
-| Ad hoc signed | `plain` | `mapping process and mapped file (non-platform) have different Team IDs` | loaded |
-| Ad hoc signed | `quarantined` | `library load disallowed by system policy` | `library load disallowed by system policy` |
+| Library                     | Mode          | `host-strict`                                                            | `host-dlv`                                 |
+| --------------------------- | ------------- | ------------------------------------------------------------------------ | ------------------------------------------ |
+| Same Team ID, notarized     | `plain`       | loaded                                                                   | loaded                                     |
+| Same Team ID, notarized     | `quarantined` | loaded                                                                   | loaded                                     |
+| Same Team ID, not notarized | `plain`       | loaded                                                                   | loaded                                     |
+| Same Team ID, not notarized | `quarantined` | `library load disallowed by system policy`                               | `library load disallowed by system policy` |
+| Ad hoc signed               | `plain`       | `mapping process and mapped file (non-platform) have different Team IDs` | loaded                                     |
+| Ad hoc signed               | `quarantined` | `library load disallowed by system policy`                               | `library load disallowed by system policy` |
 
 Each error text is the reason `dlopen` gave inside its "code signature ... not
 valid for use in process" message.
@@ -330,9 +330,9 @@ submitted for notarization as a zip. The host does not need the
 `com.apple.security.cs.disable-library-validation` entitlement, and the packer
 does not add it: `host-strict` loaded the notarized library both ways, and the
 entitlement only made an ad hoc library load, which the updater never ships.
-Quarantine matters only for a library that is not notarized, so the updater
-must reject a library whose notarization is missing rather than rely on the
-host having written the file itself.
+Quarantine matters only for a library that is not notarized, so the updater must
+reject a library whose notarization is missing rather than rely on the host
+having written the file itself.
 
 ## The table
 
