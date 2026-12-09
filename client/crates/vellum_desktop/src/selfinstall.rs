@@ -533,11 +533,46 @@ fn relative_path(name: &str) -> PathBuf {
 /// Temporary staging folder under `target_dir`, removed automatically on drop if extraction fails.
 struct StagingDir(PathBuf);
 
+/// 128 random bits as hex, from the per-process random keys of std's `RandomState`, which the
+/// operating system seeds. Two hashers give distinct keys, so no dependency is needed.
+fn random_suffix() -> String {
+    use std::hash::{BuildHasher, Hasher, RandomState};
+    let high = RandomState::new().build_hasher().finish();
+    let low = RandomState::new().build_hasher().finish();
+    format!("{high:016x}{low:016x}")
+}
+
+/// Removes `dir` and its contents unless `dir` is a symlink or reparse point (a junction), which
+/// `remove_dir_all` would follow out of the install folder.
+fn remove_dir_unless_link(dir: &Path) {
+    let Ok(meta) = fs::symlink_metadata(dir) else {
+        return;
+    };
+    if is_link_or_reparse_point(&meta) {
+        // A link is removed itself, never followed. A junction is removed as a directory.
+        let _ = fs::remove_file(dir).or_else(|_| fs::remove_dir(dir));
+        return;
+    }
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[cfg(windows)]
+fn is_link_or_reparse_point(meta: &fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    // FILE_ATTRIBUTE_REPARSE_POINT
+    meta.file_type().is_symlink() || meta.file_attributes() & 0x400 != 0
+}
+
+#[cfg(not(windows))]
+fn is_link_or_reparse_point(meta: &fs::Metadata) -> bool {
+    meta.file_type().is_symlink()
+}
+
 impl StagingDir {
     fn create(target_dir: &Path) -> Result<StagingDir, String> {
-        let dir = target_dir.join(format!(".vellum-install-staging-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).map_err(|error| {
+        let dir = target_dir.join(format!(".vellum-install-staging-{}", random_suffix()));
+        // `create_dir` fails if the name exists, so a planted folder or link is an error.
+        fs::create_dir(&dir).map_err(|error| {
             format!("could not create staging folder {}: {error}", dir.display())
         })?;
         Ok(StagingDir(dir))
@@ -548,18 +583,55 @@ impl StagingDir {
     }
 
     fn cleanup(self) {
-        let _ = fs::remove_dir_all(&self.0);
+        remove_dir_unless_link(&self.0);
     }
 }
 
 impl Drop for StagingDir {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
+        remove_dir_unless_link(&self.0);
     }
 }
 
-/// Moves verified staged files into `target_dir`, replacing any existing files.
+/// Moves verified staged files into `target_dir`, replacing any existing files, all or nothing.
+///
+/// Each existing file is first renamed into `staging/.old`, then the staged file is renamed in.
+/// On any error the moved-in files are removed and the set-aside files are renamed back, so the
+/// old install is whole again. The set-aside files are deleted only when every rename succeeded
+/// (they are inside `staging`, which the caller removes).
 fn commit_staging(staging: &Path, target_dir: &Path, entries: &[ZipEntry]) -> Result<(), String> {
+    let aside_root = staging.join(".old");
+    let mut set_aside: Vec<(PathBuf, PathBuf)> = Vec::new();
+    let mut moved_in: Vec<PathBuf> = Vec::new();
+    let result = move_all(
+        staging,
+        target_dir,
+        &aside_root,
+        entries,
+        &mut set_aside,
+        &mut moved_in,
+    );
+    if result.is_err() {
+        for dst in moved_in.iter().rev() {
+            let _ = fs::remove_file(dst);
+        }
+        for (dst, old) in set_aside.iter().rev() {
+            let _ = fs::rename(old, dst);
+        }
+    } else {
+        let _ = fs::remove_dir_all(&aside_root);
+    }
+    result
+}
+
+fn move_all(
+    staging: &Path,
+    target_dir: &Path,
+    aside_root: &Path,
+    entries: &[ZipEntry],
+    set_aside: &mut Vec<(PathBuf, PathBuf)>,
+    moved_in: &mut Vec<PathBuf>,
+) -> Result<(), String> {
     for entry in entries {
         let rel = relative_path(&entry.name);
         let src = staging.join(&rel);
@@ -573,9 +645,16 @@ fn commit_staging(staging: &Path, target_dir: &Path, entries: &[ZipEntry]) -> Re
             })?;
         }
         if dst.exists() {
-            fs::remove_file(&dst).map_err(|error| {
+            let old = aside_root.join(&rel);
+            if let Some(parent) = old.parent() {
+                fs::create_dir_all(parent).map_err(|error| {
+                    format!("could not create folder {}: {error}", parent.display())
+                })?;
+            }
+            fs::rename(&dst, &old).map_err(|error| {
                 format!("could not replace existing file {}: {error}", dst.display())
             })?;
+            set_aside.push((dst.clone(), old));
         }
         fs::rename(&src, &dst).map_err(|error| {
             format!(
@@ -584,6 +663,7 @@ fn commit_staging(staging: &Path, target_dir: &Path, entries: &[ZipEntry]) -> Re
                 dst.display()
             )
         })?;
+        moved_in.push(dst);
     }
     Ok(())
 }

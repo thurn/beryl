@@ -16,6 +16,7 @@ fn main() {
     println!("cargo:rerun-if-changed=tests/stubs");
     println!("cargo:rerun-if-changed=../vellum_client/include/vellum_client.h");
     let target = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    embed_windows_manifest(&target);
     if target == "ios" || target == "android" {
         return;
     }
@@ -91,4 +92,21 @@ fn compile_shared(
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr),
     );
+}
+
+/// Embeds `app.manifest` (`requestedExecutionLevel level="asInvoker"`) in the Windows executable
+/// through the linker's own manifest support, which `link.exe` and the `lld-link` of the Linux
+/// cross build both have, so no resource compiler is needed.
+fn embed_windows_manifest(target_os: &str) {
+    println!("cargo:rerun-if-changed=app.manifest");
+    let env = std::env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
+    if target_os != "windows" || env != "msvc" {
+        return;
+    }
+    let manifest = std::fs::canonicalize("app.manifest").expect("app.manifest");
+    let manifest = manifest.display().to_string();
+    let manifest = manifest.strip_prefix(r"\\?\").unwrap_or(&manifest);
+    println!("cargo:rustc-link-arg-bins=/MANIFEST:EMBED");
+    println!("cargo:rustc-link-arg-bins=/MANIFESTINPUT:{manifest}");
+    println!("cargo:rustc-link-arg-bins=/MANIFESTUAC:NO");
 }

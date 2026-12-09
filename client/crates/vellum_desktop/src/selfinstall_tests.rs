@@ -3,7 +3,8 @@ use std::io::Cursor;
 
 use sha2::{Digest, Sha256};
 
-use super::{TRAILER_MAGIC, Trailer, extract_archive, is_in_install_dir, parse_trailer};
+use super::zip::ZipEntry;
+use super::{TRAILER_MAGIC, Trailer, commit_staging, extract_archive, is_in_install_dir, parse_trailer};
 use crate::support::Scratch;
 
 /// Builds a minimal valid PE32+ image, appends `payload` and an optional Authenticode
@@ -636,4 +637,34 @@ mod windows_tests {
             "player data folder must be preserved"
         );
     }
+}
+
+#[test]
+fn failed_commit_leaves_the_old_install_intact() {
+    let scratch = Scratch::new("selfinstall-commit-rollback");
+    let target = scratch.path().join("Vellum");
+    let staging = scratch.path().join("staging");
+    fs::create_dir_all(target.join("seed")).unwrap();
+    fs::create_dir_all(staging.join("seed")).unwrap();
+    fs::write(target.join("Vellum.exe"), b"old-host").unwrap();
+    fs::write(target.join("seed").join("a.bin"), b"old-a").unwrap();
+    // The first entry moves in; the second has no staged file, so its rename fails.
+    fs::write(staging.join("Vellum.exe"), b"new-host").unwrap();
+    let entry = |name: &str| ZipEntry {
+        name: name.to_string(),
+        local_header_offset: 0,
+        size: 0,
+    };
+    let entries = [entry("Vellum.exe"), entry("seed/a.bin")];
+
+    assert!(commit_staging(&staging, &target, &entries).is_err());
+
+    assert_eq!(fs::read(target.join("Vellum.exe")).unwrap(), b"old-host");
+    assert_eq!(fs::read(target.join("seed").join("a.bin")).unwrap(), b"old-a");
+    let mut names: Vec<_> = fs::read_dir(&target)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["Vellum.exe", "seed"]);
 }
