@@ -490,8 +490,9 @@ pub struct Checked {
     pub line_pairs: u64,
 }
 
-/// Plays the recording `name` from each seat it is recorded for, in each of
-/// the regular test windows, from its start to its end on its own clock, and runs every interface
+/// Plays the recording `name` from each seat it is recorded for, in the usual regular test window
+/// and the regular test window with the smallest area (the one where layouts are tightest), from
+/// its start to its end on its own clock, and runs every interface
 /// check on the frame of every tick, and "lines hold" on each pair of consecutive frames. A
 /// fault of a rule that `data/client/test-faults/` lists for that seat and window is
 /// allowed; `just client test` holds those to their counts.
@@ -517,7 +518,18 @@ pub fn check_recording(name: &str) -> Checked {
         line_pairs: 0,
     };
     for &seat in &seats {
-        for window in profiles().for_size_class(SizeClass::Regular).test_windows() {
+        let profile = profiles().for_size_class(SizeClass::Regular);
+        let usual = profile.usual_window();
+        let area = |size: Size| size.width * size.height;
+        let tightest = profile
+            .test_windows()
+            .min_by(|a, b| area(a.size).total_cmp(&area(b.size)))
+            .unwrap_or(usual);
+        let mut windows = vec![usual];
+        if tightest.size != usual.size {
+            windows.push(tightest);
+        }
+        for window in windows {
             let test = Test {
                 recording: name.to_owned(),
                 seat,

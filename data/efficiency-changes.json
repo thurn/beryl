@@ -1995,5 +1995,10 @@
     "label": "The oracle check family resolved XMage's test classpath with `mvn` on every run (its cache rejected itself over a `target` directory that no run creates) and started every `java` and `javac` with the default collector and JIT threads; a 20-scenario run, after the listing, cost 101 CPU-s on the same machine and now costs 39 (mvn 10 s, javac 13 to 3 s, XMage 39 to 24 s, Forge 38 to 13 s)",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "The every-tick interface replay of `verbs-zones` in `client-test` plays 4 of its 18 seat and window pairs (the usual and the tightest window, both seats), cutting the 101 s test by about three quarters; `client-interface` still checks every window at its check times",
+    "metric": "slow-ci.cpu-seconds-per-run",
+    "expect": "down"
   }
 ]

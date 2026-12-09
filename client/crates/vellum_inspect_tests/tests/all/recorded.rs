@@ -248,7 +248,10 @@ fn verbs_zones_passes_every_check_on_every_tick() {
         checked.frames,
         started.elapsed().as_millis()
     );
-    assert_eq!(checked.plays, 18, "both seats in nine windows");
+    assert_eq!(
+        checked.plays, 4,
+        "both seats in the usual and the tightest window"
+    );
 }
 
 #[test]
