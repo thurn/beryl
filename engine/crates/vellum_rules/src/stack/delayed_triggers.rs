@@ -170,7 +170,7 @@ pub(crate) fn reflexive<L: Layout>(
     run: &mut Run<'_, '_, L>,
     condition: Option<Condition>,
     ability: AbilityIx,
-    carrying: Option<Amount>,
+    carrying: Option<&'static Amount>,
 ) -> Result<Outcome<L>, Full> {
     let (game, resolution) = run.resolving();
     let of = source(resolution, ability);
@@ -194,7 +194,7 @@ pub(crate) fn reflexive<L: Layout>(
     };
     let info = match carrying {
         Some(carrying) if occurrences > 0 => TriggerInfo {
-            amount: run.scene().amount(carrying)?,
+            amount: run.scene().amount(*carrying)?,
             ..TriggerInfo::default()
         },
         _ => TriggerInfo::default(),

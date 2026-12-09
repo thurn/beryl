@@ -27,7 +27,7 @@ pub static CARD: CardDef = Printed::SeasonedCryomancer
                     Amount::Fixed(1),
                 ),
                 2,
-                Amount::Count(&NONLAND_DISCARDED),
+                &Amount::Count(&NONLAND_DISCARDED),
             ),
         ])),
         Ability::activated(Cost::of(

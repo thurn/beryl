@@ -66,8 +66,8 @@ pub struct Face {
     /// that characteristic becomes part of the copiable values of the copy."
     pub excepts: &'static [CopyException],
     /// The flavor words its abilities begin with, each naming one of [`Face::abilities`] by its
-    /// place ([CR 207.2d]): "Flavor words appear in italics at the beginning of some abilities
-    /// ... Like ability words, flavor words have no special rules meaning", as Tonberry's
+    /// place ([CR 207.2d]): "Similar to ability words, flavor words appear in italics at the
+    /// beginning of some abilities. ... they have no special rules meaning", as Tonberry's
     /// "Chef's Knife — During your turn, this creature has first strike and deathtouch." and
     /// Forgotten Realms cards' "Wild Magic Surge —" say. Only the card's text reads them.
     ///

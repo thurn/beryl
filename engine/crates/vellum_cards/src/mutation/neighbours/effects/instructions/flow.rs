@@ -86,7 +86,7 @@ pub(super) fn for_each_object(
 pub(super) fn reflexive(
     condition: Option<Condition>,
     ability: AbilityIx,
-    carrying: Option<Amount>,
+    carrying: Option<&'static Amount>,
     add: &mut impl FnMut(Kind, String, Effect),
 ) {
     if let Some(condition) = condition {
@@ -105,8 +105,8 @@ pub(super) fn reflexive(
             },
         );
     }
-    for (name, amount) in carrying.map(amounts).unwrap_or_default() {
-        let carrying = Some(amount);
+    for (name, amount) in carrying.map(|a| amounts(*a)).unwrap_or_default() {
+        let carrying = Some(leak(amount));
         add(
             Kind::Amount,
             name,

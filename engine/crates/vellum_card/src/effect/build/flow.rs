@@ -253,7 +253,11 @@ pub const fn reflexive(condition: Condition, ability: u8) -> Effect {
 /// reflexive ability reads as [`Amount::Carried`]: Seasoned Cryomancer's "when you discard one
 /// or more nonland cards this way, tap up to that many target creatures" carries the count of
 /// nonland cards discarded, for [`crate::TargetSpec::up_to_carried`].
-pub const fn reflexive_carrying(condition: Condition, ability: u8, carrying: Amount) -> Effect {
+pub const fn reflexive_carrying(
+    condition: Condition,
+    ability: u8,
+    carrying: &'static Amount,
+) -> Effect {
     Effect::Reflexive {
         condition: Some(condition),
         ability: AbilityIx::new(ability),

@@ -321,7 +321,7 @@ impl Scope<'_> {
                 {
                     Err(malformed)
                 } else if let Some(carrying) = carrying {
-                    self.amount(&carrying)
+                    self.amount(carrying)
                 } else {
                     Ok(())
                 }

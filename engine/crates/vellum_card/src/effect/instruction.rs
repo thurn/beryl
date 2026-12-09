@@ -680,7 +680,7 @@ pub enum Effect {
     Reflexive {
         condition: Option<Condition>,
         ability: AbilityIx,
-        carrying: Option<Amount>,
+        carrying: Option<&'static Amount>,
     },
     /// "[Player] gets an emblem with [abilities]"
     /// ([CR 114.2](https://yawgatog.com/resources/magic-rules/#R1142)): "This means that

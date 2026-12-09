@@ -48,7 +48,7 @@ static LOOTER: CardDef = CardDef {
                         Amount::Fixed(1),
                     ),
                     1,
-                    Amount::Count(&NONLAND_DISCARDED),
+                    &Amount::Count(&NONLAND_DISCARDED),
                 ),
             ])),
             Ability::triggered(&Trigger::REFLEXIVE)
@@ -169,12 +169,12 @@ fn two_nonland_cards_allow_up_to_two_targets_and_none_is_legal() {
     let before = life(&g);
     loot(&mut g, looter);
     g.pick(Opt::Number(0));
-    if g.current().kind != DecisionKind::Priority {
-        panic!(
-            "no target is chosen after a count of none: {:?}",
-            g.current()
-        );
-    }
+    let d = g.current();
+    assert_eq!(
+        d.kind,
+        DecisionKind::Priority,
+        "no target is chosen after none: {d:?}"
+    );
     g.pass_both();
     assert!(bears.iter().all(|&bear| !g.s.object(bear).is_tapped()));
     assert_eq!(life(&g), before + 2, "it still resolves with no target");
