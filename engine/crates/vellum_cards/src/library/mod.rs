@@ -374,6 +374,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::deathtouch::SCENARIOS,
     ),
     (
+        "keywords::encore",
+        names::TROVE_TRACKER,
+        keywords::encore::SCENARIOS,
+    ),
+    (
         "keywords::devoid",
         keywords::devoid::VESTIGE,
         keywords::devoid::SCENARIOS,

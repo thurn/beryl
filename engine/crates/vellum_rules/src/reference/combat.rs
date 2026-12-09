@@ -118,26 +118,28 @@ fn check_attack_decision<L: Layout>(s: &State<L>, t: &GameTable) -> Result<(), V
     Ok(())
 }
 
-/// The requirements the goaded creature in `slot`, whose combat rules are `on`, obeys by
-/// attacking: for each goader, one to attack and one to attack a player other than that goader
-/// (see CR 701.15b, see CR 701.15c). Attacking a player it costs nothing to attack obeys the
-/// second for every other goader.
+/// The requirements to attack a player the creature in `slot`, whose combat rules are `on`,
+/// obeys by attacking, less those to attack some players its `MustAttack` count has: for each
+/// goader, one to attack and one to attack a player other than that goader (see CR 701.15b,
+/// see CR 701.15c), and each to attack some players this turn (see CR 508.1d). Attacking a
+/// player it costs nothing to attack obeys those that name that player.
 fn goad_requirements<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     slot: L::Slot,
     on: crate::state::Rules,
 ) -> usize {
-    let Some(id) = on.common(t.rules_of(RuleKind::Goaded)).iter().next() else {
-        return 0;
-    };
-    let goaders = s.goaders(s.object_ref(slot), id);
-    let other_than = (s.defending_players().in_seat_order())
+    let goaders = (on.common(t.rules_of(RuleKind::Goaded)).iter().next())
+        .map_or_else(Default::default, |id| s.goaders(s.object_ref(slot), id));
+    let toward = crate::combat::attacks_player::count(t, on);
+    let obeyed = (s.defending_players().in_seat_order())
         .filter(|&p| attack_cost(s, t, p).is_ok_and(ManaCost::is_zero))
-        .map(|p| goaders.without(p).count())
+        .map(|p| {
+            goaders.without(p).count() + crate::combat::attacks_player::obeyed_by(s, t, slot, on, p)
+        })
         .max()
         .unwrap_or(0);
-    (goaders.count() + other_than) as usize
+    (goaders.count() + obeyed - toward) as usize
 }
 
 /// Enumerates all subsets of `eligible` (as bitmasks) that form a legal attack declaration

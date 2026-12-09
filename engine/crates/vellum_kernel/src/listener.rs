@@ -404,6 +404,9 @@ pub fn found_where_it_works(ability: &Ability) -> bool {
                 // An action from an opening hand works in no zone either: the rules read it of
                 // the cards in the opening hands, once, before the first turn (see CR 103.6).
                 || (ability.acts_from_opening_hand() && ability.zones().is_empty())
+                // A keyword that lets a card be one of two commanders works before a Commander
+                // game begins (see CR 702.124a), so in no zone of a game of two.
+                || (ability.commander_keyword_of().is_some() && ability.zones().is_empty())
         }
         AbilityKind::Mana => {
             ability.works_where_its_kind_does() || crate::table::is_hand_mana(ability)

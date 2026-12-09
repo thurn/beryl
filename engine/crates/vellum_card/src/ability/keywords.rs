@@ -1,6 +1,6 @@
 //! Keyword abilities that are a fixed ability of their own: cycling, ninjutsu, crew, equip,
 //! offspring, storm, cascade, impending, evoke, dash, warp, escape, miracle, affinity,
-//! cumulative upkeep, annihilator and mobilize.
+//! cumulative upkeep, annihilator, mobilize and encore.
 
 mod graveyard_returns;
 mod hand_casts;
@@ -31,6 +31,8 @@ use crate::trigger::{Subject, Trigger, TriggerEvent};
 use super::{Ability, AbilityKind, Behavior, OfKind, Timing};
 use crate::effect::build::nonland;
 use crate::phrases::creature_you_control;
+
+mod encore;
 
 pub(crate) static CASCADE: Effect = Effect::Sequence(&[
     Effect::ExileUntil {

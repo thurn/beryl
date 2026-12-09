@@ -160,7 +160,8 @@ pub enum RuleKind {
     ///
     /// [CR 509.1c]: https://yawgatog.com/resources/magic-rules/#R5091c
     MustBeBlocked,
-    /// The creature this is about attacks each combat if able (see [CR 508.1d]): "The active
+    /// The creature this is about attacks each combat if able, or attacks some players this
+    /// turn if able ([`Governed::AttacksPlayerIfAble`]) (see [CR 508.1d]): "The active
     /// player checks each creature they control to see whether it's affected by any
     /// requirements (effects that say a creature attacks if able, or that it attacks if some
     /// condition is met)."
@@ -401,6 +402,7 @@ impl RuleKind {
                 | Governed::BlockedByAtLeast { .. }
                 | Governed::BlocksOnly { .. }
                 | Governed::MustAttack(_)
+                | Governed::AttacksPlayerIfAble(_)
                 | Governed::Goaded
                 | Governed::Alone { .. }
                 | Governed::CombatLimit { .. }

@@ -109,3 +109,32 @@ pub const fn whenever_attacks(effect: &'static Effect) -> Ability {
 pub const fn unless_its_controller_pays(effect: &'static Effect, mana: ManaCost) -> Effect {
     unless_pays(effect, its_controller(), mana)
 }
+
+/// The search of partner with's trigger ([CR 702.124j]): "target player may search their
+/// library for a card named [name], reveal it, put it into their hand, then shuffle." Oracle's
+/// reminder text says it shorter: "target player may put [name] into their hand from their
+/// library, then shuffle." Pass it to [`partner_with_trigger`] inside
+/// `may(target_player(), &partner_with_search(name))`.
+///
+/// [CR 702.124j]: https://yawgatog.com/resources/magic-rules/#R702124j
+pub const fn partner_with_search(name: &'static str) -> Effect {
+    Effect::Search {
+        player: crate::effect::build::target_player(),
+        filter: Filter::Named(name),
+        count: Amount::Fixed(1),
+        found: crate::Found::RevealToHand,
+    }
+}
+
+/// Partner with's second ability ([CR 702.124j]): "When this permanent enters, target player
+/// may search their library for a card named [name], reveal it, put it into their hand, then
+/// shuffle." `effect` is `may(target_player(), &partner_with_search(name))`. The face lists it
+/// right after `Ability::commander_keyword(CommanderKeyword::PartnerWith(name))`, whose line
+/// says both, as Amy Pond and Pir, Imaginative Rascal do.
+///
+/// [CR 702.124j]: https://yawgatog.com/resources/magic-rules/#R702124j
+pub const fn partner_with_trigger(effect: &'static Effect) -> Ability {
+    Ability::triggered(&Trigger::ENTERS)
+        .target(&const { TargetSpec::player() })
+        .effect(effect)
+}

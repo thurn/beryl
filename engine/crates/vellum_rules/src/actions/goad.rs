@@ -13,7 +13,8 @@ use vellum_card::{GOADED, Objects};
 
 use crate::PlayerSet;
 use crate::bitboard::Bitboard;
-use crate::continuous::combat_rules::attack_cost;
+use crate::combat::attacks_player;
+use crate::continuous::combat_rules::{attack_cost, combat_rules_on};
 use crate::continuous::start;
 use crate::decision::{OPTIONS, Opt};
 use crate::fixed::Full;
@@ -104,9 +105,11 @@ fn goaders_by<L: Layout>(s: &State<L>, slot: L::Slot, goaded: crate::state::Rule
 /// that caused it to be goaded if able." And each goader's count ([CR 701.15c]): "A creature
 /// can be goaded by multiple players. Doing so creates additional combat requirements." So one requirement to attack for each goader, and
 /// one to attack a player other than each, of which the defending player it attacks obeys
-/// those of the other goaders. A player that costs mana to attack obeys none of the second
-/// kind (see CR 508.1d: "If a creature can't attack unless a player pays a cost, that player is
-/// not required to pay that cost").
+/// those of the other goaders. `toward` counts the creature's other requirements that only
+/// attacking a given player obeys (encore's "attacks that opponent this turn if able"), which
+/// add to those. A player that costs mana to attack obeys none of either kind (see CR 508.1d:
+/// "If a creature can't attack unless a player pays a cost, that player is not required to pay
+/// that cost").
 ///
 /// [CR 701.15b]: https://yawgatog.com/resources/magic-rules/#R70115b
 /// [CR 701.15c]: https://yawgatog.com/resources/magic-rules/#R70115c
@@ -116,32 +119,34 @@ pub(crate) fn obeyed_by_attacking<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     goaders: PlayerSet,
+    toward: impl Fn(Seat) -> u32,
 ) -> Result<u32, Full> {
     let mut best = 0;
     for player in s.defending_players().in_seat_order() {
-        best = best.max(other_than(s, t, goaders, player)?);
+        best = best.max(of_a_player(s, t, goaders, player, &toward)?);
     }
     Ok(goaders.count() + best)
 }
 
-/// The requirements to attack a player other than one of `goaders` that attacking `player`
-/// obeys: none if attacking them costs mana.
-fn other_than<L: Layout>(
+/// The requirements to attack a player other than one of `goaders`, and those `toward` counts,
+/// that attacking `player` obeys: none if attacking them costs mana.
+fn of_a_player<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     goaders: PlayerSet,
     player: Seat,
+    toward: &impl Fn(Seat) -> u32,
 ) -> Result<u32, Full> {
     if !attack_cost(s, t, player)?.is_zero() {
         return Ok(0);
     }
-    Ok(goaders.without(player).count())
+    Ok(goaders.without(player).count() + toward(player))
 }
 
-/// Keeps of the targets offered to the goaded creature `attacker` those that obey the most of
-/// its requirements to attack a player other than a goader ([CR 701.15b]): a planeswalker
-/// obeys none of them, since attacking it is attacking no player. Nothing changes for a
-/// creature nobody goaded.
+/// Keeps of the targets offered to `attacker` those that obey the most of its requirements to
+/// attack a player: to attack a player other than a goader ([CR 701.15b]), and to attack some
+/// players this turn (`combat::attacks_player`). A planeswalker or a battle obeys none of them,
+/// since attacking it is attacking no player. Nothing changes for a creature with neither.
 ///
 /// `Opt::Defender(None)` is the defending player of a game of two, the one each player has.
 ///
@@ -155,13 +160,17 @@ pub(crate) fn keep_targets<L: Layout>(
     targets: &mut L::Queue<Opt<L>, OPTIONS>,
 ) -> Result<(), Full> {
     let goaders = goaders_of(s, t, attacker);
-    if goaders.is_empty() || !targets.as_slice().contains(&Opt::Defender(None)) {
+    let rules = combat_rules_on(s, t, attacker);
+    let toward = |player| attacks_player::obeyed_by(s, t, attacker, rules, player);
+    if (goaders.is_empty() && attacks_player::count(t, rules) == 0)
+        || !targets.as_slice().contains(&Opt::Defender(None))
+    {
         return Ok(());
     }
     let Some(defending) = s.defending_players().sole() else {
         return Ok(());
     };
-    if other_than(s, t, goaders, defending)? == 0 {
+    if of_a_player(s, t, goaders, defending, &toward)? == 0 {
         return Ok(());
     }
     let mut kept: L::Queue<Opt<L>, OPTIONS> = Default::default();

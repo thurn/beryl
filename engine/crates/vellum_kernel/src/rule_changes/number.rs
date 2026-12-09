@@ -89,6 +89,11 @@ fn number_for(
         {
             Err(Unchecked::Rule)
         }
+        // A requirement to attack some players reads them for the creature's owner, which
+        // only a resolved effect says.
+        (true, false) if matches!(rule.what, Governed::AttacksPlayerIfAble(_)) => {
+            Err(Unchecked::Rule)
+        }
         // A static ability's combat rule is found on the creature with it or the one it is
         // attached to, never on a creature another object names.
         (true, false)

@@ -23,6 +23,7 @@ use vellum_kernel::reference::Permanent;
 
 mod assignment;
 pub(crate) mod attack_cost;
+pub(crate) mod attacks_player;
 mod banding;
 mod blocks;
 pub mod damage;
@@ -188,10 +189,14 @@ pub fn attack_decision<L: Layout>(
         if attack_cost::possible(t) {
             attack_cost::keep_payable_targets(s, t, &mut list)?;
         }
-        // A goaded creature attacks a player other than a goader if able (see CR 701.15b).
+        // A goaded creature attacks a player other than a goader if able (see CR 701.15b), and
+        // a creature required to attack some players attacks one of them if able (see
+        // CR 508.1d).
         if let Some(attacker) = attacker
             && t.can(Capability::CombatRequirements)
-            && !t.rules_of(crate::state::RuleKind::Goaded).is_empty()
+            && !(t.rules_of(crate::state::RuleKind::Goaded))
+                .union(t.rules_of(crate::state::RuleKind::MustAttack))
+                .is_empty()
         {
             crate::actions::goad::keep_targets(s, t, attacker, &mut list)?;
         }

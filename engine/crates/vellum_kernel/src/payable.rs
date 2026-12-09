@@ -9,7 +9,9 @@
 //!
 //! Implements: none. Checks whether the engine supports the costs in a card definition.
 
-use vellum_card::{Ability, AbilityKind, CardDef, Chosen, CostAction, CostPart, Measure, Zone};
+use vellum_card::{
+    Ability, AbilityKind, CardDef, Chosen, CostAction, CostPart, Measure, Zone, ZoneSet,
+};
 
 use crate::table::{is_hand_mana, is_sacrificed, is_tap_for_mana, is_tap_with_mana_price};
 
@@ -140,10 +142,15 @@ fn ability(a: &Ability) -> Result<(), Unpayable> {
         return Err(Unpayable::ManaAbility);
     }
     let cost = a.cost();
+    // "Exile this card from your graveyard", as encore says (see CR 702.141a): the steps exile
+    // the card of an ability that works only in a graveyard.
+    let exiles_from_graveyard = |part: &&CostPart| {
+        matches!(part, CostPart::This(CostAction::Exile)) && a.zones() == ZoneSet::GRAVEYARD
+    };
     if let Some(part) = cost
         .parts()
         .iter()
-        .find(|part| !supports(part, CostContext::Activation))
+        .find(|part| !supports(part, CostContext::Activation) && !exiles_from_graveyard(part))
     {
         return Err(Unpayable::Part(*part));
     }

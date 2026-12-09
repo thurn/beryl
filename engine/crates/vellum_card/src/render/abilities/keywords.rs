@@ -1,6 +1,7 @@
 //! The keyword lines of abilities: an ability that a keyword stands for is said as its keyword,
 //! with Oracle's reminder text where `reminder` asks for it.
 
+use super::encore::encore_line;
 use super::{Ability, AbilityKind, Amount, Behavior, Ctx, Effect, Filter, Objects, Timing};
 use super::{Measure, Replacement, Rewrite, TriggerEvent, mana_text};
 use crate::render::filters::Kind;
@@ -67,8 +68,14 @@ impl Ctx {
         if let Some(n) = ability.toxic_value() {
             return Some(toxic(n, reminder));
         }
+        if let Some(line) = self.commander_line(ability, reminder) {
+            return Some(line);
+        }
         if ability.kind() != AbilityKind::Activated {
             return self.mobilize(ability, reminder);
+        }
+        if let Some(line) = encore_line(ability, reminder) {
+            return Some(line);
         }
         let cost = ability.cost();
         // Level up's whole ability (CR 702.87a).

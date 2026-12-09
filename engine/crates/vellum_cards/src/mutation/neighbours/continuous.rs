@@ -544,8 +544,12 @@ fn governed(what: Governed) -> Neighbours<Governed> {
             out
         }
         // Goaded: only `Effect::Goad` starts it, as the one shared `GOADED`, and that effect's
-        // own neighbours change what it goads. PlayLandsFrom only accepts `Zone::Graveyard`.
-        G::PreventDamage | G::Goaded | G::PlayLandsFrom(_) => Vec::new(),
+        // own neighbours change what it goads. AttacksPlayerIfAble: only encore's steps start
+        // it, as the one shared rule they name, and the card table accepts it of "each
+        // opponent" only. PlayLandsFrom only accepts `Zone::Graveyard`.
+        G::PreventDamage | G::Goaded | G::AttacksPlayerIfAble(_) | G::PlayLandsFrom(_) => {
+            Vec::new()
+        }
         G::Player(changes) => player_rule_neighbours(changes),
         G::SpendAsAnyColor(filter) => filters(filter)
             .into_iter()
@@ -660,6 +664,7 @@ fn combat_neighbours(what: Governed) -> Neighbours<Governed> {
         | G::SpellCosts { .. }
         | G::Player(_)
         | G::Goaded
+        | G::AttacksPlayerIfAble(_)
         | G::ExtraLandPlays(_)
         | G::PlayLandsFrom(_)
         | G::SpendAsAnyColor(_) => unreachable!("a combat rule"),

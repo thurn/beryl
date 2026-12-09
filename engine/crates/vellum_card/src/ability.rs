@@ -11,6 +11,7 @@ use crate::trigger::Trigger;
 mod behavior;
 mod block_keywords;
 mod chapter;
+mod commander;
 mod designation;
 mod inspect;
 mod keywords;
@@ -22,6 +23,7 @@ mod zones;
 
 pub use behavior::{Behavior, Custom, Says};
 pub use block_keywords::BUSHIDO_MOST;
+pub use commander::CommanderKeyword;
 pub use designation::Designation;
 pub(crate) use keywords::{CASCADE, PROWESS_BONUS};
 pub use keywords::{EARTHBEND_BECOMES, EARTHBEND_RETURN};

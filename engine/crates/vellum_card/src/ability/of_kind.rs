@@ -129,6 +129,9 @@ pub(super) enum OfKind {
         reason = "built by its mechanism's keyword builder, not yet written"
     )]
     CastSelfUsing(Zone, crate::cost::OptionKind),
+    /// A keyword that lets a card be one of two commanders, which works in no zone of a game
+    /// of two players ([`Ability::commander_keyword`]).
+    Commander(super::commander::CommanderKeyword),
 }
 
 impl OfKind {
@@ -151,6 +154,7 @@ impl OfKind {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::Companion(_)
+            | OfKind::Commander(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
@@ -207,6 +211,7 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::Companion(_)
+            | OfKind::Commander(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
@@ -267,6 +272,7 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::Companion(_)
+            | OfKind::Commander(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
@@ -319,6 +325,7 @@ impl Ability {
         match self.of_kind {
             OfKind::Companion(condition) => Some(condition),
             OfKind::OpeningHand
+            | OfKind::Commander(_)
             | OfKind::None
             | OfKind::CostLessBy(_)
             | OfKind::Channel(_)
@@ -406,6 +413,7 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::Companion(_)
+            | OfKind::Commander(_)
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
             | OfKind::SpecialAction
@@ -452,6 +460,7 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::Companion(_)
+            | OfKind::Commander(_)
             | OfKind::OpeningHand
             | OfKind::SpecialAction
             | OfKind::Splice(_)
@@ -506,6 +515,7 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::Companion(_)
+            | OfKind::Commander(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::SpecialAction
@@ -594,6 +604,7 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::Companion(_)
+            | OfKind::Commander(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
@@ -626,6 +637,7 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::Companion(_)
+            | OfKind::Commander(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
@@ -658,6 +670,7 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::Companion(_)
+            | OfKind::Commander(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)
@@ -690,6 +703,7 @@ impl Ability {
             | OfKind::Affinity
             | OfKind::Toxic(_)
             | OfKind::Companion(_)
+            | OfKind::Commander(_)
             | OfKind::OpeningHand
             | OfKind::CastFromGraveyard(_)
             | OfKind::BandsWithOther(_)

@@ -182,7 +182,7 @@ def cost_text(ability: Json, cost: Json, parts: list[Json]) -> str | None:
 
 def keyword_cost(ability: Json, cost: Json, parts: list[Json]) -> str | None:
     """An activated ability's keyword and its cost where its cost is a keyword's (cycling,
-    crew, waterbend) or the ability is a keyword's (equip, level up), as its text starts; None for any
+    crew, waterbend) or the ability is a keyword's (equip, level up, encore), as its text starts; None for any
     other."""
     if ability.get("channel"):
         return "Channel"
@@ -208,6 +208,14 @@ def keyword_cost(ability: Json, cost: Json, parts: list[Json]) -> str | None:
         # CR 702.6a: "Equip [cost]" means "[Cost]: Attach this permanent to target creature
         # you control. Activate only as a sorcery."
         return f"Equip {cost.get('mana', '')}"
+    if (
+        actions == ["Exile"]
+        and parts[0].get("of") == "This"
+        and kinds == ["CreateCopies", "Modify", "ChangeRule", "Delay"]
+    ):
+        # CR 702.141a: "Encore [cost]" means "[Cost], Exile this card from your graveyard: For
+        # each opponent, create a token that's a copy of this card ..."
+        return f"Encore {cost.get('mana', '')}"
     if any("for_generic" in p for p in parts):
         # Waterbend {N}: each permanent tapped for it pays for {1}.
         return f"waterbend {cost.get('mana', '')}"

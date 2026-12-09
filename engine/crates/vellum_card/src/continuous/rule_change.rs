@@ -261,6 +261,18 @@ pub enum Governed {
     CastFromZone { zones: ZoneSet, spells: Filter },
     /// Matching cards in these zones can't enter the battlefield (see CR 101.2).
     EnterFromZone { objects: Filter, from: ZoneSet },
+    /// "[Objects] attacks [player] this turn if able": a requirement of each of these creatures
+    /// ([CR 508.1d]): "The active player checks each creature they control to see whether
+    /// it's affected by any requirements (effects that say a creature attacks if able, or
+    /// that it attacks if some condition is met)." It is obeyed only by attacking one of the
+    /// rule change's `players`, read for the creature's owner as "you": the player who made a
+    /// token is its owner ([CR 111.2]), so the copies encore makes must attack an opponent of
+    /// the player who activated it (Trove Tracker, Briarblade Adept). Made with
+    /// [`When::AsUsual`] by a resolving effect about the creatures it names.
+    ///
+    /// [CR 508.1d]: https://yawgatog.com/resources/magic-rules/#R5081d
+    /// [CR 111.2]: https://yawgatog.com/resources/magic-rules/#R1112
+    AttacksPlayerIfAble(Objects),
 }
 
 impl Governed {
@@ -285,6 +297,7 @@ impl Governed {
                 blockers: objects, ..
             }
             | Governed::MustAttack(objects)
+            | Governed::AttacksPlayerIfAble(objects)
             | Governed::Alone {
                 creatures: objects, ..
             } => Some(objects),
@@ -560,6 +573,7 @@ impl RuleChange {
                 | Governed::BlockedByAtLeast { .. }
                 | Governed::BlocksOnly { .. }
                 | Governed::MustAttack(_)
+                | Governed::AttacksPlayerIfAble(_)
                 | Governed::Goaded
                 | Governed::Alone { .. }
                 | Governed::CombatLimit { .. }
@@ -646,6 +660,9 @@ fn combat_words(what: Governed) -> String {
             "with creatures restricted in what they can block".to_owned()
         }
         Governed::MustAttack(_) => "with creatures that attack each combat if able".to_owned(),
+        Governed::AttacksPlayerIfAble(_) => {
+            "with creatures that attack a player this turn if able".to_owned()
+        }
         Governed::Goaded => "with goaded creatures".to_owned(),
         Governed::Alone { .. } => "with creatures that can't attack or block alone".to_owned(),
         Governed::CombatLimit {

@@ -8097,6 +8097,45 @@
       "covered": "Filter::Subtype"
     }
   ],
+  "Trove Tracker": [
+    {
+      "published_at": "2020-11-10",
+      "hash": "f0a622342ebd",
+      "covered": "Objects::CarriedYouControl"
+    },
+    {
+      "published_at": "2020-11-10",
+      "hash": "1d43c070e904",
+      "scenario": [
+        "Encore makes a hasty copy that attacks and is sacrificed at the end step"
+      ]
+    },
+    {
+      "published_at": "2020-11-10",
+      "hash": "196bc24935e5",
+      "untestable": "Costs are paid while the ability is activated, and no player gets priority until it is on the stack (CR 602.2), so no scenario can act in between."
+    },
+    {
+      "published_at": "2020-11-10",
+      "hash": "817431f691a5",
+      "covered": "Effect::CreateCopies"
+    },
+    {
+      "published_at": "2020-11-10",
+      "hash": "c8f17f675605",
+      "covered": "Governed::AttacksPlayerIfAble"
+    },
+    {
+      "published_at": "2020-11-10",
+      "hash": "de10740263f6",
+      "untestable": "Vellum seats two players, and neither leaves the game before it ends."
+    },
+    {
+      "published_at": "2023-07-28",
+      "hash": "e459d3d34e4a",
+      "covered": "Governed::AttacksPlayerIfAble"
+    }
+  ],
   "Tundra": [
     {
       "published_at": "2008-10-01",

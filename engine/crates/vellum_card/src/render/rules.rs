@@ -231,6 +231,7 @@ impl Ctx {
             | Governed::BlockedByAtLeast { .. }
             | Governed::BlocksOnly { .. }
             | Governed::MustAttack(_)
+            | Governed::AttacksPlayerIfAble(_)
             | Governed::Goaded
             | Governed::Alone { .. }
             | Governed::CombatLimit { .. }
@@ -285,6 +286,16 @@ impl Ctx {
                     "attacks"
                 };
                 format!("{} {verb} each combat if able", self.objects(objects))
+            }
+            // "Those tokens attack each opponent if able", of the players for the creature's
+            // owner.
+            Governed::AttacksPlayerIfAble(objects) => {
+                let verb = if self.is_plural(objects) {
+                    "attack"
+                } else {
+                    "attacks"
+                };
+                format!("{} {verb} {who} if able", self.objects(objects))
             }
             // Only "goad [objects]" starts it, which says it so ([`Self::goad`]).
             Governed::Goaded => "goaded creatures attack each combat if able and attack a player \

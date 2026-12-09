@@ -1,5 +1,5 @@
 //! Pays the parts of an ability's cost that act on its own source: tapping it, sacrificing
-//! it, discarding it, revealing it or removing a counter from it. Also reveals a source in
+//! it, discarding it, exiling it, revealing it or removing a counter from it. Also reveals a source in
 //! hand when its ability is announced.
 //!
 //! Implements: none. The rules for these parts are implemented in the enclosing module.
@@ -29,10 +29,10 @@ pub(in crate::casting) fn reveal_activation_source<L: Layout>(
 }
 
 /// Whether doing `action` to an ability's source takes it off the battlefield, so that the
-/// ability pays it after its mana ([`super::pay`] says why). The card table refuses an
-/// activated ability's cost that exiles its own source: the one such cost it accepts is a mana
-/// ability's that exiles its card from a hand, which the mana solver pays (`mana::hand`) and
-/// these steps never see.
+/// ability pays it after its mana ([`super::pay`] says why). The card table accepts an
+/// activated ability's cost that exiles its own source only of an ability that works in a
+/// graveyard, whose card is no mana source, and of a mana ability that exiles its card from a
+/// hand, which the mana solver pays (`mana::hand`) and these steps never see.
 pub(super) fn removes(action: CostAction) -> bool {
     action == CostAction::Sacrifice
 }
@@ -103,7 +103,15 @@ pub(super) fn pay_with_source<L: Layout>(
             }
             Ok(())
         }
-        CostAction::Exile | CostAction::ReturnToHand => {
+        // "Exile this card from your graveyard": the card table accepts it only of an ability
+        // that works in a graveyard, as encore's (see CR 702.141a).
+        CostAction::Exile => {
+            let Some(owner) = s.object(source.slot).owner() else {
+                return Ok(());
+            };
+            event::move_one_by(s, t, sink, owner, source.slot, Zone::Exile, Reason::Exile)
+        }
+        CostAction::ReturnToHand => {
             unreachable!("the card table refuses a cost the engine cannot pay")
         }
     }

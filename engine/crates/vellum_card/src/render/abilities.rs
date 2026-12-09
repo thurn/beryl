@@ -17,8 +17,11 @@ use crate::filter::Filter;
 use crate::ids::{Zone, ZoneSet};
 use crate::index::GrantIx;
 use crate::trigger::{Subject, TriggerEvent};
+mod commander;
 mod cycling;
+mod encore;
 mod keywords;
+pub(super) use commander::says_the_next;
 
 impl Ctx {
     /// One ability as its paragraph of rules text, each clause a sentence.

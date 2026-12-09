@@ -110,6 +110,11 @@ fn render_face_with(def: &CardDef, face: FaceIx, words: &Words, costs: Option<Ca
         {
             continue;
         }
+        // Partner with's line says the trigger listed after it.
+        if previous.is_some_and(super::abilities::says_the_next) {
+            previous = Some(ability);
+            continue;
+        }
         // A basic land type's intrinsic "{T}: Add [mana]" changes with its subtype ([CR 305.6]).
         if lost_bits != 0
             && ability.kind() == AbilityKind::Mana

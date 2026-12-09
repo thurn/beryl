@@ -65,6 +65,7 @@ mod earthbend;
 mod edicts;
 mod effects;
 mod emblem_statics;
+mod encore;
 mod entering;
 mod entering_together;
 mod escape;

@@ -15,6 +15,7 @@
 //! Implements: CR 702.111b
 
 use super::attack_cost::{self, AttackCosts, AttackSource};
+use super::attacks_player;
 use super::{banding, can_block, eligible_attackers, eligible_blockers_with};
 use crate::actions::goad;
 use crate::bitboard::Bitboard;
@@ -308,16 +309,27 @@ fn block_limit<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> u8 {
         .unwrap_or(u8::MAX)
 }
 
-/// Number of requirements `slot` can obey by attacking: its `MustAttack` requirements and, if
-/// it is goaded, those of each player who goaded it ([`goad::obeyed_by_attacking`]).
+/// Number of requirements `slot` can obey by attacking: its `MustAttack` requirements, if it
+/// is goaded those of each player who goaded it, and of its requirements to attack some players
+/// this turn those that attacking the best of the defending players obeys
+/// ([`goad::obeyed_by_attacking`]).
 #[cold]
 #[inline(never)]
 fn must_attack_count<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> Result<u8, Full> {
     let on = combat_rules_on(s, t, slot);
     let mut count = u32::try_from(on.common(t.rules_of(RuleKind::MustAttack)).iter().count())
         .expect("fewer rule changes than fit in u32");
-    if !on.common(t.rules_of(RuleKind::Goaded)).is_empty() {
-        count += goad::obeyed_by_attacking(s, t, goad::goaders_of(s, t, slot))?;
+    let goaded = !on.common(t.rules_of(RuleKind::Goaded)).is_empty();
+    let toward_players = attacks_player::count(t, on);
+    if goaded || toward_players > 0 {
+        count -= toward_players;
+        let goaders = if goaded {
+            goad::goaders_of(s, t, slot)
+        } else {
+            crate::PlayerSet::default()
+        };
+        let toward = |player| attacks_player::obeyed_by(s, t, slot, on, player);
+        count += goad::obeyed_by_attacking(s, t, goaders, toward)?;
     }
     Ok(u8::try_from(count).unwrap_or(u8::MAX))
 }

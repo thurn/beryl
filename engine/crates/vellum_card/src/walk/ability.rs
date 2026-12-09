@@ -269,6 +269,7 @@ impl crate::RuleChange {
                 attackers: objects, ..
             }
             | Governed::MustAttack(objects)
+            | Governed::AttacksPlayerIfAble(objects)
             | Governed::Alone {
                 creatures: objects, ..
             } => {

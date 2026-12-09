@@ -121,6 +121,18 @@ impl Ctx {
             let attackers = self.objects(objects);
             return vec![format!("{attackers} must be blocked this turn if able")];
         }
+        // "Target creature an opponent controls attacks you this turn if able."
+        if let (Governed::AttacksPlayerIfAble(objects), Duration::EndOfTurn) = (rule.what, duration)
+        {
+            let verb = if self.is_plural(objects) {
+                "attack"
+            } else {
+                "attacks"
+            };
+            let who = self.player(rule.players);
+            let attackers = self.objects(objects);
+            return vec![format!("{attackers} {verb} {who} this turn if able")];
+        }
         if let (
             Governed::Attack {
                 attackers: attackers @ Objects::Target(_),

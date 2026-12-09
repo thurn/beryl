@@ -276,6 +276,10 @@ def ability_selector(cards: Cards, card: str, how: str, index: int) -> str:
     if ability["kind"] != "Activated":
         raise Unsupported("activating an ability that is not an activated ability")
     keyword = keyword_cost(ability, cost, parts)
+    if keyword is not None and keyword.startswith("Encore"):
+        # Forge activates encore, but its declaration of attackers never completes once the
+        # copy must attack: the harness loops until Java runs out of memory.
+        raise Unsupported("an encore copy's requirement to attack, which hangs Forge")
     if keyword is not None:
         # Forge's description of a keyword ability names the keyword.
         return keyword.split(" ")[0].capitalize()
