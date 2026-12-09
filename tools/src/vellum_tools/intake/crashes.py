@@ -91,7 +91,14 @@ class Sentry:
                 return json.load(response), dict(response.headers.items())
         except (urllib.error.URLError, ValueError, OSError) as error:
             # The URL holds no secret, but the error text could echo a header: name the type.
-            raise SentryError(f"{type(error).__name__} asking Sentry") from None
+            # An HTTP status code is a number Sentry chose, so it is safe to show, and it
+            # tells a bad token (401, 403) from a wrong organization (404) or a limit (429).
+            status = (
+                f" (status {error.code})"
+                if isinstance(error, urllib.error.HTTPError)
+                else ""
+            )
+            raise SentryError(f"{type(error).__name__}{status} asking Sentry") from None
 
     def new_issues(self, since: datetime | None) -> list[dict[str, Any]]:
         """The unresolved issues first seen after `since` (all of them without one), oldest
