@@ -291,12 +291,18 @@ fn gate_inputs_force_only_the_checks_whose_name_prefix_they_are_keyed_by() {
     let manifest = Manifest::from_files(&files(&[("checks/rust.toml", &family)])).unwrap();
     let family = &manifest.families["rust"].family;
     let changed = |paths: &[&str]| paths.iter().map(|p| (*p).to_owned()).collect::<Vec<_>>();
+    let touched = |check: &str, paths: &[&str]| {
+        family
+            .touched_gate_inputs(&changed(paths))
+            .iter()
+            .any(|prefix| check.starts_with(prefix))
+    };
     // Both parameterized variants of the keyed test are forced when the listed path changes.
-    assert!(family.gate_inputs_touched("rust:a::relink[dev]", &changed(&["rust/Cargo.toml"])));
-    assert!(family.gate_inputs_touched("rust:a::relink[test]", &changed(&["rust/Cargo.toml"])));
+    assert!(touched("rust:a::relink[dev]", &["rust/Cargo.toml"]));
+    assert!(touched("rust:a::relink[test]", &["rust/Cargo.toml"]));
     // An unrelated change, or an unrelated check, keeps its normal score.
-    assert!(!family.gate_inputs_touched("rust:a::relink[dev]", &changed(&["rust/src/lib.rs"])));
-    assert!(!family.gate_inputs_touched("rust:a::other", &changed(&["rust/Cargo.toml"])));
+    assert!(!touched("rust:a::relink[dev]", &["rust/src/lib.rs"]));
+    assert!(!touched("rust:a::other", &["rust/Cargo.toml"]));
 }
 
 #[test]

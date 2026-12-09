@@ -8,7 +8,7 @@ use ignite_core::budget::{Budget, ClassRates, billions_text};
 use ignite_core::config::Gate;
 use ignite_core::gate::{self, GateCheck, GateInput, GatePlan, History, Planned, Why, cost_of};
 use ignite_core::ids::{CheckName, TicketId};
-use ignite_core::inputs::{self, CrateGraph};
+use ignite_core::inputs::{self, ChangedPaths, CrateGraph};
 use ignite_core::manifest::{Family, Kind, Stage};
 use ignite_core::protocol::hub::{CachedResult, CheckState, CheckStats, CheckStatsReply};
 use ignite_core::score::{self, AreaRecord, Cost, ProductCatch};
@@ -226,8 +226,14 @@ impl GateView {
             paid: BTreeSet::new(),
         };
         let mut hits = hits.iter();
+        // Every check below is tested against the changed paths, so they are indexed once: with
+        // 157,000 listed checks and a change of 3,443 files, testing each check against each path
+        // took seconds.
+        let index = ChangedPaths::new(changed);
         for prepared in prepared {
             let declared = family(&prepared.family).filter(|f| f.kind == Kind::Regression);
+            let always = declared.is_some_and(|f| f.always_for(changed));
+            let gate_inputs = declared.map(|f| f.touched_gate_inputs(changed));
             let reply = declared.and_then(|_| stats.get(&prepared.family));
             // History includes checks that this change did not list. Use the whole family's
             // cost distribution, but calculate its median and index its records only once.
@@ -252,11 +258,14 @@ impl GateView {
                     continue;
                 };
                 let check_state = record.map_or(CheckState::On, |s| s.state);
-                scored.always = declared.always_for(changed);
-                scored.edited = edited(check, changed);
+                scored.always = always;
+                scored.edited = edited(check, &index);
                 scored.inputs_changed = (declared.own_inputs_run_in_gate
-                    && own_inputs_changed(&keyed.listed.inputs, changed))
-                    || declared.gate_inputs_touched(check.as_str(), changed);
+                    && own_inputs_changed(&keyed.listed.inputs, &index))
+                    || gate_inputs
+                        .iter()
+                        .flatten()
+                        .any(|prefix| check.as_str().starts_with(prefix));
                 scored.digest_changed = digest_changed.contains(check);
                 scored.cached = hit.is_some() && check_state == CheckState::On;
                 scored.held = declared.stage != Stage::Gate;
@@ -393,6 +402,9 @@ impl super::Checks {
                     .map(move |record| (&record.check, (reply, record, median)))
             })
             .collect();
+        // Whether each family is in the always set, found once per family rather than once per
+        // check.
+        let mut always = HashMap::new();
         let scored = checks
             .iter()
             .filter_map(|(check, family)| {
@@ -407,7 +419,9 @@ impl super::Checks {
                     regressions.get(check).cloned(),
                     None,
                 )?;
-                scored.always = declared.always_for(changed);
+                scored.always = *always
+                    .entry(family)
+                    .or_insert_with(|| declared.always_for(changed));
                 scored.held = declared.stage == Stage::AfterMaster;
                 Some(scored)
             })
@@ -467,23 +481,16 @@ pub(crate) fn run_order(view: &GateView, gate_plan: &GatePlan) -> BTreeMap<Strin
 
 /// A check's own file is one the change edits: its name, after the family, starts with that
 /// path and goes on with `:` or `/` or ends there.
-pub(super) fn edited(check: &CheckName, changed: &[String]) -> bool {
+pub(super) fn edited(check: &CheckName, changed: &ChangedPaths) -> bool {
     let name = check.as_str().split_once(':').map_or("", |(_, name)| name);
-    changed.iter().any(|path| {
-        name.strip_prefix(path.as_str())
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with(':') || rest.starts_with('/'))
-    })
+    changed.holds_prefix_of(name)
 }
 
 /// One of a check's own inputs, the path patterns its list line names, is a path the change
 /// adds, edits or deletes. `changed` holds the deleted paths too, so a check that loses an
 /// input runs as well.
-pub(super) fn own_inputs_changed(own: &[String], changed: &[String]) -> bool {
-    own.iter().any(|pattern| {
-        changed
-            .iter()
-            .any(|path| inputs::path_matches(pattern, path))
-    })
+pub(super) fn own_inputs_changed(own: &[String], changed: &ChangedPaths) -> bool {
+    own.iter().any(|pattern| changed.any_matches(pattern))
 }
 
 fn cost(stats: &CheckStats) -> Option<Cost> {
@@ -771,9 +778,10 @@ mod tests {
     #[test]
     fn a_check_is_edited_when_its_own_file_is() {
         let check = CheckName::new("py:tools/tests/test_a.py::one").unwrap();
-        assert!(edited(&check, &["tools/tests/test_a.py".to_owned()]));
-        assert!(!edited(&check, &["tools/tests/test_a".to_owned()]));
-        assert!(!edited(&check, &["tools/x.py".to_owned()]));
+        let edited = |path: &str| edited(&check, &ChangedPaths::new(&[path.to_owned()]));
+        assert!(edited("tools/tests/test_a.py"));
+        assert!(!edited("tools/tests/test_a"));
+        assert!(!edited("tools/x.py"));
     }
 
     #[test]
@@ -782,7 +790,7 @@ mod tests {
             "engine/cards/a/set/one.rs".to_owned(),
             "data/x/**".to_owned(),
         ];
-        let touched = |path: &str| own_inputs_changed(&own, &[path.to_owned()]);
+        let touched = |path: &str| own_inputs_changed(&own, &ChangedPaths::new(&[path.to_owned()]));
         assert!(touched("engine/cards/a/set/one.rs"));
         assert!(touched("data/x/y.json"));
         assert!(!touched("engine/cards/a/set/two.rs"));

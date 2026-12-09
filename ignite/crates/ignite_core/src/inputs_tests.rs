@@ -25,7 +25,7 @@ const METADATA: &str = r#"{
   "workspace_members": []
 }"#;
 
-fn graph() -> CrateGraph {
+pub(super) fn graph() -> CrateGraph {
     let mut graph = CrateGraph::default();
     graph.add_workspace(METADATA, "/repo").unwrap();
     graph

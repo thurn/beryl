@@ -1945,5 +1945,10 @@
     "label": "An edit to an interface profile forces only that profile's fixtures and stories at its usual window into the landing gate (710 checks for the desktop profile, about 1,020 billion instructions), instead of every check at its windows (94,580 checks, about 133,000 billion); a missing base listing on a fault-allowance edit compares with the latest listing instead of forcing all 157,000 checks.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "The gate indexes a change's paths once instead of testing each listed check and each family's patterns against every changed path: for 156,838 interface checks and the rename's 3,443 files the per-check tests fell from 2.1 s to 0.14 s, and a synthetic plan of 5,000 files, 2,000 checks and 300 families from 6.75 million path matches to 11,201",
+    "metric": "ignite.gate-seconds",
+    "expect": "down"
   }
 ]

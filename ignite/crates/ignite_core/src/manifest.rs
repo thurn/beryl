@@ -278,18 +278,22 @@ impl Family {
                 }))
     }
 
-    /// Whether `changed` touches a path that `gate_inputs` ties to the check named `check`.
-    pub fn gate_inputs_touched(&self, check: &str, changed: &[String]) -> bool {
+    /// The check-name prefixes in `gate_inputs` whose paths `changed` touches: a check whose
+    /// name starts with one of them runs in the gate. The gate finds these once per family and
+    /// then tests each check's name against them, rather than matching the changed paths again
+    /// for every check.
+    pub fn touched_gate_inputs(&self, changed: &[String]) -> Vec<&str> {
         self.gate_inputs
             .iter()
-            .filter(|(prefix, _)| check.starts_with(prefix.as_str()))
-            .any(|(_, patterns)| {
+            .filter(|(_, patterns)| {
                 changed.iter().any(|path| {
                     patterns
                         .iter()
                         .any(|pattern| crate::inputs::path_matches(pattern, path))
                 })
             })
+            .map(|(prefix, _)| prefix.as_str())
+            .collect()
     }
 
     /// The family's extra inputs for the checks of `package`, from `package_inputs`; none for a

@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use ignite_core::config::{CLOUD_MACHINE_PREFIX, Config};
 use ignite_core::ids::TreeId;
-use ignite_core::inputs;
+use ignite_core::inputs::{self, ChangedPaths};
 use ignite_core::manifest::Kind;
 use ignite_core::protocol::client::{Exit, Reply, Request};
 
@@ -31,7 +31,7 @@ impl Checks {
         let Some(own) = &self.settings.families else {
             return Vec::new();
         };
-        let changes = worktree_changes(self, ctx, tree);
+        let changed = worktree_changes(self, ctx, tree).map(|c| ChangedPaths::new(&c.paths));
         self.settings
             .manifest
             .families
@@ -40,12 +40,11 @@ impl Checks {
                 declared.family.kind == Kind::Regression && !own.contains(name)
             })
             .filter(|(name, declared)| {
-                let Ok(changes) = &changes else {
+                let Ok(changed) = &changed else {
                     return true;
                 };
                 let patterns = self.declared_patterns(ctx, tree, name, &declared.family);
-                inputs::touched(&patterns, &tree.graph, &changes.paths)
-                    .map_or(true, |touched| !touched.is_empty())
+                inputs::touches(&patterns, &tree.graph, changed).unwrap_or(true)
             })
             .map(|(name, _)| name.clone())
             .collect()

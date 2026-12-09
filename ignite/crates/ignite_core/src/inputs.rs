@@ -36,6 +36,10 @@ use crate::ids::Oid;
 use crate::manifest::{InputPattern, Manifest};
 use crate::traits::{Git, Result as GitResult};
 
+#[path = "inputs_changed.rs"]
+mod changed;
+pub use changed::ChangedPaths;
+
 /// The lock file name Cargo writes at a workspace's root.
 const LOCK_FILE: &str = "Cargo.lock";
 
@@ -376,8 +380,103 @@ pub fn touched(
     Ok(changed.iter().filter(|p| reads(p)).cloned().collect())
 }
 
+/// Whether `patterns` can read any of the `changed` paths: the same answer as
+/// `!touched(patterns, graph, changed).is_empty()`, but found with lookups in the index instead
+/// of by testing each changed path against each pattern. The scope of a landing that changed
+/// thousands of files is decided with this.
+pub fn touches(
+    patterns: &[InputPattern],
+    graph: &CrateGraph,
+    changed: &ChangedPaths,
+) -> Result<bool, InputError> {
+    let mut crates = BTreeSet::new();
+    let mut lib_crates = BTreeSet::new();
+    let mut touched = false;
+    for pattern in patterns {
+        match pattern {
+            InputPattern::Path(text) => touched = touched || changed.any_matches(text),
+            InputPattern::Crate(package) => crates.extend(closure(package, graph)?),
+            InputPattern::CrateLib(package) => lib_crates.extend(closure_lib(package, graph)?),
+            InputPattern::CrateClosure => {
+                crates.extend(graph.packages.iter().map(|p| p.name.clone()));
+            }
+        }
+    }
+    let mut workspaces = BTreeSet::new();
+    let mut roots = BTreeSet::new();
+    for name in &crates {
+        let package = graph
+            .package(name)
+            .ok_or_else(|| input_error(name.clone(), "is not a workspace package"))?;
+        touched = touched || changed.any_matches(&package.dir);
+        workspaces.insert(package.workspace.as_str());
+        roots.insert(package.root.as_str());
+    }
+    for name in &lib_crates {
+        let package = graph
+            .package(name)
+            .ok_or_else(|| input_error(name.clone(), "is not a workspace package"))?;
+        if !touched && !crates.contains(name) {
+            touched = changed.contains(&package.dir)
+                || changed
+                    .below(&package.dir)
+                    .iter()
+                    .any(|path| !is_non_lib_path(path, &package.dir));
+        }
+        workspaces.insert(package.workspace.as_str());
+        roots.insert(package.root.as_str());
+    }
+    if touched {
+        return Ok(true);
+    }
+    let in_workspace = |workspace: &str| {
+        [LOCK_FILE, WORKSPACE_MANIFEST]
+            .iter()
+            .any(|name| changed.contains(&join(workspace, name)))
+            || toolchain_dirs(workspace).any(|dir| {
+                TOOLCHAIN_FILES
+                    .iter()
+                    .any(|name| changed.contains(&join(dir, name)))
+            })
+    };
+    Ok(workspaces.into_iter().any(in_workspace)
+        || roots
+            .into_iter()
+            .any(|root| changed.contains(&join(root, WORKSPACE_MANIFEST))))
+}
+
+/// `workspace` and each directory above it, up to the checkout's root.
+fn toolchain_dirs(workspace: &str) -> impl Iterator<Item = &str> {
+    std::iter::successors(Some(workspace), |dir| {
+        if dir.is_empty() {
+            None
+        } else {
+            Some(dir.rsplit_once('/').map_or("", |(parent, _)| parent))
+        }
+    })
+}
+
+thread_local! {
+    /// How many times this thread has tested a path pattern against one path: see
+    /// [`matches_tried`].
+    static MATCHES_TRIED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// How many times this thread has tested a path pattern against one path, with
+/// [`path_matches`]. Tests compare it before and after planning a
+/// large change, so that matching every changed path against every check's patterns, which
+/// grows with both, fails a test rather than a landing.
+pub fn matches_tried() -> u64 {
+    MATCHES_TRIED.with(std::cell::Cell::get)
+}
+
+fn count_matches(n: usize) {
+    MATCHES_TRIED.with(|tried| tried.set(tried.get() + n as u64));
+}
+
 /// Whether the path pattern `pattern` names `path` or a directory that holds it.
 pub fn path_matches(pattern: &str, path: &str) -> bool {
+    count_matches(1);
     if let Some(dir) = pattern.strip_suffix("/**")
         && !has_wildcard(dir)
     {

@@ -7,6 +7,7 @@ use std::sync::Arc;
 use serde_json::json;
 
 use ignite_core::ids::{CheckName, TicketId, TreeId};
+use ignite_core::inputs::ChangedPaths;
 use ignite_core::manifest::{Family, Kind};
 use ignite_core::protocol::client::{Exit, Reply, Request};
 use ignite_core::protocol::hub::CachedResult;
@@ -439,15 +440,11 @@ pub(super) fn gate_view_of(
     let family = |name: &str| manifest.families.get(name).map(|d| &d.family);
     let mut deleted = changes.deleted_input_checks.clone();
     if !changes.deleted.is_empty() {
+        let index = ChangedPaths::new(changes.deleted);
         for prepared in prepared {
             if let Some(family) = family(&prepared.family) {
                 let listed = prepared.keyed.iter().map(|keyed| &keyed.listed);
-                deleted.extend(checks.checks_with_deleted_inputs(
-                    tree,
-                    family,
-                    listed,
-                    changes.deleted,
-                ));
+                deleted.extend(checks.checks_with_deleted_inputs(tree, family, listed, &index));
             }
         }
     }

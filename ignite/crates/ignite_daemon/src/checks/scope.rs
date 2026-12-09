@@ -48,7 +48,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use ignite_core::ids::CheckName;
-use ignite_core::inputs::{self, CrateGraph};
+use ignite_core::inputs::{self, ChangedPaths, CrateGraph};
 use ignite_core::manifest::{Adapter, Family, InputPattern};
 use ignite_git::changed::WorktreeChanges;
 
@@ -116,6 +116,10 @@ impl Checks {
         changes: &mut GateChanges<'_>,
     ) -> (Vec<(&'a str, &'a Family)>, Vec<String>) {
         let paths = changes.paths;
+        // Each family's patterns are tested against the changed paths, indexed once, so a change
+        // of thousands of files is not matched path by path for every family and listed check.
+        let index = ChangedPaths::new(paths);
+        let deleted = ChangedPaths::new(changes.deleted);
         let kept = self.kept_listings(ctx, tree, families);
         let express_only = ctx
             .config
@@ -132,7 +136,7 @@ impl Checks {
                     .then(|| self.latest_listing(name))
                     .flatten();
                 let previous = listing.map(|(_, kept)| kept.as_ref()).or(latest.as_ref());
-                self.note_deleted_inputs(ctx, tree, (name, family), previous, changes);
+                self.note_deleted_inputs(ctx, tree, (name, family), previous, &deleted, changes);
             }
             let in_scope = match listing {
                 _ if changes.deleted_input_families.contains(name) => true,
@@ -142,13 +146,15 @@ impl Checks {
                 // checks read repository-wide files its inputs do not name.
                 None if family.adapter == Adapter::Nextest || (express_only && !family.always) => {
                     let patterns = self.declared_patterns(ctx, tree, name, family);
-                    inputs::touched(&patterns, &tree.graph, paths)
-                        .map_or(true, |touched| !touched.is_empty())
+                    inputs::touches(&patterns, &tree.graph, &index).unwrap_or(true)
                 }
                 None => true,
                 // A check named after a file the change edits always runs in the gate.
                 Some((_, listing))
-                    if listing.checks.iter().any(|c| plan::edited(&c.check, paths)) =>
+                    if listing
+                        .checks
+                        .iter()
+                        .any(|c| plan::edited(&c.check, &index)) =>
                 {
                     true
                 }
@@ -175,8 +181,7 @@ impl Checks {
                     patterns.extend(self.manifest_file(ctx, name).map(InputPattern::Path));
                     // A pattern that cannot be matched, such as a crate that is gone, says
                     // nothing about the change, so the family is listed to find out.
-                    inputs::touched(&patterns, &tree.graph, paths)
-                        .map_or(true, |touched| !touched.is_empty())
+                    inputs::touches(&patterns, &tree.graph, &index).unwrap_or(true)
                 }
             };
             if in_scope {
@@ -195,6 +200,7 @@ impl Checks {
         tree: &OpenTree,
         (name, family): (&str, &Family),
         listing: Option<&Kept>,
+        deleted: &ChangedPaths,
         changes: &mut GateChanges<'_>,
     ) {
         let mut checks = BTreeSet::new();
@@ -204,7 +210,7 @@ impl Checks {
                 tree,
                 family,
                 listing.checks.iter(),
-                changes.deleted,
+                deleted,
             ));
             if let Some(reads) = &listing.reads {
                 let mut packages = HashMap::new();
@@ -216,7 +222,7 @@ impl Checks {
                         let closure = inputs::closure(package, &tree.graph)
                             .unwrap_or_else(|_| vec![package.clone()]);
                         let paths = observed::paths_for(reads, &closure);
-                        reads_deleted(&paths, changes.deleted)
+                        reads_deleted(&paths, deleted)
                     }) {
                         checks.insert(listed.check.clone());
                     }
@@ -247,7 +253,7 @@ impl Checks {
                         .and_then(|text| serde_json::from_str::<run_reads::Lists>(&text).ok())
                 });
                 for (check, paths) in lists.into_iter().flatten() {
-                    if reads_deleted(&paths, changes.deleted)
+                    if reads_deleted(&paths, deleted)
                         && let Ok(check) = CheckName::new(check)
                     {
                         checks.insert(check);
@@ -255,7 +261,7 @@ impl Checks {
                 }
             }
         }
-        if !checks.is_empty() || matches_deleted(&patterns, &tree.graph, changes.deleted) {
+        if !checks.is_empty() || matches_deleted(&patterns, &tree.graph, deleted) {
             changes.deleted_input_families.insert(name.to_owned());
             changes.deleted_input_checks.extend(checks);
         }
@@ -270,7 +276,7 @@ impl Checks {
         tree: &OpenTree,
         family: &Family,
         checks: impl Iterator<Item = &'a Listed>,
-        deleted: &[String],
+        deleted: &ChangedPaths,
     ) -> BTreeSet<CheckName> {
         if deleted.is_empty() {
             return BTreeSet::new();
@@ -369,10 +375,8 @@ impl Checks {
     }
 }
 
-fn reads_deleted(paths: &[String], deleted: &[String]) -> bool {
-    paths
-        .iter()
-        .any(|path| deleted.iter().any(|file| inputs::path_matches(path, file)))
+fn reads_deleted(paths: &[String], deleted: &ChangedPaths) -> bool {
+    paths.iter().any(|path| deleted.any_matches(path))
 }
 
 /// Whether `pattern` names a literal path rather than a glob or crate closure.
@@ -380,11 +384,10 @@ fn is_literal_path(pattern: &InputPattern) -> bool {
     matches!(pattern, InputPattern::Path(path) if !path.contains(['*', '?', '[']))
 }
 
-fn matches_deleted(patterns: &[InputPattern], graph: &CrateGraph, deleted: &[String]) -> bool {
+fn matches_deleted(patterns: &[InputPattern], graph: &CrateGraph, deleted: &ChangedPaths) -> bool {
     // An unknown crate must not hide a match to another pattern.
     patterns.iter().any(|pattern| {
-        inputs::touched(std::slice::from_ref(pattern), graph, deleted)
-            .is_ok_and(|matched| !matched.is_empty())
+        inputs::touches(std::slice::from_ref(pattern), graph, deleted).unwrap_or(false)
     })
 }
 
@@ -392,7 +395,7 @@ fn matches_check_patterns(
     patterns: impl Iterator<Item = InputPattern>,
     package: Option<&str>,
     graph: &CrateGraph,
-    deleted: &[String],
+    deleted: &ChangedPaths,
 ) -> bool {
     patterns.into_iter().any(|pattern| {
         let pattern = match (pattern, package) {
