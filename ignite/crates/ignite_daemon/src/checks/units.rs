@@ -166,7 +166,10 @@ pub(super) fn test_costs(units_text: &str) -> TestCosts {
             cost
         } else {
             ResultCost {
-                instructions: entry.instructions.zip(cost.instructions).map(|(a, b)| a + b),
+                instructions: entry
+                    .instructions
+                    .zip(cost.instructions)
+                    .map(|(a, b)| a + b),
                 cpu_ms: entry.cpu_ms + cost.cpu_ms,
                 ..cost
             }
@@ -266,7 +269,10 @@ mod tests {
         let costs = test_costs(text);
         assert_eq!(costs.len(), 2);
         let slow = costs["p::all::a::slow"];
-        assert_eq!((slow.instructions, slow.cpu_ms, slow.shared_by), (Some(2000), 2000, 0));
+        assert_eq!(
+            (slow.instructions, slow.cpu_ms, slow.shared_by),
+            (Some(2000), 2000, 0)
+        );
         // A retry's process adds to the first.
         let fast = costs["p::all::a::fast"];
         assert_eq!((fast.instructions, fast.cpu_ms), (Some(20), 1000));

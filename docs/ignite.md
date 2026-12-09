@@ -1826,10 +1826,11 @@ How Ignite uses this:
   units of mode `run`.)
 - Where one process runs many checks, as pytest does, the process's instructions
   are divided among its checks by the seconds each reports.
-- A `nextest` family's checks are each charged the cost of their own test process,
-  which the runner names by the `--exact <test>` argument it was given. A check whose
-  process was not recorded (no runner, or a binary id the units do not match) is
-  charged an equal share of the command's usage, as a `jsonl` family's checks are.
+- A `nextest` family's checks are each charged the cost of their own test
+  process, which the runner names by the `--exact <test>` argument it was given.
+  A check whose process was not recorded (no runner, or a binary id the units do
+  not match) is charged an equal share of the command's usage, as a `jsonl`
+  family's checks are.
 - Windows reports no instruction count. Cygnus records CPU seconds, and a
   check's cost for scoring comes from the Macs' records. A machine that cannot
   count instructions never measures or records a rebuild count, because a total
