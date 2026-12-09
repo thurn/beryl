@@ -123,6 +123,7 @@ fn long_search_skips_main_two_after_an_unchanged_pass() {
         family: "pimc2/hidden/rollout/tuned".parse().unwrap(),
         work: 2_000,
         threads: 1,
+        miniature: None,
     };
     check(&t, |seed| Box::new(LongSearch::new(&t, settings, seed)));
 }

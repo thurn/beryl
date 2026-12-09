@@ -101,6 +101,7 @@ pub fn entrant(
             family,
             work,
             threads,
+            miniature: None,
         };
         Ok(
             Box::new(Widening::new(LongSearch::<Small>::new(t, settings, seed)))

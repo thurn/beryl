@@ -6,7 +6,7 @@ use vellum_engine::{Large, Layout, SlotId};
 use crate::wide::{can_widen, charge, ran_out, widened};
 
 use super::{
-    Choice, Continuation, Decision, Leaf, Line, Scratch, State, Step, TurnReport, TurnSearch,
+    Charges, Choice, Continuation, Decision, Leaf, Line, Scratch, State, Step, TurnReport, TurnSearch,
 };
 
 /// Outcome of proposing continuations for one root choice in one world.
@@ -75,7 +75,7 @@ impl<'a, L: Layout> TurnSearch<'a, L> {
             turn: self.turn,
             known,
             scratch: Scratch::unchecked(),
-            extra: 0,
+            extra: Charges::default(),
             report: TurnReport::default(),
         }
     }
@@ -83,7 +83,7 @@ impl<'a, L: Layout> TurnSearch<'a, L> {
     /// Charges work and counts from a `Large` replay back to this search.
     fn charge_wide(&mut self, wide: &TurnSearch<'_, Large>) {
         charge(&mut self.scratch, &wide.scratch);
-        self.extra += wide.extra;
+        self.extra.add(&wide.extra);
         self.report.completed += wide.report.completed;
         self.report.merged += wide.report.merged;
         self.report.reserved += wide.report.reserved;

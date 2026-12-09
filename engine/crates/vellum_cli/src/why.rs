@@ -241,6 +241,7 @@ fn write_tree(
         family,
         work,
         threads,
+        miniature: None,
     };
     let mut scratch = Scratch::new();
     let report = LongSearch::new(&at.t, settings, run_seed(entry, seed)).choose_with_tree(

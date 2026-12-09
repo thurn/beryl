@@ -96,6 +96,7 @@ pub fn timed(table: &GameTable, state: &State, steps: u64, seed: u64) -> (u64, f
         family: APP_OPPONENT,
         work: steps,
         threads: decision_threads(),
+        miniature: None,
     };
     let mut agent = LongSearch::<Small>::new(table, settings, seed);
     let started = Instant::now();
@@ -126,6 +127,7 @@ pub fn first_searched(table: &GameTable, state: &State, seed: u64) -> Option<Sta
         family: APP_OPPONENT,
         work: PROBE_STEPS,
         threads: 1,
+        miniature: None,
     };
     let mut agents = [
         Box::new(LongSearch::<Small>::new(table, settings, seed)),

@@ -164,6 +164,8 @@ pub struct Search {
     pub anchor: Option<crate::long::AnchorCheck>,
     /// Work and completed lines from a bounded turn search.
     pub turn: Option<crate::TurnReport>,
+    /// For a long-think search, the steps it spent in each phase.
+    pub phases: Option<crate::long::Phases>,
 }
 
 /// The searching agent.
@@ -389,6 +391,7 @@ impl<L: Layout> Mcts<L> {
             means,
             anchor: None,
             turn: None,
+            phases: None,
         });
         if trees.iter().all(|tree| tree.expanded(choice)) {
             self.kept = Some(Kept::new(trees, chain, choice, obs, d));

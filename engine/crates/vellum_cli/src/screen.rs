@@ -335,6 +335,7 @@ fn entrant_settings(name: &str) -> Result<Settings, String> {
         family: family.parse()?,
         work: parse_work(work).ok_or_else(|| format!("{name:?}: no budget {work:?}"))?,
         threads: 1,
+        miniature: None,
     })
 }
 
@@ -394,6 +395,7 @@ pub fn main(catalog: &'static Catalog, args: &[String]) -> Result<(), String> {
         family: judge,
         work,
         threads,
+        miniature: None,
     };
     let fresh = recheck(catalog, &screened.differs, settings, recheck_n);
     print!("{}", report(&challenger, &champion, &screened, &fresh));

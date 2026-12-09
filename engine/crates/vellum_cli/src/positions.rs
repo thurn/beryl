@@ -108,6 +108,7 @@ fn build_main(catalog: &'static Catalog, args: &[String]) -> Result<(), String> 
             family: DEEP_SEARCHER,
             work: 3_000_000,
             threads: 1,
+            miniature: None,
         },
         band: BAND,
     };

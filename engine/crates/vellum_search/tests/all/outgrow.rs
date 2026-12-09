@@ -91,6 +91,7 @@ fn the_long_search_activates_illusionary_mask_where_it_wins_soonest() {
         family: "pimc4/omniscient/rollout/tuned".parse::<Family>().unwrap(),
         work: 200_000,
         threads: 1,
+        miniature: None,
     };
     assert!(activates(&mask(PLAINS_1), |t| LongSearch::new(
         t, settings, 3
@@ -163,6 +164,7 @@ fn the_turn_search_casts_shahrazad_where_it_wins_soonest() {
             .unwrap(),
         work: 200_000,
         threads: 1,
+        miniature: None,
     };
     let (t, s, d) = arrange(&shahrazad());
     let mut agent = LongSearch::new(&t, settings, 3);
@@ -186,6 +188,7 @@ fn the_turn_search_widens_when_a_scoring_rollout_outgrows_small() {
             .unwrap(),
         work: 200_000,
         threads: 1,
+        miniature: None,
     };
     let (t, s, d) = arrange(&rollout_shahrazad());
     let mut agent = LongSearch::new(&t, settings, 3);

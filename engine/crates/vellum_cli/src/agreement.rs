@@ -87,6 +87,7 @@ pub fn agreement(
         family,
         work,
         threads,
+        miniature: None,
     };
     let mut out = String::new();
     let _ = writeln!(

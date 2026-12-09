@@ -12,7 +12,7 @@ use vellum_engine::{
 };
 
 use super::{
-    Agent, AgentDecision, AnchorCheck, Bitboard, Capture, Choice, Decision, DecisionKind,
+    Agent, AgentDecision, AnchorCheck, Bitboard, Capture, Charges, Choice, Decision, DecisionKind,
     EVAL_STEPS, GameTable, ITERATION_STEPS, Layout, Leaf, LongSearch, Method, Observation, Opt,
     ROLLOUT_TEMPERATURE, Replay, RolloutPolicy, Scratch, Search, Seat, Softmax, SplitMix64, State,
     Step, WORLD_STEPS, combat, deal, discounted, evaluate, guarded, keys, mean_and_error, observe,
@@ -31,6 +31,16 @@ use wide::{Choices, Propose};
 const PROPOSAL_WORLDS: u64 = 24;
 const MIN_SCORING_WORLDS: u16 = 48;
 const DEFAULT_SCORING_WORLDS: u16 = 4_096;
+
+/// The scoring worlds the default answer needs before the search's choice may replace it: a
+/// miniature search's whole count ([`super::Miniature::scoring_worlds`]), and otherwise
+/// [`MIN_SCORING_WORLDS`].
+fn least_worlds<L: Layout>(agent: &LongSearch<L>) -> u16 {
+    agent
+        .settings
+        .miniature
+        .map_or(MIN_SCORING_WORLDS, |m| m.scoring_worlds)
+}
 const WIDTH: usize = 8;
 
 /// Deterministic work and line counts for one turn search.
@@ -94,7 +104,7 @@ fn search<L: Layout>(
         turn: obs.shown().elapsed_turns(),
         known: L::Slot::all().filter(|&slot| obs.knows(slot)).collect(),
         scratch: Scratch::unchecked(),
-        extra: 0,
+        extra: Charges::default(),
         report: TurnReport::default(),
     };
     let mut seeds =
@@ -134,7 +144,7 @@ fn search<L: Layout>(
     let mean = |xs: &Vec<f64>| (!xs.is_empty()).then(|| xs.iter().sum::<f64>() / xs.len() as f64);
     let means: Vec<_> = rewards.iter().map(mean).collect();
     let best = best(&roots, &rewards, &means, default);
-    let comparable = rewards[usize::from(default.index())].len() >= usize::from(MIN_SCORING_WORLDS);
+    let comparable = rewards[usize::from(default.index())].len() >= usize::from(least_worlds(agent));
     let anchor = (comparable && guarded(best)).then(|| {
         let leads: Vec<_> = rewards[usize::from(best.index())]
             .iter()
@@ -176,6 +186,7 @@ fn search<L: Layout>(
         means,
         anchor,
         turn: Some(search.report),
+        phases: Some(search.extra.phases(search.scratch.counts.decision_work())),
     };
     (choice, summary)
 }
@@ -277,7 +288,7 @@ struct TurnSearch<'a, L: Layout> {
     turn: u16,
     known: Bitboard<L::Slot>,
     scratch: Scratch<L>,
-    extra: u64,
+    extra: Charges,
     report: TurnReport,
 }
 
@@ -349,16 +360,16 @@ impl<L: Layout> TurnSearch<'_, L> {
         rng: &mut SplitMix64,
     ) -> State<L> {
         self.scratch.counts.copied();
-        self.extra += WORLD_STEPS;
+        self.extra.world();
         deal(self.table, sight, obs, rng)
     }
 
     fn spent(&self) -> u64 {
-        self.scratch.counts.decision_work() + self.extra
+        self.scratch.counts.decision_work() + self.extra.steps()
     }
 
     fn engine_limit(&self, limit: u64) -> u64 {
-        limit.saturating_sub(self.extra)
+        limit.saturating_sub(self.extra.steps())
     }
 
     /// Whether `work` more steps fit under `limit`: never once the search is stopped (`stop`).
@@ -412,7 +423,7 @@ impl<L: Layout> TurnSearch<'_, L> {
             return None;
         }
         self.scratch.counts.copied();
-        self.extra += ITERATION_STEPS;
+        self.extra.iteration();
         let mut line = Line::new(world.clone());
         match d {
             Some(d) => self.apply(&mut line, d, first),
@@ -453,7 +464,7 @@ impl<L: Layout> TurnSearch<'_, L> {
             let mut rng = SplitMix64::new(u64::from(self.turn));
             let world = obs.determinize(self.table, &mut rng);
             self.scratch.counts.copied();
-            self.extra += WORLD_STEPS;
+            self.extra.world();
             let limit = self.engine_limit(limit);
             return combat::Sim::<_, combat::General>::new(
                 self.table,
@@ -576,7 +587,7 @@ impl<L: Layout> TurnSearch<'_, L> {
         if !self.room(limit, EVAL_STEPS) {
             return;
         }
-        self.extra += EVAL_STEPS;
+        self.extra.evaluation();
         let p0 = line.state.outcome().map_or_else(
             || evaluate(&line.state, self.policy.values()),
             |outcome| value(outcome, 0, self.bonus),
@@ -591,7 +602,7 @@ impl<L: Layout> TurnSearch<'_, L> {
             && line.state.turn().active() != self.viewer
             && self.room(limit, EVAL_STEPS)
         {
-            self.extra += EVAL_STEPS;
+            self.extra.evaluation();
             let obs = Observation::new(&line.state, self.viewer);
             if let Ok(options) = payable_responses(&line.state, self.table, self.viewer) {
                 line.responses
@@ -700,7 +711,10 @@ impl<L: Layout> TurnSearch<'_, L> {
         let default = roots[0];
         let mut racing = roots.to_vec();
         let leaf = agent.settings.family.leaf;
-        let worlds = if agent.settings.family.method != Method::TurnBudget {
+        let least = least_worlds(agent);
+        let worlds = if let Some(m) = agent.settings.miniature {
+            m.scoring_worlds
+        } else if agent.settings.family.method != Method::TurnBudget {
             MIN_SCORING_WORLDS
         } else if agent.settings.family.options.scale_worlds {
             let scaled = limit
@@ -715,8 +729,8 @@ impl<L: Layout> TurnSearch<'_, L> {
         };
         for scored in 0..worlds {
             if race
-                && scored >= MIN_SCORING_WORLDS
-                && (scored - MIN_SCORING_WORLDS).is_multiple_of(RACE_INTERVAL)
+                && scored >= least
+                && (scored - least).is_multiple_of(RACE_INTERVAL)
             {
                 self.report.dropped += race_out(&mut racing, rewards, default);
                 // The default alone is left: another world would compare nothing.
@@ -768,7 +782,8 @@ impl<L: Layout> TurnSearch<'_, L> {
                 _ => u16::MAX,
             };
             let limit = self.engine_limit(limit);
-            match soft_rollout_within(
+            let before = self.scratch.counts.decision_work();
+            let end = soft_rollout_within(
                 s,
                 self.table,
                 &mut self.scratch,
@@ -776,7 +791,10 @@ impl<L: Layout> TurnSearch<'_, L> {
                 &mut soft,
                 cutoff,
                 limit,
-            )? {
+            );
+            self.extra
+                .rollout(self.scratch.counts.decision_work() - before);
+            match end? {
                 RolloutEnd::Outcome(outcome) => Some(outcome),
                 RolloutEnd::Cutoff => None,
             }
@@ -788,7 +806,7 @@ impl<L: Layout> TurnSearch<'_, L> {
             if !self.room(limit, EVAL_STEPS) {
                 return None;
             }
-            self.extra += EVAL_STEPS;
+            self.extra.evaluation();
             discounted(evaluate(s, self.policy.values()), turns, self.bonus)
         };
         Some(if self.viewer == Seat::P0 {

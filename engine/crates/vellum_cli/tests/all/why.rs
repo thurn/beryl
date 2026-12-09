@@ -100,6 +100,7 @@ fn tree_report_counts_the_ordinary_search_visits() {
             family,
             work: 100_000,
             threads: 2,
+            miniature: None,
         };
         let seed = run_seed(name, 0);
         let mut ordinary = LongSearch::new(&at.t, settings, seed);

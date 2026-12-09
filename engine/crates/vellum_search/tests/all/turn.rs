@@ -39,6 +39,7 @@ fn agent(t: &GameTable, work: u64, family: &str) -> LongSearch {
             family: family.parse().unwrap(),
             work,
             threads: 1,
+            miniature: None,
         },
         11,
     )

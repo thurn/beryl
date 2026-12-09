@@ -71,8 +71,8 @@ mod trace;
 mod turn;
 mod wide;
 pub use paired::{PAIRED_ERRORS, PairedRollouts, PairedScores, RolloutPair};
-use trace::{Capture, Trace};
-pub use trace::{TreeReport, Visits};
+use trace::{Capture, Charges, Trace};
+pub use trace::{Phases, TreeReport, Visits};
 pub use turn::TurnReport;
 
 /// How the search treats what it cannot see.
@@ -228,6 +228,20 @@ pub struct Settings {
     pub work: u64,
     /// Threads the trees grow on, at most one per tree. The moves do not depend on it.
     pub threads: u32,
+    /// For benchmarks only: a search with fewer worlds than its method deals, which spends
+    /// its steps in the same phases as the full search at a fraction of the work. `None`
+    /// everywhere else.
+    pub miniature: Option<Miniature>,
+}
+
+/// The world counts of a miniature search ([`Settings::miniature`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Miniature {
+    /// The trees a PIMC decision plants, one world each, in place of the method's count.
+    pub pimc_worlds: u16,
+    /// The most worlds the turn search scores, in place of both its least count and its
+    /// limit scaled with the work.
+    pub scoring_worlds: u16,
 }
 
 /// Engine steps charged for dealing a world: a state copy and a shuffle. Measured
@@ -598,6 +612,10 @@ impl<L: Layout> LongSearch<L> {
             Method::Pimc { worlds } => (worlds, false),
             Method::Ismcts { trees } => (trees, true),
             Method::Turn | Method::TurnBudget => (72, false),
+        };
+        let n = match self.settings.miniature {
+            Some(m) if !resample => m.pimc_worlds,
+            _ => n,
         };
         let known: Bitboard<L::Slot> = L::Slot::all().filter(|&slot| obs.knows(slot)).collect();
         (0..n.max(1))
@@ -1160,6 +1178,10 @@ impl<L: Layout> LongSearch<L> {
             capture.start(&mut trees);
         }
         let (iterations, mut work, checked) = self.grow(&mut trees, default, guards);
+        let mut phases = Phases::default();
+        for tree in &trees {
+            phases.add(tree.phases().since(tree.begun));
+        }
         if let Some(capture) = capture {
             capture.finish(&mut trees);
         }
@@ -1170,6 +1192,7 @@ impl<L: Layout> LongSearch<L> {
             let search = checked.or(guards(best).then_some(best))?;
             let (check, spent) = self.check_challenger(&trees, obs, decision, [search, g], work);
             work += spent;
+            phases.paired += spent;
             Some(check)
         });
         let choice = anchor.map_or(best, |a| a.played());
@@ -1189,6 +1212,7 @@ impl<L: Layout> LongSearch<L> {
             means,
             anchor,
             turn: None,
+            phases: Some(phases),
         });
         if trees.iter().all(|tree| tree.expanded(choice)) {
             self.kept = Some(Kept::new(trees, chain, choice, obs, d));
@@ -1276,8 +1300,11 @@ struct Tree<L: Layout> {
     /// Engine steps and iterations over the tree's life.
     work: u64,
     iterations: u64,
-    /// Steps charged beyond the scratch's counts: worlds and evaluations.
-    extra: u64,
+    /// Steps charged beyond the scratch's counts: worlds, evaluations and iterations.
+    extra: Charges,
+    /// The tree's phases when the decision it now roots began: none for a new tree, and
+    /// those of the decisions before for one moved down to a child.
+    begun: Phases,
     /// While an anchored search checks its choice, the two root candidates it plays.
     allowed: Option<[usize; 2]>,
     /// The turn its first root was asked in, from which a finished game's turns count.
@@ -1312,7 +1339,8 @@ impl<L: Layout> Tree<L> {
             x: Scratch::unchecked(),
             work: 0,
             iterations: 0,
-            extra: 0,
+            extra: Charges::default(),
+            begun: Phases::default(),
             allowed: None,
             origin: 0,
             trace: None,
@@ -1320,7 +1348,7 @@ impl<L: Layout> Tree<L> {
         tree.origin = tree.state.elapsed_turns();
         if !resample {
             tree.state = tree.deal(t, &mut rng);
-            tree.extra += WORLD_STEPS;
+            tree.extra.world();
         }
         tree.rng = rng;
         tree.root_keys = tree.root_keys(t, d);
@@ -1335,7 +1363,12 @@ impl<L: Layout> Tree<L> {
 
     /// The steps spent over the tree's life.
     fn spent(&self) -> u64 {
-        self.x.counts.decisions + self.x.counts.silent + self.extra
+        engine_steps(&self.x) + self.extra.steps()
+    }
+
+    /// The steps spent over the tree's life, by phase.
+    fn phases(&self) -> Phases {
+        self.extra.phases(engine_steps(&self.x))
     }
 
     /// Root visits: those of the root's children available to its decision.
@@ -1414,6 +1447,7 @@ impl<L: Layout> Tree<L> {
         self.decision = d.clone();
         self.root_keys = self.root_keys(t, d);
         self.work = self.spent();
+        self.begun = self.phases();
         true
     }
 
@@ -1487,13 +1521,13 @@ impl<L: Layout> Tree<L> {
             let mut rng = self.rng;
             let s = self.deal(t, &mut rng);
             self.rng = rng;
-            self.extra += WORLD_STEPS;
+            self.extra.world();
             s
         } else {
             self.state.clone()
         };
         self.x.counts.copied();
-        self.extra += ITERATION_STEPS;
+        self.extra.iteration();
         let mut path: [u32; 256] = [0; 256];
         let mut depth = 0;
         let mut node = self.root;
@@ -1698,7 +1732,12 @@ struct Scoring<'a> {
     leaf: Leaf,
     bonus: bool,
     origin: u16,
-    extra: &'a mut u64,
+    extra: &'a mut Charges,
+}
+
+/// The engine steps a tree's scratch counted: the decisions it reached and settled.
+fn engine_steps<M: Layout>(x: &Scratch<M>) -> u64 {
+    x.counts.decisions + x.counts.silent
 }
 
 impl Scoring<'_> {
@@ -1717,17 +1756,24 @@ impl Scoring<'_> {
             temperature: ROLLOUT_TEMPERATURE,
         };
         let turns = |s: &State<M>| s.elapsed_turns().saturating_sub(self.origin);
+        let extra = self.extra;
+        let mut rollout = |s: &mut State<M>, x: &mut Scratch<M>, turn: u16| {
+            let before = engine_steps(x);
+            let outcome = soft_rollout_to(s, t, x, policy, &mut soft, turn);
+            extra.rollout(engine_steps(x) - before);
+            outcome
+        };
         match self.leaf {
             Leaf::Rollout => {
-                let outcome = soft_rollout(s, t, x, policy, &mut soft);
+                let outcome = rollout(s, x, u16::MAX).expect("a game ends before turn 65535");
                 value(outcome, turns(s), self.bonus)
             }
             Leaf::Cutoff { turns: cut } => {
                 let turn = s.elapsed_turns().saturating_add(u16::from(cut));
-                if let Some(outcome) = soft_rollout_to(s, t, x, policy, &mut soft, turn) {
+                if let Some(outcome) = rollout(s, x, turn) {
                     value(outcome, turns(s), self.bonus)
                 } else {
-                    *self.extra += EVAL_STEPS;
+                    extra.evaluation();
                     discounted(evaluate(s, policy.values()), turns(s), self.bonus)
                 }
             }
@@ -1736,11 +1782,11 @@ impl Scoring<'_> {
                 // A subgame's position is of another game than the leaves it is compared with:
                 // play it out instead.
                 Step::Decide(_) if s.in_subgame() => {
-                    let outcome = soft_rollout(s, t, x, policy, &mut soft);
+                    let outcome = rollout(s, x, u16::MAX).expect("a game ends before turn 65535");
                     value(outcome, turns(s), self.bonus)
                 }
                 Step::Decide(_) => {
-                    *self.extra += EVAL_STEPS;
+                    extra.evaluation();
                     discounted(evaluate(s, policy.values()), turns(s), self.bonus)
                 }
             },
