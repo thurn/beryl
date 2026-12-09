@@ -36,7 +36,6 @@ from .card_facts import (
     KEEP_BY_TYPE,
     Unsupported,
     SYMBOLS,
-    cast_assertion_card,
     DESIGNATIONS,
     setup_face,
     made_by,
@@ -425,13 +424,10 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
             if zone is None:
                 raise Unsupported(f"an assert about the {assertion['zone']} zone")
             assertion["zone"] = zone
-        if (
-            assertion["assert"] == "Designation"
-            and assertion["designation"] not in DESIGNATIONS
-        ):
+        if assertion.get("designation") not in (None, *DESIGNATIONS):
             raise Unsupported(f"a {assertion['designation']} designation")
         if assertion["assert"] == "CastAvailable":
-            assertion["card"] = cast_assertion_card(assertion, cards)
+            assertion["card"] = cards.printed_name(cast(str, assertion["card"]))
         if assertion["assert"] == "ManaValue":
             ref = cast(JsonObject, assertion["object"])
             if ref["zone"] != "Battlefield":

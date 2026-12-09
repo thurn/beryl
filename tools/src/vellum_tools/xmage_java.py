@@ -21,7 +21,6 @@ from .card_facts import (
     Cards,
     Json,
     Unsupported,
-    cast_assertion_card,
     setup_face,
     token_combat_facts,
 )
@@ -355,7 +354,7 @@ def assertion_code(a: Json, player: Callable[[object], str], cards: Cards) -> st
         return f"{method}({who}, {name}, {count})"
     if what == "CastAvailable":
         zone = xmage_zone(cast(str, a["zone"]))
-        name = java_string(cast_assertion_card(a, cards))
+        name = java_string(cards.printed_name(cast(str, a["card"])))
         return f"assertCastAvailable({who}, Zone.{zone}, {name}, {str(a['available']).lower()})"
     if what == "Tapped":
         return f"assertTappedControlled({who}, {name}, {count})"

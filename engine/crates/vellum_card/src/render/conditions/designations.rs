@@ -1,0 +1,43 @@
+//! The phrases for holding and taking a player designation: the monarch, the initiative and the
+//! city's blessing.
+
+use crate::PlayerDesignation;
+
+/// "You're the monarch", "you aren't the monarch", "an opponent has the initiative": `who`
+/// holding a designation or not, said of "you" when `you`.
+pub(super) fn holding(who: &str, designation: PlayerDesignation, you: bool, holds: bool) -> String {
+    match (designation, you, holds) {
+        (PlayerDesignation::CitysBlessing, true, true) => "you have the city's blessing".to_owned(),
+        (PlayerDesignation::CitysBlessing, true, false) => {
+            "you don't have the city's blessing".to_owned()
+        }
+        (PlayerDesignation::CitysBlessing, false, true) => {
+            format!("{who} has the city's blessing")
+        }
+        (PlayerDesignation::CitysBlessing, false, false) => {
+            format!("{who} doesn't have the city's blessing")
+        }
+        (PlayerDesignation::Monarch, true, true) => "you're the monarch".to_owned(),
+        (PlayerDesignation::Monarch, true, false) => "you aren't the monarch".to_owned(),
+        (PlayerDesignation::Monarch, false, true) => format!("{who} is the monarch"),
+        (PlayerDesignation::Monarch, false, false) => format!("{who} isn't the monarch"),
+        (PlayerDesignation::Initiative, true, true) => "you have the initiative".to_owned(),
+        (PlayerDesignation::Initiative, true, false) => "you don't have the initiative".to_owned(),
+        (PlayerDesignation::Initiative, false, true) => format!("{who} has the initiative"),
+        (PlayerDesignation::Initiative, false, false) => {
+            format!("{who} doesn't have the initiative")
+        }
+    }
+}
+
+/// The verb and the words of taking a designation: "become the monarch", "take the
+/// initiative".
+pub(in crate::render) fn taking(
+    designation: PlayerDesignation,
+) -> ((&'static str, &'static str), &'static str) {
+    match designation {
+        PlayerDesignation::Monarch => (("become", "becomes"), "the monarch"),
+        PlayerDesignation::Initiative => (("take", "takes"), "the initiative"),
+        PlayerDesignation::CitysBlessing => (("get", "gets"), "the city's blessing"),
+    }
+}

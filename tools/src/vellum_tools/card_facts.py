@@ -47,11 +47,6 @@ ESCAPE = 1 << 7
 FACE_DOWN = 255
 
 
-def cast_assertion_card(assertion: Json, cards: Cards) -> str:
-    """A cast availability assertion names the card in its source zone."""
-    return cards.printed_name(cast(str, assertion["card"]))
-
-
 class Cards:
     """The descriptions of the cards one scenario names, looked up by card or face name."""
 

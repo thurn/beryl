@@ -8,8 +8,11 @@ use crate::effect::{Amount, Comparison, Condition, Objects, Players};
 use crate::filter::Filter;
 use crate::ids::Zone;
 use crate::target::TargetKind;
+use designations::holding;
+pub(super) use designations::taking;
 
 mod controls;
+mod designations;
 mod turn_history;
 
 impl Ctx {
@@ -759,48 +762,5 @@ impl Ctx {
             None => format!("for whom {said}"),
         };
         (format!("{one} {who}"), format!("{many} {who}"))
-    }
-}
-
-/// "You're the monarch", "you aren't the monarch", "an opponent has the initiative": `who`
-/// holding a designation or not, said of "you" when `you`.
-fn holding(who: &str, designation: crate::PlayerDesignation, you: bool, holds: bool) -> String {
-    match (designation, you, holds) {
-        (crate::PlayerDesignation::CitysBlessing, true, true) => {
-            "you have the city's blessing".to_owned()
-        }
-        (crate::PlayerDesignation::CitysBlessing, true, false) => {
-            "you don't have the city's blessing".to_owned()
-        }
-        (crate::PlayerDesignation::CitysBlessing, false, true) => {
-            format!("{who} has the city's blessing")
-        }
-        (crate::PlayerDesignation::CitysBlessing, false, false) => {
-            format!("{who} doesn't have the city's blessing")
-        }
-        (crate::PlayerDesignation::Monarch, true, true) => "you're the monarch".to_owned(),
-        (crate::PlayerDesignation::Monarch, true, false) => "you aren't the monarch".to_owned(),
-        (crate::PlayerDesignation::Monarch, false, true) => format!("{who} is the monarch"),
-        (crate::PlayerDesignation::Monarch, false, false) => format!("{who} isn't the monarch"),
-        (crate::PlayerDesignation::Initiative, true, true) => "you have the initiative".to_owned(),
-        (crate::PlayerDesignation::Initiative, true, false) => {
-            "you don't have the initiative".to_owned()
-        }
-        (crate::PlayerDesignation::Initiative, false, true) => format!("{who} has the initiative"),
-        (crate::PlayerDesignation::Initiative, false, false) => {
-            format!("{who} doesn't have the initiative")
-        }
-    }
-}
-
-/// The verb and the words of taking a designation: "become the monarch", "take the
-/// initiative".
-pub(super) fn taking(
-    designation: crate::PlayerDesignation,
-) -> ((&'static str, &'static str), &'static str) {
-    match designation {
-        crate::PlayerDesignation::Monarch => (("become", "becomes"), "the monarch"),
-        crate::PlayerDesignation::Initiative => (("take", "takes"), "the initiative"),
-        crate::PlayerDesignation::CitysBlessing => (("get", "gets"), "the city's blessing"),
     }
 }
