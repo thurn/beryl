@@ -30,6 +30,10 @@ pub struct Plan {
     /// The commit to swap to after frame `after_frames`.
     pub swap_to: Option<String>,
     pub after_frames: u64,
+    /// The handoff the first client starts with, so that its start screen's form holds values
+    /// that differ from every default (`test-hooks` builds only).
+    #[cfg(feature = "test-hooks")]
+    pub first_handoff: Option<String>,
 }
 
 /// Either an offscreen target or, on macOS under `test-hooks`, a standalone `CAMetalLayer`.
@@ -101,7 +105,7 @@ pub fn run(
             fixture,
             display_hz: HZ,
             wake: cell,
-            handoff: None,
+            handoff: first_handoff(&run),
             channel: run.channel.as_deref(),
         },
     )?;
@@ -149,6 +153,10 @@ pub fn run(
             }
         }
         if let Some(kind) = asked {
+            #[cfg(feature = "test-hooks")]
+            if matches!(kind, Kind::Swap(_)) {
+                before_swap(&mut client, data_dir);
+            }
             swapper.request(&mut libraries, &mut client, kind, now)?;
         }
         if client.failed() {
@@ -185,4 +193,41 @@ pub fn run(
     drop(client);
     println!("offscreen: {frames} frames in {} ms", run.for_ms);
     Ok(())
+}
+
+/// The bytes the first client starts with: the handoff `--start-handoff` gave.
+#[cfg(feature = "test-hooks")]
+fn first_handoff(run: &Plan) -> Option<&[u8]> {
+    run.first_handoff.as_deref().map(str::as_bytes)
+}
+
+/// A release build starts the first client from nothing.
+#[cfg(not(feature = "test-hooks"))]
+fn first_handoff(_: &Plan) -> Option<&[u8]> {
+    None
+}
+
+/// Prints what the first client holds immediately before the swap is issued: its handoff and
+/// the bytes of `settings.json` in hexadecimal (`none` when the file is missing). The check
+/// compares these with the replacement's handoff and with the file after the swap.
+#[cfg(feature = "test-hooks")]
+fn before_swap(client: &mut Client, data_dir: &Path) {
+    use std::fmt::Write as _;
+
+    if let Some(handoff) = client.handoff() {
+        println!(
+            "test-hook: handoff-before {}",
+            String::from_utf8_lossy(&handoff)
+        );
+    }
+    let settings = std::fs::read(data_dir.join("settings.json")).map_or_else(
+        |_| "none".to_owned(),
+        |bytes| {
+            bytes.iter().fold(String::new(), |mut hex, byte| {
+                let _ = write!(hex, "{byte:02x}");
+                hex
+            })
+        },
+    );
+    println!("test-hook: settings-before {settings}");
 }

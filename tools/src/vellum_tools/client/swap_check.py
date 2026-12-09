@@ -6,8 +6,9 @@ home folder so the real `update/` folder is never touched, and runs the swap cas
 
 1. Swap from the first library to the second offscreen (and on macOS a second time with
    `--layer`, attaching a standalone `CAMetalLayer` with no window): verify the second
-   library's build info, its handoff (start screen and AI effort), unchanged `settings.json`,
-   and zero threads remaining in the first library after `vellum_client_close`.
+   library's build info, that its Start form (deck, AI effort, fair deal, seed) equals the
+   distinguishable values the first library held just before the swap, that `settings.json` is
+   byte for byte what it was at that moment, and zero threads remaining in the first library after `vellum_client_close`.
 2. Swap to the `null_start` stub library: verify the host falls back to the first library and
    marks the failing commit `bad` in `current.json`.
 3. Swap to the `abort_frame` stub library: verify the crash leaves `pending` set and the next
@@ -52,6 +53,18 @@ CLIENT_HEADER: Path = (
 # shows the player's saved level before the calibrated or built-in default, so the
 # handoff must carry this level whatever calibration measures on the machine.
 SAVED_EFFORT = 50
+# The Start form the first library is given through `--start-handoff`. The deck, fair deal and
+# seed differ from the form's defaults and live nowhere on disk, so a replacement that rebuilt
+# the form from disk or from defaults fails the comparison. The effort is the saved level: a
+# player's slider setting is always saved, and the library shows the saved level whenever the
+# settings arrive, so a different level could not be held (the saved 50 differs from the
+# default 75).
+START_FORM = {
+    "deck": "dimir-hogaak",
+    "effort": SAVED_EFFORT,
+    "fair": True,
+    "seed": "swap-check-seed",
+}
 AFTER_FRAMES = 30
 SWAP_RUN_MS = 5000
 RECOVERY_RUN_MS = 1000
@@ -79,6 +92,8 @@ class RunResult:
     output: str
     build_info: dict[str, Any] | None
     handoff: dict[str, Any] | None
+    handoff_before: dict[str, Any] | None
+    settings_before: bytes | None
     closed_threads: list[int]
     swap_ms: int | None
 
@@ -358,6 +373,8 @@ def run_host(host: Path, home: Path, args: list[str]) -> RunResult:
 
     build_info: dict[str, Any] | None = None
     handoff: dict[str, Any] | None = None
+    handoff_before: dict[str, Any] | None = None
+    settings_before: bytes | None = None
     closed_threads: list[int] = []
     swap_ms: int | None = None
     for line in lines:
@@ -365,6 +382,11 @@ def run_host(host: Path, home: Path, args: list[str]) -> RunResult:
             build_info = json.loads(line.removeprefix("test-hook: build-info "))
         elif line.startswith("test-hook: handoff "):
             handoff = json.loads(line.removeprefix("test-hook: handoff "))
+        elif line.startswith("test-hook: handoff-before "):
+            handoff_before = json.loads(line.removeprefix("test-hook: handoff-before "))
+        elif line.startswith("test-hook: settings-before "):
+            hexed = line.removeprefix("test-hook: settings-before ")
+            settings_before = None if hexed == "none" else bytes.fromhex(hexed)
         elif line.startswith("test-hook: closed-threads "):
             closed_threads.append(int(line.removeprefix("test-hook: closed-threads ")))
         elif match := SWAP_MS_RE.search(line):
@@ -374,6 +396,8 @@ def run_host(host: Path, home: Path, args: list[str]) -> RunResult:
         output="\n".join(lines),
         build_info=build_info,
         handoff=handoff,
+        handoff_before=handoff_before,
+        settings_before=settings_before,
         closed_threads=closed_threads,
         swap_ms=swap_ms,
     )
@@ -393,7 +417,7 @@ def check_happy_swap(
     unchanged `settings.json`, and zero closed threads."""
     label = "layer" if layer else "offscreen"
     data_dir = data_dir_for_home(home)
-    settings_before = json.loads(write_settings(data_dir))
+    write_settings(data_dir)
     install_version(
         data_dir,
         COMMIT_FIRST,
@@ -412,6 +436,25 @@ def check_happy_swap(
     )
     write_current(data_dir, COMMIT_FIRST, serial=1)
 
+    # A first launch calibrates and migrates `settings.json`, which rewrites it. Launch once
+    # without a swap so that the file the swap run starts from is the settled one.
+    settle = run_host(
+        host,
+        home,
+        [
+            "--public-key",
+            str(public_key_path),
+            "--offscreen",
+            "--for",
+            str(SWAP_RUN_MS),
+        ],
+    )
+    if settle.returncode != 0:
+        raise SwapCheckError(
+            f"{label} swap: the settling launch exited with status "
+            f"{settle.returncode}:\n{settle.output}"
+        )
+
     args = [
         "--public-key",
         str(public_key_path),
@@ -423,6 +466,8 @@ def check_happy_swap(
         COMMIT_SECOND,
         "--after-frames",
         str(AFTER_FRAMES),
+        "--start-handoff",
+        json.dumps({"screen": "start", "start": START_FORM}),
     ]
     result = run_host(host, home, args)
     if result.returncode != 0:
@@ -440,32 +485,40 @@ def check_happy_swap(
         )
     if result.handoff is None:
         raise SwapCheckError(f"{label} swap: host printed no handoff:\n{result.output}")
-    if result.handoff.get("screen") != "start":
+    if result.handoff_before is None or result.settings_before is None:
         raise SwapCheckError(
-            f"{label} swap: expected handoff screen 'start', got {result.handoff!r}"
+            f"{label} swap: host printed no state from just before the swap:\n{result.output}"
         )
-    start_form = result.handoff.get("start")
-    if not isinstance(start_form, dict) or start_form.get("effort") != SAVED_EFFORT:
+    # The first library must hold the given values, or the comparison below proves nothing.
+    if result.handoff_before.get("start") != START_FORM:
         raise SwapCheckError(
-            f"{label} swap: expected handoff start.effort == {SAVED_EFFORT}, "
-            f"got {result.handoff!r}"
+            f"{label} swap: the first library's Start form is not the one given: "
+            f"expected {START_FORM!r}, got {result.handoff_before!r}"
+        )
+    for handoff in (result.handoff_before, result.handoff):
+        if handoff.get("screen") != "start":
+            raise SwapCheckError(
+                f"{label} swap: expected handoff screen 'start', got {handoff!r}"
+            )
+    if result.handoff.get("start") != result.handoff_before.get("start"):
+        raise SwapCheckError(
+            f"{label} swap: the replacement's Start form "
+            f"{result.handoff.get('start')!r} differs from the first library's "
+            f"{result.handoff_before.get('start')!r}"
         )
     if not result.closed_threads or result.closed_threads[0] != 0:
         raise SwapCheckError(
             f"{label} swap: expected first library closed-threads == 0, "
             f"got {result.closed_threads!r}:\n{result.output}"
         )
-    # Startup calibration may rewrite the file (it saves the measured level, processor and
-    # core count, and the build migrates the version), so compare what the player chose.
-    settings_after = json.loads(
-        (data_dir / "settings.json").read_text(encoding="utf-8")
-    )
-    for key in ("effort", "analytics_answered"):
-        if settings_after.get(key) != settings_before.get(key):
-            raise SwapCheckError(
-                f"{label} swap: settings.json lost the player's {key}: "
-                f"{settings_before.get(key)!r} became {settings_after.get(key)!r}"
-            )
+    # The bytes were read after startup calibration, which may rewrite the file (it saves the
+    # measured level, processor and core count), so any change now came from the swap.
+    settings_after = (data_dir / "settings.json").read_bytes()
+    if settings_after != result.settings_before:
+        raise SwapCheckError(
+            f"{label} swap: settings.json changed across the swap:\n"
+            f"before: {result.settings_before!r}\nafter:  {settings_after!r}"
+        )
     return result.swap_ms
 
 
