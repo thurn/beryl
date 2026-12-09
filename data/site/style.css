@@ -89,6 +89,11 @@ h2 {
   transition: background-color 0.15s ease;
 }
 
+/* page.js hides a platform whose installer is not published; display: flex would override it. */
+.download-btn[hidden] {
+  display: none;
+}
+
 .download-btn:hover,
 .download-btn:focus-visible {
   background: var(--accent-hover);
