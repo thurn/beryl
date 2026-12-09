@@ -109,6 +109,7 @@ fn a_round_building_a_family_is_not_ended_by_a_newer_tip() {
             family: "beta".to_owned(),
             batch: 0,
             machine: MachineId::new("m-2").unwrap(),
+            sole: false,
         })
         .unwrap();
     let newer = commit("cccc000");

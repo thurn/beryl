@@ -204,7 +204,9 @@ impl FakeHub {
     }
 
     /// Every tip claim granted so far, in order. A batch is granted to the first machine that
-    /// claims it, and again to that machine; claims never expire here.
+    /// claims it, and again to that machine; claims never expire here. A sole claim is refused
+    /// while another machine, and not the asking one, holds any batch of the family at the
+    /// commit.
     pub fn tip_claims(&self) -> Vec<TipClaim> {
         lock(&self.tip_claims).clone()
     }
@@ -529,6 +531,20 @@ impl Hub for FakeHub {
         self.reachable()?;
         lock(&self.tip_claim_asks).push(claim.clone());
         let mut claims = lock(&self.tip_claims);
+        let on_family = |c: &&TipClaim| c.commit == claim.commit && c.family == claim.family;
+        if claim.sole
+            && !claims
+                .iter()
+                .filter(on_family)
+                .any(|c| c.machine == claim.machine)
+            && let Some(other) = claims.iter().find(on_family)
+        {
+            return Ok(TipClaimReply {
+                granted: false,
+                expires_at: None,
+                builder: Some(other.machine.clone()),
+            });
+        }
         let holder = claims.iter().find(|c| {
             c.commit == claim.commit && c.family == claim.family && c.batch == claim.batch
         });
@@ -539,6 +555,7 @@ impl Hub for FakeHub {
         Ok(TipClaimReply {
             granted,
             expires_at: None,
+            builder: None,
         })
     }
 

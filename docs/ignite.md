@@ -3269,6 +3269,21 @@ How a daemon verifies a tip:
   as unrun. Nothing is stored for them, so a later round runs them if the claims
   lapse. A hub that cannot answer leaves the family to be built as before.
 
+- A family's products are built once per platform at a commit when one machine
+  can run the family's work. When the recorded CPU seconds of the family's
+  checks that no other machine holds fit within the tip budget, the round's
+  first claim of the family is sole: the hub refuses it while another machine
+  holds an unexpired claim on any of the family's batches at the commit, and the
+  round leaves the family to that machine, counted as `elsewhere`. When what is
+  left is more than the budget, or none of the checks has a recorded cost, the
+  second machine builds the family and takes the batches the first has not
+  reached, as before. A machine that stops renewing its claims stops holding the
+  family once they expire (15 minutes), so its work moves to another. Claims of
+  platform-keyed families are scoped to their platform, so Linux and macOS each
+  still build their own. Over the week to 2026-12-09 both macOS verifiers built
+  the client at 57% of tip commits, each for the batches the other had not
+  claimed yet, which cost about 89 core-hours a week.
+
 - A build that fails keeps its family's checks from running. The hub hears of it
   once, as `<family>:build`, not once for each check. A check whose build failed
   is never held off: holding off is for checks that ran and hung or went

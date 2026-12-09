@@ -1970,5 +1970,10 @@
     "label": "The AI passes postcombat main without a second search when it passed precombat main and nothing changed, saving one multi-second search per such turn",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "A second verifier of one platform leaves a family's tip batches to the machine already building it when the family's unclaimed checks fit within the tip budget: both macOS machines built the same product at one commit at 57% of tip commits for client, about 89 core-hours a week of second builds over the week to 2026-12-09",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

@@ -417,6 +417,25 @@ impl TipCosts {
         }
     }
 
+    /// The CPU seconds `names` should take, each check at its recorded cost or, without one, at
+    /// the median of those recorded among `names`, as [`cut`] counts them. `None` when none of
+    /// them has a recorded cost.
+    pub fn total(&self, names: &[CheckName]) -> Option<f64> {
+        let median = self.median(names)?;
+        Some(
+            names
+                .iter()
+                .map(|name| {
+                    self.costs
+                        .get(name.as_str())
+                        .copied()
+                        .filter(|cost| cost.is_finite() && *cost >= 0.0)
+                        .unwrap_or(median)
+                })
+                .sum(),
+        )
+    }
+
     /// The median of the recorded costs among `names`, or `None` when none is recorded.
     fn median(&self, names: &[CheckName]) -> Option<f64> {
         let mut known: Vec<f64> = names

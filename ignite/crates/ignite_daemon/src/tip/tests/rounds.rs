@@ -235,9 +235,13 @@ fn two_daemons_given_the_same_tip_cut_identical_batches() {
         family: "unit".to_owned(),
         batch: 0,
         machine: MachineId::new("m-2").unwrap(),
+        sole: false,
     };
     assert!(world.hub.tip_claim(&first).unwrap().granted);
-    let one = world.verifier().verify(&world.ctx("m-1"), &tip).unwrap();
+    // A budget below what is left, so m-1 shares the family instead of leaving it to m-2.
+    let mut ctx = world.ctx("m-1");
+    ctx.config.tip.seconds = 1.0;
+    let one = world.verifier().verify(&ctx, &tip).unwrap();
     assert!(matches!(one, TipOutcome::Waiting { .. }), "{one:?}");
     // Costs recorded since would put every check in one batch.
     for name in &names {
@@ -282,13 +286,17 @@ fn a_check_switched_off_mid_round_leaves_the_batches_alone() {
             family: "unit".to_owned(),
             batch,
             machine: MachineId::new("m-1").unwrap(),
+            sole: false,
         };
         assert!(world.hub.tip_claim(&claim).unwrap().granted);
     }
     // The hub switches the second check off before m-2 lists the family.
     world.work.switch_off(&tip, &names[1]);
+    // A budget below what is left, so m-2 shares the family instead of leaving it to m-1.
+    let mut ctx = world.ctx("m-2");
+    ctx.config.tip.seconds = 1.0;
 
-    let outcome = world.verifier().verify(&world.ctx("m-2"), &tip).unwrap();
+    let outcome = world.verifier().verify(&ctx, &tip).unwrap();
 
     assert!(matches!(outcome, TipOutcome::Waiting { .. }), "{outcome:?}");
     let runs: Vec<Vec<CheckName>> = world.work.runs().into_iter().map(|r| r.2).collect();

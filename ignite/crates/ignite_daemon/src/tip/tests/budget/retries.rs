@@ -61,6 +61,7 @@ fn two_verifiers_keep_the_same_budget_while_verdicts_arrive() {
                     family: family.to_owned(),
                     batch: 0,
                     machine: owner.clone(),
+                    sole: false,
                 })
                 .unwrap()
                 .granted
@@ -150,6 +151,7 @@ fn a_saved_deferral_does_not_excuse_a_failure_or_an_open_regression() {
                     family: selected.family.clone(),
                     batch: 0,
                     machine: MachineId::new("m-2").unwrap(),
+                    sole: false,
                 })
                 .unwrap()
                 .granted

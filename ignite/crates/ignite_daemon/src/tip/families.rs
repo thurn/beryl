@@ -33,6 +33,16 @@
 //! tree, and the renewer holds that claim through the build. A family whose every batch another
 //! machine already holds is not built and is counted in [`Elsewhere`] too.
 //!
+//! A family's products are built once per platform at a commit when one machine can run the
+//! family's work. Over the week to 2026-12-09 both macOS verifiers built the client at 57% of
+//! tip commits, each for the batches the other had not claimed yet, about 89 core-hours a week
+//! of second builds. So a family's first claim is sole ([`TipClaim::sole`]) when the CPU
+//! seconds of its checks still unclaimed fit within the tip budget: the hub refuses it while
+//! another machine holds a claim on any of the family's batches at the tip, and the family is
+//! left to that machine and counted in [`Elsewhere`]. A family whose unclaimed checks are more
+//! than the budget, or whose checks have no recorded cost, is shared as before, and so is one
+//! whose machine stops renewing its claims, once they expire.
+//!
 //! A required failure before `master` moves stops the round from starting other families and
 //! stops their batches, but the family that failed runs its remaining batches. The checks of
 //! one family read mostly the same inputs, so a landing that breaks one of them often breaks
@@ -45,7 +55,7 @@
 //! check that landing broke in the family at once. While `master` is held back, a failure stops
 //! no family at all (see `held`).
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread;
@@ -54,14 +64,16 @@ use std::time::{Duration, Instant};
 use ignite_core::config::Os;
 use ignite_core::ids::{CheckName, Commit};
 use ignite_core::protocol::hub::{
-    ResultKey, TipCheckFailures, TipClaim, TipUnclaimed, TipUnclaimedBatch,
+    ResultKey, TipCheckFailures, TipClaim, TipClaimReply, TipUnclaimed, TipUnclaimedBatch,
 };
 use ignite_core::time::Timestamp;
-use ignite_core::tipround::{self, TipCosts, TipCostsRequest};
+use ignite_core::tipround::TipCosts;
 use ignite_core::traits::Result;
 
-use super::{BatchTarget, BatchTree, Listed, TipCheck, TipRun, TipVerifier, candidate};
+use super::cut::{batches, by_family, family_costs};
+use super::{BatchTarget, BatchTree, TipCheck, TipRun, TipVerifier, candidate};
 use crate::checks::BatchCallbacks;
+use crate::checks::plan::class_rates;
 use crate::server::Context;
 
 /// How often a running batch's claim is renewed: a third of the hub's claim
@@ -162,6 +174,20 @@ struct Round<'a> {
     elsewhere: Mutex<Elsewhere>,
     /// The batch each family is running under a claim, which the renewer claims again.
     held: Mutex<BTreeMap<String, u32>>,
+    /// The costs each family was cut by, which say whether one machine can run what is left.
+    costs: Mutex<HashMap<String, TipCosts>>,
+    /// The tip budget in CPU seconds, read from the hub's rates when first needed.
+    budget_seconds: OnceLock<f64>,
+}
+
+/// What the hub said about a family's checks before the round builds it.
+enum Lookup {
+    /// Another machine holds or has answered every check to run here.
+    Elsewhere,
+    /// The checks still to run that no other machine holds.
+    Left(Vec<CheckName>),
+    /// The hub could not answer.
+    Unknown,
 }
 
 /// Which families of a round have failed a required check, and each running family's stop flag.
@@ -183,11 +209,13 @@ impl Round<'_> {
                     scope.spawn(|| {
                         let _entered = activity.as_ref().map(crate::steps::Activity::enter);
                         while let Some((family, batches)) = self.next() {
-                            if self.left_elsewhere(&family, &batches) {
-                                continue;
-                            }
+                            let left = match self.lookup(&family, &batches) {
+                                Lookup::Elsewhere => continue,
+                                Lookup::Left(left) => Some(left),
+                                Lookup::Unknown => None,
+                            };
                             crate::steps::step(format!("verifying family {family}"));
-                            let runs = self.run_family(&family, &batches, failed);
+                            let runs = self.run_family(&family, &batches, left.as_deref(), failed);
                             lock(&self.held).remove(&family);
                             if !runs.is_empty() {
                                 self.owed_progressed.store(true, Ordering::SeqCst);
@@ -311,14 +339,16 @@ impl Round<'_> {
     /// the family and listing builds its products, which on a slow machine takes up to an hour.
     /// The renewer holds that claim while the products build, so faster machines cannot claim
     /// every batch meanwhile and leave this machine with nothing to run after the build. When
-    /// every batch is refused, nothing is built (see [`Round::claim_first`]).
+    /// every batch is refused, nothing is built (see [`Round::claim_first`]). `left` holds the
+    /// checks no other machine held when the hub was asked, or `None` when it could not say.
     fn run_family(
         &self,
         family: &str,
         batches: &[(u32, Vec<CheckName>)],
+        left: Option<&[CheckName]>,
         failed: &dyn Fn(&str, &[ResultKey]),
     ) -> Vec<TipRun> {
-        let Some(first) = self.claim_first(family, batches) else {
+        let Some(first) = self.claim_first(family, batches, left) else {
             return Vec::new();
         };
         // Batches before the first granted one were refused, as `run_batches` would refuse them.
@@ -364,35 +394,89 @@ impl Round<'_> {
 
     /// Claims the first of `batches` the hub grants and returns its index. Returns `None` when
     /// none is granted, and then records the family's checks in `elsewhere` if every batch was
-    /// refused because another machine holds it. A batch the hub could not answer for leaves
-    /// the checks unrun instead, so a later round runs them.
-    fn claim_first(&self, family: &str, batches: &[(u32, Vec<CheckName>)]) -> Option<usize> {
+    /// refused because another machine holds it, or the claim was sole and another machine
+    /// already works on the family. A batch the hub could not answer for leaves the checks
+    /// unrun instead, so a later round runs them.
+    fn claim_first(
+        &self,
+        family: &str,
+        batches: &[(u32, Vec<CheckName>)],
+        left: Option<&[CheckName]>,
+    ) -> Option<usize> {
+        let sole = self.sole(family, batches, left);
         let mut all_held = true;
         // `Round::next` has just asked whether the round should stop, and the batch claimed here
         // asks again before it runs, so the round is not asked here as well.
         for (index, (batch, _)) in batches.iter().enumerate() {
-            match self.try_ask(family, *batch) {
-                Some(true) => {
+            match self.try_ask(family, *batch, sole) {
+                Some(reply) if reply.granted => {
                     lock(&self.held).insert(family.to_owned(), *batch);
                     return Some(index);
                 }
-                Some(false) => {}
+                Some(TipClaimReply {
+                    builder: Some(builder),
+                    ..
+                }) => {
+                    eprintln!(
+                        "ignite: tip verification: {family} not built: {builder} is already \
+                         on it and can run what is left within the tip budget"
+                    );
+                    self.leave_elsewhere(family, batches);
+                    return None;
+                }
+                Some(_) => {}
                 None => all_held = false,
             }
         }
         if all_held {
-            let names: Vec<CheckName> = batches.iter().flat_map(|(_, n)| n.clone()).collect();
             let count = batches.len();
             eprintln!(
                 "ignite: tip verification: {family} not built: other machines hold all {count} \
                  of its batches"
             );
-            lock(&self.elsewhere)
-                .entry(family.to_owned())
-                .or_default()
-                .extend(names);
+            self.leave_elsewhere(family, batches);
         }
         None
+    }
+
+    /// Records every check of `batches` as left to other machines.
+    fn leave_elsewhere(&self, family: &str, batches: &[(u32, Vec<CheckName>)]) {
+        let names = batches.iter().flat_map(|(_, n)| n.iter().cloned());
+        lock(&self.elsewhere)
+            .entry(family.to_owned())
+            .or_default()
+            .extend(names);
+    }
+
+    /// Whether the round's first claim of `family` is sole: the recorded CPU seconds of the
+    /// checks of `batches` that no other machine holds (`left`, or all of them when the hub
+    /// could not say) fit within the tip budget, so one machine can run them and a second
+    /// need not build the family's products. A family cut without recorded costs, such as one
+    /// kept in a single batch, is never sole.
+    fn sole(
+        &self,
+        family: &str,
+        batches: &[(u32, Vec<CheckName>)],
+        left: Option<&[CheckName]>,
+    ) -> bool {
+        let names: Vec<CheckName> = match left {
+            Some(left) => left.to_vec(),
+            None => batches
+                .iter()
+                .flat_map(|(_, n)| n.iter().cloned())
+                .collect(),
+        };
+        let Some(cost) = lock(&self.costs)
+            .get(family)
+            .and_then(|costs| costs.total(&names))
+        else {
+            return false;
+        };
+        cost <= *self.budget_seconds.get_or_init(|| {
+            // As the split converts the budget (see `split`).
+            let rate = class_rates(self.ctx).tip();
+            self.ctx.config.tip.budget_billions(rate) / rate
+        })
     }
 
     /// Claims one batch from the hub. A claim the hub cannot answer is not granted, so the
@@ -421,10 +505,11 @@ impl Round<'_> {
         }
     }
 
-    /// Whether every check of `batches` is claimed or answered by another machine, so that this
-    /// machine has nothing of `family` to run and need not build or list it. Records the checks
-    /// in `elsewhere` when so. A hub that cannot answer leaves the family to run.
-    fn left_elsewhere(&self, family: &str, batches: &[(u32, Vec<CheckName>)]) -> bool {
+    /// Asks the hub which checks of `batches` no other machine has claimed or answered. When
+    /// none are left, this machine has nothing of `family` to run and need not build or list
+    /// it, and the checks are recorded in `elsewhere`. A hub that cannot answer leaves the
+    /// family to run.
+    fn lookup(&self, family: &str, batches: &[(u32, Vec<CheckName>)]) -> Lookup {
         let ask = TipUnclaimed {
             commit: self.tip.clone(),
             family: self.claim_name(family),
@@ -452,15 +537,15 @@ impl Round<'_> {
                     .entry(family.to_owned())
                     .or_default()
                     .extend(names);
-                true
+                Lookup::Elsewhere
             }
-            Ok(_) => false,
+            Ok(reply) => Lookup::Left(reply.checks),
             Err(error) => {
                 eprintln!(
                     "ignite: tip verification: building {family} without knowing whether other \
                      machines hold its checks: {error}"
                 );
-                false
+                Lookup::Unknown
             }
         }
     }
@@ -468,19 +553,22 @@ impl Round<'_> {
     /// Asks the hub for `batch` of `family`. The hub grants a batch this machine holds again,
     /// renewing its claim. A hub that cannot answer grants nothing.
     fn ask(&self, family: &str, batch: u32) -> bool {
-        self.try_ask(family, batch).unwrap_or(false)
+        self.try_ask(family, batch, false)
+            .is_some_and(|reply| reply.granted)
     }
 
-    /// [`Round::ask`], or `None` when the hub cannot answer.
-    fn try_ask(&self, family: &str, batch: u32) -> Option<bool> {
+    /// [`Round::ask`] with the hub's whole reply, or `None` when the hub cannot answer. A
+    /// `sole` claim is refused while another machine holds any batch of the family.
+    fn try_ask(&self, family: &str, batch: u32, sole: bool) -> Option<TipClaimReply> {
         let claim = TipClaim {
             commit: self.tip.clone(),
             family: self.claim_name(family),
             batch,
             machine: self.ctx.machine.clone(),
+            sole,
         };
         match self.ctx.hub.tip_claim(&claim) {
-            Ok(reply) => Some(reply.granted),
+            Ok(reply) => Some(reply),
             Err(error) => {
                 eprintln!(
                     "ignite: tip verification: batch {batch} of {family} not claimed: {error}"
@@ -531,7 +619,12 @@ impl TipVerifier {
         phase: RunPhase,
     ) -> Result<FamilyRuns> {
         let after_master = phase.after_master();
-        let costs = |family: &str| family_costs(ctx, tip, family);
+        let cut_by = Mutex::new(HashMap::new());
+        let costs = |family: &str| {
+            let costs = family_costs(ctx, tip, family);
+            lock(&cut_by).insert(family.to_owned(), costs.clone());
+            costs
+        };
         let mut queue = by_family(batches(
             &self.listed,
             to_run,
@@ -562,6 +655,8 @@ impl TipVerifier {
             runs: Mutex::new(Vec::new()),
             elsewhere: Mutex::new(BTreeMap::new()),
             held: Mutex::new(BTreeMap::new()),
+            costs: cut_by,
+            budget_seconds: OnceLock::new(),
         };
         // A build check may be covered by a family we have not listed yet. Only report a
         // failure early when the check is already known to be required for master.
@@ -652,140 +747,4 @@ fn claim_scopes<'a>(to_run: &[&'a TipCheck]) -> BTreeMap<&'a str, (Os, bool)> {
             ))
         })
         .collect()
-}
-
-/// The batches grouped by family, keeping their order.
-fn by_family(batches: Vec<(String, u32, Vec<CheckName>)>) -> Vec<FamilyBatches> {
-    let mut families: Vec<FamilyBatches> = Vec::new();
-    for (family, batch, names) in batches {
-        match families.last_mut() {
-            Some((previous, numbered)) if *previous == family => numbered.push((batch, names)),
-            _ => families.push((family, vec![(batch, names)])),
-        }
-    }
-    families
-}
-
-/// The costs a round at `tip` cuts `family` by, as the hub fixed them for the tip. A hub that
-/// cannot answer leaves the family cut as one nobody has measured, which every machine in the
-/// same position cuts alike.
-fn family_costs(ctx: &Context, tip: &Commit, family: &str) -> TipCosts {
-    let claim_seconds = ctx.config.tip.claim_seconds;
-    let request = TipCostsRequest {
-        commit: tip.clone(),
-        family: family.to_owned(),
-        claim_seconds,
-    };
-    ctx.hub.tip_costs(&request).unwrap_or_else(|error| {
-        eprintln!("ignite: tip verification: no costs for {family}, cutting by count: {error}");
-        TipCosts::unmeasured(claim_seconds)
-    })
-}
-
-/// The checks to run, in claimable batches. Each family that has a check to run is cut from
-/// all its checks in `listed`, sorted by name, with the costs `costs` gives for it, so every
-/// machine cuts the same batches; each batch keeps only the checks in `to_run`, and a batch
-/// left empty is dropped with its number. Families in `single_batch` keep all of their checks
-/// in batch `0` without cutting by cost. Families with checks only this machine's platform
-/// can run come first.
-fn batches(
-    listed: &[Listed],
-    to_run: &[&TipCheck],
-    costs: &dyn Fn(&str) -> TipCosts,
-    single_batch: &BTreeSet<String>,
-) -> Vec<(String, u32, Vec<CheckName>)> {
-    let wanted: HashSet<&CheckName> = to_run.iter().map(|c| &c.check).collect();
-    let working: HashSet<&str> = to_run.iter().map(|c| c.family.as_str()).collect();
-    let mut families: BTreeMap<(bool, &str), Vec<CheckName>> = BTreeMap::new();
-    for check in listed {
-        if !working.contains(check.family.as_str()) {
-            continue;
-        }
-        families
-            .entry((check.portable, check.family.as_str()))
-            .or_default()
-            .push(check.check.clone());
-    }
-    let mut batches = Vec::new();
-    for ((_, family), mut names) in families {
-        names.sort();
-        names.dedup();
-        if single_batch.contains(family) {
-            let run: Vec<CheckName> = names.into_iter().filter(|n| wanted.contains(n)).collect();
-            if !run.is_empty() {
-                batches.push((family.to_owned(), 0, run));
-            }
-            continue;
-        }
-        let family_costs = costs(family);
-        for (index, cut) in tipround::cut(&names, &family_costs).into_iter().enumerate() {
-            let batch = u32::try_from(index).unwrap_or(u32::MAX);
-            let run: Vec<CheckName> = cut.into_iter().filter(|n| wanted.contains(n)).collect();
-            if !run.is_empty() {
-                batches.push((family.to_owned(), batch, run));
-            }
-        }
-    }
-    batches
-}
-
-#[cfg(test)]
-mod tests {
-    use ignite_core::ids::{CheckName, InputHash};
-    use ignite_core::protocol::hub::ResultKey;
-    use ignite_core::tipround::TipCosts;
-
-    use super::*;
-    use crate::tip::TipCheckKind;
-
-    fn tip_check(name: &str) -> TipCheck {
-        let check = CheckName::new(name).unwrap();
-        let family = check.family().to_owned();
-        let key = ResultKey {
-            check: check.clone(),
-            hash: InputHash::new("a".repeat(64)).unwrap(),
-            platform: None,
-        };
-        TipCheck {
-            check,
-            family,
-            key,
-            inputs: Vec::new().into(),
-            runnable: true,
-            reuse: true,
-            machine_relative: false,
-            kind: TipCheckKind::Build,
-        }
-    }
-
-    #[test]
-    fn single_batch_keeps_all_family_checks_in_batch_zero_regardless_of_cost() {
-        let checks: Vec<TipCheck> = ["lint:a", "lint:b", "lint:c", "lint:d"]
-            .into_iter()
-            .map(tip_check)
-            .collect();
-        let listed: Vec<Listed> = checks
-            .iter()
-            .map(|c| Listed {
-                check: c.check.clone(),
-                family: c.family.clone(),
-                portable: true,
-            })
-            .collect();
-        let to_run: Vec<&TipCheck> = checks.iter().collect();
-        let high_costs = |_: &str| TipCosts {
-            claim_seconds: 60.0,
-            costs: checks.iter().map(|c| (c.check.to_string(), 60.0)).collect(),
-        };
-
-        let split = batches(&listed, &to_run, &high_costs, &BTreeSet::new());
-        assert_eq!(split.len(), 4);
-
-        let single = BTreeSet::from(["lint".to_owned()]);
-        let merged = batches(&listed, &to_run, &high_costs, &single);
-        assert_eq!(merged.len(), 1);
-        assert_eq!(merged[0].0, "lint");
-        assert_eq!(merged[0].1, 0);
-        assert_eq!(merged[0].2.len(), 4);
-    }
 }

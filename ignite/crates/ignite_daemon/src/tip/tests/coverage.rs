@@ -84,6 +84,7 @@ fn a_tip_can_claim_its_measurement_after_a_same_platform_peer_stops() {
                 family: "unit@windows@m-2".to_owned(),
                 batch: 0,
                 machine: MachineId::new("m-2").unwrap(),
+                sole: false,
             })
             .unwrap()
             .granted

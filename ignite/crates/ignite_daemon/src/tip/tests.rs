@@ -211,6 +211,7 @@ fn two_machines_never_run_the_same_batch() {
         family: "unit".to_owned(),
         batch: 0,
         machine: MachineId::new("m-2").unwrap(),
+        sole: false,
     };
     assert!(world.hub.tip_claim(&first).unwrap().granted);
 

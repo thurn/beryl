@@ -431,12 +431,23 @@ pub struct TipClaim {
     pub family: String,
     pub batch: u32,
     pub machine: MachineId,
+    /// Grant the batch only when no other machine holds an unexpired claim on any batch of the
+    /// family at the commit. A tip round sets it on its first claim of a family whose unclaimed
+    /// checks one machine can run within the tip budget, so a second machine of the platform
+    /// does not build the family's products again for work the first will finish anyway. An
+    /// older hub ignores it and grants as before.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sole: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TipClaimReply {
     pub granted: bool,
     pub expires_at: Option<Timestamp>,
+    /// When a [`TipClaim::sole`] claim is refused because another machine already works on the
+    /// family at the commit, that machine.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub builder: Option<MachineId>,
 }
 
 /// A tip's verification state.

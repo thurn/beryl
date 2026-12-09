@@ -60,6 +60,7 @@ mod candidate;
 mod coverage;
 mod covered;
 mod culprit;
+mod cut;
 mod decisions;
 mod defer;
 mod dependents;
