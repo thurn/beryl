@@ -131,16 +131,27 @@ class Position:
                 raise Unsupported(f"ordering {name}'s simultaneous triggers")
 
     def new_target(
-        self, who: str, pick: Json, player: Callable[[object], str]
+        self,
+        who: str,
+        pick: Json,
+        player: Callable[[object], str],
+        abilities: bool = False,
     ) -> list[str]:
         """The commands for `who`'s answer `pick` to a copy's new target (`kept` is the target
         it has): XMage asks whether to change each target, then for the new one
-        (`StackObjectImpl.chooseNewTarget`). `player` names a seat as XMage's test does.
+        (`StackObjectImpl.chooseNewTarget`). `player` names a seat as XMage's test does. `abilities` says the copy targets
+        stack objects of either kind, so a card that is no spell on the stack names its ability.
         """
         changed = pick != self.kept
         lines = [f"setChoice({who}, {'true' if changed else 'false'});"]
         if changed and "card" in pick:
-            name = java_string(self.object_name(cast(str, pick["card"])))
+            card = cast(str, pick["card"])
+            on_stack = any(i["name"] == card and i["spell"] for i in self.stack)
+            name = java_string(
+                self.stack_ability(card)
+                if abilities and not on_stack
+                else self.object_name(card)
+            )
             lines.append(f"addTarget({who}, {name});")
         elif changed:
             lines.append(f"addTarget({who}, {player(pick['player'])});")
