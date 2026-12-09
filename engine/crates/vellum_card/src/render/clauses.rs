@@ -198,6 +198,14 @@ impl Ctx {
         // who acts: "If a card with the chosen name was milled this way, you draw two cards."
         let state_you = self.other_subject && matches!(condition, Condition::HasChosenName(_));
         let trailing = otherwise.is_none() && matches!(condition, Condition::CastSpellOfColor(..));
+        // "Create a 1/1 white Cat creature token. Then if you have the city's blessing, ...":
+        // a check of the city's blessing after another instruction starts its own sentence
+        // with "Then", because that instruction can be what gives the blessing.
+        let then_blessing = previous.is_some()
+            && matches!(
+                condition,
+                Condition::Holds(_, crate::PlayerDesignation::CitysBlessing)
+            );
         let condition = self.condition_after(condition, previous);
         let saved = std::mem::replace(&mut self.state_you, state_you);
         let mut clauses = self.effect(then);
@@ -215,7 +223,8 @@ impl Ctx {
             clause.push_str(" if ");
             clause.push_str(&condition);
         } else {
-            prefix(&mut clauses, &format!("if {condition}, "));
+            let then = if then_blessing { "then " } else { "" };
+            prefix(&mut clauses, &format!("{then}if {condition}, "));
         }
         if let Some(otherwise) = otherwise {
             let mut more = self.effect(otherwise);

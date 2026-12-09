@@ -5237,6 +5237,65 @@
       "covered": "Governed::ActivateAbilities"
     }
   ],
+  "Ocelot Pride": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "8ec0bdd7e268",
+      "untestable": "Ascend's permanent-or-resolving-spell requirement is a rule of the Ascend keyword, shown by the Ascend tests in vellum_rules, not by this card."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "ec9c0b1ba653",
+      "untestable": "The trigger checks only whether life was gained this turn, which Condition::GainedLifeThisTurn reads; no scenario casts the card postcombat yet."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "e329720ea550",
+      "untestable": "Token enters-the-battlefield behavior is generic token creation, covered by the rules engine's token tests rather than by this card."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "47206a5e6cfa",
+      "untestable": "A definition of permanent, not an interaction a scenario can show."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "2de584199448",
+      "untestable": "Copying a token uses the generic create-copy path, covered by the rules engine's copy tests."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "5cc3b2291cb8",
+      "untestable": "The ability has no targets in its definition, which the card's rendered text shows."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "046aa376d833",
+      "scenario": [
+        "The Cat that is the tenth permanent gets the blessing and is copied"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "9e3a3556d5db",
+      "untestable": "Copiable values of a token are handled by the generic create-copy path, covered by the rules engine's copy tests."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "2ca110d06cc3",
+      "untestable": "Ascend's check before state-based actions is shown by the Ascend tests in vellum_rules, not by this card."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "8167f6b45551",
+      "untestable": "The permanence of the city's blessing is shown by the Ascend tests in vellum_rules, not by this card."
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "767634cf0d75",
+      "untestable": "Ascend not using the stack is shown by the Ascend tests in vellum_rules, not by this card."
+    }
+  ],
   "Oko, Thief of Crowns": [
     {
       "published_at": "2019-10-04",

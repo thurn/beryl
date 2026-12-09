@@ -453,5 +453,19 @@
     "scenario": "Doubling Season makes two Cats and two reflexive triggers",
     "cr": "CR 603.2c (https://yawgatog.com/resources/magic-rules/#R6032c): \"An ability triggers only once each time its trigger event occurs. However, it can trigger repeatedly if one event contains multiple occurrences.\"",
     "reason": "XMage creates both Cat Warrior tokens but queues a single reflexive ability. The creation of each Cat Warrior is a separate occurrence of the trigger event, even though the tokens are created simultaneously."
+  },
+  {
+    "oracle": "forge",
+    "card": "Ocelot Pride",
+    "scenario": "generated 4: to End of turn 4 on the battlefield",
+    "cr": "CR 702.15b (https://yawgatog.com/resources/magic-rules/#R70215b): \"Damage dealt by a source with lifelink causes that source's controller, or its owner if it has no controller, to gain that much life (in addition to any other results that damage causes). See rule 120.3.\"",
+    "reason": "Forge does not trigger the end-step ability after lifelink combat damage gained life that turn, though XMage and Vellum do"
+  },
+  {
+    "oracle": "forge",
+    "card": "Ocelot Pride",
+    "scenario": "generated 5: to End of turn 4 on the battlefield",
+    "cr": "CR 702.15b (https://yawgatog.com/resources/magic-rules/#R70215b): \"Damage dealt by a source with lifelink causes that source's controller, or its owner if it has no controller, to gain that much life (in addition to any other results that damage causes). See rule 120.3.\"",
+    "reason": "Forge does not trigger the end-step ability after lifelink combat damage gained life that turn, though XMage and Vellum do"
   }
 ]
