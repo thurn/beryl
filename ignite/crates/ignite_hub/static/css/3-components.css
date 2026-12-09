@@ -724,7 +724,6 @@ a.c-row:hover {
 }
 
 .c-quota-percent {
-  min-width: 2.5em;
   color: var(--tone);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
