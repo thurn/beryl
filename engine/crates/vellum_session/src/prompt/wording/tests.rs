@@ -275,7 +275,7 @@ fn a_modes_target_title_counts_its_targets() {
 }
 
 /// A pick of one target that may take none says "up to one", as Arena's "Target up to one
-/// player." over "Submit 0" (FGsR_FGChOU 7:26.5); one that must take a target keeps its article.
+/// player." over "Submit 0" (`FGsR_FGChOU` 7:26.5); one that must take a target keeps its article.
 #[test]
 fn a_target_pick_that_may_take_none_says_up_to_one() {
     let prompt = Prompt::new(Purpose::Target).most(1);

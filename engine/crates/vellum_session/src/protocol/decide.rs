@@ -352,6 +352,27 @@ fn pending_target_spec<L: Layout>(
     Some((spec, obs.shown().entry_words(entry)))
 }
 
+/// What a pick of one target names: a permanent with its article ("a creature"). "Up to one
+/// target" asks how many targets first (none or one), which the table folds into the pick: it
+/// names a permanent or player without an article, for the prompt's "Target up to one
+/// player." (`prompt-target`'s `.up-to-one`).
+fn one_target_what<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    d: &Decision<L>,
+) -> Option<String> {
+    let (spec, words) = pending_target_spec(t, obs)?;
+    if d.kind == DecisionKind::TargetCount {
+        matches!(spec.kind, TargetKind::Permanent | TargetKind::Player)
+            .then(|| render_optional_target_subject(spec, &words))
+            .flatten()
+    } else if d.prompt.part == Part::Pick && spec.kind == TargetKind::Permanent {
+        vellum_card::render::render_target_subject(spec, &words)
+    } else {
+        None
+    }
+}
+
 /// What the asker's filter or target spec says a prompt's candidates are, for `{what}`.
 fn decision_what<L: Layout>(
     t: &GameTable,
@@ -411,18 +432,8 @@ fn decision_what<L: Layout>(
             )
         });
     }
-    // "Up to one target" asks how many targets first (none or one), which the table folds into
-    // the pick: it names its target without an article, for the prompt's "Target up to one
-    // player." (`prompt-target`'s `.up-to-one`).
-    if d.kind == DecisionKind::TargetCount && d.prompt.most == 1 {
-        return pending_target_spec(t, obs)
-            .filter(|(spec, _)| matches!(spec.kind, TargetKind::Permanent | TargetKind::Player))
-            .and_then(|(spec, words)| render_optional_target_subject(spec, &words));
-    }
-    if d.prompt.purpose == Purpose::Target && d.prompt.part == Part::Pick && d.prompt.most == 1 {
-        return pending_target_spec(t, obs)
-            .filter(|(spec, _)| spec.kind == TargetKind::Permanent)
-            .and_then(|(spec, words)| vellum_card::render::render_target_subject(spec, &words));
+    if d.prompt.purpose == Purpose::Target && d.prompt.most == 1 {
+        return one_target_what(t, obs, d);
     }
     if d.prompt.purpose == Purpose::Target && d.prompt.most > 1 {
         return pending_target_spec(t, obs).map(|(spec, words)| {

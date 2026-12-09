@@ -139,31 +139,19 @@ pub fn render_card_filter_with_x(
     ctx.noun(filter, kind).indefinite(kind)
 }
 
-/// What a target prompt names, as "a creature" or "an activated ability".
+/// What a target prompt names, as "a creature" or "an activated ability". `None` for any
+/// target, which a prompt does not name.
 pub fn render_target_subject(spec: TargetSpec, words: &crate::Words) -> Option<String> {
-    if spec == TargetSpec::any_target() {
-        return None;
-    }
-    let mut ctx = Ctx {
-        words: *words,
-        ..Ctx::bare(crate::AbilityKind::Spell)
-    };
-    let noun = ctx.target_noun(spec);
-    Some(super::words::with_article(&noun))
+    render_optional_target_subject(spec, words).map(|noun| super::words::with_article(&noun))
 }
 
-/// What a prompt that may pick no target names, after "up to one": `"player"` for "up to one
-/// target player" or `"nonland permanent you control"`. `None` for any target, which a prompt
-/// does not name.
+/// The same without its article, for a prompt's "up to one player".
 pub fn render_optional_target_subject(spec: TargetSpec, words: &crate::Words) -> Option<String> {
-    if spec == TargetSpec::any_target() {
-        return None;
-    }
     let mut ctx = Ctx {
         words: *words,
         ..Ctx::bare(crate::AbilityKind::Spell)
     };
-    Some(ctx.target_noun(spec))
+    (spec != TargetSpec::any_target()).then(|| ctx.target_noun(spec))
 }
 
 /// What a divided-damage or variable-target prompt names, as

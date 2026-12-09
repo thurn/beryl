@@ -204,7 +204,7 @@ pub fn player_view<L: Layout>(
 /// requires the viewer to know its face.
 ///
 /// MTG Arena shows an opponent's graveyard cards that they may play (lands under Icetill
-/// Explorer, qF4GF-vfc8Y 32:13 and IHPV6yRaFlk 24:25) face up in that opponent's hand row, so
+/// Explorer, `qF4GF-vfc8Y` 32:13 and `IHPV6yRaFlk` 24:25) face up in that opponent's hand row, so
 /// the opponent's own graveyard is marked too. A permission to play from a graveyard is public:
 /// `castable_from_graveyard` reads only permissions, the graveyard and the battlefield. A shared
 /// graveyard is marked for the viewer alone, since the table shows its cards in one hand.
