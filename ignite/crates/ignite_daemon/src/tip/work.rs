@@ -638,10 +638,14 @@ mod tests {
             trees: trees.clone(),
             ..work
         };
-        trees.landing.lock().unwrap().extend((1..=3).map(|i| GateTree {
-            tree: format!("landing-{i}").parse().unwrap(),
-            path: PathBuf::from("/ignite-test-trees").join(format!("landing-{i}")),
-        }));
+        trees
+            .landing
+            .lock()
+            .unwrap()
+            .extend((1..=3).map(|i| GateTree {
+                tree: format!("landing-{i}").parse().unwrap(),
+                path: PathBuf::from("/ignite-test-trees").join(format!("landing-{i}")),
+            }));
         let tip = ctx.git.tip("staging").unwrap();
 
         work.checks(&ctx, &tip, ListingPhase::All).unwrap();

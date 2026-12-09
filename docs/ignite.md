@@ -3246,9 +3246,9 @@ How a daemon verifies a tip:
   products. The round's listings and its reruns of cached failures name their
   products too: leasing whichever tree's checkout was nearest the tip, a second
   round at one commit took a tree a landing had just moved ahead and built the
-  client there again. On a machine with multiple landing trees, it leaves one free for
-  landings. See [How long a round takes](#how-long-a-round-takes) for how large
-  a batch is.
+  client there again. On a machine with multiple landing trees, it leaves one
+  free for landings. See [How long a round takes](#how-long-a-round-takes) for
+  how large a batch is.
 
 - Before it leases a tree for a family, the round asks the hub
   (`POST /tips/unclaimed`) which of the family's checks still need a run: no
