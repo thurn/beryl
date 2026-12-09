@@ -13,11 +13,10 @@ use crate::ids::Zone;
 /// `Count::SpellsCast` counts, or noncreature spells at one, which
 /// `TurnFlag::NoncreatureSpellCast` notes.
 const fn spell_cap_counted(spells: &Filter, limit: u8) -> bool {
-    match spells {
-        Filter::Any => true,
-        Filter::Not(Filter::Types(types)) => types.0 == crate::Types::CREATURE.0 && limit <= 1,
-        _ => false,
+    if let Filter::Not(Filter::Types(types)) = spells {
+        return types.0 == crate::Types::CREATURE.0 && limit <= 1;
     }
+    matches!(spells, Filter::Any)
 }
 
 impl Scope<'_> {
