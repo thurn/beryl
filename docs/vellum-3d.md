@@ -301,6 +301,39 @@ quit or surviving the first minute resets this count. Locally bad or revoked
 commits are skipped, with the installed seed available as the last resort. Older
 libraries leave saves from newer formats on disk.
 
+### Loading a downloaded library
+
+A test kit ran on a macOS user account that had never run the app, with the
+network off (name resolution failed). Two hosts, both signed with the Developer
+ID Application identity and the hardened runtime, were tried: `host-strict` with
+no entitlements and `host-dlv` with
+`com.apple.security.cs.disable-library-validation`. Each called `dlopen` on
+three libraries: one signed with the host's Team ID and notarized, one signed
+with the host's Team ID but not notarized, and one signed ad hoc. Each library
+was loaded from a file the host had just written itself (`plain`) and from a
+copy of that file with a quarantine attribute added (`quarantined`).
+
+| Library | Mode | `host-strict` | `host-dlv` |
+| --- | --- | --- | --- |
+| Same Team ID, notarized | `plain` | loaded | loaded |
+| Same Team ID, notarized | `quarantined` | loaded | loaded |
+| Same Team ID, not notarized | `plain` | loaded | loaded |
+| Same Team ID, not notarized | `quarantined` | `library load disallowed by system policy` | `library load disallowed by system policy` |
+| Ad hoc signed | `plain` | `mapping process and mapped file (non-platform) have different Team IDs` | loaded |
+| Ad hoc signed | `quarantined` | `library load disallowed by system policy` | `library load disallowed by system policy` |
+
+Each error text is the reason `dlopen` gave inside its "code signature ... not
+valid for use in process" message.
+
+A downloaded library must be signed with the same Team ID as the host and
+submitted for notarization as a zip. The host does not need the
+`com.apple.security.cs.disable-library-validation` entitlement, and the packer
+does not add it: `host-strict` loaded the notarized library both ways, and the
+entitlement only made an ad hoc library load, which the updater never ships.
+Quarantine matters only for a library that is not notarized, so the updater
+must reject a library whose notarization is missing rather than rely on the
+host having written the file itself.
+
 ## The table
 
 ### Space and camera
