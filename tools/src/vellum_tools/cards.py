@@ -155,6 +155,11 @@ UNPRINTED_TOKENS: dict[str, list[Json]] = {
     ],
 }
 
+# Designations no card makes as a token, drawn from the Scryfall token printing of the same
+# name less "The": the engine's definition of the designation (CR 702.131c) is named
+# "The City's Blessing", and the store must answer that name.
+DESIGNATION_TOKENS: dict[str, str] = {"City's Blessing": "The City's Blessing"}
+
 # A pinned printing: set code and collector number.
 Printing = tuple[str, str]
 
@@ -687,6 +692,20 @@ def build_store(pool: Pool) -> Built:
             value: Json = {"alias": name, "scryfall_id": record["scryfall_id"]}
             built.lines.append(card_store.line("card", alias, value))
             built.by_name.setdefault(alias, card)
+    for scryfall_name, engine_named in DESIGNATION_TOKENS.items():
+        printing = min(
+            (
+                c
+                for c in pool.by_id.values()
+                if c["name"] == scryfall_name and c["layout"] == "token"
+            ),
+            key=lambda c: (str(c["released_at"]), str(c["id"])),
+        )
+        record = store_record(printing, token=True)
+        record["name"] = engine_named
+        for face in cast(list[Json], record["faces"]):
+            face["name"] = engine_named
+        tokens.setdefault(str(printing["id"]), record)
     for linked, record in tokens.items():
         name = str(record["name"])
         built.lines.append(card_store.line("token", name, record))
