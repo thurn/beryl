@@ -26,7 +26,7 @@ const CREATURE: &str = props::GREEN_CREATURE.card;
 const ARTIFACT: &str = props::ARTIFACT.card;
 const ISLAND: &str = names::ISLAND;
 
-const fn mode(n: u8) -> Action {
+const fn mode(n: u64) -> Action {
     ME.answers(DecisionKind::Mode, Pick::Number { n })
 }
 
