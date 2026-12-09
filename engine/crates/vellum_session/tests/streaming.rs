@@ -8,7 +8,8 @@ use vellum_cards::names;
 use vellum_engine::card::Purpose;
 use vellum_engine::event::{Event, Reason};
 use vellum_engine::{
-    Choice, Format, GameTable, Large, Limits, Profile, Replay, Scratch, State, Step, apply, next,
+    Choice, Format, GameTable, Large, Limits, Profile, Relayout, Replay, Scratch, Small, State,
+    Step, apply, next,
 };
 use vellum_session::protocol::{GameEvent, Side, StackItem, Step as TurnStep, ZoneName};
 use vellum_session::replay::Entry;
@@ -178,7 +179,11 @@ fn each_step_and_each_agent_decision_has_a_view_and_each_event_one_view() {
         // The views' events, in order, are the game's.
         let streamed: Vec<Event<Large>> =
             views.iter().flat_map(|(_, e)| e.iter().cloned()).collect();
-        assert_eq!(streamed, events_of(&game_start, log), "seed {seed}");
+        assert_eq!(
+            streamed,
+            events_of(&game_start, log, game.large().is_some()),
+            "seed {seed}"
+        );
     }
 }
 
@@ -239,7 +244,7 @@ fn a_loot_reports_its_draw_before_it_asks_for_the_discard() {
 }
 
 /// Every event of the game `log` records, played on the engine alone.
-fn events_of(begin: &StartGame, log: &[Entry]) -> Vec<Event<Large>> {
+fn events_of(begin: &StartGame, log: &[Entry], widened: bool) -> Vec<Event<Large>> {
     let decks = begin.decks.each_ref().map(|deck| {
         deck.iter()
             .map(|(n, name)| (*n, CARDS.get(name).unwrap().name))
@@ -252,14 +257,26 @@ fn events_of(begin: &StartGame, log: &[Entry]) -> Vec<Event<Large>> {
     )
     .unwrap();
     let profile = with_stops(Profile::SMART, begin.stops, begin.human);
-    // Widened from its start, which is lossless, so that a game the session widens later, as
-    // one with Illusionary Mask is, plays on here too.
-    let mut s = State::new(&t, begin.seed, profile).unwrap().widen();
-    let mut x = Scratch::<Large>::recording();
+    let mut s = State::new(&t, begin.seed, profile).unwrap();
     let mut choices = log.iter().filter_map(|e| match e {
         Entry::Choice(c) | Entry::Auto(c) => Some(Choice(c.index)),
         _ => None,
     });
+    // The session plays in `Small` until a capacity runs out, and `Large` merges identical
+    // tokens into stacks where `Small` creates them one by one, so a game that never widened is
+    // replayed in `Small` to report the same events. A widened game is replayed in `Large` from
+    // its start, which reports the same events as the session only where no token was created
+    // before it widened.
+    if !widened {
+        let mut x = Scratch::<Small>::recording();
+        while let Step::Decide(_) = next(&mut s, &t, &mut x, &mut Replay) {
+            apply(&mut s, &t, &mut x, &mut Replay, choices.next().unwrap());
+        }
+        assert_eq!(choices.next(), None);
+        return x.events.drain().map(|e| e.relayout()).collect();
+    }
+    let mut s = s.widen();
+    let mut x = Scratch::<Large>::recording();
     while let Step::Decide(_) = next(&mut s, &t, &mut x, &mut Replay) {
         apply(&mut s, &t, &mut x, &mut Replay, choices.next().unwrap());
     }
