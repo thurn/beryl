@@ -26,10 +26,25 @@ fn the_home_page_shows_each_providers_fullest_plan_window() {
         .unwrap();
     };
     sample("claude", "5-hour", 12.0, "2026-11-17T14:00:00Z");
-    sample("claude", "Weekly · all models", 17.0, "2026-11-20T00:00:00Z");
-    sample("codex", "Weekly · all models", 100.0, "2026-11-18T00:00:00Z");
+    sample(
+        "claude",
+        "Weekly · all models",
+        17.0,
+        "2026-11-20T00:00:00Z",
+    );
+    sample(
+        "codex",
+        "Weekly · all models",
+        100.0,
+        "2026-11-18T00:00:00Z",
+    );
     // This window reset an hour before the page is drawn, so it no longer counts.
-    sample("gemini", "Weekly · all models", 95.0, "2026-11-17T11:00:00Z");
+    sample(
+        "gemini",
+        "Weekly · all models",
+        95.0,
+        "2026-11-17T11:00:00Z",
+    );
 
     let page = hub.text("/");
     let item = |provider: &str| {
@@ -51,5 +66,8 @@ fn the_home_page_shows_each_providers_fullest_plan_window() {
     // The hovercard lists every window with its meter.
     let card = page.split("<template id=\"quota-claude\">").nth(1).unwrap();
     let card = card.split("</template>").next().unwrap();
-    assert!(card.contains("5-hour") && card.contains("Weekly · all models"), "{card}");
+    assert!(
+        card.contains("5-hour") && card.contains("Weekly · all models"),
+        "{card}"
+    );
 }

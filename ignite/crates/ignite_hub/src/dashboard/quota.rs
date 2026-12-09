@@ -169,7 +169,11 @@ fn icon(name: &str) -> String {
     } else if lower.contains("codex") || lower.contains("openai") || lower.contains("gpt") {
         ("currentColor", OPENAI)
     } else {
-        let initial: String = name.chars().next().map(|first| first.to_uppercase().collect()).unwrap_or_default();
+        let initial: String = name
+            .chars()
+            .next()
+            .map(|first| first.to_uppercase().collect())
+            .unwrap_or_default();
         return format!(
             "<span class=\"c-quota-icon c-quota-initial\" aria-hidden=\"true\">{}</span>",
             esc(&initial)
