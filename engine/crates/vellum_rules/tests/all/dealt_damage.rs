@@ -127,6 +127,7 @@ static CHASM: CardDef = vellum_card::definition::card(
 static SHIELD: CardDef = vellum_card::definition::card(
     "Test Shield",
     &[Face {
+        has_mana_cost: true,
         types: Types::INSTANT,
         abilities: &[Ability::spell().effect(&Effect::PreventDamage {
             to: Recipients::Players(Players::You),

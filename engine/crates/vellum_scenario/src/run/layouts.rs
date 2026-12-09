@@ -227,6 +227,7 @@ mod tests {
     static SPELL: CardDef = vellum_card::card(
         "Make Two",
         &[Face::EMPTY
+            .cost(vellum_card::ManaCost::NONE)
             .types(Types::SORCERY)
             .abilities(&[Ability::spell().effect(&create_tokens(you(), &TOKEN, 2))])],
     )
