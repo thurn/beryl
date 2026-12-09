@@ -4125,7 +4125,13 @@ each worker holds and what it is running, the landing queue, the state of tip
 verification, open regressions and each exploration family's finds. Its first
 line shows tickets marked `needs:person`, a machine with a paused pool, the
 tickets that hold `master` back while a pool is paused, an open regression that
-no worker can take, and tickets pinned to an unknown machine or provider.
+no worker can take, and tickets pinned to an unknown machine or provider. No
+worker can take a ticket when every machine is off, silent or paused, and also
+when no reporting machine has the CLI of a provider that takes unpinned work:
+one switched on, with a positive share and no usage hold on a window that counts
+every model. On 2026-12-08 every provider stood at share 0 for ten hours while a
+regression held `master` back, every machine was active and reporting, and the
+first line said nothing about it.
 
 The dashboard is at the hub's root and a ticket's page is at `/<id>` (for
 example `/TBEJE.34`). Only the API is under the project name (`/by/api`). Page

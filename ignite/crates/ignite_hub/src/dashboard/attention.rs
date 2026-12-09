@@ -9,7 +9,7 @@ use rusqlite::Connection;
 
 use ignite_core::fleet::{FleetSettings, MachineState};
 use ignite_core::time::Timestamp;
-use ignite_store::hub::{fleet, fleet_settings, tickets, tip_coverage};
+use ignite_store::hub::{fleet, fleet_settings, provider_usage, tickets, tip_coverage};
 
 use super::common::{SITE_ICONS, brand};
 use super::components::{self as c, Feed, PageOptions, Tone, esc};
@@ -233,7 +233,7 @@ fn machine_items(
 
 /// The provider windows the hub is holding on every machine.
 fn usage_items(conn: &Connection, now: Timestamp) -> Result<Vec<(Tone, String)>, ReadError> {
-    use ignite_store::hub::{fleet_settings, provider_usage};
+    use ignite_store::hub::fleet_settings;
     let settings = fleet_settings::settings(conn)?;
     let holds = provider_usage::held(conn, &settings, now)?;
     Ok(holds
@@ -247,7 +247,9 @@ fn usage_items(conn: &Connection, now: Timestamp) -> Result<Vec<(Tone, String)>,
         .collect())
 }
 
-/// Open regressions when no reporting machine can start a CLI worker.
+/// Open regressions when no reporting machine can start a CLI worker: every machine is off,
+/// silent or paused, or none of them has the CLI of a provider that takes unpinned work (see
+/// [`provider_usage::taking_work`]).
 fn regression_items(
     conn: &Connection,
     settings: &FleetSettings,
@@ -255,19 +257,26 @@ fn regression_items(
     now: Timestamp,
 ) -> Result<Vec<(Tone, String)>, ReadError> {
     if !fleet::paused_everywhere(conn, now)? {
+        let taking = provider_usage::taking_work(conn, settings, now)?;
         let mut candidates = conn.prepare(
-            "SELECT name, last_seen FROM machines
+            "SELECT name, last_seen, cli_apps FROM machines
              WHERE json_array_length(cli_apps) > 0 AND replaced_by IS NULL",
         )?;
         let candidates = candidates
             .query_map([], |row| {
-                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
             })?
             .collect::<Result<Vec<_>, _>>()?;
-        if candidates.iter().any(|(name, last_seen)| {
+        if candidates.iter().any(|(name, last_seen, apps)| {
+            let apps: Vec<String> = serde_json::from_str(apps).unwrap_or_default();
             settings.machine(name).state != MachineState::Off
                 && seconds_since(now, Some(last_seen))
                     .is_some_and(|age| age <= MACHINE_SILENT_SECONDS)
+                && apps.iter().any(|app| taking.contains(app))
         }) {
             return Ok(Vec::new());
         }
@@ -302,8 +311,8 @@ fn regression_items(
     Ok(found)
 }
 
-/// Tickets holding `master` back, shown when a machine's fleet state limits its work
-/// or hand-offs are paused across the fleet.
+/// Tickets holding `master` back, shown when a machine's fleet state limits its work,
+/// hand-offs are paused across the fleet, or no provider takes unpinned work.
 fn held_items(
     conn: &Connection,
     settings: &FleetSettings,
@@ -312,12 +321,13 @@ fn held_items(
 ) -> Result<Vec<(Tone, String)>, ReadError> {
     let pause = fleet::fleet_pause(conn, now)?;
     let everywhere = pause == fleet::FleetPause::Everything;
+    let no_provider = provider_usage::taking_work(conn, settings, now)?.is_empty();
     let limited = settings
         .machines
         .values()
         .any(|setting| setting.state != MachineState::Active)
         || pause == fleet::FleetPause::ExceptHoldingMaster;
-    if !everywhere && !limited {
+    if !everywhere && !no_provider && !limited {
         return Ok(Vec::new());
     }
     let mut holding = conn.prepare(
@@ -343,6 +353,13 @@ fn held_items(
             Tone::Red,
             "Hand-offs are paused on every machine, so nobody takes the tickets holding \
              master back"
+                .to_owned(),
+        )
+    } else if no_provider {
+        (
+            Tone::Red,
+            "No provider takes new work (each is off, at share 0 or past its usage limit), so \
+             nobody takes the tickets holding master back"
                 .to_owned(),
         )
     } else {

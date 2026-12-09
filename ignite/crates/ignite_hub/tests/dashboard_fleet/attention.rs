@@ -10,7 +10,33 @@ use ignite_hub::upkeep::{
 };
 use ignite_store::hub::{self, batch, fleet, tickets};
 
-use super::{NOW, Timestamp, page, seeded};
+use ignite_core::fleet::MachineState;
+
+use super::{Connection, NOW, Timestamp, page, seeded};
+
+/// Gives each of `providers` a positive share, so it takes unpinned work.
+pub(super) fn give_share(conn: &mut Connection, providers: &[&str]) {
+    let mut proposed = hub::fleet_settings::settings(conn).unwrap();
+    for name in providers {
+        proposed.providers.insert(
+            (*name).to_owned(),
+            ignite_core::fleet::ProviderSetting {
+                enabled: true,
+                share: 100,
+                ..proposed.provider(name)
+            },
+        );
+    }
+    let version = proposed.version;
+    hub::fleet_settings::put(
+        conn,
+        version,
+        proposed,
+        "operator",
+        Timestamp::parse(NOW).unwrap(),
+    )
+    .unwrap();
+}
 
 fn attention_section(body: &str) -> &str {
     let start = body.find("id=\"attention\"").expect("an attention section");
@@ -141,4 +167,69 @@ fn a_recovered_storage_alert_stays_open_and_reappears_when_the_fault_returns() {
     let attention = attention_section(&body);
     assert!(attention.contains(&storage_card));
     assert!(attention.contains("Choose a vendor"));
+}
+
+/// On 2026-12-08 the operator set every provider to share 0, so no worker could start while a
+/// regression held `master` back for eight hours. Every machine was active and reporting its
+/// CLIs, so the dashboard counted them as able to take the regression and showed nothing.
+#[test]
+fn a_regression_has_no_worker_when_no_provider_takes_unpinned_work() {
+    let mut conn = seeded();
+    let now = Timestamp::parse(NOW).unwrap();
+    let beat = ignite_core::protocol::hub::Heartbeat {
+        tip_activity: None,
+        tree_volumes: None,
+        sample: None,
+        capacity: None,
+        machine: "m-m".parse().unwrap(),
+        version: "abc1234".to_owned(),
+        workers: Vec::new(),
+        cli_apps: vec!["codex".to_owned()],
+        families: None,
+    };
+    hub::fleet::heartbeat(&mut conn, &beat, now).unwrap();
+    hub::fleet_settings::set_machine_state(
+        &mut conn,
+        "cygnus",
+        MachineState::Active,
+        "operator",
+        now,
+    )
+    .unwrap();
+    let home = page(&conn, "/");
+    assert!(home.contains("The regression in kernel-test"), "{home}");
+    assert!(
+        home.contains(
+            "No provider takes new work (each is off, at share 0 or past its usage limit)"
+        ),
+        "{home}"
+    );
+
+    // A share for a provider that no reporting machine has a CLI for starts nobody either.
+    give_share(&mut conn, &["claude"]);
+    let home = page(&conn, "/");
+    assert!(home.contains("The regression in kernel-test"), "{home}");
+    assert!(!home.contains("No provider takes new work"), "{home}");
+
+    give_share(&mut conn, &["codex"]);
+    let home = page(&conn, "/");
+    assert!(!home.contains("The regression in kernel-test"), "{home}");
+
+    // A hold on a window that counts every model stops the provider like a zero share.
+    hub::provider_usage::record(
+        &conn,
+        &ignite_core::fleet::ProviderSample {
+            provider: "codex".to_owned(),
+            at: now,
+            machine: "m-m".parse().unwrap(),
+            status: "ok".to_owned(),
+            label: Some("Weekly · all models".to_owned()),
+            percent_used: Some(100.0),
+            resets_at: Some(now.plus_seconds(86_400.0).to_string()),
+            note: None,
+        },
+    )
+    .unwrap();
+    let home = page(&conn, "/");
+    assert!(home.contains("The regression in kernel-test"), "{home}");
 }

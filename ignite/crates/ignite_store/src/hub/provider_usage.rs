@@ -157,6 +157,30 @@ pub fn held(
     Ok(holds)
 }
 
+/// The providers that can start a worker on an unpinned ticket now: switched on, with a positive
+/// share, and with no hold on a window that counts every model. A provider at share zero takes
+/// only tickets pinned to it, so when this set is empty no regression or justiciar ticket gets a
+/// worker however many machines report. On 2026-12-08 every provider stood at share zero for ten
+/// hours while a regression held `master` back, and nothing on the dashboard said so.
+pub fn taking_work(
+    conn: &Connection,
+    settings: &FleetSettings,
+    now: Timestamp,
+) -> Result<std::collections::BTreeSet<String>> {
+    let holds = held(conn, settings, now)?;
+    Ok(settings
+        .providers
+        .iter()
+        .filter(|(name, setting)| {
+            setting.takes_ticket(false)
+                && !holds
+                    .get(name.as_str())
+                    .is_some_and(|holds| holds.iter().any(|hold| hold.family.is_none()))
+        })
+        .map(|(name, _)| name.clone())
+        .collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -451,6 +451,7 @@ fn the_pool_links_cli_transcripts_on_the_private_listener() {
 
 #[path = "dashboard_fleet/attention.rs"]
 mod attention;
+use attention::give_share;
 
 /// A ticket held for over a day by a session that is still running commands is shown as one
 /// card, since upkeep neither files a ticket for it nor releases it. A claim just as old whose
@@ -503,6 +504,7 @@ fn a_reporting_cli_pool_can_start_workers_for_a_regression() {
         families: None,
     };
     hub::fleet::heartbeat(&mut conn, &beat, now).unwrap();
+    give_share(&mut conn, &["codex"]);
 
     let pool = |conn: &Connection| {
         let body = page(conn, "/pool");
@@ -560,6 +562,7 @@ fn a_reporting_cli_pool_can_start_workers_for_a_regression() {
 #[test]
 fn fleet_limits_name_the_tickets_holding_master_back() {
     let mut conn = seeded();
+    give_share(&mut conn, &["claude"]);
     let now = Timestamp::parse(NOW).unwrap();
     let attention = |conn: &Connection| {
         let body = page(conn, "/");
