@@ -388,9 +388,8 @@ impl Badges {
         if copies > 1 {
             self.write_copies_badge(copies, corner, (card, on), &mut left, builder);
         }
-        // The lock, then the marks of designations, side by side from the top-left corner. An
-        // earthbent land wears its mark while earthbend's ability waits for it, as MTG Arena
-        // badges it (`IEXcjBn3BXk` 57:06.0); a monstrous permanent wears its own.
+        // The lock, the chain and the designation marks, side by side from the top-left corner.
+        // An earthbent land wears its mark while earthbend waits (`IEXcjBn3BXk` 57:06.0).
         let marks = [
             (object.doesnt_untap, self.lock),
             (object.skips_next_untap, self.chain),
