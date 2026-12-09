@@ -456,9 +456,17 @@ def resolved_in_cast(
     if resolve >= len(trace):
         return 0
     at = resolve - 1
-    while at > 0 and actions[at]["action"] == "Answer" and trace[at].get("kind") != "Priority":
+    while (
+        at > 0
+        and actions[at]["action"] == "Answer"
+        and trace[at].get("kind") != "Priority"
+    ):
         at -= 1
-    if at < 0 or actions[at]["action"] != "Cast" or trace[resolve].get("kind") != "Priority":
+    if (
+        at < 0
+        or actions[at]["action"] != "Cast"
+        or trace[resolve].get("kind") != "Priority"
+    ):
         return 0
     before, after = (
         [item["name"] for item in cast(list[JsonObject], trace[i].get("stack", []))]
