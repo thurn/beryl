@@ -34,6 +34,12 @@ pub struct Plan {
     /// that differ from every default (`test-hooks` builds only).
     #[cfg(feature = "test-hooks")]
     pub first_handoff: Option<String>,
+    /// The commits to swap to in turn, each asked for when the previous swap has finished.
+    #[cfg(feature = "test-hooks")]
+    pub swap_chain: Vec<String>,
+    /// Print resident bytes after the first and the last swap of `swap_chain`.
+    #[cfg(feature = "test-hooks")]
+    pub measure_memory: bool,
 }
 
 /// Either an offscreen target or, on macOS under `test-hooks`, a standalone `CAMetalLayer`.
@@ -134,6 +140,9 @@ pub fn run(
     // has not drawn its first frame, keeps the run going. A swap that fails ends its trial, and
     // a version that never draws is ended by the caller's timeout.
     let mut waiting = true;
+    #[cfg(feature = "test-hooks")]
+    let mut chain =
+        crate::chain::Chain::new(std::mem::take(&mut run.swap_chain), run.measure_memory);
     while waiting || Instant::now() < end {
         let now = clock.now();
         let (wake, drawn) = client.frame(now, false);
@@ -143,6 +152,10 @@ pub fn run(
         let mut asked = None;
         if frames == run.after_frames {
             asked = run.swap_to.take().map(Kind::Swap);
+        }
+        #[cfg(feature = "test-hooks")]
+        if asked.is_none() && frames >= run.after_frames {
+            asked = chain.poll(&swapper, &mut client)?;
         }
         while asked.is_none()
             && let Some(request) = client.next_request()
@@ -166,28 +179,38 @@ pub fn run(
             return Err("the library failed; its error log says why".into());
         }
         waiting = run.swap_to.is_some() || swapper.awaiting_first_frame();
+        #[cfg(feature = "test-hooks")]
+        let chaining = chain.busy();
+        #[cfg(not(feature = "test-hooks"))]
+        let chaining = false;
+        waiting |= chaining;
         let until = match plan(wake, now, HZ) {
-            _ if swapper.on_trial() || run.swap_to.is_some() => Instant::now() + tick,
+            _ if swapper.on_trial() || run.swap_to.is_some() || chaining => Instant::now() + tick,
             frames::Plan::Run => Instant::now() + tick,
             frames::Plan::Pause => end,
             frames::Plan::PauseUntil(at) => clock.instant(at),
         };
-        let (flag, signal) = &*woken;
-        let mut signalled = flag.lock().map_err(|_| "the wake lock is poisoned")?;
-        let until = if waiting { until } else { until.min(end) };
-        let timeout = until.saturating_duration_since(Instant::now());
-        if !*signalled {
-            signalled = signal
-                .wait_timeout(signalled, timeout)
-                .map_err(|_| "the wake lock is poisoned")?
-                .0;
-        }
-        *signalled = false;
+        sleep_until(&woken, if waiting { until } else { until.min(end) })?;
     }
     #[cfg(feature = "test-hooks")]
     print_final_state(&mut client);
     drop(client);
     println!("offscreen: {frames} frames in {} ms", run.for_ms);
+    Ok(())
+}
+
+/// Waits until `until` or until the library's wake call arrives, whichever is first.
+fn sleep_until(woken: &(Mutex<bool>, Condvar), until: Instant) -> Result<(), String> {
+    let (flag, signal) = woken;
+    let mut signalled = flag.lock().map_err(|_| "the wake lock is poisoned")?;
+    let timeout = until.saturating_duration_since(Instant::now());
+    if !*signalled {
+        signalled = signal
+            .wait_timeout(signalled, timeout)
+            .map_err(|_| "the wake lock is poisoned")?
+            .0;
+    }
+    *signalled = false;
     Ok(())
 }
 

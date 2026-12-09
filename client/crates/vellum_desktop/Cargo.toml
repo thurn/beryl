@@ -59,10 +59,11 @@ objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["
 # `ShellExecuteW` opens a web link without a shell reading it, and the self-installer uses
 # COM (`IShellLinkW`), the registry and process creation flags, in place of hand-written
 # declarations. `RegCreateKeyExW` needs `Win32_Security` for its security attributes parameter.
+# `K32GetProcessMemoryInfo` reads the swap measurement's resident memory.
 # This also reads the system language and animation preference and shows startup errors.
 # The release is already in Cargo.lock.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security", "Win32_System_Com", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security", "Win32_System_Com", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 [dev-dependencies]
 # Matches the workspace's updater features in standalone tests.
 vellum_update = { path = "../vellum_update" }

@@ -18,8 +18,13 @@
 //! (macOS only) attaches a standalone `CAMetalLayer` instead of an offscreen target, and
 //! `--swap-to <commit>` with `--after-frames <n>` swaps the offscreen client to the version of
 //! that commit in the update folder after its `n`th frame, as if the library had asked.
+//! `--swap-chain a,b,c` swaps to each commit in turn, asking for the next only when the previous
+//! swap has finished its trial, and `--measure-memory` prints the process's resident bytes after
+//! the first and the last of them.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+#[cfg(feature = "test-hooks")]
+mod chain;
 mod client;
 mod collect;
 #[cfg(test)]
@@ -43,6 +48,8 @@ mod linux;
 mod macos;
 #[cfg(target_os = "macos")]
 mod macos_motion;
+#[cfg(feature = "test-hooks")]
+mod memory;
 mod offscreen;
 mod pacer;
 mod pad_math;
@@ -91,6 +98,12 @@ struct Options {
     for_ms: Option<u64>,
     swap_to: Option<String>,
     after_frames: Option<u64>,
+    /// The commits to swap to one after another, each once the previous swap has finished.
+    #[cfg(feature = "test-hooks")]
+    swap_chain: Vec<String>,
+    /// Print the process's resident bytes after the first and the last swap of `swap_chain`.
+    #[cfg(feature = "test-hooks")]
+    measure_memory: bool,
     /// The handoff to start the first client with, as if a previous version had handed it over.
     #[cfg(feature = "test-hooks")]
     start_handoff: Option<String>,
@@ -159,6 +172,10 @@ fn test_flag(
             options.for_ms = Some(ms);
         }
         "--swap-to" => options.swap_to = Some(value()?),
+        "--swap-chain" => {
+            options.swap_chain = value()?.split(',').map(str::to_owned).collect();
+        }
+        "--measure-memory" => options.measure_memory = true,
         "--start-handoff" => options.start_handoff = Some(value()?),
         "--after-frames" => {
             let text = value()?;
@@ -246,6 +263,10 @@ fn run() -> Result<(), String> {
                 after_frames: options.after_frames.unwrap_or(60),
                 #[cfg(feature = "test-hooks")]
                 first_handoff: options.start_handoff,
+                #[cfg(feature = "test-hooks")]
+                swap_chain: options.swap_chain,
+                #[cfg(feature = "test-hooks")]
+                measure_memory: options.measure_memory,
             },
         )
     } else {
@@ -425,6 +446,9 @@ mod tests {
         let handoff = parse(&["--start-handoff", "{}"]).unwrap();
         assert_eq!(handoff.start_handoff.as_deref(), Some("{}"));
         assert!(parse(&["--start-handoff"]).is_err());
+        let chain = parse(&["--swap-chain", "a,b", "--measure-memory"]).unwrap();
+        assert_eq!(chain.swap_chain, ["a", "b"]);
+        assert!(chain.measure_memory);
         let channel = parse(&["--channel", "canary", "--offscreen"]).unwrap();
         assert_eq!(channel.channel.as_deref(), Some("canary"));
         assert!(parse(&["--channel", "beta"]).is_err());

@@ -96,10 +96,18 @@ class RunResult:
     settings_before: bytes | None
     closed_threads: list[int]
     swap_ms: int | None
+    # Every request-to-first-frame time, in order, one for each swap the run made.
+    swap_mss: tuple[int, ...] = ()
+    # The `test-hook: resident` lines: (resident bytes, swaps completed, commit running).
+    residents: tuple[tuple[int, int, str], ...] = ()
 
 
 def run_host(
-    host: Path, home: Path, args: list[str], target: Target = NATIVE
+    host: Path,
+    home: Path,
+    args: list[str],
+    target: Target = NATIVE,
+    timeout_s: int = PROCESS_TIMEOUT_S,
 ) -> RunResult:
     """Starts `vellum_desktop` with `home` as `HOME` (or `APPDATA` on Windows) and parses its
     `test-hooks` output lines."""
@@ -124,18 +132,18 @@ def run_host(
     output_stream = process.stdout
     if output_stream is None:
         raise SwapCheckError("host output is not a pipe")
-    watchdog = threading.Timer(PROCESS_TIMEOUT_S, process.kill)
+    watchdog = threading.Timer(timeout_s, process.kill)
     watchdog.start()
     lines: list[str] = []
     try:
         for line in output_stream:
             lines.append(line.rstrip("\n"))
-        returncode = process.wait(timeout=PROCESS_TIMEOUT_S)
+        returncode = process.wait(timeout=timeout_s)
     except subprocess.TimeoutExpired as error:
         process.kill()
         process.wait()
         raise SwapCheckError(
-            f"host timed out after {PROCESS_TIMEOUT_S}s:\n" + "\n".join(lines)
+            f"host timed out after {timeout_s}s:\n" + "\n".join(lines)
         ) from error
     finally:
         watchdog.cancel()
@@ -147,6 +155,8 @@ def run_host(
     settings_before: bytes | None = None
     closed_threads: list[int] = []
     swap_ms: int | None = None
+    swap_mss: list[int] = []
+    residents: list[tuple[int, int, str]] = []
     for line in lines:
         if line.startswith("test-hook: build-info "):
             build_info = json.loads(line.removeprefix("test-hook: build-info "))
@@ -159,8 +169,12 @@ def run_host(
             settings_before = None if hexed == "none" else bytes.fromhex(hexed)
         elif line.startswith("test-hook: closed-threads "):
             closed_threads.append(int(line.removeprefix("test-hook: closed-threads ")))
+        elif line.startswith("test-hook: resident "):
+            fields = line.removeprefix("test-hook: resident ").split()
+            residents.append((int(fields[0]), int(fields[2]), fields[4]))
         elif match := SWAP_MS_RE.search(line):
             swap_ms = int(match.group(1))
+            swap_mss.append(swap_ms)
     return RunResult(
         returncode=returncode,
         output="\n".join(lines),
@@ -170,4 +184,6 @@ def run_host(
         settings_before=settings_before,
         closed_threads=closed_threads,
         swap_ms=swap_ms,
+        swap_mss=tuple(swap_mss),
+        residents=tuple(residents),
     )
