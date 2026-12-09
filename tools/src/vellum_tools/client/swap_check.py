@@ -707,8 +707,8 @@ def run_cases(
                 scratch / "case-layer",
                 layer=True,
                 secret_key=secret_key,
-            public_key_path=public_key_path,
-            target=target,
+                public_key_path=public_key_path,
+                target=target,
             )
         check_null_start(
             host.executable,
