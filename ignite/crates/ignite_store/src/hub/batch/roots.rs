@@ -33,7 +33,7 @@ const MIN_ROOT_LENGTH: usize = 4;
 /// roots, so reaching it means `taken` is wrong, not that the space is full.
 const MAX_ROOT_LENGTH: usize = 8;
 
-/// The label that marks a ticket filed from a player's bug report (`by bugs file`).
+/// The label that marks a ticket filed from a player's bug report (`vl bugs file`).
 pub(crate) const BUG_REPORT_LABEL: &str = "bug-report";
 
 /// Who filed a batch's new root tickets. Incidents and justiciar tickets use the same letters

@@ -298,7 +298,7 @@ mod tests {
         assert!(delegate.check(&args(&["find", "C:x", "y"])).is_err());
     }
 
-    /// Every `by video` verb and option the `arena-video` skill uses, run against the delegate
+    /// Every `vl video` verb and option the `arena-video` skill uses, run against the delegate
     /// that `ignite.toml` really declares, so a verb or option dropped from its allowlist (or a
     /// value its arguments' checks refuse) fails here and not in a cloud session.
     #[test]
