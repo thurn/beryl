@@ -1,29 +1,26 @@
 """`vl cloud-pack`: prebuilt engine, client and Ignite builds for cloud workers.
 
-A cloud container's first `rust-tests` build took 2,096 s from cold, which is most of the time
-a cloud worker had before its first check result. Cygnus runs Ubuntu, the same OS as a
-container, so it keeps one warm build of the green commit (`refs/ignite/green`) with the
-container's Cargo settings, packs `engine/target` and `client/target` as
-`cloud-target-<commit>.tar.zst`, and uploads it to the hub (`ignite artifact put`). The hub
-mirrors it to R2, and a cloud lease downloads and unpacks it, then builds only what changed.
+A cloud container's first `rust-tests` build took 2,096 s from cold. Cygnus runs Ubuntu, the
+same OS as a container, so it keeps one warm build of the green commit (`refs/ignite/green`)
+with the container's Cargo settings, packs `engine/target` and `client/target` as
+`cloud-target-<commit>.tar.zst`, and uploads it to the hub (`ignite artifact put`), which
+mirrors it to R2. A cloud lease unpacks it and builds only what changed.
 
-Cargo decides whether a crate is fresh from file modification times and from absolute paths
-it recorded, so the pack also holds `cloud-pack.json`: the checkout's root and `CARGO_HOME`,
-the `rustc -V` it was built with, and the modification time of every tracked file and every
-directory, which the unpacking side sets again.
+Cargo decides freshness from file modification times and recorded absolute paths, so the pack
+also holds `cloud-pack.json`: the checkout's root and `CARGO_HOME`, the `rustc -V` it was built
+with, and the modification time of every tracked file and directory, which unpacking sets again.
 
 `build` keeps its own clone at `$HOME/cloud-pack/vellum`, which fetches the green commit from
 the public repository, and returns at once when the hub already has that commit's pack, so the
 systemd timer that `install` sets up (`tools/cloud/cloud-pack.timer`) can run it every 10
-minutes. The timer runs this file from that clone, never from a working checkout, so no step
-depends on what `master` or any checkout holds. It needs only the standard library.
+minutes. The timer runs this file from that clone, never from a working checkout. It needs only
+the standard library.
 
 The pack also holds the count gate's build (`count-gate/`), so that a container's landing runs
-the `counts` checks without compiling. A cold build of the gate's benchmarks took 7 minutes on
-cygnus on 2026-12-03, and a container has 4 cores to cygnus's 20 threads.
-`cloud-pack.json` says where a container puts it (`$HOME/targets/count-gate`, where
-`bench.count_script` builds) and which owner stamp to write there, so that the gate's script
-does not run `cargo clean` on it.
+the `counts` checks without compiling the benchmarks, which took 7 minutes on cygnus on
+2026-12-03. `cloud-pack.json` says where a container puts it (`$HOME/targets/count-gate`, where
+`bench.count_script` builds) and which owner stamp to write, so that the gate's script does not
+run `cargo clean` on it.
 
 It also builds the release `ignite` of the green commit and uploads it as
 `ignite-linux-<commit>.tar.zst`, which `tools/cloud/setup.sh` downloads instead of building.
@@ -274,30 +271,17 @@ def reexec_if_changed(commit: str) -> None:
     os.execv(sys.executable, [sys.executable, str(checked_out), *sys.argv[1:]])
 
 
-# `ignite artifact list` exits 4 when the hub cannot be reached, which on cygnus has been brief.
-# The first run that hit it gave up with no output, so the build never started.
-LIST_ATTEMPTS: int = 4
-LIST_PAUSE: float = 60.0
-
-
 def hub_has(name: str) -> bool:
-    """Whether the hub stores an artifact called `name`. Tries `ignite artifact list` up to
-    [`LIST_ATTEMPTS`] times, [`LIST_PAUSE`] s apart, and raises [`Failed`] with its error
-    output when every attempt fails."""
-    for attempt in range(LIST_ATTEMPTS):
-        listed = subprocess.run(
-            ["ignite", "artifact", "list", "--json"], capture_output=True, text=True
-        )
-        if listed.returncode == 0:
-            artifacts = json.loads(listed.stdout)["artifacts"]
-            return any(a["name"] == name for a in artifacts)
-        if attempt + 1 == LIST_ATTEMPTS:
-            raise Failed(
-                f"ignite artifact list exited with status {listed.returncode}",
-                (listed.stderr or listed.stdout).splitlines()[-OUTPUT_LINES:],
-            )
-        time.sleep(LIST_PAUSE)
-    raise AssertionError("unreachable")
+    """Whether the hub stores `name`; retried like [`upload`], as exit 4 means unreachable."""
+    command = ["ignite", "artifact", "list", "--json"]
+    for attempt in range(UPLOAD_ATTEMPTS):
+        ls = subprocess.run(command, capture_output=True, text=True)
+        if ls.returncode == 0 or attempt + 1 == UPLOAD_ATTEMPTS:
+            break
+        time.sleep(UPLOAD_PAUSE)
+    if ls.returncode != 0:
+        raise Failed(f"artifact list exited {ls.returncode}", ls.stderr.splitlines())
+    return any(a["name"] == name for a in json.loads(ls.stdout)["artifacts"])
 
 
 def batch(command: list[str], env: Mapping[str, str] | None = None) -> list[str]:

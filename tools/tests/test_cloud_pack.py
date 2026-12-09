@@ -823,12 +823,12 @@ def test_a_clone_with_alternates_to_a_deleted_folder_is_detected(
 def test_hub_has_retries_an_unreachable_hub_and_reports_its_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(cloud_pack, "UPLOAD_ATTEMPTS", 2)
     replies = [
         subprocess.CompletedProcess([], 4, "", "hub unreachable"),
         subprocess.CompletedProcess([], 0, '{"artifacts":[{"name":"a"}]}', ""),
     ]
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: replies.pop(0))
-    monkeypatch.setattr(cloud_pack.time, "sleep", lambda s: None)
     assert cloud_pack.hub_has("a")
     assert not replies
 
