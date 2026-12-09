@@ -44,6 +44,7 @@ fn a_card_names_the_machine_working_it_not_the_session() {
         &FleetSettings::default(),
         None,
         None,
+        "",
     )
     .body;
     assert!(body.contains("Multivac"), "{body}");
@@ -95,6 +96,7 @@ fn a_card_tags_its_allocation_machine_and_model_once() {
         &FleetSettings::default(),
         None,
         Some(&pool),
+        "",
     )
     .body;
     let chip = |text: &str, tip: &str| {
@@ -180,6 +182,7 @@ fn the_home_page_shows_justiciar_tickets_under_incidents() {
         &FleetSettings::default(),
         None,
         None,
+        "",
     )
     .body;
     assert!(body.contains("Filed automatically"), "{body}");

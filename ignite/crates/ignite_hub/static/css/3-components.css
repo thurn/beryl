@@ -661,3 +661,89 @@ a.c-row:hover {
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
+
+/* The provider plan-usage strip at the top of the home page */
+
+.c-quota-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-2) 0;
+  font-size: var(--text-xs);
+}
+
+.c-quota {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.c-quota:hover .c-quota-name {
+  color: var(--ink);
+}
+
+.c-quota-off {
+  opacity: 0.5;
+}
+
+.c-quota-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.c-quota-initial {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--sunk);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.c-quota-donut {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  transform: rotate(-90deg);
+}
+
+.c-quota-donut circle {
+  fill: none;
+  stroke-width: 5;
+}
+
+.c-quota-track {
+  stroke: var(--sunk);
+}
+
+.c-quota-arc {
+  stroke: var(--tone);
+}
+
+.c-quota-percent {
+  min-width: 2.5em;
+  color: var(--tone);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.c-popover:has(.c-quota-card) {
+  max-width: min(440px, calc(100vw - 32px));
+}
+
+.c-quota-card .c-rows {
+  min-width: min(380px, calc(100vw - 64px));
+}
+
+.c-quota-card .c-rows > li > span:first-child {
+  white-space: nowrap;
+}
+
+.c-quota-card .c-progress {
+  white-space: nowrap;
+}

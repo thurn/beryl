@@ -286,7 +286,7 @@ fn usage_rows(name: &str, setting: ProviderSetting, samples: &[ProviderSample]) 
     c::subsection("Plan usage", &body, None, 4)
 }
 
-fn usage_row(sample: &ProviderSample, stop: Option<u32>) -> Option<String> {
+pub(super) fn usage_row(sample: &ProviderSample, stop: Option<u32>) -> Option<String> {
     let label = esc(sample.label.as_deref()?);
     let usage = sample.percent_used.filter(|used| used.is_finite()).map_or_else(
         || c::muted("Usage unavailable"),

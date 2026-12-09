@@ -23,6 +23,7 @@ use super::common::{
 use super::components::{self as c, Feed, PageOptions, Tone, esc};
 use super::data::{Forecasts, HomeCard, ReadError, home_data};
 use super::edit;
+use super::quota;
 use super::references::{display_id, ticket_url};
 use crate::upkeep::filing::HUB_LABEL;
 use crate::upkeep::justiciar;
@@ -144,6 +145,7 @@ fn page(
     settings: &FleetSettings,
     editable: Option<&str>,
     pool: Option<&PoolConfig>,
+    quota: &str,
 ) -> PageOptions {
     let mut active: Vec<&HomeCard> = Vec::new();
     let mut epics: Vec<&HomeCard> = Vec::new();
@@ -397,6 +399,7 @@ fn page(
     PageOptions {
         title: format!("Tickets · {name}"),
         body: attention::nav(root)
+            + quota
             + &c::title("Tickets", "", "What is in progress, and everything open.")
             + &c::with_toc(
                 &nav,
@@ -429,6 +432,7 @@ pub(crate) fn options(
     let attention_cards = attention::cards(conn, root, now)?;
     let owed_lines = attention::owed_lines(conn, now)?;
     let settings = fleet_settings::settings(conn)?;
+    let quota = quota::strip(conn, root, &settings, now)?;
     Ok(page(
         root,
         &cards,
@@ -439,6 +443,7 @@ pub(crate) fn options(
         &settings,
         editable,
         pool,
+        &quota,
     ))
 }
 

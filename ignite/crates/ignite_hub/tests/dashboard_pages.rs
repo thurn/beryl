@@ -13,6 +13,8 @@ use ignite_store::hub::{self, batch};
 
 #[path = "dashboard_pages/history.rs"]
 mod history;
+#[path = "dashboard_pages/quota.rs"]
+mod quota;
 #[path = "dashboard_pages/work_estimates.rs"]
 mod work_estimates;
 
