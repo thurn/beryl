@@ -163,7 +163,7 @@ pub enum TurnFlag {
     /// [CR 601.2i]: https://yawgatog.com/resources/magic-rules/#R6012i
     NoncreatureSpellCast,
     /// The player was dealt damage this turn, as bloodthirst asks (see CR 702.54a). Kept only
-    /// in a game with [`Capability::DealtDamageThisTurn`]. No rule sets it yet.
+    /// in a game with [`Capability::DealtDamageThisTurn`].
     DealtDamage,
     /// The player's speed increased this turn: start your engines raises it at most once
     /// each turn. Kept only in a game with [`Capability::Speed`]. No rule sets it yet.

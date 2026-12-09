@@ -34,6 +34,7 @@ impl Ctx {
         let mut clauses = match (replaces, rewrite) {
             (_, Rewrite::EntersTapped) => vec![format!("{this} enters tapped")],
             (_, Rewrite::EntersPrepared) => vec![format!("{this} enters prepared")],
+            (_, Rewrite::Sunburst) => vec![self.sunburst_clause(&this)],
             (_, Rewrite::EntersTappedUnlessFewLands(n)) => vec![format!(
                 "{this} enters tapped unless you control {} or fewer other lands",
                 number(n)
@@ -383,6 +384,7 @@ impl Count {
             | Rewrite::ToZoneWithCounter(..)
             | Rewrite::EntersTapped
             | Rewrite::EntersPrepared
+            | Rewrite::Sunburst
             | Rewrite::EntersTappedUnlessFewLands(_)
             | Rewrite::EntersTappedUnlessYouControl(..)
             | Rewrite::EntersTappedUnlessPayLife(_)

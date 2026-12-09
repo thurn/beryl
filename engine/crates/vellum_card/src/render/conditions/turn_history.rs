@@ -43,4 +43,36 @@ impl Ctx {
         let whose = self.possessive(players);
         format!("{which} permanent left the battlefield under {whose} control this turn")
     }
+
+    /// "[An opponent|No opponent] was dealt damage this turn" (bloodthirst), "you were dealt
+    /// damage this turn".
+    pub(super) fn dealt_damage(&mut self, players: Players, positive: bool) -> String {
+        let (who, verb) = match players {
+            Players::EachOpponent => (
+                if positive {
+                    "an opponent"
+                } else {
+                    "no opponent"
+                }
+                .to_owned(),
+                "was",
+            ),
+            Players::EachPlayer => (
+                if positive { "a player" } else { "no player" }.to_owned(),
+                "was",
+            ),
+            Players::You => ("you".to_owned(), if positive { "were" } else { "weren't" }),
+            other @ (Players::Target(_)
+            | Players::ControllerOf(_)
+            | Players::OwnerOf(_)
+            | Players::ThatPlayer
+            | Players::SubgameNonwinners
+            | Players::EachOther(_)
+            | Players::Enchanted
+            | Players::DefendingPlayer) => {
+                (self.player(other), if positive { "was" } else { "wasn't" })
+            }
+        };
+        format!("{who} {verb} dealt damage this turn")
+    }
 }

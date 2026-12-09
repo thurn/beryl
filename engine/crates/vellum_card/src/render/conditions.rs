@@ -102,6 +102,7 @@ impl Ctx {
             Condition::GainedLifeThisTurn(players) => {
                 format!("{} gained life this turn", self.player(players))
             }
+            Condition::DealtDamageThisTurn(players) => self.dealt_damage(players, true),
             Condition::PermanentLeftBattlefield(players) => self.left_battlefield(players, "a"),
             Condition::MeldPair(partner) => {
                 let noun = self.noun(partner, Kind::Permanent);
@@ -335,6 +336,7 @@ impl Ctx {
             Condition::GainedLifeThisTurn(players) => {
                 format!("{} didn't gain life this turn", self.player(players))
             }
+            Condition::DealtDamageThisTurn(players) => self.dealt_damage(players, false),
             Condition::PermanentLeftBattlefield(players) => self.left_battlefield(players, "no"),
             Condition::Not(inner) => self.condition(*inner),
             Condition::HasChosenName(Objects::Those) if self.done_this_way.is_some() => {

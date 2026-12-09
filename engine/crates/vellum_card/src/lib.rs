@@ -108,7 +108,7 @@ pub mod prelude {
     pub use crate::phrases::{
         amass, bolster, creature_you_control, earthbend_target, instant_or_sorcery, nonbasic_land,
         partner_with_search, partner_with_trigger, tap_and_sacrifice, unless_its_controller_pays,
-        when_enters, whenever_attacks,
+        when_enters, when_leaves, whenever_attacks,
     };
     pub use crate::{
         AFFINITY_FOR_ARTIFACTS, Ability, AbilitySources, Added, Amount, Army, Attacking,

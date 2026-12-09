@@ -444,6 +444,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::trample::SCENARIOS,
     ),
     (
+        "keywords::vanishing",
+        keywords::vanishing::MARAUDERS,
+        keywords::vanishing::SCENARIOS,
+    ),
+    (
         "keywords::flashback",
         names::SNAPCASTER_MAGE,
         keywords::flashback::RETURN_TO_HAND,

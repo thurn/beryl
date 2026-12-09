@@ -115,6 +115,12 @@ impl<L: Layout> Scene<'_, L> {
             Condition::LostLifeThisTurn(players) => {
                 self.every(players, |s, p| !s.counted(Count::LifeLost, p).is_zero())
             }
+            // See CR 702.54a (`combat::damage`'s note of damage dealt to a player): whether any of
+            // the players was dealt damage this turn, noted in a game with a card that asks
+            // (`Capability::DealtDamageThisTurn`).
+            Condition::DealtDamageThisTurn(players) => self
+                .players(players)
+                .any(|p| self.s.turn_flagged(TurnFlag::DealtDamage, p)),
             // See CR 603.6c: whether a permanent each of the players controlled left the
             // battlefield this turn, noted in a game with a card that asks
             // (`vellum_kernel`'s `Capability::LeftBattlefield`).

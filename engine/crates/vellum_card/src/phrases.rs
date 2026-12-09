@@ -100,6 +100,15 @@ pub const fn when_enters(effect: &'static Effect) -> Ability {
     Ability::triggered(&Trigger::ENTERS).effect(effect)
 }
 
+/// When this permanent leaves the battlefield, do `effect`. A card whose one printed ability is
+/// "When this creature enters or leaves the battlefield, [effect]" (Keldon Marauders, Aven
+/// Riftwatcher) lists `when_enters(effect)` and then `when_leaves(effect).in_paragraph_before()`
+/// with the same `&'static Effect`: two triggered abilities behave as the printed one does, and
+/// the renderer says them as one sentence.
+pub const fn when_leaves(effect: &'static Effect) -> Ability {
+    Ability::triggered(&Trigger::LEAVES).effect(effect)
+}
+
 /// Whenever this creature attacks, do `effect`.
 pub const fn whenever_attacks(effect: &'static Effect) -> Ability {
     Ability::triggered(&Trigger::ATTACKS).effect(effect)

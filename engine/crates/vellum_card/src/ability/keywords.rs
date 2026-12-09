@@ -1,6 +1,7 @@
 //! Keyword abilities that are a fixed ability of their own: cycling, ninjutsu, crew, equip,
 //! offspring, storm, cascade, impending, evoke, dash, warp, escape, miracle, affinity,
-//! cumulative upkeep, annihilator, mobilize and encore.
+//! cumulative upkeep, annihilator, mobilize and encore. Those that put counters on a permanent
+//! as it enters, and count them down, are in `counters`.
 
 mod graveyard_returns;
 mod hand_casts;
@@ -32,7 +33,11 @@ use super::{Ability, AbilityKind, Behavior, OfKind, Timing};
 use crate::effect::build::nonland;
 use crate::phrases::creature_you_control;
 
+mod counters;
 mod encore;
+pub(crate) use counters::{
+    CounterKeyword, FADING_UPKEEP, VANISHING_SACRIFICE, VANISHING_UPKEEP, counter_keyword,
+};
 
 pub(crate) static CASCADE: Effect = Effect::Sequence(&[
     Effect::ExileUntil {
@@ -142,8 +147,9 @@ static EARTHBEND_RETURN_EFFECT: Effect = Effect::PutOntoBattlefield(&PutOnto {
     counters: None,
 });
 
-/// "At the beginning of your upkeep", for [`Ability::cumulative_upkeep`].
-const YOUR_UPKEEP: Trigger = Trigger::step(TurnStep::Upkeep, Players::You);
+/// "At the beginning of your upkeep", for [`Ability::cumulative_upkeep`], fading and
+/// vanishing.
+pub(crate) const YOUR_UPKEEP: Trigger = Trigger::step(TurnStep::Upkeep, Players::You);
 
 /// "At the beginning of your end step", for [`Ability::impending_countdown`].
 const YOUR_END_STEP: Trigger = Trigger::step(TurnStep::End, Players::You);

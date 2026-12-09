@@ -17,7 +17,7 @@
 use vellum_card::{Condition, Node, Objects};
 use vellum_kernel::{Number, UnsignedNumber};
 
-use crate::card::{Amount, Behavior, Effect, FaceIx, ManaColor, ManaCost};
+use crate::card::{Amount, Behavior, Effect, FaceIx, ManaColor, ManaCost, Rewrite};
 use crate::fixed::Full;
 use crate::ids::{CardId, Seat};
 use crate::layout::Layout;
@@ -36,7 +36,8 @@ fn reads_spent<L: Layout>(t: &GameTable, entry: &StackEntry<L>) -> bool {
 }
 
 /// Whether a face of `card` reads the number of colors of mana spent to cast it
-/// ([`Amount::ColorsSpent`]), in any of its abilities.
+/// ([`Amount::ColorsSpent`]) in any of its abilities, or has sunburst, whose counters count them
+/// as the permanent enters ([`Rewrite::Sunburst`]).
 #[allow(
     clippy::disallowed_methods,
     reason = "reads the printed face of the spell being cast"
@@ -45,6 +46,9 @@ pub(crate) fn reads_colors_spent(t: &GameTable, card: impl CardId, face: FaceIx)
     let mut reads = false;
     for ability in t.def(card).face(face).abilities {
         ability.walk(&mut |node| reads |= matches!(node, Node::Amount(Amount::ColorsSpent)));
+        reads |= ability
+            .replacement()
+            .is_some_and(|replacement| replacement.rewrite == Rewrite::Sunburst);
     }
     reads
 }

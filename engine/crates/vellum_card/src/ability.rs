@@ -25,7 +25,10 @@ pub use behavior::{Behavior, Custom, Says};
 pub use block_keywords::BUSHIDO_MOST;
 pub use commander::CommanderKeyword;
 pub use designation::Designation;
-pub(crate) use keywords::{CASCADE, PROWESS_BONUS};
+pub(crate) use keywords::{
+    CASCADE, CounterKeyword, FADING_UPKEEP, PROWESS_BONUS, VANISHING_SACRIFICE, VANISHING_UPKEEP,
+    counter_keyword,
+};
 pub use keywords::{EARTHBEND_BECOMES, EARTHBEND_RETURN};
 pub use modal::{ExtraModes, Modal, Mode, ModePicks};
 use of_kind::OfKind;

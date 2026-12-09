@@ -302,6 +302,7 @@ impl Scope<'_> {
                 | Rewrite::ToZoneWithCounter(..)
                 | Rewrite::EntersTapped
                 | Rewrite::EntersPrepared
+                | Rewrite::Sunburst
                 | Rewrite::EntersTappedUnlessFewLands(_)
                 | Rewrite::EntersTappedUnlessYouControl(..)
                 | Rewrite::EntersTappedUnlessPayLife(_)
@@ -677,6 +678,7 @@ impl Scope<'_> {
             | Condition::CompletedDungeonNamed(players, _)
             | Condition::AttackedThisTurn(players)
             | Condition::GainedLifeThisTurn(players)
+            | Condition::DealtDamageThisTurn(players)
             | Condition::LostLifeThisTurn(players)
             | Condition::CastSpellOfColor(players, _)
             | Condition::PermanentLeftBattlefield(players) => self.players(players),

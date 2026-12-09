@@ -3,6 +3,7 @@
 use crate::ability::{Ability, Behavior};
 use crate::continuous::{AbilitySources, Governed, LayerSpec, Modification, Replaced, Rewrite};
 use crate::cost::{Cost, CostPart};
+use crate::counter::CounterKind;
 use crate::filter::Filter;
 use crate::trigger::Subject;
 
@@ -144,6 +145,10 @@ impl Ability {
                     amount.walk(visit);
                 }
                 Rewrite::EnterAsCopy { of, .. } => of.walk(visit),
+                Rewrite::Sunburst => {
+                    visit(Node::PlacedCounter(CounterKind::PlusOne));
+                    visit(Node::PlacedCounter(CounterKind::Charge));
+                }
                 Rewrite::None
                 | Rewrite::ToZone(_)
                 | Rewrite::ToZoneWithCounter(..)

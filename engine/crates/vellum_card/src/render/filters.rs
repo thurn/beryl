@@ -11,6 +11,7 @@ use crate::ids::Zone;
 use crate::target::{Abilities, TargetKind, TargetSpec};
 use crate::{BasicLandTypes, Types};
 
+mod divided;
 mod zone;
 use zone::in_stack;
 pub(super) use zone::zone_of;
@@ -480,6 +481,12 @@ impl Ctx {
     /// ([CR 115.1](https://yawgatog.com/resources/magic-rules/#R1151)).
     pub(super) fn target_phrase(&mut self, spec: TargetSpec) -> String {
         let (kind, prefix) = match spec.kind {
+            // "Target player or planeswalker": a player, or a permanent the filter accepts.
+            TargetKind::PermanentOrPlayer
+                if spec.filter == Filter::Types(crate::Types::PLANESWALKER) =>
+            {
+                (Kind::Permanent, "player or ")
+            }
             TargetKind::Permanent | TargetKind::PermanentOrPlayer => (Kind::Permanent, ""),
             TargetKind::Spell => (Kind::Spell, ""),
             TargetKind::SpellOrPermanent => (Kind::Permanent, "spell or "),
@@ -541,65 +548,6 @@ impl Ctx {
             (false, n) => format!("{} ", super::words::number(n)),
         };
         format!("{count}{other}target {prefix}{named}")
-    }
-
-    /// The recipients after "divided as you choose among".
-    pub(super) fn divided_recipients(&mut self, index: crate::SpecIx, total: u8) -> String {
-        let Some(&spec) = self.targets.get(index.index()) else {
-            return "targets".to_owned();
-        };
-        if let Some(mentioned) = self.mentioned.get_mut(index.index()) {
-            *mentioned = true;
-        }
-        self.divided_recipients_spec(spec, total, true)
-    }
-
-    fn divided_recipients_spec(
-        &mut self,
-        spec: TargetSpec,
-        total: u8,
-        with_target: bool,
-    ) -> String {
-        if spec.kind == TargetKind::PermanentOrPlayer {
-            return match (spec.required() == 0, total) {
-                (true, 1) => "up to one target",
-                (false, 1) => "one target",
-                (false, 2) => "one or two targets",
-                _ => "any number of targets",
-            }
-            .to_owned();
-        }
-        let target_word = if with_target { "target " } else { "" };
-        let kind = if spec.kind == TargetKind::Player {
-            Kind::Player
-        } else {
-            Kind::Permanent
-        };
-        let noun = self.noun(spec.filter, kind);
-        let other = if spec.other { "other " } else { "" };
-        if total == 1 {
-            let count = if spec.required() == 0 {
-                "up to one"
-            } else {
-                "one"
-            };
-            return format!("{count} {other}{target_word}{}", noun.singular(kind));
-        }
-        let count = if spec.required() == 0 || total > 2 {
-            "any number of"
-        } else {
-            "one or two"
-        };
-        let names = if let Filter::AnyOf(filters) = spec.filter {
-            let alternatives: Vec<_> = filters
-                .iter()
-                .map(|&f| self.noun(f, kind).plural(kind))
-                .collect();
-            list(&alternatives, "and/or")
-        } else {
-            noun.plural(kind)
-        };
-        format!("{count} {other}{target_word}{names}")
     }
 
     /// What the word "target" may choose, without the word: "creature or Vehicle", as an

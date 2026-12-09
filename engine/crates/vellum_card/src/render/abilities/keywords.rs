@@ -33,6 +33,9 @@ impl Ctx {
         {
             return Some("Prowess".to_owned());
         }
+        if let Some(line) = self.counter_keyword_line(ability, reminder) {
+            return Some(line);
+        }
         if let Some(line) = crate::render::block_keywords::block_keyword(ability, reminder) {
             return Some(line);
         }

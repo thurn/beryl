@@ -107,6 +107,7 @@ fn render_face_with(def: &CardDef, face: FaceIx, words: &Words, costs: Option<Ca
             || overloaded.contains(&index)
             || combined && ability.forbids_spending_mana()
             || super::block_keywords::said_by_keywords(face, ability)
+            || super::abilities::counters::said_by_counter_keyword(face, ability)
         {
             continue;
         }
@@ -507,7 +508,15 @@ fn merged(ctx: &mut Ctx, before: &Ability, ability: &Ability) -> Option<String> 
             ctx.trigger_text(second)
         )
     };
+    // The lead names the object, so the damage it deals is "it" that deals it: "When this
+    // creature enters or leaves the battlefield, it deals 1 damage to target player".
+    ctx.this_is_it = of_this
+        && matches!(
+            ability.body(),
+            Behavior::Data(crate::Effect::DealDamage { .. })
+        );
     let mut clauses = ctx.body(ability.body());
+    ctx.this_is_it = false;
     match clauses.first_mut() {
         Some(clause) => *clause = format!("{lead}, {clause}"),
         None => clauses.push(lead),

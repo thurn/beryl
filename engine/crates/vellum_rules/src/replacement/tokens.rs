@@ -84,6 +84,7 @@ impl Change {
             | Rewrite::ToZoneWithCounter(..)
             | Rewrite::EntersTapped
             | Rewrite::EntersPrepared
+            | Rewrite::Sunburst
             | Rewrite::EntersTappedUnlessFewLands(_)
             | Rewrite::EntersTappedUnlessYouControl(..)
             | Rewrite::EntersTappedUnlessPayLife(_)

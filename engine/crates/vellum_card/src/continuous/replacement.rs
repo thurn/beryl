@@ -443,6 +443,18 @@ pub enum Rewrite {
     /// ([CR 702.35a](https://yawgatog.com/resources/magic-rules/#R70235a)): "that player
     /// discards it, but exiles it instead of putting it into their graveyard".
     Madness,
+    /// Sunburst ([CR 702.44a]): "Sunburst is a static ability that functions as an object is
+    /// entering the battlefield. “Sunburst” means “If this object is entering as a creature,
+    /// ignoring any type-changing effects that would affect it, it enters with a +1/+1 counter
+    /// on it for each color of mana spent to cast it. Otherwise, it enters with a charge
+    /// counter on it for each color of mana spent to cast it.”" Only the permanent a resolving
+    /// spell becomes counts any color ([CR 702.44b]): "Sunburst adds counters only if the
+    /// object with sunburst is entering the battlefield from the stack as a resolving spell".
+    /// Pentad Prism, Arcbound Wanderer, Engineered Explosives and Etched Oracle have it.
+    ///
+    /// [CR 702.44a]: https://yawgatog.com/resources/magic-rules/#R70244a
+    /// [CR 702.44b]: https://yawgatog.com/resources/magic-rules/#R70244b
+    Sunburst,
 }
 
 /// The kind of value a permanent chooses as it enters ([`Rewrite::Choose`]): one entry of a

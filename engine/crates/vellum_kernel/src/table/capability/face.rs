@@ -313,6 +313,10 @@ fn replacement_capabilities(replacement: &Replacement) -> Capabilities {
     if matches!(replacement.rewrite, Rewrite::Dredge(_)) {
         found |= Capability::Dredge.bit();
     }
+    // Sunburst counts the colors of mana spent to cast its spell (see CR 702.44a).
+    if matches!(replacement.rewrite, Rewrite::Sunburst) {
+        found |= Capability::ColorsSpent.bit();
+    }
     if matches!(
         replacement.replaces,
         Replaced::Draw(_, Draws::ExceptFirstInDrawStep)

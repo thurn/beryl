@@ -18,6 +18,7 @@ use crate::ids::{Zone, ZoneSet};
 use crate::index::GrantIx;
 use crate::trigger::{Subject, TriggerEvent};
 mod commander;
+pub(super) mod counters;
 mod cycling;
 mod encore;
 mod keywords;

@@ -174,6 +174,13 @@ pub enum Condition {
     CastSpellOfColor(Players, Colors),
     /// Each named player gained a positive amount of life this turn.
     GainedLifeThisTurn(Players),
+    /// "If an opponent was dealt damage this turn" (bloodthirst, see CR 702.54a): at least one
+    /// of the named players was dealt more than 0 damage this turn, by any source, after
+    /// prevention. Damage dealt to a planeswalker a player controls is not dealt to that
+    /// player. Kept only in a game with a card that reads it (`vellum_kernel`'s
+    /// `TurnFlag::DealtDamage`). Stormblood Berserker, Bloodrage Vampire and Bloodlord of
+    /// Vaasgoth ask it of an opponent.
+    DealtDamageThisTurn(Players),
 }
 
 impl Condition {
@@ -196,6 +203,7 @@ impl Condition {
             | Condition::CompletedDungeonNamed(players, _)
             | Condition::AttackedThisTurn(players)
             | Condition::GainedLifeThisTurn(players)
+            | Condition::DealtDamageThisTurn(players)
             | Condition::LostLifeThisTurn(players)
             | Condition::CastSpellOfColor(players, _)
             | Condition::PermanentLeftBattlefield(players) => players.needs_a_resolution(),
@@ -243,6 +251,7 @@ impl Condition {
             | Condition::CompletedDungeonNamed(players, _)
             | Condition::AttackedThisTurn(players)
             | Condition::GainedLifeThisTurn(players)
+            | Condition::DealtDamageThisTurn(players)
             | Condition::LostLifeThisTurn(players)
             | Condition::CastSpellOfColor(players, _)
             | Condition::PermanentLeftBattlefield(players) => players.names_paid(),
@@ -300,6 +309,7 @@ impl Condition {
                 | Condition::CompletedDungeonNamed(..)
                 | Condition::AttackedThisTurn(_)
                 | Condition::GainedLifeThisTurn(_)
+                | Condition::DealtDamageThisTurn(_)
                 | Condition::LostLifeThisTurn(_)
                 | Condition::CastSpellOfColor(..)
                 | Condition::PermanentLeftBattlefield(_) => false,

@@ -1,6 +1,6 @@
 //! Damage ([CR 120](https://yawgatog.com/resources/magic-rules/#R120)).
 //!
-//! Implements: CR 120, CR 609.7a, CR 615.3, CR 702.2d, CR 702.2e, CR 702.15b, CR 702.15d, CR 702.164b, CR 702.164c
+//! Implements: CR 120, CR 609.7a, CR 615.3, CR 702.2d, CR 702.2e, CR 702.15b, CR 702.15d, CR 702.54a, CR 702.164b, CR 702.164c
 
 use vellum_card::prompt::Purpose;
 use vellum_card::{
@@ -96,6 +96,20 @@ pub(crate) fn dealt<L: Layout>(
     apply(game, source, to, amount, combat)
 }
 
+/// Notes that `player` was dealt damage this turn, for bloodthirst ([CR 702.54a]): "If an
+/// opponent was dealt damage this turn, this permanent enters with N +1/+1 counters on it."
+/// Only damage more than 0 reaches here, after prevention, and damage to a planeswalker is
+/// dealt to the planeswalker, not its controller. The caller asks the table first, so a game
+/// with no card that reads the flag pays one test.
+///
+/// [CR 702.54a]: https://yawgatog.com/resources/magic-rules/#R70254a
+#[cold]
+#[inline(never)]
+fn note_dealt_damage<L: Layout>(game: &mut Game<'_, L>, player: Seat) {
+    game.state
+        .flag_turn(game.table, crate::state::TurnFlag::DealtDamage, player);
+}
+
 /// Deals combat damage from a stacked token source (`mult > 1`) in `Large`, scaling per-token
 /// damage, modifiers, and lifelink by `mult` in O(1) without splitting the attacking stack.
 #[cold]
@@ -173,6 +187,9 @@ fn apply<L: Layout>(
         // that a player can't lose life, that player can't make an exchange such that the
         // player's life total would become lower".
         Recipient::Player(p) => {
+            if game.table.can(Capability::DealtDamageThisTurn) {
+                note_dealt_damage(game, p);
+            }
             let loses_life = rule_change::life_can_change(game.state, game.table, p);
             if loses_life {
                 life::note_life_lost(game.state, game.table, p, amount)?;

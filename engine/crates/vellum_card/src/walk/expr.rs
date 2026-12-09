@@ -175,6 +175,7 @@ impl Condition {
             | Condition::CompletedDungeonNamed(players, _)
             | Condition::AttackedThisTurn(players)
             | Condition::GainedLifeThisTurn(players)
+            | Condition::DealtDamageThisTurn(players)
             | Condition::LostLifeThisTurn(players)
             | Condition::CastSpellOfColor(players, _)
             | Condition::PermanentLeftBattlefield(players) => players.walk(visit),

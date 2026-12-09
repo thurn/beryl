@@ -77,6 +77,7 @@ fn facts_read_by_node(node: Node<'_>, works_on_stack: bool) -> Capabilities {
             Capability::EnteredThisTurn.bit()
         }
         Node::Condition(Condition::GainedLifeThisTurn(_)) => Capability::LifeGained.bit(),
+        Node::Condition(Condition::DealtDamageThisTurn(_)) => Capability::DealtDamageThisTurn.bit(),
         Node::Amount(Amount::SpellsCastThisGame(_)) => Capability::SpellsCastThisGame.bit(),
         Node::Amount(Amount::SpellsCast(_) | Amount::SpellsCastBefore) => {
             Capability::SpellsCast.bit()

@@ -10,7 +10,7 @@
 //! battlefield asks the life an "unless you pay N life" ability wants ([`life_to_enter`]) and
 //! the kind of value it chooses ([`chosen_to_enter`]) before the move.
 //!
-//! Implements: CR 614.12
+//! Implements: CR 614.12, CR 702.44a, CR 702.44b
 //!
 //! [CR 614.12]: https://yawgatog.com/resources/magic-rules/#R61412
 
@@ -153,6 +153,12 @@ pub(super) fn entering<L: Layout>(
         if lost.contains(AbilityIx::new(n)) {
             continue;
         }
+        // A replacement applies only while its ability's condition holds, read as the
+        // permanent would enter: bloodthirst's "If an opponent was dealt damage this turn"
+        // (see CR 702.54a).
+        if ability.condition().is_some() && !condition_holds(s, t, slot, controller, ability) {
+            continue;
+        }
         match replacement.rewrite {
             Rewrite::EntersTapped => entry.tapped = true,
             // See CR 723.3a: "Some spells and abilities cause a permanent with a prepare
@@ -185,6 +191,19 @@ pub(super) fn entering<L: Layout>(
             }
             Rewrite::EntersWithCounters(kind, &amount) => {
                 entry.counters = Some((kind, exiled_to_pay(s, t, slot, amount)?.into()));
+            }
+            // CR 702.44a: "If this object is entering as a creature, ignoring any
+            // type-changing effects that would affect it, it enters with a +1/+1 counter on it
+            // for each color of mana spent to cast it. Otherwise, it enters with a charge
+            // counter on it for each color of mana spent to cast it." The colors are the memo of
+            // the spell still in this slot, which only a cast spell has, so a permanent put onto
+            // the battlefield another way, or a token copy, counts none (CR 702.44b: "Sunburst
+            // adds counters only if the object with sunburst is entering the battlefield from
+            // the stack as a resolving spell").
+            Rewrite::Sunburst => {
+                if let Some(counters) = sunburst(s, slot, face) {
+                    entry.counters = Some(counters);
+                }
             }
             Rewrite::Choose(kind, among) => {
                 let value = choose_value(s, t, sink, slot, controller, (kind, among))?;
@@ -364,6 +383,7 @@ fn copy_to_enter<L: Layout>(
                 | Rewrite::ToZoneWithCounter(..)
                 | Rewrite::EntersTapped
                 | Rewrite::EntersPrepared
+                | Rewrite::Sunburst
                 | Rewrite::EntersTappedUnlessFewLands(_)
                 | Rewrite::EntersTappedUnlessYouControl(..)
                 | Rewrite::EntersTappedUnlessPayLife(_)
@@ -502,6 +522,7 @@ fn life_asked(face: &crate::card::Face) -> Option<(AbilityIx, u8)> {
             | Rewrite::ToZoneWithCounter(..)
             | Rewrite::EntersTapped
             | Rewrite::EntersPrepared
+            | Rewrite::Sunburst
             | Rewrite::EntersTappedUnlessFewLands(_)
             | Rewrite::EntersTappedUnlessYouControl(..)
             | Rewrite::EntersWithCounters(..)
@@ -612,6 +633,7 @@ fn chooses(face: &crate::card::Face) -> Option<(AbilityIx, (ChosenKind, Option<&
             | Rewrite::ToZoneWithCounter(..)
             | Rewrite::EntersTapped
             | Rewrite::EntersPrepared
+            | Rewrite::Sunburst
             | Rewrite::EntersTappedUnlessFewLands(_)
             | Rewrite::EntersTappedUnlessYouControl(..)
             | Rewrite::EntersTappedUnlessPayLife(_)
@@ -675,4 +697,39 @@ pub(crate) fn controls_at_least<L: Layout>(
         }
     }
     false
+}
+
+/// Sunburst's counters for the object in `slot` entering with `face` (see CR 702.44a): +1/+1
+/// counters if its face is a creature's, and charge counters otherwise, one for each color of
+/// mana spent on the spell still in that slot. `None` with no color spent.
+#[cold]
+#[inline(never)]
+fn sunburst<L: Layout>(
+    s: &State<L>,
+    slot: L::Slot,
+    face: &vellum_card::Face,
+) -> Option<(CounterKind, L::Count)> {
+    let kind = if face.types.contains(Types::CREATURE) {
+        CounterKind::PlusOne
+    } else {
+        CounterKind::Charge
+    };
+    let colors = u8::try_from(s.colors_spent(slot).count_ones()).ok()?;
+    (colors > 0).then(|| (kind, colors.into()))
+}
+
+/// Whether the condition of `ability`, a replacement of the object in `slot` entering under
+/// `controller`, holds as it would enter.
+#[cold]
+#[inline(never)]
+fn condition_holds<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    controller: Seat,
+    ability: &Ability,
+) -> bool {
+    ability
+        .condition()
+        .is_none_or(|condition| crate::interpret::holds_for(s, t, slot, controller, condition))
 }
