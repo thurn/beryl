@@ -16,6 +16,7 @@ Reads `ignite_records` (through `fleet_cpu.load_records`), `ignite_tip_rounds`, 
 
 from __future__ import annotations
 
+import bisect
 import json
 import math
 import sqlite3
@@ -34,6 +35,16 @@ MIN_OPERATIONS = 3
 # Rows of one command end close together: rows of the same machine, session and verb whose
 # spans overlap or are this many seconds apart belong to one command.
 COMMAND_GAP_SECONDS = 15.0
+# An `ignite land` writes its rows in bursts minutes apart, so the 15-second rule split one
+# landing into four commands on average: a pass waits for cores, for the integration branch's
+# lease or for a long check, and a landing rebases and gates again when the branch moves. Its
+# rows (class `land`, builds included) belong to one command unless this long passes with
+# none running, or the session ran something else (`ignite test`, `ignite check`, a build of
+# its own) in a gap longer than `COMMAND_GAP_SECONDS`, as an agent does between two landings.
+# Against the daemons' own handles of 2026-12-07 to 2026-12-09 on two machines, 248 landings
+# that ran checks, this counts 239: 10 landings split in two and 19 retries merged into the
+# landing before them. No gap alone does better: at 300 seconds it splits 35 and merges 51.
+LAND_IDLE_SECONDS = 300.0
 # The area a landing belongs to is the one holding most of the paths its commits changed,
 # matched by the first prefix that fits.
 AREAS: tuple[tuple[str, str], ...] = (
@@ -73,6 +84,9 @@ class Record(Protocol):
 
     @property
     def started(self) -> float: ...
+
+    @property
+    def klass(self) -> str: ...
 
 
 class Ticket(Protocol):
@@ -164,14 +178,48 @@ def commands(records: Sequence[Record], verbs: frozenset[str]) -> int:
     spans: dict[tuple[str, str, str], list[tuple[float, float]]] = defaultdict(list)
     for rec in records:
         if rec.verb in verbs and rec.session:
-            end = datetime.fromisoformat(rec.at.replace("Z", "+00:00")).timestamp()
-            spans[(rec.machine, rec.session, rec.verb)].append((rec.started, end))
+            spans[(rec.machine, rec.session, rec.verb)].append(
+                (rec.started, end_of(rec))
+            )
     found = 0
     for intervals in spans.values():
         intervals.sort()
         reach = -math.inf
         for start, end in intervals:
             if start > reach + COMMAND_GAP_SECONDS:
+                found += 1
+            reach = max(reach, end)
+    return found
+
+
+def end_of(rec: Record) -> float:
+    return datetime.fromisoformat(rec.at.replace("Z", "+00:00")).timestamp()
+
+
+def land_commands(records: Sequence[Record]) -> int:
+    """How many `ignite land` commands wrote `records`: see `LAND_IDLE_SECONDS`."""
+    lands: dict[tuple[str, str], list[tuple[float, float]]] = defaultdict(list)
+    others: dict[tuple[str, str], list[float]] = defaultdict(list)
+    for rec in records:
+        if not rec.session:
+            continue
+        key = (rec.machine, rec.session)
+        if rec.klass == "land":
+            lands[key].append((rec.started, end_of(rec)))
+        else:
+            others[key].append(rec.started)
+    found = 0
+    for key, intervals in lands.items():
+        intervals.sort()
+        between = sorted(others.get(key, ()))
+        reach = -math.inf
+        for start, end in intervals:
+            gap = start - reach
+            if gap > LAND_IDLE_SECONDS or (
+                gap > COMMAND_GAP_SECONDS
+                and bisect.bisect_left(between, start)
+                > bisect.bisect_right(between, reach)
+            ):
                 found += 1
             reach = max(reach, end)
     return found
@@ -290,7 +338,7 @@ def build(
                 tip_rounds(db, lo, hi),
                 each_landing(commands(week_records, frozenset({"check"})), landings),
                 each_landing(commands(week_records, frozenset({"test"})), landings),
-                each_landing(commands(week_records, frozenset({"land"})), landings),
+                each_landing(land_commands(week_records), landings),
                 {
                     name: round(100 * area_counts[name] / landings, 1)
                     for name in AREA_NAMES

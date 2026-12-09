@@ -299,6 +299,8 @@ class RecordCpu:
     verb: str = ""
     family: str = ""
     started: float = 0.0
+    # The record's class: `land` for every row an `ignite land` wrote, builds included.
+    klass: str = ""
 
 
 def load_records(
@@ -381,6 +383,7 @@ def load_records(
                 str(verb),
                 str(family or ""),
                 parse_epoch(str(at)) - float(wall_s) - float(q_s),
+                str(cls),
             )
         )
     return found

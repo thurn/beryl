@@ -134,3 +134,43 @@ def test_cheaper_operations_move_the_price_index(
     assert two["volume_index"] == 100.0
     assert two["tip_rounds"] == 1
     assert two["areas"] == {"engine": 33.3, "other": 66.7}
+
+
+def test_a_landing_that_gates_in_bursts_counts_as_one_land_command(
+    tmp_path: Path, cache: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One `ignite land` gates, waits four minutes for cores, builds, and gates again after
+    the integration branch moved: one command, though its rows come in three bursts. The
+    session then runs `ignite test` and lands again two minutes later, a second command, and
+    after ten idle minutes lands a third time, a third command."""
+    conn = store.open_store(paths.store())
+    rows = [
+        # (verb, class, end, wall seconds)
+        ("land", "land", "2026-12-02T10:01:00Z", 50.0),
+        ("land", "land", "2026-12-02T10:01:05Z", 40.0),
+        ("build", "land", "2026-12-02T10:06:00Z", 60.0),
+        ("land", "land", "2026-12-02T10:09:00Z", 30.0),
+        ("test", "agent", "2026-12-02T10:10:00Z", 20.0),
+        ("land", "land", "2026-12-02T10:12:00Z", 30.0),
+        ("land", "land", "2026-12-02T10:23:00Z", 30.0),
+    ]
+    with conn:
+        seed_start(conn)
+        seed_week(conn, 100, "2026-11-24", 3, CLIENT_T)
+        landings(conn, "A", "2026-11-24", 1)
+        for n, (verb, klass, at_time, wall_s) in enumerate(rows):
+            _seed_record(
+                conn,
+                200 + n,
+                session="worker-1",
+                klass=klass,
+                verb=verb,
+                wall_s=wall_s,
+                at_time=at_time,
+            )
+        landings(conn, "B", "2026-12-02", 1)
+    conn.close()
+
+    weeks = query(capsys, "cpu")["index_weeks"]
+    assert isinstance(weeks, list)
+    assert weeks[-1]["lands_per_landing"] == 3.0
