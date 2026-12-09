@@ -537,9 +537,16 @@ fn reopening_a_regression_ticket_does_not_restamp_already_fixed_checks() {
     assert_eq!(second_fixes[0].outcome, FixOutcome::TestOnly);
 }
 
-#[test]
-fn landing_a_regression_or_justiciar_fix_lets_tip_verification_advance_past_stale_candidate() {
-    use ignite_core::ids::Commit;
+/// Lands a fix for a regression while `stale` is the candidate, after a round has seen the
+/// regression's check fail at `stale` when `failed` is set, and returns the candidate after.
+fn candidate_after_fix(
+    failed: bool,
+) -> (
+    ignite_core::tipround::TipCandidate,
+    ignite_core::tipround::TipCandidate,
+) {
+    use ignite_core::ids::{Commit, InputHash};
+    use ignite_core::protocol::hub::{ResultKey, TipCheckFailures};
     use ignite_core::tipround::{TipCandidate, TipCandidateUpdate};
     use ignite_store::hub::tips;
 
@@ -562,7 +569,21 @@ fn landing_a_regression_or_justiciar_fix_lets_tip_verification_advance_past_stal
         .unwrap()
     );
 
-    let (ticket, _) = regressions::file(&mut conn, UPKEEP, &report("first"), at(1.0)).unwrap();
+    let first = report("first");
+    let (ticket, _) = regressions::file(&mut conn, UPKEEP, &first, at(1.0)).unwrap();
+    if failed {
+        // The regression has an open ticket, so this failure alone keeps the candidate.
+        let failures = TipCheckFailures {
+            commit: stale.commit.clone(),
+            checks: vec![ResultKey {
+                check: first.check.clone(),
+                hash: InputHash::new("a".repeat(64)).unwrap(),
+                platform: None,
+            }],
+        };
+        tips::note_check_failures(&mut conn, &failures).unwrap();
+        assert!(!tips::candidate(&conn).unwrap().unwrap().retry_on_new_tip);
+    }
     assert_eq!(
         post(&mut conn, "/claims", &claim(&ticket, "a"), at(2.0)).0,
         200
@@ -577,10 +598,20 @@ fn landing_a_regression_or_justiciar_fix_lets_tip_verification_advance_past_stal
         .0,
         200
     );
+    (stale, tips::candidate(&conn).unwrap().unwrap())
+}
 
-    let updated = tips::candidate(&conn).unwrap().unwrap();
+#[test]
+fn landing_a_regression_or_justiciar_fix_lets_tip_verification_advance_past_stale_candidate() {
+    let (stale, updated) = candidate_after_fix(true);
     assert_eq!(updated.commit, stale.commit);
     assert!(updated.retry_on_new_tip);
+}
+
+#[test]
+fn landing_a_fix_keeps_a_candidate_no_round_has_seen_fail() {
+    let (stale, updated) = candidate_after_fix(false);
+    assert_eq!(updated, stale);
 }
 
 #[test]

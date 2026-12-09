@@ -49,15 +49,39 @@ pub fn candidate(conn: &Connection) -> Result<Option<TipCandidate>> {
 }
 
 /// Lets the next tip round move past the current candidate once a regression or justiciar fix
-/// lands at `landed_commit`, so rounds do not keep starting on a pre-fix commit.
+/// lands at `landed_commit`, so rounds do not keep starting on a pre-fix commit that fails.
+///
+/// Only a candidate that has failed is handed on: a fallback to an earlier landing, or a tip
+/// with a recorded verdict failure or an observed failure. A fix cannot help a candidate that
+/// no machine has seen fail, and its rounds may still verify it and move `master`. On
+/// 2026-12-09 from 06:47 to 12:11, ten fix landings each handed on a candidate that had not
+/// failed. The next landing replaced it, and the tip loop stopped the macOS rounds on it 15
+/// minutes later, though those rounds needed 35 to 57 minutes. Six tips in a row were
+/// superseded without a verdict, and the Linux verifier waited five hours on macOS checks.
 pub fn allow_newer_candidate(conn: &Connection, landed_commit: &str) -> Result<()> {
-    if let Some(mut selected) =
-        candidate(conn)?.filter(|tip| tip.commit.as_str() != landed_commit && !tip.retry_on_new_tip)
-    {
+    let Some(mut selected) = candidate(conn)?
+        .filter(|tip| tip.commit.as_str() != landed_commit && !tip.retry_on_new_tip)
+    else {
+        return Ok(());
+    };
+    if selected.failed_descendant().is_some() || has_failed(conn, &selected.commit)? {
         selected.retry_on_new_tip = true;
         meta::put(conn, CANDIDATE_KEY, &selected)?;
     }
     Ok(())
+}
+
+/// Whether `commit` has a recorded failed verdict or a failure a round observed at it.
+fn has_failed(conn: &Connection, commit: &Commit) -> Result<bool> {
+    let failed: Option<bool> = conn
+        .query_row(
+            "SELECT failure IS NOT NULL OR observed_failures IS NOT NULL
+             FROM tips WHERE commit_sha = ?1",
+            [commit.as_str()],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(failed.unwrap_or(false))
 }
 
 /// Whether any of `checks` has no open regression ticket. A failure that has one does not let
@@ -211,6 +235,35 @@ mod tests {
     #[test]
     fn a_failure_with_no_regression_lets_newer_staging_replace_the_candidate() {
         assert!(after_failures(&["oracle:known", "pytest:new"]).retry_on_new_tip);
+    }
+
+    /// The candidate after a fix lands at a later commit, with `checks` seen failing first.
+    fn after_fix(checks: &[&str]) -> TipCandidate {
+        let mut conn = crate::hub::open_in_memory().unwrap();
+        let tip = Commit::new("bbbb").unwrap();
+        let select = TipCandidateUpdate {
+            expected: None,
+            replacement: TipCandidate::staging(tip.clone()),
+        };
+        assert!(update_candidate(&mut conn, &select, Timestamp::EPOCH).unwrap());
+        ticketed(&conn, "oracle:known", "t.9");
+        let report = TipCheckFailures {
+            commit: tip,
+            checks: checks.iter().map(|check| key(check)).collect(),
+        };
+        note_check_failures(&mut conn, &report).unwrap();
+        allow_newer_candidate(&conn, "cccc").unwrap();
+        candidate(&conn).unwrap().unwrap()
+    }
+
+    #[test]
+    fn a_fix_landing_keeps_a_candidate_that_has_not_failed() {
+        assert!(!after_fix(&[]).retry_on_new_tip);
+    }
+
+    #[test]
+    fn a_fix_landing_hands_on_a_candidate_that_failed() {
+        assert!(after_fix(&["oracle:known"]).retry_on_new_tip);
     }
 
     #[test]

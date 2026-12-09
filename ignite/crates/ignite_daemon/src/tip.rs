@@ -33,10 +33,12 @@
 //!   cannot be resolved and a push that moves `master` but is refused are reported to the hub
 //!   once per tip, and the tip waits. Telemetry the hub refuses is logged and never fails a
 //!   round.
-//! - A round that has run a batch, or is building or listing a family, is finished even when a
-//!   newer tip arrives, so landings that keep arriving cannot keep every tip from being
-//!   verified. An idle round leaves for a newer tip only after its target is no longer the
-//!   shared candidate.
+//! - A newer `staging` tip alone does not replace the shared candidate, so landings that keep
+//!   arriving cannot keep every tip from being verified. The candidate is handed on only when
+//!   it is promoted, fails, or has a blocker a newer landing could fix, and a regression fix's
+//!   landing hands on only a candidate that has failed. A round still running its own checks
+//!   when the candidate is handed on gets `CHECKING_GRACE_S` (15 minutes) to finish, and a
+//!   round that has recorded its failure keeps searching for the culprit (see `round`).
 //! - A failure's candidates are the landings since the last verified commit that changed one
 //!   of the check's inputs. One candidate is the culprit with nothing run; several are searched
 //!   by running that check between them, at most [`MAX_RUNS`] times. A landing is one
