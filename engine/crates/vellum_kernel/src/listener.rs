@@ -11,8 +11,8 @@
 //! Implements: none. Indexes supported triggers for the rules to match.
 
 use vellum_card::{
-    Ability, AbilityIx, AbilityKind, CardDef, CopyChange, Face, FaceIx, Filter, Governed, Players,
-    Subject, Trigger, TriggerEvent, Zone, ZoneSet,
+    Ability, AbilityIx, AbilityKind, CardDef, CopyChange, DamageTaker, Face, FaceIx, Filter,
+    Governed, Players, Subject, Trigger, TriggerEvent, Zone, ZoneSet,
 };
 
 use crate::event::{EventKind, Listens};
@@ -160,6 +160,13 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         | ClassifiedTrigger::Draw(_)
         | ClassifiedTrigger::DesignationTaken(_) => (About::Nothing, true),
         ClassifiedTrigger::State(_) => (About::Nothing, false),
+        // The permanent dealt damage, any player's; the player dealt damage; the source that
+        // dealt damage to the player.
+        ClassifiedTrigger::DealtDamage { to, .. } => match to {
+            DamageTaker::Permanent => (About::Either, false),
+            DamageTaker::Player => (About::Nothing, true),
+            DamageTaker::PlayerBySource => (About::Filtered, true),
+        },
         ClassifiedTrigger::Chapter { .. } if zones == ZoneSet::BATTLEFIELD => (About::This, false),
         ClassifiedTrigger::Chapter { .. } => return Err(Unmatched::Zone),
         ClassifiedTrigger::Mutated => (About::This, true),

@@ -51,7 +51,7 @@ impl Scope<'_> {
             Amount::Carried => match self.ability.trigger() {
                 Some(trigger) if trigger.delayed => Ok(()),
                 Some(Trigger {
-                    event: TriggerEvent::DealsDamage,
+                    event: TriggerEvent::DealsDamage | TriggerEvent::IsDealtDamage { .. },
                     ..
                 }) => Ok(()),
                 _ => Err(Malformed::Carried),

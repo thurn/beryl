@@ -117,6 +117,19 @@ pub enum MatchedEvent<L: Layout> {
         kind: CounterKind,
         amount: L::Count,
     },
+    /// Damage seen from its recipient: `source` dealt `amount` to `to`. For a noncombat
+    /// event it is one source's damage to one recipient, the payload of
+    /// [`MatchedEvent::Damage`]. For the combat damage of a step it is either that, for a
+    /// trigger that counts each source, or the total `to` was dealt in the step, with the
+    /// first source that dealt it, for a trigger that counts each recipient. It is never
+    /// what [`Event::matched`] returns: the rules build it from a damage event, only in a game
+    /// where something listens for it.
+    DealtDamage {
+        source: ObjectRef<L>,
+        to: Recipient<L>,
+        amount: L::Count,
+        combat: bool,
+    },
 }
 
 impl<L: Layout> MatchedEvent<L> {
@@ -144,6 +157,7 @@ impl<L: Layout> MatchedEvent<L> {
             Self::CombatDamageBatch { .. } => EventKind::CombatDamageBatch,
             Self::Blocked { .. } => EventKind::Blocked,
             Self::CountersRemoved { .. } => EventKind::CountersRemoved,
+            Self::DealtDamage { .. } => EventKind::DealtDamage,
         }
     }
 }
@@ -304,6 +318,28 @@ impl<L: Layout> Event<L> {
             | Event::Lose { .. }
             | Event::Win { .. } => return None,
         })
+    }
+
+    /// A damage event as its recipient sees it, [`MatchedEvent::DealtDamage`], for the
+    /// triggers [`Self::matched`] does not classify it for.
+    #[inline]
+    pub const fn as_dealt_damage(&self) -> Option<MatchedEvent<L>> {
+        if let Event::Damage {
+            source,
+            to,
+            amount,
+            combat,
+        } = *self
+        {
+            Some(MatchedEvent::DealtDamage {
+                source,
+                to,
+                amount,
+                combat,
+            })
+        } else {
+            None
+        }
     }
 
     /// Classifies a zone change into a graveyard as [`MatchedEvent::PutIntoGraveyard`], even when

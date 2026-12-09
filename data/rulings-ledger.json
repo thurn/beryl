@@ -1035,6 +1035,27 @@
       ]
     }
   ],
+  "Boros Reckoner": [
+    {
+      "published_at": "2017-03-14",
+      "hash": "7db599191cb4",
+      "scenario": [
+        "Boros Reckoner blocked by two creatures triggers once after it dies"
+      ]
+    },
+    {
+      "published_at": "2017-03-14",
+      "hash": "9fcd5f6687e3",
+      "scenario": [
+        "Boros Reckoner blocked by two creatures triggers once after it dies"
+      ]
+    },
+    {
+      "published_at": "2017-03-14",
+      "hash": "e374b0d54e8a",
+      "covered": "Effect::DealDamage"
+    }
+  ],
   "Boseiju, Who Endures": [
     {
       "published_at": "2022-02-18",

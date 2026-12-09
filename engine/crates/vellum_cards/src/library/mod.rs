@@ -323,6 +323,7 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
     ("damage", names::LIGHTNING_BOLT, damage::ANY_TARGET),
     ("damage", names::MAZE_OF_ITH, damage::COMBAT_PREVENTION),
     ("damage", names::FIRE_ICE, damage::DIVIDED),
+    ("damage", names::BOROS_RECKONER, damage::DEALT_DAMAGE),
     (
         "delayed_triggers",
         names::TEFERI_HERO_OF_DOMINARIA,

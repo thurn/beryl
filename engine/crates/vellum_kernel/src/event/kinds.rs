@@ -187,6 +187,13 @@ impl Listens {
     pub const fn is_empty(self) -> bool {
         self.0 == 0
     }
+
+    /// The kinds of either, for a `const`.
+    #[must_use]
+    #[inline]
+    pub const fn union(self, other: Listens) -> Listens {
+        Listens(self.0 | other.0)
+    }
 }
 
 impl std::ops::BitOr for Listens {

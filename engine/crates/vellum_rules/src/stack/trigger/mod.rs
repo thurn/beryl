@@ -3,9 +3,8 @@
 //!
 //! Implements: CR 107.3m, CR 603.2, CR 603.3, CR 603.4, CR 603.6a, CR 603.8, CR 603.10
 
-use vellum_card::CombatDamageRecipient;
 use vellum_kernel::listener::{
-    AttackTrigger, CastTrigger, ClassifiedTrigger, DamageTrigger, EntersTrigger, TargetedTrigger,
+    AttackTrigger, CastTrigger, ClassifiedTrigger, EntersTrigger, TargetedTrigger,
 };
 use vellum_kernel::stacks::{TokenMultiplicity as _, TriggerBatch as _};
 use vellum_kernel::{Number as _, UnsignedNumber as _};
@@ -13,14 +12,14 @@ use vellum_kernel::{Number as _, UnsignedNumber as _};
 use crate::PlayerSet;
 use crate::bitboard::Bitboard;
 use crate::card::{
-    Ability, AbilityIx, CastingKind, CastingKinds, Castings, FaceIx, Subject, Trigger, Types, Words,
+    Ability, AbilityIx, CastingKind, CastingKinds, Castings, FaceIx, Subject, Trigger, Words,
 };
 use crate::continuous::layers;
 use crate::filter::is_for;
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
-use crate::replacement::event::{Event, EventKind, Listens, MatchedEvent, Reason, Recipient};
+use crate::replacement::event::{Event, EventKind, Listens, MatchedEvent, Reason};
 use crate::state::TriggeredAbility;
 use crate::state::{
     AbilityController, AbilityRef, ObjectRef, PendingTrigger, State, TriggerInfo, Zone, ZoneKey,
@@ -29,6 +28,7 @@ use crate::table::{Capability, GameTable};
 
 mod blocked;
 mod cast_number;
+pub(crate) mod damage;
 mod delayed;
 mod draw;
 mod graveyard;
@@ -162,10 +162,9 @@ pub fn match_event<L: Layout>(s: &mut State<L>, t: &GameTable, e: &Event<L>) -> 
     if heard.hears(k) {
         match_kind(s, t, &matched)?;
     }
-    // A card discarded into a graveyard is put into it too (see CR 701.9a): "To discard a
-    // card, move it from its owner's hand to that player's graveyard."
-    if heard.hears(EventKind::PutIntoGraveyard) && k == EventKind::Discard {
-        discarded_into_graveyard(s, t, e)?;
+    // One test for the events also matched as another kind, which few games listen for.
+    if heard.intersects(ALSO_MATCHED) {
+        match_also(s, t, e, k, heard)?;
     }
     // A delayed ability waits in the state for its event (see CR 603.7), which with none waiting
     // costs one length test. None waits for a card put into a graveyard
@@ -191,17 +190,33 @@ fn match_delayed_event<L: Layout>(
     }
 }
 
-/// [`match_event`] for a discard, as the card put into a graveyard: out of line, since only a
-/// game with an ability that triggers on a card put into a graveyard looks.
+/// The kinds an event is also matched as, besides its own: a card put into a graveyard, for
+/// a discard, and damage seen from its recipient, for damage.
+const ALSO_MATCHED: Listens =
+    Listens::event(EventKind::PutIntoGraveyard).union(Listens::event(EventKind::DealtDamage));
+
+/// [`match_event`] for an event that is also of another kind: out of line, since only a game
+/// with an ability that triggers on a card put into a graveyard or on being dealt damage looks.
 #[cold]
 #[inline(never)]
-fn discarded_into_graveyard<L: Layout>(
+fn match_also<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     e: &Event<L>,
+    k: EventKind,
+    heard: Listens,
 ) -> Result<(), Full> {
-    if let Some(put_into) = e.as_put_into_graveyard() {
+    // A card discarded into a graveyard is put into it too (see CR 701.9a): "To discard a
+    // card, move it from its owner's hand to that player's graveyard."
+    if heard.hears(EventKind::PutIntoGraveyard)
+        && k == EventKind::Discard
+        && let Some(put_into) = e.as_put_into_graveyard()
+    {
         match_kind(s, t, &put_into)?;
+    }
+    // A damage event is also the recipient's: "whenever this creature is dealt damage".
+    if heard.hears(EventKind::DealtDamage) && k == EventKind::Damage {
+        damage::dealt_damage(s, t, e)?;
     }
     Ok(())
 }
@@ -479,27 +494,43 @@ fn fires<L: Layout>(
             let ClassifiedTrigger::Damage(kind) = classified else {
                 return Ok(None);
             };
-            match kind {
-                DamageTrigger::DealsDamage => subject
-                    .matches(source, words)
-                    .then(|| info(Some(source), you, amount)),
-                DamageTrigger::DealsCombatDamageToPlayer(recipient) if combat => match to {
-                    Recipient::Player(player)
-                        if whose(player) && subject.matches(source, words) =>
-                    {
-                        Some(info(Some(source), player, amount))
-                    }
-                    Recipient::Permanent(object)
-                        if recipient == CombatDamageRecipient::PlayerOrPlaneswalker =>
-                    {
-                        planeswalker_controller(s, object)
-                            .filter(|&player| whose(player) && subject.matches(source, words))
-                            .map(|player| info(Some(source), player, amount))
-                    }
-                    Recipient::Player(_) | Recipient::Permanent(_) => None,
-                },
-                DamageTrigger::DealsCombatDamageToPlayer(_) => None,
-            }
+            let dealt = damage::Dealt {
+                source,
+                to,
+                amount,
+                combat,
+            };
+            damage::source_side(s, &subject, &trigger.whose, you, kind, dealt, words)
+        }
+        MatchedEvent::DealtDamage {
+            source,
+            to,
+            amount,
+            combat,
+        } => {
+            let ClassifiedTrigger::DealtDamage {
+                to: taker,
+                combat: combat_only,
+            } = classified
+            else {
+                return Ok(None);
+            };
+            let dealt = damage::Dealt {
+                source,
+                to,
+                amount,
+                combat,
+            };
+            damage::recipient_side(
+                s,
+                &subject,
+                &trigger.whose,
+                you,
+                taker,
+                combat_only,
+                dealt,
+                words,
+            )
         }
         MatchedEvent::DesignationTaken {
             player,
@@ -728,19 +759,6 @@ fn paid_kinds<L: Layout>(
         return None;
     }
     Some(costs.kinds(face))
-}
-
-/// The controller of a planeswalker dealt combat damage. Check the recipient's types
-/// after the event ([CR 603.10]): "continuous effects that exist at that time are used to
-/// determine what the trigger conditions are and what the objects involved in the event
-/// look like."
-///
-/// [CR 603.10]: https://yawgatog.com/resources/magic-rules/#R60310
-#[cold]
-#[inline(never)]
-fn planeswalker_controller<L: Layout>(s: &State<L>, object: ObjectRef<L>) -> Option<Seat> {
-    (s.permanent(object).is_some() && s.derived(object.slot).types.contains(Types::PLANESWALKER))
-        .then(|| s.controller(object.slot))
 }
 
 /// Records a triggered ability, if its intervening "if" holds now ([CR 603.4]): "When the trigger

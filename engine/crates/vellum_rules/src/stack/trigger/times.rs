@@ -6,7 +6,7 @@
 use super::draw;
 use crate::card::{Subject, Trigger};
 use crate::layout::Layout;
-use crate::replacement::event::MatchedEvent;
+use crate::replacement::event::{MatchedEvent, Recipient};
 use crate::state::{ObjectRef, State};
 use vellum_kernel::stacks::{TokenMultiplicity as _, TriggerBatch as _};
 
@@ -41,7 +41,8 @@ pub(super) fn times<L: Layout>(s: &State<L>, trigger: &Trigger, e: &MatchedEvent
         | MatchedEvent::DesignationTaken { .. }
         | MatchedEvent::CombatDamageBatch { .. }
         | MatchedEvent::Blocked { .. }
-        | MatchedEvent::CountersRemoved { .. } => 1,
+        | MatchedEvent::CountersRemoved { .. }
+        | MatchedEvent::DealtDamage { .. } => 1,
     }
 }
 
@@ -90,6 +91,24 @@ pub(super) fn batch<L: Layout>(
                 1
             };
             pair_count(source, dmg_source, &trigger.subject, ms, me).saturating_mul(base)
+        }
+        // The object the trigger is about: the permanent dealt damage, or for a player dealt
+        // damage, the source that dealt it.
+        MatchedEvent::DealtDamage {
+            source: dmg_source,
+            to,
+            ..
+        } => {
+            let object = match to {
+                Recipient::Permanent(object) => object,
+                Recipient::Player(_) => dmg_source,
+            };
+            let me = if s.is_current(object) {
+                s.multiplicity(object.slot)
+            } else {
+                1
+            };
+            pair_count(source, object, &trigger.subject, ms, me).saturating_mul(base)
         }
         MatchedEvent::Block { blocker } => {
             let me = if s.is_current(blocker) {

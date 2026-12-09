@@ -7,8 +7,8 @@
 //! Implements: none. Groups trigger events by listener kind.
 
 use vellum_card::{
-    CombatDamageRecipient, Condition, CounterKind, Draws, Filter, PlayerDesignation, TriggerEvent,
-    TurnStep, Zone,
+    CombatDamageRecipient, Condition, CounterKind, DamageTaker, Draws, Filter, PlayerDesignation,
+    TriggerEvent, TurnStep, Zone,
 };
 
 use crate::event::EventKind;
@@ -89,7 +89,9 @@ pub enum ClassifiedTrigger {
     Tokens,
     Cast(CastTrigger),
     Discard,
-    PutIntoGraveyard { from: Option<Zone> },
+    PutIntoGraveyard {
+        from: Option<Zone>,
+    },
     LeavesGraveyard,
     Draw(Draws),
     Targeted(TargetedTrigger),
@@ -102,9 +104,18 @@ pub enum ClassifiedTrigger {
     Dies,
     Leaves,
     State(&'static Condition),
-    Chapter { first: u8, last: u8 },
+    Chapter {
+        first: u8,
+        last: u8,
+    },
     Blocked(BlockedTrigger),
     CountersRemoved(CounterKind),
+    /// A permanent or player is dealt damage, or a source deals damage to a player, seen from
+    /// the recipient ([`TriggerEvent::IsDealtDamage`]).
+    DealtDamage {
+        to: DamageTaker,
+        combat: bool,
+    },
 }
 
 impl ClassifiedTrigger {
@@ -158,6 +169,7 @@ impl ClassifiedTrigger {
                 Self::Blocked(BlockedTrigger::BlocksOrBecomesBlocked { by })
             }
             TriggerEvent::LastCounterRemoved(kind) => Self::CountersRemoved(kind),
+            TriggerEvent::IsDealtDamage { to, combat } => Self::DealtDamage { to, combat },
         })
     }
 
@@ -189,6 +201,7 @@ impl ClassifiedTrigger {
             Self::Chapter { .. } => EventKind::Chapter,
             Self::Blocked(_) => EventKind::Blocked,
             Self::CountersRemoved(_) => EventKind::CountersRemoved,
+            Self::DealtDamage { .. } => EventKind::DealtDamage,
         }
     }
 }

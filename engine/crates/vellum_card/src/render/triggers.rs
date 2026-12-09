@@ -8,7 +8,7 @@ use super::words::{ordinal, step_name};
 use crate::continuous::{Draws, Duration};
 use crate::effect::{Amount, Comparison, Condition, Objects, Players};
 use crate::ids::{TurnStep, Zone};
-use crate::trigger::{CombatDamageRecipient, Subject, Trigger, TriggerEvent};
+use crate::trigger::{CombatDamageRecipient, DamageTaker, Subject, Trigger, TriggerEvent};
 
 impl Ctx {
     /// An intervening condition becomes part of the trigger's introductory clause.
@@ -66,7 +66,14 @@ impl Ctx {
             | TriggerEvent::BecomesMonstrous
             | TriggerEvent::BecomesBlocked { .. }
             | TriggerEvent::BlocksOrBecomesBlocked { .. }
-            | TriggerEvent::DealsCombatDamageToPlayer(_) => self.object_trigger_text(trigger),
+            | TriggerEvent::DealsCombatDamageToPlayer(_)
+            | TriggerEvent::IsDealtDamage {
+                to: DamageTaker::Permanent,
+                ..
+            } => self.object_trigger_text(trigger),
+            TriggerEvent::IsDealtDamage { to, combat } => {
+                self.dealt_damage_text(trigger, to, combat)
+            }
             TriggerEvent::LastCounterRemoved(kind) => {
                 let object = match trigger.subject {
                     Subject::AttachedTo => self.attached_to(),
@@ -252,6 +259,7 @@ impl Ctx {
                         | TriggerEvent::Mutates
                         | TriggerEvent::BecomesBlocked { .. }
                         | TriggerEvent::BlocksOrBecomesBlocked { .. }
+                        | TriggerEvent::IsDealtDamage { .. }
                 ) {
                     "whenever"
                 } else {
@@ -332,7 +340,11 @@ impl Ctx {
             | TriggerEvent::BecomesMonstrous
             | TriggerEvent::DealsCombatDamageToPlayer(_)
             | TriggerEvent::BecomesBlocked { by: Some(_) }
-            | TriggerEvent::BlocksOrBecomesBlocked { .. } => "that creature",
+            | TriggerEvent::BlocksOrBecomesBlocked { .. }
+            | TriggerEvent::IsDealtDamage {
+                to: DamageTaker::Permanent,
+                ..
+            } => "that creature",
             TriggerEvent::Step(_)
             | TriggerEvent::FirstStep(_)
             | TriggerEvent::MainPhase
@@ -342,6 +354,11 @@ impl Ctx {
             | TriggerEvent::Room(_)
             | TriggerEvent::LastCounterRemoved(_)
             | TriggerEvent::State(_)
+            // "Whenever a creature deals damage to you, destroy it": the source.
+            | TriggerEvent::IsDealtDamage {
+                to: DamageTaker::Player | DamageTaker::PlayerBySource,
+                ..
+            }
             // "Whenever this creature becomes blocked, it gets +1/+1": the attacker itself.
             | TriggerEvent::BecomesBlocked { by: None } => "it",
             TriggerEvent::CombatDamageBatch => "those creatures",
@@ -393,6 +410,8 @@ impl Ctx {
             TriggerEvent::Miracle => "is revealed this way".to_owned(),
             TriggerEvent::Room(_) => "is entered".to_owned(),
             TriggerEvent::DealsDamage => "deals damage".to_owned(),
+            TriggerEvent::IsDealtDamage { combat: false, .. } => "is dealt damage".to_owned(),
+            TriggerEvent::IsDealtDamage { combat: true, .. } => "is dealt combat damage".to_owned(),
             TriggerEvent::TurnedFaceUp => "is turned face up".to_owned(),
             TriggerEvent::BecomesMonstrous => "becomes monstrous".to_owned(),
             TriggerEvent::DealsCombatDamageToPlayer(recipient) => {
@@ -435,6 +454,38 @@ impl Ctx {
             | TriggerEvent::LastCounterRemoved(_)
             | TriggerEvent::State(_) => String::new(),
         }
+    }
+
+    /// A player dealt damage: "whenever you're dealt damage", "whenever an opponent is dealt
+    /// combat damage", and with the source named, "whenever a creature deals damage to you",
+    /// "whenever a source deals damage to you". The permanent form is
+    /// [`Ctx::object_trigger_text`]'s.
+    fn dealt_damage_text(&mut self, trigger: &Trigger, to: DamageTaker, combat: bool) -> String {
+        let (whom, third) = self.trigger_player(trigger.whose);
+        let damage = if combat { "combat damage" } else { "damage" };
+        if to != DamageTaker::PlayerBySource {
+            let verb = match (trigger.whose, third) {
+                (Players::You, _) => "you're".to_owned(),
+                (_, true) => format!("{whom} is"),
+                (_, false) => format!("{whom} are"),
+            };
+            return format!("whenever {verb} dealt {damage}");
+        }
+        let source = match trigger.subject {
+            Subject::A(crate::Filter::Any) => "a source".to_owned(),
+            Subject::A(filter) => self
+                .noun(filter, Kind::Permanent)
+                .indefinite(Kind::Permanent),
+            Subject::Another(filter) => format!(
+                "another {}",
+                self.noun(filter, Kind::Permanent).singular(Kind::Permanent)
+            ),
+            Subject::AttachedTo => self.attached_to(),
+            Subject::This | Subject::Carried(_) | Subject::AttackingYouOrYourPlaneswalkers => {
+                self.this.clone()
+            }
+        };
+        format!("whenever {source} deals {damage} to {whom}")
     }
 
     /// "becomes blocked", or "becomes blocked by a non-Wall creature" with the filter the

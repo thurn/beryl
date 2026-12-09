@@ -24,6 +24,9 @@ pub enum Designation {
     Revolt,
     /// The landfall ability word (see CR 207.2c). The trigger defines when the ability triggers.
     Landfall,
+    /// The enrage ability word (see CR 207.2c), on "whenever this creature is dealt damage"
+    /// ([`Trigger::IS_DEALT_DAMAGE`]): Ripjaw Raptor, Ranging Raptors.
+    Enrage,
 }
 
 const YOUR_END_STEP: Trigger = Trigger::step(TurnStep::End, Players::You);
@@ -137,6 +140,21 @@ impl Ability {
         assert!(matches!(self.designation, Designation::None));
         Self {
             designation: Designation::Landfall,
+            ..self
+        }
+    }
+
+    /// Marks a triggered ability with the enrage ability word (see CR 207.2c).
+    ///
+    /// # Panics
+    ///
+    /// If this is not a triggered ability or already has a designation.
+    #[must_use]
+    pub const fn enrage(self) -> Self {
+        assert!(matches!(self.kind, AbilityKind::Triggered));
+        assert!(matches!(self.designation, Designation::None));
+        Self {
+            designation: Designation::Enrage,
             ..self
         }
     }

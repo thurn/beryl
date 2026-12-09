@@ -157,7 +157,10 @@ impl Ctx {
             TriggerEvent::State(&Condition::Compare(Amount::Counters(Objects::This, _), ..))
         ) || (matches!(trigger.subject, Subject::This)
             && matches!(ability.condition(), Some(Condition::Paid(_)))
-            && matches!(ability.body(), Behavior::Data(Effect::DealDamage { .. })));
+            && matches!(ability.body(), Behavior::Data(Effect::DealDamage { .. })))
+            // "Whenever this creature is dealt damage, it deals that much damage to any target."
+            || (matches!(trigger.subject, Subject::This)
+                && matches!(trigger.event, TriggerEvent::IsDealtDamage { .. }));
         let mut clauses = self.body(ability.body());
         self.this_is_it = false;
         match clauses.first_mut() {

@@ -51,6 +51,7 @@ mod counter_protection;
 mod counter_removed;
 mod counter_replacements;
 mod dash;
+mod dealt_damage;
 mod delayed;
 mod designations;
 mod devoid;

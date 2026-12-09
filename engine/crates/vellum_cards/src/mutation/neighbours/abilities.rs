@@ -273,6 +273,11 @@ fn neighbour_event(trigger: &Trigger) -> Option<TriggerEvent> {
             Event::BecomesBlocked { by: None }
         }
         Event::BecomesBlocked { by: None } => Event::BlocksOrBecomesBlocked { by: None },
+        // Any damage, or combat damage only.
+        Event::IsDealtDamage { to, combat } => Event::IsDealtDamage {
+            to,
+            combat: !combat,
+        },
         Event::BlocksOrBecomesBlocked { by: Some(by) } => Event::BecomesBlocked { by: Some(by) },
         Event::PlayerAttacks
         | Event::PlaysLand

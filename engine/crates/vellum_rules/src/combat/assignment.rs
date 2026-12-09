@@ -20,6 +20,7 @@ use crate::game::Game;
 use crate::ids::Seat;
 use crate::layout::{Layout, PerSeat, Queue, Small};
 use crate::replacement::event::{EventKind, Recipient, Sink};
+use crate::stack::trigger::damage::{CombatTotals, add_combat_dealt, match_combat_dealt};
 use crate::state::{
     AttackTarget, BATTLEFIELD, CombatRole, LethalAssignment, ObjectRef, Pending, State, TurnStep,
 };
@@ -388,6 +389,81 @@ fn deal<L: Layout>(
     sink: &mut Sink<L>,
     assigned: &[Assignment<L>],
 ) -> Result<(), Full> {
+    // Only a game with a card that triggers on being dealt damage keeps each recipient's total.
+    if t.listens_anywhere().hears(EventKind::DealtDamage) {
+        return deal_totalled(s, t, sink, assigned);
+    }
+    deal_keeping(s, t, sink, assigned, &mut ())
+}
+
+/// [`deal`] in a game with a card that triggers on being dealt damage: out of line, since it
+/// keeps each recipient's total, which a game without one never reads.
+#[cold]
+#[inline(never)]
+fn deal_totalled<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    assigned: &[Assignment<L>],
+) -> Result<(), Full> {
+    deal_keeping(
+        s,
+        t,
+        sink,
+        assigned,
+        &mut Totals(CombatTotals::<L>::default()),
+    )
+}
+
+/// What [`deal`] keeps of the damage as it deals it, beyond its events: nothing, or each
+/// recipient's total for the triggers that count each recipient once.
+trait Tally<L: Layout> {
+    /// Notes that `source` dealt `amount` damage to `to`, after prevention and replacement.
+    fn add(&mut self, source: ObjectRef<L>, to: Recipient<L>, amount: L::Count)
+    -> Result<(), Full>;
+    /// Offers what was kept to the triggers, once all the damage is dealt.
+    fn offer(&self, s: &mut State<L>, t: &GameTable) -> Result<(), Full>;
+}
+
+impl<L: Layout> Tally<L> for () {
+    #[inline]
+    fn add(&mut self, _: ObjectRef<L>, _: Recipient<L>, _: L::Count) -> Result<(), Full> {
+        Ok(())
+    }
+
+    #[inline]
+    fn offer(&self, _: &mut State<L>, _: &GameTable) -> Result<(), Full> {
+        Ok(())
+    }
+}
+
+/// Each recipient's total of a step's combat damage.
+struct Totals<L: Layout>(CombatTotals<L>);
+
+impl<L: Layout> Tally<L> for Totals<L> {
+    fn add(
+        &mut self,
+        source: ObjectRef<L>,
+        to: Recipient<L>,
+        amount: L::Count,
+    ) -> Result<(), Full> {
+        add_combat_dealt(&mut self.0, source, to, amount)
+    }
+
+    fn offer(&self, s: &mut State<L>, t: &GameTable) -> Result<(), Full> {
+        match_combat_dealt(s, t, &self.0)
+    }
+}
+
+/// Deals the combat damage `assigned`, keeping what `tally` keeps of it.
+#[inline]
+fn deal_keeping<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    assigned: &[Assignment<L>],
+    tally: &mut impl Tally<L>,
+) -> Result<(), Full> {
     // Only a game with a card that listens for the batch keeps who was dealt damage by whom.
     let batches = t.listens_anywhere().hears(EventKind::CombatDamageBatch);
     let mut dealt_to: PerSeat<Bitboard<L::Slot>> = [Bitboard::EMPTY; Seat::BOTH.len()];
@@ -400,6 +476,7 @@ fn deal<L: Layout>(
         } else {
             damage::dealt(game, a.source, to, a.amount, true)?
         };
+        tally.add(a.source, to, amount)?;
         if batches
             && !amount.is_zero()
             && let Recipient::Player(player) = to
@@ -410,6 +487,7 @@ fn deal<L: Layout>(
     });
     sink.apart();
     dealt?;
+    tally.offer(s, t)?;
     if batches {
         batch::announce(s, t, sink, dealt_to)?;
     }

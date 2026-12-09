@@ -1,14 +1,14 @@
 //! Setup and legal game actions for each event recipe.
 
 use vellum_card::{
-    Behavior, CardDef, CastingOption, Castings, CounterKind, Effect, FaceIx, Filter, Seat,
-    TargetKind, Types,
+    Behavior, CardDef, CastingOption, Castings, CounterKind, DamageTaker, Effect, FaceIx, Filter,
+    Seat, Subject, TargetKind, Trigger, Types,
 };
 use vellum_engine::{DecisionKind, TurnStep, Zone};
 use vellum_scenario::{Action, P0, P1, Permanent, Scenario};
 use vellum_scenario_types::ME;
 
-use super::{CombatAction, Recipe, players};
+use super::{CombatAction, Recipe, on, players};
 use crate::derive::play::Stimulus;
 use crate::derive::position::{LAST_TURN, Place, TURN, preamble, printed, start};
 use crate::{CARDS, names, props};
@@ -145,6 +145,34 @@ fn cast_partner(def: &CardDef, player: Seat, filter: Filter, zone: Zone) -> Opti
                 && matches(filter, partner, player, zone)
         })
         .map(|partner| partner.name)
+}
+
+/// The recipes of a trigger on being dealt damage: noncombat damage from Lightning Bolt, and
+/// combat damage, in which two creatures that block one, or two unblocked attackers, deal
+/// their damage at once.
+pub(super) fn dealt_damage(event: Trigger, to: DamageTaker) -> Vec<Recipe> {
+    let other = |player: Seat| if player == P0 { P1 } else { P0 };
+    match (to, event.subject) {
+        (DamageTaker::Permanent, Subject::This | Subject::AttachedTo) => vec![
+            Recipe::BoltSource,
+            Recipe::AttackIntoBlockers,
+            Recipe::Attack(P1),
+        ],
+        (DamageTaker::Permanent, _) => {
+            vec![
+                Recipe::DamageCreature,
+                Recipe::Attack(P0),
+                Recipe::Attack(P1),
+            ]
+        }
+        (DamageTaker::Player | DamageTaker::PlayerBySource, _) => {
+            let mut recipes = on(event, |player| Recipe::Attack(other(player)));
+            if players(event.whose).contains(&P1) {
+                recipes.push(Recipe::DamagePlayer);
+            }
+            recipes
+        }
+    }
 }
 
 pub(super) fn source_name(def: &CardDef, place: Place) -> &'static str {
@@ -654,6 +682,17 @@ pub(super) fn open_recipe(def: &'static CardDef, place: Place, recipe: Recipe) -
             out.own_turn(caster);
             out.cast(def, caster, names::GET_LOST);
             out.aim(caster, target);
+            out
+        }
+        Recipe::BoltSource => {
+            let mut out = new("deal damage to the source");
+            if place == Place::Hand {
+                out.cast(def, P0, def.name);
+            }
+            out.permanent(P1, names::MOUNTAIN);
+            out.own_turn(P1);
+            out.cast(def, P1, names::LIGHTNING_BOLT);
+            out.aim(P1, source);
             out
         }
         Recipe::RemoveSource | Recipe::TargetSource => {

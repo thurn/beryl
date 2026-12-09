@@ -474,5 +474,19 @@
     "scenario": "Gloom Sower's blocker that left still costs its last controller life",
     "cr": "CR 608.2h (https://yawgatog.com/resources/magic-rules/#R6082h): \"If an effect requires information from the game (such as the number of creatures on the battlefield), the answer is determined only once, when the effect is applied. If the effect requires information from a specific object, including the source of the ability itself, the effect uses the current information of that object if it's in the public zone it was expected to be in; if it's no longer in that zone, or if the effect has moved it from a public zone to a hidden zone, the effect uses the object's last known information. See rule 113.7a. If an ability states that an object does something, it's the object as it exists--or as it most recently existed--that does it, not the ability.\"",
     "reason": "The blocker left the battlefield before the trigger resolved; the Scryfall ruling of 2020-06-23 says the player who controlled it as it left loses 2 life, by its last known information. XMage finds no controller and nobody loses life; Forge and Vellum agree with the ruling."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Boros Reckoner",
+    "scenario": "generated 32: face an opponent attack on the battlefield",
+    "cr": "CR 704.5g (https://yawgatog.com/resources/magic-rules/#R7045g): \"If a creature has toughness greater than 0, it has damage marked on it, and the total damage marked on it is greater than or equal to its toughness, that creature has been dealt lethal damage and is destroyed. Regeneration can replace this event.\"",
+    "reason": "Boros Reckoner's trigger aimed at itself deals 2 more damage to it, 4 in all on a 3/3, but XMage leaves it on the battlefield"
+  },
+  {
+    "oracle": "xmage",
+    "card": "Boros Reckoner",
+    "scenario": "generated 33: face an opponent attack on the battlefield",
+    "cr": "CR 704.5g (https://yawgatog.com/resources/magic-rules/#R7045g): \"If a creature has toughness greater than 0, it has damage marked on it, and the total damage marked on it is greater than or equal to its toughness, that creature has been dealt lethal damage and is destroyed. Regeneration can replace this event.\"",
+    "reason": "Boros Reckoner's trigger aimed at itself deals 2 more damage to it, 4 in all on a 3/3, but XMage leaves it on the battlefield"
   }
 ]

@@ -7,8 +7,10 @@ use crate::effect::{Condition, Players};
 use crate::filter::Filter;
 use crate::ids::{TurnStep, Zone};
 
+mod damage;
 mod room;
 
+pub use damage::DamageTaker;
 pub use room::Room;
 
 /// What a triggered ability triggers on
@@ -299,6 +301,20 @@ pub enum TriggerEvent {
     ///
     /// [CR 702.62a]: https://yawgatog.com/resources/magic-rules/#R70262a
     LastCounterRemoved(CounterKind),
+    /// "Is dealt damage" seen from the recipient ([`DamageTaker`]): a permanent or a player is
+    /// dealt damage, or a source deals damage to a player. `combat` limits it to combat damage
+    /// ("is dealt combat damage"). An ability triggers once for each occurrence an event holds
+    /// ([CR 603.2c]): "An ability triggers only once each time its trigger event occurs.
+    /// However, it can trigger repeatedly if one event contains multiple occurrences." All the
+    /// combat damage of one step is one event ([CR 510.2]): "all combat damage that's been
+    /// assigned is dealt simultaneously." Damage that was prevented was never dealt
+    /// ([CR 603.2g]): "An event that's prevented or replaced won't trigger anything." Boros
+    /// Reckoner, Screaming Nemesis, Dread.
+    ///
+    /// [CR 603.2c]: https://yawgatog.com/resources/magic-rules/#R6032c
+    /// [CR 510.2]: https://yawgatog.com/resources/magic-rules/#R5102
+    /// [CR 603.2g]: https://yawgatog.com/resources/magic-rules/#R6032g
+    IsDealtDamage { to: DamageTaker, combat: bool },
 }
 
 impl TriggerEvent {
@@ -358,6 +374,10 @@ impl PartialEq for TriggerEvent {
             TriggerEvent::LastCounterRemoved(a) => {
                 matches!(other, TriggerEvent::LastCounterRemoved(b) if a == b)
             }
+            TriggerEvent::IsDealtDamage { to, combat } => matches!(
+                other,
+                TriggerEvent::IsDealtDamage { to: b, combat: c } if to == b && combat == c
+            ),
             TriggerEvent::Enters
             | TriggerEvent::PlaysLand
             | TriggerEvent::EntersUntapped
@@ -408,6 +428,7 @@ impl std::hash::Hash for TriggerEvent {
                 by.hash(h);
             }
             TriggerEvent::LastCounterRemoved(kind) => kind.hash(h),
+            TriggerEvent::IsDealtDamage { to, combat } => (to, combat).hash(h),
             TriggerEvent::Enters
             | TriggerEvent::PlaysLand
             | TriggerEvent::EntersUntapped

@@ -91,7 +91,9 @@ pub use phrases::Army;
 pub use player_designation::PlayerDesignation;
 pub use prompt::{Part, Place, Prompt, Purpose, Shape};
 pub use target::{Abilities, Takes, TargetKind, TargetSpec};
-pub use trigger::{CastNumber, CombatDamageRecipient, Room, Subject, Trigger, TriggerEvent};
+pub use trigger::{
+    CastNumber, CombatDamageRecipient, DamageTaker, Room, Subject, Trigger, TriggerEvent,
+};
 pub use walk::{FilterIx, Node};
 pub use words::{
     ColorChanges, ColorWords, LandChanges, LandTypeWords, SubtypeWord, SubtypeWords, TextChange,

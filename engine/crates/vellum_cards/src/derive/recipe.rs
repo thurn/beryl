@@ -71,6 +71,8 @@ enum Recipe {
     Destroy(Seat),
     RemoveSource,
     TargetSource,
+    /// The opponent casts Lightning Bolt at the source, which is dealt damage.
+    BoltSource,
     CreateTokens(Seat),
     CastPlaneswalker,
     ReturnCreature,
@@ -303,6 +305,7 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         }
         TriggerEvent::Mutates => vec![Recipe::Mutate],
         TriggerEvent::DealsDamage => vec![Recipe::Attack(P0)],
+        TriggerEvent::IsDealtDamage { to, .. } => opening::dealt_damage(event, to),
         // A reflexive ability triggers as an instruction of its own face runs, which the
         // recipes of that instruction's ability reach.
         // A player takes a designation as an instruction of a card that gives it runs, which

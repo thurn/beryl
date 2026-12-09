@@ -208,3 +208,32 @@ pub const COMBAT_PREVENTION: &[Scenario] = &[
             THEM.life(20),
         ]),
 ];
+
+/// A creature blocked by two creatures is dealt their damage at once (see [CR 510.2]): "all
+/// combat damage that's been assigned is dealt simultaneously." So "whenever this creature is
+/// dealt damage" triggers once, for the total, and the ability exists apart from its source
+/// once it has triggered (see [CR 113.7a]): "Destruction or removal of the source after that
+/// time won't affect the ability." Boros Reckoner deals the 4 damage of the two creatures
+/// after it died.
+///
+/// [CR 510.2]: https://yawgatog.com/resources/magic-rules/#R5102
+/// [CR 113.7a]: https://yawgatog.com/resources/magic-rules/#R1137a
+pub const DEALT_DAMAGE: &[Scenario] =
+    &[
+        Scenario::new("A creature blocked by two creatures is dealt damage once, for the total")
+            .battlefield(P0, &[names::BOROS_RECKONER])
+            .battlefield(P1, &[SAMBAR, BEAR])
+            .actions(&[
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(names::BOROS_RECKONER),
+                THEM.chooses(DecisionKind::Blocker, SAMBAR),
+                THEM.chooses(DecisionKind::Blocker, BEAR),
+                ME.chooses(DecisionKind::DamageDivision, SAMBAR),
+                ME.chooses(DecisionKind::DamageDivision, BEAR),
+                ME.targets_player(THEM),
+                ME.has(Zone::Graveyard, names::BOROS_RECKONER, 1),
+                Resolve,
+                THEM.life(16),
+            ]),
+    ];
