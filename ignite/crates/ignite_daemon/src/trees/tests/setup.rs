@@ -218,7 +218,10 @@ fn doctor_names_the_worktrees_a_moved_main_checkout_leaves_behind() {
         dir: f.trees.root(),
         own: Vec::new(),
     };
-    assert_eq!(source(&f.repo).broken_links().unwrap(), Vec::<PathBuf>::new());
+    assert_eq!(
+        source(&f.repo).broken_links().unwrap(),
+        Vec::<PathBuf>::new()
+    );
 
     // The checkout is moved after a project rename, as `mv ~/old ~/new` does.
     let moved = f.scratch.0.join("moved");
@@ -234,6 +237,9 @@ fn doctor_names_the_worktrees_a_moved_main_checkout_leaves_behind() {
     repair.current_dir(&moved).arg("worktree").arg("repair");
     repair.args(&expected);
     assert!(repair.status().unwrap().success());
-    assert_eq!(source(&moved).broken_links().unwrap(), Vec::<PathBuf>::new());
+    assert_eq!(
+        source(&moved).broken_links().unwrap(),
+        Vec::<PathBuf>::new()
+    );
     fs::rename(&moved, &f.repo).unwrap();
 }

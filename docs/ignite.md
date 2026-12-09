@@ -1179,11 +1179,11 @@ when the machine can stop running Ignite. On Windows, set `trees_root` and
 
 `ignite doctor` warns when the tree volume on a Mac holds other files. It also
 lists Cargo `target` directories in registered worktrees outside the current
-tree root and the main checkout.
-It reports as a problem each registered worktree whose `.git` file no longer
-leads into the main checkout's `.git` directory. Moving the main checkout, as a
-project rename does, leaves every worktree outside it pointing at the old path,
-and `git worktree repair <tree>` run in the moved checkout fixes each one.
+tree root and the main checkout. It reports as a problem each registered
+worktree whose `.git` file no longer leads into the main checkout's `.git`
+directory. Moving the main checkout, as a project rename does, leaves every
+worktree outside it pointing at the old path, and `git worktree repair <tree>`
+run in the moved checkout fixes each one.
 
 A disposable APFS image was remounted with `.fseventsd/no_log` in place. A live
 FSEvents stream reported a source edit in a git worktree on the image, and its
