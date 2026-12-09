@@ -296,8 +296,16 @@ fn a_table_past_255_cards_is_refused_by_small_and_plays_in_large() {
             indices: 255,
         };
         assert_eq!(State::new(&t, seed, Profile::SMART).err(), Some(too_many));
-        // The table's last card, which every table has, is one only the wide index names.
-        assert_eq!(t.face_down_copy::<Large>().index(), t.len() - 1);
+        // The face-down copy, which every table has, is the last card a deck or tool can name.
+        // It is one only the wide index names. A designation card the game adds after it (the
+        // city's blessing, when a card ascends) comes later still.
+        let face_down = t.face_down_copy::<Large>().index();
+        assert!(face_down > CardIx::COUNT - 1, "seed {seed}: face-down copy at {face_down}");
+        assert_eq!(
+            t.index_of::<LargeCardIx>(&vellum_engine::card::FACE_DOWN_COPY)
+                .map(|ix| ix.index()),
+            Some(face_down)
+        );
         let mut s: State<Large> = State::deal(&t, seed, Profile::SMART).unwrap();
         assert_eq!(s.fits::<Small>(&t), Err(too_many));
         let wide = |s: &State<Large>| {
