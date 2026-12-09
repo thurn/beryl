@@ -2052,10 +2052,10 @@ The fields:
   that landing, with what it spent. A tip round keeps the families that went
   past `tip_seconds` in its record (`over_budget` in `tip_rounds.budget`) and
   names them on its log line. Before budgets existed, nothing said when one
-  family cost far more than it should: on 2026-12-08 one family spent 653 s in
-  a test-only landing, another averaged six times the whole gate budget per
-  landing, and nobody noticed until `master` was six hours behind. Vellum sets
-  a budget on its five costliest families in landings, at about twice each one's
+  family cost far more than it should: on 2026-12-08 one family spent 653 s in a
+  test-only landing, another averaged six times the whole gate budget per
+  landing, and nobody noticed until `master` was six hours behind. Vellum sets a
+  budget on its five costliest families in landings, at about twice each one's
   median per landing.
 
 The domain tools in `tools/` stay as they are: the oracle exporters, the motion
