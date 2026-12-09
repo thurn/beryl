@@ -6,6 +6,7 @@ pub mod batch;
 pub mod candidates;
 pub mod capacity;
 pub mod capital_ids;
+pub mod check_renames;
 pub mod check_state;
 pub mod checks;
 pub mod cloud_launches;

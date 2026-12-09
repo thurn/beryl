@@ -8,7 +8,7 @@ use clap::Subcommand;
 use serde_json::{Value, json};
 
 use ignite_core::protocol::client::{Exit, Reply};
-use ignite_core::protocol::hub::{CheckState, CheckStateChanged, FlakyChecksReply, FlakyEvidence};
+use ignite_core::protocol::hub::{CheckState, CheckStateChanged, FlakyChecksReply, FlakyEvidence, RenamedDropped};
 
 use crate::client::session_from_env;
 use crate::ticket::Hub;
@@ -31,6 +31,15 @@ pub enum FlakyCommand {
         /// Why, recorded on the check's flaky ticket.
         #[arg(short = 'm', long = "note")]
         note: Option<String>,
+    },
+    /// Drop the hub's rows for checks a rename left behind, and take them off the tickets that
+    /// name them. A check counts only when its name with `to` in place of the first `from` is
+    /// also a check the hub knows.
+    DropRenamed {
+        /// The old prefix inside check names.
+        from: String,
+        /// The new prefix.
+        to: String,
     },
     /// Switch a check off on every machine.
     Off {
@@ -66,6 +75,17 @@ pub fn execute(hub: &Hub, command: &FlakyCommand) -> Result<Reply> {
             let reports: Vec<FlakyEvidence> =
                 serde_json::from_value(value.clone()).map_err(usage)?;
             return Ok(answer(value, evidence_text(&reports)));
+        }
+        FlakyCommand::DropRenamed { from, to } => {
+            let body = json!({ "from": from, "to": to });
+            let value = hub.post(&["checks", "drop-renamed"], &body, true)?.json()?;
+            let dropped: RenamedDropped = serde_json::from_value(value.clone()).map_err(usage)?;
+            let text = format!(
+                "dropped {} renamed checks; updated {} tickets",
+                dropped.checks.len(),
+                dropped.tickets.len()
+            );
+            return Ok(answer(value, text));
         }
         FlakyCommand::On { check, note } => (check, CheckState::On, note),
         FlakyCommand::Off { check, note } => (check, CheckState::Off, note),

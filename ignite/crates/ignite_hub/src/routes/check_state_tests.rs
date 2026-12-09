@@ -167,3 +167,64 @@ fn a_switch_needs_a_token_a_known_check_and_on_or_off() {
         "a refused switch changes nothing"
     );
 }
+
+#[test]
+fn dropping_renamed_checks_removes_their_rows_and_their_place_on_tickets() {
+    let mut conn = hub::open_in_memory().unwrap();
+    let listed: Vec<rows::Check> = ["rust:old_x::t", "rust:new_x::t", "rust:old_y::t"]
+        .iter()
+        .map(|name| rows::Check {
+            name: (*name).to_owned(),
+            family: "rust".to_owned(),
+            kind: "regression".to_owned(),
+            state: "on".to_owned(),
+            check_group: "group".to_owned(),
+        })
+        .collect();
+    checks::upsert(&mut conn, &listed).unwrap();
+    checks::set_state(&conn, "rust:old_x::t", CheckState::Off).unwrap();
+    let create = BatchRequest {
+        preconditions: Vec::new(),
+        ops: vec![Operation::Create {
+            fields: TicketFields {
+                title: Some("Build fails".to_owned()),
+                ticket_type: Some(TicketType::Bug),
+                metadata: Some(
+                    [(
+                        "ignite_checks".to_owned(),
+                        json!(["rust:old_x::t", "rust:old_y::t"]),
+                    )]
+                    .into(),
+                ),
+                ..TicketFields::default()
+            },
+            parent: None,
+            deps: Vec::new(),
+            request_key: None,
+        }],
+    };
+    let batch::BatchOutcome::Applied(reply) =
+        batch::apply(&mut conn, &create, "ignite-upkeep", "hub", now()).unwrap()
+    else {
+        panic!("not created");
+    };
+    let ticket = reply.results[0].id.to_string();
+    let body = json!({"from": "old_", "to": "new_"});
+
+    let (status, reply) = send(&mut conn, "POST", "/checks/drop-renamed", &body, true);
+
+    assert_eq!(status, 200);
+    assert_eq!(reply["checks"], json!(["rust:old_x::t"]));
+    assert_eq!(reply["tickets"], json!([ticket]));
+    // `rust:old_y::t` has no counterpart, so nothing proves it was renamed.
+    let held = tickets::load(&conn, &ticket).unwrap().unwrap();
+    assert_eq!(held.metadata["ignite_checks"], json!(["rust:old_y::t"]));
+    assert!(
+        check_state::flaky_checks(&conn)
+            .unwrap()
+            .iter()
+            .all(|check| check.check.as_str() != "rust:old_x::t")
+    );
+    let (status, _) = send(&mut conn, "POST", "/checks/drop-renamed", &body, false);
+    assert_eq!(status, 401);
+}

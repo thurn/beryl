@@ -10,7 +10,7 @@
 use std::collections::HashSet;
 
 use rusqlite::types::{Value as SqlValue, ValueRef};
-use rusqlite::{Connection, OptionalExtension, Row, params_from_iter};
+use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
 use serde_json::{Map, Value, json};
 
 use ignite_core::config::Os;
@@ -306,6 +306,37 @@ pub(crate) fn canonical(name: &str) -> String {
 /// One ticket by its exact ID.
 pub fn load(conn: &Connection, id: &str) -> Result<Option<Ticket>> {
     Ok(select(conn, "WHERE id = ?1", &[id])?.pop())
+}
+
+/// A ticket that names checks in its `ignite_checks` metadata, with all of them in order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CheckHolder {
+    pub id: String,
+    pub checks: Vec<String>,
+}
+
+/// Every ticket whose `ignite_checks` metadata names one of `checks`, by ID.
+pub fn holding_checks(conn: &Connection, checks: &[String]) -> Result<Vec<CheckHolder>> {
+    let wanted = serde_json::to_string(checks)
+        .map_err(|error| StoreError::Invalid(format!("checks {checks:?}: {error}")))?;
+    let mut select = conn.prepare(
+        "SELECT t.id, t.metadata ->> '$.ignite_checks' FROM tickets t
+         WHERE EXISTS (SELECT 1 FROM json_each(t.metadata, '$.ignite_checks') held
+                       WHERE held.value IN (SELECT value FROM json_each(?1)))
+         ORDER BY t.id",
+    )?;
+    let rows = select
+        .query_map(params![wanted], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    rows.into_iter()
+        .map(|(id, list)| {
+            let checks = serde_json::from_str(&list)
+                .map_err(|error| StoreError::Invalid(format!("ignite_checks of {id}: {error}")))?;
+            Ok(CheckHolder { id, checks })
+        })
+        .collect()
 }
 
 /// A ticket's comments, oldest first.

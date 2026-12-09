@@ -305,6 +305,24 @@ pub struct CheckStateChanged {
     pub ticket: Option<String>,
 }
 
+/// `POST /checks/drop-renamed`: drops the hub's rows for checks whose names contain `from` and
+/// that have a counterpart named with `to` in place of the first `from` (`ignite flaky
+/// drop-renamed`). Each ticket holding one is also updated to stop naming it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RenamedDrop {
+    pub from: String,
+    pub to: String,
+}
+
+/// What `POST /checks/drop-renamed` dropped.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RenamedDropped {
+    /// The old check names whose rows were dropped, in order.
+    pub checks: Vec<String>,
+    /// The tickets that stopped naming one of them.
+    pub tickets: Vec<String>,
+}
+
 /// One switch of a check's state by hand.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HandSwitch {

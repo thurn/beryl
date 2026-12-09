@@ -9,13 +9,13 @@ use rusqlite::{Connection, TransactionBehavior};
 use serde_json::json;
 
 use ignite_core::protocol::hub::{
-    CheckState, CheckStateChange, CheckStateChanged, FlakyChecksReply,
+    CheckState, CheckStateChange, CheckStateChanged, FlakyChecksReply, RenamedDrop, RenamedDropped,
 };
 use ignite_core::protocol::tickets::{BatchRequest, Operation};
 use ignite_core::time::Timestamp;
 use ignite_store::StoreError;
 use ignite_store::hub::batch::{self, BatchOutcome};
-use ignite_store::hub::{check_state, checks, tickets};
+use ignite_store::hub::{check_renames, check_state, checks, tickets};
 
 use super::{Request, Response};
 
@@ -23,7 +23,7 @@ use super::{Request, Response};
 pub fn handle(conn: &mut Connection, request: &Request, now: Timestamp) -> Option<Response> {
     let method = match request.path.as_str() {
         "/checks/flaky" | "/checks/flaky/evidence" => "GET",
-        "/checks/state" => "POST",
+        "/checks/state" | "/checks/drop-renamed" => "POST",
         _ => return None,
     };
     if request.method != method {
@@ -32,6 +32,7 @@ pub fn handle(conn: &mut Connection, request: &Request, now: Timestamp) -> Optio
     let reply = match request.path.as_str() {
         "/checks/flaky" => list(conn),
         "/checks/flaky/evidence" => evidence(conn, request),
+        "/checks/drop-renamed" => drop_renamed(conn, request, now),
         _ => switch(conn, request, now),
     };
     Some(reply.unwrap_or_else(|response| response))
@@ -117,6 +118,93 @@ fn switch(conn: &mut Connection, request: &Request, now: Timestamp) -> Result<Re
             previous,
             state: change.state,
             ticket: recorded,
+        }),
+    ))
+}
+
+/// `POST /checks/drop-renamed`: drops the rows of checks that a rename left behind, and takes
+/// them off the tickets that name them, in one transaction.
+fn drop_renamed(
+    conn: &mut Connection,
+    request: &Request,
+    now: Timestamp,
+) -> Result<Response, Response> {
+    let Some(writer) = request.writer.as_ref() else {
+        return Err(failure(401, "writes need a registered machine's token"));
+    };
+    let body: RenamedDrop = serde_json::from_slice(&request.body)
+        .map_err(|error| failure(400, &format!("bad request body: {error}")))?;
+    if body.from.is_empty() || body.from == body.to {
+        return Err(failure(400, "name an old prefix that differs from the new one"));
+    }
+    let mut tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|e| store_failure(&e.into()))?;
+    let pairs = check_renames::renamed(&tx, &body.from, &body.to).map_err(|e| store_failure(&e))?;
+    let dropped: Vec<String> = pairs.into_iter().map(|(old, _)| old).collect();
+    let held = tickets::holding_checks(&tx, &dropped).map_err(|e| store_failure(&e))?;
+    let mut ops = Vec::new();
+    for ticket in &held {
+        let kept: Vec<&String> = ticket
+            .checks
+            .iter()
+            .filter(|check| !dropped.contains(check))
+            .collect();
+        ops.push(Operation::Update {
+            id: ticket.id.clone(),
+            set: None,
+            add_labels: Vec::new(),
+            remove_labels: Vec::new(),
+            set_meta: std::collections::BTreeMap::from([(
+                "ignite_checks".to_owned(),
+                json!(kept),
+            )]),
+            unset_meta: Vec::new(),
+        });
+        ops.push(Operation::Comment {
+            id: ticket.id.clone(),
+            text: format!(
+                "{} dropped the checks {} from this ticket: they were renamed from `{}` to `{}`, \
+                 so they can never get a result again.",
+                writer.actor,
+                ticket
+                    .checks
+                    .iter()
+                    .filter(|check| dropped.contains(check))
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                body.from,
+                body.to
+            ),
+        });
+    }
+    if !ops.is_empty() {
+        let batch_request = BatchRequest {
+            preconditions: Vec::new(),
+            ops,
+        };
+        match batch::apply_automatic_in(
+            &mut tx,
+            &batch_request,
+            &writer.actor,
+            writer.machine.as_str(),
+            now,
+        ) {
+            Ok(BatchOutcome::Applied(_)) => {}
+            Ok(BatchOutcome::Conflict(_)) => {
+                return Err(failure(409, "a ticket changed meanwhile; try again"));
+            }
+            Err(error) => return Err(store_failure(&error)),
+        }
+    }
+    check_renames::drop_rows(&tx, &dropped).map_err(|e| store_failure(&e))?;
+    tx.commit().map_err(|e| store_failure(&e.into()))?;
+    Ok(Response::json(
+        200,
+        &json!(RenamedDropped {
+            checks: dropped,
+            tickets: held.into_iter().map(|ticket| ticket.id).collect(),
         }),
     ))
 }
