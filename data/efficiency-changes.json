@@ -1935,5 +1935,10 @@
     "label": "A landing by verdict ends its gate and answers nothing to land as soon as a replay onto the moved staging tip is empty, instead of running checks for a change staging already holds",
     "metric": "ignite.gate-seconds",
     "expect": "down"
+  },
+  {
+    "label": "Building the search package's tests with 16 codegen units cut a cold rebuild from 74.7 to 68.9 CPU seconds (three runs each) with unchanged test execution CPU and line tables kept",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

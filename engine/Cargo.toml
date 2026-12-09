@@ -120,8 +120,16 @@ debug = 0
 [profile.test.package.vellum_scenario]
 opt-level = 1
 debug = 0
+# Sixteen codegen units cut a cold rebuild of the search package's tests from 74.7 to 68.9 CPU
+# seconds (three runs each, arm64 macOS, dependencies primed) and left test execution CPU
+# unchanged (55 against 55 seconds for the 209 tests the `rust:vellum_search` lane runs). Keeping
+# line tables is why this was chosen over `debug = 0`, which saved the same compile CPU
+# (68.2 s) but dropped the file and line of the test crate's own frames from a panic backtrace.
+# A warm rebuild after an edit costs about 2.3 CPU seconds either way. The panic message's own
+# location is the same in every variant.
 [profile.test.package.vellum_search]
 opt-level = 1
+codegen-units = 16
 [profile.test.package.vellum_search_frozen]
 opt-level = 1
 
