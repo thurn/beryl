@@ -220,10 +220,13 @@ impl<L: Layout> State<L> {
             // See CR 400.2: public zones are seen by everyone; see CR 402.3: a hand by its owner; CR
             // 708.5: a face-down permanent by its controller.
             let known_by = |p: Seat| self.knows(p, slot);
+            // See CR 406.3: a card exiled face down is known to whom its instructions let look
+            // at it, which need not be anyone.
             if o.face == FaceIx::DOWN {
                 check(
-                    matches!(o.zone, Zone::Battlefield | Zone::Stack)
-                        && known_by(self.controller(slot)),
+                    o.zone == Zone::Exile
+                        || (matches!(o.zone, Zone::Battlefield | Zone::Stack)
+                            && known_by(self.controller(slot))),
                     "a face-down object its controller doesn't know",
                     at,
                 )?;
@@ -331,6 +334,9 @@ impl<L: Layout> State<L> {
                 // See CR 723.3c: the exiled copy has the inset's characteristics.
                 face: if o.zone == Zone::Exile && self.prepare_source(slot).is_some() {
                     FaceIx::BACK
+                } else if o.zone == Zone::Exile && o.face == FaceIx::DOWN {
+                    // See CR 406.3: a card may be exiled face down.
+                    FaceIx::DOWN
                 } else {
                     FaceIx::FRONT
                 },

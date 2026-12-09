@@ -6,11 +6,15 @@
 
 mod bolster;
 
-use vellum_card::KeywordEffect;
+use vellum_card::{KeywordEffect, Objects};
 
 use crate::card::Stop;
+use crate::fixed::Full;
 use crate::interpret::{Outcome, Run};
 use crate::layout::Layout;
+use crate::replacement::event::Reason;
+use crate::state::Zone;
+use crate::zones;
 
 /// Carries out one keyword-defined instruction. Out of line, so that a game whose cards use
 /// none of them compiles no more into the interpreter's hot match than one call.
@@ -22,9 +26,25 @@ pub(crate) fn keyword<L: Layout>(
 ) -> Result<Outcome<L>, Stop> {
     match *effect {
         KeywordEffect::Bolster { player, count } => bolster::instruction(run, player, count),
-        // The definition check refuses both until face-down exile and unearth are built.
-        KeywordEffect::ExileFaceDown(_) | KeywordEffect::ExiledIfItLeaves(_) => {
-            crate::interpret::no_primitive(effect)
-        }
+        KeywordEffect::ExileFaceDown(objects) => Ok(exile_face_down(run, objects)?),
+        // The definition check refuses it until unearth is built.
+        KeywordEffect::ExiledIfItLeaves(_) => crate::interpret::no_primitive(effect),
     }
+}
+
+/// [`KeywordEffect::ExileFaceDown`]: "Exile [objects] face down" (see CR 406.3). The outcome is
+/// the cards that are in exile, as an exile's is.
+fn exile_face_down<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    objects: Objects,
+) -> Result<Outcome<L>, Full> {
+    let objects = run.elsewhere_than(objects, Zone::Exile);
+    if objects.is_empty() {
+        return Ok(Outcome::NOTHING);
+    }
+    run.remember(objects)?;
+    let found = run.with_piles(objects);
+    let taker = run.taker();
+    zones::exile_face_down_by(run.game(), taker, objects, Reason::Exile)?;
+    Ok(run.now_in(found, Zone::Exile))
 }

@@ -66,7 +66,6 @@ REPEATED_KEYWORDS: frozenset[str] = frozenset({"Replicate", "Multikicker"})
 UNBUILT_KEYWORDS: frozenset[str] = frozenset(
     {
         "Madness",
-        "Foretell",
         "Blitz",
         "Emerge",
         "Bestow",
@@ -80,6 +79,13 @@ UNBUILT_KEYWORDS: frozenset[str] = frozenset(
         "Aftermath",
     }
 )
+
+
+# The keywords of the special actions a scenario takes from the hand by activating an ability
+# (an ability description's `special_action`): plot exiles the card, and foretell exiles it
+# face down for {2}. The card is then cast from exile on a later turn, plotted for free or
+# foretold for its `Foretell` casting option.
+SPECIAL_ACTION_KEYWORDS: frozenset[str] = frozenset({"Plot", "Foretell"})
 
 
 def casting_options(faces: list[Json], face: int = 0) -> list[Json]:

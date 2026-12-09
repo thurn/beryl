@@ -2,7 +2,7 @@
 //!
 //! Implements: CR 702.102a, CR 702.138a
 
-use vellum_card::{Governed, When};
+use vellum_card::{Governed, PermitStatus, When};
 use vellum_kernel::reference::Graveyard;
 
 use crate::bitboard::Bitboard;
@@ -108,11 +108,13 @@ impl Ways {
                     } else {
                         (false, false)
                     };
+                let foretold = permission.is_some_and(|p| p.terms.status == PermitStatus::Foretold);
                 Ways {
-                    plain: !(granted_escape || printed_graveyard)
-                        || graveyard
-                        || permission.is_some()
-                        || s.object(slot).zone() == Zone::Hand,
+                    plain: !foretold
+                        && (!(granted_escape || printed_graveyard)
+                            || graveyard
+                            || permission.is_some()
+                            || s.object(slot).zone() == Zone::Hand),
                     alternative: permission.is_some_and(|p| p.terms.is_flashback() || p.terms.free),
                     increase: permission.map_or(0, |p| p.terms.increase),
                     free: permission.is_some_and(|p| p.terms.free),
@@ -131,8 +133,9 @@ impl Ways {
     #[inline(never)]
     pub(super) fn back<L: Layout>(self, s: &State<L>, player: Seat, slot: L::Slot) -> Self {
         let permission = start::permission(s, player, slot, FaceIx::BACK);
+        let foretold = permission.is_some_and(|p| p.terms.status == PermitStatus::Foretold);
         Self {
-            plain: permission.is_some(),
+            plain: permission.is_some() && !foretold,
             alternative: permission.is_some_and(|p| p.terms.is_flashback() || p.terms.free),
             increase: permission.map_or(0, |p| p.terms.increase),
             free: permission.is_some_and(|p| p.terms.free),
@@ -144,6 +147,15 @@ impl Ways {
     #[inline]
     pub(super) fn has_extra(self) -> bool {
         self.granted_escape | self.printed_graveyard | self.miracle
+    }
+
+    /// Whether the card may be cast only for its foretell cost
+    /// ([`super::super::costs::foretold_sets`]), under a foretold card's permission. Only
+    /// such a card has neither the plain way nor an extra one, which saves the casts of every
+    /// other card a flag to read.
+    #[inline]
+    pub(super) fn foretold(self) -> bool {
+        !self.plain && !self.has_extra()
     }
 
     /// Whether the plain way may also be taken without paying the mana cost, where a rule
@@ -443,7 +455,11 @@ pub(super) fn cast_sources<L: Layout>(
 ) -> Bitboard<L::Slot> {
     let mut cards = s.zone(ZoneKey::Of(player, Zone::Hand));
     for p in s.cast_permissions() {
-        if p.terms.player == player && p.terms.available_on(s.turn().number()) {
+        if p.terms.player == player
+            && p.terms.available(s.turn().number(), || {
+                super::super::timing::sorcery_timing(s, player)
+            })
+        {
             cards.insert(p.card.slot);
         }
     }

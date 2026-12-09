@@ -117,6 +117,10 @@ pub struct AbilityFacts {
     /// A cycling ability that draws a card (CR 702.29a).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub cycling: bool,
+    /// The keyword of a special action taken from the hand, "Plot" or "Foretell" (CR 116.2h,
+    /// CR 116.2k), which an oracle names by its keyword.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub special_action: Option<&'static str>,
 }
 
 /// A cost: its mana in Scryfall's notation, then its other parts in the order printed.
@@ -423,6 +427,13 @@ fn ability_facts(index: String, ability: &Ability) -> AbilityFacts {
             .is_some_and(|r| matches!(r.rewrite, vellum_card::Rewrite::EnterAsCopy { .. })),
         level_up: ability.is_level_up(),
         cycling: ability.is_cycling() && ability.typecycling_filter().is_none(),
+        special_action: if ability.is_plot() {
+            Some("Plot")
+        } else if ability.is_foretell() {
+            Some("Foretell")
+        } else {
+            None
+        },
     }
 }
 

@@ -7,7 +7,7 @@
 //! players can be expected to see the cards' faces." The zone moves keep what a zone tells
 //! every player ([`crate::zone`]); these are the other ways a player learns or forgets a card.
 //!
-//! Implements: CR 701.20a, CR 701.20e
+//! Implements: CR 406.3, CR 701.20a, CR 701.20e
 
 use vellum_card::FaceIx;
 
@@ -16,6 +16,7 @@ use crate::chance;
 use crate::event::{Event, Sink};
 use crate::ids::Seat;
 use crate::layout::{Layout, Table};
+use crate::player_set::PlayerSet;
 use crate::state::State;
 
 /// A face shown by an explicit look, with its audience and its place in that look.
@@ -152,6 +153,32 @@ impl<L: Layout> State<L> {
     /// another player."
     pub fn forget(&mut self, player: Seat, slot: L::Slot) {
         self.knowledge[player.index()].remove(slot);
+    }
+
+    /// Turns the card in `slot`, just moved to exile, face down ([CR 406.3]): "Cards “exiled
+    /// face down” can’t be examined by any player except when instructions allow it." Foretell
+    /// lets its owner look at the card (see [CR 702.143a]), so the players who knew the card
+    /// before it moved, `knew`, still know it, and no other player does. A card that left a hand also
+    /// takes with it what the other players knew of where each card in that hand is, so they
+    /// can't tell which one it was (as [`State::hide_choice_from_hand`]).
+    ///
+    /// While face down in exile it has no characteristics (see CR 406.3): filters read none of
+    /// its face's ([`crate::filter::Evaluate`]). It is turned face up as it leaves exile, as
+    /// every face-down object is ([`State::move_object`]).
+    ///
+    /// [CR 406.3]: https://yawgatog.com/resources/magic-rules/#R4063
+    /// [CR 702.143a]: https://yawgatog.com/resources/magic-rules/#R702143a
+    pub fn turn_face_down_in_exile(&mut self, slot: L::Slot, knew: PlayerSet, from_hand: bool) {
+        debug_assert_eq!(self.object(slot).zone, crate::state::Zone::Exile);
+        self.object_mut(slot).face = FaceIx::DOWN;
+        if from_hand {
+            self.hide_choice_from_hand(slot);
+        }
+        for player in self.players().in_seat_order() {
+            if !knew.contains(player) {
+                self.forget(player, slot);
+            }
+        }
     }
 
     /// Gives each player back what they knew at an earlier moment, for

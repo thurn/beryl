@@ -86,10 +86,6 @@ pub(super) enum OfKind {
     /// Activated abilities from the hand that are special actions and don't use the stack:
     /// plot, foretell and suspend ([CR 116.2](https://yawgatog.com/resources/magic-rules/#R1162)):
     /// "There are twelve special actions".
-    #[expect(
-        dead_code,
-        reason = "built by its mechanism's keyword builder, not yet written"
-    )]
     SpecialAction,
     /// "Splice onto [spells the filter accepts] [cost]", a static ability that works from the
     /// hand ([CR 702.47a](https://yawgatog.com/resources/magic-rules/#R70247a)): "Splice is a

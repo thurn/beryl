@@ -15,6 +15,9 @@ impl Ctx {
         {
             return Some(format!("Dredge {n}"));
         }
+        if let Some(line) = plot(ability, reminder) {
+            return Some(line);
+        }
         // Cascade's whole ability (CR 702.85a).
         if let Behavior::Data(effect) = ability.body()
             && std::ptr::eq(effect, &raw const crate::ability::CASCADE)
@@ -82,6 +85,11 @@ impl Ctx {
         if let Some(line) = encore_line(ability, reminder) {
             return Some(line);
         }
+        self.activated_keyword_line(ability, reminder)
+    }
+
+    /// The keyword lines of activated abilities: level up, crew, equip, ninjutsu and cycling.
+    fn activated_keyword_line(&mut self, ability: &Ability, reminder: bool) -> Option<String> {
         let cost = ability.cost();
         // Level up's whole ability (CR 702.87a).
         if ability.is_level_up() && cost.parts().is_empty() {
@@ -137,6 +145,22 @@ impl Ctx {
         let each = self.one_of_counted(objects);
         format!("Affinity for {quality} (This spell costs {{1}} less to cast for each {each}.)")
     }
+}
+
+/// Plot's whole ability (CR 702.170a), with Oracle's reminder text.
+fn plot(ability: &Ability, reminder: bool) -> Option<String> {
+    if !ability.is_plot() {
+        return None;
+    }
+    let cost = mana_text(ability.cost().mana);
+    Some(if reminder {
+        format!(
+            "Plot {cost} (You may pay {cost} and exile this card from your hand. Cast it as a \
+             sorcery on a later turn without paying its mana cost. Plot only as a sorcery.)"
+        )
+    } else {
+        format!("Plot {cost}")
+    })
 }
 
 /// Living weapon's whole ability (CR 702.92a): "'Living weapon' means 'When this Equipment

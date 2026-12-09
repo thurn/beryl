@@ -10,6 +10,7 @@ pub mod ending;
 pub mod life;
 pub(crate) mod opening_hand;
 pub(crate) mod restart;
+pub(crate) mod special;
 pub(crate) mod start;
 pub(crate) mod subgame;
 

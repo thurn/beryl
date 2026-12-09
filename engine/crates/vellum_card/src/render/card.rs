@@ -475,7 +475,12 @@ fn printed(ability: &Ability) -> bool {
         && says_nothing(ability.body())
         && ability.targets().is_empty()
         && ability.modes().is_none();
-    !(ability.is_escape() || ability.is_miracle() || part_of_keyword(ability) || delayed || silent)
+    !(ability.is_escape()
+        || ability.is_miracle()
+        || ability.is_foretell()
+        || part_of_keyword(ability)
+        || delayed
+        || silent)
 }
 
 /// Two abilities printed as one paragraph: two triggered abilities of the object with one
@@ -652,7 +657,16 @@ fn casting_line(ctx: &mut Ctx, types: Types, option: CastingOption, first: bool)
             ),
         ),
         CastingOption::Madness(cost) => (false, format!("Madness {}", mana_text(cost))),
-        CastingOption::Foretell(cost) => (false, format!("Foretell {}", mana_text(cost))),
+        // Foretell's keyword line, which also says its special action
+        // ([`crate::Ability::foretell`]).
+        CastingOption::Foretell(cost) => (
+            false,
+            format!(
+                "Foretell {} (During your turn, you may pay {{2}} and exile this card from your \
+                 hand face down. Cast it on a later turn for its foretell cost.)",
+                mana_text(cost)
+            ),
+        ),
         CastingOption::Blitz { cost, parts } => (
             false,
             format!("Blitz\u{2014}{}", dashed_cost(ctx, cost, parts)),

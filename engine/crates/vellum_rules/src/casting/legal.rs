@@ -19,7 +19,9 @@ use crate::state::{RuleKind, State, Zone};
 use crate::table::{Capability, GameTable};
 
 use super::convoke;
-use super::costs::{From, base_spell_cost, miracle_sets, option_sets, x_range_start};
+use super::costs::{
+    From, base_spell_cost, foretold_sets, miracle_sets, option_sets, x_range_start,
+};
 use super::delve;
 use super::mana_payment;
 use super::parts;
@@ -471,6 +473,8 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
                         })?;
                     }
                 }
+            } else if ways.foretold() {
+                foretold_options(s, t, now, slot, f, ways, from, out)?;
             }
             if free_rule || ways.has_extra() {
                 if free_rule && ways.may_be_free() {
@@ -612,6 +616,41 @@ fn miracle_options<L: Layout, const TARGETS: bool>(
     let def_face = s.copiable(slot).turned(t, face).face(t);
     for costs in miracle_sets(def_face) {
         if refused(s, t, now, slot, face, costs, from, 0).is_none() {
+            out.push(Opt::Cast { slot, face, costs })?;
+        }
+    }
+    Ok(())
+}
+
+/// Appends the casts of a foretold card's `face` for its foretell cost, with any of its
+/// additional costs ([`foretold_sets`]). Out of line: only a foretold card comes here.
+#[cold]
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads the face being cast (see CR 709.3b)"
+)]
+fn foretold_options<L: Layout, const TARGETS: bool>(
+    s: &State<L>,
+    t: &GameTable,
+    now: &Situation<L, TARGETS>,
+    slot: L::Slot,
+    face: FaceIx,
+    ways: Ways,
+    from: From,
+    out: &mut L::Queue<Opt<L>, OPTIONS>,
+) -> Result<(), Full> {
+    let player = now.player;
+    if !super::start::foretold(s, player, slot, face) {
+        return Ok(());
+    }
+    let def_face = s.copiable(slot).turned(t, face).face(t);
+    let sets = foretold_sets(def_face, |condition| {
+        crate::interpret::holds_for(s, t, slot, player, condition)
+    });
+    for costs in sets {
+        if refused(s, t, now, slot, face, costs, from, ways.increase).is_none() {
             out.push(Opt::Cast { slot, face, costs })?;
         }
     }

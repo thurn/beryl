@@ -200,7 +200,8 @@ pub(crate) fn begin_activate<L: Layout>(
     {
         s.track(t, Tracker::LoyaltyActivated, permanent);
     }
-    if s.object(slot).zone() == Zone::Hand {
+    // A special action is no activated ability, and foretell exiles its card unseen.
+    if s.object(slot).zone() == Zone::Hand && !a.is_special_action() {
         parts::reveal_activation_source(s, sink, player, slot);
     }
     let words = s.ability_words(slot, ability);
@@ -543,6 +544,8 @@ pub(super) fn finish<L: Layout>(
         if t.can(Capability::CastResolutionTriggers) {
             super::option_triggers::trigger_on_cast(s, t)?;
         }
+    } else if crate::game::special::is_special_action(s, t, entry) {
+        return crate::game::special::take(s, t, sink, c.player);
     } else {
         sink.push(ability_event(entry));
     }

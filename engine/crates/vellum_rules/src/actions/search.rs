@@ -185,8 +185,9 @@ pub(crate) fn instruction<L: Layout>(
             Found::Exile => {
                 zones::move_all_by(game, player, cards, Zone::Exile, Reason::Effect)?;
             }
-            // The definition check refuses it until face-down exile is built.
-            Found::ExileFaceDown => crate::interpret::no_primitive(&found),
+            Found::ExileFaceDown => {
+                zones::exile_face_down_by(game, player, cards, Reason::Effect)?;
+            }
             Found::OnTopAfterShuffle | Found::RevealOnTopAfterShuffle => {
                 let show = (found == Found::RevealOnTopAfterShuffle).then_some(player);
                 all |= shuffle_then_put_on_top(game, resolution, player, cards, show)?;
@@ -301,8 +302,9 @@ pub(crate) fn zones_instruction<L: Layout>(
     })?;
     match found {
         Found::Exile => zones::move_all_by(game, searcher, cards, Zone::Exile, Reason::Effect)?,
-        // The definition check refuses it until face-down exile is built.
-        Found::ExileFaceDown => crate::interpret::no_primitive(&found),
+        Found::ExileFaceDown => {
+            zones::exile_face_down_by(game, searcher, cards, Reason::Effect)?;
+        }
         Found::IntoGraveyard => {
             zones::move_all_by(game, searcher, cards, Zone::Graveyard, Reason::Effect)?;
         }

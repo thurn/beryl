@@ -4,9 +4,7 @@ use super::{Checked, Malformed, Scope, both};
 use crate::PutOnto;
 use crate::ability::AbilityKind;
 use crate::continuous::Duration;
-use crate::effect::{
-    Amount, CastTerms, Effect, Found, Objects, Operands, PermitStatus, Players, Recipients,
-};
+use crate::effect::{Amount, Effect, Objects, Operands, Players, Recipients};
 use crate::ids::Zone;
 use crate::prompt::Shape;
 
@@ -43,22 +41,6 @@ impl Scope<'_> {
         };
         let entry = match effect {
             Effect::Keyword(keyword) => keyword.check(),
-            Effect::Search {
-                found: Found::ExileFaceDown,
-                ..
-            }
-            | Effect::SearchZones {
-                found: Found::ExileFaceDown,
-                ..
-            } => Err(Malformed::NotYet("Found::ExileFaceDown")),
-            Effect::PermitCast {
-                terms:
-                    CastTerms {
-                        status: PermitStatus::Plotted | PermitStatus::Foretold,
-                        ..
-                    },
-                ..
-            } => Err(Malformed::NotYet("PermitStatus")),
             Effect::Modify {
                 duration: Duration::WhileControlled,
                 ..

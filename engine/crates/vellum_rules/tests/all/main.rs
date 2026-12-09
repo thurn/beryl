@@ -146,6 +146,7 @@ mod shadow;
 mod shared_zones;
 mod shroud;
 mod skip_untap;
+mod special_actions;
 mod spell_costs;
 mod stack_creation;
 mod stacks;

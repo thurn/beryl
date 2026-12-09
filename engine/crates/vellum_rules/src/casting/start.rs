@@ -8,7 +8,7 @@
 //!
 //! Implements: CR 608.2g
 
-use vellum_card::{Amount, CastFace, CastTerms, Objects, Players};
+use vellum_card::{Amount, CastFace, CastTerms, Objects, PermitStatus, Players};
 use vellum_kernel::reference::Spell;
 
 use crate::bitboard::Bitboard;
@@ -352,12 +352,52 @@ pub(crate) fn permission<L: Layout>(
     slot: L::Slot,
     face: FaceIx,
 ) -> Option<Permitted<L>> {
+    let turn = s.turn().number();
+    let found = s.cast_permissions().find(|p| {
+        p.card.slot == slot
+            && p.terms.player == player
+            && p.terms.allows_face(face)
+            && p.terms.available_on(turn)
+    });
+    match found {
+        Some(p) if p.terms.status == PermitStatus::Plotted => {
+            plotted_permission(s, player, slot, face)
+        }
+        found => found,
+    }
+}
+
+/// [`permission`] where the first permission found is a plotted card's, which lets its
+/// player cast it only at sorcery speed (see [CR 702.170d]): "A plotted card's owner may
+/// cast it from exile without paying its mana cost during their main phase while the stack
+/// is empty during any turn after the turn in which it became plotted." Out of line: only
+/// a game with a plotted card comes here.
+///
+/// [CR 702.170d]: https://yawgatog.com/resources/magic-rules/#R702170d
+#[cold]
+#[inline(never)]
+fn plotted_permission<L: Layout>(
+    s: &State<L>,
+    player: Seat,
+    slot: L::Slot,
+    face: FaceIx,
+) -> Option<Permitted<L>> {
     s.cast_permissions().find(|p| {
         p.card.slot == slot
             && p.terms.player == player
             && p.terms.allows_face(face)
-            && p.terms.available_on(s.turn().number())
+            && p.terms.available(s.turn().number(), || {
+                super::timing::sorcery_timing(s, player)
+            })
     })
+}
+
+/// Whether the permission that lets `player` cast the card in `slot` is a foretold card's,
+/// which allows only its foretell cost (see [CR 702.143a]).
+///
+/// [CR 702.143a]: https://yawgatog.com/resources/magic-rules/#R702143a
+pub(crate) fn foretold<L: Layout>(s: &State<L>, player: Seat, slot: L::Slot, face: FaceIx) -> bool {
+    permission(s, player, slot, face).is_some_and(|p| p.terms.status == PermitStatus::Foretold)
 }
 
 /// Starts, on `spell`, the terms of the permission it was cast under: its

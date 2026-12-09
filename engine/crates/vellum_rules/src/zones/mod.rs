@@ -7,6 +7,7 @@ mod attacking;
 pub mod counters;
 pub mod drawing;
 pub mod emblems;
+mod face_down;
 pub mod library;
 pub mod outside;
 pub(crate) mod piles;
@@ -29,6 +30,8 @@ use crate::stack;
 use crate::state::{CounterKind, ObjectRef, Zone};
 use crate::zone::Place;
 use vellum_kernel::memos::LinkKind;
+
+pub use face_down::exile_face_down_by;
 
 /// Moves an object to a zone, to the top of an ordered one. One that has changed zones since
 /// does not move (see [CR 400.7](https://yawgatog.com/resources/magic-rules/#R4007)): "An object

@@ -268,6 +268,11 @@ impl Ctx {
         terms: CastTerms,
     ) -> Vec<String> {
         let what = self.taken_from(cards);
+        // "It becomes plotted." (see CR 702.170c): the card's owner may cast it as a plotted
+        // card, which the reminder text says.
+        if terms == CastTerms::PLOTTED && duration == Duration::Indefinite {
+            return vec![format!("{what} becomes plotted")];
+        }
         let (before, it, after) = match duration {
             Duration::Indefinite => {
                 let card = if what == "it" {

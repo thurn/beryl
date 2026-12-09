@@ -95,6 +95,18 @@ impl Permission {
         self.unavailable_on_turn != Some(turn)
     }
 
+    /// Whether this permission lets its player begin to cast the card now: its window has
+    /// opened ([`Permission::available_on`]), and a plotted card's only at sorcery speed, which
+    /// `as_sorcery` says (see [CR 702.170d]): "A plotted card's owner may cast it from exile
+    /// without paying its mana cost during their main phase while the stack is empty during
+    /// any turn after the turn in which it became plotted."
+    ///
+    /// [CR 702.170d]: https://yawgatog.com/resources/magic-rules/#R702170d
+    #[inline]
+    pub fn available(self, turn: u16, as_sorcery: impl FnOnce() -> bool) -> bool {
+        self.available_on(turn) && (self.status != PermitStatus::Plotted || as_sorcery())
+    }
+
     /// Whether this permission authorizes casting `face`.
     #[inline]
     pub fn allows_face(self, face: FaceIx) -> bool {

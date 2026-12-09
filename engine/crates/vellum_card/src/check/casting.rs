@@ -56,7 +56,6 @@ pub(super) const fn check_casting(face: &Face) -> Checked {
 const fn not_yet_built(option: CastingOption) -> Option<&'static str> {
     Some(match option {
         CastingOption::Madness(_) => "CastingOption::Madness",
-        CastingOption::Foretell(_) => "CastingOption::Foretell",
         CastingOption::Blitz { .. } => "CastingOption::Blitz",
         CastingOption::Bestow(_) => "CastingOption::Bestow",
         CastingOption::Disturb(_) => "CastingOption::Disturb",
@@ -65,7 +64,8 @@ const fn not_yet_built(option: CastingOption) -> Option<&'static str> {
         CastingOption::Entwine { .. } => "CastingOption::Entwine",
         CastingOption::Multikicker(_) => "CastingOption::Multikicker",
         CastingOption::Aftermath => "CastingOption::Aftermath",
-        CastingOption::Kicker { .. }
+        CastingOption::Foretell(_)
+        | CastingOption::Kicker { .. }
         | CastingOption::Offspring(_)
         | CastingOption::Impending { .. }
         | CastingOption::Overload { .. }

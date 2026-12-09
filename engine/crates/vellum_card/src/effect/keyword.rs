@@ -81,14 +81,11 @@ impl KeywordEffect {
     }
 
     /// What the definition check asks of the entry alone, apart from its operands
-    /// ([`crate::Malformed`]). Bolster asks nothing more. Face-down exile and the exile
-    /// replacement are refused until their mechanisms are built.
+    /// ([`crate::Malformed`]). Bolster and face-down exile ask nothing more. The exile
+    /// replacement is refused until its mechanism is built.
     pub const fn check(&self) -> Result<(), crate::Malformed> {
         match self {
-            KeywordEffect::Bolster { .. } => Ok(()),
-            KeywordEffect::ExileFaceDown(_) => {
-                Err(crate::Malformed::NotYet("KeywordEffect::ExileFaceDown"))
-            }
+            KeywordEffect::Bolster { .. } | KeywordEffect::ExileFaceDown(_) => Ok(()),
             KeywordEffect::ExiledIfItLeaves(_) => {
                 Err(crate::Malformed::NotYet("KeywordEffect::ExiledIfItLeaves"))
             }

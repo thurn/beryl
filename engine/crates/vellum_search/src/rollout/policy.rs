@@ -476,6 +476,9 @@ impl<L: Layout> Policy<'_, L> {
             Some(l) if l >= 0 => 20,
             Some(l) if l <= -8 => 200,
             Some(l) => 20 + 5 * i32::from(-l),
+            // Plotting or foretelling a card trades a card in hand for a later cast, as
+            // cycling trades it for another card: scored as low, below casting anything.
+            None if a.is_special_action() => 3,
             None if cost.does(vellum_engine::card::CostAction::Discard) => {
                 if cost.parts().len() > 1 && a.is_cycling() && !self.can_spare_cycling_cost(a) {
                     return 0;

@@ -1,5 +1,5 @@
 //! The keyword lines of the casting options whose mechanisms are declared but not yet built:
-//! madness, foretell, blitz, emerge, bestow, disturb, retrace, bargain, casualty, buyback,
+//! madness, blitz, emerge, bestow, disturb, retrace, bargain, casualty, buyback,
 //! entwine, multikicker and aftermath, each in its Oracle form.
 //!
 //! The definition check refuses a card with one of them until its mechanism is built, so
@@ -13,19 +13,14 @@ use crate::render::render_casting_option;
 use crate::{Malformed, Types};
 
 /// Each option, with the types of the face it is printed on and its line, as printed on Fiery
-/// Temper, Saw It Coming, Tenacious Underdog, Elder Deep-Fiend, Crabomination, Nyxborn
+/// Temper, Tenacious Underdog, Elder Deep-Fiend, Crabomination, Nyxborn
 /// Courser, Beloved Beggar, Raven's Crime, Torch the Tower, Make Disappear, Capsize, Tooth
 /// and Nail, Everflowing Chalice and Spring // Mind.
-static LINES: [(Types, CastingOption, &str); 14] = [
+static LINES: [(Types, CastingOption, &str); 13] = [
     (
         Types::INSTANT,
         CastingOption::Madness(mana("{R}")),
         "Madness {R}",
-    ),
-    (
-        Types::INSTANT,
-        CastingOption::Foretell(mana("{1}{U}")),
-        "Foretell {1}{U}",
     ),
     (
         Types::CREATURE,

@@ -26,7 +26,9 @@
 //! [CR 613.1]: https://yawgatog.com/resources/magic-rules/#R6131
 
 use vellum_card::definition::Shape;
-use vellum_card::{Colors, Filter, Layer, Modification, Objects, Subtype, Supertypes, Types, Zone};
+use vellum_card::{
+    Colors, FaceIx, Filter, Layer, Modification, Objects, Subtype, Supertypes, Types, Zone,
+};
 
 use crate::chosen::ChosenValue;
 use crate::copiable::Copiable;
@@ -94,6 +96,14 @@ impl<L: Layout> State<L> {
         !self.elsewhere.is_empty()
     }
 
+    /// Whether the object in `slot` is a card exiled face down, which has no characteristics
+    /// (see CR 406.3a): only a game whose cards exile one face down reads it, through
+    /// [`Capability::OtherZoneCharacteristics`].
+    fn exiled_face_down(&self, slot: L::Slot) -> bool {
+        let o = self.object(slot);
+        o.face == FaceIx::DOWN && o.zone == Zone::Exile
+    }
+
     /// The effects that reach objects off the battlefield, in the order they apply.
     #[inline]
     pub fn reaching(&self) -> &[Reach<L>] {
@@ -112,6 +122,14 @@ impl<L: Layout> State<L> {
     #[cold]
     #[inline(never)]
     pub(crate) fn elsewhere(&self, t: &GameTable, slot: L::Slot) -> SoFar {
+        if self.exiled_face_down(slot) {
+            return SoFar {
+                types: Types::NONE,
+                supertypes: Supertypes::NONE,
+                subtypes: GameSubtypes::NONE,
+                colors: Colors::NONE,
+            };
+        }
         let what = self.copiable(slot);
         let mut so_far = SoFar {
             types: what.types(t),
@@ -151,6 +169,9 @@ impl<L: Layout> State<L> {
     #[cold]
     #[inline(never)]
     pub(crate) fn types_without_reach(&self, t: &GameTable, slot: L::Slot) -> Types {
+        if self.exiled_face_down(slot) {
+            return Types::NONE;
+        }
         let what = self.copiable(slot);
         let mut types = what.types(t);
         if what.facts(t).has_off_battlefield_static() {

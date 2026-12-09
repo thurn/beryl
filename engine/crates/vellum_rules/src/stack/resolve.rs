@@ -38,6 +38,7 @@ use crate::{interpret, replacement};
 use vellum_kernel::stacks::TriggerBatch as _;
 
 mod designations;
+pub(crate) mod immediate;
 
 /// Resolves the top of the stack, or continues a paused resolution with its record.
 ///

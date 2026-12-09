@@ -189,6 +189,13 @@ def keyword_cost(ability: Json, cost: Json, parts: list[Json]) -> str | None:
     other."""
     if ability.get("channel"):
         return "Channel"
+    if ability.get("special_action") == "Plot":
+        # CR 702.170a: "Plot [cost]" is the special action of exiling this card for its cost.
+        return f"Plot {cost.get('mana', '')}"
+    if ability.get("special_action"):
+        # CR 702.143a: foretell's special action costs {2}, which its line doesn't print: the
+        # line's cost is the foretold card's, so only the keyword names it.
+        return cast(str, ability["special_action"])
     if ability.get("level_up"):
         # CR 702.87a: "Level up [cost]" means "[Cost]: Put a level counter on this permanent.
         # Activate only as a sorcery."

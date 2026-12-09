@@ -25,8 +25,10 @@ use super::mana_payment::PermanentCost;
 use super::steps::top;
 use super::targets::source_of;
 
+mod foretell;
 mod miracle;
 mod picks;
+pub(super) use foretell::foretold_sets;
 pub(super) use miracle::miracle_sets;
 pub(super) use picks::{graveyard_start, remember_cost_pick};
 
@@ -104,7 +106,19 @@ impl From {
 ///
 /// [CR 118.6]: https://yawgatog.com/resources/magic-rules/#R1186
 /// [CR 118.6a]: https://yawgatog.com/resources/magic-rules/#R1186a
+#[inline]
 pub(super) fn option_sets<'a, const GRAVEYARD: bool>(
+    face: &'a Face,
+    alternative: bool,
+    in_own_hand: impl Fn() -> bool + 'a,
+    meets_condition: impl Fn(&crate::card::Condition) -> bool + 'a,
+) -> impl Iterator<Item = Castings> + 'a {
+    option_sets_for::<GRAVEYARD, false>(face, alternative, in_own_hand, meets_condition)
+}
+
+/// [`option_sets`], with `FORETOLD` saying whether the card is cast under a foretold
+/// permission ([`foretold_sets`]): a const, so that the sets of other casts compile without it.
+fn option_sets_for<'a, const GRAVEYARD: bool, const FORETOLD: bool>(
     face: &'a Face,
     alternative: bool,
     in_own_hand: impl Fn() -> bool + 'a,
@@ -112,11 +126,15 @@ pub(super) fn option_sets<'a, const GRAVEYARD: bool>(
 ) -> impl Iterator<Item = Castings> + 'a {
     Castings::subsets(face).filter(move |&costs| {
         if costs.is_empty() {
-            return !GRAVEYARD && !face.is_prototyped() && (face.has_mana_cost || alternative);
+            return !GRAVEYARD
+                && !FORETOLD
+                && !face.is_prototyped()
+                && (face.has_mana_cost || alternative);
         }
         let mut alternatives = 0;
         let mut prototyped = false;
         let mut from_graveyard = false;
+        let mut foretelling = false;
         for option in costs.paid(face) {
             match option {
                 // Only miracle's triggered ability offers its cost ([`miracle_sets`]), and
@@ -137,6 +155,9 @@ pub(super) fn option_sets<'a, const GRAVEYARD: bool>(
                 }
 
                 CastingOption::Prototype { .. } => prototyped = true,
+                // Only a foretold card is cast for its foretell cost (`foretold_sets`).
+                CastingOption::Foretell(_) if !FORETOLD => return false,
+                CastingOption::Foretell(_) => foretelling = true,
                 CastingOption::Escape { .. } | CastingOption::Flashback { .. } if !GRAVEYARD => {
                     return false;
                 }
@@ -157,11 +178,9 @@ pub(super) fn option_sets<'a, const GRAVEYARD: bool>(
                 | CastingOption::Casualty(_)
                 | CastingOption::Emerge { .. } => {}
                 // Not offered until each mechanism is built: madness (only through its
-                // trigger), foretell (only from a foretold card), blitz, bestow, disturb,
-                // retrace, buyback, entwine, multikicker and aftermath. Each mechanism's
-                // change removes its option from this arm.
+                // trigger), blitz, bestow, disturb, retrace, buyback, entwine, multikicker and
+                // aftermath. Each mechanism's change removes its option from this arm.
                 CastingOption::Madness(_)
-                | CastingOption::Foretell(_)
                 | CastingOption::Blitz { .. }
                 | CastingOption::Bestow(_)
                 | CastingOption::Disturb(_)
@@ -174,6 +193,7 @@ pub(super) fn option_sets<'a, const GRAVEYARD: bool>(
             alternatives += usize::from(option.is_alternative());
         }
         alternatives <= usize::from(!alternative)
+            && foretelling == FORETOLD
             && prototyped == face.is_prototyped()
             && from_graveyard == GRAVEYARD
             && (face.has_mana_cost || alternative || alternatives > 0)

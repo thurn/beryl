@@ -4,7 +4,7 @@
 //! Implements: none. Reruns the checks of the casting rules (CR 601.3) to name the one a card fails.
 
 use crate::bitboard::Bitboard;
-use crate::card::{FaceIx, ObjectAbility, Types};
+use crate::card::{Face, FaceIx, ObjectAbility, Types};
 use crate::continuous::rule_change;
 use crate::decision::Refusal;
 use crate::fixed::Full;
@@ -13,7 +13,7 @@ use crate::layout::Layout;
 use crate::state::{RuleKind, State, Zone};
 use crate::table::{Capability, GameTable};
 
-use super::super::costs::{From, option_sets};
+use super::super::costs::{From, foretold_sets, option_sets};
 use super::super::start;
 use super::super::timing::instant_speed;
 use super::activation::activatable;
@@ -100,6 +100,12 @@ pub(crate) fn refusal<L: Layout>(
             };
             keep_furthest(&mut most, r);
         }
+        if ways.foretold() {
+            match foretold_refusal(s, t, &now, slot, f, face, ways, from) {
+                None => return Ok(None),
+                Some(r) => keep_furthest(&mut most, r),
+            }
+        }
         if t.can(Capability::AlternativeCostRule)
             && ways.may_be_free()
             && free_by_rule(s, t, player, slot, face)
@@ -167,4 +173,36 @@ fn activates_now<L: Layout>(
     let lost = !s.has_every_ability(slot);
     (facts.activated().map(ObjectAbility::Own))
         .any(|ability| (!lost || s.has(slot, ability)) && activatable(s, t, now, slot, ability))
+}
+
+/// The furthest refusal among the casts of a foretold card's `face` for its foretell cost
+/// ([`foretold_sets`]), or `None` when one of them may be cast. Out of line: only a
+/// foretold card comes here.
+#[cold]
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+fn foretold_refusal<L: Layout, const TARGETS: bool>(
+    s: &State<L>,
+    t: &GameTable,
+    now: &Situation<L, TARGETS>,
+    slot: L::Slot,
+    f: FaceIx,
+    face: &Face,
+    ways: Ways,
+    from: From,
+) -> Option<Refusal<L>> {
+    let player = now.player;
+    let mut most = Some(Refusal::Timing { by: None });
+    if !start::foretold(s, player, slot, f) {
+        return most;
+    }
+    for costs in foretold_sets(face, |condition| {
+        crate::interpret::holds_for(s, t, slot, player, condition)
+    }) {
+        keep_furthest(
+            &mut most,
+            refused(s, t, now, slot, f, costs, from, ways.increase)?,
+        );
+    }
+    most
 }

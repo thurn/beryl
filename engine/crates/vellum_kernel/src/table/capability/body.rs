@@ -38,6 +38,24 @@ pub(super) fn body_capabilities(body: Behavior) -> Capabilities {
             }) {
                 found |= Capability::ReadsDepartedTriggeringSpell.bit();
             }
+            // A card exiled face down has no characteristics (see CR 406.3a), which the reads
+            // of an object off the battlefield ask only in a game with this bit.
+            if effect.any(&|instruction| {
+                matches!(
+                    instruction,
+                    Effect::Keyword(vellum_card::KeywordEffect::ExileFaceDown(_))
+                        | Effect::Search {
+                            found: vellum_card::Found::ExileFaceDown,
+                            ..
+                        }
+                        | Effect::SearchZones {
+                            found: vellum_card::Found::ExileFaceDown,
+                            ..
+                        }
+                )
+            }) {
+                found |= Capability::OtherZoneCharacteristics.bit();
+            }
             if effect.any(&|instruction| {
                 matches!(
                     instruction,
