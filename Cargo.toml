@@ -341,6 +341,46 @@ opt-level = 0
 [profile.test.package.vellum_inspect_tests]
 opt-level = 0
 
+# The toolkit and game crates that lay out, hit-test and check each frame, which the `client`
+# inspector runs for every `client-interface` check. At the test profile's opt-level 1 they were
+# most of that family's CPU: in tip rounds a batch of its checks took 20 CPU-seconds on average
+# (week to 2026-12-09), and the focus listing's hit tests (`kit_frame`'s pick tables and
+# `kit_scene`'s grid search) were about half of each check. At opt-level 2, and 3 for those two
+# crates, 25 checks took 30.5 billion instructions instead of 46.1, and 60 checks drawn at random
+# from the whole listing 55.3 billion instead of 77.6, with identical results. The rebuild after
+# an edit to `kit_scene`, `kit_frame` or `game_table` stayed at 21 to 25 CPU-seconds, and the
+# first build after this change recompiles these crates once, for about 700 CPU-seconds.
+[profile.test.package.kit_base]
+opt-level = 2
+[profile.test.package.kit_text]
+opt-level = 2
+[profile.test.package.kit_frame]
+opt-level = 3
+[profile.test.package.kit_ui]
+opt-level = 2
+[profile.test.package.kit_space]
+opt-level = 2
+[profile.test.package.kit_fx]
+opt-level = 2
+[profile.test.package.kit_scene]
+opt-level = 3
+[profile.test.package.kit_probe]
+opt-level = 2
+[profile.test.package.game_art]
+opt-level = 2
+[profile.test.package.game_table]
+opt-level = 2
+[profile.test.package.game_play]
+opt-level = 2
+[profile.test.package.game_hud]
+opt-level = 2
+[profile.test.package.game_manual]
+opt-level = 2
+[profile.test.package.game_probe]
+opt-level = 2
+[profile.test.package.app_screens]
+opt-level = 2
+
 [patch.crates-io]
 # Match the main workspace's netwatch patch for routing constants that iOS libc lacks.
 netwatch = { git = "https://github.com/n0-computer/net-tools", rev = "c8d6e3efdb65e038451738cea63e327d9b4cbeaf" }

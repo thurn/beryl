@@ -214,6 +214,7 @@ pub fn hit_test<T, C>(
 impl Area {
     /// Whether the point lies within both the shape and its clip.
     #[must_use]
+    #[inline]
     pub fn contains(self, point: Vec2) -> bool {
         match self {
             Self::Quad(corners, clip) => {
@@ -242,7 +243,8 @@ impl Area {
     }
 }
 
-fn contains(rect: Rect, point: Vec2) -> bool {
+#[inline]
+pub(crate) fn contains(rect: Rect, point: Vec2) -> bool {
     rect.width > 0.0
         && rect.height > 0.0
         && point.x >= rect.x
@@ -251,20 +253,27 @@ fn contains(rect: Rect, point: Vec2) -> bool {
         && point.y <= rect.y + rect.height
 }
 
-/// Tests a convex quadrilateral in either winding.
-fn in_quad(corners: [Vec2; 4], point: Vec2) -> bool {
-    let mut side = None;
-    for index in 0..4 {
-        let a = corners[index];
-        let b = corners[(index + 1) % 4];
+/// Tests a convex quadrilateral in either winding: the point is inside when every edge it is
+/// not on (within `f32::EPSILON`) has it on the same side, and it is off the line of at least one
+/// edge. A `NaN` cross product counts as the right-hand side, as `cross > 0.0` is false for it.
+///
+/// Hit tests call this tens of millions of times in one batch of interface checks, so the four
+/// edges are written out and their sides gathered as bits rather than looped over with an
+/// `Option`: in the `test` profile the loop cost about 150 instructions a call.
+#[inline]
+pub(crate) fn in_quad(corners: [Vec2; 4], point: Vec2) -> bool {
+    #[inline]
+    fn side(a: Vec2, b: Vec2, point: Vec2) -> u8 {
         let cross = (b - a).perp_dot(point - a);
         if cross.abs() <= f32::EPSILON {
-            continue;
-        }
-        let left = cross > 0.0;
-        if *side.get_or_insert(left) != left {
-            return false;
+            0
+        } else if cross > 0.0 {
+            1
+        } else {
+            2
         }
     }
-    side.is_some()
+    let [a, b, c, d] = corners;
+    let sides = side(a, b, point) | side(b, c, point) | side(c, d, point) | side(d, a, point);
+    sides == 1 || sides == 2
 }

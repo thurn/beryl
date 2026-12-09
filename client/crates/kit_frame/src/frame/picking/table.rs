@@ -6,7 +6,6 @@ use std::cmp::{Ordering, Reverse};
 use glam::{Mat4, Vec2};
 use kit_base::geometry::Rect;
 
-use super::Area;
 use crate::frame::{Band, ElementId, Frame, Lifted, PaintBand, Resolved, order::ordered};
 
 /// Margin added to a candidate's screen bounding box so points within `in_quad`'s `f32::EPSILON`
@@ -96,13 +95,18 @@ struct PickEntry {
 }
 
 impl PickEntry {
+    /// Whether `point` is in the entry's quadrilateral and clip, as `Area::Quad` says, after a
+    /// test of its bounding box. `pick` calls this tens of millions of times in one batch of
+    /// interface checks. Testing the clip and the quadrilateral directly costs far fewer
+    /// instructions in the `test` profile than building an `Area` and calling its `contains`.
     #[inline]
     fn contains(&self, point: Vec2) -> bool {
         point.x >= self.min_x
             && point.x <= self.max_x
             && point.y >= self.min_y
             && point.y <= self.max_y
-            && Area::Quad(self.corners, self.clip).contains(point)
+            && self.clip.is_none_or(|clip| super::contains(clip, point))
+            && super::in_quad(self.corners, point)
     }
 
     #[inline]
