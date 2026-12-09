@@ -92,6 +92,11 @@
       "do": ["hover region \"The Monarch\""],
       "shows": "region \"The Monarch\""
     },
+    "The city's blessing": {
+      "recording": "citys-blessing-both",
+      "at": "end",
+      "shows": "region \"Opponent's City's Blessing\""
+    },
     "A protected player": {
       "recording": "player-protection-targets",
       "at": "end",

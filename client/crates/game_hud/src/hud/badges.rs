@@ -24,6 +24,12 @@
 //! Saga's current chapter wears. Its tip shows the room's name over the card at full size. No
 //! recording shows either, so both are built from these pieces ("The initiative" and "A
 //! dungeon" under "Not seen in Arena"). The plate fades out when a completed dungeon leaves.
+//!
+//! The city's blessing gets a badge of the monarch's kind with a city on it, after the
+//! monarch's and the initiative's. Arena shows a shield-shaped plate with a picture of a golden
+//! city at the same place, the left edge of its holder's half, which pops in with a flash as the
+//! tenth permanent enters (`uzg_P976qhc` 55:27.5). Both players can hold it at once, and it
+//! never changes hands, so each holder has a badge named as theirs that does not glide.
 
 use glam::Vec2;
 use kit_base::data::profiles::SlotName;
@@ -44,14 +50,25 @@ use super::HudIn;
 
 /// The designations that have a badge. Protection from everything is drawn on the life orb
 /// instead (`avatar_glow::protection`). The initiative's badge stands where the monarch's does,
-/// after it when one player holds both.
-const SHOWN: [PlayerDesignation; 2] = [PlayerDesignation::Monarch, PlayerDesignation::Initiative];
+/// after it when one player holds both, and the city's blessing's after those.
+const SHOWN: [PlayerDesignation; 3] = [
+    PlayerDesignation::Monarch,
+    PlayerDesignation::Initiative,
+    PlayerDesignation::CitysBlessing,
+];
 
-/// The player who holds `designation` in `badges` (`HudIn::badges`), if one does.
-fn holder_of(badges: [u8; 2], designation: PlayerDesignation) -> Option<Side> {
-    [Side::You, Side::Opponent]
-        .into_iter()
-        .find(|&side| badges[side as usize] & (1 << designation as u8) != 0)
+/// Whether `side` holds `designation` in `badges` (`HudIn::badges`). Both players can hold
+/// the city's blessing at once (CR 702.131c: "Any number of players may have the city’s
+/// blessing at the same time."), so each side is asked on its own.
+fn holds(badges: [u8; 2], side: Side, designation: PlayerDesignation) -> bool {
+    badges[side as usize] & (1 << designation as u8) != 0
+}
+
+/// Whether only one player at a time can hold `designation`, so that its badge is one element
+/// that glides to its new holder. The monarch and the initiative change hands; the city's
+/// blessing never leaves a player, and each holder has a badge of their own.
+const fn exclusive(designation: PlayerDesignation) -> bool {
+    !matches!(designation, PlayerDesignation::CitysBlessing)
 }
 
 /// Which badged designations each player holds, one bit for each, from the designations
@@ -112,7 +129,9 @@ fn emblems(view: &PlayerView, side: Side) -> Vec<(&str, usize)> {
 pub fn faces(input: &HudIn<'_>) -> impl Iterator<Item = FaceId> {
     let (faces, badges) = (input.faces, input.badges);
     let designations = (SHOWN.into_iter())
-        .filter(move |&designation| holder_of(badges, designation).is_some())
+        .filter(move |&designation| {
+            holds(badges, Side::You, designation) || holds(badges, Side::Opponent, designation)
+        })
         .filter_map(move |designation| faces?.find(designation.title()));
     let emblems = (input.played.into_iter())
         .flat_map(|view| [Side::You, Side::Opponent].map(|side| &view.players.at(side).emblems))
@@ -133,7 +152,7 @@ pub fn furniture(input: &HudIn<'_>) -> Option<Element> {
     for side in [Side::You, Side::Opponent] {
         let held = SHOWN
             .into_iter()
-            .filter(|&designation| holder_of(input.badges, designation) == Some(side));
+            .filter(|&designation| holds(input.badges, side, designation));
         let mut along = 0;
         for designation in held {
             badges.extend(badge(input, Shows::Designation(designation), side, along)?);
@@ -227,15 +246,18 @@ fn badge(input: &HudIn<'_>, shows: Shows<'_>, side: Side, along: usize) -> Optio
         Shows::Emblem(title, _) => title,
         Shows::Dungeon(dungeon) => &dungeon.name,
     };
-    let (title, name) = match shows {
-        Shows::Designation(_) => (title, title.to_owned()),
-        Shows::Emblem(..) | Shows::Dungeon(_) => (
-            title,
-            match side {
-                Side::You => format!("Your {title}"),
-                Side::Opponent => format!("Opponent's {title}"),
-            },
-        ),
+    // A designation only one player can hold names its badge by its title alone, so that the
+    // badge stays the same element when it changes hands. Anything else a player has is named
+    // as theirs, so that both players' badges of the same kind are told apart.
+    let glides = matches!(shows, Shows::Designation(d) if exclusive(d));
+    let name = if glides {
+        title.to_owned()
+    } else {
+        let owned = title.strip_prefix("The ").unwrap_or(title);
+        match side {
+            Side::You => format!("Your {owned}"),
+            Side::Opponent => format!("Opponent's {owned}"),
+        }
     };
     let face = input.faces.and_then(|faces| faces.find(title));
     let mut plate = Element::new(Role::Region)
@@ -261,6 +283,9 @@ fn badge(input: &HudIn<'_>, shows: Shows<'_>, side: Side, along: usize) -> Optio
         Shows::Designation(PlayerDesignation::Initiative) => {
             plate.child(crate::art::initiative::banner(mark))
         }
+        Shows::Designation(PlayerDesignation::CitysBlessing) => {
+            plate.child(crate::art::blessing::city(mark))
+        }
         Shows::Designation(_) => plate.child(crate::art::crown::crown(mark)),
         Shows::Emblem(_, count) => plate.children(emblem(input, face, area.height, count)),
         Shows::Dungeon(dungeon) => {
@@ -271,7 +296,7 @@ fn badge(input: &HudIn<'_>, shows: Shows<'_>, side: Side, along: usize) -> Optio
         }
     };
     plate.layer_depth = LayerDepth::AboveCards;
-    if !beside_browser {
+    if glides && !beside_browser {
         slides(
             &mut plate,
             Timing::new(tuning.glide_ms, 0.0, Curve::EASE_IN_OUT),

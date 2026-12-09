@@ -1,5 +1,6 @@
 //! Artwork for the game HUD, in its own drawing coordinates.
 
+pub mod blessing;
 pub mod companion;
 pub mod crown;
 pub mod initiative;

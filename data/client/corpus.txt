@@ -154,6 +154,7 @@ ajani-nacatl-pariah/the-opponent-can-keep-an-artifact-creature-for-one-type-and-
 ajani-nacatl-pariah/the-reflexive-trigger-targets-a-player-and-counts-creatures-on-resolution
 ajani-nacatl-pariah/two-simultaneous-cat-deaths-trigger-once-and-ajani-can-use-2-that-main-phase
 ajani-nacatl-pariah/without-another-red-permanent-the-zero-ability-only-makes-a-cat
+ajani-nacatl-pariah/you-keep-one-permanent-of-each-type-when-the-opponent-uses-ajanis-4
 allosaurus-shepherd/a-nongreen-spell-can-still-be-countered
 allosaurus-shepherd/dissolve-still-scries-when-it-targets-a-protected-green-spell
 allosaurus-shepherd/keeps-natural-order-from-being-countered
@@ -661,6 +662,7 @@ circle-of-protection-red/stops-their-end
 city-of-traitors/a-land-put-onto-the-battlefield-by-show-and-tell-does-not-sacrifice-it
 city-of-traitors/playing-a-second-land-sacrifices-it
 city-of-traitors/playing-the-land-itself-does-not-sacrifice-it
+citys-blessing-both
 clever-impersonator/copies-transformed-jace
 clever-impersonator/copies-transformed-jace-0
 clever-impersonator/generated-1-cast-from-hand
@@ -1932,6 +1934,7 @@ karn-liberated/karn-restarts-even-when-a-library-cannot-deal-seven-cards
 karn-liberated/karn-restarts-with-the-linked-non-aura-permanent-cards-0
 karn-liberated/karn-restarts-with-the-linked-non-aura-permanent-cards-10
 karn-liberated/karn-restarts-with-the-linked-non-aura-permanent-cards-4
+keep-by-type
 kiki-jiki-mirror-breaker/bounced
 kiki-jiki-mirror-breaker/kiki-jikis-doubled-copies-can-attack-and-are-both-sacrificed
 kiki-jiki-mirror-breaker/kiki-jikis-doubled-copies-can-attack-and-are-both-sacrificed-0

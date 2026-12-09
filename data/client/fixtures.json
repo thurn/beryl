@@ -69,6 +69,16 @@
       "until": "first priority decision for seat 0 from turn 5"
     },
     {
+      "name": "citys-blessing-both",
+      "board": "citys-blessing-both",
+      "until": "first priority decision for seat 0"
+    },
+    {
+      "name": "keep-by-type",
+      "board": "keep-by-type",
+      "until": "first chooseObject decision for seat 0"
+    },
+    {
       "name": "player-counters",
       "board": "player-counters",
       "until": "first priority decision for seat 0"

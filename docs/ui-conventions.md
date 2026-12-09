@@ -924,6 +924,17 @@ restore the old behavior.
   spell go straight onto the stack; Spell Pierce over two spells opens the
   browser at "Submit 0" (vPdoSA5H5xU 21:36.5, qF4GF-vfc8Y 23:58.5, jD7VqaT8VC8
   17:54.5, SN9QFe2kM4Y 26:54.0, pE4XSNi-nZc 40:55.0).
+- **The city's blessing.** A player with the city's blessing has a badge of the
+  monarch's kind, a dark plate with a gold city, in their designation badges'
+  place, after the monarch's and the initiative's when they hold those. It grows
+  in as it fades in when the player gets the blessing. Both players can have it
+  at once, and each then has a badge of their own, named "Your City's Blessing"
+  or "Opponent's City's Blessing". It never changes hands, so it never glides to
+  the other half. Arena's recordings show only one player at a time with the
+  blessing. When a player gets the city's blessing, a shield-shaped plate with a
+  picture of a golden city pops in with a flash at the left edge of the table in
+  their half, where the monarch's badge stands, and stays there for the rest of
+  the game (uzg_P976qhc 55:27.5, uzg_P976qhc 55:31.0).
 - **The hand's fan.** Your hand's cards lie along one circle over the near edge,
   about 14 card widths across, on the desktop and the phone. A card's turn and
   how far it sinks follow its distance from the fan's middle, so a crowded hand

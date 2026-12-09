@@ -366,6 +366,12 @@
       "at": "end",
       "shows": "region \"Your Undercity\""
     },
+    "Keep one permanent by type": {
+      "recording": "keep-by-type",
+      "at": "end",
+      "layout": "phone",
+      "shows": "text \"Choose a creature to keep.\""
+    },
     "The initiative": {
       "recording": "caves-of-chaos-adventurer/forge-leads-to-arena-which-goads-a-creature",
       "at": "end",

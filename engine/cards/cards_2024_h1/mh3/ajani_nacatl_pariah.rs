@@ -269,5 +269,22 @@ pub mod scenarios {
             THEM.controls(Prop::Vanilla, 1),
             THEM.has(Zone::Graveyard, Prop::Artifact, 1),
         ]),
+        // The human answers the opponent's −4, so the spec shows the chooser to the human.
+        Scenario::new("You keep one permanent of each type when the opponent uses Ajani's -4")
+            .at(2, P1, TurnStep::PrecombatMain)
+            .permanents(P1, &[AVENGER_AT_FIVE])
+            .battlefield(
+                P0,
+                &[Prop::Artifact, Prop::ColorlessCreature, Prop::Vanilla],
+            )
+            .actions(&[
+                THEM.activates(AVENGER, 2),
+                Resolve,
+                ME.chooses(DecisionKind::ChooseObject, Prop::Artifact),
+                ME.chooses(DecisionKind::ChooseObject, Prop::Vanilla),
+                ME.controls(Prop::Artifact, 1),
+                ME.controls(Prop::Vanilla, 1),
+                ME.has(Zone::Graveyard, Prop::ColorlessCreature, 1),
+            ]),
     ];
 }

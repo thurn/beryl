@@ -13,6 +13,8 @@ pub(super) const SAMURAI_TOKEN: &str = "Samurai Token";
 pub(super) const TREASURE_TOKEN: &str = "Treasure Token";
 /// Jace, Vryn's Prodigy's back face.
 pub(super) const JACE_TELEPATH_UNBOUND: &str = "Jace, Telepath Unbound";
+/// Ajani, Nacatl Pariah's back face.
+pub(super) const AJANI_NACATL_AVENGER: &str = "Ajani, Nacatl Avenger";
 
 /// A library to draw from for a few turns.
 pub(super) const LANDS: &[&str] = &[
