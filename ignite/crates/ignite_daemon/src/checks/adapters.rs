@@ -32,6 +32,10 @@ use ignite_core::protocol::hub::{IncompleteReason, ResultCost};
 /// The variable that names the file a `jsonl` family's `run` command writes its results to.
 pub const RESULTS_ENV: &str = "IGNITE_RESULTS";
 
+/// The variable that names the family of each `list` and `run` command, so that a tip round
+/// can add what each family's check commands spent (see `ignite_core::family_budget`).
+pub const FAMILY_ENV: &str = "IGNITE_FAMILY";
+
 /// The placeholder in a `jsonl` family's `run` command for the names of the checks to run.
 const CHECKS: &str = "{checks}";
 

@@ -2041,6 +2041,22 @@ The fields:
   to 2026-12-08 they spent 15,300 s of landing wall time and 80,900 s of tip
   wall time on jarvis, and a landing and a tip round queued behind each other
   for it.
+- `budget` says what the family should cost, as an inline table such as
+  `budget = { landing_seconds = 120, landing_billions = 500, tip_seconds = 600 }`.
+  `landing_seconds` and `landing_billions` are the wall time and the billions of
+  instructions the family's check commands should spend in one landing gate, and
+  `tip_seconds` is the wall time they should spend in one tip round. A limit
+  left out is not checked, and listings and builds do not count. The budget only
+  reports: a family past it never refuses a landing or holds `master`. A gate
+  prints a second `budget` line naming each family that went past its budget in
+  that landing, with what it spent. A tip round keeps the families that went
+  past `tip_seconds` in its record (`over_budget` in `tip_rounds.budget`) and
+  names them on its log line. Before budgets existed, nothing said when one
+  family cost far more than it should: on 2026-12-08 one family spent 653 s in
+  a test-only landing, another averaged six times the whole gate budget per
+  landing, and nobody noticed until `master` was six hours behind. Vellum sets
+  a budget on its five costliest families in landings, at about twice each one's
+  median per landing.
 
 The domain tools in `tools/` stay as they are: the oracle exporters, the motion
 capture, the card tools. They become commands that families run. What leaves
@@ -2102,6 +2118,9 @@ Some runs produce no verdict, and Ignite never guesses one:
 - Each command is told its class in `IGNITE_CLASS` (`land`, `agent`, `tip`,
   `batch` or `idle`), so a family whose checks wait on a slow tool can wait
   longer outside the gate.
+- Each `list` and `run` command is told its family in `IGNITE_FAMILY`. A tip
+  round reads it to add what each family's check commands spent, for the
+  family's `budget`.
 - A command that runs past its hang limit is ended with everything it started
   and is `incomplete` as hung. It is not run again, because a hung command hangs
   again, and its output lists the processes it left. The limit is four times the

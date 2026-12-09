@@ -12,6 +12,7 @@ pub mod dispatch;
 pub mod dispatch_pressure;
 pub mod explore;
 pub mod fakes;
+pub mod family_budget;
 pub mod fleet;
 pub mod formatting;
 pub mod gate;

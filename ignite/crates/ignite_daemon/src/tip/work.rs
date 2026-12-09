@@ -247,6 +247,15 @@ impl TipWork for CheckTipWork {
         self.checks.single_batch()
     }
 
+    fn family_budgets(
+        &self,
+    ) -> std::collections::BTreeMap<String, ignite_core::family_budget::FamilyBudget> {
+        self.checks
+            .families()
+            .filter_map(|(name, family)| Some((name.to_owned(), family.budget?)))
+            .collect()
+    }
+
     fn exploration_families(&self) -> std::collections::BTreeSet<String> {
         self.checks.exploration_families()
     }

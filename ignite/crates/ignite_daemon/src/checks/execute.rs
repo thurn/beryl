@@ -217,7 +217,7 @@ impl Checks {
                 run,
                 &mut repaired,
             );
-            run.wall_s += output.usage.wall_s;
+            run.spend(name, &output.usage);
             // When the verb is stopped, nextest reports the signalled test as failed. Leave
             // this attempt unanswered, including any failures still waiting for confirmation.
             if interrupted(&output) {
@@ -512,7 +512,7 @@ impl Checks {
                 && repair::retry_damaged_run(&tree.path, tree.id.as_str(), name, &targets, &output)
             {
                 *repaired = true;
-                run.wall_s += output.usage.wall_s;
+                run.spend(name, &output.usage);
                 let (reported, output, record) =
                     self.run_family(ctx, tree, name, family, checks, options);
                 return (reported, output, record, false);
@@ -535,7 +535,7 @@ impl Checks {
             return (reported, output, record, true);
         }
         *repaired = true;
-        run.wall_s += output.usage.wall_s;
+        run.spend(name, &output.usage);
         for target in &targets {
             repair::clear_crates(target, &failure.crates);
         }
@@ -739,6 +739,7 @@ impl Checks {
     ) {
         env.push((CLASS_ENV.to_owned(), options.class.as_str().to_owned()));
         env.push(("IGNITE_MACHINE".to_owned(), ctx.machine.to_string()));
+        env.push((super::adapters::FAMILY_ENV.to_owned(), name.to_owned()));
         env.push((supervise::HANG_ON_OUTPUT_IDLE.to_owned(), "1".to_owned()));
         if let Some(cargo_home) = crate::trees::pack_cargo_home(&tree.path) {
             env.push((

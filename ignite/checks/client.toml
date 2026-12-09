@@ -249,6 +249,12 @@ inputs = [
 # Linux fleet machine, is not yet trusted to hold `master` back.
 [family.client-clippy]
 kind = "regression"
+# Reported when one landing's gate spends past it, and never refuses the landing. In the 7 days
+# to 2026-12-09, the hub's records of this family's commands in each landing had a median of 5 s
+# and 7 billion instructions, as most landings take its result from the cache; its mean was 727
+# billion. The budget is about twice that median. The records count its listings too, so the
+# figures are a little above what its check commands alone spent.
+budget = { landing_seconds = 10, landing_billions = 15 }
 adapter = "jsonl"
 platforms = ["macos", "windows", "linux"]
 defer_platforms = ["windows", "linux"]
@@ -654,6 +660,12 @@ vellum_pictures = [
 # Linux: passed in the spike; deferred like Windows until a Linux verifier exists.
 [family.client-interface]
 kind = "regression"
+# Reported when one landing's gate spends past it, and never refuses the landing. In the 7 days
+# to 2026-12-09, the hub's records of this family's commands in each landing had a median of 61 s
+# and 518 billion instructions; its mean was 7,207 billion, from the landings that ran many
+# recordings. The budget is about twice that median. The records count its listings too, so the
+# figures are a little above what its check commands alone spent.
+budget = { landing_seconds = 120, landing_billions = 1000 }
 adapter = "jsonl"
 platforms = ["macos", "windows", "linux"]
 defer_platforms = ["windows", "linux"]

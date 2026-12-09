@@ -222,6 +222,7 @@ impl CheckRun {
             records,
             stages,
             slow_steps,
+            spent,
         } = other;
         self.outcomes.extend(outcomes);
         self.input_hashes.extend(input_hashes);
@@ -255,6 +256,18 @@ impl CheckRun {
         self.records.extend(records);
         self.stages.extend(stages);
         self.slow_steps.extend(slow_steps);
+        for (family, other) in spent {
+            let mine = self.spent.entry(family).or_default();
+            mine.seconds += other.seconds;
+            mine.billions += other.billions;
+        }
+    }
+
+    /// Adds what one of `family`'s check commands spent: to the seconds the check commands ran,
+    /// and to the family's own spending, which its budget is compared with.
+    pub(super) fn spend(&mut self, family: &str, usage: &Usage) {
+        self.wall_s += usage.wall_s;
+        self.spent.entry(family.to_owned()).or_default().add(usage);
     }
 }
 

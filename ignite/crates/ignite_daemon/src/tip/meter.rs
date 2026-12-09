@@ -21,15 +21,17 @@
 //! spent waiting for cores is counted and shown but files nothing (see
 //! [`TipRound::overhead`]).
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use ignite_core::family_budget::{FamilyBudget, Place, Spent};
 use ignite_core::ids::{Commit, TreeId};
 use ignite_core::protocol::Usage;
 use ignite_core::time::Timestamp;
 use ignite_core::tipround::TipRound;
 use ignite_core::traits::{BuildFor, BuildResult, Builds, Clock, CommandSpec, Launcher, RunResult};
 
-use crate::checks::adapters::{NEXTEST_JSON_ENV, RESULTS_ENV};
+use crate::checks::adapters::{FAMILY_ENV, NEXTEST_JSON_ENV, RESULTS_ENV};
 use crate::server::Context;
 
 /// What a round counted while it ran, in seconds.
@@ -140,6 +142,9 @@ pub(super) struct Meter {
     time: RoundTime,
     parts: Mutex<Parts>,
     running: Mutex<Running>,
+    /// What each family's check commands spent, by the family `FAMILY_ENV` names, for the
+    /// family budgets.
+    spent: Mutex<BTreeMap<String, Spent>>,
 }
 
 impl Meter {
@@ -161,6 +166,7 @@ impl Meter {
                 since: awake_start,
                 listing_alone_s: 0.0,
             }),
+            spent: Mutex::new(BTreeMap::new()),
         });
         let mut metered = ctx.clone();
         metered.launcher = Arc::new(MeteredLauncher {
@@ -204,6 +210,11 @@ impl Meter {
 
     fn command(&self, spec: &CommandSpec, usage: &Usage) {
         let runs_checks = runs_checks(spec);
+        let family = spec.env.iter().find(|(key, _)| key == FAMILY_ENV);
+        if let (true, Some((_, family))) = (runs_checks, family) {
+            let mut spent = self.spent.lock().unwrap_or_else(PoisonError::into_inner);
+            spent.entry(family.clone()).or_default().add(usage);
+        }
         self.add(|parts| {
             parts.waiting_s += usage.queued_s.max(0.0);
             if runs_checks {
@@ -214,8 +225,15 @@ impl Meter {
         });
     }
 
-    /// The round's record, ended now.
-    pub(super) fn finish(&self, ctx: &Context, tip: &Commit, tally: &Tally) -> TipRound {
+    /// The round's record, ended now, naming in its budget the families whose check commands
+    /// ran past the `tip_seconds` of their budget in `budgets`.
+    pub(super) fn finish(
+        &self,
+        ctx: &Context,
+        tip: &Commit,
+        tally: &Tally,
+        budgets: &BTreeMap<String, FamilyBudget>,
+    ) -> TipRound {
         // Closes the stretch since the last change, so a listing still running counts.
         self.shift(Activity::Listing, 0);
         let now = ctx.clock.now();
@@ -247,6 +265,11 @@ impl Meter {
                 budget.elsewhere.clone_from(&tally.elsewhere);
                 budget.deferred.clone_from(&tally.deferred);
                 budget.deferred_on.clone_from(&tally.deferred_on);
+                budget.over_budget = ignite_core::family_budget::overruns(
+                    budgets.iter().map(|(name, budget)| (name.as_str(), budget)),
+                    &self.spent.lock().unwrap_or_else(PoisonError::into_inner),
+                    Place::Tip,
+                );
                 budget
             }),
         }
@@ -381,7 +404,92 @@ mod tests {
                 since: start,
                 listing_alone_s: 0.0,
             }),
+            spent: Mutex::new(BTreeMap::new()),
         }
+    }
+
+    /// A round whose `slow` family's check commands ran 700 s against a `tip_seconds` of 600
+    /// names that family in its budget, and not the `quick` family within its own; the
+    /// family's listing does not count towards what it spent.
+    #[test]
+    fn a_family_past_its_tip_seconds_is_named_in_the_round_budget() {
+        let clock = Arc::new(FakeClock::new(Timestamp::EPOCH));
+        let meter = meter(&clock);
+        let command = |family: &str, checks: bool, wall_s: f64| {
+            let mut env = vec![(FAMILY_ENV.to_owned(), family.to_owned())];
+            if checks {
+                env.push((RESULTS_ENV.to_owned(), "results.jsonl".to_owned()));
+            }
+            let spec = CommandSpec {
+                args: vec!["runner".to_owned()],
+                cwd: std::path::PathBuf::from("/repo"),
+                env,
+                class: ignite_core::protocol::Class::Tip,
+                cores: 1,
+                resources: Vec::new(),
+                grows: false,
+                tree: None,
+                ticket: None,
+                hang_limit_s: None,
+                reserve: None,
+            };
+            let usage = Usage {
+                wall_s,
+                ..Usage::default()
+            };
+            meter.command(&spec, &usage);
+        };
+        command("slow", true, 400.0);
+        command("slow", true, 300.0);
+        command("quick", true, 30.0);
+        command("quick", false, 900.0);
+        let ctx = Context {
+            config: ignite_core::config::Config::parse(
+                "ignite.toml",
+                r#"
+                [repository]
+                remote = "origin"
+                staging = "staging"
+                master = "master"
+                trees = "trees"
+                checks = "checks"
+                [hub]
+                url = "http://localhost:1"
+                project = "test"
+                [gate]
+                threshold = 0.004
+                seconds = 60
+                "#,
+            )
+            .unwrap(),
+            repo: std::path::PathBuf::from("/repo"),
+            machine: ignite_core::ids::MachineId::new("m-1").unwrap(),
+            clock: clock.clone(),
+            hub: Arc::new(ignite_core::fakes::FakeHub::default()),
+            git: Arc::new(ignite_core::fakes::FakeGit::default()),
+            launcher: Arc::new(ignite_core::fakes::FakeLauncher::default()),
+            builds: Arc::new(FakeBuilds::default()),
+            session: None,
+            tree: None,
+        };
+        let tally = Tally {
+            budget: Some(ignite_core::tipround::RoundBudget::default()),
+            ..Tally::default()
+        };
+        let budget = |tip_seconds| FamilyBudget {
+            tip_seconds: Some(tip_seconds),
+            ..FamilyBudget::default()
+        };
+        let budgets = BTreeMap::from([
+            ("slow".to_owned(), budget(600)),
+            ("quick".to_owned(), budget(60)),
+        ]);
+
+        let round = meter.finish(&ctx, &Commit::new("abc1234").unwrap(), &tally, &budgets);
+
+        let over = round.budget.unwrap().over_budget;
+        assert_eq!(over.len(), 1, "{over:?}");
+        assert_eq!(over[0].text(), "slow 700 s (budget 600 s)");
     }
 
     #[test]

@@ -344,6 +344,10 @@ pub trait TipWork: Send + Sync {
     fn single_batch(&self) -> BTreeSet<String> {
         BTreeSet::new()
     }
+    /// Each family's cost budget, for the families whose manifest declares one.
+    fn family_budgets(&self) -> BTreeMap<String, ignite_core::family_budget::FamilyBudget> {
+        BTreeMap::new()
+    }
     /// The families of kind exploration, which search for new bugs and verify no commit. A
     /// listing of regression checks has none of their checks, and a release candidate run
     /// drops any it is given.

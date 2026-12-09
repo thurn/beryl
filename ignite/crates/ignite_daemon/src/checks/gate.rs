@@ -16,11 +16,14 @@ use std::io::{BufRead as _, Read as _};
 use std::sync::atomic::AtomicBool;
 
 use ignite_core::budget::billions_text;
+use ignite_core::family_budget::Place;
 use ignite_core::gate::{GatePlan, cost_of};
 use ignite_core::ids::{CheckName, TicketId, TreeId};
 use ignite_core::manifest::{Family, Kind};
 use ignite_core::protocol::Outcome;
 use ignite_core::protocol::hub::CachedResult;
+
+use notes::{carried_line, deferred_line, known_line, over_budget_line};
 
 use super::landing_view::landing_view;
 use super::plan;
@@ -29,6 +32,8 @@ use super::time_lines::{Stopwatch, listed_line, slow_line, took_line};
 use super::verbs::{counts, failure_lines, gate_view_of, unbuilt, worktree_changes};
 use super::{CheckRun, Checks, Keyed, OpenTree, Prepared, RunOptions, UnfiledRegression};
 use crate::server::Context;
+
+mod notes;
 
 /// A check the gate chose, with its cached result when the plan takes it from the cache.
 type Item = (Keyed, Option<CachedResult>);
@@ -77,6 +82,9 @@ pub struct GateRun {
     /// The seconds the gate took, from opening the tree to its last check, which the `took`
     /// line splits into the stages recorded in `run.stages`.
     pub seconds: f64,
+    /// The families whose check commands spent past their family budget in this gate, which
+    /// the `budget` warning line names. Reported only: it never refuses the landing.
+    pub over_budget: Vec<ignite_core::family_budget::Overrun>,
 }
 
 /// Checks a landing found failing at the tip it was rebased onto as well as in its own commit,
@@ -182,6 +190,7 @@ impl Checks {
         let started = Stopwatch::start(ctx);
         let mut gated = self.gate_stages(ctx, tree, options, carried, excused);
         gated.deferred = self.deferred_families(ctx, tree);
+        gated.over_budget = self.over_budget(&gated.run.spent, Place::Landing);
         let gate = started.ended("gate", ctx.clock.now());
         gated.seconds = gate.seconds;
         self.record_gate(&tree.id, options, &gate, &gated.run);
@@ -555,8 +564,9 @@ pub(super) fn gate_budget(
     }
 }
 
-/// The `gate`, `budget`, `build`, `listed`, `slow` and `took` lines, the failures and the `tip`
-/// line of a gate's output.
+/// The `gate`, `budget`, `build`, `listed`, `slow` and `took` lines, a second `budget` line
+/// naming the families past their family budget, the failures and the `tip` line of a gate's
+/// output.
 /// Check seconds and build seconds are on lines of their own, so a landing that was slow
 /// because it compiled shows as that.
 pub(crate) fn gate_lines(gated: &GateRun) -> Vec<(String, String)> {
@@ -577,6 +587,7 @@ pub(crate) fn gate_lines(gated: &GateRun) -> Vec<(String, String)> {
     if let Some(budget) = &gated.budget {
         lines.push(budget_line(budget));
     }
+    lines.extend(over_budget_line(gated));
     lines.push(build_line(run, gated.budget.as_ref()));
     lines.extend(listed_line(run));
     lines.extend(slow_line(run));
@@ -601,58 +612,6 @@ pub(crate) fn gate_lines(gated: &GateRun) -> Vec<(String, String)> {
     lines.extend(tip_line(gated));
     lines.extend(deferred_line(gated));
     lines
-}
-
-/// The `deferred` line: the families this machine does not run that tip verification runs.
-fn deferred_line(gated: &GateRun) -> Option<(String, String)> {
-    let n = gated.deferred.len();
-    let families = if n == 1 { "family" } else { "families" };
-    (n > 0).then(|| {
-        (
-            "deferred".to_owned(),
-            format!(
-                "{n} {families} this machine does not run, left to tip verification: {}",
-                gated.deferred.join(", ")
-            ),
-        )
-    })
-}
-
-/// The `known` line: the checks left out because they already fail at the tip, with their
-/// regression tickets.
-fn known_line(gated: &GateRun) -> Option<(String, String)> {
-    let n = gated.known_failing.len();
-    let checks = if n == 1 { "check" } else { "checks" };
-    (n > 0).then(|| {
-        let named: Vec<String> = gated
-            .known_failing
-            .iter()
-            .map(|(check, ticket)| format!("{check} ({ticket})"))
-            .collect();
-        (
-            "known".to_owned(),
-            format!(
-                "{n} {checks} left out as known-failing: they fail at the tip too: {}",
-                named.join(", ")
-            ),
-        )
-    })
-}
-
-/// The `carried` line: the families an earlier pass of the landing judged, which this pass
-/// did not judge again because the commits landed since touch none of their inputs.
-fn carried_line(gated: &GateRun) -> Option<(String, String)> {
-    let n = gated.carried.len();
-    let families = if n == 1 { "family" } else { "families" };
-    (n > 0).then(|| {
-        (
-            "carried".to_owned(),
-            format!(
-                "{n} {families} from the earlier pass: the commits landed since touch none of \
-                 their inputs"
-            ),
-        )
-    })
 }
 
 /// `(3, 1204.4)` as `3 checks (1,204 billion)`.

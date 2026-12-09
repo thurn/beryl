@@ -253,6 +253,10 @@ pub struct Family {
     /// virtual machine, sets `"tip"` or `"after-master"` so that landings stop paying for it.
     #[serde(default, skip_serializing_if = "is_gate")]
     pub stage: Stage,
+    /// What the family should cost, for reporting only: the gate and the tip round name a family
+    /// that spent past it, and never refuse anything for it (see `crate::family_budget`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub budget: Option<crate::family_budget::FamilyBudget>,
 }
 
 // `skip_serializing_if` passes the field by reference.

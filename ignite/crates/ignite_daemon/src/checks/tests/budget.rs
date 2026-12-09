@@ -274,3 +274,27 @@ fn a_gate_after_a_failed_gate_of_the_same_change_spends_no_second_budget() {
     assert_eq!(second.left, 6, "{second:?}");
     assert!((second.budget.unwrap().paid - 1050.0).abs() < 1e-6);
 }
+
+/// A family whose check commands spend past its declared `budget` in a gate is named on a
+/// `budget` warning line with what it spent, and the landing still passes: the family budget
+/// only reports. Each scripted command runs 1 s and retires 6 billion instructions.
+#[test]
+fn a_family_past_its_budget_is_named_and_the_landing_passes() {
+    let manifest = family("unit", "", true)
+        + "budget = { landing_billions = 5, landing_seconds = 60, tip_seconds = 1 }\n";
+    let world = world(&manifest, &["src/a.py"], FakeHistory::default());
+    list(&world, &["unit:a".to_owned()]);
+
+    let gated = world.checks.gate(&world.ctx, &tree(), &landing());
+
+    assert!(gated.run.passed(), "{gated:?}");
+    assert_eq!(gated.run.ran, 1);
+    let text = verbs::render(&verbs::gate_lines(&gated));
+    assert!(
+        text.contains(
+            "budget   1 family spent past its budget: unit 6 billion (budget 5 billion) \
+             (reported only; nothing is refused)"
+        ),
+        "{text}"
+    );
+}

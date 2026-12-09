@@ -255,6 +255,8 @@ pub struct CheckRun {
     pub(crate) stages: Vec<time_lines::Stage>,
     /// Steps of at least a second inside the stages, with their seconds (the `slow` line).
     pub slow_steps: Vec<(String, f64)>,
+    /// What each family's check commands spent (see `ignite_core::family_budget`).
+    pub spent: std::collections::BTreeMap<String, ignite_core::family_budget::Spent>,
 }
 
 impl CheckRun {

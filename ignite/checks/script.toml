@@ -11,6 +11,11 @@
 # Linux: `platforms = "any"` includes Linux, where the family passed in the spike.
 [family.script]
 kind = "regression"
+# Reported when one landing's gate spends past it, and never refuses the landing. In the 7 days
+# to 2026-12-09, the hub's records of this family's commands in each landing had a median of 31 s
+# and 899 billion instructions. The budget is about twice that median. The records count its
+# listings too, so the figures are a little above what its check commands alone spent.
+budget = { landing_seconds = 60, landing_billions = 1800 }
 adapter = "jsonl"
 platforms = "any"
 needs = ["engine-bins", "python-env"]

@@ -75,7 +75,8 @@ impl TipVerifier {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         self.save(ctx);
-        meter::send(ctx, &meter.finish(ctx, tip, &tally));
+        let budgets = self.work.family_budgets();
+        meter::send(ctx, &meter.finish(ctx, tip, &tally, &budgets));
         let outcome = outcome?;
         if let Some(descendant) = failed_descendant
             && matches!(

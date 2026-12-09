@@ -85,6 +85,10 @@ pub struct RoundBudget {
     /// round whose `stopped` is zero gave a verdict on every check it selected.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub stopped: u32,
+    /// The families whose check commands ran past the `tip_seconds` of their family budget in
+    /// this round (see `crate::family_budget`). Reported only: it never holds `master`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub over_budget: Vec<crate::family_budget::Overrun>,
 }
 
 #[allow(clippy::trivially_copy_pass_by_ref)] // serde passes the field by reference.
@@ -99,7 +103,8 @@ impl RoundBudget {
     }
 
     /// How completely the round covered the checks it selected, as a clause for
-    /// [`RoundBudget::summary`]: empty when it ran all of them and nothing was carried.
+    /// [`RoundBudget::summary`]: empty when it ran all of them, nothing was carried and no
+    /// family spent past its budget.
     fn coverage(&self) -> String {
         let mut parts = Vec::new();
         if self.master_held {
@@ -116,6 +121,7 @@ impl RoundBudget {
                 self.stopped
             ));
         }
+        parts.extend(crate::family_budget::warning(&self.over_budget));
         parts
             .iter()
             .fold(String::new(), |text, part| text + "; " + part)
