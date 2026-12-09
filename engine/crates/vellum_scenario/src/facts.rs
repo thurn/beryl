@@ -77,6 +77,10 @@ pub struct AbilityFacts {
     /// A spell with this static ability can only be cast without spending mana.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub forbids_spending_mana: bool,
+    /// Split second: while the spell is on the stack, players may only activate mana
+    /// abilities and take special actions.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub split_second: bool,
     /// A triggered ability's event.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trigger: Option<String>,
@@ -396,6 +400,7 @@ fn ability_facts(index: String, ability: &Ability) -> AbilityFacts {
         restricted: ability.spend().is_some(),
         once_each_turn: ability.is_once_each_turn(),
         forbids_spending_mana: ability.forbids_spending_mana(),
+        split_second: ability.is_split_second(),
         trigger: ability.trigger().map(|trigger| variant(&trigger.event)),
         batched_trigger: ability.trigger().is_some_and(|trigger| trigger.batched),
         shares_paragraph: ability.shares_paragraph(),
