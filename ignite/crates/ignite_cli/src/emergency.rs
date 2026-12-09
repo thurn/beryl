@@ -29,6 +29,9 @@ pub enum EmergencyCommand {
         /// The emergency's ticket, when it was declared on a ticket you do not hold.
         ticket: Option<String>,
     },
+    /// List the latest changes to the emergency at the hub: each declaration, renewal,
+    /// allowance, adoption and end, with its time and session.
+    History,
     /// Lift the emergency on this machine alone when the declaring session is gone.
     Clear {
         /// Required: other machines go on enforcing it.
@@ -71,6 +74,10 @@ mod tests {
             Command::Emergency { command: Some(EmergencyCommand::Allow { verb: Some(v), .. }) } if v == "land"
         ));
         assert!(Cli::try_parse_from(["ignite", "emergency", "clear"]).is_err());
+        assert!(matches!(
+            parse("ignite emergency history"),
+            Command::Emergency { command: Some(EmergencyCommand::History) }
+        ));
         assert!(matches!(
             parse("ignite emergency adopt IINC1"),
             Command::Emergency { command: Some(EmergencyCommand::Adopt { ticket }) } if ticket == "IINC1"

@@ -765,6 +765,11 @@ pub trait Hub: Send + Sync {
         Err(not_supported("give the emergency in force"))
     }
 
+    /// The latest changes to the emergency, oldest first (`GET /emergency/history`).
+    fn emergency_history(&self) -> Result<crate::protocol::emergency::EmergencyHistory> {
+        Err(not_supported("give the emergency's history"))
+    }
+
     /// The Ignite commit the hub and each registered machine runs (`GET /machines/versions`).
     fn fleet_versions(&self) -> Result<crate::protocol::fleet::FleetVersions> {
         Err(not_supported("give the fleet's versions"))

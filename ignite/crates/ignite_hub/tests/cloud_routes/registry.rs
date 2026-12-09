@@ -105,3 +105,35 @@ fn a_work_token_reports_progress_on_itself_stamped_by_the_hub() {
     assert_eq!(refused.status, 401, "{}", refused.text());
     assert_eq!(stored(), (Some(at), Some("land".to_owned())));
 }
+
+/// `ignite pool stop` on a cloud session's ticket revokes the session's work token. A cloud
+/// session sends no heartbeat, so the stop order alone never reached it, and during an incident
+/// a stopped cloud session landed about 35 minutes after it was stopped.
+#[test]
+fn a_stop_revokes_a_cloud_sessions_work_token() {
+    let hubs = Hubs::start("stop");
+    let ticket = hubs.create("Cloud work", None);
+    let tokens = hubs.session(&ticket);
+    let work = Some(tokens.work.as_str());
+    let claimed = hubs.cloud("POST", "/claim", work, br#"{"tree":"checkout"}"#);
+    assert_eq!(claimed.status, 200, "{}", claimed.text());
+    let session: String = hubs
+        .db()
+        .query_row("SELECT session FROM tickets WHERE id = ?1", [&ticket], |row| {
+            row.get(0)
+        })
+        .unwrap();
+
+    let order = json!({"ticket": ticket, "session": session, "reason": "stopped", "by": "ic"});
+    let stopped = send(
+        hubs.private(),
+        "POST",
+        "/pj/api/stop",
+        Some(&hubs.machine_token),
+        order.to_string().as_bytes(),
+    );
+    assert_eq!(stopped.status, 200, "{}", stopped.text());
+
+    let reply = hubs.cloud("GET", "/emergency", work, b"");
+    assert_eq!(reply.status, 401, "{}", reply.text());
+}

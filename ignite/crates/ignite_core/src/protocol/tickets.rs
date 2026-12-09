@@ -134,6 +134,10 @@ pub struct LandedWork {
     /// A verdict used for replay can come from the gate before the replay.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub repair_passes: Vec<super::hub::ResultKey>,
+    /// What the landing's emergency check heard just before the push. `None` from a landing
+    /// made before landings recorded it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emergency_heard: Option<super::emergency::EmergencyHeard>,
 }
 
 /// An improvement ticket's estimated saving.

@@ -258,7 +258,7 @@ fn route(
         // Any machine may order another to shed, as `ignite pool shed --machine` does.
         "/shed" => machines::sheds::order(conn, &body(request)?),
         // Any machine may order a worker on another stopped, as `ignite pool stop` does.
-        "/stop" => machines::sheds::stop(conn, body(request)?),
+        "/stop" => machines::sheds::stop(conn, body(request)?, now),
         "/shed/done" => machines::sheds::record(conn, request, &body(request)?, now),
         other => Err(failure(404, &format!("no route {other}"))),
     }

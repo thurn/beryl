@@ -1,9 +1,13 @@
 //! An emergency declared while a landing's gate runs refuses its push, and the landing after
-//! the emergency lands without running the gate again.
+//! the emergency lands without running the gate again. A landing that cannot learn whether an
+//! emergency is in force does not push either.
 
+use std::sync::atomic::Ordering;
+
+use ignite_core::config::LandMode;
 use ignite_core::ids::{MachineId, SessionId, TicketId};
 use ignite_core::protocol::client::Exit;
-use ignite_core::protocol::emergency::{Allowance, EmergencyChange, EmergencyScope};
+use ignite_core::protocol::emergency::{Allowance, EmergencyChange, EmergencyScope, HeardFrom};
 use ignite_core::traits::Hub;
 
 use super::world;
@@ -80,4 +84,69 @@ fn a_ticket_the_emergency_allows_lands_through_it() {
     let landed = world.land_as("tree-01", "local_a");
     assert_eq!(landed.exit, Exit::Success, "{}", landed.text);
     assert_eq!(world.git.pushes().len(), 1);
+}
+
+/// A landing that cannot ask the hub about an emergency, on a machine that has never heard of
+/// one from the hub, does not push. A cloud session hears no heartbeat, so before this its
+/// landing went ahead as if no emergency were in force whenever the hub did not answer.
+#[test]
+fn a_landing_that_cannot_ask_the_hub_and_never_heard_a_heartbeat_does_not_push() {
+    let world = world();
+    world.hold("tree-01", "t.1", "local_a", &[("a.txt", "a by t.1")]);
+    world.hub.emergency_down.store(true, Ordering::SeqCst);
+    let refused = world.land_as("tree-01", "local_a");
+    assert_eq!(refused.exit, Exit::Unreachable, "{}", refused.text);
+    assert!(
+        refused
+            .text
+            .contains("the hub did not say whether an emergency is in force"),
+        "{}",
+        refused.text
+    );
+    assert!(world.git.pushes().is_empty());
+
+    world.hub.emergency_down.store(false, Ordering::SeqCst);
+    let landed = world.land_as("tree-01", "local_a");
+    assert_eq!(landed.exit, Exit::Success, "{}", landed.text);
+    // The landing's output and the work it sends the hub both say what the check heard.
+    assert!(
+        landed.text.contains("emergency none in force at the push, said the hub"),
+        "{}",
+        landed.text
+    );
+    let heard = world.landings()[0].work.emergency_heard.clone().unwrap();
+    assert_eq!(heard.from, HeardFrom::Hub);
+    assert_eq!(heard.emergency, None);
+}
+
+/// A landing that an emergency allows records the emergency it heard.
+#[test]
+fn an_allowed_landing_records_the_emergency_it_landed_through() {
+    let world = world();
+    world.hold("tree-01", "t.1", "local_a", &[("a.txt", "a by t.1")]);
+    declare(world.hub.as_ref(), Some("t.1"));
+    let landed = world.land_as("tree-01", "local_a");
+    assert_eq!(landed.exit, Exit::Success, "{}", landed.text);
+    let heard = world.landings()[0].work.emergency_heard.clone().unwrap();
+    assert_eq!(heard.emergency.unwrap().ticket.as_str(), "i.1");
+}
+
+/// Landing by verdict asks about an emergency at its push as a checked landing does. Before
+/// it did, three cloud landings by verdict reached `staging` through a landings-only emergency.
+#[test]
+fn a_landing_by_verdict_is_refused_at_the_push_and_at_the_start() {
+    let mut world = world();
+    world.ctx.config.land.mode = LandMode::Verdict;
+    world.hold("tree-01", "t.1", "local_a", &[("a.txt", "a by t.1")]);
+    let hub = world.hub.clone();
+    world.queue_hook(move || declare(hub.as_ref(), None));
+    let refused = world.land_as("tree-01", "local_a");
+    assert_eq!(refused.exit, Exit::Paused, "{}", refused.text);
+    assert!(refused.text.contains("kept"), "{}", refused.text);
+    assert!(world.git.pushes().is_empty());
+
+    let again = world.land_as("tree-01", "local_a");
+    assert_eq!(again.exit, Exit::Paused, "{}", again.text);
+    assert!(!again.text.contains("kept"), "{}", again.text);
+    assert!(world.git.pushes().is_empty());
 }

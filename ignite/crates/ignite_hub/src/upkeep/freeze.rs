@@ -152,14 +152,14 @@ pub fn pass(conn: &mut Connection, rules: &Rules, now: Timestamp) -> Result<Free
         let ours = in_force.as_ref().filter(|e| belongs_to(e, &freeze));
         if caught_up(conn, freeze.since, now)? {
             if ours.is_some() {
-                emergency::clear(conn)?;
+                emergency::lift(conn, "master caught up", now)?;
                 report.lifted = true;
             }
             caught_up_comment(conn, &freeze, ours.is_some(), now)?;
             set_state(conn, None)?;
         } else if !freeze_enabled {
             if ours.is_some() {
-                emergency::clear(conn)?;
+                emergency::lift(conn, "the landings freeze was switched off", now)?;
                 report.lifted = true;
             }
             // A freeze a session ended earlier still had its recovery ticket held open, so it

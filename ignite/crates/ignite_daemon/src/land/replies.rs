@@ -178,6 +178,11 @@ impl Landing {
                 short(&record.commit)
             ),
         ));
+        // Which emergency, if any, the check just before the push heard, so a landing that
+        // reached the branch during one can be explained from its output and from the hub.
+        if let Some(heard) = &record.landed.work.emergency_heard {
+            lines.push(line("emergency", heard.describe()));
+        }
         if let Some(release) = summary.and_then(|summary| summary.release.clone()) {
             lines.push(release);
         }

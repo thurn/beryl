@@ -5966,7 +5966,15 @@ ticket the evidence it will need.
   gate's results stay in the result cache, so landing again after the emergency
   runs nothing the commits landed meanwhile do not touch. Before this, the check
   ran only when `ignite land` started, and on 2026-12-04 four landings reached
-  `staging` during a landings-only emergency that did not allow them. Read-only
+  `staging` during a landings-only emergency that did not allow them. Landing
+  by verdict makes both checks too; before it did, three cloud landings by
+  verdict reached `staging` through a landings-only emergency on 2026-12-09.
+  When the hub does not answer, a fleet daemon uses the emergency its
+  heartbeats last brought. A machine that has never heard from the hub, which
+  is every cloud session, refuses the push with exit code 4 instead, and the
+  gate's results stay cached for the retry. A landing prints, and records in
+  the work it sends the hub, which emergency (or none) the check before its
+  push heard and whether the hub or the last heartbeat said so. Read-only
   verbs keep working. To end a command that is already running, use
   `ignite stop --force`. Use `--landings-only` once the hub and daemons support
   it. Older daemons enforce the landings-only scope as a full pause.
@@ -6009,6 +6017,9 @@ ticket the evidence it will need.
   the one left also gets an `ignite tell`.
 - When a declaration replaces another session's emergency, the earlier
   declarer's ticket gets a comment and an `ignite tell`.
+- `ignite emergency history` lists the hub's latest changes to the emergency:
+  each declaration, renewal, allowance, adoption and end, and each landings
+  freeze that upkeep declared or ended, with its time and session.
 
 ### Rush
 
@@ -6484,7 +6495,10 @@ machine and its next heartbeat reply carries it. `--discard` releases the
 selected tree without saving its work, and `--park` first sets the ticket's
 allocation to zero so that the pool does not hand it straight back out. A stop
 is refused while the worker is landing, releasing or closing its ticket, is not
-counted against the ticket, and appears in the fleet's recent changes.
+counted against the ticket, and appears in the fleet's recent changes. A cloud
+session sends no heartbeat, so a stop of its ticket also revokes its work token
+at once: its later calls to the hub fail, and its landing is refused because it
+cannot ask the hub about an emergency.
 
 The hub stores versioned settings and an audit log. Each change records the
 actor, time, summary and resulting policy. A new database seeds the machines and

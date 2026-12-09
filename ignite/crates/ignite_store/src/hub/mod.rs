@@ -479,6 +479,11 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("frozen_stats.sql"),
         code: None,
     },
+    Migration {
+        version: 82,
+        sql: include_str!("emergency_history.sql"),
+        code: None,
+    },
 ];
 
 /// The size, in bytes, the hub's write-ahead log is cut back to after a checkpoint. Without a

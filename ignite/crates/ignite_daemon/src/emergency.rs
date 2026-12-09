@@ -27,7 +27,8 @@ use rusqlite::Connection;
 use ignite_core::ids::{SessionId, TicketId, TreeId};
 use ignite_core::protocol::client::{Exit, Reply, Request};
 use ignite_core::protocol::emergency::{
-    Allowance, Emergency, EmergencyChange, EmergencyScope, ending_refusal,
+    Allowance, Emergency, EmergencyChange, EmergencyHeard, EmergencyScope, HeardFrom,
+    ending_refusal,
 };
 use ignite_core::time::Timestamp;
 use ignite_core::traits::Clock;
@@ -45,6 +46,9 @@ pub const HEAVY_VERBS: &[&str] = &["start", "test", "check", "land", "run", "reb
 const HEARD: &str = "emergency";
 /// The pool setting that holds the declaration time of the emergency lifted on this machine.
 const CLEARED: &str = "emergency_cleared_locally";
+/// The pool setting that holds when this machine first heard the hub's answer about the
+/// emergency, in a heartbeat or a reply to `ignite emergency`. A cloud session never hears one.
+const EVER_HEARD: &str = "emergency_first_heard";
 
 /// The longest a waiting thread sleeps before it looks at the clock and its caller again.
 const WAIT_SLICE: Duration = Duration::from_secs(1);
@@ -55,6 +59,8 @@ struct State {
     heard: Option<Emergency>,
     /// The `declared_at` of an emergency the operator lifted on this machine.
     cleared: Option<Timestamp>,
+    /// Whether [`EVER_HEARD`] is saved, so it is written once.
+    ever_heard: bool,
 }
 
 /// The emergency as this daemon knows it, shared by the server, the heartbeat and the verbs.
@@ -78,6 +84,7 @@ impl Emergencies {
                 .ok()
                 .flatten()
                 .and_then(|at| Timestamp::parse(&at).ok());
+            state.ever_heard = settings::setting(conn, EVER_HEARD).ok().flatten().is_some();
         }
         Emergencies {
             clock,
@@ -98,6 +105,10 @@ impl Emergencies {
     /// Records what the hub said: the emergency in force, or `None` once it has ended.
     pub fn heard(&self, emergency: Option<Emergency>) {
         let mut state = lock(&self.state);
+        if !state.ever_heard {
+            state.ever_heard = true;
+            self.keep(EVER_HEARD, Some(&self.clock.now().to_string()));
+        }
         if state.heard == emergency {
             return;
         }
@@ -328,16 +339,32 @@ fn caller_ticket(
     TicketId::new(tree.ticket?).ok()
 }
 
-/// The emergency that refuses a landing of `ticket` by `session` just before it pushes, if any.
+/// What the emergency check of a landing found (see [`refusing_landing`]).
+pub(crate) enum PushCheck {
+    /// No emergency refuses the landing; this is what the check heard.
+    Clear(EmergencyHeard),
+    /// An emergency in force refuses the landing.
+    Refused(Emergency),
+    /// The hub did not answer and this machine has never heard from it about an emergency,
+    /// so nobody can say whether one is in force. The text is the hub's error.
+    Unknown(String),
+}
+
+/// Whether an emergency refuses a landing of `ticket` by `session`, asked when the landing
+/// starts and again just before it pushes.
 ///
 /// The emergency is checked when `ignite land` starts (see [`Emergencies::before_verb`]), but a
 /// gate can run for an hour after that. On 2026-12-04 four landings that a landings-only
 /// emergency did not allow reached `staging` after it was declared, one of them from a gate
 /// that had started an hour and a half before. So the landing asks again once it holds the
 /// staging lease. It asks the hub, because the landing runs in a verb process that hears no
-/// heartbeat, and a cloud session hears none at all. When the hub cannot answer, it uses the
-/// emergency the daemon last heard, kept in `db`. An emergency lifted on this machine with
+/// heartbeat, and a cloud session hears none at all. An emergency lifted on this machine with
 /// `ignite emergency clear --local` refuses nothing here either.
+///
+/// When the hub cannot answer, a fleet machine uses the emergency its heartbeats last brought,
+/// kept in `db`. A machine that has never heard one, which is every cloud session, cannot know,
+/// so the landing is refused as [`PushCheck::Unknown`]: before this, such a landing went ahead
+/// as if no emergency were in force.
 ///
 /// A refused landing is recorded on the ticket tree's lease as a refusal at the start is, so a
 /// release of the ticket during a landings freeze keeps its saved branch for a retry.
@@ -347,21 +374,37 @@ pub(crate) fn refusing_landing(
     tree: &TreeId,
     session: &SessionId,
     ticket: &TicketId,
-) -> Option<Emergency> {
-    let heard = match ctx.hub.emergency_in_force() {
-        Ok(emergency) => emergency,
+) -> PushCheck {
+    let at = ctx.clock.now();
+    let (from, heard) = match ctx.hub.emergency_in_force() {
+        Ok(emergency) => (HeardFrom::Hub, emergency),
         Err(error) => {
-            eprintln!("ignite: the hub did not say whether an emergency is in force: {error}");
-            db.and_then(|db| {
+            let kept = db.and_then(|db| {
                 let conn = lock(db);
-                settings::setting(&conn, HEARD)
+                let ever = settings::setting(&conn, EVER_HEARD).ok().flatten()?;
+                let heard = settings::setting(&conn, HEARD)
                     .ok()
                     .flatten()
-                    .and_then(|json| serde_json::from_str(&json).ok())
-            })
+                    .and_then(|json| serde_json::from_str::<Emergency>(&json).ok());
+                Some((ever, heard))
+            });
+            let Some((_, heard)) = kept else {
+                return PushCheck::Unknown(error.to_string());
+            };
+            eprintln!(
+                "ignite: the hub did not say whether an emergency is in force, so the landing \
+                 uses the one the last heartbeat brought: {error}"
+            );
+            (HeardFrom::Heartbeat, heard)
         }
     };
-    let emergency = heard.filter(|e| e.active(ctx.clock.now()))?;
+    let Some(emergency) = heard.filter(|e| e.active(at)) else {
+        return PushCheck::Clear(EmergencyHeard {
+            at,
+            from,
+            emergency: None,
+        });
+    };
     let cleared = db.and_then(|db| {
         settings::setting(&lock(db), CLEARED)
             .ok()
@@ -371,7 +414,11 @@ pub(crate) fn refusing_landing(
     if cleared == Some(emergency.declared_at)
         || !emergency.refuses_landing(Some(session), Some(ticket))
     {
-        return None;
+        return PushCheck::Clear(EmergencyHeard {
+            at,
+            from,
+            emergency: Some(emergency),
+        });
     }
     if let Some(db) = db
         && let Err(error) = trees::set_landing_refused_by_freeze(
@@ -384,7 +431,7 @@ pub(crate) fn refusing_landing(
     {
         eprintln!("ignite: the refused landing of {ticket} was not recorded: {error}");
     }
-    Some(emergency)
+    PushCheck::Refused(emergency)
 }
 
 /// The emergency section of `ignite status`.
@@ -427,8 +474,35 @@ pub fn named_emergency(words: &[&str]) -> Result<Option<TicketId>, String> {
 pub struct EmergencyVerb(pub Arc<Emergencies>);
 
 const USAGE: &str = "usage    ignite emergency [declare <ticket> [--landings-only] | allow \
-                     <ticket> [<verb>] | adopt <ticket> | end [<ticket>] | clear --local \
-                     [--emergency <ticket>]]";
+                     <ticket> [<verb>] | adopt <ticket> | end [<ticket>] | history | clear \
+                     --local [--emergency <ticket>]]";
+
+/// `ignite emergency history`: the hub's latest changes to the emergency, one per line.
+fn history(ctx: &Context) -> Reply {
+    match ctx.hub.emergency_history() {
+        Ok(history) if history.events.is_empty() => {
+            Reply::text(Exit::Success, "none     the hub has kept no change to the emergency")
+        }
+        Ok(history) => {
+            let lines: Vec<String> = history
+                .events
+                .iter()
+                .map(|e| {
+                    let ticket = e.ticket.as_ref().map_or("-", |t| t.as_str());
+                    let session = e.session.as_ref().map_or("-", |s| s.as_str());
+                    format!("{}  {:<8} {ticket} by {session} {}", e.at, e.kind, e.detail)
+                        .trim_end()
+                        .to_owned()
+                })
+                .collect();
+            Reply::text(Exit::Success, lines.join("\n"))
+        }
+        Err(error) => Reply::text(
+            crate::dispatchd::hub_exit(&error),
+            format!("failed   {error}"),
+        ),
+    }
+}
 
 impl Verb for EmergencyVerb {
     fn name(&self) -> &'static str {
@@ -447,6 +521,7 @@ impl Verb for EmergencyVerb {
         let words: Vec<&str> = req.args.iter().map(String::as_str).collect();
         match words.as_slice() {
             [] => self.show(),
+            ["history"] => history(ctx),
             ["declare", ticket, "--landings-only"] | ["declare", "--landings-only", ticket] => {
                 self.declare(ctx, req, ticket, EmergencyScope::Landings)
             }

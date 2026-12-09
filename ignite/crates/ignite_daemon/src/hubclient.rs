@@ -650,6 +650,10 @@ impl Hub for HubClient {
         Ok(reply.emergency)
     }
 
+    fn emergency_history(&self) -> Result<ignite_core::protocol::emergency::EmergencyHistory> {
+        self.get("/emergency/history", &[])
+    }
+
     fn landed_commits(&self, commits: &[Commit]) -> Result<Vec<LandedCommit>> {
         let request = LandingsRequest {
             commits: commits.to_vec(),

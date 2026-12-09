@@ -585,4 +585,14 @@ crate::tables! {
         cache_read_input_tokens: i64,
         stored_at: String,
     }
+
+    /// One change to the emergency pause (see `emergency::history`).
+    EmergencyHistory = "emergency_history" {
+        seq: i64,
+        at: String,
+        kind: String,
+        ticket: Option<String>,
+        session: Option<String>,
+        detail: String,
+    }
 }

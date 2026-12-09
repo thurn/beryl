@@ -84,6 +84,7 @@ impl Container {
             attribution_status_down: AtomicBool::new(false),
             steal_after_acquire: AtomicBool::new(false),
             moves_to: Mutex::new(None),
+            emergency_down: AtomicBool::new(false),
         });
         let gate = Arc::new(CacheGate {
             checks,

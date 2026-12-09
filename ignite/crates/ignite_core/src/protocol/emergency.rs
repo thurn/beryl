@@ -172,6 +172,68 @@ pub struct EmergencyReply {
     pub emergency: Option<Emergency>,
 }
 
+/// What a landing's emergency check heard just before it pushed, kept in the landing's
+/// [`super::tickets::LandedWork`] so the hub can show, for any landing, whether an emergency was
+/// in force when it pushed and where the landing learned that.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EmergencyHeard {
+    /// When the landing asked.
+    pub at: Timestamp,
+    pub from: HeardFrom,
+    /// The emergency in force then, which let this landing through; `None` when none was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emergency: Option<Emergency>,
+}
+
+/// Where a landing's emergency check got its answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HeardFrom {
+    /// The hub answered `GET /emergency`.
+    Hub,
+    /// The hub did not answer, and the daemon used the emergency its heartbeats last brought.
+    Heartbeat,
+}
+
+impl EmergencyHeard {
+    /// The landing reply's line, such as `none in force, said the hub at ...`.
+    pub fn describe(&self) -> String {
+        let from = match self.from {
+            HeardFrom::Hub => "the hub",
+            HeardFrom::Heartbeat => "the last heartbeat (the hub did not answer)",
+        };
+        match &self.emergency {
+            None => format!("none in force at the push, said {from} at {}", self.at),
+            Some(e) => format!(
+                "{} (declared by {}) in force at the push, said {from} at {}; it did not refuse this \
+                 landing",
+                e.ticket, e.session, self.at
+            ),
+        }
+    }
+}
+
+/// One change to the hub's emergency, as `ignite emergency --history` lists it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EmergencyEvent {
+    pub at: Timestamp,
+    /// `declare`, `renew`, `allow`, `adopt`, `end` or `impose` (declared by hub upkeep).
+    pub kind: String,
+    /// The emergency's ticket after the change, or before it for `end`.
+    pub ticket: Option<TicketId>,
+    /// The session that made the change, if one did.
+    pub session: Option<SessionId>,
+    /// What the change named beyond that: the allowance, or the scope declared.
+    #[serde(default)]
+    pub detail: String,
+}
+
+/// The reply to `GET /emergency/history`: the latest changes, oldest first.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EmergencyHistory {
+    pub events: Vec<EmergencyEvent>,
+}
+
 /// The emergency `change` makes of `current` at `now`, `None` once it has ended, or why it is
 /// refused. `holds_ticket` says whether the caller holds the emergency's ticket, which lets it
 /// end the emergency. The hub and the fakes both apply changes this way.

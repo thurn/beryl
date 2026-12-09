@@ -2,7 +2,7 @@
 //! machine's build tickets and the workers to stop (see `ignite_core::protocol::hub::shed` and
 //! `ignite_core::protocol::hub::stop`).
 
-use rusqlite::{Connection, TransactionBehavior};
+use rusqlite::{Connection, TransactionBehavior, params};
 
 use ignite_core::protocol::hub::shed::{BuildHoldings, ShedDone, ShedOrder};
 use ignite_core::protocol::hub::stop::StopOrder;
@@ -57,7 +57,17 @@ pub(in crate::routes) fn take_stops(conn: &Connection, beat: &Heartbeat) -> Vec<
 
 /// Keeps an `ignite pool stop` order for the machine that holds the ticket, until that
 /// machine's next heartbeat. The ticket must be in progress with the order's session.
-pub(in crate::routes) fn stop(conn: &mut Connection, mut order: StopOrder) -> Answer {
+///
+/// A cloud session's machine (`cloud-<session>`) sends no heartbeat, so the order alone never
+/// reaches it. Its work token and launch code are revoked at once instead, so its later calls to
+/// the hub fail and its landing is refused: the push-time emergency check refuses a landing that
+/// cannot ask the hub. Before this, a cloud session landed about 35 minutes after an incident
+/// commander had stopped it.
+pub(in crate::routes) fn stop(
+    conn: &mut Connection,
+    mut order: StopOrder,
+    now: Timestamp,
+) -> Answer {
     let tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(sql_failure)?;
@@ -80,6 +90,18 @@ pub(in crate::routes) fn stop(conn: &mut Connection, mut order: StopOrder) -> An
         version: ticket.version,
     });
     shed::order_stop(&tx, machine.as_str(), &order).map_err(|e| store_failure(&e))?;
+    if let Some(cloud) = machine
+        .as_str()
+        .strip_prefix(super::cloud::CLOUD_MACHINE_PREFIX)
+    {
+        tx.execute(
+            "UPDATE cloud_tokens SET revoked_at = ?3
+             WHERE ticket = ?1 AND session = ?2 AND scope IN ('code', 'work')
+               AND revoked_at IS NULL",
+            params![order.ticket.as_str(), cloud, now.to_string()],
+        )
+        .map_err(sql_failure)?;
+    }
     tx.commit().map_err(sql_failure)?;
     Ok(done())
 }

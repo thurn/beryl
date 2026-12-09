@@ -252,6 +252,10 @@ impl Landing {
         if start.changed.is_empty() {
             return Err(nothing_to_land(&staging));
         }
+        // Landing by verdict asks about an emergency at its start and its push as a checked
+        // landing does. Before it did, a cloud session, whose daemon hears no heartbeat, landed
+        // three tickets by verdict through a landings-only emergency.
+        self.refuse_if_frozen(ctx, held, &session, &ticket, false)?;
 
         let Start {
             mut tip,
@@ -500,6 +504,7 @@ impl Landing {
                 last_cause = format!("the tip moved from {} to {}", short(&tip), short(&now));
                 continue;
             }
+            let heard = self.refuse_if_frozen(ctx, held, &session, &ticket, true)?;
 
             let note = match &args.note {
                 Some(note) => note.clone(),
@@ -525,6 +530,7 @@ impl Landing {
                     Judged::Ran { gated, .. } => off.repair_passes(&gated.run),
                     Judged::Reused { .. } => Vec::new(),
                 },
+                emergency_heard: Some(heard),
             };
             let mut record = LandingRecord {
                 landed: landed_message(

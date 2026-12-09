@@ -597,7 +597,7 @@ impl Landing {
                 lease = None;
                 continue;
             }
-            self.refuse_if_frozen(ctx, &held, &session, &ticket, true)?;
+            let heard = self.refuse_if_frozen(ctx, &held, &session, &ticket, true)?;
 
             let note = match &args.note {
                 Some(note) => note.clone(),
@@ -616,6 +616,7 @@ impl Landing {
                 note: note.clone(),
                 gated_base: None,
                 repair_passes: off.repair_passes(&gated.run),
+                emergency_heard: Some(heard),
             };
             let settled = off.settle(&ticket)?;
             let mut landed = by_verdict::landed_message(

@@ -42,6 +42,8 @@ pub struct LeaseHub {
     pub steal_after_acquire: AtomicBool,
     /// The faster machine `POST /landing/move` names; `None` keeps every landing here.
     pub moves_to: Mutex<Option<ignite_core::protocol::hub::landing_move::MoveTarget>>,
+    /// Makes only `GET /emergency` fail, as an outage or a hub that refuses the token would.
+    pub emergency_down: AtomicBool,
 }
 
 impl LeaseHub {
@@ -95,6 +97,9 @@ impl Hub for LeaseHub {
         self.hub.emergency(change)
     }
     fn emergency_in_force(&self) -> Result<Option<ignite_core::protocol::emergency::Emergency>> {
+        if self.emergency_down.load(Ordering::SeqCst) {
+            return Err(Error::Unreachable("emergency lookup timed out".to_owned()));
+        }
         self.hub.emergency_in_force()
     }
     fn landing_move(
