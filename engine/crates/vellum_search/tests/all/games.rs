@@ -300,7 +300,10 @@ fn a_table_past_255_cards_is_refused_by_small_and_plays_in_large() {
         // It is one only the wide index names. A designation card the game adds after it (the
         // city's blessing, when a card ascends) comes later still.
         let face_down = t.face_down_copy::<Large>().index();
-        assert!(face_down > CardIx::COUNT - 1, "seed {seed}: face-down copy at {face_down}");
+        assert!(
+            face_down > CardIx::COUNT - 1,
+            "seed {seed}: face-down copy at {face_down}"
+        );
         assert_eq!(
             t.index_of::<LargeCardIx>(&vellum_engine::card::FACE_DOWN_COPY)
                 .map(|ix| ix.index()),
