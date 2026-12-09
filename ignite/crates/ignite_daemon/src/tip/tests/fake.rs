@@ -5,10 +5,11 @@ use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
+use ignite_core::ids::TreeId;
 use ignite_core::ids::{CheckName, Commit, MachineId, RecordId};
 use ignite_core::protocol::hub::{IncompleteReason, NewResult};
 use ignite_core::protocol::{Class, Outcome};
-use ignite_core::traits::{CommandSpec, Result};
+use ignite_core::traits::{BuildResult, CommandSpec, Result};
 use ignite_git::changed::CommitPaths;
 
 use super::{commit, ticket};
@@ -47,6 +48,10 @@ pub(super) struct FakeWork {
     pub(super) landings_fail: Mutex<bool>,
     /// Checks that a failed build of the named product kept from running.
     pub(super) unbuilt: Mutex<HashMap<CheckName, String>>,
+    /// Checks whose family needs the named product. A run asks `ctx.builds` for it in the tree
+    /// [`tree_at`] names, and a failed build reaches the round through `tip_runs`, as one in
+    /// the real work does.
+    pub(super) products: Mutex<HashMap<CheckName, String>>,
     /// How many families a round may run at once; 0 means the default of one.
     pub(super) parallel: Mutex<usize>,
     /// The runs under way, and the most that were under way at once. With `parallel` set, a
@@ -438,6 +443,10 @@ impl FakeWork {
         let outcomes = self.outcomes.lock().unwrap();
         let mut runs = Vec::new();
         for check in checks {
+            if let Some(unbuilt) = self.failed_product(ctx, at, check, &listed) {
+                runs.extend(unbuilt);
+                continue;
+            }
             let outcome = outcomes
                 .get(&(at.clone(), check.clone()))
                 .copied()
@@ -492,4 +501,65 @@ impl FakeWork {
         }
         runs
     }
+}
+
+impl FakeWork {
+    /// The runs of `check` when the build of its product (see [`FakeWork::products`]) fails at
+    /// `at`, or `None` when it has none or it builds.
+    fn failed_product(
+        &self,
+        ctx: &Context,
+        at: &Commit,
+        check: &CheckName,
+        listed: &[TipCheck],
+    ) -> Option<Vec<TipRun>> {
+        let product = self.products.lock().unwrap().get(check).cloned()?;
+        let BuildResult::Failed { output, .. } = ctx.builds.ensure(&tree_at(at), &product, &[])
+        else {
+            return None;
+        };
+        let listed = listed.iter().find(|c| c.runnable && c.check == *check);
+        Some(unbuilt_runs(check, listed, &product, output))
+    }
+}
+
+/// The tree a run at `at` builds its products in, for scripting [`FakeWork::products`] builds.
+pub(super) fn tree_at(at: &Commit) -> TreeId {
+    TreeId::new(format!("tip-{at}")).unwrap()
+}
+
+/// What the real work reports for `check` when the build of `product` failed with `output`
+/// before the check could run: the runner's record, read by `tip_runs`.
+fn unbuilt_runs(
+    check: &CheckName,
+    listed: Option<&TipCheck>,
+    product: &str,
+    output: PathBuf,
+) -> Vec<TipRun> {
+    let run = crate::checks::CheckRun {
+        outcomes: vec![(check.clone(), Outcome::Incomplete)],
+        failures: vec![crate::checks::Failure {
+            check: check.clone(),
+            outcome: Outcome::Incomplete,
+            at: None,
+            message: Some(crate::checks::BUILD_FAILED.to_owned()),
+            output: None,
+            reason: Some(IncompleteReason::BuildFailed),
+        }],
+        build_failures: vec![(product.to_owned(), output)],
+        input_hashes: listed
+            .filter(|c| c.is_build())
+            .map(|c| (check.clone(), c.key.hash.clone()))
+            .into_iter()
+            .collect(),
+        ..crate::checks::CheckRun::default()
+    };
+    let family = check.family().to_owned();
+    let needs = HashMap::from([(family.clone(), vec![product.to_owned()])]);
+    let builds = listed
+        .filter(|c| c.is_build())
+        .map(|c| c.family.clone())
+        .into_iter()
+        .collect();
+    crate::tip::work::tip_runs(&run, &needs, &builds)
 }

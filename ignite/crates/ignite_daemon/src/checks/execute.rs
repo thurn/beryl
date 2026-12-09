@@ -156,13 +156,15 @@ impl Checks {
         let (_outside, _products) = match products {
             Ok(guard) => guard,
             Err(error) => {
+                // A build check keeps the input hash it was keyed by, so that a tip round can
+                // take it as failed when the build's output shows the source does not compile
+                // (see `tip::work::tip_runs`).
                 for keyed in &pending {
-                    let check = &keyed.listed.check;
                     let failure = Failure {
                         reason: Some(IncompleteReason::BuildFailed),
-                        ..incomplete(check, &error)
+                        ..incomplete(&keyed.listed.check, &error)
                     };
-                    run.finish(check, Outcome::Incomplete, Some(failure));
+                    run.finish_keyed(keyed, family, Outcome::Incomplete, Some(failure));
                 }
                 return;
             }

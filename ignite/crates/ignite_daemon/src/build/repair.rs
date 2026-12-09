@@ -611,6 +611,36 @@ pub fn run_failure(reported: bool, run: &RunResult) -> Option<CompileFailure> {
     compile_failure(&fs::read_to_string(&run.output).unwrap_or_default())
 }
 
+/// Text in a failed build's output that says the machine failed the build, not the source: the
+/// build never started, a disk filled, or the operating system ended a compiler for its memory.
+const MACHINE_FAULT: &[&str] = &[
+    super::NOT_STARTED,
+    super::DISK_ADMISSION_PREFIX,
+    "No space left on device",
+    "There is not enough space on the disk",
+    "Cannot allocate memory",
+    "out of memory",
+    "SIGKILL",
+    "signal: 9",
+];
+
+/// Whether a failed build's output says the source does not compile: Cargo reports a crate it
+/// could not compile, the compiler printed an error of its own, and nothing says the tree's
+/// build products were damaged (see [`DAMAGE`]) or the machine failed (see [`MACHINE_FAULT`]).
+/// The same inputs would fail the same way on any machine, so a tip round can blame the
+/// landing that made them. A build that a supervisor ended, that could not start or that ran
+/// out of disk or memory names no crate this way, or names the fault, and is not a source
+/// error.
+pub fn source_error(output: &str) -> bool {
+    let diagnostic = output.lines().any(|line| {
+        let line = line.trim_start();
+        line.starts_with("error") && !line.contains("could not compile `")
+    });
+    diagnostic
+        && compile_failure(output).is_some_and(|failure| !failure.damaged)
+        && !MACHINE_FAULT.iter().any(|text| output.contains(text))
+}
+
 /// The sum of two commands' usage, for a build run twice.
 fn add_usage(a: &Usage, b: &Usage) -> Usage {
     Usage {

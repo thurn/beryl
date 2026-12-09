@@ -1,6 +1,6 @@
 //! Which product an unbuilt check names in a tip round's report.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use ignite_core::ids::CheckName;
@@ -46,7 +46,7 @@ fn unbuilt_checks_name_the_product_their_family_needs() {
         ("rs".to_owned(), vec!["deps".to_owned()]),
         ("ui".to_owned(), vec!["other".to_owned(), "node".to_owned()]),
     ]);
-    let runs = tip_runs(&run, &needs);
+    let runs = tip_runs(&run, &needs, &HashSet::new());
     let builds: Vec<_> = runs
         .iter()
         .map(|r| (r.build.as_deref(), r.output.as_deref()))
@@ -79,7 +79,7 @@ fn a_failure_without_an_output_file_reports_its_message() {
         ..CheckRun::default()
     };
 
-    let runs = tip_runs(&run, &HashMap::new());
+    let runs = tip_runs(&run, &HashMap::new(), &HashSet::new());
 
     assert_eq!(
         runs[0].output.as_deref(),

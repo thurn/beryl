@@ -3583,6 +3583,21 @@ pile onto code nobody can compile. With `[revert] broken_build = true`, a tip
 round can remove such a landing. This applies to checks of a family declared
 `builds = true` when `repository.green` is set.
 
+A build check often never runs its own command at such a tip, because a product
+its family needs fails to build first. The check then fails with that build's
+output when the output shows the source does not compile: Cargo names a crate it
+could not compile, the compiler printed an error, and nothing in the output says
+the tree's build products were damaged or the machine failed
+(`build::repair::source_error`). The culprit search and the revert then run as
+for any failed build check. A build that never started, ran out of disk or
+memory, was ended by a signal or failed to link stays incomplete, and the round
+waits for it, since the same inputs may build on the next try. On 2026-12-09 two
+landings gated on the same base each changed a six-entry array's size to seven
+and added one entry. Replayed one over the other, the array held eight entries
+in a size of seven, and every round waited on the failed builds instead of
+failing, so `staging` did not compile for 90 minutes until a worker fixed it by
+hand.
+
 Non-build failures normally get regression tickets. A prolonged stall can leave
 `master` behind a series of fix-forward landings, each awaiting another round.
 With `[revert] stall_minutes = 120`, a required non-build failure also qualifies

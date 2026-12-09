@@ -1,6 +1,6 @@
 //! The real [`TipWork`]: the check runner in a leased landing tree, and the landings from git.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -124,6 +124,15 @@ impl CheckTipWork {
             .collect()
     }
 
+    /// The families declared `builds = true`, whose checks fail when the code does not compile.
+    fn build_families(&self) -> HashSet<String> {
+        self.checks
+            .families()
+            .filter(|(_, family)| family.builds)
+            .map(|(name, _)| name.to_owned())
+            .collect()
+    }
+
     /// [`CheckTipWork::at_for`] for one lease at a time, as listing and single runs take.
     fn at<T>(&self, ctx: &Context, commit: &Commit, f: impl FnOnce(&TreeId) -> T) -> Result<T> {
         self.at_for(ctx, &format!("tip {commit}"), commit, &[], f)
@@ -167,7 +176,7 @@ impl TipWork for CheckTipWork {
         match self.at(ctx, commit, |tree| {
             self.checks.run(ctx, tree, checks, &options)
         }) {
-            Ok(run) => tip_runs(&run, &self.family_needs()),
+            Ok(run) => tip_runs(&run, &self.family_needs(), &self.build_families()),
             Err(error) => not_run(checks.iter(), &error),
         }
     }
@@ -231,7 +240,7 @@ impl TipWork for CheckTipWork {
             )
         };
         match ran {
-            Ok((run, ran)) => (tip_runs(&run, &needs), ran),
+            Ok((run, ran)) => (tip_runs(&run, &needs, &self.build_families()), ran),
             Err(error) => (
                 not_run(batches.iter().flat_map(|(_, names)| names), &error),
                 0,
@@ -362,7 +371,21 @@ fn options(rerun: bool, pre_move: bool, class: Class) -> RunOptions {
 /// Each check's outcome from a run. A check that a failed build kept from running names the
 /// product its own family needs that failed, so the round reports each build once instead of
 /// once for each of its checks. `needs` lists the products of each family.
-pub(super) fn tip_runs(run: &CheckRun, needs: &HashMap<String, Vec<String>>) -> Vec<TipRun> {
+///
+/// A check of a family in `builds` (declared `builds = true`) whose product failed to build
+/// because the source does not compile fails, with the build's output, instead of waiting on
+/// the build. On 2026-12-09 two landings that each compiled alone left `staging` with an array
+/// of seven entries holding eight. Every build check waited on the failed build, so each round
+/// waited instead of failing, and the broken-build revert, which only a failed build check
+/// starts, never ran: `staging` did not compile for 90 minutes until a worker fixed it by hand.
+/// A build the machine failed (one that never started, ran out of disk or memory, or was
+/// ended) still waits, since the same inputs may build on the next try
+/// (see `crate::build::repair::source_error`).
+pub(super) fn tip_runs(
+    run: &CheckRun,
+    needs: &HashMap<String, Vec<String>>,
+    builds: &HashSet<String>,
+) -> Vec<TipRun> {
     let failed: HashMap<_, _> = run
         .failed_keys
         .iter()
@@ -389,6 +412,20 @@ pub(super) fn tip_runs(run: &CheckRun, needs: &HashMap<String, Vec<String>>) -> 
             let unbuilt = outcome == Outcome::Incomplete
                 && failure.is_some_and(|f| f.message.as_deref() == Some(BUILD_FAILED));
             if unbuilt && let Some((product, build_output)) = build_of(&check) {
+                if builds.contains(check.family())
+                    && std::fs::read_to_string(&build_output)
+                        .is_ok_and(|text| crate::build::repair::source_error(&text))
+                {
+                    return TipRun {
+                        input_hash: run.input_hashes.get(&check).cloned(),
+                        check,
+                        failure_key: None,
+                        outcome: Outcome::Fail,
+                        output: Some(build_output),
+                        reason: None,
+                        build: None,
+                    };
+                }
                 return TipRun {
                     check,
                     input_hash: None,

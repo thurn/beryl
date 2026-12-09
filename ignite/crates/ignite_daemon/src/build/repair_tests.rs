@@ -329,3 +329,33 @@ fn corrupt_metadata_names_the_dependency_crates_and_clears_their_target_dir() {
     assert!(clear_damaged_for_run(&dir, &[], &log).is_none());
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// Two landings that each built alone left an array of seven entries holding eight. Cargo's
+/// output names the crate and the compiler's error, so the build is a source error a tip round
+/// can blame. A build that ran out of disk or memory, or whose products were damaged, prints
+/// the same `could not compile` line and is not.
+#[test]
+fn a_type_error_is_a_source_error_and_a_machine_fault_is_not() {
+    let type_error = "\
+   Compiling game_protocol v0.1.0
+error[E0308]: mismatched types
+  --> crates/game_protocol/src/lib.rs:40:30
+   |
+40 | pub const DECKS: [DeckChoice; 7] = [
+   |                                    ^ expected an array with a size of 7, found one with a size of 8
+error: could not compile `game_protocol` (lib) due to 1 previous error
+";
+    assert!(source_error(type_error));
+    for fault in [
+        "error: failed to write: No space left on device (os error 28)",
+        "process didn't exit successfully: `rustc` (signal: 9, SIGKILL: kill)",
+        "error: linking with `cc` failed: exit status: 1",
+    ] {
+        let output = format!("{fault}\nerror: could not compile `game_protocol` (lib)\n");
+        assert!(!source_error(&output), "{output}");
+    }
+    assert!(!source_error(
+        "error: could not compile `game_protocol` (lib)\n"
+    ));
+    assert!(!source_error("error: failed to download `serde`\n"));
+}

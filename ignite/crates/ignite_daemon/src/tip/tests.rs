@@ -804,6 +804,7 @@ fn an_output_path_in_a_cached_result_is_printed_and_not_opened() {
     let _ = std::fs::remove_file(private);
 }
 
+mod broken_build;
 mod budget;
 mod confirm;
 mod coverage;
