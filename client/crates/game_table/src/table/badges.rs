@@ -402,8 +402,7 @@ impl Badges {
                 self.monstrous,
             ),
         ];
-        let shown = marks.into_iter().filter(|(shown, _)| *shown);
-        for ((_, icon), nth) in shown.zip(0..) {
+        for ((_, icon), nth) in marks.into_iter().filter(|(shown, _)| *shown).zip(0..) {
             self.write_corner_icon(icon, (corner, nth), (card, on), &mut left, builder);
         }
         // A copy's label on the foot, at its left.
