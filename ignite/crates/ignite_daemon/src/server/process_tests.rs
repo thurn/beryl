@@ -632,7 +632,9 @@ fn a_client_hears_a_verb_processs_steps_and_gets_its_reply() {
         let (commands, heard) = (machine.commands.clone(), heard.clone());
         std::thread::spawn(move || {
             assert!(until(|| commands.begun() == 1));
-            assert!(until(|| lock(&heard).iter().any(|l| l == "running cargo test")));
+            assert!(until(|| lock(&heard)
+                .iter()
+                .any(|l| l == "running cargo test")));
             commands.finish_all();
         })
     };

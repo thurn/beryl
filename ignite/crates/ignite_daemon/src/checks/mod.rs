@@ -83,7 +83,7 @@ mod tests;
 #[cfg(test)]
 pub(crate) use tests::tip_test_runner;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
@@ -246,8 +246,7 @@ pub struct CheckRun {
     pub listings_kept: u32,
     /// Checks listed by each family that produced a successful, non-scoped authoritative listing
     /// with no broken check inputs in this run.
-    pub authoritative_listings:
-        std::collections::BTreeMap<String, std::collections::BTreeSet<CheckName>>,
+    pub authoritative_listings: BTreeMap<String, BTreeSet<CheckName>>,
     /// For each check a run gave a verdict, the hub's ID for that run's record, when the hub
     /// took it.
     pub records: Vec<(CheckName, ignite_core::ids::RecordId)>,
@@ -256,7 +255,7 @@ pub struct CheckRun {
     /// Steps of at least a second inside the stages, with their seconds (the `slow` line).
     pub slow_steps: Vec<(String, f64)>,
     /// What each family's check commands spent (see `ignite_core::family_budget`).
-    pub spent: std::collections::BTreeMap<String, ignite_core::family_budget::Spent>,
+    pub spent: BTreeMap<String, ignite_core::family_budget::Spent>,
 }
 
 impl CheckRun {
