@@ -1134,6 +1134,11 @@ inputs = [
 # Ubuntu 24.04 tools. Linux is deferred like cygnus's other Linux families.
 [family.client-frame-counts]
 kind = "regression"
+# Never chosen by score in a landing gate, and run by tip verification after `master` moves, for
+# the reasons given on `counts` in rest.toml: it waits on the same single `bench-vm`. Its one
+# check cost about 22,650 billion instructions a run, failed 77 of 221 runs, caught no product
+# regression in the 30 days to 2026-12-09 and was switched off as flaky.
+stage = "after-master"
 adapter = "jsonl"
 platforms = ["macos", "windows", "linux"]
 defer_platforms = ["windows", "linux"]
@@ -1219,6 +1224,10 @@ inputs = [
 # its own because it reads the whole app, `vellum_client`, which the frame counts do not.
 [family.client-startup-counts]
 kind = "regression"
+# Never chosen by score in a landing gate, and run by tip verification after `master` moves, for
+# the reasons given on `counts` in rest.toml: it waits on the same single `bench-vm` and caught no
+# product regression in the 30 days to 2026-12-09.
+stage = "after-master"
 adapter = "jsonl"
 platforms = ["macos", "windows", "linux"]
 defer_platforms = ["windows", "linux"]

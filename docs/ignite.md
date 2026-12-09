@@ -2015,6 +2015,19 @@ The fields:
   of a narrower name; `ignite test --all <names>` runs them all. The 3D client's
   interface family sets it: `ignite test client-interface:` selected every one
   of its 112,000 checks and cost up to 34,000 CPU-seconds a run.
+- `stage` is the earliest place the family's checks may be chosen by score:
+  `"gate"` (the default) in the landing gate when the score and the budget
+  allow, `"tip"` only in tip verification within the tip's budget, and
+  `"after-master"` only in tip verification after `master` moves. Whatever
+  forces a check still runs it there: an edit to its own file, a deleted input,
+  the landing that fixes its regression, the always set, and the family's
+  `own_inputs_run_in_gate` and `digest_changes_run_in_gate`. A recent product
+  catch does not force a held check. The gate's `tip` line counts such checks
+  as kept out of the gate by their family's stage. Vellum's three families that
+  wait on the single benchmark virtual machine set `"after-master"`: in the
+  week to 2026-12-08 they spent 15,300 s of landing wall time and 80,900 s of
+  tip wall time on jarvis, and a landing and a tip round queued behind each
+  other for it.
 
 The domain tools in `tools/` stay as they are: the oracle exporters, the motion
 capture, the card tools. They become commands that families run. What leaves

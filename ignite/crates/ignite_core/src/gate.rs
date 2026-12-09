@@ -45,6 +45,10 @@
 //!   divides by the check's own cost alone, so a family's first check is not passed over for the
 //!   start-up the checks after it share.
 //!
+//! - A check whose family's `stage` keeps it out of this plan ([`GateCheck::held`]) is never
+//!   chosen by score, nor as a recent product catch, and is left to the next stage
+//!   ([`GatePlan::held`]). Whatever forces a check still runs it.
+//!
 //! Tip verification splits a round's checks with the same function, with a threshold of zero
 //! and its own budget.
 
@@ -87,6 +91,10 @@ pub struct GateCheck {
     pub group: Option<String>,
     /// The open regression ticket for this check, if one is open.
     pub regression: Option<TicketId>,
+    /// Its family's `stage` keeps it from being chosen by score in this plan: in the landing gate
+    /// for a family with `stage = "tip"` or `"after-master"`, and before `master` moves for one
+    /// with `"after-master"`. Only a reason that forces it runs it here.
+    pub held: bool,
 }
 
 /// One check's record.
@@ -181,6 +189,9 @@ pub struct GatePlan {
     pub cold: Vec<Left>,
     /// Checks below the threshold, left to tip verification, by score.
     pub tip: Vec<Left>,
+    /// Checks that nothing forced and that their family's `stage` keeps out of this plan, left
+    /// to the next stage, by score.
+    pub held: Vec<Left>,
     /// Checks left out because a regression ticket for them is open, with that ticket.
     pub known_failing: Vec<(CheckName, TicketId)>,
     /// Billions of instructions the scored checks spend, with the start-ups of the families
@@ -193,6 +204,22 @@ pub struct GatePlan {
     /// chosen by score that this gate answers from the cache, with their families' start-ups
     /// ([`GateInput::paid`]).
     pub paid_cost: f64,
+}
+
+impl GatePlan {
+    /// Every check the plan leaves to a later stage.
+    pub fn left(&self) -> impl Iterator<Item = &Left> {
+        self.past_budget
+            .iter()
+            .chain(&self.cold)
+            .chain(&self.tip)
+            .chain(&self.held)
+    }
+
+    /// The checks a tip round's split runs after `master` moves.
+    pub fn after_master(&self) -> impl Iterator<Item = &Left> {
+        self.past_budget.iter().chain(&self.tip).chain(&self.held)
+    }
 }
 
 /// The summed cost of `left`, in billions of instructions.
@@ -240,6 +267,7 @@ pub fn plan(input: &GateInput<'_>, budget: &Budget) -> GatePlan {
     let mut always: Vec<&GateCheck> = Vec::new();
     // Checks of a recent close that nothing else forces: one per close runs, the rest are scored.
     let mut recent: Vec<&GateCheck> = Vec::new();
+    let mut held: Vec<&GateCheck> = Vec::new();
     for check in checks {
         // A check that already fails at the tip is known to fail even in the always set: the
         // set exists so that no landing produces a tip that fails it, and this tip already does.
@@ -264,6 +292,8 @@ pub fn plan(input: &GateInput<'_>, budget: &Budget) -> GatePlan {
                 plan.known_failing
                     .push((check.check.clone(), ticket.clone()));
             }
+        } else if check.held {
+            held.push(check);
         } else if input
             .recent_product_catches
             .iter()
@@ -326,7 +356,26 @@ pub fn plan(input: &GateInput<'_>, budget: &Budget) -> GatePlan {
         &mut started,
         &mut plan,
     );
+    plan.held = left_held(input, held);
     plan
+}
+
+/// The checks their family's `stage` holds out of this plan, by score.
+fn left_held(input: &GateInput<'_>, held: Vec<&GateCheck>) -> Vec<Left> {
+    let mut left: Vec<Left> = held
+        .into_iter()
+        .map(|check| Left {
+            check: check.check.clone(),
+            score: unit(input, vec![check]).score(),
+            cost: cost(input, check),
+        })
+        .collect();
+    left.sort_by(|a, b| {
+        b.score
+            .total_cmp(&a.score)
+            .then_with(|| a.check.cmp(&b.check))
+    });
+    left
 }
 
 /// The checks of `recent` that must run so that each recent close in

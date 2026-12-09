@@ -32,6 +32,7 @@ fn check(name: &str, areas: &[&str], runs: u32, failures: u32, cost: f64) -> Gat
         needs: Vec::new(),
         group: None,
         regression: None,
+        held: false,
     }
 }
 

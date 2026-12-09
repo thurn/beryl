@@ -29,6 +29,7 @@ fn scored(text: &str, failures: u32) -> GateCheck {
         needs: Vec::new(),
         group: None,
         regression: None,
+        held: false,
     }
 }
 
@@ -707,4 +708,37 @@ fn an_active_peer_finishes_its_budget_before_master_and_catches_up_afterward() {
         ]
     );
     server.stop();
+}
+
+/// A check of a family with `stage = "after-master"` is held out of the checks before the move
+/// however likely it is to fail and however large the budget, and runs once `master` has moved.
+#[test]
+fn a_held_check_runs_only_after_master_moves() {
+    let world = World::new();
+    let mut ctx = world.ctx("m-1");
+    ctx.config.tip.seconds = 1000.0 / DEFAULT_TIP_RATE;
+    world.work.add_landing("tk.30", &["bbbb000"], &["src/c"]);
+    let mut held = scored("unit:a", 9);
+    held.held = true;
+    *world.work.scoring.lock().unwrap() = Some(Scoring {
+        areas: vec!["src".to_owned()],
+        checks: vec![held, scored("unit:b", 1)],
+    });
+    let tip = commit("bbbb000");
+    world.land(&tip);
+    world
+        .work
+        .set_checks(&tip, vec![check("a", 'a'), check("b", 'b')]);
+
+    assert_eq!(
+        world.verifier().verify(&ctx, &tip).unwrap(),
+        TipOutcome::Verified
+    );
+    assert_eq!(
+        ran_with_master(&world),
+        [
+            (vec!["unit:b".to_owned()], commit("aaaa000")),
+            (vec!["unit:a".to_owned()], tip.clone()),
+        ]
+    );
 }

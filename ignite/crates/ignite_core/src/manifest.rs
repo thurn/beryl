@@ -22,6 +22,24 @@ pub enum Kind {
     Exploration,
 }
 
+/// The earliest place a family's checks may be chosen by score (docs/ignite.md, "Where
+/// regression checks run"). A check that something forces, such as an edit to its own file, the
+/// ticket that fixes its regression or the always set, runs wherever it is forced, whatever the
+/// stage.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Stage {
+    /// In the landing gate, when its score and the gate's budget allow, else at the tip.
+    #[default]
+    Gate,
+    /// Never chosen by score in the landing gate; in tip verification within the tip's budget,
+    /// before `master` moves.
+    Tip,
+    /// Never chosen by score in the landing gate, and in tip verification only after `master`
+    /// moves.
+    AfterMaster,
+}
+
 /// How a family's results are read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -230,6 +248,17 @@ pub struct Family {
     /// over half of the CPU agents spent on that family on one machine.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub test_limit: Option<usize>,
+    /// The earliest place the family's checks may be chosen by score. A family whose checks
+    /// cost far more than they catch, or that waits on a shared resource such as one benchmark
+    /// virtual machine, sets `"tip"` or `"after-master"` so that landings stop paying for it.
+    #[serde(default, skip_serializing_if = "is_gate")]
+    pub stage: Stage,
+}
+
+// `skip_serializing_if` passes the field by reference.
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_gate(stage: &Stage) -> bool {
+    *stage == Stage::Gate
 }
 
 impl Family {

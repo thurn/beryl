@@ -316,6 +316,7 @@ pub fn gate_checks(replies: &[CheckStatsReply], left_out: &BTreeSet<String>) -> 
                 needs: Vec::new(),
                 group: None,
                 regression: None,
+                held: false,
             });
         }
     }

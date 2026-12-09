@@ -527,14 +527,9 @@ fn split_by<'a>(
             check.cost + startup
         })
         .sum();
-    let after_names: HashSet<&CheckName> = plan
-        .past_budget
-        .iter()
-        .chain(&plan.tip)
-        .map(|left| &left.check)
-        .collect();
+    let after_names: HashSet<&CheckName> = plan.after_master().map(|left| &left.check).collect();
     figures.after = u32::try_from(after_names.len()).unwrap_or(u32::MAX);
-    figures.after_billions = gate::cost_of(&plan.past_budget) + gate::cost_of(&plan.tip);
+    figures.after_billions = plan.after_master().map(|left| left.cost).sum();
     let (after, within): (Vec<&TipCheck>, Vec<&TipCheck>) = to_run
         .iter()
         .copied()
@@ -598,6 +593,7 @@ mod tests {
             needs: vec!["rust-tests".to_owned()],
             group: None,
             regression: None,
+            held: false,
         }
     }
 

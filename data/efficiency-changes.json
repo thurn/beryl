@@ -1915,5 +1915,10 @@
     "label": "Walking consecutive printed layer rows together lowered the calibrated Cygnus activation-lock ratio to 1.248 with 53,491,674 present and 42,850,856 control instructions across 2,685 paired steps with zero skips.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "A family's stage setting keeps the three benchmark-VM count families out of landing gates and runs them after master moves, so landings and tip rounds stop queueing on jarvis's single bench-vm",
+    "metric": "ignite.gate-seconds",
+    "expect": "down"
   }
 ]

@@ -42,6 +42,7 @@ fn scored(text: &str) -> GateCheck {
         needs: Vec::new(),
         group: None,
         regression: None,
+        held: false,
     }
 }
 

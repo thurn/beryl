@@ -446,3 +446,20 @@ fn test_limit_caps_the_checks_one_ignite_test_runs() {
     assert!(unknown.is_empty(), "{unknown:?}");
     assert_eq!(manifest.families["rust"].family.test_limit, Some(2000));
 }
+
+#[test]
+fn stage_defaults_to_the_gate_and_reads_tip_and_after_master() {
+    let plain = Manifest::from_files(&files(&[("checks/rust.toml", RUST)])).unwrap();
+    assert_eq!(plain.families["rust"].family.stage, Stage::Gate);
+    for (text, stage) in [("tip", Stage::Tip), ("after-master", Stage::AfterMaster)] {
+        let staged = RUST.replacen(
+            "needs = [\"rust-tests\"]\n",
+            &format!("needs = [\"rust-tests\"]\nstage = \"{text}\"\n"),
+            1,
+        );
+        let (manifest, unknown) =
+            Manifest::from_files_with_unknown(&files(&[("checks/rust.toml", &staged)])).unwrap();
+        assert!(unknown.is_empty(), "{unknown:?}");
+        assert_eq!(manifest.families["rust"].family.stage, stage);
+    }
+}

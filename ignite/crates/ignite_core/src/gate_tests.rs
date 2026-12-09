@@ -37,6 +37,7 @@ fn check(check: &str, failures: u32, runs: u32, family_rate: f64, cost: f64) -> 
         needs: Vec::new(),
         group: None,
         regression: None,
+        held: false,
     }
 }
 
@@ -642,4 +643,51 @@ fn a_changed_digest_runs_with_zero_history_and_budget_while_unchanged_stays_scor
     assert_eq!(names(&plan.run), ["ui:scene-a"]);
     assert_eq!(plan.run[0].why, Why::DigestChanged);
     assert_eq!(left_names(&plan.past_budget), ["ui:scene-b"]);
+}
+
+/// A family whose `stage` keeps it out of the gate, such as one whose checks wait on a single
+/// benchmark virtual machine, is never chosen by score or as a recent product catch, however
+/// likely it is to fail and however much budget is left. A reason that forces one of its checks,
+/// such as an edit to the check's own file or the landing of its regression's fix, still runs it.
+#[test]
+fn a_held_check_is_left_to_the_next_stage_unless_something_forces_it() {
+    let held = |check: GateCheck| GateCheck {
+        held: true,
+        ..check
+    };
+    let fix = TicketId::new("reg.1").unwrap();
+    let checks = [
+        held(likely("bench:likely", 1.0)),
+        held(likely("bench:recent", 1.0)),
+        held(GateCheck {
+            edited: true,
+            ..likely("bench:edited", 1.0)
+        }),
+        held(GateCheck {
+            regression: Some(fix.clone()),
+            ..likely("bench:fixed", 1.0)
+        }),
+        likely("unit:ordinary", 1.0),
+    ];
+    let closes = [BTreeSet::from([name("bench:recent")])];
+    let plan = plan(
+        &GateInput {
+            areas: &[AREA.to_owned()],
+            checks: &checks,
+            unbuilt: &none(),
+            landing: Some(&fix),
+            deleted_inputs: &BTreeSet::new(),
+            recent_product_catches: &closes,
+            paid: &BTreeSet::new(),
+            billions_per_cpu_second: BILLIONS_PER_CPU_SECOND,
+        },
+        &gate(0.001, 1000.0),
+    );
+
+    assert_eq!(
+        names(&plan.run),
+        ["bench:edited", "bench:fixed", "unit:ordinary"]
+    );
+    assert_eq!(left_names(&plan.held), ["bench:likely", "bench:recent"]);
+    assert!(plan.tip.is_empty() && plan.past_budget.is_empty());
 }

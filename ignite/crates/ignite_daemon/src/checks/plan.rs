@@ -9,7 +9,7 @@ use ignite_core::config::Gate;
 use ignite_core::gate::{self, GateCheck, GateInput, GatePlan, History, Planned, Why, cost_of};
 use ignite_core::ids::{CheckName, TicketId};
 use ignite_core::inputs::{self, CrateGraph};
-use ignite_core::manifest::{Family, Kind};
+use ignite_core::manifest::{Family, Kind, Stage};
 use ignite_core::protocol::hub::{CachedResult, CheckState, CheckStats, CheckStatsReply};
 use ignite_core::score::{self, AreaRecord, Cost, ProductCatch};
 use ignite_core::time::Timestamp;
@@ -185,6 +185,7 @@ pub(super) fn scored_record(
         needs: declared.needs.clone(),
         group: None,
         regression,
+        held: false,
     })
 }
 
@@ -256,6 +257,7 @@ impl GateView {
                     || declared.gate_inputs_touched(check.as_str(), changed);
                 scored.digest_changed = digest_changed.contains(check);
                 scored.cached = hit.is_some() && check_state == CheckState::On;
+                scored.held = declared.stage != Stage::Gate;
                 view.checks.push(scored);
                 if let Some(record) = record {
                     view.stats.insert(check.clone(), record.clone());
@@ -401,6 +403,7 @@ impl super::Checks {
                     None,
                 )?;
                 scored.always = declared.always_for(changed);
+                scored.held = declared.stage == Stage::AfterMaster;
                 Some(scored)
             })
             .collect();

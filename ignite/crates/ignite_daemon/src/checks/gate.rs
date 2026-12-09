@@ -122,6 +122,8 @@ pub struct GateBudget {
     pub cold: (usize, f64),
     /// Left to tip verification because their score is below the threshold.
     pub below: (usize, f64),
+    /// Left to tip verification because their family's `stage` keeps them out of the gate.
+    pub held: (usize, f64),
     /// The products the tree had never built when the gate started.
     pub unbuilt: BTreeSet<String>,
 }
@@ -293,7 +295,7 @@ impl Checks {
         }
         GateRun {
             run,
-            left: gate_plan.past_budget.len() + gate_plan.cold.len() + gate_plan.tip.len(),
+            left: gate_plan.left().count(),
             left_by_family: left_by_family(&gate_plan),
             budget: Some(budget),
             scoped,
@@ -528,11 +530,10 @@ pub(super) fn landing_view(view: &mut plan::GateView, excused: &Excused) {
 
 /// How many checks of each family `plan` leaves to tip verification.
 fn left_by_family(plan: &ignite_core::gate::GatePlan) -> BTreeMap<String, usize> {
-    let mut left = BTreeMap::new();
-    for check in plan.past_budget.iter().chain(&plan.cold).chain(&plan.tip) {
+    plan.left().fold(BTreeMap::new(), |mut left, check| {
         *left.entry(check.check.family().to_owned()).or_insert(0) += 1;
-    }
-    left
+        left
+    })
 }
 
 /// The counts and costs of each part of `plan`.
@@ -557,6 +558,7 @@ pub(super) fn gate_budget(
         past_budget: (plan.past_budget.len(), cost_of(&plan.past_budget)),
         cold: (plan.cold.len(), cost_of(&plan.cold)),
         below: (plan.tip.len(), cost_of(&plan.tip)),
+        held: (plan.held.len(), cost_of(&plan.held)),
         unbuilt,
     }
 }
@@ -735,6 +737,7 @@ fn tip_line(gated: &GateRun) -> Option<(String, String)> {
             (budget.past_budget, "past the budget"),
             (budget.cold, "needing a product this tree has never built"),
             (budget.below, "below the threshold"),
+            (budget.held, "kept out of the gate by their family's stage"),
         ] {
             if part.0 > 0 {
                 parts.push(format!("{} {why}", part_text(part)));

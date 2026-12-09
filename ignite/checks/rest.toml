@@ -36,6 +36,15 @@
 # Windows because no machine runs it.
 [family.counts]
 kind = "regression"
+# Checks of this family are never chosen by score in a landing gate, and tip verification runs
+# them after `master` moves. They wait on the machine's single `bench-vm`, so a landing and a tip
+# round queue behind each other on it. In the week to 2026-12-08 they spent 15,300 s of landing
+# wall time and 80,900 s of tip wall time on jarvis (one test-only landing waited 653 s here).
+# `counts:family/legacy-lands` cost about 9,850 billion instructions a run and held `master`
+# back twice. The family caught 5 product regressions in the 30 days to 2026-12-09, all of
+# them fixed forward, which a regression ticket filed after `master` moves still does. An edit
+# to a check's own file and the landing that fixes its regression still run it in the gate.
+stage = "after-master"
 adapter = "jsonl"
 machine_relative = true
 platforms = ["macos", "windows", "linux"]

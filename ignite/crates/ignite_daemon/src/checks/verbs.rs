@@ -249,6 +249,7 @@ impl Verb for CheckVerb {
                 "past_budget": gate_plan.past_budget.len(),
                 "cold": gate_plan.cold.len(),
                 "tip": gate_plan.tip.len(),
+                "held": gate_plan.held.len(),
                 "budget_billions": view.budget(&ctx.config.gate).billions(),
                 "rate": view.rate,
                 "scored_cost": gate_plan.scored_cost,
@@ -755,6 +756,11 @@ fn record_lines(
     } else if let Some(left) = gate_plan.tip.first() {
         format!(
             "at the tip: score {:.4} is below the threshold {threshold}",
+            left.score
+        )
+    } else if let Some(left) = gate_plan.held.first() {
+        format!(
+            "at the tip: score {:.4}, but its family's stage keeps it out of the gate",
             left.score
         )
     } else {
