@@ -418,3 +418,52 @@ fn cards_exiled_together_do_not_include_a_new_object_in_the_leaders_slot() {
     derive(&t, &mut s);
     assert_eq!(s.check_stores(&t), Ok(()));
 }
+
+#[test]
+fn a_status_the_layers_read_makes_them_stale_as_it_joins_or_leaves_a_marks_memo() {
+    let (t, mut s, slots) = bears(1);
+    s.mark(slots[0], ObjectMarks::SKIPS_NEXT_UNTAP).unwrap();
+    derive(&t, &mut s);
+    assert!(!s.flags.derived_dirty, "a status the layers ignore");
+
+    s.mark(slots[0], ObjectMarks::RENOWNED).unwrap();
+    assert!(
+        s.flags.derived_dirty,
+        "renowned joins the memo already there"
+    );
+    derive(&t, &mut s);
+
+    s.unmark(slots[0], ObjectMarks::SKIPS_NEXT_UNTAP);
+    assert!(!s.flags.derived_dirty);
+    s.unmark(slots[0], ObjectMarks::RENOWNED);
+    assert!(
+        s.flags.derived_dirty,
+        "renowned leaves and the memo ends empty"
+    );
+    assert_eq!(s.marks(slots[0]), ObjectMarks::NONE);
+}
+
+#[test]
+fn new_memos_and_second_byte_kinds_survive_small_to_large_and_back() {
+    let (t, mut small, slots) = bears(2);
+    let paid = CastingKinds::NONE
+        .with(CastingKind::Foretell)
+        .with(CastingKind::Gift);
+    small.remember(slots[0], Memo::Paid(paid)).unwrap();
+    small.remember(slots[0], Memo::GiftTo(Seat::P1)).unwrap();
+    let link = Link::to(small.object_ref(slots[1]));
+    small.remember(slots[0], Memo::PairedWith(link)).unwrap();
+    small.mark(slots[1], ObjectMarks::SKIPS_NEXT_UNTAP).unwrap();
+    derive(&t, &mut small);
+
+    let large: State<Large> = small.widen();
+    let wide = |slot: Slot| slot.to::<LargeSlot>().unwrap();
+    assert!(large.paid(wide(slots[0]), CastingKind::Gift));
+    assert!(large.paid(wide(slots[0]), CastingKind::Foretell));
+    assert!(!large.paid(wide(slots[0]), CastingKind::Bargain));
+    assert_eq!(large.marks(wide(slots[1])), ObjectMarks::SKIPS_NEXT_UNTAP);
+    assert_eq!(large.check_stores(&t), Ok(()));
+    let back: State<Small> = large.relayout();
+    assert_eq!(back, small);
+    assert_eq!(back.memos.keys(), small.keyed);
+}

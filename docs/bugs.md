@@ -6,6 +6,21 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A status the layers read did not refresh them when it joined another
+  status.** `State::mark` and `State::unmark` in
+  `vellum_kernel/src/memos/marks.rs` change a permanent's one `Memo::Marks` in
+  place. Only `State::remember`, which writes a new memo, marked the layer
+  results stale. So a creature that already had "doesn't untap during its
+  controller's next untap step" and then became renowned or saddled kept its old
+  layer results. A saddled Mount whose memo ended empty at end of turn kept them
+  too, because the ended memo no longer held a status the layers read. Both now
+  mark the layers stale when a status in `ObjectMarks::LAYER_INPUTS` is added or
+  taken. No rule writes renowned or saddled yet, so no game reached the bug. The
+  guard is the memo test
+  `a_status_the_layers_read_makes_them_stale_as_it_joins_or_leaves_a_marks_memo`.
+  A type cannot stop the class: any store that edits an entry in place must ask
+  whether the layers read the entry.
+
 - **A stack of 300 mana tokens paid for only 255 mana.** In a `Large` game,
   `Sources::of` in `vellum_rules/src/mana/sources.rs` gave a token stack's class
   a `u8` count, clamping the stack's multiplicity to 255, and merged a second

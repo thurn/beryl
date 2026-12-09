@@ -105,6 +105,11 @@ impl<L: Layout> State<L> {
         {
             if let Memo::Marks(had) = entry.memo {
                 entry.memo = Memo::Marks(had.union(marks));
+                // `remember` marks the layers stale for a new memo the layers read. A status
+                // added to the memo already here must do the same itself.
+                if marks.minus(had).intersects(ObjectMarks::LAYER_INPUTS) {
+                    self.flags.derived_dirty = true;
+                }
             }
             Ok(())
         } else {
@@ -119,6 +124,7 @@ impl<L: Layout> State<L> {
             return;
         }
         let mut emptied = false;
+        let mut taken = ObjectMarks::NONE;
         for e in self.memos.entries.as_mut_slice() {
             if e.slot == slot
                 && let Memo::Marks(had) = e.memo
@@ -126,7 +132,12 @@ impl<L: Layout> State<L> {
                 let left = had.minus(marks);
                 e.memo = Memo::Marks(left);
                 emptied = left.is_empty();
+                taken = had.minus(left);
             }
+        }
+        // The memo ends empty, so ending it no longer tells the layers what it held.
+        if taken.intersects(ObjectMarks::LAYER_INPUTS) {
+            self.flags.derived_dirty = true;
         }
         if emptied {
             let done = (self.memos)
