@@ -22,6 +22,15 @@ RETIRED: frozenset[str] = frozenset(
 )
 
 
+def runs_on(platforms: Any, os: str) -> bool:
+    """Whether a family's `platforms` value (`"any"`, a list, or `{ any_of = [...] }`) names `os`."""
+    if platforms == "any":
+        return True
+    if isinstance(platforms, dict):
+        platforms = platforms.get("any_of", [])
+    return os in platforms
+
+
 def cygnus_inventory(root: Path) -> tuple[set[str], list[str]]:
     """Compare every current declaration with the families cygnus enrolls.
 
@@ -43,7 +52,7 @@ def cygnus_inventory(root: Path) -> tuple[set[str], list[str]]:
         name
         for name, family in families.items()
         if name not in RETIRED
-        and (family["platforms"] == "any" or os in family["platforms"])
+        and runs_on(family["platforms"], os)
     }
     gaps = [f"{name}: missing {os} enrollment" for name in sorted(expected - enabled)]
     gaps.extend(
