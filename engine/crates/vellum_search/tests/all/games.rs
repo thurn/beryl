@@ -306,7 +306,7 @@ fn a_table_past_255_cards_is_refused_by_small_and_plays_in_large() {
         );
         assert_eq!(
             t.index_of::<LargeCardIx>(&vellum_engine::card::FACE_DOWN_COPY)
-                .map(|ix| ix.index()),
+                .map(vellum_engine::CardId::index),
             Some(face_down)
         );
         let mut s: State<Large> = State::deal(&t, seed, Profile::SMART).unwrap();
