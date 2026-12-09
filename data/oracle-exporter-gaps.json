@@ -648,6 +648,12 @@
     "gap": "XMage asks the imprint as a choose-up-to-one target of cards in hand with no yes-or-no question first, while Vellum asks whether to exile and then which card; the exporter answers the yes-or-no and XMage rejects it."
   },
   {
+    "oracle": "xmage",
+    "card": "Ugin's Labyrinth",
+    "scenario": "Ugin's Labyrinth returns the exiled card to its owner's hand",
+    "gap": "XMage asks the imprint as a choose-up-to-one target of cards in hand with no yes-or-no question first, while Beryl asks whether to exile and then which card; the exporter answers the yes-or-no and XMage rejects it."
+  },
+  {
     "oracle": "forge",
     "card": "Undercity",
     "scenario": "Forge, Trap!, Archives and the Throne of the Dead Three",
