@@ -228,6 +228,35 @@ def test_a_failed_client_build_can_be_omitted_from_the_uploaded_pack(
         assert "client/target" not in tar_command
 
 
+@pytest.fixture(autouse=True)
+def no_upload_retries(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests that count uploads see one run per call unless they ask for retries."""
+    monkeypatch.setattr(cloud_pack, "UPLOAD_ATTEMPTS", 1)
+    monkeypatch.setattr(cloud_pack, "UPLOAD_PAUSE", 0)
+
+
+@pytest.mark.parametrize("failures", [2, 4])
+def test_an_upload_the_hub_drops_is_run_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failures: int
+) -> None:
+    monkeypatch.setattr(cloud_pack, "UPLOAD_ATTEMPTS", 3)
+    runs: list[str] = []
+
+    def run(step: str, command: list[str], cwd: Path) -> None:
+        runs.append(command[-1])
+        if len(runs) <= failures:
+            raise cloud_pack.Failed("exited with status 4", ["Broken pipe"])
+
+    monkeypatch.setattr(cloud_pack, "run", run)
+    if failures >= 3:
+        with pytest.raises(cloud_pack.Failed):
+            cloud_pack.upload("pack", tmp_path / "f", tmp_path)
+        assert runs == ["pack"] * 3
+    else:
+        cloud_pack.upload("pack", tmp_path / "f", tmp_path)
+        assert runs == ["pack"] * 3
+
+
 def test_the_engine_and_client_target_folders_are_packed() -> None:
     assert cloud_pack.under_packed("engine/target")
     assert cloud_pack.under_packed("client/target/debug")

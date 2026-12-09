@@ -51,36 +51,32 @@ from pathlib import Path
 from typing import Any
 
 REPO: Path = Path(__file__).resolve().parents[3]
-# The hash of this file's content as Python loaded it. `build_once` checks out a new green
-# commit after the script has started, which can replace the file on disk, so the running code
-# must be remembered from the start.
+# The hash of this file's content as Python loaded it. `build_once` checks out a new green commit
+# after the script starts, which can replace the file on disk, so the running code is remembered.
 RUNNING_HASH: str = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
-# Set to the commit a process was re-executed for, so that a process never re-executes twice for
-# one commit, whatever the files hold.
+# Set to the commit a process was re-executed for, so it never re-executes twice for one commit.
 REEXEC_VAR: str = "VELLUM_CLOUD_PACK_REEXEC"
 CLONE: Path = Path.home() / "cloud-pack" / "vellum"
-# The target folders a container builds into, which `times` leaves out.
+# The folders a container builds into, which `times` leaves out.
 TARGETS: tuple[str, ...] = ("engine/target", "client/target", "ignite/target")
-# The target folders the pack holds. Each `[product.*]` whose outputs are all under one of them is
-# built for the pack. `ignite/target` is not packed: a change to Ignite needs the `fleet`
-# capability, which the cloud does not offer, so no cloud worker builds Ignite's tests.
+# The folders the pack holds: each `[product.*]` whose outputs are all under one is built for it.
+# `ignite/target` is not packed: Ignite changes need `fleet`, which the cloud does not offer.
 PACKED: tuple[str, ...] = ("engine/target", "client/target")
-# When the packed folders hold this many times their size after their last clean build, `build`
-# empties them and builds from cold (Cargo never deletes units of earlier commits). A clean pack
+# When the packed folders reach this many times their size after the last clean build, `build`
+# empties them and builds from cold (Cargo never deletes old units). A clean pack
 # with `CARGO_ENV` is ~2,100 MiB for the engine (+376 MiB for the count gate, +4,608 MiB with
 # `client/target` at zstd level 9), so the hub's 16,384 MiB budget leaves little room for growth.
 GROWTH_LIMIT: float = 1.5
-# The compressor for the pack. On a sample of 1.5 GB of `deps`, level 9 took 6.4 s against
-# 1.3 s for level 3 and made 12% less; level 15 took 28 s for only 3% more.
+# The pack's compressor. On 1.5 GB of `deps`, level 9 took 6.4 s (1.3 s for level 3) and made 12%
+# less; level 15 took 28 s for 3% more.
 ZSTD: str = "zstd -9 -T0"
 CLEAN_SIZE: Path = CLONE.parent / "clean-bytes"
-# The ticket a failed run files, or comments on while it is open, so that a stale pack does not
-# go unseen.
+# The ticket a failed run files, or comments on while open, so a stale pack does not go unseen.
 FAILURE_TITLE: str = "Cygnus cannot build or upload the cloud pack"
 OUTPUT_LINES: int = 60
 MANIFEST: str = "cloud-pack.json"
-# Shared Cargo home alias under `/workspace/scratch` (writable in Codex Cloud when `/tmp` is
-# read-only). `ensure_pack_cargo_home` falls back to `/tmp` when `/workspace/scratch` is missing.
+# Shared Cargo home under `/workspace/scratch` (writable in Codex Cloud when `/tmp` is not);
+# `ensure_pack_cargo_home` falls back to `/tmp` when it is missing.
 PACK_CARGO_HOME: Path = Path("/workspace/scratch/ignite-cloud-cargo-home")
 FALLBACK_PACK_CARGO_HOME: Path = Path("/tmp/ignite-cloud-cargo-home")
 VERSION: int = 1
@@ -96,19 +92,17 @@ CARGO_ENV: dict[str, str] = {
 UNITS: tuple[str, ...] = ("cloud-pack.service", "cloud-pack.timer")
 # The count gate's build: its folder in the pack, and where it is built on cygnus. That is not
 # `$HOME/targets/count-gate`, where cygnus's own count gate builds: the gate stamps that folder
-# with the checkout that last used it and runs `cargo clean` on it for any other, so the two
-# would empty each other's build. The unpacking side rewrites this folder's path to the
-# container's.
+# with the last checkout and runs `cargo clean` on it for any other, so the two would empty
+# each other's build. The unpacking side rewrites this path to the container's.
 GATE_PACKED: str = "count-gate"
 GATE_TARGET: Path = CLONE.parent / GATE_PACKED
-# Where a container's count gate builds, relative to the home directory, and its owner stamp
-# (`bench.VM_TARGETS`, `bench.GATE_NAME`, `bench.VM_OWNER`, and the musl target triple).
+# Where a container's count gate builds (relative to home) and its owner stamp (`bench.VM_TARGETS`,
+# `bench.GATE_NAME`, `bench.VM_OWNER`, and the musl target triple).
 GATE_HOME: str = "targets/count-gate"
 GATE_TRIPLE: str = "x86_64-unknown-linux-musl"
 GATE_STAMP: str = f".vellum-checkout.{GATE_TRIPLE}.bench"
-# Prints the count gate's build command (`count_gate.prebuild_command`) of the checkout given.
-# It runs in a separate process because this file runs with the standard library alone, as a
-# script, and cannot import its package.
+# Prints the count gate's build command (`count_gate.prebuild_command`) of the given checkout, in
+# a separate process because this script runs with the standard library alone.
 GATE_COMMAND: str = (
     "import json, sys; from pathlib import Path; "
     "from vellum_tools.count_gate import prebuild_command; "
@@ -394,6 +388,23 @@ def run(
         raise Failed(f"{step} exited with status {code}", list(tail))
 
 
+# The hub once dropped an upload ("Broken pipe") and the run gave up; it is back within a minute.
+UPLOAD_ATTEMPTS: int = 4
+UPLOAD_PAUSE: float = 60.0
+
+
+def upload(name: str, file: Path, cwd: Path) -> None:
+    """Uploads `file` as `name`, trying up to [`UPLOAD_ATTEMPTS`] times, [`UPLOAD_PAUSE`] s apart."""
+    command = ["ignite", "artifact", "put", str(file), "--name", name]
+    for attempt in range(UPLOAD_ATTEMPTS):
+        try:
+            return run("ignite artifact put", command, cwd)
+        except Failed:
+            if attempt + 1 == UPLOAD_ATTEMPTS:
+                raise
+            time.sleep(UPLOAD_PAUSE)
+
+
 def tree_bytes(path: Path) -> int:
     """The bytes of the files under `path`, without `incremental/` directories, which the
     pack leaves out."""
@@ -577,31 +588,28 @@ def ignite_name(commit: str) -> str:
 
 
 def upload_ignite(root: Path, commit: str) -> int:
-    """Builds the release `ignite` of `commit` into its own target folder (so the pack does not
-    hold it), packs the binary as `ignite-linux-<commit>.tar.zst` and uploads it. A container's
-    `tools/cloud/setup.sh` downloads it instead of the 200 s build."""
+    """Builds the release `ignite` of `commit` apart from the pack, packs it as
+    `ignite-linux-<commit>.tar.zst` and uploads it for `tools/cloud/setup.sh`. Returns 0
+    on success."""
     target = CLONE.parent / "ignite-release-target"
-    command = ["cargo", "build", "--release", "-p", "ignite_cli"]
-    command += ["--target-dir", str(target)]
-    code = run_waiting(
-        batch(command), root / "ignite", None, deque(maxlen=OUTPUT_LINES)
-    )
+    build = ["cargo", "build", "--release", "-p", "ignite_cli"]
+    build += ["--target-dir", str(target)]
+    code = run_waiting(batch(build), root / "ignite", None, deque(maxlen=OUTPUT_LINES))
     if code != 0:
         print(f"cloud-pack: the ignite build failed ({code})", file=sys.stderr)
         return code
     name = ignite_name(commit)
     out = CLONE.parent / f".{name}.part"
+    tar = ["tar", "--use-compress-program", "zstd -3 -T0", "-cf", str(out)]
     try:
-        code = subprocess.run(
-            ["tar", "--use-compress-program", "zstd -3 -T0", "-cf", str(out)]
-            + ["-C", str(target / "release"), "ignite"]
-        ).returncode
-        if code != 0:
-            return code
-        print(f"cloud-pack: {name}: {out.stat().st_size / 2**20:.0f} MiB")
-        return subprocess.run(
-            ["ignite", "artifact", "put", str(out), "--name", name]
-        ).returncode
+        tar += ["-C", str(target / "release"), "ignite"]
+        code = subprocess.run(tar).returncode
+        if code == 0:
+            print(f"cloud-pack: {name}: {out.stat().st_size / 2**20:.0f} MiB")
+            upload(name, out, CLONE)
+        return code
+    except Failed:
+        return 1
     finally:
         out.unlink(missing_ok=True)
 
@@ -681,11 +689,7 @@ def build_once() -> str | None:
                 flush=True,
             )
             try:
-                run(
-                    "ignite artifact put",
-                    ["ignite", "artifact", "put", str(out), "--name", name],
-                    CLONE,
-                )
+                upload(name, out, CLONE)
                 break
             except Failed:
                 if "client/target" not in packed:
