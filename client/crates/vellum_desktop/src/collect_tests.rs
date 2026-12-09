@@ -13,7 +13,10 @@ use crate::support::{self, SignedSpec, TestSigner};
 use crate::wake::WakeCell;
 use crate::{Options, collect, load};
 
-const CURRENT: &str = "aaaa1111current";
+/// The version that launches. The stub library reports `support::STUB_COMMIT` as its build, and the
+/// load refuses a library whose build is not its manifest's commit, so this version is named by it.
+/// It sorts before the other versions, which keeps the expected folder order below.
+const CURRENT: &str = support::STUB_COMMIT;
 const PREVIOUS: &str = "bbbb2222previous";
 const ACCEPTED: &str = "cccc3333accepted";
 const OLD: &str = "dddd4444old";
