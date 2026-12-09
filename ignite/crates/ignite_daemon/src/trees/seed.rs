@@ -39,12 +39,16 @@
 //!   carries, and would be taken as current.
 //!
 //! A donor is a free tree, which is marked `resetting` for the copy so that nothing leases,
-//! sweeps or prebuilds it meanwhile, or a leased ticket tree. Either way the copy holds Cargo's
-//! own lock files in each profile directory, shared, so no build writes the donor while it is
-//! copied but two leases may copy it at once; a donor a build holds is passed over. A tree
-//! being seeded is never a donor, since its copied lock files are held by nobody. Directories a product writes that are not Cargo
-//! target directories (`node_modules`, a Python environment) are left alone: they are current
-//! by their input hash, not by modification times.
+//! sweeps or prebuilds it meanwhile, a landing tree in use, or a leased ticket tree. A landing
+//! tree in use is often the tree whose build is nearest the tip, since tip verification builds
+//! every product there. The copy holds the donor's command lock shared, which a landing tree's
+//! reset needs exclusively, so its checkout cannot change under the copy. The copy also holds
+//! Cargo's own lock files in each profile directory, shared, so no build writes the donor while
+//! it is copied but two leases may copy it at once; a donor a build holds is passed over. A
+//! tree being seeded is never a donor, since its copied lock files are held by nobody.
+//! Directories a product writes that are not Cargo target directories (`node_modules`, a Python
+//! environment) are left alone: they are current by their input hash, not by modification
+//! times.
 //!
 //! On Windows the copy is a clone only on a volume that counts block references, such as a Dev
 //! Drive (`ReFS`); elsewhere a copy would write every byte again, so nothing is seeded there.
@@ -54,7 +58,7 @@ use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use ignite_core::ids::{Commit, TreeId};
 use ignite_core::traits::Result;
@@ -68,6 +72,7 @@ use super::{Kind, LeaseRequest, Trees, store_error};
 #[cfg(test)]
 pub(super) use copy::clone_dir;
 use copy::clone_target;
+pub(super) use copy::set_modified;
 pub use swap::wait_for_seed_on_disk;
 use swap::{clear, move_dir, remove, staging, swap_in, tree_locks, tree_profiles};
 
@@ -228,12 +233,20 @@ struct Cost {
     behind: usize,
 }
 
+/// The kind of tree a donor is, in the order donors of equal [`Cost`] are tried.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Holder {
+    Free,
+    Landing,
+    Ticket,
+}
+
 /// A tree that could give or take a copy, measured against the tip.
 struct Candidate<'a> {
     row: &'a rows::Tree,
-    leased: bool,
-    /// The commit its build is taken to match: a leased ticket tree's checked-out commit, since
-    /// its ticket builds what it commits and edits, and otherwise the commit its row records
+    holder: Holder,
+    /// The commit its build is taken to match: a tree in use's checked-out commit, since its
+    /// holder builds what it checks out and edits, and otherwise the commit its row records
     /// (a released tree records the commit its ticket last had checked out).
     base: Commit,
     behind: usize,
@@ -371,8 +384,8 @@ impl Trees {
         Ok(None)
     }
 
-    /// The trees to copy from, best first: of the free trees and the leased ticket trees holding
-    /// a Cargo target directory, those whose copy leaves less to compile at `tip` ([`Cost`])
+    /// The trees to copy from, best first: of the free trees, the landing trees in use and the
+    /// leased ticket trees holding a Cargo target directory, those whose copy leaves less to compile at `tip` ([`Cost`])
     /// than `tree`'s own build would, the one that leaves the least first.
     ///
     /// Ranking by commit distance alone chose donors whose copies rebuilt most of the workspace:
@@ -392,8 +405,8 @@ impl Trees {
             !portable::protected_dirs(Path::new(&row.path), &own_dirs).is_empty()
         });
         let own = own_row.and_then(|row| match built {
-            Some(built) => self.candidate_at(row, false, built.clone(), tip),
-            None => self.candidate(row, false, tip),
+            Some(built) => self.candidate_at(row, Holder::Free, built.clone(), tip),
+            None => self.candidate(row, Holder::Free, tip),
         });
         let candidates: Vec<Candidate> = rows
             .iter()
@@ -403,12 +416,17 @@ impl Trees {
                 if !self.inner.config.uses(root, row) {
                     return None;
                 }
-                let free = row.state == store::State::Free.as_str();
-                let leased =
-                    row.state == store::State::Leased.as_str() && row.kind == Kind::Ticket.as_str();
-                if !free && !leased {
+                let (state, kind) = (row.state.as_str(), row.kind.as_str());
+                let holder = if state == store::State::Free.as_str() {
+                    Holder::Free
+                } else if state == store::State::Landing.as_str() && kind == Kind::Landing.as_str()
+                {
+                    Holder::Landing
+                } else if state == store::State::Leased.as_str() && kind == Kind::Ticket.as_str() {
+                    Holder::Ticket
+                } else {
                     return None;
-                }
+                };
                 let path = Path::new(&row.path);
                 let donor_dirs = self.cargo_dirs(path);
                 if Seeding::contains(path) || donor_dirs.is_empty() {
@@ -417,7 +435,7 @@ impl Trees {
                 if has_protected && donor_dirs.iter().all(|dir| own_dirs.contains(dir)) {
                     return None;
                 }
-                self.candidate(row, leased, tip)
+                self.candidate(row, holder, tip)
             })
             .collect();
         let wanted: BTreeSet<&String> = candidates
@@ -436,13 +454,13 @@ impl Trees {
             .map(|c| (cost(c), c))
             .filter(|(cost, _)| has_protected || own_cost.is_none_or(|own| *cost < own))
             .collect();
-        // Cheapest first, and a free tree before a leased one at the same cost.
-        ranked.sort_by(|a, b| (a.0, a.1.leased, &a.1.row.id).cmp(&(b.0, b.1.leased, &b.1.row.id)));
+        // Cheapest first, and at the same cost a free tree, then a landing tree, then a ticket's.
+        ranked.sort_by(|a, b| (a.0, a.1.holder, &a.1.row.id).cmp(&(b.0, b.1.holder, &b.1.row.id)));
         Ok(ranked
             .into_iter()
             .map(|(_, candidate)| Donor {
                 row: candidate.row.clone(),
-                free: !candidate.leased,
+                free: candidate.holder == Holder::Free,
                 base: candidate.base.clone(),
                 behind: candidate.behind,
                 changed: candidate.changed,
@@ -460,24 +478,24 @@ impl Trees {
     fn candidate<'a>(
         &self,
         row: &'a rows::Tree,
-        leased: bool,
+        holder: Holder,
         tip: &Commit,
     ) -> Option<Candidate<'a>> {
         let path = Path::new(&row.path);
         let recorded = Commit::new(row.built_commit.as_deref()?).ok()?;
-        let base = if leased {
-            refs::head(path).ok()?
-        } else {
+        let base = if holder == Holder::Free {
             recorded
+        } else {
+            refs::head(path).ok()?
         };
-        self.candidate_at(row, leased, base, tip)
+        self.candidate_at(row, holder, base, tip)
     }
 
     /// `row`'s tree measured against `tip`, taking its build to match `base`.
     fn candidate_at<'a>(
         &self,
         row: &'a rows::Tree,
-        leased: bool,
+        holder: Holder,
         base: Commit,
         tip: &Commit,
     ) -> Option<Candidate<'a>> {
@@ -487,12 +505,12 @@ impl Trees {
             .ok()?
             .into_iter()
             .collect();
-        if leased {
+        if holder != Holder::Free {
             changed.extend(changed::uncommitted(path).ok()?);
         }
         Some(Candidate {
             row,
-            leased,
+            holder,
             behind: self.distance(Some(base.as_str()), tip)?,
             changed: changed.len(),
             held: self.inner.builds.held_in(&id, &self.cargo_dirs(path)),
@@ -641,36 +659,6 @@ fn cargo_locks(root: &Path, dirs: &[String]) -> Result<Option<Vec<File>>> {
         }
     }
     Ok(Some(held))
-}
-
-/// Sets a file's modification time. Cargo leaves some outputs read-only, and `fs::copy` keeps
-/// that mode, so the file is made writable for the moment Windows needs to open it for writing
-/// attributes. Elsewhere an open for reading is enough.
-pub(super) fn set_modified(path: &Path, time: SystemTime) -> io::Result<()> {
-    #[cfg(unix)]
-    {
-        File::open(path)?.set_modified(time)
-    }
-    #[cfg(not(unix))]
-    {
-        let permissions = fs::metadata(path)?.permissions();
-        if permissions.readonly() {
-            let mut writable = permissions.clone();
-            // The lint warns that this makes a Unix file world-writable; this branch runs only
-            // where there is no Unix mode, and the old permissions are restored below.
-            #[allow(clippy::permissions_set_readonly_false)]
-            writable.set_readonly(false);
-            fs::set_permissions(path, writable)?;
-        }
-        let result = fs::OpenOptions::new()
-            .write(true)
-            .open(path)
-            .and_then(|file| file.set_modified(time));
-        if permissions.readonly() {
-            fs::set_permissions(path, permissions)?;
-        }
-        result
-    }
 }
 
 /// Rewrites the donor's paths to the tree's in the Cargo target directory `target`: in each

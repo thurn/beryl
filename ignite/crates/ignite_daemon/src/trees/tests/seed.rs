@@ -7,7 +7,7 @@ use super::*;
 
 /// A Cargo target directory at `out` in `tree`: one unit whose dependency file names a file of
 /// the tree by its full path, and one build script whose output names one.
-fn fake_target(tree: &Path) {
+pub(super) fn fake_target(tree: &Path) {
     let root = tree.to_string_lossy().into_owned();
     let path = format!("{root}/a.txt");
     let mut dep = 1u32.to_le_bytes().to_vec();
@@ -67,11 +67,11 @@ fn a_newly_created_tree_seeds_from_a_leased_donor() {
     assert_eq!(seed.commit.as_ref(), Some(&f.tip()));
 }
 
-fn modified(path: &Path) -> SystemTime {
+pub(super) fn modified(path: &Path) -> SystemTime {
     fs::metadata(path).unwrap().modified().unwrap()
 }
 
-fn set_time(path: &Path, time: SystemTime) {
+pub(super) fn set_time(path: &Path, time: SystemTime) {
     fs::OpenOptions::new()
         .write(true)
         .open(path)
@@ -83,7 +83,7 @@ fn set_time(path: &Path, time: SystemTime) {
 /// Whether copies in the temporary directory, where every fixture is, are clones, which seeding
 /// needs. On Windows that is a Dev Drive (`ReFS`); a test that needs it passes there and is
 /// skipped elsewhere, with a line that says so.
-fn copies_are_clones_here() -> bool {
+pub(super) fn copies_are_clones_here() -> bool {
     use ignite_os::clones::Clones as _;
     let here = ignite_os::Native.copies_are_clones(&ignite_core::test_files::temp_dir());
     if !here {
@@ -304,7 +304,7 @@ impl ignite_core::traits::Builds for Watching {
 }
 
 /// The fixture trees over a new database and using the given build manager.
-fn trees_with(f: &Fixture, builds: Arc<dyn ignite_core::traits::Builds>) -> Trees {
+pub(super) fn trees_with(f: &Fixture, builds: Arc<dyn ignite_core::traits::Builds>) -> Trees {
     let trees = Trees::new(
         f.trees.config().clone(),
         open_in_memory().unwrap(),
@@ -361,14 +361,14 @@ fn a_seeded_tree_is_forgotten_before_its_own_build_is_replaced() {
 /// Builds whose `forget`, which the seed calls partway through the copy, waits while `held`
 /// is set, and that record each call in order.
 #[derive(Default)]
-struct Held {
+pub(super) struct Held {
     /// Whether `forget` waits, and every call so far.
     state: std::sync::Mutex<(bool, Vec<String>)>,
     changed: std::sync::Condvar,
 }
 
 impl Held {
-    fn set_held(&self, held: bool) {
+    pub(super) fn set_held(&self, held: bool) {
         self.state.lock().unwrap().0 = held;
         self.changed.notify_all();
     }
@@ -381,7 +381,7 @@ impl Held {
     }
 
     /// Waits, without a timeout, until `call` has been made.
-    fn until_called(&self, call: &str) -> Vec<String> {
+    pub(super) fn until_called(&self, call: &str) -> Vec<String> {
         let mut state = self.state.lock().unwrap();
         while !state.1.iter().any(|c| c == call) {
             state = self.changed.wait(state).unwrap();

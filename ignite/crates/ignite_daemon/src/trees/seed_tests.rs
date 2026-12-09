@@ -1,3 +1,5 @@
+use std::time::SystemTime;
+
 use super::*;
 
 /// A dependency file as Cargo writes it: each path's length in four little-endian bytes, then

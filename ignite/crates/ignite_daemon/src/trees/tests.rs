@@ -23,6 +23,7 @@ mod owners;
 mod releases;
 mod retire;
 mod seed;
+mod seed_landing;
 mod setup;
 mod slots;
 mod staging;

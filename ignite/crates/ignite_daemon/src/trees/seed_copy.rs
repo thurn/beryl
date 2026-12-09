@@ -17,12 +17,13 @@
 use std::fs;
 use std::io;
 use std::path::Path;
+use std::time::SystemTime;
 
 use ignite_os::Native;
 use ignite_os::clones::Clones as _;
 
 use super::super::disk::FINGERPRINTS;
-use super::{remove, set_modified};
+use super::remove;
 
 /// Copies the Cargo target directory `from` to `to`, which must not exist: every file at its
 /// root and every directory that is a profile directory or holds one (a target triple's), each
@@ -126,4 +127,34 @@ fn copy_link(from: &Path, to: &Path) -> io::Result<()> {
 #[cfg(not(unix))]
 fn copy_link(from: &Path, to: &Path) -> io::Result<()> {
     fs::copy(from, to).map(drop)
+}
+
+/// Sets a file's modification time. Cargo leaves some outputs read-only, and `fs::copy` keeps
+/// that mode, so the file is made writable for the moment Windows needs to open it for writing
+/// attributes. Elsewhere an open for reading is enough.
+pub(in crate::trees) fn set_modified(path: &Path, time: SystemTime) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        fs::File::open(path)?.set_modified(time)
+    }
+    #[cfg(not(unix))]
+    {
+        let permissions = fs::metadata(path)?.permissions();
+        if permissions.readonly() {
+            let mut writable = permissions.clone();
+            // The lint warns that this makes a Unix file world-writable; this branch runs only
+            // where there is no Unix mode, and the old permissions are restored below.
+            #[allow(clippy::permissions_set_readonly_false)]
+            writable.set_readonly(false);
+            fs::set_permissions(path, writable)?;
+        }
+        let result = fs::OpenOptions::new()
+            .write(true)
+            .open(path)
+            .and_then(|file| file.set_modified(time));
+        if permissions.readonly() {
+            fs::set_permissions(path, permissions)?;
+        }
+        result
+    }
 }
