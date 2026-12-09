@@ -39,6 +39,7 @@ pub mod scenarios {
     const CHALICE: &str = Card::ChaliceOfTheVoid;
     const SAGA: &str = Card::UrzasSaga;
     const CONSTRUCT: &str = "Construct Token";
+    const SPAWN: &str = "Eldrazi Spawn Token";
     const TEFERI: &str = Card::TeferiTimeRaveler;
     const TWO: &[&str] = &[PLAINS, PLAINS, LIONS];
     const THREE: &[&str] = &[PLAINS, PLAINS, PLAINS, LIONS];
@@ -158,6 +159,27 @@ pub mod scenarios {
                 ME.controls(PLAINS, 4),
                 THEM.controls(PLAINS, 1),
                 ME.passes(),
+            ]),
+        // The same sweep without Urza's Saga, whose granted activation the oracles cannot
+        // play: Nest Invader's printed trigger creates the Eldrazi Spawn token.
+        Scenario::new("With X = 0, Wrath destroys an Eldrazi Spawn token and an Ornithopter")
+            .interaction(&[Card::NestInvader, LIONS])
+            .battlefield(P0, &[Card::Forest, PLAINS, PLAINS, PLAINS])
+            .battlefield(P1, &[Card::Ornithopter, LIONS])
+            .hand(P0, &[Card::NestInvader, WRATH])
+            .actions(&[
+                ME.casts(Card::NestInvader),
+                Resolve,
+                Resolve,
+                ME.controls(SPAWN, 1),
+                ME.casts(WRATH),
+                ME.answers(DecisionKind::X, Pick::Number { n: 0 }),
+                Resolve,
+                ME.player_counters(ENERGY, 0),
+                ME.controls(SPAWN, 0),
+                THEM.controls(Card::Ornithopter, 0),
+                THEM.controls(LIONS, 1),
+                ME.controls(Card::NestInvader, 1),
             ]),
         // The 2024-06-07 ruling treats X as 0 on the battlefield. The charge counter also
         // keeps Chalice from triggering on Wrath, which has mana value 2 on the stack here.
