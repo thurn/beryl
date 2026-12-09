@@ -4,7 +4,6 @@
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use serde::{Deserialize, Serialize};
 use vellum_engine::layout::Queue;
 use vellum_engine::state::{Count, Tracker};
 use vellum_engine::{
@@ -22,9 +21,11 @@ use crate::rollout::{RolloutEnd, soft_rollout_within};
 use crate::wide::{can_widen, ran_out};
 
 mod beam;
+mod report;
 mod race;
 mod wide;
 use beam::{Beam, Line};
+pub use report::TurnReport;
 use race::{RACE_INTERVAL, best, race_out};
 use wide::{Choices, Propose};
 
@@ -42,26 +43,6 @@ fn least_worlds<L: Layout>(agent: &LongSearch<L>) -> u16 {
         .map_or(MIN_SCORING_WORLDS, |m| m.scoring_worlds)
 }
 const WIDTH: usize = 8;
-
-/// Deterministic work and line counts for one turn search.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TurnReport {
-    pub proposal_work: u64,
-    pub scoring_work: u64,
-    pub completed: u64,
-    pub merged: u64,
-    pub reserved: u64,
-    /// Scoring lines that finished the turn with greedy after an unrepresented choice.
-    pub fallbacks: u64,
-    /// The root kept its default because there were too few comparable scores.
-    pub defaulted: bool,
-    /// Root moves dropped from scoring by [`super::Options::race`].
-    #[serde(default)]
-    pub dropped: u64,
-    /// Scoring worlds in which every root still in the race was scored.
-    #[serde(default)]
-    pub worlds: u64,
-}
 
 impl<L: Layout> LongSearch<L> {
     pub(super) fn choose_turn(
