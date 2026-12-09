@@ -631,6 +631,43 @@ def test_a_spell_targeting_an_ability_waits_until_that_ability_is_alone() -> Non
     assert lines.index(wait) == lines.index(stifle) - 1
 
 
+def ability_target_export(stack: list[dict[str, object]]) -> xmage_java.Export:
+    """The export of the Stifle scenario with `stack` on the stack where Stifle is cast."""
+    dump = json.loads(
+        (FIXTURE.parent / "scenario-xmage-ability-target.json").read_text()
+    )
+    dump[0]["trace"][5]["stack"] = stack
+    named = card_facts.named_cards(dump)
+    faces = xmage_java.Faces.load(card_store.STORE, named)
+    [export] = xmage_export.export_all(dump, faces, set(named))
+    return export
+
+
+def test_a_spell_targeting_one_of_two_abilities_names_the_source_it_chose() -> None:
+    # Two triggers with different sources are on the stack together, so the prefix alone
+    # would let XMage choose either. The source's name before a tab picks the one Vellum chose.
+    uro = {"name": "Uro, Titan of Nature's Wrath", "spell": False, "controller": 0}
+    other = {"name": "Bowmasters", "spell": False, "controller": 0}
+    export = ability_target_export([other, uro])
+    assert export.unsupported is None, export.unsupported
+    [stifle] = [
+        line
+        for line in export.body
+        if line.startswith("castSpell") and '"Stifle"' in line
+    ]
+    assert "Uro, Titan of Nature's Wrath\\tstack ability (" in stifle
+
+
+def test_a_spell_targeting_one_of_two_abilities_from_one_source_is_unsupported() -> None:
+    # XMage would take either ability from the same source, so the scenario cannot say
+    # which one Vellum chose.
+    uro = {"name": "Uro, Titan of Nature's Wrath", "spell": False, "controller": 0}
+    export = ability_target_export([uro, uro])
+    assert export.unsupported == (
+        "a target among several abilities on the stack from one source"
+    )
+
+
 def test_write_makes_a_class_per_card_with_a_supported_scenario(tmp_path: Path) -> None:
     (tmp_path / "Stale.java").write_text("old")
     classes = xmage_java.write(list(exports().values()), tmp_path)

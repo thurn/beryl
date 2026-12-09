@@ -156,13 +156,22 @@ class Position:
     def stack_ability(self, source: str) -> str:
         """The name XMage's test player targets the ability of `source` on the stack by: a
         stack ability's name is "stack ability (" and its rule, which Vellum does not know, so
-        only the prefix names it, and only while it is the one ability on the stack."""
+        only the prefix names it. With one ability on the stack the prefix is enough. With
+        several, the source's name and a tab come first, which `VellumTestPlayer` matches
+        against each legal ability's source; that picks one only while the source has a
+        single ability on the stack, since XMage would take either of two from one source."""
         abilities = [
             cast(str, i["name"]) for i in self.stack if not cast(bool, i["spell"])
         ]
-        if abilities != [source]:
-            raise Unsupported("a target among several abilities on the stack")
-        return "stack ability ("
+        if abilities == [source]:
+            return "stack ability ("
+        if abilities.count(source) != 1:
+            raise Unsupported(
+                "a target among several abilities on the stack from one source"
+                if source in abilities
+                else "a target among several abilities on the stack"
+            )
+        return f"{source}\tstack ability ("
 
     @staticmethod
     def delves_next(trace: list[Position], index: int) -> bool:
