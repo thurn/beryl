@@ -3,7 +3,11 @@
 //! worlds it names; and either way each decision's phases add up to the steps it spent.
 
 use crate::common::{mirror, play};
-use vellum_engine::{Decision, GameTable, Profile, Scratch, Small, State, observe};
+use vellum_cards::CARDS;
+use vellum_engine::{
+    Decision, GameTable, Profile, Replay, Scratch, Small, State, Step, next, observe,
+};
+use vellum_scenario::position;
 use vellum_search::{
     APP_OPPONENT, Agent, AgentDecision, GameAgent, GreedyAgent, Miniature, Search, deep_family,
     deep_family_on,
@@ -30,7 +34,12 @@ fn positions(t: &GameTable) -> Vec<(State, Decision)> {
 }
 
 /// The search behind one decision of `agent` from `s`, if it searched.
-fn search(mut agent: Box<dyn GameAgent + Send>, t: &GameTable, s: &State, d: &Decision) -> Option<Search> {
+fn search(
+    mut agent: Box<dyn GameAgent + Send>,
+    t: &GameTable,
+    s: &State,
+    d: &Decision,
+) -> Option<Search> {
     let mut x = Scratch::new();
     let obs = observe(s, t, &mut x, d.decider);
     Agent::<Small>::choose(&mut *agent, obs, d, AgentDecision(0));
@@ -63,26 +72,48 @@ fn without_a_miniature_the_app_opponent_searches_as_deep_family() {
 }
 
 #[test]
-fn a_miniature_deals_the_worlds_it_names_and_its_phases_add_up() {
-    let (mut pimc, mut turn) = (0, 0);
+fn a_miniature_plants_the_trees_it_names_and_its_phases_add_up() {
+    let mut planted = 0;
     for (i, (app, mini)) in searches(Some(MINIATURE)).into_iter().enumerate() {
         for search in [&app, &mini].into_iter().flatten() {
-            let phases = search.phases.expect("a long-think search reports its phases");
+            let phases = search
+                .phases
+                .expect("a long-think search reports its phases");
             assert_eq!(phases.steps(), search.work, "position {i}: {phases:?}");
         }
-        let Some(mini) = mini else {
-            continue;
-        };
-        let phases = mini.phases.unwrap();
-        if let Some(report) = mini.turn {
-            // A turn search that finds a single move worth scoring scores no world.
-            assert!(report.worlds <= u64::from(MINIATURE.scoring_worlds), "position {i}");
-            turn += usize::from(report.worlds == u64::from(MINIATURE.scoring_worlds));
-        } else {
-            pimc += 1;
-            assert_eq!(phases.worlds, u64::from(MINIATURE.pimc_worlds), "position {i}");
-            assert_eq!(mini.visits.len(), app.unwrap().visits.len());
+        if let Some(mini) = mini.filter(|search| search.turn.is_none()) {
+            planted += 1;
+            let phases = mini.phases.unwrap();
+            assert_eq!(
+                phases.worlds,
+                u64::from(MINIATURE.pimc_worlds),
+                "position {i}"
+            );
+            assert!(phases.rollout > 0, "position {i}: {phases:?}");
         }
     }
-    assert!(pimc > 0 && turn > 0, "{pimc} tree searches, {turn} scored turn searches");
+    assert!(planted > 0);
+}
+
+/// The turn search scores worlds only with the work to finish lines in its proposal phase,
+/// which the late positions of [`positions`] do not give it at [`WORK`].
+#[test]
+fn a_miniature_scores_the_turn_search_worlds_it_names() {
+    let (t, mut s) = position(&CARDS, &crate::turn::OPENING).unwrap();
+    let Step::Decide(d) = next(&mut s, &t, &mut Scratch::new(), &mut Replay) else {
+        panic!("priority in main");
+    };
+    let work = 300_000;
+    let [full, mini] = [None, Some(MINIATURE)].map(|miniature| {
+        let agent = deep_family_on(&t, 11, APP_OPPONENT, work, 1, miniature);
+        search(agent, &t, &s, &d).expect("a turn search")
+    });
+    let worlds = |search: &Search| search.turn.expect("a turn search").worlds;
+    assert!(worlds(&full) > u64::from(MINIATURE.scoring_worlds));
+    assert_eq!(worlds(&mini), u64::from(MINIATURE.scoring_worlds));
+    for search in [&full, &mini] {
+        let phases = search.phases.unwrap();
+        assert_eq!(phases.steps(), search.work, "{phases:?}");
+        assert!(phases.rollout > 0, "{phases:?}");
+    }
 }

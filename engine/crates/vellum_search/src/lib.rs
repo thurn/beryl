@@ -35,8 +35,8 @@ pub use expert::ExpertAgent;
 pub use greedy::GreedyAgent;
 pub use long::{
     ANCHOR_ERRORS, ANCHOR_MARGIN, AnchorCheck, EVAL_STEPS, Family, Leaf, LongSearch, Method,
-    Options, PAIRED_ERRORS, PairedRollouts, PairedScores, ROLLOUT_TEMPERATURE, RolloutPair,
-    Miniature, Phases, Settings, TURN_DISCOUNT, TreeReport, TurnReport, Visits, WORLD_STEPS, guarded,
+    Miniature, Options, PAIRED_ERRORS, PairedRollouts, PairedScores, Phases, ROLLOUT_TEMPERATURE,
+    RolloutPair, Settings, TURN_DISCOUNT, TreeReport, TurnReport, Visits, WORLD_STEPS, guarded,
     value as outcome_value,
 };
 pub use mcts::{Budget, Mcts, Search, Sight, rollouts_run};

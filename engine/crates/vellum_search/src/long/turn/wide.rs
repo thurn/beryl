@@ -6,7 +6,8 @@ use vellum_engine::{Large, Layout, SlotId};
 use crate::wide::{can_widen, charge, ran_out, widened};
 
 use super::{
-    Charges, Choice, Continuation, Decision, Leaf, Line, Scratch, State, Step, TurnReport, TurnSearch,
+    Charges, Choice, Continuation, Decision, Leaf, Line, Scratch, State, Step, TurnReport,
+    TurnSearch,
 };
 
 /// Outcome of proposing continuations for one root choice in one world.
