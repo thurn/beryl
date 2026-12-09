@@ -68,6 +68,7 @@ use ignite_core::time::Timestamp;
 use ignite_core::traits::Clock;
 
 mod admission;
+mod own_stop;
 mod view;
 pub mod waited;
 
@@ -102,6 +103,10 @@ pub struct Work {
 enum Stop {
     Running,
     Asked,
+    /// The work asked itself to stop, as a landing does when `staging` already holds its
+    /// change (see [`Activity::stop_itself`]). It acts as [`Stop::Asked`] until the work
+    /// withdraws it, and an outside request to stop turns it into [`Stop::Asked`].
+    Itself,
     /// Stopping is refused from now on, for this reason.
     Refused(String),
 }
@@ -264,7 +269,7 @@ impl Activity {
         let mut state = lock(&self.state);
         match &state.stop {
             Stop::Refused(reason) => Err(reason.clone()),
-            Stop::Asked | Stop::Running => {
+            Stop::Asked | Stop::Itself | Stop::Running => {
                 state.stop = Stop::Asked;
                 drop(state);
                 self.changed.notify_all();
@@ -279,7 +284,7 @@ impl Activity {
         let deadline = Instant::now() + timeout;
         let mut state = lock(&self.state);
         loop {
-            if state.stop == Stop::Asked {
+            if state.stop.asked() {
                 return true;
             }
             let Some(left) = deadline.checked_duration_since(Instant::now()) else {
@@ -294,13 +299,13 @@ impl Activity {
     }
 
     pub fn stop_requested(&self) -> bool {
-        lock(&self.state).stop == Stop::Asked
+        lock(&self.state).stop.asked()
     }
 
     /// Whether work on behalf of this activity must stop, including after its owner exits.
     pub(crate) fn cancelled(&self) -> bool {
         let state = lock(&self.state);
-        state.finished || state.stop == Stop::Asked
+        state.finished || state.stop.asked()
     }
 
     /// See [`refuse_stop`]. With a [`StopKeeper`], the keeper is asked first, and a stop it
@@ -316,7 +321,7 @@ impl Activity {
             return false;
         }
         let mut state = lock(&self.state);
-        if state.stop == Stop::Asked {
+        if state.stop.asked() {
             return false;
         }
         state.stop = Stop::Refused(reason.to_owned());
@@ -558,7 +563,7 @@ impl Activity {
                     .iter()
                     .find(|wait| wait.cores)
                     .map_or(0.0, |wait| now.seconds_since(wait.at)),
-            stopping: state.stop == Stop::Asked && !state.finished,
+            stopping: state.stop.asked() && !state.finished,
             adopted: self.adopted,
         }
     }

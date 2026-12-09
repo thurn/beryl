@@ -2641,6 +2641,12 @@ The steps, in order:
    check that still fails is filed and left out. (The reply once said to run
    `ignite sync`, which rebases onto `green`, often the same old base, so
    workers released finished tickets and the pool gave them to new workers.)
+   While the gate runs, the landing reads the fetched `staging` tip every 10
+   seconds. Each time the tip moves, it replays the change onto it in the object
+   database. When that replay is empty, because another landing already put a
+   copy of the change on `staging`, the gate's commands end and the landing
+   answers `nothing to land`. A replay that still holds changes, conflicts or
+   fails leaves the gate running.
 4. Reuse the earlier replay if its ticket head and tip are still current.
    Otherwise rebase the commits onto the tip in Git's object database
    (`Git::replay`). If the ticket and the changes from its gated base to the tip

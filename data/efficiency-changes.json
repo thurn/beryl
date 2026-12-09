@@ -1930,5 +1930,10 @@
     "label": "Compiling the inspector without debug info in the test profile cut cold `vellum_inspect` rebuild CPU from about 143 to about 114 user seconds in paired runs, with warm rebuilds (about 6 s) and named playback CPU (about 18.6 s before, 18.5 s after) unchanged",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "A landing by verdict ends its gate and answers nothing to land as soon as a replay onto the moved staging tip is empty, instead of running checks for a change staging already holds",
+    "metric": "ignite.gate-seconds",
+    "expect": "down"
   }
 ]

@@ -149,7 +149,16 @@ impl Repo {
             if let Some(merged) = self.replay_merges.pop_front() {
                 changes.extend(merged);
             }
-            self.commit(Some(tip), &changes)
+            let at_tip = &self.files[tip];
+            if changes
+                .iter()
+                .all(|(path, oid)| at_tip.get(path) == Some(oid))
+            {
+                // The tip holds a copy of every change, so git drops the commit as empty.
+                tip.clone()
+            } else {
+                self.commit(Some(tip), &changes)
+            }
         };
         Rebase::Clean {
             onto: tip.clone(),

@@ -16,7 +16,9 @@
 //! 3. Looks up the verdict for the tree, the base and the `[gate]` section. Without one, it
 //!    checks that the change can replay onto the current tip, then runs the gate in the ticket
 //!    tree as it is, comparing a failure with the base (see [`super::base`]). It stores the verdict
-//!    when the gate passes. If every failure also occurs at a base older than the tip, the ticket
+//!    when the gate passes. When `staging` comes to hold the whole change while the gate runs,
+//!    the gate ends and the landing answers that there is nothing to land (see [`held`]). If
+//!    every failure also occurs at a base older than the tip, the ticket
 //!    tree is rebased onto the tip for real
 //!    and the gate runs again there, where such a check is filed as a regression and left out.
 //!    A ticket that holds checks the hub has switched off skips the lookup, so its gate runs
@@ -70,6 +72,7 @@ use crate::server::{Context, error_reply};
 use crate::steps;
 use crate::update::scope::{Source, checks_dir, ignite_change};
 
+mod held;
 mod recheck;
 
 /// The passes after which a landing by verdict gives up. Most passes reuse the gate, so a
@@ -346,7 +349,13 @@ impl Landing {
                 earlier: last_passed.as_ref(),
                 onto_tip: at.onto == tip,
             };
-            let result = self.gate_pass(ctx, &pass, &mut excused);
+            // Another landing may put a copy of the change on staging while the gate runs:
+            // the gate then ends early, as the push loop would find nothing to land anyway.
+            let Some(result) = held::unless_staging_holds(ctx, &held.path, &at.head, &tip, || {
+                self.gate_pass(ctx, &pass, &mut excused)
+            }) else {
+                return Err(nothing_to_land(&staging));
+            };
             built = at.head.clone();
             if steps::stop_requested() {
                 return Err(stopped());
