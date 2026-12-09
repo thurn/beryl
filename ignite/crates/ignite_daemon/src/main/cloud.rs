@@ -157,6 +157,7 @@ impl Daemon {
         let mut server =
             Server::with_processes(ctx.clone(), registry, Some(local), steps, Some(processes))?;
         server.add_hook(Box::new(ClaimHook(claims.clone())));
+        server.wait_for_emergency_at_hub();
         let server = Arc::new(server);
         claims.watch_commands(server.clone());
         let _ = tree_desk.handles.set(server.handles().clone());

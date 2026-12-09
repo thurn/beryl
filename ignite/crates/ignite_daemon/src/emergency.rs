@@ -38,6 +38,26 @@ use crate::doctor::{Finding, StatusSection};
 use crate::handles::lock;
 use crate::server::{Context, Verb};
 
+/// The reply of `ignite wait emergency` once no emergency is in force.
+fn all_clear() -> Reply {
+    Reply::text(
+        Exit::Success,
+        "all clear the emergency is over; carry on with your ticket under the normal rules: \
+         `ignite sync`, then go on",
+    )
+}
+
+/// The reply of `ignite wait emergency` when its wait ran out with `emergency` still in force.
+fn still_in_force(emergency: &Emergency) -> Reply {
+    Reply::text(
+        Exit::Running,
+        format!(
+            "paused   still in emergency {} (declared by {}); run `ignite wait emergency` again",
+            emergency.ticket, emergency.session
+        ),
+    )
+}
+
 /// The verbs that start heavy work, which an emergency refuses: they claim a ticket and lease a
 /// tree, build, or run checks.
 pub const HEAVY_VERBS: &[&str] = &["start", "test", "check", "land", "run", "rebuild", "audit"];
@@ -219,22 +239,11 @@ impl Emergencies {
         let mut state = lock(&self.state);
         loop {
             let Some(emergency) = self.current(&state).filter(|e| !Self::lifted(&state, e)) else {
-                return Reply::text(
-                    Exit::Success,
-                    "all clear the emergency is over; carry on with your ticket under the normal \
-                     rules: `ignite sync`, then go on",
-                );
+                return all_clear();
             };
             let now = self.clock.now();
             if now >= deadline || left() {
-                return Reply::text(
-                    Exit::Running,
-                    format!(
-                        "paused   still in emergency {} (declared by {}); run `ignite wait \
-                         emergency` again",
-                        emergency.ticket, emergency.session
-                    ),
-                );
+                return still_in_force(&emergency);
             }
             let until_lapse = emergency.expires_at().seconds_since(now).max(0.0);
             let slice = WAIT_SLICE.min(Duration::from_secs_f64(until_lapse));
@@ -242,6 +251,35 @@ impl Emergencies {
                 .changed
                 .wait_timeout(state, slice)
                 .map_or_else(|poisoned| poisoned.into_inner().0, |(guard, _)| guard);
+        }
+    }
+
+    /// The cloud session's `ignite wait emergency`. A cloud session hears no heartbeat, so this
+    /// asks the hub (see [`ctx.hub.emergency_in_force`](ignite_core::traits::Hub)) once a
+    /// second instead of waiting on [`Emergencies::heard`]. The replies are those of
+    /// [`Emergencies::wait`].
+    pub fn wait_at_hub(ctx: &Context, wait_s: u32, left: &dyn Fn() -> bool) -> Reply {
+        let deadline = ctx.clock.now().plus_seconds(f64::from(wait_s));
+        loop {
+            let emergency = match ctx.hub.emergency_in_force() {
+                Ok(emergency) => emergency.filter(|e| e.active(ctx.clock.now())),
+                Err(error) => {
+                    return Reply::text(
+                        Exit::Running,
+                        format!(
+                            "paused   the hub did not say whether an emergency is in force \
+                             ({error}); run `ignite wait emergency` again"
+                        ),
+                    );
+                }
+            };
+            let Some(emergency) = emergency else {
+                return all_clear();
+            };
+            if ctx.clock.now() >= deadline || left() {
+                return still_in_force(&emergency);
+            }
+            std::thread::sleep(WAIT_SLICE);
         }
     }
 

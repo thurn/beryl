@@ -72,6 +72,11 @@ impl Server {
         {
             return refusal;
         }
+        if self.wait_for_emergency_at_hub && req.verb == "wait" && req.args == ["emergency"] {
+            return crate::emergency::Emergencies::wait_at_hub(&ctx, req.wait_s, &|| {
+                caller.as_ref().is_some_and(|gone| gone())
+            });
+        }
         if let Some(emergencies) = &self.emergency
             && let Some(reply) = emergencies.before_verb(self.db.as_ref(), &ctx, req, &|| {
                 caller.as_ref().is_some_and(|gone| gone())

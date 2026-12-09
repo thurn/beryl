@@ -268,6 +268,9 @@ pub struct Server {
     /// The emergency pause, which refuses heavy verbs while it is in force (see
     /// [`crate::emergency`]).
     emergency: Option<Arc<crate::emergency::Emergencies>>,
+    /// Whether `ignite wait emergency` asks the hub, as in a cloud session, which hears no
+    /// heartbeat and so has no [`Self::emergency`].
+    wait_for_emergency_at_hub: bool,
 }
 
 impl Server {
@@ -339,6 +342,7 @@ impl Server {
             late: std::sync::RwLock::default(),
             token: Arc::new(()),
             emergency: None,
+            wait_for_emergency_at_hub: false,
         };
         if let Some(processes) = &server.processes {
             processes.host.set_handles(server.handles.clone());
@@ -381,6 +385,13 @@ impl Server {
     /// `ignite wait emergency` from it.
     pub fn enforce_emergency(&mut self, emergencies: Arc<crate::emergency::Emergencies>) {
         self.emergency = Some(emergencies);
+    }
+
+    /// Answers `ignite wait emergency` by asking the hub, for a cloud session. Heavy verbs are
+    /// not refused here: a landing asks the hub itself (see
+    /// [`crate::emergency::refusing_landing`]).
+    pub fn wait_for_emergency_at_hub(&mut self) {
+        self.wait_for_emergency_at_hub = true;
     }
 
     /// Adds a hook. Hooks run in the order they were added.

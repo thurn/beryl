@@ -5,6 +5,7 @@ use ignite_core::config::Config;
 use ignite_core::fakes::{FakeBuilds, FakeClock, FakeGit, FakeHub, FakeLauncher};
 use ignite_core::ids::MachineId;
 use ignite_core::protocol::emergency::EMERGENCY_LASTS_S;
+use ignite_core::traits::Hub as _;
 
 use crate::server::{Registry, Server};
 
@@ -470,4 +471,31 @@ fn a_landings_only_declaration_refuses_land_until_the_ticket_is_allowed() {
             .refusal("land", None, Some(&ticket("TOTHR")))
             .is_some()
     );
+}
+
+#[test]
+fn a_cloud_session_waits_for_the_emergency_by_asking_the_hub() {
+    let hub = Arc::new(FakeHub::default());
+    let mut server = Server::new(context(hub.clone()), Registry::default(), None).unwrap();
+    server.wait_for_emergency_at_hub();
+    assert_eq!(server.handle(&waiting()).exit, Exit::Success);
+
+    hub.emergency(&EmergencyChange::Declare {
+        ticket: ticket("TJUS1"),
+        session: session("local_j"),
+        machine: MachineId::new("m-2").unwrap(),
+        scope: EmergencyScope::All,
+    })
+    .unwrap();
+    let waited = server.handle(&waiting());
+    assert_eq!(waited.exit, Exit::Running, "{}", waited.text);
+    assert!(waited.text.contains("TJUS1"), "{}", waited.text);
+
+    hub.emergency(&EmergencyChange::End {
+        session: Some(session("local_j")),
+        ticket: Some(ticket("TJUS1")),
+    })
+    .unwrap();
+    let waited = server.handle(&waiting());
+    assert_eq!(waited.exit, Exit::Success, "{}", waited.text);
 }
