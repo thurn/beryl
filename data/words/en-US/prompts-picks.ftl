@@ -288,7 +288,8 @@ prompt-return-to-hand-cost =
 
 # Arena: IT6nwh6HtYk 14:59.5 ("Sacrifice a nontoken creature."); FGsR_FGChOU 39:33.0
 # ("Sacrifice 6 permanents." for annihilator 6, a digit, not a word). Composed: the single
-# permanent.
+# permanent. Arena: XYkigNjhINU 33:11.0 ("Sacrifice a creature?" over Decline and Submit 0,
+# Grist's "you may sacrifice a creature"): `.whether`; `.whether-unnamed` is composed.
 prompt-sacrifice =
     .title = Sacrifice { $what }.
     .unnamed =
@@ -296,6 +297,8 @@ prompt-sacrifice =
             [1] Sacrifice a permanent.
            *[other] Sacrifice { $most } permanents.
         }
+    .whether = Sacrifice { $what }?
+    .whether-unnamed = Sacrifice a permanent?
 
 # Composed: from battlefield picks. The player confirms one permanent for each available type.
 prompt-keep-by-type =

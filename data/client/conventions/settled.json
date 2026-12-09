@@ -10,6 +10,11 @@
       "at": "prompt:5",
       "shows": "Choose One"
     },
+    "An optional sacrifice or discard": {
+      "recording": "grist-the-hunger-tide/a-regeneration-shield-saves-the-creature-grist-targets-bounced-2",
+      "at": "prompt:1",
+      "shows": "text \"Sacrifice a creature?\""
+    },
     "A cost to enter": {
       "recording": "mox-diamond/discarding-a-land-puts-mox-diamond-onto-the-battlefield-0",
       "at": "prompt:1",

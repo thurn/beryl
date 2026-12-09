@@ -339,6 +339,14 @@ impl Holes<'_> {
                 Msg::prompt_return_to_hand_cost_unnamed(one),
             )),
             Purpose::KeepByType => Said::picks(super::keep_by_type(count)),
+            // An optional sacrifice, asked first (`Part::Whether`) and folded into the pick:
+            // "Sacrifice a creature?" over Decline and Submit 0.
+            Purpose::Sacrifice if part == Part::Whether => Said::picks(named(
+                what,
+                |what| Msg::prompt_sacrifice_whether(what),
+                Msg::prompt_sacrifice_whether_unnamed(),
+            ))
+            .declining(),
             Purpose::Sacrifice => Said::picks(named(
                 what,
                 |what| Msg::prompt_sacrifice_title(what),

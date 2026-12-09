@@ -78,6 +78,15 @@ impl Pick {
                 Some(Pick::Objects(Box::new(Objects::targets(table, decision))))
             }
             (Purpose::Target | Purpose::Retarget, _) => None,
+            // A yes or no before a pick of permanents is the pick, picked where they lie, as
+            // Arena's "Sacrifice a creature?" over Decline and Submit 0 (`XYkigNjhINU 33:11.0`).
+            (_, PartName::Whether)
+                if prompt.from.map(|lies| lies.zone) == Some(ZoneName::Battlefield) =>
+            {
+                Some(Pick::Objects(Box::new(Objects::on_table(
+                    table, purpose, decision,
+                ))))
+            }
             // A yes or no before the picks, and cards of a hand or a library: looked over
             // and confirmed (`zone.rs`). A cost's cards are too, whose graveyard the engine
             // takes them from in its own order.
@@ -331,7 +340,13 @@ impl Objects {
         decision: &DecisionView,
     ) -> Objects {
         let prompt = &decision.prompt;
-        let offered = offered(decision);
+        // A yes or no picks among the permanents it is about.
+        let whether = prompt.part == PartName::Whether;
+        let offered = if whether {
+            prompt.about.clone()
+        } else {
+            offered(decision)
+        };
         let ends = (decision.candidates.iter()).any(|c| c.option == Candidate::Done);
         let objects = &table.view.objects;
         let zone = |&slot: &ObjectId| object(objects, slot).map(|o| o.zone);
@@ -364,10 +379,14 @@ impl Objects {
             tabs: None,
             type_picks: Vec::new(),
             types_need: None,
-            least: if ends { 0 } else { most },
+            least: if ends || whether { 0 } else { most },
             most,
             picked,
-            opens: Opens::Picks,
+            opens: if whether {
+                Opens::Whether
+            } else {
+                Opens::Picks
+            },
             ends,
             confirmed: matches!(
                 purpose,

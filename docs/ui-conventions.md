@@ -455,6 +455,16 @@ restore the old behavior.
   over 0.5 to 1 s; it does not fly or flip toward their hand (by-e0l). Seen for
   Remand on the opponent's spells (3sEoP_s4DQE 45:32.0, 3sEoP_s4DQE 56:19.5,
   TbrYIs2juCw 36:04.5).
+- **An optional sacrifice or discard.** An effect that says the player may
+  sacrifice a permanent or discard a card asks once, as a pick that can be
+  declined: "Sacrifice a creature?" over the battlefield with the creatures that
+  qualify outlined, or "Discard a card?" over the hand, with Decline over Submit
+  0\. A picked card turns the button to Submit 1. With nothing that qualifies,
+  the question is not asked. Grist's −2 resolves and "Sacrifice a creature?"
+  shows above the table, the one creature its controller has outlined, with
+  Decline over Submit 0. Formidable Speaker's enters trigger asks "Discard a
+  card?" over the hand with Decline and Submit 1 once a card is picked
+  (XYkigNjhINU 33:11.0, IEXcjBn3BXk 45:46.0).
 - **Attacking a planeswalker.** No prompt: an attacker defaults to the player,
   and the player pulls an arrow to the planeswalker (by-p00u). Attackers that
   can attack get a cyan outline; a clicked attacker turns gold, the opponent's
@@ -1960,15 +1970,16 @@ recordings do not show them.
   An artifact sacrificed for its mana while improvising: "Sacrifice: Add
   {mana}.". An exile cost counted by card types: "Choose Cards" over "Card types
   {have}/{need}". A sacrifice whose filter has no name: "Sacrifice a
-  permanent.", "Sacrifice {most} permanents." What a declared creature is aimed
-  at: "Choose attack target", "Choose what to block". Piles of a split: "Hand",
-  "Exile", "Battlefield". The pass button's captions for where Arena shows none:
-  "To Untap", "To Upkeep", "To Main 1", "To Main 2", "To Cleanup", "Nothing to
-  play" under a halt "To Opponent's Turn" under the player's own End Turn, "To
-  My Turn" under their own End Turn before an extra turn of theirs, and "Pass"
-  over "To Opponent's Turn" before an opponent's extra turn. The own-target
-  warning (exception 7) asks Arena's question less its end, "Do you want to
-  target {name}?", and a spell picked on the stack reads "Target {name}", or the
+  permanent.", "Sacrifice {most} permanents.", and, where it may be declined,
+  "Sacrifice a permanent?" What a declared creature is aimed at: "Choose attack
+  target", "Choose what to block". Piles of a split: "Hand", "Exile",
+  "Battlefield". The pass button's captions for where Arena shows none: "To
+  Untap", "To Upkeep", "To Main 1", "To Main 2", "To Cleanup", "Nothing to play"
+  under a halt "To Opponent's Turn" under the player's own End Turn, "To My
+  Turn" under their own End Turn before an extra turn of theirs, and "Pass" over
+  "To Opponent's Turn" before an opponent's extra turn. The own-target warning
+  (exception 7) asks Arena's question less its end, "Do you want to target
+  {name}?", and a spell picked on the stack reads "Target {name}", or the
   warning's question where it is the player's own. Only the opponent's manifest
   dread, fateseal and put-back are seen, and games begin with the first player
   chosen (pE4XSNi-nZc 28:43.5, pE4XSNi-nZc 34:55.0, pE4XSNi-nZc 27:18.0,

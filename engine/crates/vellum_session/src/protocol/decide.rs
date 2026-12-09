@@ -362,36 +362,40 @@ fn decision_what<L: Layout>(
             | Purpose::ExileOtherCost
             | Purpose::Sacrifice
     ) {
-        return vellum_engine::chosen_cost_being_paid(obs.shown(), t).and_then(
-            |(action, chosen, words)| match (d.prompt.purpose, action) {
-                (Purpose::ReturnToHandCost, CostAction::ReturnToHand) => {
-                    let chosen = vellum_card::Chosen {
-                        measure: Measure::Count(u8::try_from(d.prompt.most).unwrap_or(u8::MAX)),
-                        ..*chosen
-                    };
-                    // The title says "you control" itself, as Arena's "Return an Island you
-                    // control to its owner's hand." does, so a filter that names its
-                    // controller, as ninjutsu's does, is not said twice.
-                    render_cost_permanents(chosen, &words).map(|what| {
-                        match what.strip_suffix(" you control") {
-                            Some(shorter) => shorter.to_owned(),
-                            None => what,
-                        }
-                    })
-                }
-                (Purpose::Sacrifice, CostAction::Sacrifice) => {
-                    let chosen = vellum_card::Chosen {
-                        measure: Measure::Count(u8::try_from(d.prompt.most).unwrap_or(u8::MAX)),
-                        ..*chosen
-                    };
-                    render_cost_permanents(chosen, &words)
-                }
-                (Purpose::ExileCost | Purpose::ExileOtherCost, CostAction::Exile) => {
-                    Some(render_card_filter(chosen.filter, &words))
-                }
-                _ => None,
-            },
-        );
+        let paying = vellum_engine::chosen_cost_being_paid(obs.shown(), t);
+        // A sacrifice asked as an ability resolves ("you may sacrifice a creature") pays no
+        // cost: the filter the decision carries names its permanents, below.
+        if paying.is_none() && d.prompt.purpose == Purpose::Sacrifice {
+            return resolved_filter_what(t, obs, d, resolving);
+        }
+        return paying.and_then(|(action, chosen, words)| match (d.prompt.purpose, action) {
+            (Purpose::ReturnToHandCost, CostAction::ReturnToHand) => {
+                let chosen = vellum_card::Chosen {
+                    measure: Measure::Count(u8::try_from(d.prompt.most).unwrap_or(u8::MAX)),
+                    ..*chosen
+                };
+                // The title says "you control" itself, as Arena's "Return an Island you
+                // control to its owner's hand." does, so a filter that names its
+                // controller, as ninjutsu's does, is not said twice.
+                render_cost_permanents(chosen, &words).map(|what| {
+                    match what.strip_suffix(" you control") {
+                        Some(shorter) => shorter.to_owned(),
+                        None => what,
+                    }
+                })
+            }
+            (Purpose::Sacrifice, CostAction::Sacrifice) => {
+                let chosen = vellum_card::Chosen {
+                    measure: Measure::Count(u8::try_from(d.prompt.most).unwrap_or(u8::MAX)),
+                    ..*chosen
+                };
+                render_cost_permanents(chosen, &words)
+            }
+            (Purpose::ExileCost | Purpose::ExileOtherCost, CostAction::Exile) => {
+                Some(render_card_filter(chosen.filter, &words))
+            }
+            _ => None,
+        });
     }
     if d.prompt.purpose == Purpose::DivideDamage {
         return pending_target_spec(t, obs).map(|(spec, words)| {
@@ -439,6 +443,17 @@ fn decision_what<L: Layout>(
     {
         return Some(subject);
     }
+    resolved_filter_what(t, obs, d, resolving)
+}
+
+/// What the filter of the resolving spell or ability that `d` carries says its candidates
+/// are, for `{what}`.
+fn resolved_filter_what<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    d: &Decision<L>,
+    resolving: Option<&StackEntry<L>>,
+) -> Option<String> {
     d.filter.zip(resolving).and_then(|(ix, e)| {
         let filter = e.ability_in(t)?.filter_at(ix)?;
         let words = obs.shown().entry_words(e);

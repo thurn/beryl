@@ -54,6 +54,42 @@ pub(crate) fn instruction<L: Layout>(
     Ok(run.left_the_battlefield(found))
 }
 
+/// "You may sacrifice a [permanent]": `player` may choose one permanent they control that
+/// `filter` accepts, and sacrifices it (CR 701.21a). The yes or no and the pick name the same
+/// permanents, so the client asks both on one screen, as Arena's "Sacrifice a creature?" over
+/// Decline and Submit 0 does. With none to choose there is nothing to ask (see
+/// [CR 608.2d](https://yawgatog.com/resources/magic-rules/#R6082d)): "The player can't choose
+/// an option that's illegal or impossible". The outcome is the permanent that left the
+/// battlefield, or nothing when the player declined.
+///
+/// Out of line: a game without a card that says this never comes here.
+#[cold]
+#[inline(never)]
+pub(crate) fn optional_one<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    player: Seat,
+    filter: Filter,
+) -> Result<Outcome<L>, Stop> {
+    let candidates = candidates(run, player, filter);
+    let (game, resolution) = run.resolving();
+    let prompt = Prompt::new(Purpose::Sacrifice).most(1);
+    // The question names what may be sacrificed: "Sacrifice a creature?".
+    let picked = resolution.described_by(filter, |resolution| {
+        choices::may_pick(game, resolution, player, candidates, prompt)
+    })?;
+    let Some(slot) = picked else {
+        return Ok(Outcome::NOTHING);
+    };
+    let permanents = run.state().permanents_in([slot].into_iter().collect());
+    if permanents.is_empty() {
+        return Ok(Outcome::NOTHING);
+    }
+    run.remember(permanents.slots())?;
+    let found = run.with_piles(permanents.slots());
+    sacrifice_all(run.game(), permanents)?;
+    Ok(run.left_the_battlefield(found))
+}
+
 /// Permanents the named player can choose to sacrifice (CR 701.21a).
 pub(crate) fn candidates<L: Layout>(
     run: &Run<'_, '_, L>,

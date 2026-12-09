@@ -160,3 +160,54 @@ fn a_planeswalker_that_is_a_creature_shows_its_loyalty_beside_its_power_and_toug
         "the plaque says 3/4 and a disc says 2"
     );
 }
+
+/// Grist, the Hunger Tide in `zone` on the viewer's side, at rest. Off the battlefield its own
+/// ability makes it a 1/1 Insect creature, and the view tells those numbers; on the battlefield
+/// it is a planeswalker alone, with three loyalty counters.
+fn grist(zone: ZoneName) -> GameUpdate {
+    let mut builder = ViewBuilder::new();
+    let grist = builder.card(zone, Side::You, "Grist, the Hunger Tide");
+    if zone == ZoneName::Battlefield {
+        grist.types = vec![CardType::Planeswalker];
+        grist.counters = vec![CounterView {
+            kind: Counter::Loyalty,
+            count: 3,
+        }];
+    } else {
+        grist.types = vec![CardType::Creature, CardType::Planeswalker];
+        grist.pt = Some(PowerToughness {
+            power: 1,
+            toughness: 1,
+        });
+    }
+    let mut update = builder.update();
+    update.view.script = Some(ScriptBuilder::reset().build());
+    update
+}
+
+/// MTG Arena shows Grist on the stack with a 1/1 plaque in place of its loyalty shield, and
+/// the shield's 3 once it has entered (`XYkigNjhINU 31:59.0`).
+#[test]
+fn grist_wears_its_power_and_toughness_off_the_battlefield_and_its_loyalty_on_it() {
+    let mut spell = badged(show(), &grist(ZoneName::Stack));
+    let drawn = frame(&mut spell, &mut empty_frame(), 100 * MS);
+    let glyphs: Vec<u16> = (table_records(&drawn, Material::Glyph).into_iter())
+        .map(|(glyph, _)| glyph)
+        .collect();
+    let style = style(&crate::test_data::data().badges);
+    assert_eq!(
+        glyphs.len(),
+        3,
+        "on the stack the plaque says 1/1 and nothing more: {glyphs:?}"
+    );
+    let mut walker = badged(show(), &grist(ZoneName::Battlefield));
+    let drawn = frame(&mut walker, &mut empty_frame(), 100 * MS);
+    let glyphs: Vec<u16> = (table_records(&drawn, Material::Glyph).into_iter())
+        .map(|(glyph, _)| glyph)
+        .collect();
+    assert_eq!(
+        glyphs,
+        glyphs_of("3", style),
+        "on the battlefield the plaque says its loyalty alone"
+    );
+}
