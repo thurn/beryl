@@ -599,9 +599,11 @@ class Exporter:
         elif targets_in_cast:
             targets = java_string("^".join(self.take_targets(action["player"])))
         if spell is not None and not self.cards.targets_abilities(card, chosen.face):
-            # The stack clause is met while what Vellum resolved above the spell is still there,
-            # where split second forbids the cast: the cast waits for Vellum's stack.
-            self.lines.extend(resolved_above(self.trace, self.index, self.at(p), who))
+            self.lines.extend(
+                resolved_above(
+                    self.trace, self.index, self.at(p), who, self.cards.split_second
+                )
+            )
         if p.stack and not any(cast(bool, item["spell"]) for item in p.stack):
             # XMage's spell abilities are named "Cast <card>"; an ability's text is its rule.
             self.emit(

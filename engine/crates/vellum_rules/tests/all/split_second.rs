@@ -64,9 +64,7 @@ static STORMER: CardDef = card(
 /// A sorcery for {1}, the card cascade finds.
 static HIT: CardDef = card(
     "Test Hit",
-    &[Face::EMPTY
-        .cost(ManaCost::generic(1))
-        .types(Types::SORCERY)],
+    &[Face::EMPTY.cost(ManaCost::generic(1)).types(Types::SORCERY)],
 );
 /// An artifact with "{0}: You gain 1 life.", an activated ability that isn't a mana ability.
 static PINGER: CardDef = card(
@@ -149,8 +147,12 @@ fn the_opponent_may_only_pass_or_make_mana_while_a_split_second_spell_is_on_the_
     let theirs = pass(&mut g);
     assert_eq!(theirs.player, g.them);
     assert!(!offers_action(&theirs), "{theirs:?}");
-    let mana = (0..theirs.len())
-        .any(|i| matches!(theirs.candidates.option(Choice(i as u16)), Some(Opt::Mana { .. })));
+    let mana = (0..theirs.len()).any(|i| {
+        matches!(
+            theirs.candidates.option(Choice(i as u16)),
+            Some(Opt::Mana { .. })
+        )
+    });
     assert!(mana, "the land's mana ability is still offered: {theirs:?}");
     // Both passed: the spell resolves.
     g.choose(Choice(0));
@@ -200,7 +202,11 @@ fn a_triggered_ability_triggers_but_its_cast_offers_nothing() {
     let (mut g, source, _) = prepare(&CASCADER);
     let hit = g.on_top(g.me, HIT.name);
     g.pick(cast(source));
-    assert_eq!(g.s.stack().len(), 2, "the cascade trigger is above its spell");
+    assert_eq!(
+        g.s.stack().len(),
+        2,
+        "the cascade trigger is above its spell"
+    );
     g.pass_both();
     let d = g.current();
     if d.kind == DecisionKind::CastOffer {
@@ -277,7 +283,10 @@ fn a_second_split_second_spell_waits_for_the_first() {
     let (mut g, first, _) = prepare(&SPLIT);
     let second = g.give(g.me, SPLIT_TWO.name, Zone::Hand);
     g.pick(cast(second));
-    assert!(!g.offers_cast(first), "nothing can be cast on a split-second spell");
+    assert!(
+        !g.offers_cast(first),
+        "nothing can be cast on a split-second spell"
+    );
     let d = g.current();
     assert!(!offers_action(&d), "{d:?}");
     g.pass_both();

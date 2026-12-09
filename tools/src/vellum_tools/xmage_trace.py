@@ -695,16 +695,29 @@ class Combat:
         export.emit(f"setChoiceAmount({who}, {joined});")
 
 
-def resolved_above(trace: list[Position], index: int, at: str, who: str) -> list[str]:
+def resolved_above(
+    trace: list[Position],
+    index: int,
+    at: str,
+    who: str,
+    split_second: Callable[[str], bool],
+) -> list[str]:
     """A wait for the stack at `trace[index]`, if an earlier position had its topmost spell
-    under more objects: XMage's stack clause asks only that the spell be on the stack, so a
-    cast in answer to it would run while what Vellum resolved above it is still there."""
+    under a spell with split second that has left since. XMage's stack clause asks only that
+    the spell be on the stack, so a cast in answer to it would run while the split-second
+    spell is still there, where XMage forbids it."""
     p = trace[index]
     spell = p.topmost_spell()
-    if spell is None or not any(
-        len(q.stack) > len(p.stack) and any(i["name"] == spell for i in q.stack)
+    now = {cast(str, i["name"]) for i in p.stack}
+    locked = spell is not None and any(
+        any(i["name"] == spell for i in q.stack)
+        and any(
+            i["spell"] and i["name"] not in now and split_second(i["name"])
+            for i in q.stack
+        )
         for q in trace[:index]
-    ):
+    )
+    if not locked:
         return []
     spells = sum(1 for item in p.stack if item["spell"])
     return [f"waitStack({at}, {who}, {spells}, {len(p.stack) - spells});"]

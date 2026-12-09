@@ -278,6 +278,14 @@ class Cards:
     def forbids_spending_mana(self, card: str, face: int) -> bool:
         return any(a.get("forbids_spending_mana") for a in self.abilities(card, face))
 
+    def split_second(self, card: str) -> bool:
+        """Whether a face of `card` has split second: while it is on the stack, players may
+        only activate mana abilities and take special actions."""
+        faces = range(max(1, len(self.faces.get(card, []))))
+        return any(
+            a.get("split_second") for f in faces for a in self.abilities(card, f)
+        )
+
     def delve_reachable(
         self, setup: Json, seat: object, taps: list[str] | None
     ) -> None:

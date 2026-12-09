@@ -110,6 +110,9 @@ impl Entries {
                 card,
             );
         }
+        if ability.is_split_second() {
+            self.add("split second".to_owned(), by, card);
+        }
         if let Some(zone) = ability.self_cast_zone() {
             self.add(format!("self-cast permission from {zone:?}"), by, card);
         }
