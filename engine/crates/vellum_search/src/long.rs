@@ -60,7 +60,7 @@ use vellum_engine::{
 use crate::combat;
 use crate::eval::evaluate;
 use crate::mcts::smart;
-use crate::rollout::{RolloutPolicy, Rules, Softmax, soft_rollout, soft_rollout_to};
+use crate::rollout::{RolloutPolicy, Rules, Softmax, soft_rollout_to};
 use crate::trees::{Kept, PassedMain, advance_fixed_world, deal, decision_seeds, passes_own_stack};
 use crate::values::Knowledge;
 use crate::{Agent, AgentDecision, ExpertAgent, Search, Sight, Widen};
