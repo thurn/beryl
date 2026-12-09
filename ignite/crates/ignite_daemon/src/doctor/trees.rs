@@ -41,6 +41,12 @@ pub trait TreeSource: Send + Sync {
     fn shared_volume(&self) -> bool {
         false
     }
+
+    /// The worktrees whose `.git` file no longer leads back into the repository's git
+    /// directory, so every git command in them fails.
+    fn broken_links(&self) -> Result<Vec<PathBuf>> {
+        Ok(Vec::new())
+    }
 }
 
 /// The trees git has registered under the repository's tree directory. A tree whose directory
@@ -94,6 +100,32 @@ impl TreeSource for GitTrees {
         crate::trees::volumes::mac_volume_is_shared(&self.dir)
     }
 
+    /// Moving the main checkout (`mv ~/old ~/new`) leaves each worktree's `.git` file naming
+    /// `gitdir: ~/old/.git/worktrees/<name>`. `git worktree list` in the moved checkout still
+    /// lists those trees, because the checkout's own records name the trees' paths, which did
+    /// not move; only commands run inside a tree fail. A tree whose directory is gone is
+    /// reported as missing instead.
+    fn broken_links(&self) -> Result<Vec<PathBuf>> {
+        let path_on_disk =
+            |path: &Path| ignite_os::paths::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+        let main = path_on_disk(&self.repo);
+        let git_dir = path_on_disk(&self.repo.join(".git"));
+        let mut broken = Vec::new();
+        for tree in ignite_git::worktree::list(&self.repo)? {
+            if path_on_disk(&tree.path) == main || !tree.path.is_dir() {
+                continue;
+            }
+            let leads_home = linked_git_dir(&tree.path)
+                .and_then(|dir| ignite_os::paths::canonicalize(&dir).ok())
+                .is_some_and(|dir| dir.starts_with(&git_dir));
+            if !leads_home {
+                broken.push(tree.path);
+            }
+        }
+        broken.sort();
+        Ok(broken)
+    }
+
     fn directories(&self) -> Vec<String> {
         let Ok(entries) = std::fs::read_dir(&self.dir) else {
             return Vec::new();
@@ -105,6 +137,14 @@ impl TreeSource for GitTrees {
             .filter(|name| !name.starts_with('.'))
             .collect()
     }
+}
+
+/// The directory a worktree's `.git` file names on its `gitdir:` line, resolved against the
+/// tree when git wrote it as a relative path.
+fn linked_git_dir(tree: &Path) -> Option<PathBuf> {
+    let text = fs::read_to_string(tree.join(".git")).ok()?;
+    let named = text.lines().find_map(|line| line.strip_prefix("gitdir:"))?;
+    Some(tree.join(named.trim()))
 }
 
 /// Check only registered git worktrees. Symlinks, nested worktrees, and the managed root
@@ -343,6 +383,27 @@ fn volume_findings(trees: &dyn TreeSource, dir: &Path, findings: &mut Vec<Findin
             ),
             "run `ignite trees volume --size-gb <n>` to create a dedicated APFS volume",
         ));
+    }
+    match trees.broken_links() {
+        Ok(broken) => {
+            for path in broken {
+                findings.push(Finding::problem(
+                    "trees",
+                    format!(
+                        "the worktree {} does not lead back to this repository: its .git file \
+                         names a git directory that is gone or elsewhere, as after the main \
+                         checkout moves.",
+                        path.display()
+                    ),
+                    "run `git worktree repair <tree>` in the main checkout for each tree it names",
+                ));
+            }
+        }
+        Err(error) => findings.push(Finding::problem(
+            "trees",
+            format!("cannot check the worktrees' links to the repository: {error}."),
+            "check `git worktree list`",
+        )),
     }
     match trees.stray_builds() {
         Ok(builds) => {

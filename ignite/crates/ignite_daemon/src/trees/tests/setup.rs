@@ -205,3 +205,35 @@ fn a_new_root_cannot_replace_an_unrelated_landing_directory() {
     assert!(f.trees.path(&id("landing-1")).is_none());
     assert_eq!(fs::read_to_string(marker).unwrap(), "unrelated contents");
 }
+
+#[test]
+fn doctor_names_the_worktrees_a_moved_main_checkout_leaves_behind() {
+    use crate::doctor::{GitTrees, TreeSource};
+
+    let f = Fixture::new(1, 1);
+    let outside = f.scratch.0.join("outside");
+    worktree::add(&f.repo, &outside, "outside", &f.tip()).unwrap();
+    let source = |repo: &Path| GitTrees {
+        repo: repo.to_owned(),
+        dir: f.trees.root(),
+        own: Vec::new(),
+    };
+    assert_eq!(source(&f.repo).broken_links().unwrap(), Vec::<PathBuf>::new());
+
+    // The checkout is moved after a project rename, as `mv ~/old ~/new` does.
+    let moved = f.scratch.0.join("moved");
+    fs::rename(&f.repo, &moved).unwrap();
+    // The ticket tree sits inside the checkout and moved with it, so git now lists it at a
+    // path that is gone, which `doctor` reports as a missing tree. The tree outside the
+    // checkout stayed where it was, still linked to the old path.
+    let expected = vec![outside.clone()];
+    assert_eq!(source(&moved).broken_links().unwrap(), expected);
+
+    // `git worktree repair` from the moved checkout rewrites each tree's link.
+    let mut repair = std::process::Command::new("git");
+    repair.current_dir(&moved).arg("worktree").arg("repair");
+    repair.args(&expected);
+    assert!(repair.status().unwrap().success());
+    assert_eq!(source(&moved).broken_links().unwrap(), Vec::<PathBuf>::new());
+    fs::rename(&moved, &f.repo).unwrap();
+}
