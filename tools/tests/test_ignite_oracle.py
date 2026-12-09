@@ -5,6 +5,7 @@ yields and how the oracles' reports become results. None of these tests needs th
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -325,7 +326,9 @@ def test_run_xmage_tests_reuses_cached_classpath_and_parses_results(
     log.write_text("")
 
     # Seed a cached classpath so Maven is not invoked.
-    (root / "xmage-test.cp").write_text("/cp/junit.jar\n")
+    junit: Path = tmp_path / "junit.jar"
+    junit.write_bytes(b"")
+    (root / "xmage-test.cp").write_text(f"{junit}\n")
     (root / "xmage-test.cp.stamp").write_text("pin-1\n")
 
     calls: list[list[str]] = []
@@ -385,6 +388,36 @@ def test_run_xmage_tests_reuses_cached_classpath_and_parses_results(
     )
     assert outcomes2 == outcomes
     assert len(calls) == 5
+
+
+def test_xmage_classpath_naming_a_moved_cache_is_resolved_again(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A cached classpath whose paths no longer exist (the cache directory moved) is resolved
+    again with Maven, even though the XMage pin is unchanged."""
+    from vellum_tools import oracle_runner
+
+    xmage = tmp_path / "xmage"
+    (xmage / "Mage.Tests").mkdir(parents=True)
+    root = tmp_path / "root"
+    root.mkdir()
+    log = tmp_path / "xmage.log"
+    (root / "xmage-test.cp").write_text(f"{tmp_path / 'old-cache' / 'junit.jar'}\n")
+    (root / "xmage-test.cp.stamp").write_text("pin-1\n")
+    junit: Path = tmp_path / "junit.jar"
+    junit.write_bytes(b"")
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        output = next(a for a in cmd if a.startswith("-Dmdep.outputFile="))
+        Path(output.removeprefix("-Dmdep.outputFile=")).write_text(str(junit))
+        return subprocess.CompletedProcess[str](cmd, 0, "", "")
+
+    monkeypatch.setattr(oracle_runner.subprocess, "run", fake_run)
+    cp = oracle_runner.xmage_classpath(
+        xmage, "pin-1", root, lambda *a: ["mvn", *a], tmp_path / "jdk", log
+    )
+    assert cp.split(os.pathsep)[-1] == str(junit)
+    assert (root / "xmage-test.cp").read_text().strip() == cp
 
 
 def test_oracle_manifest_digest_inputs_cover_engine_bins() -> None:

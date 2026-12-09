@@ -252,7 +252,12 @@ def xmage_classpath(
         and stamp_file.is_file()
         and stamp_file.read_text().strip() == xmage_stamp
     ):
-        return cp_file.read_text(encoding="utf-8").strip()
+        cached = cp_file.read_text(encoding="utf-8").strip()
+        # The classpath names absolute paths, so it is stale when the cache has moved (the
+        # project's rename moved it from ~/.cache/beryl) even though XMage has not changed.
+        # javac then failed to find any XMage class, and no XMage check reported a result.
+        if all(Path(part).exists() for part in cached.split(os.pathsep)):
+            return cached
 
     raw_cp = root / "xmage-test.cp.raw"
     cmd = mvn_argv(
