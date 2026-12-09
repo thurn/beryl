@@ -1955,5 +1955,10 @@
     "label": "Tip rounds reuse this machine's listing of a machine-relative family at the same commit, and idle cache audits rerun one commit's hits before yielding, so a landing tree no longer rebuilds the client for each tip round while idle audits and tip verification take turns in it (30 audit builds and 8 tip builds of one commit in one tree on 2026-12-08)",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "A tip round's listings and reruns of cached failures lease the landing tree that holds their products, so a second round at one commit no longer builds the client again in a tree a landing had moved ahead (cygnus built it in two landing trees for one commit on 2026-12-09, 585 and 1,155 CPU-seconds)",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

@@ -133,15 +133,47 @@ impl CheckTipWork {
             .collect()
     }
 
-    /// [`CheckTipWork::at_for`] for one lease at a time, as listing and single runs take.
-    fn at<T>(&self, ctx: &Context, commit: &Commit, f: impl FnOnce(&TreeId) -> T) -> Result<T> {
-        self.at_for(ctx, &format!("tip {commit}"), commit, &[], f)
+    /// The products that families for which `wanted` holds build to list or run their checks.
+    fn products_for(&self, wanted: impl Fn(&str) -> bool) -> Vec<String> {
+        let products: std::collections::BTreeSet<_> = self
+            .checks
+            .families()
+            .filter(|(name, _)| wanted(name))
+            .flat_map(|(_, family)| {
+                family
+                    .needs
+                    .iter()
+                    .chain(family.list_needs.iter().flatten())
+            })
+            .cloned()
+            .collect();
+        products.into_iter().collect()
+    }
+
+    /// [`CheckTipWork::at_for`] for one lease at a time, as listing and single runs take, in
+    /// the free tree that holds the most of `products` at `commit`.
+    ///
+    /// Asking for no product gave the tree whose checkout was nearest the commit. A landing
+    /// that had just reset a tree to a newer commit made that tree look as near as the one the
+    /// round had built in, so a tip round's second pass at the same commit listed and reran
+    /// its cached failures in the other tree and built `client` there from scratch: on
+    /// 2026-12-09 cygnus built it in landing-2 and then in landing-1 for one commit, 585 and
+    /// 1,155 CPU-seconds.
+    fn at<T>(
+        &self,
+        ctx: &Context,
+        commit: &Commit,
+        products: &[String],
+        f: impl FnOnce(&TreeId) -> T,
+    ) -> Result<T> {
+        self.at_for(ctx, &format!("tip {commit}"), commit, products, f)
     }
 }
 
 impl TipWork for CheckTipWork {
     fn checks(&self, ctx: &Context, commit: &Commit, phase: ListingPhase) -> Result<TipSet> {
-        self.at(ctx, commit, |tree| {
+        let products = self.products_for(|_| true);
+        self.at(ctx, commit, &products, |tree| {
             self.checks
                 .regression_checks_for(ctx, tree, phase, self.class)
         })?
@@ -173,7 +205,9 @@ impl TipWork for CheckTipWork {
         pre_move: bool,
     ) -> Vec<TipRun> {
         let options = options(rerun, pre_move, self.class);
-        match self.at(ctx, commit, |tree| {
+        let products =
+            self.products_for(|family| checks.iter().any(|check| check.family() == family));
+        match self.at(ctx, commit, &products, |tree| {
             self.checks.run(ctx, tree, checks, &options)
         }) {
             Ok(run) => tip_runs(&run, &self.family_needs(), &self.build_families()),
@@ -190,19 +224,7 @@ impl TipWork for CheckTipWork {
         if self.class != Class::Tip {
             return Ok(None);
         }
-        let products: std::collections::BTreeSet<_> = self
-            .checks
-            .families()
-            .filter(|(name, _)| families.iter().any(|family| family == name))
-            .flat_map(|(_, family)| {
-                family
-                    .needs
-                    .iter()
-                    .chain(family.list_needs.iter().flatten())
-            })
-            .cloned()
-            .collect();
-        let products: Vec<_> = products.into_iter().collect();
+        let products = self.products_for(|name| families.iter().any(|family| family == name));
         let lease =
             self.wait_for_lease(ctx, &format!("tip batches {commit}"), commit, &products)?;
         Ok(Some(BatchTree {
@@ -291,7 +313,7 @@ impl TipWork for CheckTipWork {
                 .iter()
                 .map(|c| (c.check.clone(), c.family.clone()))
                 .collect();
-            self.at(ctx, to, |tree| {
+            self.at(ctx, to, &[], |tree| {
                 self.checks.scoring(ctx, tree, &changed, &named)
             })?
         });
@@ -598,6 +620,46 @@ mod tests {
             .map(|(tree, _, _)| tree)
             .collect();
         assert_eq!(trees.len(), 1, "{requests:?}");
+    }
+
+    /// A tip round's second pass at a commit lists its families and reruns cached failures.
+    /// Those leases named no product, so they took whichever tree's checkout was nearest the
+    /// commit, and built the family's products again there when it was not the tree the first
+    /// pass built them in. Each lease now names the products, so the tree that holds them wins.
+    #[test]
+    fn listing_and_rechecks_lease_the_tree_for_their_products() {
+        use ignite_core::fakes::FakeBuilds;
+
+        let (mut ctx, work) = tip_work(3);
+        let builds = Arc::new(FakeBuilds::default());
+        ctx.builds = builds.clone();
+        let trees = Arc::new(TestTrees::default());
+        let work = CheckTipWork {
+            trees: trees.clone(),
+            ..work
+        };
+        trees.landing.lock().unwrap().extend((1..=3).map(|i| GateTree {
+            tree: format!("landing-{i}").parse().unwrap(),
+            path: PathBuf::from("/ignite-test-trees").join(format!("landing-{i}")),
+        }));
+        let tip = ctx.git.tip("staging").unwrap();
+
+        work.checks(&ctx, &tip, ListingPhase::All).unwrap();
+        let runs = work.run(&ctx, &tip, &["unit:a".parse().unwrap()], true, true);
+
+        assert_eq!(runs[0].outcome, Outcome::Pass);
+        let asked = trees.products.lock().unwrap().clone();
+        assert_eq!(asked.len(), 2, "{asked:?}");
+        assert!(asked[0].contains(&"deps".to_owned()), "{asked:?}");
+        assert_eq!(asked[1], ["deps".to_owned()]);
+        // Both leases got the same tree, which built `deps` once.
+        let requests = builds.requests();
+        let deps: std::collections::BTreeSet<_> = requests
+            .iter()
+            .filter(|(_, product, _)| product == "deps")
+            .map(|(tree, _, _)| tree.clone())
+            .collect();
+        assert_eq!(deps.len(), 1, "{requests:?}");
     }
 
     #[test]

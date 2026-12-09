@@ -3243,7 +3243,10 @@ How a daemon verifies a tip:
   the batches it runs in a phase. Families running concurrently in a phase share
   a landing tree at the candidate commit. The round leases the tree after a
   batch is granted and prefers a free tree which already holds the phase's
-  products. On a machine with multiple landing trees, it leaves one free for
+  products. The round's listings and its reruns of cached failures name their
+  products too: leasing whichever tree's checkout was nearest the tip, a second
+  round at one commit took a tree a landing had just moved ahead and built the
+  client there again. On a machine with multiple landing trees, it leaves one free for
   landings. See [How long a round takes](#how-long-a-round-takes) for how large
   a batch is.
 

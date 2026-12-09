@@ -306,6 +306,38 @@ fn a_tip_family_prefers_the_landing_tree_that_built_its_products() {
     assert_eq!(any.tree.as_str(), "landing-1");
 }
 
+/// A tip round built `client` in landing-2 at one commit. A landing then reset landing-1 to a
+/// newer commit, which counts as no distance from the round's commit, so a lease naming no
+/// product could take landing-1 and build `client` there again. Named, the product wins.
+#[test]
+fn a_tip_lease_keeps_the_tree_that_built_at_its_commit_over_one_a_landing_moved_ahead() {
+    let f = Fixture::with_landing(1, 2, 3);
+    let round = f.commits[1].clone();
+    f.trees.record_build(&id("landing-1"), &f.tip()).unwrap();
+    f.trees.record_build(&id("landing-2"), &round).unwrap();
+    ignite_store::local::builds::set(
+        &f.trees.lock().db,
+        &ignite_store::local::rows::Build {
+            tree: "landing-2".to_owned(),
+            product: "client".to_owned(),
+            packages: "[]".to_owned(),
+            hash: "h1".to_owned(),
+            outcome: ignite_store::local::builds::HELD.to_owned(),
+            output: None,
+            updated_at: "2026-12-09T12:14:23.000Z".to_owned(),
+            built_commit: Some(round.to_string()),
+        },
+    )
+    .unwrap();
+
+    let lease = f
+        .trees
+        .lease_landing_for_products("tip rerun", None, &round, &["client".to_owned()], 1)
+        .unwrap()
+        .unwrap();
+    assert_eq!(lease.tree.as_str(), "landing-2");
+}
+
 #[test]
 fn a_lease_for_products_that_keeps_one_free_leaves_the_last_landing_tree() {
     let f = Fixture::with_landing(1, 2, 3);

@@ -296,6 +296,8 @@ pub struct TestTrees {
     /// Each [`LandTrees::seed_for_gate`] call: the tree, the commit its build matches and the
     /// commit the gate judges.
     pub seeds: Mutex<Vec<(TreeId, Commit, Commit)>>,
+    /// The products each lease asked for, in order: empty for a lease that named none.
+    pub products: Mutex<Vec<Vec<String>>>,
 }
 
 impl LandTrees for TestTrees {
@@ -364,6 +366,16 @@ impl LandTrees for TestTrees {
             self.git.check_out(&tree.path, at);
         }
         Ok(tree)
+    }
+    fn lease_landing_for_products_keeping(
+        &self,
+        holder: &str,
+        at: &Commit,
+        products: &[String],
+        keep_free: usize,
+    ) -> Result<Option<GateTree>> {
+        self.products.lock().unwrap().push(products.to_vec());
+        self.lease_landing_keeping(holder, at, keep_free)
     }
     fn seed_for_gate(&self, tree: &TreeId, built: &Commit, at: &Commit) -> Option<String> {
         let mut seeds = self.seeds.lock().unwrap();
