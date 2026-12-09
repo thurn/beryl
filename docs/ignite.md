@@ -3530,6 +3530,13 @@ and what each commit changed:
 - One candidate is the culprit, with nothing run.
 - With several candidates, Ignite runs that one check at commits between them,
   by bisection, for at most 10 runs. A search that ends early reports the range.
+- When no landing changed the check's inputs, every landing is a candidate. A
+  search that narrows such a range to its oldest landing first runs the check
+  once at the last verified commit, and that run counts toward the 10. If the
+  check fails there too, the failure is older than the range or comes from
+  outside the repository, so the regression names no culprit and links no
+  landing. If that run is incomplete, the oldest landing is still named, and
+  the ticket says the last verified commit was not confirmed to pass.
 - The unit of blame is one landing, which is one ticket's commits. A commit that
   no landing recorded, such as a push by hand, is a landing of its own.
 - The regression ticket says how the search ended: the only candidate with

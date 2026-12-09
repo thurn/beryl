@@ -693,7 +693,7 @@ fn passing_families_narrow_a_platform_gap_to_only_unverified_families() {
     world.clock.advance(121.0 * 60.0);
     world
         .work
-        .add_landing("tk.fast", &[tip2.as_str()], &["src/fast/lib.rs"]);
+        .add_landing("tk.fast", &[tip2.as_str()], &["src/ok/lib.rs"]);
     let mut fast_fail = super::rounds::in_family("ok", "fast");
     fast_fail.key.platform = Some(Os::Windows);
     fast_fail.key.hash = InputHash::new("e".repeat(64)).unwrap();

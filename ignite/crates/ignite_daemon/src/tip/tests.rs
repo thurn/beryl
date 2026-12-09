@@ -809,6 +809,7 @@ mod confirm;
 mod coverage;
 mod culprit;
 mod culprit_batch;
+mod culprit_good;
 mod culprit_handoff;
 mod elsewhere;
 mod fallback;

@@ -57,6 +57,8 @@ mod resolution;
 mod retiring;
 pub(crate) mod searcher;
 mod streaks;
+#[cfg(test)]
+mod no_culprit_tests;
 pub use moving::{Moved, move_check};
 pub use resolution::{passing, settle};
 pub use retiring::{Retired, retire_check};

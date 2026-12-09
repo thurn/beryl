@@ -4,7 +4,8 @@
 //! - The candidates are the landings since the last verified commit that changed any of the
 //!   check's inputs. A commit no landing recorded is a landing of its own.
 //! - One candidate is the culprit, with nothing run. Several are narrowed by running the check
-//!   at commits between them, by bisection, for at most [`MAX_RUNS`] runs.
+//!   at commits between them, by bisection, for at most [`super::MAX_RUNS`] runs
+//!   (`super::bisect`).
 //! - The report says how the search ended ([`CulpritSearch`]): one candidate, narrowed to one,
 //!   ended early with a range and why, or not run and why.
 //! - A machine much slower than the fastest free machine with its system reports the failure
@@ -19,17 +20,10 @@ use ignite_core::protocol::hub::{FoundBy, IncompleteReason, LandingRegression, R
 use ignite_core::tipround::CulpritSearch;
 use ignite_core::traits::Result;
 
+use super::bisect::{CulpritHint, bisect_with_hint};
 use super::revert::Handled;
-use super::{Culprit, MAX_RUNS, TipCheck, TipLanding, TipRun, TipVerifier, tail, touches};
+use super::{Culprit, TipCheck, TipLanding, TipRun, TipVerifier, tail, touches};
 use crate::server::Context;
-
-/// The first bad commit a previous check in the same round narrowed to. Checks that fail
-/// together often share one culprit, so probing that boundary first avoids repeating a full
-/// search on commits the tip tree just built.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct CulpritHint {
-    pub first_bad: Commit,
-}
 
 /// Outcome of a culprit probe at an earlier commit. When a check's family listed cleanly there
 /// without the check, the check did not exist yet (it was added by a later landing) and was not
@@ -51,179 +45,6 @@ enum MasterProbe {
     Failed,
     /// The probe was incomplete or missing, so keep searching `gap_good..tip`.
     Unknown,
-}
-
-/// Narrows the landings between a pass at `good` and a known failure at the end of
-/// `landings` by running one check at candidate commits.
-pub(crate) fn bisect(
-    landings: &[TipLanding],
-    inputs: &[String],
-    good: &Commit,
-    probe: impl FnMut(&Commit) -> Option<Outcome>,
-) -> Option<Culprit> {
-    bisect_with_hint(landings, inputs, good, None, probe)
-}
-
-struct SearchBounds<'a> {
-    landings: &'a [TipLanding],
-    candidates: &'a [usize],
-    low: usize,
-    high: usize,
-    runs: u32,
-    stopped: Option<String>,
-}
-
-impl<'a> SearchBounds<'a> {
-    fn new(landings: &'a [TipLanding], candidates: &'a [usize]) -> Self {
-        Self {
-            landings,
-            candidates,
-            low: 0,
-            high: candidates.len(),
-            runs: 0,
-            stopped: None,
-        }
-    }
-
-    fn after(&self, pos: usize) -> Option<Commit> {
-        self.landings[self.candidates[pos - 1]].last().cloned()
-    }
-
-    fn probe_at(
-        &mut self,
-        pos: usize,
-        probe: &mut impl FnMut(&Commit) -> Option<Outcome>,
-    ) -> Option<Outcome> {
-        let Some(at) = self.after(pos) else {
-            self.stopped = Some("a landing in the range has no commits".to_owned());
-            return None;
-        };
-        let outcome = probe(&at);
-        self.runs += 1;
-        match outcome {
-            Some(Outcome::Pass | Outcome::Flaky) => self.low = pos,
-            Some(Outcome::Fail) => self.high = pos,
-            // A run that says nothing cannot narrow the range.
-            Some(Outcome::Incomplete) => {
-                self.stopped = Some(format!("the run at {at} was incomplete"));
-            }
-            None => {
-                self.stopped = Some(format!("the run at {at} did not report the check"));
-            }
-        }
-        outcome
-    }
-
-    fn try_hint(&mut self, hint: &CulpritHint, probe: &mut impl FnMut(&Commit) -> Option<Outcome>) {
-        let Some(idx) = self
-            .candidates
-            .iter()
-            .position(|&c| self.landings[c].last() == Some(&hint.first_bad))
-        else {
-            return;
-        };
-        let (good_pos, bad_pos) = (idx, idx + 1);
-        if good_pos > self.low && good_pos < self.high && self.runs < MAX_RUNS {
-            self.probe_at(good_pos, probe);
-        }
-        if self.stopped.is_none()
-            && self.high - self.low > 1
-            && self.low == good_pos
-            && bad_pos > self.low
-            && bad_pos < self.high
-            && self.runs < MAX_RUNS
-        {
-            self.probe_at(bad_pos, probe);
-        }
-    }
-}
-
-/// Like [`bisect`], but checks `hint`'s boundary first when present and gallops backwards from
-/// the newest landing on wide ranges (more than four candidates) so recent culprits are found
-/// in one to three probes instead of jumping dozens of landings into the past.
-pub(super) fn bisect_with_hint(
-    landings: &[TipLanding],
-    inputs: &[String],
-    good: &Commit,
-    hint: Option<&CulpritHint>,
-    mut probe: impl FnMut(&Commit) -> Option<Outcome>,
-) -> Option<Culprit> {
-    if landings.is_empty() {
-        return None;
-    }
-    let touching: Vec<usize> = (0..landings.len())
-        .filter(|&i| touches(&landings[i].paths, inputs))
-        .collect();
-    // A failure that no landing explains (a changed toolchain, say) blames every landing.
-    let candidates: Vec<usize> = if touching.is_empty() {
-        (0..landings.len()).collect()
-    } else {
-        touching
-    };
-    let mut bounds = SearchBounds::new(landings, &candidates);
-    if bounds.high - bounds.low > 1
-        && let Some(hint) = hint
-    {
-        bounds.try_hint(hint, &mut probe);
-    }
-    // On wide ranges (such as a platform gap), gallop backwards from the newest candidate by
-    // powers of two until a passing commit brackets the culprit, then binary search inside it.
-    let mut gallop = (bounds.low == 0 && bounds.high > 4).then_some(1usize);
-    while bounds.stopped.is_none() && bounds.high - bounds.low > 1 {
-        if bounds.runs >= MAX_RUNS {
-            bounds.stopped = Some(format!("it reached its limit of {MAX_RUNS} runs"));
-            break;
-        }
-        let pos = if let Some(step) = gallop {
-            let candidate = bounds.high.saturating_sub(step);
-            if candidate > bounds.low {
-                candidate
-            } else {
-                gallop = None;
-                usize::midpoint(bounds.low, bounds.high)
-            }
-        } else {
-            usize::midpoint(bounds.low, bounds.high)
-        };
-        match bounds.probe_at(pos, &mut probe) {
-            Some(Outcome::Pass | Outcome::Flaky) => gallop = None,
-            Some(Outcome::Fail) => {
-                if let Some(step) = &mut gallop {
-                    *step = step.saturating_mul(2);
-                }
-            }
-            _ => break,
-        }
-    }
-    let (low, high, runs) = (bounds.low, bounds.high, bounds.runs);
-    let search = match bounds.stopped.take() {
-        Some(why) => CulpritSearch::EndedEarly {
-            runs,
-            candidates: u32::try_from(high - low).unwrap_or(u32::MAX),
-            why,
-        },
-        None if candidates.len() == 1 => CulpritSearch::OneCandidate,
-        None => CulpritSearch::Bisected { runs },
-    };
-    let first_suspect = candidates[low];
-    let last_good = match first_suspect.checked_sub(1) {
-        Some(previous) => landings[previous].last().cloned(),
-        None => Some(good.clone()),
-    };
-    let (Some(first_bad), Some(last_good)) = (bounds.after(high), last_good) else {
-        return None;
-    };
-    let suspects = candidates[low..high]
-        .iter()
-        .map(|&i| landings[i].clone())
-        .collect();
-    Some(Culprit {
-        suspects,
-        first_bad,
-        last_good,
-        runs,
-        search,
-    })
 }
 
 /// Records the narrowed range and its ticket when the search found a single landing.
@@ -250,6 +71,12 @@ pub(crate) fn with_culprit(
     report.first_bad = culprit.first_bad;
     report.last_good = culprit.last_good;
     report.search = Some(culprit.search);
+    if let Some(why) = culprit.unconfirmed {
+        report.output = format!(
+            "The check was not confirmed to pass at the last good commit, because {why}.\n\n{}",
+            report.output
+        );
+    }
     if let [landing] = culprit.suspects.as_slice() {
         report.caused_by.clone_from(&landing.ticket);
     } else {

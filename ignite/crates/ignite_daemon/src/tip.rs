@@ -53,6 +53,7 @@
 
 mod ancestor;
 mod cache;
+mod bisect;
 mod candidate;
 mod coverage;
 mod covered;
@@ -98,7 +99,8 @@ use crate::server::Context;
 
 #[cfg(test)]
 pub(crate) use candidate::CHECKING_GRACE_S;
-pub(crate) use culprit::{bisect, with_culprit};
+pub(crate) use bisect::bisect;
+pub(crate) use culprit::with_culprit;
 pub use round::{ROUND_VERB, TipLoop, TipRoundVerb};
 pub use whole::{WholeRun, run_whole};
 pub use work::{BatchTree, CheckTipWork, ticketed_landings};
@@ -431,6 +433,9 @@ pub struct Culprit {
     pub runs: u32,
     /// How the search ended, which the regression ticket states.
     pub search: CulpritSearch,
+    /// Why the check was not confirmed to pass at `last_good`, when the search blamed the
+    /// oldest landing of a range that no landing explains and the run there said nothing.
+    pub unconfirmed: Option<String>,
 }
 
 /// Verifies tips one round at a time. The daemon keeps one and calls [`TipVerifier::round`] in

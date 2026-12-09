@@ -648,7 +648,8 @@ pub enum CulpritSearch {
     /// Running the check at commits between the candidates narrowed them to one landing.
     Bisected { runs: u32 },
     /// The search ended with several landings: `candidates` of them could have changed the
-    /// result, and `why` says what stopped it.
+    /// result, and `why` says what stopped it. Zero candidates means the check also failed at
+    /// the commit the search took as passing, so no landing in the range is the culprit.
     EndedEarly {
         runs: u32,
         candidates: u32,
@@ -681,6 +682,16 @@ impl CulpritSearch {
                     runs(*count)
                 )
             }
+            // A search that found the check failing at its last good commit names no landing.
+            CulpritSearch::EndedEarly {
+                runs: count,
+                candidates: 0,
+                why,
+            } => format!(
+                "the search ended after {}, because {why}; no landing between the commits below \
+                 is the culprit",
+                runs(*count)
+            ),
             CulpritSearch::EndedEarly {
                 runs: count,
                 candidates,
