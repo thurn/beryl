@@ -199,6 +199,9 @@ record why.
    ]}
    ```
 
+   `ignite ticket update <epic> --design-file <file>` replaces the epic's design
+   later.
+
    If the epic's tickets need something only some workers have, put
    `needs:<capability>` on the epic: `needs:arena` for the MTG Arena
    recordings, `needs:bench` for benchmarks and tournaments, `needs:fleet` for
