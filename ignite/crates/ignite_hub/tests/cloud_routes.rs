@@ -1,6 +1,6 @@
 //! The cloud listener's routes against real listeners: a session trades its one-time code for
 //! a work and a report token, the work token reads, comments on, tells and files tickets as a
-//! fleet worker does and claims, saves and lands only its own, reads but never writes the
+//! fleet worker does and claims, saves, lands and closes only its own, reads but never writes the
 //! result cache and check history, stores records only as its own session, the report token
 //! only reports,
 //! and an expired or revoked token gets 401.
@@ -21,6 +21,9 @@ mod baseline;
 
 #[path = "cloud_routes/busy.rs"]
 mod busy;
+
+#[path = "cloud_routes/close.rs"]
+mod close;
 
 #[path = "cloud_routes/gate_failure.rs"]
 mod gate_failure;

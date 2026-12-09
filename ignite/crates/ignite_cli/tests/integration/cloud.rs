@@ -502,6 +502,31 @@ fn a_cloud_session_releases_its_ticket_with_its_work_saved_by_the_hub() {
     assert_eq!(cloud.private_calls.load(Ordering::SeqCst), 0);
 }
 
+/// A session whose ticket has nothing to land, such as an audit that passed, ends it with
+/// `ignite close` as a fleet worker does, through the cloud listener only.
+#[test]
+fn a_cloud_session_closes_a_ticket_with_nothing_to_land() {
+    let cloud = Cloud::new("close");
+    let (id, code) = cloud.reserved("Audit the milestone", OTHER_SESSION);
+    let session = cloud.container("box");
+    let (status, text) = session.ignite(&[
+        "start",
+        id.as_str(),
+        "--cloud-code",
+        &code,
+        "--cloud-hub",
+        &cloud.listener(),
+    ]);
+    assert_eq!(status, Some(0), "{text}");
+
+    let (status, text) = session.ignite(&["close", "-m", "The audit passed."]);
+    assert_eq!(status, Some(0), "{text}");
+    let ticket = cloud.ticket(&id);
+    assert_eq!(ticket["status"], "closed", "{ticket}");
+    assert!(ticket.to_string().contains("The audit passed."), "{ticket}");
+    assert_eq!(cloud.private_calls.load(Ordering::SeqCst), 0);
+}
+
 /// A session that never releases, as one that stalls or is frozen, still leaves its committed
 /// work in the ticket's saved-work ref: each `ignite check` sends the committed work to the
 /// hub, once for each distinct `HEAD`, and leaves uncommitted edits in the container.

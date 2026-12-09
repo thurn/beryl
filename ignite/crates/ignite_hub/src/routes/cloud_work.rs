@@ -1,7 +1,7 @@
 //! The work token's routes (see [`super`]): reading any ticket with its attachments, commenting
 //! on any ticket, telling any ticket's holder, filing tickets, sending the token's ticket's saved
 //! work as a git bundle, which the hub's machine pushes to the ticket's saved-work ref, and
-//! claiming, landing and releasing the token's ticket (see `dispatch_cloud_work.rs`), and
+//! claiming, landing, releasing and closing the token's ticket (see `dispatch_cloud_work.rs`), and
 //! storing the records of the session's own commands.
 //!
 //! A cloud session is trusted as much as a fleet worker, so its ticket reads and writes reach
@@ -19,7 +19,7 @@ use serde_json::json;
 
 use ignite_core::ids::{SessionId, TicketId};
 use ignite_core::protocol::cloud::{
-    BundleStored, CloudClaim, CloudComment, CloudProgress, CloudRelease,
+    BundleStored, CloudClaim, CloudClose, CloudComment, CloudProgress, CloudRelease,
 };
 use ignite_core::protocol::hub::{Landed, RecordBatch};
 use ignite_core::protocol::tell::{self as shared, CloudTell, CloudTold, TellStore, Told};
@@ -37,7 +37,9 @@ use super::{BundleTarget, CloudFiles, MAX_BUNDLE_BYTES, cloud_writer, failure, r
 use crate::attachments::AttachmentFiles;
 use crate::routes::Response;
 use crate::routes::attachments::file_response;
-use crate::routes::dispatch::{CloudWorker, claim_for_cloud, land_for_cloud, release_for_cloud};
+use crate::routes::dispatch::{
+    CloudWorker, claim_for_cloud, close_for_cloud, land_for_cloud, release_for_cloud,
+};
 use crate::routes::tickets::apply_batch_as;
 
 /// The most records one request may hold. A command sends its record when it ends, so a batch
@@ -454,6 +456,15 @@ pub(super) fn release(
         release.files,
         now,
     )
+}
+
+/// `POST /cloud/v1/close`: closes the token's ticket, which needs no landing, as `ignite close`
+/// does on a fleet machine.
+pub(super) fn close(conn: &mut Connection, grant: &Grant, body: &[u8], now: Timestamp) -> Response {
+    let Ok(close) = serde_json::from_slice::<CloudClose>(body) else {
+        return failure(400, "the body must be a close");
+    };
+    close_for_cloud(conn, &worker(grant), &close.ticket, close.reason, now)
 }
 
 /// `POST /cloud/v1/records`: the records of the session's own commands, stored as the private

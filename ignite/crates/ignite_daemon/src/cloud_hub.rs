@@ -23,8 +23,8 @@ use ignite_core::admission::Worked;
 use ignite_core::ids::{MachineId, RecordId, SessionId, TicketId};
 use ignite_core::protocol::client::{Exit, Reply, Request};
 use ignite_core::protocol::cloud::{
-    BundleStored, CloudClaim, CloudFailure, CloudGateFailure, CloudProgress, CloudRelease,
-    CloudSessionFile, RETRYABLE_STATUS,
+    BundleStored, CloudClaim, CloudClose, CloudFailure, CloudGateFailure, CloudProgress,
+    CloudRelease, CloudSessionFile, RETRYABLE_STATUS,
 };
 use ignite_core::protocol::hub::{
     AuditReport, BaselineFailure, BaselineResolution, CachedResult, CheckFix, CheckStatsReply,
@@ -581,16 +581,24 @@ impl TicketDesk for CloudHub {
         Ok(())
     }
 
+    /// Closes the session's own ticket, which needs no landing. The hub takes the machine and
+    /// session from the work token, so `_machine` and `_session` are not sent.
     fn close(
         &self,
-        _ticket: &TicketId,
+        ticket: &TicketId,
         _machine: &MachineId,
         _session: &SessionId,
-        _reason: &str,
+        reason: &str,
     ) -> Result<()> {
-        Err(local_only(
-            "close tickets; land the work, or release the ticket with a note",
-        ))
+        self.own(ticket)?;
+        let _: serde_json::Value = self.post(
+            "/close",
+            &CloudClose {
+                ticket: ticket.clone(),
+                reason: reason.to_owned(),
+            },
+        )?;
+        Ok(())
     }
 }
 

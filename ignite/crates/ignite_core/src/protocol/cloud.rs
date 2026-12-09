@@ -8,7 +8,7 @@
 //!
 //! - the [`TokenScope::Work`] token reads and comments on any ticket, tells any ticket's holder
 //!   and files tickets, as a fleet worker does, and sends its own ticket's saved work, claims,
-//!   lands and releases it, asks for delegated commands ([`crate::protocol::delegation`]), and
+//!   lands, releases and closes it, asks for delegated commands ([`crate::protocol::delegation`]), and
 //!   reads the fleet's result cache and check history, requests verification of a staging
 //!   failure and sends its own commands' records; it
 //!   is revoked when the ticket lands, is released or closes, and 24 hours after it was minted
@@ -105,6 +105,8 @@ cloud_routes! {
     Landed => ("POST", "/landed", Some(TokenScope::Work)),
     // A `CloudRelease`: gives the token's ticket back, with the work the last bundle saved.
     Release => ("POST", "/release", Some(TokenScope::Work)),
+    // A `CloudClose`: closes the token's ticket with nothing to land, as `ignite close` does.
+    Close => ("POST", "/close", Some(TokenScope::Work)),
     // A `CloudDigest`, answered with `TranscriptAppendReply`.
     Digest => ("POST", "/digest", Some(TokenScope::Report)),
     // A `CloudUsage`, answered with `UsageStored`.
@@ -383,6 +385,16 @@ impl CloudGateFailure {
             _ => "interrupted",
         }
     }
+}
+
+/// `POST /cloud/v1/close`: closes the token's ticket, which needs no landing (an audit that
+/// passed, a check that already passes, obsolete work), with `reason` as the closing note. The
+/// body names the ticket so that a close of any other ticket is refused rather than applied to
+/// the token's own.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudClose {
+    pub ticket: TicketId,
+    pub reason: String,
 }
 
 /// `POST /cloud/v1/release`: why the session gives the token's ticket back, and what the ticket

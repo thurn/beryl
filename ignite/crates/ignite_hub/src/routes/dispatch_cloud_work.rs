@@ -1,5 +1,5 @@
-//! The claim, landing and release of a cloud session (`POST /cloud/v1/claim`, `/landed` and
-//! `/release`), which run the private routes' own handlers with the ticket, machine and session
+//! The claim, landing, release and close of a cloud session (`POST /cloud/v1/claim`, `/landed`,
+//! `/release` and `/close`), which run the private routes' own handlers with the ticket, machine and session
 //! that the session's work token names.
 //!
 //! A cloud session's ticket was reserved for the pseudo-machine `cloud` (see
@@ -17,7 +17,7 @@ use rusqlite::{Connection, TransactionBehavior};
 use serde_json::{Value, json};
 
 use ignite_core::ids::{CloudSessionId, MachineId, SessionId, TicketId, TreeId};
-use ignite_core::protocol::hub::{Claim, Landed, Release, ReleaseCause};
+use ignite_core::protocol::hub::{Claim, Close, Landed, Release, ReleaseCause};
 use ignite_core::protocol::tickets::{Operation, Status};
 use ignite_core::time::Timestamp;
 use ignite_store::hub::fleet;
@@ -137,6 +137,39 @@ pub fn release_for_cloud(
         hold: None,
     };
     super::releasing::release(conn, &release, now).unwrap_or_else(|response| response)
+}
+
+/// Closes the worker's ticket, which needs no landing, with `reason` as the note, through the
+/// fleet's own close (`ignite close`), so it is refused as a fleet close is, for example while a
+/// regression ticket blocks closing. `ticket` is what the session asked to close, and must be
+/// the worker's own (400 otherwise). Closing frees the worker, and revokes the work token through
+/// the trigger that ends a ticket's cloud work when it closes.
+pub fn close_for_cloud(
+    conn: &mut Connection,
+    worker: &CloudWorker,
+    ticket: &TicketId,
+    reason: String,
+    now: Timestamp,
+) -> Response {
+    let answer = (|| {
+        if canonical(conn, ticket)? != worker.ticket {
+            return Err(failure(
+                400,
+                &format!(
+                    "a cloud session closes only its own ticket, {}",
+                    worker.ticket
+                ),
+            ));
+        }
+        let close = Close {
+            ticket: worker.ticket.clone(),
+            machine: worker.machine.clone(),
+            session: worker.session.clone(),
+            reason,
+        };
+        super::close(conn, &close, now)
+    })();
+    answer.unwrap_or_else(|response| response)
 }
 
 /// Claims `ticket` for the cloud session `session` that the launcher has just started and

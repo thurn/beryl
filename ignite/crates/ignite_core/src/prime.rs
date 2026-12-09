@@ -80,8 +80,8 @@ const CLOUD_TURN_RULE: &str = "\
 - You are a cloud worker: the container freezes about 4.5 minutes after your turn ends and
   kills detached processes. Run `check`, `land`, `test` and any build over two minutes as a
   Bash command with `run_in_background: true`, then end the turn and continue when woken.
-  Never use `nohup`, `setsid` or `sleep` loops. Never ask a person. Land or release before you
-  stop. Read `ignite guide cloud-worker` now.
+  Never use `nohup`, `setsid` or `sleep` loops. Never ask a person. Land, close or release
+  before you stop. Read `ignite guide cloud-worker` now.
 ";
 
 /// The rules of a native Codex Cloud worker, whose shell stays attached to a long command and
@@ -91,7 +91,7 @@ const CODEX_CLOUD_TURN_RULE: &str = "\
   wakes you when one finishes. Run `check`, `land`, `test` and any long build as an attached
   shell command and wait for it to exit in the same turn, reading the running command again
   if the tool returns first. Never use `nohup`, `setsid`, `&` or `sleep` loops. Never ask a
-  person. Land or release before you end the turn. Read `ignite guide cloud-worker` now.
+  person. Land, close or release before you end the turn. Read `ignite guide cloud-worker` now.
 ";
 
 /// Which kind of session reads the workflow.

@@ -12,7 +12,7 @@
 //!
 //! - [`cloud_work`] serves the work token's routes: reading any ticket and its attachments,
 //!   commenting on any ticket, telling any ticket's holder and filing tickets, as a fleet worker
-//!   does, and its own ticket's saved work as a bundle, claim, landing and release. It also
+//!   does, and its own ticket's saved work as a bundle, claim, landing, release and close. It also
 //!   reads the result cache and the check history through the private routes' own handlers in
 //!   `routes::checks`, but writes neither.
 //! - [`cloud_delegation`] serves the delegated commands' routes: the work token's requests and
@@ -185,6 +185,7 @@ pub fn handle(
         CloudRouteKind::Claim => cloud_work::claim(conn, grant, call.body, now),
         CloudRouteKind::Landed => cloud_work::landed(conn, grant, call.body, files, now),
         CloudRouteKind::Release => cloud_work::release(conn, grant, call.body, files, now),
+        CloudRouteKind::Close => cloud_work::close(conn, grant, call.body, now),
         CloudRouteKind::Digest => cloud_report::digest(conn, grant, call.body, now),
         CloudRouteKind::Usage => cloud_report::usage(conn, grant, call.body, now),
         CloudRouteKind::Records => cloud_work::records(conn, grant, call.body),

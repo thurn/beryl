@@ -5509,6 +5509,12 @@ comment as a fleet machine's does but does not wait to hear what the holder's
 daemon did. Every other ticket verb, such as `ignite ticket list` or
 `ignite ticket update`, fails with `not available in a cloud session`.
 
+A cloud session ends its own ticket as a fleet worker does: `ignite land`,
+`ignite release`, or `ignite close` for a ticket with nothing to land, such as
+an audit that passed (`POST /cloud/v1/close`). The close goes through the fleet's
+own close, so it is refused for any ticket but the token's own and in the same
+cases as a fleet close, and it frees the worker and revokes the work token.
+
 A cloud session holding a ticket labelled `review` can file a follow-up and make
 the review wait for it in the same request. Use
 `ignite ticket create "<summary>" --parent <epic> --block-held-review --independent`.

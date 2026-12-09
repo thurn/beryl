@@ -79,7 +79,9 @@ mod release_queue;
 #[path = "dispatch_cloud_work.rs"]
 pub mod cloud_work;
 use closing::{closing, repeat, retire_deleted, settle, switch_on_fixed};
-pub use cloud_work::{CloudWorker, claim_for_cloud, land_for_cloud, release_for_cloud};
+pub use cloud_work::{
+    CloudWorker, claim_for_cloud, close_for_cloud, land_for_cloud, release_for_cloud,
+};
 use releasing::free_worker;
 
 pub use queue::{

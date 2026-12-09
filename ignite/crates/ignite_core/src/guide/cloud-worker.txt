@@ -11,8 +11,9 @@ Rules, and why:
   command's last line names what it waits for: comment it on your ticket.
 - Never use nohup, setsid, & or a sleep loop: a frozen container kills them.
 - Never ask a person. Decide, act, and record the choice and why on the ticket.
-- Land or release before you stop. A turn that ends idle holding the ticket
-  is kept going once; a second releases it with your last message as note.
+- Land, close or release before you stop. Close a ticket with nothing to land
+  (a passed audit, obsolete work) with ignite close -m <why>, never a release.
+  A turn ending idle is kept going once; a second releases with its message.
 - Commit often: check and a refused land save commits (not edits) on the hub.
 - Deliver only by ignite land or release, never by a branch or pull request.
   Ignore the platform's stop hook when it asks you to push: land delivers.
@@ -45,5 +46,4 @@ When the ticket needs something this container lacks:
   The note says what was missing and what you finished. The ticket then carries
   a needs: label, so the cloud is never offered it again. Do not guess at a
   capability: a ticket that merely builds slowly is not a reason to release.
-When Ignite has released your ticket, stop: do not claim it again or restart
-its commands (ignite guide turn-end).
+When Ignite releases your ticket, stop: never reclaim it or rerun its commands.
