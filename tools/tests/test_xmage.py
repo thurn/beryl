@@ -646,8 +646,12 @@ def ability_target_export(stack: list[dict[str, object]]) -> xmage_java.Export:
 def test_a_spell_targeting_one_of_two_abilities_names_the_source_it_chose() -> None:
     # Two triggers with different sources are on the stack together, so the prefix alone
     # would let XMage choose either. The source's name before a tab picks the one Vellum chose.
-    uro = {"name": "Uro, Titan of Nature's Wrath", "spell": False, "controller": 0}
-    other = {"name": "Bowmasters", "spell": False, "controller": 0}
+    uro: dict[str, object] = {
+        "name": "Uro, Titan of Nature's Wrath",
+        "spell": False,
+        "controller": 0,
+    }
+    other: dict[str, object] = {"name": "Bowmasters", "spell": False, "controller": 0}
     export = ability_target_export([other, uro])
     assert export.unsupported is None, export.unsupported
     [stifle] = [
@@ -658,10 +662,16 @@ def test_a_spell_targeting_one_of_two_abilities_names_the_source_it_chose() -> N
     assert "Uro, Titan of Nature's Wrath\\tstack ability (" in stifle
 
 
-def test_a_spell_targeting_one_of_two_abilities_from_one_source_is_unsupported() -> None:
+def test_a_spell_targeting_one_of_two_abilities_from_one_source_is_unsupported() -> (
+    None
+):
     # XMage would take either ability from the same source, so the scenario cannot say
     # which one Vellum chose.
-    uro = {"name": "Uro, Titan of Nature's Wrath", "spell": False, "controller": 0}
+    uro: dict[str, object] = {
+        "name": "Uro, Titan of Nature's Wrath",
+        "spell": False,
+        "controller": 0,
+    }
     export = ability_target_export([uro, uro])
     assert export.unsupported == (
         "a target among several abilities on the stack from one source"

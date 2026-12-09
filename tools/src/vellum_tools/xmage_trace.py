@@ -170,7 +170,8 @@ class Position:
         only the prefix names it. With one ability on the stack the prefix is enough. With
         several, the source's name and a tab come first, which `VellumTestPlayer` matches
         against each legal ability's source; that picks one only while the source has a
-        single ability on the stack, since XMage would take either of two from one source."""
+        single ability on the stack, since XMage would take either of two from one source.
+        """
         abilities = [
             cast(str, i["name"]) for i in self.stack if not cast(bool, i["spell"])
         ]
