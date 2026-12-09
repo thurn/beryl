@@ -61,7 +61,7 @@ use crate::combat;
 use crate::eval::evaluate;
 use crate::mcts::smart;
 use crate::rollout::{RolloutPolicy, Rules, Softmax, soft_rollout, soft_rollout_to};
-use crate::trees::{Kept, advance_fixed_world, deal, decision_seeds, passes_own_stack};
+use crate::trees::{Kept, PassedMain, advance_fixed_world, deal, decision_seeds, passes_own_stack};
 use crate::values::Knowledge;
 use crate::{Agent, AgentDecision, ExpertAgent, Search, Sight, Widen};
 
@@ -551,6 +551,8 @@ pub struct LongSearch<L: Layout = Small> {
     /// The next decision's index among the agent's own.
     decision: AgentDecision,
     kept: Option<Kept<L, Tree<L>>>,
+    /// The precombat main phase pass that postcombat main may repeat unsearched.
+    passed: PassedMain,
     last: Option<Search>,
 }
 
@@ -579,6 +581,7 @@ impl<L: Layout> LongSearch<L> {
             seed,
             decision,
             kept: None,
+            passed: PassedMain::default(),
             last: None,
         }
     }
@@ -1053,6 +1056,7 @@ impl Widen for LongSearch<Small> {
             seed: self.seed,
             decision: self.decision,
             kept: None,
+            passed: PassedMain::default(),
             last: None,
         }
     }
@@ -1085,8 +1089,21 @@ impl<L: Layout> LongSearch<L> {
         at: AgentDecision,
         capture: Option<&mut Capture<L>>,
     ) -> Choice {
+        let choice = self.search_decision(obs, d, at, capture);
+        self.passed.answered(obs, d, choice);
+        choice
+    }
+
+    fn search_decision(
+        &mut self,
+        obs: Observation<'_, L>,
+        d: &Decision<L>,
+        at: AgentDecision,
+        capture: Option<&mut Capture<L>>,
+    ) -> Choice {
         let decision = at;
         if at != self.decision {
+            self.passed.clear();
             // A game resumed, or taken back by an undo: what was kept from the decisions
             // before belongs to another line of play.
             self.kept = None;
@@ -1109,6 +1126,14 @@ impl<L: Layout> LongSearch<L> {
         }
         if passes_own_stack(obs, d) {
             return Choice(0);
+        }
+        // Main phase 2 after a pass in main phase 1 with nothing changed since: the decision
+        // was already made, so pass when the default answer agrees.
+        if self.passed.unchanged(obs, d) {
+            let default = self.default_answer(obs, d, decision, false);
+            if d.candidates.option(default) == Some(Opt::Pass) {
+                return default;
+            }
         }
         let method = self.settings.family.method;
         if matches!(method, Method::Turn | Method::TurnBudget)

@@ -2,11 +2,14 @@
 //! [`crate::LongSearch`]): deterministic per-decision seeding, sight-based determinization,
 //! own-stack priority skipping, and tree reuse across consecutive decisions.
 
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+
 use vellum_engine::rng::SplitMix64;
 use vellum_engine::state::{Affects, Duration, Payload};
 use vellum_engine::{
     Candidates, Choice, Decision, DecisionKind, GameTable, Layout, Observation, Opt, Replay,
-    Scratch, Seat, SlotId, State, Step, apply, next, observe,
+    Scratch, Seat, SlotId, State, Step, TurnStep, apply, next, observe,
 };
 
 use crate::mcts::smart;
@@ -115,6 +118,82 @@ pub(crate) fn passes_own_stack<L: Layout>(obs: Observation<'_, L>, d: &Decision<
             .stack()
             .last()
             .is_some_and(|e| e.controller() == d.player)
+}
+
+/// The active player's pass in their precombat main phase, remembered so that the same
+/// position in their postcombat main phase passes without a second search.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct PassedMain(Option<(u16, u64)>);
+
+/// Which main phase `d` is, if it is priority for the active player with an empty stack.
+fn own_main<L: Layout>(obs: Observation<'_, L>, d: &Decision<L>) -> Option<TurnStep> {
+    let turn = obs.turn();
+    (d.kind == DecisionKind::Priority
+        && d.player == turn.active()
+        && obs.stack().is_empty()
+        && matches!(
+            turn.step(),
+            TurnStep::PrecombatMain | TurnStep::PostcombatMain
+        ))
+    .then(|| turn.step())
+}
+
+/// A hash of what `obs` shows, except the turn step: the turn, both players, and every
+/// slot's object as far as the viewer knows it. `None` while a trigger waits, which the
+/// hash does not cover.
+fn fingerprint<L: Layout>(obs: Observation<'_, L>) -> Option<u64> {
+    if !obs.triggers().is_empty() {
+        return None;
+    }
+    let mut h = DefaultHasher::new();
+    obs.turn().number().hash(&mut h);
+    obs.turn().active().hash(&mut h);
+    for p in Seat::BOTH {
+        obs.player(p).hash(&mut h);
+    }
+    obs.effects().len().hash(&mut h);
+    for slot in L::Slot::all() {
+        obs.knows(slot).hash(&mut h);
+        obs.object(slot).hash(&mut h);
+    }
+    Some(h.finish())
+}
+
+impl PassedMain {
+    /// Forgets what was remembered, as when a game is resumed or taken back.
+    pub(crate) fn clear(&mut self) {
+        self.0 = None;
+    }
+
+    /// Notes that the agent answered `d` (seen in `obs`) with `choice`: a pass in the
+    /// precombat main phase is remembered, any other answer there is not, and nothing
+    /// survives into another turn.
+    pub(crate) fn answered<L: Layout>(
+        &mut self,
+        obs: Observation<'_, L>,
+        d: &Decision<L>,
+        choice: Choice,
+    ) {
+        let turn = obs.turn().number();
+        if self.0.is_some_and(|(t, _)| t != turn) {
+            self.0 = None;
+        }
+        if own_main(obs, d) == Some(TurnStep::PrecombatMain) {
+            self.0 = (d.candidates.option(choice) == Some(Opt::Pass))
+                .then(|| fingerprint(obs).map(|print| (turn, print)))
+                .flatten();
+        }
+    }
+
+    /// Whether `d` is the active player's postcombat main phase priority, in the turn of a
+    /// remembered precombat pass, with nothing shown that differs from then. The caller
+    /// also checks that its default answer is a pass before skipping the search.
+    pub(crate) fn unchanged<L: Layout>(&self, obs: Observation<'_, L>, d: &Decision<L>) -> bool {
+        own_main(obs, d) == Some(TurnStep::PostcombatMain)
+            && self.0.is_some_and(|(turn, print)| {
+                turn == obs.turn().number() && fingerprint(obs) == Some(print)
+            })
+    }
 }
 
 /// Advances a fixed-world root `state` by applying `c` under the smart stops, returning the

@@ -1965,5 +1965,10 @@
     "label": "A newly leased ticket tree can copy its Cargo build from a landing tree that a landing or tip verification holds, which is often the tree built nearest the tip: the first build of each large product after a lease cost 124.1 of 247.9 agent build core-hours from 2026-12-05 to 2026-12-09, and on one machine a busy landing tree held a closer build than the chosen donor for 183 of 311 such builds",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "The AI passes postcombat main without a second search when it passed precombat main and nothing changed, saving one multi-second search per such turn",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

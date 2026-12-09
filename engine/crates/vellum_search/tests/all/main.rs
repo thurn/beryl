@@ -28,6 +28,7 @@ mod identical_triggers;
 mod jeskai_control;
 mod legacy_lands;
 mod long;
+mod main_two;
 mod mcts;
 mod omni_aluren;
 mod outgrow;
