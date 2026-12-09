@@ -31,7 +31,8 @@ fn positions(t: &GameTable) -> Vec<(State, Decision)> {
 
 /// The search behind one decision of `agent` from `s`, if it searched.
 fn search(mut agent: Box<dyn GameAgent + Send>, t: &GameTable, s: &State, d: &Decision) -> Option<Search> {
-    let obs = observe(s, t, &mut Scratch::new(), d.decider);
+    let mut x = Scratch::new();
+    let obs = observe(s, t, &mut x, d.decider);
     Agent::<Small>::choose(&mut *agent, obs, d, AgentDecision(0));
     Agent::<Small>::last_search(&*agent).cloned()
 }
