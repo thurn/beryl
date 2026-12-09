@@ -16,9 +16,9 @@ use vellum_update::manifest::parse;
 use vellum_update::paths::MANIFEST;
 use vellum_update::verify::{
     platform, read_anchored_file, resolve_anchored_dir, resolve_anchored_file,
-    verify_installed_version,
+    verify_installed_manifest, verify_installed_version,
 };
-use vellum_update::{Keys, Layout, Version};
+use vellum_update::{Keys, Layout, VerifyError, Version};
 
 use crate::ffi::INTERFACE_MAJOR;
 use crate::guard::SeedFacts;
@@ -199,6 +199,14 @@ impl Validator {
                 error.version_status()
             }
         }
+    }
+
+    /// The SHA-256 hashes of every file the downloaded version `sha` lists, from its signed
+    /// manifest. It does not check that this build can run the version or that its files are
+    /// intact, since cleanup needs the files of every kept version.
+    pub fn manifest_files(&self, sha: &str) -> Result<Vec<String>, VerifyError> {
+        let manifest = verify_installed_manifest(&self.layout, sha, &self.keys)?;
+        Ok(manifest.files.into_iter().map(|file| file.sha256).collect())
     }
 
     /// Validates a downloaded version `sha` under `update/versions/<sha>/`.

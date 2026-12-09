@@ -21,6 +21,10 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod client;
+mod collect;
+#[cfg(test)]
+#[path = "collect_tests.rs"]
+mod collect_tests;
 mod crash_monitor;
 mod dialog;
 mod display;
@@ -202,26 +206,26 @@ fn run() -> Result<(), String> {
         Some(dir) => dir.clone(),
         None => vellum_update::installed_base().ok_or("no home folder")?,
     };
-    let _lock = if options.fixture.is_none() && !options.offscreen {
+    let lock = if options.fixture.is_none() && !options.offscreen {
         instance::lock(&data_dir)?
     } else {
         None
     };
     let validator = make_validator(Layout::new(&data_dir), &options)?;
-    // The launch to mark in the launch log once it has run, when the guard chose the version.
-    let mut guarded = None;
-    let (source, seed) = choose_source(&validator, &options, &mut guarded)?;
-    let channel = followed_channel(&Layout::new(&data_dir), &source, options.channel.as_deref());
-    let validated = validator.validate(&source)?;
-    let api = Api::load(&validated)?;
-    let version = Version {
-        commit: validated
-            .commit()
-            .map(str::to_owned)
-            .or_else(|| library_commit(&api)),
-        located: validated.located(),
-        source,
-    };
+    // Only the host that holds the default profile's lock deletes old versions: a host on a
+    // named profile shares `update/` with the default one, which may be running.
+    let owns_update = lock.is_some() && instance::is_default_profile();
+    let Loaded {
+        api,
+        version,
+        seed,
+        guarded,
+    } = load(&validator, &options, owns_update)?;
+    let channel = followed_channel(
+        validator.layout(),
+        &version.source,
+        options.channel.as_deref(),
+    );
     let result = if options.offscreen {
         offscreen::run(
             &api,
@@ -257,6 +261,43 @@ fn run() -> Result<(), String> {
         eprintln!("guard: launches.json could not be written: {error}");
     }
     result
+}
+
+/// A library chosen, validated and loaded at startup.
+struct Loaded {
+    api: Api,
+    version: Version,
+    seed: Option<library::SeedAnchor>,
+    /// The launch to mark in the launch log once it has run, when the guard chose the version.
+    guarded: Option<(Files, u64)>,
+}
+
+/// Chooses the version to run through the launch guard, then validates and loads it. When
+/// `owns_update` is set, it first deletes the versions and stored files nothing needs
+/// ([`collect::collect`]): at this point no library is mapped in this process and no updater
+/// is downloading from it.
+fn load(validator: &Validator, options: &Options, owns_update: bool) -> Result<Loaded, String> {
+    let mut guarded = None;
+    let (source, seed) = choose_source(validator, options, &mut guarded)?;
+    if owns_update && guarded.is_some() {
+        collect::collect(validator, &source);
+    }
+    let validated = validator.validate(&source)?;
+    let api = Api::load(&validated)?;
+    let version = Version {
+        commit: validated
+            .commit()
+            .map(str::to_owned)
+            .or_else(|| library_commit(&api)),
+        located: validated.located(),
+        source,
+    };
+    Ok(Loaded {
+        api,
+        version,
+        seed,
+        guarded,
+    })
 }
 
 /// Builds the host's pre-load validator. Shipped builds always use the compiled release keys.

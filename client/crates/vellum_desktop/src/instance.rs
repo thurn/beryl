@@ -21,6 +21,13 @@ pub fn lock(base: &Path) -> Result<Option<File>, String> {
     }
 }
 
+/// Whether this process uses the default profile, whose data folder is the base folder itself
+/// rather than a named profile under `profiles/`.
+pub fn is_default_profile() -> bool {
+    let base = Path::new("");
+    data_dir(base, std::env::var("VELLUM_PROFILE").ok().as_deref()) == base
+}
+
 fn try_lock(dir: &Path) -> Result<File, TryLockError> {
     std::fs::create_dir_all(dir).map_err(TryLockError::Error)?;
     let file = File::options()

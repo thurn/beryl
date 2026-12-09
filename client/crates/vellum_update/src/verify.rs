@@ -109,16 +109,12 @@ impl fmt::Display for VerifyError {
 
 /// Verifies an installed downloaded version `sha` under `layout`:
 ///
-/// 1. Confirms `sha` is a valid version name and `update/versions/<sha>/` is a contained
-///    directory with no symbolic links or reparse points in the update tree.
-/// 2. Reads `manifest.json` and `manifest.sig` without following links and verifies the Ed25519
-///    minisign signature against `keys`.
-/// 3. Parses the manifest and checks that its `sha` matches `sha`, its `platform` matches
-///    `platform`, its interface major matches `interface_major`, all file paths are safe, and all
-///    file hashes are valid SHA-256 hex strings. It also checks the manifest's own revocations.
-/// 4. Requires `expected_library` to appear as a `base` file in the manifest.
-/// 5. Verifies every `base` file's regular-file status, size, and SHA-256 without following links.
-/// 6. Resolves the library path inside `update/versions/<sha>/` and returns the canonicalized
+/// 1. Reads and checks its signed manifest with [`verify_installed_manifest`].
+/// 2. Checks that the manifest's `platform` matches `platform` and its interface major matches
+///    `interface_major`.
+/// 3. Requires `expected_library` to appear as a `base` file in the manifest.
+/// 4. Verifies every `base` file's regular-file status, size, and SHA-256 without following links.
+/// 5. Resolves the library path inside `update/versions/<sha>/` and returns the canonicalized
 ///    version directory and library path.
 ///
 /// # Errors
@@ -132,52 +128,9 @@ pub fn verify_installed_version(
     interface_major: u32,
     expected_library: &str,
 ) -> Result<VerifiedVersion, VerifyError> {
-    if !is_name(sha) {
-        return Err(VerifyError::InvalidName(sha.to_owned()));
-    }
-    let versions_root = layout
-        .resolve_dir_confined(Path::new("versions"))
-        .map_err(|error| classify_io("versions", &error))?;
-    let version_dir = layout
-        .resolve_dir_confined(&Path::new("versions").join(sha))
-        .map_err(|error| classify_io(sha, &error))?;
-    if !version_dir.starts_with(&versions_root)
-        || version_dir.parent() != Some(versions_root.as_path())
-    {
-        return Err(VerifyError::Uncontained(format!(
-            "{} resolves outside {}",
-            version_dir.display(),
-            versions_root.display()
-        )));
-    }
-
-    let manifest_rel = Layout::version_rel(sha, MANIFEST);
-    let sig_rel = Layout::version_rel(sha, MANIFEST_SIG);
-    let manifest_bytes = layout
-        .read_confined_capped(&manifest_rel, MAX_MANIFEST_BYTES)
-        .map_err(|error| classify_io(MANIFEST, &error))?;
-    let sig_bytes = layout
-        .read_confined_capped(&sig_rel, MAX_MANIFEST_BYTES)
-        .map_err(|error| classify_io(MANIFEST_SIG, &error))?;
-
-    manifest::verify(&manifest_bytes, &sig_bytes, keys).map_err(VerifyError::Refusal)?;
-    let manifest = manifest::parse(&manifest_bytes).map_err(VerifyError::Refusal)?;
-    if !is_name(&manifest.sha) || manifest.sha != sha {
-        return Err(VerifyError::CommitMismatch {
-            directory: sha.to_owned(),
-            manifest: manifest.sha,
-        });
-    }
+    let (manifest, version_dir) = installed_manifest(layout, sha, keys)?;
     manifest::check_platform(&manifest, platform).map_err(VerifyError::Refusal)?;
     manifest::check_interface(&manifest, interface_major).map_err(VerifyError::Refusal)?;
-    manifest::check_paths(&manifest).map_err(VerifyError::Refusal)?;
-    manifest::check_not_bad(&manifest, &[]).map_err(VerifyError::Refusal)?;
-    if let Some(file) = manifest.files.iter().find(|file| !is_sha256(&file.sha256)) {
-        return Err(VerifyError::Refusal(Refusal::Malformed(format!(
-            "bad hash {:?}",
-            file.sha256
-        ))));
-    }
     if !manifest
         .files
         .iter()
@@ -217,6 +170,82 @@ pub fn verify_installed_version(
         version_dir,
         library,
     })
+}
+
+/// Reads the signed manifest of the installed version `sha` under `layout`, without checking
+/// that the version suits this build or that its files are intact. Cleanup uses it to learn
+/// which stored files a kept version lists, including a version this build cannot run.
+///
+/// 1. Confirms `sha` is a valid version name and `update/versions/<sha>/` is a contained
+///    directory with no symbolic links or reparse points in the update tree.
+/// 2. Reads `manifest.json` and `manifest.sig` without following links and verifies the Ed25519
+///    minisign signature against `keys`.
+/// 3. Parses the manifest and checks that its `sha` matches `sha`, all file paths are safe, and
+///    all file hashes are valid SHA-256 hex strings. It also checks the manifest's own
+///    revocations.
+///
+/// # Errors
+///
+/// Returns [`VerifyError`] if any check fails.
+pub fn verify_installed_manifest(
+    layout: &Layout,
+    sha: &str,
+    keys: &Keys,
+) -> Result<Manifest, VerifyError> {
+    installed_manifest(layout, sha, keys).map(|(manifest, _)| manifest)
+}
+
+/// [`verify_installed_manifest`], also returning the canonicalized version folder.
+fn installed_manifest(
+    layout: &Layout,
+    sha: &str,
+    keys: &Keys,
+) -> Result<(Manifest, PathBuf), VerifyError> {
+    if !is_name(sha) {
+        return Err(VerifyError::InvalidName(sha.to_owned()));
+    }
+    let versions_root = layout
+        .resolve_dir_confined(Path::new("versions"))
+        .map_err(|error| classify_io("versions", &error))?;
+    let version_dir = layout
+        .resolve_dir_confined(&Path::new("versions").join(sha))
+        .map_err(|error| classify_io(sha, &error))?;
+    if !version_dir.starts_with(&versions_root)
+        || version_dir.parent() != Some(versions_root.as_path())
+    {
+        return Err(VerifyError::Uncontained(format!(
+            "{} resolves outside {}",
+            version_dir.display(),
+            versions_root.display()
+        )));
+    }
+
+    let manifest_rel = Layout::version_rel(sha, MANIFEST);
+    let sig_rel = Layout::version_rel(sha, MANIFEST_SIG);
+    let manifest_bytes = layout
+        .read_confined_capped(&manifest_rel, MAX_MANIFEST_BYTES)
+        .map_err(|error| classify_io(MANIFEST, &error))?;
+    let sig_bytes = layout
+        .read_confined_capped(&sig_rel, MAX_MANIFEST_BYTES)
+        .map_err(|error| classify_io(MANIFEST_SIG, &error))?;
+
+    manifest::verify(&manifest_bytes, &sig_bytes, keys).map_err(VerifyError::Refusal)?;
+    let manifest = manifest::parse(&manifest_bytes).map_err(VerifyError::Refusal)?;
+    if !is_name(&manifest.sha) || manifest.sha != sha {
+        return Err(VerifyError::CommitMismatch {
+            directory: sha.to_owned(),
+            manifest: manifest.sha,
+        });
+    }
+    manifest::check_paths(&manifest).map_err(VerifyError::Refusal)?;
+    manifest::check_not_bad(&manifest, &[]).map_err(VerifyError::Refusal)?;
+    if let Some(file) = manifest.files.iter().find(|file| !is_sha256(&file.sha256)) {
+        return Err(VerifyError::Refusal(Refusal::Malformed(format!(
+            "bad hash {:?}",
+            file.sha256
+        ))));
+    }
+    Ok((manifest, version_dir))
 }
 
 /// Resolves an existing regular file at `relative` under `anchor_dir` without following symbolic

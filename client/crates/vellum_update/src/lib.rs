@@ -53,4 +53,6 @@ pub use crate::select::{Choice, Reason, Seed, Version, select};
 pub use crate::updater::{
     Config, GroupOptions, ReadyFile, ReadyGroup, Signals, UPDATE_HOST, Updater,
 };
-pub use crate::verify::{VerifiedVersion, VerifyError, platform, verify_installed_version};
+pub use crate::verify::{
+    VerifiedVersion, VerifyError, platform, verify_installed_manifest, verify_installed_version,
+};
