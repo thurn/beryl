@@ -107,7 +107,9 @@ fn a_landing_tree_is_not_reset_while_a_seed_copies_it() {
             .is_none(),
         "the copy holds the landing tree's command lock"
     );
-    trees.release_landing(&landing.tree, Some(&f.tip())).unwrap();
+    trees
+        .release_landing(&landing.tree, Some(&f.tip()))
+        .unwrap();
     assert!(
         trees.lease_landing("next", &f.tip()).unwrap().is_none(),
         "a lease that would reset the landing tree is refused during the copy"
