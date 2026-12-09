@@ -488,6 +488,8 @@ impl Client {
         } else {
             self.place_shown();
         }
+        // The system keyboard shortens a phone's window after a field takes the focus.
+        self.reveal_edited();
     }
 
     /// From now on, keeps a record of every script the client is given, for the interface

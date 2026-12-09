@@ -82,7 +82,8 @@ impl Client {
 
     /// Asks the host to begin text entry over a field that has just taken the focus, or to end
     /// it once no field has the focus: on a phone that shows or hides the native field, and on
-    /// the desktop it turns the input method on or off.
+    /// the desktop it turns the input method on or off. A field that takes the focus first
+    /// scrolls into view, so the host's field goes where the player can see it.
     pub(super) fn follow_entry(&mut self) {
         let Some(entry) = self.layer.text_entry() else {
             return;
@@ -90,9 +91,24 @@ impl Client {
         if entry.end {
             self.requests.push_back(Request::EndTextEntry);
         }
-        if let Some((field, rect, text)) = entry.begin {
+        if entry.begin.is_some() {
+            self.reveal_edited();
+        }
+        if let Some((field, rect, text)) = self.layer.edited().filter(|_| entry.begin.is_some()) {
             self.requests
                 .push_back(Request::BeginTextEntry { field, rect, text });
+        }
+    }
+
+    /// Scrolls the scroll areas that hold the edited field so that the whole field is in view,
+    /// as a browser scrolls a focused input into view. On a phone, the start screen's seed field
+    /// was otherwise left under the system keyboard once the window above the keyboard was
+    /// shorter than the screen's column.
+    pub(super) fn reveal_edited(&mut self) {
+        if let Some(id) = self.layer.edited_id()
+            && self.layer.reveal(id)
+        {
+            self.place_shown();
         }
     }
 }
