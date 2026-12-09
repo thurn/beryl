@@ -997,6 +997,25 @@ At every level of the tree the same figures are shown:
   caused. The cost of the sessions that worked the tickets filed for flaky
   checks is shown beside it, in dollars.
 
+Ignite records no verdicts, so since the switch from the old CI the store gets
+slow CI's failures from `ignite_regressions` instead, and the old `verdicts`
+rows keep the history before it. A regression names the check that failed at a
+tip, such as `client-test:game_probe::all::a_test`. It counts for the check
+whose name is the longest prefix of that name ending before a `:`
+(`client-test`), once for each repair ticket however many of the check's tests
+failed, dated by the repair's last landed commit. Its verdict is:
+
+- **catch**, when the repair is `fixed` and a commit it landed changed product
+  code: a file that is not a test (under `tests/`, `test_*.py`, `*_test.rs`), a
+  document or a check's setting in `ignite/checks/`;
+- **stale**, when every file the repair changed is one of those;
+- **flaky**, when the regression was `retired`, the check switched off instead
+  of fixed.
+
+An open regression has no verdict yet. The `never-caught` finding counts a catch
+at tip verification for the family wherever it runs, because a check that the
+landing runs has the same value.
+
 Failures count under the script that recorded them, so a catch by the fast check
 is not counted in slow CI's tree. This differs from `just ci-value`, which
 credits a check with catches from any script and counts the checks of a group

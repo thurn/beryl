@@ -72,14 +72,26 @@ def never_caught(c: Context) -> list[Item]:
     run at least 100 times, by script and family."""
     ever = replace(c.scope, range=Range(None, None, "all"))
     items: list[Item] = []
+    every = {
+        script: ci.grouped(ci.checks(c.db, c.facts, ever, script), "family")
+        for script in SCRIPTS
+    }
+    # A catch at tip verification is a catch for the family wherever it also runs, such as
+    # in the check that each landing runs.
+    caught = {
+        name
+        for always in every.values()
+        for name, raw in always.items()
+        if any(raw.verdicts.get(v, 0) for v in CATCHES)
+    }
     for script in SCRIPTS:
-        always = ci.grouped(ci.checks(c.db, c.facts, ever, script), "family")
+        always = every[script]
         recent = ci.grouped(ci.checks(c.db, c.facts, c.scope, script), "family")
         for name, raw in recent.items():
             whole = always.get(name)
             if whole is None or whole.runs < NEVER_CAUGHT_RUNS:
                 continue
-            if any(whole.verdicts.get(v, 0) for v in CATCHES) or raw.cpu <= 0:
+            if name in caught or raw.cpu <= 0:
                 continue
             spent = raw.cpu / HOUR
             items.append(

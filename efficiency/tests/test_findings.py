@@ -563,6 +563,34 @@ def test_a_family_that_caught_a_bug_is_not_never_caught(
     assert "never-caught" not in run(db)
 
 
+def test_a_family_with_a_fixed_regression_is_not_never_caught(
+    db: sqlite3.Connection,
+) -> None:
+    """Ignite records no verdicts, so a catch is a regression fixed by a landing that changed
+    product code. A second family that never failed stays on the list."""
+    checks_row(db, "2026-11-01", 60, 3600.0)
+    checks_row(db, "2026-11-10", 40, 7200.0)
+    db.execute(
+        'INSERT INTO checks (day, host, script, lane, "check", first, runs, passes, '
+        "fails, skips, seconds, cpu_seconds, measured_seconds) VALUES "
+        "('2026-11-10', ?, 'ci', 'steady', 'steady', '2026-11-01T10:00:00.000Z', 120, "
+        "120, 0, 0, 1800, 1800, 1800)",
+        (HOST,),
+    )
+    db.execute(
+        "INSERT INTO commits (sha, time, parents, paths) VALUES ('f1', ?, '[]', ?)",
+        (at(10, 11), json.dumps(["engine/crates/vellum_rules/src/lib.rs"])),
+    )
+    bead(db, "by-fix", enact={"enact_commits": "f1"})
+    db.execute("INSERT INTO ticket_aliases (alias, bead) VALUES ('FIX', 'by-fix')")
+    db.execute(
+        "INSERT INTO ignite_regressions (check_name, ticket, first_bad, last_good, "
+        "state) VALUES ('lint:names:one_test', 'FIX', 'b', 'a', 'fixed')"
+    )
+    # Only `steady`'s half hour is waste: `lint` caught a bug.
+    assert measured(db, "never-caught") == pytest.approx(1800 / 3600)
+
+
 def test_a_flaky_failure_costs_one_rerun(db: sqlite3.Connection) -> None:
     checks_row(db, "2026-11-10", 40, 7200.0)
     verdict(db, "lint:names", "flaky", None)

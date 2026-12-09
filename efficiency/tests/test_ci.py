@@ -10,7 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from vellum_efficiency import cilog, cli, cpu, ingest, paths, store
+from vellum_efficiency import ci, cilog, cli, cpu, ingest, paths, store
+from vellum_efficiency.facts import load
+from vellum_efficiency.scope import Range, Scope
 from tests.legacy_sources import (
     Beads,
     RunLog,
@@ -405,3 +407,74 @@ def test_the_run_log_reads_the_hour_files_but_not_the_folded_ones(
     ]
     single.write_text("")
     assert RunLog(single).files()[0] == single
+
+
+def regression_store(tmp_path: Path) -> sqlite3.Connection:
+    """A store with two slow-CI checks: `client-test`, whose failing test was repaired by a
+    landing that changed product code and a test, and `lint`, which never failed. A second
+    regression, in `pyre`, was repaired by a change to a test alone, and a third, in
+    `black`, was retired."""
+    found = store.open_store(tmp_path / "store.sqlite")
+    for name in ("client-test", "lint", "pyre", "black"):
+        found.execute(
+            'INSERT INTO checks (day, host, script, lane, "check", first, runs, passes, '
+            "fails, skips, seconds, cpu_seconds, measured_seconds) "
+            "VALUES ('2026-11-10', 'jarvis', 'ci', ?, ?, '2026-11-10T10:00:00.000Z', "
+            "10, 10, 0, 0, 100, 100, 100)",
+            (name, name),
+        )
+    paths = {
+        "c1": ["client/src/table.rs", "client/tests/table.rs"],
+        "c2": ["efficiency/tests/test_ci.py", "docs/ignite.md"],
+    }
+    for sha, changed in paths.items():
+        found.execute(
+            "INSERT INTO commits (sha, time, parents, paths) VALUES (?, ?, '[]', ?)",
+            (sha, "2026-11-10T11:00:00.000Z", json.dumps(changed)),
+        )
+    for ticket, commit in (("AAAA1", "c1"), ("AAAA2", "c2"), ("AAAA3", "")):
+        found.execute(
+            "INSERT INTO beads (id, title, issue_type, status, created_at, closed_at, "
+            "enact) VALUES (?, 'repair', 'task', 'closed', '2026-11-10T10:00:00.000Z', "
+            "'2026-11-10T12:00:00.000Z', ?)",
+            (f"by-{ticket}", json.dumps({"enact_commits": commit})),
+        )
+        found.execute(
+            "INSERT INTO ticket_aliases (alias, bead) VALUES (?, ?)",
+            (ticket, f"by-{ticket}"),
+        )
+    for check, ticket, state in (
+        ("client-test:game::a_test", "AAAA1", "fixed"),
+        ("client-test:game::another_test", "AAAA1", "fixed"),
+        ("pyre:efficiency", "AAAA2", "fixed"),
+        ("black:efficiency", "AAAA3", "retired"),
+        ("lint:names", "AAAA4", "open"),
+    ):
+        found.execute(
+            "INSERT INTO ignite_regressions (check_name, ticket, first_bad, last_good, "
+            "state) VALUES (?, ?, 'b', 'a', ?)",
+            (check, ticket, state),
+        )
+    return found
+
+
+def test_a_fixed_regression_is_a_catch_for_its_check_only(tmp_path: Path) -> None:
+    found = regression_store(tmp_path)
+    scope = Scope(Range(None, None, "all"))
+    verdicts = {
+        c.name: r.verdicts
+        for c, r in ci.checks(found, load(found), scope, "ci").items()
+    }
+    # One repair ticket counts once for the check it repaired, however many tests failed.
+    assert verdicts["client-test"] == {"catch": 1}
+    assert verdicts["pyre"] == {"stale": 1}
+    assert verdicts["black"] == {"flaky": 1}
+    # No verdict for a check with only an open regression, or none.
+    assert verdicts["lint"] == {}
+
+
+def test_regressions_count_only_in_their_range(tmp_path: Path) -> None:
+    found = regression_store(tmp_path)
+    later = Scope(Range("2026-11-11T00:00:00.000Z", None, "later"))
+    verdicts = [r.verdicts for r in ci.checks(found, load(found), later, "ci").values()]
+    assert all(v == {} for v in verdicts)

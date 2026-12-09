@@ -12,7 +12,9 @@ How the figures are made:
 - Runs count lines that ran a check; a skipped line is counted apart. A script's runs are
   its distinct runs, one per host and commit, as `just ci-value` counts slow-CI runs.
 - Failures are counted by the verdict recorded on the check's ticket, under the script and
-  lane that recorded it, in the range by the failure's time.
+  lane that recorded it, in the range by the failure's time. Since Ignite replaced the old
+  CI no verdict is recorded, so slow CI's failures also come from Ignite's regressions
+  (`ci_regressions.py`): a fixed repair that changed product code is a catch.
 - The flake cost is one rerun per flaky failure, at the check's mean CPU and wall seconds per
   run, and beside it the dollars of the sessions that worked the tickets labeled `flaky-check`
   for those checks, from those tickets' windows in the range. The run log keeps each check per
@@ -36,6 +38,7 @@ import sqlite3
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 
+from .ci_regressions import regression_verdicts
 from .cilog import VERDICTS, family, utc
 from .facts import Facts
 from .ignite import LOCAL_CHECKS
@@ -334,6 +337,10 @@ def checks(
     ):
         raw = found.setdefault(Check(str(lane), str(name)), Raw())
         raw.verdicts[str(verdict)] = int(count)
+    for (lane, name), counts in regression_verdicts(db, facts, scope, script).items():
+        raw = found.setdefault(Check(lane, name), Raw())
+        for verdict, count in counts.items():
+            raw.verdicts[verdict] = raw.verdicts.get(verdict, 0) + count
     host = " AND host = ?" if scope.host else ""
     for lane, name, first in db.execute(
         f'SELECT lane, "check", min(day) FROM checks WHERE script = ?{host} '
