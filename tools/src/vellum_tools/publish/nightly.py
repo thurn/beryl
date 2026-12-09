@@ -35,6 +35,7 @@ import argparse
 import hashlib
 import http.client
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -266,15 +267,33 @@ def publish_seed(
     n.step(f"published {m.sha[:12]} to {CANARY} on {m.platform} as serial {m.serial}")
 
 
+# `ignite`'s exit status for a command the daemon is still running; its last line names the handle
+# to pass to `ignite wait`. `ignite candidate` exits with it when it has queued behind other work
+# (for example for a landing tree) for longer than one wait.
+STILL_RUNNING: int = 5
+WAIT_LINE: re.Pattern[str] = re.compile(r"ignite wait (\S+)")
+
+
 def run_candidate(n: Nightly, sha: str) -> bool:
     """Runs every regression check at `sha` through Ignite and prints the verdict. True when it
-    passed. Raises `Stop` when this Ignite has no `candidate` verb."""
+    passed. Raises `Stop` when this Ignite has no `candidate` verb. While `ignite` exits
+    [`STILL_RUNNING`], waits on the handle it names: on 2026-12-09 the nightly gave up as failed
+    after nine minutes queued for a landing tree, while the candidate it had started went on.
+    """
     result = n.runner(["ignite", "candidate", sha], n.repo)
     output = (result.stdout + result.stderr).strip()
     if result.returncode != 0 and (
         "unrecognized subcommand" in output or result.returncode == 127
     ):
         raise Stop(f"this Ignite cannot run a release candidate: {output[-300:]}")
+    while result.returncode == STILL_RUNNING:
+        if output:
+            n.out(output)
+        handles = WAIT_LINE.findall(output)
+        if not handles:
+            break
+        result = n.runner(["ignite", "wait", handles[-1]], n.repo)
+        output = (result.stdout + result.stderr).strip()
     if output:
         n.out(output)
     return result.returncode == 0

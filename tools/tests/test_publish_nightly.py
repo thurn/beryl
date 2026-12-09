@@ -48,6 +48,7 @@ class FakeRunner:
         self.head = head
         self.candidate = candidate
         self.status = status
+        self.waits: list[int] = []
         self.commands: list[list[str]] = []
 
     def __call__(
@@ -63,9 +64,14 @@ class FakeRunner:
             out = "macos  passed" if self.status == 0 else "no verdict stored"
         elif command[:3] == ["ignite", "candidate", "size"]:
             code = 1
+        elif command[:2] == ["ignite", "wait"]:
+            code = self.waits.pop(0) if self.waits else 0
+            out = "next     ignite wait C-1" if code == 5 else "verdict: passed"
         elif command[:2] == ["ignite", "candidate"]:
             code = self.candidate
             out = "verdict: passed" if code == 0 else "verdict: failed engine-tests"
+            if code == 5:
+                out = "step     waiting for an available landing tree\nnext     ignite wait C-1"
         return subprocess.CompletedProcess(command, code, out, "")
 
     def ran(self, *prefix: str) -> bool:
@@ -505,6 +511,18 @@ def test_failed_candidate_builds_nothing(tmp_path: Path) -> None:
     assert build.calls == []
     assert "verdict: failed engine-tests" in out
     assert store.list("") == []
+
+
+def test_candidate_still_running_is_waited_for(tmp_path: Path) -> None:
+    runner = FakeRunner(candidate=5)
+    runner.waits = [5, 0]
+    n, build, _ = make(tmp_path, runner)
+    store = MemoryStore()
+    assert run(n, store) == 0
+    assert [c for c in runner.commands if c[:2] == ["ignite", "wait"]] == [
+        ["ignite", "wait", "C-1"]
+    ] * 2
+    assert build.calls != []
 
 
 def test_failure_at_the_third_file_leaves_no_canary_manifest(tmp_path: Path) -> None:
