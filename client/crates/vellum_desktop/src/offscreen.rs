@@ -185,7 +185,7 @@ pub fn run(
         *signalled = false;
     }
     #[cfg(feature = "test-hooks")]
-    print_final_state(&client);
+    print_final_state(&mut client);
     drop(client);
     println!("offscreen: {frames} frames in {} ms", run.for_ms);
     Ok(())
@@ -193,7 +193,7 @@ pub fn run(
 
 /// Prints the build info and handoff of the library that ends the run, for the swap check.
 #[cfg(feature = "test-hooks")]
-fn print_final_state(client: &Client) {
+fn print_final_state(client: &mut Client) {
     if let Some(info) = client.build_info() {
         println!("test-hook: build-info {info}");
     }
