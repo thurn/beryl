@@ -133,6 +133,15 @@ codegen-units = 16
 [profile.test.package.vellum_search_frozen]
 opt-level = 1
 
+# `vellum_session` builds every `PlayerView` the script and specs checks send, so a
+# large share of their CPU runs in it. At opt-level 0 a full `vellum_cli specs-check` took 318 CPU
+# seconds, against 225 at opt-level 1 (28.9 s wall against 52 s, same machine). Making
+# `vellum_table`, `vellum_engine` and `vellum_cli` opt-level 1 as well saved only 7 more. The
+# crate then costs about 43 CPU seconds more to recompile (95 against 52, non-incremental), and
+# only when it or a crate below it changes.
+[profile.test.package.vellum_session]
+opt-level = 1
+
 # Fewer codegen units cut compile CPU across the table session's test binaries and
 # keep line tables for backtraces.
 [profile.test.package.vellum_table_session]

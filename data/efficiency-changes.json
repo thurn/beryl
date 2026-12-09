@@ -1980,5 +1980,10 @@
     "label": "A retry of `ignite land` with nothing landed since its failed land gated in the ticket tree, which had never built the rebased commit, instead of in the landing tree that had: ticket-tree gates built 0.36 core-hours each against 0.23 in a landing tree, and retries that changed tree built 0.40 against 0.22 for those that stayed, from 2026-12-07 to 2026-12-09; landings now gate where the recorded build is nearest the rebased commit, and a landing tree freed after a gate records the commit it built",
     "metric": "ignite.cpu-per-work",
     "expect": "down"
+  },
+  {
+    "label": "Set `[profile.test.package.vellum_session]` to `opt-level = 1` in `engine/Cargo.toml`. The script check family's CPU per run had risen about 2.5 times since the test profile defaulted to opt-level 0 on Dec 6, and the earlier fix left `vellum_session`, which builds every player view the checks send, unoptimized. A full `vellum_cli specs-check` dropped from 318 to 225 CPU seconds (52 to 28 s wall); recompiling `vellum_session` and its dependents costs about 43 CPU seconds more, and only when it changes.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]
