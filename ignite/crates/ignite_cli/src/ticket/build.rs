@@ -18,6 +18,7 @@ fn shared_fields(fields: &mut Fields, args: &TicketFieldArgs) -> Result<()> {
     put(fields, "body", read_file(args.body_file.as_deref())?);
     put(fields, "acceptance", args.acceptance.clone());
     put(fields, "notes", read_file(args.notes_file.as_deref())?);
+    put(fields, "design", read_file(args.design_file.as_deref())?);
     put(fields, "allocation", args.allocation);
     put(fields, "max_workers", args.max_workers);
     put(fields, "cores", args.cores);
@@ -312,6 +313,7 @@ mod tests {
             body_file: None,
             acceptance: None,
             notes_file: None,
+            design_file: None,
             allocation: None,
             max_workers: None,
             cores: None,
@@ -413,6 +415,29 @@ mod tests {
         // A file that cannot be read is a usage error, never an update that clears the notes.
         std::fs::remove_file(&path).unwrap();
         assert!(update("MAB12", &noted, &no_changes()).is_err());
+    }
+
+    #[test]
+    fn design_is_read_from_a_file_on_create_and_update() {
+        let path = ignite_core::test_files::temp_dir().join("ticket-build-design.txt");
+        std::fs::write(&path, "## common. Rules\nKeep it small.\n").unwrap();
+        let designed = TicketFieldArgs {
+            design_file: Some(path.clone()),
+            ..no_fields()
+        };
+        let created = create("Import", &designed, &[], &[], None).unwrap();
+        let changed = update("MAB12", &designed, &no_changes()).unwrap();
+        assert_eq!(
+            created["fields"]["design"],
+            "## common. Rules\nKeep it small.\n"
+        );
+        assert_eq!(
+            changed["set"],
+            json!({"design": "## common. Rules\nKeep it small.\n"})
+        );
+        // A file that cannot be read is a usage error, never an update that clears the design.
+        std::fs::remove_file(&path).unwrap();
+        assert!(update("MAB12", &designed, &no_changes()).is_err());
     }
 
     fn no_changes() -> Changes<'static> {

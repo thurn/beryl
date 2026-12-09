@@ -509,6 +509,10 @@ pub struct TicketFieldArgs {
     /// after it by writing them on the meta-ticket.
     #[arg(long)]
     pub notes_file: Option<PathBuf>,
+    /// Read the design from a file, replacing any the ticket has. An epic's design holds the
+    /// sections its children's `design:<id>` labels name.
+    #[arg(long)]
+    pub design_file: Option<PathBuf>,
     /// An epic's worker share or a ticket's queue weight. Zero parks work.
     #[arg(long, alias = "workers")]
     pub allocation: Option<u32>,
