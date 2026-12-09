@@ -1582,13 +1582,13 @@ Rules for cores:
   [Rush](#rush)). While the hub has a master-lag justiciar ticket open, a tip
   round's commands before `master` moves (those on the tip reserve) are an
   emergency too, since only the tip round can end the lag. The daemon asks the
-  hub about master lag at most once a minute. An urgent request is scheduled in `land` and served before
-  every landing gate. It may take every shared core instead of two thirds of
-  them, the shrinking grants of every class give cores back to it, a
-  non-shrinking urgent request waits for them as a landing does, and its own
-  grant gives none back. The `tip` and `batch` floors still hold, so `master`
-  and experiments keep moving. A run's `spec.json` records the urgency of its
-  grant, and is left without the field when the grant had none.
+  hub about master lag at most once a minute. An urgent request is scheduled in
+  `land` and served before every landing gate. It may take every shared core
+  instead of two thirds of them, the shrinking grants of every class give cores
+  back to it, a non-shrinking urgent request waits for them as a landing does,
+  and its own grant gives none back. The `tip` and `batch` floors still hold, so
+  `master` and experiments keep moving. A run's `spec.json` records the urgency
+  of its grant, and is left without the field when the grant had none.
 
 - Within a class, a request that has waited two minutes goes first, in arrival
   order. The others go smallest first, then in arrival order. Each request gets
