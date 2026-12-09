@@ -377,6 +377,13 @@ impl Ctx {
             {
                 "that spell's".to_owned()
             }
+            Objects::TriggeredOn
+                if self.trigger.is_some_and(|trigger| {
+                    matches!(trigger.event, TriggerEvent::BecomesTargetOfSpellOrAbility)
+                }) =>
+            {
+                "that spell or ability's".to_owned()
+            }
             // "That creature's controller loses 2 life": the opposing creature of a block, or
             // "another creature" that entered.
             Objects::TriggeredOn

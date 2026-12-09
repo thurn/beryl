@@ -54,6 +54,12 @@ impl<L: Layout> MatchSubject<'_, L> {
                 }
                 filter
             }
+            Subject::ThisOr(filter) => {
+                if self.source == Some(object.slot) {
+                    return self.state.is_current(object);
+                }
+                filter
+            }
         };
         self.state.is_current(object)
             && filter.matches(
@@ -153,6 +159,19 @@ impl<L: Layout> MatchSubject<'_, L> {
                     objects.remove(slot);
                 }
                 filter
+            }
+            Subject::ThisOr(filter) => {
+                let this = self
+                    .source
+                    .filter(|&slot| objects.contains(slot))
+                    .map_or(0, |slot| {
+                        objects.remove(slot);
+                        self.state.count_objects(Bitboard::single(slot))
+                    });
+                let others = self.state.permanents_in(objects).slots().filter(|slot| {
+                    filter.matches(self.state, self.table, slot, self.controller, words)
+                });
+                return this + self.state.count_objects(others);
             }
             Subject::This
             | Subject::AttachedTo

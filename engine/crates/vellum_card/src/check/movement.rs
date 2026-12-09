@@ -32,6 +32,8 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         // Meld exiles this object, and the permanent it melds into is another object.
         // Cumulative upkeep, unpaid, sacrifices this permanent.
         Effect::Meld(_) | Effect::CumulativeUpkeep => Some(&Objects::This),
+        // Ward, unpaid, counters the spell or ability that targeted.
+        Effect::OnStack(crate::StackEffect::Ward) => Some(&Objects::TriggeredOn),
         Effect::Sequence(_)
         | Effect::If { .. }
         | Effect::May { .. }

@@ -475,6 +475,7 @@ fn lands_from_the_other_zone(zone: Zone) -> Neighbours<Governed> {
     vec![(format!("from {other:?}"), Governed::PlayLandsFrom(other))]
 }
 
+#[expect(clippy::too_many_lines, reason = "one arm per kind of rule change")]
 fn governed(what: Governed) -> Neighbours<Governed> {
     use Governed as G;
     match what {
@@ -575,6 +576,7 @@ fn governed(what: Governed) -> Neighbours<Governed> {
             .collect(),
         what @ (G::MustBlock(_)
         | G::MustBeBlocked(_)
+        | G::BeBlocked(_)
         | G::BlockedByAtLeast { .. }
         | G::BlocksOnly { .. }
         | G::MustAttack(_)
@@ -586,11 +588,20 @@ fn governed(what: Governed) -> Neighbours<Governed> {
 
 /// The neighbours of a combat requirement, restriction or cost to attack: a requirement of the
 /// other side, the other declarations it restricts, other limits and other costs.
+#[expect(clippy::too_many_lines, reason = "one arm per combat rule")]
 fn combat_neighbours(what: Governed) -> Neighbours<Governed> {
     use Governed as G;
     match what {
         G::MustBlock(o) => vec![("must be blocked".to_owned(), G::MustBeBlocked(o))],
         G::MustBeBlocked(o) => vec![("must block".to_owned(), G::MustBlock(o))],
+        // Unblockable, or only harder to block.
+        G::BeBlocked(o) => vec![(
+            "blocked by at least two".to_owned(),
+            G::BlockedByAtLeast {
+                attackers: o,
+                blockers: 2,
+            },
+        )],
         G::BlockedByAtLeast {
             attackers,
             blockers,

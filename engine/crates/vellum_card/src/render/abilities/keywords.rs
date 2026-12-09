@@ -41,6 +41,7 @@ impl Ctx {
         }
         if let Some(line) = crate::render::block_keywords::block_keyword(ability, reminder)
             .or_else(|| super::dies::dies_keyword(ability, reminder))
+            .or_else(|| self.ward(ability))
         {
             return Some(line);
         }
@@ -70,6 +71,7 @@ impl Ctx {
         if ability.is_cumulative_upkeep() {
             return Some(cumulative_upkeep(ability, reminder));
         }
+
         if let Some(n) = ability.annihilator_count() {
             return Some(annihilator(n, reminder));
         }
@@ -213,6 +215,20 @@ fn cumulative_upkeep(ability: &Ability, reminder: bool) -> String {
         "{keyword} (At the beginning of your upkeep, put an age counter on this permanent, then \
          sacrifice it unless you pay its upkeep cost for each age counter on it.)"
     )
+}
+
+impl Ctx {
+    /// Ward's whole ability (CR 702.21a): a cost of mana alone follows the keyword after a
+    /// space, "Ward {4}", and any other cost after a dash, as a sentence, "Ward—Pay 2 life.".
+    /// Oracle prints no reminder text for it.
+    fn ward(&mut self, ability: &Ability) -> Option<String> {
+        let cost = ability.ward_cost()?;
+        Some(if cost.parts().is_empty() {
+            format!("Ward {}", mana_text(cost.mana))
+        } else {
+            format!("Ward\u{2014}{}.", self.cost_text(&cost))
+        })
+    }
 }
 
 /// Annihilator's whole ability (CR 702.86a), "Annihilator 2", with Oracle's reminder text.

@@ -34,7 +34,7 @@ use super::targets::{target_candidates, target_options};
 use super::timing::activated;
 
 mod counts;
-use super::targeted::targeted;
+use super::targeted::top_targeted;
 pub(crate) use counts::cast_before;
 use counts::count_spell;
 
@@ -350,7 +350,7 @@ pub(super) fn finish_announcing<L: Layout>(
     s.settle_question();
     sink.push(event);
     if t.listens_anywhere().hears(EventKind::Targeted) {
-        targeted(s, t)?;
+        top_targeted(s, t)?;
     }
     Ok(())
 }
@@ -556,7 +556,7 @@ pub(super) fn finish<L: Layout>(
         sink.push(ability_event(entry));
     }
     if t.listens_anywhere().hears(EventKind::Targeted) {
-        targeted(s, t)?;
+        top_targeted(s, t)?;
     }
     Ok(())
 }

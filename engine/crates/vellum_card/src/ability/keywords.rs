@@ -1,8 +1,8 @@
 //! Keyword abilities that are a fixed ability of their own: cycling, ninjutsu, crew, equip,
 //! offspring, storm, cascade, impending, evoke, dash, warp, escape, miracle, affinity,
-//! cumulative upkeep, annihilator, mobilize and encore. Those that put counters on a permanent
-//! as it enters, and count them down, are in `counters`, and those that trigger as their
-//! permanent dies are in `dies`.
+//! cumulative upkeep, ward, annihilator, mobilize and encore. Those that put counters on a
+//! permanent as it enters, and count them down, are in `counters`, and those that trigger as
+//! their permanent dies are in `dies`.
 
 mod dies;
 pub use dies::{MODULAR_MOST, SOULSHIFT_MOST};
@@ -23,7 +23,7 @@ use crate::effect::build::{
 };
 use crate::effect::{
     Amount, Attacking, CastTerms, Comparison, Condition, Effect, ExileMatch, Found,
-    LibraryPosition, Objects, Players, PutOnto,
+    LibraryPosition, Objects, Players, PutOnto, StackEffect,
 };
 use crate::filter::Filter;
 use crate::ids::{TurnStep, Zone, ZoneSet};
@@ -153,6 +153,14 @@ static EARTHBEND_RETURN_EFFECT: Effect = Effect::PutOntoBattlefield(&PutOnto {
 /// "At the beginning of your upkeep", for [`Ability::cumulative_upkeep`], fading and
 /// vanishing.
 pub(crate) const YOUR_UPKEEP: Trigger = Trigger::step(TurnStep::Upkeep, Players::You);
+
+/// "Whenever this permanent becomes the target of a spell or ability an opponent controls",
+/// for [`Ability::ward`].
+static WARD_TRIGGER: Trigger =
+    Trigger::BECOMES_TARGET_OF_SPELL_OR_ABILITY.whose(Players::EachOpponent);
+
+/// "Counter that spell or ability unless that player pays [cost]", for [`Ability::ward`].
+static WARD_EFFECT: Effect = Effect::OnStack(StackEffect::Ward);
 
 /// "At the beginning of your end step", for [`Ability::impending_countdown`].
 const YOUR_END_STEP: Trigger = Trigger::step(TurnStep::End, Players::You);
@@ -620,6 +628,34 @@ impl Ability {
     /// its cost.
     pub const fn is_cumulative_upkeep(&self) -> bool {
         matches!(self.body(), Behavior::Data(Effect::CumulativeUpkeep))
+    }
+
+    /// Ward ([CR 702.21a]): "Ward is a triggered ability. Ward [cost] means “Whenever this
+    /// permanent becomes the target of a spell or ability an opponent controls, counter that
+    /// spell or ability unless that player pays [cost].”" The ability holds the cost, which its
+    /// effect ([`StackEffect::Ward`]) reads as it resolves: mana (Kappa Cannoneer's "Ward
+    /// {4}"), life (Sire of Seven Deaths' "Ward—Pay 7 life."), the discard of a card, the
+    /// sacrifice of one or more permanents, or mana and life together. The definition check
+    /// refuses any other cost ([`crate::check::Malformed::WardCost`]).
+    ///
+    /// [CR 702.21a]: https://yawgatog.com/resources/magic-rules/#R70221a
+    pub const fn ward(cost: Cost) -> Ability {
+        Ability {
+            cost,
+            ..Ability::triggered(&WARD_TRIGGER).effect(&WARD_EFFECT)
+        }
+    }
+
+    /// The cost of this ability if it is ward ([`Ability::ward`]).
+    pub const fn ward_cost(&self) -> Option<Cost> {
+        if matches!(
+            self.body(),
+            Behavior::Data(Effect::OnStack(StackEffect::Ward))
+        ) {
+            Some(self.cost)
+        } else {
+            None
+        }
     }
 
     /// Annihilator N ([CR 702.86a]): "Annihilator is a triggered ability. “Annihilator N”

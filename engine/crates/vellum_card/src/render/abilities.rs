@@ -420,6 +420,11 @@ impl Ctx {
             return text;
         }
         if let Some(keyword) = self.keyword_line(ability, false) {
+            // A keyword whose cost follows a dash is a sentence of its own, quoted as
+            // written: have "Ward—Pay 2 life."
+            if keyword.ends_with('.') && keyword.contains('\u{2014}') {
+                return format!("\"{keyword}\"");
+            }
             return super::words::uncapitalized(&keyword);
         }
         let saved = (

@@ -28,6 +28,10 @@ impl Ctx {
         match *effect {
             Effect::MarkAbilityUsed => Vec::new(),
             Effect::Keyword(keyword) => self.keyword_effect(keyword),
+            // The keyword line says the whole ability; this is its reminder's effect.
+            Effect::OnStack(crate::StackEffect::Ward) => vec![
+                "counter that spell or ability unless that player pays the ward cost".to_owned(),
+            ],
             Effect::Proliferate => vec!["proliferate".to_owned()],
             // Instructions that hold others.
             Effect::Sequence(effects) => self.sequence(effects),

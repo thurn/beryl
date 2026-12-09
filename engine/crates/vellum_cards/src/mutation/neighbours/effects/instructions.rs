@@ -758,8 +758,9 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
             }
         }
         Effect::Transform(_) | Effect::Flip(_) | Effect::Meld(_) => faces::turned(effect, &mut add),
-        // Cumulative upkeep's cost is the ability's, not the instruction's.
+        // Cumulative upkeep's and ward's costs are the ability's, not the instruction's.
         Effect::CumulativeUpkeep
+        | Effect::OnStack(_)
         | Effect::ExileLinked(_)
         | Effect::ExileUntil { .. }
         | Effect::RevealUntil { .. }

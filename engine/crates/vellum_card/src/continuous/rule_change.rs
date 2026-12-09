@@ -282,6 +282,16 @@ pub enum Governed {
     /// Menagerie (creature spells) and Mystic Forge (artifact and colorless nonland spells)
     /// say it.
     CastFromLibraryTop(Filter),
+    /// Blocking these attacking creatures, as "This creature can't be blocked." and Kappa
+    /// Cannoneer's "It can't be blocked this turn." say ([CR 509.1b]): "The defending player
+    /// checks each creature they control to see whether it's affected by any restrictions
+    /// (effects that say a creature can't block, or that it can't block unless some condition
+    /// is met)." Made with [`When::AsUsual`], as the other combat restrictions are. The players
+    /// are the attackers' controller: "you".
+    /// Phantom Warrior and Slither Blade have it as a static ability.
+    ///
+    /// [CR 509.1b]: https://yawgatog.com/resources/magic-rules/#R5091b
+    BeBlocked(Objects),
 }
 
 impl Governed {
@@ -299,6 +309,7 @@ impl Governed {
             | Governed::Counter(objects)
             | Governed::MustBlock(objects)
             | Governed::MustBeBlocked(objects)
+            | Governed::BeBlocked(objects)
             | Governed::BlockedByAtLeast {
                 attackers: objects, ..
             }
@@ -580,6 +591,7 @@ impl RuleChange {
             (
                 what @ (Governed::MustBlock(_)
                 | Governed::MustBeBlocked(_)
+                | Governed::BeBlocked(_)
                 | Governed::BlockedByAtLeast { .. }
                 | Governed::BlocksOnly { .. }
                 | Governed::MustAttack(_)
@@ -669,6 +681,7 @@ fn combat_words(what: Governed) -> String {
             "with creatures that all creatures able to block must block".to_owned()
         }
         Governed::MustBeBlocked(_) => "with creatures that must be blocked if able".to_owned(),
+        Governed::BeBlocked(_) => "with creatures that can't be blocked".to_owned(),
         Governed::BlockedByAtLeast { blockers, .. } => {
             format!("with creatures that can't be blocked by fewer than {blockers} creatures")
         }

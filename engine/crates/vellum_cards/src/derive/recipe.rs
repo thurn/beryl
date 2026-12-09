@@ -211,7 +211,7 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         Subject::This | Subject::AttachedTo | Subject::AttackingYouOrYourPlaneswalkers => {
             Filter::Any
         }
-        Subject::A(filter) | Subject::Another(filter) => filter,
+        Subject::A(filter) | Subject::Another(filter) | Subject::ThisOr(filter) => filter,
     };
     match event.event {
         TriggerEvent::Enters
@@ -236,7 +236,7 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
             recipes.extend(on(event, |player| {
                 Recipe::Cast(player, filter, Zone::Battlefield, 1)
             }));
-            if matches!(event.subject, Subject::Another(_)) {
+            if matches!(event.subject, Subject::Another(_) | Subject::ThisOr(_)) {
                 recipes.push(Recipe::PlaySource);
             }
             recipes
@@ -300,9 +300,9 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
             recipes.extend(on(event, |player| Recipe::Step(player, TurnStep::Draw)));
             recipes
         }
-        TriggerEvent::BecomesTarget | TriggerEvent::BecomesTargetOfSpell => {
-            vec![Recipe::TargetSource]
-        }
+        TriggerEvent::BecomesTarget
+        | TriggerEvent::BecomesTargetOfSpell
+        | TriggerEvent::BecomesTargetOfSpellOrAbility => vec![Recipe::TargetSource],
         TriggerEvent::Mutates => vec![Recipe::Mutate],
         TriggerEvent::DealsDamage => vec![Recipe::Attack(P0)],
         TriggerEvent::IsDealtDamage { to, .. } => opening::dealt_damage(event, to),

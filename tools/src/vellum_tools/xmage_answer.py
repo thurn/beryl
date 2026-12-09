@@ -205,6 +205,8 @@ def queue_answer(
         return
     if kind == "YesNo" and source is not None:
         exporter.unless_pays.pop(source, None)
+        if exporter.ward_payers and exporter.cards.has_ward(source):
+            exporter.ward_payers.pop()
     # "Include your tapped lands to untap?", XMage's shortcut for untapping them all,
     # asked only when its controller has no more tapped lands than it untaps: no leaves
     # the choice to Vellum's picks.
@@ -523,3 +525,25 @@ def choice_command(exporter: Exporter, source: str | None, kind: str) -> str:
         "ChooseUpTo",
     )
     return "addTarget" if targets else "setChoice"
+
+
+def unasked(exporter: Exporter, p: Position) -> None:
+    """For each `Cards.unless_pays` counterspell that left the stack without Vellum asking its
+    payer, the no XMage asks for (optional, should it not ask). The same for each ward trigger
+    that left the stack without Vellum asking its payer, who could not pay (CR 118.3); and the
+    payer of each new ward trigger, the opponent of its controller."""
+    on_stack = {cast(str, item["name"]) for item in p.stack}
+    for card, payer in list(exporter.unless_pays.items()):
+        if card not in on_stack:
+            del exporter.unless_pays[card]
+            exporter.emit(f'setOptionalChoice({payer}, {exporter.at(p)}, "No");')
+    wards = [
+        item
+        for item in p.stack
+        if not item["spell"] and exporter.cards.has_ward(cast(str, item["name"]))
+    ]
+    while len(exporter.ward_payers) > len(wards):
+        payer = exporter.ward_payers.pop()
+        exporter.emit(f'setOptionalChoice({payer}, {exporter.at(p)}, "No");')
+    for item in wards[len(exporter.ward_payers) :]:
+        exporter.ward_payers.append(exporter.player(1 - cast(int, item["controller"])))

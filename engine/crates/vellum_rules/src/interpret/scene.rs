@@ -346,6 +346,9 @@ impl<L: Layout> Scene<'_, L> {
     /// bottom: the targets of an ability target that were legal as the resolution began and
     /// are still on the stack. Nothing names an ability but a target.
     pub(crate) fn abilities(&self, objects: Objects) -> u64 {
+        if objects == Objects::TriggeredOn {
+            return self.triggered_on_ability().map_or(0, |place| 1 << place);
+        }
         let Objects::Target(spec) = objects else {
             return 0;
         };
@@ -356,6 +359,16 @@ impl<L: Layout> Scene<'_, L> {
             }
         }
         places
+    }
+
+    /// The place on the stack of the ability the trigger recorded, as a ward trigger records
+    /// the ability that targeted ([`vellum_kernel::TriggerInfo::stack_entry`]), while it is
+    /// still there.
+    fn triggered_on_ability(&self) -> Option<usize> {
+        match self.subject.info.stack_entry()? {
+            AbilityTarget::At(place) => Some(place),
+            AbilityTarget::Gone => None,
+        }
     }
 
     /// The linked cards in exile that pass `filter`.
@@ -570,6 +583,11 @@ impl<L: Layout> Scene<'_, L> {
                 // that has left the battlefield is read from the row kept as it left
                 // (`look_back::keep_triggering_objects`). A becomes-target-of-a-spell trigger
                 // remembers that spell's controller even if the spell has been countered.
+                // An ability on the stack the trigger recorded is controlled by the player
+                // the trigger recorded (see CR 113.8).
+                if objects == Objects::TriggeredOn && self.subject.info.stack_entry().is_some() {
+                    who.insert(self.subject.info.player());
+                }
                 if who == PlayerSet::NOBODY
                     && objects == Objects::TriggeredOn
                     && let Some(object) = self.subject.info.object
@@ -583,6 +601,7 @@ impl<L: Layout> Scene<'_, L> {
                         matches!(
                             trigger.event,
                             vellum_card::TriggerEvent::BecomesTargetOfSpell
+                                | vellum_card::TriggerEvent::BecomesTargetOfSpellOrAbility
                         )
                     }) {
                         who.insert(self.subject.info.player());

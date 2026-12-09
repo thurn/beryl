@@ -134,6 +134,7 @@ impl Effect {
             | Effect::Subgame
             | Effect::AdditionalPhases { .. }
             | Effect::CumulativeUpkeep
+            | Effect::OnStack(_)
             | Effect::MarkAbilityUsed
             | Effect::Proliferate
             | Effect::EndTurn => Operands::NONE,

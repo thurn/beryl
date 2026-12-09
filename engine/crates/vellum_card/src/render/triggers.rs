@@ -60,6 +60,7 @@ impl Ctx {
             | TriggerEvent::Blocks
             | TriggerEvent::BecomesTarget
             | TriggerEvent::BecomesTargetOfSpell
+            | TriggerEvent::BecomesTargetOfSpellOrAbility
             | TriggerEvent::Mutates
             | TriggerEvent::DealsDamage
             | TriggerEvent::TurnedFaceUp
@@ -81,7 +82,8 @@ impl Ctx {
                     | Subject::A(_)
                     | Subject::Another(_)
                     | Subject::Carried(_)
-                    | Subject::AttackingYouOrYourPlaneswalkers => self.this.clone(),
+                    | Subject::AttackingYouOrYourPlaneswalkers
+                    | Subject::ThisOr(_) => self.this.clone(),
                 };
                 format!(
                     "when the last {} counter is removed from {object}",
@@ -93,7 +95,8 @@ impl Ctx {
                 | Subject::This
                 | Subject::AttachedTo
                 | Subject::Carried(_)
-                | Subject::AttackingYouOrYourPlaneswalkers => {
+                | Subject::AttackingYouOrYourPlaneswalkers
+                | Subject::ThisOr(_) => {
                     format!("whenever {}", player_verb("attack"))
                 }
                 Subject::A(filter) | Subject::Another(filter) => {
@@ -143,7 +146,8 @@ impl Ctx {
                     | Subject::This
                     | Subject::AttachedTo
                     | Subject::Carried(_)
-                    | Subject::AttackingYouOrYourPlaneswalkers => "tokens".to_owned(),
+                    | Subject::AttackingYouOrYourPlaneswalkers
+                    | Subject::ThisOr(_) => "tokens".to_owned(),
                     Subject::Another(crate::Filter::Any) => "other tokens".to_owned(),
                     Subject::A(filter) | Subject::Another(filter) => {
                         let noun = self.noun(filter, Kind::Permanent).singular(Kind::Permanent);
@@ -170,7 +174,8 @@ impl Ctx {
                     | Subject::This
                     | Subject::AttachedTo
                     | Subject::Carried(_)
-                    | Subject::AttackingYouOrYourPlaneswalkers => ("whenever", "a land".to_owned()),
+                    | Subject::AttackingYouOrYourPlaneswalkers
+                    | Subject::ThisOr(_) => ("whenever", "a land".to_owned()),
                     Subject::A(filter) => (
                         "whenever",
                         self.noun(filter, Kind::Permanent)
@@ -193,6 +198,7 @@ impl Ctx {
                     | Subject::AttachedTo
                     | Subject::Carried(_)
                     | Subject::AttackingYouOrYourPlaneswalkers
+                    | Subject::ThisOr(_)
                     | Subject::A(_) => "a card".to_owned(),
                 };
                 format!("whenever {} {card}", player_verb("discard"))
@@ -225,7 +231,8 @@ impl Ctx {
                     Subject::This
                     | Subject::AttachedTo
                     | Subject::Carried(_)
-                    | Subject::AttackingYouOrYourPlaneswalkers => "creatures".to_owned(),
+                    | Subject::AttackingYouOrYourPlaneswalkers
+                    | Subject::ThisOr(_) => "creatures".to_owned(),
                 };
                 let this_turn = trigger.until == Some(Duration::EndOfTurn);
                 let recipient = match (this_turn, trigger.whose) {
@@ -256,6 +263,7 @@ impl Ctx {
                         | TriggerEvent::DealsCombatDamageToPlayer(_)
                         | TriggerEvent::DealsDamage
                         | TriggerEvent::BecomesTargetOfSpell
+                        | TriggerEvent::BecomesTargetOfSpellOrAbility
                         | TriggerEvent::Mutates
                         | TriggerEvent::BecomesBlocked { .. }
                         | TriggerEvent::BlocksOrBecomesBlocked { .. }
@@ -295,6 +303,10 @@ impl Ctx {
                     self.noun(filter, Kind::Permanent).singular(Kind::Permanent)
                 ),
             ),
+            Subject::ThisOr(filter) => {
+                let other = self.noun(filter, Kind::Permanent).singular(Kind::Permanent);
+                ("whenever", format!("{} or another {other}", self.this))
+            }
         };
         format!("{word} {subject} {}", self.event_verb(trigger))
     }
@@ -322,6 +334,7 @@ impl Ctx {
             TriggerEvent::Casts
             | TriggerEvent::CastsFrom(_)
             | TriggerEvent::BecomesTargetOfSpell => "that spell",
+            TriggerEvent::BecomesTargetOfSpellOrAbility => "that spell or ability",
             TriggerEvent::CreatesTokens => "those tokens",
             TriggerEvent::PlaysLand => "that land",
             TriggerEvent::Leaves
@@ -396,9 +409,11 @@ impl Ctx {
             TriggerEvent::BlocksOrBecomesBlocked { by } => {
                 self.blocked_by("blocks or becomes blocked", by)
             }
-            TriggerEvent::BecomesTarget | TriggerEvent::BecomesTargetOfSpell => {
+            TriggerEvent::BecomesTarget
+            | TriggerEvent::BecomesTargetOfSpell
+            | TriggerEvent::BecomesTargetOfSpellOrAbility => {
                 let mut verb = "becomes the target of a spell".to_owned();
-                if trigger.event == TriggerEvent::BecomesTarget {
+                if trigger.event != TriggerEvent::BecomesTargetOfSpell {
                     verb.push_str(" or ability");
                 }
                 if trigger.whose == Players::EachOpponent {
@@ -481,9 +496,10 @@ impl Ctx {
                 self.noun(filter, Kind::Permanent).singular(Kind::Permanent)
             ),
             Subject::AttachedTo => self.attached_to(),
-            Subject::This | Subject::Carried(_) | Subject::AttackingYouOrYourPlaneswalkers => {
-                self.this.clone()
-            }
+            Subject::This
+            | Subject::ThisOr(_)
+            | Subject::Carried(_)
+            | Subject::AttackingYouOrYourPlaneswalkers => self.this.clone(),
         };
         format!("whenever {source} deals {damage} to {whom}")
     }
@@ -517,7 +533,8 @@ impl Ctx {
                 Subject::This
                 | Subject::AttachedTo
                 | Subject::Carried(_)
-                | Subject::AttackingYouOrYourPlaneswalkers => ("when", self.this.clone()),
+                | Subject::AttackingYouOrYourPlaneswalkers
+                | Subject::ThisOr(_) => ("when", self.this.clone()),
             },
         };
         let graveyard = format!("{} graveyard", self.zone_owner(trigger.whose));
@@ -562,7 +579,8 @@ impl Ctx {
             Subject::This
             | Subject::AttachedTo
             | Subject::Carried(_)
-            | Subject::AttackingYouOrYourPlaneswalkers => {
+            | Subject::AttackingYouOrYourPlaneswalkers
+            | Subject::ThisOr(_) => {
                 return None;
             }
         };

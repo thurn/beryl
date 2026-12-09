@@ -39,6 +39,7 @@ mod instruction;
 mod keyword;
 mod operands;
 mod reference;
+mod stack;
 mod takes;
 mod terms;
 mod traversal;
@@ -50,6 +51,7 @@ pub use instruction::Effect;
 pub use keyword::KeywordEffect;
 pub use operands::Operands;
 pub use reference::{Objects, Players, Recipients};
+pub use stack::StackEffect;
 pub use terms::{
     Attacking, CastFace, CastTerms, CopyChange, CopyException, ExileMatch, Found, LibraryOrder,
     LibraryPosition, LibraryRest, PermitStatus, PreventSide, Prevention, PutOnto, Regeneration,

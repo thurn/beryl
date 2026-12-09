@@ -636,7 +636,7 @@ impl<L: Layout> State<L> {
 
     /// Removes the entry at `i`, wherever in the stack it is, and repairs the ability targets
     /// of the entries above it, the only ones that can name it or a place above it
-    /// ([`Target::after_removal`]). A target that named the removed entry is gone, which the
+    /// ([`Target::after_removal`]), and the stack places triggers name. A target that named the removed entry is gone, which the
     /// rules read as illegal (see [CR 608.2b]): "A target that's no longer in the zone it was in
     /// when it was targeted is illegal." Removing the top entry repairs nothing.
     ///
@@ -654,6 +654,7 @@ impl<L: Layout> State<L> {
                 *target = target.after_removal(i);
             }
         }
+        self.repair_stack_entries(i, false);
         if !self.departed_spells.is_empty() {
             self.repair_departed_targets(i);
         }

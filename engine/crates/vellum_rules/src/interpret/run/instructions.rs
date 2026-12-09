@@ -109,6 +109,10 @@ impl<L: Layout> Run<'_, '_, L> {
                 crate::keywords::cumulative_upkeep::instruction(self)?;
                 self.registers.outcome
             }
+            Effect::OnStack(vellum_card::StackEffect::Ward) => {
+                crate::keywords::ward::instruction(self)?;
+                self.registers.outcome
+            }
             Effect::ForEachPlayer { players, effect } => {
                 self.for_each_player(players, effect)?;
                 self.registers.outcome

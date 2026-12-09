@@ -171,6 +171,11 @@ pub enum Malformed {
     /// work in parallel, but that no game carries out yet: the name of the entry. The
     /// mechanism's change removes the refusal.
     NotYet(&'static str),
+    /// A [`crate::StackEffect::Ward`] outside an ability whose trigger is
+    /// [`crate::TriggerEvent::BecomesTargetOfSpellOrAbility`], or with a cost the engine
+    /// cannot ask for as it resolves. It can take {N}, N life, {N} and N life, the discard of
+    /// one card, or the sacrifice of one or more permanents, with no X.
+    WardCost,
 }
 
 impl Malformed {
@@ -315,6 +320,9 @@ impl Malformed {
             }
             Malformed::NeedsSource => {
                 "a dungeon room, an emblem's ability or a designation's ability has no source object, so it cannot use `Effect::DealDamage`, `Effect::FlipCoin`, `Effect::ExileLinked`, `Effect::ExileUntilThisLeaves`, `Effect::Mutate`, or `Effect::PutOntoBattlefield` with `attacking` or `linked`: use an instruction that needs no source, or escalate the card in `data/card-escalations.json`"
+            }
+            Malformed::WardCost => {
+                "`Ability::ward` takes `Cost::mana` of fixed mana, `CostPart::Life(n)` alone or with fixed mana, one `CostPart::discard`, or one `CostPart::sacrifice` or `CostPart::sacrifice_n`, and `Effect::OnStack(StackEffect::Ward)` belongs only in `Ability::ward`: escalate any other ward cost in `data/card-escalations.json`"
             }
             Malformed::NotYet(_) => {
                 "this vocabulary entry is declared, but no game carries it out until its mechanism is built (the entry is named in the error): build the mechanism and remove its refusal from `check`, or escalate the card in `data/card-escalations.json`"

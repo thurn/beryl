@@ -53,6 +53,7 @@ impl Effect {
             // State-based actions can ask which legendary permanent to keep.
             | Effect::RestartGame { .. }
             | Effect::CumulativeUpkeep
+            | Effect::OnStack(_)
             | Effect::EndTurn
             | Effect::Proliferate
             | Effect::PutIntoLibrary {
@@ -321,6 +322,7 @@ impl Effect {
             | Effect::ControlPlayer(_)
             | Effect::RestartGame { .. }
             | Effect::CumulativeUpkeep
+            | Effect::OnStack(_)
             | Effect::EndTurn
             | Effect::AdditionalStep(_)
             | Effect::AdditionalPhases { .. }

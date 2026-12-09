@@ -94,6 +94,7 @@ impl Effect {
             | Effect::CreateCopies { .. }
             | Effect::CreateTokens { .. }
             | Effect::CumulativeUpkeep
+            | Effect::OnStack(_)
             | Effect::DealDamage { .. }
             | Effect::Delay { .. }
             | Effect::Destroy { .. }

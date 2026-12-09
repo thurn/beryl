@@ -345,6 +345,7 @@ pub(super) fn fires<L: Layout>(
             object,
             controller,
             spell,
+            place,
         } => {
             let ClassifiedTrigger::Targeted(kind) = classified else {
                 return Ok(None);
@@ -352,16 +353,16 @@ pub(super) fn fires<L: Layout>(
             if !whose(controller) || !subject.matches(object, words) {
                 return Ok(None);
             }
-            let target = match kind {
-                TargetedTrigger::BecomesTarget => object,
-                TargetedTrigger::BecomesTargetOfSpell => {
-                    let Some(spell) = spell else {
-                        return Ok(None);
-                    };
-                    spell
+            let zero = L::Count::ZERO;
+            match (kind, spell) {
+                (TargetedTrigger::BecomesTarget, _) => Some(info(Some(object), controller, zero)),
+                (TargetedTrigger::BecomesTargetOfSpell, None) => None,
+                (_, Some(spell)) => Some(info(Some(spell), controller, zero)),
+                // An ability is no object: the trigger records its place on the stack.
+                (TargetedTrigger::BecomesTargetOfSpellOrAbility, None) => {
+                    Some(info(None, controller, zero).with_stack_entry(place.into()))
                 }
-            };
-            Some(info(Some(target), controller, L::Count::ZERO))
+            }
         }
         MatchedEvent::Mutated { object, controller } => {
             let ClassifiedTrigger::Mutated = classified else {

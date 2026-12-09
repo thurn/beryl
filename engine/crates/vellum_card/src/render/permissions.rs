@@ -133,6 +133,11 @@ impl Ctx {
             let attackers = self.objects(objects);
             return vec![format!("{attackers} {verb} {who} this turn if able")];
         }
+        // "It can't be blocked this turn."
+        if let (Governed::BeBlocked(objects), Duration::EndOfTurn) = (rule.what, duration) {
+            let attackers = self.objects(objects);
+            return vec![format!("{attackers} can't be blocked this turn")];
+        }
         if let (
             Governed::Attack {
                 attackers: attackers @ Objects::Target(_),

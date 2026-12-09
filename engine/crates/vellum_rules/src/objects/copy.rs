@@ -525,7 +525,7 @@ fn put_copy<L: Layout>(
     s.keep_stack_damage(shares)?;
     // See CR 707.10c: "the copy is put onto the stack with those targets."
     if t.listens_anywhere().hears(EventKind::Targeted) {
-        casting::targeted(s, t)?;
+        casting::top_targeted(s, t)?;
     }
     Ok(slot)
 }

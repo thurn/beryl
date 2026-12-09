@@ -790,4 +790,6 @@ pub enum Effect {
     /// "Proliferate" (see CR 701.34a): each chosen permanent and player gets one more of each
     /// kind of counter it has. The controller chooses among those with counters.
     Proliferate,
+    /// An instruction about a spell or ability on the stack ([`super::StackEffect`]).
+    OnStack(super::StackEffect),
 }

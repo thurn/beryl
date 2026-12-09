@@ -4021,6 +4021,15 @@
       ]
     }
   ],
+  "Kappa Cannoneer": [
+    {
+      "published_at": "2022-02-18",
+      "hash": "228f90b56b74",
+      "scenario": [
+        "Paying for one Kappa Cannoneer's ward but not the other's counters the spell"
+      ]
+    }
+  ],
   "Karakas": [],
   "Karn Liberated": [
     {

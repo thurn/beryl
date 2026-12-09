@@ -19,3 +19,4 @@ pub mod split_second;
 pub mod trample;
 pub mod undying;
 pub mod vanishing;
+pub mod ward;

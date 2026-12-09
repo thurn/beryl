@@ -315,6 +315,13 @@ pub enum TriggerEvent {
     /// [CR 510.2]: https://yawgatog.com/resources/magic-rules/#R5102
     /// [CR 603.2g]: https://yawgatog.com/resources/magic-rules/#R6032g
     IsDealtDamage { to: DamageTaker, combat: bool },
+    /// "Whenever [subject] becomes the target of a spell or ability [whose] control[s]." Like
+    /// `BecomesTarget`, but it records the spell or ability that targeted, which effects name
+    /// as [`crate::Objects::TriggeredOn`] ("that spell or ability"), and the player is its
+    /// controller ("that player"). A spell is recorded as its object; an activated or triggered
+    /// ability, which is no object, by its place on the stack. Ward's trigger
+    /// ([`crate::Ability::ward`]), Frost Titan's and Kira, Great Glass-Spinner's.
+    BecomesTargetOfSpellOrAbility,
 }
 
 impl TriggerEvent {
@@ -333,6 +340,7 @@ impl TriggerEvent {
                     | Self::DealsCombatDamageToPlayer(_)
                     | Self::Takes(_)
                     | Self::CombatDamageBatch
+                    | Self::BecomesTargetOfSpellOrAbility
             )
     }
 
@@ -393,6 +401,7 @@ impl PartialEq for TriggerEvent {
             | TriggerEvent::Discards
             | TriggerEvent::BecomesTarget
             | TriggerEvent::BecomesTargetOfSpell
+            | TriggerEvent::BecomesTargetOfSpellOrAbility
             | TriggerEvent::Mutates
             | TriggerEvent::DealsDamage
             | TriggerEvent::TurnedFaceUp
@@ -444,6 +453,7 @@ impl std::hash::Hash for TriggerEvent {
             | TriggerEvent::Discards
             | TriggerEvent::BecomesTarget
             | TriggerEvent::BecomesTargetOfSpell
+            | TriggerEvent::BecomesTargetOfSpellOrAbility
             | TriggerEvent::Mutates
             | TriggerEvent::DealsDamage
             | TriggerEvent::TurnedFaceUp
@@ -482,6 +492,12 @@ pub enum Subject {
     /// The specific object stored by a synthetic delayed ability. The filter supplies
     /// its name in the trigger text, such as "that land".
     Carried(Filter),
+    /// The object the ability is on, or another object the filter accepts: "this creature or
+    /// another artifact you control", "this creature or another Ally you control". The object
+    /// the ability is on matches whatever it is, so Kappa Cannoneer's ability triggers on its
+    /// own entering even if it is no longer an artifact. Kappa Cannoneer, Hero of Goma Fada,
+    /// Angelic Accord's rally creatures (Tajuru Warcaller).
+    ThisOr(Filter),
 }
 
 impl Trigger {
@@ -521,6 +537,9 @@ impl Trigger {
     /// "Whenever this becomes the target of a spell."
     pub const BECOMES_TARGET_OF_SPELL: Trigger =
         Trigger::of(TriggerEvent::BecomesTargetOfSpell, Subject::This);
+    /// "Whenever this becomes the target of a spell or ability."
+    pub const BECOMES_TARGET_OF_SPELL_OR_ABILITY: Trigger =
+        Trigger::of(TriggerEvent::BecomesTargetOfSpellOrAbility, Subject::This);
     /// "Whenever this creature mutates."
     pub const MUTATES: Trigger = Trigger::of(TriggerEvent::Mutates, Subject::This);
     /// "When you reveal this card this way" ([`TriggerEvent::Miracle`]).

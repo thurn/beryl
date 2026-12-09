@@ -442,6 +442,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         keywords::hexproof::SCENARIOS,
     ),
     (
+        "keywords::ward",
+        keywords::ward::KAPPA,
+        keywords::ward::SCENARIOS,
+    ),
+    (
         "keywords::indestructible",
         keywords::indestructible::INDESTRUCTIBLE,
         keywords::indestructible::SCENARIOS,

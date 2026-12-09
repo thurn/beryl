@@ -200,6 +200,7 @@ impl Effect {
             | Effect::AdditionalStep(_)
             | Effect::AdditionalPhases { .. }
             | Effect::CumulativeUpkeep
+            | Effect::OnStack(_)
             | Effect::EndTurn => false,
         }
     }

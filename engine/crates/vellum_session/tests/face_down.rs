@@ -402,3 +402,94 @@ fn a_face_down_cast_hides_which_revealed_hand_card_was_chosen() {
     assert!(Observation::new(&state, P0).knows(spell.slot));
     assert!(hand.all(|slot| !Observation::new(&state, P1).knows(slot)));
 }
+
+/// "Creatures you control have ward {1}.": a test-only enchantment over the real cards, so a
+/// face-down creature gets ward from another permanent.
+static WARD_ANTHEM: vellum_card::CardDef = vellum_card::CardDef {
+    name: "Test Ward Anthem",
+    shape: vellum_card::definition::Shape::Single,
+    faces: &[vellum_card::Face {
+        types: vellum_card::Types::ENCHANTMENT,
+        abilities: &[vellum_card::Ability::static_ability(
+            &vellum_card::LayerSpec {
+                affected: vellum_card::Objects::All {
+                    zone: Zone::Battlefield,
+                    filter: vellum_card::Filter::All(&[
+                        vellum_card::Filter::Types(vellum_card::Types::CREATURE),
+                        vellum_card::Filter::Whose(&vellum_card::Players::You),
+                    ]),
+                },
+                condition: None,
+                modifications: &[vellum_card::Modification::grant(0)],
+            },
+        )],
+        grants: &[vellum_card::Ability::ward(vellum_card::Cost::mana(
+            vellum_card::ManaCost::generic(1),
+        ))],
+        has_mana_cost: true,
+        ..vellum_card::Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+/// Ward granted to a face-down creature triggers when an opponent targets it, and the
+/// opponent's view of the trigger and of its source names no card (see CR 708.5): only the
+/// face-down 2/2 and the ability its controller's other permanent grants.
+#[test]
+fn ward_on_a_face_down_creature_triggers_and_reveals_nothing_to_the_opponent() {
+    use vellum_scenario::prelude::{P0, P1, Permanent, Resolve, Scenario, THEM, TurnStep, stack};
+    use vellum_session::protocol::StackItem;
+    static ADDED: &[&vellum_card::CardDef] = &[&WARD_ANTHEM];
+    static TABLE: std::sync::LazyLock<vellum_engine::CardTable> =
+        std::sync::LazyLock::new(|| vellum_engine::CardTable::overriding(&CARDS, ADDED));
+    const ANGEL: &str = vellum_cards::names::EXALTED_ANGEL;
+    const SCENARIO: Scenario = Scenario::new("An opponent targets a face-down creature with ward")
+        .at(2, P1, TurnStep::PrecombatMain)
+        .permanents(P0, &[Permanent::new(ANGEL).face_down()])
+        .battlefield(P0, &["Test Ward Anthem"])
+        .battlefield(P1, &[vellum_cards::names::ISLAND; 3])
+        .hand(P1, &[props::REMOVAL.card])
+        .actions(&[
+            THEM.casts(props::REMOVAL.card),
+            THEM.targets(ANGEL),
+            stack(2),
+            Resolve,
+        ]);
+    let scenario = SCENARIO;
+    let mut checked = false;
+    vellum_scenario::visit(&TABLE, &scenario, |t, s, _| {
+        if s.stack().len() < 2 {
+            return;
+        }
+        let view = player_view(
+            t,
+            Observation::new(s, Seat::P1),
+            Moment::Thinking {
+                resolving: None,
+                decision: None,
+            },
+            StopsSetting::SMART,
+            &[],
+        );
+        let Some(StackItem::Ability {
+            source,
+            name,
+            text,
+            triggered,
+            ..
+        }) = view.stack.last()
+        else {
+            panic!("the ward trigger on top: {:?}", view.stack);
+        };
+        assert!(triggered);
+        assert_ne!(name, ANGEL);
+        assert!(!text.as_deref().unwrap_or("").contains(ANGEL), "{text:?}");
+        let source = source.expect("the face-down creature");
+        let o = view.objects.iter().find(|o| o.slot == source).unwrap();
+        assert_eq!(o.facing, Facing::Down);
+        assert_eq!(o.name, None);
+        checked = true;
+    })
+    .unwrap_or_else(|e| panic!("{e}"));
+    assert!(checked, "the ward trigger went on the stack");
+}

@@ -538,6 +538,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         | Effect::ControlPlayer(_)
         | Effect::RestartGame { .. }
         | Effect::CumulativeUpkeep
+        | Effect::OnStack(_)
         | Effect::EndTurn
         | Effect::AdditionalStep(_)
         | Effect::AdditionalPhases { .. }

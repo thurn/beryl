@@ -493,6 +493,16 @@ class Cards:
             )
         )
 
+    def has_ward(self, card: str) -> bool:
+        """Whether the card has ward, whose trigger asks the targeting player to pay its cost.
+        XMage asks even a player who cannot pay, where Vellum asks nothing (CR 118.3).
+        """
+        return any(
+            instruction["kind"] == "Ward"
+            for ability in self.abilities(card)
+            for instruction in cast(list[Json], ability.get("instructions", []))
+        )
+
     def unless_pays(self, card: str, face: int | None = None) -> bool:
         """Whether resolving `card` asks a target's controller to pay a mana cost or have it
         countered. XMage asks even a controller who cannot pay, where Vellum asks nothing

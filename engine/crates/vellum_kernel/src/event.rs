@@ -303,8 +303,8 @@ pub enum Event<L: Layout = Small> {
     /// An object became a target of a spell or ability `controller` controls, as the spell was
     /// cast or the ability put on the stack (see [CR 603.2e]): "Some trigger events use the word
     /// 'becomes' ... These trigger only at the time the named event happens". Once for each
-    /// object, however many of the spell's or ability's targets it is. Only trigger matching
-    /// reads it: the rules raise it in a game whose cards listen to it and keep it from the
+    /// object, however many of the spell's or ability's targets it is; `place` is that spell's
+    /// or ability's place on the stack, from the bottom. Only trigger matching reads it: the rules raise it in a game whose cards listen to it and keep it from the
     /// sink, whose [`Event::Cast`] and [`Event::Ability`] name the targets.
     ///
     /// [CR 603.2e]: https://yawgatog.com/resources/magic-rules/#R6032e
@@ -312,6 +312,7 @@ pub enum Event<L: Layout = Small> {
         object: ObjectRef<L>,
         controller: Seat,
         spell: Option<ObjectRef<L>>,
+        place: L::Index,
     },
     Win {
         player: Seat,

@@ -269,7 +269,7 @@ impl Ctx {
             Subject::This if from.is_none() => return "when you cast this spell".to_owned(),
             Subject::This => self.this.clone(),
             Subject::AttachedTo => self.attached_to(),
-            Subject::AttackingYouOrYourPlaneswalkers | Subject::Carried(_) => {
+            Subject::AttackingYouOrYourPlaneswalkers | Subject::Carried(_) | Subject::ThisOr(_) => {
                 unreachable!("the card table refuses this subject for a cast trigger")
             }
         };
@@ -669,6 +669,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::Proliferate
         | Effect::Subgame
         | Effect::CumulativeUpkeep
+        | Effect::OnStack(_)
         | Effect::EndTurn
         | Effect::AdditionalStep(_)
         | Effect::AdditionalPhases { .. }

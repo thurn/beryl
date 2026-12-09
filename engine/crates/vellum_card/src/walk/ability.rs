@@ -81,7 +81,9 @@ impl Ability {
             term.amount.walk(visit);
         }
         if let Some(trigger) = self.trigger() {
-            if let Subject::A(filter) | Subject::Another(filter) = &trigger.subject {
+            if let Subject::A(filter) | Subject::Another(filter) | Subject::ThisOr(filter) =
+                &trigger.subject
+            {
                 filter.walk(visit);
             }
             trigger.whose.walk(visit);
@@ -271,6 +273,7 @@ impl crate::RuleChange {
             | Governed::Counter(objects)
             | Governed::MustBlock(objects)
             | Governed::MustBeBlocked(objects)
+            | Governed::BeBlocked(objects)
             | Governed::BlockedByAtLeast {
                 attackers: objects, ..
             }

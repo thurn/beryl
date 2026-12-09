@@ -238,6 +238,8 @@ fn trigger_subject(trigger: &Trigger, ability: &Ability) -> Subject {
         Subject::This | Subject::AttackingYouOrYourPlaneswalkers => Subject::A(Filter::Any),
         Subject::A(_) | Subject::AttachedTo => Subject::This,
         Subject::Another(filter) => Subject::A(filter),
+        // Without "this creature or", it no longer triggers on itself if it fails the filter.
+        Subject::ThisOr(filter) => Subject::Another(filter),
         Subject::Carried(_) => trigger.subject,
     }
 }
@@ -292,6 +294,8 @@ fn neighbour_event(trigger: &Trigger) -> Option<TriggerEvent> {
             vellum_card::CombatDamageRecipient::PlayerOrPlaneswalker,
         )
         | Event::CombatDamageBatch => Trigger::DEALS_COMBAT_DAMAGE_TO_A_PLAYER.event,
+        // A spell only, or a spell or an ability.
+        Event::BecomesTargetOfSpellOrAbility => Event::BecomesTargetOfSpell,
         Event::BecomesTargetOfSpell
         | Event::DealsCombatDamageToPlayer(_)
         | Event::DealsDamage

@@ -60,7 +60,7 @@ pub(crate) use spent::{
 pub(crate) use stack::{leave_stack, unstack};
 pub(crate) use start::search_cast_options;
 pub(crate) use steps::{begin_activate, begin_cast, decision, perform};
-pub(crate) use targeted::targeted;
+pub(crate) use targeted::top_targeted;
 pub use targets::target_takes;
 pub(crate) use targets::{
     TargetSet, new_targets, player_matches, spells, still_legal, still_legal_for_spec,

@@ -657,6 +657,7 @@ impl<L: Layout> State<L> {
                 shift(target);
             }
         }
+        self.repair_stack_entries(insert_at, true);
         Ok(insert_at)
     }
 
@@ -764,6 +765,7 @@ impl<L: Layout> State<L> {
                 shift(target);
             }
         }
+        self.repair_stack_entries(insert_at, true);
         Ok(insert_at)
     }
 

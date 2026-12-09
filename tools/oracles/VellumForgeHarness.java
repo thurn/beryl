@@ -1369,7 +1369,8 @@ public final class VellumForgeHarness {
         static final Set<Keyword> SNAPSHOT_KEYWORDS = Set.of(
                 Keyword.BANDING, Keyword.MENACE, Keyword.FIRST_STRIKE, Keyword.DOUBLE_STRIKE, Keyword.FLYING, Keyword.REACH,
                 Keyword.VIGILANCE,
-                Keyword.FLASH, Keyword.HASTE, Keyword.DELVE, Keyword.CONVOKE, Keyword.TRAMPLE, Keyword.LIFELINK,
+                Keyword.FLASH, Keyword.HASTE, Keyword.DELVE, Keyword.CONVOKE, Keyword.IMPROVISE, Keyword.TRAMPLE,
+                Keyword.LIFELINK,
                 Keyword.DEATHTOUCH, Keyword.INDESTRUCTIBLE, Keyword.SHROUD, Keyword.CHANGELING, Keyword.DEVOID,
                 Keyword.SHADOW, Keyword.ASCEND, Keyword.FLANKING, Keyword.DEFENDER, Keyword.FEAR,
                 Keyword.INTIMIDATE, Keyword.SKULK, Keyword.HORSEMANSHIP);

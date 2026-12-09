@@ -55,6 +55,7 @@ pub enum CastTrigger {
 pub enum TargetedTrigger {
     BecomesTarget,
     BecomesTargetOfSpell,
+    BecomesTargetOfSpellOrAbility,
 }
 
 /// The [`TriggerEvent`] variants indexed under [`EventKind::Blocked`]. `by` is the filter the
@@ -152,6 +153,9 @@ impl ClassifiedTrigger {
             TriggerEvent::BecomesTarget => Self::Targeted(TargetedTrigger::BecomesTarget),
             TriggerEvent::BecomesTargetOfSpell => {
                 Self::Targeted(TargetedTrigger::BecomesTargetOfSpell)
+            }
+            TriggerEvent::BecomesTargetOfSpellOrAbility => {
+                Self::Targeted(TargetedTrigger::BecomesTargetOfSpellOrAbility)
             }
             TriggerEvent::ClassLevel(level) => Self::ClassLevel(level),
             TriggerEvent::BecomesMonstrous => Self::BecomesMonstrous,

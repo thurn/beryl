@@ -168,6 +168,7 @@ fn spells_of(rule: &RuleChange) -> Filter {
         | Governed::SpendAsAnyColor(_)
         | Governed::MustBlock(_)
         | Governed::MustBeBlocked(_)
+        | Governed::BeBlocked(_)
         | Governed::MustAttack(_)
         | Governed::AttacksPlayerIfAble(_)
         | Governed::Goaded

@@ -29,6 +29,49 @@ const fn needs_source(effect: &Effect) -> bool {
     )
 }
 
+/// Whether `ability` is ward with a cost its effect can ask for ([`Malformed::WardCost`]).
+const fn ward_cost_ok(ability: &crate::Ability) -> bool {
+    use crate::cost::{Chosen, CostAction, CostPart, Measure};
+    let is_ward = matches!(
+        ability.trigger(),
+        Some(crate::Trigger {
+            event: crate::TriggerEvent::BecomesTargetOfSpellOrAbility,
+            ..
+        })
+    );
+    let cost = ability.cost();
+    let no_mana = super::no_mana(cost);
+    is_ward
+        && cost.mana.x == 0
+        && match cost.parts() {
+            [] => !no_mana,
+            [CostPart::Life(n)] => *n > 0,
+            [
+                CostPart::Chosen(
+                    CostAction::Discard,
+                    Chosen {
+                        zone: Zone::Hand,
+                        other: false,
+                        measure: Measure::Count(1),
+                        ..
+                    },
+                ),
+            ] => no_mana,
+            [
+                CostPart::Chosen(
+                    CostAction::Sacrifice,
+                    Chosen {
+                        zone: Zone::Battlefield,
+                        other: false,
+                        measure: Measure::Count(n),
+                        ..
+                    },
+                ),
+            ] => no_mana && *n > 0,
+            _ => false,
+        }
+}
+
 impl Scope<'_> {
     /// One instruction without those it holds: what the check asks of its entry alone, and
     /// of each of its operands.
@@ -41,6 +84,13 @@ impl Scope<'_> {
         };
         let entry = match effect {
             Effect::Keyword(keyword) => keyword.check(),
+            Effect::OnStack(crate::StackEffect::Ward) => {
+                if ward_cost_ok(self.ability) {
+                    Ok(())
+                } else {
+                    Err(Malformed::WardCost)
+                }
+            }
             Effect::Modify {
                 duration: Duration::WhileControlled,
                 ..

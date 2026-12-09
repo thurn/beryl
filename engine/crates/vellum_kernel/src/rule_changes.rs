@@ -227,6 +227,11 @@ pub enum RuleKind {
     ///
     /// [CR 601.3]: https://yawgatog.com/resources/magic-rules/#R6013
     CastFromLibraryTop,
+    /// The creature this is about can't be blocked (see [CR 509.1b]): "The defending player
+    /// checks each creature they control to see whether it's affected by any restrictions".
+    ///
+    /// [CR 509.1b]: https://yawgatog.com/resources/magic-rules/#R5091b
+    BeBlocked,
 }
 
 impl RuleKind {
@@ -234,7 +239,7 @@ impl RuleKind {
         self as usize
     }
 
-    const COUNT: usize = Self::CastFromLibraryTop as usize + 1;
+    const COUNT: usize = Self::BeBlocked as usize + 1;
 
     /// The kind of change `rule` is, or the part of it no code reads.
     #[allow(
@@ -391,6 +396,7 @@ impl RuleKind {
             (
                 Governed::MustBlock(_)
                 | Governed::MustBeBlocked(_)
+                | Governed::BeBlocked(_)
                 | Governed::BlockedByAtLeast { .. }
                 | Governed::BlocksOnly { .. }
                 | Governed::MustAttack(_)
@@ -495,6 +501,7 @@ impl RuleKind {
             self,
             RuleKind::MustBlock
                 | RuleKind::MustBeBlocked
+                | RuleKind::BeBlocked
                 | RuleKind::BlockedByAtLeast
                 | RuleKind::BlocksOnly
                 | RuleKind::MustAttack
@@ -508,9 +515,10 @@ impl RuleKind {
     /// The combat kinds asked of the creature they are about ([`RuleKind::is_combat`]): the
     /// kinds read by the combat requirements and restrictions walker. A ban on attacking
     /// uses its own rule set, shared by static and temporary prohibitions.
-    pub const OF_A_CREATURE_IN_COMBAT: [RuleKind; 7] = [
+    pub const OF_A_CREATURE_IN_COMBAT: [RuleKind; 8] = [
         RuleKind::MustBlock,
         RuleKind::MustBeBlocked,
+        RuleKind::BeBlocked,
         RuleKind::BlockedByAtLeast,
         RuleKind::BlocksOnly,
         RuleKind::MustAttack,

@@ -195,10 +195,12 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
             Ok(())
         }
         (About::This | About::Either, Subject::This)
+        | (About::Either, Subject::ThisOr(_))
         | (About::Filtered | About::Either, Subject::A(_) | Subject::Another(_))
         | (About::Nothing, Subject::A(Filter::Any)) => Ok(()),
         (About::Filtered | About::Nothing, Subject::This)
         | (About::This | About::Nothing, Subject::A(_) | Subject::Another(_))
+        | (About::This | About::Filtered | About::Nothing, Subject::ThisOr(_))
         | (
             _,
             Subject::AttachedTo | Subject::Carried(_) | Subject::AttackingYouOrYourPlaneswalkers,
@@ -226,7 +228,7 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
     subject.and(whose)?;
     // Only the matcher of a cast reads the amount a spell's mana value is compared with
     // (`vellum_rules`' trigger matcher, [`Filter::ManaValueIs`]).
-    if let Subject::A(filter) | Subject::Another(filter) = trigger.subject
+    if let Subject::A(filter) | Subject::Another(filter) | Subject::ThisOr(filter) = trigger.subject
         && filter.reads_amount().is_some()
         && kind != EventKind::Cast
     {

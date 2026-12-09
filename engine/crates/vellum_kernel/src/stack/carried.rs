@@ -8,8 +8,9 @@ use crate::bitboard::Bitboard;
 use crate::fit::{Misfit, room};
 use crate::fixed::Full;
 use crate::ids::{Seat, SlotId};
-use crate::layout::{Layout, Queue, Small, index};
+use crate::layout::{Layout, Number as _, Queue, Small, UnsignedNumber as _, index};
 use crate::relayout::{Relayout, number};
+use crate::stack::{AbilityTarget, StackItem};
 use crate::stacks::{StackedSet, TokenMultiplicity};
 use crate::state::{AbilityRef, ObjectRef, State, TriggeredAbility};
 
@@ -18,6 +19,17 @@ pub(crate) const CARRIED_OBJECTS: usize = 16;
 // Two subject values that fit in both layouts and are reserved for a replicated cast.
 const REPLICATED_P0: usize = 254;
 const REPLICATED_P1: usize = 255;
+// Two more, reserved for a trigger whose amount is the place of a stack entry.
+const STACK_REF_P0: usize = 252;
+const STACK_REF_P1: usize = 253;
+
+/// Whether a group handle would read as one of the reserved seat codes.
+const fn reserved(subject: usize) -> bool {
+    matches!(
+        subject,
+        REPLICATED_P0 | REPLICATED_P1 | STACK_REF_P0 | STACK_REF_P1
+    )
+}
 
 /// An ability waiting for its trigger event. Its turn restriction occupies the space that
 /// a queued [`crate::state::PendingTrigger`] uses to record captured wording.
@@ -82,7 +94,7 @@ impl<L: Layout> TriggerInfo<L> {
     #[inline]
     pub fn player(self) -> Seat {
         let subject = Into::<usize>::into(self.subject);
-        if subject == Seat::P1.index() || subject == REPLICATED_P1 {
+        if subject == Seat::P1.index() || subject == REPLICATED_P1 || subject == STACK_REF_P1 {
             Seat::P1
         } else {
             Seat::P0
@@ -107,7 +119,64 @@ impl<L: Layout> TriggerInfo<L> {
 
     #[inline]
     pub fn carries_group(self) -> bool {
-        Into::<usize>::into(self.subject) >= Seat::BOTH.len() && !self.replicate_paid()
+        let subject = Into::<usize>::into(self.subject);
+        subject >= Seat::BOTH.len() && !reserved(subject)
+    }
+
+    /// Records the place, counted from the bottom, of the stack entry the trigger names, as a
+    /// ward trigger names the spell or ability that targeted its permanent. A stack ability is
+    /// no object, so it is known by its place (see [CR 113.7a]): "Once activated or triggered,
+    /// an ability exists on the stack independently of its source." The amount holds the
+    /// place plus one, so that zero says the entry has left the stack.
+    ///
+    /// [CR 113.7a]: https://yawgatog.com/resources/magic-rules/#R1137a
+    #[must_use]
+    pub fn with_stack_entry(mut self, place: usize) -> Self {
+        debug_assert!(!self.carries_group() && !self.replicate_paid());
+        self.subject = index::<L>(STACK_REF_P0 + self.player().index());
+        self.amount = L::Count::saturating_from_usize(place + 1);
+        self
+    }
+
+    /// The stack entry the trigger names ([`Self::with_stack_entry`]), if it names one.
+    #[inline]
+    pub fn stack_entry(self) -> Option<AbilityTarget> {
+        if !matches!(self.subject.into(), STACK_REF_P0 | STACK_REF_P1) {
+            return None;
+        }
+        Some(match self.amount.to_usize() {
+            0 => AbilityTarget::Gone,
+            n => AbilityTarget::At(n - 1),
+        })
+    }
+
+    /// The same trigger after the entry at `removed` left the stack from below the top, with
+    /// the arithmetic of [`crate::stack::Target`]'s: a named entry that left is gone, and one
+    /// above it is one place lower.
+    #[inline]
+    #[must_use]
+    pub fn after_removal(mut self, removed: usize) -> Self {
+        match self.stack_entry() {
+            Some(AbilityTarget::At(place)) if place == removed => self.amount = L::Count::ZERO,
+            Some(AbilityTarget::At(place)) if place > removed => {
+                self.amount = L::Count::saturating_from_usize(place);
+            }
+            _ => {}
+        }
+        self
+    }
+
+    /// The same trigger after an entry was inserted at `at`: a named entry at or above that
+    /// place is one place higher.
+    #[inline]
+    #[must_use]
+    pub fn after_insertion(mut self, at: usize) -> Self {
+        if let Some(AbilityTarget::At(place)) = self.stack_entry()
+            && place >= at
+        {
+            self.amount = L::Count::saturating_from_usize(place + 2);
+        }
+        self
     }
 }
 
@@ -205,7 +274,7 @@ impl<L: Layout> State<L> {
     ) -> Result<(), Full> {
         let group = (Seat::BOTH.len()..=usize::from(u16::MAX))
             .map_while(|i| L::Index::try_from(i).ok())
-            .filter(|&group| !matches!(group.into(), REPLICATED_P0 | REPLICATED_P1))
+            .filter(|&group| !reserved(group.into()))
             .find(|&group| !self.carried_objects.iter().any(|row| row.group == group))
             .ok_or(Full::here())?;
         trigger.info.subject = group;
@@ -254,6 +323,30 @@ impl<L: Layout> State<L> {
                     .iter()
                     .any(|entry| entry.info().is_some_and(refers))
         });
+    }
+
+    /// Repairs the stack places that triggered abilities name ([`TriggerInfo::stack_entry`])
+    /// after the entry at `place` left the stack, or, with `inserted`, after one was inserted
+    /// there. Only triggers on the stack above it and those waiting for it can name it.
+    pub(crate) fn repair_stack_entries(&mut self, place: usize, inserted: bool) {
+        let repair = |info: &mut TriggerInfo<L>| {
+            if info.stack_entry().is_some() {
+                *info = if inserted {
+                    info.after_insertion(place)
+                } else {
+                    info.after_removal(place)
+                };
+            }
+        };
+        let from = if inserted { place + 1 } else { place };
+        for entry in self.stack.as_mut_slice().iter_mut().skip(from) {
+            if let StackItem::Triggered { info, .. } = &mut entry.item {
+                repair(info);
+            }
+        }
+        for waiting in self.triggers.as_mut_slice() {
+            repair(&mut waiting.info);
+        }
     }
 
     pub(crate) fn carried_objects_fit<M: Layout>(&self) -> Result<(), Misfit> {

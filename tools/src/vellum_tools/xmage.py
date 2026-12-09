@@ -138,6 +138,8 @@ class Exporter:
         # The `Cards.unless_pays` counterspells on the stack whose payer Vellum has not asked yet, with
         # that payer.
         self.unless_pays: dict[str, str] = {}
+        # The payer of each ward trigger on the stack Vellum has not asked yet, bottom first.
+        self.ward_payers: list[str] = []
         # What the test checks after the game has run, for an outcome assertion.
         self.ending: list[str] = []
 
@@ -283,13 +285,8 @@ class Exporter:
             self.emit(f"resolveSpell({self.at(after)}, {who}, {name});")
 
     def unasked(self, p: Position) -> None:
-        """For each `Cards.unless_pays` counterspell that left the stack without Vellum asking its
-        payer, the no XMage asks for (optional, should it not ask)."""
-        on_stack = {cast(str, item["name"]) for item in p.stack}
-        for card, payer in list(self.unless_pays.items()):
-            if card not in on_stack:
-                del self.unless_pays[card]
-                self.emit(f'setOptionalChoice({payer}, {self.at(p)}, "No");')
+        """The no XMage asks for each payment Vellum did not ask (`xmage_answer.unasked`)."""
+        xmage_answer.unasked(self, p)
 
     def forced(self, answer: Json, p: Position) -> None:
         """A question with one answer that Vellum answered silently: queued like a scripted

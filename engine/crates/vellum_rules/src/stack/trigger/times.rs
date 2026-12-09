@@ -186,9 +186,11 @@ fn pair_count<L: Layout>(
             Subject::This => ms,
             Subject::Carried(_) => 0,
             Subject::Another(_) => ms.saturating_mul(ms.saturating_sub(1)),
-            Subject::A(_) | Subject::AttachedTo | Subject::AttackingYouOrYourPlaneswalkers => {
-                ms.saturating_mul(me)
-            }
+            // Each member is "this" to itself and "another" to the rest.
+            Subject::A(_)
+            | Subject::ThisOr(_)
+            | Subject::AttachedTo
+            | Subject::AttackingYouOrYourPlaneswalkers => ms.saturating_mul(me),
         }
     } else {
         ms.saturating_mul(me)

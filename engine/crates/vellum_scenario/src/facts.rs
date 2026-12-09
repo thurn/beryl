@@ -538,6 +538,8 @@ fn leaf(effect: &Effect, shape: &Shape) -> Instruction {
         Effect::ReturnTransformed { under: Some(_), .. } => "ReturnTransformedUnder".to_owned(),
         // A keyword-defined instruction by its keyword's name, as "Bolster".
         Effect::Keyword(keyword) => variant(keyword),
+        // An instruction about the stack by its own name, as "Ward".
+        Effect::OnStack(stack) => variant(stack),
         _ => variant(effect),
     };
     let mut out = Instruction {

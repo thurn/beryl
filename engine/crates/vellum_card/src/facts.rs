@@ -219,6 +219,7 @@ impl Effect {
             | Effect::ControlPlayer(_)
             | Effect::RestartGame { .. }
             | Effect::CumulativeUpkeep
+            | Effect::OnStack(_)
             | Effect::EndTurn
             | Effect::AdditionalStep(_)
             | Effect::AdditionalPhases { .. }

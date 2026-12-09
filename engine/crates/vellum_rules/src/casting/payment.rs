@@ -11,7 +11,8 @@
 
 use crate::fixed::Full;
 use vellum_card::{
-    Chosen, Cost, CostAction, CostPart, CounterKind, Effect, LibraryPosition, Measure, Place,
+    Chosen, Cost, CostAction, CostPart, CounterKind, Effect, LibraryPosition, Measure, Objects,
+    Place,
 };
 use vellum_kernel::{Number as _, UnsignedNumber as _};
 
@@ -341,8 +342,8 @@ pub(crate) const UNLESS: Prompt = Prompt::new(Purpose::UnlessPays);
 /// With no such player, no one pays. The outcome is the effect's, or nothing when the cost
 /// was paid.
 ///
-/// The cost is mana, life, the discard of one card, or the sacrifice of one permanent.
-/// A filter describes what a player can discard or sacrifice.
+/// The cost is mana, life, mana and life together, the discard of one card, or the sacrifice
+/// of one or more permanents. A filter describes what a player can discard or sacrifice.
 pub(crate) fn unless_instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
     effect: &'static Effect,
@@ -361,6 +362,11 @@ pub(crate) fn unless_instruction<L: Layout>(
             let (prompt, about) = unless_life_about(run, effect);
             let (game, resolution) = run.resolving();
             may_pay_life(game, resolution, player, L::Life::from(*n), prompt, about)?
+        }
+        (Some(player), [CostPart::Life(n)]) => {
+            let about = unless_about(run, effect);
+            let (game, resolution) = run.resolving();
+            may_pay_mana_and_life(game, resolution, player, cost.mana, *n, about)?
         }
         (
             Some(player),
@@ -385,11 +391,14 @@ pub(crate) fn unless_instruction<L: Layout>(
                         zone: Zone::Battlefield,
                         filter,
                         other: false,
-                        measure: Measure::Count(1),
+                        measure: Measure::Count(n),
                     },
                 ),
             ],
-        ) if cost.mana.is_zero() => unless_sacrifices(run, player, *filter)?,
+        ) if cost.mana.is_zero() && *n > 0 => {
+            let about = unless_about(run, effect);
+            unless_sacrifices(run, player, *filter, *n, about)?
+        }
         _ => no_primitive(&cost),
     };
     run.carry_out_or_nothing((!paid).then_some(effect))
@@ -398,13 +407,15 @@ pub(crate) fn unless_instruction<L: Layout>(
 /// The objects an [`Effect::Unless`] question for mana is about: the permanents that a no would
 /// destroy, sacrifice, exile or return to their owner's hand, as the Tabernacle at Pendrell
 /// Vale's "destroy this creature unless you pay {1}" is about the creature that carries the
-/// ability. The player sees which permanent the payment keeps when several are asked in turn.
+/// ability, or the spell that targeted a permanent which a no would counter, as ward's question
+/// is. A counterspell's own question, "unless its controller pays {3}", stays about nothing. The player sees which permanent the payment keeps when several are asked in turn.
 /// Any other effect leaves the question about nothing.
 fn unless_about<L: Layout>(run: &Run<'_, '_, L>, effect: &'static Effect) -> Bitboard<L::Slot> {
     let (Effect::Destroy { objects, .. }
     | Effect::Sacrifice(objects)
     | Effect::Exile(objects)
-    | Effect::ReturnToHand(objects)) = *effect
+    | Effect::ReturnToHand(objects)
+    | Effect::Counter(objects @ Objects::TriggeredOn)) = *effect
     else {
         return Bitboard::EMPTY;
     };
@@ -475,6 +486,8 @@ fn unless_sacrifices<L: Layout>(
     run: &mut Run<'_, '_, L>,
     player: Seat,
     filter: crate::filter::Filter,
+    n: u8,
+    about: Bitboard<L::Slot>,
 ) -> Result<bool, Stop> {
     let (game, resolution) = run.resolving();
     let controlled = game
@@ -483,6 +496,9 @@ fn unless_sacrifices<L: Layout>(
         .filter(|slot| game.state.controller(slot) == player);
     let words = resolution.words(game);
     let candidates = filter.select(game.state, game.table, controlled, player, &words);
+    if n > 1 {
+        return unless_sacrifices_several(game, resolution, player, candidates, n, about);
+    }
     if candidates.is_empty() || !choices::yes_no(game, resolution, player, UNLESS, candidates)? {
         return Ok(false);
     }
@@ -503,6 +519,78 @@ fn unless_sacrifices<L: Layout>(
         .permanent_at(slot)
         .expect("a controlled permanent");
     crate::actions::sacrifice::sacrifice(game, permanent)?;
+    Ok(true)
+}
+
+/// The sacrifice of `n` of `candidates`, more than one, all at once as one cost
+/// (see CR 701.21a): asked only when `player` has that many (CR 118.3), as a yes or no about
+/// what a no would lose (`about`), then a pick of each.
+#[cold]
+#[inline(never)]
+fn unless_sacrifices_several<L: Layout>(
+    game: &mut Game<'_, L>,
+    resolution: &mut Resolution<'_, L>,
+    player: Seat,
+    candidates: Bitboard<L::Slot>,
+    n: u8,
+    about: Bitboard<L::Slot>,
+) -> Result<bool, Stop> {
+    if candidates.count() < u32::from(n)
+        || !choices::yes_no(game, resolution, player, UNLESS.count(n.into()), about)?
+    {
+        return Ok(false);
+    }
+    let prompt = Prompt::new(Purpose::Sacrifice).most(n.into());
+    let n = u32::from(n);
+    let chosen = choices::pick_up_to(game, resolution, player, candidates, n, n, prompt)?;
+    crate::zones::move_all(
+        game,
+        chosen,
+        Zone::Graveyard,
+        crate::replacement::event::Reason::Sacrifice,
+    )?;
+    Ok(true)
+}
+
+/// `player` pays `mana` and `life` life together, or does not, as an [`Effect::Unless`] offers
+/// ([CR 118.12a]): one question with both, asked only when both can be paid ([CR 118.3]): "A
+/// player can't pay a cost without having the necessary resources to pay it fully." Ward's
+/// "Ward—{2}, Pay 2 life." Returns whether they paid.
+///
+/// [CR 118.12a]: https://yawgatog.com/resources/magic-rules/#R11812a
+/// [CR 118.3]: https://yawgatog.com/resources/magic-rules/#R1183
+#[cold]
+#[inline(never)]
+fn may_pay_mana_and_life<L: Layout>(
+    game: &mut Game<'_, L>,
+    resolution: &mut Resolution<'_, L>,
+    player: Seat,
+    mana: ManaCost,
+    life: u8,
+    about: Bitboard<L::Slot>,
+) -> Result<bool, Stop> {
+    let amount = L::Life::from(life);
+    let none = Bitboard::EMPTY;
+    let prompt = UNLESS.cost(mana).count(life.into());
+    if !life::can_pay_total(game.state, game.table, player, amount)
+        || !mana::payable(
+            game.state,
+            game.table,
+            player,
+            mana,
+            none,
+            mana::Paying::NOTHING,
+        )?
+        || !choices::yes_no(game, resolution, player, prompt, about)?
+    {
+        return Ok(false);
+    }
+    pay(game, resolution, player, mana)?;
+    life::lose(game, player, amount)?;
+    game.sink.note(Event::ResolutionPayment {
+        player,
+        item: resolution.entry.clone(),
+    });
     Ok(true)
 }
 
@@ -632,6 +720,7 @@ fn discards_of<L: Layout>(
         | Effect::ControlPlayer(_)
         | Effect::RestartGame { .. }
         | Effect::CumulativeUpkeep
+        | Effect::OnStack(_)
         | Effect::EndTurn
         | Effect::AdditionalStep(_)
         | Effect::AdditionalPhases { .. }

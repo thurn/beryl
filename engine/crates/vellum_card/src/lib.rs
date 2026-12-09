@@ -80,7 +80,7 @@ pub use effect::{
     Amount, Attacking, CastFace, CastTerms, Comparison, Condition, CopyChange, CopyException,
     Drawers, Effect, ExileMatch, Found, KeywordEffect, LibraryOrder, LibraryPosition, LibraryRest,
     Objects, PermitStatus, Players, PreventSide, Prevention, PutOnto, Recipients, Regeneration,
-    Stop, Taken,
+    StackEffect, Stop, Taken,
 };
 pub use filter::Filter;
 pub use ids::{Seat, TurnPhase, TurnStep, Zone, ZoneSet};

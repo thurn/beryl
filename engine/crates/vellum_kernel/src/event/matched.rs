@@ -79,6 +79,7 @@ pub enum MatchedEvent<L: Layout> {
         object: ObjectRef<L>,
         controller: Seat,
         spell: Option<ObjectRef<L>>,
+        place: L::Index,
     },
     Mutated {
         object: ObjectRef<L>,
@@ -285,10 +286,12 @@ impl<L: Layout> Event<L> {
                 object,
                 controller,
                 spell,
+                place,
             } => MatchedEvent::Targeted {
                 object,
                 controller,
                 spell,
+                place,
             },
             &Event::Mutated { object, controller } => MatchedEvent::Mutated { object, controller },
             &Event::TurnedFaceUp { object } => MatchedEvent::TurnedFaceUp { object },

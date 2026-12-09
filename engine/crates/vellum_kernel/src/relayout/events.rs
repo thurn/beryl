@@ -4,7 +4,7 @@
 
 use crate::cause::{Cause, Tag};
 use crate::event::{Event, LookedAt, LossCause, Recipient, Tagged};
-use crate::layout::{Layout, Queue};
+use crate::layout::{Layout, Queue, index};
 use crate::stacks::TokenMultiplicity;
 use crate::state::Target;
 
@@ -337,10 +337,12 @@ impl<L: Layout> Relayout for Event<L> {
                 object,
                 controller,
                 spell,
+                place,
             } => Event::Targeted {
                 object: object.relayout(),
                 controller,
                 spell: spell.map(|object| object.relayout()),
+                place: index::<M>(place.into()),
             },
             &Event::ClassLevel { object, level } => Event::ClassLevel {
                 object: object.relayout(),

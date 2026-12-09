@@ -8,7 +8,7 @@ use vellum_engine::card::{
 use vellum_engine::layout::Queue;
 use vellum_engine::state::StackEntry;
 use vellum_engine::two_player::TwoPlayerSeat as _;
-use vellum_engine::{Layout, Opt, Seat, TurnStep};
+use vellum_engine::{Layout, Opt, Seat, TurnStep, Zone, ZoneKey};
 
 use super::Candidate;
 use super::policy::{Policy, index_of, whose};
@@ -352,7 +352,59 @@ impl<L: Layout> Policy<'_, L> {
                 None => return 0,
             },
         };
-        if controller == side { 1000 + v } else { -v }
+        if controller != side {
+            return -v;
+        }
+        // Removal aimed at a permanent whose ward cost we can't pay is countered, so it scores
+        // as the wrong side. No existing deck has a card that hears a targeting event.
+        if !friendly
+            && self
+                .t
+                .listens_any()
+                .hears(vellum_engine::event::EventKind::Targeted)
+            && c.object().is_some_and(|slot| self.ward_unpayable(slot))
+        {
+            return -v;
+        }
+        1000 + v
+    }
+
+    /// Whether the permanent in `slot` has ward (see CR 702.21a) whose cost we can't pay now:
+    /// fewer untapped mana sources than its mana, no more than five life above its life, or
+    /// no card or permanent to discard or sacrifice.
+    #[cold]
+    #[inline(never)]
+    fn ward_unpayable(&self, slot: L::Slot) -> bool {
+        use vellum_engine::Number as _;
+        use vellum_engine::card::{Chosen, Measure};
+        let s = self.obs.shown();
+        let life = self.obs.player(self.me).life().to_i64();
+        let sources = self.untapped_mana_sources(self.me);
+        let hand = self.obs.zone(ZoneKey::Of(self.me, Zone::Hand)).count();
+        let mine = (self.obs.battlefield().iter())
+            .filter(|&&p| self.obs.controller(p) == self.me)
+            .count();
+        let payable = |cost: vellum_engine::card::Cost| {
+            usize::from(cost.mana.mana_value()) <= sources
+                && match cost.parts() {
+                    [] => true,
+                    [CostPart::Life(n)] => life - i64::from(*n) > 5,
+                    [CostPart::Chosen(CostAction::Discard, _)] => hand > 0,
+                    [
+                        CostPart::Chosen(
+                            CostAction::Sacrifice,
+                            Chosen {
+                                measure: Measure::Count(n),
+                                ..
+                            },
+                        ),
+                    ] => mine >= usize::from(*n),
+                    _ => false,
+                }
+        };
+        s.abilities(self.t, slot)
+            .filter_map(|(_, ability)| ability.ward_cost())
+            .any(|cost| !payable(cost))
     }
 
     /// Whether `controller` could cast the spell `slot` again this turn if it were returned
