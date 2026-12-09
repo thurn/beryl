@@ -518,16 +518,9 @@ fn a_held_freeze_ticket_stays_with_its_worker_when_the_freeze_is_switched_off() 
     clock.advance(FREEZE_SECONDS);
     let report = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     let frozen = report.filed[0].ticket.clone();
-    assert!(
-        freeze::close_refusal(&conn, &frozen)
-            .unwrap()
-            .is_some()
-    );
+    assert!(freeze::close_refusal(&conn, &frozen).unwrap().is_some());
     let postmortem = &report.filed[1].ticket;
-    assert_eq!(
-        freeze::close_refusal(&conn, postmortem).unwrap(),
-        None
-    );
+    assert_eq!(freeze::close_refusal(&conn, postmortem).unwrap(), None);
     conn.execute(
         "UPDATE tickets SET assignee = 'local_j', status = 'in_progress' WHERE id = ?1",
         [&frozen],
@@ -545,10 +538,7 @@ fn a_held_freeze_ticket_stays_with_its_worker_when_the_freeze_is_switched_off() 
         super::tests::ticket(&conn, &frozen).status,
         Status::InProgress
     );
-    assert_eq!(
-        freeze::close_refusal(&conn, &frozen).unwrap(),
-        None
-    );
+    assert_eq!(freeze::close_refusal(&conn, &frozen).unwrap(), None);
 }
 
 /// Each freeze gets a recovery ticket and a postmortem of its own. On 2026-12-08 a freeze
@@ -576,11 +566,17 @@ fn freezes_within_a_week_get_their_own_recovery_and_postmortem_tickets() {
             report.filed[1].ticket.clone(),
         );
         assert_eq!(in_force(&conn, &clock).unwrap().ticket.as_str(), recovery);
-        assert_eq!(waits_on(&conn, &postmortem), std::slice::from_ref(&recovery));
+        assert_eq!(
+            waits_on(&conn, &postmortem),
+            std::slice::from_ref(&recovery)
+        );
         for (earlier, earlier_postmortem) in &seen {
             assert_ne!(earlier, &recovery);
             assert_ne!(earlier_postmortem, &postmortem);
-            assert_eq!(waits_on(&conn, earlier_postmortem), std::slice::from_ref(earlier));
+            assert_eq!(
+                waits_on(&conn, earlier_postmortem),
+                std::slice::from_ref(earlier)
+            );
         }
         // A later pass and the next pass after catch-up keep this freeze's ticket.
         clock.advance(600.0);

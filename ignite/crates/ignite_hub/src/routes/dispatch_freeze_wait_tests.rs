@@ -396,7 +396,10 @@ fn the_freeze_ticket_stays_open_until_master_catches_up_whoever_holds_the_freeze
         &[("Incident", &["incident"], &[])],
     );
     let incident = ids[0].to_string();
-    assert_eq!(recovery.post("/claims", &claim(&incident, "local_i")).0, 200);
+    assert_eq!(
+        recovery.post("/claims", &claim(&incident, "local_i")).0,
+        200
+    );
     let adopt = json!({"change": "adopt", "ticket": incident, "session": "local_i",
                        "machine": "m-1"});
     let (status, reply) = recovery.post("/emergency", &adopt);

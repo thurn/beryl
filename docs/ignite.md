@@ -6036,11 +6036,11 @@ behind:
   on it, as the session `ignite-upkeep`. Each declaration files a new recovery
   ticket under a `master-freeze` signature that includes the time it froze. On
   2026-12-08 a freeze reopened the recovery ticket of a freeze three days
-  earlier, because automatic filings reopen a ticket with the same signature
-  for a week after it closes, and its worker began by syncing a repair that had
-  already landed. Every daemon enforces it like
-  any other emergency, so `ignite land` refuses with exit code 6. That ticket's
-  worker gets `master` moving and records each mitigation.
+  earlier, because automatic filings reopen a ticket with the same signature for
+  a week after it closes, and its worker began by syncing a repair that had
+  already landed. Every daemon enforces it like any other emergency, so
+  `ignite land` refuses with exit code 6. That ticket's worker gets `master`
+  moving and records each mitigation.
 - Every six-hour stall also gets a P1 justiciar postmortem ticket under the
   signature `master-stall-postmortem`, which waits on the freeze's ticket. The
   postmortem of a declared freeze has a signature of its own that names the
@@ -6076,12 +6076,12 @@ behind:
   commander adopts the freeze or a session ends it: those change who pauses
   landings, not whether `master` has caught up. Until 2026-12-08 the close
   routes refused only while the emergency was still declared on the recovery
-  ticket, so adoption let the ticket close early. `ignite release` gives up
-  only the worker's claim. When `master` catches up or the freeze is switched
-  off, upkeep closes the ticket if no worker holds it, and otherwise its holder
-  closes it. Before this, a freeze switched off on 2026-12-03 left its ticket open, and
-  the next freeze on 2026-12-04 was declared on that two-day-old ticket, whose
-  title and body described the earlier stall.
+  ticket, so adoption let the ticket close early. `ignite release` gives up only
+  the worker's claim. When `master` catches up or the freeze is switched off,
+  upkeep closes the ticket if no worker holds it, and otherwise its holder
+  closes it. Before this, a freeze switched off on 2026-12-03 left its ticket
+  open, and the next freeze on 2026-12-04 was declared on that two-day-old
+  ticket, whose title and body described the earlier stall.
 - Upkeep does not freeze landings while another emergency is in force, or while
   a tip has waited an hour on a machine that is not off and has not reported
   since the tip arrived. Stopping landings does not bring that machine back, and
