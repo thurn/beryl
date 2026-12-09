@@ -81,6 +81,7 @@ prompt-tiered =
 prompt-dungeon =
     .title = Choose a dungeon
 
+# Composed: the recordings show no dungeon, so no venture into one of its rooms.
 prompt-room =
     .title = Choose a room
 
@@ -295,7 +296,7 @@ prompt-sacrifice =
            *[other] Sacrifice { $most } permanents.
         }
 
-# Composed from battlefield picks. The player confirms one permanent for each available type.
+# Composed: from battlefield picks. The player confirms one permanent for each available type.
 prompt-keep-by-type =
     .title = Choose { $what } to keep.
     .artifact = an artifact

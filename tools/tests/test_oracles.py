@@ -117,9 +117,15 @@ def test_card_classpath_miss_uses_cloud_maven_egress(
         output = next(
             arg.split("=", 1)[1] for arg in argv if arg.startswith("-Dmdep.outputFile=")
         )
-        Path(output).write_text("resolved.jar")
+        Path(output).write_text(str(jar))
         return subprocess.CompletedProcess(argv, 0)
 
+    # Every path of the classpath exists, so the second call reuses the cached one:
+    # `xmage_classpath` resolves it again only when one of its paths has gone.
+    jar: Path = tmp_path / "resolved.jar"
+    jar.touch()
+    for classes in ("test-classes", "classes"):
+        (tmp_path / "Mage.Tests" / "target" / classes).mkdir(parents=True)
     monkeypatch.setattr(oracle_runner.subprocess, "run", resolve)
     log = tmp_path / "oracle.log"
     cp = oracle_runner.xmage_classpath(

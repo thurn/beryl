@@ -205,9 +205,11 @@ fn badge_area(input: &HudIn<'_>, side: Side, along: usize) -> Option<(Rect, bool
         // The prompt dock stands at the right end of the same strip and grows leftwards with
         // the font scale, so a badge on the right of the life total would be drawn under the
         // dock's buttons. While a prompt is up, the row starts on the left of the life total
-        // and continues away from it, the way the opponent's row does beside the browser.
+        // and continues away from it, the way the opponent's row does beside the browser. It
+        // stands flush with the column under the life orb, where life loss drifts: on the
+        // narrowest phone (375 points) any gap there puts the badge over your graveyard.
         let life = super::players::face_centre(side, input.profile);
-        area.x = life.x - size::ICON_BUTTON / 2.0 - space::M - area.width - step;
+        area.x = life.x - size::ICON_BUTTON / 2.0 - area.width - step;
     } else if compact && side == Side::You && along == 0 {
         // Life loss can drift below the life orb into the strip where the first badge sits.
         let life = super::players::face_centre(side, input.profile);

@@ -191,7 +191,9 @@ fn optional_number_payments_open_at_zero() {
     assert_eq!(english(&replicate.confirm), "Replicate 0");
 }
 
-/// The payment words say the cost, and name no mana as `{0}`; a life payment says its count.
+/// The payment words say the cost, and name no mana as `{0}`; a life payment says its count. A
+/// spell tax's yes is Auto Pay, since it chooses the mana sources itself and the heading
+/// already says the amount.
 #[test]
 fn payment_words_say_the_cost_and_the_life() {
     let holes = Holes {
@@ -202,7 +204,7 @@ fn payment_words_say_the_cost_and_the_life() {
     let said = |purpose, holes: Holes| holes.said(&Prompt::new(purpose), None);
     let unless = said(Purpose::UnlessPays, holes);
     assert_eq!(english(&unless.title), "Pay {2}{U}.");
-    assert_eq!(english(&unless.yes), "Pay {2}{U}");
+    assert_eq!(english(&unless.yes), "Auto Pay");
     assert_eq!(english(&unless.no), "Decline");
     let may = said(
         Purpose::MayPay,
@@ -216,7 +218,7 @@ fn payment_words_say_the_cost_and_the_life() {
     assert_eq!(english(&may.no), "Decline");
     let free = said(Purpose::UnlessPays, Holes::default());
     assert_eq!(english(&free.title), "Pay {0}.");
-    assert_eq!(english(&free.yes), "");
+    assert_eq!(english(&free.yes), "Auto Pay");
     let life = said(Purpose::PayLife, holes);
     assert_eq!(english(&life.title), "Pay 3 life?");
     assert_eq!(english(&life.yes), "Pay 3 Life");
