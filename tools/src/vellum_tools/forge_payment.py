@@ -73,6 +73,40 @@ def resolve_after_choice(before: JsonObject, after: JsonObject) -> JsonObject | 
     return {"op": "resolve", "stack": len(remaining) + 1}
 
 
+def resolved_in_cast(
+    actions: Sequence[JsonObject], trace: Sequence[JsonObject], resolve: int
+) -> int:
+    """How many objects resolved while Vellum played the Cast action before the Resolve at
+    `resolve`: Vellum gives no priority to a player who could only pass, so a counterspell cast
+    at a player with no answer resolves as it is cast, where the harness waits for a Resolve.
+    The Cast may be followed by the answers it asked for as it was cast, such as its targets.
+    Counted where the Resolve starts at a priority with the stack before the cast, the spell on
+    top, less what resolved, and no trigger added."""
+    if resolve >= len(trace):
+        return 0
+    at = resolve - 1
+    while (
+        at > 0
+        and actions[at]["action"] == "Answer"
+        and trace[at].get("kind") != "Priority"
+    ):
+        at -= 1
+    if (
+        at < 0
+        or actions[at]["action"] != "Cast"
+        or trace[resolve].get("kind") != "Priority"
+    ):
+        return 0
+    before, after = (
+        [item["name"] for item in cast(list[JsonObject], trace[i].get("stack", []))]
+        for i in (at, resolve)
+    )
+    cast_onto = len(before) + 1
+    if len(after) < cast_onto and before[: len(after)] == after:
+        return cast_onto - len(after)
+    return 0
+
+
 def record_payment_pick(
     paying: JsonObject | None, answer: JsonObject, purpose: object
 ) -> bool:
