@@ -24,7 +24,7 @@ use super::super::parts;
 use super::super::targets::{Itself, targetable_through};
 use super::super::timing::{activated, sorcery_timing};
 use super::Situation;
-use super::others::{ActivationRows, activation_rows, granted, has_others};
+use super::others::{ActivationRows, activation_rows, granted, has_others, has_others_derived};
 
 /// The permanents that pay for an ability with themselves, and so cannot also tap for its
 /// mana.
@@ -437,7 +437,12 @@ fn activation_options_for<L: Layout, const TARGETS: bool, const CHECK_EXTRAS: bo
         ActivationRows::default()
     };
     let extra = |slot| others && has_others(s, t, slot, rows);
-    let activates = |slot| facts(slot).activates() || extra(slot);
+    // Only a permanent has abilities other objects granted it or cards under it, so the scan
+    // of the battlefield reads them from the layer results it has in hand, and no object in
+    // another zone has them.
+    let activates = |slot, d: &crate::state::Derived<L>| {
+        facts(slot).activates() || (others && has_others_derived(s, t, slot, d.granted, rows))
+    };
     // CR 602.5: "A player can't begin to activate an ability that's prohibited from being
     // activated." Simple type locks use the same layer results as the controller check.
     let prohibited = rule_change::prohibitions(s, t, player);
@@ -447,16 +452,16 @@ fn activation_options_for<L: Layout, const TARGETS: bool, const CHECK_EXTRAS: bo
         rule_change::simple_lock_types(t, prohibited)
     };
     let permanents = match types {
-        Some(Types::NONE) | None => activators_on_battlefield(s, player, |slot, _| activates(slot)),
+        Some(Types::NONE) | None => activators_on_battlefield(s, player, activates),
         Some(types) => activators_on_battlefield(s, player, |slot, d| {
-            !d.types.intersects(types) && activates(slot)
+            !d.types.intersects(types) && activates(slot, d)
         }),
     };
     let mut other_zones = s.zone(ZoneKey::Of(player, Zone::Hand));
     if t.can(Capability::ActivatesFromGraveyardOrExile) {
         other_zones |= graveyard_and_exile(s, player);
     }
-    let objects = permanents | other_zones.filter(activates);
+    let objects = permanents | other_zones.filter(|slot| facts(slot).activates());
     let objects = if types.is_none() {
         rule_change::unprohibited(s, t, prohibited, player, objects)
     } else {

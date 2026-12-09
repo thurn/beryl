@@ -107,8 +107,21 @@ pub(super) fn has_others<L: Layout>(
     slot: L::Slot,
     rows: ActivationRows,
 ) -> bool {
+    has_others_derived(s, t, slot, s.granted_to(slot), rows)
+}
+
+/// [`has_others`] of a permanent whose layer results give it the granted abilities in
+/// `granted`, for a scan that reads them already.
+#[inline]
+pub(super) fn has_others_derived<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    granted: L::AbilityMask,
+    rows: ActivationRows,
+) -> bool {
     let extra = rows.activated | rows.lent;
-    (extra != 0 && s.granted_to(slot).bits() & extra != 0)
+    (extra != 0 && granted.bits() & extra != 0)
         || (t.can(crate::table::Capability::Merges)
             && s.has(slot, ObjectAbility::Merged(0, AbilityIx::new(0))))
 }

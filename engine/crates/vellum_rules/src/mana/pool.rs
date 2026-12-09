@@ -15,6 +15,9 @@ use crate::layout::{Layout, Queue, Small, Table};
 use crate::state::{Derived, State};
 use crate::table::{Capability, GameTable};
 
+mod shares;
+
+use self::shares::Shares;
 use super::changes::ChangeScan;
 use super::remembered::{self, Paying};
 use super::sources::{
@@ -85,6 +88,8 @@ pub struct Funds<L: Layout = Small> {
     units: Supply<L>,
     /// The same, grouped, for the checks that exclude none.
     all: Groups<L::ManaSupply>,
+    /// What each permanent source added to `units`, for the checks that exclude one.
+    shares: Shares<L>,
 }
 
 /// A player's mana and the units their creatures or artifacts can pay in its place, when
@@ -169,6 +174,7 @@ impl<L: Layout> Funds<L> {
     ) -> Result<Funds<L>, Full> {
         let mut units = Supply::<L>::from_pool::<L>(&s.player(player).mana().amounts());
         let mut slots = Bitboard::EMPTY;
+        let mut shares = Shares::default();
         // The classes [`Sources::of`] would form, so that more than it holds is `Full` here
         // too.
         let mut classes: L::Queue<_, CLASSES> = Default::default();
@@ -204,6 +210,7 @@ impl<L: Layout> Funds<L> {
                     n.into()
                 };
                 units.add(most, total);
+                shares.record(slot, most, total);
                 // Sources a plan consumes are a class per card.
                 let card = consumed.then(|| s.definition(slot).key());
                 let class = (kinds, amount, other, card);
@@ -223,6 +230,7 @@ impl<L: Layout> Funds<L> {
             slots,
             units,
             all: units.groups(),
+            shares,
         })
     }
 
@@ -256,17 +264,25 @@ impl<L: Layout> Funds<L> {
         excluded: Bitboard<L::Slot>,
     ) -> Supply<L> {
         let alternatives = t.can(Capability::SacrificeAlternative);
-        excluded.fold(self.units, |mut units, slot| {
-            let (kinds, amount) = self.source_capacity(s, t, slot, alternatives);
-            let total = if s.has_stacks() {
-                let mult = u8::try_from(s.multiplicity(slot)).unwrap_or(u8::MAX);
-                (u16::from(amount) * u16::from(mult)).into()
-            } else {
-                amount.into()
-            };
+        // Taken out of one copy in place: each copy of the supply costs a check as much as
+        // looking up a source's share.
+        let mut units = self.units;
+        let mut rest = excluded;
+        while let Some(slot) = rest.min(|slot| slot) {
+            rest.remove(slot);
+            let (kinds, total) = self.shares.of(slot).unwrap_or_else(|| {
+                let (kinds, amount) = self.source_capacity(s, t, slot, alternatives);
+                let total = if s.has_stacks() {
+                    let mult = u8::try_from(s.multiplicity(slot)).unwrap_or(u8::MAX);
+                    (u16::from(amount) * u16::from(mult)).into()
+                } else {
+                    amount.into()
+                };
+                (kinds, total)
+            });
             units.take(kinds, total);
-            units
-        })
+        }
+        units
     }
 
     /// The contribution lost if `slot` is excluded from a payment using plain sources.

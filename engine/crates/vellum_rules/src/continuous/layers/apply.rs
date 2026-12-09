@@ -83,23 +83,76 @@ pub(super) fn apply_to_members<L: Layout>(
     }
     let each = reads_each::<L>(t, source, change);
     let change = settle(s, t, source, change, by)?;
-    let positions = match members.sole().and_then(|slot| s.battlefield_position(slot)) {
-        Some(i) => i..i + 1,
-        None => 0..s.battlefield().len(),
-    };
     let mut applied = Ok(());
-    for i in positions {
-        let slot = s.battlefield()[i];
-        if members.contains(slot) {
-            let change = if each {
-                read(s, t, source, change, by, Some(slot))?
-            } else {
-                change
-            };
-            applied = applied.and(apply(s, t, i, change));
-        }
-    }
+    for_each_member(s, members, |s, i| {
+        let change = if each {
+            read(s, t, source, change, by, Some(s.battlefield()[i]))?
+        } else {
+            change
+        };
+        applied = applied.and(apply(s, t, i, change));
+        Ok(())
+    })?;
     applied
+}
+
+/// Calls `f` with the battlefield position of each permanent in `members`, in battlefield
+/// order, until it fails. The positions come from each member's own record of its place
+/// ([`vellum_kernel::State::battlefield_position`]), so a change that reaches a few of many
+/// permanents tests only those. A battlefield of more permanents than [`Positions`] holds
+/// is searched position by position instead.
+fn for_each_member<L: Layout>(
+    s: &mut Rederive<'_, L>,
+    members: Bitboard<L::Slot>,
+    mut f: impl FnMut(&mut Rederive<'_, L>, usize) -> Result<(), Full>,
+) -> Result<(), Full> {
+    if s.battlefield().len() > Positions::MAX {
+        for i in 0..s.battlefield().len() {
+            if members.contains(s.battlefield()[i]) {
+                f(s, i)?;
+            }
+        }
+        return Ok(());
+    }
+    // Setting a bit per member gives the same mask in any order.
+    let positions = members.fold(Positions::default(), |mut positions, slot| {
+        if let Some(i) = s.battlefield_position(slot) {
+            positions.insert(i);
+        }
+        positions
+    });
+    for i in positions {
+        f(s, i)?;
+    }
+    Ok(())
+}
+
+/// A set of battlefield positions below [`Positions::MAX`], read lowest first.
+#[derive(Default)]
+struct Positions([u64; 4]);
+
+impl Positions {
+    const MAX: usize = 256;
+
+    fn insert(&mut self, i: usize) {
+        self.0[i >> 6] |= 1 << (i & 63);
+    }
+}
+
+impl Iterator for Positions {
+    type Item = usize;
+
+    #[inline]
+    fn next(&mut self) -> Option<usize> {
+        let (w, word) = self
+            .0
+            .iter_mut()
+            .enumerate()
+            .find(|(_, word)| **word != 0)?;
+        let bit = word.trailing_zeros() as usize;
+        *word &= *word - 1;
+        Some(w * 64 + bit)
+    }
 }
 
 /// Adds `row` to the table of grants, for an effect that grants an ability as its layer 6
@@ -119,14 +172,12 @@ fn grant<L: Layout>(
     row: GrantRow<L>,
 ) -> Result<(), Full> {
     let k = s.add_grant(row)?;
-    for i in 0..s.battlefield().len() {
-        if members.contains(s.battlefield()[i]) {
-            let d = &mut s.results()[i];
-            // `add_grant` gives no place past the mask's width.
-            d.granted = d.granted.with_row(k).ok_or(Full::here())?;
-        }
-    }
-    Ok(())
+    for_each_member(s, members, |s, i| {
+        let d = &mut s.results()[i];
+        // `add_grant` gives no place past the mask's width.
+        d.granted = d.granted.with_row(k).ok_or(Full::here())?;
+        Ok(())
+    })
 }
 
 /// Whether `change` is a part of a static ability whose amounts read each permanent it
