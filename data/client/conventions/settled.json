@@ -246,6 +246,11 @@
       "still": false,
       "shows": "card \"Lightning Bolt\" stack interactive moving faded(50%)"
     },
+    "Costed modes": {
+      "recording": "fire-magic/fire-is-the-only-tier-with-one-mountain",
+      "at": "prompt:1",
+      "shows": "text \"{0}\""
+    },
     "Additional costs": {
       "recording": "gurmag-angler/the-caster-chooses-which-cards-to-exile-0",
       "at": "prompt:1",

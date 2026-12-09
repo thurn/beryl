@@ -653,6 +653,17 @@ restore the old behavior.
   reads Pay over X = 0, with Cancel (0VsYGs88NXA 55:32.0, WQiYBv23buw 1:03:49.0,
   3sEoP_s4DQE 25:01.0, FHDdnadkX70 6:47.0, GMOLhMTuijg 10:08.5, Qrd11-wXZrk
   20:44.5, SN9QFe2kM4Y 22:49.0, 0VsYGs88NXA 20:39.0).
+- **Costed modes.** A modal chooser whose modes cost mana shows each mode's
+  additional mana as a badge on the option, including {0}. The player selects
+  options by pressing them, and a selected option is highlighted. Options that
+  cannot be afforded are dim and disabled. The confirming button reflects the
+  total of the selected modes before the payment prompt opens. Fire Magic's
+  Tiered chooser and Spree choosers share this display; they differ in how many
+  modes may be selected. Three Steps Ahead's Spree chooser says "Choose one or
+  more additional costs" and displays the additional mana above each mode. It
+  dims unavailable choices, highlights the selected ones and enables Pay when a
+  mode is selected, before the payment prompt (iRr-GeSF0lI 24:13.0, iRr-GeSF0lI
+  36:28.5).
 - **Counters and their names.** A permanent's counters appear as round discs
   down the card's right edge just below the name bar, green for +1/+1, red for
   -1/-1, and neutral grey for every other kind. Hovering the permanent lists
@@ -1912,14 +1923,11 @@ recordings do not show them.
   place. The phone keeps dark system chrome in either system appearance. The
   bottom actions clear the gesture bar, and the seed and game buttons rise above
   the numeric keyboard.
-- **Tiered modes.** Fire Magic uses the modal card chooser. The heading reads
-  Tiered and each mode has a badge for its additional mana cost, including {0}.
-  Unaffordable modes are dim and disabled. The player can select or change the
-  tier before confirming with Submit 1. The watching player sees the cast spell
-  and its chosen mode on the stack. Three Steps Ahead's Spree chooser says
-  "Choose one or more additional costs" and displays the additional mana above
-  each mode. It dims unavailable choices and enables Pay when a mode is selected
-  (iRr-GeSF0lI 24:13.0, iRr-GeSF0lI 36:28.5).
+- **Tiered modes.** Fire Magic uses the modal card chooser, as Spree does in
+  Arena (see Costed modes). The heading reads Tiered and the player selects
+  exactly one tier, so choosing another tier replaces the first. The player can
+  change the tier before confirming with Submit 1. Arena shows no Tiered card.
+  The watching player sees the cast spell and its chosen mode on the stack.
 - **Why a creature can't attack.** During Choose attackers, clicking or tapping
   a creature you control that cannot attack plays the refusal sound and opens
   the inspector with the reason under its face: "Tapped", "Summoning sickness",

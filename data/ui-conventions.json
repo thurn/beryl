@@ -1705,6 +1705,24 @@
     },
     {
       "kind": "settled",
+      "name": "Costed modes",
+      "rule": "A modal chooser whose modes cost mana shows each mode's additional mana as a badge on the option, including {0}. The player selects options by pressing them, and a selected option is highlighted. Options that cannot be afforded are dim and disabled. The confirming button reflects the total of the selected modes before the payment prompt opens. Fire Magic's Tiered chooser and Spree choosers share this display; they differ in how many modes may be selected.",
+      "arena": {
+        "does": "Three Steps Ahead's Spree chooser says \"Choose one or more additional costs\" and displays the additional mana above each mode. It dims unavailable choices, highlights the selected ones and enables Pay when a mode is selected, before the payment prompt.",
+        "evidence": [
+          {
+            "recording": "iRr-GeSF0lI",
+            "time": "24:13.0"
+          },
+          {
+            "recording": "iRr-GeSF0lI",
+            "time": "36:28.5"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "Counters and their names",
       "rule": "A permanent's counters appear as round discs down the card's right edge just below the name bar, green for +1/+1, red for -1/-1, and neutral grey for every other kind. Hovering the permanent lists each counter in the inspector by count and kind, singular or plural, such as \"1 Burden Counter\" or \"2 Burden Counters\".",
       "arena": {
@@ -3688,20 +3706,7 @@
     {
       "kind": "not-seen",
       "name": "Tiered modes",
-      "rule": "Fire Magic uses the modal card chooser. The heading reads Tiered and each mode has a badge for its additional mana cost, including {0}. Unaffordable modes are dim and disabled. The player can select or change the tier before confirming with Submit 1. The watching player sees the cast spell and its chosen mode on the stack.",
-      "arena": {
-        "does": "Three Steps Ahead's Spree chooser says \"Choose one or more additional costs\" and displays the additional mana above each mode. It dims unavailable choices and enables Pay when a mode is selected.",
-        "evidence": [
-          {
-            "recording": "iRr-GeSF0lI",
-            "time": "24:13.0"
-          },
-          {
-            "recording": "iRr-GeSF0lI",
-            "time": "36:28.5"
-          }
-        ]
-      }
+      "rule": "Fire Magic uses the modal card chooser, as Spree does in Arena (see Costed modes). The heading reads Tiered and the player selects exactly one tier, so choosing another tier replaces the first. The player can change the tier before confirming with Submit 1. Arena shows no Tiered card. The watching player sees the cast spell and its chosen mode on the stack."
     },
     {
       "kind": "not-seen",
