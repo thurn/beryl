@@ -936,3 +936,27 @@ fn legacy_lands_seeded_rollout_games_finish() {
         );
     }
 }
+
+#[test]
+fn legacy_badgermole_elves_seeded_rollout_games_finish() {
+    use vellum_card_names::decks::named;
+
+    let elves = named("legacy-badgermole-elves").unwrap();
+    let size = |deck: &[(u8, &str)]| deck.iter().map(|&(n, _)| usize::from(n)).sum::<usize>();
+    assert_eq!(size(elves.list), 60);
+    assert_eq!(size(elves.sideboard), 15);
+
+    for (seed, opponent_key) in [
+        (160, "legacy-badgermole-elves"),
+        (161, "legacy-badgermole-elves"),
+        (162, "wu-control"),
+        (163, "wu-control"),
+    ] {
+        let opponent = named(opponent_key).unwrap();
+        crate::families::play_legacy_lands_fixture(
+            seed,
+            [elves.list, opponent.list],
+            [elves.sideboard, opponent.sideboard],
+        );
+    }
+}

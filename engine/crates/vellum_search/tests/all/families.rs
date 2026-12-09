@@ -448,3 +448,54 @@ fn legacy_lands_sideboarded_matches_finish() {
         }
     }
 }
+
+#[test]
+fn legacy_badgermole_elves_sideboarded_matches_finish() {
+    use vellum_card_names::{decks, names};
+
+    let elves = decks::named("legacy-badgermole-elves").unwrap();
+    let mut main = elves.list.to_vec();
+    let mut side = elves.sideboard.to_vec();
+    // Trade the Formidable Speakers for the Snuff Outs, the way a sideboarded game two changes
+    // the list.
+    let out = main
+        .iter()
+        .position(|&entry| entry == (3, names::FORMIDABLE_SPEAKER))
+        .unwrap();
+    let incoming = side
+        .iter()
+        .position(|&entry| entry == (3, names::SNUFF_OUT))
+        .unwrap();
+    std::mem::swap(&mut main[out], &mut side[incoming]);
+
+    for (match_index, opponent_key) in ["legacy-badgermole-elves", "wu-control"]
+        .into_iter()
+        .enumerate()
+    {
+        let opponent = decks::named(opponent_key).unwrap();
+        let mut wins = [0; 2];
+        for round in 0..3 {
+            let (list, sideboard): (&Decklist, &Decklist) = if round == 0 {
+                (elves.list, elves.sideboard)
+            } else {
+                (&main, &side)
+            };
+            let (other_list, other_sideboard) = if opponent == elves {
+                (list, sideboard)
+            } else {
+                (opponent.list, opponent.sideboard)
+            };
+            let outcome = play_legacy_lands_fixture(
+                170 + match_index as u64 * 3 + round,
+                [list, other_list],
+                [sideboard, other_sideboard],
+            );
+            if let Outcome::Win(seat) = outcome {
+                wins[seat.index()] += 1;
+                if wins[seat.index()] == 2 {
+                    break;
+                }
+            }
+        }
+    }
+}

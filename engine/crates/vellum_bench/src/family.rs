@@ -147,12 +147,28 @@ pub fn stand_in(def: &'static CardDef) -> &'static CardDef {
                             | AbilityKind::ManaChange
                     )
             };
-            // A casting option (overload, mutate) names the face's ability it adds by index,
-            // and dropping abilities moves that index: count the kept ones before it.
+            // An effect names a delayed or reflexive ability of its face by index (Grist's
+            // minus-two ability names its reflexive trigger), and a casting option (overload,
+            // mutate) names the face's ability it adds the same way. So an ability before the
+            // last delayed one that is dropped leaves an inert spell ability in its place, which
+            // keeps every index; the abilities after the last delayed one are dropped outright.
+            let keep_through = face
+                .abilities
+                .iter()
+                .rposition(|a| a.trigger().is_some_and(|t| t.delayed))
+                .map_or(0, |last| last + 1);
+            let abilities: Vec<Ability> = face
+                .abilities
+                .iter()
+                .enumerate()
+                .filter(|(i, a)| *i < keep_through || kept(a))
+                .map(|(_, a)| if kept(&a) { *a } else { Ability::spell() })
+                .collect();
             let moved = |ability: AbilityIx| {
                 let before = face.abilities[..ability.index()]
                     .iter()
-                    .filter(kept)
+                    .enumerate()
+                    .filter(|(i, a)| *i < keep_through || kept(a))
                     .count();
                 AbilityIx::new(u8::try_from(before).expect("a face has few abilities"))
             };
@@ -174,7 +190,6 @@ pub fn stand_in(def: &'static CardDef) -> &'static CardDef {
                     other => other,
                 })
                 .collect();
-            let abilities: Vec<_> = face.abilities.iter().filter(kept).copied().collect();
             Face {
                 keywords: Keywords::NONE,
                 abilities: abilities.leak(),

@@ -77,6 +77,11 @@ pub mod decks {
                 shared: false,
                 sideboard: LEGACY_LANDS_SIDEBOARD,
             }),
+            "legacy-badgermole-elves" => Some(NamedDeck {
+                list: LEGACY_BADGERMOLE_ELVES,
+                shared: false,
+                sideboard: LEGACY_BADGERMOLE_ELVES_SIDEBOARD,
+            }),
             "forgetful-fish" => Some(NamedDeck {
                 list: FORGETFUL_FISH,
                 shared: true,
@@ -277,6 +282,47 @@ pub mod decks {
         (3, names::ENDURANCE),
         (3, names::DISMEMBER),
         (2, names::DISRUPTOR_FLUTE),
+    ];
+
+    /// Roberto Maria Bia's Legacy main deck from Eternal Weekend 2026 Europe (`MTGTop8` #920873).
+    pub const LEGACY_BADGERMOLE_ELVES: &[(u8, &str)] = &[
+        (4, names::BADGERMOLE_CUB),
+        (4, names::QUIRION_RANGER),
+        (4, names::WIREWOOD_SYMBIOTE),
+        (3, names::ALLOSAURUS_SHEPHERD),
+        (3, names::FORMIDABLE_SPEAKER),
+        (2, names::ELVISH_MYSTIC),
+        (2, names::FYNDHORN_ELVES),
+        (2, names::LLANOWAR_ELVES),
+        (1, names::ATRAXA_GRAND_UNIFIER),
+        (1, names::COLLECTOR_OUPHE),
+        (1, names::CRATERHOOF_BEHEMOTH),
+        (1, names::ELVISH_VISIONARY),
+        (1, names::TEMUR_SABERTOOTH),
+        (1, names::VIBRANCE),
+        (3, names::ONCE_UPON_A_TIME),
+        (4, names::GREEN_SUNS_ZENITH),
+        (4, names::NATURAL_ORDER),
+        (2, names::DRYAD_ARBOR),
+        (4, names::GAEAS_CRADLE),
+        (2, names::BAYOU),
+        (2, names::BOSEIJU_WHO_ENDURES),
+        (2, names::FOREST),
+        (2, names::MISTY_RAINFOREST),
+        (2, names::WINDSWEPT_HEATH),
+        (2, names::WOODED_FOOTHILLS),
+        (1, names::VERDANT_CATACOMBS),
+    ];
+
+    /// The sideboard for [`LEGACY_BADGERMOLE_ELVES`].
+    pub const LEGACY_BADGERMOLE_ELVES_SIDEBOARD: &[(u8, &str)] = &[
+        (4, names::LEYLINE_OF_THE_VOID),
+        (3, names::SNUFF_OUT),
+        (3, names::THOUGHTSEIZE),
+        (2, names::FORCE_OF_VIGOR),
+        (1, names::ALPHA_DEATHCLAW),
+        (1, names::GRIST_THE_HUNGER_TIDE),
+        (1, names::RECLAMATION_SAGE),
     ];
 
     /// The 40-card main deck of `docs/sample-decks/2025-11-18-17lands-cb8d5d5f-wu-control.txt`, the

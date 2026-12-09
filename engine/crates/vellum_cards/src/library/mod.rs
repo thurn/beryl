@@ -17,6 +17,7 @@ pub mod damage;
 pub mod delayed_triggers;
 pub mod dungeons;
 mod eldrazi_aggro;
+mod elves;
 pub mod emblems;
 pub mod keywords;
 #[expect(
@@ -515,6 +516,26 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         names::CRUCIBLE_OF_WORLDS,
         zones::PLAY_LAND_FROM_GRAVEYARD,
     ),
+    (
+        "elves",
+        names::GRIST_THE_HUNGER_TIDE,
+        elves::ZENITH_FINDS_GRIST,
+    ),
+    ("elves", names::BADGERMOLE_CUB, elves::CUB_FETCH_LOOP),
+    ("elves", names::GAEAS_CRADLE, elves::CRADLE_BURST),
+    ("elves", names::WIREWOOD_SYMBIOTE, elves::SYMBIOTE_UNTAPS),
+    (
+        "elves",
+        names::ALLOSAURUS_SHEPHERD,
+        elves::SHEPHERD_PROTECTS,
+    ),
+    ("elves", names::VIBRANCE, elves::VIBRANCE_MODES),
+    (
+        "elves",
+        names::COLLECTOR_OUPHE,
+        elves::OUPHE_SHUTS_ARTIFACT_MANA,
+    ),
+    ("elves", names::TEMUR_SABERTOOTH, elves::SABERTOOTH_BOUNCES),
     ("shared", names::ISLAND, shared::DRAW),
     ("shared", names::MENTAL_NOTE, shared::MILL),
     ("shared", names::OUST, shared::RETURN_TO_TOP),

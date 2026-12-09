@@ -1,0 +1,25 @@
+cards = [
+    "Badgermole Cub",
+    "Gaea's Cradle",
+    "Grist, the Hunger Tide",
+    "Quirion Ranger",
+    "Wirewood Symbiote",
+    "Natural Order",
+    "Once Upon a Time",
+]
+
+# Earthbent lands, Gaea's Cradle and one-mana Elves turn on the rich mana solver, and Quirion
+# Ranger and Wirewood Symbiote untap a creature each turn. Forests let the test deck cast the
+# green cards without drawing a green source first.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Badgermole Cub", "Subtlety"],
+    [1, "Gaea's Cradle", "Island"],
+    [1, "Grist, the Hunger Tide", "Jace, Vryn's Prodigy"],
+    [1, "Quirion Ranger", "Snapcaster Mage"],
+    [1, "Wirewood Symbiote", "Trinket Mage"],
+    [1, "Natural Order", "Oust"],
+    [1, "Once Upon a Time", "No More Lies"],
+    [5, "Forest", "Island"],
+]
