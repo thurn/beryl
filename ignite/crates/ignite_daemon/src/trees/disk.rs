@@ -12,6 +12,7 @@ use ignite_store::local::{rows, trees as store};
 use super::{Trees, store_error};
 
 mod objects;
+mod removed;
 #[cfg(test)]
 mod tests;
 

@@ -516,3 +516,124 @@ fn set_dir_modified(dir: &Path, age: u64) {
     file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(age))
         .unwrap();
 }
+
+const REMOVED: &str = "outputs of crates no workspace contains";
+
+/// Fills a checkout in `t` with a `.git` folder, `locks` as `(path, contents)` and a target
+/// directory whose `debug` profile holds three live packages and one removed one, `gone`, every
+/// file 10 bytes. Returns the target directory and the paths of the removed crate's outputs.
+fn checkout_with_removed_crate(t: &Target, locks: &[(&str, &str)]) -> (PathBuf, Vec<PathBuf>) {
+    let root = &t.0;
+    fs::create_dir_all(root.join(".git")).unwrap();
+    for (path, text) in locks {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    let target = root.join("target");
+    let profile = target.join("debug");
+    let write = |path: &str| {
+        let path = profile.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, [b'x'; 10]).unwrap();
+        path
+    };
+    // `app` has an integration test, whose files are named after the test, not the package.
+    for path in [
+        ".fingerprint/app-aaaa/lib-app",
+        ".fingerprint/app-bbbb/test-integration-test-sweep",
+        ".fingerprint/serde-json-cccc/lib-serde_json",
+        ".fingerprint/helper-dddd/lib-helper",
+        "deps/libapp-aaaa.rlib",
+        "deps/app-aaaa.d",
+        "deps/sweep-bbbb",
+        "deps/libserde_json-cccc.rlib",
+        "deps/libhelper-dddd.rlib",
+        "incremental/app-1111/s-session/query-cache.bin",
+        "incremental/sweep-2222/s-session/query-cache.bin",
+    ] {
+        write(path);
+    }
+    // A target directory holds a lock file of its own that must not count as a workspace.
+    fs::write(target.join("CACHEDIR.TAG"), [b'x'; 10]).unwrap();
+    fs::write(target.join("Cargo.lock"), "[[package]]\nname = \"gone\"\n").unwrap();
+    let removed = [
+        ".fingerprint/gone-eeee/lib-gone_cli",
+        "deps/libgone-eeee.rlib",
+        "deps/gone_cli-eeee",
+        "deps/gone-eeee.d",
+        "build/gone-ffff/output",
+        "incremental/gone_cli-3333/s-session/query-cache.bin",
+    ]
+    .map(write);
+    (target, removed.to_vec())
+}
+
+const WORKSPACE_LOCK: &str = "version = 4\n\n[[package]]\nname = \"app\"\nversion = \"0.1.0\"\n\n\
+                              [[package]]\nname = \"serde-json\"\nversion = \"1.0.0\"\n";
+const OTHER_LOCK: &str = "[[package]]\nname = \"helper\"\n";
+
+#[test]
+fn a_crate_no_lock_file_lists_loses_its_outputs_before_any_incremental_cache() {
+    let t = Target::new();
+    let (target, removed) = checkout_with_removed_crate(
+        &t,
+        &[
+            ("Cargo.lock", WORKSPACE_LOCK),
+            ("tools/Cargo.lock", OTHER_LOCK),
+        ],
+    );
+    let dirs = std::slice::from_ref(&target);
+    let total = Size::Logical.measure(dirs).unwrap();
+    let mut stages = Vec::new();
+    // The removed crate's 60 bytes are enough to get under the ceiling.
+    super::clean(
+        dirs,
+        total - 60 + 1,
+        &BTreeSet::new(),
+        Size::Logical,
+        CleanupMode::Routine,
+        || -> io::Result<()> { panic!("removed crates' outputs invalidated recorded builds") },
+        |stage, bytes| stages.push((stage, bytes)),
+    )
+    .unwrap();
+    assert_eq!(stages, [(REMOVED, 60)]);
+    for path in removed {
+        assert!(!path.exists(), "{} was kept", path.display());
+    }
+    assert!(!target.join("debug/.fingerprint/gone-eeee").exists());
+    for path in [
+        "deps/libapp-aaaa.rlib",
+        "deps/sweep-bbbb",
+        "deps/libserde_json-cccc.rlib",
+        "deps/libhelper-dddd.rlib",
+        "incremental/app-1111",
+        "incremental/sweep-2222",
+        ".fingerprint/app-bbbb/test-integration-test-sweep",
+    ] {
+        assert!(
+            target.join("debug").join(path).exists(),
+            "{path} was deleted"
+        );
+    }
+}
+
+#[test]
+fn without_every_lock_file_no_output_counts_as_removed() {
+    // No lock file at all, and a second lock file that cannot be read.
+    for locks in [
+        &[][..],
+        &[
+            ("Cargo.lock", WORKSPACE_LOCK),
+            ("tools/Cargo.lock/x", OTHER_LOCK),
+        ][..],
+    ] {
+        let t = Target::new();
+        let (target, removed) = checkout_with_removed_crate(&t, locks);
+        let deleted = super::removed::sweep_removed(std::slice::from_ref(&target)).unwrap();
+        assert!(!deleted);
+        for path in removed {
+            assert!(path.exists(), "{} was deleted", path.display());
+        }
+    }
+}

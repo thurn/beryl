@@ -7,8 +7,8 @@ use std::path::{Component, Path, PathBuf};
 use std::time::SystemTime;
 
 use super::{
-    FINGERPRINTS, objects, profile_dirs, remove_output, sweep_superseded, sweep_unused,
-    traced_units,
+    FINGERPRINTS, objects, profile_dirs, remove_output, removed::sweep_removed, sweep_superseded,
+    sweep_unused, traced_units,
 };
 
 pub(in crate::trees) struct Measurement {
@@ -161,6 +161,7 @@ fn fingerprints(log: &Path) -> BTreeSet<PathBuf> {
 
 #[derive(Clone, Copy)]
 enum Pass {
+    Removed,
     Replaced,
     Variants,
     Profiles,
@@ -172,6 +173,7 @@ enum Pass {
 impl Pass {
     fn label(self) -> &'static str {
         match self {
+            Self::Removed => "outputs of crates no workspace contains",
             Self::Replaced => "replaced objects and builds",
             Self::Variants => "stale Cargo fingerprint variants",
             Self::Incremental => "incremental caches",
@@ -191,6 +193,7 @@ impl Pass {
         before_delete: &mut impl FnMut() -> Result<(), E>,
     ) -> Result<bool, E> {
         match self {
+            Self::Removed => return Ok(sweep_removed(dirs)?),
             Self::Incremental => return Ok(trim_incremental(dirs, excess, size)?),
             Self::Profiles => return trim_profiles(dirs, used, excess, size, before_delete),
             Self::RemainingProfiles => {
@@ -211,7 +214,9 @@ impl Pass {
                     deleted |= !sweep_superseded(dir, used).is_empty();
                 }
                 Self::Variants => deleted |= sweep_unused(dir, used, before_delete)?,
-                Self::Incremental | Self::Profiles | Self::RemainingProfiles => unreachable!(),
+                Self::Removed | Self::Incremental | Self::Profiles | Self::RemainingProfiles => {
+                    unreachable!()
+                }
                 Self::All => match fs::symlink_metadata(dir) {
                     Ok(_) => {
                         before_delete()?;
@@ -265,8 +270,9 @@ pub(in crate::trees) fn clean<E: From<io::Error>>(
     // Incremental caches go before any profile. A profile holds recorded builds' outputs, and
     // deleting one (for example `debug` when a newer `clippy` profile is the one kept) made the
     // next build compile the workspace from scratch, while an incremental cache only speeds up
-    // a compile.
+    // a compile. The outputs of removed crates go first of all, because no build reads them.
     for pass in [
+        Pass::Removed,
         Pass::Replaced,
         Pass::Incremental,
         Pass::Variants,
@@ -289,8 +295,8 @@ pub(in crate::trees) fn clean<E: From<io::Error>>(
     Ok(())
 }
 
-/// Reclaims non-destructive outputs ([`Pass::Replaced`] and [`Pass::Incremental`]) from `dirs`
-/// until `needed` bytes have been freed or both passes have run. Never invalidates recorded
+/// Reclaims non-destructive outputs ([`Pass::Removed`], [`Pass::Replaced`] and
+/// [`Pass::Incremental`]) from `dirs` until `needed` bytes have been freed or every pass has run. Never invalidates recorded
 /// builds. Returns the total bytes freed.
 pub(in crate::trees) fn reclaim(
     dirs: &[PathBuf],
@@ -306,7 +312,7 @@ pub(in crate::trees) fn reclaim(
     let target = start.saturating_sub(needed);
     let mut before = start;
     let mut noop = || -> io::Result<()> { Ok(()) };
-    for pass in [Pass::Replaced, Pass::Incremental] {
+    for pass in [Pass::Removed, Pass::Replaced, Pass::Incremental] {
         if before <= target {
             break;
         }
