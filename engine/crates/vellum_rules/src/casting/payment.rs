@@ -565,6 +565,7 @@ fn discards_of<L: Layout>(
         | Effect::Scry { .. }
         | Effect::Surveil { .. }
         | Effect::Explore(_)
+        | Effect::Keyword(_)
         | Effect::ManifestDread(_)
         | Effect::Amass { .. }
         | Effect::Subgame

@@ -28,8 +28,9 @@ Json = dict[str, object]
 DESIGNATIONS = ("Monarch", "Initiative", "CitysBlessing")
 
 # The instructions whose choices of cards XMage takes from the target queue, where Vellum asks
-# them as choices: a library search, and the cards put back on a library.
-CHOICES_AS_TARGETS = ("Search", "PutBack", "Fateseal")
+# them as choices: a library search, the cards put back on a library, and the creature bolster
+# chooses among those tied for the least toughness (which is no target in either engine).
+CHOICES_AS_TARGETS = ("Search", "PutBack", "Fateseal", "Bolster")
 
 # Separate from sacrifice picks: the answer is a permanent that stays on the battlefield.
 KEEP_BY_TYPE = "keep-by-type"

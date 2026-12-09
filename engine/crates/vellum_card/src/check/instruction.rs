@@ -40,6 +40,7 @@ impl Scope<'_> {
             Ok(())
         };
         let entry = match effect {
+            Effect::Keyword(keyword) => keyword.check(),
             Effect::ChangeRule { rule, .. } => self.rule(rule),
             Effect::DealDamage {
                 to: Recipients::Divided { spec, total },

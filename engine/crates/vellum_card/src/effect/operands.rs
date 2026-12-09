@@ -28,7 +28,7 @@ pub struct Operands<'a> {
 }
 
 impl<'a> Operands<'a> {
-    const NONE: Operands<'static> = Operands {
+    pub(crate) const NONE: Operands<'static> = Operands {
         players: None,
         others: None,
         objects: None,
@@ -121,6 +121,7 @@ impl Effect {
     #[allow(clippy::too_many_lines)] // A line or five per entry.
     pub const fn operands(&self) -> Operands<'_> {
         match self {
+            Effect::Keyword(keyword) => keyword.operands(),
             // Its rule is the ability's own (`Ability::rule`).
             Effect::Sequence(_)
             | Effect::If { .. }

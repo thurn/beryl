@@ -14,7 +14,9 @@
 //! card with that field changed survives every scenario.
 
 use vellum_card::words::Words;
-use vellum_card::{Amount, Colors, CostAction, CostPart, CounterKind, Filter, Node, Subtype};
+use vellum_card::{
+    Amount, Colors, CostAction, CostPart, CounterKind, Filter, KeywordEffect, Node, Subtype,
+};
 use vellum_engine::Zone;
 use vellum_engine::card::{
     Ability, AbilityKind, Behavior, CardDef, Castings, Effect, FaceIx, Objects, Players, Rewrite,
@@ -144,6 +146,42 @@ const KEEP_CHOICES: Witness = Witness {
     theirs_graveyard: &[],
     mine_graveyard: &[],
     prelude: &[],
+};
+
+/// `KeywordEffect::Bolster`: two creatures of player 0's tied for the least toughness, a 3/1
+/// and a 2/1, so that the player chooses which gets the counters (CR 701.39a).
+const TIED_CREATURES: Witness = Witness {
+    words: "with two creatures tied for the least toughness",
+    mine: &[
+        Permanent::new(props::FLIER.card),
+        Permanent::new(props::VANILLA.card),
+    ],
+    theirs: &[],
+    hand: &[],
+    theirs_graveyard: &[],
+    mine_graveyard: &[],
+    prelude: &[],
+};
+
+/// `KeywordEffect::Bolster`: a 2/1 that Holy Strength makes a 3/3 beside a 2/2, so that
+/// bolster reading printed toughness would choose the 2/1 and reading toughness as continuous
+/// effects leave it chooses the 2/2.
+const CHANGED_TOUGHNESS: Witness = Witness {
+    words: "with a creature whose toughness an Aura raised",
+    mine: &[
+        Permanent::new(names::PLAINS),
+        Permanent::new(props::VANILLA.card),
+        Permanent::new(props::GREEN_CREATURE.card),
+    ],
+    theirs: &[],
+    hand: &[names::HOLY_STRENGTH],
+    theirs_graveyard: &[],
+    mine_graveyard: &[],
+    prelude: &[
+        ME.casts(names::HOLY_STRENGTH),
+        ME.targets(props::VANILLA.card),
+        Resolve,
+    ],
 };
 
 /// A spell that targets an Aura needs one cast onto a creature. A loose Aura on the starting
@@ -414,6 +452,9 @@ fn of(effect: &Effect) -> Vec<&'static Witness> {
         Effect::KeepByTypeSacrificeRest { .. } => out.push(&KEEP_CHOICES),
         Effect::ExchangeControl(..) => out.push(&OWN_ARTIFACT),
         Effect::SkipNextUntap(_) => out.push(&TAPPED_CREATURE),
+        Effect::Keyword(KeywordEffect::Bolster { .. }) => {
+            out.extend([&TIED_CREATURES, &CHANGED_TOUGHNESS]);
+        }
         _ => {}
     }
     let operands = effect.operands();

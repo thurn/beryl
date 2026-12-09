@@ -77,8 +77,8 @@ pub use definition::{
 };
 pub use effect::{
     Amount, Attacking, CastFace, CastTerms, Comparison, Condition, CopyChange, CopyException,
-    Drawers, Effect, ExileMatch, Found, LibraryOrder, LibraryPosition, LibraryRest, Objects,
-    Players, PreventSide, Prevention, PutOnto, Recipients, Regeneration, Stop, Taken,
+    Drawers, Effect, ExileMatch, Found, KeywordEffect, LibraryOrder, LibraryPosition, LibraryRest,
+    Objects, Players, PreventSide, Prevention, PutOnto, Recipients, Regeneration, Stop, Taken,
 };
 pub use filter::Filter;
 pub use ids::{Seat, TurnPhase, TurnStep, Zone, ZoneSet};
@@ -102,7 +102,7 @@ pub use words::{
 pub mod prelude {
     pub use crate::effect::build::*;
     pub use crate::phrases::{
-        amass, creature_you_control, earthbend_target, instant_or_sorcery, nonbasic_land,
+        amass, bolster, creature_you_control, earthbend_target, instant_or_sorcery, nonbasic_land,
         tap_and_sacrifice, unless_its_controller_pays, when_enters, whenever_attacks,
     };
     pub use crate::{
@@ -110,11 +110,11 @@ pub mod prelude {
         BasicLandTypes, CardDef, CastFace, CastNumber, CastTerms, CastingKind, CastingOption,
         Castings, ChosenKind, Colors, Comparison, Condition, CopyChange, CopyException, Cost,
         CostAction, CostPart, CounterKind, DeckCondition, Duration, Effect, ExceptIx, ExileMatch,
-        ExtraModes, Face, FaceIx, Filter, Found, Governed, GrantIx, Keywords, Kinds, LayerSpec,
-        Lends, Lent, LentFrom, LibraryOrder, LibraryPosition, LibraryRest, ManaChange, ManaColor,
-        ManaCost, ManaRestriction, ManaSet, Modal, Mode, Modification, Named, Objects, OpeningHand,
-        Place, PlayerDesignation, PlayerRules, Players, PreventSide, Prevention, Prompt,
-        Protection, Purpose, PutOnto, Recipients, Replacement, Rewrite, Room, RuleChange,
+        ExtraModes, Face, FaceIx, Filter, Found, Governed, GrantIx, KeywordEffect, Keywords, Kinds,
+        LayerSpec, Lends, Lent, LentFrom, LibraryOrder, LibraryPosition, LibraryRest, ManaChange,
+        ManaColor, ManaCost, ManaRestriction, ManaSet, Modal, Mode, Modification, Named, Objects,
+        OpeningHand, Place, PlayerDesignation, PlayerRules, Players, PreventSide, Prevention,
+        Prompt, Protection, Purpose, PutOnto, Recipients, Replacement, Rewrite, Room, RuleChange,
         SourceClass, SpellCost, Stop, Subtype, Subtypes, Supertypes, Taken, Tapped, TargetKind,
         TargetSpec, Term, TextWord, TextWords, Trigger, TriggerEvent, TurnPhase, TurnStep, Types,
         When, Zone, ZoneSet, card, card_with_shape, mana,

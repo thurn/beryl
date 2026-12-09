@@ -27,6 +27,7 @@ mod batched_storm;
 mod batched_triggers;
 mod block_keywords;
 mod block_triggers;
+mod bolster;
 mod capabilities;
 mod cascade;
 mod cast;

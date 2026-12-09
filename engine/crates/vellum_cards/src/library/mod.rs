@@ -91,6 +91,11 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         actions::counter::SAME_NAME,
     ),
     (
+        "actions::bolster",
+        names::SANDSTEPPE_SCAVENGER,
+        actions::bolster::SCENARIOS,
+    ),
+    (
         "actions::earthbend",
         names::EARTHBENDING_LESSON,
         actions::earthbend::SCENARIOS,

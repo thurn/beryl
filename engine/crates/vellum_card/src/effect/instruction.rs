@@ -451,17 +451,16 @@ pub enum Effect {
         /// ([`crate::Face::excepts`]), or none for exact copies.
         except: Option<ExceptIx>,
     },
-    /// "[Objects] become a copy of [of]": each permanent takes the copiable values of the one
-    /// it copies, with the exception at `except` of the ability's own face
-    /// ([`crate::Face::excepts`]) after them ([CR 707.2]): "When copying an object, the copy
-    /// acquires the copiable values of the original object's characteristics". Those values
-    /// are what is printed on it, as other copy effects modify them, not what other effects
-    /// make it ([CR 707.2]). Becoming a copy is not entering the battlefield: the permanent
-    /// keeps its counters, its status and what it remembers, and nothing that happens as an
-    /// object enters applies (a permanent that becomes a copy of Dark Depths has no ice
-    /// counters). The copy effect lasts until the permanent leaves the battlefield or a later
-    /// copy effect overrides it ([CR 613.2a]), as a copy effect without a duration does.
-    /// Nothing happens if what it copies has left the battlefield.
+    /// "[Objects] become a copy of [of]": each permanent takes the copiable values of the one it
+    /// copies, with the exception at `except` of the ability's own face ([`crate::Face::excepts`])
+    /// after them ([CR 707.2]): "When copying an object, the copy acquires the copiable values of
+    /// the original object's characteristics". Those values are what is printed on it, as other
+    /// copy effects modify them, not what other effects make it ([CR 707.2]). Becoming a copy is
+    /// not entering the battlefield: the permanent keeps its counters, its status and what it
+    /// remembers, and nothing that happens as an object enters applies (a permanent that becomes a
+    /// copy of Dark Depths has no ice counters). The copy effect lasts until the permanent leaves
+    /// the battlefield or a later copy effect overrides it ([CR 613.2a]), as a copy effect without
+    /// a duration does. Nothing happens if what it copies has left the battlefield.
     ///
     /// [CR 707.2]: https://yawgatog.com/resources/magic-rules/#R7072
     /// [CR 613.2a]: https://yawgatog.com/resources/magic-rules/#R6132a
@@ -515,15 +514,14 @@ pub enum Effect {
         kind: ManaColor,
         amount: Amount,
     },
-    /// "[Player] adds [the mana ability's product]": the effect of a mana ability whose
-    /// product is more than one fixed amount of one kind or one color
-    /// ([`crate::Ability::mana_of`]), as "Add {W}{U}.", "Add {B} for each Swamp you
-    /// control." or "Add {W}{W}, {W}{U}, or {U}{U}." say
-    /// ([CR 106.3](https://yawgatog.com/resources/magic-rules/#R1063)): "A spell or ability
-    /// that produces mana instructs a player to add that mana." The terms are the ability's
-    /// ([`crate::Ability::product`]), each of whose kinds is chosen as [`crate::Term`] says:
-    /// an effect is held by reference, and a `const fn` cannot make a reference to an effect
-    /// that holds its argument, so the effect names no terms of its own.
+    /// "[Player] adds [the mana ability's product]": the effect of a mana ability whose product is
+    /// more than one fixed amount of one kind or one color ([`crate::Ability::mana_of`]), as "Add
+    /// {W}{U}.", "Add {B} for each Swamp you control." or "Add {W}{W}, {W}{U}, or {U}{U}." say
+    /// ([CR 106.3](https://yawgatog.com/resources/magic-rules/#R1063)): "A spell or ability that
+    /// produces mana instructs a player to add that mana." The terms are the ability's
+    /// ([`crate::Ability::product`]), each of whose kinds is chosen as [`crate::Term`] says: an
+    /// effect is held by reference, and a `const fn` cannot make a reference to an effect that
+    /// holds its argument, so the effect names no terms of its own.
     AddProduct { player: Players },
     /// "[Objects] get, gain or become [modifications] [duration]": a continuous effect from a
     /// resolving spell or ability ([CR
@@ -541,15 +539,14 @@ pub enum Effect {
         modifications: &'static [Modification],
         duration: Duration,
     },
-    /// "Change the text of [objects] by replacing all instances of [words] [duration]",
-    /// where the words are "one color word with another or one basic land type with
-    /// another" or one half of that ([`crate::TextWords`]): a text-changing effect
-    /// ([CR 612.1]): "Some continuous effects change an object’s text. This can apply to any
-    /// words or symbols printed on that object". Its controller chooses the two words as it
-    /// resolves (CR 608.2d), and the effect is on each object, a spell or a permanent, as it
-    /// is then. Only the object's own text changes ([CR 612.3]): "any abilities that are
-    /// granted to an object can't be modified by text-changing effects that affect that
-    /// object".
+    /// "Change the text of [objects] by replacing all instances of [words] [duration]", where the
+    /// words are "one color word with another or one basic land type with another" or one half of
+    /// that ([`crate::TextWords`]): a text-changing effect ([CR 612.1]): "Some continuous effects
+    /// change an object’s text. This can apply to any words or symbols printed on that object". Its
+    /// controller chooses the two words as it resolves (CR 608.2d), and the effect is on each
+    /// object, a spell or a permanent, as it is then. Only the object's own text changes
+    /// ([CR 612.3]): "any abilities that are granted to an object can't be modified by
+    /// text-changing effects that affect that object".
     ///
     /// [CR 612.1]: https://yawgatog.com/resources/magic-rules/#R6121
     /// [CR 612.3]: https://yawgatog.com/resources/magic-rules/#R6123
@@ -658,14 +655,13 @@ pub enum Effect {
     /// [CR 603.7e](https://yawgatog.com/resources/magic-rules/#R6037e)), and its source is
     /// that spell or that ability's source.
     ///
-    /// The ability is one of its face's, written with a delayed trigger
-    /// ([`crate::Trigger::next`]) and named here by its place among them: a game keeps a
-    /// waiting ability as its card, face and place. `carrying` is a number (none carries 0)
-    /// settled as this instruction is reached
-    /// ([CR 608.2h](https://yawgatog.com/resources/magic-rules/#R6082h)), which the delayed
-    /// ability reads when it resolves, as "add an amount of {C} equal to that spell's mana
-    /// value". `object`, settled the same way, is the one object the delayed ability names
-    /// as [`Objects::Carried`]: the objects the expression names, as they are then.
+    /// The ability is one of its face's, written with a delayed trigger ([`crate::Trigger::next`])
+    /// and named here by its place among them: a game keeps a waiting ability as its card, face and
+    /// place. `carrying` is a number (none carries 0) settled as this instruction is reached
+    /// ([CR 608.2h](https://yawgatog.com/resources/magic-rules/#R6082h)), which the delayed ability
+    /// reads when it resolves, as "add an amount of {C} equal to that spell's mana value".
+    /// `object`, settled the same way, is the one object the delayed ability names as
+    /// [`Objects::Carried`]: the objects the expression names, as they are then.
     Delay {
         ability: AbilityIx,
         carrying: Option<Amount>,
@@ -687,9 +683,8 @@ pub enum Effect {
     /// would receive priority, choosing its targets then, as any triggered ability does.
     ///
     /// As for [`Effect::Delay`], the ability is one of its face's, written with
-    /// [`crate::Trigger::REFLEXIVE`] and named here by its place among them, and its
-    /// controller and source are a delayed ability's (CR 603.7d and CR 603.7e, which
-    /// CR 603.12 applies to it).
+    /// [`crate::Trigger::REFLEXIVE`] and named here by its place among them, and its controller and
+    /// source are a delayed ability's (CR 603.7d and CR 603.7e, which CR 603.12 applies to it).
     Reflexive {
         condition: Option<Condition>,
         ability: AbilityIx,
@@ -797,4 +792,7 @@ pub enum Effect {
     /// Frost Breath, Fogwalker, Sleep and exert (Glorybringer) say: a mark on each permanent,
     /// read and cleared in the untap step of whoever controls it then.
     SkipNextUntap(Objects),
+    /// An instruction that a keyword or a predefined token type defines, such as bolster
+    /// ([`super::KeywordEffect`]). Held by reference so that `Effect` keeps its size.
+    Keyword(&'static super::KeywordEffect),
 }

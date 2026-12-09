@@ -485,6 +485,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         | Effect::Scry { .. }
         | Effect::Surveil { .. }
         | Effect::Explore(_)
+        | Effect::Keyword(_)
         | Effect::ManifestDread(_)
         | Effect::Amass { .. }
         | Effect::Subgame

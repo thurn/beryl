@@ -1,0 +1,11 @@
+cards = ["Sandsteppe Scavenger"]
+
+# Creatures that grow themselves or others with +1/+1 counters: bolster chooses the creature
+# with the least toughness. Forests pay for the green creature.
+[present-cost]
+ratio = 1.25
+board-groups = [["Sandsteppe Scavenger"]]
+swaps = [
+    [1, "Sandsteppe Scavenger", "Stock Up"],
+    [2, "Forest", "Island"],
+]

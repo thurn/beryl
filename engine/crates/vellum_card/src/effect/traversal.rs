@@ -106,6 +106,7 @@ impl Effect {
             | Effect::Scry { .. }
             | Effect::Surveil { .. }
             | Effect::Explore(_)
+            | Effect::Keyword(_)
             | Effect::ManifestDread(_)
             | Effect::Amass { .. }
             | Effect::Subgame
@@ -267,6 +268,7 @@ impl Effect {
             | Effect::Scry { .. }
             | Effect::Surveil { .. }
             | Effect::Explore(_)
+            | Effect::Keyword(_)
             | Effect::ManifestDread(_)
             | Effect::Amass { .. }
             | Effect::Subgame
@@ -484,6 +486,7 @@ impl Effect {
             | Effect::Scry { .. }
             | Effect::Surveil { .. }
             | Effect::Explore(_)
+            | Effect::Keyword(_)
             | Effect::ManifestDread(_)
             | Effect::Amass { .. }
             | Effect::Subgame

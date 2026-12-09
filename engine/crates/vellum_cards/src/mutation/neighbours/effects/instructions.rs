@@ -14,6 +14,7 @@ mod counters;
 mod damage;
 mod faces;
 mod flow;
+mod keyword;
 mod modify;
 mod phases;
 mod sacrifice;
@@ -29,6 +30,7 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
     let mut out: Vec<(Kind, String, Effect)> = Vec::new();
     let mut add = |kind, name: String, changed: Effect| out.push((kind, name, changed));
     match *effect {
+        Effect::Keyword(effect) => keyword::keyword(*effect, &mut add),
         Effect::Subgame => add(Kind::SequenceStep, "skip".to_owned(), Effect::NOTHING),
         Effect::Sequence(effects) => {
             for i in 0..effects.len() {

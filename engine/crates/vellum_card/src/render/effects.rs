@@ -27,6 +27,7 @@ impl Ctx {
     pub(super) fn effect(&mut self, effect: &Effect) -> Vec<String> {
         match *effect {
             Effect::MarkAbilityUsed => Vec::new(),
+            Effect::Keyword(keyword) => self.keyword_effect(keyword),
             // Instructions that hold others.
             Effect::Sequence(effects) => self.sequence(effects),
             Effect::If {

@@ -2,8 +2,8 @@
 
 use crate::effect::build::{its_controller, unless_pays};
 use crate::{
-    Ability, Amount, CardDef, Cost, CostPart, Effect, Filter, ManaCost, Players, Subtype,
-    SubtypeWord, Supertypes, TargetSpec, Trigger, Types,
+    Ability, Amount, CardDef, Cost, CostPart, Effect, Filter, KeywordEffect, ManaCost, Players,
+    Subtype, SubtypeWord, Supertypes, TargetSpec, Trigger, Types,
 };
 
 /// The creature subtype and the printed 0/0 black Army token for an amass instruction.
@@ -32,6 +32,35 @@ pub const fn amass(army: Army, n: u8) -> Effect {
         army,
         count: Amount::Fixed(n),
     }
+}
+
+/// The largest N of [`bolster`].
+pub const BOLSTER_MOST: u8 = 10;
+
+/// Bolster's instructions, by N. A const fn cannot make a static of its argument, so each N
+/// has its entry here; the entry at 0 is never used.
+static BOLSTER: [KeywordEffect; BOLSTER_MOST as usize + 1] = {
+    let mut effects = [KeywordEffect::Bolster {
+        player: Players::You,
+        count: Amount::Fixed(0),
+    }; BOLSTER_MOST as usize + 1];
+    let mut n: u8 = 1;
+    while n <= BOLSTER_MOST {
+        effects[n as usize] = KeywordEffect::Bolster {
+            player: Players::You,
+            count: Amount::Fixed(n),
+        };
+        n += 1;
+    }
+    effects
+};
+
+/// "Bolster N" ([`KeywordEffect::Bolster`]), as "When this creature enters, bolster 2."
+/// (Sandsteppe Scavenger) or "Bolster 4." (Dromoka's Gift) say. N runs from 1 to
+/// [`BOLSTER_MOST`]; a larger N fails to build.
+pub const fn bolster(n: u8) -> Effect {
+    assert!(n >= 1 && n <= BOLSTER_MOST, "bolster runs from 1 to 10");
+    Effect::Keyword(&BOLSTER[n as usize])
 }
 
 /// Matches an instant or sorcery spell or card.

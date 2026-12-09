@@ -271,6 +271,7 @@ impl<L: Layout> Run<'_, '_, L> {
             Effect::Scry { player, count } => scry::instruction(self, player, count)?,
             Effect::Surveil { player, count } => surveil::instruction(self, player, count)?,
             Effect::Explore(objects) => explore::instruction(self, objects)?,
+            Effect::Keyword(keyword) => crate::interpret::keyword::keyword(self, keyword)?,
             Effect::Mutate(objects) => crate::objects::mutate::instruction(self, objects)?,
             Effect::ManifestDread(players) => manifest_dread::instruction(self, players)?,
             Effect::Amass {

@@ -77,6 +77,7 @@ impl Effect {
     #[allow(clippy::too_many_lines)] // One exhaustive match, a line per instruction.
     pub fn enters_itself(&self) -> bool {
         match *self {
+            Effect::Keyword(keyword) => keyword.enters_itself(),
             Effect::ExileUntil { .. }
             | Effect::ReturnToBattlefield(_)
             | Effect::PutOntoBattlefield(_)

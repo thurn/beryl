@@ -39,6 +39,7 @@ mod effects;
 mod filters;
 mod hands;
 mod joins;
+mod keyword_effects;
 mod mobilize;
 mod modify;
 mod moves;

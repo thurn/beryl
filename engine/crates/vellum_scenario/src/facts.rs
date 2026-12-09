@@ -509,6 +509,8 @@ fn leaf(effect: &Effect, shape: &Shape) -> Instruction {
     // Preserve the two instruction names in dumps used by scenario exporters.
     let kind = match effect {
         Effect::ReturnTransformed { under: Some(_), .. } => "ReturnTransformedUnder".to_owned(),
+        // A keyword-defined instruction by its keyword's name, as "Bolster".
+        Effect::Keyword(keyword) => variant(keyword),
         _ => variant(effect),
     };
     let mut out = Instruction {

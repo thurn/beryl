@@ -13,6 +13,7 @@ impl Effect {
     #[allow(clippy::too_many_lines)] // One exhaustive match, a line per instruction.
     pub const fn asks(&self) -> bool {
         match *self {
+            Effect::Keyword(keyword) => keyword.asks(),
             Effect::May { .. }
             | Effect::Unless { .. }
             | Effect::MayPayCounters { .. }
@@ -269,6 +270,7 @@ impl Effect {
             | Effect::Scry { .. }
             | Effect::Surveil { .. }
             | Effect::Explore(_)
+            | Effect::Keyword(_)
             | Effect::ManifestDread(_)
             | Effect::Amass { .. }
             | Effect::Subgame

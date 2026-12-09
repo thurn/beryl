@@ -59,6 +59,7 @@ impl Effect {
     #[allow(clippy::too_many_lines)] // One exhaustive match, a line per instruction.
     pub fn draws_itself(&self) -> bool {
         match *self {
+            Effect::Keyword(keyword) => keyword.draws_itself(),
             Effect::Draw { .. }
             // A subgame or a restarted game plays out whatever its cards do.
             | Effect::Subgame

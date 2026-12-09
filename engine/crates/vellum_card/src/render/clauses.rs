@@ -600,6 +600,7 @@ fn push_joined(clauses: &mut Vec<String>, clause: String, then: bool) {
 #[allow(clippy::too_many_lines, reason = "each effect is listed")]
 pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
     match *effect {
+        Effect::Keyword(keyword) => keyword.subject(),
         Effect::Sequence(effects) => effects.first().and_then(subject_of),
         Effect::May { effect, .. } | Effect::Unless { effect, .. } => subject_of(effect),
         Effect::If { then, .. } => subject_of(then),

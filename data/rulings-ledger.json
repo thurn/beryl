@@ -6443,6 +6443,20 @@
       ]
     }
   ],
+  "Sandsteppe Scavenger": [
+    {
+      "published_at": "2015-02-25",
+      "hash": "60a1917ed0ff",
+      "scenario": [
+        "Bolster puts the counters on the bolstering creature with the least toughness"
+      ]
+    },
+    {
+      "published_at": "2015-02-25",
+      "hash": "893dedc7af6a",
+      "covered": "KeywordEffect::Bolster"
+    }
+  ],
   "Scalding Tarn": [],
   "Scrubland": [
     {

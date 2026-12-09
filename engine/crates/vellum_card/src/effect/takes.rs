@@ -111,6 +111,7 @@ impl Effect {
             | Effect::Modify { .. }
             | Effect::ChangeText { .. }
             | Effect::Explore(_)
+            | Effect::Keyword(_)
             | Effect::Choose { .. }
             | Effect::ChooseCards { .. }
             | Effect::KeepByTypeSacrificeRest { .. }

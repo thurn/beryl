@@ -34,6 +34,7 @@ mod condition;
 mod draws;
 mod enters;
 mod instruction;
+mod keyword;
 mod operands;
 mod reference;
 mod takes;
@@ -44,6 +45,7 @@ pub use amount::Amount;
 pub use condition::{Comparison, Condition};
 pub use draws::Drawers;
 pub use instruction::Effect;
+pub use keyword::KeywordEffect;
 pub use operands::Operands;
 pub use reference::{Objects, Players, Recipients};
 pub use terms::{

@@ -18,6 +18,7 @@ use crate::ids::{Zone, ZoneSet};
 use crate::index::GrantIx;
 use crate::trigger::{Subject, TriggerEvent};
 mod cycling;
+mod keywords;
 
 impl Ctx {
     /// One ability as its paragraph of rules text, each clause a sentence.
@@ -183,123 +184,6 @@ impl Ctx {
         };
         (ability.kind() == AbilityKind::Static)
             .then(|| capitalized(&protection(*from, &self.words)))
-    }
-
-    fn keyword_line(&mut self, ability: &Ability, reminder: bool) -> Option<String> {
-        if let Some(&Replacement {
-            rewrite: Rewrite::Dredge(n),
-            ..
-        }) = ability.replacement()
-        {
-            return Some(format!("Dredge {n}"));
-        }
-        // Cascade's whole ability (CR 702.85a).
-        if let Behavior::Data(effect) = ability.body()
-            && std::ptr::eq(effect, &raw const crate::ability::CASCADE)
-            && ability
-                .trigger()
-                .is_some_and(|trigger| trigger.is_this(TriggerEvent::Casts))
-        {
-            return Some("Cascade".to_owned());
-        }
-        // Prowess's whole ability (CR 702.108a).
-        if let Behavior::Data(effect) = ability.body()
-            && std::ptr::eq(effect, &raw const crate::ability::PROWESS_BONUS)
-            && ability
-                .trigger()
-                .is_some_and(|trigger| trigger.event == TriggerEvent::Casts)
-        {
-            return Some("Prowess".to_owned());
-        }
-        if let Some(line) = super::block_keywords::block_keyword(ability, reminder) {
-            return Some(line);
-        }
-        // Storm's whole ability (CR 702.40a).
-        if let Behavior::Data(Effect::CopySpell {
-            spells: Objects::This,
-            count: Amount::SpellsCastBefore,
-            except: None,
-            new_targets: true,
-        }) = ability.body()
-            && ability
-                .trigger()
-                .is_some_and(|trigger| trigger.is_this(TriggerEvent::Casts))
-        {
-            return Some("Storm".to_owned());
-        }
-        if let Some(line) = living_weapon(ability, reminder) {
-            return Some(line);
-        }
-        // Affinity's whole ability (CR 702.41a), with Oracle's reminder text.
-        if ability.is_affinity()
-            && let Some(rule) = ability.rule()
-            && let Some(&quality) = Ability::affinity_quality(rule)
-        {
-            return Some(self.affinity(rule, quality, reminder));
-        }
-        if ability.is_cumulative_upkeep() {
-            return Some(cumulative_upkeep(ability, reminder));
-        }
-        if let Some(n) = ability.annihilator_count() {
-            return Some(annihilator(n, reminder));
-        }
-        if ability.kind() != AbilityKind::Activated {
-            return self.mobilize(ability, reminder);
-        }
-        let cost = ability.cost();
-        // Level up's whole ability (CR 702.87a).
-        if ability.is_level_up() && cost.parts().is_empty() {
-            return Some(format!("Level up {}", mana_text(cost.mana)));
-        }
-        if let Some(Measure::TotalPower(n)) = cost.measure() {
-            return Some(format!("Crew {n}"));
-        }
-        // Equip's whole ability (CR 702.6a): "[Cost]: Attach this permanent to target creature
-        // you control. Activate only as a sorcery."
-        let equips = matches!(
-            ability.body(),
-            Behavior::Data(Effect::Attach {
-                objects: Objects::This,
-                to: Objects::Target(_),
-            })
-        ) && ability.timing() == Timing::Sorcery
-            && cost.parts().is_empty();
-        if equips {
-            return Some(format!("Equip {}", mana_text(cost.mana)));
-        }
-        // Ninjutsu's whole ability (CR 702.49a), with Oracle's reminder text.
-        if ability.is_ninjutsu() {
-            let mana = mana_text(cost.mana);
-            return Some(if reminder {
-                format!(
-                    "Ninjutsu {mana} ({mana}, Return an unblocked attacker you control to hand: \
-                     Put this card onto the battlefield from your hand tapped and attacking.)"
-                )
-            } else {
-                format!("Ninjutsu {mana}")
-            });
-        }
-        self.cycling_line(ability, reminder)
-    }
-
-    /// "Affinity for artifacts (This spell costs {1} less to cast for each artifact you
-    /// control.)" ([CR 702.41a]).
-    ///
-    /// [CR 702.41a]: https://yawgatog.com/resources/magic-rules/#R70241a
-    fn affinity(&mut self, rule: &crate::RuleChange, quality: Filter, reminder: bool) -> String {
-        let quality = self.noun(quality, Kind::Permanent).plural(Kind::Permanent);
-        if !reminder {
-            return format!("Affinity for {quality}");
-        }
-        let crate::Governed::SpellCosts {
-            change: crate::SpellCost::LessBy(&Amount::Count(&objects)),
-            ..
-        } = rule.what
-        else {
-            unreachable!("affinity counts permanents");
-        };
-        let each = self.one_of_counted(objects);
-        format!("Affinity for {quality} (This spell costs {{1}} less to cast for each {each}.)")
     }
 
     /// A companion's condition: "each permanent card in your starting deck has mana value 2
@@ -617,66 +501,4 @@ pub(super) fn land_types(set: crate::BasicLandTypes, plural: bool) -> String {
         })
         .collect();
     list(&names, "and")
-}
-
-/// Living weapon's whole ability (CR 702.92a): "'Living weapon' means 'When this Equipment
-/// enters, create a 0/0 black Phyrexian Germ creature token, then attach this Equipment to
-/// it.'"
-fn living_weapon(ability: &Ability, reminder: bool) -> Option<String> {
-    let Behavior::Data(Effect::Sequence(
-        [
-            Effect::CreateTokens { .. },
-            Effect::Attach {
-                objects: Objects::This,
-                to: Objects::Those,
-            },
-        ],
-    )) = ability.body()
-    else {
-        return None;
-    };
-    if !ability
-        .trigger()
-        .is_some_and(|trigger| trigger.is_this(TriggerEvent::Enters))
-    {
-        return None;
-    }
-    Some(if reminder {
-        "Living weapon (When this Equipment enters, create a 0/0 black Phyrexian Germ creature \
-         token, then attach this to it.)"
-            .to_owned()
-    } else {
-        "Living weapon".to_owned()
-    })
-}
-
-/// Cumulative upkeep's whole ability (CR 702.24a): a mana cost follows the keyword after a
-/// space, and a cost of life after a dash, as a sentence. The definition check takes mana
-/// alone or life alone.
-fn cumulative_upkeep(ability: &Ability, reminder: bool) -> String {
-    let cost = ability.cost();
-    let keyword = match cost.parts() {
-        [crate::CostPart::Life(n)] => format!("Cumulative upkeep\u{2014}Pay {n} life."),
-        _ => format!("Cumulative upkeep {}", mana_text(cost.mana)),
-    };
-    if !reminder {
-        return keyword;
-    }
-    format!(
-        "{keyword} (At the beginning of your upkeep, put an age counter on this permanent, then \
-         sacrifice it unless you pay its upkeep cost for each age counter on it.)"
-    )
-}
-
-/// Annihilator's whole ability (CR 702.86a), "Annihilator 2", with Oracle's reminder text.
-fn annihilator(n: u8, reminder: bool) -> String {
-    if reminder {
-        let permanents = super::words::counted(n, "permanent", "permanents");
-        format!(
-            "Annihilator {n} (Whenever this creature attacks, defending player sacrifices \
-             {permanents} of their choice.)"
-        )
-    } else {
-        format!("Annihilator {n}")
-    }
 }

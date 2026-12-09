@@ -93,6 +93,7 @@ impl Effect {
                 | Effect::Scry { .. }
                 | Effect::Surveil { .. }
                 | Effect::Explore(_)
+                | Effect::Keyword(_)
                 | Effect::ManifestDread(_)
                 | Effect::Subgame
                 | Effect::FlipCoin(_)
@@ -156,6 +157,7 @@ impl Effect {
     #[allow(clippy::too_many_lines)]
     fn placed_counter(&self) -> Option<CounterKind> {
         match self {
+            Effect::Keyword(keyword) => keyword.placed_counter(),
             Effect::AddCounters { kind, .. } | Effect::AddPlayerCounters { kind, .. } => {
                 Some(*kind)
             }
