@@ -72,6 +72,26 @@ script="$here/setup.sh"
 record=${SETUP_RECORD:-/var/lib/vellum/setup.json}
 [ -f "$script" ] || exit 0
 
+# The snapshot's `tools/.venv` holds an editable install of the tools package as it was named
+# when the snapshot was taken. After the package was renamed, the venv's Python could not
+# import it, and the first `uv run ... python -m <package>` (the cloud preflight's listing of a
+# calibrated family) failed before anything synced the venv again. So when the venv cannot
+# import the package that `tools/pyproject.toml` names, sync it here, bounded like the steps of
+# `setup.sh`, and say so on the hook's one line. The bound is 90 s because a stale snapshot
+# also runs `setup.sh` with a 300 s budget below, and the hook's timeout is 420 s.
+venv_note=""
+tools=$(dirname "$here")
+package=$(sed -n 's/^name = "\(.*\)"$/\1/p' "$tools/pyproject.toml" 2> /dev/null | head -n 1 | tr '-' '_')
+if [ -n "$package" ] && command -v uv > /dev/null 2>&1 \
+  && ! "$tools/.venv/bin/python" -c "import $package" > /dev/null 2>&1; then
+  if timeout 90 uv sync --quiet --project "$tools" > /tmp/vellum-session-uv-sync.log 2>&1; then
+    venv_note=" tools/.venv could not import $package, so uv sync rebuilt it."
+  else
+    venv_note=" tools/.venv could not import $package, and uv sync failed"
+    venv_note="$venv_note (log /tmp/vellum-session-uv-sync.log)."
+  fi
+fi
+
 want=$(sha256sum "$script" | cut -d ' ' -f 1)
 have=$(sed -n 's/.*"script":"\([0-9a-f]*\)".*/\1/p' "$record" 2> /dev/null)
 # A step that failed or was skipped for lack of budget left its tool missing, as the `ignite`
@@ -81,7 +101,7 @@ unfinished=$(grep -cE '"outcome":"(failed|skipped)"' "$record" 2> /dev/null || t
 steps() { sed -n 's/.*"steps":\(.*\)}$/\1/p' "$record" 2> /dev/null; }
 if [ "$want" = "$have" ] && [ "${unfinished:-0}" -eq 0 ]; then
   echo "The container's setup snapshot is current, so tools/cloud/setup.sh did not run again" \
-    "(record $record): $(steps)"
+    "(record $record): $(steps)$venv_note"
   exit 0
 fi
 
@@ -95,5 +115,5 @@ log=/tmp/vellum-session-setup.log
 SETUP_SESSION_START=1 SETUP_BUDGET_SECONDS=${SETUP_BUDGET_SECONDS:-300} bash "$script" > "$log" 2>&1
 echo "The container's setup snapshot was stale or unfinished, so tools/cloud/setup.sh ran at" \
   "session start" \
-  "(log $log, record $record): $(steps)"
+  "(log $log, record $record): $(steps)$venv_note"
 exit 0
