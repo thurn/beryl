@@ -59,9 +59,19 @@ pub fn socket_path(dir: &Path, pid: u32) -> PathBuf {
     dir.join(format!("vellum-client-{pid}.sock"))
 }
 
+/// Listens at `path` so that the file exists only once the socket accepts connections. Binding
+/// creates the file before the listen call that follows, so a client that waits for the file and
+/// connects at once was refused (`ConnectionRefused`) when the machine was busy. This binds to a
+/// name nobody waits for, then renames the socket, which keeps its listener.
 #[cfg(unix)]
 fn listen(path: &Path) -> std::io::Result<UnixListener> {
-    UnixListener::bind(path)
+    let mut staging = path.as_os_str().to_owned();
+    staging.push(".binding");
+    let staging = PathBuf::from(staging);
+    let _ = std::fs::remove_file(&staging);
+    let listener = UnixListener::bind(&staging)?;
+    std::fs::rename(&staging, path)?;
+    Ok(listener)
 }
 
 #[cfg(windows)]
