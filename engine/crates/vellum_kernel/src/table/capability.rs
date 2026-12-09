@@ -444,13 +444,19 @@ pub enum Capability {
     /// raise that opponent's speed, which sets a flag of theirs for the turn
     /// ([`crate::trackers::TurnFlag::SpeedIncreased`]).
     Speed,
+    /// A face places -1/-1 counters, as persist and wither do, so a permanent may hold both
+    /// +1/+1 and -1/-1 counters, and the state-based action that removes them in pairs is
+    /// checked (see CR 704.5q).
+    CounterAnnihilation,
 }
 
-const _: () = assert!((Capability::Speed as u32) < Capabilities::BITS);
+const _: () = assert!((Capability::CounterAnnihilation as u32) < Capabilities::BITS);
 
 pub(super) fn before_state_actions(capabilities: Capabilities, listens: Listens) -> Capabilities {
-    let special =
-        Capability::Ascend.bit() | Capability::StaticControl.bit() | Capability::Dungeons.bit();
+    let special = Capability::Ascend.bit()
+        | Capability::StaticControl.bit()
+        | Capability::Dungeons.bit()
+        | Capability::CounterAnnihilation.bit();
     Capabilities::when(
         listens.hears(EventKind::State) || capabilities.intersects(special),
         Capability::BeforeStateActions,

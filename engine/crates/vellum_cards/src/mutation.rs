@@ -50,6 +50,12 @@ const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
         "in a game of two \"for each opponent\" runs encore's steps once, as \"for you\" does, and no step reads that player: the copy's requirement names the opponents of its owner",
     ),
     (
+        "Geralf's Messenger",
+        "ability 2",
+        "tapped true",
+        "its own replacement makes it enter tapped, so undying returning it tapped changes nothing",
+    ),
+    (
         "Undercity",
         "ability 8",
         "drop step 0",

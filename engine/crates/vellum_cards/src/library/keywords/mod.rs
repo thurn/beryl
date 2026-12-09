@@ -14,4 +14,5 @@ pub mod landwalk;
 pub mod lifelink;
 pub mod shroud;
 pub mod trample;
+pub mod undying;
 pub mod vanishing;

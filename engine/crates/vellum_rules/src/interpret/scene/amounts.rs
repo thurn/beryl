@@ -222,12 +222,35 @@ impl<L: Layout> Scene<'_, L> {
                 |scene, slot| i64::try_from(scene.s.mana_value(scene.t, slot)).unwrap_or(i64::MAX),
                 |known| i64::from(known.mana_value),
             ),
-            Amount::Counters(objects, kind) => self.total(
+            // See CR 603.10a: "Some zone-change triggers look back in time. These are
+            // leaves-the-battlefield abilities". The counters of a source that has left the
+            // battlefield are those it had as it last existed there, which an ability that
+            // triggered on its leaving kept: persist's "if it had no -1/-1 counters on it"
+            // as it resolves, and modular's count.
+            // A source still on the battlefield is counted where it is. A departed one counts
+            // zero there, so only a count of zero looks for its row.
+            Amount::Counters(objects, kind) => match self.total(
                 objects,
                 |scene, slot| scene.s.counters_of(slot, kind).to_i64(),
                 |known| known.counters.get(kind).to_i64(),
-            ),
+            ) {
+                0 if objects == Objects::This => self.departed_source_counters(kind),
+                n => n,
+            },
         })
+    }
+
+    /// The counters of `kind` the ability's source had as it last existed on the
+    /// battlefield, from the last-known row kept as it left (see CR 603.10a), or zero with no
+    /// row. A row keeps the +1/+1, -1/-1 and loyalty counters.
+    #[cold]
+    #[inline(never)]
+    fn departed_source_counters(&self, kind: CounterKind) -> i64 {
+        self.subject
+            .of
+            .source
+            .and_then(|source| self.s.last_known(source))
+            .map_or(0, |row| row.counters.of_field(kind).to_i64())
     }
 
     /// The counters of this kind on the players named by the amount (see CR 122.1).

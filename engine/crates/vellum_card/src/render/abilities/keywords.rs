@@ -36,7 +36,9 @@ impl Ctx {
         if let Some(line) = self.counter_keyword_line(ability, reminder) {
             return Some(line);
         }
-        if let Some(line) = crate::render::block_keywords::block_keyword(ability, reminder) {
+        if let Some(line) = crate::render::block_keywords::block_keyword(ability, reminder)
+            .or_else(|| super::dies::dies_keyword(ability, reminder))
+        {
             return Some(line);
         }
         // Storm's whole ability (CR 702.40a).

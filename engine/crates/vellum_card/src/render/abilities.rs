@@ -20,6 +20,7 @@ use crate::trigger::{Subject, TriggerEvent};
 mod commander;
 pub(super) mod counters;
 mod cycling;
+mod dies;
 mod encore;
 mod keywords;
 pub(super) use commander::says_the_next;
@@ -464,7 +465,8 @@ pub(super) fn possessive(who: &str) -> String {
 
 /// Whether an ability is part of a keyword that a casting option names, whose line says
 /// it: the impending ability's "isn't a creature" and its countdown, offspring's copy, and
-/// evoke's sacrifice ([CR 702.176a](https://yawgatog.com/resources/magic-rules/#R702176a),
+/// evoke's sacrifice, and modular's dies trigger, which its replacement's line says
+/// ([CR 702.176a](https://yawgatog.com/resources/magic-rules/#R702176a),
 /// [CR 702.175a](https://yawgatog.com/resources/magic-rules/#R702175a),
 /// [CR 702.74a](https://yawgatog.com/resources/magic-rules/#R70274a)).
 pub(super) fn part_of_keyword(ability: &Ability) -> bool {
@@ -482,6 +484,7 @@ pub(super) fn part_of_keyword(ability: &Ability) -> bool {
         })
     };
     ability.is_replicate()
+        || ability.is_modular_dies()
         || ability.condition().is_some_and(keyword)
         || ability
             .layer()

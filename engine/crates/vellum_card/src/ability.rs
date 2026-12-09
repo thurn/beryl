@@ -30,6 +30,7 @@ pub(crate) use keywords::{
     counter_keyword,
 };
 pub use keywords::{EARTHBEND_BECOMES, EARTHBEND_RETURN};
+pub use keywords::{MODULAR_MOST, SOULSHIFT_MOST};
 pub use modal::{ExtraModes, Modal, Mode, ModePicks};
 use of_kind::OfKind;
 pub use of_kind::{DeckCondition, OpeningHand};

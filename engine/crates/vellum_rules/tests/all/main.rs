@@ -57,6 +57,7 @@ mod dealt_damage;
 mod delayed;
 mod designations;
 mod devoid;
+mod dies_keywords;
 mod discard;
 mod divided_amount;
 mod divided_damage;

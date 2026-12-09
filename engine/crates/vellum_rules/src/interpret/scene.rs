@@ -6,7 +6,7 @@
 //! nothing, so the same reader serves an ability as it triggers, where there is no
 //! resolution yet, and as it resolves.
 //!
-//! Implements: CR 107.1a, CR 107.1b, CR 109.5, CR 608.2h
+//! Implements: CR 107.1a, CR 107.1b, CR 109.5, CR 400.7e, CR 608.2h
 
 mod amounts;
 mod conditions;
@@ -259,6 +259,40 @@ impl<L: Layout> Scene<'_, L> {
         }
     }
 
+    /// What the ability triggered on, in its owner's `zone` ([`Objects::TriggeredOnIn`]):
+    /// the object itself if it is still current there, or else the new object it became by
+    /// moving there as the ability triggered ([CR 400.7e]): "Abilities that trigger when an
+    /// object moves from one zone to another (for example, “When this Aura is put into a
+    /// graveyard from the battlefield”) can find the new object that it became in the zone
+    /// it moved to when the ability triggered, if that zone is a public zone." Each move
+    /// makes the slot's next incarnation, so the object the move made is the slot's
+    /// incarnation after the one the trigger names, if the slot is still in `zone`. A card
+    /// that has moved again since is a newer incarnation and is not found.
+    ///
+    /// [CR 400.7e]: https://yawgatog.com/resources/magic-rules/#R4007e
+    fn triggered_on_in(&self, zone: Zone) -> Bitboard<L::Slot> {
+        let s = self.s;
+        if let Some(object) = self.triggered_on() {
+            return if s.object(object.slot).zone() == zone {
+                Bitboard::single(object.slot)
+            } else {
+                Bitboard::EMPTY
+            };
+        }
+        let Some(left) = self.subject.info.object else {
+            return Bitboard::EMPTY;
+        };
+        let now = s.object(left.slot);
+        let became = zone.is_public()
+            && now.zone() == zone
+            && Some(now.incarnation()) == left.incarnation.checked_add(1);
+        if became {
+            Bitboard::single(left.slot)
+        } else {
+            Bitboard::EMPTY
+        }
+    }
+
     /// The targets chosen for the `spec`th instance of the word "target" that were legal as
     /// the resolution began, with their places in the entry's list.
     fn targets(&self, spec: SpecIx) -> impl Iterator<Item = (TargetPlace, Target<L>)> + '_ {
@@ -370,10 +404,7 @@ impl<L: Layout> Scene<'_, L> {
             Objects::Carried | Objects::CarriedYouControl => {
                 self.carried_objects(objects == Objects::CarriedYouControl)
             }
-            Objects::TriggeredOnIn(zone) => self
-                .triggered_on()
-                .filter(|&object| s.object(object.slot).zone() == zone)
-                .map_or(Bitboard::EMPTY, |object| Bitboard::single(object.slot)),
+            Objects::TriggeredOnIn(zone) => self.triggered_on_in(zone),
             // See CR 607.2a: cards exiled with or put onto the battlefield with this object,
             // whether or not this object is still current (see CR 400.7).
             Objects::ExiledWithThis => (self.subject.of.source)

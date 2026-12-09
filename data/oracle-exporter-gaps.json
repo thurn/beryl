@@ -1276,5 +1276,17 @@
     "card": "Dungeon of the Mad Mage",
     "scenario": "Goblin Bazaar and Runestone Caverns make a Treasure and exile two cards",
     "gap": "The Forge replay reports one Plains in exile after Runestone Caverns and offers no scripted land play for it. Vellum observes two Plains in exile and plays one."
+  },
+  {
+    "oracle": "forge",
+    "card": "Geralf's Messenger",
+    "scenario": "generated 8: target the source with removal on the battlefield",
+    "gap": "Combat damage kills Geralf's Messenger in turn 3, and undying returns it in the combat damage step. Forge chooses the only legal target of its enters trigger without asking, so the harness skips the scenario's target answer, ends its advance to turn 4 and plays the opponent's next cast at its first priority in turn 3."
+  },
+  {
+    "oracle": "forge",
+    "card": "Geralf's Messenger",
+    "scenario": "generated 11: destroy a creature on the battlefield",
+    "gap": "Combat damage kills Geralf's Messenger in turn 3, and undying returns it in the combat damage step. Forge chooses the only legal target of its enters trigger without asking, so the harness skips the scenario's target answer, ends its advance to turn 4 and plays the opponent's next cast at its first priority in turn 3."
   }
 ]

@@ -1,0 +1,11 @@
+cards = ["Geralf's Messenger"]
+
+# Creatures that come back or pass on counters when they die. Swamps pay for them.
+[present-cost]
+ratio = 1.25
+board-groups = [["Geralf's Messenger"]]
+swaps = [
+    [1, "Geralf's Messenger", "Reprieve"],
+    [1, "Geralf's Messenger", "Oust"],
+    [3, "Swamp", "Plains"],
+]

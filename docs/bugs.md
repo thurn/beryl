@@ -6,6 +6,20 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **+1/+1 and -1/-1 counters on one permanent did not cancel.** A permanent with
+  both kinds kept both, because no state-based action implemented CR 704.5q ("N
+  +1/+1 and N -1/-1 counters are removed from it"). No card in a deck placed
+  -1/-1 counters until persist, which made the gap visible: a persist creature
+  that returned with a -1/-1 counter and then got a +1/+1 counter still had a
+  -1/-1 counter when it died, so persist wrongly did not return it again.
+  `annihilate_counters` in `vellum_rules/src/sba.rs` now removes the pairs,
+  checked only in a game whose cards place -1/-1 counters
+  (`Capability::CounterAnnihilation`). The guard is the engine test
+  `dies_keywords::persist_returns_again_once_its_counters_annihilate`. No check
+  can find a state-based action that is missing everywhere;
+  `just citations coverage` lists CR 704.5 subrules that no module declares, and
+  CR 704.5q was among them.
+
 - **A trigger whose source had phased out crashed the game as it resolved.**
   When Talon Gates of Madara phased out a Spirit token whose trigger was on the
   stack above an identical trigger, `same_trigger_again` compared the two

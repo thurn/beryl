@@ -1,6 +1,6 @@
 //! State-based actions (architecture §8.4).
 //!
-//! Implements: CR 104.2a, CR 104.3a, CR 104.4a, CR 704.3, CR 704.5a, CR 704.5b, CR 704.5c, CR 704.5d, CR 704.5e, CR 704.5f, CR 704.5g, CR 704.5h, CR 704.5i, CR 704.5j, CR 704.5m, CR 704.5n, CR 704.5s
+//! Implements: CR 104.2a, CR 104.3a, CR 104.4a, CR 704.3, CR 704.5a, CR 704.5b, CR 704.5c, CR 704.5d, CR 704.5e, CR 704.5f, CR 704.5g, CR 704.5h, CR 704.5i, CR 704.5j, CR 704.5m, CR 704.5n, CR 704.5q, CR 704.5s
 
 use vellum_kernel::Attachment;
 use vellum_kernel::format::Format;
@@ -64,7 +64,9 @@ pub fn check<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) -> 
     perform(s, t, sink, graveyard, tokens, extra, legends)
 }
 
-/// Checks Ascend before state triggers and state-based actions read the battlefield.
+/// Checks Ascend before state triggers and state-based actions read the battlefield, and
+/// performs the actions that change no object's place: removing +1/+1 and -1/-1 counters in
+/// pairs and a finished dungeon leaving the game. Returns whether either was performed.
 #[cold]
 #[inline(never)]
 fn before_state_actions<L: Layout>(
@@ -78,9 +80,53 @@ fn before_state_actions<L: Layout>(
     }
     // See CR 603.8: "Note that state triggers aren't the same as state-based actions."
     crate::stack::trigger::match_states(s, t)?;
+    let annihilated = t.can(Capability::CounterAnnihilation) && annihilate_counters(s, t, sink)?;
     // See CR 309.6: a finished dungeon leaves the game. It changes no object, so it is
     // performed as it is found, in the same check as the actions below.
-    Ok(t.can(Capability::Dungeons) && crate::game::dungeon::complete_finished(s, t)?)
+    Ok(
+        (t.can(Capability::Dungeons) && crate::game::dungeon::complete_finished(s, t)?)
+            || annihilated,
+    )
+}
+
+/// Removes +1/+1 and -1/-1 counters in pairs ([CR 704.5q]): "If a permanent has both a +1/+1
+/// counter and a -1/-1 counter on it, N +1/+1 and N -1/-1 counters are removed from it, where N
+/// is the smaller of the number of +1/+1 and -1/-1 counters on it." The pairs change no
+/// permanent's power or toughness, so removing them before the other actions of the same
+/// check are read leads to the same result as removing them with those actions (see CR
+/// 704.3). Returns whether any were removed. Only a game with a face that places -1/-1
+/// counters looks ([`Capability::CounterAnnihilation`], which sets
+/// [`Capability::BeforeStateActions`]).
+///
+/// [CR 704.5q]: https://yawgatog.com/resources/magic-rules/#R7045q
+#[cold]
+#[inline(never)]
+fn annihilate_counters<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+) -> Result<bool, Full> {
+    let mut removed = false;
+    let mut permanents = s.permanents_in(s.in_zone(Zone::Battlefield));
+    while let Some(permanent) = s.next_permanent(&mut permanents) {
+        let slot = permanent.slot();
+        let pairs = s
+            .counters_of(slot, CounterKind::PlusOne)
+            .min(s.counters_of(slot, CounterKind::MinusOne));
+        if vellum_kernel::Number::is_zero(pairs) {
+            continue;
+        }
+        for kind in [CounterKind::PlusOne, CounterKind::MinusOne] {
+            let Some(object) = s.current(crate::state::ObjectRef::from(permanent)) else {
+                break;
+            };
+            let layered = s.layers_read_counters(t, slot, kind);
+            let e = s.remove_counters(object, kind, pairs, layered);
+            event::settle(s, t, sink, e)?;
+        }
+        removed = true;
+    }
+    Ok(removed)
 }
 
 /// Marks the permanents whose controller a static ability changed since the last check as

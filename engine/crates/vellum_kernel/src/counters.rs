@@ -69,6 +69,14 @@ impl<L: Layout> Counters<L> {
         self.field_mut(kind).copied()
     }
 
+    /// The count of a kind kept in a field (+1/+1, -1/-1 and loyalty), and zero for any
+    /// other kind, which these fields do not hold: what a last-known row
+    /// ([`crate::last_known::LastKnown`]) says of the counters a permanent had.
+    #[inline]
+    pub fn of_field(self, kind: CounterKind) -> L::Count {
+        self.field(kind).unwrap_or(L::Count::ZERO)
+    }
+
     /// Whether the three counter fields fit layout `M`.
     pub(crate) fn fits<M: Layout>(self) -> Result<(), Misfit> {
         fits_number::<M::Count>("+1/+1 counters", self.plus_one.to_i64())?;

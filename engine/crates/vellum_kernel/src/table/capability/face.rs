@@ -342,6 +342,10 @@ pub(super) fn counter_capabilities(kind: CounterKind) -> Capabilities {
         | Capabilities::when(
             matches!(kind, CounterKind::Shield | CounterKind::Finality),
             Capability::CounterReplacements,
+        )
+        | Capabilities::when(
+            kind == CounterKind::MinusOne,
+            Capability::CounterAnnihilation,
         );
     let keywords = kind.keywords();
     if keywords == Keywords::NONE {

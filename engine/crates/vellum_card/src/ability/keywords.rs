@@ -1,8 +1,11 @@
 //! Keyword abilities that are a fixed ability of their own: cycling, ninjutsu, crew, equip,
 //! offspring, storm, cascade, impending, evoke, dash, warp, escape, miracle, affinity,
 //! cumulative upkeep, annihilator, mobilize and encore. Those that put counters on a permanent
-//! as it enters, and count them down, are in `counters`.
+//! as it enters, and count them down, are in `counters`, and those that trigger as their
+//! permanent dies are in `dies`.
 
+mod dies;
+pub use dies::{MODULAR_MOST, SOULSHIFT_MOST};
 mod graveyard_returns;
 mod hand_casts;
 mod permanent_costs;
