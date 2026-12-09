@@ -53,7 +53,8 @@ MODULE = "worker.mjs"
 # The Worker does not use any API newer than this.
 COMPATIBILITY_DATE = "2025-01-01"
 DAY = 24 * 60 * 60
-WORKER_FILE: Path = Path(__file__).resolve().parents[2] / "worker" / "intake" / MODULE
+WORKER_DIR: Path = Path(__file__).resolve().parents[2] / "worker" / "intake"
+WORKER_FILE: Path = WORKER_DIR / MODULE
 
 TOKEN_HELP = """worker: cloudflare_api_token is not set in the secrets file ({source}).
 Create an API token in the Cloudflare dashboard: My Profile > API Tokens > Create Token >
@@ -88,20 +89,28 @@ def lifecycle_rules() -> list[dict[str, Any]]:
     return [rule("expire-90-days", "", 90), rule("expire-counts-2-days", "counts/", 2)]
 
 
-def multipart_body(metadata: dict[str, Any], script: bytes) -> tuple[str, bytes]:
-    """The upload's content type and body: the `metadata` part, then the module's part, which is
-    named and filed under `MODULE`."""
+def worker_modules() -> dict[str, bytes]:
+    """Every module the Worker is made of: the `.mjs` files beside `MODULE` (the main module
+    imports the others, and Cloudflare rejects an upload that lacks one), main module first."""
+    names = sorted(p.name for p in WORKER_FILE.parent.glob("*.mjs") if p.name != MODULE)
+    return {n: (WORKER_FILE.parent / n).read_bytes() for n in [MODULE, *names]}
+
+
+def multipart_body(metadata: dict[str, Any], modules: dict[str, bytes]) -> tuple[str, bytes]:
+    """The upload's content type and body: the `metadata` part, then one part per module, each
+    named and filed under its file name."""
     top = MIMEMultipart("form-data", policy=email.policy.HTTP)
     meta = MIMEBase("application", "json", policy=email.policy.HTTP)
     meta.set_payload(json.dumps(metadata).encode("ascii"))
     email.encoders.encode_noop(meta)
     meta.add_header("Content-Disposition", "form-data", name="metadata")
-    module = MIMEBase("application", "javascript+module", policy=email.policy.HTTP)
-    module.set_payload(script)
-    email.encoders.encode_noop(module)
-    module.add_header("Content-Disposition", "form-data", name=MODULE, filename=MODULE)
     top.attach(meta)
-    top.attach(module)
+    for name, script in modules.items():
+        module = MIMEBase("application", "javascript+module", policy=email.policy.HTTP)
+        module.set_payload(script)
+        email.encoders.encode_noop(module)
+        module.add_header("Content-Disposition", "form-data", name=name, filename=name)
+        top.attach(module)
     raw = top.as_bytes()
     # The generator writes the top-level headers first; the HTTP request carries those itself.
     body = raw.split(b"\r\n\r\n", 1)[1]
@@ -174,7 +183,7 @@ def plan(account: str) -> list[str]:
         f"GET  {a}/r2/buckets/{BUCKET}",
         f"POST {a}/r2/buckets   (only when the bucket is absent)",
         f"PUT  {a}/r2/buckets/{BUCKET}/lifecycle",
-        f"PUT  {a}/workers/scripts/{SCRIPT}   (multipart: metadata, {MODULE})",
+        f"PUT  {a}/workers/scripts/{SCRIPT}   (multipart: metadata, every .mjs module)",
         f"GET  {a}/workers/subdomain",
         f"POST {a}/workers/scripts/{SCRIPT}/subdomain",
     ]
@@ -249,7 +258,7 @@ def deploy(client: Client, salt_value: str) -> int:
             {"type": "secret_text", "name": "SALT", "text": salt_value},
         ],
     }
-    content_type, body = multipart_body(metadata, WORKER_FILE.read_bytes())
+    content_type, body = multipart_body(metadata, worker_modules())
     client.call("PUT", f"/workers/scripts/{SCRIPT}", body, content_type=content_type)
     print(f"uploaded script {SCRIPT}")
     client.json_call("POST", f"/workers/scripts/{SCRIPT}/subdomain", {"enabled": True})

@@ -147,7 +147,8 @@ def test_deploy_calls_in_order_with_metadata(
         p.get_param("name", header="content-disposition"): p
         for p in message.get_payload()
     }
-    assert set(parts) == {"metadata", "worker.mjs"}
+    # The main module imports `limits.mjs`; Cloudflare refuses an upload that lacks it.
+    assert set(parts) == {"metadata", "worker.mjs", "limits.mjs"}
     metadata = json.loads(parts["metadata"].get_payload())
     assert metadata["main_module"] == "worker.mjs"
     assert metadata["compatibility_date"]

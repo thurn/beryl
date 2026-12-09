@@ -96,10 +96,12 @@ def upload_symbols(
     env["SENTRY_AUTH_TOKEN"] = token
     org, project = str(have.get("sentry_org")), str(have.get("sentry_project"))
     scope = ["--org", org, "--project", project]
+    # `sentry-cli` 3 takes `--org` and `--project` only after the subcommand
+    # (`debug-files upload --org ...`) and refuses them after `debug-files` alone.
     steps: list[tuple[str, list[str], bool]] = [
-        ("create the release", ["releases", *scope, "new", commit], True),
-        ("upload debug files", ["debug-files", *scope, "upload", *paths], False),
-        ("finalize the release", ["releases", *scope, "finalize", commit], False),
+        ("create the release", ["releases", "new", *scope, commit], True),
+        ("upload debug files", ["debug-files", "upload", *scope, *paths], False),
+        ("finalize the release", ["releases", "finalize", *scope, commit], False),
     ]
     for what, args, tolerate_existing in steps:
         result = runner(["sentry-cli", *args], env)

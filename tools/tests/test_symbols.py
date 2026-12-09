@@ -46,10 +46,11 @@ def go(fake: Fake, have: secrets.Secrets = HAVE, cli: bool = True) -> bool:
 def test_token_only_in_environment() -> None:
     fake = Fake()
     assert go(fake)
-    assert [c[0][1:3] for c in fake.calls] == [
-        ["releases", "--org"],
-        ["debug-files", "--org"],
-        ["releases", "--org"],
+    # `sentry-cli` 3 refuses `--org` before the subcommand, so it must follow the verb.
+    assert [c[0][1:4] for c in fake.calls] == [
+        ["releases", "new", "--org"],
+        ["debug-files", "upload", "--org"],
+        ["releases", "finalize", "--org"],
     ]
     for command, env in fake.calls:
         assert env["SENTRY_AUTH_TOKEN"] == TOKEN

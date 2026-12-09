@@ -168,7 +168,7 @@
       "engine/crates/vellum_card/src"
     ],
     "tools/src/vellum_tools/worker_deploy.py": [
-      "tools/worker/intake/worker.mjs"
+      "tools/worker/intake"
     ],
     "tools/src/vellum_tools/workspace_hack.py": [
       "client/Cargo.lock",
