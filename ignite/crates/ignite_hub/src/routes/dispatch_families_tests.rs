@@ -278,6 +278,82 @@ dispatch_paths = ["client/desktop/**"]
 }
 
 #[test]
+fn platform_exclusive_package_families_do_not_both_claim_shared_desktop_inputs() {
+    // Mirrors the two packaging families: both hash the shared host and harness as inputs,
+    // but only their own packers and tools are dispatch paths.
+    let manifest = Manifest::from_files(&[(
+        PathBuf::from("package.toml"),
+        r#"
+[family.mac-package]
+kind = "regression"
+adapter = "jsonl"
+platforms = ["macos"]
+list = "list"
+run = "run"
+inputs = ["client/**", "tools/**"]
+dispatch_paths = ["tools/publish/pack_macos.py"]
+
+[family.win-package]
+kind = "regression"
+adapter = "jsonl"
+platforms = ["linux"]
+list = "list"
+run = "run"
+inputs = ["client/**", "tools/**"]
+dispatch_paths = ["tools/publish/pack_windows.py", "tools/windows_cross.py"]
+"#
+        .to_owned(),
+    )])
+    .unwrap();
+    // (named paths, macOS can take it, Linux can take it)
+    let cases: [(&[&str], bool, bool); 4] = [
+        (&["client/crates/desktop/src/main.rs"], true, true),
+        (&["tools/client/package_check.py"], true, true),
+        (
+            &[
+                "client/crates/desktop/src/main.rs",
+                "tools/windows_cross.py",
+            ],
+            false,
+            true,
+        ),
+        (&["tools/publish/pack_macos.py"], true, false),
+    ];
+    for (paths, mac_can_take, linux_can_take) in cases {
+        for (machine, os, families, can_take) in [
+            ("m-mac", "macos", ["mac-package"], mac_can_take),
+            ("m-linux", "linux", ["win-package"], linux_can_take),
+        ] {
+            let mut conn = open();
+            publish(&conn, &manifest).unwrap();
+            register(&mut conn, machine, os, &families);
+            let ticket = file(&mut conn, &[("change the desktop", &[], &[])]).remove(0);
+            let named: Vec<String> = paths.iter().map(|path| format!("`{path}`")).collect();
+            conn.execute(
+                "UPDATE tickets SET acceptance = ?1 WHERE id = ?2",
+                (
+                    format!("Exercise {}.", named.join(" and ")),
+                    ticket.as_str(),
+                ),
+            )
+            .unwrap();
+            let mut asker = free(machine, &["local_a"]);
+            asker["os"] = json!(os);
+            let reply = ask(&mut conn, &asker, at(1.0));
+            if can_take {
+                assert_eq!(
+                    reply["ticket"],
+                    ticket.as_str(),
+                    "{paths:?} on {os}: {reply}"
+                );
+            } else {
+                assert_eq!(reply, Value::Null, "{paths:?} on {os}");
+            }
+        }
+    }
+}
+
+#[test]
 fn a_warm_machine_without_the_family_cannot_defer_a_suitable_asker() {
     let mut conn = open();
     declare(&conn, "\"any\"");

@@ -306,8 +306,6 @@ kind = "regression"
 adapter = "jsonl"
 platforms = ["macos"]
 dispatch_paths = [
-  "client/crates/vellum_desktop/**",
-  "tools/src/vellum_tools/client/package_check.py",
   "tools/src/vellum_tools/publish/pack_macos.py",
 ]
 needs = ["python-env"]
@@ -384,8 +382,6 @@ adapter = "jsonl"
 platforms = ["linux"]
 defer_platforms = ["linux"]
 dispatch_paths = [
-  "client/crates/vellum_desktop/**",
-  "tools/src/vellum_tools/client/package_check.py",
   "tools/src/vellum_tools/publish/pack_windows.py",
   "tools/src/vellum_tools/windows_cross.py",
 ]
