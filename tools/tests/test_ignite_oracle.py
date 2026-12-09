@@ -329,7 +329,8 @@ def test_run_xmage_tests_reuses_cached_classpath_and_parses_results(
     junit: Path = tmp_path / "junit.jar"
     junit.write_bytes(b"")
     (root / "xmage-test.cp").write_text(f"{junit}\n")
-    (root / "xmage-test.cp.stamp").write_text("pin-1\n")
+    # The stamp names the pin and both directories, as `xmage_classpath` writes it.
+    (root / "xmage-test.cp.stamp").write_text(f"pin-1 {xmage} {root}\n")
 
     calls: list[list[str]] = []
 
