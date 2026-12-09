@@ -7,6 +7,9 @@
 //! regression family that applies to the platform there with the tip round's machinery (see
 //! `crate::tip::run_whole`): leased landing trees, batches cut by recorded cost and claimed from
 //! the hub, and stored results reused. Its builds and runs ask for cores in the `batch` class.
+//! Each lease it takes leaves more landing trees free than a tip round's does (see
+//! `CheckTipWork::candidate_keep_free`), and waits for one without a time limit, so that it
+//! never keeps a tip round from leasing the tree it needs to move `master`.
 //!
 //! It runs in a verb process of its own, like a tip round, so a restart of the daemon does not
 //! cut it off (see `crate::verbproc`). It ends with one [`CandidateVerdict`], which it prints

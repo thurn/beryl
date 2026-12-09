@@ -180,6 +180,7 @@ impl Parts {
             }),
             landing_trees: self.trees.landing_count(),
             class: ignite_core::protocol::Class::Tip,
+            keep_free: CheckTipWork::tip_keep_free(self.trees.landing_count()),
         };
         TipRoundVerb::new(
             Arc::new(work),

@@ -426,6 +426,7 @@ pub fn verb_side(
         trees: landing_trees,
         landing_trees: trees.landing_count(),
         class: ignite_core::protocol::Class::Tip,
+        keep_free: CheckTipWork::tip_keep_free(trees.landing_count()),
     };
     let round = TipRoundVerb::new(
         Arc::new(tip_work),
@@ -453,6 +454,7 @@ fn candidate_verb(
             trees: landing,
             landing_trees: count,
             class: ignite_core::protocol::Class::Batch,
+            keep_free: CheckTipWork::candidate_keep_free(count),
         }),
         host: hostname.to_owned(),
     })

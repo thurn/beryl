@@ -37,6 +37,9 @@ pub struct CheckTipWork {
     /// work may draw on the tip reserve before `master` moves, and `batch` for a release
     /// candidate run (see `crate::candidate`), which never does.
     pub class: Class,
+    /// How many landing trees each lease leaves free for other work: see
+    /// [`CheckTipWork::tip_keep_free`] and [`CheckTipWork::candidate_keep_free`].
+    pub keep_free: usize,
 }
 
 /// A landing tree held until every worker in the phase has finished using it.
@@ -64,6 +67,26 @@ impl Drop for BatchTree {
 }
 
 impl CheckTipWork {
+    /// The trees a tip round's or landing's lease leaves free: one, so that a replay recheck
+    /// can still run while attribution probes and the round's families hold the rest. On a
+    /// one-tree machine, tip checks need the only tree to make progress.
+    pub const fn tip_keep_free(landing_trees: usize) -> usize {
+        if landing_trees > 1 { 1 } else { 0 }
+    }
+
+    /// The trees a release candidate run's lease leaves free: two on a machine with three or
+    /// more landing trees (one for a tip round's family and one for its replay reserve), and
+    /// one on a two-tree machine.
+    ///
+    /// A candidate leased trees as a tip round does, leaving only one free. On 2026-12-09 a
+    /// candidate at `batch` class held two of jarvis's three landing trees for 94 minutes, so
+    /// every tip round found no tree it could lease without the replay reserve, gave up after
+    /// 15 minutes, and `master` stopped moving for over six hours.
+    pub const fn candidate_keep_free(landing_trees: usize) -> usize {
+        let spare = landing_trees.saturating_sub(1);
+        if spare < 2 { spare } else { 2 }
+    }
+
     /// Leases a landing tree at `commit` for `holder`, calls `f` with it and frees it again.
     /// Leases that may be held at once need holders of their own: a lease owned by a handle is
     /// given back to the same handle and holder (see `crate::trees`). Among free trees it
@@ -93,21 +116,33 @@ impl CheckTipWork {
     ) -> Result<GateTree> {
         wait_for_tree(
             ctx.clock.as_ref(),
+            self.tree_wait(),
             || self.try_lease(holder, commit, products),
             || std::thread::sleep(TREE_POLL),
         )
     }
 
-    /// Attribution probes can hold trees while tip checks run. Reserve a tree when taking
-    /// each lease so that a replay recheck can still run. On a one-tree machine, tip checks
-    /// need the only tree to make progress.
+    /// How long a lease waits. A tip round or landing gives up after [`TREE_WAIT_S`] and leaves
+    /// the checks for a later round. A release candidate run is not urgent, so it waits until a
+    /// tree is free past [`CheckTipWork::keep_free`] or the verb is stopped, instead of reporting
+    /// an incomplete run.
+    fn tree_wait(&self) -> TreeWait {
+        if self.class == Class::Tip {
+            TreeWait::GiveUp
+        } else {
+            TreeWait::UntilStopped
+        }
+    }
+
+    /// Leases a landing tree while more than [`CheckTipWork::keep_free`] trees are free, so
+    /// that attribution probes, a replay recheck or a tip round can still lease one.
     fn try_lease(
         &self,
         holder: &str,
         commit: &Commit,
         products: &[String],
     ) -> Result<Option<GateTree>> {
-        let keep_free = usize::from(self.landing_trees > 1);
+        let keep_free = self.keep_free;
         if products.is_empty() {
             self.trees.lease_landing_keeping(holder, commit, keep_free)
         } else {
@@ -291,9 +326,11 @@ impl TipWork for CheckTipWork {
         self.checks.exploration_families()
     }
 
-    /// Keeps the existing limit on concurrent families, which compete for the same cores.
+    /// One family for each tree it may lease past [`CheckTipWork::keep_free`], and at least one.
+    /// Families compete for the same cores, and a run that planned for more families than it may
+    /// lease trees would leave the extra families waiting.
     fn parallel(&self) -> usize {
-        self.landing_trees.saturating_sub(1).max(1)
+        self.landing_trees.saturating_sub(self.keep_free).max(1)
     }
 
     /// The paths the commits after `from` changed, read with git, and the hub's record of each
@@ -505,8 +542,17 @@ pub(super) fn not_run<'a>(
         .collect()
 }
 
-/// Calls `lease` until it gives a landing tree, calling `nap` between asks, for up to
-/// [`TREE_WAIT_S`] by `clock`.
+/// Whether a wait for a landing tree gives up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TreeWait {
+    /// After [`TREE_WAIT_S`], with a conflict: a tip round's or landing's wait.
+    GiveUp,
+    /// Only when the verb is stopped: a release candidate run's wait.
+    UntilStopped,
+}
+
+/// Calls `lease` until it gives a landing tree, calling `nap` between asks. With
+/// [`TreeWait::GiveUp`] it stops after [`TREE_WAIT_S`] by `clock`.
 ///
 /// A family that found every landing tree busy used to give up at once, and its checks came
 /// back incomplete with no reason, so the round waited on them and rested ten minutes before
@@ -514,6 +560,7 @@ pub(super) fn not_run<'a>(
 /// round ran one family of six and `master` stayed put.
 fn wait_for_tree<T>(
     clock: &dyn Clock,
+    wait: TreeWait,
     mut lease: impl FnMut() -> Result<Option<T>>,
     mut nap: impl FnMut(),
 ) -> Result<T> {
@@ -523,189 +570,24 @@ fn wait_for_tree<T>(
         if let Some(tree) = lease()? {
             return Ok(tree);
         }
-        if clock.now().seconds_since(start) >= TREE_WAIT_S {
-            return Err(Error::Conflict(
-                "no landing tree became available for the check run".to_owned(),
-            ));
+        match wait {
+            TreeWait::GiveUp => {
+                if clock.now().seconds_since(start) >= TREE_WAIT_S {
+                    return Err(Error::Conflict(
+                        "no landing tree became available for the check run".to_owned(),
+                    ));
+                }
+                crate::steps::step("waiting for an available landing tree");
+            }
+            TreeWait::UntilStopped => {
+                crate::steps::step(
+                    "waiting for a landing tree a tip round or landing is not using",
+                );
+            }
         }
-        crate::steps::step("waiting for an available landing tree");
         nap();
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use std::cell::Cell;
-    use std::path::PathBuf;
-
-    use ignite_core::fakes::FakeClock;
-    use ignite_core::time::Timestamp;
-
-    use super::*;
-    use crate::checks::tip_test_runner;
-    use crate::land::TestTrees;
-
-    fn tip_work(landing_trees: usize) -> (Context, CheckTipWork) {
-        let (ctx, checks) = tip_test_runner();
-        let trees = TestTrees::default();
-        trees
-            .landing
-            .lock()
-            .unwrap()
-            .extend((1..=landing_trees).map(|i| {
-                let name = format!("landing-{i}");
-                GateTree {
-                    tree: name.parse().unwrap(),
-                    path: PathBuf::from("/ignite-test-trees").join(name),
-                }
-            }));
-        let work = CheckTipWork {
-            checks,
-            trees: Arc::new(trees),
-            landing_trees,
-            class: Class::Tip,
-        };
-        (ctx, work)
-    }
-
-    #[test]
-    fn a_tip_family_cannot_lease_the_last_free_tree_for_its_products() {
-        let (ctx, work) = tip_work(2);
-        let tip = ctx.git.tip("staging").unwrap();
-        let products = ["deps".to_owned()];
-
-        assert!(
-            work.try_lease("tip unit", &tip, &products)
-                .unwrap()
-                .is_some()
-        );
-        assert!(work.try_lease("tip rs", &tip, &products).unwrap().is_none());
-        assert!(work.trees.lease_landing("land", &tip).unwrap().is_some());
-    }
-
-    #[test]
-    fn families_in_a_tip_phase_request_their_shared_product_in_one_tree() {
-        use ignite_core::fakes::FakeBuilds;
-
-        let (mut ctx, work) = tip_work(3);
-        let builds = Arc::new(FakeBuilds::default());
-        ctx.builds = builds.clone();
-        let tip = ctx.git.tip("staging").unwrap();
-        let listing = work.checks(&ctx, &tip, ListingPhase::All).unwrap();
-        let mut verifier = super::super::TipVerifier::new(Arc::new(work), "test".to_owned());
-        verifier.record_listing(&listing);
-        let required: Vec<_> = listing
-            .checks
-            .iter()
-            .filter(|check| check.runnable)
-            .collect();
-        assert!(required.iter().any(|check| check.family == "unit"));
-        assert!(required.iter().any(|check| check.family == "rs"));
-        let previous = builds.requests().len();
-
-        let (_, runs, _) = verifier
-            .run_families(
-                &ctx,
-                &tip,
-                &required,
-                super::super::families::RunPhase::BeforeMaster,
-            )
-            .unwrap();
-
-        assert_eq!(runs.len(), required.len());
-        let requests = builds.requests();
-        let trees: std::collections::BTreeSet<_> = requests[previous..]
-            .iter()
-            .filter(|(_, product, _)| product == "deps")
-            .map(|(tree, _, _)| tree)
-            .collect();
-        assert_eq!(trees.len(), 1, "{requests:?}");
-    }
-
-    /// A tip round's second pass at a commit lists its families and reruns cached failures.
-    /// Those leases named no product, so they took whichever tree's checkout was nearest the
-    /// commit, and built the family's products again there when it was not the tree the first
-    /// pass built them in. Each lease now names the products, so the tree that holds them wins.
-    #[test]
-    fn listing_and_rechecks_lease_the_tree_for_their_products() {
-        use ignite_core::fakes::FakeBuilds;
-
-        let (mut ctx, work) = tip_work(3);
-        let builds = Arc::new(FakeBuilds::default());
-        ctx.builds = builds.clone();
-        let trees = Arc::new(TestTrees::default());
-        let work = CheckTipWork {
-            trees: trees.clone(),
-            ..work
-        };
-        trees
-            .landing
-            .lock()
-            .unwrap()
-            .extend((1..=3).map(|i| GateTree {
-                tree: format!("landing-{i}").parse().unwrap(),
-                path: PathBuf::from("/ignite-test-trees").join(format!("landing-{i}")),
-            }));
-        let tip = ctx.git.tip("staging").unwrap();
-
-        work.checks(&ctx, &tip, ListingPhase::All).unwrap();
-        let runs = work.run(&ctx, &tip, &["unit:a".parse().unwrap()], true, true);
-
-        assert_eq!(runs[0].outcome, Outcome::Pass);
-        let asked = trees.products.lock().unwrap().clone();
-        assert_eq!(asked.len(), 2, "{asked:?}");
-        assert!(asked[0].contains(&"deps".to_owned()), "{asked:?}");
-        assert_eq!(asked[1], ["deps".to_owned()]);
-        // Both leases got the same tree, which built `deps` once.
-        let requests = builds.requests();
-        let deps: std::collections::BTreeSet<_> = requests
-            .iter()
-            .filter(|(_, product, _)| product == "deps")
-            .map(|(tree, _, _)| tree.clone())
-            .collect();
-        assert_eq!(deps.len(), 1, "{requests:?}");
-    }
-
-    #[test]
-    fn tip_checks_run_on_a_machine_with_one_landing_tree() {
-        let (ctx, work) = tip_work(1);
-        let tip = ctx.git.tip("staging").unwrap();
-
-        let runs = work.run(&ctx, &tip, &["unit:a".parse().unwrap()], false, true);
-
-        assert_eq!(runs[0].outcome, Outcome::Pass);
-        assert!(work.cached_checks(&ctx, &tip).unwrap().is_some());
-    }
-
-    #[test]
-    fn a_round_waits_for_a_busy_landing_tree() {
-        let clock = FakeClock::new(Timestamp::from_millis(0));
-        let asks = Cell::new(0);
-        let tree = wait_for_tree(
-            &clock,
-            || {
-                asks.set(asks.get() + 1);
-                Ok((asks.get() == 3).then_some("landing-2"))
-            },
-            || clock.advance(5.0),
-        );
-        assert_eq!(tree.unwrap(), "landing-2");
-        assert_eq!(asks.get(), 3);
-    }
-
-    #[test]
-    fn a_round_gives_up_on_a_tree_that_stays_busy() {
-        let clock = FakeClock::new(Timestamp::from_millis(0));
-        let naps = Cell::new(0);
-        let tree: Result<&str> = wait_for_tree(
-            &clock,
-            || Ok(None),
-            || {
-                naps.set(naps.get() + 1);
-                clock.advance(5.0);
-            },
-        );
-        assert!(matches!(tree, Err(Error::Conflict(_))));
-        assert_eq!(naps.get(), 180);
-    }
-}
+mod tests;
