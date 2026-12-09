@@ -205,9 +205,20 @@ fn the_start_screen_fits_each_compact_and_starts_with_the_first_agent_and_the_se
 #[test]
 fn with_the_keyboard_up_the_seed_stays_in_view_and_the_rest_scrolls_into_reach() {
     use kit_ui::input::{Button, Modifiers, Pointer, PointerKind, PointerPhase};
-    for size in PHONES.map(with_keyboard) {
-        let mut page = start_in(size, KEYBOARD_SAFE, "random", None);
+    for full in PHONES {
+        // A player taps the seed on the whole screen and the keyboard then rises over its
+        // lower part, so the window shrinks after the field has focus. Opening the screen
+        // already shrunk would press a field the layout can have scrolled out of reach.
+        let size = with_keyboard(full);
+        let mut page = start_in(full, SAFE, "random", None);
         page.press("field \"seed\"");
+        page.still();
+        page.resize(game_table::table::Window {
+            size_class: None,
+            size,
+            scale: 1.0,
+            safe_area: KEYBOARD_SAFE,
+        });
         page.still();
         let seed = page.find("field \"seed\"").rect();
         assert!(inside_of(seed, size, KEYBOARD_SAFE), "{seed:?} in {size:?}");
