@@ -8,6 +8,7 @@
     "inspect-mystic-sanctuary": "card \"Mystic Sanctuary\"",
     "ways-class": "card \"Stormchaser's Talent\"",
     "mana-options-underground-sea": "card \"Underground Sea\"",
+    "mana-options-volcanic-island": "card \"Volcanic Island\"",
     "ways-daze": "card \"Daze\"",
     "ways-channel-reduced": "card \"Otawara, Soaring City\"",
     "ways-force-of-negation": "card \"Force of Negation\"",
@@ -2045,6 +2046,12 @@
       "board": "mana-options-underground-sea",
       "until": "first priority decision for seat 0",
       "clicks": ["Underground Sea"]
+    },
+    {
+      "name": "mana-options-volcanic-island",
+      "board": "mana-options-volcanic-island",
+      "until": "first priority decision for seat 0",
+      "clicks": ["Volcanic Island"]
     },
     {
       "name": "mana-wheel-sacrifice",

@@ -10,7 +10,7 @@ use vellum_card_names::names::{
     STAFF_OF_THE_STORYTELLER, STIFLE, STOCK_UP, SUBTLETY, SWAMP, SWIFT_RECONFIGURATION,
     TEFERI_HERO_OF_DOMINARIA, TEFERI_TIME_RAVELER, TENDRILS_OF_AGONY, THE_WANDERING_EMPEROR,
     THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER, TORMODS_CRYPT, TRINKET_MAGE,
-    TUNDRA, UNDERGROUND_SEA, WRATH_OF_THE_SKIES,
+    TUNDRA, UNDERGROUND_SEA, VOLCANIC_ISLAND, WRATH_OF_THE_SKIES,
 };
 use vellum_engine::{DecisionKind, TurnStep};
 use vellum_scenario::{Action, P0, P1, Permanent, Pick, Scenario};
@@ -510,6 +510,15 @@ pub(super) const STACK: &[Scenario] = &[
     Scenario::new("mana-options-underground-sea")
         .at(3, P0, TurnStep::PrecombatMain)
         .battlefield(P0, &[UNDERGROUND_SEA])
+        .hand(P0, &[ISLAND])
+        .library(P0, LANDS)
+        .library(P1, LANDS),
+    // The human's main phase with a Volcanic Island to tap: its two printed mana abilities
+    // open the shared picker with blue and red offered, and the seat across the table
+    // watches without seeing the choice.
+    Scenario::new("mana-options-volcanic-island")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .battlefield(P0, &[VOLCANIC_ISLAND])
         .hand(P0, &[ISLAND])
         .library(P0, LANDS)
         .library(P1, LANDS),

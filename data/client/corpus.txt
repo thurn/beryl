@@ -144,8 +144,20 @@ agathas-soul-cauldron/two-cauldrons-lend-only-from-their-own-exiled-cards-pass
 agathas-soul-cauldron/you-may-spend-mana-of-any-color-to-activate-abilities-of-creatures-you-control
 agathas-soul-cauldron/you-may-spend-mana-of-any-color-to-activate-abilities-of-creatures-you-control-next-turn
 agathas-soul-cauldron/you-may-spend-mana-of-any-color-to-activate-abilities-of-creatures-you-control-pass
+ajani-nacatl-pariah/ajani-enters-and-creates-a-21-cat-warrior
+ajani-nacatl-pariah/declining-to-exile-ajani-keeps-the-front-face
+ajani-nacatl-pariah/doubling-season-makes-two-cats-and-two-reflexive-triggers
+ajani-nacatl-pariah/removing-the-other-red-permanent-in-response-stops-the-damage
+ajani-nacatl-pariah/returning-another-cat-to-hand-does-not-trigger-ajani
+ajani-nacatl-pariah/the-opponent-can-keep-an-artifact-creature-for-both-types-and-keeps-lands
+ajani-nacatl-pariah/the-opponent-can-keep-an-artifact-creature-for-one-type-and-skip-missing-types
+ajani-nacatl-pariah/the-reflexive-trigger-targets-a-player-and-counts-creatures-on-resolution
+ajani-nacatl-pariah/two-simultaneous-cat-deaths-trigger-once-and-ajani-can-use-2-that-main-phase
+ajani-nacatl-pariah/without-another-red-permanent-the-zero-ability-only-makes-a-cat
 allosaurus-shepherd/a-nongreen-spell-can-still-be-countered
 allosaurus-shepherd/dissolve-still-scries-when-it-targets-a-protected-green-spell
+allosaurus-shepherd/keeps-natural-order-from-being-countered
+allosaurus-shepherd/makes-each-elf-a-55-dinosaur-until-end-of-turn
 allosaurus-shepherd/the-opponents-green-spell-can-still-be-countered
 allosaurus-shepherd/the-shepherd-sets-base-stats-and-keeps-counters-and-elf-abilities
 allosaurus-shepherd/the-shepherd-sets-base-stats-and-keeps-counters-and-elf-abilities-bounced-4
@@ -306,10 +318,12 @@ azorius-signet/trinisphere-raises-a-spell-but-not-the-signet-activation
 azorius-signet/two-signets-and-one-land-pay-1ww-only-by-spending-u-into-the-second
 badgermole-cub/an-earthbent-land-exiled-by-unmake-returns-tapped
 badgermole-cub/an-earthbent-land-returned-to-hand-stays-there
+badgermole-cub/an-earthbent-windswept-heath-fetches-bayou-and-returns-tapped
 badgermole-cub/an-earthbent-windswept-heath-returns-tapped-after-paying-its-own-sacrifice-cost
 badgermole-cub/earthbending-an-animated-mutavault-sets-its-base-power-and-toughness-to-zero
 badgermole-cub/makes-an-earthbent-forest-tap-for-two-green-mana-immediately
 badgermole-cub/makes-an-earthbent-forest-tap-for-two-green-mana-immediately-0
+badgermole-cub/quirion-ranger-returns-an-earthbent-forest-to-hand-and-earthbend-stays-quiet
 badgermole-cub/sacrificing-windswept-heath-in-response-leaves-earthbend-without-a-target
 badgermole-cub/stifling-earthbends-return-leaves-the-land-in-the-graveyard
 badgermole-cub/tapping-badgermole-cub-for-convoke-adds-no-mana
@@ -669,6 +683,7 @@ collector-ouphe/an-opponents-artifact-mana-ability-is-also-locked
 collector-ouphe/chalice-of-the-void-still-triggers-and-counters-a-spell
 collector-ouphe/mana-from-a-forest-still-pays-for-a-spell
 collector-ouphe/neither-mana-crypt-nor-treasure-can-pay-for-a-spell
+collector-ouphe/stops-lotus-petal-but-not-gaeas-cradle-or-an-elf
 collector-ouphe/trinisphere-still-sets-the-minimum-spell-cost
 combat-attackers
 combat-blockers
@@ -1422,6 +1437,7 @@ fury/divides-damage-between-a-creature-and-jace-ways-0
 fury/divides-four-damage-among-two-creatures-and-a-planeswalker
 fury/evoked-exiles-a-red-card-deals-four-damage-and-is-sacrificed
 fury/flickerwisp-exiles-evoked-fury-before-its-sacrifice-0
+gaeas-cradle/counts-an-earthbent-land-and-dryad-arbor
 gaeas-cradle/counts-dryad-arbor-when-paying-for-a-spell
 gaeas-herald/generated-2-cast-from-hand-with-filter-partners
 gaeas-herald/leaves-noncreature-spells-counterable
@@ -2143,6 +2159,7 @@ mana-flare/under-mana-flare-a-land-tapped-for-two-types-adds-one-of-the-chosen-t
 mana-floating
 mana-floating-spent
 mana-options-underground-sea
+mana-options-volcanic-island
 mana-picker
 mana-pool-two-colors
 mana-reflection/does-not-double-mana-made-without-tapping
@@ -2435,6 +2452,9 @@ null-rod/chalice-of-the-void-still-triggers-under-null-rod
 null-rod/helm-of-awakening-still-reduces-spell-costs-under-null-rod
 null-rod/stops-artifact-mana-abilities-and-equip
 null-rod/stops-petal-while-flute-taxes-spells-and-chalice-still-counters
+ocelot-pride/lifelink-combat-damage-makes-a-cat-at-the-end-step
+ocelot-pride/the-cat-that-is-the-tenth-permanent-gets-the-blessing-and-is-copied
+ocelot-pride/without-life-gained-the-end-step-makes-no-cat
 oko-thief-of-crowns/1-allows-abilities-granted-later
 oko-thief-of-crowns/1-keeps-an-elk-after-oko-leaves
 oko-thief-of-crowns/1-keeps-an-elk-after-oko-leaves-pass
@@ -2875,6 +2895,9 @@ scute-swarm/landfall-copies-a-departed-images-exceptions
 scute-swarm/two-scute-swarms-count-lands-separately-as-their-triggers-resolve
 seachrome-coast/with-three-other-lands-enters-tapped
 seachrome-coast/with-two-other-lands-enters-untapped
+secrets-of-the-golden-city/an-ascend-spell-does-not-count-itself-as-a-tenth-permanent
+secrets-of-the-golden-city/an-ascend-spell-grants-the-citys-blessing-and-draws-three-cards-at-ten-permanents
+secrets-of-the-golden-city/generated-1-cast-from-hand
 shadow-blockers
 shadowy-backstreet/keeps-the-surveilled-card-on-top
 shadowy-backstreet/surveils-the-top-card-into-the-graveyard
@@ -3063,6 +3086,9 @@ snow-covered-island/a-snow-island-pays-for-a-blue-spell
 snow-covered-island/a-snow-island-pays-for-a-blue-spell-0
 snow-covered-mountain/a-snow-mountain-pays-for-a-red-creature
 snow-covered-mountain/a-snow-mountain-pays-for-a-red-creature-0
+snubhorn-sentry/generated-1-cast-from-hand
+snubhorn-sentry/the-tenth-permanent-grants-the-citys-blessing-and-the-sentrys-bonus
+snubhorn-sentry/the-tenth-permanent-grants-the-citys-blessing-and-the-sentrys-bonus-0
 snuff-out/a-swamp-permits-paying-life-instead-of-mana
 snuff-out/a-tapped-nonbasic-swamp-unlocks-snuff-out-and-regeneration-cannot-save-its-target
 snuff-out/a-tapped-nonbasic-swamp-unlocks-snuff-out-and-regeneration-cannot-save-its-target-0
@@ -3451,6 +3477,8 @@ telling-time/in-a-shared-game-leaves-a-card-on-top-that-the-opponent-draws
 telling-time/in-a-shared-game-leaves-a-card-on-top-that-the-opponent-draws-ask-2
 telling-time/with-two-cards-puts-one-in-hand-and-one-on-top
 telling-time/with-two-cards-puts-one-in-hand-and-one-on-top-0
+temur-sabertooth/bounces-badgermole-cub-to-survive-lightning-bolt
+temur-sabertooth/bounces-craterhoof-behemoth-to-survive-lightning-bolt
 temur-sabertooth/can-decline-the-return-while-resolving
 temur-sabertooth/can-decline-the-return-while-resolving-pass
 temur-sabertooth/can-decline-the-return-while-resolving-yes-3
@@ -3923,7 +3951,9 @@ verbs-zones
 verbs-zones-theirs
 verdant-catacombs/costs-one-life-and-finds-a-swamp-0
 vibrance/can-search-and-gain-life-before-evoke-sacrifices-it
+vibrance/cast-with-two-red-mana-deals-3-damage-and-does-not-search
 vibrance/double-majors-copy-of-an-evoked-vibrance-cannot-search-or-gain-life-0
+vibrance/evoked-for-two-green-mana-searches-for-a-land-and-gains-2-life
 vibrance/four-mana-with-helm-of-awakening-gives-vibrance-both-enters-triggers
 vibrance/four-mana-with-helm-of-awakening-gives-vibrance-both-enters-triggers-0
 vibrance/four-mana-with-helm-of-awakening-gives-vibrance-both-enters-triggers-ask-2
