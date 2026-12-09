@@ -135,7 +135,10 @@ fn drop_renamed(
     let body: RenamedDrop = serde_json::from_slice(&request.body)
         .map_err(|error| failure(400, &format!("bad request body: {error}")))?;
     if body.from.is_empty() || body.from == body.to {
-        return Err(failure(400, "name an old prefix that differs from the new one"));
+        return Err(failure(
+            400,
+            "name an old prefix that differs from the new one",
+        ));
     }
     let mut tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)
@@ -155,10 +158,7 @@ fn drop_renamed(
             set: None,
             add_labels: Vec::new(),
             remove_labels: Vec::new(),
-            set_meta: std::collections::BTreeMap::from([(
-                "ignite_checks".to_owned(),
-                json!(kept),
-            )]),
+            set_meta: std::collections::BTreeMap::from([("ignite_checks".to_owned(), json!(kept))]),
             unset_meta: Vec::new(),
         });
         ops.push(Operation::Comment {

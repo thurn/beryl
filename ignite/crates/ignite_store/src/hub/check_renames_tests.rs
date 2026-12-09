@@ -31,7 +31,10 @@ fn only_a_check_with_a_counterpart_under_the_new_prefix_counts_as_renamed() {
     );
     assert_eq!(
         renamed(&conn, "old_", "new_").unwrap(),
-        vec![("rust:old_cards::a".to_owned(), "rust:new_cards::a".to_owned())]
+        vec![(
+            "rust:old_cards::a".to_owned(),
+            "rust:new_cards::a".to_owned()
+        )]
     );
     assert!(renamed(&conn, "", "new_").unwrap().is_empty());
     assert!(renamed(&conn, "old_", "old_").unwrap().is_empty());

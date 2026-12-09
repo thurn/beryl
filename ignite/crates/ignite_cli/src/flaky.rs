@@ -8,7 +8,9 @@ use clap::Subcommand;
 use serde_json::{Value, json};
 
 use ignite_core::protocol::client::{Exit, Reply};
-use ignite_core::protocol::hub::{CheckState, CheckStateChanged, FlakyChecksReply, FlakyEvidence, RenamedDropped};
+use ignite_core::protocol::hub::{
+    CheckState, CheckStateChanged, FlakyChecksReply, FlakyEvidence, RenamedDropped,
+};
 
 use crate::client::session_from_env;
 use crate::ticket::Hub;
