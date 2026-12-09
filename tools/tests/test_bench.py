@@ -349,7 +349,7 @@ def test_each_present_cost_family_file_gives_a_bar() -> None:
     ]
     assert bars and [b.name for b in bars] == with_bench
     assert all(1.0 <= b.ratio < float("inf") for b in bars)
-    assert all(0 < r <= b.ratio for b in bars for r in b.limits.values())
+    assert all(1.0 <= r < float("inf") for b in bars for r in b.limits.values())
 
 
 def test_count_jobs_uses_grant_on_windows_and_caps_lima(

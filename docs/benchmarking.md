@@ -324,11 +324,13 @@ swaps = [
 ```
 
 `ratio` is every verifier's limit. `[present-cost.limits]` may give one
-verifier, by its ID, a lower limit (`m-1d943bdd = 1.20`). The build generates
-`family::FAMILIES` and both benchmarks from the files, Ignite lists the new
-`counts:family/<name>`, and the tests in `family/tests.rs` check every family's
-corpus and pairing. Swap out cards the family's positions can do without; the
-count of copies decides how often a card of the family is in play.
+verifier, by its ID, another limit: lower for a tighter bar
+(`m-1d943bdd = 1.20`), or higher where the verifier's architecture measures the
+same corpus higher (`activation-locks` on the aarch64 guests). The build
+generates `family::FAMILIES` and both benchmarks from the files, Ignite lists
+the new `counts:family/<name>`, and the tests in `family/tests.rs` check every
+family's corpus and pairing. Swap out cards the family's positions can do
+without; the count of copies decides how often a card of the family is in play.
 
 `legacy-dimir-hogaak` adds black mana and fetchlands to the WU Control workload.
 Milling and sacrificing lands add graveyard cards for Hogaak's delve payment and

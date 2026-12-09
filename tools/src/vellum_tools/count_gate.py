@@ -27,7 +27,7 @@ from .deps import CANNOT_RUN
 
 GATE_FILE = Path("engine/crates/vellum_bench/count-gate.toml")
 # One file per keystone family. A file with a `[present-cost]` table holds the family's bar:
-# `ratio`, and under `limits` a lower ratio for a verifier by its ID.
+# `ratio`, and under `limits` another ratio for a verifier by its ID.
 FAMILY_DIR = Path("engine/crates/vellum_card_names/families")
 
 
@@ -153,7 +153,7 @@ SKIPPED_LIMIT = 0.1
 class FamilyBar:
     name: str
     ratio: float  # the most the present side may count over the control's
-    # A lower ratio for a verifier, by its ID; the verifier's own bar where it has one.
+    # Another ratio for a verifier, by its ID; the verifier's own bar where it has one.
     limits: dict[str, float] = field(default_factory=dict)
 
 
