@@ -626,7 +626,10 @@ fn idle_time_audits_one_commits_hits_per_job() {
     // Hits at two commits, sampled in turn.
     for n in 0..4000 {
         let at = if n % 2 == 0 { "ccccccc" } else { "ddddddd" };
-        idle.hit(&cached(&format!("rust:a::t{n}"), Outcome::Pass), &commit(at));
+        idle.hit(
+            &cached(&format!("rust:a::t{n}"), Outcome::Pass),
+            &commit(at),
+        );
     }
     let mut jobs = 0;
     while idle.next_job(&f.ctx) == Some(IdleJob::Audit) {

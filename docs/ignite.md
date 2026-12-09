@@ -1936,10 +1936,10 @@ The fields:
   listing with no checks, with a digest, or with refused checks is never kept,
   so `list` must read nothing beyond the family's inputs, the products it needs
   and what its checks print as their own inputs.
-- A family with `machine_relative = true` measures this machine, and each check's
-  digest names the machine's calibration. Tip verification keeps its listing
-  under a hash that also names the commit and the operating system, so other
-  verifiers can key its checks. The machine that runs the checks lists the
+- A family with `machine_relative = true` measures this machine, and each
+  check's digest names the machine's calibration. Tip verification keeps its
+  listing under a hash that also names the commit and the operating system, so
+  other verifiers can key its checks. The machine that runs the checks lists the
   family itself, to observe its own calibration, but only once per commit: a
   later tip round at the same commit uses the listing this daemon made there.
   Each round lists every family again while a commit waits, and listing the
