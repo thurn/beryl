@@ -235,7 +235,8 @@ fn outcomes(
             groups.push((effect, 1));
         }
     }
-    let mut seen = std::collections::HashSet::new();
+    // A linear list: there are few effects, and the engine crates may not use hashed sets.
+    let mut seen = Vec::new();
     let mut products = Vec::new();
     product_outcomes(amount, initial, &mut groups, &mut seen, &mut products);
     products
@@ -246,12 +247,14 @@ fn product_outcomes(
     amount: u64,
     product: Product,
     groups: &mut [(Replacement, usize)],
-    seen: &mut std::collections::HashSet<(Product, Vec<usize>)>,
+    seen: &mut Vec<(Product, Vec<usize>)>,
     products: &mut Vec<Product>,
 ) {
-    if !seen.insert((product, groups.iter().map(|&(_, n)| n).collect())) {
+    let state = (product, groups.iter().map(|&(_, n)| n).collect::<Vec<_>>());
+    if seen.contains(&state) {
         return;
     }
+    seen.push(state);
     let mut applied = false;
     for i in 0..groups.len() {
         let (effect, count) = groups[i];

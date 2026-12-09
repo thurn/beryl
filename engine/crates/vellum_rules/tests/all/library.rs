@@ -646,8 +646,21 @@ fn any_tokens_enter_attacking_one_of_the_defending_players_given() {
     let d = question.expect("a question");
     assert_eq!(paused.err(), Some(Stop::Pause));
     assert_eq!((d.player, d.kind), (Seat::P0, DecisionKind::AttackTarget));
-    assert_eq!(d.about.count(), 2);
-    let answers = [pick(&d, Opt::Defender(Some(walker)))];
+    // Each token is chosen for on its own, so the first question is about one of the two.
+    assert_eq!(d.about.count(), 1);
+    let mut answers = vec![pick(&d, Opt::Defender(Some(walker)))];
+    let (paused, question) = resolving(
+        &t,
+        &mut s.clone(),
+        &mut x,
+        source,
+        &answers,
+        create(Seat::P0, 2, them),
+    );
+    let d = question.expect("a question about the second token");
+    assert_eq!(paused.err(), Some(Stop::Pause));
+    assert_eq!(d.about.count(), 1);
+    answers.push(pick(&d, Opt::Defender(Some(walker))));
     let (created, question) = resolving(
         &t,
         &mut s,
