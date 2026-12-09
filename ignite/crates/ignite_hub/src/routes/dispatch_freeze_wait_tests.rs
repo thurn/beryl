@@ -13,7 +13,7 @@ use ignite_core::traits::Clock;
 use ignite_store::hub::{self, checks, fleet_settings, tips};
 
 use super::super::tests::{
-    Parent, at, claim, claim_reserved, file_under, free, open, post, register, release,
+    Parent, at, claim, claim_reserved, file_under, free, landed, open, post, register, release,
 };
 use crate::upkeep::REGRESSION_INACTIVE_SECONDS as INACTIVE_SECONDS;
 use crate::upkeep::freeze::{self, FREEZE_SECONDS};
@@ -327,45 +327,115 @@ fn the_owner_keeps_recovery_if_only_a_superseded_round_is_running() {
     assert_eq!(ticket.assignee.as_deref(), Some(OWNER));
 }
 
-/// While a freeze is in force, its ticket cannot be closed by `ignite close` or
-/// `ignite ticket close`, so a ticket for the freeze stopping landings is always open. Once the
-/// holder ends the freeze with `ignite emergency end`, the ticket may close.
+impl Recovery {
+    /// Posts `ops` to `/batch` as `ignite ticket close` and `ignite ticket update` do.
+    fn batch(&mut self, session: &str, ops: &Value) -> u16 {
+        let request = super::super::Request {
+            method: "POST".into(),
+            path: "/batch".into(),
+            query: Vec::new(),
+            writer: Some(crate::auth::Writer {
+                machine: ignite_core::ids::MachineId::new("m-1").unwrap(),
+                actor: session.into(),
+            }),
+            body: serde_json::to_vec(&json!({ "ops": ops })).unwrap(),
+            headers: Vec::new(),
+        };
+        let now = self.clock.now();
+        crate::routes::tickets::handle(&mut self.conn, &request, now)
+            .unwrap()
+            .status
+    }
+
+    fn status(&self, ticket: &str) -> Status {
+        hub::tickets::load(&self.conn, ticket)
+            .unwrap()
+            .unwrap()
+            .status
+    }
+
+    /// Every way a holder can try to close the recovery ticket is refused.
+    fn assert_close_refused(&mut self) {
+        let ticket = self.ticket.clone();
+        let close = json!({"ticket": ticket, "machine": "m-1", "session": OWNER, "reason": "done"});
+        let (status, reply) = self.post("/close", &close);
+        assert_eq!(status, 409, "{reply}");
+        assert!(
+            reply["error"].as_str().unwrap().contains("landings freeze"),
+            "{reply}"
+        );
+        let close = json!([{"op": "close", "id": ticket, "reason": "done"}]);
+        assert_eq!(self.batch(OWNER, &close), 409);
+        let update = json!([{"op": "update", "id": ticket, "set": {"status": "closed"}}]);
+        assert_eq!(self.batch(OWNER, &update), 409);
+        assert_ne!(self.status(&ticket), Status::Closed);
+    }
+}
+
+/// The recovery ticket of a landings freeze stays open until upkeep records that `master`
+/// caught up. `ignite close`, `ignite ticket close` and `ignite ticket update --status closed`
+/// used to refuse it only while the emergency was still declared on it, so after an incident
+/// commander adopted the freeze, the ticket could be closed with `master` still behind.
+/// Releasing, landing, adopting and ending the emergency each leave it open.
 #[test]
-fn the_freeze_ticket_cannot_be_closed_while_the_freeze_is_in_force() {
+fn the_freeze_ticket_stays_open_until_master_catches_up_whoever_holds_the_freeze() {
     let mut recovery = Recovery::new();
     let ticket = recovery.ticket.clone();
+    recovery.assert_close_refused();
+
+    // Releasing gives up the claim and leaves the ticket open.
+    let (status, reply) = recovery.post("/release", &release(&ticket, OWNER));
+    assert_eq!(status, 200, "{reply}");
+    assert_eq!(recovery.status(&ticket), Status::Open);
+    assert!(freeze::holds_open(&recovery.conn, &ticket).unwrap());
+
+    // An incident commander adopts the freeze onto their own ticket.
+    let (_, ids) = file_under(
+        &mut recovery.conn,
+        Parent::Loose,
+        &[("Incident", &["incident"], &[])],
+    );
+    let incident = ids[0].to_string();
+    assert_eq!(recovery.post("/claims", &claim(&incident, "local_i")).0, 200);
+    let adopt = json!({"change": "adopt", "ticket": incident, "session": "local_i",
+                       "machine": "m-1"});
+    let (status, reply) = recovery.post("/emergency", &adopt);
+    assert_eq!(status, 200, "{reply}");
+    assert_eq!(reply["emergency"]["ticket"], incident.as_str(), "{reply}");
+    assert_eq!(recovery.post("/claims", &claim(&ticket, OWNER)).0, 200);
+    recovery.assert_close_refused();
+
+    // A landing under the recovery ticket releases it instead of closing it.
+    let (status, reply) = recovery.post("/landed", &landed(&ticket, OWNER, "fix: the tip"));
+    assert_eq!(status, 200, "{reply}");
+    assert_eq!(recovery.status(&ticket), Status::Open);
+
+    // Ending the emergency ends the pause, not the stall.
+    assert_eq!(recovery.post("/claims", &claim(&ticket, OWNER)).0, 200);
+    hub::emergency::clear(&recovery.conn).unwrap();
+    recovery.assert_close_refused();
+
+    // Once upkeep records that `master` caught up, the holder closes the recovery ticket.
+    recovery.clock.advance(60.0);
+    recovery
+        .conn
+        .execute(
+            "INSERT INTO tips (commit_sha, seen, verified, state) VALUES ('ccccccc', ?1, ?1, 'verified')",
+            [recovery.clock.now().to_string()],
+        )
+        .unwrap();
+    freeze::pass(
+        &mut recovery.conn,
+        &ignite_core::config::Rules::default(),
+        recovery.clock.now(),
+    )
+    .unwrap();
+    assert_ne!(recovery.status(&ticket), Status::Closed);
     let close = json!({"ticket": ticket, "machine": "m-1", "session": OWNER, "reason": "done"});
     let (status, reply) = recovery.post("/close", &close);
-    assert_eq!(status, 409, "{reply}");
-    assert!(
-        reply["error"].as_str().unwrap().contains("landings freeze"),
-        "{reply}"
-    );
-
-    let batch = json!({"ops": [{"op": "close", "id": ticket, "reason": "done"}]});
-    let request = super::super::Request {
-        method: "POST".into(),
-        path: "/batch".into(),
-        query: Vec::new(),
-        writer: Some(crate::auth::Writer {
-            machine: ignite_core::ids::MachineId::new("m-1").unwrap(),
-            actor: OWNER.into(),
-        }),
-        body: serde_json::to_vec(&batch).unwrap(),
-        headers: Vec::new(),
-    };
-    let now = recovery.clock.now();
-    let response = crate::routes::tickets::handle(&mut recovery.conn, &request, now).unwrap();
-    assert_eq!(response.status, 409);
-    let stored = hub::tickets::load(&recovery.conn, &ticket)
-        .unwrap()
-        .unwrap();
-    assert_ne!(stored.status, Status::Closed);
-
-    // `ignite emergency end` from the holder ends the freeze, and the ticket may close.
-    hub::emergency::clear(&recovery.conn).unwrap();
-    let (status, reply) = recovery.post("/close", &close);
     assert_eq!(status, 200, "{reply}");
+    assert_eq!(recovery.status(&ticket), Status::Closed);
+    assert_ne!(recovery.status(&incident), Status::Closed);
 }
 
 #[test]

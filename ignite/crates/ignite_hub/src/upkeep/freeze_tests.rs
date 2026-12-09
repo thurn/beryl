@@ -507,7 +507,8 @@ fn a_stall_whose_postmortem_closed_while_master_lacked_its_landing_files_a_new_o
 }
 
 /// A worker holding the freeze's ticket when the freeze is switched off keeps it, to close
-/// after recording its mitigations. While the freeze is in force, its ticket may not be closed
+/// after recording its mitigations. Switching the freeze off is the one way it ends before
+/// `master` catches up. While the freeze is in force, its ticket may not be closed
 /// by hand, but the postmortem may.
 #[test]
 fn a_held_freeze_ticket_stays_with_its_worker_when_the_freeze_is_switched_off() {
@@ -518,13 +519,13 @@ fn a_held_freeze_ticket_stays_with_its_worker_when_the_freeze_is_switched_off() 
     let report = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     let frozen = report.filed[0].ticket.clone();
     assert!(
-        freeze::close_refusal(&conn, &frozen, clock.now())
+        freeze::close_refusal(&conn, &frozen)
             .unwrap()
             .is_some()
     );
     let postmortem = &report.filed[1].ticket;
     assert_eq!(
-        freeze::close_refusal(&conn, postmortem, clock.now()).unwrap(),
+        freeze::close_refusal(&conn, postmortem).unwrap(),
         None
     );
     conn.execute(
@@ -545,7 +546,139 @@ fn a_held_freeze_ticket_stays_with_its_worker_when_the_freeze_is_switched_off() 
         Status::InProgress
     );
     assert_eq!(
-        freeze::close_refusal(&conn, &frozen, clock.now()).unwrap(),
+        freeze::close_refusal(&conn, &frozen).unwrap(),
         None
     );
+}
+
+/// Each freeze gets a recovery ticket and a postmortem of its own. On 2026-12-08 a freeze
+/// reopened the recovery ticket of a freeze three days earlier, which the general filer reopens
+/// for a week after it closes, so the new recovery carried the old one's history and edges.
+#[test]
+fn freezes_within_a_week_get_their_own_recovery_and_postmortem_tickets() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let mut seen: Vec<(String, String)> = Vec::new();
+    for (round, commit) in ["aaaaaaa", "bbbbbbb", "ccccccc"].into_iter().enumerate() {
+        landing(&mut conn, &clock);
+        clock.advance(FREEZE_SECONDS);
+        let report = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
+        assert!(report.frozen);
+        assert!(
+            report
+                .filed
+                .iter()
+                .all(|filed| filed.change == Change::Created),
+            "{report:?}"
+        );
+        let (recovery, postmortem) = (
+            report.filed[0].ticket.clone(),
+            report.filed[1].ticket.clone(),
+        );
+        assert_eq!(in_force(&conn, &clock).unwrap().ticket.as_str(), recovery);
+        assert_eq!(waits_on(&conn, &postmortem), std::slice::from_ref(&recovery));
+        for (earlier, earlier_postmortem) in &seen {
+            assert_ne!(earlier, &recovery);
+            assert_ne!(earlier_postmortem, &postmortem);
+            assert_eq!(waits_on(&conn, earlier_postmortem), std::slice::from_ref(earlier));
+        }
+        // A later pass and the next pass after catch-up keep this freeze's ticket.
+        clock.advance(600.0);
+        assert_eq!(
+            freeze::pass(&mut conn, &Rules::default(), clock.now())
+                .unwrap()
+                .filed,
+            []
+        );
+        assert!(freeze::holds_open(&conn, &recovery).unwrap());
+        // The first freeze's recovery is still held when `master` catches up, so it stays
+        // open; the others are closed by upkeep. Each postmortem is closed too.
+        if round == 0 {
+            conn.execute(
+                "UPDATE tickets SET assignee = 'local_j', status = 'in_progress' WHERE id = ?1",
+                [&recovery],
+            )
+            .unwrap();
+        }
+        verify(&conn, &clock, commit);
+        clock.advance(60.0);
+        assert!(
+            freeze::pass(&mut conn, &Rules::default(), clock.now())
+                .unwrap()
+                .lifted
+        );
+        assert_eq!(ticket(&conn, &recovery).status == Status::Closed, round > 0);
+        let close = Operation::Close {
+            id: postmortem.clone(),
+            reason: "found the cause".to_owned(),
+            include_ready: false,
+        };
+        apply(&mut conn, vec![close], clock.now());
+        seen.push((recovery, postmortem));
+        clock.advance(3600.0);
+    }
+    // The held first recovery ticket took no comment from the later freezes.
+    assert_eq!(comment_count(&conn, &seen[0].0), 1);
+    assert_eq!(ticket(&conn, &seen[1].0).status, Status::Closed);
+}
+
+/// A freeze stored by an older hub, whose emergency carries no end condition, keeps its
+/// recovery ticket: upkeep renews it on that ticket and files nothing new.
+#[test]
+fn a_freeze_stored_by_an_older_hub_keeps_its_recovery_ticket() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    landing(&mut conn, &clock);
+    let recovery = labelled(&mut conn, &clock, "justiciar");
+    clock.advance(FREEZE_SECONDS);
+    conn.execute(
+        "INSERT INTO meta (key, value) VALUES ('master_freeze', ?1)",
+        [serde_json::json!({"ticket": recovery, "since": clock.now()}).to_string()],
+    )
+    .unwrap();
+    emergency::impose(
+        &conn,
+        &Emergency {
+            ticket: id(&recovery),
+            session: ignite_core::ids::SessionId::new(FREEZE_SESSION).unwrap(),
+            machine: ignite_core::ids::MachineId::new("hub").unwrap(),
+            declared_at: clock.now(),
+            renewed_at: clock.now(),
+            scope: EmergencyScope::Landings,
+            allowed: Vec::new(),
+            until_master_holds: None,
+        },
+    )
+    .unwrap();
+    clock.advance(EMERGENCY_LASTS_S - 60.0);
+    let report = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
+    assert_eq!(report.filed, []);
+    clock.advance(120.0);
+    assert_eq!(in_force(&conn, &clock).unwrap().ticket.as_str(), recovery);
+    assert!(freeze::close_refusal(&conn, &recovery).unwrap().is_some());
+}
+
+/// A freeze a session ended keeps its recovery ticket open until `master` catches up. Switching
+/// the freeze off afterwards still closes that ticket when no worker holds it, as it does for a
+/// freeze still in force, so no recovery ticket outlives its freeze unnoticed.
+#[test]
+fn switching_off_a_freeze_a_session_ended_closes_its_unheld_recovery_ticket() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    landing(&mut conn, &clock);
+    clock.advance(FREEZE_SECONDS);
+    let recovery = freeze::pass(&mut conn, &Rules::default(), clock.now())
+        .unwrap()
+        .filed[0]
+        .ticket
+        .clone();
+    emergency::clear(&conn).unwrap();
+    assert!(freeze::close_refusal(&conn, &recovery).unwrap().is_some());
+
+    clock.advance(60.0);
+    switch_freeze_off(&mut conn, clock.now());
+    let report = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
+    assert!(!report.lifted);
+    assert_eq!(ticket(&conn, &recovery).status, Status::Closed);
+    assert_eq!(freeze::close_refusal(&conn, &recovery).unwrap(), None);
 }

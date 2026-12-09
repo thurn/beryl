@@ -12,11 +12,18 @@
 //! every daemon already knows how to enforce it. Upkeep writes it directly, as
 //! [`FREEZE_SESSION`], because no session declares it:
 //!
-//! - It files a justiciar ticket under the [`FREEZE_SUBJECT`] signature, whose worker gets
-//!   `master` moving again. The emergency is declared on that ticket, so its worker can land
-//!   and can end the freeze.
+//! - It files a justiciar ticket, the freeze's recovery ticket, whose worker gets `master`
+//!   moving again. The emergency is declared on that ticket, so its worker can land and can end
+//!   the freeze. Each declaration files a new recovery ticket under a [`FREEZE_SUBJECT`]
+//!   signature of its own ([`recovery_signature`]). On 2026-12-08 the freeze reopened the
+//!   recovery ticket of a freeze three days earlier, because automatic filings reopen a ticket
+//!   with the same signature closed within a week. The current recovery then carried the old
+//!   freeze's evidence, dependency edges and saved work, and its worker began by syncing a
+//!   repair that had already landed.
 //! - It files a postmortem ticket under the [`POSTMORTEM_SUBJECT`] signature, which waits on the
-//!   freeze's ticket. Its worker finds out how `master` fell six hours behind without the earlier
+//!   freeze's ticket. The postmortem of a declared freeze also has a signature of its own, keyed
+//!   to the recovery ticket, so it is created with its edge to that ticket rather than reopening
+//!   an earlier postmortem whose edge names an earlier recovery ticket. Its worker finds out how `master` fell six hours behind without the earlier
 //!   escalations ending the stall, and fixes the workflow or infrastructure that let it happen.
 //!   The freeze's own ticket used to carry this work as a second task, so it depended on that
 //!   worker choosing to do it after `master` moved.
@@ -35,10 +42,12 @@
 //!   `ignite land` closes the ticket it lands under, so in November 2026 a justiciar's last
 //!   fix closed the ticket while `master` was still 71 landings behind, and the postmortem
 //!   that waits on it started while the stall went on. Once `master` catches up, upkeep
-//!   closes the ticket if no worker holds it. `ignite close` and `ignite ticket close` refuse
-//!   the ticket while the freeze is in force ([`close_refusal`]), and a freeze switched off
-//!   closes it too when no worker holds it, so an open ticket always names the freeze in force
-//!   and the next freeze never reuses an old one.
+//!   closes the ticket if no worker holds it. `ignite close`, `ignite ticket close` and a
+//!   ticket update to `closed` refuse the ticket for the same span ([`close_refusal`]), whoever
+//!   holds the emergency: an incident commander's adoption or a session's `ignite emergency
+//!   end` changes who pauses landings, not whether `master` has caught up. Releasing the ticket
+//!   only gives up the worker's claim. A freeze switched off in fleet settings closes the ticket
+//!   too when no worker holds it, and lets its holder close it.
 //! - The recovery owner can release with `--await-tip` to leave the ticket with upkeep
 //!   while the selected tip is verifying or all its required failures have progressing owners.
 //!   Waiting on enabled failures is bounded and tied to the candidate and failures the owner saw.
@@ -152,8 +161,10 @@ pub fn pass(conn: &mut Connection, rules: &Rules, now: Timestamp) -> Result<Free
             if ours.is_some() {
                 emergency::clear(conn)?;
                 report.lifted = true;
-                switched_off_comment(conn, &freeze, now)?;
             }
+            // A freeze a session ended earlier still had its recovery ticket held open, so it
+            // is told and closed the same way.
+            switched_off_comment(conn, &freeze, ours.is_some(), now)?;
             set_state(conn, None)?;
         } else if let Some(current) = ours {
             emergency::impose(conn, &renewed(conn, current.clone(), now)?)?;
@@ -189,6 +200,8 @@ pub fn pass(conn: &mut Connection, rules: &Rules, now: Timestamp) -> Result<Free
             .push(file_postmortem(conn, &stall, Err(reason), now)?);
         return Ok(report);
     }
+    // A crash between filing and storing the freeze leaves a recovery ticket that names no
+    // freeze; the next pass files another, since the freeze it would have named never started.
     let filed = file(conn, &stall, now)?;
     let ticket = TicketId::new(filed.ticket.as_str())
         .map_err(|error| StoreError::Invalid(format!("freeze ticket: {error}")))?;
@@ -325,6 +338,16 @@ struct Stall<'a> {
     waited: f64,
 }
 
+/// The signature of the recovery ticket of the freeze declared at `since`. The declaration time
+/// keeps every freeze's ticket apart: the general filer would otherwise comment on an open
+/// recovery ticket of an earlier freeze, or reopen one closed within a week, and hand the new
+/// freeze that ticket's history, edges and saved branch.
+fn recovery_signature(since: Timestamp) -> Signature {
+    let mut signature = Signature::of_subject(FREEZE_SUBJECT, JUSTICIAR_LABEL);
+    signature.diagnostic = format!("frozen at {since}");
+    signature
+}
+
 fn file(conn: &mut Connection, stall: &Stall<'_>, now: Timestamp) -> Result<Filed> {
     let Stall {
         landing,
@@ -344,15 +367,15 @@ fn file(conn: &mut Connection, stall: &Stall<'_>, now: Timestamp) -> Result<File
          machine is off. Record each mitigation on this ticket with what it fixed and the \
          evidence that led you to it, because a postmortem ticket waits on this one and starts \
          from that record. Landing a fix under this ticket releases it instead of closing it \
-         while `master` is still behind, and `ignite close` refuses it while the freeze is in \
-         force. Upkeep closes it once `master` catches up. If the selected tip is verifying or every \
+         while `master` is still behind, and `ignite close` refuses it until `master` catches up, \
+         even after an incident commander adopts the freeze. Upkeep closes it then. If the selected tip is verifying or every \
          required failure has a progressing repair owner, run `ignite release --await-tip -m \
          \"<repair or round evidence>\"`. Upkeep keeps the freeze in force and offers recovery \
          again if verification or a repair needs attention. Finding out why the stall happened is the \
          postmortem's work. Read `ignite guide justiciar` before anything else."
     );
     let filing = Filing {
-        signature: Signature::of_subject(FREEZE_SUBJECT, JUSTICIAR_LABEL),
+        signature: recovery_signature(now),
         evidence: format!("{landing}\n{now}"),
         fields: TicketFields {
             title: Some(format!(
@@ -407,6 +430,13 @@ fn file_postmortem(
         ),
     };
     let mut signature = Signature::of_subject(POSTMORTEM_SUBJECT, JUSTICIAR_LABEL);
+    if let Ok(ticket) = freeze {
+        // A signature of its own, so that this freeze's postmortem is created with its edge to
+        // this freeze's recovery ticket. Commenting on or reopening an earlier postmortem adds
+        // no edge, and that postmortem waits on an earlier freeze's ticket, so it would start
+        // while this stall goes on.
+        signature.diagnostic = format!("recovery {ticket}");
+    }
     if let Some(closed) = &closed_before {
         let _ = write!(
             context,
@@ -416,7 +446,9 @@ fn file_postmortem(
         );
         // A signature of its own, because a closed ticket that holds a sighting stops every
         // later report of it (see `filing`).
-        signature.diagnostic = format!("after {closed}");
+        if freeze.is_err() {
+            signature.diagnostic = format!("after {closed}");
+        }
     }
     let body = format!(
         "`master` fell {hours:.1} hours behind `staging`: ticket {landing} landed on `staging` at \
@@ -504,27 +536,26 @@ pub fn holds_open(conn: &Connection, ticket: &str) -> Result<bool> {
     Ok(state(conn)?.is_some_and(|freeze| freeze.ticket.as_str() == ticket))
 }
 
-/// Why `ticket` may not be closed now, or `None` when it may. A freeze's ticket stays open
-/// while its freeze is in force, so that the dashboard and `ignite ticket list` always show a
-/// ticket for the freeze that is stopping landings. `ignite land` already released the ticket
-/// instead of closing it ([`holds_open`]), but `ignite close` and `ignite ticket close` closed
-/// it, and the freeze went on with no open ticket naming it. The freeze ends once `master`
-/// catches up or when its holder runs `ignite emergency end`; after an incident commander adopts
-/// it onto their own ticket, the ticket upkeep filed may close.
-pub fn close_refusal(conn: &Connection, ticket: &str, now: Timestamp) -> Result<Option<String>> {
+/// Why `ticket` may not be closed now, or `None` when it may. A freeze's recovery ticket stays
+/// open for as long as [`holds_open`] keeps a landing from closing it: until an upkeep pass
+/// records that `master` holds every landing made before the freeze, or the freeze is switched
+/// off in fleet settings. `ignite close` and `ignite ticket close` used to refuse only while the
+/// emergency in force was still declared on the recovery ticket, so once an incident commander
+/// adopted the freeze onto their own ticket, the recovery ticket could be closed while `master`
+/// was still behind, and the postmortem that waits on it started before the stall ended. An
+/// `ignite emergency end` by the holder likewise ends the pause but not the stall.
+pub fn close_refusal(conn: &Connection, ticket: &str) -> Result<Option<String>> {
     let Some(freeze) = state(conn)?.filter(|freeze| freeze.ticket.as_str() == ticket) else {
         return Ok(None);
     };
-    let in_force = emergency::in_force(conn, now)?
-        .is_some_and(|e| belongs_to(&e, &freeze) && e.ticket == freeze.ticket);
-    Ok(in_force.then(|| {
-        format!(
-            "{ticket} is the ticket of the landings freeze in force, so it stays open until the \
-             freeze ends: upkeep ends it once `master` holds every landing made before it, and \
-             the ticket's holder can end it sooner with `ignite emergency end`. Record your \
-             mitigations on the ticket and give it back with `ignite release -m <note>`."
-        )
-    }))
+    Ok(Some(format!(
+        "{ticket} is the recovery ticket of the landings freeze declared at {}, so it stays open \
+         until `master` holds every landing made before then, even after the freeze is adopted \
+         or ended. Upkeep closes it once `master` catches up. Record your mitigations on the \
+         ticket and give it back with `ignite release -m <note>`, which releases your claim and \
+         leaves the ticket open.",
+        freeze.since
+    )))
 }
 
 /// Says on the freeze's ticket that `master` caught up, and closes it if it is open and no
@@ -582,7 +613,12 @@ fn caught_up_comment(
 /// closes it if no worker holds it: the master-lag justiciar ticket takes over the recovery. A
 /// ticket left open here was taken by the next freeze as a sighting, so on 2026-12-04 that
 /// freeze was declared on a two-day-old ticket whose title and body described the earlier stall.
-fn switched_off_comment(conn: &mut Connection, freeze: &Freeze, now: Timestamp) -> Result<()> {
+fn switched_off_comment(
+    conn: &mut Connection,
+    freeze: &Freeze,
+    lifted: bool,
+    now: Timestamp,
+) -> Result<()> {
     let Some(ticket) = ignite_store::hub::tickets::load(conn, freeze.ticket.as_str())? else {
         return Ok(());
     };
@@ -590,10 +626,17 @@ fn switched_off_comment(conn: &mut Connection, freeze: &Freeze, now: Timestamp) 
         return Ok(());
     }
     let close = ticket.assignee.is_none();
-    let mut text = "Landings resumed: the landings freeze was switched off in fleet settings \
-                    (`ignite fleet freeze`). `master` is still behind, so the master-lag \
-                    justiciar ticket goes on with the recovery."
-        .to_owned();
+    let mut text = if lifted {
+        "Landings resumed: the landings freeze was switched off in fleet settings \
+         (`ignite fleet freeze`)."
+    } else {
+        "The landings freeze was switched off in fleet settings (`ignite fleet freeze`) after a \
+         session had already ended it."
+    }
+    .to_owned();
+    text.push_str(
+        " `master` is still behind, so the master-lag justiciar ticket goes on with the recovery.",
+    );
     text.push_str(if close {
         " No worker holds this ticket, so upkeep closed it."
     } else {

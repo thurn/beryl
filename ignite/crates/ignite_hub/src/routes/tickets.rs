@@ -149,7 +149,7 @@ pub(crate) fn apply_batch_as(
     };
     for id in closed_ids(&batch) {
         if let Some(refusal) =
-            crate::upkeep::freeze::close_refusal(&tx, id, now).map_err(|e| store_failure(&e))?
+            crate::upkeep::freeze::close_refusal(&tx, id).map_err(|e| store_failure(&e))?
         {
             return Ok(Response::json(409, &json!({ "error": refusal })));
         }

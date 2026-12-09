@@ -6032,12 +6032,19 @@ behind:
 
 - When the oldest landing on `staging` that `master` lacks has waited six hours
   (`FREEZE_SECONDS` in the hub's `upkeep::freeze`), upkeep files a P0 justiciar
-  ticket under the signature `master-freeze` and declares a landings-only
-  emergency on it, as the session `ignite-upkeep`. Every daemon enforces it like
+  ticket, the freeze's recovery ticket, and declares a landings-only emergency
+  on it, as the session `ignite-upkeep`. Each declaration files a new recovery
+  ticket under a `master-freeze` signature that includes the time it froze. On
+  2026-12-08 a freeze reopened the recovery ticket of a freeze three days
+  earlier, because automatic filings reopen a ticket with the same signature
+  for a week after it closes, and its worker began by syncing a repair that had
+  already landed. Every daemon enforces it like
   any other emergency, so `ignite land` refuses with exit code 6. That ticket's
   worker gets `master` moving and records each mitigation.
 - Every six-hour stall also gets a P1 justiciar postmortem ticket under the
-  signature `master-stall-postmortem`, which waits on the freeze's ticket. Its
+  signature `master-stall-postmortem`, which waits on the freeze's ticket. The
+  postmortem of a declared freeze has a signature of its own that names the
+  recovery ticket, so it is always created with its edge to that ticket. Its
   worker writes the stall's timeline, names the cause of each lost hour, and
   fixes the workflow or infrastructure that let `master` fall behind, with a
   test. A low-value test or check that held `master` back is deleted rather than
@@ -6062,12 +6069,17 @@ behind:
   recorded. The worker holding the ticket can end the freeze sooner with
   `ignite emergency end`. An incident commander takes it over with
   `ignite emergency adopt <ticket>`, which keeps its allowances and its end.
-- The freeze's ticket stays open while the freeze is in force, so there is
-  always an open ticket for the freeze stopping landings. `ignite land` under it
-  releases it instead of closing it, and `ignite close` and
-  `ignite ticket close` refuse it. When the freeze ends, because `master` caught
-  up or because it was switched off, upkeep closes the ticket if no worker holds
-  it. Before this, a freeze switched off on 2026-12-03 left its ticket open, and
+- The recovery ticket stays open until an upkeep pass records that `master`
+  caught up, or until the freeze is switched off. `ignite land` under it
+  releases it instead of closing it, and `ignite close`, `ignite ticket close`
+  and `ignite ticket update --status closed` refuse it, also after an incident
+  commander adopts the freeze or a session ends it: those change who pauses
+  landings, not whether `master` has caught up. Until 2026-12-08 the close
+  routes refused only while the emergency was still declared on the recovery
+  ticket, so adoption let the ticket close early. `ignite release` gives up
+  only the worker's claim. When `master` catches up or the freeze is switched
+  off, upkeep closes the ticket if no worker holds it, and otherwise its holder
+  closes it. Before this, a freeze switched off on 2026-12-03 left its ticket open, and
   the next freeze on 2026-12-04 was declared on that two-day-old ticket, whose
   title and body described the earlier stall.
 - Upkeep does not freeze landings while another emergency is in force, or while
