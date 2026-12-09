@@ -224,6 +224,16 @@
       "still": false,
       "shows": "card hand.theirs face-down moving"
     },
+    "A hand ability that puts a land onto the battlefield": {
+      "recording": "talon-gates-of-madara/putting-the-gates-onto-the-battlefield-from-hand-stops-an-attacker",
+      "at": "end",
+      "shows": "card \"Talon Gates of Madara\" battlefield.yours.lands"
+    },
+    "A turn-long combat damage prevention": {
+      "recording": "maze-of-ith/maze-untaps-an-opposing-creature-without-removing-it-from-combat",
+      "at": "end",
+      "shows": "card \"Grizzly Bears\" battlefield.theirs.creatures"
+    },
     "A mulligan's hand": {
       "recording": "verbs-opening-theirs",
       "at": "step:4.0.7",

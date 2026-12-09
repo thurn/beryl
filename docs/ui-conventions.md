@@ -1345,6 +1345,16 @@ recordings do not show them.
   has taken a free mulligan" under the title, where Arena's opening says "Your
   opponent has taken 1 mulligan and may take another", so the revealed hand
   reads as the mulligan's reveal and not as hidden information shown by mistake.
+- **A hand ability that puts a land onto the battlefield.** A land with an
+  ability that puts it from the hand onto the battlefield, such as Talon Gates
+  of Madara's {4}, is pressed in the hand as any card with two legal plays is:
+  when Play Land and the ability are both legal, it opens the existing "Choose
+  One" chooser listing them, and when only one is legal it is done directly.
+  While the ability is on the stack the card stays in its owner's hand, shown
+  face up to the other seat as a revealed card, and on resolution it flies from
+  the hand onto the battlefield as a land play does. The card's enters ability
+  that phases out up to one target creature uses the existing "up to one" target
+  prompt and the phased-out look. No recording shows a land with a hand ability.
 - **A hand in two rows.** In the client, a hand with more cards than one fan
   across the window holds with a strip of each uncovered, such as 60 cards, is
   laid in two or more fans, one behind and above the other, in hand order from
@@ -1430,6 +1440,12 @@ recordings do not show them.
   (by-yfw, by-ad8, by-8uw, by-2wsl).
 - **A token that leaves.** It dissolves in place like any permanent. No token
   leaving the battlefield is seen (by-1ug).
+- **A turn-long combat damage prevention.** A creature that Maze of Ith has
+  untapped keeps its place in the combat row, and wears a shield badge in its
+  corner, the corner badge the lock and the monstrous claw marks use, until the
+  turn ends, whichever step the ability was used in, including Combat Damage and
+  End of Combat. Maze of Ith, the source, wears the same badge while the
+  prevention lasts. No recording shows Maze of Ith.
 - **An ability with no source on the battlefield.** It emerges from the pile its
   source lies in, and appears on the stack when it has no source. No trigger
   from a graveyard is seen.
