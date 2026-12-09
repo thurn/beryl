@@ -1,6 +1,14 @@
 //! Finds the ticket a command is doing work for before it enters the core queue, and from it
 //! the command's place in the queue: agent priority for a ticket that holds master back, and
 //! [`Urgency`] for an emergency's ticket or a rushed session (see [`crate::rush`]).
+//!
+//! A tip round's work before `master` moves is also placed as an emergency while `master` lags.
+//! On 2026-12-09 `master` stood still for over four hours. The tip round checking the candidate
+//! had every core of the tip reserve in use, so the rest of its commands waited for shared cores
+//! in `tip`, below `agent`, and agents held all of them. The tip round is the only thing that
+//! can end a master-lag emergency, so while the hub has a master-lag justiciar ticket open, the
+//! round's commands on the tip reserve go ahead of agent and land work, and shrinking grants of
+//! lower ranks give cores back for them, as for a justiciar ticket's commands.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -8,7 +16,8 @@ use std::sync::{Arc, Mutex};
 use ignite_core::dispatch::JUSTICIAR;
 use ignite_core::ids::TicketId;
 use ignite_core::protocol::Class;
-use ignite_core::protocol::tickets::{Status, Ticket, WholeTicket};
+use ignite_core::protocol::tickets::{Status, Ticket, TicketQuery, WholeTicket};
+use ignite_core::time::Timestamp;
 use ignite_core::traits::{Clock, CommandSpec, Hub};
 use ignite_hub::upkeep::filing::SIGNATURE_KEY;
 use ignite_hub::upkeep::justiciar::MASTER_LAG_SUBJECT;
@@ -27,7 +36,15 @@ pub(super) struct AgentPriority {
     hub: Arc<dyn Hub>,
     clock: Arc<dyn Clock>,
     master_lag_signature: String,
+    /// When the hub was last asked whether a master-lag justiciar ticket is open, and its
+    /// answer ([`AgentPriority::master_lags`]).
+    master_lag: Mutex<Option<(Timestamp, bool)>>,
 }
+
+/// How long the hub's answer to whether `master` lags is used before it is asked again. A
+/// master-lag ticket is filed after hours of lag, so a minute's delay in noticing it opened or
+/// closed costs little, and a tip round's commands do not each wait on the hub.
+const MASTER_LAG_RECHECK_SECONDS: f64 = 60.0;
 
 /// The ticket that held master back, if any, and the urgency, for one command.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -57,17 +74,27 @@ impl SupervisedLauncher {
             hub,
             clock,
             master_lag_signature: Signature::of_subject(MASTER_LAG_SUBJECT, JUSTICIAR).key(),
+            master_lag: Mutex::new(None),
         });
         self
     }
 }
 
 impl AgentPriority {
-    /// Where `spec`'s command goes in the core queue. Only `agent` and `land` commands, the
-    /// work of a ticket's own session and its landing, are placed: tip rounds, experiments and
-    /// idle work keep their class. An emergency ranks above a rush, so a rushed command still
-    /// reads its ticket's labels.
+    /// Where `spec`'s command goes in the core queue. `agent` and `land` commands, the work of
+    /// a ticket's own session and its landing, are placed by their ticket. A tip round's
+    /// command on the tip reserve, which it runs before `master` moves, is an emergency while
+    /// `master` lags (see the module comment). Other tip work, experiments and idle work keep
+    /// their class. An emergency ranks above a rush, so a rushed command still reads its
+    /// ticket's labels.
     pub(super) fn place(&self, spec: &CommandSpec) -> Placing {
+        if spec.class == Class::Tip {
+            return Placing {
+                priority_ticket: None,
+                urgency: (spec.reserve.is_some() && self.master_lags())
+                    .then_some(Urgency::Emergency),
+            };
+        }
         if !matches!(spec.class, Class::Agent | Class::Land) {
             return Placing::default();
         }
@@ -110,6 +137,30 @@ impl AgentPriority {
         }
     }
 
+    /// Whether the hub has a master-lag justiciar ticket open, asked at most once in
+    /// [`MASTER_LAG_RECHECK_SECONDS`]. When the hub cannot be reached, the last answer stands.
+    fn master_lags(&self) -> bool {
+        let now = self.clock.now();
+        let mut cached = lock(&self.master_lag);
+        if let Some((asked, lags)) = *cached
+            && now.seconds_since(asked) < MASTER_LAG_RECHECK_SECONDS
+        {
+            return lags;
+        }
+        let query = TicketQuery {
+            label_any: vec![JUSTICIAR.to_owned()],
+            ..TicketQuery::default()
+        };
+        let lags = match self.hub.tickets(&query) {
+            Ok(tickets) => tickets.iter().any(|ticket| {
+                ticket.status != Status::Closed && is_master_lag(ticket, &self.master_lag_signature)
+            }),
+            Err(_) => cached.is_some_and(|(_, lags)| lags),
+        };
+        *cached = Some((now, lags));
+        lags
+    }
+
     fn mirrored(&self, id: &TicketId) -> Option<Ticket> {
         let mut mirror = lock(&self.mirror);
         if mirror.is_none() {
@@ -125,25 +176,35 @@ impl AgentPriority {
 
 fn holds_master(ticket: &Ticket, master_lag_signature: &str) -> bool {
     ticket.labels.iter().any(|label| label == "regression")
-        || (ticket.labels.iter().any(|label| label == JUSTICIAR)
-            && ticket
-                .metadata
-                .get(SIGNATURE_KEY)
-                .and_then(serde_json::Value::as_str)
-                == Some(master_lag_signature))
+        || is_master_lag(ticket, master_lag_signature)
+}
+
+/// Whether `ticket` is the justiciar's master-lag ticket.
+fn is_master_lag(ticket: &Ticket, master_lag_signature: &str) -> bool {
+    ticket.labels.iter().any(|label| label == JUSTICIAR)
+        && ticket
+            .metadata
+            .get(SIGNATURE_KEY)
+            .and_then(serde_json::Value::as_str)
+            == Some(master_lag_signature)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ignite_core::fakes::FakeHub;
+    use ignite_core::fakes::{FakeClock, FakeHub};
     use ignite_core::ids::TreeId;
     use ignite_core::time::Timestamp;
+    use ignite_core::traits::Reserve;
     use serde_json::json;
 
     /// A launcher whose local database leases `tree-01` to `FIX`, and the spec of an agent
     /// command in that tree.
     fn launcher(hub: &Arc<FakeHub>) -> (SupervisedLauncher, CommandSpec) {
+        launcher_at(hub, Arc::new(FakeClock::new(Timestamp::EPOCH)))
+    }
+
+    fn launcher_at(hub: &Arc<FakeHub>, clock: Arc<FakeClock>) -> (SupervisedLauncher, CommandSpec) {
         let db = ignite_store::local::open_in_memory().unwrap();
         trees::upsert(
             &db,
@@ -163,7 +224,6 @@ mod tests {
             },
         )
         .unwrap();
-        let clock = Arc::new(ignite_core::fakes::FakeClock::new(Timestamp::EPOCH));
         let launcher = SupervisedLauncher::with_command(Vec::new(), PathBuf::new())
             .with_agent_priority(db, PathBuf::new(), hub.clone(), clock);
         let spec = CommandSpec {
@@ -257,5 +317,51 @@ mod tests {
             ..spec
         };
         assert_eq!(priority.place(&landing), placing(None, Some(Urgency::Rush)));
+    }
+
+    /// A tip round's commands before `master` moves, those on the tip reserve, are an
+    /// emergency only while a master-lag justiciar ticket is open. The hub is asked again once
+    /// its last answer is a minute old.
+    #[test]
+    fn a_tip_rounds_reserved_commands_are_an_emergency_only_while_master_lags() {
+        let hub = Arc::new(FakeHub::default());
+        let clock = Arc::new(FakeClock::new(Timestamp::EPOCH));
+        let (launcher, spec) = launcher_at(&hub, clock.clone());
+        let priority = launcher.agent_priority.as_ref().unwrap();
+        let round = CommandSpec {
+            class: Class::Tip,
+            reserve: Some(Reserve::TipRound),
+            ..spec.clone()
+        };
+        let after_move = CommandSpec {
+            class: Class::Tip,
+            ..spec
+        };
+        // A justiciar ticket about something else is not master lag.
+        hub.insert_ticket(ticket(&[JUSTICIAR], &json!({})));
+        assert_eq!(priority.place(&round), placing(None, None));
+
+        let master_lag = json!({SIGNATURE_KEY: priority.master_lag_signature});
+        let mut lag = ticket(&[JUSTICIAR], &master_lag);
+        hub.insert_ticket(lag.clone());
+        // The hub's answer of a moment ago still stands.
+        assert_eq!(priority.place(&round), placing(None, None));
+        clock.advance(MASTER_LAG_RECHECK_SECONDS);
+        let emergency = Some(Urgency::Emergency);
+        assert_eq!(priority.place(&round), placing(None, emergency));
+        for build in [Reserve::TipBuild, Reserve::TipRound] {
+            let reserved = CommandSpec {
+                reserve: Some(build),
+                ..round.clone()
+            };
+            assert_eq!(priority.place(&reserved), placing(None, emergency));
+        }
+        // Tip work after `master` moves keeps its class.
+        assert_eq!(priority.place(&after_move), placing(None, None));
+
+        lag.ticket.status = Status::Closed;
+        hub.insert_ticket(lag);
+        clock.advance(MASTER_LAG_RECHECK_SECONDS);
+        assert_eq!(priority.place(&round), placing(None, None));
     }
 }

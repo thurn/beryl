@@ -109,3 +109,66 @@ fn compiling_grants_shrink_for_a_rush_and_a_rush_does_not_shrink() {
         assert!(step.granted.is_empty(), "{step:?}");
     }
 }
+
+/// On 2026-12-09 shrinking agent builds held every shared core and the tip round's builds held
+/// the whole tip reserve, so the round's other checks waited in `tip` behind every agent request
+/// and `master` stood still for hours. Placed as an emergency while `master` lags (see
+/// `supervise/priority.rs`), such a check makes the agent builds give cores back and starts
+/// ahead of a newer agent request.
+#[test]
+fn a_tip_rounds_check_waits_behind_agents_unless_it_is_an_emergency() {
+    for emergency in [false, true] {
+        let mut ledger = Ledger::new(crate::sched::Limits {
+            reserved: 4,
+            tip_build: 4,
+            ..limits()
+        });
+        for _ in 0..2 {
+            ledger.enqueue(
+                GrantRequest {
+                    shrinks: true,
+                    ..ask(Class::Agent, 12)
+                },
+                T0,
+            );
+        }
+        let build = ledger.enqueue(
+            GrantRequest {
+                reserve: Some(Reserve::TipBuild),
+                ..ask(Class::Tip, 4)
+            },
+            T0,
+        );
+        let held: Vec<u64> = granted(&mut ledger, 0.0).iter().map(|g| g.0).collect();
+        assert!(held.contains(&build));
+        assert_eq!(ledger.status().tip_build_used, 4);
+        assert_eq!(ledger.status().granted, 24);
+
+        let check = GrantRequest {
+            reserve: Some(Reserve::TipRound),
+            ..ask(Class::Tip, 4)
+        };
+        let check = ledger.enqueue(
+            if emergency {
+                GrantRequest {
+                    urgency: Some(Urgency::Emergency),
+                    ..check
+                }
+            } else {
+                check
+            },
+            at(1.0),
+        );
+        // A newer agent request, which the emergency goes ahead of.
+        ledger.enqueue(ask(Class::Agent, 4), at(2.0));
+        let mut started = Vec::new();
+        for t in 2..30 {
+            started.extend(granted(&mut ledger, f64::from(t)).iter().map(|g| g.0));
+        }
+        if emergency {
+            assert_eq!(started.first(), Some(&check), "{started:?}");
+        } else {
+            assert!(!started.contains(&check), "{started:?}");
+        }
+    }
+}

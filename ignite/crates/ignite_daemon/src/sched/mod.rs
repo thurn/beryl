@@ -13,7 +13,9 @@
 //! - Within `agent`, commands for regressions and master-lag justiciar tickets are served
 //!   before other agents. The priority changes only the order of queued requests.
 //! - Urgent commands ([`Urgency`]), an emergency's then a rushed session's, are ranked in
-//!   `land` behind tip builds, may take every shared core and never give cores back.
+//!   `land` behind tip builds, may take every shared core and never give cores back. An
+//!   emergency is an incident or justiciar ticket, or a tip round's work before `master` moves
+//!   while `master` lags (`supervise/priority.rs`).
 //! - One command takes at most two thirds of the cores. Among requests of equal priority,
 //!   those that waited [`AGED_SECONDS`] go first, then the smallest. Each gets what it asked
 //!   for before the next gets anything (see `ledger/order.rs`).

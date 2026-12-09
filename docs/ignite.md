@@ -1579,7 +1579,10 @@ Rules for cores:
 - Two kinds of command are urgent and go ahead of every class, behind only tip
   builds: first the `agent` and `land` commands of an `incident` or `justiciar`
   ticket (an emergency), then those of a session the operator rushed (see
-  [Rush](#rush)). An urgent request is scheduled in `land` and served before
+  [Rush](#rush)). While the hub has a master-lag justiciar ticket open, a tip
+  round's commands before `master` moves (those on the tip reserve) are an
+  emergency too, since only the tip round can end the lag. The daemon asks the
+  hub about master lag at most once a minute. An urgent request is scheduled in `land` and served before
   every landing gate. It may take every shared core instead of two thirds of
   them, the shrinking grants of every class give cores back to it, a
   non-shrinking urgent request waits for them as a landing does, and its own
