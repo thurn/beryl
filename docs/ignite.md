@@ -5875,6 +5875,12 @@ ticket the evidence it will need.
   verbs keep working. To end a command that is already running, use
   `ignite stop --force`. Use `--landings-only` once the hub and daemons support
   it. Older daemons enforce the landings-only scope as a full pause.
+- A full pause also keeps each daemon's own loops from starting new work: a
+  round of tip verification, a historical landing attribution, an idle job or an
+  idle prebuild. A round or search already running goes on. A landings-only
+  pause leaves these loops alone, because verifying the tip is what lets a
+  landings freeze end. Before this, on 2026-12-09 a daemon started two tip
+  rounds and an attribution in the 15 minutes after a full emergency began.
 - The session that declared the emergency, any session working the emergency
   ticket, and tickets allowed with `ignite emergency allow <ticket> [<verb>]`
   can still run those verbs.

@@ -555,6 +555,12 @@ impl Server {
         handle
     }
 
+    /// The full emergency in force, during which the daemon's loops start no internal verb
+    /// (see [`crate::emergency::Emergencies::pausing_loops`]).
+    pub fn emergency_pausing_loops(&self) -> Option<ignite_core::protocol::emergency::Emergency> {
+        self.emergency.as_ref()?.pausing_loops()
+    }
+
     /// The handle and saved request of a running internal verb that outlived the daemon.
     /// Wait on the handle even if its request cannot be read.
     pub fn running_internal(&self, verb: &str) -> Option<(Handle, Option<Request>)> {

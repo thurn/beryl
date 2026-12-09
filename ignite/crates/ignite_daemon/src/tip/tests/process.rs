@@ -5,6 +5,8 @@ use std::path::Path;
 use std::time::Duration;
 
 use ignite_core::protocol::client::Exit;
+use ignite_core::protocol::emergency::{Emergency, EmergencyScope};
+use ignite_core::traits::Clock;
 
 use super::*;
 use crate::server::Verb;
@@ -152,4 +154,48 @@ fn the_tip_verifier_obeys_fleet_notices_without_a_restart() {
         Some((tip, TipOutcome::Verified))
     );
     assert_eq!(world.hub.tip_claims().len(), 1);
+}
+
+/// An emergency of `scope`, declared now from another machine.
+fn declared(world: &World, scope: EmergencyScope) -> Emergency {
+    Emergency {
+        ticket: ticket("TINC1"),
+        session: SessionId::new("local_ic").unwrap(),
+        machine: MachineId::new("m-2").unwrap(),
+        declared_at: world.clock.now(),
+        renewed_at: world.clock.now(),
+        scope,
+        allowed: Vec::new(),
+        until_master_holds: None,
+    }
+}
+
+/// A full emergency pauses heavy work, so the tip loop starts no round while one is in force,
+/// and starts one at the next turn once it ends. A landings-only emergency leaves the loop
+/// alone, since verifying the tip is what ends a landings freeze. During an incident the daemon
+/// once started tip rounds minutes after a full emergency was declared.
+#[test]
+fn the_tip_loop_starts_no_round_during_a_full_emergency() {
+    let world = World::new();
+    let ctx = world.ctx("m-1");
+    let tip = commit("bbbb000");
+    world.land(&tip);
+    world.work.set_checks(&tip, vec![check("a", 'a')]);
+    let emergencies = Arc::new(crate::emergency::Emergencies::new(world.clock.clone(), None));
+    emergencies.heard(Some(declared(&world, EmergencyScope::All)));
+    let mut server =
+        crate::server::Server::new(ctx.clone(), crate::server::Registry::default(), None).unwrap();
+    server.enforce_emergency(emergencies.clone());
+    let verb = TipRoundVerb::new(world.work.clone(), "test", "jarvis", None);
+    let mut tips = TipLoop::new(Arc::new(server), Arc::new(verb));
+
+    assert_eq!(tips.turn(&ctx, 0).unwrap(), None);
+    assert!(world.work.runs().is_empty());
+    assert!(world.hub.tip_claim_asks().is_empty());
+
+    emergencies.heard(Some(declared(&world, EmergencyScope::Landings)));
+    assert_eq!(
+        tips.turn(&ctx, 0).unwrap(),
+        Some((tip, TipOutcome::Verified))
+    );
 }

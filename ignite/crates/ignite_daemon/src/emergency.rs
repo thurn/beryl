@@ -6,6 +6,9 @@
 //! - A full emergency pauses hand-offs and refuses the [heavy verbs](HEAVY_VERBS). With
 //!   `--landings-only`, only `land` refuses. Both use exit code 6 ([`Exit::Paused`]). Reads
 //!   and running commands continue. To stop a running command, use `ignite stop`.
+//! - A full emergency also keeps the daemon's own loops from starting new work: a round of tip
+//!   verification, a historical landing attribution, an idle job or an idle prebuild (see
+//!   [`Emergencies::pausing_loops`]). Those have no session or ticket an allowance could name.
 //! - The declaring session and sessions working its ticket can still run heavy verbs.
 //!   The declaring session may grant other tickets exceptions with `ignite emergency allow`.
 //! - The flag lapses two hours after it was last declared. `ignite emergency end [<ticket>]`
@@ -121,6 +124,14 @@ impl Emergencies {
     pub fn in_force(&self) -> Option<Emergency> {
         let state = lock(&self.state);
         self.current(&state).filter(|e| !Self::lifted(&state, e))
+    }
+
+    /// The full emergency in force, which keeps the daemon's loops from starting internal
+    /// verbs. A landings-only emergency leaves them alone: tip verification is what lets a
+    /// landings freeze end.
+    pub fn pausing_loops(&self) -> Option<Emergency> {
+        self.in_force()
+            .filter(|emergency| emergency.scope == EmergencyScope::All)
     }
 
     /// Lifts the emergency in force on this machine alone, until another is declared. Returns

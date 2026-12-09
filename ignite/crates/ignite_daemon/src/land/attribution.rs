@@ -80,6 +80,11 @@ impl AttributionVerb {
                 Waited::Unknown => *active = None,
             }
         }
+        // A full emergency pauses heavy work, and a search builds and runs checks in landing
+        // trees. The hub keeps the search queued until the emergency ends.
+        if server.emergency_pausing_loops().is_some() {
+            return Ok(());
+        }
         *active = match ctx.hub.next_landing_attribution()? {
             Some(pending) => Some(ActiveSearch {
                 handle: server.start_internal(self.clone(), Self::request(ctx, &pending)?),

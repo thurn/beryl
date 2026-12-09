@@ -50,6 +50,14 @@ pub struct ServerJobs {
     pub repo: PathBuf,
 }
 
+impl ServerJobs {
+    /// Whether idle work may not start: the fleet turned this machine off, or a full emergency
+    /// pauses heavy work, which a prebuild and an idle job are.
+    pub fn paused(&self, pool: &crate::pool::Pool) -> bool {
+        crate::fleet_notice::is_off(pool) || self.server.emergency_pausing_loops().is_some()
+    }
+}
+
 impl JobRunner for ServerJobs {
     fn start(&self, job: &IdleJob, named: &mut dyn FnMut(&Handle)) -> Result<Handle> {
         let request = Request {

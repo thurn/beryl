@@ -272,8 +272,8 @@ impl Parts {
         });
     }
 
-    /// While Ignite holds no cores and outside work leaves at least half the machine free,
-    /// keeps one free tree built at the tip and runs one piece of idle work.
+    /// While Ignite holds no cores, outside work leaves at least half the machine free and
+    /// nothing pauses the pool, keeps one free tree built at the tip and runs one idle job.
     fn spawn_idle(&self, server: Arc<Server>) {
         let jobs = ServerJobs {
             server,
@@ -306,7 +306,7 @@ impl Parts {
                         eprintln!("ignite: idle recovery notices were not saved: {error}");
                     }
                     let pool = headless_dispatch.pool();
-                    if crate::fleet_notice::is_off(pool) {
+                    if jobs.paused(pool) {
                         return Ok(());
                     }
                     if prebuild.as_ref().is_some_and(|build| !build.is_finished()) {

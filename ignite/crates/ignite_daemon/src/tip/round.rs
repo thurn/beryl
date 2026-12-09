@@ -249,6 +249,14 @@ impl TipLoop {
             .hub
             .feed(self.since, if self.retry_now { 0 } else { wait_s })?;
         self.since = self.since.max(batch.seq);
+        if let Some(emergency) = self.server.emergency_pausing_loops() {
+            crate::steps::step(format!(
+                "tip verification paused by emergency {}",
+                emergency.ticket
+            ));
+            self.retry_now = false;
+            return Ok(None);
+        }
         let Some(selected) = self.verb.verifier().next_candidate(ctx)? else {
             self.retry_now = false;
             return Ok(None);

@@ -358,6 +358,55 @@ fn closing_a_regression_stops_its_waiting_probe_and_returns_its_tree_and_cores()
     assert!(active.is_none());
 }
 
+/// A full emergency pauses heavy work, so the daemon's main loop starts no queued historical
+/// attribution while one is in force, and starts it once the emergency ends. During an
+/// incident the daemon once started an attribution 13 minutes after a full emergency began.
+#[test]
+fn a_queued_attribution_waits_for_a_full_emergency_to_end() {
+    use ignite_core::ids::{MachineId, SessionId, TicketId};
+    use ignite_core::protocol::emergency::{Emergency, EmergencyScope};
+
+    let world = broken("b.txt", "broken");
+    world.enable_regression_routes();
+    world.add_landing_tree("landing-2");
+    let verified = world.git.tip_now();
+    world
+        .git
+        .repo
+        .lock()
+        .unwrap()
+        .other_tips
+        .insert("master".to_owned(), verified);
+    world.git.land_other(&[("b.txt", "still passes")]);
+    world.git.land_other(&[("b.txt", "broken")]);
+    world.hold("tree-01", "t.1", "local_a", &[("a.txt", "mine")]);
+    let landing = world.land_as("tree-01", "local_a");
+    assert_eq!(landing.exit, Exit::Success, "{}", landing.text);
+    assert!(world.hub.next_landing_attribution().unwrap().is_some());
+
+    let emergencies = Arc::new(crate::emergency::Emergencies::new(world.clock.clone(), None));
+    emergencies.heard(Some(Emergency {
+        ticket: TicketId::new("TINC1").unwrap(),
+        session: SessionId::new("local_ic").unwrap(),
+        machine: MachineId::new("m-2").unwrap(),
+        declared_at: world.clock.now(),
+        renewed_at: world.clock.now(),
+        scope: EmergencyScope::All,
+        allowed: Vec::new(),
+        until_master_holds: None,
+    }));
+    let (verb, mut server) = attribution_runner(&world);
+    server.enforce_emergency(emergencies.clone());
+    let mut active = None;
+    verb.drive(&world.ctx, &server, &mut active).unwrap();
+    assert!(active.is_none());
+    assert!(server.running_internal(attribution::NAME).is_none());
+
+    emergencies.heard(None);
+    verb.drive(&world.ctx, &server, &mut active).unwrap();
+    assert!(active.is_some(), "the search starts once the emergency ends");
+}
+
 fn attribution_runner(world: &World) -> (Arc<AttributionVerb>, Server) {
     let verb = Arc::new(AttributionVerb {
         landing: world.landing.clone(),
