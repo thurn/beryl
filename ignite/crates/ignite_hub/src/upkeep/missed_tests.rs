@@ -309,6 +309,29 @@ fn a_round_that_deferred_the_family_is_no_unchanged_check() {
     assert!(reason.contains("dropped 7 unit checks"), "{reason}");
 }
 
+/// A round on a Linux machine defers the family's Linux and Windows checks. A check that failed
+/// on macOS was not one of them, so the round is not the reason it was missed.
+#[test]
+fn a_deferral_of_other_platforms_is_not_blamed_for_a_macos_failure() {
+    let mut conn = hub::open_in_memory().unwrap();
+    let clock = start();
+    round(&conn, &clock, "abcd", 0, None);
+    conn.execute(
+        "UPDATE tip_rounds SET budget = ?1 WHERE commit_sha = 'abcd'",
+        params![r#"{"seconds":1.0,"rate":1.0,"forced":0,"forced_billions":0.0,"within":0,"within_billions":0.0,"after":0,"after_billions":0.0,"master_s":null,"deferred":{"unit":7},"deferred_on":{"unit":["linux","windows"]}}"#],
+    )
+    .unwrap();
+    let mut macos = report("unit:a", "abcd", FoundBy::Landing);
+    macos.platform = Some(ignite_core::config::Os::Macos);
+    let (_, miss) = file(&mut conn, &clock, &macos);
+    let (kind, _) = miss.unwrap();
+    assert_ne!(kind, Kind::Deferred.as_str());
+    let mut linux = report("unit:b", "abcd", FoundBy::Landing);
+    linux.platform = Some(ignite_core::config::Os::Linux);
+    let (_, miss) = file(&mut conn, &clock, &linux);
+    assert_eq!(miss.unwrap().0, Kind::Deferred.as_str());
+}
+
 /// The incident this records: the round at the tip moved `master`, and a newer tip ended it
 /// before it ran the checks past the budget, the failing one among them.
 #[test]

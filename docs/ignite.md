@@ -3185,6 +3185,14 @@ How a daemon verifies a tip:
   the next round. A nextest run whose own build fails reports its checks as
   waiting on that build, not as unreported.
 
+- A round records which platforms' checks it deferred, per family. When a landing
+  finds a check failing, the hub blames a deferral only if the round deferred the
+  failing platform: a Linux round defers the `client-interface` family's Linux
+  and Windows checks and says nothing about its macOS checks. A miss the hub
+  blames on a deferral is the fleet's or the family's own setting at work, since
+  the platform is verified after `master` moves, so it does not count toward a
+  family's missed-checks ticket.
+
 - A tip left waiting (for incomplete checks, or checks another machine holds) is
   verified again after ten minutes, or when a newer tip arrives, fleet settings
   change, or its platform has deferred checks at the tip that just reached

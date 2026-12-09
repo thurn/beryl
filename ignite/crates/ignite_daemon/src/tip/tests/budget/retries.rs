@@ -324,6 +324,13 @@ fn waiting_round_records_deferred_family_in_budget() {
         budget.deferred,
         BTreeMap::from([("client-interface".to_owned(), 1)])
     );
+    assert_eq!(
+        budget.deferred_on,
+        BTreeMap::from([(
+            "client-interface".to_owned(),
+            std::collections::BTreeSet::from([Os::Linux])
+        )])
+    );
 }
 
 #[test]

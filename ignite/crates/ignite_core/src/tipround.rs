@@ -557,6 +557,13 @@ pub struct RoundBudget {
     /// check unchanged.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub deferred: BTreeMap<String, u32>,
+    /// For each family in [`RoundBudget::deferred`], the platforms whose checks the round
+    /// deferred. The hub reads it so that a check failing on one platform is not blamed on a
+    /// deferral of another: a round on a Linux machine defers the family's Linux and Windows
+    /// checks and says nothing about its macOS checks. Rows written before this field existed
+    /// have none, and the hub then assumes every platform was deferred.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub deferred_on: BTreeMap<String, BTreeSet<Os>>,
     /// The newer `staging` tip that ended the round before it ran every check it set out to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended_by: Option<Commit>,

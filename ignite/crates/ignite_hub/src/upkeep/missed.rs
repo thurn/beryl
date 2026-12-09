@@ -21,6 +21,7 @@ use std::fmt::Write as _;
 
 use rusqlite::Connection;
 
+use ignite_core::config::Os;
 use ignite_core::ids::{CheckName, InputHash};
 use ignite_core::protocol::hub::{FoundBy, RegressionReport};
 use ignite_core::protocol::tickets::{BatchRequest, Operation, TicketFields, TicketType};
@@ -90,6 +91,7 @@ fn explain(
     check: &CheckName,
     tip: &str,
     failed_hash: Option<&InputHash>,
+    platform: Option<Os>,
 ) -> Option<Miss> {
     let family = check.family();
     let at = |commit: &str| {
@@ -125,7 +127,20 @@ fn explain(
                 ),
             });
         }
-        if let Some(n) = deferred(&round.budget) {
+        // A round that deferred only other platforms' checks says nothing about this one.
+        let deferred_here = |budget: &Option<RoundBudget>| {
+            budget.as_ref().is_none_or(|budget| {
+                platform.is_none_or(|os| {
+                    budget
+                        .deferred_on
+                        .get(family)
+                        .is_none_or(|platforms| platforms.contains(&os))
+                })
+            })
+        };
+        if deferred_here(&round.budget)
+            && let Some(n) = deferred(&round.budget)
+        {
             return Some(Miss {
                 kind: Kind::Deferred,
                 reason: format!(
@@ -238,7 +253,8 @@ pub fn record(
         .unwrap_or(&report.first_bad)
         .as_str();
     let evidence = tip_misses::evidence(conn, check, tip, report.platform, failed_hash)?;
-    let Some(mut miss) = explain(&evidence, &report.check, tip, failed_hash) else {
+    let Some(mut miss) = explain(&evidence, &report.check, tip, failed_hash, report.platform)
+    else {
         return Ok(None);
     };
     if let Some(hash) = failed_hash {
@@ -290,11 +306,17 @@ pub fn record(
 /// [`MISSES_TO_FILE`].
 /// The hub files it on its own, as upkeep: no one report is the reason for it.
 fn file_family(conn: &mut Connection, newest: &TipMiss, now: Timestamp) -> Result<()> {
-    let misses = tip_misses::since(
+    // A deferred miss is the fleet's or the family's own setting at work: the platform is
+    // verified after `master` moves, and a landing on that platform can reach the failure
+    // first. No change to tip verification would run the check sooner, so it files nothing.
+    let misses: Vec<TipMiss> = tip_misses::since(
         conn,
         Some(&newest.family),
         now.plus_seconds(-WINDOW_SECONDS),
-    )?;
+    )?
+    .into_iter()
+    .filter(|miss| miss.kind != Kind::Deferred.as_str())
+    .collect();
     if misses.len() < MISSES_TO_FILE {
         return Ok(());
     }

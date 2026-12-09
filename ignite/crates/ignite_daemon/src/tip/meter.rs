@@ -58,6 +58,9 @@ pub(super) struct Tally {
     /// For each family, how many checks the round dropped because their platform's results are
     /// deferred. Recorded in the round's budget, when it has one.
     pub deferred: std::collections::BTreeMap<String, u32>,
+    /// For each family in `deferred`, the platforms whose checks were dropped.
+    pub deferred_on:
+        std::collections::BTreeMap<String, std::collections::BTreeSet<ignite_core::config::Os>>,
 }
 
 /// Which of the round's commands and builds are running, for timing listing alone.
@@ -243,6 +246,7 @@ impl Meter {
                     .map(|moved| moved.seconds_since(self.start).max(0.0));
                 budget.elsewhere.clone_from(&tally.elsewhere);
                 budget.deferred.clone_from(&tally.deferred);
+                budget.deferred_on.clone_from(&tally.deferred_on);
                 budget
             }),
         }

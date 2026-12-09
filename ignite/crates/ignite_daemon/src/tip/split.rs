@@ -414,9 +414,17 @@ pub(super) fn note_unrun(tally: &mut Tally, left: BTreeMap<String, u32>, ended_b
 /// unchanged.
 pub(super) fn note_deferred(tally: &mut Tally, deferred: &super::coverage::Deferrals) {
     tally.deferred.clear();
-    for name in deferred.values().flatten() {
-        let total = tally.deferred.entry(name.family().to_owned()).or_default();
-        *total = total.saturating_add(1);
+    tally.deferred_on.clear();
+    for (&platform, names) in deferred {
+        for name in names {
+            let total = tally.deferred.entry(name.family().to_owned()).or_default();
+            *total = total.saturating_add(1);
+            tally
+                .deferred_on
+                .entry(name.family().to_owned())
+                .or_default()
+                .insert(platform);
+        }
     }
 }
 
