@@ -203,9 +203,12 @@ fn choosing_among_two_exiled_cards_opens_a_prominent_tray_in_both_layouts() {
                 card.rect()
             );
         }
+        // A choice among exiled cards opens a browser, a fan of the eligible cards
+        // (docs/ui-conventions.md, Counters on cards in exile): one row, in order.
+        let (left, right) = (tundra.rect(), counterspell.rect());
         assert!(
-            (tundra.rect().x - counterspell.rect().x).abs() > tundra.rect().width,
-            "{size_class:?}: exiled cards sit side by side without overlapping"
+            (left.y - right.y).abs() < 1.0 && right.x > left.x + left.width * 0.25,
+            "{size_class:?}: exiled cards fan out in one row: {left:?} {right:?}"
         );
         let submit = page.find("button \"Submit 0\"");
         assert!(

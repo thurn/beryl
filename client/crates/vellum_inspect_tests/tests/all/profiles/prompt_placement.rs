@@ -16,7 +16,8 @@ fn the_phone_target_prompt_is_clear_of_both_creatures_and_the_stack() {
         )
         .unwrap();
         page.seek(&"prompt:6".parse().unwrap()).unwrap();
-        let pill = page.find("text \"Choose a target.\"").rect();
+        // Oust names what it targets, as Arena words a target prompt (`prompt-target.title`).
+        let pill = page.find("text \"Target a creature.\"").rect();
         for locator in [
             "card \"Oust\"",
             "card \"Thundertrap Trainer\"",
