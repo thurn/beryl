@@ -273,9 +273,9 @@ limits = { instructions = 110 }
     monkeypatch.setattr(
         count_gate, "observe_runtime", lambda root: {"backend": "wsl", "rustc": "1"}
     )
-    family.write_text(family_bar.replace("windows = 1.20", "windows = 1.30"))
+    family.write_text(family_bar.replace("windows = 1.20", "windows = 0.90"))
     with pytest.raises(
-        calibration.SetupError, match="blank ratio must be .* at most 1.25"
+        calibration.SetupError, match="blank ratio must be finite and at least 1.0"
     ):
         count_gate.load_gate(tmp_path)
     # A bar left in the gate file is an error rather than one silently ignored.

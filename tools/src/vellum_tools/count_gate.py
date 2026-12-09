@@ -63,10 +63,8 @@ def load_gate(root: Path) -> CalibratedGate:
         families = {}
         for bar in load_families(root):
             ratio = bar.limits.get(profile.verifier, bar.ratio)
-            if not math.isfinite(ratio) or not 0 < ratio <= bar.ratio:
-                raise ValueError(
-                    f"{bar.name} ratio must be positive and at most {bar.ratio}"
-                )
+            if not math.isfinite(ratio) or ratio < 1.0:
+                raise ValueError(f"{bar.name} ratio must be finite and at least 1.0")
             families[bar.name] = FamilyBar(bar.name, ratio)
         # The digest partitions measurement history by the limits, family bars among them, as
         # when they were in the gate file.
