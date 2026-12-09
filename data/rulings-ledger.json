@@ -4225,6 +4225,42 @@
     }
   ],
   "Krark-Clan Ironworks": [],
+  "Krosan Grip": [
+    {
+      "published_at": "2021-03-19",
+      "hash": "6edd2ebad119",
+      "covered": "Ability::split_second, held by the vellum_rules test split_second::a_triggered_ability_triggers_but_its_cast_offers_nothing"
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "d42ac800935a",
+      "covered": "Ability::split_second, held by the vellum_rules test split_second::spells_already_on_the_stack_are_unaffected"
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "587b3463ba61",
+      "scenario": [
+        "Krosan Grip: the opponent can't respond, and the artifact is destroyed"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "eac7b4e466f5",
+      "covered": "Ability::split_second, held by the vellum_rules test split_second::a_face_down_creature_may_be_turned_face_up"
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "02c7f560979e",
+      "scenario": [
+        "Krosan Grip: once it resolves, the spell under it can be countered"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "1f655d040a5e",
+      "covered": "Ability::split_second, held by the vellum_rules test split_second::a_triggered_ability_triggers_but_its_cast_offers_nothing"
+    }
+  ],
   "Lavinia, Azorius Renegade": [
     {
       "published_at": "2021-03-19",
