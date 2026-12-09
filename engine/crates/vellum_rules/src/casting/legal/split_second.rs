@@ -1,21 +1,21 @@
 //! Split second: while a spell with it is on the stack, players can't cast spells or activate
 //! abilities that aren't mana abilities.
 //!
-//! [CR 702.61a]: "Split second is a static ability that functions only while the spell with
+//! Under [CR 702.61a], "Split second is a static ability that functions only while the spell with
 //! split second is on the stack. “Split second” means “As long as this spell is on the stack,
 //! players can't cast other spells or activate abilities that aren't mana abilities.”"
 //!
-//! [CR 702.61b]: "Players may activate mana abilities and take special actions while a spell
+//! Under [CR 702.61b], "Players may activate mana abilities and take special actions while a spell
 //! with split second is on the stack. Triggered abilities trigger and are put on the stack as
 //! normal while a spell with split second is on the stack."
 //!
-//! [CR 702.61c]: "Multiple instances of split second on the same spell are redundant."
+//! Under [CR 702.61c], "Multiple instances of split second on the same spell are redundant."
 //!
 //! The priority decision and the responses the search considers leave out every cast and every
-//! activated ability while [`locked`] holds. Mana abilities and special actions are offered by
+//! activated ability while [`locks`] holds. Mana abilities and special actions are offered by
 //! other parts of the priority decision, which this module does not touch, and a triggered
 //! ability is put on the stack as usual. An effect that would let a player cast a spell while it
-//! resolves offers nothing while [`locked`] holds.
+//! resolves offers nothing while [`locks`] holds.
 //!
 //! Implements: CR 702.61
 //!
