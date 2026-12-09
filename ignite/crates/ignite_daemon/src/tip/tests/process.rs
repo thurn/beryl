@@ -181,7 +181,10 @@ fn the_tip_loop_starts_no_round_during_a_full_emergency() {
     let tip = commit("bbbb000");
     world.land(&tip);
     world.work.set_checks(&tip, vec![check("a", 'a')]);
-    let emergencies = Arc::new(crate::emergency::Emergencies::new(world.clock.clone(), None));
+    let emergencies = Arc::new(crate::emergency::Emergencies::new(
+        world.clock.clone(),
+        None,
+    ));
     emergencies.heard(Some(declared(&world, EmergencyScope::All)));
     let mut server =
         crate::server::Server::new(ctx.clone(), crate::server::Registry::default(), None).unwrap();

@@ -384,7 +384,10 @@ fn a_queued_attribution_waits_for_a_full_emergency_to_end() {
     assert_eq!(landing.exit, Exit::Success, "{}", landing.text);
     assert!(world.hub.next_landing_attribution().unwrap().is_some());
 
-    let emergencies = Arc::new(crate::emergency::Emergencies::new(world.clock.clone(), None));
+    let emergencies = Arc::new(crate::emergency::Emergencies::new(
+        world.clock.clone(),
+        None,
+    ));
     emergencies.heard(Some(Emergency {
         ticket: TicketId::new("TINC1").unwrap(),
         session: SessionId::new("local_ic").unwrap(),
@@ -404,7 +407,10 @@ fn a_queued_attribution_waits_for_a_full_emergency_to_end() {
 
     emergencies.heard(None);
     verb.drive(&world.ctx, &server, &mut active).unwrap();
-    assert!(active.is_some(), "the search starts once the emergency ends");
+    assert!(
+        active.is_some(),
+        "the search starts once the emergency ends"
+    );
 }
 
 fn attribution_runner(world: &World) -> (Arc<AttributionVerb>, Server) {
