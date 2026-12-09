@@ -76,7 +76,9 @@ mod tests {
         assert!(Cli::try_parse_from(["ignite", "emergency", "clear"]).is_err());
         assert!(matches!(
             parse("ignite emergency history"),
-            Command::Emergency { command: Some(EmergencyCommand::History) }
+            Command::Emergency {
+                command: Some(EmergencyCommand::History)
+            }
         ));
         assert!(matches!(
             parse("ignite emergency adopt IINC1"),

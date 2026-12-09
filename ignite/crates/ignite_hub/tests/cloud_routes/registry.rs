@@ -119,9 +119,11 @@ fn a_stop_revokes_a_cloud_sessions_work_token() {
     assert_eq!(claimed.status, 200, "{}", claimed.text());
     let session: String = hubs
         .db()
-        .query_row("SELECT session FROM tickets WHERE id = ?1", [&ticket], |row| {
-            row.get(0)
-        })
+        .query_row(
+            "SELECT session FROM tickets WHERE id = ?1",
+            [&ticket],
+            |row| row.get(0),
+        )
         .unwrap();
 
     let order = json!({"ticket": ticket, "session": session, "reason": "stopped", "by": "ic"});

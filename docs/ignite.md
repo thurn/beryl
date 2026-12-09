@@ -5966,18 +5966,18 @@ ticket the evidence it will need.
   gate's results stay in the result cache, so landing again after the emergency
   runs nothing the commits landed meanwhile do not touch. Before this, the check
   ran only when `ignite land` started, and on 2026-12-04 four landings reached
-  `staging` during a landings-only emergency that did not allow them. Landing
-  by verdict makes both checks too; before it did, three cloud landings by
-  verdict reached `staging` through a landings-only emergency on 2026-12-09.
-  When the hub does not answer, a fleet daemon uses the emergency its
-  heartbeats last brought. A machine that has never heard from the hub, which
-  is every cloud session, refuses the push with exit code 4 instead, and the
-  gate's results stay cached for the retry. A landing prints, and records in
-  the work it sends the hub, which emergency (or none) the check before its
-  push heard and whether the hub or the last heartbeat said so. Read-only
-  verbs keep working. To end a command that is already running, use
-  `ignite stop --force`. Use `--landings-only` once the hub and daemons support
-  it. Older daemons enforce the landings-only scope as a full pause.
+  `staging` during a landings-only emergency that did not allow them. Landing by
+  verdict makes both checks too; before it did, three cloud landings by verdict
+  reached `staging` through a landings-only emergency on 2026-12-09. When the
+  hub does not answer, a fleet daemon uses the emergency its heartbeats last
+  brought. A machine that has never heard from the hub, which is every cloud
+  session, refuses the push with exit code 4 instead, and the gate's results
+  stay cached for the retry. A landing prints, and records in the work it sends
+  the hub, which emergency (or none) the check before its push heard and whether
+  the hub or the last heartbeat said so. Read-only verbs keep working. To end a
+  command that is already running, use `ignite stop --force`. Use
+  `--landings-only` once the hub and daemons support it. Older daemons enforce
+  the landings-only scope as a full pause.
 - A full pause also keeps each daemon's own loops from starting new work: a
   round of tip verification, a historical landing attribution, an idle job or an
   idle prebuild. A round or search already running goes on. A landings-only

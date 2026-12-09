@@ -110,7 +110,9 @@ fn a_landing_that_cannot_ask_the_hub_and_never_heard_a_heartbeat_does_not_push()
     assert_eq!(landed.exit, Exit::Success, "{}", landed.text);
     // The landing's output and the work it sends the hub both say what the check heard.
     assert!(
-        landed.text.contains("emergency none in force at the push, said the hub"),
+        landed
+            .text
+            .contains("emergency none in force at the push, said the hub"),
         "{}",
         landed.text
     );

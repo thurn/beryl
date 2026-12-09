@@ -480,9 +480,10 @@ const USAGE: &str = "usage    ignite emergency [declare <ticket> [--landings-onl
 /// `ignite emergency history`: the hub's latest changes to the emergency, one per line.
 fn history(ctx: &Context) -> Reply {
     match ctx.hub.emergency_history() {
-        Ok(history) if history.events.is_empty() => {
-            Reply::text(Exit::Success, "none     the hub has kept no change to the emergency")
-        }
+        Ok(history) if history.events.is_empty() => Reply::text(
+            Exit::Success,
+            "none     the hub has kept no change to the emergency",
+        ),
         Ok(history) => {
             let lines: Vec<String> = history
                 .events

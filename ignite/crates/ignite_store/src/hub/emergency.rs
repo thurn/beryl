@@ -3,10 +3,10 @@
 
 use rusqlite::{Connection, OptionalExtension, params};
 
+use ignite_core::ids::{SessionId, TicketId};
 use ignite_core::protocol::emergency::{
     self, Emergency, EmergencyChange, EmergencyEvent, EmergencyScope, has_emergency_label,
 };
-use ignite_core::ids::{SessionId, TicketId};
 use ignite_core::protocol::tickets::Status;
 use ignite_core::time::Timestamp;
 
@@ -123,7 +123,8 @@ pub fn change(
 pub fn impose(conn: &Connection, emergency: &Emergency) -> Result<()> {
     let before = stored(conn)?;
     write(conn, emergency)?;
-    if before.is_some_and(|b| b.ticket == emergency.ticket && b.declared_at == emergency.declared_at)
+    if before
+        .is_some_and(|b| b.ticket == emergency.ticket && b.declared_at == emergency.declared_at)
     {
         return Ok(());
     }
@@ -148,7 +149,11 @@ fn scope_word(scope: EmergencyScope) -> &'static str {
 
 /// The row `change` adds to the history when applied to `current`, without its ticket when that
 /// is the emergency's ticket after the change. `None` for an `end` with nothing to end.
-fn event(change: &EmergencyChange, current: Option<&Emergency>, now: Timestamp) -> Option<EmergencyEvent> {
+fn event(
+    change: &EmergencyChange,
+    current: Option<&Emergency>,
+    now: Timestamp,
+) -> Option<EmergencyEvent> {
     let at = now;
     let (kind, ticket, session, detail): (&str, Option<TicketId>, Option<SessionId>, String) =
         match change {
@@ -160,7 +165,12 @@ fn event(change: &EmergencyChange, current: Option<&Emergency>, now: Timestamp) 
             } => {
                 let renew = current.is_some_and(|c| c.active(now) && &c.ticket == ticket);
                 let kind = if renew { "renew" } else { "declare" };
-                (kind, Some(ticket.clone()), Some(session.clone()), scope_word(*scope).to_owned())
+                (
+                    kind,
+                    Some(ticket.clone()),
+                    Some(session.clone()),
+                    scope_word(*scope).to_owned(),
+                )
             }
             EmergencyChange::Allow { session, allowance } => {
                 let detail = match &allowance.verb {
@@ -177,7 +187,12 @@ fn event(change: &EmergencyChange, current: Option<&Emergency>, now: Timestamp) 
             }
             EmergencyChange::End { session, .. } => {
                 let ended = current?;
-                ("end", Some(ended.ticket.clone()), session.clone(), String::new())
+                (
+                    "end",
+                    Some(ended.ticket.clone()),
+                    session.clone(),
+                    String::new(),
+                )
             }
         };
     Some(EmergencyEvent {
