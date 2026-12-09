@@ -265,6 +265,12 @@ fn neighbour_event(trigger: &Trigger) -> Option<TriggerEvent> {
         Event::EntersUntapped => Event::Enters,
         Event::Leaves | Event::BecomesTarget | Event::Attacks => Event::Dies,
         Event::Blocks => Event::Attacks,
+        // Once per creature, or once for each opposing creature.
+        Event::BecomesBlocked { by: Some(_) } => Event::BecomesBlocked { by: None },
+        Event::BecomesBlocked { by: None } => Event::BlocksOrBecomesBlocked { by: None },
+        Event::BlocksOrBecomesBlocked { by: Some(by) } => Event::BecomesBlocked { by: Some(by) },
+        Event::BlocksOrBecomesBlocked { by: None } => Event::BecomesBlocked { by: None },
+        Event::LastCounterRemoved(_) => return None,
         Event::PlayerAttacks
         | Event::PlaysLand
         | Event::CreatesTokens

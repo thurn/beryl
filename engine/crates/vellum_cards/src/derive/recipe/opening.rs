@@ -386,6 +386,29 @@ pub(super) fn open_recipe(def: &'static CardDef, place: Place, recipe: Recipe) -
             out.stimuli.push(Stimulus::Keep);
             out
         }
+        Recipe::AttackIntoBlockers => {
+            let mut out = new("attack into two blockers");
+            // Two names the opponent's usual board has none of, as both oracles' scripts
+            // name a blocker by its card and would find the tapped creature already there.
+            out.permanent(P1, props::GREEN_CREATURE.card);
+            out.permanent(P1, props::GREEN_WHITE_CREATURE.card);
+            out.stimuli
+                .push(Stimulus::PassUntil(TURN, TurnStep::EndOfCombat));
+            out.stimuli.push(Stimulus::Keep);
+            out
+        }
+        Recipe::UpkeepWithLastCounter(kind) => {
+            let mut out = new("begin your turn with the source's last counter");
+            out.start = out.start.at(TURN - 1, P1, TurnStep::End);
+            let setup = &mut out.start.setup.players[P0.index()];
+            let mut permanents = setup.permanents.to_vec();
+            let permanent = permanents.iter_mut().find(|p| p.card == def.name)?;
+            *permanent = permanent.counters(kind, 1);
+            setup.permanents = Vec::leak(permanents);
+            out.stimuli
+                .extend([Stimulus::PassUntil(TURN, TurnStep::Draw), Stimulus::Keep]);
+            out
+        }
         Recipe::Step(player, step) => {
             let mut out = new("wait for a step");
             out.stimuli.push(Stimulus::PassUntil(

@@ -15,9 +15,8 @@ use crate::engine::{collapse, interchangeable};
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
-use crate::replacement::event::{Event, EventKind, Sink};
+use crate::replacement::event::{EventKind, Sink};
 use crate::replacement::protection;
-use crate::stack::trigger;
 use crate::state::{AttackTarget, CombatRole, Count, Pending, State, Tracker, TurnStep};
 use crate::table::{Capability, GameTable};
 use vellum_kernel::reference::Permanent;
@@ -25,6 +24,7 @@ use vellum_kernel::reference::Permanent;
 mod assignment;
 pub(crate) mod attack_cost;
 mod banding;
+mod blocks;
 pub mod damage;
 mod finish;
 pub(crate) mod requirements;
@@ -644,7 +644,7 @@ pub fn finish_blocks<L: Layout>(
         block_declaration_rules(s, t)?;
     }
     if sink.records() {
-        note_blocks(s, sink);
+        blocks::note_blocks(s, sink);
     }
     Ok(())
 }
@@ -657,46 +657,12 @@ fn block_declaration_rules<L: Layout>(s: &mut State<L>, t: &GameTable) -> Result
         banding::spread_blocks(s)?;
     }
     if t.listens_anywhere().hears(EventKind::Block) {
-        match_blocks(s, t)?;
+        blocks::match_blocks(s, t)?;
+    }
+    if t.listens_anywhere().hears(EventKind::Blocked) {
+        blocks::raise_blocked_pairs(s, t)?;
     }
     Ok(())
-}
-
-/// Sends one pair per blocking creature to the trigger matcher. Per [CR 509.3a], a
-/// "blocks" ability "generally triggers only once each combat for that creature, even
-/// if it blocks multiple creatures." The sink still records every declared pair.
-///
-/// [CR 509.3a]: https://yawgatog.com/resources/magic-rules/#R5093a
-#[cold]
-#[inline(never)]
-fn match_blocks<L: Layout>(s: &mut State<L>, t: &GameTable) -> Result<(), Full> {
-    for i in 0..s.battlefield().len() {
-        let slot = s.battlefield()[i];
-        if let Some(attacker) = s.object(slot).blocked_attackers().iter().next() {
-            let event = Event::Block {
-                player: s.controller(slot),
-                blocker: s.object_ref(slot),
-                attacker: s.object_ref(attacker),
-            };
-            trigger::match_event(s, t, &event)?;
-        }
-    }
-    Ok(())
-}
-
-#[cold]
-fn note_blocks<L: Layout>(s: &State<L>, sink: &mut Sink<L>) {
-    sink.together();
-    for &slot in s.battlefield() {
-        for attacker in s.object(slot).blocked_attackers().iter() {
-            sink.note(Event::Block {
-                player: s.controller(slot),
-                blocker: s.object_ref(slot),
-                attacker: s.object_ref(attacker),
-            });
-        }
-    }
-    sink.apart();
 }
 
 /// Removes from combat what CR 506.4 removes while combat goes on: "A permanent is removed

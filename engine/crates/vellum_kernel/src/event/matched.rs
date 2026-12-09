@@ -8,7 +8,7 @@
 //!
 //! Implements: none. Classifies events for trigger matching.
 
-use vellum_card::{Castings, PlayerDesignation, TurnStep, Zone};
+use vellum_card::{Castings, CounterKind, PlayerDesignation, TurnStep, Zone};
 
 use super::{Event, EventKind, Reason, Recipient};
 use crate::bitboard::Bitboard;
@@ -99,6 +99,19 @@ pub enum MatchedEvent<L: Layout> {
         player: Seat,
         sources: Bitboard<L::Slot>,
     },
+    Blocked {
+        attacker: ObjectRef<L>,
+        blocker: ObjectRef<L>,
+        first_for_attacker: bool,
+        first_for_blocker: bool,
+    },
+    /// `amount` counters of `kind` were removed from `object`. How many are left is read from
+    /// the state, which the removal has already changed as the event is matched.
+    CountersRemoved {
+        object: ObjectRef<L>,
+        kind: CounterKind,
+        amount: L::Count,
+    },
 }
 
 impl<L: Layout> MatchedEvent<L> {
@@ -124,6 +137,8 @@ impl<L: Layout> MatchedEvent<L> {
             Self::BecomesMonstrous { .. } => EventKind::BecomesMonstrous,
             Self::DesignationTaken { .. } => EventKind::DesignationTaken,
             Self::CombatDamageBatch { .. } => EventKind::CombatDamageBatch,
+            Self::Blocked { .. } => EventKind::Blocked,
+            Self::CountersRemoved { .. } => EventKind::CountersRemoved,
         }
     }
 }
@@ -232,6 +247,26 @@ impl<L: Layout> Event<L> {
                 player,
                 sources,
             },
+            &Event::Blocked {
+                attacker,
+                blocker,
+                first_for_attacker,
+                first_for_blocker,
+            } => MatchedEvent::Blocked {
+                attacker,
+                blocker,
+                first_for_attacker,
+                first_for_blocker,
+            },
+            &Event::CountersRemoved {
+                object,
+                kind,
+                amount,
+            } => MatchedEvent::CountersRemoved {
+                object,
+                kind,
+                amount,
+            },
             Event::ZoneChange { .. }
             | Event::DrawCard { .. }
             | Event::Scry { .. }
@@ -247,7 +282,6 @@ impl<L: Layout> Event<L> {
             | Event::LifeGain { .. }
             | Event::LifeLoss { .. }
             | Event::CountersAdded { .. }
-            | Event::CountersRemoved { .. }
             | Event::PlayerCounters { .. }
             | Event::Tap { .. }
             | Event::Untap { .. }

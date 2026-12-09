@@ -64,7 +64,23 @@ impl Ctx {
             | TriggerEvent::DealsDamage
             | TriggerEvent::TurnedFaceUp
             | TriggerEvent::BecomesMonstrous
+            | TriggerEvent::BecomesBlocked { .. }
+            | TriggerEvent::BlocksOrBecomesBlocked { .. }
             | TriggerEvent::DealsCombatDamageToPlayer(_) => self.object_trigger_text(trigger),
+            TriggerEvent::LastCounterRemoved(kind) => {
+                let object = match trigger.subject {
+                    Subject::AttachedTo => self.attached_to(),
+                    Subject::This
+                    | Subject::A(_)
+                    | Subject::Another(_)
+                    | Subject::Carried(_)
+                    | Subject::AttackingYouOrYourPlaneswalkers => self.this.clone(),
+                };
+                format!(
+                    "when the last {} counter is removed from {object}",
+                    kind.name()
+                )
+            }
             TriggerEvent::PlayerAttacks => match trigger.subject {
                 Subject::A(crate::Filter::Any)
                 | Subject::This
@@ -234,6 +250,8 @@ impl Ctx {
                         | TriggerEvent::DealsDamage
                         | TriggerEvent::BecomesTargetOfSpell
                         | TriggerEvent::Mutates
+                        | TriggerEvent::BecomesBlocked { .. }
+                        | TriggerEvent::BlocksOrBecomesBlocked { .. }
                 ) {
                     "whenever"
                 } else {
@@ -320,7 +338,12 @@ impl Ctx {
             | TriggerEvent::Takes(_)
             | TriggerEvent::Miracle
             | TriggerEvent::Room(_)
+            | TriggerEvent::LastCounterRemoved(_)
             | TriggerEvent::State(_) => "it",
+            // "Whenever this creature becomes blocked, it gets +1/+1": the attacker itself.
+            TriggerEvent::BecomesBlocked { by: None } => "it",
+            TriggerEvent::BecomesBlocked { by: Some(_) }
+            | TriggerEvent::BlocksOrBecomesBlocked { .. } => "that creature",
             TriggerEvent::CombatDamageBatch => "those creatures",
         }
         .to_owned()
@@ -352,6 +375,10 @@ impl Ctx {
             }
             TriggerEvent::Attacks => "attacks".to_owned(),
             TriggerEvent::Blocks => "blocks".to_owned(),
+            TriggerEvent::BecomesBlocked { by } => self.blocked_by("becomes blocked", by),
+            TriggerEvent::BlocksOrBecomesBlocked { by } => {
+                self.blocked_by("blocks or becomes blocked", by)
+            }
             TriggerEvent::BecomesTarget | TriggerEvent::BecomesTargetOfSpell => {
                 let mut verb = "becomes the target of a spell".to_owned();
                 if trigger.event == TriggerEvent::BecomesTarget {
@@ -405,7 +432,22 @@ impl Ctx {
             | TriggerEvent::CombatDamageBatch
             | TriggerEvent::PutIntoGraveyard { .. }
             | TriggerEvent::LeavesGraveyard
+            | TriggerEvent::LastCounterRemoved(_)
             | TriggerEvent::State(_) => String::new(),
+        }
+    }
+
+    /// "becomes blocked", or "becomes blocked by a non-Wall creature" with the filter the
+    /// opposing creature must pass.
+    fn blocked_by(&mut self, verb: &str, by: Option<&crate::Filter>) -> String {
+        match by {
+            None => verb.to_owned(),
+            Some(filter) => {
+                let creature = self
+                    .noun(*filter, Kind::Permanent)
+                    .indefinite(Kind::Permanent);
+                format!("{verb} by {creature}")
+            }
         }
     }
 

@@ -467,5 +467,12 @@
     "scenario": "generated 5: to End of turn 4 on the battlefield",
     "cr": "CR 702.15b (https://yawgatog.com/resources/magic-rules/#R70215b): \"Damage dealt by a source with lifelink causes that source's controller, or its owner if it has no controller, to gain that much life (in addition to any other results that damage causes). See rule 120.3.\"",
     "reason": "Forge does not trigger the end-step ability after lifelink combat damage gained life that turn, though XMage and Vellum do"
+  },
+  {
+    "oracle": "xmage",
+    "card": "Gloom Sower",
+    "scenario": "Gloom Sower's blocker that left still costs its last controller life",
+    "cr": "CR 608.2h (https://yawgatog.com/resources/magic-rules/#R6082h): \"If an effect requires information from the game (such as the number of creatures on the battlefield), the answer is determined only once, when the effect is applied. If the effect requires information from a specific object, including the source of the ability itself, the effect uses the current information of that object if it's in the public zone it was expected to be in; if it's no longer in that zone, or if the effect has moved it from a public zone to a hidden zone, the effect uses the object's last known information. See rule 113.7a. If an ability states that an object does something, it's the object as it exists--or as it most recently existed--that does it, not the ability.\"",
+    "reason": "The blocker left the battlefield before the trigger resolved; the Scryfall ruling of 2020-06-23 says the player who controlled it as it left loses 2 life, by its last known information. XMage finds no controller and nobody loses life; Forge and Vellum agree with the ruling."
   }
 ]

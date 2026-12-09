@@ -20,8 +20,8 @@ use crate::filter::reads;
 
 mod classify;
 pub use classify::{
-    AttackTrigger, CastTrigger, ClassifiedTrigger, DamageTrigger, EntersTrigger, EventlessTrigger,
-    StepTrigger, TargetedTrigger,
+    AttackTrigger, BlockedTrigger, CastTrigger, ClassifiedTrigger, DamageTrigger, EntersTrigger,
+    EventlessTrigger, StepTrigger, TargetedTrigger,
 };
 
 /// One triggered ability of a card of the game, under the kind of event it listens to.
@@ -140,6 +140,8 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
         ClassifiedTrigger::Dies | ClassifiedTrigger::Leaves => (About::Either, trigger.batched),
         ClassifiedTrigger::Attack(AttackTrigger::Attacks)
         | ClassifiedTrigger::Block
+        | ClassifiedTrigger::Blocked(_)
+        | ClassifiedTrigger::CountersRemoved(_)
         | ClassifiedTrigger::Damage(DamageTrigger::DealsDamage)
         | ClassifiedTrigger::ClassLevel(_)
         | ClassifiedTrigger::BecomesMonstrous => (About::This, false),
@@ -277,7 +279,9 @@ fn delayed(trigger: &Trigger, kind: EventKind) -> Result<Option<EventKind>, Unma
         | EventKind::ClassLevel
         | EventKind::BecomesMonstrous
         | EventKind::PutIntoGraveyard
-        | EventKind::LeavesGraveyard => Err(Unmatched::Delayed),
+        | EventKind::LeavesGraveyard
+        | EventKind::Blocked
+        | EventKind::CountersRemoved => Err(Unmatched::Delayed),
     }
 }
 
@@ -437,7 +441,9 @@ pub fn granted_kind(ability: &Ability) -> Option<EventKind> {
                 | EventKind::DesignationTaken
                 | EventKind::CombatDamageBatch
                 | EventKind::PutIntoGraveyard
-                | EventKind::LeavesGraveyard,
+                | EventKind::LeavesGraveyard
+                | EventKind::Blocked
+                | EventKind::CountersRemoved,
             )
             | None,
         )

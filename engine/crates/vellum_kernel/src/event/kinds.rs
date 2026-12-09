@@ -102,6 +102,13 @@ pub enum EventKind {
     ///
     /// [CR 603.10a]: https://yawgatog.com/resources/magic-rules/#R60310a
     LeavesGraveyard,
+    /// One blocking pair of a declaration of blockers ([`crate::event::Event::Blocked`]): an
+    /// attacking creature becoming blocked by one creature, and that creature blocking it.
+    /// Raised only in a game whose cards listen to it, after the declaration is complete.
+    Blocked,
+    /// Counters of one kind removed from an object, in any zone
+    /// ([`crate::event::Event::CountersRemoved`]), matched after the removal.
+    CountersRemoved,
 }
 
 impl EventKind {

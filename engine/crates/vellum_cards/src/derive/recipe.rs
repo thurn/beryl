@@ -30,6 +30,8 @@ enum Recipe {
     PlaySource,
     PayWithLinkedMana,
     Attack(Seat),
+    /// The source attacks into two untapped ground creatures, which may each block it.
+    AttackIntoBlockers,
     AttackWithout(Filter),
     TargetAttacker {
         attacker: Seat,
@@ -74,6 +76,9 @@ enum Recipe {
     ReturnCreature,
     Mutate,
     RemoveLastCounter(CounterKind),
+    /// The source begins its controller's turn with one counter of the kind, for an upkeep
+    /// ability that removes it.
+    UpkeepWithLastCounter(CounterKind),
     WithoutPermanent(Filter),
     ObserveState,
     EmptyHand,
@@ -250,6 +255,17 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         }),
         TriggerEvent::Attacks | TriggerEvent::PlayerAttacks => on(event, Recipe::Attack),
         TriggerEvent::Blocks => vec![Recipe::Attack(P1)],
+        // Two possible blockers, so a branch blocks with both and shows once-per-creature
+        // apart from once-per-blocker.
+        TriggerEvent::BecomesBlocked { .. } => vec![Recipe::AttackIntoBlockers],
+        TriggerEvent::BlocksOrBecomesBlocked { .. } => {
+            vec![Recipe::AttackIntoBlockers, Recipe::Attack(P1)]
+        }
+        // An ability of the face that removes the counter, activated or at the upkeep.
+        TriggerEvent::LastCounterRemoved(kind) => vec![
+            Recipe::RemoveLastCounter(kind),
+            Recipe::UpkeepWithLastCounter(kind),
+        ],
         // For combat damage the trigger's player is the recipient.
         TriggerEvent::DealsCombatDamageToPlayer(_) | TriggerEvent::CombatDamageBatch => {
             on(event, |recipient| {

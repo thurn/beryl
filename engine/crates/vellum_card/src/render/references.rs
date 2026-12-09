@@ -363,6 +363,18 @@ impl Ctx {
             {
                 "that spell's".to_owned()
             }
+            // "That creature's controller loses 2 life": the opposing creature of a block.
+            Objects::TriggeredOn
+                if self.trigger.is_some_and(|trigger| {
+                    matches!(
+                        trigger.event,
+                        TriggerEvent::BecomesBlocked { by: Some(_) }
+                            | TriggerEvent::BlocksOrBecomesBlocked { .. }
+                    )
+                }) =>
+            {
+                "that creature's".to_owned()
+            }
             Objects::TriggeredOn | Objects::TriggeredOnIn(_) | Objects::Paid(_) => "its".to_owned(),
             Objects::This if self.this_is_it => "its".to_owned(),
             Objects::Target(n) => match self.target(n) {

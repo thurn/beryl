@@ -7,7 +7,8 @@
 //! Implements: none. Groups trigger events by listener kind.
 
 use vellum_card::{
-    CombatDamageRecipient, Condition, Draws, PlayerDesignation, TriggerEvent, TurnStep, Zone,
+    CombatDamageRecipient, Condition, CounterKind, Draws, Filter, PlayerDesignation, TriggerEvent,
+    TurnStep, Zone,
 };
 
 use crate::event::EventKind;
@@ -56,6 +57,15 @@ pub enum TargetedTrigger {
     BecomesTargetOfSpell,
 }
 
+/// The [`TriggerEvent`] variants indexed under [`EventKind::Blocked`]. `by` is the filter the
+/// opposing creature must pass: `None` triggers once per creature, `Some` once for each
+/// opposing creature the filter accepts.
+#[derive(Clone, Copy, Debug)]
+pub enum BlockedTrigger {
+    BecomesBlocked { by: Option<&'static Filter> },
+    BlocksOrBecomesBlocked { by: Option<&'static Filter> },
+}
+
 /// A [`TriggerEvent`] that is matched outside the listener table or invoked directly.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EventlessTrigger {
@@ -93,6 +103,8 @@ pub enum ClassifiedTrigger {
     Leaves,
     State(&'static Condition),
     Chapter { first: u8, last: u8 },
+    Blocked(BlockedTrigger),
+    CountersRemoved(CounterKind),
 }
 
 impl ClassifiedTrigger {
@@ -139,6 +151,13 @@ impl ClassifiedTrigger {
             TriggerEvent::Miracle => return Err(EventlessTrigger::Miracle),
             TriggerEvent::Reflexive => return Err(EventlessTrigger::Reflexive),
             TriggerEvent::Room(_) => return Err(EventlessTrigger::Room),
+            TriggerEvent::BecomesBlocked { by } => {
+                Self::Blocked(BlockedTrigger::BecomesBlocked { by })
+            }
+            TriggerEvent::BlocksOrBecomesBlocked { by } => {
+                Self::Blocked(BlockedTrigger::BlocksOrBecomesBlocked { by })
+            }
+            TriggerEvent::LastCounterRemoved(kind) => Self::CountersRemoved(kind),
         })
     }
 
@@ -168,6 +187,8 @@ impl ClassifiedTrigger {
             Self::Leaves => EventKind::Leaves,
             Self::State(_) => EventKind::State,
             Self::Chapter { .. } => EventKind::Chapter,
+            Self::Blocked(_) => EventKind::Blocked,
+            Self::CountersRemoved(_) => EventKind::CountersRemoved,
         }
     }
 }

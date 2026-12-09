@@ -540,6 +540,15 @@
       ]
     }
   ],
+  "Ashmouth Hound": [
+    {
+      "published_at": "2011-09-22",
+      "hash": "7f7224e652b1",
+      "scenario": [
+        "Ashmouth Hound blocked by two creatures deals 1 damage to each"
+      ]
+    }
+  ],
   "Atraxa, Grand Unifier": [
     {
       "published_at": "2023-02-04",
@@ -2044,6 +2053,15 @@
       ]
     }
   ],
+  "Deeproot Warrior": [
+    {
+      "published_at": "2017-09-29",
+      "hash": "ce2a7d9eb0a5",
+      "scenario": [
+        "Deeproot Warrior blocked by two creatures gets +1/+1 once"
+      ]
+    }
+  ],
   "Delver of Secrets // Insectile Aberration": [
     {
       "published_at": "2011-09-22",
@@ -3157,6 +3175,15 @@
       "hash": "6d350c4efbcb",
       "scenario": [
         "The Spawn is made though the colorless spell is countered"
+      ]
+    }
+  ],
+  "Gloom Sower": [
+    {
+      "published_at": "2020-06-23",
+      "hash": "345ae9c4b194",
+      "scenario": [
+        "Gloom Sower's blocker that left still costs its last controller life"
       ]
     }
   ],

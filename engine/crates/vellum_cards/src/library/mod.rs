@@ -7,6 +7,7 @@ use vellum_scenario::Scenario;
 use crate::{names, props};
 
 pub mod actions;
+pub mod block_triggers;
 pub mod casting;
 pub mod choices;
 pub mod coins;
@@ -212,6 +213,16 @@ pub static SCENARIOS: &[(&str, &str, &[Scenario])] = &[
         choices::PAY_ANY_COUNTERS,
     ),
     ("coins", names::MANA_CRYPT, coins::SCENARIOS),
+    (
+        "block_triggers",
+        names::GLOOM_SOWER,
+        block_triggers::BLOCKED_BY_EACH,
+    ),
+    (
+        "block_triggers",
+        names::DEEPROOT_WARRIOR,
+        block_triggers::BLOCKED_ONCE,
+    ),
     ("combat", props::VANILLA.card, combat::DECLARATIONS),
     ("combat", names::WHITE_KNIGHT, combat::FIRST_STRIKE),
     ("combat", names::FENCING_ACE, combat::DOUBLE_STRIKE),

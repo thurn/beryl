@@ -2,6 +2,7 @@
 //! and the player it happens to or who does it.
 
 use crate::continuous::{Draws, Duration};
+use crate::counter::CounterKind;
 use crate::effect::{Condition, Players};
 use crate::filter::Filter;
 use crate::ids::{TurnStep, Zone};
@@ -261,6 +262,43 @@ pub enum TriggerEvent {
     /// the departure of the object it carries (see CR 701.66a). A printed ability such as
     /// Kaya's Ghostform would need to look back at the source and its attachment.
     DiesOrExiled,
+    /// "Whenever [subject] becomes blocked", an attacking creature, when `by` is `None`: once
+    /// however many creatures block it ([CR 509.3c]): "An ability that reads '[This creature]
+    /// becomes blocked' triggers only once when that creature becomes blocked". With a filter,
+    /// "becomes blocked by a [filter] creature": once for each blocking creature the filter
+    /// accepts ([CR 509.3d]): "An ability that reads '[This creature] becomes blocked by a
+    /// creature' triggers once for each creature that blocks it." That blocker is the
+    /// trigger's object, which effects name as [`crate::Objects::TriggeredOn`] ("that
+    /// creature"); with no filter the object is the attacker. Both trigger only as blockers
+    /// are declared, so an attacker whose blockers all leave combat stays blocked and does
+    /// not trigger again. The player is the controller of the creature the object is.
+    /// Deeproot Warrior's and Elvish Berserker's "becomes blocked", Gloom Sower's "becomes
+    /// blocked by a creature", and Cave Tiger's "becomes blocked by a creature".
+    ///
+    /// [CR 509.3c]: https://yawgatog.com/resources/magic-rules/#R5093c
+    /// [CR 509.3d]: https://yawgatog.com/resources/magic-rules/#R5093d
+    BecomesBlocked { by: Option<&'static Filter> },
+    /// "Whenever [subject] blocks or becomes blocked", once for each declaration of blockers
+    /// it takes part in when `by` is `None` ([CR 509.3a]): a "blocks" ability "generally
+    /// triggers only once each combat for that creature, even if it blocks multiple
+    /// creatures". With a filter, "blocks or becomes blocked by a [filter] creature": once for
+    /// each opposing creature the filter accepts ([CR 509.3b]): "An ability that reads
+    /// 'Whenever [this creature] blocks a creature, . . .' triggers once for each attacking
+    /// creature the creature with the ability blocks." The opposing creature is the trigger's
+    /// object ("that creature"), and the player its controller. Ashmouth Hound's, Cockatrice's,
+    /// Abomination's and bushido's.
+    ///
+    /// [CR 509.3a]: https://yawgatog.com/resources/magic-rules/#R5093a
+    /// [CR 509.3b]: https://yawgatog.com/resources/magic-rules/#R5093b
+    BlocksOrBecomesBlocked { by: Option<&'static Filter> },
+    /// "When the last [kind] counter is removed from [subject]": counters of that kind are
+    /// removed and none is left, in whatever zone the object is. An object that changes zones
+    /// loses its counters without any being removed, so that never triggers it. Suspend's
+    /// "When the last time counter is removed from it" (see [CR 702.62a]), which works in exile
+    /// ([`crate::Ability::in_zones`]), vanishing's, and a Siege's defense counters.
+    ///
+    /// [CR 702.62a]: https://yawgatog.com/resources/magic-rules/#R70262a
+    LastCounterRemoved(CounterKind),
 }
 
 impl TriggerEvent {
@@ -311,6 +349,15 @@ impl PartialEq for TriggerEvent {
             TriggerEvent::State(a) => {
                 matches!(other, TriggerEvent::State(b) if std::ptr::eq(*a, *b))
             }
+            TriggerEvent::BecomesBlocked { by: a } => {
+                matches!(other, TriggerEvent::BecomesBlocked { by: b } if a == b)
+            }
+            TriggerEvent::BlocksOrBecomesBlocked { by: a } => {
+                matches!(other, TriggerEvent::BlocksOrBecomesBlocked { by: b } if a == b)
+            }
+            TriggerEvent::LastCounterRemoved(a) => {
+                matches!(other, TriggerEvent::LastCounterRemoved(b) if a == b)
+            }
             TriggerEvent::Enters
             | TriggerEvent::PlaysLand
             | TriggerEvent::EntersUntapped
@@ -357,6 +404,10 @@ impl std::hash::Hash for TriggerEvent {
             TriggerEvent::Room(room) => room.name.hash(h),
             TriggerEvent::Chapter { first, last } => (first, last).hash(h),
             TriggerEvent::PutIntoGraveyard { from } => from.hash(h),
+            TriggerEvent::BecomesBlocked { by } | TriggerEvent::BlocksOrBecomesBlocked { by } => {
+                by.hash(h);
+            }
+            TriggerEvent::LastCounterRemoved(kind) => kind.hash(h),
             TriggerEvent::Enters
             | TriggerEvent::PlaysLand
             | TriggerEvent::EntersUntapped
@@ -436,6 +487,14 @@ impl Trigger {
     }
     /// "Whenever this blocks."
     pub const BLOCKS: Trigger = Trigger::of(TriggerEvent::Blocks, Subject::This);
+    /// "Whenever this creature becomes blocked."
+    pub const BECOMES_BLOCKED: Trigger =
+        Trigger::of(TriggerEvent::BecomesBlocked { by: None }, Subject::This);
+    /// "Whenever this creature blocks or becomes blocked."
+    pub const BLOCKS_OR_BECOMES_BLOCKED: Trigger = Trigger::of(
+        TriggerEvent::BlocksOrBecomesBlocked { by: None },
+        Subject::This,
+    );
     /// "When this becomes the target of a spell or ability."
     pub const BECOMES_TARGET: Trigger = Trigger::of(TriggerEvent::BecomesTarget, Subject::This);
     /// "Whenever this becomes the target of a spell."
@@ -594,6 +653,26 @@ impl Trigger {
     /// "Whenever [whose] draw a card."
     pub const fn draws(whose: Players) -> Trigger {
         Trigger::of(TriggerEvent::Draws(Draws::Each), Subject::A(Filter::Any)).whose(whose)
+    }
+
+    /// "Whenever this creature becomes blocked by a [filter] creature", once for each such
+    /// blocker ([`TriggerEvent::BecomesBlocked`]).
+    pub const fn becomes_blocked_by(by: &'static Filter) -> Trigger {
+        Trigger::of(TriggerEvent::BecomesBlocked { by: Some(by) }, Subject::This)
+    }
+
+    /// "Whenever this creature blocks or becomes blocked by a [filter] creature", once for each
+    /// such opposing creature ([`TriggerEvent::BlocksOrBecomesBlocked`]).
+    pub const fn blocks_or_becomes_blocked_by(by: &'static Filter) -> Trigger {
+        Trigger::of(
+            TriggerEvent::BlocksOrBecomesBlocked { by: Some(by) },
+            Subject::This,
+        )
+    }
+
+    /// "When the last [kind] counter is removed from this" ([`TriggerEvent::LastCounterRemoved`]).
+    pub const fn last_counter_removed(kind: CounterKind) -> Trigger {
+        Trigger::of(TriggerEvent::LastCounterRemoved(kind), Subject::This)
     }
 
     /// "When [condition]", a state trigger (CR 603.8).

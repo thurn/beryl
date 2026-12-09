@@ -287,6 +287,17 @@ impl<L: Layout> Relayout for Event<L> {
                 blocker: blocker.relayout(),
                 attacker: attacker.relayout(),
             },
+            &Event::Blocked {
+                attacker,
+                blocker,
+                first_for_attacker,
+                first_for_blocker,
+            } => Event::Blocked {
+                attacker: attacker.relayout(),
+                blocker: blocker.relayout(),
+                first_for_attacker,
+                first_for_blocker,
+            },
             &Event::TurnPlanChanged(change) => Event::TurnPlanChanged(change),
             &Event::StepBegins { turn, step, active } => Event::StepBegins { turn, step, active },
             &Event::GainControl { object, player } => Event::GainControl {

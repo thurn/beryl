@@ -27,6 +27,7 @@ use crate::state::{
 };
 use crate::table::{Capability, GameTable};
 
+mod blocked;
 mod cast_number;
 mod delayed;
 mod draw;
@@ -679,6 +680,29 @@ fn fires<L: Layout>(
             };
             (whose(controller) && subject.matches(object, words))
                 .then(|| info(Some(object), controller, L::Count::ZERO))
+        }
+        MatchedEvent::Blocked {
+            attacker,
+            blocker,
+            first_for_attacker,
+            first_for_blocker,
+        } => {
+            let ClassifiedTrigger::Blocked(kind) = classified else {
+                return Ok(None);
+            };
+            let pair = blocked::Pair {
+                attacker,
+                blocker,
+                first_for_attacker,
+                first_for_blocker,
+            };
+            blocked::blocked(&subject, kind, pair, words)
+        }
+        MatchedEvent::CountersRemoved { object, kind, .. } => {
+            let ClassifiedTrigger::CountersRemoved(wanted) = classified else {
+                return Ok(None);
+            };
+            blocked::last_counter(&subject, wanted, object, kind, words)
         }
     })
 }
