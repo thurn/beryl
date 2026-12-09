@@ -3,9 +3,9 @@
 //!
 //! Tip verification is the only thing that moves `master`, so when it is stuck, nothing reaches
 //! `master` and no fix to Ignite itself is released from it. While lag is below
-//! [`super::freeze::FREEZE_SECONDS`] (six hours), open regression tickets explain the stall:
+//! [`REGRESSION_EXPLAINS_SECONDS`] (four hours), open regression tickets explain the stall:
 //! upkeep tells the ones making progress how long `master` has waited and escalates the ones that
-//! stalled. Once lag reaches six hours, upkeep files or reopens the master-lag justiciar ticket
+//! stalled. Once lag reaches four hours, upkeep files or reopens the master-lag justiciar ticket
 //! even when regression tickets are open or a fix is awaiting verification, listing the chain of
 //! failed tips and their regression tickets so the worker sees the rate of new breakage.
 //!
@@ -66,11 +66,21 @@ const ATTEMPTS: usize = 8;
 /// never promote `master`.
 const PROGRESSING_LAG_CAP_SECONDS: f64 = 2.0 * MASTER_LAG_SECONDS;
 
+/// How long open regression tickets and regression fixes awaiting verification may stand in for
+/// a master-lag ticket: four hours, as long as a progressing round may.
+///
+/// Each regression explains only its own failing tip. On 2026-12-09 seven tips failed in a row,
+/// each with a new check, and a regression closed or a check was switched off at least every two
+/// hours, so [`regression_fix_awaiting_verification`] kept restarting its two-hour wait and no
+/// master-lag ticket was filed until the landings freeze at six hours. Past this bound the stall
+/// as a whole needs a worker, however well each regression is handled.
+const REGRESSION_EXPLAINS_SECONDS: f64 = PROGRESSING_LAG_CAP_SECONDS;
+
 /// Maximum age of a candidate with observed check failures before `master_lag` stops waiting for
 /// its round to record a verdict and file a regression ticket: one hour.
 const CANDIDATE_FAILURE_GRACE_SECONDS: f64 = 3600.0;
 
-/// Maximum failed tips listed in the chain summary of a six-hour stall.
+/// Maximum failed tips listed in the chain summary of a four-hour stall.
 const MAX_CHAIN_TIPS: usize = 20;
 
 /// Maximum failing checks listed per tip in the chain summary.
@@ -349,7 +359,7 @@ fn tip_failure_note(conn: &Connection, landed_at: Timestamp) -> Result<String> {
 }
 
 /// Lists the chain of failed tips since `landed_at` (from `tips.failure`) and each failing
-/// check's regression ticket, so a six-hour master-lag worker can see when new regressions are
+/// check's regression ticket, so a four-hour master-lag worker can see when new regressions are
 /// arriving faster than verification can promote `master`.
 fn failed_tip_chain_note(conn: &Connection, landed_at: Timestamp) -> Result<String> {
     let mut select_tips = conn.prepare_cached(
@@ -427,7 +437,7 @@ fn failed_tip_chain_note(conn: &Connection, landed_at: Timestamp) -> Result<Stri
 
 /// Files a justiciar ticket when a landing has waited [`MASTER_LAG_SECONDS`] for `master`.
 /// When open regression tickets explain the stall, it tells the ones making progress and
-/// escalates the ones that stalled. Once the stall reaches [`super::freeze::FREEZE_SECONDS`],
+/// escalates the ones that stalled. Once the stall reaches [`REGRESSION_EXPLAINS_SECONDS`],
 /// it files or reopens the master-lag ticket even when regression tickets are open or a fix is
 /// awaiting verification.
 pub fn master_lag(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
@@ -438,7 +448,7 @@ pub fn master_lag(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
     if waited < MASTER_LAG_SECONDS {
         return Ok(Vec::new());
     }
-    let past_freeze = waited >= super::freeze::FREEZE_SECONDS;
+    let past_regressions = waited >= REGRESSION_EXPLAINS_SECONDS;
     let minutes = waited / 60.0;
     let mut filed = Vec::new();
     let regressions = regression_stalls::open(conn, now)?;
@@ -461,13 +471,13 @@ pub fn master_lag(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
              ticket is still making progress. Fixing its failing checks will help move `master`."
         );
         filed.extend(tell_regressions(conn, &progressing, &ticket, &text, now)?);
-        if !past_freeze {
+        if !past_regressions {
             return Ok(filed);
         }
     }
     if super::freeze::covers_master_lag(conn, now)?
         || recently_closed_for(conn, &ticket, now)?
-        || (!past_freeze && regression_fix_awaiting_verification(conn, landed_at, now)?)
+        || (!past_regressions && regression_fix_awaiting_verification(conn, landed_at, now)?)
     {
         return Ok(filed);
     }
@@ -479,7 +489,7 @@ pub fn master_lag(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
         return Ok(filed);
     }
     let failures = tip_failure_note(conn, landed_at)?;
-    let chain = if past_freeze {
+    let chain = if past_regressions {
         failed_tip_chain_note(conn, landed_at)?
     } else {
         String::new()

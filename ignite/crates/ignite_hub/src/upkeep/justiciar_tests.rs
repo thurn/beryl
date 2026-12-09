@@ -661,9 +661,13 @@ fn only_separate_landed_fixes_verified_to_fail_the_same_check_escalate() {
 fn a_regression_outlying_the_historical_lifetime_escalates_even_with_recent_activity() {
     let clock = start();
     let mut conn = hub::open_in_memory().unwrap();
-    landing(&mut conn, &clock);
     let regression = regression(&mut conn, &clock);
-    clock.advance(FALLBACK_AGE_SECONDS - 1.0);
+    // The regression is old enough to count as stalled while the stuck landing has waited only
+    // `MASTER_LAG_SECONDS`, short of the bound after which regressions no longer stand in for a
+    // master-lag ticket.
+    clock.advance(FALLBACK_AGE_SECONDS - MASTER_LAG_SECONDS - 1.0);
+    landing(&mut conn, &clock);
+    clock.advance(MASTER_LAG_SECONDS);
     claim(&mut conn, &regression, clock.now());
     assert_eq!(
         justiciar::master_lag(&mut conn, clock.now()).unwrap()[0].ticket,
@@ -678,7 +682,6 @@ fn a_regression_outlying_the_historical_lifetime_escalates_even_with_recent_acti
 fn a_holder_who_resumed_the_culprit_gets_time_until_it_falls_back() {
     let clock = start();
     let mut conn = hub::open_in_memory().unwrap();
-    landing(&mut conn, &clock);
     let regression = regression(&mut conn, &clock);
     let holder = claim(&mut conn, &regression, clock.now());
     handoff(
@@ -688,7 +691,12 @@ fn a_holder_who_resumed_the_culprit_gets_time_until_it_falls_back() {
         clock.now(),
     );
 
-    clock.advance(FALLBACK_AGE_SECONDS + 1.0);
+    // The regression is old enough to count as stalled while the stuck landing has waited only
+    // `MASTER_LAG_SECONDS`, short of the bound after which regressions no longer stand in for a
+    // master-lag ticket.
+    clock.advance(FALLBACK_AGE_SECONDS - MASTER_LAG_SECONDS);
+    landing(&mut conn, &clock);
+    clock.advance(MASTER_LAG_SECONDS + 1.0);
     assert_eq!(
         justiciar::master_lag(&mut conn, clock.now()).unwrap()[0].ticket,
         regression

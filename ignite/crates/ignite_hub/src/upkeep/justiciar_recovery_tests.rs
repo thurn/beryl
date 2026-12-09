@@ -238,16 +238,6 @@ fn setup_old_regression_stall(
     conn: &mut Connection,
     clock: &FakeClock,
 ) -> (String, String, String) {
-    let landed = apply(
-        conn,
-        vec![create("landed work", TicketType::Task, None, &[])],
-        clock.now(),
-    );
-    conn.execute(
-        "UPDATE tickets SET landed_at = ?2 WHERE id = ?1",
-        params![landed[0], clock.now().to_string()],
-    )
-    .unwrap();
     let regression = apply(
         conn,
         vec![create("pytest fails", TicketType::Bug, None, &[])],
@@ -260,7 +250,21 @@ fn setup_old_regression_stall(
         [&regression],
     )
     .unwrap();
-    clock.advance(FALLBACK_AGE_SECONDS);
+    // The regression is old enough to count as stalled while the stuck landing has waited only
+    // `MASTER_LAG_SECONDS`, well short of the bound after which regressions no longer stand in
+    // for a master-lag ticket.
+    clock.advance(FALLBACK_AGE_SECONDS - MASTER_LAG_SECONDS);
+    let landed = apply(
+        conn,
+        vec![create("landed work", TicketType::Task, None, &[])],
+        clock.now(),
+    );
+    conn.execute(
+        "UPDATE tickets SET landed_at = ?2 WHERE id = ?1",
+        params![landed[0], clock.now().to_string()],
+    )
+    .unwrap();
+    clock.advance(MASTER_LAG_SECONDS);
     apply(
         conn,
         vec![Operation::Claim {
@@ -361,7 +365,8 @@ fn a_closed_regression_stall_is_not_refiled_for_the_same_reason() {
 
     // After the grace window the escalation the worker closed already holds this stall
     // reason, so the same report changes nothing instead of filing the same escalation again.
-    // Total lag has now reached six hours (`FREEZE_SECONDS`), so a master-lag ticket is filed.
+    // Total lag has now reached four hours, after which open regressions no longer stand in
+    // for a master-lag ticket, so one is filed.
     clock.advance(10.0);
     let filed = justiciar::master_lag(&mut conn, clock.now()).unwrap();
     assert_eq!(filed.len(), 2);

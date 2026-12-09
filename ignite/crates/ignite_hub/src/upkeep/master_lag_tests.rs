@@ -291,3 +291,46 @@ fn diagnosed_master_lag_ticket_closes_after_catch_up_without_a_fix_of_its_own() 
     assert!(closed.landed_at.is_none());
     assert!(closed.close_reason.unwrap().contains(&stuck_landing));
 }
+
+/// A stream of regressions, each fixed within two hours of the last, kept the wait for a fix to
+/// be verified running for the whole of a six-hour stall, so no master-lag ticket was filed
+/// before the landings freeze. Past four hours, the stall files one whatever the regressions do.
+#[test]
+fn a_chain_of_regression_fixes_stops_holding_back_master_lag_after_four_hours() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    landing(&mut conn, &clock);
+
+    let commits = ["aaaa111", "bbbb222", "cccc333", "dddd444"];
+    for (n, commit) in commits.iter().enumerate() {
+        clock.advance(3600.0);
+        let check = format!("rust:check{n}");
+        let regression = file_regression(&mut conn, &clock, &check, commit);
+        record_failed_tip(&mut conn, &clock, commit, &check);
+        clock.advance(60.0);
+        conn.execute(
+            "UPDATE tickets SET status = 'closed', closed_at = ?1, landed_at = ?1 WHERE id = ?2",
+            params![clock.now().to_string(), regression],
+        )
+        .unwrap();
+        conn.execute(
+            "UPDATE regressions SET state = 'closed' WHERE ticket = ?1",
+            [&regression],
+        )
+        .unwrap();
+        let filed = justiciar::master_lag(&mut conn, clock.now()).unwrap();
+        if n < 3 {
+            assert_eq!(
+                master_lag_ticket_id(&conn),
+                None,
+                "hour {}: {filed:?}",
+                n + 1
+            );
+        }
+    }
+    clock.advance(60.0);
+    justiciar::master_lag(&mut conn, clock.now()).unwrap();
+    let lag_id = master_lag_ticket_id(&conn).expect("a four-hour stall must file master-lag");
+    let lag = tickets::load(&conn, &lag_id).unwrap().unwrap();
+    assert!(lag.body.contains("dddd444"), "{}", lag.body);
+}

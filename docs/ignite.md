@@ -5941,6 +5941,14 @@ through the release ref.
   regression ticket is still open. A reopened regression keeps its original
   lifetime and failed-fix count until a tip passes, and a regression that
   returns after a passing tip starts a new one.
+- Open regression tickets, and regression fixes still waiting for a tip round to
+  verify them, stand in for a master-lag ticket only while the stall is under
+  four hours. On 2026-12-09 seven tips failed in a row, each with a new failing
+  check, and some regression closed or had its check switched off at least every
+  two hours. Each of those restarted the two-hour wait for a fix to be verified,
+  so no master-lag ticket was filed until the landings freeze at six hours.
+  After four hours, upkeep files the master-lag ticket with the chain of failed
+  tips, however well each regression is being handled.
 - A report about one machine, such as its daemon's crash, is pinned to that
   machine. It can go elsewhere after the pinned machine goes silent (see
   [Machine and provider pins](#machine-and-provider-pins)).
