@@ -141,7 +141,7 @@ fn reference_units<L: Layout>(
         }
         if let Some(n) = amount.filter(|_| kinds != 0) {
             // A stack of identical tokens is one permanent that stands for several, each with
-            // the ability (see CR 111.4 on tokens, and CR 605.3a on activating each one). A stack
+            // the ability (see CR 111.4 on tokens, and see CR 605.3a on activating each one). A stack
             // too big for the units makes the push fail, which gives up as for any other excess.
             let copies = s.multiplicity(slot).min(super::UNITS as u64 + 1);
             for _ in 0..u64::from(n) * copies {
