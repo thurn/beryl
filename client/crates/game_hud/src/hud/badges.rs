@@ -201,7 +201,14 @@ fn badge_area(input: &HudIn<'_>, side: Side, along: usize) -> Option<(Rect, bool
     } else {
         area.x -= step;
     }
-    if compact && side == Side::You && along == 0 {
+    if compact && side == Side::You && input.prompt.is_some() {
+        // The prompt dock stands at the right end of the same strip and grows leftwards with
+        // the font scale, so a badge on the right of the life total would be drawn under the
+        // dock's buttons. While a prompt is up, the row starts on the left of the life total
+        // and continues away from it, the way the opponent's row does beside the browser.
+        let life = super::players::face_centre(side, input.profile);
+        area.x = life.x - size::ICON_BUTTON / 2.0 - space::M - area.width - step;
+    } else if compact && side == Side::You && along == 0 {
         // Life loss can drift below the life orb into the strip where the first badge sits.
         let life = super::players::face_centre(side, input.profile);
         area.x = area.x.max(life.x + size::ICON_BUTTON / 2.0 + space::S);
