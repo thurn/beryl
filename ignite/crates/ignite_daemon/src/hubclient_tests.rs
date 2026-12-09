@@ -849,3 +849,45 @@ fn a_machine_state_edit_preserves_concurrent_fleet_changes() {
             .all(|call| call.actor.as_deref() == Some("operator"))
     );
 }
+
+#[test]
+fn a_listing_over_the_part_size_is_stored_in_parts_and_read_back_whole() {
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+
+    let held: Mutex<HashMap<String, String>> = Mutex::new(HashMap::new());
+    let hub = FakeHttpHub::start(move |_, url, body| {
+        let mut held = held.lock().unwrap();
+        if url.ends_with("/listings/store") {
+            let stored: StoredListing = serde_json::from_str(body).unwrap();
+            held.insert(stored.key.family, stored.listing);
+            (200, r#"{"ok": true}"#.to_owned())
+        } else {
+            let lookup: ListingLookup = serde_json::from_str(body).unwrap();
+            let listings: Vec<Option<String>> = lookup
+                .keys
+                .iter()
+                .map(|key| held.get(&key.family).cloned())
+                .collect();
+            (
+                200,
+                serde_json::to_string(&ListingReply { listings }).unwrap(),
+            )
+        }
+    });
+    let key = ListingKey {
+        family: "client-interface".to_owned(),
+        hash: ignite_core::ids::InputHash::new("c".repeat(64)).unwrap(),
+    };
+    // Multi-byte characters, so that a part boundary must move to a character boundary.
+    let listing = "{\"checks\": [\"é\"]}\n".repeat(50);
+    let stored = StoredListing {
+        key: key.clone(),
+        listing: listing.clone(),
+    };
+    let client = hub.client();
+    client.store_listing_in_parts(&stored, 64).unwrap();
+    assert!(hub.seen().len() > 3, "the listing went in several requests");
+    assert!(hub.seen().iter().all(|seen| seen.body.len() < 400));
+    assert_eq!(client.listings(&[key]).unwrap(), [Some(listing)]);
+}

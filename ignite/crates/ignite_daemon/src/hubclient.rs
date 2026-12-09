@@ -49,6 +49,7 @@ mod cloud;
 mod delegate;
 mod dispatch;
 mod failure_log;
+mod listing_parts;
 mod response;
 mod retry;
 mod ticket_query;
@@ -195,6 +196,21 @@ impl HubClient {
     ) -> Result<R> {
         let answer = self.post_raw(path, body, None)?;
         decode(path, &self.ok(path, answer)?.body)
+    }
+
+    /// The listings the hub holds for `keys`, with a listing stored in parts still a head.
+    pub(crate) fn listings_raw(&self, keys: &[ListingKey]) -> Result<Vec<Option<String>>> {
+        let request = ListingLookup {
+            keys: keys.to_vec(),
+            presence_only: false,
+        };
+        // The hub sends several separately stored listings in one reply. Give that reply as
+        // much room as the hub allows for an upload so the HTTP client's default cap doesn't
+        // make all of the requested listings appear missing during tip verification.
+        let path = "/listings/lookup";
+        let answer = self.post_raw(path, &request, Some(MAX_BODY_BYTES))?;
+        let reply: ListingReply = decode(path, &self.ok(path, answer)?.body)?;
+        Ok(reply.listings)
     }
 
     fn post_raw<B: Serialize>(
@@ -663,17 +679,8 @@ impl Hub for HubClient {
     }
 
     fn listings(&self, keys: &[ListingKey]) -> Result<Vec<Option<String>>> {
-        let request = ListingLookup {
-            keys: keys.to_vec(),
-            presence_only: false,
-        };
-        // The hub sends several separately stored listings in one reply. Give that reply as
-        // much room as the hub allows for an upload so the HTTP client's default cap doesn't
-        // make all of the requested listings appear missing during tip verification.
-        let path = "/listings/lookup";
-        let answer = self.post_raw(path, &request, Some(MAX_BODY_BYTES))?;
-        let reply: ListingReply = decode(path, &self.ok(path, answer)?.body)?;
-        Ok(reply.listings)
+        let found = self.listings_raw(keys)?;
+        self.join_listing_parts(keys, found)
     }
 
     fn listing_presence(&self, keys: &[ListingKey]) -> Result<Vec<bool>> {
@@ -695,8 +702,7 @@ impl Hub for HubClient {
     }
 
     fn store_listing(&self, listing: &StoredListing) -> Result<()> {
-        let _: serde_json::Value = self.post("/listings/store", listing)?;
-        Ok(())
+        self.store_listing_in_parts(listing, listing_parts::PART_BYTES)
     }
 
     fn tip_waiting(&self, waiting: &TipWaiting) -> Result<TipWaitingFiled> {
