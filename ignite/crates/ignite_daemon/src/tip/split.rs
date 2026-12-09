@@ -3,7 +3,7 @@
 //!
 //! - The first verifier scores its remaining checks as the landing gate does and saves the
 //!   split at the candidate before running them. Portable checks and that platform's checks
-//!   share `[tip] seconds` at the `tip` class's rate. Other platforms reuse the portable
+//!   share `[tip] billions`, or `[tip] seconds` at the `tip` class's rate when it is unset. Other platforms reuse the portable
 //!   selection and spend what is left on their native checks. Retries reuse both decisions
 //!   even as cache hits arrive. A verifier that could not list one of a decision's families
 //!   uses its split for its own round and leaves the decision to one that lists them all.
@@ -78,6 +78,7 @@ impl<'a> Split<'a> {
         saved: &TipSelection,
         platform: Option<Os>,
         regressions: &HashSet<CheckName>,
+        carried: &HashSet<CheckName>,
     ) -> Self {
         let mut after_keys: HashSet<_> = saved
             .portable
@@ -94,6 +95,10 @@ impl<'a> Split<'a> {
         for check in &plan.recheck {
             after_keys.remove(&check.key);
         }
+        let mut moved = 0;
+        for check in plan.queued.iter().filter(|c| carried.contains(&c.check)) {
+            moved += u32::from(after_keys.remove(&check.key));
+        }
         let (after, within): (Vec<_>, Vec<_>) = plan.queued.iter().copied().partition(|check| {
             after_keys.contains(&check.key) && budget_eligible(check, regressions)
         });
@@ -103,6 +108,7 @@ impl<'a> Split<'a> {
             forced: u32::try_from(plan.recheck.len()).unwrap_or(u32::MAX),
             after: u32::try_from(after.len()).unwrap_or(u32::MAX),
             unrun: unrun(after.iter(), &[], &Elsewhere::new()),
+            carried: moved,
             ..RoundBudget::default()
         };
         Self {
@@ -144,7 +150,13 @@ impl TipVerifier {
             if let Some(saved) = &saved
                 && scope.local.is_none_or(|os| saved.native.contains_key(&os))
             {
-                return Ok(Split::reuse(plan, saved, scope.local, regressions));
+                return Ok(Split::reuse(
+                    plan,
+                    saved,
+                    scope.local,
+                    regressions,
+                    &self.carried,
+                ));
             }
             let local = |check: &&TipCheck| saved.is_none() || check.key.platform == scope.local;
             let queued: Vec<_> = plan.queued.iter().copied().filter(local).collect();
@@ -156,14 +168,16 @@ impl TipVerifier {
                     // A scoring error forces the new work for this round. A selection the hub
                     // already fixed still applies to the portable checks.
                     return Ok(saved.as_ref().map_or(split, |saved| {
-                        Split::reuse(plan, saved, scope.local, regressions)
+                        Split::reuse(plan, saved, scope.local, regressions, &self.carried)
                     }));
                 };
+                // `[tip] billions`, when set, fixes the budget whatever the day's rate, so the
+                // same tip gets the same selection on any day (see `split_by`).
                 let rate = class_rates(ctx).tip();
                 let portable = saved.as_ref().map_or(0.0, |saved| saved.portable.billions);
                 let budget = Budget {
                     threshold: 0.0,
-                    seconds: (ctx.config.tip.seconds - portable / rate).max(0.0),
+                    seconds: ((ctx.config.tip.budget_billions(rate) - portable) / rate).max(0.0),
                     rate,
                 };
                 split = split_by(
@@ -173,6 +187,7 @@ impl TipVerifier {
                     &scoring.checks,
                     &budget,
                     regressions,
+                    &self.carried,
                 );
             }
             let update = TipSelectionUpdate {
@@ -203,6 +218,7 @@ impl TipVerifier {
                         &update.apply(Some(saved)).expect("new platform"),
                         scope.local,
                         regressions,
+                        &self.carried,
                     ),
                 });
             };
@@ -215,6 +231,7 @@ impl TipVerifier {
                             &update.apply(Some(saved)).expect("new platform"),
                             scope.local,
                             regressions,
+                            &self.carried,
                         )
                     }));
                 }
@@ -439,7 +456,16 @@ pub(super) fn note_elsewhere(tally: &mut Tally, elsewhere: &Elsewhere) {
 
 /// The split of `to_run` by `budget`, with `scored` the hub's record of the checks over `areas`.
 /// A check with no record (switched off since it was listed, say) runs before `master` moves.
-/// Build, always and open regression checks also run whatever the budget.
+/// Build, always and open regression checks also run whatever the budget, and so do the
+/// checks in `carried`, which an earlier failed round selected and never ran.
+///
+/// The split is a function of its arguments alone. The hub's records are frozen at the start
+/// of each day (`HubHistory::frozen_stats_in`) and `[tip] billions` fixes the budget, so two
+/// machines, or two rounds at different loads, split the same checks alike. When each round's
+/// own results changed the scores, every failed round picked a different slice of the checks
+/// past the budget, and a check whose inputs had not changed was first selected an hour after
+/// the landing that broke it.
+#[allow(clippy::too_many_arguments)]
 fn split_by<'a>(
     to_run: &[&'a TipCheck],
     recheck: &[&'a TipCheck],
@@ -447,6 +473,7 @@ fn split_by<'a>(
     scored: &[GateCheck],
     budget: &Budget,
     regressions: &HashSet<CheckName>,
+    carried: &HashSet<CheckName>,
 ) -> Split<'a> {
     let record: HashMap<&CheckName, &GateCheck> = scored.iter().map(|c| (&c.check, c)).collect();
     let cost = |check: &GateCheck| {
@@ -472,6 +499,7 @@ fn split_by<'a>(
         match record.get(&check.check) {
             Some(scored)
                 if budget_eligible(check, regressions)
+                    && !carried.contains(&check.check)
                     && !scored.always
                     && scored.regression.is_none() =>
             {
@@ -488,23 +516,22 @@ fn split_by<'a>(
                 });
             }
             found => {
+                figures.carried += u32::from(carried.contains(&check.check));
                 figures.forced += 1;
                 figures.forced_billions += found.map_or(0.0, |c| cost(c));
                 forced.insert(&check.check);
             }
         }
     }
-    let unbuilt = std::collections::BTreeSet::new();
-    let paid = std::collections::BTreeSet::new();
     let plan = gate::plan(
         &GateInput {
             areas,
             checks: &candidates,
-            unbuilt: &unbuilt,
+            unbuilt: &std::collections::BTreeSet::new(),
             landing: None,
             deleted_inputs: &std::collections::BTreeSet::new(),
             recent_product_catches: &[],
-            paid: &paid,
+            paid: &std::collections::BTreeSet::new(),
             billions_per_cpu_second: BILLIONS_PER_CPU_SECOND,
         },
         budget,
@@ -627,6 +654,7 @@ mod tests {
             &records,
             &budget,
             &HashSet::new(),
+            &HashSet::new(),
         );
 
         let names = |list: &[&TipCheck]| -> Vec<String> {
@@ -685,6 +713,7 @@ mod tests {
             &records,
             &budget,
             &HashSet::new(),
+            &HashSet::new(),
         );
         let figures = split.budget.as_ref().unwrap();
 
@@ -706,8 +735,64 @@ mod tests {
             seconds: 0.001,
             rate: 1.0,
         };
-        let split = split_by(&to_run, &[], &[], &[], &budget, &HashSet::new());
+        let split = split_by(
+            &to_run,
+            &[],
+            &[],
+            &[],
+            &budget,
+            &HashSet::new(),
+            &HashSet::new(),
+        );
         assert_eq!(split.within.len(), 1);
         assert!(split.after.is_empty());
+    }
+
+    /// Two machines, or one machine on two days, convert `[tip] seconds` at different rates,
+    /// and so selected different checks for the same tip. With `[tip] billions` they select
+    /// the same ones, and a check that a failed round carried runs whatever the budget.
+    #[test]
+    fn a_fixed_budget_selects_the_same_checks_at_any_rate() {
+        let checks: Vec<TipCheck> = ["unit:a", "unit:b", "unit:c", "unit:d"]
+            .into_iter()
+            .map(tip_check)
+            .collect();
+        let to_run: Vec<&TipCheck> = checks.iter().collect();
+        let records = [
+            scored("unit:a", 9, 100.0),
+            scored("unit:b", 5, 100.0),
+            scored("unit:c", 1, 100.0),
+            scored("unit:d", 0, 100.0),
+        ];
+        let tip = ignite_core::config::Tip {
+            billions: Some(200.0),
+            ..ignite_core::config::Tip::default()
+        };
+        let carried = HashSet::from([CheckName::new("unit:d").unwrap()]);
+        let select = |rate: f64| {
+            let budget = Budget {
+                threshold: 0.0,
+                seconds: tip.budget_billions(rate) / rate,
+                rate,
+            };
+            let split = split_by(
+                &to_run,
+                &[],
+                &["kernel".to_owned()],
+                &records,
+                &budget,
+                &HashSet::new(),
+                &carried,
+            );
+            let mut within: Vec<String> =
+                split.within.iter().map(|c| c.check.to_string()).collect();
+            within.sort();
+            (within, split.budget.unwrap().carried)
+        };
+
+        let quiet = select(39.5);
+        assert_eq!(quiet, select(15.3));
+        assert_eq!(quiet.0, ["unit:a", "unit:b", "unit:d"]);
+        assert_eq!(quiet.1, 1);
     }
 }

@@ -434,7 +434,7 @@ pub(super) fn gate_view_of(
     landing: Option<&TicketId>,
 ) -> GateView {
     let families = prepared.iter().map(|p| p.family.as_str());
-    let stats = plan::scoring_stats(checks, families, &catches.areas, &catches.records);
+    let stats = plan::scoring_stats(checks, families, &catches.areas, &catches.records, None);
     let manifest = &checks.settings.manifest;
     let family = |name: &str| manifest.families.get(name).map(|d| &d.family);
     let mut deleted = changes.deleted_input_checks.clone();

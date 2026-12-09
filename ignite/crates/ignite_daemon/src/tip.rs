@@ -62,6 +62,7 @@ mod defer;
 mod dependents;
 mod families;
 mod green;
+mod held;
 mod machines;
 mod meter;
 mod promotion;
@@ -489,6 +490,13 @@ pub struct TipVerifier {
     reported_stuck: HashSet<(Commit, CheckName)>,
     /// The cached failures run again here once, so that they stand afterwards.
     rechecked: HashSet<ResultKey>,
+    /// The checks the last failed round selected to run before `master` moves and never ran.
+    /// The next round runs them before `master` moves whatever its budget (see `split`), so a
+    /// failure among them is not left for a later round that might score them out.
+    carried: HashSet<CheckName>,
+    /// Whether `master` was held back when this round started (see `held`): a failure then
+    /// stops none of the round's families.
+    held_back: bool,
     /// A tip whose last round ended waiting, and when it may be verified again.
     resting: Option<(Commit, Timestamp)>,
     /// Where the memory above is saved between rounds (see `state`); `None` keeps it in
@@ -539,6 +547,8 @@ impl TipVerifier {
             reported_incomplete: HashSet::new(),
             reported_stuck: HashSet::new(),
             rechecked: HashSet::new(),
+            carried: HashSet::new(),
+            held_back: false,
             resting: None,
             saved: None,
             renew_every: families::RENEW_EVERY,

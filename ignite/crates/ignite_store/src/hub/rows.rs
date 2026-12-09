@@ -199,7 +199,17 @@ crate::tables! {
         check_group: String,
     }
 
-    CheckStat = "check_stats" { check_name: String, area: String, runs: i64, failures: i64 }
+    CheckStat = "check_stats" {
+        check_name: String,
+        area: String,
+        runs: i64,
+        failures: i64,
+        /// The day of the last write, in days since the Unix epoch (UTC).
+        day: i64,
+        /// `runs` and `failures` at the start of `day`.
+        day_runs: i64,
+        day_failures: i64,
+    }
 
     CheckCost = "check_costs" {
         check_name: String,
@@ -207,6 +217,10 @@ crate::tables! {
         costs: String,
         median: Option<f64>,
         unit: String,
+        /// The day of the last write, and `median` and `unit` at its start.
+        day: i64,
+        day_median: Option<f64>,
+        day_unit: Option<String>,
     }
 
     Flaky = "flaky" {

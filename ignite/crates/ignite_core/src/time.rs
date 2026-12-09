@@ -61,6 +61,11 @@ impl Timestamp {
         (self.millis - earlier.millis) as f64 / 1000.0
     }
 
+    /// Whole days since the Unix epoch, in UTC.
+    pub const fn days(self) -> i64 {
+        self.millis.div_euclid(MILLIS_PER_DAY)
+    }
+
     /// The UTC date, as `YYYY-MM-DD`.
     pub fn day(self) -> String {
         let (year, month, day) = civil_from_days(self.millis.div_euclid(MILLIS_PER_DAY));

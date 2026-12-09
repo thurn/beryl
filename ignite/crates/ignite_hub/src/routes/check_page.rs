@@ -25,8 +25,18 @@ pub(super) fn stats(conn: &Connection, query: &[(String, String)]) -> Result<Res
         .map(|(_, value)| value.as_str())
         .collect();
     let filter = (!areas.is_empty()).then_some(areas.as_slice());
+    // `day` (days since the Unix epoch) asks for the record as it stood at that day's start,
+    // which tip verification scores from (see `checks::stats_for_day`).
+    let day: Option<i64> = param("day")
+        .map(str::parse)
+        .transpose()
+        .map_err(|_| failure(400, "invalid day"))?;
     let Some(requested) = param("limit") else {
-        let reply = checks::stats_for(conn, family, filter).map_err(|e| store_failure(&e))?;
+        let reply = match day {
+            Some(day) => checks::stats_for_day(conn, family, filter, day),
+            None => checks::stats_for(conn, family, filter),
+        }
+        .map_err(|e| store_failure(&e))?;
         return Ok(Response::json(200, &serde_json::json!(reply)));
     };
     let requested = requested
@@ -37,7 +47,7 @@ pub(super) fn stats(conn: &Connection, query: &[(String, String)]) -> Result<Res
         .transpose()
         .map_err(|e| failure(400, &format!("{e}")))?;
     reply(limit(requested, CHECK_STATS_PAGE_SIZE)?, |limit| {
-        checks::stats_page(conn, family, filter, after.as_ref(), limit)
+        checks::stats_page(conn, family, filter, after.as_ref(), limit, day)
             .map_err(|e| store_failure(&e))
     })
 }

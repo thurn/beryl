@@ -379,7 +379,7 @@ fn store(
         } else {
             &result.areas
         };
-        checks::count_run(conn, check, areas, failed).map_err(|e| store_failure(&e))?;
+        checks::count_run(conn, check, areas, failed, now.days()).map_err(|e| store_failure(&e))?;
         if let Some((cost, unit)) = record_cost(conn, result).map_err(|e| store_failure(&e))? {
             let family = result.key.check.family();
             let startup = if let Some(startup) = startups.get(family) {
@@ -390,7 +390,7 @@ fn store(
             };
             // A cost the result carries is its share of one command, start-up and all.
             let cost = checks::without_startup(cost, startup.in_unit(unit), result.cost.shared_by);
-            checks::add_cost(conn, check, cost, unit).map_err(|e| store_failure(&e))?;
+            checks::add_cost(conn, check, cost, unit, now.days()).map_err(|e| store_failure(&e))?;
         }
     }
     Ok(done())

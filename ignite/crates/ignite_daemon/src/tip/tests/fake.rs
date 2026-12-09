@@ -365,7 +365,9 @@ impl TipWork for FakeWork {
                 let end = landings
                     .iter()
                     .position(|landing| landing.last() == Some(to))
-                    .unwrap();
+                    .ok_or_else(|| {
+                        ignite_core::traits::Error::Io(format!("no landing ends at {to}"))
+                    })?;
                 return Ok(landings[start..=end].to_vec());
             }
             Ok(landings.clone())

@@ -425,6 +425,23 @@ pub struct Tip {
     /// spends on the best-scored checks before `master` moves. The rest run afterwards.
     #[serde(default = "default_tip_seconds")]
     pub seconds: f64,
+    /// When set, the budget in billions of instructions, which replaces `seconds`. Seconds
+    /// convert at the hub's daily rate for `tip`-class commands, so the same tip got a larger
+    /// or smaller budget, and so a different selection, from one day to the next.
+    #[serde(default)]
+    pub billions: Option<f64>,
+    /// Minutes after the oldest landing past `master` from which `master` counts as held back.
+    /// A round started while it is held runs every selected family even after a failure, and
+    /// then the checks past the budget, so one round reports every failure it can find.
+    #[serde(default = "default_tip_held_minutes")]
+    pub held_minutes: f64,
+}
+
+impl Tip {
+    /// The budget in billions of instructions, with `seconds` converted at `rate`.
+    pub fn budget_billions(&self, rate: f64) -> f64 {
+        self.billions.unwrap_or(self.seconds * rate)
+    }
 }
 
 impl Default for Tip {
@@ -432,8 +449,14 @@ impl Default for Tip {
         Self {
             claim_seconds: 60.0,
             seconds: default_tip_seconds(),
+            billions: None,
+            held_minutes: default_tip_held_minutes(),
         }
     }
+}
+
+fn default_tip_held_minutes() -> f64 {
+    30.0
 }
 
 /// Default delay before upkeep freezes ordinary landings when `master` falls behind `staging`.

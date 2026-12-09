@@ -93,21 +93,41 @@ pub trait CheckHistory: Send + Sync {
         }
         Ok(reply)
     }
+
+    /// [`CheckHistory::stats_in`] as the record stood at the start of `day` (days since the Unix
+    /// epoch), which tip verification scores from so that a round's own results do not reorder
+    /// the next round's selection the same day. A history that keeps no such record answers
+    /// with the current one.
+    fn stats_in_day(&self, family: &str, areas: &[String], day: i64) -> Result<CheckStatsReply> {
+        let _ = day;
+        self.stats_in(family, areas)
+    }
 }
 
 /// Each family's record at the hub with the runs and failures in `areas` only (see
 /// [`CheckHistory::stats_in`]), all asked at once. A family the hub gave no record for is
 /// left out. Asked one after another, the 30 families of one gate took 85 s.
+/// With `day`, each record is as it stood at the start of that day
+/// ([`CheckHistory::stats_in_day`]).
 pub(crate) fn stats_of<'a>(
     history: &dyn CheckHistory,
     families: impl Iterator<Item = &'a str>,
     areas: &[String],
+    day: Option<i64>,
 ) -> std::collections::BTreeMap<String, CheckStatsReply> {
     let families: std::collections::BTreeSet<&str> = families.collect();
     std::thread::scope(|scope| {
         let asked: Vec<_> = families
             .into_iter()
-            .map(|family| scope.spawn(move || (family, history.stats_in(family, areas))))
+            .map(|family| {
+                scope.spawn(move || {
+                    let reply = match day {
+                        Some(day) => history.stats_in_day(family, areas, day),
+                        None => history.stats_in(family, areas),
+                    };
+                    (family, reply)
+                })
+            })
             .collect();
         asked
             .into_iter()
@@ -152,7 +172,13 @@ impl CheckHistory for HubHistory {
     }
 
     fn stats_in(&self, family: &str, areas: &[String]) -> Result<CheckStatsReply> {
-        read_stats(family, areas, |path| {
+        read_stats(family, areas, None, |path| {
+            self.get(&format!("{}{path}", self.base))
+        })
+    }
+
+    fn stats_in_day(&self, family: &str, areas: &[String], day: i64) -> Result<CheckStatsReply> {
+        read_stats(family, areas, Some(day), |path| {
             self.get(&format!("{}{path}", self.base))
         })
     }
@@ -177,6 +203,7 @@ impl CheckHistory for HubHistory {
 pub(crate) fn read_stats(
     family: &str,
     areas: &[String],
+    day: Option<i64>,
     get: impl Fn(&str) -> Result<CheckStatsPage>,
 ) -> Result<CheckStatsReply> {
     let mut path = format!(
@@ -186,6 +213,10 @@ pub(crate) fn read_stats(
     for area in areas {
         path.push_str("&area=");
         path.push_str(&encoded(area));
+    }
+    if let Some(day) = day {
+        path.push_str("&day=");
+        path.push_str(&day.to_string());
     }
 
     let first = get(&path)?;
@@ -291,7 +322,7 @@ mod tests {
             .into_iter()
             .map(|count| count.area)
             .collect::<Vec<_>>();
-        let scored = stats_of(&history, ["replay"].into_iter(), &areas);
+        let scored = stats_of(&history, ["replay"].into_iter(), &areas, None);
         assert_eq!(scored.get("replay"), Some(&reply));
     }
 }

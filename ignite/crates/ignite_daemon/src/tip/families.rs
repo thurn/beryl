@@ -42,7 +42,8 @@
 //! found one or two at a time, each after the fix for the last had landed, from 03:40 to 07:50,
 //! and `master` did not move for more than six hours. Finishing the failing family costs a few
 //! minutes of a round that cannot promote, and its verdict and culprit search then cover every
-//! check that landing broke in the family at once.
+//! check that landing broke in the family at once. While `master` is held back, a failure stops
+//! no family at all (see `held`).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -75,7 +76,7 @@ pub const RENEW_EVERY: Duration = Duration::from_secs(300);
 pub(super) const OWED_SLICE_S: f64 = 15.0 * 60.0;
 
 /// One family's batches, in the order every machine cuts them.
-type FamilyBatches = (String, Vec<(u32, Vec<CheckName>)>);
+pub(super) type FamilyBatches = (String, Vec<(u32, Vec<CheckName>)>);
 
 /// The checks a round skipped, by family, because when it came to their family every one of
 /// them was claimed or answered by another machine (see the module documentation).
@@ -531,12 +532,13 @@ impl TipVerifier {
     ) -> Result<FamilyRuns> {
         let after_master = phase.after_master();
         let costs = |family: &str| family_costs(ctx, tip, family);
-        let queue = by_family(batches(
+        let mut queue = by_family(batches(
             &self.listed,
             to_run,
             &costs,
             &self.work.single_batch(),
         ));
+        self.carried_first(&mut queue);
         let families = queue.iter().map(|(family, _)| family.clone()).collect();
         let round = Round {
             verifier: self,
@@ -583,7 +585,10 @@ impl TipVerifier {
             if !checks.is_empty() {
                 if phase == RunPhase::BeforeMaster {
                     self.publish_failed(ctx, tip, checks.clone());
-                    round.fail_family(family);
+                    // While `master` is held back, every family runs to its end (see `held`).
+                    if !self.held_back {
+                        round.fail_family(family);
+                    }
                 }
                 observe_failures(ctx, tip, checks);
             }

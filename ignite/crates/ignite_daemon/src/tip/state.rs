@@ -44,6 +44,7 @@ pub(super) struct Memory {
     reported_incomplete: Vec<ResultKey>,
     reported_stuck: Vec<(Commit, CheckName)>,
     rechecked: Vec<ResultKey>,
+    carried: Vec<CheckName>,
     resting: Option<(Commit, Timestamp)>,
     unsent_reverts: Vec<Reverted>,
 }
@@ -152,6 +153,7 @@ impl TipVerifier {
         self.reported_incomplete = set(memory.reported_incomplete);
         self.reported_stuck = set(memory.reported_stuck);
         self.rechecked = set(memory.rechecked);
+        self.carried = set(memory.carried);
         self.resting = memory.resting;
         self.unsent_reverts = memory.unsent_reverts;
     }
@@ -174,6 +176,7 @@ impl TipVerifier {
             reported_incomplete: listed(self.reported_incomplete.iter().cloned()),
             reported_stuck: listed(self.reported_stuck.iter().cloned()),
             rechecked: listed(self.rechecked.iter().cloned()),
+            carried: listed(self.carried.iter().cloned()),
             resting: self.resting.clone(),
             unsent_reverts: self.unsent_reverts.clone(),
         }

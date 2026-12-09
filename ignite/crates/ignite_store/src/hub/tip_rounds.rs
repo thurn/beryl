@@ -371,10 +371,10 @@ mod tests {
     #[test]
     fn costs_are_frozen_for_a_tip_at_the_first_request() {
         let conn = hub::open_in_memory().unwrap();
-        checks::add_cost(&conn, "unit:a", 2.0, "cpu_s").unwrap();
-        checks::add_cost(&conn, "unit:a", 1.0, "cpu_s").unwrap();
-        checks::add_cost(&conn, "unit:b", 34.0, "instructions").unwrap();
-        checks::add_cost(&conn, "unitx:c", 5.0, "cpu_s").unwrap();
+        checks::add_cost(&conn, "unit:a", 2.0, "cpu_s", 0).unwrap();
+        checks::add_cost(&conn, "unit:a", 1.0, "cpu_s", 0).unwrap();
+        checks::add_cost(&conn, "unit:b", 34.0, "instructions", 0).unwrap();
+        checks::add_cost(&conn, "unitx:c", 5.0, "cpu_s", 0).unwrap();
         let now = Timestamp::EPOCH;
 
         let first = costs(&conn, &request("abcd", 60.0), now).unwrap();
@@ -385,7 +385,7 @@ mod tests {
         );
 
         // Costs recorded since, and another machine's claim length, change nothing for the tip.
-        checks::add_cost(&conn, "unit:a", 0.5, "cpu_s").unwrap();
+        checks::add_cost(&conn, "unit:a", 0.5, "cpu_s", 0).unwrap();
         let second = costs(&conn, &request("abcd", 30.0), now.plus_seconds(10.0)).unwrap();
         assert_eq!(second, first);
         // A new tip sees them.

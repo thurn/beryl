@@ -110,14 +110,16 @@ fn product_catches(checks: &Checks, ctx: &Context, tree: &OpenTree) -> Vec<Produ
     )
 }
 
-/// Reads check records and uses only product catches in their failure counts.
+/// Reads check records, as they stood at the start of `day` when given, and uses only product
+/// catches in their failure counts.
 pub(super) fn scoring_stats<'a>(
     checks: &Checks,
     families: impl Iterator<Item = &'a str>,
     areas: &[String],
     catches: &[ProductCatch],
+    day: Option<i64>,
 ) -> BTreeMap<String, CheckStatsReply> {
-    let mut stats = super::sources::stats_of(checks.history.as_ref(), families, areas);
+    let mut stats = super::sources::stats_of(checks.history.as_ref(), families, areas, day);
     for reply in stats.values_mut() {
         score::use_product_catches(reply, catches, areas);
     }
@@ -376,7 +378,10 @@ impl super::Checks {
         let areas = areas(changed, &tree.graph);
         let families = checks.iter().map(|(_, f)| f.as_str());
         let catches = product_catches(self, ctx, &tree);
-        let stats = scoring_stats(self, families, &areas, &catches);
+        // Tip verification scores from the records as they stood at the start of the day, so
+        // that the same tip gets the same selection however many rounds ran since.
+        let day = ctx.clock.now().days();
+        let stats = scoring_stats(self, families, &areas, &catches, Some(day));
         let regressions = super::verbs::open_regressions(ctx);
         let records: HashMap<_, _> = stats
             .values()

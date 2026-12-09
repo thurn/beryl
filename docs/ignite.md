@@ -228,10 +228,10 @@ The expected values are estimates from those measurements, not promises.
 - **`master` lag**, the minutes from a landing until `master` reaches it. Today
   `master` is behind `staging` for 1,728 minutes a week. Expected: `master`
   trails a landing by the tip budget plus the gate, about six minutes on an idle
-  machine. A tip round runs its best-scored checks for `[tip] seconds` (300) of
-  running checks before `master` moves, and the rest afterwards, so a landing
-  that changes inputs nearly every check reads, such as the kernel crate, no
-  longer holds `master` for the whole suite. See
+  machine. A tip round runs its best-scored checks for `[tip] billions` (4,600
+  billion instructions, about 300 s) before `master` moves, and the rest
+  afterwards, so a landing that changes inputs nearly every check reads, such as
+  the kernel crate, no longer holds `master` for the whole suite. See
   [Tip verification](#tip-verification).
 - **Dispatch cost**: $591 a week today. Expected: under $60.
 - **Fleet coverage**: one machine of two measured today. Required: both.
@@ -2299,8 +2299,11 @@ spent in instructions:
 
 - **The gate's budget**, `[gate] seconds = 60`: what one landing spends on
   checks chosen by score before it reaches `staging`.
-- **The tip's budget**, `[tip] seconds = 300`: what a tip verification round
-  spends on its best-scored checks before `master` moves to the tip.
+- **The tip's budget**, `[tip] billions = 4600`: what a tip verification round
+  spends on its best-scored checks before `master` moves to the tip. It is set
+  in instructions so that the same tip gets the same selection on any day (see
+  [Tip verification](#tip-verification)). Without it, `[tip] seconds` converts
+  as below.
 
 A landing that changes only Ignite runs no regression check before it lands. It
 runs the express commands instead, and tip verification runs the rest (see
@@ -3133,13 +3136,24 @@ How a daemon verifies a tip:
 
 - It scores those checks as the gate scores them, over the areas the landings
   since `master` touched, with no threshold. Portable checks and checks that
-  must pass on this platform share the tip budget, `[tip] seconds` of running
-  checks at the `tip` class's rate:
+  must pass on this platform share the tip budget, `[tip] billions` of
+  instructions:
 
   - **Before `master` moves:** the best-scored checks within the budget, plus,
     whatever the budget, cached failures being run again, checks with an open
-    regression ticket, always checks and checks with no hub record.
+    regression ticket, always checks, checks with no hub record, and the checks
+    the last failed round selected and never ran (carried checks). The families
+    that hold carried checks run first.
   - **After `master` moves:** the rest.
+
+  The selection depends only on the tip, the cache and the hub's record as it
+  stood at the start of the UTC day (`GET /checks/stats?day=`), so two machines,
+  or two rounds at different loads, select the same checks for the same tip. The
+  hub keeps, for each check, the counts and median cost its first write of a day
+  found. On 2026-12-09 each round's own results rescored the next round, and the
+  budget in seconds converted at the day's rate, so four rounds in a row each
+  selected a different slice. A broken check whose inputs had not changed was
+  selected an hour after the round that could have found it.
 
   Builds are outside the budget, and a tip round builds what it needs, cold
   builds included. The first machine to split a candidate saves the split at the
@@ -3255,7 +3269,17 @@ How a daemon verifies a tip:
   often breaks many of them. On 2026-11-28 a landing of phone layout changes
   broke about 15 `client-interface` checks. Rounds that stopped at the first
   failing batch found them one or two at a time, each after the last one's fix
-  had landed, and `master` did not move for more than six hours.
+  had landed, and `master` did not move for more than six hours. The checks the
+  round selected and did not run are carried to the next round (see above).
+
+- While `master` is held back, a failure stops nothing. `master` counts as held
+  when the oldest landing past it was committed at least `[tip] held_minutes`
+  (30) ago. A round that starts then runs every family it selected after a
+  failure, then every check past the budget as the sweep below does, and reports
+  all their failures in one verdict. A newer candidate still ends it as it ends
+  any round. A round verifying an ancestor of a failed tip is never held. On
+  2026-12-09 `master` waited on four rounds in a row, of 17 to 57 minutes each,
+  and each found failures that the round before had stopped short of.
 
 - That rule covers only the checks within the budget. A failed round never
   reaches the checks past it, and the next tip's selection is scored again and
@@ -3318,8 +3342,11 @@ How a daemon verifies a tip:
 
 - Each round's record says how it split its checks: the budget, the rate used,
   and the checks before the move (within the budget and forced) and after it,
-  each with their instructions, and when `master` moved. `ignite status` shows
-  it with the round's minutes.
+  each with their instructions, and when `master` moved. It also says whether
+  `master` was held, how many checks were carried from a failed round, and how
+  many of the checks selected before the move ran and how many a failure
+  stopped, so a reader can tell a complete verdict from a partial one.
+  `ignite status` shows it with the round's minutes.
 
 - A tip that has waited an hour for checks that only another platform's machines
   can run files one P1 ticket only when no machine of that platform is

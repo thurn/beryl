@@ -81,7 +81,7 @@ fn verifiers_cut_identical_batches_from_frozen_cost_pages() {
         .into_iter()
         .zip([45.0, 20.0, 30.0, 40.0, 10.0])
     {
-        checks::add_cost(&conn, name, cost, "cpu_s").unwrap();
+        checks::add_cost(&conn, name, cost, "cpu_s", 0).unwrap();
     }
     let conn = Mutex::new(conn);
     let hub = FakeHttpHub::start(move |method, path, body| {

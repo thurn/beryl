@@ -101,6 +101,7 @@ impl TipVerifier {
         failed_descendant: Option<&Commit>,
     ) -> Result<TipOutcome> {
         self.own_outputs.clear();
+        self.held_back = false;
         self.reverted.clear();
         self.round_builds.clear();
         self.round_preflight.clear();
@@ -291,8 +292,15 @@ impl TipVerifier {
             };
         tally.budget.clone_from(&split.budget);
         split::note_deferred(tally, &deferred);
+        // While `master` is held back, a failure stops nothing: the round runs every check it
+        // selected, then the checks past the budget, and reports every failure at once (see
+        // `held`). A round verifying an ancestor of a failed tip exists only to promote what it
+        // can, so it never counts as held.
+        self.held_back = failed_descendant.is_none() && self.master_held(ctx, last, tip);
+        let held = self.held_back;
+        let mut left_elsewhere = super::families::Elsewhere::new();
         let mut ran_within = false;
-        if !broken && !unticketed_failure(&verdicts, &regressions) {
+        if !broken && (held || !unticketed_failure(&verdicts, &regressions)) {
             // Confirm cached failures before unrelated batches so a newer tip can be
             // selected as soon as the failure repeats.
             let (confirm, cache_disabled): (Vec<_>, Vec<_>) =
@@ -302,7 +310,7 @@ impl TipVerifier {
             if last != tip {
                 observe_failed_verdicts(ctx, tip, confirm.into_iter(), &verdicts);
             }
-            if !unticketed_failure(&verdicts, &regressions) {
+            if held || !unticketed_failure(&verdicts, &regressions) {
                 ran_within = true;
                 let phase = if scope.catch_up_only() {
                     RunPhase::AfterMaster
@@ -338,7 +346,7 @@ impl TipVerifier {
                         split::note_unrun(tally, left, Some(by.clone()));
                     }
                 } else {
-                    if !unticketed_failure(&verdicts, &regressions) {
+                    if held || !unticketed_failure(&verdicts, &regressions) {
                         self.run_rechecks(ctx, tip, &checks, &cache_disabled, &mut verdicts, tally);
                     }
                     // A required failure in another family can stop `run_families` before it
@@ -355,6 +363,7 @@ impl TipVerifier {
                         None,
                     );
                 }
+                left_elsewhere = elsewhere;
             }
         }
         if !ran_within {
@@ -507,6 +516,13 @@ impl TipVerifier {
             }
         }
         split::note_deferred(tally, &deferred);
+        self.note_selected(
+            tally,
+            &split,
+            &verdicts,
+            &left_elsewhere,
+            !failed.is_empty(),
+        );
         if !failed.is_empty() {
             let keys: Vec<_> = failed.iter().map(|check| check.key.clone()).collect();
             let known = super::sweep::all_ticketed(&failed, &regressions, failed_descendant);
@@ -672,7 +688,7 @@ impl TipVerifier {
                 &regressions,
                 &mut verdicts,
                 tally,
-                known,
+                known || held,
             );
             if let Some(descendant) = failed_descendant {
                 self.finish_fallback(ctx, tip, descendant, Some(&blame))?;

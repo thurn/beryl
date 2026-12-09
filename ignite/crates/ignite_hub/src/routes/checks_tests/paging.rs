@@ -12,10 +12,10 @@ fn history_pages_keep_all_checks_requested_areas_and_family_totals() {
     {
         let mut conn = hub.conn.lock().unwrap();
         for check in ["rust:a", "rust:b", "rust:c", "rust-extra:a"] {
-            checks::count_run(&mut conn, check, &["src".to_owned()], false).unwrap();
-            checks::count_run(&mut conn, check, &["tests".to_owned()], true).unwrap();
+            checks::count_run(&mut conn, check, &["src".to_owned()], false, 0).unwrap();
+            checks::count_run(&mut conn, check, &["tests".to_owned()], true, 0).unwrap();
         }
-        checks::add_cost(&conn, "rust:e", 21.0, "cpu_s").unwrap();
+        checks::add_cost(&conn, "rust:e", 21.0, "cpu_s", 0).unwrap();
     }
     let path = "/checks/stats?family=rust&area=src";
     let (_, full) = hub.send("GET", path, None, false);

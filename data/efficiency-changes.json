@@ -1920,5 +1920,10 @@
     "label": "A family's stage setting keeps the three benchmark-VM count families out of landing gates and runs them after master moves, so landings and tip rounds stop queueing on jarvis's single bench-vm",
     "metric": "ignite.gate-seconds",
     "expect": "down"
+  },
+  {
+    "label": "Tip rounds select from the hub's record as it stood at the start of the day and a budget fixed in instructions, carry a failed round's unrun selection to the next round, and while master is held back finish every family and the checks past the budget, so a night of breakages is found in one or two rounds instead of one round per breakage (four rounds of 17 to 57 minutes on 2026-12-09).",
+    "metric": "ignite.master-lag-minutes",
+    "expect": "down"
   }
 ]

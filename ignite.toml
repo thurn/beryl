@@ -670,12 +670,18 @@ person = "offered by no machine"
 
 # Tip verification (docs/ignite.md, "How long a round takes"). A claim holds about this many CPU
 # seconds of recorded check costs, so a family of thousands of cheap checks is a few commands
-# instead of one command per 50 checks. `seconds` is the second budget: seconds of running the
-# best-scored checks, at the rate the hub measures for `tip`-class check commands, before
-# `master` moves to the tip; the rest run afterwards.
+# instead of one command per 50 checks. `billions` is the budget of the best-scored checks that
+# run before `master` moves to the tip, in billions of instructions; the rest run afterwards. It
+# replaces `seconds`, which converted at the hub's daily rate for `tip`-class commands, so the
+# same tip got a different selection from one day to the next. 4,600 billion is what 300 s came
+# to at the rate of 2026-12-09, 15.3 billion a second. `held_minutes` is how long after the
+# oldest landing past `master` a round counts `master` as held back, and then finishes every
+# family after a failure and runs the checks past the budget too.
 [tip]
 claim_seconds = 60
 seconds = 300
+billions = 4600
+held_minutes = 30
 
 # The Mac Studio that runs the hub.
 [machine.jarvis]

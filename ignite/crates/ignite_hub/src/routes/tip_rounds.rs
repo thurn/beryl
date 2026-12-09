@@ -356,7 +356,7 @@ mod tests {
 
         let mut conn = hub::open_in_memory().unwrap();
         for name in ["unit:a", "unit:b"] {
-            hub::checks::add_cost(&conn, name, 3.0, "cpu_s").unwrap();
+            hub::checks::add_cost(&conn, name, 3.0, "cpu_s", 0).unwrap();
         }
         let now = Timestamp::EPOCH;
         let mut asked = TipCostsPageRequest {
